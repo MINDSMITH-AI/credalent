@@ -269,6 +269,26 @@ describe('Scenario Outline: Each writer records the actor it should', () => {
     expectSystem(await scoreEntries(arjun), 'evidence', mappingId);
   });
 
+  it.each([
+    [{ githubProven: true }, 'GitHub account proven'],
+    [{ narrowedReferences: true }, 'Corroboration narrowed to confirmed claims'],
+  ] as const)('the worker records %j as the score change reason', async (flags, note) => {
+    const arjun = await applicant();
+    await deliver(mapped(arjun));
+    const before = (await scoreEntries(arjun)).length;
+    await record(arjun, cost, 'corroborated', 'strong', 'a reviewer confirmed the cost work');
+    const id = uuidv7();
+    const changed = newEnvelope(EvidenceMappedV1, {
+      workspaceId: w1,
+      payload: { candidateId: arjun, jobId, rubricVersionId: versionId, mappingId: id, ...flags },
+      occurredAt: NOW,
+    });
+    expect(await deliver(changed)).toEqual(['complete']);
+    const added = await addedSince(arjun, before);
+    expectSystem(added, 'evidence', id);
+    expect(added[0]?.note).toBe(note);
+  });
+
   it('the worker after a contradiction check: system, cause "contradiction" with the comparison id, and a note', async () => {
     const arjun = await applicant();
     await deliver(mapped(arjun));

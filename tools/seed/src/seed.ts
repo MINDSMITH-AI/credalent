@@ -371,10 +371,17 @@ export async function seedDemo(
   // have stored them (no read is queued, so nothing reaches GitHub). A rerun finds each and stores nothing new.
   await asRecruiter(async (ctx) => {
     const people = new Map((await candidates.listPeople(ctx)).map((p) => [p.displayName, p.id]));
-    for (const { candidate, ...read } of REPOSITORY_READS) {
+    const jobId = (await jobs.listJobs(ctx)).find((j) => j.title === 'Senior AI Engineer')?.id;
+    if (!jobId) throw new Error('Missing seed job');
+    for (const [index, { candidate, ...read }] of REPOSITORY_READS.entries()) {
       const candidateId = people.get(candidate);
       if (!candidateId) throw new Error('A repository read names a candidate the cast lacks');
-      await seedRepositoryRead(ctx.tx, ctx.workspaceId, { ...read, candidateId, at: day('2026-11-12') });
+      await seedRepositoryRead(ctx.tx, ctx.workspaceId, {
+        ...read,
+        candidateId,
+        proof: { jobId, requestedBy: recruiter, accountId: 4200 + index },
+        at: day('2026-11-12'),
+      });
     }
   });
 

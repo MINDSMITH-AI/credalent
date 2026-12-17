@@ -1,3 +1,4 @@
+import { AUTHORSHIP_LIMIT, NO_LOGIN_LIMIT } from './repository.ts';
 import { createHash } from 'node:crypto';
 import { findQuote } from '@credalent/ai';
 import { describe, expect, it } from 'vitest';
@@ -113,7 +114,7 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
         strength: 'strong',
         provenance: 'submitted',
         level: 4,
-        limit: 'Shows the tooling, not how results changed product decisions.',
+        limit: AUTHORSHIP_LIMIT,
         ceiling: 'strong',
       },
     ]);
@@ -633,7 +634,6 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
 
   // Owner decision, 5 Dec 2026: the Rubric page's Strong is "checked by a second source" (AGENTS.md 1.6).
   describe('Scenario: Strong needs a second source', () => {
-    const LIMIT = 'Shows the tooling, not how results changed product decisions.';
     const weights = [{ id: RETRIEVAL, weight: 20 }];
 
     // SAFETY: mutation check: removed the Strong-needs-corroborated step from settleProvenance -> this test failed (Strong, level 5, stored on one source)
@@ -668,7 +668,7 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
           strength: 'strong',
           provenance: 'corroborated',
           level: 5,
-          limit: LIMIT,
+          limit: AUTHORSHIP_LIMIT,
           ceiling: 'strong',
         }),
       ]);
@@ -764,7 +764,7 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
   // SAFETY: mutation check: called STRENGTH_CAP[authorship] directly instead of strengthCapOf -> "The GitHub login limit applies in mapping" failed
   it('Scenario: The GitHub login limit applies in mapping', () => {
     const noLogin = guard([link({ level: 5 })], [repo({ hasLogin: false })]).links[0];
-    expect(noLogin).toMatchObject({ strength: 'medium', ceiling: 'medium', level: 4 });
+    expect(noLogin).toMatchObject({ strength: 'medium', ceiling: 'medium', level: 4, limit: NO_LOGIN_LIMIT });
     expect(guard([link()], [repo({ hasLogin: true })]).links[0]?.strength).toBe('strong');
   });
 });
@@ -1024,7 +1024,7 @@ describe('Feature: A STRONG skill grade backs its competency with no model citat
           strength,
           provenance: 'submitted',
           level,
-          limit: GRADE_LIMIT,
+          limit: hasLogin ? GRADE_LIMIT : NO_LOGIN_LIMIT,
         }),
       ]);
     },

@@ -577,6 +577,7 @@ export default async function seed() {
         await withWorkspace(db, workspaceId, (tx) =>
           seedRepositoryRead(tx, workspaceId, {
             ...seeded,
+            proof: { jobId: sae, requestedBy: recruiter, accountId: 4200 + i },
             candidateId: personId,
             at: new Date('2026-11-12T08:00:00.000Z'),
           }),

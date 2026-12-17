@@ -20,6 +20,7 @@ const source = (id: string, over: Partial<OriginSource> = {}): OriginSource => (
   id,
   kind: 'document',
   commitHistory: false,
+  loginProven: true,
   via: null,
   owner: null,
   pullRequests: [],
@@ -88,6 +89,13 @@ const contradiction = (over: Partial<Comparison>): Comparison => ({
   resolutionStandingSourceId: null,
   createdAt: new Date('2026-11-20T09:00:00Z'),
   ...over,
+});
+
+// SAFETY: mutation check: accepted a typed login as independent -> 'only a proven login makes another owner’s repository independent' failed.
+it('only a proven login makes another owner’s repository independent', () => {
+  const other = source('other', { kind: 'repository', commitHistory: true, owner: 'queue-org-credalent-example' });
+  expect(isIndependent({ ...other, loginProven: false }, LOGINS)).toBe(false);
+  expect(isIndependent(other, LOGINS)).toBe(true);
 });
 
 describe('corroboratedCompetencies', () => {

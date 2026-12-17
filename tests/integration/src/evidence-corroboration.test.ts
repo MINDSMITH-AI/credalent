@@ -1,3 +1,4 @@
+import { provenAccount } from './githubProofFixture.ts';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -408,13 +409,14 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
     const writeUp = await record(arjun, 'document', 'Queue library write-up', 'Rewrote the queue library retry path.');
     // AIV-P1-026's records: his supplied login on a read, and an upstream pull request merged by maintainer-b.
     const pullSource = await as(ALEX, w1, async (ctx) => {
-      await evidence.requestRepositoryRead(ctx, {
+      const { sourceId } = await evidence.requestRepositoryRead(ctx, {
         candidateId: arjun,
         url: 'https://github.com/arjun-menon-example/notes',
         githubLogin: 'arjun-menon-example',
         emails: [],
         synthetic: true,
       });
+      await provenAccount(ctx.tx, w1, arjun, sourceId, 'arjun-menon-example', JOB, ALEX, NOW);
       const [row] = await ctx.tx.execute<{ source: string; item: string }>(sql`with s as (
           insert into evidence.source (id, workspace_id, candidate_id, kind, label, url, captured_at, checked_at,
             check_method, synthetic, created_at)
@@ -428,8 +430,8 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
         select source_id as source, id as item from i`);
       if (!row) throw new Error('no pull request source');
       await ctx.tx.execute(sql`insert into evidence.merged_pull_request (workspace_id, item_id, candidate_id,
-          repository, number, merged_at, merged_by, self_merged)
-        values (${w1}, ${row.item}, ${arjun}, 'queue-org/queue', 12, ${NOW.toISOString()}, 'maintainer-b', false)`);
+          repository, number, merged_at, merged_by, self_merged,author_login)
+        values (${w1}, ${row.item}, ${arjun}, 'queue-org/queue', 12, ${NOW.toISOString()}, 'maintainer-b', false,'arjun-menon-example')`);
       return row.source;
     });
     completion = answer(DISTRIBUTED, [
@@ -797,7 +799,7 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
     const letter = await record(priya, 'document', 'Cover letter', COVER);
     // Her commits in a repository someone else owns, read with her login: 90 of 100 commits are hers. One under her
     // own login would be her own account, never a second origin (AIV-P1-183).
-    await as(ALEX, w1, async (ctx) => {
+    const priyaRepo = await as(ALEX, w1, async (ctx) => {
       const { sourceId } = await evidence.requestRepositoryRead(ctx, {
         candidateId: priya,
         url: 'https://github.com/merchant-credalent-example/merchant-assistant',
@@ -806,12 +808,13 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
         synthetic: true,
       });
       await ctx.tx.execute(sql`update evidence.repository_read set status = 'read', total_commits = 100,
-        authored_commits = 90, generated_only_commits = 0, generated_checked = 90, commits_truncated = false,
+        authored_commits = 90, login_matched=true, generated_only_commits = 0, generated_checked = 90, commits_truncated = false,
         files_inspected = 40 where source_id = ${sourceId}`);
       await ctx.tx.execute(sql`insert into evidence.item (id, workspace_id, source_id, candidate_id, excerpt,
         provenance, strength, limit_statement, synthetic, created_at) values (gen_random_uuid(), ${w1}, ${sourceId},
         ${priya}, 'authored 90 of 100 commits', 'submitted', 'medium', 'Measured from the commit history.', true,
         ${new Date(NOW.getTime() + 60_000).toISOString()})`);
+      return sourceId;
     });
     // Distributed systems: no skill signal to grade, so the repository link is not held to a grade (AIV-P1-072).
     completion = expert(
@@ -820,6 +823,18 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
         [2, 'authored 90 of 100 commits'],
       ],
       DISTRIBUTED,
+    );
+    await mapNow(priya);
+    const typed = (await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, priya, JOB))).filter((i) =>
+      i.competencies.some((c) => c.competencyId === DISTRIBUTED),
+    );
+    expect(typed.find((i) => i.sourceId === letter.sourceId)?.provenance).toBe('claim');
+    expect(typed.find((i) => i.sourceId === priyaRepo)).toMatchObject({
+      strength: 'medium',
+      limit: 'Authorship unclear: GitHub account not proven.',
+    });
+    await withWorkspace(app, w1, (tx) =>
+      provenAccount(tx, w1, priya, priyaRepo, 'priya-credalent-example', JOB, ALEX, NOW),
     );
     await mapNow(priya);
     const items = await linked(priya, DISTRIBUTED);
@@ -1021,13 +1036,13 @@ describe("Feature: The candidate's own repositories never corroborate each other
       ],
       'cv_profile',
     );
-    // Before the change: the same two reads, unmarked, were each counted as an origin she does not control.
+    // Even a historical read without profile provenance cannot independently corroborate on a typed login.
     await withWorkspace(app, w1, (tx) =>
       tx.execute(sql`update evidence.repository_read set via = null where candidate_id = ${maria}`),
     );
     completion = bothLinked();
     await mapNow(maria);
-    expect((await linked(maria, DISTRIBUTED)).map((i) => i.provenance)).toEqual(['corroborated', 'corroborated']);
+    expect((await linked(maria, DISTRIBUTED)).map((i) => i.provenance)).toEqual(['submitted', 'submitted']);
 
     await withWorkspace(app, w1, (tx) =>
       tx.execute(sql`update evidence.repository_read set via = 'cv_profile' where candidate_id = ${maria}`),
@@ -1038,13 +1053,12 @@ describe("Feature: The candidate's own repositories never corroborate each other
     expect(items.map((i) => [i.sourceId, i.provenance]).toSorted()).toEqual(
       ids.map((id) => [id, 'submitted']).toSorted(),
     );
-    // A link's limit is the model's wording; the authorship item each link cites keeps "Authorship unclear: no GitHub
-    // login supplied." (it caps the read at Medium, strengthCapOf).
+    // A profile link is not proof of account control.
     const reads = (await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, maria, JOB))).filter(
       (i) => ids.includes(i.sourceId) && i.competencies.length === 0,
     );
     expect(reads).toHaveLength(2);
-    for (const { limit } of reads) expect(limit).toMatch(/^Authorship unclear: no GitHub login supplied\. /);
+    for (const { limit } of reads) expect(limit).toMatch(/^Authorship unclear: GitHub account not proven\. /);
   });
 
   it('Scenario: Two repositories under the login she supplied are not independent', async () => {

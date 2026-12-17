@@ -11,6 +11,8 @@ export type OriginSource = {
   kind: SourceKind;
   /** A read repository whose commit history was measured (AIV-P1-026). */
   commitHistory: boolean;
+  /** The measured commits or merged PRs match a proven account. Missing on older reads. */
+  loginProven?: boolean;
   /** How the repository read came about: `cv_profile` when the CV's GitHub profile led to it (AIV-P1-183). */
   via: RepositoryVia | null;
   /** The read repository's owner, lower case; null for any other source. */
@@ -42,7 +44,7 @@ const mergedByAnotherMaintainer = (pr: OriginSource['pullRequests'][number], log
 // repositories count as others'; treat them as hers once the candidate confirms her logins and organisations (AIV-P1-187).
 export function isIndependent(source: OriginSource, logins: readonly string[]): boolean {
   if (source.kind === 'reference_call') return true;
-  if (source.kind !== 'repository') return false;
+  if (source.kind !== 'repository' || !source.loginProven) return false;
   // SAFETY: her own GitHub account never confirms itself (AGENTS.md 1.6).
   if (source.via === 'cv_profile') return false;
   if (source.owner !== null && logins.includes(source.owner)) return false;

@@ -127,6 +127,11 @@ beforeAll(async () => {
         githubLogin,
         status,
         ...numbers,
+        proof: {
+          jobId: JOB,
+          requestedBy: ALEX,
+          accountId: 4200 + reads.findIndex((r) => r.candidateId === candidateId),
+        },
         at: NOW,
       });
   });
@@ -230,9 +235,9 @@ describe('Scenario: Job scope, server-side', () => {
     expect(await as(HASSAN, w1, (ctx) => evidence.listAuthorshipChecks(ctx, JOB, []))).toEqual([]);
   });
 
-  it('what a granted hiring owner gets holds outcome, repository name and numbers, nothing more', async () => {
+  it('what a granted hiring owner gets holds outcome, repository name, proof date and numbers, nothing more', async () => {
     const [first] = await checks(HASSAN, w1);
-    expect(Object.keys(first ?? {}).toSorted()).toEqual(['candidateId', 'check', 'repository', 'sourceId']);
+    expect(Object.keys(first ?? {}).toSorted()).toEqual(['candidateId', 'check', 'provenAt', 'repository', 'sourceId']);
     expect(Object.keys(first?.check ?? {}).toSorted()).toEqual(['counts', 'outcome']);
   });
 });

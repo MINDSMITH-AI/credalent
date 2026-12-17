@@ -1,11 +1,19 @@
+import { createHash } from 'node:crypto';
+import { enqueue } from '@credalent/db/outbox';
+import { RepositoryReadRequestedV1 } from '../contracts/index.ts';
+import { proofsFor } from './githubProofStore.ts';
 import type { Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
-import { and, asc, eq, inArray, lt, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, lt, ne, isNull } from 'drizzle-orm';
 import type { RepositoryReadStore } from '../application/repositoryRead.ts';
-import { parseRepositoryUrl, type RepositoryReadStatus } from '../domain/repository.ts';
+import { measuredLogin, parseRepositoryUrl, type RepositoryReadStatus } from '../domain/repository.ts';
 import { SKILL_SIGNALS_VERSION, type SkillSignal } from '../domain/skill-signals/classify.ts';
 import {
   item,
+  githubProof,
+  githubProofState,
+  request,
+  outbox,
   mergedPullRequest,
   repositoryRead,
   repositorySkillGrade,
@@ -28,6 +36,16 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
   return {
     async insertOrGet(src, read) {
       await tx.insert(source).values(src);
+      if (!read.githubLogin) {
+        const proofs = await proofsFor(tx, read.workspaceId, read.candidateId);
+        const owner = measuredLogin(read);
+        const login = owner
+          ? proofs.find((p) => p.login === owner)?.login
+          : proofs.length === 1
+            ? proofs[0]?.login
+            : null;
+        if (login) read.githubLogin = login;
+      }
       // ON CONFLICT waits for a concurrent insert of the same candidate and URL, so two requests at once keep one read.
       const [inserted] = await tx
         .insert(repositoryRead)
@@ -91,7 +109,7 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
         .for('update');
     },
     async finish(read, checkedAt, checkMethod, from, signals) {
-      const { workspaceId, sourceId, ...change } = read;
+      const { workspaceId, sourceId, githubLogin, ...change } = read;
       const updated = await tx
         .update(repositoryRead)
         .set({ ...change, readerAppUnavailable: false })
@@ -100,6 +118,7 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
             eq(repositoryRead.workspaceId, workspaceId),
             eq(repositoryRead.sourceId, sourceId),
             eq(repositoryRead.status, from),
+            githubLogin === null ? isNull(repositoryRead.githubLogin) : eq(repositoryRead.githubLogin, githubLogin),
           ),
         )
         .returning({ sourceId: repositoryRead.sourceId });
@@ -270,7 +289,15 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
         .where(and(eq(mergedPullRequest.workspaceId, workspaceId), eq(mergedPullRequest.candidateId, candidateId)));
       return new Set(rows.map((r) => `${r.repository}#${r.number}`));
     },
+    async proofs(workspaceId, candidateIds) {
+      if (!candidateIds.length) return [];
+      return tx
+        .select({ candidateId: githubProof.candidateId, login: githubProof.login, provenAt: githubProof.provenAt })
+        .from(githubProof)
+        .where(and(eq(githubProof.workspaceId, workspaceId), inArray(githubProof.candidateId, [...candidateIds])));
+    },
     async pullRequestOrigins(workspaceId, candidateId) {
+      const proofs = await proofsFor(tx, workspaceId, candidateId);
       const reads = await tx
         .select({ login: repositoryRead.githubLogin, url: repositoryRead.url, via: repositoryRead.via })
         .from(repositoryRead)
@@ -283,12 +310,14 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
           ...(r.via === 'cv_profile' ? [parseRepositoryUrl(r.url)?.owner ?? ''] : []),
         ]),
       );
+      for (const p of proofs) logins.add(p.login);
       logins.delete('');
       const pulls = await tx
         .select({
           sourceId: item.sourceId,
           repository: mergedPullRequest.repository,
           mergedBy: mergedPullRequest.mergedBy,
+          authorLogin: mergedPullRequest.authorLogin,
           selfMerged: mergedPullRequest.selfMerged,
         })
         .from(mergedPullRequest)
@@ -297,9 +326,32 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
           and(eq(item.workspaceId, mergedPullRequest.workspaceId), eq(item.id, mergedPullRequest.itemId)),
         )
         .where(and(eq(mergedPullRequest.workspaceId, workspaceId), eq(mergedPullRequest.candidateId, candidateId)));
-      return { logins: [...logins], pulls };
+      return { logins: [...logins], proofs, pulls };
     },
   };
+}
+
+/** Re-measure legacy and email-only reads. A sign-in as another account cannot claim a CV profile. */
+export async function onGitHubProof(tx: Tx, workspaceId: string, candidateId: string, login: string, at: Date) {
+  const own = and(eq(repositoryRead.workspaceId, workspaceId), eq(repositoryRead.candidateId, candidateId));
+  const reads = await tx.select().from(repositoryRead).where(own).orderBy(asc(repositoryRead.sourceId)).for('update');
+  for (const read of reads) {
+    const account = measuredLogin(read);
+    if (account && account !== login) continue;
+    if (!read.githubLogin) {
+      await tx
+        .update(repositoryRead)
+        .set({ githubLogin: login })
+        .where(and(own, eq(repositoryRead.sourceId, read.sourceId), isNull(repositoryRead.githubLogin)));
+    }
+    if (read.loginMatched || (read.status !== 'read' && read.status !== 'pending')) continue;
+    await enqueue(tx, outbox, RepositoryReadRequestedV1, {
+      workspaceId,
+      payload: { candidateId, sourceId: read.sourceId, githubProven: true },
+      dedupeKey: `repository-proof:${read.sourceId}:${at.toISOString()}`,
+      occurredAt: at,
+    });
+  }
 }
 
 /**
@@ -319,6 +371,7 @@ export async function seedRepositoryRead(
     authored?: number;
     total?: number;
     at: Date;
+    proof?: { jobId: string; requestedBy: string; accountId: number };
   },
 ): Promise<void> {
   const [existing] = await tx
@@ -330,6 +383,7 @@ export async function seedRepositoryRead(
         eq(source.candidateId, read.candidateId),
         eq(source.kind, 'repository'),
         eq(source.label, read.label),
+        eq(source.synthetic, true),
       ),
     );
   const sourceId = existing?.id ?? uuidv7();
@@ -358,6 +412,7 @@ export async function seedRepositoryRead(
       candidateId: read.candidateId,
       url: read.url,
       githubLogin: read.githubLogin,
+      loginMatched: measured && !!read.githubLogin && !!read.authored,
       emails: [],
       via: null,
       status: read.status,
@@ -369,4 +424,46 @@ export async function seedRepositoryRead(
       skillSignalsVersion: SKILL_SIGNALS_VERSION,
     })
     .onConflictDoNothing({ target: [repositoryRead.workspaceId, repositoryRead.candidateId, repositoryRead.url] });
+  if (read.proof && read.githubLogin && measured && read.authored) {
+    const {
+      candidateId,
+      githubLogin: login,
+      at,
+      proof: { jobId, requestedBy, accountId },
+    } = read;
+    const proofs = await proofsFor(tx, workspaceId, candidateId);
+    if (proofs.some((p) => p.login === login)) return;
+    const requestId = uuidv7();
+    await tx.insert(request).values({
+      workspaceId,
+      id: requestId,
+      candidateId,
+      requestedBy,
+      jobId,
+      loginSourceId: sourceId,
+      confirmedLogin: login,
+      status: 'closed',
+      createdAt: at,
+      sentAt: at,
+    });
+    await tx.insert(githubProofState).values({
+      workspaceId,
+      requestId,
+      stateHash: createHash('sha256').update(uuidv7()).digest('hex'),
+      expiresAt: at,
+      usedAt: at,
+    });
+    await tx.insert(githubProof).values({ workspaceId, candidateId, requestId, accountId, login, provenAt: at });
+    // Re-seeding an older demo should establish the same proof as a fresh seed.
+    await tx
+      .update(repositoryRead)
+      .set({ loginMatched: true })
+      .where(
+        and(
+          eq(repositoryRead.workspaceId, workspaceId),
+          eq(repositoryRead.sourceId, sourceId),
+          eq(repositoryRead.githubLogin, login),
+        ),
+      );
+  }
 }

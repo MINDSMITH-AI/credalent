@@ -187,8 +187,8 @@ export const EvidenceRecordedV1 = {
  */
 export const RepositoryReadRequestedV1 = {
   type: 'RepositoryReadRequested.v1',
-  payload: z.strictObject({ candidateId: z.uuid(), sourceId: z.uuid() }),
-} satisfies EventDefinition<{ candidateId: string; sourceId: string }>;
+  payload: z.strictObject({ candidateId: z.uuid(), sourceId: z.uuid(), githubProven: z.literal(true).optional() }),
+} satisfies EventDefinition<{ candidateId: string; sourceId: string; githubProven?: true | undefined }>;
 
 /**
  * `evidence.github.profile-expand` queues a read for the best public repositories of a GitHub profile a CV links

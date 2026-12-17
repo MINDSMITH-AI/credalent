@@ -38,7 +38,7 @@ import {
   type RunSource,
   type StoredChange,
 } from '../domain/mapping.ts';
-import { classifyAuthorship, parseRepositoryUrl } from '../domain/repository.ts';
+import { classifyAuthorship, parseRepositoryUrl, provenLogin } from '../domain/repository.ts';
 import { isTestPlan } from '../domain/skill-signals/classify.ts';
 import type { EvidenceItemView, Ports } from './evidence.ts';
 import { type ApprovedRubricPort, authorshipOf, gradeSources, type RepositoryReadStore } from './repositoryRead.ts';
@@ -384,7 +384,7 @@ export async function mapEvidence(
       bySource.set(i.sourceId, [...(bySource.get(i.sourceId) ?? []), i]);
   const mapSources: MapSource[] = [];
   const originSources: OriginSource[] = [];
-  const { logins, pulls } = origins;
+  const { logins, pulls, proofs } = origins;
   const aiSources: Parameters<MappingPorts['mapToCompetencies']>[3] = [];
   const synthetic = new Map<string, boolean>();
   // Each source's test files by their span of the text the model saw, so a link quoting one cites its path.
@@ -410,11 +410,13 @@ export async function mapEvidence(
       })),
     );
     pathsOf.set(sourceId, fileSpans);
+    const hasLogin = !!read && !!provenLogin(read.read, proofs);
+    const pullRequests = pulls.filter((pr) => pr.sourceId === sourceId);
     mapSources.push({
       id: sourceId,
       kind: source.kind,
       authorship: measured && classifyAuthorship(measured),
-      hasLogin: !!read?.read.githubLogin,
+      hasLogin,
       // A portal submission with no link and no file is a note the candidate wrote (AIV-P1-286).
       claimOnly: source.kind === 'portal_submission' && source.url === null && source.blobFileId === null,
       declarationSpans,
@@ -427,10 +429,14 @@ export async function mapEvidence(
       id: sourceId,
       kind: source.kind,
       commitHistory: !!measured,
+      loginProven: read
+        ? hasLogin
+        : pullRequests.length > 0 &&
+          pullRequests.every((pr) => proofs.some((p) => p.login === pr.authorLogin?.toLowerCase())),
       // From the stored read (AIV-P1-183): the CV's own profile, or a repository under one of her logins, is hers.
       via: read?.read.via ?? null,
       owner: (read && parseRepositoryUrl(read.read.url)?.owner) ?? null,
-      pullRequests: pulls.filter((pr) => pr.sourceId === sourceId),
+      pullRequests,
     });
     aiSources.push({ id: sourceId, kind: AI_KIND[source.kind], text });
     synthetic.set(sourceId, source.synthetic);

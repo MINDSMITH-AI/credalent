@@ -742,7 +742,7 @@ export function createRepositoryReadHandler(config: {
   approvedRubric: ApprovedRubricPort;
   jobsForCandidate: ApplicationsPort['jobsForCandidate'];
   now?: () => Date;
-}): Handler<{ candidateId: string; sourceId: string }> {
+}): Handler<{ candidateId: string; sourceId: string; githubProven?: true | undefined }> {
   const now = config.now ?? (() => new Date());
   const github = createGitHub({ now, ...config.github });
   return {
@@ -764,6 +764,7 @@ export function createRepositoryReadHandler(config: {
           steps,
           envelope.workspaceId,
           payload.sourceId,
+          payload.githubProven,
         ));
       } catch (error) {
         if (error instanceof GitHubAppUnavailable) {

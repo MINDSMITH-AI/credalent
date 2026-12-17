@@ -1,3 +1,4 @@
+import { provenAccount } from './githubProofFixture.ts';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -426,7 +427,7 @@ describe('Scenario: Authorship is measured from commit history (with generated-o
         ...commits(48, { login: 'rami-credalent-example' }),
       ],
     });
-    const { settled, view, items } = await read(sara, SARA, SARA, 'llm-eval-harness');
+    const { sourceId, settled, view, items } = await read(sara, SARA, SARA, 'llm-eval-harness');
     expect(settled).toEqual(['complete']);
     // The generated-only check covers the newest 300 of her 412 commits and says so (the ticket's shortcut).
     expect(items).toMatchObject([
@@ -445,11 +446,15 @@ describe('Scenario: Authorship is measured from commit history (with generated-o
       generatedChecked: 300,
       share: { numerator: 374, denominator: 460 },
       authorship: 'clear',
-      strengthCap: 'strong',
+      strengthCap: 'medium',
       languages: { Python: 120_400, Shell: 2_100 },
       pushedAt: new Date('2026-11-11T10:00:00Z'),
       hasTests: true,
       hasCi: true,
+    });
+    await withWorkspace(app, w1, (tx) => provenAccount(tx, w1, sara.id, sourceId, SARA, JOB, ALEX, NOW));
+    expect(await as(ALEX, w1, (ctx) => evidence.getRepositoryRead(ctx, sourceId))).toMatchObject({
+      strengthCap: 'strong',
     });
   });
 });
@@ -482,7 +487,19 @@ describe('Scenario: GitHub is called with no transaction open (AIV-P1-422)', () 
 });
 
 describe('Scenario: No GitHub login supplied', () => {
-  it('once read, the source shows "Authorship unclear: no GitHub login supplied" and cannot back more than Medium', async () => {
+  it('a proven login cannot lift email-only commits to Strong', async () => {
+    const emailOnly = await person('Hessa Al Mazrouei');
+    const login = 'hessa-credalent-example';
+    repos.set(`${login}/email-only`, { commits: commits(5, { email: emailOnly.email }) });
+    const { sourceId } = await read(emailOnly, login, login, 'email-only');
+    await withWorkspace(app, w1, (tx) => provenAccount(tx, w1, emailOnly.id, sourceId, login, JOB, ALEX, NOW));
+    expect(await as(ALEX, w1, (ctx) => evidence.getRepositoryRead(ctx, sourceId))).toMatchObject({
+      strengthCap: 'medium',
+      loginMatched: false,
+    });
+  });
+
+  it('once read, the source shows "Authorship unclear: GitHub account not proven" and cannot back more than Medium', async () => {
     const maria = await person('Maria Santos');
     repos.set('maria-credalent-example/ledger-sync', {
       commits: [
@@ -496,7 +513,7 @@ describe('Scenario: No GitHub login supplied', () => {
     expect(items).toMatchObject([{ excerpt: 'authored 30 of 35 commits', strength: 'medium' }]);
     // Linked directly, so its chip stays plain (AIV-P1-118).
     expect(items[0]?.source.via).toBeNull();
-    expect(items[0]?.limit).toMatch(/^Authorship unclear: no GitHub login supplied\. /);
+    expect(items[0]?.limit).toMatch(/^Authorship unclear: GitHub account not proven\. /);
   });
 });
 
@@ -510,7 +527,7 @@ describe('AIV-P1-112: a repository reached through a GitHub profile in a CV', ()
     // SAFETY: mutation check: `strengthCapOf(cls, githubLogin !== null || read.via !== null)` in getRepositoryRead -> "stays 'Authorship unclear' and capped at Medium" failed (view.strengthCap was 'strong')
     expect(view).toMatchObject({ via: 'cv_profile', authoredCommits: 35, totalCommits: 35, strengthCap: 'medium' });
     expect(items).toMatchObject([{ strength: 'medium' }]);
-    expect(items[0]?.limit).toMatch(/^Authorship unclear: no GitHub login supplied\. /);
+    expect(items[0]?.limit).toMatch(/^Authorship unclear: GitHub account not proven\. /);
     // AIV-P1-118: the profile's evidence read says how the repository was reached, for its source chip, and carries
     // the repository's name, never the login or emails the read matched commits by.
     expect(items[0]?.source).toMatchObject({ kind: 'repository', label: 'rag-notebook', via: 'cv_profile' });

@@ -6,6 +6,7 @@ import {
   testFileExcerpt,
   confirmedLoginOf,
   heldByLoginCap,
+  provenLogin,
   isStale,
   authorshipCheckOf,
   authorshipExcerpt,
@@ -302,15 +303,32 @@ const authored = (authoredCommits: number) => ({
 
 // AIV-P1-187: which reads the authorship cap holds down for want of a login, and the login the candidate confirms.
 describe('heldByLoginCap and confirmedLoginOf (AIV-P1-187)', () => {
-  const read = { via: 'cv_profile', githubLogin: null, status: 'read', authorship: authored(8) };
+  const login = 'maria-credalent-example';
+  const proof = { login: 'Maria-Credalent-Example' };
+  const read = {
+    via: 'cv_profile',
+    githubLogin: null,
+    status: 'read',
+    authorship: authored(8),
+    loginMatched: true,
+    url: 'https://github.com/maria-credalent-example/qa-suite',
+  };
 
-  it('only a read CV-profile repository, clearly hers, with no login supplied', () => {
-    expect(heldByLoginCap(read)).toBe(true);
-    expect(heldByLoginCap({ ...read, via: null })).toBe(false);
-    expect(heldByLoginCap({ ...read, githubLogin: 'maria-credalent-example' })).toBe(false);
-    expect(heldByLoginCap({ ...read, status: 'pending', authorship: null })).toBe(false);
-    // Shared authorship is capped by the share, not the login: confirming a login changes nothing there.
-    expect(heldByLoginCap({ ...read, authorship: authored(4) })).toBe(false);
+  it('requests proof for clear authorship, including typed logins', () => {
+    expect(heldByLoginCap(read, [])).toBe(true);
+    expect(heldByLoginCap({ ...read, via: null, githubLogin: login }, [])).toBe(true);
+    expect(heldByLoginCap(read, [proof])).toBe(false);
+    expect(heldByLoginCap({ ...read, status: 'pending', authorship: null }, [])).toBe(false);
+    expect(heldByLoginCap({ ...read, authorship: authored(4) }, [])).toBe(false);
+  });
+
+  // SAFETY: mutation check: trusted a supplied login without sign-in -> 'only a proven login matching commits counts' failed.
+  it('only a proven login matching commits counts', () => {
+    expect(provenLogin(read, [proof])).toBe(proof);
+    expect(provenLogin({ ...read, via: null, githubLogin: login }, [proof])).toBe(proof);
+    expect(provenLogin({ ...read, githubLogin: login }, [])).toBeUndefined();
+    expect(provenLogin({ ...read, loginMatched: false }, [proof])).toBeUndefined();
+    expect(provenLogin({ ...read, githubLogin: 'other-credalent-example' }, [proof])).toBeUndefined();
   });
 
   it('a login is kept lower-cased as GitHub treats it', () => {
@@ -319,8 +337,8 @@ describe('heldByLoginCap and confirmedLoginOf (AIV-P1-187)', () => {
 
   it.each(['-maria', 'maria--santos', 'https://github.com/maria-credalent-example', 'a'.repeat(40), ''])(
     'refuses %j as GitHub would',
-    (login) => {
-      expect(confirmedLoginOf(login)).toBeNull();
+    (invalidLogin) => {
+      expect(confirmedLoginOf(invalidLogin)).toBeNull();
     },
   );
 });

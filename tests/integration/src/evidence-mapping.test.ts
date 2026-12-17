@@ -1,3 +1,4 @@
+import { provenAccount } from './githubProofFixture.ts';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -237,7 +238,9 @@ beforeAll(async () => {
       emails: [],
       synthetic: true,
     });
-    await ctx.tx.execute(sql`update evidence.repository_read set status = 'read', total_commits = 460,
+    await provenAccount(ctx.tx, w1, sara, sourceId, 'sara-credalent-example', JOB, ALEX, NOW);
+    await ctx.tx
+      .execute(sql`update evidence.repository_read set status = 'read', total_commits = 460, login_matched=true,
       authored_commits = 412, generated_only_commits = 0, generated_checked = 300, commits_truncated = false,
       files_inspected = 40 where source_id = ${sourceId}`);
     for (const [excerpt, at] of [
@@ -1693,7 +1696,9 @@ describe('Feature: Read a test plan and a sample of spec files for testing compe
         emails: [],
         synthetic: true,
       });
-      await ctx.tx.execute(sql`update evidence.repository_read set status = 'read', total_commits = 171,
+      await provenAccount(ctx.tx, w1, created.personId, sourceId, 'hessa-credalent-example', JOB, ALEX, NOW);
+      await ctx.tx
+        .execute(sql`update evidence.repository_read set status = 'read', total_commits = 171, login_matched=true,
         authored_commits = 148, generated_only_commits = 0, generated_checked = 148, commits_truncated = false,
         files_inspected = 7 where source_id = ${sourceId}`);
       // An earlier read's plan stays as history and is not mapped; the newest read's items share its time.
@@ -1872,7 +1877,9 @@ describe('Feature: A re-assess with no new evidence gives the same scores and th
         emails: [],
         synthetic: true,
       });
-      await ctx.tx.execute(sql`update evidence.repository_read set status = 'read', total_commits = 101,
+      await provenAccount(ctx.tx, w1, lukas, sourceId, 'lukas-credalent-example', JOB, ALEX, NOW);
+      await ctx.tx
+        .execute(sql`update evidence.repository_read set status = 'read', total_commits = 101, login_matched=true,
         authored_commits = 96, generated_only_commits = 0, generated_checked = 96, commits_truncated = false,
         files_inspected = 12 where source_id = ${sourceId}`);
       await ctx.tx.execute(sql`insert into evidence.item (id, workspace_id, source_id, candidate_id, excerpt,

@@ -14,6 +14,9 @@ import {
   commitIdentityOf,
   detectTestsAndCi,
   GENERATED_CHECK_CAP,
+  heldByLoginCap,
+  measuredLogin,
+  provenLogin,
   isAuthoredBy,
   isGeneratedOnly,
   isGitHubLogin,
@@ -121,6 +124,7 @@ export type RepositoryRead = {
   url: string;
   /** Null when the candidate supplied none: commits then match by their emails only. */
   githubLogin: string | null;
+  loginMatched: boolean;
   emails: string[];
   /** Set when a GitHub profile in a CV led to the read, which never changes its authorship rules. */
   via: RepositoryVia | null;
@@ -163,6 +167,7 @@ export type MergedPullRequestRow = MergedPullRequest & {
   itemId: string;
   candidateId: string;
   selfMerged: boolean;
+  authorLogin: string | null;
 };
 
 /** Over one workspace-scoped transaction; every method filters by `workspaceId`. */
@@ -219,13 +224,24 @@ export type RepositoryReadStore = {
   insertItems(source: EvidenceSource | null, items: EvidenceItem[], pulls: MergedPullRequestRow[]): Promise<void>;
   /** "owner/name#12" for every merged pull request already recorded for the candidate. */
   knownPullRequests(workspaceId: string, candidateId: string): Promise<Set<string>>;
+  proofs(
+    workspaceId: string,
+    candidateIds: readonly string[],
+  ): Promise<{ candidateId: string; login: string; provenAt: Date }[]>;
   /** Her own GitHub logins (lower case: supplied, or her CV profile's) and each merged pull request with its source. */
   pullRequestOrigins(
     workspaceId: string,
     candidateId: string,
   ): Promise<{
     logins: string[];
-    pulls: { sourceId: string; repository: string; mergedBy: string | null; selfMerged: boolean }[];
+    proofs: { login: string }[];
+    pulls: {
+      sourceId: string;
+      authorLogin: string | null;
+      repository: string;
+      mergedBy: string | null;
+      selfMerged: boolean;
+    }[];
   }>;
 };
 
@@ -266,6 +282,9 @@ export type AuthorshipCheckView = {
   /** The repository's name as the read stored it (the source label). */
   repository: string;
   check: AuthorshipCheck;
+  provenAt?: Date;
+  loginCapped?: boolean;
+  proofDiffers?: boolean;
 };
 
 const CHECK_METHOD = 'Commit history';
@@ -323,6 +342,7 @@ export async function queueRepositoryRead(
     candidateId: input.candidateId,
     url,
     githubLogin,
+    loginMatched: false,
     emails: [...new Set(input.emails.map((e) => e.trim().toLowerCase()).filter(Boolean))],
     via: input.via ?? null,
     status: 'pending',
@@ -339,9 +359,6 @@ export async function queueRepositoryRead(
     coverageGap: null,
     skillSignalsVersion: SKILL_SIGNALS_VERSION,
   });
-  // shortcut: an existing read keeps the login and emails it was queued with, so a login supplied later (first arrival
-  // without one) is not used, even by stale re-reads; fill a null login on the existing read once the apply form collects
-  // logins (AIV-P3-008).
   if (existing) return { sourceId: existing, queued: false };
   await ports.publishReadRequested(tx, source);
   return { sourceId: source.id, queued: true };
@@ -450,7 +467,8 @@ export function repositoryReadUseCases(ports: RepositoryPorts) {
       await authorize(ctx, 'candidate.view');
       const found = await readStoreFor(ctx.tx).find(ctx.workspaceId, sourceId);
       if (!found) return null;
-      const { githubLogin, emails: _emails, url: _url, ...read } = found.read;
+      const proofs = await readStoreFor(ctx.tx).proofs(ctx.workspaceId, [found.read.candidateId]);
+      const { githubLogin: _githubLogin, emails: _emails, url: _url, ...read } = found.read;
       const authorship = authorshipOf(found.read);
       const cls = authorship && classifyAuthorship(authorship);
       return {
@@ -458,7 +476,7 @@ export function repositoryReadUseCases(ports: RepositoryPorts) {
         share: authorship && authorshipShare(authorship),
         authorship: cls,
         // An unmatched read backs nothing (AIV-P1-459): it has no cap because it has no strength.
-        strengthCap: cls && cls !== 'unmatched' ? strengthCapOf(cls, githubLogin !== null) : null,
+        strengthCap: cls && cls !== 'unmatched' ? strengthCapOf(cls, !!provenLogin(found.read, proofs)) : null,
       };
     },
 
@@ -482,16 +500,26 @@ export function repositoryReadUseCases(ports: RepositoryPorts) {
       }
       await authorize(ctx, 'candidate.view', resource);
       const reads = await readStoreFor(ctx.tx).listForCandidates(ctx.workspaceId, onJob);
-      return reads.map(({ read, source }) => ({
-        candidateId: read.candidateId,
-        sourceId: read.sourceId,
-        repository: source.label,
-        check: authorshipCheckOf({
-          status: read.status,
-          githubLogin: read.githubLogin,
-          authorship: authorshipOf(read),
-        }),
-      }));
+      const proofs = Map.groupBy(await readStoreFor(ctx.tx).proofs(ctx.workspaceId, onJob), (p) => p.candidateId);
+      return reads.map(({ read, source }) => {
+        const own = proofs.get(read.candidateId) ?? [];
+        const authorship = authorshipOf(read);
+        const matched = provenLogin(read, own);
+        const account = own.find((p) => p.login === measuredLogin(read));
+        return {
+          ...(account && { provenAt: account.provenAt }),
+          ...(read.via === 'cv_profile' && own.length && !account ? { proofDiffers: true } : {}),
+          ...(heldByLoginCap({ ...read, authorship }, own) && { loginCapped: true }),
+          candidateId: read.candidateId,
+          sourceId: read.sourceId,
+          repository: source.label,
+          check: authorshipCheckOf({
+            status: read.status,
+            githubLogin: matched?.login ?? null,
+            authorship,
+          }),
+        };
+      });
     },
 
     /** Queues `evidence.repository.refresh-stale` for the candidate on the job (`RepositoryRefreshRequested.v1`). */
@@ -549,10 +577,12 @@ export async function readRepository(
   steps: Steps,
   workspaceId: string,
   sourceId: string,
+  githubProven = false,
 ): Promise<{ retryAt: Date | null }> {
   const prepared = await steps.read(async (tx) => {
     const found = await ports.readStoreFor(tx).find(workspaceId, sourceId);
-    if (found?.read.status === 'pending') return { found, inputs: await readInputs(ports, tx, found) };
+    if (found?.read.status === 'pending' || (githubProven && found?.read.status === 'read' && !found.read.loginMatched))
+      return { found, inputs: await readInputs(ports, tx, found) };
     if (found?.read.status === 'read' && found.read.coverageGap === 'rate_limited') return { found, inputs: null };
     return null;
   });
@@ -561,7 +591,7 @@ export async function readRepository(
   const fetched = await fetchSource(ports, prepared.found, prepared.inputs);
   // A read the rate limit cut short is stored in a plain step, so the reschedule comes before the message is claimed.
   const store = fetched.measured?.retryAt ? steps.read : steps.write;
-  return store((tx) => storeSource(ports, tx, prepared.found, fetched));
+  return store((tx) => storeSource(ports, tx, prepared.found, fetched, githubProven));
 }
 
 /**
@@ -709,6 +739,7 @@ async function storeSource(
   tx: Tx,
   found: Found,
   { meta, measured, pulls }: Awaited<ReturnType<typeof fetchSource>>,
+  githubProven = false,
 ): Promise<{ retryAt: Date | null }> {
   const { publishRecorded, newId, now } = ports;
   const store = ports.readStoreFor(tx);
@@ -733,6 +764,7 @@ async function storeSource(
   );
   if (!finished) return { retryAt: null };
   if (measured) {
+    const matched = provenLogin({ ...read, ...measured.read }, await store.proofs(workspaceId, [read.candidateId]));
     const item: EvidenceItem = {
       ...base,
       sourceId,
@@ -741,7 +773,7 @@ async function storeSource(
       excerptSpan: null,
       provenance: 'submitted',
       strength: itemStrength(measured.authorship),
-      limit: who.login ? AUTHORSHIP_LIMIT : `${NO_LOGIN_LIMIT} ${AUTHORSHIP_LIMIT}`,
+      limit: matched ? AUTHORSHIP_LIMIT : `${NO_LOGIN_LIMIT} ${AUTHORSHIP_LIMIT}`,
     };
     // AIV-P1-186: each test plan or spec file read is an excerpt of this source, cited by its path, mapped with it.
     // shortcut: text aimed at the AI is cut out but not kept as an "Unusual content" note for a person, as link and
@@ -774,6 +806,7 @@ async function storeSource(
       [item, ...files].map((i) => i.id),
       key,
       outdated ? SKILL_SIGNALS_VERSION : undefined,
+      githubProven || undefined,
     );
   }
 
@@ -807,13 +840,16 @@ async function storeSource(
         strength: 'supporting',
         limit: mergedPullRequestLimit(pr, who.login ?? '', changedPaths),
       });
-      rows.push({ ...pr, workspaceId, itemId: id, candidateId: read.candidateId, selfMerged });
+      rows.push({ ...pr, workspaceId, itemId: id, candidateId: read.candidateId, authorLogin: who.login, selfMerged });
     }
     await store.insertItems(prSource, items, rows);
     await publishRecorded(
       tx,
       prSource,
       items.map((i) => i.id),
+      undefined,
+      undefined,
+      githubProven || undefined,
     );
   }
   // After the last write, so a read that fails before it logs nothing.
@@ -934,8 +970,14 @@ async function measure(
   const authored = commits.filter((c) => isAuthoredBy(c, who));
   const checked = authored.slice(0, GENERATED_CHECK_CAP);
   let generatedOnly = 0;
-  for (const commit of checked)
-    if (isGeneratedOnly(await github.changedPaths(repo.owner, repo.name, commit.sha))) generatedOnly++;
+  const loginCommits = new Set(authored.filter((c) => who.login && c.authorLogin?.toLowerCase() === who.login));
+  let direct = 0;
+  for (const commit of checked) {
+    if (isGeneratedOnly(await github.changedPaths(repo.owner, repo.name, commit.sha))) {
+      generatedOnly++;
+      loginCommits.delete(commit);
+    } else if (loginCommits.has(commit)) direct++;
+  }
   const scan = await readSkillSignals(github, repo, meta.defaultBranch, tree, testing);
   const authorship = {
     totalCommits: commits.length,
@@ -953,6 +995,11 @@ async function measure(
     testsRateLimited: scan.testsRateLimited,
     read: {
       ...detectTestsAndCi(tree.entries.map((e) => e.path)),
+      // Never let email-only matches turn a small contribution into clear authorship.
+      loginMatched:
+        direct > 0 &&
+        classifyAuthorship({ ...authorship, authoredCommits: loginCommits.size, generatedOnlyCommits: 0 }) ===
+          classifyAuthorship(authorship),
       ...scan.coverage,
       totalCommits: authorship.totalCommits,
       authoredCommits: authorship.authoredCommits,

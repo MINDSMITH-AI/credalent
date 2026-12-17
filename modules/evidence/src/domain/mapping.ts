@@ -1,7 +1,7 @@
 // Evidence mapped to a job's competencies (AIV-P1-027): the deterministic guards after the model. Pure. The model only
 // suggests a strength; these rules decide what is stored, and the lowest applicable cap wins. A gap is never negative
 // evidence: it lowers nothing and is never a reason to reject (AGENTS.md 1.6).
-import { strengthCapOf, type AuthorshipClass } from './repository.ts';
+import { NO_LOGIN_LIMIT, AUTHORSHIP_LIMIT, strengthCapOf, type AuthorshipClass } from './repository.ts';
 import type { Provenance, SourceKind, Strength } from './evidence.ts';
 import type { Citation, GradeReason, SkillGrade } from './skill-signals/classify.ts';
 
@@ -58,7 +58,7 @@ export type MapSource = {
   kind: SourceKind;
   /** The repository read's authorship class; null when nothing was measured (or not a repository). */
   authorship: AuthorshipClass | null;
-  /** Whether the repository read matched commits by a GitHub login the candidate supplied; false for other kinds. */
+  /** Whether the repository read matched commits by a GitHub login the candidate proved; false for other kinds. */
   hasLogin: boolean;
   /**
    * A note the candidate wrote on the upload page (AIV-P1-286): their own words with nothing to inspect, so every link
@@ -321,7 +321,13 @@ export function guardLinks(input: {
             claim ? lowest(...caps, ...(overRated ? (['supporting'] as const) : [])) : lowest(link.strength, ceiling)
           ],
         ),
-        limit: claim ? CLAIM_LIMIT : link.limit,
+        limit: claim
+          ? CLAIM_LIMIT
+          : source.kind === 'repository' && source.authorship && !source.hasLogin
+            ? NO_LOGIN_LIMIT
+            : source.kind === 'repository' && source.authorship && citation.quote.startsWith('authored ')
+              ? AUTHORSHIP_LIMIT
+              : link.limit,
         ceiling,
       };
       kept.push(stored);
