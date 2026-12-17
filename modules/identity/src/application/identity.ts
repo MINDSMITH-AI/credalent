@@ -15,6 +15,7 @@ export type IdentityStore = {
   /** The user of the method with this issuer and any of these subjects (the current key, then the one before it). */
   findByMethod(issuer: string, subjects: string[]): Promise<User | null>;
   findById(id: string): Promise<User | null>;
+  findByIds(ids: readonly string[]): Promise<User[]>;
   findByEmail(email: string): Promise<User | null>;
   /**
    * Inserts the user unless one with this email exists (a concurrent first sign-in), then returns the stored user and
@@ -88,6 +89,10 @@ export function identityUseCases<Tx>({ inTransaction, storeFor, newId, issuers, 
 
     getUser(id: string, within?: { tx: Tx }): Promise<User | null> {
       return within ? storeFor(within.tx).findById(id) : inTransaction((store) => store.findById(id));
+    },
+
+    async getUsers(ids: readonly string[], within: { tx: Tx }): Promise<Map<string, User>> {
+      return new Map((await storeFor(within.tx).findByIds(ids)).map((u) => [u.id, u]));
     },
 
     revokeSessions(userId: string): Promise<void> {

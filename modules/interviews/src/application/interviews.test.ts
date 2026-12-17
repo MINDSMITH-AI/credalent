@@ -55,6 +55,7 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     schedule: vi.fn<InterviewStore['schedule']>(async () => true),
     list: vi.fn<InterviewStore['list']>(async () => rows),
     findDraft: vi.fn<InterviewStore['findDraft']>(async () => DRAFT),
+    listDrafts: vi.fn<InterviewStore['listDrafts']>(async () => new Map()),
     saveDraft: vi.fn<InterviewStore['saveDraft']>(async () => undefined),
     deleteAll: vi.fn<InterviewStore['deleteAll']>(async () => undefined),
     findPlan: vi.fn<InterviewStore['findPlan']>(async () => null),

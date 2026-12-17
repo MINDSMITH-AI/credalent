@@ -38,8 +38,14 @@ export function createInsights(
     rolesEvidence,
   };
   const metrics = metricUseCases(ports);
-  const { getDashboard, setBaseline } = dashboardUseCases({ ...ports, metrics, settings: workspaces, audit, now });
-  return { getMetric: metrics.getMetric, getDashboard, setBaseline };
+  const { getDashboard, getHires, setBaseline } = dashboardUseCases({
+    ...ports,
+    metrics,
+    settings: workspaces,
+    audit,
+    now,
+  });
+  return { getMetric: metrics.getMetric, getDashboard, getHires, setBaseline };
 }
 
 type InterviewEvent = EventDefinition<{ interviewId: string; applicationId: string }>;

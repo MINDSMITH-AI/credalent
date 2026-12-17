@@ -8,7 +8,7 @@ import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { handleIn } from '@credalent/db/consumer';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createIntake, findApplication } from '@credalent/intake/composition';
+import { applicationStages, createIntake, findApplication } from '@credalent/intake/composition';
 import { InterviewError, type InterviewsContract, type TimePicks } from '@credalent/interviews';
 import { createInterviews, createTimePicks, createTimesNotDeliveredHandler } from '@credalent/interviews/composition';
 import type { JobsContract } from '@credalent/jobs';
@@ -172,6 +172,7 @@ beforeAll(async () => {
     recordSummaryEvidence: unwired,
     auditPanel: async () => {},
     auditRescheduled: async () => {},
+    applicationStages,
     auditTimesOffered: (ctx, { interviewId, times, channel, expiresAt }) =>
       audit.record(
         { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },

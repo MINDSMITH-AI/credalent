@@ -68,6 +68,8 @@ export type InterviewStore = {
     scored?: { now: Date; early: boolean },
   ): Promise<Interview[]>;
   findDraft(workspaceId: string, interviewId: string): Promise<ScorecardDraft | null>;
+  /** The scorecard drafts of these interviews, by interview id; one with none is absent. */
+  listDrafts(workspaceId: string, interviewIds: readonly string[]): Promise<Map<string, ScorecardDraft>>;
   /** The job's completed interviews' recommendations, from their submitted scorecards (AIV-P1-471). */
   submittedRecommendations(
     workspaceId: string,

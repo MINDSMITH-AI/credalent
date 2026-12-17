@@ -16,10 +16,14 @@ export const SUPPORTING = [
   'hiring_manager_hours_per_hire',
 ] as const satisfies readonly MetricKey[];
 
-export type Dashboard = {
+/** Interviews per completed hire. */
+export type HiresReading = {
   northStar: MetricReading;
   /** The pilot pass line: the baseline cut by the workspace's `pilotPassLinePercent`, a reference like its baseline. */
   passLine: MetricValue;
+};
+
+export type Dashboard = HiresReading & {
   supporting: MetricReading[];
   /** Shortlisted candidates the hiring owner declined (`do_not_advance`); candidates on hold are not counted: "Review the 2 declined". */
   declined: number;
@@ -44,23 +48,33 @@ export function dashboardUseCases(
   },
 ) {
   const { storeFor, authorize, rolesEvidence, metrics, settings, audit, now } = ports;
+  async function hires(ctx: WorkspaceContext): Promise<HiresReading> {
+    const northStar = await metrics.read(ctx, 'interviews_per_completed_hire');
+    const { pilotPassLinePercent } = await settings.getSettings(ctx);
+    return {
+      northStar,
+      passLine:
+        northStar.baseline.value === null
+          ? northStar.baseline
+          : { basis: 'baseline', value: (northStar.baseline.value * pilotPassLinePercent) / 100 },
+    };
+  }
   return {
+    async getHires(ctx: WorkspaceContext): Promise<HiresReading> {
+      await authorize(ctx, 'insights.view');
+      return hires(ctx);
+    },
+
     async getDashboard(ctx: WorkspaceContext): Promise<Dashboard> {
       await authorize(ctx, 'insights.view');
       const store = storeFor(ctx.tx);
       // One after another: the reads share the request's transaction.
       const roles = await rolesEvidence(ctx);
-      const northStar = await metrics.read(ctx, 'interviews_per_completed_hire');
       const supporting: MetricReading[] = [];
       for (const key of SUPPORTING) supporting.push(await metrics.read(ctx, key, roles));
-      const { pilotPassLinePercent } = await settings.getSettings(ctx);
       const shortlist = await store.shortlistCounts(ctx.workspaceId);
       return {
-        northStar,
-        passLine:
-          northStar.baseline.value === null
-            ? northStar.baseline
-            : { basis: 'baseline', value: (northStar.baseline.value * pilotPassLinePercent) / 100 },
+        ...(await hires(ctx)),
         supporting,
         declined: shortlist.declined,
         thin: thinCompetencies(roles),

@@ -32,6 +32,13 @@ export type OfferPorts = Ports & {
   offersFor(tx: Tx): OfferStore;
   /** Where the interview's job and application stand (`takesInterviews`); null for a job the context cannot see. */
   stages(ctx: WorkspaceContext, interview: Interview): Promise<Parameters<typeof takesInterviews>[0] | null>;
+  /**
+   * The stage of each of these applications, by id, in one read (intake's `applicationStages`); one a duplicate merge
+   * emptied is absent. Undefined in an app that cannot list offers.
+   */
+  applicationStages?(tx: Tx, workspaceId: string, applicationIds: readonly string[]): Promise<Map<string, string>>;
+  /** `canInterview` for any member and job, from one read of the members and their job grants. */
+  interviewers(ctx: WorkspaceContext): Promise<(userId: string, job: JobResource) => boolean>;
   /** 32 random bytes, URL-safe, and their SHA-256 hex. */
   newToken(): { token: string; hash: string };
   /** Appends `interview.times_offered` in the caller's transaction. Undefined in an app that cannot offer times. */
@@ -96,7 +103,7 @@ export type TimeOfferView = {
 
 export function offerUseCases(ports: OfferPorts) {
   const { storeFor, offersFor, jobResource, authorize, now } = ports;
-  const { openSlotClash, slotGone } = slotRules(ports);
+  const { openSlotClash } = slotRules(ports);
 
   /** The interview and its job, for who may schedule it; with `lock`, read again once the round is held (`lockRound`). */
   async function schedulable(ctx: WorkspaceContext, interviewId: string, lock = false) {
@@ -180,7 +187,6 @@ export function offerUseCases(ports: OfferPorts) {
       return { status: 'offered', ...offered };
     },
 
-    // shortcut: checks each waiting offer's times one by one; batch the interviewers' bookings past ~50 open offers.
     async listTimeOffers(ctx: WorkspaceContext): Promise<TimeOfferView[]> {
       if (JOB_SCOPED_ROLES.includes(ctx.role)) return [];
       await authorize(ctx, 'interview.view');
@@ -189,6 +195,32 @@ export function offerUseCases(ports: OfferPorts) {
       const open = new Map(
         (await storeFor(ctx.tx).list(ctx.workspaceId, ['to_schedule', 'scheduled'])).map((i) => [i.id, i]),
       );
+      if (!ports.applicationStages) throw new Error('Listing time offers is not wired in this app');
+      const waiting = offers.flatMap((o) => open.get(o.interviewId) ?? []).filter((i) => !i.scheduledAt);
+      const jobs = await ports.jobsFor(ctx, 'job.view', [...new Set(waiting.map((i) => i.jobId))]);
+      const applications = await ports.applicationStages(
+        ctx.tx,
+        ctx.workspaceId,
+        waiting.map((i) => i.applicationId),
+      );
+      // The slot rules over what every offer needs, read once: the members' jobs, the interviewers' bookings, the drafts.
+      const mayInterview = await ports.interviewers(ctx);
+      const booked = Map.groupBy(
+        await storeFor(ctx.tx).list(ctx.workspaceId, ['scheduled', 'in_progress']),
+        (i) => i.interviewerUserId,
+      );
+      const drafts = await storeFor(ctx.tx).listDrafts(
+        ctx.workspaceId,
+        waiting.map((i) => i.id),
+      );
+      const { slotGone } = slotRules<WorkspaceContext>({
+        now,
+        canInterview: async (_ctx, userId, job) => mayInterview(userId, job),
+        storeFor: () => ({
+          list: async (_workspaceId, _statuses, interviewerUserId) => booked.get(interviewerUserId ?? '') ?? [],
+          findDraft: async (_workspaceId, interviewId) => drafts.get(interviewId) ?? null,
+        }),
+      });
       const views: TimeOfferView[] = [];
       for (const {
         interviewId,
@@ -208,10 +240,13 @@ export function offerUseCases(ports: OfferPorts) {
             views.push({ ...offer, state: 'picked', at: interview.scheduledAt });
           continue;
         }
-        const job = interview && (await jobResource(ctx, interview.jobId));
-        const stages = interview && (await ports.stages(ctx, interview));
+        const job = interview && jobs.get(interview.jobId);
         // With the job closed or the candidate out of it, there is nothing left to offer or wait for.
-        if (!job || !stages || !takesInterviews(stages)) continue;
+        if (
+          !job ||
+          !takesInterviews({ job: job.stage, application: applications.get(interview.applicationId) ?? null })
+        )
+          continue;
         const shown: OfferedTime[] = [];
         for (const at of times)
           shown.push({ at, gone: await slotGone(ctx, job, interview, { scheduledAt: at, interviewerUserId }) });
@@ -231,7 +266,8 @@ export function offerUseCases(ports: OfferPorts) {
 }
 
 /** The system's reads and writes behind a link: no member, so each is named here and nothing else is reachable. */
-export type PickPorts = SlotPorts<Scope> & {
+export type PickPorts = Omit<SlotPorts<Scope>, 'storeFor'> & {
+  storeFor: Ports['storeFor'];
   offersFor(tx: Tx): OfferStore;
   hash(token: string): string;
   /** The workspace of the offer with this token hash, or null: the one read outside a workspace's scope. */

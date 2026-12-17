@@ -109,8 +109,8 @@ export type IntakeStore = {
   ): Promise<(Omit<NewApplication, 'displayName'> & { jobId: string })[]>;
   /** Every application of the listed people, in any job and stage, newest first. */
   listAnyJobForPeople(workspaceId: string, personIds: string[]): Promise<PersonApplication[]>;
-  /** How many applications the job has, from every source. */
-  countForJob(workspaceId: string, jobId: string): Promise<number>;
+  /** How many applications each job has, from every source; a job with none is absent. */
+  countForJobs(workspaceId: string, jobIds: readonly string[]): Promise<Map<string, number>>;
   /** How many of the job's applications arrived by each source (an application with two sources counts under both). */
   countBySource(workspaceId: string, jobId: string): Promise<Partial<Record<Source, number>>>;
   /** The job's newest confirmed batch: its CV count and the people its CVs were filed under; null with none. */
@@ -714,7 +714,13 @@ export function applicationUseCases({
       const job = await jobResource(ctx, jobId);
       if (!job) throw new IntakeError('job_not_found');
       await authorize(ctx, 'candidate.view', job);
-      return storeFor(ctx.tx).countForJob(ctx.workspaceId, jobId);
+      return (await storeFor(ctx.tx).countForJobs(ctx.workspaceId, [jobId])).get(jobId) ?? 0;
+    },
+
+    async countApplicationsForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, number>> {
+      const visible = await visibleJobs(ctx, jobIds);
+      const counts = await storeFor(ctx.tx).countForJobs(ctx.workspaceId, visible);
+      return new Map(visible.map((jobId) => [jobId, counts.get(jobId) ?? 0]));
     },
 
     async countApplicationsBySource(ctx: WorkspaceContext, jobId: string): Promise<Partial<Record<Source, number>>> {

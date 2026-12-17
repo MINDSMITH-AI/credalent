@@ -40,7 +40,7 @@ vi.mock('@/server/workspace', async () => {
           annotateSpan({ 'workspace.id': W1 });
           return handler({ tx: {}, workspaceId: W1, userId: 'u-ayesha', role: 'recruiter' }, input.parse(raw));
         }),
-    getWorkspaces: () => ({ authorize: fake.authorize, getMembership: async () => ({ title: null }) }),
+    getWorkspaces: () => ({ authorize: fake.authorize, listMembers: async () => [] }),
     workspaceTimeZone: async () => 'Asia/Dubai',
   };
 });
@@ -48,19 +48,25 @@ vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({ getInterview: fake.interview, issueCandidateLink: fake.issueLink }),
 }));
 vi.mock('@/server/jobs', () => ({
-  getJobs: () => ({ getJob: async () => ({ id: 'j-ai', clientId: null, title: 'Senior AI Engineer' }) }),
-  getApprovedRubricReads: () => ({
-    approvedRubric: async () => ({ id: 'r1', competencies: [{ id: 'c1', name: 'Retrieval and evaluation' }] }),
+  getJobs: () => ({
+    getJob: async () => ({ id: 'j-ai', clientId: null, title: 'Senior AI Engineer' }),
+    listJobs: async () => [{ id: 'j-ai', title: 'Senior AI Engineer' }],
+    listApprovedRubrics: async () =>
+      new Map([['j-ai', { id: 'r1', competencies: [{ id: 'c1', name: 'Retrieval and evaluation' }] }]]),
   }),
 }));
 vi.mock('@/server/intake', () => ({
-  getIntake: () => ({ listApplicationsForJob: async () => [{ applicationId: 'a1', displayName: 'Sara Al Qahtani' }] }),
+  getIntake: () => ({
+    listApplicationsForJobs: async () => new Map([['j-ai', [{ applicationId: 'a1', displayName: 'Sara Al Qahtani' }]]]),
+  }),
 }));
 // No email address on record at all: the link needs none.
 vi.mock('@/server/people', () => ({ getCandidates: () => ({ contactEmails: async () => [] }) }));
 vi.mock('@/server/auth', () => ({
   getIdentity: () => ({
     getUser: async () => ({ displayName: 'Hassan Barakat', email: 'hassan.barakat@example.com' }),
+    getUsers: async (ids: string[]) =>
+      new Map(ids.map((id) => [id, { displayName: 'Hassan Barakat', email: 'hassan.barakat@example.com' }])),
   }),
 }));
 vi.mock('@/server/notifications', async () => {

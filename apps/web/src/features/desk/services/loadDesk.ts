@@ -2,6 +2,7 @@ import 'server-only';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { log } from '@credalent/observability';
 import type { UndeliveredRequest } from '@credalent/evidence';
+import type { InterviewView } from '@credalent/interviews';
 import type { Job } from '@credalent/jobs';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
@@ -48,7 +49,7 @@ import {
   type YouItem,
 } from '../domain/desk.ts';
 
-/** Open jobs' display titles by id (`distinctTitles`): two jobs with one title read apart on every row. */
+/** Every job the member may see, by id: its title, and for an open one `distinctTitles`' (one title, read apart). */
 type Titles = ReadonlyMap<string, string>;
 const retitled = <T extends { jobId: string; title: string }>(rows: T[], titles: Titles): T[] =>
   rows.map((r) => ({ ...r, title: titles.get(r.jobId) ?? r.title }));
@@ -58,7 +59,7 @@ const shownName = (name: string | null | undefined) => (!name || name === UNNAME
 
 /**
  * The member's answered evidence requests whose answers have been read (AIV-P1-042), each with the candidate's name, the
- * job's title and how many of the candidate's uploads the malware scan refused. The evidence, candidates, jobs and files
+ * job's title and how many of the candidate's uploads the malware scan refused. The evidence, candidates and files
  * modules each authorise their own read (admins and recruiters).
  */
 async function answeredItems(ctx: WorkspaceContext, titles: Titles): Promise<AnsweredItem[]> {
@@ -70,57 +71,54 @@ async function answeredItems(ctx: WorkspaceContext, titles: Titles): Promise<Ans
       ctx,
       answered.map((a) => a.requestId),
     )) ?? new Map<string, number>();
-  const items: AnsweredItem[] = [];
-  // One after another: the reads share the request's transaction.
-  // shortcut: two reads per answered request; batch them if a recruiter's desk holds more than a few dozen.
-  for (const a of answered) {
-    const person = await getCandidates().getPerson(ctx, a.candidateId);
-    const job = await getJobs().getJob(ctx, a.jobId);
-    if (!person || !job) continue;
-    items.push({
-      requestId: a.requestId,
-      jobId: a.jobId,
-      candidate: shownName(person.displayName),
-      job: titles.get(a.jobId) ?? job.title,
-      href: profileHref(a.candidateId, a.jobId),
-      refused: refused.get(a.requestId) ?? 0,
-    });
-  }
-  return items;
+  const people = await getCandidates().getPeople(
+    ctx,
+    answered.map((a) => a.candidateId),
+  );
+  return answered.flatMap((a): AnsweredItem[] => {
+    const person = people.get(a.candidateId);
+    const job = titles.get(a.jobId);
+    if (!person || job === undefined) return [];
+    return [
+      {
+        requestId: a.requestId,
+        jobId: a.jobId,
+        candidate: shownName(person.displayName),
+        job,
+        href: profileHref(a.candidateId, a.jobId),
+        refused: refused.get(a.requestId) ?? 0,
+      },
+    ];
+  });
 }
 
 /**
- * Evidence requests whose email was not delivered (AIV-P1-170), each named with its candidate and job. The evidence,
- * candidates and jobs modules each authorise their own read (admins and recruiters).
+ * Evidence requests whose email was not delivered (AIV-P1-170), each named with its candidate and job. The evidence and
+ * candidates modules each authorise their own read (admins and recruiters).
  */
 async function undelivered(
   ctx: WorkspaceContext,
   rows: UndeliveredRequest[],
   titles: Titles,
 ): Promise<Unaged<YouItem>[]> {
-  const jobs = new Map<string, string>();
-  const names = new Map<string, string | null>();
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.candidateId);
+  const people = await getCandidates().getPeople(ctx, ids);
+  const emails = await getCandidates().contactEmailsOf(ctx, ids);
+  const names = new Map(rows.map((r) => [r.requestId, shownName(people.get(r.candidateId)?.displayName)]));
   const addresses = new Map<string, string>();
-  // One after another: the reads share the request's transaction.
-  // shortcut: two reads per undelivered request; batch them if a desk holds more than a few dozen.
   for (const r of rows) {
-    const job = await getJobs().getJob(ctx, r.jobId);
-    if (job) jobs.set(r.jobId, titles.get(r.jobId) ?? job.title);
-    names.set(r.requestId, shownName((await getCandidates().getPerson(ctx, r.candidateId))?.displayName));
-    const [address] = await getCandidates().contactEmails(ctx, r.candidateId);
+    const [address] = emails.get(r.candidateId) ?? [];
     if (address) addresses.set(r.requestId, address);
   }
-  return undeliveredItems(rows, jobs, names, addresses);
+  return undeliveredItems(rows, titles, names, addresses);
 }
 
 /**
  * "Your jobs" and the action cards the open jobs hold (AIV-P1-266), read through each contract, which authorises it and
- * the member's job scope: every job's ranking from one assessment read, the workspace's packs from one decisions read
- * (admins, recruiters and hiring owners, `pack.view`), and per job its applications (`candidate.view`) and, for admins
- * and recruiters, its evidence requests still with candidates. Reads one after another: they share the request's
- * transaction.
- * shortcut: one applications read per open job, and for admins and recruiters one evidence-requests read; add
- * workspace-wide reads to intake and evidence when a desk holds more than a few dozen open jobs.
+ * the member's job scope, each for every open job at once (AIV-P1-574): the rankings, the packs (admins, recruiters and
+ * hiring owners, `pack.view`), the applications (`candidate.view`) and, for admins and recruiters, the CV statuses and the
+ * evidence requests still with candidates. Reads one after another: they share the request's transaction.
  */
 async function jobItems(
   ctx: WorkspaceContext,
@@ -128,24 +126,44 @@ async function jobItems(
   sends: boolean,
   now: Date,
   notDelivered: readonly UndeliveredRequest[],
+  ongoing: InterviewView[],
 ) {
   if (ctx.role === 'interviewer')
     return { jobs: null, interview: [], proof: [], shortlists: [], decide: [], triage: [] };
   const clients = sends
     ? new Map((await getWorkspaces().listClients(ctx)).map((c) => [c.id, c.name] as const))
     : new Map<string, string>();
-  const rankings = await getAssessment().listRankings(
-    ctx,
-    open.map((j) => j.id),
+  const ids = open.map((j) => j.id);
+  const rankings = await getAssessment().listRankings(ctx, ids);
+  const packs = Map.groupBy(await getDecisions().listWorkspacePacks(ctx), (p) => p.jobId);
+  // Members are read only for a job with both a shared and an unshared ready pack, the one case they can change.
+  const partlyShared = ids.filter((id) => {
+    const onJob = packs.get(id) ?? [];
+    return onJob.some(isShared) && onJob.some((p) => p.status === 'ready' && !isShared(p));
+  });
+  const members = partlyShared.length ? await getDecisions().listPacksForJobs(ctx, partlyShared) : null;
+  const applied = await getIntake().listApplicationsForJobs(ctx, ids);
+  // The Inbox's applications: intake stage new or first pass done (it lists by stage, not by assessment).
+  // An archived person is out of the Inbox and its count (listNewApplications), so out of this one too.
+  const inboxOf = new Map(
+    [...applied].map(([id, all]) => [
+      id,
+      all.filter((a) => (a.stage === 'new' || a.stage === 'first_pass_done') && !a.archivedAt),
+    ]),
   );
-  const packs = await getDecisions().listWorkspacePacks(ctx);
+  // AIV-P1-267: whose CV a person must read, as the Inbox reads it, so the two counts agree.
+  const cvStatuses = sends
+    ? await getEvidence().listCvStatusesForJobs(
+        ctx,
+        new Map([...inboxOf].map(([id, inbox]) => [id, [...new Set(inbox.map((a) => a.personId))]])),
+      )
+    : null;
+  const openRequests = sends ? await getEvidence().listOpenRequestsForJobs(ctx, ids) : null;
   // AIV-P1-333: a round with every scorecard in waits on the recruiter's decision; read only for those who record it.
-  const interviews = sends
-    ? [
-        ...(await getInterviews().listInterviews(ctx, 'ongoing')),
-        ...(await getInterviews().listInterviews(ctx, 'completed')),
-      ]
-    : [];
+  const interviews = Map.groupBy(
+    sends ? [...ongoing, ...(await getInterviews().listInterviews(ctx, 'completed'))] : [],
+    (i) => i.jobId,
+  );
   const jobs: JobCard[] = [];
   const interview: Unaged<YouItem>[] = [];
   const proof: Unaged<YouItem>[] = [];
@@ -155,17 +173,16 @@ async function jobItems(
   const inInbox: { personId: string; ranked: boolean | null; needsLook: boolean }[] = [];
   for (const job of open) {
     const client = (job.clientId && clients.get(job.clientId)) || null;
-    const applications = await getIntake().listApplicationsForJob(ctx, job.id);
-    const onJob = packs.filter((p) => p.jobId === job.id);
-    // Members are read only for a job with both a shared and an unshared ready pack, the one case they can change.
-    const jobPacks =
-      onJob.some(isShared) && onJob.some((p) => p.status === 'ready' && !isShared(p))
-        ? unsentPacks(
-            onJob,
-            new Map((await getDecisions().listPacks(ctx, job.id)).map((p) => [p.id, p.candidateIds] as const)),
-          )
-        : onJob;
-    const { card, toInvite } = jobCard({ ...job, client }, applications, rankings[job.id], jobPacks, sends);
+    const onJob = packs.get(job.id) ?? [];
+    const inPacks = members?.get(job.id);
+    const jobPacks = inPacks ? unsentPacks(onJob, new Map(inPacks.map((p) => [p.id, p.candidateIds]))) : onJob;
+    const { card, toInvite } = jobCard(
+      { ...job, client },
+      applied.get(job.id) ?? [],
+      rankings[job.id],
+      jobPacks,
+      sends,
+    );
     jobs.push(card);
     if (!sends) continue;
     // Sharing a shortlist is for admins and recruiters (`pack.share`); a hiring owner gets no card they cannot act on.
@@ -190,7 +207,7 @@ async function jobItems(
         applicationIds: toInvite,
         since: now,
       });
-    const round = latestRound(interviews.filter((i) => i.jobId === job.id));
+    const round = latestRound(interviews.get(job.id) ?? []);
     // shortcut: any decided pack counts as that round's decision (packs carry no round), so once Round 1 is decided no
     // "Record Round 2 decision" card shows; give packs their round when pilot jobs run a second scored round.
     if (round?.done && !jobPacks.some((p) => p.status === 'decided'))
@@ -202,20 +219,10 @@ async function jobItems(
         round: round.n,
         since: now,
       });
-    // The Inbox's applications: intake stage new or first pass done (it lists by stage, not by assessment).
     const ranking = rankings[job.id];
     const ranked = new Set(ranking?.status === 'ranked' ? ranking.rows.map((r) => r.candidateId) : []);
-    // An archived person is out of the Inbox and its count (listNewApplications), so out of this one too.
-    const inbox = applications.filter((a) => (a.stage === 'new' || a.stage === 'first_pass_done') && !a.archivedAt);
-    // AIV-P1-267: whose CV a person must read, as the Inbox reads it, so the two counts agree.
-    const looks = new Set(
-      inbox.length
-        ? (await getEvidence().listCvStatuses(ctx, job.id, [...new Set(inbox.map((a) => a.personId))]))
-            .filter(needsPerson)
-            .map((s) => s.candidateId)
-        : [],
-    );
-    for (const a of inbox) {
+    const looks = new Set((cvStatuses?.get(job.id) ?? []).filter(needsPerson).map((s) => s.candidateId));
+    for (const a of inboxOf.get(job.id) ?? []) {
       arrivals.push(Math.min(now.getTime(), a.receivedAt.getTime()));
       inInbox.push({
         personId: a.personId,
@@ -225,10 +232,9 @@ async function jobItems(
     }
     // A request whose email was not delivered is the "Send again" card's, not waiting on the candidate.
     const bounced = new Set(notDelivered.filter((r) => r.jobId === job.id).map((r) => r.candidateId));
-    const requests = await getEvidence().listOpenRequests(ctx, job.id);
     const waiting = proofItem(
       job,
-      requests.filter((r) => !bounced.has(r.candidateId)),
+      (openRequests?.get(job.id) ?? []).filter((r) => !bounced.has(r.candidateId)),
     );
     if (waiting) proof.push(waiting);
   }
@@ -252,19 +258,19 @@ async function jobItems(
 /**
  * The member's own client links (AIV-P2-015): those the client answered ("Client decisions received"), and the active
  * ones still waiting on the client, which leave "Waiting on others" once the client responds. The decisions module lists
- * only links on jobs the member can see (admins and recruiters); the jobs module names each job.
+ * only links on jobs the member can see (admins and recruiters).
  */
 async function clientLinks(ctx: WorkspaceContext, titles: Titles) {
   const received: ClientLinkItem[] = [];
   const waiting: Unaged<OthersItem>[] = [];
   for (const link of await getDecisions().listMyClientLinks(ctx)) {
     if (!link.respondedAt && link.state !== 'active') continue;
-    const job = await getJobs().getJob(ctx, link.jobId);
-    if (!job) continue;
+    const job = titles.get(link.jobId);
+    if (job === undefined) continue;
     const item = {
       shareId: link.id,
       jobId: link.jobId,
-      job: titles.get(link.jobId) ?? job.title,
+      job,
       client: link.clientName,
       href: packHref(link.jobId, link.packId),
     };
@@ -275,8 +281,13 @@ async function clientLinks(ctx: WorkspaceContext, titles: Titles) {
 }
 
 /** The member's own interviews whose scorecard is due or started: `scorecardDue`, the rule the sidebar and Interviews count by. */
-async function scorecards(ctx: WorkspaceContext, now: Date, titles: Titles): Promise<Unaged<YouItem>[]> {
-  const mine = (await getInterviews().listInterviews(ctx, 'ongoing')).filter((i) => i.interviewerUserId === ctx.userId);
+async function scorecards(
+  ctx: WorkspaceContext,
+  now: Date,
+  titles: Titles,
+  ongoing: InterviewView[],
+): Promise<Unaged<YouItem>[]> {
+  const mine = ongoing.filter((i) => i.interviewerUserId === ctx.userId);
   return (await toInterviewRows(ctx, mine, now))
     .filter((r) => scorecardDue(r, ctx.userId))
     .map((r) => ({
@@ -297,7 +308,12 @@ async function scorecards(ctx: WorkspaceContext, now: Date, titles: Titles): Pro
  * The offers of interview times that were answered or need new times (AIV-P1-312), until the interview is held or booked
  * another way: the member's own, and those of someone who has left or no longer recruits, which would reach nobody.
  */
-async function timeOffers(ctx: WorkspaceContext, now: Date, titles: Titles): Promise<Unaged<YouItem>[]> {
+async function timeOffers(
+  ctx: WorkspaceContext,
+  now: Date,
+  titles: Titles,
+  ongoing: InterviewView[],
+): Promise<Unaged<YouItem>[]> {
   const news = (await getInterviews().listTimeOffers(ctx)).filter((o) => o.state !== 'waiting');
   if (!news.length) return [];
   const others = (await getWorkspaces().listMembers(ctx)).filter(
@@ -306,7 +322,7 @@ async function timeOffers(ctx: WorkspaceContext, now: Date, titles: Titles): Pro
   const offers = new Map(
     news.filter((o) => others.every((m) => m.userId !== o.offeredBy)).map((o) => [o.interviewId, o]),
   );
-  const mine = (await getInterviews().listInterviews(ctx, 'ongoing')).filter((i) => offers.has(i.id));
+  const mine = ongoing.filter((i) => offers.has(i.id));
   return (await toInterviewRows(ctx, mine, now)).map((r) => {
     const offer = offers.get(r.id);
     return {
@@ -331,33 +347,34 @@ async function ownerNames(ctx: WorkspaceContext, ids: string[]): Promise<Map<str
   const wanted = new Set(ids);
   if (!wanted.size) return new Map();
   const titles = new Map((await getWorkspaces().listMembers(ctx)).map((m) => [m.userId, m.title] as const));
-  const owners = new Map<string, Owner>();
-  // shortcut: one identity read per untitled owner; a batch read in identity once workspaces grow.
-  for (const id of wanted) {
-    const title = titles.get(id);
-    const user = title ? null : await getIdentity().getUser(id, ctx);
-    owners.set(
-      id,
-      title ? { name: title, titled: true } : { name: user?.displayName || user?.email || '', titled: false },
-    );
-  }
-  return owners;
+  const users = await getIdentity().getUsers(
+    [...wanted].filter((id) => !titles.get(id)),
+    ctx,
+  );
+  return new Map(
+    [...wanted].map((id): [string, Owner] => {
+      const title = titles.get(id);
+      const user = users.get(id);
+      return [
+        id,
+        title ? { name: title, titled: true } : { name: user?.displayName || user?.email || '', titled: false },
+      ];
+    }),
+  );
 }
 
 /**
  * Interviews per completed hire for admins and recruiters (`insights.view`, which insights enforces too); null for the
  * other roles. A transaction of its own, so a failed read cannot abort the desk's (as the value dashboard's metrics) and
- * leaves the other cards. shortcut: reads the whole dashboard for its north star and pass line; add a narrow insights
- * read if the desk grows slow.
+ * leaves the other cards.
  */
 async function hireCard(): Promise<HireCard | null> {
   try {
     const result = await inActiveWorkspace(async (ctx) =>
-      ctx.role === 'admin' || ctx.role === 'recruiter' ? await getInsights().getDashboard(ctx) : null,
+      ctx.role === 'admin' || ctx.role === 'recruiter' ? await getInsights().getHires(ctx) : null,
     );
-    const dashboard = result?.value;
-    if (!dashboard) return null;
-    const { northStar, passLine } = dashboard;
+    if (!result?.value) return null;
+    const { northStar, passLine } = result.value;
     return { status: 'ready', before: northStar.baseline, now: northStar.actual, target: passLine };
   } catch (error) {
     unstable_rethrow(error);
@@ -390,9 +407,10 @@ export async function loadDesk(): Promise<Desk | null> {
   const result = await inActiveWorkspace(async (ctx): Promise<Omit<Desk, 'demo' | 'hires'>> => {
     const timeZone = await workspaceTimeZone(ctx);
     const sends = ctx.role === 'admin' || ctx.role === 'recruiter';
-    const listed = (await getJobs().listJobs(ctx)).filter((j) => j.stage !== 'closed');
+    const all = await getJobs().listJobs(ctx);
+    const listed = all.filter((j) => j.stage !== 'closed');
     // AIV-P1-489: two open jobs with one title read apart on every card (the Jobs list names them the same way).
-    const titles = distinctTitles(listed, timeZone);
+    const titles = new Map([...all.map((j) => [j.id, j.title] as const), ...distinctTitles(listed, timeZone)]);
     const open = listed.map((j) => ({ ...j, title: titles.get(j.id) ?? j.title }));
     const approvals = retitled(await getJobs().listRubricApprovals(ctx), titles);
     // A version sent to this hiring owner waits on them, not on others.
@@ -403,7 +421,8 @@ export async function loadDesk(): Promise<Desk | null> {
       approvals.flatMap((r) => r.hiringOwnerUserId ?? []),
     );
     const notDelivered = sends ? await getEvidence().listUndeliveredRequests(ctx) : [];
-    const held = await jobItems(ctx, open, sends, now, notDelivered);
+    const ongoing = await getInterviews().listInterviews(ctx, 'ongoing');
+    const held = await jobItems(ctx, open, sends, now, notDelivered, ongoing);
     const clients = await clientLinks(ctx, titles);
     const you = [
       ...byAge(held.interview, now, timeZone),
@@ -423,8 +442,8 @@ export async function loadDesk(): Promise<Desk | null> {
           })),
           ...held.triage,
           ...(await undelivered(ctx, notDelivered, titles)),
-          ...(await scorecards(ctx, now, titles)),
-          ...(sends ? await timeOffers(ctx, now, titles) : []),
+          ...(await scorecards(ctx, now, titles, ongoing)),
+          ...(sends ? await timeOffers(ctx, now, titles, ongoing) : []),
         ],
         now,
         timeZone,
