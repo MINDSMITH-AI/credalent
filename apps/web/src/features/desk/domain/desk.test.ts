@@ -207,8 +207,8 @@ describe('"Things need you today" counts every action card, the kept items too (
   });
 
   // AIV-P1-283 "Needs your action matches My desk": the Jobs list counts the same cards, per job, by the job's id.
-  // AIV-P1-527 SAFETY: mutation check: matched the five title-only card types by `card.job === job.title` again -> the
-  // namesake cases below failed (an open and a closed job, and two open jobs, shared one title's cards)
+  // AIV-P1-527: namesake jobs (an open and a closed one, two open ones) share a title and never share cards; the
+  // function takes no title any more, so a title match cannot come back without changing this test's calls.
   it('one job’s cards by id, so jobs with one title never share them, and never the Inbox’s triage card', () => {
     const ofJob = (kind: YouItem['kind'], jobId: string) => ({ ...item(kind), jobId }) as YouItem;
     const desk = {
