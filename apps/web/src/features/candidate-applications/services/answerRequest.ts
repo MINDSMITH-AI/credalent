@@ -4,7 +4,14 @@ import { linkAnsweredRequest, type LinkOutcome } from '@credalent/candidate-acco
 import type { PortalKey } from '@credalent/evidence';
 import type { FileStatus } from '@credalent/files';
 import { z } from 'zod';
-import { completeUpload, portalAllowed, requestUpload, saveAnswers, uploadStatus } from '@/features/evidence-portal';
+import {
+  beginGitHubProof,
+  completeUpload,
+  portalAllowed,
+  requestUpload,
+  saveAnswers,
+  uploadStatus,
+} from '@/features/evidence-portal';
 import { accountSaveInput, linkingSaveInput, type SaveResult } from '@/features/evidence-portal/domain/portal.ts';
 import type { RequestUploadResult } from '@/features/files/domain/files.ts';
 import { identityEmail } from '@/server/candidateAccounts';
@@ -103,5 +110,16 @@ export const confirmLinkCode = sessionEntry(
     const userId = await getCandidateSessionUserId();
     if (!userId) return 'failed';
     return confirmMyLinkCode(userId, parsed.data.code);
+  },
+);
+
+export const startGitHubProof = sessionEntry(
+  "starts GitHub proof only for a request the signed-in candidate's own workspace links lead to",
+  async (input: unknown) => {
+    candidateSite();
+    if (!(await portalAllowed())) return 'limited' as const;
+    const id = z.uuid().safeParse(input);
+    if (!id.success) return 'gone' as const;
+    return beginGitHubProof(async () => mine(await getCandidateSessionUserId(), id.data), id.data);
   },
 );

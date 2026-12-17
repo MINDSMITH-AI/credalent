@@ -1,5 +1,4 @@
 'use client';
-import { startGitHubProof } from '@/features/evidence-portal/services/github.ts';
 
 import type { PortalView } from '@credalent/evidence';
 import * as services from '@/features/candidate-applications/services/answerRequest.ts';
@@ -19,7 +18,12 @@ export function RequestView({
   return (
     <PortalPage
       page={page}
-      model={usePortalController(requestId, page, { services, account: true, prove: startGitHubProof, proofMessage })}
+      model={usePortalController(requestId, page, {
+        services,
+        account: true,
+        prove: services.startGitHubProof,
+        proofMessage,
+      })}
     />
   );
 }

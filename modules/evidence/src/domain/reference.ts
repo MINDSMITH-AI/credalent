@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { REFERENCE_ROLES } from './evidence.ts';
 
-export const REFERENCE_SENIORITIES = ['more_senior', 'same_level', 'more_junior'] as const;
+export const REFERENCE_LEVELS = ['more_senior', 'same_level', 'more_junior'] as const;
 export const REFERENCE_ORIGINS = ['nominated', 'back_channel'] as const;
 export const REFERENCE_ANSWERS = ['confirmed', 'did_not_confirm', 'could_not_say'] as const;
 
@@ -19,7 +19,7 @@ export const referenceSchema = (today: string) =>
       jobId: z.uuid(),
       calledOn: z.iso.date().refine((day) => day <= today, 'called_on'),
       calledRole: z.enum(REFERENCE_ROLES),
-      seniority: z.enum(REFERENCE_SENIORITIES),
+      relativeLevel: z.enum(REFERENCE_LEVELS),
       overlapFrom: month,
       overlapTo: month,
       origin: z.enum(REFERENCE_ORIGINS),

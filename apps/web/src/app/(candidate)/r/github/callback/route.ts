@@ -10,6 +10,7 @@ import { githubSettings, proofCookie } from '@/server/githubProof';
 import { getPortal } from '@/server/portal';
 import { publicEntry } from '@/server/publicEntry';
 
+// In the candidate group though the URL is /r/…: it reads the candidate session for the signed-in flow (ADR-009).
 const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' };
 export const GET = publicEntry('github proof callback', async (request: Request) => {
   const t = await getTranslations(defaultLocale, defaultTimeZone);

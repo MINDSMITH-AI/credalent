@@ -2268,8 +2268,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "seniority": {
-          "name": "seniority",
+        "relative_level": {
+          "name": "relative_level",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -2367,9 +2367,9 @@
           "name": "reference_role_check",
           "value": "\"evidence\".\"reference_detail\".\"called_role\" in ('manager','peer','direct_report','client','other')"
         },
-        "reference_seniority_check": {
-          "name": "reference_seniority_check",
-          "value": "\"evidence\".\"reference_detail\".\"seniority\" in ('more_senior','same_level','more_junior')"
+        "reference_level_check": {
+          "name": "reference_level_check",
+          "value": "\"evidence\".\"reference_detail\".\"relative_level\" in ('more_senior','same_level','more_junior')"
         },
         "reference_origin_check": {
           "name": "reference_origin_check",

@@ -19,7 +19,7 @@ it('shows the relationship and answers without notes, and labels back-channel ca
               jobId: 'j1',
               calledOn: '2026-12-04',
               calledRole: 'manager',
-              seniority: 'more_senior',
+              relativeLevel: 'more_senior',
               origin: 'back_channel',
               overlapFrom: '2023-03',
               overlapTo: '2025-06',

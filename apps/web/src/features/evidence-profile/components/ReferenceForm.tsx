@@ -1,7 +1,7 @@
 'use client';
 
 // Deviation AIV-P2-116: no reference form is drawn on CandidateNew. Repeating claims use a page under DESIGN.md Forms.
-import { REFERENCE_ROLES, REFERENCE_ANSWERS, REFERENCE_SENIORITIES, REFERENCE_ORIGINS } from '@credalent/evidence';
+import { REFERENCE_ROLES, REFERENCE_ANSWERS, REFERENCE_LEVELS, REFERENCE_ORIGINS } from '@credalent/evidence';
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Field, FormFooter, Input, PageHeader, Select, Textarea } from '@credalent/ui';
 import { Trash2 } from 'lucide-react';
@@ -61,13 +61,13 @@ export function ReferenceForm({ data, view }: { data: ReferenceFormData; view: R
                 </Select>
               )}
             </Field>
-            <Field label={t('seniority')} error={errors.seniority && t('errors.seniority')}>
+            <Field label={t('relativeLevel')} error={errors.relativeLevel && t('errors.relativeLevel')}>
               {(control) => (
-                <Select {...control} {...register('seniority')}>
+                <Select {...control} {...register('relativeLevel')}>
                   {choose}
-                  {REFERENCE_SENIORITIES.map((s) => (
+                  {REFERENCE_LEVELS.map((s) => (
                     <option key={s} value={s}>
-                      {t(`seniorities.${s}`)}
+                      {t(`relativeLevels.${s}`)}
                     </option>
                   ))}
                 </Select>

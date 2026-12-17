@@ -14,7 +14,7 @@ import type {
   RecordInterviewSummaryInput,
 } from '../application/evidence.ts';
 import type { StructuredReference, ReferenceView } from '../domain/reference.ts';
-export { referenceSchema, REFERENCE_ANSWERS, REFERENCE_ORIGINS, REFERENCE_SENIORITIES } from '../domain/reference.ts';
+export { referenceSchema, REFERENCE_ANSWERS, REFERENCE_ORIGINS, REFERENCE_LEVELS } from '../domain/reference.ts';
 export type { ReferenceClaim, StructuredReference, ReferenceView } from '../domain/reference.ts';
 import type { Comparison } from '../domain/corroboration.ts';
 import type { EvidenceMappingView } from '../application/mapping.ts';

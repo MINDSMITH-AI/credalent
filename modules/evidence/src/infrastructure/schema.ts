@@ -24,7 +24,7 @@ import { CV_PARSE_STATUSES, NOTE_REASONS } from '../domain/cv.ts';
 import { DOCUMENT_READ_STATUSES } from '../domain/document.ts';
 import { LINK_FAILURES, LINK_READ_STATUSES, LINK_VIAS } from '../domain/link.ts';
 import { COMPARISON_METHODS, COMPARISON_OUTCOMES } from '../domain/corroboration.ts';
-import { REFERENCE_ORIGINS, REFERENCE_SENIORITIES, type ReferenceClaim } from '../domain/reference.ts';
+import { REFERENCE_ORIGINS, REFERENCE_LEVELS, type ReferenceClaim } from '../domain/reference.ts';
 import { REFERENCE_ROLES, PROVENANCES, SOURCE_KINDS, STRENGTHS } from '../domain/evidence.ts';
 import { DUPLICATE_RESOLUTIONS } from '../domain/fingerprint.ts';
 import { GAP_KINDS, MAPPING_FAILURE_REASONS, type RunSource, type StoredChange } from '../domain/mapping.ts';
@@ -1047,7 +1047,7 @@ export const referenceDetail = evidence
       sourceId: uuid('source_id').primaryKey(),
       jobId: uuid('job_id').notNull(),
       calledRole: text('called_role', { enum: REFERENCE_ROLES }).notNull(),
-      seniority: text({ enum: REFERENCE_SENIORITIES }).notNull(),
+      relativeLevel: text({ enum: REFERENCE_LEVELS }).notNull(),
       overlapFrom: text('overlap_from').notNull(),
       overlapTo: text('overlap_to').notNull(),
       origin: text({ enum: REFERENCE_ORIGINS }).notNull(),
@@ -1063,7 +1063,7 @@ export const referenceDetail = evidence
         .onDelete('cascade'),
       index('reference_detail_candidate_idx').on(t.workspaceId, t.candidateId, t.jobId),
       check('reference_role_check', sql`${t.calledRole} in ('manager','peer','direct_report','client','other')`),
-      check('reference_seniority_check', sql`${t.seniority} in ('more_senior','same_level','more_junior')`),
+      check('reference_level_check', sql`${t.relativeLevel} in ('more_senior','same_level','more_junior')`),
       check('reference_origin_check', sql`${t.origin} in ('nominated','back_channel')`),
       check(
         'reference_overlap_check',

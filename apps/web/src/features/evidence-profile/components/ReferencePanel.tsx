@@ -17,7 +17,7 @@ export function ReferencePanel({ view }: { view: Pick<ProfileData, 'referenceHre
             {t('summary', {
               date: new Date(r.calledOn),
               role: t(`roles.${r.calledRole}`),
-              seniority: t(`seniorities.${r.seniority}`).toLowerCase(),
+              relativeLevel: t(`relativeLevels.${r.relativeLevel}`).toLowerCase(),
               from: new Date(r.overlapFrom + '-01'),
               to: new Date(r.overlapTo + '-01'),
               origin: t(`origins.${r.origin}`),

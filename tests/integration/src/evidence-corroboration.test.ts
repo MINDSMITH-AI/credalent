@@ -170,7 +170,7 @@ const details = (candidateId: string, itemId: string): StructuredReference => ({
   jobId: JOB,
   calledOn: '2026-11-11',
   calledRole: 'manager',
-  seniority: 'more_senior',
+  relativeLevel: 'more_senior',
   origin: 'nominated',
   overlapFrom: '2023-03',
   overlapTo: '2025-06',

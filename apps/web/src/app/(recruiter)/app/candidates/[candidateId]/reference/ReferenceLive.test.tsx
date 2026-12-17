@@ -76,7 +76,7 @@ it('requires an explicit answer on each claim and saves the two exact IDs, then 
     jobId: data.jobId,
     calledOn: data.today,
     calledRole: 'manager',
-    seniority: 'more_senior',
+    relativeLevel: 'more_senior',
     origin: 'nominated',
     overlapFrom: '2023-03',
     overlapTo: '2025-06',

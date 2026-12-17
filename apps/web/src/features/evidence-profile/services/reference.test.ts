@@ -21,7 +21,7 @@ const input = {
   candidateId: '0190d4a2-0000-7000-8000-00000000c001',
   calledRole: 'manager',
   calledOn: '2025-12-04',
-  seniority: 'more_senior',
+  relativeLevel: 'more_senior',
   overlapFrom: '2023-03',
   overlapTo: '2025-06',
   origin: 'nominated',

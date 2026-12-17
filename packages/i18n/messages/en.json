@@ -7078,7 +7078,7 @@
     "who": "Reference call",
     "guide": "Record only how they worked with the candidate. Never write their name or contact details.",
     "calledRole": "Relationship to the candidate",
-    "seniority": "Seniority relative to the candidate",
+    "relativeLevel": "Seniority relative to the candidate",
     "origin": "How the referee was chosen",
     "calledOn": "Date of call",
     "overlapFrom": "Worked together from",
@@ -7103,7 +7103,7 @@
       "client": "Client",
       "other": "Other"
     },
-    "seniorities": {
+    "relativeLevels": {
       "more_senior": "More senior",
       "same_level": "Same level",
       "more_junior": "More junior"
@@ -7117,13 +7117,13 @@
       "did_not_confirm": "Did not confirm",
       "could_not_say": "Could not say"
     },
-    "summary": "Reference call, {date, date, dayMonth} · {role}, {seniority} · Worked together {from, date, monthYear} to {to, date, monthYear} · {origin}",
+    "summary": "Reference call, {date, date, dayMonth} · {role}, {relativeLevel} · Worked together {from, date, monthYear} to {to, date, monthYear} · {origin}",
     "claimAnswer": "{answer}: {excerpt}",
     "confirmed": "Confirmed by a reference",
     "did_not_confirm": "The referee did not confirm this",
     "errors": {
       "reference_role": "Choose how the referee worked with the candidate.",
-      "seniority": "Choose the referee’s seniority.",
+      "relativeLevel": "Choose the referee’s seniority.",
       "origin": "Choose how the referee was found.",
       "called_on": "Enter a valid date on or before today.",
       "month": "Enter a month and year.",

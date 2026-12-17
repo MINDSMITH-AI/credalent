@@ -13,7 +13,7 @@ const valid = {
   calledOn: '2026-12-04',
   calledRole: 'manager',
   origin: 'nominated',
-  seniority: 'more_senior',
+  relativeLevel: 'more_senior',
   overlapFrom: '2023-03',
   overlapTo: '2025-06',
   claims: [claim],
