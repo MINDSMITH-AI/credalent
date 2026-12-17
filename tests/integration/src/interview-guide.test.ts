@@ -10,7 +10,7 @@ import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace, readPersonAsSystem } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, type Delivery } from '@credalent/db/consumer';
+import { createConsumer, type Delivery, limiter } from '@credalent/db/consumer';
 import type { EvidenceContract } from '@credalent/evidence';
 import {
   createEvidence,
@@ -250,6 +250,7 @@ beforeAll(async () => {
   assessment = createAssessment(workspaces, audit, jobs, () => NOW, applied);
   interviews = createInterviews(workspaces, jobs, approvedRubric, findApplication, () => NOW);
   consumer = createConsumer({
+    slots: limiter(3),
     db: app,
     queue: SUMMARY_QUEUE,
     // As apps/backend/worker wires it.

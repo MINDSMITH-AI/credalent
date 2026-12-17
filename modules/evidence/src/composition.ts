@@ -1360,22 +1360,32 @@ export function createFileReadHandlers(config: {
     holdsWhileCalling: true,
     run: (steps, payload, envelope, delivery) => read(steps, envelope.workspaceId, payload.sourceId, delivery?.last),
   };
-  const clean: Handler<{ fileId: string }> = {
+  // FileClean.v1 has two jobs, as a CV parse holds no connection while it calls outside and a document read does
+  // (AIV-P1-552). Each read stores its own result as it ends; the consumer claims the message when the job returns, so a
+  // failure partway redelivers it and the reads still pending run again.
+  const cleanCvs: Handler<{ fileId: string }> = {
     event: FileCleanV1,
     inbox,
     consumer: 'evidence.file_clean',
-    holdsWhileCalling: true,
-    async run(steps, payload, envelope, delivery) {
-      const { workspaceId } = envelope;
-      const [cvs, documents] = await steps.read(async (tx) => [
-        await cvParseStore(tx).pendingForFile(workspaceId, payload.fileId),
-        await documentReadStore(tx).pendingForFile(workspaceId, payload.fileId),
-      ]);
-      // Each read stores its own result as it ends; the consumer claims the message when this returns, so a failure partway redelivers it and
-      // the reads still pending run again.
+    async run(steps, payload, { workspaceId }, delivery) {
       const each = { read: steps.read, write: steps.read };
-      for (const sourceId of cvs) await parse(each, workspaceId, sourceId, delivery?.last);
-      for (const sourceId of documents) await read(each, workspaceId, sourceId, delivery?.last);
+      for (const sourceId of await steps.read((tx) => cvParseStore(tx).pendingForFile(workspaceId, payload.fileId)))
+        await parse(each, workspaceId, sourceId, delivery?.last);
+    },
+  };
+  // A message `evidence.file_clean` finished before this job had its own name may run here once more: only a read still
+  // pending or failed is read, never a finished one.
+  const cleanDocuments: Handler<{ fileId: string }> = {
+    event: FileCleanV1,
+    inbox,
+    consumer: 'evidence.file_clean.documents',
+    holdsWhileCalling: true,
+    async run(steps, payload, { workspaceId }, delivery) {
+      const each = { read: steps.read, write: steps.read };
+      for (const sourceId of await steps.read((tx) =>
+        documentReadStore(tx).pendingForFile(workspaceId, payload.fileId),
+      ))
+        await read(each, workspaceId, sourceId, delivery?.last);
     },
   };
   const rejected: Handler<{ fileId: string; reason: 'infected' | 'rejected' }> = {
@@ -1392,7 +1402,7 @@ export function createFileReadHandlers(config: {
         await documents.finish(workspaceId, sourceId, 'unreadable');
     },
   };
-  return [cvRequested, documentRequested, clean, rejected] as Handler<unknown>[];
+  return [cvRequested, documentRequested, cleanCvs, cleanDocuments, rejected] as Handler<unknown>[];
 }
 
 /**

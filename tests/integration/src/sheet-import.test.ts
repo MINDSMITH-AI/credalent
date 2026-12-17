@@ -8,7 +8,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, createContactRecorder, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
-import { createConsumer, type Delivery } from '@credalent/db/consumer';
+import { createConsumer, type Delivery, limiter } from '@credalent/db/consumer';
 import type { FilesContract } from '@credalent/files';
 import {
   createBlobStore,
@@ -116,7 +116,13 @@ async function runWorker() {
     readCleanFile: createCleanFileReader(blobs),
     fetchCv: createCvLinkFetcher({ db: app, blobs, malwareScanning: false, now: () => NOW, resolve }),
   });
-  const consumer = createConsumer({ db: app, queue: 'pack-summary', handlers: [handler], now: () => NOW });
+  const consumer = createConsumer({
+    slots: limiter(3),
+    db: app,
+    queue: 'pack-summary',
+    handlers: [handler],
+    now: () => NOW,
+  });
   const rows = await admin.execute<{ id: string; workspace_id: string; payload: unknown }>(
     sql`select id, workspace_id, payload from intake.outbox where type = 'SheetImportRequested.v1' order by id`,
   );

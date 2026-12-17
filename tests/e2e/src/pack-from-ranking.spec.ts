@@ -4,7 +4,7 @@ import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace, readPersonAsSystem } from '@credalent/candidates/composition';
 import { withWorkspace } from '@credalent/db';
 import { createDb } from '@credalent/db/client';
-import { createConsumer } from '@credalent/db/consumer';
+import { createConsumer, limiter } from '@credalent/db/consumer';
 import { createPackSummaryHandlers, PACK_SUMMARY_QUEUE } from '@credalent/decisions/composition';
 import { readSubmittedRecommendationsAsSystem } from '@credalent/interviews/composition';
 import { createEvidence, readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
@@ -249,6 +249,7 @@ async function summarisePacks() {
       generateStructured: (request) => (asked++ === 1 ? invalid : valid).generateStructured(request),
     };
     const consumer = createConsumer({
+      slots: limiter(3),
       db,
       queue: PACK_SUMMARY_QUEUE,
       now: () => new Date(),

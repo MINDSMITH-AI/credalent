@@ -294,7 +294,7 @@ const appDb = createDb(env.DATABASE_URL, {
 });
 // The handlers that still call a model, GitHub, a page or Blob storage while they hold their transaction share one slot
 // fewer than the pool has connections, over every queue, so the last connection always comes free for the rest.
-const slots = limiter(POOLS.worker.main - 1);
+const slots = limiter(POOLS.worker.main - 1, stop.signal);
 const scanning = env.MALWARE_SCANNING === 'on' && env.AZURE_STORAGE_BLOB_URL;
 // Two connections: the readiness probe must not wait behind a relay pass held up by a Service Bus timeout.
 const relayDb = createDb(env.RELAY_DATABASE_URL, {

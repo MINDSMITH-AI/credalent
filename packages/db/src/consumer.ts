@@ -136,19 +136,24 @@ export class PermanentFailure extends Error {
 /**
  * Runs at most `max` pieces of work at once; the rest wait their turn, first come first served, holding nothing. The
  * worker gives the handlers marked `holdsWhileCalling` fewer slots than its pool has connections, so a slow model never
- * keeps the last one from the work that calls nothing outside (AIV-P1-552).
+ * keeps the last one from the work that calls nothing outside (AIV-P1-552). Once `signal` aborts, the work still waiting
+ * is refused, so its messages are abandoned instead of started while the worker stops.
  */
-export function limiter(max: number) {
+export function limiter(max: number, signal?: AbortSignal) {
   let free = max;
-  const waiting: (() => void)[] = [];
+  const waiting: { turn: () => void; refuse: (reason: unknown) => void }[] = [];
+  signal?.addEventListener('abort', () => waiting.splice(0).forEach(({ refuse }) => refuse(signal.reason)));
   return async <T>(work: () => Promise<T>): Promise<T> => {
     if (free > 0) free--;
-    else await new Promise<void>((turn) => waiting.push(turn));
+    else {
+      signal?.throwIfAborted();
+      await new Promise<void>((turn, refuse) => waiting.push({ turn, refuse }));
+    }
     try {
       return await work();
     } finally {
       const next = waiting.shift();
-      if (next) next();
+      if (next) next.turn();
       else free++;
     }
   };
@@ -183,10 +188,12 @@ export function createConsumer(opts: {
   handlers: Handler<unknown>[];
   now(): Date;
   signal?: AbortSignal | undefined;
-  /** Shared by every consumer on `db`, for the handlers marked `holdsWhileCalling`; without it they are not limited. */
+  /** Shared by every consumer on `db`; required when a handler is marked `holdsWhileCalling`. */
   slots?: ReturnType<typeof limiter>;
 }) {
   const { db, queue, now, signal, slots } = opts;
+  const unlimited = opts.handlers.find((h) => h.holdsWhileCalling && !slots);
+  if (unlimited) throw new Error(`${unlimited.consumer} holds a connection while it calls outside: pass \`slots\``);
   // Every handler of a type runs, each once per message id (AIV-P2-024: intake's stage job and the insights read model
   // both consume DecisionsRecorded.v1). The handlers of one type share one EventDefinition: the first one's parses.
   const handlers = Map.groupBy(opts.handlers, (h) => h.event.type);

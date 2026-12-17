@@ -1,7 +1,7 @@
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, type Db } from '@credalent/db/client';
-import { createConsumer, type Delivery } from '@credalent/db/consumer';
+import { createConsumer, type Delivery, limiter } from '@credalent/db/consumer';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import type { IntakeContract } from '@credalent/intake';
 import { createIntake, createSheetImportHandler } from '@credalent/intake/composition';
@@ -100,7 +100,13 @@ async function runWorker() {
     // A link to gone.pdf answers 404; any other is fetched and stored as a CV (its file id).
     fetchCv: async (_workspaceId, _uploadedBy, url) => (url.includes('gone') ? null : crypto.randomUUID()),
   });
-  const consumer = createConsumer({ db, queue: 'pack-summary', handlers: [handler], now: () => new Date() });
+  const consumer = createConsumer({
+    slots: limiter(3),
+    db,
+    queue: 'pack-summary',
+    handlers: [handler],
+    now: () => new Date(),
+  });
   const events = await withWorkspace(db, workspaceId, (tx) =>
     tx.execute<{ id: string; payload: unknown; occurred_at: string }>(
       sql`select id, payload, occurred_at::text from intake.outbox where type = 'SheetImportRequested.v1' order by id`,

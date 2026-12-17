@@ -14,7 +14,7 @@ import {
 } from '@credalent/candidates/composition';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, MAX_DELIVERIES, type Delivery } from '@credalent/db/consumer';
+import { createConsumer, MAX_DELIVERIES, type Delivery, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
 import { CvParseRequestedV1, type EvidenceContract } from '@credalent/evidence';
 import { createFileReadHandlers, createEvidence, EVIDENCE_QUEUE } from '@credalent/evidence/composition';
@@ -282,7 +282,7 @@ async function consume(envelopes: Envelope[], completion: string, deliveryCount 
     scheduler,
     now: () => NOW,
   });
-  const consumer = createConsumer({ db, queue: EVIDENCE_QUEUE, handlers, now: () => NOW });
+  const consumer = createConsumer({ slots: limiter(3), db, queue: EVIDENCE_QUEUE, handlers, now: () => NOW });
   const settled: string[] = [];
   for (const envelope of envelopes)
     await consumer.handle({

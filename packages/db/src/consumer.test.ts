@@ -145,4 +145,34 @@ describe('limiter', () => {
     expect(started).toEqual([0, 1, 2, 3]);
     expect(await slots(async () => 'free')).toBe('free');
   });
+
+  // SAFETY: mutation check: dropped the abort listener -> this test failed (the waiting work ran)
+  it('once the worker stops, refuses the work still waiting and any that would wait, and lets the rest finish', async () => {
+    const stop = new AbortController();
+    const slots = limiter(1, stop.signal);
+    const gate = Promise.withResolvers<string>();
+    const running = slots(() => gate.promise);
+    const ran = vi.fn(async () => {});
+    const waiting = slots(ran);
+    stop.abort();
+    await expect(waiting).rejects.toThrow('aborted');
+    await expect(slots(ran)).rejects.toThrow('aborted');
+    expect(ran).not.toHaveBeenCalled();
+    gate.resolve('finished');
+    expect(await running).toBe('finished');
+  });
+
+  // SAFETY: mutation check: removed the throw from createConsumer -> this test failed
+  it('a consumer with a handler that holds a connection while it calls outside must be given slots', () => {
+    const marked = {
+      event: { type: 'LinkReadRequested.v1', payload: z.strictObject({}) },
+      inbox: {} as never,
+      consumer: 'evidence.link.read',
+      holdsWhileCalling: true as const,
+      handle: async () => {},
+    };
+    const opts = { db: {} as Db, queue: 'evidence', handlers: [marked], now: () => new Date(0) };
+    expect(() => createConsumer(opts)).toThrow('evidence.link.read holds a connection while it calls outside');
+    expect(() => createConsumer({ ...opts, slots: limiter(1) })).not.toThrow();
+  });
 });

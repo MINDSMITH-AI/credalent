@@ -7,7 +7,7 @@ import { evaluateCatalogue, recordedClient } from '@credalent/ai/evals';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, type Db } from '@credalent/db';
-import { createConsumer, type Delivery } from '@credalent/db/consumer';
+import { createConsumer, type Delivery, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
 import { CatalogueError, CatalogueEvalRequestedV1, RubricApprovedV1, type CatalogueEditor } from '@credalent/jobs';
 import { createCatalogueEditor, createCatalogueEvalHandler } from '@credalent/jobs/composition';
@@ -77,6 +77,7 @@ async function latestEnvelope() {
 
 const consumer = () =>
   createConsumer({
+    slots: limiter(3),
     db: app,
     queue: 'jobs',
     now: () => NOW,

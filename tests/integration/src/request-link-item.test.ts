@@ -8,7 +8,7 @@ import type { AuditContract } from '@credalent/audit';
 import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates, readPersonAsSystem } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, type Delivery, type Handler } from '@credalent/db/consumer';
+import { createConsumer, type Delivery, type Handler, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
 import { EvidenceMappingRequestedV1, type EvidenceContract, type EvidencePortal } from '@credalent/evidence';
 import {
@@ -255,7 +255,7 @@ beforeAll(async () => {
       now: () => NOW,
     }).filter((h) => h.event.type !== 'RubricApproved.v1'),
   ];
-  consumer = createConsumer({ db: app, queue: 'worker', handlers, now: () => NOW });
+  consumer = createConsumer({ slots: limiter(3), db: app, queue: 'worker', handlers, now: () => NOW });
   const create = (name: string) =>
     workspaces.createWorkspace({ name, company: name, hiringFocus: 'AI', synthetic: true, creatorUserId: ALEX });
   w1 = (await create('Demo hiring team')).id;

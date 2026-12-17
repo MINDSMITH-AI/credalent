@@ -13,7 +13,7 @@ import {
   readPersonAsSystem,
 } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, MAX_DELIVERIES, type Delivery } from '@credalent/db/consumer';
+import { createConsumer, MAX_DELIVERIES, type Delivery, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
 import { DocumentReadRequestedV1, type EvidenceContract } from '@credalent/evidence';
 import { createEvidence, createFileReadHandlers, EVIDENCE_QUEUE } from '@credalent/evidence/composition';
@@ -211,7 +211,7 @@ async function consume(envelopes: Envelope[], deliveryCount = 1, db = app): Prom
     scheduler: { schedule: async () => '1', cancel: async () => undefined },
     now: () => NOW,
   });
-  const consumer = createConsumer({ db, queue: EVIDENCE_QUEUE, handlers, now: () => NOW });
+  const consumer = createConsumer({ slots: limiter(3), db, queue: EVIDENCE_QUEUE, handlers, now: () => NOW });
   const settled: string[] = [];
   for (const envelope of envelopes)
     await consumer.handle({
@@ -482,6 +482,21 @@ describe('Scenario: Every ingested text is handed to fingerprinting', () => {
     expect(await consume(again, 2)).toEqual(['complete']);
     expect(analyzeCalls).toBe(0);
     expect(await flags()).toHaveLength(1);
+  });
+
+  // AIV-P1-552: the scan's event had one job, `evidence.file_clean`, before document reads got their own. Such a message
+  // redelivered after the deploy has no inbox row under the new name.
+  it('a FileClean message finished before document reads had their own job reads nothing again', async () => {
+    const doc = await ingest({ name: 'Hala Saleh', label: 'Requirements document', pages: REQUIREMENTS });
+    const fileClean = lastSent.filter((e) => e.type === FileCleanV1.type);
+    expect(fileClean).toHaveLength(1);
+    await admin.execute(
+      sql`delete from evidence.inbox where message_id = ${fileClean[0]?.id} and consumer = 'evidence.file_clean.documents'`,
+    );
+    analyzeCalls = 0;
+    expect(await consume(fileClean, 2)).toEqual(['complete']);
+    expect(analyzeCalls).toBe(0);
+    expect((await read(doc.candidateId, doc.sourceId)).items).toHaveLength(doc.items.length);
   });
 });
 
