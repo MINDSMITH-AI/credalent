@@ -7,7 +7,7 @@ import { liveJobCounts } from '@/features/ranking/domain/ranking.ts';
 import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
-import { getApprovedRubricReads, getJobs } from '@/server/jobs';
+import { getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { toInbox, type InboxData, type InboxJob } from '../domain/inbox.ts';
 
@@ -21,37 +21,41 @@ import { toInbox, type InboxData, type InboxJob } from '../domain/inbox.ts';
 export async function loadInbox({ needsLook = false } = {}): Promise<InboxData | null> {
   const result = await inActiveWorkspace(async (ctx) => {
     const jobs = (await getJobs().listJobs(ctx)).filter((job) => job.stage !== 'closed');
-    const loaded: InboxJob[] = [];
-    // shortcut: two reads per open job (five, and the whole read twice, on the Inbox page: the sidebar's count reads it
-    // without CV statuses), and every new application is read at once (the client pages through them 25 at a time), on
-    // every full load of the recruiter app since the sidebar counts it; add one cross-job, cursor-paged read to intake and
-    // assessment (and a count-only read for the sidebar) when a workspace runs dozens of open jobs or thousands of new
-    // applications. The approved rubric names are one read per open job too: make it one rubric read for all open
-    // jobs when that grows.
-    for (const job of jobs) {
-      const applications = await getIntake().listNewApplications(ctx, job.id);
-      // AIV-P1-267: whose CV a person must read, for "CV needs a look", linked from Add CVs.
-      const statuses = needsLook
-        ? await getEvidence().listCvStatuses(ctx, job.id, [...new Set(applications.map((a) => a.personId))])
-        : [];
-      // AIV-P1-276: who answered the job's request, so their row reviews the answer instead of asking again.
-      // shortcut: open requests only, so once a person closes an answered request the row asks for evidence again while
-      // the profile still lists the answers; read the newest sent request per candidate (as `getRequestAnswers` does) if
-      // recruiters close requests before acting on them.
-      const requests = needsLook ? await getEvidence().listOpenRequests(ctx, job.id) : [];
-      // The must-haves' names, from the approved scoring guide (the page's read; the sidebar's count skips it). Read only
-      // after listNewApplications authorised the job: approvedRubric lifts the job scope.
-      const rubric = needsLook ? await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, job.id) : null;
-      loaded.push({
+    const jobIds = jobs.map((job) => job.id);
+    // Each read is for every open job at once, one after another: they share the request's transaction.
+    // shortcut: every new application is read at once (the client pages through them 25 at a time), on every full load of
+    // the recruiter app since the sidebar counts it, and twice on the Inbox page; add a cursor-paged read to intake and
+    // assessment (and a count-only read for the sidebar) when a workspace holds thousands of new applications.
+    const applied = await getIntake().listNewApplicationsForJobs(ctx, jobIds);
+    // AIV-P1-267: whose CV a person must read, for "CV needs a look", linked from Add CVs.
+    const statuses = needsLook
+      ? await getEvidence().listCvStatusesForJobs(
+          ctx,
+          new Map([...applied].map(([id, all]) => [id, [...new Set(all.map((a) => a.personId))]])),
+        )
+      : null;
+    // AIV-P1-276: who answered the job's request, so their row reviews the answer instead of asking again.
+    // shortcut: open requests only, so once a person closes an answered request the row asks for evidence again while
+    // the profile still lists the answers; read the newest sent request per candidate (as `getRequestAnswers` does) if
+    // recruiters close requests before acting on them.
+    const requests = needsLook ? await getEvidence().listOpenRequestsForJobs(ctx, jobIds) : null;
+    // The must-haves' names, from the approved scoring guide (the page's read; the sidebar's count skips it).
+    const rubrics = needsLook ? await getJobs().listApprovedRubrics(ctx, jobIds) : null;
+    const firstPasses = await getAssessment().listFirstPassesForJobs(ctx, jobIds);
+    const loaded = jobs.map((job): InboxJob => {
+      const rubric = rubrics?.get(job.id);
+      return {
         id: job.id,
         title: job.title,
-        applications,
-        firstPasses: await getAssessment().listFirstPasses(ctx, job.id),
-        needsLook: new Set(statuses.filter(needsPerson).map((s) => s.candidateId)),
-        answered: new Set(requests.filter((r) => r.status === 'answered').map((r) => r.candidateId)),
+        applications: applied.get(job.id) ?? [],
+        firstPasses: firstPasses.get(job.id) ?? { status: 'awaiting_rubric' },
+        needsLook: new Set((statuses?.get(job.id) ?? []).filter(needsPerson).map((s) => s.candidateId)),
+        answered: new Set(
+          (requests?.get(job.id) ?? []).filter((r) => r.status === 'answered').map((r) => r.candidateId),
+        ),
         ...(rubric && { competencyNames: new Map(rubric.competencies.map((c) => [c.id, c.name])) }),
-      });
-    }
+      };
+    });
     // The page's "In N jobs" (admins and recruiters, who alone reach it), in one read; the sidebar's count skips it.
     const ids = [...new Set(loaded.flatMap((job) => job.applications.map((a) => a.personId)))];
     return { loaded, live: needsLook ? liveJobCounts(await getIntake().listApplicationsOfPeople(ctx, ids)) : {} };

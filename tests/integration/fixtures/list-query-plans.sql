@@ -2,6 +2,9 @@
 -- Jobs read about them. Synthetic, set-based and repeatable (ids come from the row number), run as the superuser.
 -- replica: no triggers or foreign keys while loading, which is what keeps this to seconds; check constraints still hold.
 SET session_replication_role = replica;
+-- How many jobs, 100 applications each: 200 unless the session sets seed.jobs first (AIV-P1-574 loads it at half size too).
+CREATE FUNCTION pg_temp.jobs() RETURNS int LANGUAGE sql STABLE
+  AS $$ SELECT coalesce(nullif(current_setting('seed.jobs', true), ''), '200')::int $$;
 -- The same id for the same row each time, with the version and variant digits the app's uuid checks expect.
 CREATE FUNCTION pg_temp.id(kind text, n bigint) RETURNS uuid LANGUAGE sql IMMUTABLE
   AS $$ SELECT overlay(overlay(md5(kind || n) PLACING '4' FROM 13) PLACING '8' FROM 17)::uuid $$;
@@ -27,7 +30,7 @@ INSERT INTO workspaces.client (id, workspace_id, name)
 CREATE TEMP TABLE j AS
   SELECT n, n % 3 AS w, pg_temp.id('workspace', n % 3) AS workspace_id, pg_temp.id('job', n) AS id,
     n % 4 = 3 AS closed, n % 10 = 0 AS drafting, timestamptz '2026-06-01' + n * interval '6 hours' AS at
-  FROM generate_series(0, 199) n;
+  FROM generate_series(0, pg_temp.jobs() - 1) n;
 INSERT INTO jobs.job (id, workspace_id, title, job_type, description, client_id, hiring_owner_user_id, stage,
     published, synthetic, created_by, created_at, stage_changed_at, closed_at)
   SELECT id, workspace_id, 'Synthetic role ' || n, 'software_engineering', repeat('What the synthetic role does. ', 50),
@@ -54,8 +57,8 @@ INSERT INTO jobs.competency (id, workspace_id, rubric_version_id, name, evidence
 CREATE TEMP TABLE a AS
   SELECT g.n, j.w, j.workspace_id, j.id AS job_id, j.n AS job, pg_temp.id('rubric2', j.n) AS rubric_id, j.drafting,
     pg_temp.id('application', g.n) AS id, pg_temp.id('person', g.n) AS person_id, pg_temp.id('cv', g.n) AS cv_id,
-    g.n / 200 AS of_job, timestamptz '2026-08-01' + g.n * interval '10 minutes' AS at
-  FROM generate_series(0, 19999) g(n) JOIN j ON j.n = g.n % 200;
+    g.n / pg_temp.jobs() AS of_job, timestamptz '2026-08-01' + g.n * interval '10 minutes' AS at
+  FROM generate_series(0, pg_temp.jobs() * 100 - 1) g(n) JOIN j ON j.n = g.n % pg_temp.jobs();
 INSERT INTO candidates.person (id, workspace_id, display_name, emails, phones, synthetic, created_at)
   SELECT person_id, workspace_id, 'Candidate ' || n, ARRAY['candidate' || n || '@example.com'], '{}', true, at FROM a;
 INSERT INTO intake.application (id, workspace_id, person_id, job_id, stage, received_at)
@@ -85,7 +88,7 @@ INSERT INTO evidence.repository_read (workspace_id, source_id, candidate_id, ema
   SELECT workspace_id, pg_temp.id('repository', n), person_id, '{}', 'not_accessible', 'https://code.credalent.example/' || n
   FROM a WHERE of_job % 3 = 0;
 INSERT INTO candidates.merge (id, workspace_id, survivor_id, merged_id, reason, automatic, merged_at, undo_until, moved)
-  SELECT pg_temp.id('merge', n), workspace_id, pg_temp.id('person', n - 600), person_id, 'Same email', true, at, at, '{}'
+  SELECT pg_temp.id('merge', n), workspace_id, pg_temp.id('person', n - 3 * pg_temp.jobs()), person_id, 'Same email', true, at, at, '{}'
   FROM a WHERE of_job = 50;
 UPDATE candidates.person p SET merged_into_id = survivor_id FROM candidates.merge m WHERE m.merged_id = p.id;
 
@@ -194,7 +197,7 @@ INSERT INTO decisions.pack (id, workspace_id, job_id, rubric_version_id, name, p
     at + (70 + k) * interval '1 day', CASE k WHEN 0 THEN 'decided' ELSE 'ready' END, true
   FROM p;
 INSERT INTO decisions.pack_member (workspace_id, pack_id, candidate_id, assessment_id, backed_score, upper_bound, position)
-  SELECT workspace_id, pack_id, pg_temp.id('person', n + 200 * (80 + m)), pg_temp.id('result0', n + 200 * (80 + m)), 60, 80, m
+  SELECT workspace_id, pack_id, pg_temp.id('person', n + pg_temp.jobs() * (80 + m)), pg_temp.id('result0', n + pg_temp.jobs() * (80 + m)), 60, 80, m
   FROM p, generate_series(0, 4) m;
 INSERT INTO decisions.pack_share (id, workspace_id, pack_id, token_hash, client_name, client_email, view, shared_by,
     shared_at, expires_at, responded_at)
@@ -208,9 +211,61 @@ INSERT INTO insights.interview (workspace_id, interview_id, job_id, completed_at
   SELECT workspace_id, interview_id, job_id, CASE WHEN status = 'completed' THEN at + interval '31 days' END, id, false FROM i;
 INSERT INTO insights.pack SELECT workspace_id, pack_id, id, at + interval '70 days' FROM p;
 INSERT INTO insights.shortlist_decision (workspace_id, pack_id, candidate_id, job_id, accepted, decided_at)
-  SELECT workspace_id, pack_id, pg_temp.id('person', n + 200 * (80 + m)), id, m < 3, at + interval '75 days'
+  SELECT workspace_id, pack_id, pg_temp.id('person', n + pg_temp.jobs() * (80 + m)), id, m < 3, at + interval '75 days'
   FROM p, generate_series(0, 4) m WHERE k = 0;
-INSERT INTO insights.hire SELECT workspace_id, pg_temp.id('application', n + 200 * 80), id, at + interval '90 days'
+INSERT INTO insights.hire SELECT workspace_id, pg_temp.id('application', n + pg_temp.jobs() * 80), id, at + interval '90 days'
   FROM j WHERE closed AND NOT drafting;
+
+-- AIV-P1-574: cases the volume lacks, in a few of the first workspace's jobs, so a batched read that mixes up jobs or
+-- drops a filter changes a figure. A merged applicant's arrivals are their survivor's, as a real merge moves them.
+UPDATE intake.application_source s SET application_id = pg_temp.id('application', n - 3 * pg_temp.jobs())
+  FROM a WHERE of_job = 50 AND s.application_id = a.id;
+-- Job 6's applicants 8 to 12 and an assessed one (25) also apply to job 9: one whose mapping failed on job 6 only (10),
+-- and one whose run for job 9 linked nothing (25), though an item of their job 6 run names job 9.
+CREATE TEMP TABLE twice AS SELECT * FROM a WHERE job = 6 AND (of_job BETWEEN 8 AND 12 OR of_job = 25);
+INSERT INTO intake.application (id, workspace_id, person_id, job_id, stage, received_at)
+  SELECT pg_temp.id('second', n), workspace_id, person_id, pg_temp.id('job', 9), 'new', at + interval '1 day' FROM twice;
+INSERT INTO intake.application_source (id, workspace_id, application_id, source, received_at, file_ids, links)
+  SELECT pg_temp.id('second arrival', n), workspace_id, pg_temp.id('second', n), 'email', at + interval '1 day', '{}', '{}'
+  FROM twice;
+INSERT INTO evidence.mapping (id, workspace_id, candidate_id, job_id, rubric_version_id, prompt_version, model, changes,
+    created_at)
+  SELECT pg_temp.id('second mapping', n), workspace_id, person_id, pg_temp.id('job', 9), pg_temp.id('rubric2', 9),
+    'synthetic', 'synthetic', '[]', at + interval '1 day' FROM twice WHERE of_job = 25;
+INSERT INTO evidence.competency_link (workspace_id, item_id, job_id, competency_id, level)
+  SELECT workspace_id, pg_temp.id('item0', n), pg_temp.id('job', 9), pg_temp.id('competency20', 9), 2
+  FROM twice WHERE of_job = 25;
+-- Two archived people of job 12: a new applicant and an assessed one.
+UPDATE candidates.person p SET archived_at = at, archived_by = pg_temp.id('user', 0), archive_reason = 'Synthetic'
+  FROM a WHERE p.id = person_id AND job = 12 AND of_job IN (3, 45);
+-- Job 18's newest results cite the interview that set a level, and one applicant of job 24 withdrew before their interview.
+UPDATE assessment.result r
+  SET competencies = jsonb_set(competencies, '{0,proven}', jsonb_build_object('level', 3, 'itemIds', jsonb_build_array(interview_id)))
+  FROM i WHERE r.candidate_id = person_id AND r.job_id = i.job_id AND job = 18 AND status = 'completed';
+UPDATE intake.application SET stage = 'withdrawn' FROM a WHERE application.id = a.id AND job = 24 AND of_job = 90;
+-- Job 18's round is complete and no shortlist of it decided; job 21's second shortlist, not sent, has someone the first
+-- one lacks.
+UPDATE interviews.interview SET status = 'completed', scheduled_at = '2026-12-01' WHERE job_id = pg_temp.id('job', 18);
+UPDATE decisions.pack SET status = 'ready' WHERE job_id = pg_temp.id('job', 18);
+INSERT INTO decisions.pack_member (workspace_id, pack_id, candidate_id, assessment_id, backed_score, upper_bound, position)
+  SELECT workspace_id, pg_temp.id('pack1', job), person_id, pg_temp.id('result0', n), 60, 80, 5
+  FROM a WHERE job = 21 AND of_job = 70;
+-- Offers still open on jobs 6, 12 and 24, for times spread over the interviewer's bookings; one was not delivered, and
+-- one interview already has another interviewer's draft.
+UPDATE interviews.time_offers o SET expires_at = '2027-01-20', times = ARRAY[timestamptz '2027-01-05' + i.of_job * interval '1 hour']
+  FROM i WHERE o.interview_id = i.interview_id AND job IN (6, 12, 24) AND status = 'to_schedule';
+UPDATE interviews.interview v SET scheduled_at = '2027-01-08 12:00', interviewer_user_id = pg_temp.id('user', 12)
+  FROM i WHERE v.id = i.interview_id AND job IN (6, 12) AND of_job = 82;
+UPDATE interviews.time_offers SET undelivered_at = '2026-12-10'
+  FROM i WHERE time_offers.interview_id = i.interview_id AND job = 12 AND of_job = 90;
+INSERT INTO interviews.scorecard_drafts (interview_id, workspace_id, competencies, updated_by, updated_at)
+  SELECT interview_id, workspace_id, '[]', pg_temp.id('user', 13), at FROM i WHERE job = 12 AND of_job = 87;
+-- An undelivered request to someone with no address of their own, but one on a record merged into theirs.
+UPDATE candidates.person p SET emails = '{}' FROM a WHERE p.id = person_id AND job = 21 AND of_job = 5;
+INSERT INTO candidates.merge (id, workspace_id, survivor_id, merged_id, reason, automatic, merged_at, undo_until, moved)
+  SELECT pg_temp.id('merge', n), workspace_id, pg_temp.id('person', n - 2 * pg_temp.jobs()), person_id, 'Same phone', true, at,
+    at, '{}' FROM a WHERE job = 21 AND of_job = 7;
+UPDATE candidates.person p SET merged_into_id = survivor_id
+  FROM candidates.merge m, a WHERE m.merged_id = p.id AND p.id = person_id AND job = 21 AND of_job = 7;
 
 RESET session_replication_role;

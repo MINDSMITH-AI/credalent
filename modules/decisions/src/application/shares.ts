@@ -46,7 +46,7 @@ export type ShareStore = {
   markReminded(workspaceId: string, shareId: string, at: Date): Promise<void>;
 };
 
-export type SharePorts = Pick<PackPorts, 'storeFor' | 'authorize' | 'job' | 'newId' | 'now'> & {
+export type SharePorts = Pick<PackPorts, 'storeFor' | 'authorize' | 'job' | 'jobsFor' | 'newId' | 'now'> & {
   shareStoreFor(tx: Tx): ShareStore;
   /** The workspace's `clientShareLinkDays` setting (AIV-P1-051), read now: a change applies to links made after it. */
   shareDays(ctx: WorkspaceContext): Promise<number>;
@@ -263,9 +263,11 @@ export function shareUseCases(ports: SharePorts) {
       if (ctx.role !== 'admin' && ctx.role !== 'recruiter') return [];
       const at = now();
       const links: MyClientLink[] = [];
-      for (const s of await shareStoreFor(ctx.tx).listSharedBy(ctx.workspaceId, ctx.userId)) {
+      const shared = await shareStoreFor(ctx.tx).listSharedBy(ctx.workspaceId, ctx.userId);
+      const visible = await ports.jobsFor(ctx, 'job.view', [...new Set(shared.map((s) => s.jobId))]);
+      for (const s of shared) {
         // A link on a job the member can no longer see stays off their desk.
-        if (!(await ports.job(ctx, s.jobId))) continue;
+        if (!visible.has(s.jobId)) continue;
         const { id, packId, clientName, sharedAt, respondedAt, jobId } = s;
         links.push({ id, packId, clientName, sharedAt, respondedAt, jobId, state: shareState(s, at) });
       }

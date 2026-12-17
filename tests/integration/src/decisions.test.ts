@@ -889,8 +889,10 @@ describe('listWorkspacePacks', () => {
   it("another workspace's packs never appear, even with the job check out of the way", async () => {
     const anyJob = {
       getJob: async (_ctx: WorkspaceContext, id: string) => ({ id, clientId: null, hiringOwnerUserId: null }),
+      jobsFor: async (_ctx: WorkspaceContext, _action: string, ids: readonly string[]) =>
+        new Map(ids.map((jobId) => [jobId, { jobId }])),
       holdOpen: async () => undefined,
-    } as unknown as Pick<JobsContract, 'getJob' | 'holdOpen'>;
+    } as unknown as Pick<JobsContract, 'getJob' | 'jobsFor' | 'holdOpen'>;
     const open = createDecisions(workspaces, anyJob, assessment, audit, () => NOW);
     const w2Packs = await tablePacks(w2);
     expect(w2Packs.length).toBeGreaterThan(0);

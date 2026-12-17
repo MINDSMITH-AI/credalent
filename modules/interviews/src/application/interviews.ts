@@ -132,6 +132,12 @@ export type Ports = {
   authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
   /** The job and its client, or null when the context cannot see it (the jobs contract's `getJob`, under RLS). */
   jobResource(ctx: WorkspaceContext, jobId: string): Promise<JobResource | null>;
+  /** Of these jobs, those the context may see, each authorised for the action (the jobs contract's `jobsFor`). */
+  jobsFor(
+    ctx: WorkspaceContext,
+    action: Action,
+    jobIds: readonly string[],
+  ): Promise<Map<string, JobResource & { stage: string }>>;
   /** The application's person and job, or null (intake's unauthorised read: called before authorising its job). */
   findApplication(
     tx: Tx,
@@ -997,13 +1003,8 @@ export function interviewUseCases(ports: Ports) {
         { now: now(), early: filter === 'ongoing' },
       );
       // Each job checked once against the context: one it cannot see (not granted) drops its interviews.
-      const seen = new Map<string, boolean>();
-      for (const jobId of new Set(rows.map((r) => r.jobId))) {
-        const job = await jobResource(ctx, jobId);
-        if (job) await authorize(ctx, 'interview.view', job);
-        seen.set(jobId, !!job);
-      }
-      return rows.filter((r) => seen.get(r.jobId)).map(shown(ctx));
+      const jobs = await ports.jobsFor(ctx, 'interview.view', [...new Set(rows.map((r) => r.jobId))]);
+      return rows.filter((r) => jobs.has(r.jobId)).map(shown(ctx));
     },
 
     /** The demo seed's reset (AIV-P2-001): admins; refuses unless the workspace is flagged synthetic. */

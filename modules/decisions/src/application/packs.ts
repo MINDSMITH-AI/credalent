@@ -45,7 +45,7 @@ export type PackStore = {
   /** The pack's recorded hires, oldest first. */
   listHires(workspaceId: string, packId: string): Promise<Hire[]>;
   /** The job's packs, newest first, each with its members' candidate ids in pack order. */
-  listForJob(workspaceId: string, jobId: string): Promise<PackSummary[]>;
+  listForJobs(workspaceId: string, jobIds: readonly string[]): Promise<(PackSummary & { jobId: string })[]>;
   /**
    * Deletes the workspace's packs with their members, decisions and summaries (AIV-P2-089) through
    * `decisions.purge_synthetic_packs`, which the app role may run but whose deletes it may not make itself. False,
@@ -105,6 +105,8 @@ export type Ports = {
   isSyntheticWorkspace(ctx: WorkspaceContext): Promise<boolean>;
   /** The job, or null when the context cannot see it (the jobs contract's `getJob`, under RLS). */
   job(ctx: WorkspaceContext, jobId: string): Promise<PackJob | null>;
+  /** Of these jobs, those the context may see, each authorised for the action (the jobs contract's `jobsFor`). */
+  jobsFor(ctx: WorkspaceContext, action: Action, jobIds: readonly string[]): Promise<ReadonlyMap<string, unknown>>;
   /** The job's approved rubric version and the candidates ranked on it, or null while none is approved. */
   ranking(ctx: WorkspaceContext, jobId: string): Promise<{ rubricVersionId: string; candidateIds: string[] } | null>;
   /** The candidate's latest stored assessment for the job, or null. */
@@ -206,6 +208,14 @@ export function packUseCases(ports: Ports) {
     if (!found) throw new PackError('pack_not_found');
     await authorize(ctx, 'pack.prepare', found.job);
     return found;
+  }
+
+  /** Each job's packs, newest first. The caller has authorised every job. */
+  async function packsOf(ctx: WorkspaceContext, jobIds: readonly string[]) {
+    const byJob = new Map<string, PackSummary[]>(jobIds.map((id) => [id, []]));
+    for (const { jobId, ...pack } of await storeFor(ctx.tx).listForJobs(ctx.workspaceId, jobIds))
+      byJob.get(jobId)?.push(pack);
+    return byJob;
   }
 
   /** A member per candidate, each with the scores of their latest assessment on the pack's rubric version, read now. */
@@ -318,8 +328,12 @@ export function packUseCases(ports: Ports) {
       const job = z.uuid().safeParse(jobId).success ? await ports.job(ctx, jobId) : null;
       if (!job) throw new PackError('job_not_found');
       await authorize(ctx, 'pack.view', job);
-      return storeFor(ctx.tx).listForJob(ctx.workspaceId, job.jobId);
+      return (await packsOf(ctx, [job.jobId])).get(job.jobId) ?? [];
     },
+
+    listPacksForJobs: async (ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, PackSummary[]>> =>
+      // SAFETY: only the jobs the context may see are read, never every job asked (AGENTS.md 1.3).
+      packsOf(ctx, [...(await ports.jobsFor(ctx, 'pack.view', jobIds)).keys()]),
 
     async getPack(ctx: WorkspaceContext, packId: string): Promise<PackView | null> {
       const found = z.uuid().safeParse(packId).success ? await visible(ctx, packId) : null;

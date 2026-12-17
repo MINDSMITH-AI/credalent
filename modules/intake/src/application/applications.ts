@@ -83,12 +83,13 @@ export type IntakeStore = {
     batchId: string | null;
     consented: boolean;
   } | null>;
-  /** The job's applications, newest first, each with the source of its first arrival. */
-  listForJob(
+  /** The jobs' applications, newest first, each with the source of its first arrival. */
+  listForJobs(
     workspaceId: string,
-    jobId: string,
+    jobIds: readonly string[],
   ): Promise<
     {
+      jobId: string;
       applicationId: string;
       personId: string;
       stage: Stage;
@@ -101,8 +102,11 @@ export type IntakeStore = {
       removalNote?: string | null;
     }[]
   >;
-  /** The job's applications not yet assessed (`NOT_YET_ASSESSED`), each with every arrival, oldest first. */
-  listNewForJob(workspaceId: string, jobId: string): Promise<Omit<NewApplication, 'displayName'>[]>;
+  /** The jobs' applications not yet assessed (`NOT_YET_ASSESSED`), each with every arrival, oldest first. */
+  listNewForJobs(
+    workspaceId: string,
+    jobIds: readonly string[],
+  ): Promise<(Omit<NewApplication, 'displayName'> & { jobId: string })[]>;
   /** Every application of the listed people, in any job and stage, newest first. */
   listAnyJobForPeople(workspaceId: string, personIds: string[]): Promise<PersonApplication[]>;
   /** How many applications the job has, from every source. */
@@ -210,6 +214,8 @@ export type Ports = {
   clientNames(ctx: WorkspaceContext): Promise<Map<string, string>>;
   /** The job and its client, or null when the context cannot see it (the jobs contract's `getJob`, under RLS). */
   jobResource(ctx: WorkspaceContext, jobId: string): Promise<JobResource | null>;
+  /** Of these jobs, those the context may see, each authorised for the action (the jobs contract's `jobsFor`). */
+  jobsFor(ctx: WorkspaceContext, action: Action, jobIds: readonly string[]): Promise<Map<string, JobResource>>;
   /** Throws `JobClosedError` when the job is closed (the jobs contract's `assertJobOpen`, AIV-P1-478). */
   jobOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
   isSyntheticWorkspace(ctx: WorkspaceContext): Promise<boolean>;
@@ -380,11 +386,62 @@ export function applicationUseCases({
   clientNames,
   displayNames,
   jobResource,
+  jobsFor,
   jobOpen,
   isSyntheticWorkspace,
   newId,
   now,
 }: Ports) {
+  // SAFETY: only the jobs the context may see are read, never every job asked (AGENTS.md 1.3).
+  const visibleJobs = async (ctx: WorkspaceContext, jobIds: readonly string[]) => [
+    ...(await jobsFor(ctx, 'candidate.view', jobIds)).keys(),
+  ];
+  const peopleById = async (ctx: WorkspaceContext, rows: readonly { personId: string }[]) =>
+    new Map(
+      (await displayNames(ctx.tx, ctx.workspaceId, [...new Set(rows.map((r) => r.personId))])).map((p) => [p.id, p]),
+    );
+
+  /** Each job's applicants by name, newest first. The caller has authorised every job. */
+  async function applicationsOf(ctx: WorkspaceContext, jobIds: readonly string[]) {
+    const byJob = new Map<string, ApplicationListItem[]>(jobIds.map((id) => [id, []]));
+    const rows = await storeFor(ctx.tx).listForJobs(ctx.workspaceId, jobIds);
+    const people = await peopleById(ctx, rows);
+    for (const { jobId, removedBy, removedAt, removalReason, removalNote, ...r } of rows) {
+      const person = people.get(r.personId);
+      // Only an archived person's or a removed application's row carries the field, so the others keep their shape.
+      byJob.get(jobId)?.push({
+        ...r,
+        displayName: person?.displayName ?? null,
+        ...(person?.archivedAt && { archivedAt: person.archivedAt }),
+        ...(removedBy &&
+          removedAt &&
+          removalReason && {
+            removal: { by: removedBy, at: removedAt, reason: removalReason, note: removalNote ?? null },
+          }),
+      });
+    }
+    return byJob;
+  }
+
+  /** Each job's applications not yet assessed, by name. The caller has authorised every job. */
+  async function newApplicationsOf(ctx: WorkspaceContext, jobIds: readonly string[]) {
+    const byJob = new Map<string, NewApplication[]>(jobIds.map((id) => [id, []]));
+    const rows = await storeFor(ctx.tx).listNewForJobs(ctx.workspaceId, jobIds);
+    const people = await peopleById(ctx, rows);
+    for (const { jobId, ...r } of rows) {
+      const person = people.get(r.personId);
+      // An archived person is out of the Inbox and its count until restored (AIV-P2-140).
+      // SAFETY: mutation check: kept archived people in listNewApplications -> archive-restore.test.ts "Inbox" failed
+      if (person?.archivedAt) continue;
+      byJob.get(jobId)?.push({
+        ...r,
+        displayName: person?.displayName ?? null,
+        ...(person?.wasArchivedAt && { wasArchivedAt: person.wasArchivedAt }),
+      });
+    }
+    return byJob;
+  }
+
   /**
    * The applications, each authorised on its job (`application.triage`: admins and recruiters on the job). Another
    * workspace's application is not found (RLS) and an ungranted job refuses the whole command (403), before anything
@@ -625,25 +682,13 @@ export function applicationUseCases({
       const job = await jobResource(ctx, jobId);
       if (!job) throw new IntakeError('job_not_found');
       await authorize(ctx, 'candidate.view', job);
-      const rows = await storeFor(ctx.tx).listForJob(ctx.workspaceId, jobId);
-      const people = new Map(
-        (await displayNames(ctx.tx, ctx.workspaceId, [...new Set(rows.map((r) => r.personId))])).map((p) => [p.id, p]),
-      );
-      return rows.map(({ removedBy, removedAt, removalReason, removalNote, ...r }) => {
-        const person = people.get(r.personId);
-        // Only an archived person's or a removed application's row carries the field, so the others keep their shape.
-        return {
-          ...r,
-          displayName: person?.displayName ?? null,
-          ...(person?.archivedAt && { archivedAt: person.archivedAt }),
-          ...(removedBy &&
-            removedAt &&
-            removalReason && {
-              removal: { by: removedBy, at: removedAt, reason: removalReason, note: removalNote ?? null },
-            }),
-        };
-      });
+      return (await applicationsOf(ctx, [jobId])).get(jobId) ?? [];
     },
+
+    listApplicationsForJobs: async (
+      ctx: WorkspaceContext,
+      jobIds: readonly string[],
+    ): Promise<Map<string, ApplicationListItem[]>> => applicationsOf(ctx, await visibleJobs(ctx, jobIds)),
 
     async listApplicationsOfPeople(ctx: WorkspaceContext, personIds: string[]): Promise<PersonApplication[]> {
       // No job named: hiring owners and interviewers, who are job-scoped, are refused (AGENTS.md 1.3).
@@ -656,24 +701,13 @@ export function applicationUseCases({
       const job = await jobResource(ctx, jobId);
       if (!job) throw new IntakeError('job_not_found');
       await authorize(ctx, 'candidate.view', job);
-      const rows = await storeFor(ctx.tx).listNewForJob(ctx.workspaceId, jobId);
-      const people = new Map(
-        (await displayNames(ctx.tx, ctx.workspaceId, [...new Set(rows.map((r) => r.personId))])).map((p) => [p.id, p]),
-      );
-      // An archived person is out of the Inbox and its count until restored (AIV-P2-140).
-      // SAFETY: mutation check: kept archived people in listNewApplications -> archive-restore.test.ts "Inbox" failed
-      return rows.flatMap((r) => {
-        const person = people.get(r.personId);
-        if (person?.archivedAt) return [];
-        return [
-          {
-            ...r,
-            displayName: person?.displayName ?? null,
-            ...(person?.wasArchivedAt && { wasArchivedAt: person.wasArchivedAt }),
-          },
-        ];
-      });
+      return (await newApplicationsOf(ctx, [jobId])).get(jobId) ?? [];
     },
+
+    listNewApplicationsForJobs: async (
+      ctx: WorkspaceContext,
+      jobIds: readonly string[],
+    ): Promise<Map<string, NewApplication[]>> => newApplicationsOf(ctx, await visibleJobs(ctx, jobIds)),
 
     async countApplications(ctx: WorkspaceContext, jobId: string): Promise<number> {
       // As listApplicationsForJob: an ungranted job is not found, so a count never says it exists.

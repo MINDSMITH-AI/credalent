@@ -224,7 +224,7 @@ beforeAll(async () => {
     jobs,
     () => NOW,
     applied,
-    createApplicationReads().candidatesForJob,
+    createApplicationReads().candidatesForJobs,
     {
       ai: createAiClient({ provider: fakeProvider(), budget: memoryTokenBudget() }),
       approvedRubric: createApprovedRubricReads().approvedRubric,

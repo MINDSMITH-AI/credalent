@@ -141,7 +141,8 @@ export function calibrationChangeUseCases(ports: CalibrationChangePorts) {
   /** The job's results of its current applicants, as `listRanking` ranks them. */
   const results = async (ctx: WorkspaceContext, jobId: string) => {
     const all = await storeFor(ctx.tx).listForJob(ctx.workspaceId, jobId);
-    const current = applicants && new Set(await applicants(ctx.tx, ctx.workspaceId, jobId));
+    const current =
+      applicants && ((await applicants(ctx.tx, ctx.workspaceId, [jobId])).get(jobId) ?? new Set<string>());
     return current ? all.filter((r) => current.has(r.candidateId)) : all;
   };
 

@@ -72,6 +72,21 @@ import {
   type SkillUpgradePreview,
 } from './rubric-skills.ts';
 
+/** A job as another module needs it to authorise and join a batch of its own rows (AIV-P1-574). */
+export type JobAccess = JobResource & {
+  clientId: string | null;
+  stage: JobStage;
+  hiringOwnerUserId: string | null;
+  /** Its approved rubric version; null while none is approved. */
+  approvedVersionId: string | null;
+};
+/** A job's approved rubric version, its competencies in order. */
+export type ApprovedRubricNames = {
+  jobId: string;
+  id: string;
+  competencies: { id: string; name: string }[];
+};
+
 /**
  * The store over one workspace-scoped transaction. Every method filters by `workspaceId`, and every job read also by
  * the transaction's job scope (ADR-005 point 6), so a hiring owner's query returns only granted jobs.
@@ -83,6 +98,10 @@ export type JobStore = SkillStore & {
   jobForRequest(workspaceId: string, requestId: string): Promise<Job | null>;
   getJob(workspaceId: string, jobId: string, opts?: { lock: boolean | 'share' }): Promise<Job | null>;
   listJobs(workspaceId: string): Promise<Job[]>;
+  /** Of `jobIds`, the jobs in the transaction's job scope, each with its approved rubric version's id. */
+  jobAccess(workspaceId: string, jobIds: readonly string[]): Promise<JobAccess[]>;
+  /** The approved version of each of those jobs, its competencies in position order; jobs with none are absent. */
+  approvedRubrics(workspaceId: string, jobIds: readonly string[]): Promise<ApprovedRubricNames[]>;
   /** Per job with any rubric version: whether one is approved, and the latest version's status. */
   rubricStates(workspaceId: string): Promise<{ jobId: string; approved: boolean; latest: RubricVersion['status'] }[]>;
   /** The job's highest-numbered version, or null when it has none. */
@@ -734,6 +753,21 @@ export function jobsUseCases({
       if (!job) return null;
       await authorize(ctx, 'job.view', resourceOf(job));
       return job;
+    },
+
+    async jobsFor(ctx: WorkspaceContext, action: Action, jobIds: readonly string[]): Promise<Map<string, JobAccess>> {
+      const visible = await storeFor(ctx.tx).jobAccess(ctx.workspaceId, jobIds);
+      // shortcut: one grants read per job for a job-scoped member; pass the grants in if one is granted dozens of jobs.
+      for (const job of visible) await authorize(ctx, action, job);
+      return new Map(visible.map((job) => [job.jobId, job]));
+    },
+
+    async listApprovedRubrics(
+      ctx: WorkspaceContext,
+      jobIds: readonly string[],
+    ): Promise<Map<string, ApprovedRubricNames>> {
+      await authorize(ctx, 'job.list');
+      return new Map((await storeFor(ctx.tx).approvedRubrics(ctx.workspaceId, jobIds)).map((r) => [r.jobId, r]));
     },
 
     // shortcut: no paging; the jobs list screen (AIV-P1-007) adds it.

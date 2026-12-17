@@ -141,6 +141,11 @@ export interface AssessmentContract {
    */
   listRankings(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Record<string, JobRanking>>;
   /**
+   * Exactly `listRanking` for each of `jobIds` the context may see, in one read each of their results, applicants and
+   * interview changes (AIV-P1-574): current applicants only, unlike `listRankings`. Access as `listRankings`.
+   */
+  listApplicantRankings(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Record<string, JobRanking>>;
+  /**
    * The application's first pass (AIV-P1-020), as the worker stored it on the candidate's newest result on the job's
    * approved rubric version: how many of the job's must-haves (its mandatory competencies, heaviest first, at most 3)
    * Medium or Strong inspectable work backs (a claim counts zero, Supporting never backs one), each must-have's items,
@@ -166,6 +171,8 @@ export interface AssessmentContract {
    * nothing. `candidate.view` on the job; a job the context cannot see throws `ForbiddenError`.
    */
   listFirstPasses(ctx: WorkspaceContext, jobId: string): Promise<JobFirstPasses>;
+  /** `listFirstPasses` for each of `jobIds` the context may see, by job id, in one read; the others are left out. */
+  listFirstPassesForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, JobFirstPasses>>;
   /**
    * How many candidates `listRanking` lists for each job (AIV-P1-099): the candidates with a result on the job's approved
    * rubric version who still apply to it (a person merged into another leaves with their application, AIV-P1-018), 0

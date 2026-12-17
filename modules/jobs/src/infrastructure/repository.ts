@@ -1,7 +1,8 @@
+import { anyOf } from '@credalent/db/any-of';
 import type { Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, or, sql } from 'drizzle-orm';
-import type { JobStore } from '../application/jobs.ts';
+import type { ApprovedRubricNames, JobStore } from '../application/jobs.ts';
 import { competencyGuide, type CatalogueVersion, type CompetencyGuide } from '../domain/catalogue.ts';
 import type { WorkspaceUse } from '../domain/catalogue-usage.ts';
 import type { Competency, Job, RubricStatus } from '../domain/job.ts';
@@ -49,6 +50,13 @@ const competencyColumns = {
 };
 
 const jobWhere = (workspaceId: string) => and(eq(job.workspaceId, workspaceId), jobInScope(job.id, job.clientId));
+
+// rubric_version_one_approved_idx: at most one row per job.
+const approvedOf = and(
+  eq(rubricVersion.workspaceId, job.workspaceId),
+  eq(rubricVersion.jobId, job.id),
+  eq(rubricVersion.status, 'approved'),
+);
 
 /**
  * The jobs store over a workspace-scoped transaction. The `workspace_id` and job-scope filters here are the first
@@ -98,6 +106,40 @@ export function jobStore(tx: Tx): JobStore {
     async listJobs(workspaceId) {
       const rows = await tx.select().from(job).where(jobWhere(workspaceId)).orderBy(asc(job.createdAt), asc(job.id));
       return rows.map(toJob);
+    },
+    async jobAccess(workspaceId, jobIds) {
+      if (jobIds.length === 0) return [];
+      return tx
+        .select({
+          jobId: job.id,
+          clientId: job.clientId,
+          stage: job.stage,
+          hiringOwnerUserId: job.hiringOwnerUserId,
+          approvedVersionId: rubricVersion.id,
+        })
+        .from(job)
+        .leftJoin(rubricVersion, approvedOf)
+        .where(and(jobWhere(workspaceId), anyOf(job.id, jobIds)));
+    },
+    async approvedRubrics(workspaceId, jobIds) {
+      if (jobIds.length === 0) return [];
+      const rows = await tx
+        .select({ jobId: job.id, id: rubricVersion.id, competency: { id: competency.id, name: competency.name } })
+        .from(job)
+        .innerJoin(rubricVersion, approvedOf)
+        .innerJoin(
+          competency,
+          and(eq(competency.workspaceId, rubricVersion.workspaceId), eq(competency.rubricVersionId, rubricVersion.id)),
+        )
+        .where(and(jobWhere(workspaceId), anyOf(job.id, jobIds)))
+        .orderBy(asc(competency.position));
+      const rubrics = new Map<string, ApprovedRubricNames>();
+      for (const { competency: named, ...rubric } of rows) {
+        const found = rubrics.get(rubric.jobId) ?? { ...rubric, competencies: [] };
+        found.competencies.push(named);
+        rubrics.set(rubric.jobId, found);
+      }
+      return [...rubrics.values()];
     },
     // No jobInScope here: callers look states up only for jobs listJobs returned, and RLS scopes rubric_version too.
     rubricStates(workspaceId) {

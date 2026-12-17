@@ -22,6 +22,7 @@ import {
   applicationPeople,
   applicationRecords,
   candidatesForJob,
+  candidatesForJobs,
   findApplication,
   intakeStore,
   jobsForCandidate,
@@ -42,7 +43,7 @@ export { intakeErasure as personErasure, personFileIds } from './infrastructure/
 export function createIntake(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'listClients'>,
   candidates: Pick<CandidatesContract, 'findOrCreatePerson' | 'findPerson'>,
-  jobs: Pick<JobsContract, 'getJob'>,
+  jobs: Pick<JobsContract, 'getJob' | 'jobsFor'>,
   /** The candidates composition's `displayNamesInWorkspace` (AIV-P1-086). */
   displayNames: Ports['displayNames'],
   audit: Pick<AuditContract, 'record'>,
@@ -122,6 +123,7 @@ export function createIntake(
     clientNames: async (ctx) => new Map((await workspaces.listClients(ctx)).map((c) => [c.id, c.name])),
     displayNames,
     jobResource,
+    jobsFor: (ctx, action, jobIds) => jobs.jobsFor(ctx, action, jobIds),
     jobOpen,
     isSyntheticWorkspace,
     newId: () => uuidv7(),
@@ -142,7 +144,7 @@ export function createIntake(
     receiveBatch: applications.receiveBatch,
     // Every address on the record, typed or read from a CV: an applicant from a CV upload has no email identifier.
     emailsOnJob: async (ctx, jobId) => {
-      const personIds = (await intakeStore(ctx.tx).listForJob(ctx.workspaceId, jobId)).map((r) => r.personId);
+      const personIds = (await intakeStore(ctx.tx).listForJobs(ctx.workspaceId, [jobId])).map((r) => r.personId);
       const people = await displayNames(ctx.tx, ctx.workspaceId, [...new Set(personIds)]);
       return new Set(people.flatMap((person) => person.emails.map((email) => email.toLowerCase())));
     },
@@ -284,6 +286,7 @@ export const createDecisionStageHandler = (config: {
 export const createApplicationReads = (): ApplicationReads => ({
   jobsForCandidate,
   candidatesForJob,
+  candidatesForJobs,
   submittedToClient,
 });
 

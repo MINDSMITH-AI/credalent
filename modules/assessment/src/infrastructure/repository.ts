@@ -1,5 +1,6 @@
+import { anyOf, uuidArray } from '@credalent/db/any-of';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { AssessmentStore } from '../application/assessment.ts';
 import type { ExplanationStore } from '../application/explain.ts';
 import type { FirstPassStore } from '../application/firstPass.ts';
@@ -109,9 +110,10 @@ export function assessmentStore(tx: Tx): AssessmentStore {
         .orderBy(asc(interviewChange.appliedAt), asc(interviewChange.id));
     },
     // interview_change_job_idx serves the filter and the order.
-    interviewChangesForJob(workspaceId, jobId) {
+    interviewChangesForJobs(workspaceId, jobIds) {
       return tx
         .select({
+          jobId: interviewChange.jobId,
           candidateId: interviewChange.candidateId,
           competencyId: interviewChange.competencyId,
           sourceId: interviewChange.sourceId,
@@ -120,7 +122,7 @@ export function assessmentStore(tx: Tx): AssessmentStore {
           itemIds: interviewChange.itemIds,
         })
         .from(interviewChange)
-        .where(and(eq(interviewChange.workspaceId, workspaceId), eq(interviewChange.jobId, jobId)))
+        .where(and(eq(interviewChange.workspaceId, workspaceId), anyOf(interviewChange.jobId, jobIds)))
         .orderBy(asc(interviewChange.appliedAt), asc(interviewChange.id));
     },
     async insertInterviewChanges(rows) {
@@ -155,7 +157,7 @@ export function assessmentStore(tx: Tx): AssessmentStore {
       return tx
         .select()
         .from(result)
-        .where(and(eq(result.workspaceId, workspaceId), inArray(result.jobId, [...jobIds])))
+        .where(and(eq(result.workspaceId, workspaceId), anyOf(result.jobId, jobIds)))
         .orderBy(asc(result.assessedAt), asc(result.id));
     },
     async assessedOnVersions(workspaceId, versions) {
@@ -274,9 +276,9 @@ export function firstPassStore(tx: Tx): FirstPassStore {
         .limit(1);
       return row ? { ...row, restsOn: row.restsOn ?? null } : null;
     },
-    async latestForJob(workspaceId, jobId, rubricVersionId) {
+    async latestOnVersions(workspaceId, versions) {
       // DISTINCT ON keeps each candidate's newest result with a first pass, as `latest` does for one.
-      const rows = await tx
+      const newest = tx
         .selectDistinctOn([result.candidateId], {
           candidateId: result.candidateId,
           resultId: firstPass.resultId,
@@ -290,11 +292,28 @@ export function firstPassStore(tx: Tx): FirstPassStore {
         .where(
           and(
             eq(firstPass.workspaceId, workspaceId),
-            eq(result.jobId, jobId),
-            eq(result.rubricVersionId, rubricVersionId),
+            sql`${result.jobId} = asked.job_id`,
+            sql`${result.rubricVersionId} = asked.version_id`,
           ),
         )
-        .orderBy(result.candidateId, desc(result.assessedAt), desc(result.id));
+        .orderBy(result.candidateId, desc(result.assessedAt), desc(result.id))
+        .as('newest');
+      // Lateral: each job's results come from result_job_idx, however many jobs are asked. One flat join over most of a
+      // workspace's jobs reads both tables whole, every other workspace's rows with them.
+      const rows = await tx
+        .select({
+          jobId: sql<string>`asked.job_id`,
+          candidateId: newest.candidateId,
+          resultId: newest.resultId,
+          backed: newest.backed,
+          mustHaves: newest.mustHaves,
+          nextStep: newest.nextStep,
+          restsOn: newest.restsOn,
+        })
+        .from(
+          sql`unnest(${uuidArray(versions.map((v) => v.jobId))}, ${uuidArray(versions.map((v) => v.rubricVersionId))}) as asked(job_id, version_id)`,
+        )
+        .crossJoinLateral(newest);
       return rows.map((row) => ({ ...row, restsOn: row.restsOn ?? null }));
     },
   };

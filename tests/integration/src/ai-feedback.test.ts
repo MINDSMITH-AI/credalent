@@ -99,7 +99,7 @@ beforeAll(async () => {
     jobs,
     () => NOW,
     createCandidateJobResolver(jobs),
-    createApplicationReads().candidatesForJob,
+    createApplicationReads().candidatesForJobs,
     undefined,
     undefined,
     undefined,

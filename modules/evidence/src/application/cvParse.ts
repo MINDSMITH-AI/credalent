@@ -87,7 +87,7 @@ export type CvParseStore = {
   /** Each candidate's newest CV source, with its file id, parse status and when the parse was last asked for. */
   newestPerCandidate(
     workspaceId: string,
-    candidateIds: string[],
+    candidateIds: readonly string[],
   ): Promise<
     {
       candidateId: string;
@@ -175,6 +175,8 @@ export async function queueCvParse(
   return { sourceId: source.id, queued: true };
 }
 
+const forJob = (r: { jobId: string; candidateId: string }) => `${r.jobId} ${r.candidateId}`;
+
 export function cvParseUseCases(
   ports: CvPorts &
     Pick<Ports, 'audit' | 'candidateJob' | 'publishMappingRequested'> & { mappingStoreFor(tx: Tx): MappingStore },
@@ -186,6 +188,44 @@ export function cvParseUseCases(
     for (const id of candidateIds)
       await authorize(ctx, 'candidate.view', (await candidateJob(ctx, id, jobId)) ?? undefined);
   };
+  /** Each job's candidates' CV statuses for it, in the order given. The caller has authorised them. */
+  async function statusesOf(ctx: WorkspaceContext, candidatesOf: ReadonlyMap<string, readonly string[]>) {
+    const jobIds = [...candidatesOf.keys()];
+    const candidateIds = [...new Set([...candidatesOf.values()].flat())];
+    const mappings = mappingStoreFor(ctx.tx);
+    const failed = new Map(
+      (await mappings.failed(ctx.workspaceId, jobIds, candidateIds)).map((f) => [forJob(f), f.reason]),
+    );
+    const staleBefore = now().getTime() - PARSE_GIVE_UP_MS;
+    // A parse whose last delivery never reached the handler stays pending for good: past the limit it reads as failed.
+    const newest = await cvStoreFor(ctx.tx).newestPerCandidate(ctx.workspaceId, candidateIds);
+    const cvs = new Map(
+      newest.map(({ candidateId, requestedAt, ...cv }) => [
+        candidateId,
+        cv.status === 'pending' && requestedAt.getTime() < staleBefore ? { ...cv, status: 'failed' as const } : cv,
+      ]),
+    );
+    const empty = new Map(
+      (await mappings.withoutLinks(ctx.workspaceId, jobIds, candidateIds)).map((r) => [forJob(r), r.createdAt]),
+    );
+    const asked = new Map(newest.map((c) => [c.candidateId, c.requestedAt]));
+    return new Map(
+      [...candidatesOf].map(([jobId, ids]) => [
+        jobId,
+        ids.map((candidateId): CvStatusView => {
+          const emptyAt = empty.get(forJob({ jobId, candidateId }));
+          const parsedAsked = asked.get(candidateId);
+          return {
+            candidateId,
+            cv: cvs.get(candidateId) ?? null,
+            mappingFailed: failed.get(forJob({ jobId, candidateId })) ?? null,
+            // Only a run made for the current CV: an empty run older than a new upload's parse says nothing of it.
+            nothingFound: !!emptyAt && (!parsedAsked || emptyAt.getTime() >= parsedAsked.getTime()),
+          };
+        }),
+      ]),
+    );
+  }
   /**
    * A person asks for a candidate's evidence to be assessed for the job while the job runs ("Re-assess", or the Inbox's
    * first pass): queues `EvidenceMappingRequested.v1` for that candidate and job only, ending a recorded failure too.
@@ -216,7 +256,7 @@ export function cvParseUseCases(
       // again, so a person reads that CV ("CV needs a look"); nothing is queued or audited for them.
       if (
         reason === 'first-pass' &&
-        (await store.failed(ctx.workspaceId, jobId, [candidateId]))[0]?.reason === 'refused'
+        (await store.failed(ctx.workspaceId, [jobId], [candidateId]))[0]?.reason === 'refused'
       )
         continue;
       // For the first pass, ending only a `failed` failure is a second guard behind the skip above: a refused one stays.
@@ -306,38 +346,16 @@ export function cvParseUseCases(
     /** Each of the job's candidates' CV status (AIV-P1-165); a job-scoped member is checked on each candidate's job. */
     async listCvStatuses(ctx: WorkspaceContext, jobId: string, candidateIds: string[]): Promise<CvStatusView[]> {
       await authorizeCandidates(ctx, jobId, candidateIds);
-      const failed = new Map(
-        (await mappingStoreFor(ctx.tx).failed(ctx.workspaceId, jobId, candidateIds)).map((f) => [
-          f.candidateId,
-          f.reason,
-        ]),
-      );
-      const staleBefore = now().getTime() - PARSE_GIVE_UP_MS;
-      // A parse whose last delivery never reached the handler stays pending for good: past the limit it reads as failed.
-      const newest = await cvStoreFor(ctx.tx).newestPerCandidate(ctx.workspaceId, candidateIds);
-      const cvs = new Map(
-        newest.map(({ candidateId, requestedAt, ...cv }) => [
-          candidateId,
-          cv.status === 'pending' && requestedAt.getTime() < staleBefore ? { ...cv, status: 'failed' as const } : cv,
-        ]),
-      );
-      const empty = new Map(
-        (await mappingStoreFor(ctx.tx).withoutLinks(ctx.workspaceId, jobId, candidateIds)).map(
-          (r) => [r.candidateId, r.createdAt] as const,
-        ),
-      );
-      const asked = new Map(newest.map((c) => [c.candidateId, c.requestedAt] as const));
-      return candidateIds.map((candidateId) => {
-        const emptyAt = empty.get(candidateId);
-        const parsedAsked = asked.get(candidateId);
-        return {
-          candidateId,
-          cv: cvs.get(candidateId) ?? null,
-          mappingFailed: failed.get(candidateId) ?? null,
-          // Only a run made for the current CV: an empty run older than a new upload's parse says nothing of it.
-          nothingFound: !!emptyAt && (!parsedAsked || emptyAt.getTime() >= parsedAsked.getTime()),
-        };
-      });
+      return (await statusesOf(ctx, new Map([[jobId, candidateIds]]))).get(jobId) ?? [];
+    },
+
+    async listCvStatusesForJobs(
+      ctx: WorkspaceContext,
+      candidatesOf: ReadonlyMap<string, readonly string[]>,
+    ): Promise<Map<string, CvStatusView[]>> {
+      // SAFETY: no job named on purpose: a job-scoped role is refused, so no job's scope needs checking (AGENTS.md 1.3).
+      await authorize(ctx, 'candidate.view');
+      return statusesOf(ctx, candidatesOf);
     },
 
     /** How many of the job's candidates' evidence reads are still pending (AIV-P1-246), with `listCvStatuses`' access. */

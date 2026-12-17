@@ -60,11 +60,14 @@ const questionsNotWired = async (): Promise<never> => {
 export function createAssessment(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace'>,
   audit: Pick<AuditContract, 'record' | 'listFor'>,
-  jobs: Pick<JobsContract, 'getJob' | 'getApprovedRubric' | 'listRubricVersions' | 'saveRubric' | 'submitRubric'>,
+  jobs: Pick<
+    JobsContract,
+    'getJob' | 'jobsFor' | 'getApprovedRubric' | 'listRubricVersions' | 'saveRubric' | 'submitRubric'
+  >,
   now: () => Date = () => new Date(),
   // Fails closed: with no resolver a hiring owner or interviewer reads no assessment (intake's resolver, AIV-P1-091).
   candidateJob: Ports['candidateJob'] = async () => null,
-  // Intake's candidatesForJob, so the ranking lists only current applicants (AIV-P1-018).
+  // Intake's candidatesForJobs, so the ranking lists only current applicants (AIV-P1-018).
   applicants?: Ports['applicants'],
   // The model, rubric names, evidence and identifiers behind `explainRanking` (AIV-P1-033); without them it throws.
   explain?: Pick<ExplainPorts, 'ai' | 'approvedRubric' | 'evidence' | 'identifiersOf'>,
@@ -92,11 +95,10 @@ export function createAssessment(
     ...(applicants && { applicants }),
     ...(jobEvidence && { jobEvidence }),
     rankingJob: async (ctx, jobId) => {
-      const job = await jobs.getJob(ctx, jobId);
-      if (!job) return null;
-      const approved = await jobs.getApprovedRubric(ctx, jobId);
-      return { resource: { jobId: job.id, clientId: job.clientId }, approvedVersionId: approved?.id ?? null };
+      const job = (await jobs.jobsFor(ctx, 'job.view', [jobId])).get(jobId);
+      return job ? { resource: job, approvedVersionId: job.approvedVersionId } : null;
     },
+    rankingJobs: (ctx, action, jobIds) => jobs.jobsFor(ctx, action, jobIds),
     auditScoreChange: auditWith(audit),
     scoreChanges: async ({ tx, workspaceId }, candidateId) =>
       (await audit.listFor(workspaceId, { type: 'candidate', id: candidateId }, { tx }))

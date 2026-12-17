@@ -148,8 +148,8 @@ export type RequestStore = {
   ): Promise<boolean>;
   /** The candidate's open (not closed) request for the job, or null. */
   getOpen(workspaceId: string, candidateId: string, jobId: string): Promise<EvidenceRequestView | null>;
-  /** The job's open (not closed) requests, without their items. */
-  openForJob(workspaceId: string, jobId: string): Promise<OpenRequestStatus[]>;
+  /** The jobs' open (not closed) requests, without their items. */
+  openForJobs(workspaceId: string, jobIds: readonly string[]): Promise<(OpenRequestStatus & { jobId: string })[]>;
   /** The candidate's first CV-profile repository read held down only by the missing login (AIV-P1-187), or null. */
   loginCappedSource(workspaceId: string, candidateId: string): Promise<string | null>;
   /** Sets (null clears) the login the candidate confirmed on a request that asks for one. */
@@ -336,6 +336,18 @@ export function requestUseCases(ports: RequestPorts) {
     }
     for (const { entry } of done) await audit(ctx, entry);
     return done.map(({ sent }) => sent);
+  };
+
+  const openRequestsOf = async (
+    ctx: WorkspaceContext,
+    jobIds: readonly string[],
+  ): Promise<Map<string, OpenRequestStatus[]>> => {
+    // Workspace-wide roles only, so no job's scope needs checking.
+    await authorize(ctx, 'evidence_request.view');
+    const byJob = new Map<string, OpenRequestStatus[]>();
+    for (const { jobId, ...open } of await requestStoreFor(ctx.tx).openForJobs(ctx.workspaceId, jobIds))
+      byJob.set(jobId, [...(byJob.get(jobId) ?? []), open]);
+    return byJob;
   };
 
   return {
@@ -566,9 +578,10 @@ export function requestUseCases(ports: RequestPorts) {
     },
 
     async listOpenRequests(ctx: WorkspaceContext, jobId: string) {
-      await authorize(ctx, 'evidence_request.view');
-      return requestStoreFor(ctx.tx).openForJob(ctx.workspaceId, jobId);
+      return (await openRequestsOf(ctx, [jobId])).get(jobId) ?? [];
     },
+
+    listOpenRequestsForJobs: openRequestsOf,
 
     /**
      * The parts of a draft's message (AIV-P1-038): the model's phrase for each item and its examples, from the items

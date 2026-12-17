@@ -12,15 +12,27 @@ const ctx = { workspaceId: 'w1', role: 'hiring_owner', tx: {} } as WorkspaceCont
 const at = new Date('2026-11-14T08:00:00.000Z');
 
 function setup(authorize: Ports['authorize']) {
-  const listForJob = vi.fn<IntakeStore['listForJob']>(async () => [
-    { applicationId: 'a2', personId: 'p2', stage: 'new', receivedAt: at, source: 'email', cvReceived: false },
-    { applicationId: 'a1', personId: 'p1', stage: 'new', receivedAt: at, source: 'linkedin', cvReceived: false },
-  ]);
+  const listForJobs = vi.fn<IntakeStore['listForJobs']>(async () =>
+    (
+      [
+        ['a2', 'p2', 'email'],
+        ['a1', 'p1', 'linkedin'],
+      ] as const
+    ).map(([applicationId, personId, source]) => ({
+      jobId: JOB.jobId,
+      applicationId,
+      personId,
+      stage: 'new' as const,
+      receivedAt: at,
+      source,
+      cvReceived: false,
+    })),
+  );
   const displayNames = vi.fn<Ports['displayNames']>(async () => [
     { id: 'p1', displayName: 'Sara Al Qahtani', emails: [] },
   ]);
   const useCases = applicationUseCases({
-    storeFor: () => ({ listForJob }) as unknown as IntakeStore,
+    storeFor: () => ({ listForJobs }) as unknown as IntakeStore,
     publishApplicationReceived: vi.fn(),
     authorize,
     auditBatchConfirmed: vi.fn(),
@@ -32,22 +44,23 @@ function setup(authorize: Ports['authorize']) {
     clientNames: vi.fn(),
     displayNames,
     jobResource: async () => JOB,
+    jobsFor: async () => new Map(),
     jobOpen: async () => undefined,
     isSyntheticWorkspace: async () => false,
     newId: () => 'id',
     now: () => at,
   });
-  return { useCases, listForJob, displayNames };
+  return { useCases, listForJobs, displayNames };
 }
 
 describe('listApplicationsForJob', () => {
   // SAFETY: mutation check: removed authorize(ctx, 'candidate.view', job) from listApplicationsForJob -> this test failed (resolved with both rows, names read)
   it('a refused candidate.view on the job reads no application and no name', async () => {
-    const { useCases, listForJob, displayNames } = setup(async () => {
+    const { useCases, listForJobs, displayNames } = setup(async () => {
       throw new ForbiddenError();
     });
     await expect(useCases.listApplicationsForJob(ctx, JOB.jobId)).rejects.toThrow(ForbiddenError);
-    expect(listForJob).not.toHaveBeenCalled();
+    expect(listForJobs).not.toHaveBeenCalled();
     expect(displayNames).not.toHaveBeenCalled();
   });
 
@@ -118,6 +131,7 @@ describe('receiveBatch', () => {
       clientNames: vi.fn(),
       displayNames: vi.fn(),
       jobResource: async () => JOB,
+      jobsFor: async () => new Map(),
       jobOpen: async () => undefined,
       isSyntheticWorkspace: async () => false,
       newId: () => `id${calls.length}`,
@@ -212,6 +226,7 @@ describe('receiveCareersApplication', () => {
       clientNames: vi.fn(),
       displayNames: vi.fn(),
       jobResource: async () => JOB,
+      jobsFor: async () => new Map(),
       jobOpen: async () => undefined,
       isSyntheticWorkspace: async () => false,
       newId: () => 'id',
@@ -350,6 +365,7 @@ function setupChoose(
     clientNames: vi.fn(),
     displayNames: vi.fn(),
     jobResource: async (_ctx, jobId) => (jobId === JOB.jobId ? JOB : null),
+    jobsFor: async () => new Map(),
     jobOpen,
     isSyntheticWorkspace: async () => false,
     newId: () => 'id',
@@ -764,6 +780,7 @@ describe('checkBatch', () => {
       clientNames: async () => new Map([[CLIENT, 'Falcon Pay']]),
       displayNames: vi.fn(),
       jobResource: async () => job,
+      jobsFor: async () => new Map(),
       jobOpen: async () => undefined,
       isSyntheticWorkspace: async () => false,
       newId: () => 'id',
@@ -849,6 +866,7 @@ function setupLink(
     clientNames: vi.fn(),
     displayNames: vi.fn(),
     jobResource: async () => JOB,
+    jobsFor: async () => new Map(),
     jobOpen: async () => undefined,
     isSyntheticWorkspace: async () => false,
     newId: () => 's1',

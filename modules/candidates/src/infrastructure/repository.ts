@@ -1,3 +1,4 @@
+import { anyOf } from '@credalent/db/any-of';
 import { DbQueryError, type Tx } from '@credalent/db/client';
 import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { MergeStore } from '../application/merge.ts';
@@ -297,7 +298,7 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
           wasArchivedAt: person.wasArchivedAt,
         })
         .from(person)
-        .where(and(eq(person.workspaceId, workspaceId), inArray(person.id, personIds)));
+        .where(and(eq(person.workspaceId, workspaceId), anyOf(person.id, personIds)));
     },
     async archive(workspaceId, personIds, { at, by, reason }) {
       // Under the row lock a second confirm sees the first one's archive and writes nothing.

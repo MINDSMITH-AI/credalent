@@ -148,7 +148,7 @@ export function createInterviews(
     WorkspacesContract,
     'authorize' | 'getWorkspace' | 'listMembers' | 'listJobGrants' | 'listJobInterviewers'
   >,
-  jobs: Pick<JobsContract, 'getJob'>,
+  jobs: Pick<JobsContract, 'getJob' | 'jobsFor'>,
   approvedRubric: ApprovedRubricReads['approvedRubric'],
   findApplication: Ports['findApplication'],
   now: () => Date = () => new Date(),
@@ -177,6 +177,7 @@ export function createInterviews(
       const job = await jobs.getJob(ctx, jobId);
       return job && { jobId: job.id, clientId: job.clientId };
     },
+    jobsFor: (ctx, action, jobIds) => jobs.jobsFor(ctx, action, jobIds),
     async stages(ctx, interview) {
       const job = await jobs.getJob(ctx, interview.jobId);
       const application = await findApplication(ctx.tx, ctx.workspaceId, interview.applicationId);
