@@ -57,10 +57,10 @@ const read = () => ({
 
 describe('Feature: Against what the job needs', () => {
   it.each([
-    ['LLM systems in production', 'Backed 5 of 5 · job needs 4', 'Meets target'],
-    ['Python service engineering', 'Backed 3 of 5 · job needs 3', 'Meets target'],
-    ['Cost and reliability', 'Backed 1 of 5 · job needs 2', '1 short, claimed'],
-    ['Arabic and bilingual NLP', 'Backed 0 of 5 · job needs 2', '2 short, claimed'],
+    ['LLM systems in production', 'Backed 5 of 5 · job needs Advanced (4 of 5)', 'Meets target'],
+    ['Python service engineering', 'Backed 3 of 5 · job needs Proficient (3 of 5)', 'Meets target'],
+    ['Cost and reliability', 'Backed 1 of 5 · job needs Developing (2 of 5)', '1 short, claimed'],
+    ['Arabic and bilingual NLP', 'Backed 0 of 5 · job needs Developing (2 of 5)', '2 short, claimed'],
   ])("Scenario Outline: Sara's competencies: %s shows %s and %s", async (name, line, verdict) => {
     show(SARA);
     await showBars();
@@ -92,12 +92,12 @@ describe('Feature: Against what the job needs', () => {
       .filter((img) => img.tagName === 'SPAN')
       .map((img) => img.getAttribute('aria-label'));
     expect(bars).toEqual([
-      'LLM systems in production: backed 5, claimed 5, job needs 4',
-      'Retrieval and evaluation: backed 5, claimed 5, job needs 4',
-      'Python service engineering: backed 3, claimed 4, job needs 3',
-      'Product judgement: backed 3, claimed 4, job needs 3',
-      'Cost and reliability: backed 1, claimed 4, job needs 2',
-      'Arabic and bilingual NLP: backed 0, claimed 4, job needs 2',
+      'LLM systems in production: backed 5, claimed 5, job needs Advanced (4 of 5)',
+      'Retrieval and evaluation: backed 5, claimed 5, job needs Advanced (4 of 5)',
+      'Python service engineering: backed 3, claimed 4, job needs Proficient (3 of 5)',
+      'Product judgement: backed 3, claimed 4, job needs Proficient (3 of 5)',
+      'Cost and reliability: backed 1, claimed 4, job needs Developing (2 of 5)',
+      'Arabic and bilingual NLP: backed 0, claimed 4, job needs Developing (2 of 5)',
     ]);
     expect(radar).toBe(`Radar of 6 competencies. ${bars.join('; ')}`);
   });
@@ -105,7 +105,7 @@ describe('Feature: Against what the job needs', () => {
   it('Scenario: A gap with no claim reads "Below target", and the footnote promises nothing', () => {
     show(rows([['Cost and reliability', 1, 1, 3]]));
     expect(rowOf('Cost and reliability').textContent).toBe(
-      'Cost and reliabilityBacked 1 of 5 · job needs 3Below target',
+      'Cost and reliabilityBacked 1 of 5 · job needs Proficient (3 of 5)Below target',
     );
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('At the needed level on 0 of 1 competency');
     expect(screen.queryByText(/would close/)).toBeNull();

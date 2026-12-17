@@ -40,7 +40,12 @@ test('Scenario: Approved rubric version 2', async ({ page }) => {
   await row(page, 'Cost and reliability')
     .getByRole('button', { name: /^Show details/ })
     .click();
-  await expect(row(page, 'Cost and reliability')).toContainText('Level 2 of 5Does routine tasks alone.');
+  await expect(row(page, 'Cost and reliability')).toContainText('Developing (2 of 5)Does routine tasks alone.');
+  // AIV-P1-557: the level the job needs reads as its word with its number.
+  await row(page, 'LLM systems in production')
+    .getByRole('button', { name: /^Show details/ })
+    .click();
+  await expect(row(page, 'LLM systems in production')).toContainText('Advanced (4 of 5)');
   await expectAccessible(page);
 });
 

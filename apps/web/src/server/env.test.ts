@@ -22,6 +22,7 @@ describe('parseWebEnv', () => {
       AZURE_STORAGE_EMULATOR: 'off',
       OAUTH_TEST_CLIENT: 'off',
       OUTBOUND: 'off',
+      AUTO_LIST_JOBS: 'on',
       PILOT_MODE: 'on',
       MAINTENANCE: 'off',
       auth: null,

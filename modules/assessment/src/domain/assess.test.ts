@@ -608,3 +608,22 @@ describe('Feature: One CV sentence widens the claim range once (AIV-P1-285)', ()
     expect(plain.some((c) => 'sameLine' in c || 'countedLevel' in c)).toBe(false);
   });
 });
+
+// AIV-P1-557: "Indicators guide a reviewer, not a score". Competency indicators live with the catalogue's guide and reach
+// only the mapping prompt and the reviewer; whatever a rubric competency carries beside its weight, level needed and
+// links, the result is the same.
+describe('Indicators never change a score', () => {
+  it('the same links give the same result with and without indicators on the rubric competencies', () => {
+    const plain = assess(SAE_V2, SARA);
+    const withIndicators = {
+      ...SAE_V2,
+      competencies: SAE_V2.competencies.map((c) => ({
+        ...c,
+        indicators: ['Tests run in CI'],
+        negativeIndicators: ['Fixed sleeps in every test', 'Only checks that a page loads'],
+        levels: { 1: 'a', 2: 'b', 3: 'c', 4: 'd', 5: 'e' },
+      })),
+    };
+    expect(assess(withIndicators, SARA)).toEqual(plain);
+  });
+});

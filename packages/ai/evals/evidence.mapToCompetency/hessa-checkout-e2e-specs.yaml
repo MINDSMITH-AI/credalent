@@ -26,7 +26,7 @@ expected:
     links[*].label: [submitted]
     links[*].strength: [strong]
 recorded:
-  promptVersion: evidence.mapToCompetency@7
+  promptVersion: evidence.mapToCompetency@8
   promptHash: 96398f0a1859
   output:
     links:

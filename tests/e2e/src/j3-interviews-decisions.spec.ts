@@ -487,7 +487,7 @@ test('AIV-P1-306 Scenarios: preview, confirm, send the results; an email that do
   await expect(body).toContainText('75 of 100 backed by evidence · up to 75 if claims hold');
   await expect(body).toContainText('Round 1 · 1 scorecard');
   // Nobody wrote his summary here (no worker), so his competencies are listed, each with its source.
-  await expect(body).toContainText('Python service engineering: Backed 5 of 5 · job needs 4');
+  await expect(body).toContainText('Python service engineering: Backed 5 of 5 · job needs Advanced (4 of 5)');
   await expect(body).toContainText('Source: the assessment');
   await expect(body).toContainText('Ranking orders attention. A person made every decision here.');
   // Never the scorecard's note, the CV's words or the recorded reason.

@@ -241,18 +241,43 @@ test(`Scenarios: Sara's competencies, Summary count, Screen reader text: against
     await expect(section.getByText(legend, { exact: true })).toBeVisible();
   // Heaviest first, as "Competency by competency" orders them: [competency, line, verdict, the bar's text].
   const rows = [
-    ['LLM systems in production', 'Backed 5 of 5 · job needs 4', 'Meets target', 'backed 5, claimed 5, job needs 4'],
-    ['Retrieval and evaluation', 'Backed 5 of 5 · job needs 4', 'Meets target', 'backed 5, claimed 5, job needs 4'],
-    ['Python service engineering', 'Backed 3 of 5 · job needs 3', 'Meets target', 'backed 3, claimed 3, job needs 3'],
-    ['Cost and reliability', 'Backed 2 of 5 · job needs 2', 'Meets target', 'backed 2, claimed 2, job needs 2'],
+    [
+      'LLM systems in production',
+      'Backed 5 of 5 · job needs Advanced (4 of 5)',
+      'Meets target',
+      'backed 5, claimed 5, job needs Advanced (4 of 5)',
+    ],
+    [
+      'Retrieval and evaluation',
+      'Backed 5 of 5 · job needs Advanced (4 of 5)',
+      'Meets target',
+      'backed 5, claimed 5, job needs Advanced (4 of 5)',
+    ],
+    [
+      'Python service engineering',
+      'Backed 3 of 5 · job needs Proficient (3 of 5)',
+      'Meets target',
+      'backed 3, claimed 3, job needs Proficient (3 of 5)',
+    ],
+    [
+      'Cost and reliability',
+      'Backed 2 of 5 · job needs Developing (2 of 5)',
+      'Meets target',
+      'backed 2, claimed 2, job needs Developing (2 of 5)',
+    ],
     // Shown by her submitted repository alone, with no claim beyond it.
-    ['Product judgement', 'Backed 2 of 5 · job needs 3', 'Below target', 'backed 2, claimed 2, job needs 3'],
+    [
+      'Product judgement',
+      'Backed 2 of 5 · job needs Proficient (3 of 5)',
+      'Below target',
+      'backed 2, claimed 2, job needs Proficient (3 of 5)',
+    ],
     // AIV-P1-257: only her word from the Round 1 notes is cited, so nothing was inspected: no "Claim only".
     [
       'Arabic and bilingual NLP',
-      'Backed 0 of 5 · job needs 2',
+      'Backed 0 of 5 · job needs Developing (2 of 5)',
       'Not inspected yet · claimed',
-      'backed 0, claimed 4, job needs 2',
+      'backed 0, claimed 4, job needs Developing (2 of 5)',
     ],
   ] as const;
   for (const [name, line, verdict, bar] of rows) {

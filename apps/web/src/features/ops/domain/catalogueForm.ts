@@ -1,6 +1,6 @@
 // The master-data record forms (AIV-P1-568, DESIGN.md Forms): what each page form holds, how it is checked before it is
 // sent and what each footer button sends. Pure (ADR-003); the jobs module's schemas are the rules, the server checks again.
-import type { DraftCompetencyInput, EntryState } from '@credalent/jobs';
+import { PROFICIENCY_LEVELS, type DraftCompetencyInput, type EntryState } from '@credalent/jobs';
 import type { ZodError } from 'zod';
 import {
   draftCompetencySchema,
@@ -19,10 +19,12 @@ import {
 export type SaveMode = 'draft' | 'publish';
 
 /** The competency levels the form asks for: a fixed grid, so another level is one more number here (and in the schema). */
-export const LEVELS = [1, 3, 5] as const;
+export const LEVELS = PROFICIENCY_LEVELS;
 
-/** The fields with an error: a field's id, or `levels.<n>` for the row of a level. */
+/** The fields with an error: a field's id, or `levels.<n>` and `indicators.<n>` for the row of a level or an indicator. */
 export type Problems = Partial<Record<string, true>>;
+
+const ROWS = ['levels', 'indicators', 'negativeIndicators'];
 
 /** Each issue of a failed parse, by the field it names (and the level row). */
 export function problemsOf(error: ZodError | undefined): Problems {
@@ -30,7 +32,7 @@ export function problemsOf(error: ZodError | undefined): Problems {
   for (const { path } of error?.issues ?? []) {
     const [field, row] = path;
     if (typeof field === 'string' && FIELDS.includes(field))
-      found[field === 'levels' && row !== undefined ? `levels.${String(row)}` : field] = true;
+      found[ROWS.includes(field) && row !== undefined ? `${field}.${String(row)}` : field] = true;
   }
   return found;
 }
@@ -159,14 +161,16 @@ export const checkJobType = (
 
 export type CompetencyValues = Pick<
   DraftCompetencyInput,
-  'name' | 'meaning' | 'evidence' | 'appliesTo' | 'core' | 'levels'
+  'name' | 'meaning' | 'evidence' | 'appliesTo' | 'core' | 'levels' | 'indicators' | 'negativeIndicators'
 > & { levelNeeded: 2 | 3; duplicateReason: string; reason: string };
 
 export const newCompetencyValues = (): CompetencyValues => ({
   name: '',
   meaning: '',
   evidence: '',
-  levels: { 1: '', 3: '', 5: '' },
+  levels: { 1: '', 2: '', 3: '', 4: '', 5: '' },
+  indicators: [],
+  negativeIndicators: [],
   appliesTo: [],
   core: [],
   levelNeeded: 3,
@@ -177,7 +181,10 @@ export const competencyValuesFor = (row: CompetencyRow): CompetencyValues => ({
   name: row.name,
   meaning: row.meaning,
   evidence: row.evidence,
-  levels: { ...row.levels },
+  // A version published before the five levels has no 2 or 4: the form asks for them, so they start empty.
+  levels: { 1: row.levels[1], 2: row.levels[2] ?? '', 3: row.levels[3], 4: row.levels[4] ?? '', 5: row.levels[5] },
+  indicators: [...row.indicators],
+  negativeIndicators: [...row.negativeIndicators],
   appliesTo: [...row.appliesTo],
   core: [...row.core],
   levelNeeded: row.levelNeeded === 2 ? 2 : 3,

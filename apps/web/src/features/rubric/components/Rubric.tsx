@@ -76,7 +76,7 @@ export function Rubric({
   const rubric = state.status === 'ready' ? state.rubric : null;
   const editing = editor?.editing ? editor : null;
   const shown = editing?.competencies ?? rubric?.shown?.competencies ?? [];
-  const anchors = (!editing && rubric?.shown && rubric.codeAnchors[rubric.shown.version]) || {};
+  const guides = (!editing && rubric?.shown && rubric.guides[rubric.shown.version]) || {};
   const rows: Row[] = editing ? shown.map((c, index) => ({ ...c, id: String(index), index, editor: editing })) : [];
   const total = editing?.total ?? weightsTotal(shown);
   const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
@@ -144,7 +144,7 @@ export function Rubric({
               emptyMessage={t('noRubric')}
             />
           ) : (
-            <NeedsList state={state} competencies={shown} anchors={anchors} />
+            <NeedsList state={state} competencies={shown} guides={guides} />
           )}
           {(shown.length > 0 || editing) && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-6 py-4">

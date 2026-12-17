@@ -1,6 +1,6 @@
 // Builds the jobs module for an app (ADR-002: only apps import this).
 import type { AiClient } from '@credalent/ai';
-import type { AuditContract } from '@credalent/audit';
+import type { AuditContract, NewEntry } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db/client';
 import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
@@ -16,7 +16,7 @@ import { catalogueLive } from './application/catalogue-live.ts';
 import { catalogueEval, runDraftEval, type EvalKeys, type EvalOutcome } from './application/catalogue-eval.ts';
 import { domainDetection } from './application/detect-domain.ts';
 import { competencyDrafting } from './application/draft-competencies.ts';
-import { jobsUseCases, type Ports } from './application/jobs.ts';
+import { autoList, jobsUseCases, type Ports } from './application/jobs.ts';
 import { listingModeration } from './application/moderation.ts';
 import {
   CatalogueEvalRequestedV1,
@@ -59,6 +59,7 @@ import {
   jobHiringOwner,
   jobStore,
   jobTitle,
+  rubricGuides,
 } from './infrastructure/repository.ts';
 import { inbox, outbox } from './infrastructure/schema.ts';
 
@@ -79,8 +80,12 @@ export function createJobs(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'listClients' | 'getWorkspace' | 'setJobOwner'>,
   audit: Pick<AuditContract, 'record'>,
   now: () => Date = () => new Date(),
+  // On where the app may send (OUTBOUND): approving a rubric then lists the job on the candidate site (autoList).
+  { autoListing = false }: { autoListing?: boolean } = {},
 ): JobsContract {
   return jobsUseCases({
+    autoListing,
+    workspaceName: async (ctx) => (await workspaces.getWorkspace(ctx))?.name ?? null,
     storeFor: jobStore,
     authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
     listClients: (ctx) => workspaces.listClients(ctx),
@@ -291,7 +296,7 @@ export const createDomainDetection = (ai: Pick<AiClient, 'generateStructured'>):
  * itself: the web app's ranked table (AIV-P1-034) calls it in the member's transaction only after `listRanking`
  * authorised the job.
  */
-export const createApprovedRubricReads = (): ApprovedRubricReads => ({ approvedRubric });
+export const createApprovedRubricReads = (): ApprovedRubricReads => ({ approvedRubric, rubricGuides });
 
 /** A job's title as the system reads it, for the candidate upload portal (AIV-P1-041); null when there is no such job. */
 export const readJobTitleAsSystem = jobTitle;
@@ -316,3 +321,36 @@ export async function readJobDomainAsSystem(tx: Tx, workspaceId: string, jobId: 
 }
 /** A job's hiring owner as the system reads it, for the insights read model's hiring manager hours (AIV-P2-026). */
 export const readJobHiringOwnerAsSystem = jobHiringOwner;
+
+/**
+ * The owner's one-off listing of jobs approved before auto-listing (owner, 17 Dec 2026): in each given workspace's own
+ * scoped transaction with the job scope lifted, every job `autoList` takes (not closed, never published, no client,
+ * an approved rubric) is listed, audited as the system. Idempotent: a listed job is published, so a rerun skips it.
+ * Returns how many jobs were listed.
+ */
+export function createListingBackfill(
+  db: Db,
+  audit: Pick<AuditContract, 'record'>,
+  now: () => Date = () => new Date(),
+) {
+  return async (workspaces: readonly { id: string; name: string }[]): Promise<number> => {
+    let listed = 0;
+    for (const { id: workspaceId, name } of workspaces) {
+      listed += await withWorkspace(db, workspaceId, async (tx) => {
+        await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
+        const store = jobStore(tx);
+        const ctx = { tx, workspaceId };
+        let count = 0;
+        for (const job of await store.listJobs(workspaceId)) {
+          const approved = await store.approvedVersion(workspaceId, job.id);
+          if (!approved) continue;
+          const record = (entry: NewEntry) => audit.record({ tx, workspaceId, actor: { type: 'system' } }, entry);
+          const ports = { storeFor: jobStore, newId: () => uuidv7(), publishListingChange };
+          if (await autoList(ports, ctx, job, approved.id, name, now(), record)) count++;
+        }
+        return count;
+      });
+    }
+    return listed;
+  };
+}

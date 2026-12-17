@@ -102,10 +102,7 @@ export function JobBrowser({
               {selected.preview?.competencies.map((skill, i) => (
                 <details key={i} className="border-t border-border">
                   <summary className="min-h-11 cursor-pointer py-3 font-bold">{skill.name}</summary>
-                  <LevelMeter
-                    level={skill.levelNeeded}
-                    label={t('candidate.job.level', { level: skill.levelNeeded })}
-                  />
+                  <LevelMeter level={skill.levelNeeded} label={t('proficiency.level', { level: skill.levelNeeded })} />
                   <p className="mt-2 text-text-2">
                     {candidateEvidenceText(skill, (name) => t('candidate.job.evidenceFallback', { name }))}
                   </p>

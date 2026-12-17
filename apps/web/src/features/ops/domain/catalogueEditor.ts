@@ -36,7 +36,16 @@ export type { EntryStatus } from '@credalent/jobs';
 
 export type CompetencyRow = Pick<
   EditorCompetency,
-  'position' | 'name' | 'meaning' | 'evidence' | 'levels' | 'appliesTo' | 'core' | 'levelNeeded'
+  | 'position'
+  | 'name'
+  | 'meaning'
+  | 'evidence'
+  | 'levels'
+  | 'indicators'
+  | 'negativeIndicators'
+  | 'appliesTo'
+  | 'core'
+  | 'levelNeeded'
 > & { status: EntryStatus; removable: boolean };
 export type PackRow = {
   key: string;
@@ -123,6 +132,8 @@ export function draftModel(
         meaning: c.meaning,
         evidence: c.evidence,
         levels: c.levels,
+        indicators: c.indicators,
+        negativeIndicators: c.negativeIndicators,
         appliesTo: c.appliesTo,
         core: c.core,
         levelNeeded: c.levelNeeded,
@@ -199,6 +210,8 @@ export const FIELDS: readonly string[] = [
   'meaning',
   'evidence',
   'levels',
+  'indicators',
+  'negativeIndicators',
   'appliesTo',
   'core',
   'starters',

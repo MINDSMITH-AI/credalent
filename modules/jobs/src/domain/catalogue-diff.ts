@@ -14,8 +14,12 @@ export type DiffField =
   | 'name'
   | 'meaning'
   | 'level1'
+  | 'level2'
   | 'level3'
+  | 'level4'
   | 'level5'
+  | 'indicators'
+  | 'negativeIndicators'
   | 'appliesTo'
   | 'core'
   | 'levelNeeded'
@@ -40,8 +44,12 @@ const skill = (c: EditorCompetency | EditorHint): Values => ({
   meaning: c.meaning,
   evidence: c.evidence,
   level1: c.levels[1],
+  level2: c.levels[2] ?? '',
   level3: c.levels[3],
+  level4: c.levels[4] ?? '',
   level5: c.levels[5],
+  indicators: list(c.indicators),
+  negativeIndicators: list(c.negativeIndicators),
   appliesTo: list(c.appliesTo),
   ...('core' in c && { core: list(c.core) }),
   levelNeeded: String(c.levelNeeded),

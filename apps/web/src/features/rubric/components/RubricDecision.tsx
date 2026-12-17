@@ -115,6 +115,7 @@ export function RubricDecisionActions({
 }: Pick<Props, 'review' | 'decision' | 'canReturn' | 'canSend'>) {
   const t = useTranslations('rubric.decide');
   const tr = useTranslations('rubric');
+  const tp = useTranslations('proficiency');
   const reasonId = useId();
   if (!review || decision.returning) return null;
   return (
@@ -157,7 +158,7 @@ export function RubricDecisionActions({
                 <span className="text-meta text-text-2">
                   {[
                     tr('weight', { weight: c.weightPercent }),
-                    tr('levelOf', { level: c.levelNeeded }),
+                    tp('level', { level: c.levelNeeded }),
                     tr(`type.${c.type}`),
                   ].join(tr('separator'))}
                 </span>

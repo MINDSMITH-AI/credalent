@@ -65,8 +65,8 @@ export function EvidenceSections() {
       proven={proven}
       claimed={claimed}
       needed={needed}
-      levelLabel={(v) => t('score.level', v)}
-      barLabel={(v) => t('score.levelBar', v)}
+      levelLabel={(v) => t('score.level', { ...v, needed: t('proficiency.level', { level: v.needed }) })}
+      barLabel={(v) => t('score.levelBar', { ...v, needed: t('proficiency.level', { level: v.needed }) })}
       aboveLabel={t('score.aboveNeed')}
       meetsLabel={t('score.meetsNeed')}
       shortLabel={(short, claimedToo) => t(claimedToo ? 'score.shortClaimed' : 'score.short', { short })}
@@ -214,7 +214,12 @@ export function EvidenceSections() {
               claimed={claimed}
               needed={needed}
               text={t('decisionPack.overview.cell', { proven, upTo: claimed })}
-              label={t('score.levelBar', { proven, claimed, needed, levels: 5 })}
+              label={t('score.levelBar', {
+                proven,
+                claimed,
+                needed: t('proficiency.level', { level: needed }),
+                levels: 5,
+              })}
               unavailableLabel={t('score.unavailable')}
             />
           ))}
@@ -248,7 +253,12 @@ export function EvidenceSections() {
             proven={proven}
             claimed={claimed}
             needed={needed}
-            barLabel={t('score.levelBar', { proven, claimed, needed, levels: 5 })}
+            barLabel={t('score.levelBar', {
+              proven,
+              claimed,
+              needed: t('proficiency.level', { level: needed }),
+              levels: 5,
+            })}
             meetsLabel={t('score.meetsNeed')}
             claimOnlyLabel={t('score.claimOnly')}
             notInspectedLabel={t('score.notInspected')}

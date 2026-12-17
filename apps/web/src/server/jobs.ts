@@ -16,11 +16,17 @@ import {
 } from '@credalent/jobs/composition';
 import { getAi } from './ai';
 import { getDb } from './db';
+import { env } from './env';
+import { outboundOn } from './notifications';
 import { getWorkspaces } from './workspace';
 
 let jobs: JobsContract | undefined;
 /** The app's one jobs module instance; every call takes the request context from `inActiveWorkspace`. */
-export const getJobs = (): JobsContract => (jobs ??= createJobs(getWorkspaces(), createAudit(getDb())));
+// Where sending is on, approving a rubric lists the job on the candidate site (owner, 17 Dec 2026); the pilot never.
+export const getJobs = (): JobsContract =>
+  (jobs ??= createJobs(getWorkspaces(), createAudit(getDb()), undefined, {
+    autoListing: outboundOn() && env().AUTO_LIST_JOBS === 'on',
+  }));
 
 let drafting: CompetencyDrafting | undefined;
 /** "Draft competencies" (AIV-P1-008) on the app's AI client. */

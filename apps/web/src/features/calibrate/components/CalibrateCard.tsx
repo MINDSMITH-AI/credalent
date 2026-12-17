@@ -39,6 +39,7 @@ export function CalibrateCard({
   onRetry: () => void;
 }) {
   const t = useTranslations('calibrate');
+  const tp = useTranslations('proficiency');
   const name = card.name ?? t('unnamed');
   const reasonId = useId();
   const errorId = useId();
@@ -64,7 +65,7 @@ export function CalibrateCard({
           <p className="text-meta text-text-2">
             {t(card.reason.claim ? 'reason.claim' : 'reason.backed', {
               competency: card.reason.competency,
-              level: card.reason.level,
+              level: tp('level', { level: card.reason.level }),
             })}
           </p>
         )}

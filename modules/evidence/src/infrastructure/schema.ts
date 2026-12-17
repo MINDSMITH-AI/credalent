@@ -449,6 +449,8 @@ export const request = evidence
       confirmedLogin: text('confirmed_login'),
     },
     (t) => [
+      // Slow-list indexes (owner, 17 Dec 2026): a job's open requests (openForJob, per job on Inbox and My desk).
+      index('request_job_idx').on(t.workspaceId, t.jobId),
       unique('request_workspace_id_key').on(t.workspaceId, t.id),
       // One open request per candidate per job; a closed one may be followed by a new one.
       uniqueIndex('request_open_key')
@@ -790,6 +792,8 @@ export const cvParse = evidence
       linksNotRead: integer('links_not_read').notNull().default(0),
     },
     (t) => [
+      // Slow-list indexes (owner, 17 Dec 2026): the newest parse per candidate (newestPerCandidate, Inbox and My desk).
+      index('cv_parse_candidate_idx').on(t.workspaceId, t.candidateId, t.sourceId),
       primaryKey({ name: 'cv_parse_pkey', columns: [t.workspaceId, t.sourceId] }),
       foreignKey({
         name: 'cv_parse_source_fk',

@@ -1,0 +1,80 @@
+# AIV-P1-557 (level 2): Hessa's login-smoke-tests repository holds two small specs she wrote alone for flows others defined:
+# behaviour assertions with a fixed sleep and no CI, so the competency's level 2 description fits, not 3 (no CI, no own
+# data) and not 1 (she wrote tests, not only ran them). The competency carries its five level descriptions, indicators and
+# code anchors, as the mapping prompt sends them. The recorded answer below was written by hand to the expectation, not
+# recorded from a model: replace it with `pnpm ai:eval --live --task evidence.mapToCompetency` output on the owner's word.
+
+id: hessa-level-2-first-specs
+people: [Hessa Al Mazrouei]
+input:
+  competencies:
+    - id: c-test
+      name: Test automation design
+      evidenceExpected: An end-to-end or integration suite the candidate wrote and maintains.
+      guide:
+        levels:
+          1: Has run an existing suite and read its results
+          2: Writes a test alone for a flow someone else defined
+          3: Owns a suite whose assertions check behaviour, with its own data and waits on conditions, running in CI
+          4: Leads the suite's design, with shared structure, edge and failure cases and a stable history in CI
+          5: Sets the testing standard across teams, shown by a suite that catches deliberately planted bugs
+        indicators:
+          - Each test sets up its own data in code
+          - Tests run on every pull request
+        negativeIndicators:
+          - Fixed sleeps instead of waits on a condition
+          - Tests that only check that a page loads
+        anchors:
+          1:
+            - Tests only check that a page loads or a call returns
+            - fixed sleeps instead of waits on a condition
+          3:
+            - Assertions on behaviour, not only presence
+            - each test sets up its own data in code and runs alone
+            - runs in CI
+          5:
+            - Edge and failure cases covered
+            - clear structure shared across specs
+            - the suite catches deliberately introduced bugs
+sources:
+  - id: S1
+    kind: repo
+    text: |-
+      login-smoke-tests
+      authored 52 of 130 commits
+      Skill signal Playwright: MEDIUM (code_corroborated)
+      Playwright in tests/login.spec.ts (path, code): 2 spec files; Playwright is the only runner
+      tests/login.spec.ts:
+      test('a wrong password shows the error', async ({ page }) => {
+        await page.goto('/login');
+        await page.getByLabel('Password').fill('wrong');
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        await page.waitForTimeout(3000);
+        await expect(page.getByRole('alert')).toHaveText('Wrong email or password');
+      });
+expected:
+  match:
+    links[*].competencyId: [c-test]
+    links[*].label: [submitted]
+    links[*].strength: [medium]
+  minLevel:
+    c-test: 2
+  maxLevel:
+    c-test: 2
+recorded:
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: 5a1555ebe2d6
+  output:
+    links:
+      - competencyId: c-test
+        strength: medium
+        label: submitted
+        level: 2
+        limit: This evidence does not show who defined the flow, whether the tests run in CI or how often they fail.
+        citations:
+          - sourceId: S1
+            quote: "await expect(page.getByRole('alert')).toHaveText('Wrong email or password');"
+            start: 453
+            end: 529
+        claim: false
+    changes: []

@@ -13,7 +13,7 @@ import type {
   PublishJobInput,
   SaveRubricInput,
 } from '../application/jobs.ts';
-import type { CatalogueVersion, CompetencyCodeAnchors } from '../domain/catalogue.ts';
+import type { CatalogueVersion, CompetencyCodeAnchors, CompetencyGuide } from '../domain/catalogue.ts';
 import type { WorkspaceUse } from '../domain/catalogue-usage.ts';
 import type { DraftEval, EvalRequestInput, EvalRunRecord } from '../domain/catalogue-eval.ts';
 import type {
@@ -52,6 +52,8 @@ export type { CatalogueUse, Use, WorkspaceUse } from '../domain/catalogue-usage.
 export {
   canMoveEntry,
   CATALOGUE_KEY,
+  codeAnchorsOf,
+  competencyGuide,
   ENTRY_STATES,
   ENTRY_TRANSITIONS,
   isArchived,
@@ -78,8 +80,10 @@ export type {
   CatalogueVersion,
   CodeAnchors,
   CompetencyCodeAnchors,
+  CompetencyGuide,
   EntryState,
   Labels,
+  LevelDescriptions,
   PackForJobType,
 } from '../domain/catalogue.ts';
 export {
@@ -105,6 +109,13 @@ export {
   entryStateSchema,
   retireEntrySchema,
 } from '../domain/catalogue-draft.ts';
+export {
+  PROFICIENCY_FRAMEWORK,
+  PROFICIENCY_LEVELS,
+  PROFICIENCY_LEVEL_KEYS,
+  proficiencyKey,
+} from '../domain/proficiency.ts';
+export type { ProficiencyLevel, ProficiencyLevelKey } from '../domain/proficiency.ts';
 export { catalogueDiff } from '../domain/catalogue-diff.ts';
 export type { CatalogueChange, DiffField, DiffGroup } from '../domain/catalogue-diff.ts';
 export type {
@@ -327,6 +338,15 @@ export interface JobsContract {
    * without `job.view`.
    */
   codeAnchorsFor(ctx: WorkspaceContext, rubricVersionId: string): Promise<CompetencyCodeAnchors[]>;
+  /**
+   * What the catalogue says about each competency of a rubric version (AIV-P1-557): its level descriptions and
+   * indicators, and its job type's code anchors, from the catalogue version it was seeded from; competencies with none
+   * are left out. Guidance a reviewer reads: it never reaches a score. Access and errors as `codeAnchorsFor`.
+   */
+  competencyGuidesFor(
+    ctx: WorkspaceContext,
+    rubricVersionId: string,
+  ): Promise<{ competencyId: string; name: string; guide: CompetencyGuide }[]>;
   /**
    * Admins and recruiters. Edits the version not yet approved in place (back to draft) or starts the next version;
    * the approved version stays in force. One open version per job: editing resumes it. With no change note given, it is
@@ -681,4 +701,10 @@ export interface ApprovedRubricReads {
       packKey: string | null;
     })[];
   } | null>;
+  /**
+   * The guide of each competency of the job's approved rubric, by competency id (AIV-P1-557): level descriptions,
+   * indicators and code anchors from the catalogue version it was seeded from; a competency with none is left out.
+   * Guidance for the mapping prompt and the reviewer only: it never reaches a score.
+   */
+  rubricGuides(tx: Tx, workspaceId: string, jobId: string): Promise<Map<string, CompetencyGuide>>;
 }

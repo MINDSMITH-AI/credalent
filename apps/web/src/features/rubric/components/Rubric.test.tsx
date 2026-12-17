@@ -69,7 +69,7 @@ describe('A job with no scoring guide', () => {
         review: null,
         approvable: null,
         approvedCompetencies: 0,
-        codeAnchors: {},
+        guides: {},
       },
     });
     expect(screen.getByText('No scoring guide yet.')).toBeTruthy();
@@ -99,12 +99,12 @@ describe('A rubric read on its page', () => {
     review: null,
     approvable: null,
     approvedCompetencies: 0,
-    codeAnchors: {},
+    guides: {},
   };
 
   it('each level has its one-line meaning beside it', () => {
     show({ status: 'ready', rubric });
-    expect(screen.getByText('Level 2 of 5')).toBeTruthy();
+    expect(screen.getByText('Developing (2 of 5)')).toBeTruthy();
     expect(screen.getByText('Does routine tasks alone.')).toBeTruthy();
   });
 
@@ -178,7 +178,7 @@ describe('Approved version line', () => {
       review: null,
       approvable: null,
       approvedCompetencies: 1,
-      codeAnchors: {},
+      guides: {},
     };
     show({ status: 'ready', rubric }, { editor: editor(), invitedOwner: 'Huda Client' });
     expect(screen.getByText('Version 1, approved 8 December 2026 by Head of Engineering')).toBeTruthy();
@@ -211,7 +211,7 @@ describe('Approved version line', () => {
           review: null,
           approvable: draft,
           approvedCompetencies: 1,
-          codeAnchors: {},
+          guides: {},
         },
       },
       { editor: editor() },
@@ -229,15 +229,15 @@ describe('Approved version line', () => {
       review: null,
       approvable: null,
       approvedCompetencies: 1,
-      codeAnchors: {},
+      guides: {},
     };
     show({ status: 'ready', rubric }, { editor: editor({ editing: true, competencies: rubric.shown.competencies }) });
     expect(screen.getByText('Editing a weight creates version 3')).toBeTruthy();
   });
 });
 
-// AIV-P1-190: "The rubric shows the anchors", "A competency without anchors shows nothing new".
-describe('Code anchors on a rubric competency', () => {
+// AIV-P1-190 and AIV-P1-557: a competency's level guide: the five levels by word, indicators as guidance, code anchors.
+describe('The level guide on a rubric competency', () => {
   const rubric = {
     shown: {
       version: 2,
@@ -249,31 +249,63 @@ describe('Code anchors on a rubric competency', () => {
     review: null,
     approvable: null,
     approvedCompetencies: 2,
-    codeAnchors: {
+    guides: {
       2: {
         'Test automation design': {
-          1: ['Tests only check that a page loads or a call returns', 'fixed sleeps instead of waits on a condition'],
-          3: ['Assertions on behaviour'],
-          5: ['Edge and failure cases covered'],
+          levels: {
+            1: 'Runs a suite',
+            2: 'Writes a test alone',
+            3: 'Owns a suite',
+            4: 'Leads the suite design',
+            5: 'Sets the standard',
+          },
+          indicators: ['Tests run in CI'],
+          negativeIndicators: ['Fixed sleeps in every test'],
+          anchors: {
+            1: ['Tests only check that a page loads or a call returns', 'fixed sleeps instead of waits on a condition'],
+            3: ['Assertions on behaviour'],
+            5: ['Edge and failure cases covered'],
+          },
+        },
+        'Stakeholder communication': {
+          levels: { 1: 'Joins a meeting', 3: 'Runs a review', 5: 'Sets the plan' },
+          indicators: [],
+          negativeIndicators: [],
+          anchors: null,
         },
       },
     },
   };
 
-  it('only the anchored competency has the disclosure, closed, and each level reads as one line', async () => {
+  it('opens closed, names all five levels by word, shows indicators as guidance and the anchors line by line', async () => {
     show({ status: 'ready', rubric });
-    const [toggle, ...others] = screen.getAllByText('What each level looks like in code');
-    expect(others).toEqual([]);
-    expect(
-      screen.getByRole('button', { name: 'Show details for Test automation design' }).getAttribute('aria-controls'),
-    ).toBe(toggle?.closest('[id]')?.id);
+    const [toggle] = screen.getAllByText('Level guide');
     const details = toggle?.closest('details');
     expect(details?.open).toBe(false);
     await userEvent.click(toggle as HTMLElement);
     expect(details?.open).toBe(true);
+    for (const [word, text] of [
+      ['Foundation (1 of 5)', 'Runs a suite'],
+      ['Developing (2 of 5)', 'Writes a test alone'],
+      ['Proficient (3 of 5)', 'Owns a suite'],
+      ['Advanced (4 of 5)', 'Leads the suite design'],
+      ['Expert (5 of 5)', 'Sets the standard'],
+    ] as const)
+      expect(details?.textContent).toContain(`${word}${text}`);
+    expect(details?.textContent).toContain('Tests run in CI');
+    expect(details?.textContent).toContain('Fixed sleeps in every test');
+    expect(details?.textContent).toContain('Guidance for reviewers. It never changes a score.');
     expect(details?.textContent).toContain(
-      'Level 1Tests only check that a page loads or a call returns; fixed sleeps instead of waits on a condition.',
+      'Foundation (1 of 5) Tests only check that a page loads or a call returns; fixed sleeps instead of waits on a condition.',
     );
-    expect(details?.textContent).toContain('Level 5Edge and failure cases covered.');
+  });
+
+  it('a competency with no code anchors says so, and a version before level 2 and 4 leaves those rows out', async () => {
+    show({ status: 'ready', rubric });
+    const details = screen.getAllByText('Level guide')[1]?.closest('details');
+    await userEvent.click(details?.querySelector('summary') as HTMLElement);
+    expect(details?.textContent).toContain('No code anchors yet');
+    expect(details?.textContent).not.toContain('Developing (2 of 5)');
+    expect(details?.textContent).toContain('Proficient (3 of 5)Runs a review');
   });
 });

@@ -354,10 +354,10 @@ export const sample = {
     countsAsZero: 'Counts as zero',
   },
   levels: [
-    [5, '5 of 5'],
-    [4, '4 of 5'],
-    [3, '3 of 5'],
-    [1, '1 of 5'],
+    [5, 'Expert (5 of 5)'],
+    [4, 'Advanced (4 of 5)'],
+    [3, 'Proficient (3 of 5)'],
+    [1, 'Foundation (1 of 5)'],
   ],
   // The ranking's "At the needed level": a count of the scoring guide's competencies (AIV-P1-034).
   meetsNeed: { level: 4, of: 6, label: '4 of 6' },

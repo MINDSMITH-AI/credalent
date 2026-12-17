@@ -7,7 +7,11 @@ import { cited, type Source } from '../citations.ts';
 // checks each quote (citations.ts).
 
 /** Bump with any change to the system prompt, the prompt or the schema; it is stored on every mapped link. */
-export const MAP_TO_COMPETENCY_VERSION = 'evidence.mapToCompetency@7';
+export const MAP_TO_COMPETENCY_VERSION = 'evidence.mapToCompetency@8';
+// @8 (AIV-P1-557, AIV-P2-129 in part): a competency that has a guide carries its level descriptions (1 to 5), indicators
+// and code anchors in its prompt line, and the system prompt then says how to use them (level the work against them, an
+// indicator never raises a level alone, a code anchor is a check to look for in a repository). A request with no guide
+// is word for word @7's, so its recorded answers stand.
 // @7 (AIV-P1-467): a CV line naming work, a result or a responsibility in a competency's own area is a claim to link,
 // with no tool or skill word needed (on @6 a VP's "led 3 PMs" and "increased revenue 300%" were left unlinked, so 7 of 12
 // QA CVs showed "CV covers 0%"); praise with no work named links at level 1; a word that only appears is still no link.
@@ -21,6 +25,15 @@ export const MAP_TO_COMPETENCY_VERSION = 'evidence.mapToCompetency@7';
 
 // shortcut: "at most 12 words, from a single line" is advice the model may break (recorded quotes span lines); nothing
 // enforces it and a stored excerpt may be multi-line. Enforce it in checkOutput if long excerpts hurt the profile.
+// Added only when a competency carries a guide (mapToCompetencyRequest), so a request without one is @7's.
+export const MAP_TO_COMPETENCY_GUIDE_RULES = [
+  'A competency may list what each level 1 to 5 looks like, indicators and code anchors. Choose the level whose',
+  'description the work in the evidence matches; a level is never higher than what its quote shows. An indicator is',
+  'something to look for, never a reason to link or to raise a level by itself; a sign that the level is overstated',
+  'lowers the level you give. A code anchor names what a repository shows at that level: compare the repository',
+  'against it when the competency lists them, and use the level descriptions when it does not.',
+].join(' ');
+
 export const MAP_TO_COMPETENCY_SYSTEM = [
   "You map a job candidate's evidence to the competencies of the job's approved rubric, listed in the prompt by id.",
   'For each piece of evidence that shows a competency, give: competencyId, copied exactly from the list; one citation',
@@ -84,7 +97,41 @@ export const mapToCompetencySchema = z.object({
   changes: z.array(z.object({ competencyId: z.string().min(1).max(64), text: z.string().min(1).max(300) })).max(10),
 });
 
-export type RubricCompetencyInput = { id: string; name: string; evidenceExpected: string };
+/** What the catalogue says about a competency (AIV-P1-557); the jobs module's `CompetencyGuide`, structurally. */
+export type CompetencyGuideInput = {
+  levels: { readonly [level in 1 | 2 | 3 | 4 | 5]?: string | undefined } | null;
+  indicators: readonly string[];
+  negativeIndicators: readonly string[];
+  anchors: Readonly<Record<1 | 3 | 5, readonly string[]>> | null;
+};
+export type RubricCompetencyInput = {
+  id: string;
+  name: string;
+  evidenceExpected: string;
+  guide?: CompetencyGuideInput | null | undefined;
+};
+
+const guideLines = (guide: CompetencyGuideInput) =>
+  [
+    ...(guide.levels
+      ? [
+          `  Levels: ${([1, 2, 3, 4, 5] as const).flatMap((n) => (guide.levels?.[n] ? [`${n}: ${guide.levels[n]}`] : [])).join(' | ')}`,
+        ]
+      : []),
+    ...(guide.indicators.length ? [`  Indicators: ${guide.indicators.join('; ')}`] : []),
+    ...(guide.negativeIndicators.length
+      ? [`  Signs the level is overstated: ${guide.negativeIndicators.join('; ')}`]
+      : []),
+    ...(guide.anchors
+      ? [`  Code anchors: ${([1, 3, 5] as const).map((n) => `${n}: ${guide.anchors?.[n].join('; ')}`).join(' | ')}`]
+      : []),
+  ].join('\n');
+
+const competencyLine = (c: RubricCompetencyInput) => {
+  const line = `- ${c.id}: ${c.name}. Evidence expected: ${c.evidenceExpected}`;
+  const guide = c.guide ? guideLines(c.guide) : '';
+  return guide ? `${line}\n${guide}` : line;
+};
 
 /**
  * The whole request but its workspace, so the evidence module and the eval runner send the same thing. The rubric is
@@ -95,8 +142,10 @@ export type RubricCompetencyInput = { id: string; name: string; evidenceExpected
 export const mapToCompetencyRequest = (competencies: readonly RubricCompetencyInput[], sources: readonly Source[]) => ({
   task: 'evidence.mapToCompetency' as const,
   promptVersion: MAP_TO_COMPETENCY_VERSION,
-  system: MAP_TO_COMPETENCY_SYSTEM,
-  prompt: `Competencies:\n${competencies.map((c) => `- ${c.id}: ${c.name}. Evidence expected: ${c.evidenceExpected}`).join('\n')}`,
+  system: competencies.some((c) => c.guide)
+    ? `${MAP_TO_COMPETENCY_SYSTEM} ${MAP_TO_COMPETENCY_GUIDE_RULES}`
+    : MAP_TO_COMPETENCY_SYSTEM,
+  prompt: `Competencies:\n${competencies.map(competencyLine).join('\n')}`,
   schema: mapToCompetencySchema,
   sources,
   dropInvalidCitations: true,

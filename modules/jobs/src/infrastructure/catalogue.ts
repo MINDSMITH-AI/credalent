@@ -13,11 +13,35 @@ import {
 } from './schema.ts';
 
 type SkillRow = typeof catalogueRegionalHint.$inferSelect | typeof cataloguePackCompetency.$inferSelect;
-const skill = ({ name, meaning, evidence, level1, level3, level5, appliesTo, levelNeeded, type, state }: SkillRow) => ({
+const skill = ({
   name,
   meaning,
   evidence,
-  levels: { 1: level1, 3: level3, 5: level5 },
+  level1,
+  level2,
+  level3,
+  level4,
+  level5,
+  indicators,
+  negativeIndicators,
+  appliesTo,
+  levelNeeded,
+  type,
+  state,
+}: SkillRow) => ({
+  name,
+  meaning,
+  evidence,
+  // A version published before AIV-P1-557 has no 2 or 4: absent, never an empty string.
+  levels: {
+    1: level1,
+    ...(level2 !== null && { 2: level2 }),
+    3: level3,
+    ...(level4 !== null && { 4: level4 }),
+    5: level5,
+  },
+  indicators,
+  negativeIndicators,
   appliesTo,
   levelNeeded,
   type,

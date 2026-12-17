@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Dialog, DialogClose, DialogFooter, Input, Label, Select, Textarea } from '@credalent/ui';
+import { Button, Dialog, DialogClose, DialogFooter, IconButton, Input, Label, Select, Textarea } from '@credalent/ui';
+import { Pencil } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
@@ -43,7 +44,7 @@ export function EditJobDetails({
       closeLabel={tCard('close')}
       open={view.open}
       onOpenChange={view.onOpenChange}
-      trigger={<Button>{t('open')}</Button>}
+      trigger={<IconButton variant="secondary" label={t('open')} icon={<Pencil className="size-4" />} />}
     >
       <form
         noValidate

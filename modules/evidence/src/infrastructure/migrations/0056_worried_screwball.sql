@@ -1,0 +1,2 @@
+CREATE INDEX "cv_parse_candidate_idx" ON "evidence"."cv_parse" USING btree ("workspace_id","candidate_id","source_id");--> statement-breakpoint
+CREATE INDEX "request_job_idx" ON "evidence"."request" USING btree ("workspace_id","job_id");

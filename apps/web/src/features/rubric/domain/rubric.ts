@@ -1,4 +1,4 @@
-import type { applicationsNotice, CodeAnchors, Competency, Rubric, RubricStatus } from '@credalent/jobs';
+import type { applicationsNotice, CompetencyGuide, Competency, Rubric, RubricStatus } from '@credalent/jobs';
 import { z } from 'zod';
 import type { ApplicationLinks } from '@/features/application-links/domain/applicationLinks.ts';
 import type { SaveFailure } from '@/features/shell/domain/saveFailure.ts';
@@ -42,8 +42,11 @@ export type RubricView = {
   approvable: ReviewView | null;
   /** How many competencies the approved version has: what the candidate site lists (AIV-P1-015). */
   approvedCompetencies: number;
-  /** Code anchors (AIV-P1-190) by version number, then competency name; only competencies that have them. */
-  codeAnchors: Record<number, Record<string, CodeAnchors>>;
+  /**
+   * What the catalogue says about each competency (AIV-P1-557: level descriptions, indicators, AIV-P1-190 code anchors)
+   * by version number, then competency name; only competencies that have a guide. Guidance, never a score input.
+   */
+  guides: Record<number, Record<string, CompetencyGuide>>;
 };
 
 export type RubricBase = { versionId: string; revision: number };
@@ -210,7 +213,7 @@ export type SaveResult = { base: RubricBase } | { error: 'stale' | 'failed' };
 export function rubricView(
   versions: Rubric[],
   names: ReadonlyMap<string, string>,
-  codeAnchors: RubricView['codeAnchors'] = {},
+  guides: RubricView['guides'] = {},
 ): RubricView {
   const approved = versions.find((v) => v.status === 'approved');
   const shown = approved ?? versions[0];
@@ -228,7 +231,7 @@ export function rubricView(
     competencies: v.competencies,
   });
   return {
-    codeAnchors,
+    guides,
     approvedCompetencies: approved?.competencies.length ?? 0,
     review: open?.status === 'awaiting_approval' ? reviewOf(open) : null,
     approvable: open && open.status !== 'awaiting_approval' ? reviewOf(open) : null,

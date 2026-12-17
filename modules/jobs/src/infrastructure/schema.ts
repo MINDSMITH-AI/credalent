@@ -480,8 +480,20 @@ const skill = () => ({
   meaning: text().notNull(),
   evidence: text().notNull(),
   level1: text('level_1').notNull(),
+  // Null in versions published before AIV-P1-557 (immutable); every later save gives all five levels.
+  level2: text('level_2'),
   level3: text('level_3').notNull(),
+  level4: text('level_4'),
   level5: text('level_5').notNull(),
+  // Reviewer guidance (AIV-P1-557): what you see at a level, and what suggests it is overstated. Never scored.
+  indicators: text()
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  negativeIndicators: text('negative_indicators')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   // Job type keys: no foreign key reaches array elements, so the editor validates them (AIV-P2-045).
   appliesTo: text('applies_to').array().notNull(),
   levelNeeded: integer('level_needed').notNull(),

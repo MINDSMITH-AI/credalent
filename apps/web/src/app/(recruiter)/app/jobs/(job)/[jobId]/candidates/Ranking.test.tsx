@@ -274,7 +274,9 @@ const onPaper = { key: 'onPaper', meets: 0, count: 8, status: 'informational' } 
 describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts that open', () => {
   it('Scenario: Each row gives a one-line cited reason, linking to the evidence item on the profile', () => {
     showRanking([withReason(scoredRow(1, 'Sara Al Qahtani', 68, 84, []), false)]);
-    expect(bodyRows()[0]?.textContent).toContain('Largest part of the score: Evaluation design, backed at 4 of 5.');
+    expect(bodyRows()[0]?.textContent).toContain(
+      'Largest part of the score: Evaluation design, backed at Advanced (4 of 5).',
+    );
     expect(screen.getByRole('link', { name: 'Evaluation design' }).getAttribute('href')).toBe(
       `/app/candidates/p1?job=${JOB}#evidence-item-7`,
     );
@@ -288,7 +290,7 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
     const cells = within(bodyRows()[0] as HTMLElement).getAllByRole('cell');
     expect(cells[1]?.textContent).toBe('MSMaria SantosNewDetails');
     expect(cells[2]?.textContent).toContain(
-      'Claim, not yet shown in workNo work inspected yet. Largest claim: Evaluation design, claimed at 4 of 5. A claim counts 0.',
+      'Claim, not yet shown in workNo work inspected yet. Largest claim: Evaluation design, claimed at Advanced (4 of 5). A claim counts 0.',
     );
   });
 
@@ -298,7 +300,9 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
   it('Scenario: an "on paper" row needs more evidence, and its reason line drops the repeated lead', () => {
     showRanking([withGlance(withReason(scoredRow(1, 'Kristine Dela Cruz', 0, 47, []), true), onPaper)]);
     const cell = within(bodyRows()[0] as HTMLElement).getAllByRole('cell')[2] as HTMLElement;
-    expect(cell.textContent).toContain('Largest claim: Evaluation design, claimed at 4 of 5. A claim counts 0.');
+    expect(cell.textContent).toContain(
+      'Largest claim: Evaluation design, claimed at Advanced (4 of 5). A claim counts 0.',
+    );
     expect(cell.querySelector('mark')).toBeNull();
     expect(within(cell).getByRole('link', { name: 'Evaluation design' }).getAttribute('href')).toBe(
       `/app/candidates/p1?job=${JOB}#evidence-item-7`,
@@ -1934,7 +1938,7 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     expect(within(daniel).getByRole('button', { name: 'Details, Daniel Novak' }).getAttribute('aria-expanded')).toBe(
       'true',
     );
-    expect(within(daniel).getByRole('img', { name: 'API and SQL: 2 backed, need 3' })).toBeTruthy();
+    expect(within(daniel).getByRole('img', { name: 'API and SQL: 2 backed, need Proficient (3 of 5)' })).toBeTruthy();
     // No candidate name in any link the page builds (AGENTS.md 1.2).
     for (const link of screen.getAllByRole('link')) expect(link.getAttribute('href')).not.toMatch(/Priya|Daniel/);
   });

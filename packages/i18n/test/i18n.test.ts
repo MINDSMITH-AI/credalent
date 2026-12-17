@@ -18,6 +18,19 @@ import {
 
 afterEach(() => vi.restoreAllMocks());
 
+describe('proficiency level words (AIV-P1-557)', () => {
+  it.each([
+    [1, 'Foundation (1 of 5)'],
+    [2, 'Developing (2 of 5)'],
+    [3, 'Proficient (3 of 5)'],
+    [4, 'Advanced (4 of 5)'],
+    [5, 'Expert (5 of 5)'],
+  ])('proficiency.level with %i is "%s": the word always travels with the number', async (level, text) => {
+    const t = await getTranslations('en', defaultTimeZone);
+    expect(t('proficiency.level', { level })).toBe(text);
+  });
+});
+
 describe('plurals and formats in en-AE', () => {
   it.each([
     [1, '1 evidence request sent'],

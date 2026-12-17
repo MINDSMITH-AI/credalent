@@ -49,10 +49,12 @@ export {
 } from './prompts/jobs.detectDomain.ts';
 // The system prompt is exported so eval.test.ts checks it never repeats or overrides the shared untrusted-content rule.
 export {
+  MAP_TO_COMPETENCY_GUIDE_RULES,
   MAP_TO_COMPETENCY_SYSTEM,
   MAP_TO_COMPETENCY_VERSION,
   mapToCompetencyRequest,
 } from './prompts/evidence.mapToCompetency.ts';
+export type { CompetencyGuideInput } from './prompts/evidence.mapToCompetency.ts';
 export {
   COMPARE_EXCERPTS_SYSTEM,
   COMPARE_EXCERPTS_VERSION,
