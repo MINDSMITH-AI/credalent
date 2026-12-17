@@ -127,8 +127,8 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
         return;
       }
       // A new pack's key changes: the row under the new key first, its entries moved to it, then the old row goes.
-      await tx.execute(sql`insert into jobs.catalogue_pack (version, key, position, label, state, retired)
-        select version, ${key}, position, jsonb_set(label, '{en}', to_jsonb(${label}::text)), state, retired
+      await tx.execute(sql`insert into jobs.catalogue_pack (version, key, position, label, state)
+        select version, ${key}, position, jsonb_set(label, '{en}', to_jsonb(${label}::text)), state
         from jobs.catalogue_pack where version = ${version} and key = ${previousKey}`);
       for (const table of children)
         await tx
@@ -156,8 +156,8 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
         return;
       }
       // A new region's key changes: the row under the new key first, its hints moved to it, then the old row goes.
-      await tx.execute(sql`insert into jobs.catalogue_region (version, key, position, label, state, retired)
-        select version, ${key}, position, jsonb_set(label, '{en}', to_jsonb(${label}::text)), state, retired
+      await tx.execute(sql`insert into jobs.catalogue_region (version, key, position, label, state)
+        select version, ${key}, position, jsonb_set(label, '{en}', to_jsonb(${label}::text)), state
         from jobs.catalogue_region where version = ${version} and key = ${previousKey}`);
       await tx.update(catalogueRegionalHint).set({ region: key }).where(regionHints(version, previousKey));
       await tx.delete(catalogueRegion).where(regionRow(version, previousKey));
@@ -354,11 +354,10 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
     },
 
     async setState(version, entry, state) {
-      const set = { state, retired: state === 'archived' };
+      const set = { state };
       if (entry.entry === 'skill') {
         await tx.update(catalogueSkill).set({ state }).where(skillRow(version, entry.skill));
       } else if (entry.entry === 'family') {
-        // A family is new in 0036: it has no `retired` flag to keep in step.
         await tx.update(catalogueFamily).set({ state }).where(familyRow(version, entry.family));
       } else if (entry.entry === 'regionalHint') {
         await tx

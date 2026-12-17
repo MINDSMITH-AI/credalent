@@ -462,8 +462,6 @@ export const catalogueJobType = jobs.table(
     // Code anchors per starter competency name (AIV-P1-190); validated at publish (validCodeAnchors).
     codeAnchors: jsonb('code_anchors').$type<Record<string, CodeAnchors>>().notNull().default({}),
     state: text({ enum: ENTRY_STATES }).notNull().default('published'),
-    // shortcut: kept in step with `state` (archived) so the previous image still reads the catalogue during a deploy (ADR-004 point 3, expand only); drop it in a later contract migration once no image reads it: the follow-up drop PR of AIV-P1-568 (chore/AIV-P1-568-drop-retired), released after this code.
-    retired: boolean().notNull().default(false),
     // Its family (AIV-P1-556); null until an operator places a job type added before families existed.
     family: text(),
   },
@@ -489,8 +487,6 @@ export const catalogueRegion = jobs.table(
     position: integer().notNull(),
     label: jsonb().$type<Labels>().notNull(),
     state: text({ enum: ENTRY_STATES }).notNull().default('published'),
-    // shortcut: kept in step with `state` (archived) so the previous image still reads the catalogue during a deploy (ADR-004 point 3, expand only); drop it in a later contract migration once no image reads it: the follow-up drop PR of AIV-P1-568 (chore/AIV-P1-568-drop-retired), released after this code.
-    retired: boolean().notNull().default(false),
   },
   (t) => [
     primaryKey({ name: 'catalogue_region_pkey', columns: [t.version, t.key] }),
@@ -512,8 +508,6 @@ export const cataloguePack = jobs.table(
     position: integer().notNull(),
     label: jsonb().$type<Labels>().notNull(),
     state: text({ enum: ENTRY_STATES }).notNull().default('published'),
-    // shortcut: kept in step with `state` (archived) so the previous image still reads the catalogue during a deploy (ADR-004 point 3, expand only); drop it in a later contract migration once no image reads it: the follow-up drop PR of AIV-P1-568 (chore/AIV-P1-568-drop-retired), released after this code.
-    retired: boolean().notNull().default(false),
   },
   (t) => [
     primaryKey({ name: 'catalogue_pack_pkey', columns: [t.version, t.key] }),
@@ -551,8 +545,6 @@ const skill = () => ({
   levelNeeded: integer('level_needed').notNull(),
   type: text({ enum: ['desirable'] }).notNull(),
   state: text({ enum: ENTRY_STATES }).notNull().default('published'),
-  // shortcut: kept in step with `state` (archived) so the previous image still reads the catalogue during a deploy (ADR-004 point 3, expand only); drop it in a later contract migration once no image reads it: the follow-up drop PR of AIV-P1-568 (chore/AIV-P1-568-drop-retired), released after this code.
-  retired: boolean().notNull().default(false),
 });
 
 type SkillColumns = Record<'name' | 'meaning' | 'evidence' | 'levelNeeded' | 'type' | 'state', AnyPgColumn>;
