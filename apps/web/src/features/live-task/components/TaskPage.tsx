@@ -13,17 +13,20 @@
 // - "Submit answer" is the view's one primary button; "Ask for more time" is a secondary button beside it, and once
 //   asked a line says so;
 // - an ended task (sent, time up, closed meanwhile) replaces the page with one heading and one line;
+// - AIV-P2-102: a multiple-choice warm-up shows its options as the shared RadioGroup instead of the answer box (no
+//   "Answer as", no AI fields), with the line that it is not counted; on the interview page (`heading` "h2") the title is
+//   an h3 under the section's h2 (the page's own h1 above it), and the suggested time reads "(includes extra time)" once any extra time is added;
 // - AIV-P2-056: on an AI-allowed task once opened, the "AI helper" card sits right under the answer box (the page is one
 //   column at every width, so "next to" is below it): its heading says every prompt and reply is shared, then the trail
 //   as "You:" and "AI helper:" lines, a prompt box with its hint and a secondary "Send" button; at the allowance, or
 //   when the model is unavailable, one status line under the box says so. A not-allowed task has no such card.
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Input, Label, SegmentedControl, Textarea, Card } from '@credalent/ui';
+import { Button, Input, Label, RadioGroup, SegmentedControl, Textarea, Card } from '@credalent/ui';
 import { useId } from 'react';
 import { ANSWER_FORMATS, ANSWER_MAX, DISCLOSURE_MAX } from '@credalent/interviews';
 import { clock, PROMPT_MAX, type AnswerFormat, type TaskPageModel } from '../domain/liveTask.ts';
 
-const heading = 'font-display text-hero font-bold text-balance';
+const headingClass = 'font-display text-hero font-bold text-balance';
 const lead = 'max-w-[62ch] text-lead leading-6 text-text-2';
 
 /** A task link that is not open, however it closed, or too many tries: nothing of the job, the task or anyone. */
@@ -31,14 +34,14 @@ export function TaskClosed({ reason }: { reason: 'gone' | 'limited' | 'sent' | '
   const t = useTranslations('liveTaskPage');
   return (
     <>
-      <h1 className={heading}>{t(reason === 'sent' || reason === 'timeUp' ? 'sentTitle' : 'pageTitle')}</h1>
+      <h1 className={headingClass}>{t(reason === 'sent' || reason === 'timeUp' ? 'sentTitle' : 'pageTitle')}</h1>
       {/* A status region: an answer sent by the clock is announced. */}
       <output className={`block ${lead}`}>{t(reason)}</output>
     </>
   );
 }
 
-export function TaskPage({ model }: { model: TaskPageModel }) {
+export function TaskPage({ model, heading: Heading = 'h1' }: { model: TaskPageModel; heading?: 'h1' | 'h2' | 'h3' }) {
   const t = useTranslations('liveTaskPage');
   const answerId = useId();
   const hintId = useId();
@@ -49,7 +52,7 @@ export function TaskPage({ model }: { model: TaskPageModel }) {
   return (
     <>
       <div className="flex flex-col gap-2.5">
-        <h1 className={heading}>{page.title}</h1>
+        <Heading className={headingClass}>{page.title}</Heading>
         <p className={lead}>{t('lead', { jobTitle: page.jobTitle })}</p>
       </div>
       <Card contentClassName="flex flex-col gap-4">
@@ -57,8 +60,11 @@ export function TaskPage({ model }: { model: TaskPageModel }) {
         <p className="max-w-[72ch] text-lead leading-6 whitespace-pre-line">{page.scenario ?? t('loading')}</p>
         <p className="text-body font-bold">{t(`aiPolicy.${page.aiPolicy}`)}</p>
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-body text-text-2">
-          <span>{t('suggested', { minutes: page.minutes })}</span>
-          {page.extraMinutes > 0 && <span>{t('extra', { minutes: page.extraMinutes })}</span>}
+          <span>
+            {page.extraMinutes > 0
+              ? t('suggestedExtra', { minutes: page.minutes + page.extraMinutes })
+              : t('suggested', { minutes: page.minutes })}
+          </span>
           <span>
             {t('timeLeft')}{' '}
             <span role="timer" className="font-bold text-text tabular-nums">
@@ -67,48 +73,62 @@ export function TaskPage({ model }: { model: TaskPageModel }) {
           </span>
         </div>
       </Card>
-      <div className="flex flex-col gap-4">
-        <SegmentedControl
-          legend={t('formatLegend')}
-          options={ANSWER_FORMATS.map((value) => ({ value, label: t(`format.${value}`) }))}
-          value={model.format}
-          onValueChange={(value) => model.onFormat(value as AnswerFormat)}
-        />
+      {page.options && (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={answerId}>{t('answer')}</Label>
-          <Textarea
-            id={answerId}
-            rows={12}
+          <RadioGroup
+            legend={t('options')}
+            name="warm-up-answer"
+            options={page.options.map((option) => ({ value: option, label: option }))}
             value={model.answer}
-            maxLength={ANSWER_MAX}
-            onChange={(event) => model.onAnswer(event.target.value)}
-            // Nothing to answer before the task is shown.
-            disabled={page.scenario === null}
-            aria-describedby={hintId}
-            {...(code && { spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off', dir: 'ltr' })}
-            className={code ? 'font-mono text-meta leading-5' : undefined}
+            onValueChange={model.onAnswer}
           />
-          <p id={hintId} className="text-meta text-text-2">
-            {t('answerHint')}
-          </p>
+          <p className="text-meta text-text-2">{t('warmUp')}</p>
         </div>
-        {page.aiPolicy === 'allowed_with_disclosure' && (
+      )}
+      {!page.options && (
+        <div className="flex flex-col gap-4">
+          <SegmentedControl
+            legend={t('formatLegend')}
+            options={ANSWER_FORMATS.map((value) => ({ value, label: t(`format.${value}`) }))}
+            value={model.format}
+            onValueChange={(value) => model.onFormat(value as AnswerFormat)}
+          />
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={disclosureId}>{t('disclosure')}</Label>
-            <Input
-              id={disclosureId}
-              className="h-11"
-              value={model.disclosure}
-              maxLength={DISCLOSURE_MAX}
-              onChange={(event) => model.onDisclosure(event.target.value)}
-              aria-describedby={disclosureHintId}
+            <Label htmlFor={answerId}>{t('answer')}</Label>
+            <Textarea
+              id={answerId}
+              rows={12}
+              value={model.answer}
+              maxLength={ANSWER_MAX}
+              onChange={(event) => model.onAnswer(event.target.value)}
+              // Nothing to answer before the task is shown.
+              disabled={page.scenario === null}
+              aria-describedby={hintId}
+              {...(code && { spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off', dir: 'ltr' })}
+              className={code ? 'font-mono text-meta leading-5' : undefined}
             />
-            <p id={disclosureHintId} className="text-meta text-text-2">
-              {t('disclosureHint')}
+            <p id={hintId} className="text-meta text-text-2">
+              {t('answerHint')}
             </p>
           </div>
-        )}
-      </div>
+          {page.aiPolicy === 'allowed_with_disclosure' && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={disclosureId}>{t('disclosure')}</Label>
+              <Input
+                id={disclosureId}
+                className="h-11"
+                value={model.disclosure}
+                maxLength={DISCLOSURE_MAX}
+                onChange={(event) => model.onDisclosure(event.target.value)}
+                aria-describedby={disclosureHintId}
+              />
+              <p id={disclosureHintId} className="text-meta text-text-2">
+                {t('disclosureHint')}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
       {page.aiPolicy === 'allowed_with_disclosure' && page.opened && <Assistant model={model} />}
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="primary" size="large" onClick={model.onSubmit} disabled={model.saving}>

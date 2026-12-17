@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  agreedExtraMinutes,
   allowanceUsed,
   answerDeadline,
   ASSIST_CAPS,
   assistPromptSchema,
   attemptAt,
+  isWarmUp,
   linkCloses,
   remainingMs,
   revealInputSchema,
@@ -121,5 +123,29 @@ describe('a variant that matches a task already revealed (AIV-P2-056)', () => {
     expect(sameTask('declines rose 5 points at Zynex Pay   say what you would check first', revealed)).toBe(true);
     expect(sameTask('Declines rose 6 points at Zynex Pay. Say what you would check first.', revealed)).toBe(false);
     expect(sameTask('anything', [])).toBe(false);
+  });
+});
+
+describe('extra time agreed before the interview, and the warm-up (AIV-P2-102)', () => {
+  it('adds 50 %, rounded up to a minute', () => {
+    expect(agreedExtraMinutes(10)).toBe(5);
+    expect(agreedExtraMinutes(15)).toBe(8);
+    expect(agreedExtraMinutes(5)).toBe(3);
+  });
+
+  it('takes 2 to 6 distinct options, trimmed, and none empty', () => {
+    const base = { source: { kind: 'guide', competencyId: crypto.randomUUID() }, title: 'T', aiPolicy: 'not_allowed' };
+    const parse = (options: string[]) => revealInputSchema.safeParse({ ...base, minutes: 10, options }).success;
+    expect(parse(['a', 'b'])).toBe(true);
+    expect(parse(['a', 'b', 'c', 'd', 'e', 'f'])).toBe(true);
+    expect(parse(['a'])).toBe(false);
+    expect(parse(['a', 'b', 'c', 'd', 'e', 'f', 'g'])).toBe(false);
+    expect(parse(['a', ' '])).toBe(false);
+    expect(parse(['a', 'a'])).toBe(false);
+  });
+
+  it('is a warm-up only with options', () => {
+    expect(isWarmUp({ options: ['a', 'b'] })).toBe(true);
+    expect(isWarmUp({ options: null })).toBe(false);
   });
 });

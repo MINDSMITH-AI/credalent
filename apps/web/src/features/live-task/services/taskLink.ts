@@ -2,9 +2,16 @@
 
 import { log } from '@credalent/observability';
 import { forbidden, unstable_rethrow } from 'next/navigation';
-import { getTaskLinks } from '@/server/interviews';
+import { getPageTasks, getTaskLinks } from '@/server/interviews';
 import { publicEntry } from '@/server/publicEntry';
-import { assistActionSchema, taskActionSchema, type AssistOutcome, type TaskResult } from '../domain/liveTask.ts';
+import {
+  assistActionSchema,
+  pollActionSchema,
+  taskActionSchema,
+  type AssistOutcome,
+  type PollResult,
+  type TaskResult,
+} from '../domain/liveTask.ts';
 import { taskAllowed } from './limit.ts';
 
 /**
@@ -19,7 +26,8 @@ export const taskLinkAction = publicEntry(
     const parsed = taskActionSchema.safeParse(input);
     if (!parsed.success) return { status: 'gone' };
     const action = parsed.data;
-    const links = getTaskLinks();
+    // `via` 'page': the token is the interview page's link, and the task the one sent to it (AIV-P2-102).
+    const links = action.via === 'page' ? getPageTasks() : getTaskLinks();
     try {
       const outcome =
         'answer' in action
@@ -57,7 +65,8 @@ export const assistantAction = publicEntry(
     const parsed = assistActionSchema.safeParse(input);
     if (!parsed.success) forbidden();
     try {
-      const outcome = await getTaskLinks().askLiveTaskAssistant(parsed.data.token, parsed.data.prompt);
+      const links = parsed.data.via === 'page' ? getPageTasks() : getTaskLinks();
+      const outcome = await links.askLiveTaskAssistant(parsed.data.token, parsed.data.prompt);
       // SAFETY: a task that does not allow AI, or a link no longer open, has no helper: no model call was made; a 403.
       return outcome.status === 'refused' || outcome.status === 'gone' ? forbidden() : outcome;
     } catch (error) {
@@ -65,6 +74,32 @@ export const assistantAction = publicEntry(
       log.error(
         { area: 'live-task', 'error.type': error instanceof Error ? error.name : 'unknown' },
         'live task assistant failed',
+      );
+      return { status: 'failed' };
+    }
+  },
+);
+
+/**
+ * The candidate's interview page asks for its task (AIV-P2-102), every 5 seconds: the page is stamped open, which lets
+ * the interviewer send one, and the answer is the task sent to it, or none. The token is the interview link's; nothing of
+ * the candidate, the task or the token reaches a log (AGENTS.md 1.2).
+ */
+export const pollPageTask = publicEntry(
+  "the interview link's token is the only credential: it reads the live task sent to its own round only, in its workspace",
+  async (input: unknown): Promise<PollResult> => {
+    if (!(await taskAllowed())) return { status: 'limited' };
+    const parsed = pollActionSchema.safeParse(input);
+    if (!parsed.success) return { status: 'gone' };
+    try {
+      const polled = await getPageTasks().pollTask(parsed.data.token);
+      if (!polled) return { status: 'gone' };
+      return polled.page ? { status: 'open', page: polled.page } : { status: 'none' };
+    } catch (error) {
+      unstable_rethrow(error);
+      log.error(
+        { area: 'live-task', 'error.type': error instanceof Error ? error.name : 'unknown' },
+        'live task poll failed',
       );
       return { status: 'failed' };
     }

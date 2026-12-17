@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import {
   answered,
+  isWarmUp,
   secondsTaken,
   type AiPolicy,
   type AnswerFormat,
@@ -179,7 +180,8 @@ export const toInterviewNoteEvidence = (scorecard: {
 }): InterviewNoteEvidence[] =>
   assessedRatings(scorecard.draft).map((rated) => {
     const attempt = (scorecard.attempts ?? [])
-      .filter((a) => a.competencyId === rated.competencyId && secondsTaken(a) !== null)
+      // SAFETY: a multiple-choice warm-up is never evidence (AIV-P2-102): its answer reaches no note, excerpt or rating.
+      .filter((a) => a.competencyId === rated.competencyId && secondsTaken(a) !== null && !isWarmUp(a))
       .toSorted((a, b) => b.revealedAt.getTime() - a.revealedAt.getTime())[0];
     return {
       kind: 'interview_note',
@@ -214,6 +216,8 @@ const minSec = (seconds: number) => `${Math.floor(seconds / 60)} min ${seconds %
  * The text of an `interview_note` evidence item (AIV-P2-056): the interviewer's note and, with a live task, the task's
  * answer, its time, the AI-use policy, the candidate's disclosure and when they used the AI helper, so the evidence shows
  * what the rating rests on. The interviewer's rating is what counts; nothing here is scored.
+ * SAFETY: the candidate's agreed extra time (AIV-P1-200) is not in it: it can stand in for health information, so it stays
+ * in the payload for the interviewer's panel and never in text a model reads (AGENTS.md X2, X3).
  * SAFETY: no prompt or reply of the AI helper is in it. The excerpt is a source the assessment's and the decision
  * pack's model calls read, and a model's reply must never be cited as the candidate's work (AGENTS.md 1.6): the trail
  * stays in the payload and on the interviewer's panel.
@@ -224,7 +228,7 @@ export function noteExcerpt({ note, liveTask }: { note: string; liveTask?: LiveT
   return [
     note,
     '',
-    `Live task "${liveTask.title}", answered in ${minSec(liveTask.secondsTaken)}${liveTask.extraMinutes ? `, with ${liveTask.extraMinutes} minutes of extra time` : ''}.`,
+    `Live task "${liveTask.title}", answered in ${minSec(liveTask.secondsTaken)}.`,
     allowed
       ? 'AI use allowed for this task. Using it is not a mark against the candidate.'
       : 'AI use: not allowed for this task.',

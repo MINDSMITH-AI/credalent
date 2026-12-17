@@ -30,6 +30,24 @@ export function liveTaskStore(tx: Tx): LiveTaskStore {
       return forInterview(workspaceId, interviewId);
     },
     forInterview,
+    sentForRound: (workspaceId, applicationId, round) =>
+      tx
+        .select({ attempt: liveTaskAttempt })
+        .from(liveTaskAttempt)
+        .innerJoin(
+          interview,
+          and(eq(interview.workspaceId, liveTaskAttempt.workspaceId), eq(interview.id, liveTaskAttempt.interviewId)),
+        )
+        .where(
+          and(
+            eq(liveTaskAttempt.workspaceId, workspaceId),
+            eq(liveTaskAttempt.sentToPage, true),
+            eq(interview.applicationId, applicationId),
+            eq(interview.round, round),
+          ),
+        )
+        .orderBy(desc(liveTaskAttempt.revealedAt), desc(liveTaskAttempt.id))
+        .then((rows) => rows.map((row) => row.attempt)),
     async insert(attempt) {
       await tx.insert(liveTaskAttempt).values(attempt);
     },

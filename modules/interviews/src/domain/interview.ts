@@ -182,10 +182,13 @@ const MESSAGES = {
   preview_changed: 'The assessment changed since this preview. Preview the change again.',
   // The live task (AIV-P2-055).
   task_not_started: 'Start the interview before revealing a task.',
-  task_open: 'Close the open task before revealing another.',
+  task_open: 'Close the open task before sending another.',
   task_not_found: 'This task is not in the guide or the library for this interview.',
   task_closed: 'This task is no longer open.',
-  no_task_consent: 'The candidate asked not to get live tasks.',
+  no_task_consent: 'The candidate did not agree to live tasks.',
+  // Sending it to the candidate's interview page (AIV-P2-102).
+  page_not_open: "The candidate's interview page is not open.",
+  warm_up_only: 'A multiple-choice warm-up cannot be the only task on a competency.',
   // Its variants (AIV-P2-056).
   variant_failed: 'Could not make a variant. Use the original or try again.',
   variant_duplicate: 'Could not make a different variant. Edit the task or use the original.',

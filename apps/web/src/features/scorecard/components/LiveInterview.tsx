@@ -18,6 +18,12 @@
 // - the coverage card counts competencies rated and questions marked, in words, without the earlier bar;
 // - the assistant strip names `get_interview_links`, suggests nothing, and shows only to who may ask;
 // - the candidate's consent shows as three badges under the header (AIV-P1-200), with the wording they answered;
+// - AIV-P2-102: "Live challenges" is the live task panel (AIV-P2-055) at the end of the left column, not the artboard's
+//   three tiles: its preview card shows exactly what the candidate will see and "Send to candidate" is its one primary
+//   button (while it is open "End interview and review" steps back to a default button), so a task is chosen from the
+//   guide or the library rather than from fixed tiles; the artboard's "Explain your own code" and "Make a flaky test
+//   stable" tiles are later tickets (AIV-P2-103, AIV-P2-104), and "Show your prompting" is any task whose AI use is
+//   allowed (AIV-P2-056);
 // - an interviewer with no grant gets the scorecard's 404 (the [interviewId] layout's `seesInterview`), not a 403: the
 //   page must not say the interview exists.
 
@@ -39,6 +45,8 @@ export function LiveInterview({
   onCurrent,
   effect,
   canAsk = false,
+  challenges,
+  quietEnd = false,
 }: {
   view: Ready;
   /** The member may ask Credalent: the assistant strip shows (AIV-P1-514). */
@@ -49,6 +57,10 @@ export function LiveInterview({
   onCurrent: (index: number) => void;
   /** "Score as you rate", for who may fill the scorecard in. */
   effect?: ReactNode;
+  /** "Live challenges" (AIV-P2-102), for who holds the scorecard. */
+  challenges?: ReactNode;
+  /** A challenge's preview card is open: its button is the view's one primary, so "End interview and review" steps back. */
+  quietEnd?: boolean;
 }) {
   const t = useTranslations();
   const name = view.candidate ?? t('interviews.unnamed');
@@ -70,7 +82,11 @@ export function LiveInterview({
   const scorecard = scorecardHref as Route;
   const end = view.canEdit ? (
     // A button, not a link: the scorecard reads the draft, so the last change is saved first.
-    <Button variant="primary" disabled={view.saving === 'saving'} onClick={() => view.onSaveAndGo(scorecardHref)}>
+    <Button
+      variant={quietEnd ? 'secondary' : 'primary'}
+      disabled={view.saving === 'saving'}
+      onClick={() => view.onSaveAndGo(scorecardHref)}
+    >
       {t('scorecard.live.end')}
     </Button>
   ) : (
@@ -188,6 +204,7 @@ export function LiveInterview({
                 )}
               </Card>
             )}
+            {challenges}
           </div>
           <div className="flex min-w-0 flex-col gap-5">
             {effect}

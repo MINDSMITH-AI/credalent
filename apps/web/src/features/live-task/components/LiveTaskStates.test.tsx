@@ -23,6 +23,7 @@ const page: TaskPageData = {
   jobTitle: 'Senior Product Manager, Payments',
   title: 'Fix the decline mix',
   scenario: 'Declines rose 4 points last week on one issuer.',
+  options: null,
   aiPolicy: 'allowed_with_disclosure',
   minutes: 10,
   extraMinutes: 0,
@@ -68,8 +69,13 @@ describe('Scenario Outline: The cost cap stops model calls (the page)', () => {
   });
 });
 
-const panel = (error: LiveTaskModel['error']): LiveTaskModel => ({
+const panel = (error: LiveTaskModel['error'], over: Partial<LiveTaskModel> = {}): LiveTaskModel => ({
   canReveal: true,
+  mode: 'link',
+  sendTo: { agreed: true, longer: false },
+  sentNote: false,
+  optionsText: '',
+  onOptions: noop,
   competencies: [{ competencyId: 'c1', name: 'Debugging', guideTask: null }],
   tasks: [],
   preview: {
@@ -97,6 +103,7 @@ const panel = (error: LiveTaskModel['error']): LiveTaskModel => ({
   onClose: async () => {},
   onVariant: async () => {},
   onOriginal: noop,
+  ...over,
 });
 
 describe('Scenario: The model is unavailable', () => {
@@ -118,5 +125,75 @@ describe('Scenario: The model is unavailable', () => {
     wrap(<LiveTaskPanel model={panel(error)} />);
     expect(screen.getByRole('alert').textContent).toBe(words);
     expect(screen.getByRole('button', { name: 'Reveal and copy link' })).toBeTruthy();
+  });
+});
+
+describe('Scenario: Send a live challenge (AIV-P2-102)', () => {
+  it('the live page offers "Send to candidate" and nothing to copy; a sent task reads so', () => {
+    wrap(<LiveTaskPanel model={panel(null, { mode: 'send', sentNote: false })} />);
+    expect(screen.getByRole('heading', { name: 'Live challenges' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send to candidate' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reveal and copy link' })).toBeNull();
+    cleanup();
+    wrap(<LiveTaskPanel model={panel(null, { mode: 'send', preview: null, sentNote: true })} />);
+    expect(screen.getByText(/Sent to the candidate/)).toBeTruthy();
+  });
+
+  it.each([
+    ['page_not_open', 'Send a task once the candidate has opened their interview page.'],
+    ['task_open', 'Close the open task before sending another.'],
+    ['no_task_consent', 'The candidate did not agree to live tasks.'],
+    ['warm_up_only', 'Send a written task on this competency first. A warm-up is never its only task.'],
+  ] as const)('says %s in words', (error, words) => {
+    wrap(<LiveTaskPanel model={panel(error, { mode: 'send', preview: null })} />);
+    expect(screen.getByRole('alert').textContent).toBe(words);
+  });
+
+  it('says the extra time the candidate asked for, and for a candidate who did not agree offers no controls', () => {
+    wrap(
+      <LiveTaskPanel model={panel(null, { mode: 'send', preview: null, sendTo: { agreed: true, longer: true } })} />,
+    );
+    expect(screen.getByText('The candidate asked for extra time: challenges run 50% longer.')).toBeTruthy();
+    cleanup();
+    wrap(
+      <LiveTaskPanel model={panel(null, { mode: 'send', preview: null, sendTo: { agreed: false, longer: false } })} />,
+    );
+    expect(screen.getByText('The candidate did not agree to live tasks.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Preview task/ })).toBeNull();
+  });
+
+  it('a warm-up on the panel reads "Warm-up · not counted"', () => {
+    const task = {
+      id: 't1',
+      competencyId: 'c1',
+      title: 'Which first?',
+      scenario: 'Which check first?',
+      aiPolicy: 'not_allowed' as const,
+      minutes: 5,
+      status: 'submitted' as const,
+      seconds: 40,
+      extraMinutes: 0,
+      warmUp: true,
+      timeRequested: false,
+      answer: 'Check the issuer mix first',
+      answerFormat: 'text' as const,
+      disclosure: '',
+      prompts: [],
+    };
+    wrap(<LiveTaskPanel model={panel(null, { mode: 'send', preview: null, tasks: [task] })} />);
+    expect(screen.getByText('Warm-up · not counted')).toBeTruthy();
+  });
+
+  it('the candidate sees the sum of the extra time, and a warm-up as options with no answer box', () => {
+    const options = ['Check the issuer mix first', 'Retrain the model'];
+    wrap(
+      <TaskPage
+        model={taskModel({ page: { ...page, minutes: 10, extraMinutes: 5, options, aiPolicy: 'not_allowed' } })}
+      />,
+    );
+    expect(screen.getByText('Suggested time: 15 minutes (includes extra time)')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Check the issuer mix first' })).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByText('A warm-up question. It is not counted in your assessment.')).toBeTruthy();
   });
 });

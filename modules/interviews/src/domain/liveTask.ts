@@ -19,6 +19,15 @@ export const MINUTES_MIN = 5;
 export const MINUTES_MAX = 20;
 /** The link closes this long after reveal, unless extra time moves it. */
 const LINK_MS = 2 * 3_600_000;
+/** The candidate's page counts as open when it asked this recently (AIV-P2-102); Credalent cannot see the call itself. */
+export const PAGE_OPEN_MS = 30_000;
+
+/** Extra time agreed before the interview (AIV-P1-200): 50 % more, rounded up to a minute. */
+export const agreedExtraMinutes = (minutes: number) => Math.ceil(minutes / 2);
+
+/** A task is a warm-up when it is multiple choice. */
+export const isWarmUp = ({ options }: Pick<LiveTaskAttempt, 'options'>) => options !== null;
+
 /** "Give 10 more minutes". */
 export const EXTRA_MINUTES = 10;
 /** A save that left the browser as the time box ended is still taken; after this the last saved answer is the one sent. */
@@ -46,6 +55,10 @@ export type LiveTaskAttempt = TaskSnapshot & {
   answer: string;
   answerFormat: AnswerFormat;
   disclosure: string;
+  /** Sent to the candidate's interview page (AIV-P2-102), not by a link: its token was never shown to anyone. */
+  sentToPage: boolean;
+  /** A multiple-choice warm-up's 2 to 6 options (AIV-P2-102); null for a written task. Its answer is never evidence. */
+  options: string[] | null;
 };
 
 /** A task in the workspace library: no candidate data, only the task and where it was saved from. */
@@ -68,6 +81,10 @@ export type TaskOrigin = z.infer<typeof originSchema>;
 /** A task's scenario, as the guide's own range (domain/guide.ts). */
 export const SCENARIO_MAX = 2_000;
 
+const OPTION_MAX = 200;
+const OPTIONS_MIN = 2;
+const OPTIONS_MAX = 6;
+
 export const revealInputSchema = z.strictObject({
   source: z.discriminatedUnion('kind', [
     ...originSchema.options,
@@ -81,6 +98,13 @@ export const revealInputSchema = z.strictObject({
   title: z.string().trim().min(1).max(TITLE_MAX),
   aiPolicy: z.enum(AI_POLICIES),
   minutes: z.number().int().min(MINUTES_MIN).max(MINUTES_MAX),
+  // A multiple-choice warm-up (AIV-P2-102): the scenario is its question; no answer of it is ever evidence.
+  options: z
+    .array(z.string().trim().min(1).max(OPTION_MAX))
+    .min(OPTIONS_MIN)
+    .max(OPTIONS_MAX)
+    .refine((all) => new Set(all).size === all.length)
+    .optional(),
 });
 export type RevealInput = z.input<typeof revealInputSchema>;
 

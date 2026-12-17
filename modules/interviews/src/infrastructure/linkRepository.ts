@@ -84,5 +84,33 @@ export function linkStore(tx: Tx): LinkStore {
         .returning({ id: candidateLinks.id });
       return marked.length === 1;
     },
+    async markSeen(workspaceId, linkId, at) {
+      await tx
+        .update(candidateLinks)
+        .set({ seenAt: at })
+        .where(and(eq(candidateLinks.workspaceId, workspaceId), eq(candidateLinks.id, linkId)));
+    },
+    async seenAt(workspaceId, interviewId, at) {
+      const [row] = await tx
+        .select({ seenAt: candidateLinks.seenAt })
+        .from(interview)
+        .innerJoin(
+          candidateLinks,
+          and(
+            eq(candidateLinks.workspaceId, interview.workspaceId),
+            eq(candidateLinks.applicationId, interview.applicationId),
+            eq(candidateLinks.round, interview.round),
+          ),
+        )
+        .where(
+          and(
+            eq(interview.workspaceId, workspaceId),
+            eq(interview.id, interviewId),
+            isNull(candidateLinks.revokedAt),
+            gt(candidateLinks.expiresAt, at),
+          ),
+        );
+      return row?.seenAt;
+    },
   };
 }

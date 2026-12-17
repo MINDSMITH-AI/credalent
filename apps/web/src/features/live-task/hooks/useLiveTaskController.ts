@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   POLL_MS,
+  parseOptions,
   type Candidate,
   type LibraryTaskView,
   type LiveTaskModel,
@@ -17,6 +18,7 @@ import {
   refreshTasks,
   revealTask,
   saveToLibrary,
+  sendTask,
   taskLibrary,
 } from '../services/liveTasks.ts';
 
@@ -41,6 +43,8 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
   const [error, setError] = useState<PanelError | null>(null);
   const [link, setLink] = useState<{ url: string; copied: boolean } | null>(null);
   const [saved, setSaved] = useState(false);
+  const [optionsText, setOptionsText] = useState('');
+  const [sentNote, setSentNote] = useState(false);
   const [busy, setBusy] = useState(false);
   const [variant, setVariant] = useState<TaskVariant | null>(null);
   const [drafting, setDrafting] = useState(false);
@@ -73,6 +77,8 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
 
   const show = (candidate: Candidate) => {
     setPreview(candidate);
+    setOptionsText('');
+    setSentNote(false);
     setSaved(false);
     setError(null);
     setVariant(null);
@@ -87,10 +93,16 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
     title: candidate.title,
     aiPolicy: candidate.aiPolicy,
     minutes: candidate.minutes,
+    options: parseOptions(optionsText),
   });
 
   return {
     canReveal: data.canReveal,
+    mode: data.mode,
+    sendTo: data.sendTo,
+    sentNote,
+    optionsText,
+    onOptions: setOptionsText,
     competencies: data.competencies,
     tasks,
     preview,
@@ -122,6 +134,16 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
     /** "Reveal and copy link": the one path that stores the task. Rejects on a refusal, so the card says why. */
     onConfirm: async () => {
       if (!preview) return false;
+      if (data.mode === 'send') {
+        const sent = await act(() => sendTask(posted(preview, variant)));
+        if (!sent) throw new Error('not sent');
+        setTasks(sent.tasks);
+        setSentNote(true);
+        setPreview(null);
+        setVariant(null);
+        setLibrary(null);
+        return true;
+      }
       const outcome = await act(() => revealTask(posted(preview, variant)));
       if (!outcome) throw new Error('not revealed');
       const url = new URL(outcome.path, window.location.origin).toString();
