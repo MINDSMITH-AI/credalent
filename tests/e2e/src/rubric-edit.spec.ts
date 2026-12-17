@@ -1,15 +1,24 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 
 // AIV-P1-013: Alex's "Demo Hiring Co" (seed.ts) has "Applied AI Engineer" with the Rubric artboard's rubric: version 2
 // approved by the Head of Engineering.
 
 async function openRubric(page: Page) {
   await page.goto('/app/jobs');
-  await page.getByRole('link', { name: 'Applied AI Engineer' }).click();
-  await page.getByRole('link', { name: /^1\. Scoring guide/ }).click();
+  for (const name of ['Applied AI Engineer', /^1\. Scoring guide/]) {
+    const link = page.getByRole('link', { name });
+    await hydrated(link);
+    await link.click();
+  }
   await expect(page).toHaveTitle('Scoring guide · Applied AI Engineer · Credalent');
+}
+
+async function edit(page: Page) {
+  const button = page.getByRole('button', { name: 'Edit scoring guide' });
+  await hydrated(button);
+  await button.click();
 }
 
 const weight = (page: Page, name: string) => page.getByRole('spinbutton', { name: `Weight for ${name}` });
@@ -26,7 +35,7 @@ test('Scenarios: edit as version 3, weights must total 100, send for approval, r
   test.slow();
   await signIn(page);
   await openRubric(page);
-  await page.getByRole('button', { name: 'Edit scoring guide' }).click();
+  await edit(page);
   // AIV-P1-508 "Editing an approved rubric creates a new version": said before saving.
   await expect(page.getByText('Editing a weight creates version 3')).toBeVisible();
 
@@ -65,13 +74,13 @@ test('Scenarios: edit as version 3, weights must total 100, send for approval, r
   await expect(page.getByRole('link', { name: /^1\. Scoring guide/ })).toHaveAccessibleName('1. Scoring guide Done');
 
   // One open draft per job: editing again resumes version 3.
-  await page.getByRole('button', { name: 'Edit scoring guide' }).click();
+  await edit(page);
   await expect(weight(page, 'Cost and reliability')).toHaveValue('20');
 
   // Concurrent edit is detected: a second tab opened version 3 before this save.
   const other = await context.newPage();
   await openRubric(other);
-  await other.getByRole('button', { name: 'Edit scoring guide' }).click();
+  await edit(other);
   await weight(page, 'Retrieval and evaluation').fill('15');
   await weight(page, 'LLM systems in production').fill('30');
   await page.getByRole('button', { name: 'Save draft' }).click();
@@ -84,7 +93,7 @@ test('Scenarios: edit as version 3, weights must total 100, send for approval, r
   );
   // Nothing was overwritten: version 3 holds the first tab's weights.
   await other.reload();
-  await other.getByRole('button', { name: 'Edit scoring guide' }).click();
+  await edit(other);
   await expect(weight(other, 'LLM systems in production')).toHaveValue('30');
 });
 
@@ -92,7 +101,7 @@ test('Scenarios: edit as version 3, weights must total 100, send for approval, r
 test('Scenario: A rejected save keeps the form, by keyboard, axe clean', async ({ page }) => {
   await signIn(page);
   await openRubric(page);
-  await page.getByRole('button', { name: 'Edit scoring guide' }).click();
+  await edit(page);
   await weight(page, 'Product judgement').fill('10');
   await weight(page, 'Cost and reliability').fill('20');
   await page.route('**/*', (route) =>
