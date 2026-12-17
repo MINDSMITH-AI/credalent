@@ -12,13 +12,14 @@ export type CardProps = Omit<ComponentProps<'div'>, 'title' | 'ref'> & {
   /** Announced while loading, e.g. "Loading evidence", from i18n. */
   loadingLabel?: string;
   /** The element to render, so a card can be a list item, section, article or fieldset and keep its semantics. */
-  as?: 'div' | 'section' | 'article' | 'li' | 'fieldset';
+  as?: 'div' | 'section' | 'article' | 'aside' | 'li' | 'fieldset';
   /**
    * default: a card on the page. ink: outlined in ink to mark a decision. raised: the hero or a preview, lifted.
    * page: a frame drawn on the page background. inset: a group or row inside a card (no shadow, tight padding).
-   * menu: a popover menu.
+   * menu: a popover menu (never clips, so a focus ring shows). panel: an ink-filled step.
+   * dock: an edge-to-edge bar below lg, a card from lg.
    */
-  tone?: 'default' | 'ink' | 'raised' | 'page' | 'inset' | 'menu';
+  tone?: 'default' | 'ink' | 'raised' | 'page' | 'inset' | 'menu' | 'panel' | 'dock';
   /** The visible caption of a fieldset card (its first child, as a fieldset needs). */
   legend?: ReactNode;
   /** No padding, for a card whose content (a table, a list, an image) runs to its edges. */
@@ -34,6 +35,8 @@ const tones = {
   page: ['border-border bg-bg shadow-1', 'p-6 max-sm:p-4'],
   inset: ['border-border bg-surface', 'p-3 max-sm:p-2'],
   menu: ['border-border bg-surface-raised shadow-pop', 'p-1'],
+  panel: ['border-panel bg-panel text-on-panel', 'p-3 max-sm:p-2'],
+  dock: ['border-border bg-surface shadow-1 max-lg:rounded-none max-lg:border-x-0 max-lg:border-b-0', 'p-6 max-lg:p-4'],
 } as const;
 
 /** `className` is for layout (margin, width, grid placement), not for overriding padding or colour. */
@@ -55,7 +58,13 @@ export function Card({
   const Tag = as as ElementType;
   return (
     <Tag
-      className={cx('overflow-hidden rounded-card border', tones[tone][0], !flush && tones[tone][1], className)}
+      className={cx(
+        tone !== 'menu' && 'overflow-hidden',
+        'rounded-card border',
+        tones[tone][0],
+        !flush && tones[tone][1],
+        className,
+      )}
       {...props}
     >
       {legend && <legend className="px-1 text-meta font-bold text-text">{legend}</legend>}
