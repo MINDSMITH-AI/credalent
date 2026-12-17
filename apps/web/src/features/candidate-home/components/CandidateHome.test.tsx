@@ -67,7 +67,7 @@ describe('CandidateHome (AIV-P3-003)', () => {
     expect(search.closest('form')?.getAttribute('action')).toBe('/jobs');
     expect(search.getAttribute('name')).toBe('q');
     expect(screen.getByRole('button', { name: 'Find jobs' })).toBeDefined();
-    expect(screen.queryByRole('link', { name: 'Check my CV, free' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Check my CV, free' })).toHaveProperty('pathname', '/candidates/cv-check');
   });
 
   it('the sample job shows what will be judged', async () => {
