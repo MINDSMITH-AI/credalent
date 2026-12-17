@@ -478,6 +478,7 @@ export const sample = {
     input: 'Ask about what is on this page',
     ask: 'Ask',
     close: 'Close assistant',
+    suggested: 'Suggested from this page',
     suggestions: ['Who has the strongest retrieval evidence?', 'Which claims are still open?'],
   },
 } as const;

@@ -9,7 +9,7 @@
 //   draws it as a column of the page. The shared drawer (AIV-P0-024, its gallery baselines) also puts the "Context: …"
 //   line at the top of the body rather than under the title, has no "Ask Credalent" placeholder (the label says it),
 //   and keeps "Ask" secondary: the page beside it keeps its one primary button (DESIGN.md).
-// - Suggestion buttons are semibold, as every Button is, where the artboard draws them medium.
+// - Suggestion buttons are bold and violet (the shared drawer, AIV-P1-522), where the artboard draws them medium.
 // - Suggestions name no person and no pronoun, and ask only what the page's sources can answer: the artboards' "Why is
 //   Sara ranked above Arjun?" and "Explain her ranking" would name people a pilot workspace does not have and assume
 //   every candidate's gender (AGENTS.md 1.5).
@@ -55,6 +55,7 @@ export function AssistantPanel({ view }: { view: AssistantView }) {
       askLabel={t('ask')}
       closeLabel={t('close')}
       onAsk={view.onAsk}
+      suggestions={{ title: t('suggested'), questions: suggestions }}
       trigger={
         <Button>
           {sparkle}
@@ -62,15 +63,7 @@ export function AssistantPanel({ view }: { view: AssistantView }) {
         </Button>
       }
     >
-      <div className="flex flex-col gap-2">
-        <h3 className="text-meta font-bold text-text-2">{t('suggested')}</h3>
-        {suggestions.map((question) => (
-          <Button key={question} size="wrap" onClick={() => view.onAsk(question)}>
-            {question}
-          </Button>
-        ))}
-      </div>
-      <ol aria-live="polite" className="mt-6 flex flex-col gap-6">
+      <ol aria-live="polite" className="flex flex-col gap-6">
         {view.turns.map((turn) => (
           <li key={turn.id} className="flex flex-col gap-3">
             <p className="rounded-control bg-surface-subtle p-3 text-body text-text">

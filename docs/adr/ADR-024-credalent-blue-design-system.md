@@ -23,7 +23,9 @@ Every Case file colour token has a Credalent Blue token of the same name, so the
 - **Emails and the Entra sign-in branding** keep their own colours for now, except the workspace accents and `on-accent`, which emails read from the same values as `tokens.json` (`branding.test.ts`): emails move in epic step 10 (R-Message), and the Entra branding is the owner's to apply (`infra/scripts/entra-branding`). The ChatGPT and Claude widgets bundle `@credalent/ui`, so they take Credalent Blue with it.
 
 - **The AgentBar's prompts stay 44 px targets**, not its 32 px pills: AGENTS.md section 4 sets 44 px touch targets, and the shared `Agent` keeps them.
-- **PreviewConfirm's closing line and assistant chip** are props (`confirmNote`, `suggestedLabel`), since `@credalent/ui` holds no copy: the assistant's preview passes both; the other callers take the line in their page ports.
+- **PreviewConfirm's assistant chip** is a prop (`suggestedLabel`), since `@credalent/ui` holds no copy.
+- **The preview-confirm card prints no "Nothing changes until you confirm." line**, because AGENTS.md 4 says the card does not say so (AIV-P1-463).
+- **"Not inspected yet"** stays where the design system says "Unassessed" (owner, 5 Dec 2026).
 
 ## The corrected system (owner, 12 Dec 2026)
 
@@ -32,8 +34,8 @@ The owner corrected the design system the same day (artifact "Credalent Design S
 - **Two weights only**, Inter 400 and 700. The theme maps `font-medium` to 400 and `font-semibold` to 700, so feature code renders in the two weights from one place; page ports still write `font-normal` or `font-bold`.
 - **The page title drops to 26 px below 768 px** ([surfaces.md](../01-design/credalent-blue/surfaces.md)); `text-title` reads `var(--text-title)` so one media query changes it.
 - **Twenty components**: AgentBar, AppShell, Button, Card, Chip, CompetencyRow, DataTable, DataViz, EmailLayout, EmptyState, EvidenceHighlight, EvidenceMarkers, Expandable, Field, InkPanel, Logo, Note, PreviewConfirm, Score and TaskRow. The earlier per-class folders (Agent, Basis, Calendar, Chain, Dialog, Empty, Highlight, Kpi, Link, Lockup, Mix, Nav, Panel, Pipeline, Ring, SegmentedControl, Stat, Steps, Strength, Table, Tabs, Tile, Topbar, Vbar) are gone; their classes stay in `bundle.css`.
-- **Evidence states are named exactly**: "Meets target", "Below target", "Claim only", "Not inspected yet" (owner, 5 Dec 2026, over the design system's "Unassessed"), and the provenance words "Independently corroborated", "Candidate-submitted", "Claim awaiting validation", "Contradictory" ([evidence.md](../01-design/credalent-blue/evidence.md)).
-- **Dialogs are 550 px**, over a 40% `panel` scrim; a preview-confirm carries no footer sentence (AGENTS.md, AIV-P1-463), and an assistant proposal carries the violet "Suggested by Credalent" chip.
+- **Evidence states are named exactly**: "Meets target", "Below target", "Claim only", "Not inspected yet" (see Deviations), and the provenance words "Independently corroborated", "Candidate-submitted", "Claim awaiting validation", "Contradictory" ([evidence.md](../01-design/credalent-blue/evidence.md)).
+- **Dialogs are 550 px**, over a 40% `panel` scrim; and an assistant proposal carries the violet "Suggested by Credalent" chip.
 - **Every screen is also an agent conversation**: the AgentBar under the page header, up to two prompts and the real MCP tool names.
 - **Motion is 150 ms**, as the system says (owner, 12 Dec 2026, replacing the earlier 120 ms deviation): `--motion-duration` in `tokens.json`, read by the one `duration-motion` utility and by the website's sequence (`marketing.css`, `Reveal.tsx`), so the speed changes in one place.
 - **Icons**: Lucide, 18 px in nav and buttons, 16 px trailing arrows, 14 px in chips.
