@@ -2,7 +2,17 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { PUBLIC_DESCRIPTOR_MAX } from '@credalent/jobs';
-import { Button, buttonClassName, Card, Input, Label, PreviewBanner, StatusBadge, SuccessBanner } from '@credalent/ui';
+import {
+  Button,
+  buttonClassName,
+  Card,
+  Input,
+  Label,
+  PreviewBanner,
+  StatusBadge,
+  SuccessBanner,
+  Note,
+} from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
@@ -128,11 +138,7 @@ export function RubricPublish({ publication, publish, copyLink }: Props) {
             </div>
           </>
         )}
-        {publish.status === 'failed' && !publish.previewing && (
-          <p role="alert" className="max-w-none rounded-control border border-err-border bg-err-bg p-3 text-err-text">
-            {t('failed')}
-          </p>
-        )}
+        {publish.status === 'failed' && !publish.previewing && <Note tone="err" lead={t('failed')} role="alert" />}
       </div>
     </Card>
   );

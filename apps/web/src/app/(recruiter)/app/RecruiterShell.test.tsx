@@ -239,9 +239,9 @@ describe('Recruiter app shell', () => {
 
   it('Scenario: the top bar has the search and, for admins and recruiters, "Ask Credalent" (AIV-P2-029)', () => {
     renderShell();
-    expect(screen.getByRole('button', { name: 'Search jobs and candidates' }).getAttribute('aria-keyshortcuts')).toBe(
-      '/ Meta+K Control+K',
-    );
+    expect(
+      screen.getByRole('button', { name: 'Search jobs, candidates and evidence' }).getAttribute('aria-keyshortcuts'),
+    ).toBe('/ Meta+K Control+K');
     expect(screen.getByRole('button', { name: 'Ask Credalent' })).toBeTruthy();
   });
 
@@ -264,7 +264,7 @@ describe('Recruiter app shell', () => {
     );
     renderShell();
     await userEvent.keyboard('/');
-    const box = await screen.findByRole('searchbox', { name: 'Search jobs and candidates' });
+    const box = await screen.findByRole('searchbox', { name: 'Search jobs, candidates and evidence' });
     // Focus is in the box: the keystrokes go wherever focus is.
     await userEvent.keyboard('Sara');
     expect(box).toHaveProperty('value', 'Sara');
@@ -285,7 +285,7 @@ describe('Recruiter app shell', () => {
       candidates: [],
     });
     renderShell();
-    await userEvent.click(screen.getByRole('button', { name: 'Search jobs and candidates' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Search jobs, candidates and evidence' }));
     await userEvent.keyboard('QA');
     expect(screen.getByRole('searchbox')).toHaveProperty('value', 'QA');
     await screen.findByRole('link', { name: 'QA Automation Engineer' });
@@ -310,7 +310,7 @@ describe('Recruiter app shell', () => {
     );
     renderShell();
     await userEvent.keyboard('/');
-    const box = await screen.findByRole('searchbox', { name: 'Search jobs and candidates' });
+    const box = await screen.findByRole('searchbox', { name: 'Search jobs, candidates and evidence' });
     await userEvent.keyboard('cost harness');
     const dialog = screen.getByRole('dialog', { name: 'Search' });
     const backed = await within(dialog).findByRole('link', { name: /llm-eval-harness/ });
@@ -339,7 +339,7 @@ describe('Recruiter app shell', () => {
     searchEvidence.mockReturnValue(new Promise(() => {})); // the model never answers
     renderShell();
     await userEvent.keyboard('/');
-    await screen.findByRole('searchbox', { name: 'Search jobs and candidates' });
+    await screen.findByRole('searchbox', { name: 'Search jobs, candidates and evidence' });
     await userEvent.keyboard('Sara');
     const dialog = screen.getByRole('dialog', { name: 'Search' });
     expect(await within(dialog).findByRole('link', { name: 'Sara Al Qahtani · Senior AI Engineer' })).toBeTruthy();

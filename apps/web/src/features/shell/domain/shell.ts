@@ -1,3 +1,4 @@
+import { initials as personInitials } from '@credalent/ui/initials';
 import type { Role, WorkspaceStatus } from '@credalent/workspaces';
 import type { Capability } from './navigation.ts';
 
@@ -40,7 +41,7 @@ export function shellMember({
   const capabilities: Capability[] = role === 'admin' || role === 'recruiter' ? ['member', 'recruiter'] : ['member'];
   return {
     name,
-    initials: initials(name),
+    initials: personInitials(name),
     capabilities,
     workspace: { id: workspaceId, name: workspaceName, synthetic, status },
   };
@@ -56,7 +57,10 @@ export const agentHiddenCookie = 'cr_agent_banner';
 /** Anything but "light" or "dark" is system, so a tampered cookie cannot put another value into data-theme. */
 export const parseTheme = (value: unknown): ThemeChoice => (value === 'dark' || value === 'light' ? value : 'system');
 
-/** Up to two initials for an avatar disc: "Alex Recruiter" -> "AR". */
+/**
+ * A company tile's initials, the first two words ("Gulf Talent Partners" -> "GT"), as the emails it sends draw them
+ * (notifications' render.ts). A person's initials are `@credalent/ui`'s (AIV-P1-519).
+ */
 export const initials = (name: string) =>
   name
     .split(/\s+/)

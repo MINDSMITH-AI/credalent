@@ -1524,8 +1524,8 @@
   },
   "search": {
     "title": "Search",
-    "label": "Search jobs and candidates",
-    "placeholder": "Search jobs and candidates",
+    "label": "Search jobs, candidates and evidence",
+    "placeholder": "Search jobs, candidates and evidence",
     "close": "Close search",
     "groups": {
       "jobs": "Jobs",
@@ -1920,7 +1920,6 @@
     },
     "nav": {
       "label": "Operations",
-      "title": "Platform admin",
       "overview": "Overview",
       "workspaces": "Workspaces",
       "approvals": "Approvals",
@@ -5344,6 +5343,20 @@
       "responded": "Responded {date, date, fullDate}",
       "revokedOn": "Revoked {date, date, fullDate}"
     },
+    "holds": {
+      "title": "Decide the holds",
+      "open": "Decide",
+      "openLabel": "Decide the hold for {name}",
+      "preview": {
+        "title": "Preview: change {name} from Hold",
+        "consequence": "The new decision replaces the hold, and both stay in the audit trail. Their stage on this job follows it. Nobody is contacted.",
+        "confirm": "Record decision",
+        "pending": "Recording…",
+        "cancel": "Cancel",
+        "notHeld": "This candidate is no longer on hold. Reload the page.",
+        "failed": "That did not go through."
+      }
+    },
     "hire": {
       "title": "Record the hire",
       "open": "Record hire",
@@ -5503,6 +5516,10 @@
     }
   },
   "ranking": {
+    "quote": {
+      "title": "Strongest evidence",
+      "source": "{source} · checked {date, date, dayMonth}"
+    },
     "duplicates": {
       "merged": "{count, plural, one {# duplicate merged} other {# duplicates merged}}",
       "possible": "Possible duplicate of {name}: {basis}.",

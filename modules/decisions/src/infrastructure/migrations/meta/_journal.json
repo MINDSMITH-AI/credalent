@@ -155,6 +155,20 @@
       "when": 1797463882722,
       "tag": "0021_damp_alice",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797510730293,
+      "tag": "0022_decision_hold_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797510730806,
+      "tag": "0023_grant_decision_hold",
+      "breakpoints": true
     }
   ]
 }

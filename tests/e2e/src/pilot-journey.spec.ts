@@ -168,7 +168,7 @@ test('The whole pilot path, with axe clean, and nothing is sent', async ({ page 
   await expect(page.getByRole('table', { name: t('jobDraft.suggestionsCaption') })).toBeVisible();
   // The save moves to the job's scoring guide, which says "Job saved" once (AIV-P1-481).
   await press(page.getByRole('button', { name: t('jobNew.save') }), () =>
-    expect(page.getByText(t('jobNew.saved'))).toBeFocused({ timeout: 2000 }),
+    expect(page.getByRole('status').filter({ hasText: t('jobNew.saved') })).toBeFocused({ timeout: 2000 }),
   );
   await page.waitForURL(/\/rubric$/);
 
