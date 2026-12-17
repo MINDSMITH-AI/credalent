@@ -59,6 +59,11 @@ export async function authorizeGitHub(
   return url.href;
 }
 
+/** What the opening browser wants to return to, left in place for the flow to consume. */
+export async function proofReturnKey() {
+  return (await cookies()).get('github-proof')?.value.split('.')[2];
+}
+
 export async function proofCookie(state: string) {
   const jar = await cookies();
   const [hash, verifier, key] = jar.get('github-proof')?.value.split('.') ?? [];

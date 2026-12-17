@@ -1,18 +1,20 @@
+import 'server-only';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { portalPath } from '@credalent/evidence';
+import { portalPath, type PortalKey } from '@credalent/evidence';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { portalAllowed } from '@/features/evidence-portal';
 import { portalToken } from '@/features/evidence-portal/domain/portal.ts';
-import { getMyRequest } from '@/server/candidateApplications';
-import { getCandidateSessionUserId } from '@/server/candidateAuth';
-import { githubSettings, proofCookie } from '@/server/githubProof';
-import { getPortal } from '@/server/portal';
-import { publicEntry } from '@/server/publicEntry';
+import { githubSettings, proofCookie } from './githubProof';
+import { getPortal } from './portal';
 
-// In the candidate group though the URL is /r/…: it reads the candidate session for the signed-in flow (ADR-009).
 const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' };
-export const GET = publicEntry('github proof callback', async (request: Request) => {
+
+/** Both callbacks: the emailed link's, and the signed-in candidate's, who alone resolves a request id. */
+export async function finishGitHubCallback(
+  request: Request,
+  resolveMine: (requestId: string) => Promise<PortalKey | null>,
+) {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const expired = () => new Response(t('portal.login.expired'), { status: 400, headers });
   if (!(await portalAllowed())) return new Response(t('portal.limited'), { status: 429, headers });
@@ -25,8 +27,7 @@ export const GET = publicEntry('github proof callback', async (request: Request)
   if (!browser) return expired();
   const token = portalToken.safeParse(browser.key).data;
   const id = z.uuid().safeParse(browser.key).data;
-  const user = id && (await getCandidateSessionUserId());
-  const key = token ?? (id && user && (await getMyRequest(user, id)));
+  const key = token ?? (id ? await resolveMine(id) : null);
   if (!key) return expired();
   const code = z
     .string()
@@ -46,4 +47,4 @@ export const GET = publicEntry('github proof callback', async (request: Request)
       maxAge: 30,
     });
   return response;
-});
+}
