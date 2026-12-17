@@ -295,6 +295,13 @@
       "when": 1797460499446,
       "tag": "0041_workspace_library",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797485576290,
+      "tag": "0042_rubric_skills",
+      "breakpoints": true
     }
   ]
 }

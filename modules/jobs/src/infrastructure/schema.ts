@@ -33,6 +33,7 @@ import { CATALOGUE_STATUSES, ENTRY_STATES, type CodeAnchors, type Labels } from 
 import { EVAL_RUN_STATUSES } from '../domain/catalogue-eval.ts';
 import { MODERATION_DECISIONS } from '../domain/moderation.ts';
 import { LINK_ROLES, SKILL_CATEGORIES } from '../domain/skills.ts';
+import { REQUIREMENT_SOURCES, type SkillSnapshot } from '../domain/rubric-skills.ts';
 import { PROPOSAL_SOURCES, PROPOSAL_STATUSES } from '../domain/skill-proposals.ts';
 import { DEFINITION_KINDS, DEFINITION_MODES, type TemplateCompetency, type TemplateSkill } from '../domain/library.ts';
 
@@ -183,6 +184,8 @@ export const rubricVersion = jobs
       submittedAt: timestamp('submitted_at', { withTimezone: true }),
       // The published catalogue version it was seeded from (AIV-P1-190), for its code anchors; null before then.
       catalogueVersion: integer('catalogue_version'),
+      // The workspace library revision its skill snapshot was taken at (AIV-P1-560), set on approval; null before.
+      libraryRevision: integer('library_revision'),
     },
     (t) => [
       // Includes the workspace, so a version cannot hang off another workspace's job (key checks skip RLS).
@@ -260,6 +263,50 @@ export const competency = jobs
       tenantPolicy('competency_tenant_isolation', t.workspaceId),
       restrictive(
         'competency_job_scope',
+        sql`exists (select 1 from ${rubricVersion} where ${rubricVersion.id} = ${t.rubricVersionId})`,
+      ),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * A skill a rubric version requires (AIV-P1-560): the skill by key and where it comes from, the competencies of the
+ * version it sits under (by name, as rubrics name them), the level needed, mandatory or desirable and an optional weight on
+ * the skills' own scale. `snapshot` is the skill as approved (name, category, required-level text), written once, when the
+ * version is approved; an approved version's rows are frozen like its competencies (0042).
+ */
+export const rubricSkill = jobs
+  .table(
+    'rubric_skill',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      rubricVersionId: uuid('rubric_version_id').notNull(),
+      position: integer().notNull(),
+      skillKey: text('skill_key').notNull(),
+      source: text({ enum: REQUIREMENT_SOURCES }).notNull(),
+      competencies: text().array().notNull(),
+      levelNeeded: integer('level_needed').notNull(),
+      type: text({ enum: COMPETENCY_TYPES }).notNull(),
+      weightPercent: integer('weight_percent'),
+      snapshot: jsonb().$type<SkillSnapshot>(),
+    },
+    (t) => [
+      foreignKey({
+        name: 'rubric_skill_rubric_version_fk',
+        columns: [t.workspaceId, t.rubricVersionId],
+        foreignColumns: [rubricVersion.workspaceId, rubricVersion.id],
+      }),
+      unique('rubric_skill_version_position_key').on(t.workspaceId, t.rubricVersionId, t.position),
+      unique('rubric_skill_version_skill_key').on(t.workspaceId, t.rubricVersionId, t.skillKey),
+      check('rubric_skill_source_check', sql`${t.source} in ('platform', 'workspace')`),
+      check('rubric_skill_level_check', sql`${t.levelNeeded} between 1 and 5`),
+      check('rubric_skill_type_check', sql`${t.type} in ('mandatory', 'desirable')`),
+      check('rubric_skill_weight_check', sql`${t.weightPercent} between 1 and 100`),
+      check('rubric_skill_competencies_check', sql`cardinality(${t.competencies}) >= 1`),
+      tenantPolicy('rubric_skill_tenant_isolation', t.workspaceId),
+      restrictive(
+        'rubric_skill_job_scope',
         sql`exists (select 1 from ${rubricVersion} where ${rubricVersion.id} = ${t.rubricVersionId})`,
       ),
     ],

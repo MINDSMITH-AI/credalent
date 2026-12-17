@@ -49,6 +49,7 @@ import { CATALOGUE_EVAL_SCOPE, evalStore, runStore } from './infrastructure/cata
 import { publishStore } from './infrastructure/catalogue-publish.ts';
 import { proposalStore } from './infrastructure/skill-review.ts';
 import { heaviestTwo } from './domain/apply.ts';
+import { resolveSkills } from './domain/rubric-skills.ts';
 import { APPLICATIONS_TIME_ZONE, applicationsState } from './domain/applications.ts';
 import {
   findApplyJob,
@@ -108,6 +109,13 @@ export function createJobs(
         occurredAt,
       }),
     publishListingChange,
+    skillLibrary: async (ctx, catalogue) => {
+      const library = libraryStore(ctx.tx);
+      return {
+        revision: (await library.library(ctx.workspaceId))?.revision ?? null,
+        skills: resolveSkills(catalogue, await library.definitions(ctx.workspaceId)),
+      };
+    },
     audit: (ctx, entry) =>
       audit.record({ tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } }, entry),
     newId: () => uuidv7(),

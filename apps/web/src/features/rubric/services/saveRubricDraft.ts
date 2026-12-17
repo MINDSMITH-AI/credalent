@@ -1,6 +1,13 @@
 'use server';
 
-import { CATALOGUE_KEY, COMPETENCY_ORIGINS, COMPETENCY_TYPES, JobError } from '@credalent/jobs';
+import {
+  CATALOGUE_KEY,
+  COMPETENCY_ORIGINS,
+  COMPETENCY_TYPES,
+  JobError,
+  REQUIREMENT_SOURCES,
+  SKILL_REQUIREMENTS_MAX,
+} from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
 import { forbidden, unstable_rethrow } from 'next/navigation';
@@ -28,6 +35,20 @@ const input = z.object({
       }),
     )
     .max(30),
+  // Left out keeps the version's own skills; the page always sends them (AIV-P1-560).
+  skills: z
+    .array(
+      z.object({
+        skillKey: z.string().regex(CATALOGUE_KEY),
+        source: z.enum(REQUIREMENT_SOURCES),
+        competencies: z.array(z.string().max(200)).max(30),
+        levelNeeded: z.int(),
+        type: z.enum(COMPETENCY_TYPES),
+        weightPercent: z.int().nullable(),
+      }),
+    )
+    .max(SKILL_REQUIREMENTS_MAX)
+    .optional(),
   submit: z.boolean(),
 });
 
@@ -39,11 +60,16 @@ const input = z.object({
 export async function saveRubricDraft(raw: z.input<typeof input>): Promise<SaveResult> {
   const parsed = input.safeParse(raw);
   if (!parsed.success) return { error: 'failed' };
-  const { jobId, base, successStatement, competencies, submit } = parsed.data;
+  const { jobId, base, successStatement, competencies, skills, submit } = parsed.data;
   let result;
   try {
     result = await inActiveWorkspace(async (ctx) => {
-      const version = await getJobs().saveRubric(ctx, jobId, { successStatement, competencies, base });
+      const version = await getJobs().saveRubric(ctx, jobId, {
+        successStatement,
+        competencies,
+        base,
+        ...(skills && { skills }),
+      });
       if (submit)
         await getJobs().submitRubric(ctx, version.id, async (sent) => void (await queueApprovalRequest(ctx, sent)));
       return version;

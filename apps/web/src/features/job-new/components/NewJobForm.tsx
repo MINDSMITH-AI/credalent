@@ -124,6 +124,8 @@ type NewJobFormProps = {
   onSaving: () => boolean;
   /** The kept competencies, posted with the job as `rubric`. */
   rubric: string;
+  /** The ticked suggested skills, posted as `skills` (AIV-P1-560). */
+  skills: string;
   drafting: boolean;
   /** Once competencies are drafted, saving is the step's primary action. */
   drafted: boolean;
@@ -223,6 +225,7 @@ export function NewJobForm(props: NewJobFormProps) {
             className="flex flex-col gap-3"
           >
             <input type="hidden" name="rubric" value={props.rubric} />
+            <input type="hidden" name="skills" value={props.skills} />
             {props.drafted && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <p tabIndex={-1} ref={focusOnMount} className="text-body font-bold text-text">

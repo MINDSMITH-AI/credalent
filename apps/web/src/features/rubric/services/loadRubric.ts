@@ -2,9 +2,9 @@ import 'server-only';
 import { approvesAs } from '@credalent/jobs';
 import { z } from 'zod';
 import { getIdentity } from '@/server/auth';
-import { getJobs } from '@/server/jobs';
+import { getJobs, getLibrary } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
-import { rubricView, type RubricView } from '../domain/rubric.ts';
+import { rubricView, type RubricView, type SkillOption } from '../domain/rubric.ts';
 
 /**
  * The rubric page (AIV-P1-012): every version through `listRubricVersions`, which checks `job.view` and the member's
@@ -34,9 +34,26 @@ export async function loadRubric(jobId: string): Promise<{
           ]),
       ),
     );
+    // Skills (AIV-P1-560): every viewer reads what each version requires (the snapshot, once approved); only an editor
+    // reads the library to pick from and the upgrade preview, which the jobs module authorises again.
+    const editor = ctx.role === 'admin' || ctx.role === 'recruiter';
+    const skills = await getJobs().listRubricSkills(ctx, jobId);
+    const upgrade = editor && versions ? await getJobs().previewSkillUpgrade(ctx, jobId) : null;
+    const options: SkillOption[] = editor
+      ? (await getLibrary().getLibrary(ctx)).skills
+          .filter((s) => !s.orphan)
+          .map((s) => ({
+            key: s.key,
+            source: s.origin === 'new' ? ('workspace' as const) : ('platform' as const),
+            name: s.name,
+          }))
+      : [];
     return {
       versions,
       guides,
+      skills,
+      upgrade,
+      options,
       // Who sees edit mode; saving checks rubric.edit again in the jobs module.
       canEdit: ctx.role === 'admin' || ctx.role === 'recruiter',
       job: await getJobs().getJob(ctx, jobId),
@@ -56,6 +73,10 @@ export async function loadRubric(jobId: string): Promise<{
       }),
     ),
   );
-  const { canEdit, role, userId, guides } = result.value;
-  return { rubric: rubricView(versions, names, guides), canEdit, approver: approvesAs(role, userId, job) };
+  const { canEdit, role, userId, guides, skills, upgrade, options } = result.value;
+  return {
+    rubric: rubricView(versions, names, guides, { versions: skills ?? [], options, upgrade }),
+    canEdit,
+    approver: approvesAs(role, userId, job),
+  };
 }
