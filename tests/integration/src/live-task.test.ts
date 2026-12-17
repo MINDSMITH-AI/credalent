@@ -1188,3 +1188,34 @@ describe('Scenario: Multiple choice is a warm-up only (AIV-P2-102)', () => {
     expect((await pages.pollTask(token))?.page).toMatchObject({ options: null, scenario: null });
   });
 });
+
+describe('Scenario: Show your prompting on an AI-allowed task sent to the page (AIV-P2-102)', () => {
+  it("the candidate's prompts and replies reach the interviewer's panel, and nothing grades them", async () => {
+    const helper = replying();
+    const helped = createPageTasks({
+      db: app,
+      readJob: readJobAsSystem,
+      workspaceActive: workspaceActiveAsSystem,
+      assistant: { ai: helper.ai, identifiersOf },
+      now: clock,
+    });
+    const interviewId = await newInterview();
+    const token = await pageLink(interviewId);
+    await helped.pollTask(token);
+    const { attemptId } = await send(interviewId, LINA, { aiPolicy: 'allowed_with_disclosure' });
+    at = min(0, 10);
+    await helped.startTask(token);
+    at = min(1);
+    expect(await helped.askLiveTaskAssistant(token, PROMPT)).toMatchObject({
+      status: 'answered',
+      page: { assistant: [{ prompt: PROMPT, reply: REPLY }] },
+    });
+    expect(await helped.saveAnswer(token, { answer: ANSWER, format: 'text', disclosure: DISCLOSURE }, true)).toBe(
+      'sent',
+    );
+    const [view] = await panel(interviewId);
+    expect(view).toMatchObject({ id: attemptId, aiPolicy: 'allowed_with_disclosure', answer: ANSWER });
+    expect(view?.prompts).toEqual([{ prompt: PROMPT, reply: REPLY, seconds: 50 }]);
+    expect(await helper.assistLiveTask).toHaveBeenCalledTimes(1);
+  });
+});
