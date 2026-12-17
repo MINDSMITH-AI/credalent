@@ -12,4 +12,4 @@ export type LegalDoc = keyof typeof legalDocs;
 export const isLegalDoc = (value: string): value is LegalDoc => Object.hasOwn(legalDocs, value);
 
 /** When the notices last changed; shown on every page as "Last updated". */
-export const legalUpdated = '2026-12-14';
+export const legalUpdated = '2026-12-17';

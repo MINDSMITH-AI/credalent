@@ -115,6 +115,7 @@ test('Scenario Outline: The candidate Auth.js endpoints and the public jobs API 
     expect(response.status(), path).toBe(404);
     expect(response.headers()['set-cookie'], path).toBeUndefined();
   }
+  expect((await request.post('/candidates/cv-check/run', { data: '%PDF-' })).status()).toBe(404);
   const signOut = await request.post('/api/candidate-auth/signout', { maxRedirects: 0 });
   expect(signOut.status()).toBe(404);
   expect(signOut.headers()['set-cookie']).toBeUndefined();

@@ -85,6 +85,15 @@ SOFTWARE.
   offsets, so it is cited to its page; a date is taken only near the role's line, and the nearest one wins instead of
   Resume-Matcher's term scoring; date separators are kept as written, not normalised; the gap-split label rule is
   dropped. The prompt lines are reworded for a hiring assessment.
+
+- Source: the checks, heading synonyms, text normalisation and extraction rules of Resume-Matcher's
+  `apps/backend/app/services/ats_parse/` (`checks.py`, `headings.py`, `normalize.py`, `extract.py`).
+- Used in: `modules/candidate-accounts/src/domain/cv-check/checks.ts`,
+  `modules/candidate-accounts/src/domain/cv-check/headings.ts` and
+  `modules/candidate-accounts/src/infrastructure/cvReaders.ts` (the free CV check, AIV-P3-010).
+- Modified: rewritten in TypeScript over unpdf, fflate and fast-xml-parser; thresholds kept; results carry ids, statuses,
+  counts and page numbers and are mapped to four rows; English headings only; the parse score, template expectations,
+  academic CV mode and round trip are not ported.
 - Licence: Apache License 2.0, <https://www.apache.org/licenses/LICENSE-2.0>, reproduced below.
 
 ```text

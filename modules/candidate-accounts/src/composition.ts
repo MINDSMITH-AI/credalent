@@ -23,7 +23,8 @@ export {
   type MyApplicationsPorts,
 } from './application/myApplications.ts';
 export { deleteMyAccount, type DeleteAccountPorts } from './application/deleteAccount.ts';
-import { ConsentWithdrawnV1, type CandidateAccountsContract } from './contracts/index.ts';
+import { ConsentWithdrawnV1, type CandidateAccountsContract, type CvCheckResult } from './contracts/index.ts';
+import { checkInThread } from './infrastructure/cvThread.ts';
 import { guestKey } from './infrastructure/guestKey.ts';
 import { accountStore } from './infrastructure/repository.ts';
 import { outbox } from './infrastructure/schema.ts';
@@ -35,6 +36,9 @@ const publishConsentWithdrawn: Ports['publishConsentWithdrawn'] = (tx, consent, 
     dedupeKey: `consent-withdrawn:${consent.id}`,
     occurredAt: withdrawnAt,
   });
+
+/** The free CV check (AIV-P3-010): read in memory in a worker thread, answered, and gone. Throws `CvUnreadable`. */
+export const checkCvFile = (bytes: Uint8Array): Promise<CvCheckResult> => checkInThread(bytes);
 
 const newCode = () => String(randomInt(1_000_000)).padStart(6, '0');
 

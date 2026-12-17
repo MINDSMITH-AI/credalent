@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './csp.ts';
 import { expectAccessible, themes } from './gallery.ts';
 
-// AIV-P1-492: Privacy, Terms and Contact exist, the site promises no CV check, and no public link is a 404.
+// AIV-P1-492: Privacy, Terms and Contact exist, sign-up promises no CV check among its features, and no public link is a 404.
 // Signed out only.
 
 const notices = [
@@ -46,7 +46,7 @@ test('Scenario: the privacy notice says where data stays, the AI disclosure and 
 test('Scenario: candidate signup does not promise a CV check', async ({ page }) => {
   await page.goto('/candidates/signup');
   await expect(page.getByText('What you get, free')).toBeVisible();
-  await expect(page.getByText(/CV (check|matches)/i)).toHaveCount(0);
+  await expect(page.getByRole('main').getByText(/CV (check|matches)/i)).toHaveCount(0);
 });
 
 test('Scenario: every link on the public pages resolves', async ({ page, request }) => {
