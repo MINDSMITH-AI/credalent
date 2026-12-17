@@ -9,7 +9,7 @@
 
 import type { Stage } from '@credalent/intake';
 import { useTranslations } from '@credalent/i18n/react';
-import { Checkbox, FilterTabs, Toolbar, ToolbarSearch, ToolbarSelect, buttonClassName } from '@credalent/ui';
+import { Card, Checkbox, FilterTabs, Toolbar, ToolbarSearch, ToolbarSelect, buttonClassName } from '@credalent/ui';
 import type { KeyboardEvent } from 'react';
 import { HIDEABLE_COLUMNS, type HideableColumn, type RankingFilters } from '../domain/ranking.ts';
 import { SUGGESTIONS, type Suggestion } from '../domain/simple.ts';
@@ -108,17 +108,19 @@ export function RankingToolbar({ view }: { view: ToolbarView }) {
               </svg>
               {t('columnsMenu')}
             </summary>
-            <fieldset className="absolute end-0 z-20 mt-1 flex min-w-56 flex-col rounded-card border border-border bg-surface-raised px-3 py-2 shadow-pop max-md:start-0 max-md:end-auto">
-              <legend className="sr-only">{t('columnsLegend')}</legend>
-              {HIDEABLE_COLUMNS.map((column) => (
-                <Checkbox
-                  key={column}
-                  checked={!view.hidden.includes(column)}
-                  onChange={() => view.onToggleColumn(column)}
-                  label={t(`columns.${column}`)}
-                />
-              ))}
-            </fieldset>
+            <Card tone="menu" className="absolute end-0 z-20 mt-1 min-w-56 max-md:start-0 max-md:end-auto">
+              <fieldset className="flex flex-col px-2 py-1">
+                <legend className="sr-only">{t('columnsLegend')}</legend>
+                {HIDEABLE_COLUMNS.map((column) => (
+                  <Checkbox
+                    key={column}
+                    checked={!view.hidden.includes(column)}
+                    onChange={() => view.onToggleColumn(column)}
+                    label={t(`columns.${column}`)}
+                  />
+                ))}
+              </fieldset>
+            </Card>
           </details>
           <ExportLink view={view} />
         </>

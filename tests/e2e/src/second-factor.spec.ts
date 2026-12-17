@@ -22,9 +22,7 @@ test('Scenario: An operator without MFA is refused the console', async ({ page }
   // No /ops data in the response itself either.
   const response = await page.request.get('/ops', { maxRedirects: 0 });
   expect(response.status()).toBe(307);
-  expect(await response.text()).not.toMatch(
-    /Credalent operations|Platform admin|Overview|Signed in as a Credalent operator/,
-  );
+  expect(await response.text()).not.toMatch(/Credalent operations|Overview|Signed in as a Credalent operator/);
   // Signing in again with the second factor opens it.
   await signIn(page, { email: PIA });
   await expect(page).toHaveURL(/\/ops$/);

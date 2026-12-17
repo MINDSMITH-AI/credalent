@@ -207,15 +207,8 @@ export function WorkflowSections(c: WorkflowProps) {
             closeLabel={a.close}
             onAsk={noop}
             trigger={<Button>{a.open}</Button>}
-          >
-            <ul className="flex flex-col gap-2">
-              {a.suggestions.map((q) => (
-                <li key={q}>
-                  <Button size="compact">{q}</Button>
-                </li>
-              ))}
-            </ul>
-          </AssistantDrawer>
+            suggestions={{ title: a.suggested, questions: a.suggestions }}
+          />
         </div>
       </Section>
     </>

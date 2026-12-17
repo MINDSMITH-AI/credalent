@@ -1521,8 +1521,8 @@
   },
   "search": {
     "title": "Search",
-    "label": "Search jobs and candidates",
-    "placeholder": "Search jobs and candidates",
+    "label": "Search jobs, candidates and evidence",
+    "placeholder": "Search jobs, candidates and evidence",
     "close": "Close search",
     "groups": {
       "jobs": "Jobs",
@@ -1917,7 +1917,6 @@
     },
     "nav": {
       "label": "Operations",
-      "title": "Platform admin",
       "overview": "Overview",
       "workspaces": "Workspaces",
       "approvals": "Approvals",

@@ -35,7 +35,7 @@ export function OpsShellClient({
       signOutAction={signOut}
       operator={{
         home: '/ops',
-        title: t('nav.title'),
+        title: t('nav.label'),
         navLabel: t('nav.label'),
         activeId,
         items: [
