@@ -72,6 +72,12 @@ export async function openCard(page: Page, name: string) {
 export const hydrated = (control: Locator) =>
   expect.poll(() => control.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactProps')))).toBe(true);
 
+/** Ticks a box once React has hydrated it: before that the browser ticks it alone, and the page never hears of it. */
+export async function tickBox(box: Locator) {
+  await hydrated(box);
+  await box.check();
+}
+
 /** Opens a collapsed section (the shared Accordion) by its toggle's name, once the page has hydrated (AIV-P1-551). */
 export async function expand(page: Page, name: string) {
   const toggle = page.getByRole('button', { name, exact: true });

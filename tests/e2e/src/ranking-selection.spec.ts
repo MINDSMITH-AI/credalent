@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { AP, inDemo } from './demo.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, tickBox } from './gallery.ts';
 
 // AIV-P1-036, the J2 step: select candidates on the ranking and open the comparison, as AP, admin of "Demo" (seed.ts).
 // The comparison page itself is compare.spec.ts (AIV-P1-047).
@@ -19,9 +19,8 @@ async function openRanking(page: Page) {
   return table;
 }
 const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
-// A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
 const tick = (table: Awaited<ReturnType<typeof openRanking>>, name: string) =>
-  expect(() => table.getByRole('checkbox', { name: `Select ${name}` }).check({ timeout: 1000 })).toPass();
+  tickBox(table.getByRole('checkbox', { name: `Select ${name}` }));
 
 test('Scenario: Compare three, by keyboard', async ({ page }) => {
   const table = await openRanking(page);

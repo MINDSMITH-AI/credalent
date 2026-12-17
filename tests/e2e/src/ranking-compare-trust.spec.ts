@@ -13,7 +13,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, tickBox } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-165 §9, §10 and §17: the ranking and the comparison as a pilot recruiter reads them, in this spec's own
@@ -164,8 +164,7 @@ const box = (page: Page, name: string) => table(page).getByRole('checkbox', { na
 const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
 const grid = (page: Page) => page.getByRole('table', { name: 'Candidates compared competency by competency' });
 const tradeoffs = (page: Page) => page.getByRole('region', { name: 'How they differ' });
-// A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
-const tick = (page: Page, name: string) => expect(() => box(page, name).check({ timeout: 1000 })).toPass();
+const tick = (page: Page, name: string) => tickBox(box(page, name));
 
 async function openRanking(page: Page) {
   await signIn(page, { email: creator });
