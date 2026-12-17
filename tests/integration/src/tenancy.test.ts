@@ -840,6 +840,17 @@ async function seed(
         'saga-maintainer-credalent-example', false)`);
     await ctx.tx.execute(sql`insert into evidence.inbox (consumer, message_id, workspace_id, handled_at)
       values ('evidence.repository.read', ${crypto.randomUUID()}, ${workspaceId}, now())`);
+    // A GitHub proof with its state, and a structured reference (evidence.github_proof and _state, .reference_detail).
+    await ctx.tx.execute(sql`insert into evidence.github_proof_state (workspace_id, request_id, state_hash, expires_at)
+      values (${workspaceId}, ${draft.id}, ${'0'.repeat(64)}, now())`);
+    await ctx.tx.execute(sql`insert into evidence.github_proof
+      (workspace_id, request_id, candidate_id, account_id, login, proven_at)
+      values (${workspaceId}, ${draft.id}, ${personId}, 4242, 'maria-credalent-example', now())`);
+    await ctx.tx.execute(sql`insert into evidence.reference_detail (workspace_id, candidate_id, source_id, job_id,
+      called_role, relative_level, overlap_from, overlap_to, origin, claims)
+      select workspace_id, candidate_id, source_id, ${job.id}, 'manager', 'more_senior', '2025-01', '2025-06',
+        'nominated', ${JSON.stringify([{ itemId: itemIds[0], answer: 'confirmed', notes: 'Synthetic.' }])}::jsonb
+      from evidence.item where id = ${itemIds[0]}`);
     // An assistant turn and a proposal (assistant.turn, .proposal, AIV-P2-028, AIV-P2-030).
     await ctx.tx.execute(sql`insert into assistant.turn (id, workspace_id, user_id, page, question, answer, created_at)
       values (${crypto.randomUUID()}, ${workspaceId}, ${crypto.randomUUID()}, 'desk', 'Synthetic question?',
@@ -1131,6 +1142,8 @@ describe("Scenario: The app role cannot read or write another workspace's rows, 
       const noUpdate =
         name === 'audit.entry' ||
         name === 'audit.note' ||
+        // A proof of account control is insert-only (AIV-P2-111).
+        name === 'evidence.github_proof' ||
         name === 'candidates.erasure_progress' ||
         name === 'assessment.result' ||
         name === 'assessment.interview_change' ||

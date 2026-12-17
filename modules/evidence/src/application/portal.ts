@@ -262,14 +262,9 @@ export function portalUseCases(p: PortalPorts) {
       if (!used?.value) return 'expired' as const;
       if (!code) return 'cancelled' as const;
       const account = await p.exchange(code, verifier);
-      if (
-        !account ||
-        !isGitHubLogin(account.login) ||
-        !Number.isSafeInteger(account.accountId) ||
-        account.accountId <= 0
-      )
+      const login = account?.login.toLowerCase() ?? '';
+      if (!account || !isGitHubLogin(login) || !Number.isSafeInteger(account.accountId) || account.accountId <= 0)
         return 'failed' as const;
-      const login = account.login.toLowerCase();
       // A newer sign-in, closure or merge during the exchange invalidates this response.
       const done = await withToken(key, async (scope) => {
         const { tx, workspaceId, request } = scope;

@@ -1047,7 +1047,7 @@ export const referenceDetail = evidence
       sourceId: uuid('source_id').primaryKey(),
       jobId: uuid('job_id').notNull(),
       calledRole: text('called_role', { enum: REFERENCE_ROLES }).notNull(),
-      relativeLevel: text({ enum: REFERENCE_LEVELS }).notNull(),
+      relativeLevel: text('relative_level', { enum: REFERENCE_LEVELS }).notNull(),
       overlapFrom: text('overlap_from').notNull(),
       overlapTo: text('overlap_to').notNull(),
       origin: text({ enum: REFERENCE_ORIGINS }).notNull(),

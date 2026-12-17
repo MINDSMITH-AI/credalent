@@ -182,7 +182,16 @@ const save = (input: StructuredReference) => as(ALEX, w1, (ctx) => evidence.reco
 const linked = async (candidateId: string, competencyId: string) =>
   (await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, candidateId, JOB)))
     .filter((i) => i.competencies.some((c) => c.competencyId === competencyId))
-    .map((i) => ({ id: i.id, sourceId: i.sourceId, provenance: i.provenance, limit: i.limit }));
+    .map((i) => ({ id: i.id, sourceId: i.sourceId, excerpt: i.excerpt, provenance: i.provenance, limit: i.limit }));
+/** The linked item quoting each text, in that order: ids made in the same millisecond do not sort by insertion. */
+const quoting = async (candidateId: string, competencyId: string, ...quotes: string[]) => {
+  const items = await linked(candidateId, competencyId);
+  return quotes.map((quote) => {
+    const item = items.find((i) => i.excerpt.includes(quote));
+    if (!item) throw new Error(`no linked item quotes ${quote}`);
+    return item;
+  });
+};
 
 /** The fake AI comparison's answer flagging S1 against S2 with these quotes (AIV-P1-078). */
 const flag = (s1: string, s2: string) =>
@@ -322,8 +331,9 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
       [2, 'Gulf Arabic eval set'],
     ]);
     await mapNow(sara);
-    const original = await linked(sara, LLM);
-    expect(original).toHaveLength(3);
+    const quotes = ['Cut inference cost by 40%', 'Moved scoring to spot', 'Gulf Arabic eval set'];
+    expect(await linked(sara, LLM)).toHaveLength(3);
+    const original = await quoting(sara, LLM, ...quotes);
     const input = details(sara, original[0]?.id ?? '');
     input.claims.push(
       { itemId: original[1]?.id ?? '', answer: 'could_not_say', notes: 'Did not see the change.' },
@@ -349,7 +359,7 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
     ]);
     expect(JSON.stringify(entries)).not.toContain('Observed the release.');
     await mapNow(sara);
-    const now = await linked(sara, LLM);
+    const now = await quoting(sara, LLM, ...quotes);
     expect(now.map((i) => i.provenance)).toEqual(['corroborated', 'claim', 'claim']);
     expect(now[0]?.sourceId).toBe(first.sourceId);
     expect(now[0]?.id).not.toBe(original[0]?.id);
@@ -370,7 +380,7 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
       claims: [{ itemId: now[1]?.id ?? '', answer: 'did_not_confirm', notes: 'No involvement.' }],
     });
     await mapNow(sara);
-    expect((await linked(sara, LLM)).map((i) => i.provenance)).toEqual(['corroborated', 'claim', 'claim']);
+    expect((await quoting(sara, LLM, ...quotes)).map((i) => i.provenance)).toEqual(['corroborated', 'claim', 'claim']);
   });
 
   it('reference_detail is tenant isolated without the repository filter', async () => {
@@ -387,7 +397,7 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
       [2, 'saw the release'],
     ]);
     await mapNow(sara);
-    expect((await linked(sara, LLM)).map((i) => i.provenance)).toEqual(['claim', 'submitted']);
+    expect((await linked(sara, LLM)).map((i) => i.provenance).toSorted()).toEqual(['claim', 'submitted']);
     // Reproduce a pre-#988 mapping from before the narrower guard existed.
     await admin.execute(
       sql`update evidence.item set provenance='corroborated' where workspace_id=${w1} and candidate_id=${sara} and mapping_id is not null`,
@@ -423,7 +433,8 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
       [3, 'I led retrieval for a team of 5 engineers'],
     ]);
     await mapNow(sara);
-    await save(details(sara, (await linked(sara, LLM))[0]?.id ?? ''));
+    const [shipped] = await quoting(sara, LLM, 'designed the refusal path');
+    await save(details(sara, shipped?.id ?? ''));
     await mapNow(sara);
     const items = await linked(sara, LLM);
     const of = (sourceId: string) => items.find((i) => i.sourceId === sourceId)?.provenance;
@@ -432,12 +443,9 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
     // The reference call still corroborates her shipped product, as it did before she answered.
     expect(of(writeUp.sourceId)).toBe('corroborated');
     expect(of(call.sourceId)).toBe('submitted');
-    expect(
-      await rows(
-        w1,
-        sql`select outcome from evidence.comparison where candidate_id = ${sara} and outcome = 'contradiction'`,
-      ),
-    ).toHaveLength(1);
+    // The newest run's comparisons: each run stores its own.
+    const comparisons = await as(ALEX, w1, (ctx) => evidence.listComparisons(ctx, sara, JOB));
+    expect(comparisons.filter((c) => c.outcome === 'contradiction')).toHaveLength(1);
   });
 
   it('Scenario: Two candidate-authored sources do not corroborate each other', async () => {
@@ -469,7 +477,10 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
     // Reference notes copied from the write-up are the same origin too, so they confirm nothing. The two unchanged
     // sources keep their links (AIV-P1-260): only the reference call is sent, as S1.
     const target = (await linked(omar, LLM))[0]?.id ?? '';
-    await save({ ...details(omar, target), claims: [{ itemId: target, answer: 'confirmed', notes: COPIED }] });
+    await save({
+      ...details(omar, target),
+      claims: [{ itemId: target, answer: 'confirmed', notes: COPIED.slice(0, 2000) }],
+    });
     await reference(omar, COPIED);
     completion = answer(LLM, [[1, 'designed the refusal path']]);
     await mapNow(omar);
@@ -544,7 +555,8 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
         [2, 'answer accuracy was 80%', 4],
       ]);
       await mapNow(daniel);
-      await save(details(daniel, (await linked(daniel, ACCURACY))[0]?.id ?? ''));
+      const [writeUp] = await quoting(daniel, ACCURACY, 'Raised 71%');
+      await save(details(daniel, writeUp?.id ?? ''));
       // Events by type: rows share one occurred_at, so their order is not meaningful.
       const outbox = async () =>
         Object.fromEntries(
@@ -619,7 +631,7 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
         },
       ]);
       const items = await linked(daniel, ACCURACY);
-      expect(items.map((i) => [i.provenance, i.limit])).toEqual([
+      expect(items.map((i) => [i.provenance, i.limit]).toSorted()).toEqual([
         ['corroborated', 'The user count comes from her own write-up; the reference confirmed the scale only roughly.'],
         ['submitted', 'The user count comes from her own write-up; the reference confirmed the scale only roughly.'],
       ]);
@@ -634,7 +646,10 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
         resolvedBy: ALEX,
         resolutionNote: 'Reference confirmed scale only roughly',
       });
-      expect((await linked(daniel, ACCURACY)).map((i) => i.provenance)).toEqual(['corroborated', 'submitted']);
+      expect((await linked(daniel, ACCURACY)).map((i) => i.provenance).toSorted()).toEqual([
+        'corroborated',
+        'submitted',
+      ]);
     });
 
     it('refuses an empty note and an unknown id', async () => {
@@ -703,7 +718,10 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
       );
       expect(await remaps()).toBe((remapsBefore as number) + 2);
       await mapNow(daniel);
-      expect((await linked(daniel, ACCURACY)).map((i) => i.provenance)).toEqual(['corroborated', 'submitted']);
+      expect((await linked(daniel, ACCURACY)).map((i) => i.provenance).toSorted()).toEqual([
+        'corroborated',
+        'submitted',
+      ]);
     });
 
     // SAFETY: mutation check: set the evidence.comparison tenant policy to USING (true) -> this test failed
@@ -747,7 +765,8 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
       ]);
       comparison = flag('About 9,000 merchants', 'A few hundred merchants');
       await mapNow(sara);
-      await save(details(sara, (await linked(sara, LLM))[0]?.id ?? ''));
+      const [writeUp] = await quoting(sara, LLM, 'About 9,000 merchants');
+      await save(details(sara, writeUp?.id ?? ''));
       const events = async () => (await rows(w1, sql`select count(*)::int as n from evidence.outbox`))[0]?.['n'];
       const before = await events();
       await mapNow(sara);
@@ -1171,9 +1190,13 @@ describe("Feature: The candidate's own repositories never corroborate each other
       [2, 'she wrote the form parser test suite'],
     ]);
     await mapNow(huda);
-    await save(details(huda, (await linked(huda, DISTRIBUTED))[0]?.id ?? ''));
+    const [repository] = await quoting(huda, DISTRIBUTED, AUTHORED);
+    await save(details(huda, repository?.id ?? ''));
     await mapNow(huda);
-    expect((await linked(huda, DISTRIBUTED)).map((i) => i.provenance)).toEqual(['corroborated', 'submitted']);
+    expect((await linked(huda, DISTRIBUTED)).map((i) => i.provenance).toSorted()).toEqual([
+      'corroborated',
+      'submitted',
+    ]);
   });
 
   // SAFETY: mutation check: dropped the cv_profile owners from pullRequestOrigins' logins -> this test failed (both corroborated)

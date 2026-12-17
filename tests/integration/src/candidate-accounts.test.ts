@@ -301,8 +301,10 @@ describe('Scenario: Nothing else reaches the workspace', () => {
       from information_schema.columns
       where table_schema not in ('candidate_accounts', 'migrations', 'information_schema', 'pg_catalog')
         and (column_name like '%account%' or column_name in ('headline', 'identity_user_id'))`);
-    expect([...columns]).toEqual([
+    expect(columns.map((c) => ({ name: c.name })).toSorted((a, b) => a.name.localeCompare(b.name))).toEqual([
       { name: 'billing.subscription.candidate_account_id' },
+      // GitHub's account id, not a Credalent account: the workspace's proof of control (AIV-P2-111).
+      { name: 'evidence.github_proof.account_id' },
       { name: 'files.file.candidate_account_id' },
     ]);
     // SAFETY: mutation check: removed file_one_owner_check from files 0000_init.sql -> this test failed (no constraint)
