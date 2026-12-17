@@ -2,6 +2,7 @@ import { inboxTable, outboxTable } from '@credalent/db/outbox';
 import { tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   doublePrecision,
@@ -23,7 +24,8 @@ import { CV_PARSE_STATUSES, NOTE_REASONS } from '../domain/cv.ts';
 import { DOCUMENT_READ_STATUSES } from '../domain/document.ts';
 import { LINK_FAILURES, LINK_READ_STATUSES, LINK_VIAS } from '../domain/link.ts';
 import { COMPARISON_METHODS, COMPARISON_OUTCOMES } from '../domain/corroboration.ts';
-import { PROVENANCES, SOURCE_KINDS, STRENGTHS } from '../domain/evidence.ts';
+import { REFERENCE_ORIGINS, REFERENCE_SENIORITIES, type ReferenceClaim } from '../domain/reference.ts';
+import { REFERENCE_ROLES, PROVENANCES, SOURCE_KINDS, STRENGTHS } from '../domain/evidence.ts';
 import { DUPLICATE_RESOLUTIONS } from '../domain/fingerprint.ts';
 import { GAP_KINDS, MAPPING_FAILURE_REASONS, type RunSource, type StoredChange } from '../domain/mapping.ts';
 import { PROFILE_EXPANSION_STATUSES, REPOSITORY_READ_STATUSES, REPOSITORY_VIAS } from '../domain/repository.ts';
@@ -302,6 +304,7 @@ export const repositoryRead = evidence
       url: text().notNull(),
       // Null when the candidate supplied no login (AIV-P1-076): commits then match by the emails only.
       githubLogin: text('github_login'),
+      loginMatched: boolean('login_matched').notNull().default(false),
       emails: text().array().notNull(),
       // Set when a GitHub profile in a CV led to the read (AIV-P1-112); it never changes how authorship is judged.
       via: text({ enum: REPOSITORY_VIAS }),
@@ -398,6 +401,7 @@ export const mergedPullRequest = evidence
       mergedAt: timestamp('merged_at', tz).notNull(),
       // The merging account's login; null when GitHub no longer names it (a deleted account).
       mergedBy: text('merged_by'),
+      authorLogin: text('author_login'),
       selfMerged: boolean('self_merged').notNull(),
     },
     (t) => [
@@ -977,3 +981,95 @@ export const inbox = inboxTable(evidence);
 
 // Events written in the same transaction as the change; the relay sends them to Service Bus (AIV-P0-014).
 export const outbox = outboxTable(evidence);
+
+export const githubProofState = evidence
+  .table(
+    'github_proof_state',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      requestId: uuid('request_id').notNull(),
+      stateHash: text('state_hash').notNull(),
+      expiresAt: timestamp('expires_at', tz).notNull(),
+      usedAt: timestamp('used_at', tz),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.requestId] }),
+      foreignKey({
+        columns: [t.workspaceId, t.requestId],
+        foreignColumns: [request.workspaceId, request.id],
+        name: 'github_proof_state_request_fk',
+      }).onDelete('cascade'),
+      check('github_state_hash_check', sql`${t.stateHash} ~ '^[0-9a-f]{64}$'`),
+      tenantPolicy('github_proof_state_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// Deleting the submission removes its proof through the parent. The app cannot edit or delete proofs directly.
+export const githubProof = evidence
+  .table(
+    'github_proof',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      requestId: uuid('request_id').notNull(),
+      candidateId: uuid('candidate_id').notNull(),
+      accountId: bigint('account_id', { mode: 'number' }).notNull(),
+      login: text().notNull(),
+      provenAt: timestamp('proven_at', tz).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.candidateId, t.accountId] }),
+      unique('github_proof_request_key').on(t.workspaceId, t.requestId),
+      foreignKey({
+        name: 'github_proof_state_fk',
+        columns: [t.workspaceId, t.requestId],
+        foreignColumns: [githubProofState.workspaceId, githubProofState.requestId],
+      }).onDelete('cascade'),
+      check(
+        'github_account_check',
+        sql`${t.accountId} between 1 and 9007199254740991 and ${t.login} ~ '^[a-z0-9]([a-z0-9]|-[a-z0-9]){0,38}$' and length(${t.login}) <= 39`,
+      ),
+      tenantPolicy('github_proof_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+export const referenceDetail = evidence
+  .table(
+    'reference_detail',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      candidateId: uuid('candidate_id').notNull(),
+      sourceId: uuid('source_id').primaryKey(),
+      jobId: uuid('job_id').notNull(),
+      calledRole: text('called_role', { enum: REFERENCE_ROLES }).notNull(),
+      seniority: text({ enum: REFERENCE_SENIORITIES }).notNull(),
+      overlapFrom: text('overlap_from').notNull(),
+      overlapTo: text('overlap_to').notNull(),
+      origin: text({ enum: REFERENCE_ORIGINS }).notNull(),
+      claims: jsonb().$type<ReferenceClaim[]>().notNull(),
+    },
+    (t) => [
+      foreignKey({
+        name: 'reference_detail_source_fk',
+        columns: [t.workspaceId, t.sourceId, t.candidateId],
+        foreignColumns: [source.workspaceId, source.id, source.candidateId],
+      })
+        .onUpdate('cascade')
+        .onDelete('cascade'),
+      index('reference_detail_candidate_idx').on(t.workspaceId, t.candidateId, t.jobId),
+      check('reference_role_check', sql`${t.calledRole} in ('manager','peer','direct_report','client','other')`),
+      check('reference_seniority_check', sql`${t.seniority} in ('more_senior','same_level','more_junior')`),
+      check('reference_origin_check', sql`${t.origin} in ('nominated','back_channel')`),
+      check(
+        'reference_overlap_check',
+        sql`${t.overlapFrom} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' and ${t.overlapTo} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' and ${t.overlapFrom} <= ${t.overlapTo}`,
+      ),
+      check(
+        'reference_claims_check',
+        sql`jsonb_typeof(${t.claims}) = 'array' and jsonb_array_length(${t.claims}) between 1 and 100`,
+      ),
+      tenantPolicy('reference_detail_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();

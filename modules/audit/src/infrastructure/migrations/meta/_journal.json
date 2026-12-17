@@ -603,6 +603,13 @@
       "when": 1797326038807,
       "tag": "0085_erasure_completed_action",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797482220933,
+      "tag": "0086_amusing_vector",
+      "breakpoints": true
     }
   ]
 }

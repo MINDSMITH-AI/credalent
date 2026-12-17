@@ -12,3 +12,5 @@ BEGIN
     GRANT SELECT (token_hash, workspace_id, request_id, expires_at) ON evidence.portal_token TO aivera_public;
   END IF;
 END $$;
+
+REVOKE UPDATE, DELETE ON evidence.github_proof FROM aivera_app;
