@@ -2,7 +2,8 @@ import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { intlConfig } from '@credalent/i18n';
-import { clientErrorReport, CRASH_STRINGS, errorDigest, ROUTE_SEGMENTS, routeTemplate } from './errorSurface.ts';
+import { clientErrorReport } from './clientErrorReport.ts';
+import { CRASH_STRINGS, errorDigest, ROUTE_SEGMENTS, routeTemplate } from './errorSurface.ts';
 
 const ok = (route: string) => clientErrorReport.safeParse({ surface: 'site', route }).success;
 

@@ -1,6 +1,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
-import { jobsListView, parseJobsQuery } from '@/features/public-jobs/domain/jobs-list.ts';
+import { jobsListView } from '@/features/public-jobs/domain/jobs-list.ts';
+import { parseJobsQuery } from '@/features/public-jobs/domain/jobs-query.ts';
 import { candidateSite } from '@/server/flags';
 import { toJobCards } from '@/server/jobCards';
 import { getCatalogue } from '@/server/jobs';

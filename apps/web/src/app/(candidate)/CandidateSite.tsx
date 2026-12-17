@@ -11,19 +11,19 @@ type Props = {
   intl: Omit<ComponentProps<typeof IntlProvider>, 'children'>;
   signedIn: boolean;
   signOutAction: () => Promise<void>;
-  year: number;
+  copyright: string;
   themeControl: ReactNode;
   children: ReactNode;
 };
 
-export function CandidateSite({ intl, signedIn, signOutAction, year, themeControl, children }: Props) {
+export function CandidateSite({ intl, signedIn, signOutAction, copyright, themeControl, children }: Props) {
   const controller = useCandidateShellController();
   return (
     <IntlProvider {...intl}>
       <CandidateShell
         signedIn={signedIn}
         signOutAction={signOutAction}
-        year={year}
+        copyright={copyright}
         themeControl={themeControl}
         {...controller}
       >

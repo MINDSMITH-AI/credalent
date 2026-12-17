@@ -4,7 +4,8 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { authConfigured, googleConfigured, signIn } from '@/server/auth';
 import { publicEntry } from '@/server/publicEntry';
-import { authorizationParams, parseSignInForm, rememberCookie } from '../domain/signIn';
+import { authorizationParams, rememberCookie } from '../domain/signIn';
+import { parseSignInForm } from '../domain/signInForm';
 
 /**
  * Starts the OIDC sign-in (there is no session yet): Google directly (AIV-P0-928), email and password at the

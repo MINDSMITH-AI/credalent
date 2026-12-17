@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   authorizationParams,
   DESK,
-  parseSignInForm,
   isSettingsStepUp,
   safeNext,
   safeSettingsNext,
@@ -15,6 +14,7 @@ import {
   signUpStartPath,
   signUpRedirect,
 } from './signIn';
+import { parseSignInForm } from './signInForm';
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
