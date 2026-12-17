@@ -730,6 +730,42 @@ describe('Feature: The candidate proves control of a GitHub account (AIV-P2-111)
     expect(await signInAs('maria-credalent-example')).toBe('proven');
     expect(await portal().saveAnswers(token, [], true)).toBe('sent');
   });
+
+  // SAFETY: mutation check: remove() left reads that took the proof login as they were -> this test failed
+  it('deleting also clears the login a read took from the proof, so a different account can settle it', async () => {
+    const read = async () =>
+      (
+        await withWorkspace(app, w1, (tx) =>
+          tx.execute(sql`select github_login, login_matched, login_from_proof from evidence.repository_read
+            where source_id = ${sourceId}`),
+        )
+      )[0];
+    // As the worker stores a re-read the proof settled.
+    await admin.execute(sql`update evidence.repository_read set github_login = 'maria-credalent-example',
+      login_matched = true, login_from_proof = true where source_id = ${sourceId}`);
+    expect(await portal().deleteSubmission(token)).toBe('deleted');
+    expect(await read()).toEqual({ github_login: null, login_matched: false, login_from_proof: false });
+    await redraft();
+    expect(await signInAs('maria-credalent-example')).toBe('proven');
+    expect(await portal().saveAnswers(token, [], true)).toBe('sent');
+  });
+
+  // SAFETY: mutation check: one proof row per request (unique index on workspace and request) -> this test failed
+  it('a request a merge left on the other record can prove again', async () => {
+    await redraft();
+    expect(await signInAs('maria-credalent-example')).toBe('proven');
+    // As a duplicate merge moves a proof, leaving this request on the record it was made for.
+    await admin.execute(sql`update evidence.github_proof set candidate_id = ${HUDA} where candidate_id = ${MARIA}`);
+    expect((await portal().openPortal(token))?.login).toBeNull();
+    clock = new Date(clock.getTime() + 1000);
+    try {
+      expect(await signInAs('maria-credalent-example')).toBe('proven');
+      expect((await portal().openPortal(token))?.login).toBe('maria-credalent-example');
+      expect(await portal().saveAnswers(token, [], true)).toBe('sent');
+    } finally {
+      clock = NOW;
+    }
+  });
 });
 
 const proofs = async () =>

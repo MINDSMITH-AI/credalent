@@ -16,8 +16,7 @@ import {
   type SourceDescription,
   isCandidatesWord,
 } from '../domain/evidence.ts';
-import { referenceSchema, type StructuredReference, type ReferenceView } from '../domain/reference.ts';
-import { LEVEL_CAP } from '../domain/mapping.ts';
+import { referenceLinks, referenceSchema, type StructuredReference, type ReferenceView } from '../domain/reference.ts';
 import { referenceTargets, referenceViews } from './references.ts';
 import type { Comparison, Resolution } from '../domain/corroboration.ts';
 import type { LinkVia } from '../domain/link.ts';
@@ -366,12 +365,11 @@ export function evidenceUseCases({
       const date = day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
       const label = `Reference call, ${date}`;
       const confirmed = claims.filter((c) => c.answer === 'confirmed');
-      // Backs the competencies of what a nominated referee confirmed, and nothing else (AIV-P2-116): no model maps it.
-      const levels = new Map<string, number>();
-      for (const i of origin === 'nominated' ? items : [])
-        if (confirmed.some((c) => c.itemId === i.id))
-          for (const { competencyId, level } of i.competencies)
-            levels.set(competencyId, Math.min(LEVEL_CAP.supporting, Math.max(level, levels.get(competencyId) ?? 0)));
+      const backs = referenceLinks(
+        origin,
+        claims,
+        items.map((i) => ({ id: i.id, kind: i.source.kind, competencies: i.competencies })),
+      );
       // Raw notes live only in reference_detail. No unconfirmed or back-channel statement enters scoring or comparison.
       const result = await record(ctx, {
         candidateId,
@@ -391,7 +389,7 @@ export function evidenceUseCases({
             provenance: 'submitted',
             strength: 'supporting',
             limit: REFERENCE_LIMIT,
-            competencies: [...levels].map(([competencyId, level]) => ({ jobId, competencyId, level })),
+            competencies: backs.map((link) => ({ jobId, ...link })),
           },
         ],
         synthetic: await isSyntheticWorkspace(ctx),

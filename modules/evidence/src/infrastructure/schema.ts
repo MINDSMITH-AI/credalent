@@ -304,6 +304,7 @@ export const repositoryRead = evidence
       url: text().notNull(),
       // Null when the candidate supplied no login (AIV-P1-076): commits then match by the emails only.
       githubLogin: text('github_login'),
+      loginFromProof: boolean('login_from_proof').notNull().default(false),
       loginMatched: boolean('login_matched').notNull().default(false),
       emails: text().array().notNull(),
       // Set when a GitHub profile in a CV led to the read (AIV-P1-112); it never changes how authorship is judged.
@@ -1015,6 +1016,8 @@ export const githubProof = evidence
   .table(
     'github_proof',
     {
+      // Its own key: a sign-in never conflicts with an earlier one a merge moved off the request.
+      id: uuid().primaryKey().defaultRandom(),
       workspaceId: uuid('workspace_id').notNull(),
       requestId: uuid('request_id').notNull(),
       candidateId: uuid('candidate_id').notNull(),
@@ -1023,7 +1026,7 @@ export const githubProof = evidence
       provenAt: timestamp('proven_at', tz).notNull(),
     },
     (t) => [
-      primaryKey({ columns: [t.workspaceId, t.requestId] }),
+      index('github_proof_request_idx').on(t.workspaceId, t.requestId),
       index('github_proof_candidate_idx').on(t.workspaceId, t.candidateId),
       foreignKey({
         name: 'github_proof_state_fk',

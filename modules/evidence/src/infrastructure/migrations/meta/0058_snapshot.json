@@ -882,6 +882,13 @@
       "name": "github_proof",
       "schema": "evidence",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
         "workspace_id": {
           "name": "workspace_id",
           "type": "uuid",
@@ -940,6 +947,27 @@
           "with": {},
           "method": "btree",
           "concurrently": false
+        },
+        "github_proof_request_idx": {
+          "name": "github_proof_request_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
         }
       },
       "foreignKeys": {
@@ -960,15 +988,7 @@
           "onDelete": "cascade"
         }
       },
-      "compositePrimaryKeys": {
-        "github_proof_workspace_id_request_id_pk": {
-          "name": "github_proof_workspace_id_request_id_pk",
-          "columns": [
-            "workspace_id",
-            "request_id"
-          ]
-        }
-      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
         "github_proof_tenant_isolation": {
@@ -2532,6 +2552,13 @@
         },
         "reader_app_unavailable": {
           "name": "reader_app_unavailable",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "login_from_proof": {
+          "name": "login_from_proof",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

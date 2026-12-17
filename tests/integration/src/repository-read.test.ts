@@ -775,6 +775,10 @@ describe('Feature: A read takes the proven account only once its commits match (
     await prove(who.id, sourceId, 'kristine-credalent-example', new Date(NOW.getTime() + 1000));
     await reread(who.id, sourceId);
     expect(await stored(sourceId)).toEqual({ github_login: 'kristine-credalent-example', login_matched: true });
+    // Marked as the proof's, so deleting the proof takes it off the read again.
+    expect(
+      await rows(w1, sql`select login_from_proof from evidence.repository_read where source_id = ${sourceId}`),
+    ).toEqual([{ login_from_proof: true }]);
   });
 
   it.each([

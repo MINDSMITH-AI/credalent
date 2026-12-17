@@ -4,6 +4,7 @@ import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, ne, notExists, 
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { PortalSubmissionStore } from '../application/portalSubmissions.ts';
 import { SEARCH_OWNER } from '../application/search.ts';
+import { referenceLinks } from '../domain/reference.ts';
 import {
   comparison,
   competencyLink,
@@ -12,6 +13,7 @@ import {
   item,
   linkRead,
   portalSubmission,
+  referenceDetail,
   request,
   requestAnswer,
   requestItem,
@@ -36,6 +38,55 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
           eq(table.status, 'pending'),
         ),
       );
+  /**
+   * A reference that confirmed a deleted item backs only what it confirmed that is still there (AIV-P2-116). Returns
+   * the jobs of those references.
+   */
+  async function relinkReferences(workspaceId: string, deleted: string[]) {
+    const cited = await tx
+      .select()
+      .from(referenceDetail)
+      .where(
+        and(
+          eq(referenceDetail.workspaceId, workspaceId),
+          sql`exists (select 1 from jsonb_array_elements(${referenceDetail.claims}) claim
+            where ${inArray(sql`claim->>'itemId'`, deleted)})`,
+        ),
+      );
+    for (const { sourceId, jobId, origin, claims } of cited) {
+      const ids = claims.map((c) => c.itemId);
+      const left = await tx
+        .select({
+          id: item.id,
+          kind: source.kind,
+          competencyId: competencyLink.competencyId,
+          level: competencyLink.level,
+        })
+        .from(competencyLink)
+        .innerJoin(item, and(eq(item.workspaceId, competencyLink.workspaceId), eq(item.id, competencyLink.itemId)))
+        .innerJoin(source, and(eq(source.workspaceId, item.workspaceId), eq(source.id, item.sourceId)))
+        .where(
+          and(eq(competencyLink.workspaceId, workspaceId), eq(competencyLink.jobId, jobId), inArray(item.id, ids)),
+        );
+      const backs = referenceLinks(
+        origin,
+        claims,
+        left.map(({ id, kind, ...link }) => ({ id, kind, competencies: [link] })),
+      );
+      const own = await tx
+        .select({ id: item.id })
+        .from(item)
+        .where(and(eq(item.workspaceId, workspaceId), eq(item.sourceId, sourceId)));
+      for (const { id: itemId } of own) {
+        await tx
+          .delete(competencyLink)
+          .where(and(eq(competencyLink.workspaceId, workspaceId), eq(competencyLink.itemId, itemId)));
+        if (backs.length)
+          await tx.insert(competencyLink).values(backs.map((link) => ({ ...link, workspaceId, itemId, jobId })));
+      }
+    }
+    return cited.map((r) => r.jobId);
+  }
   return {
     async insert(rows) {
       // A CV link read again for a later request (AIV-P1-500) moves to the request that had it read.
@@ -170,6 +221,7 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
       // written after it; #1646 (AIV-P1-575) closes that.
       await removeOwnersInTx(tx, workspaceId, SEARCH_OWNER, items);
       await tx.delete(item).where(and(inWorkspace(item), inArray(item.sourceId, sourceIds)));
+      if (items.length) for (const jobId of await relinkReferences(workspaceId, items)) jobIds.add(jobId);
       // Its portal_submission rows cascade.
       await tx.delete(source).where(and(inWorkspace(source), inArray(source.id, made)));
       await tx

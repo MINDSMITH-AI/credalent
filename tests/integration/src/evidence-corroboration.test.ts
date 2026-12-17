@@ -415,6 +415,51 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
     ]);
   });
 
+  // SAFETY: mutation check: dropped `item.kind !== 'cv'` from referenceLinks -> this test failed
+  it('a confirmed CV line stays one claim: the reference adds nothing, so it widens "up to" once (AIV-P1-285)', async () => {
+    const sara = await person('Sara Al Qahtani', 'sara.cvline@example.com');
+    await record(sara, 'cv', 'CV', 'Built the retrieval service end to end');
+    completion = JSON.stringify({
+      links: [LLM, DISTRIBUTED].map((competencyId) => ({
+        competencyId,
+        strength: 'supporting',
+        label: 'claim',
+        level: 2,
+        limit: 'A claim until a document or a second source supports it.',
+        citations: [{ sourceId: 'S1', quote: 'Built the retrieval service' }],
+      })),
+      changes: [],
+    });
+    await mapNow(sara);
+    const both = () =>
+      as(ALEX, w1, async (ctx) =>
+        assessment.assessCandidate(ctx, {
+          candidateId: sara,
+          jobId: JOB,
+          rubric: {
+            versionId: V1,
+            competencies: [LLM, DISTRIBUTED].map((id) => ({
+              id,
+              weightPercent: 50,
+              levelNeeded: 3,
+              type: 'mandatory' as const,
+            })),
+          },
+          evidence: await evidence.listEvidenceForCandidate(ctx, sara, JOB),
+        }),
+      );
+    const before = (await both()).upperBound;
+    const call = await save(details(sara, (await linked(sara, LLM))[0]?.id ?? ''));
+    expect(
+      await rows(
+        w1,
+        sql`select 1 from evidence.competency_link l join evidence.item i on i.id = l.item_id
+          where i.source_id = ${call.sourceId}`,
+      ),
+    ).toEqual([]);
+    expect((await both()).upperBound).toBe(before);
+  });
+
   // SAFETY: mutation check: reference_detail_tenant_isolation USING (true) WITH CHECK (true) -> this test failed
   it('reference_detail is tenant isolated without the repository filter', async () => {
     expect((await readReferences(w1)).length).toBeGreaterThan(0);

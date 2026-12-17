@@ -86,7 +86,7 @@ export type PortalPorts = OutcomePorts & {
     issue(hash: string, expiresAt: Date): Promise<void>;
     consume(hash: string, now: Date): Promise<boolean>;
     current(hash: string, now: Date): Promise<boolean>;
-    record(candidateId: string, accountId: number, login: string, now: Date): Promise<boolean>;
+    record(candidateId: string, accountId: number, login: string, now: Date): Promise<void>;
     /** Returns the jobs of the other requests whose proof of the same account went too. */
     remove(): Promise<string[]>;
   };
@@ -275,7 +275,7 @@ export function portalUseCases(p: PortalPorts) {
         const store = p.proofStore(tx, workspaceId, request.id);
         const now = p.now();
         if (!loginSourceId || candidateId !== used.value || !(await store.current(hash, now))) return false;
-        if (!(await store.record(candidateId, account.accountId, login, now))) return false;
+        await store.record(candidateId, account.accountId, login, now);
         await p.requestStoreFor(tx).setConfirmedLogin(workspaceId, request.id, login);
         await p.publishProof(scope, loginSourceId, login, now);
         return true;

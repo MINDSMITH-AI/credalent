@@ -1614,3 +1614,84 @@ describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466
     ).toBeGreaterThan(0);
   });
 });
+
+describe('Feature: Deleting what she sent takes what a referee confirmed about it (AIV-P2-116)', () => {
+  // SAFETY: mutation check: removed the relinkReferences call from deleteSources -> this test failed
+  it('the reference keeps backing only the confirmed items that are still there', async () => {
+    const omar = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Omar Al Suwaidi',
+        identifiers: [{ type: 'email', value: 'omar.reference@example.com' }],
+        synthetic: true,
+      });
+      await evidence.recordEvidence(ctx, claims(created.personId));
+      return created.personId;
+    });
+    await pump();
+    const request = await sent(omar);
+    const file = await upload(request.token);
+    const document = await as(w1, (ctx) =>
+      evidence.recordEvidence(ctx, {
+        ...claims(omar),
+        source: { ...claims(omar).source, kind: 'document', label: 'Write-up' },
+        items: [
+          {
+            excerpt: 'Ran the assistant in production.',
+            excerptSpan: null,
+            provenance: 'submitted',
+            strength: 'medium',
+            limit: 'Their own account.',
+            competencies: [{ jobId: JOB, competencyId: LLM, level: 1 }],
+          },
+        ],
+      }),
+    );
+    await pump();
+    expect(
+      await portal.saveAnswers(
+        request.token,
+        [
+          { competencyId: COST, link: null, fileId: file, interview: false },
+          { competencyId: ARABIC, link: null, fileId: null, interview: true },
+        ],
+        true,
+      ),
+    ).toBe('sent');
+    await pump();
+    const [sentSource] = await portalSources(omar);
+    expect(sentSource?.id).toBeDefined();
+    const fromExport = (await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, omar, JOB))).find(
+      (i) => i.sourceId === sentSource?.id && i.competencies.some((c) => c.competencyId === COST),
+    );
+    const call = await as(w1, (ctx) =>
+      evidence.recordReferenceCall(ctx, {
+        candidateId: omar,
+        jobId: JOB,
+        calledOn: '2026-11-11',
+        calledRole: 'manager',
+        relativeLevel: 'more_senior',
+        origin: 'nominated',
+        overlapFrom: '2023-03',
+        overlapTo: '2025-06',
+        claims: [fromExport?.id, document.itemIds[0]].map((itemId) => ({
+          itemId: itemId ?? '',
+          answer: 'confirmed' as const,
+          notes: 'Synthetic: saw it.',
+        })),
+      }),
+    );
+    const backs = async () =>
+      (
+        await rows<{ competency_id: string }>(
+          w1,
+          sql`select l.competency_id from evidence.competency_link l join evidence.item i on i.id = l.item_id
+            where i.source_id = ${call.sourceId}`,
+        )
+      )
+        .map((r) => r.competency_id)
+        .toSorted();
+    expect(await backs()).toEqual([LLM, COST].toSorted());
+    expect(await portal.deleteSubmission(request.token)).toBe('deleted');
+    expect(await backs()).toEqual([LLM]);
+  });
+});

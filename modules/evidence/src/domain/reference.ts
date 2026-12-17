@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { REFERENCE_ROLES } from './evidence.ts';
+import { REFERENCE_ROLES, type CompetencyLink, type SourceKind } from './evidence.ts';
+import { LEVEL_CAP } from './mapping.ts';
 
 export const REFERENCE_LEVELS = ['more_senior', 'same_level', 'more_junior'] as const;
 export const REFERENCE_ORIGINS = ['nominated', 'back_channel'] as const;
@@ -38,3 +39,25 @@ export type ReferenceView = Omit<StructuredReference, 'claims'> & {
   sourceId: string;
   claims: (Omit<ReferenceClaim, 'notes'> & { excerpt: string })[];
 };
+
+/**
+ * What a reference's own item backs (AIV-P2-116): the competencies of the claims a nominated referee confirmed, at
+ * Supporting's level at most. A confirmed CV line adds none: it stays that one claim, widening "up to" once (AIV-P1-285).
+ */
+export function referenceLinks(
+  origin: StructuredReference['origin'],
+  claims: readonly Pick<ReferenceClaim, 'itemId' | 'answer'>[],
+  items: readonly {
+    id: string;
+    kind: SourceKind;
+    competencies: readonly Pick<CompetencyLink, 'competencyId' | 'level'>[];
+  }[],
+): { competencyId: string; level: number }[] {
+  const confirmed = new Set(claims.filter((c) => c.answer === 'confirmed').map((c) => c.itemId));
+  const levels = new Map<string, number>();
+  for (const item of origin === 'nominated' ? items : [])
+    if (item.kind !== 'cv' && confirmed.has(item.id))
+      for (const { competencyId, level } of item.competencies)
+        levels.set(competencyId, Math.min(LEVEL_CAP.supporting, Math.max(level, levels.get(competencyId) ?? 0)));
+  return [...levels].map(([competencyId, level]) => ({ competencyId, level }));
+}

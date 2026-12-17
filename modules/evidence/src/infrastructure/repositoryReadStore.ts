@@ -102,7 +102,11 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
       const { workspaceId, sourceId, githubLogin, ...change } = read;
       const updated = await tx
         .update(repositoryRead)
-        .set({ ...change, ...(matchedLogin && { githubLogin: matchedLogin }), readerAppUnavailable: false })
+        .set({
+          ...change,
+          ...(matchedLogin && { githubLogin: matchedLogin, loginFromProof: true }),
+          readerAppUnavailable: false,
+        })
         .where(
           and(
             eq(repositoryRead.workspaceId, workspaceId),

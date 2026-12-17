@@ -1,7 +1,7 @@
 import type { Tx } from '@credalent/db';
-import { and, desc, eq, gt, inArray, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, notInArray } from 'drizzle-orm';
 import type { GitHubProof } from '../contracts/index.ts';
-import { githubProof, githubProofState as state, request } from './schema.ts';
+import { githubProof, githubProofState as state, repositoryRead, request } from './schema.ts';
 
 /** The candidate's proofs, newest first: one per sign-in, so an account can appear more than once. */
 export function proofsFor(tx: Tx, workspaceId: string, candidateId: string): Promise<GitHubProof[]> {
@@ -49,18 +49,33 @@ export function proofStore(tx: Tx, workspaceId: string, requestId: string) {
      * sent leaves no proof of that account behind. Returns the jobs of the other requests that lose theirs.
      */
     async remove() {
-      const [mine] = await tx
+      // More than one only when a merge moved an earlier sign-in of this request to the other record.
+      const mine = await tx
         .select({ candidateId: githubProof.candidateId, accountId: githubProof.accountId })
         .from(githubProof)
         .where(and(eq(githubProof.workspaceId, workspaceId), eq(githubProof.requestId, requestId)));
-      const others = mine
-        ? (await proofsFor(tx, workspaceId, mine.candidateId))
-            .filter((p) => p.accountId === mine.accountId && p.requestId !== requestId)
-            .map((p) => p.requestId)
-        : [];
+      const others: string[] = [];
+      for (const { candidateId, accountId } of mine)
+        for (const p of await proofsFor(tx, workspaceId, candidateId))
+          if (p.accountId === accountId && p.requestId !== requestId) others.push(p.requestId);
       await tx
         .delete(state)
         .where(and(eq(state.workspaceId, workspaceId), inArray(state.requestId, [requestId, ...others])));
+      // A login a read took from a removed proof goes with it, so a later proof of another account can settle the read.
+      for (const { candidateId } of mine) {
+        const left = (await proofsFor(tx, workspaceId, candidateId)).map((p) => p.login);
+        await tx
+          .update(repositoryRead)
+          .set({ githubLogin: null, loginMatched: false, loginFromProof: false })
+          .where(
+            and(
+              eq(repositoryRead.workspaceId, workspaceId),
+              eq(repositoryRead.candidateId, candidateId),
+              eq(repositoryRead.loginFromProof, true),
+              notInArray(repositoryRead.githubLogin, left),
+            ),
+          );
+      }
       if (!others.length) return [];
       const changed = await tx
         .update(request)
@@ -70,13 +85,7 @@ export function proofStore(tx: Tx, workspaceId: string, requestId: string) {
       return changed.map((r) => r.jobId);
     },
     async record(candidateId: string, accountId: number, login: string, provenAt: Date) {
-      await tx
-        .insert(githubProof)
-        .values({ workspaceId, requestId, candidateId, accountId, login, provenAt })
-        .onConflictDoNothing();
-      return (await proofsFor(tx, workspaceId, candidateId)).some(
-        (p) => p.requestId === requestId && p.accountId === accountId && p.login === login,
-      );
+      await tx.insert(githubProof).values({ workspaceId, requestId, candidateId, accountId, login, provenAt });
     },
   };
 }
