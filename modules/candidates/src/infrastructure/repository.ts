@@ -260,8 +260,9 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
               sql`exists (select 1 from unnest(${person.emails}) as e where e ilike ${like})`,
               // An address received on a record merged directly into this person still finds them. shortcut: one level, not a
               // chain (A into B into C); follow chains with a recursive query, as contactEmails does, if pilots report misses.
+              // "is not null" adds nothing to the match: it lets PostgreSQL read person_merged_into_idx, not everyone.
               sql`exists (select 1 from candidates.person as m, unnest(m.emails) as e where m.workspace_id = ${workspaceId}
-                and m.merged_into_id = ${person.id} and e ilike ${like})`,
+                and m.merged_into_id is not null and m.merged_into_id = ${person.id} and e ilike ${like})`,
             )
           : undefined,
       );

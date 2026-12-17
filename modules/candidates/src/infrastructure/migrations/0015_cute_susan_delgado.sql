@@ -1,0 +1,2 @@
+CREATE INDEX "person_live_idx" ON "candidates"."person" USING btree ("workspace_id","created_at","id") WHERE "candidates"."person"."merged_into_id" is null and "candidates"."person"."archived_at" is null;--> statement-breakpoint
+CREATE INDEX "person_merged_into_idx" ON "candidates"."person" USING btree ("workspace_id","merged_into_id") WHERE "candidates"."person"."merged_into_id" is not null;
