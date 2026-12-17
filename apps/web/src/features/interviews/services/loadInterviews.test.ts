@@ -11,7 +11,6 @@ const fake = vi.hoisted(() => ({
   job: vi.fn(),
   applicants: vi.fn(),
   rubric: vi.fn(),
-  membership: vi.fn(),
   user: vi.fn(),
   workspace: vi.fn(),
   offers: vi.fn(async (): Promise<unknown[]> => []),
@@ -27,7 +26,6 @@ vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listRankings: fa
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: (fn: (c: typeof ctx) => Promise<unknown>) => fake.workspace(fn),
   getWorkspaces: () => ({
-    getMembership: fake.membership,
     listMembers: fake.members,
     listJobInterviewers: fake.jobInterviewers,
     listClients: async () => [{ id: 'cl-falcon', name: 'Falcon Pay' }],
@@ -46,12 +44,29 @@ vi.mock('@/server/interviews', () => ({
     getRoundPlan: async () => ({ rounds: [{ name: null }, { name: 'Technical' }], source: 'job' }),
   }),
 }));
-vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.applicants }) }));
-vi.mock('@/server/jobs', () => ({
-  getApprovedRubricReads: () => ({ approvedRubric: fake.rubric }),
-  getJobs: () => ({ getJob: fake.job, listJobs: fake.jobs }),
+vi.mock('@/server/intake', () => ({
+  getIntake: () => ({
+    listApplicationsForJobs: async (_c: unknown, ids: string[]) =>
+      new Map(await Promise.all(ids.map(async (id) => [id, await fake.applicants()] as const))),
+  }),
 }));
-vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.user }) }));
+vi.mock('@/server/jobs', () => ({
+  getJobs: () => ({
+    getJob: fake.job,
+    listJobs: fake.jobs,
+    listApprovedRubrics: async (_c: unknown, ids: string[]) => {
+      const rubric = await fake.rubric();
+      return new Map(rubric ? ids.map((id) => [id, rubric]) : []);
+    },
+  }),
+}));
+vi.mock('@/server/auth', () => ({
+  getIdentity: () => ({
+    getUser: fake.user,
+    getUsers: async (ids: string[]) =>
+      new Map(await Promise.all(ids.map(async (id) => [id, await fake.user(id)] as const))),
+  }),
+}));
 vi.mock('@/server/notifications', () => ({
   outboundOn: () => true,
   getCopyableTexts: () => null,
@@ -89,7 +104,8 @@ const done = (id: string, candidateId: string, jobId: string) =>
 
 const inWorkspace = () => {
   // resetAllMocks clears what they answer by default.
-  fake.jobs.mockResolvedValue([]);
+  fake.jobs.mockResolvedValue([{ id: 'j-ai', title: 'Senior AI Engineer' }]);
+  fake.members.mockResolvedValue([{ userId: CPO, status: 'active', title: 'CPO, Payments' }]);
   fake.offers.mockResolvedValue([]);
   fake.rankings.mockResolvedValue({});
   fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
@@ -121,6 +137,9 @@ describe('loadInterviews', () => {
     // The other job is not read at all.
     // Only that job is read (its names, and AIV-P1-282's hiring owner for an interview with no time yet).
     expect(new Set(fake.job.mock.calls.map(([, jobId]) => jobId))).toEqual(new Set(['j-ai']));
+    // An upper-case id in the URL opens the same tab.
+    // SAFETY: mutation check: compared the id as asked -> this test failed (an empty tab)
+    expect((await loadInterviews('J-AI'))?.ongoing.map((row) => row.id)).toEqual(['i1']);
   });
 
   it('names each interview from the modules that own the names, on the viewer’s day', async () => {
@@ -152,7 +171,6 @@ describe('loadInterviews', () => {
         { id: 'c2', name: 'Cost and reliability' },
       ],
     });
-    fake.membership.mockResolvedValue({ title: 'CPO, Payments' });
     // AIV-P1-486: the workspaces contract answers who may interview on the job, and its guests not accepted yet.
     fake.jobInterviewers.mockResolvedValue({
       members: [{ userId: CPO, status: 'active' }],
@@ -225,10 +243,9 @@ describe('loadInterviews', () => {
       },
     ]);
     expect(data).toMatchObject({ completed: [], people: 0, jobs: 0 });
-    // One job, read once for both interviews' names and once for who may interview on it; the signed-in member is never
-    // looked up to be called "You".
-    expect(fake.job).toHaveBeenCalledTimes(2);
-    expect(fake.membership).toHaveBeenCalledExactlyOnceWith(CPO, 'w1');
+    // The job is read alone only for who may interview on it; the signed-in member is never looked up to be called "You",
+    // nor one with a title.
+    expect(fake.job).toHaveBeenCalledOnce();
     // AIV-P1-486: a recruiter is offered the job's members who may interview, and its guests not accepted yet, by name.
     expect(data?.interviewers).toEqual([
       { value: 'inv-guest', label: 'Daniel Reyes', jobIds: ['j-ai'], pending: true },
@@ -329,7 +346,6 @@ describe('loadInterviews', () => {
     fake.applicants.mockResolvedValue([]);
     fake.rubric.mockResolvedValue(null);
     fake.members.mockResolvedValue([]);
-    fake.membership.mockResolvedValue({ title: 'CPO, Payments' });
     fake.rankings.mockResolvedValue({
       'j-ai': { status: 'ranked', rows: [{ candidateId: 'p-daniel', backedScore: 64, upperBound: 78 }] },
     });
@@ -339,7 +355,8 @@ describe('loadInterviews', () => {
     ]);
     // One read for every list of the page, or none.
     expect(fake.rankings).toHaveBeenCalledTimes(role === 'interviewer' ? 0 : 1);
-    expect(fake.jobs).toHaveBeenCalledTimes(role === 'recruiter' ? 1 : 0);
+    // The jobs' titles for the one list with rows, and for who schedules their clients.
+    expect(fake.jobs).toHaveBeenCalledTimes(role === 'recruiter' ? 2 : 1);
   });
 
   it('is null with no workspace', async () => {

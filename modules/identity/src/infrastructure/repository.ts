@@ -1,4 +1,5 @@
-import type { Tx } from '@credalent/db';
+import { anyOf } from '@credalent/db/any-of';
+import type { Tx } from '@credalent/db/client';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { IdentityStore } from '../application/identity.ts';
 import { signInMethod, user } from './schema.ts';
@@ -20,6 +21,7 @@ export function identityStore(tx: Tx): IdentityStore {
       return row ?? null;
     },
     findById: (id) => findBy(eq(user.id, id)),
+    findByIds: (ids) => tx.select(userColumns).from(user).where(anyOf(user.id, ids)),
     findByEmail: (email) => findBy(eq(user.email, email)),
     async findOrInsertByEmail(values) {
       const inserted = await tx

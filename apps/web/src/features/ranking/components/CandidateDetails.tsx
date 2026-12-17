@@ -1,8 +1,7 @@
 'use client';
 // A review table row's details (ranking redesign, 15 Dec 2026), what R-Ranking 5.1's ranked list opened
 // (docs/01-design/artboards/R-Ranking.dc.html). Deviations:
-// - it opens inside the candidate cell, under the name, not as a full-width row: the shared DataTable draws no
-//   expansion row, and on a phone the cell is the card's heading, so the details stay with the person;
+// - AIV-P1-580: the table uses a full-width detail row and narrow cards keep the panel below the summary;
 // - each competency is the shared NeedLevelBar on its 0–5 levels (proven solid, claimed hatched, the need ticked), not
 //   a 0–100 bar: Credalent scores competencies in levels;
 // - the cited reason stays on the row itself (every score keeps its citation in view, AGENTS.md 1.6); the details add
@@ -43,12 +42,15 @@ export function CandidateDetails({
   if (!score) return null;
   const best = bestAt(score.skills);
   return (
-    <div id={rankedRowId(row.personId)} className="mt-2 flex max-w-xl flex-col gap-3 border-t border-border pt-3">
-      {best && <p className="text-meta text-text">{t('ranking.simple.bestAt', { skill: best })}</p>}
+    <div id={rankedRowId(row.personId)} className="relative flex flex-col gap-4 text-start">
+      {best && <p className="text-body font-bold text-text">{t('ranking.simple.bestAt', { skill: best })}</p>}
       {score.skills.length > 0 && (
-        <ul aria-label={t('ranking.details.skills')} className="flex flex-col gap-2">
+        <ul
+          aria-label={t('ranking.details.skills')}
+          className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-x-8 gap-y-4"
+        >
           {score.skills.map((s) => (
-            <li key={s.name} className="flex flex-col">
+            <li key={s.name} className="flex min-w-0 flex-col justify-between gap-1 wrap-anywhere">
               <span className="text-meta text-text">{s.name}</span>
               <NeedLevelBar
                 proven={s.proven}

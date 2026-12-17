@@ -21,6 +21,7 @@ import {
 import {
   applicationPeople,
   applicationRecords,
+  applicationStages,
   candidatesForJob,
   candidatesForJobs,
   findApplication,
@@ -230,7 +231,7 @@ export { applicationRecords };
  * An application's person and job (AIV-P2-001): apps wire it into `createInterviews`, which authorises the job it
  * returns before writing anything. Not authorised itself.
  */
-export { findApplication };
+export { applicationStages, findApplication };
 
 /**
  * Every application to a job with its person, merged ones included (AIV-P2-133): the web app names the candidates of the

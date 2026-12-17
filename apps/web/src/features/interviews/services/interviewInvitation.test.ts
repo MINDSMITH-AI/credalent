@@ -30,7 +30,7 @@ vi.mock('@/server/workspace', () => ({
     ) =>
     (raw: unknown) =>
       handler({ tx: {}, workspaceId: 'w1', userId: 'u-ayesha', role: 'recruiter' }, input.parse(raw)),
-  getWorkspaces: () => ({ authorize: fake.authorize, getMembership: async () => ({ title: null }) }),
+  getWorkspaces: () => ({ authorize: fake.authorize, listMembers: async () => [] }),
   workspaceTimeZone: async () => 'Asia/Dubai',
 }));
 const TOKEN = 'synthetic-link-token-for-tests-only-0000000';
@@ -38,13 +38,17 @@ vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({ getInterview: fake.interview, issueCandidateLink: fake.issueLink }),
 }));
 vi.mock('@/server/jobs', () => ({
-  getJobs: () => ({ getJob: async () => ({ id: 'j-ai', clientId: null, title: 'Senior AI Engineer' }) }),
-  getApprovedRubricReads: () => ({
-    approvedRubric: async () => ({ id: 'r1', competencies: [{ id: 'c1', name: 'Retrieval and evaluation' }] }),
+  getJobs: () => ({
+    getJob: async () => ({ id: 'j-ai', clientId: null, title: 'Senior AI Engineer' }),
+    listJobs: async () => [{ id: 'j-ai', title: 'Senior AI Engineer' }],
+    listApprovedRubrics: async () =>
+      new Map([['j-ai', { id: 'r1', competencies: [{ id: 'c1', name: 'Retrieval and evaluation' }] }]]),
   }),
 }));
 vi.mock('@/server/intake', () => ({
-  getIntake: () => ({ listApplicationsForJob: async () => [{ applicationId: 'a1', displayName: 'Sara Al Qahtani' }] }),
+  getIntake: () => ({
+    listApplicationsForJobs: async () => new Map([['j-ai', [{ applicationId: 'a1', displayName: 'Sara Al Qahtani' }]]]),
+  }),
 }));
 // AIV-P1-296: the recipient is the first of `contactEmails` (her own, then a merged record's); `fake.person`'s emails
 // stand for that list, and her own record is never read for an address.
@@ -54,6 +58,8 @@ vi.mock('@/server/people', () => ({
 vi.mock('@/server/auth', () => ({
   getIdentity: () => ({
     getUser: async () => ({ displayName: 'Hassan Barakat', email: 'hassan.barakat@example.com' }),
+    getUsers: async (ids: string[]) =>
+      new Map(ids.map((id) => [id, { displayName: 'Hassan Barakat', email: 'hassan.barakat@example.com' }])),
   }),
 }));
 vi.mock('@/server/notifications', () => ({

@@ -58,7 +58,6 @@ const workspaces = vi.hoisted(() => ({
   authorize: vi.fn(),
   getSettings: async () => ({ connectorEnabled: true }),
   getWorkspace: async () => ({ name: 'Meridian Talent' }),
-  getMembership: async () => ({ title: null }),
   listMembers: vi.fn(),
   listJobGrants: vi.fn(),
   prepareConfirmation: vi.fn(),
@@ -72,8 +71,24 @@ const interviews = vi.hoisted(() => ({
   listInterviews: vi.fn(),
   getRoundPlan: vi.fn(),
 }));
-const intake = vi.hoisted(() => ({ listApplicationsForJob: vi.fn(), chooseForInterview: vi.fn() }));
-const jobs = vi.hoisted(() => ({ getJob: vi.fn(), listRubricVersions: vi.fn() }));
+const intake = vi.hoisted(() => {
+  const listApplicationsForJob = vi.fn();
+  return {
+    listApplicationsForJob,
+    listApplicationsForJobs: async (c: unknown, ids: string[]) =>
+      new Map(await Promise.all(ids.map(async (id) => [id, await listApplicationsForJob(c, id)] as const))),
+    chooseForInterview: vi.fn(),
+  };
+});
+const jobs = vi.hoisted(() => {
+  const getJob = vi.fn();
+  return {
+    getJob,
+    listJobs: async () => [await getJob()],
+    listApprovedRubrics: async () => new Map(),
+    listRubricVersions: vi.fn(),
+  };
+});
 const fake = vi.hoisted(() => ({ outbound: true, queueEmail: vi.fn(), record: vi.fn(), person: vi.fn() }));
 const names = vi.hoisted<Record<string, string | null>>(() => ({
   '0190d4a2-0000-7000-8000-00000000e240': 'Ayesha Perera',
@@ -82,13 +97,12 @@ const names = vi.hoisted<Record<string, string | null>>(() => ({
 vi.mock('@/server/workspace', () => ({ getWorkspaces: () => workspaces, workspaceTimeZone: async () => 'Asia/Dubai' }));
 vi.mock('@/server/interviews', () => ({ getInterviews: () => interviews }));
 vi.mock('@/server/intake', () => ({ getIntake: () => intake }));
-vi.mock('@/server/jobs', () => ({
-  getJobs: () => jobs,
-  getApprovedRubricReads: () => ({ approvedRubric: async () => null }),
-}));
+vi.mock('@/server/jobs', () => ({ getJobs: () => jobs }));
 vi.mock('@/server/auth', () => ({
   getIdentity: () => ({
     getUser: async (id: string) => ({ displayName: names[id] ?? null, email: 'member@example.com' }),
+    getUsers: async (ids: string[]) =>
+      new Map(ids.map((id) => [id, { displayName: names[id] ?? null, email: 'member@example.com' }])),
   }),
 }));
 vi.mock('@/server/operator', () => ({ getAudit: () => ({ record: fake.record }) }));

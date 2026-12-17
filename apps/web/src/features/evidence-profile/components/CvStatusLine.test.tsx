@@ -35,7 +35,7 @@ describe('CvStatusLine (AIV-P1-468)', () => {
   it('Scenario: A CV that could not be read says so, with "Re-assess" and "Ask for another CV"', () => {
     show({ state: 'unreadable', retry: reassess, anotherCv: '/app/jobs/j1/message?selected=a1' }, retry());
     expect(screen.getByText('This CV could not be read.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Re-assess Daniel Novak' }).textContent).toBe('Re-assess');
+    expect(screen.getByRole('button', { name: 'Re-assess Daniel Novak' }).querySelector('svg')).toBeTruthy();
     const link = screen.getByRole('link', { name: 'Ask for another CV from Daniel Novak' });
     expect(link.getAttribute('href')).toBe('/app/jobs/j1/message?selected=a1');
     expect(link.textContent).toBe('Ask for another CV');
@@ -43,6 +43,6 @@ describe('CvStatusLine (AIV-P1-468)', () => {
 
   it('a failed read keeps "Try again"', () => {
     show({ state: 'failed', retry: { kind: 'cv', sourceId: 's1' } }, retry());
-    expect(screen.getByRole('button', { name: 'Try again for Daniel Novak' }).textContent).toBe('Try again');
+    expect(screen.getByRole('button', { name: 'Try again for Daniel Novak' }).querySelector('svg')).toBeTruthy();
   });
 });

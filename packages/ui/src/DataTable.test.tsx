@@ -598,12 +598,19 @@ describe('stackBelow on a phone', () => {
 
   it('renders each label and the action once per card, and no table', () => {
     phone(true);
-    render(<DataTable {...props} stackBelow={stackBelow} />);
+    render(
+      <DataTable
+        {...props}
+        stackBelow={stackBelow}
+        renderDetails={(row) => (row.id === 'j2' ? <p>Role details</p> : null)}
+      />,
+    );
     // SAFETY: mutation check: rendered the table beside the cards -> this test failed
     expect(screen.queryByRole('table')).toBeNull();
     const cards = screen.getAllByRole('listitem');
     expect(cards).toHaveLength(2);
     const first = cards[0] as HTMLElement;
+    expect(screen.getByText('Role details').closest('[data-card]')).toBe(cards[1]);
     expect(within(first).getAllByText('Stage')).toHaveLength(1);
     expect(within(first).getByText('Observed')).toBeTruthy();
     expect(within(first).getAllByText('Backend Engineer')).toHaveLength(1);

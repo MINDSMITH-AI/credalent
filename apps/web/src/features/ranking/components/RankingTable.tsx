@@ -62,6 +62,7 @@ import { packHref, type PackView } from '../domain/pack.ts';
 import {
   HIDEABLE_COLUMNS,
   labelName,
+  rowName,
   type CandidateRow,
   type CandidateScore,
   type HideableColumn,
@@ -70,7 +71,7 @@ import {
 import type { CompareState } from '../domain/selection.ts';
 import type { Suggestion } from '../domain/simple.ts';
 import { AddToPack } from './AddToPack.tsx';
-import type { DetailsView } from './CandidateDetails.tsx';
+import { CandidateDetails, type DetailsView } from './CandidateDetails.tsx';
 import { ChooseForInterview } from './ChooseForInterview.tsx';
 import { NextActionCell, RestoreButton, type RemoveRowView } from './NextActionCell.tsx';
 import {
@@ -352,6 +353,16 @@ export function RankingTable({
         </output>
       )}
       <DataTable
+        renderDetails={(row) =>
+          ready && details?.openId === row.personId ? (
+            <CandidateDetails
+              row={row}
+              jobId={ready.jobId}
+              name={rowName(row, t('unnamed'), t('nameNotRead'))}
+              onInvite={details.onInvite}
+            />
+          ) : null
+        }
         caption={t('caption')}
         columns={columns}
         stackBelow={{

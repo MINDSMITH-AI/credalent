@@ -87,15 +87,17 @@ export function RankingToolbar({ view }: { view: ToolbarView }) {
             ]}
             onValueChange={(value) => onFiltersChange({ stage: view.stages.find((s) => s === value) ?? '' })}
           />
-          <ToolbarSelect
-            label={t('missingFilter')}
-            value={filters.missing}
-            options={[
-              { value: '', label: t('missingAny') },
-              ...view.missingChoices.map((name) => ({ value: name, label: name })),
-            ]}
-            onValueChange={(missing) => onFiltersChange({ missing })}
-          />
+          <div className="flex min-w-0 max-md:w-full md:max-w-sm">
+            <ToolbarSelect
+              label={t('missingFilter')}
+              value={filters.missing}
+              options={[
+                { value: '', label: t('missingAny') },
+                ...view.missingChoices.map((name) => ({ value: name, label: name })),
+              ]}
+              onValueChange={(missing) => onFiltersChange({ missing })}
+            />
+          </div>
           {/* shortcut: a native disclosure, so a click outside does not close it; use a menu component once
               @credalent/ui has one. */}
           {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape bubbles up from the

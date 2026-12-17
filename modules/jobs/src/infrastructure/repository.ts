@@ -113,6 +113,7 @@ export function jobStore(tx: Tx): JobStore {
         .select({
           jobId: job.id,
           clientId: job.clientId,
+          stage: job.stage,
           approvedVersionId: rubricVersion.id,
         })
         .from(job)

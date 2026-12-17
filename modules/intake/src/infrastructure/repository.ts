@@ -293,7 +293,7 @@ export function intakeStore(tx: Tx): IntakeStore {
       await tx.delete(uploadLink).where(eq(uploadLink.workspaceId, workspaceId));
     },
     async listNewForJobs(workspaceId, jobIds) {
-      // The inner join drops an application a duplicate merge emptied (AIV-P1-018), as countForJob does.
+      // The inner join drops an application a duplicate merge emptied (AIV-P1-018), as countForJobs does.
       const rows = await tx
         .select({
           jobId: application.jobId,
@@ -328,10 +328,10 @@ export function intakeStore(tx: Tx): IntakeStore {
       }
       return [...byApplication.values()];
     },
-    async countForJob(workspaceId, jobId) {
+    async countForJobs(workspaceId, jobIds) {
       // The inner join drops only an application a duplicate merge emptied (AIV-P1-018), which no longer counts.
-      const [row] = await tx
-        .select({ total: sql<number>`count(distinct ${application.id})`.mapWith(Number) })
+      const rows = await tx
+        .select({ jobId: application.jobId, total: sql<number>`count(distinct ${application.id})`.mapWith(Number) })
         .from(application)
         .innerJoin(
           applicationSource,
@@ -340,8 +340,9 @@ export function intakeStore(tx: Tx): IntakeStore {
             eq(applicationSource.applicationId, application.id),
           ),
         )
-        .where(and(eq(application.workspaceId, workspaceId), eq(application.jobId, jobId)));
-      return row?.total ?? 0;
+        .where(and(eq(application.workspaceId, workspaceId), anyOf(application.jobId, jobIds)))
+        .groupBy(application.jobId);
+      return new Map(rows.map((row) => [row.jobId, row.total]));
     },
     async countBySource(workspaceId, jobId) {
       const rows = await tx
@@ -448,6 +449,17 @@ export const candidatesForJobs = async (tx: Tx, workspaceId: string, jobIds: rea
   for (const { jobId, personId } of rows) byJob.set(jobId, (byJob.get(jobId) ?? new Set()).add(personId));
   return byJob;
 };
+
+/** The stage of each of these applications, by application id, as `findApplication` finds them, in one read (AIV-P1-574). */
+export const applicationStages = async (tx: Tx, workspaceId: string, applicationIds: readonly string[]) =>
+  new Map(
+    (
+      await tx
+        .select({ id: application.id, stage: application.stage })
+        .from(application)
+        .where(and(eq(application.workspaceId, workspaceId), anyOf(application.id, applicationIds), hasSource))
+    ).map((a) => [a.id, a.stage]),
+  );
 
 /** Whether the person's application to the job was already submitted to a client, for the first pass (AIV-P1-020). */
 export const submittedToClient = async (tx: Tx, workspaceId: string, personId: string, jobId: string) =>

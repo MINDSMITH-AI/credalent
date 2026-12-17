@@ -8,7 +8,7 @@ import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { handleIn } from '@credalent/db/consumer';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createIntake, findApplication } from '@credalent/intake/composition';
+import { applicationStages, createIntake, findApplication } from '@credalent/intake/composition';
 import { InterviewError, type InterviewsContract, type TimePicks } from '@credalent/interviews';
 import { createInterviews, createTimePicks, createTimesNotDeliveredHandler } from '@credalent/interviews/composition';
 import type { JobsContract } from '@credalent/jobs';
@@ -172,6 +172,7 @@ beforeAll(async () => {
     recordSummaryEvidence: unwired,
     auditPanel: async () => {},
     auditRescheduled: async () => {},
+    applicationStages,
     auditTimesOffered: (ctx, { interviewId, times, channel, expiresAt }) =>
       audit.record(
         { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
@@ -501,6 +502,8 @@ describe('Scenario: A time that is gone, and one that was never offered', () => 
       expect((await picks.openPick(token))?.times.map((t) => t.gone)).toEqual([true, true, true]);
       expect((await picks.pickTime(token, WED))?.status).toBe('taken');
       expect(await stored(huda)).toEqual(unbooked);
+      // SAFETY: mutation check: counted a removed member in `interviewers` -> this test failed (the offer still waited)
+      expect(await listed()).toMatchObject([{ interviewId: huda, state: 'allGone' }]);
     } finally {
       await admin.execute(sql`update workspaces.member set status = 'active' where user_id = ${LINA}`);
     }
@@ -793,6 +796,8 @@ describe('Scenario Outline: A link that is not open says one thing', () => {
     await admin.execute(sql`update jobs.job set stage = 'closed', stage_before_close = stage where id = ${jobId}`);
     try {
       await closed(token);
+      // SAFETY: mutation check: gave takesInterviews no job stage in listTimeOffers -> this test failed (the offer listed)
+      expect(await listed()).toEqual([]);
       // AIV-P1-478: a closed job is refused before anything else is read.
       await expect(tryOffer(AYESHA, huda, [WED])).rejects.toMatchObject({ name: 'JobClosedError' });
     } finally {

@@ -181,6 +181,8 @@ export interface IntakeContract {
    * (AIV-P1-101). Same access and `IntakeError('job_not_found')` as `listApplicationsForJob`.
    */
   countApplications(ctx: WorkspaceContext, jobId: string): Promise<number>;
+  /** `countApplications` for several jobs in one read, 0 for a job with none: access as `listApplicationsForJobs`. */
+  countApplicationsForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * The job's applications by source (AIV-P3-018): each source counts the applications that arrived through it, once
    * each however many times they were sent, so an application that arrived by two sources shows under both and the

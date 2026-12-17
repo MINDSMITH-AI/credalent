@@ -8,7 +8,7 @@ import {
   createTimePicks,
 } from '@credalent/interviews/composition';
 import { readPersonAsSystem } from '@credalent/candidates/composition';
-import { findApplication } from '@credalent/intake/composition';
+import { applicationStages, findApplication } from '@credalent/intake/composition';
 import { readJobAsSystem } from '@credalent/jobs/composition';
 import { canSeeJobAsSystem, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { questionSet, shownQuestions } from '@/features/scorecard/domain/scorecard.ts';
@@ -53,6 +53,7 @@ export const getInterviews = (): InterviewsContract =>
       interviewGaps: (ctx, candidateId, jobId) => getAssessment().interviewGaps(ctx, candidateId, jobId),
       // The interviews' audit entries, as the module's one wiring (AIV-P1-517: proven on PostgreSQL there).
       // Read when an entry is written, as each module here is made lazily.
+      applicationStages,
       ...interviewAuditPorts({ record: (ctx, entry) => getAudit().record(ctx, entry) }),
       // Where sending is off no reminder was queued. One already sent stays sent.
       cancelReminder: async (ctx, interviewId) => {

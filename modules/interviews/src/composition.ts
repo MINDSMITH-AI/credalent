@@ -141,7 +141,8 @@ const publishInterviewScheduled = (now: () => Date) => (tx: Tx, interview: Inter
  * functions for the same reason; without them those commands throw. The submit also needs `suggestedQuestions`, the
  * questions its page shows; planning a round whose plan names no competencies needs `interviewGaps` (AIV-P2-095);
  * setting a meeting link needs `auditMeetingLink` (AIV-P1-197), and moving a booked interview `auditRescheduled`
- * (AIV-P1-310), and offering times `auditTimesOffered` (AIV-P1-312).
+ * (AIV-P1-310), offering times `auditTimesOffered` (AIV-P1-312) and listing the offers `applicationStages` (the intake
+ * composition's).
  */
 export function createInterviews(
   workspaces: Pick<
@@ -159,7 +160,7 @@ export function createInterviews(
           Ports,
           'interviewGaps' | 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled' | 'auditScheduled' | 'cancelReminder'
         > &
-        Pick<OfferPorts, 'auditTimesOffered'> & {
+        Pick<OfferPorts, 'auditTimesOffered' | 'applicationStages'> & {
           /** "Make a variant for this candidate" (AIV-P2-056): the app's AI client and the candidate's identifiers. */
           variants: {
             ai: Pick<AiClient, 'generateStructured'>;
@@ -168,6 +169,16 @@ export function createInterviews(
         }
     >,
 ): InterviewsContract {
+  const interviewers: OfferPorts['interviewers'] = async (ctx) => {
+    const members = new Map((await workspaces.listMembers(ctx)).map((m) => [m.userId, m]));
+    // Read only by admins and recruiters (job_access.view), the roles createInterview has already authorised.
+    const grants = Map.groupBy(await workspaces.listJobGrants(ctx), (g) => g.userId);
+    return (userId, job) => {
+      const member = members.get(userId);
+      if (member?.status !== 'active') return false;
+      return !JOB_SCOPED_ROLES.includes(member.role) || grantsCover(grants.get(userId) ?? [], job);
+    };
+  };
   const ports: OfferPorts = {
     storeFor: interviewStore,
     offersFor: offerStore,
@@ -178,6 +189,8 @@ export function createInterviews(
       return job && { jobId: job.id, clientId: job.clientId };
     },
     jobsFor: (ctx, action, jobIds) => jobs.jobsFor(ctx, action, jobIds),
+    interviewers,
+    ...(decisions?.applicationStages && { applicationStages: decisions.applicationStages }),
     async stages(ctx, interview) {
       const job = await jobs.getJob(ctx, interview.jobId);
       const application = await findApplication(ctx.tx, ctx.workspaceId, interview.applicationId);
@@ -185,14 +198,7 @@ export function createInterviews(
     },
     findApplication,
     approvedRubric,
-    async canInterview(ctx, userId, job) {
-      const member = (await workspaces.listMembers(ctx)).find((m) => m.userId === userId);
-      if (member?.status !== 'active') return false;
-      if (!JOB_SCOPED_ROLES.includes(member.role)) return true;
-      // Read only by admins and recruiters (job_access.view), the roles createInterview has already authorised.
-      const grants = (await workspaces.listJobGrants(ctx)).filter((g) => g.userId === userId);
-      return grantsCover(grants, job);
-    },
+    canInterview: async (ctx, userId, job) => (await interviewers(ctx))(userId, job),
     pendingGuest: async (ctx, invitationId, job) =>
       (await workspaces.listJobInterviewers(ctx, job)).guests.some((g) => g.id === invitationId),
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,

@@ -108,6 +108,10 @@ export interface CandidatesContract {
    * workspace's or an unknown person. Admins and recruiters.
    */
   contactEmails(ctx: WorkspaceContext, personId: string): Promise<string[]>;
+  /** `getPerson` for several people in one read, by the stored id (lower case); one the workspace does not have is absent (AIV-P1-574). */
+  getPeople(ctx: WorkspaceContext, personIds: readonly string[]): Promise<Map<string, Person>>;
+  /** `contactEmails` for several people, by the id as asked, in a fixed number of reads. Access as `contactEmails`. */
+  contactEmailsOf(ctx: WorkspaceContext, personIds: readonly string[]): Promise<Map<string, string[]>>;
   /** Every person not merged into another, oldest first. Admins and recruiters. */
   listPeople(ctx: WorkspaceContext): Promise<Person[]>;
   /**
