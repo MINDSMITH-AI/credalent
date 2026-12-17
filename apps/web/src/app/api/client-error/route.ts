@@ -1,5 +1,5 @@
 import { log } from '@credalent/observability';
-import { clientErrorReport } from '../../../features/status-page/domain/errorSurface';
+import { clientErrorReport } from '../../../features/status-page/domain/clientErrorReport';
 import { env } from '../../../server/env';
 import { publicEntry } from '../../../server/publicEntry';
 import { windowLimiter } from '../../../server/rateLimit';

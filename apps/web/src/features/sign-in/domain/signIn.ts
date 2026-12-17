@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 // Recruiter sign-in rules (AIV-P0-009). Pure: no React, no I/O (ADR-003).
 
 /** Where a signed-in recruiter lands: My desk. */
@@ -65,31 +63,6 @@ export const rememberCookie = (remember: boolean) => ({
 /** The sign-in page for a request that needs a session, remembering where it was going, and why when it says. */
 export const signInPath = (pathname: string, search: string, page = '/sign-in', error?: 'sign_in_again') =>
   `${page}?${new URLSearchParams({ next: `${pathname}${search}`, ...(error && { error }) })}`;
-
-// Email with password (the recruiter user flow) and Google (direct, AIV-P0-928). A user flow has one email method
-// (password, not one-time code), and Microsoft accounts cannot be added to it yet (docs/runbooks/recruiter-sign-in.md). `reset`
-// is "Forgot password?": the same user flow, whose own "Forgot password?" link runs the tenant's password reset.
-const METHODS = ['password', 'google', 'reset'] as const;
-
-const signInForm = z
-  .object({
-    method: z.enum(METHODS),
-    // A bad email only loses the hint; the tenant's page asks for it again.
-    email: z.email().optional().catch(undefined),
-    next: z.unknown().transform(safeNext),
-    remember: z.unknown().transform((value) => value === 'on'),
-  })
-  // "Forgot password?" sends no email to the tenant (no login_hint in a URL, AGENTS.md 1.2).
-  .transform((form) => (form.method === 'reset' ? { ...form, email: undefined } : form));
-
-/** The posted sign-in form, validated (AGENTS.md 3.7). Throws on an unknown method. */
-export const parseSignInForm = (form: FormData) =>
-  signInForm.parse({
-    method: form.get('method'),
-    email: form.get('email') || undefined,
-    next: form.get('next'),
-    remember: form.get('remember'),
-  });
 
 /**
  * Authorisation request parameters for the External ID user flow: email and password are entered on the tenant's own

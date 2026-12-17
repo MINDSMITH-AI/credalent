@@ -1,6 +1,5 @@
 import { Card } from '@credalent/ui';
 import { useTranslations } from '@credalent/i18n/react';
-import { dayAsDate } from '@credalent/jobs';
 import Link from 'next/link';
 import type { JobCardData } from '../domain/jobs-list.ts';
 
@@ -41,7 +40,7 @@ export function JobCard({ job, headingLevel = 2 }: { job: JobCardData; headingLe
         {[
           job.jobTypeLabel,
           t('posted', { days: job.postedDays }),
-          job.applicationsCloseOn && tDays('closesOn', { day: dayAsDate(job.applicationsCloseOn) }),
+          job.applicationsCloseOn && tDays('closesOn', { day: job.applicationsCloseOn }),
         ]
           .filter(Boolean)
           .join(SEP)}

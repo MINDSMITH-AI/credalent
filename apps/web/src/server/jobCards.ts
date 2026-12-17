@@ -1,6 +1,6 @@
 import 'server-only';
 import { defaultLocale, defaultTimeZone, formatAmount, formatMoney, getTranslations } from '@credalent/i18n';
-import { jobTypeLabel, type PublicJob } from '@credalent/jobs';
+import { dayAsDate, jobTypeLabel, type PublicJob } from '@credalent/jobs';
 import { postedDaysAgo, type JobCardData } from '@/features/public-jobs/domain/jobs-list.ts';
 
 const TOP_COMPETENCIES = 3;
@@ -34,7 +34,7 @@ export function toJobCards(jobs: readonly PublicJob[], catalogue: Catalogue): Pr
       competencies: job.competencies.slice(0, TOP_COMPETENCIES).map(({ name }) => name),
       jobTypeLabel: jobTypeLabel(catalogue, job.jobType),
       postedDays: postedDaysAgo(job.postedAt, now),
-      applicationsCloseOn: job.applicationsCloseOn,
+      applicationsCloseOn: job.applicationsCloseOn === null ? null : dayAsDate(job.applicationsCloseOn),
     })),
   );
 }
