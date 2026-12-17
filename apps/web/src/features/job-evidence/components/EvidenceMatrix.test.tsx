@@ -178,7 +178,7 @@ describe('EvidenceMatrix', () => {
     const rows = within(list()).getAllByRole('listitem');
     expect(rows).toHaveLength(4);
     const of = (name: string) => within(rows.find((r) => r.textContent?.includes(name)) as HTMLElement);
-    expect(of('Sara Al Qahtani').getByText('SA')).toBeTruthy();
+    expect(of('Sara Al Qahtani').getByText('SQ')).toBeTruthy();
     expect(of('Sara Al Qahtani').getByText('60% backed · 40% CV only')).toBeTruthy();
     expect(of('Sara Al Qahtani').getByText('Waiting for reply')).toBeTruthy();
     expect(of('Priya Nair').getByText('Unsent draft')).toBeTruthy();

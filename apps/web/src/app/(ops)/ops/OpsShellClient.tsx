@@ -6,7 +6,8 @@ import type { ReactNode } from 'react';
 import { opsNavIcons } from '@/features/ops/components/opsNavIcons.tsx';
 import { activeOpsSection, OPS_SECTION_PAGES, OPS_SECTIONS } from '@/features/ops/domain/ops.ts';
 import { AppShell } from '@/features/shell/components/AppShell.tsx';
-import { initials, type ThemeChoice } from '@/features/shell/domain/shell.ts';
+import { initials } from '@credalent/ui/initials';
+import type { ThemeChoice } from '@/features/shell/domain/shell.ts';
 import { useShellController } from '@/features/shell/hooks/useShellController.ts';
 import { signOut } from '@/features/sign-in/services/signOut.ts';
 

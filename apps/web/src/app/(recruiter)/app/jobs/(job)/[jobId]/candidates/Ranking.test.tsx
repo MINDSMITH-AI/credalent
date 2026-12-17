@@ -337,7 +337,7 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
   it('Scenario: Before scoring, one line: an unscored applicant says where its CV is and nothing else', () => {
     showRanking(six);
     const lines = within(notAssessed()).getAllByRole('listitem');
-    expect(lines[4]?.textContent).toBe('?Name not read yetcv-f.pdfNewAssessing the evidence…');
+    expect(lines[4]?.textContent).toBe('Name not read yetcv-f.pdfNewAssessing the evidence…');
     for (const line of lines) expect(line.textContent).not.toContain('Not yet available');
   });
 
