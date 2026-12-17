@@ -16,6 +16,10 @@
 //   success means", Publish, scoring definitions and the approval history in a side column, the decision panel.
 // - A competency with code anchors shows "What each level looks like in code" in its details (AIV-P1-190), and one
 //   suggested by Credalent says so under its name; the artboard draws neither.
+// - Required skills (AIV-P1-560), which the artboard does not draw: each is listed in its competency's details with its
+//   level word, mandatory or desirable and weight; the card's footer holds "Skill score: Not assessed, ...", the pin and
+//   "Upgrade to version N" (a preview-confirm card, secondary so the view keeps one primary); edit mode adds a section
+//   per skill under the table (DESIGN.md Forms: label above the control, one column under 640 px).
 // - The version card's line ("Editing a weight creates version N", or "Edits go into version N" while one is open) and
 //   "Optional review before you approve" are said only to the recruiter who edits; the summary stays in edit mode.
 

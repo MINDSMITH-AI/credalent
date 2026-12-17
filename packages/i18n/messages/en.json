@@ -4027,7 +4027,7 @@
       "upgrade": {
         "action": "Upgrade to version {version}",
         "title": "Upgrade skills to catalogue version {to}",
-        "consequence": "A new draft version is made with these skills on catalogue version {to}. It needs approval; the approved version, on version {from}, stays in force until then.",
+        "consequence": "A new draft version is made with these skills on catalogue version {to}. It needs approval. The approved version, on version {from}, stays in force until then.",
         "changeAdded": "Added: {name}",
         "changeRenamed": "Renamed: {from} -> {to}",
         "changeDeprecated": "Deprecated or archived: {name}",
