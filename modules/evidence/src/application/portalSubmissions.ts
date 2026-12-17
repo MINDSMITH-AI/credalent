@@ -44,13 +44,21 @@ export type PortalSubmissionStore = {
   insert(
     rows: { workspaceId: string; requestId: string; sourceId: string; candidateId: string; competencyId: string }[],
   ): Promise<void>;
-  /** The sources made from the request's answers. */
+  /**
+   * The sources made from the request's answers, and any of the candidate's own links (the CV's) read again because an
+   * answer gave its address, whichever of her requests that answer was for (AIV-P1-500).
+   */
   sourcesOf(workspaceId: string, requestId: string): Promise<string[]>;
   /**
    * Deletes the sources, their items and every row that cites them (reads, notes, flags, links, comparisons, and a
-   * later request's line quoting one of their mapped items); returns how many such request lines went.
+   * later request's line quoting one of their mapped items); returns how many such request lines went, and the jobs a
+   * deleted item was linked to. A link the CV gave (AIV-P1-500) keeps its source, address and request item, and reads as
+   * not read again: only what was read from it goes.
    */
-  deleteSources(workspaceId: string, sourceIds: string[]): Promise<number>;
+  deleteSources(
+    workspaceId: string,
+    sourceIds: string[],
+  ): Promise<{ otherRequestLines: number; jobIds: ReadonlySet<string> }>;
   /** Stamps the request as turned into evidence; false when it was already (a second delivery does nothing). */
   markIngested(workspaceId: string, requestId: string, at: Date): Promise<boolean>;
   /**
@@ -96,9 +104,8 @@ export type IngestPorts = Pick<Ports, 'storeFor' | 'publishMappingRequested' | '
  * so it waits for a deletion in flight and then finds nothing to read.
  */
 // shortcut: a link the candidate already gave elsewhere (in the CV, or for an earlier request) is read again only when it
-// could not be read before, and is never tied to this ask: it maps as it did, "Delete what I sent" leaves a CV link to
-// the CV, and My desk does not wait for its second read. Tie it to each ask if pilot recruiters expect it under the
-// requested competency only.
+// could not be read before and the candidate did not send it as an answer then; a CV link read again still maps as a CV
+// link, to any competency. Scope it to each ask if pilot recruiters expect it under the requested competency only.
 export async function ingestAnswered(
   ports: IngestPorts,
   tx: Tx,

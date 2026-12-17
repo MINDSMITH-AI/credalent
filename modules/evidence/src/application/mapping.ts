@@ -76,6 +76,8 @@ export type MappingStore = {
    * when another run holds it. Never waits: the holder is in a model call that can outlast the connection's lock_timeout.
    */
   tryLock(workspaceId: string, candidateId: string, jobId: string): Promise<boolean>;
+  /** Keeps these items from being deleted until commit; false when one is gone already (AIV-P1-500). */
+  holdItems(workspaceId: string, itemIds: string[]): Promise<boolean>;
   insert(
     run: MappingRun,
     items: (EvidenceItem & { mappingId: string })[],
@@ -584,6 +586,9 @@ export async function mapEvidence(
     if (!(await ports.mappingStoreFor(tx).tryLock(workspaceId, candidateId, jobId))) throw new MappingBusy();
     const newestNow = await ports.mappingStoreFor(tx).newest(workspaceId, candidateId, jobId);
     if ((newestNow?.id ?? null) !== snapshot.newestId) throw new MappingBusy();
+    // SAFETY: evidence the candidate deleted during the model calls ("Delete what I sent") is never quoted back in.
+    const read = unmapped.map((i) => i.id);
+    if (!(await ports.mappingStoreFor(tx).holdItems(workspaceId, read))) throw new MappingBusy();
     // A person's resolution or an AI flag that landed during the model calls is not in this run: re-map with it.
     const settledNow = [
       await ports.mappingStoreFor(tx).resolutions(workspaceId, candidateId, jobId),

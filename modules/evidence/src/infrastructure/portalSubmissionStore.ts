@@ -1,6 +1,6 @@
 import { removeOwnersInTx } from '@credalent/ai/search';
 import type { Tx } from '@credalent/db/client';
-import { and, desc, eq, exists, inArray, isNotNull, isNull, notExists, or, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { PortalSubmissionStore } from '../application/portalSubmissions.ts';
 import { SEARCH_OWNER } from '../application/search.ts';
@@ -38,19 +38,96 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
       );
   return {
     async insert(rows) {
-      if (rows.length) await tx.insert(portalSubmission).values(rows).onConflictDoNothing();
+      // A CV link read again for a later request (AIV-P1-500) moves to the request that had it read.
+      if (rows.length)
+        await tx
+          .insert(portalSubmission)
+          .values(rows)
+          .onConflictDoUpdate({
+            target: [portalSubmission.workspaceId, portalSubmission.sourceId, portalSubmission.competencyId],
+            set: { requestId: sql`excluded.request_id` },
+          });
     },
     async sourcesOf(workspaceId, requestId) {
       const rows = await tx
         .selectDistinct({ sourceId: portalSubmission.sourceId })
         .from(portalSubmission)
-        .where(and(eq(portalSubmission.workspaceId, workspaceId), eq(portalSubmission.requestId, requestId)));
+        .where(
+          and(
+            eq(portalSubmission.workspaceId, workspaceId),
+            or(
+              eq(portalSubmission.requestId, requestId),
+              // SAFETY: another of her requests holds the row of a CV link read again, though she sent its address here
+              // too: deleting what she sent here removes what was read from it. Her own link only, never another
+              // candidate's with the same address.
+              exists(
+                tx
+                  .select({ one: sql`1` })
+                  .from(linkRead)
+                  .innerJoin(
+                    source,
+                    and(eq(source.workspaceId, linkRead.workspaceId), eq(source.id, linkRead.sourceId)),
+                  )
+                  .innerJoin(
+                    requestAnswer,
+                    and(eq(requestAnswer.workspaceId, linkRead.workspaceId), eq(requestAnswer.link, linkRead.url)),
+                  )
+                  .innerJoin(
+                    request,
+                    and(
+                      eq(request.workspaceId, requestAnswer.workspaceId),
+                      eq(request.id, requestAnswer.requestId),
+                      eq(request.candidateId, linkRead.candidateId),
+                    ),
+                  )
+                  .where(
+                    and(
+                      eq(linkRead.workspaceId, portalSubmission.workspaceId),
+                      eq(linkRead.sourceId, portalSubmission.sourceId),
+                      ne(source.kind, 'portal_submission'),
+                      eq(request.id, requestId),
+                    ),
+                  ),
+              ),
+            ),
+          ),
+        );
       return rows.map((r) => r.sourceId);
     },
     async deleteSources(workspaceId, sourceIds) {
-      if (!sourceIds.length) return 0;
       let otherRequestLines = 0;
+      const jobIds = new Set<string>();
+      if (!sourceIds.length) return { otherRequestLines, jobIds };
       const inWorkspace = (t: { workspaceId: PgColumn }) => eq(t.workspaceId, workspaceId);
+      // SAFETY: first, so a read of a CV link under way (AIV-P1-500) either finds it no longer pending and stores
+      // nothing, or has committed and what it stored is deleted below.
+      const kept = (
+        await tx
+          .update(linkRead)
+          .set({ status: 'not_reachable', title: null })
+          .where(
+            and(
+              inWorkspace(linkRead),
+              inArray(linkRead.sourceId, sourceIds),
+              inArray(
+                linkRead.sourceId,
+                tx
+                  .select({ id: source.id })
+                  .from(source)
+                  .where(and(inWorkspace(source), ne(source.kind, 'portal_submission'))),
+              ),
+            ),
+          )
+          .returning({ sourceId: linkRead.sourceId })
+      ).map((r) => r.sourceId);
+      const made = sourceIds.filter((id) => !kept.includes(id));
+      // SAFETY: waits for a mapping run that holds these items (mapping store `holdItems`), so its links are seen below; one
+      // that has not stored yet finds them gone and runs again.
+      await tx
+        .select({ id: item.id })
+        .from(item)
+        .where(and(inWorkspace(item), inArray(item.sourceId, sourceIds)))
+        .for('update');
       const items = (
         await tx
           .select({ id: item.id })
@@ -63,7 +140,11 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
           .where(
             and(inWorkspace(comparison), or(inArray(comparison.itemId, items), inArray(comparison.otherItemId, items))),
           );
-        await tx.delete(competencyLink).where(and(inWorkspace(competencyLink), inArray(competencyLink.itemId, items)));
+        const links = await tx
+          .delete(competencyLink)
+          .where(and(inWorkspace(competencyLink), inArray(competencyLink.itemId, items)))
+          .returning({ jobId: competencyLink.jobId });
+        for (const { jobId } of links) jobIds.add(jobId);
         // A later request asking about a mapped line of this submission quotes it: it goes too (its answers cascade).
         otherRequestLines = (
           await tx
@@ -82,13 +163,20 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
         );
       await tx.delete(sourceNote).where(and(inWorkspace(sourceNote), inArray(sourceNote.sourceId, sourceIds)));
       await tx.delete(documentRead).where(and(inWorkspace(documentRead), inArray(documentRead.sourceId, sourceIds)));
-      await tx.delete(linkRead).where(and(inWorkspace(linkRead), inArray(linkRead.sourceId, sourceIds)));
+      await tx.delete(linkRead).where(and(inWorkspace(linkRead), inArray(linkRead.sourceId, made)));
       // Same transaction as the item delete: a failure rolls both back, so no embedding of deleted text stays.
       await removeOwnersInTx(tx, workspaceId, SEARCH_OWNER, items);
       await tx.delete(item).where(and(inWorkspace(item), inArray(item.sourceId, sourceIds)));
       // Its portal_submission rows cascade.
-      await tx.delete(source).where(and(inWorkspace(source), inArray(source.id, sourceIds)));
-      return otherRequestLines;
+      await tx.delete(source).where(and(inWorkspace(source), inArray(source.id, made)));
+      await tx
+        .update(source)
+        .set({ textFingerprint: null })
+        .where(and(inWorkspace(source), inArray(source.id, kept)));
+      await tx
+        .delete(portalSubmission)
+        .where(and(inWorkspace(portalSubmission), inArray(portalSubmission.sourceId, kept)));
+      return { otherRequestLines, jobIds };
     },
     async markIngested(workspaceId, requestId, at) {
       const changed = await tx
@@ -120,6 +208,15 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
         .innerJoin(
           request,
           and(eq(request.workspaceId, portalSubmission.workspaceId), eq(request.id, portalSubmission.requestId)),
+        )
+        // A CV link read again for an answer (AIV-P1-500) is the CV's: it maps as any CV link does.
+        .innerJoin(
+          source,
+          and(
+            eq(source.workspaceId, portalSubmission.workspaceId),
+            eq(source.id, portalSubmission.sourceId),
+            eq(source.kind, 'portal_submission'),
+          ),
         )
         .leftJoin(
           requestItem,
@@ -219,7 +316,7 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
           noted: sql<boolean>`${requestAnswer.note} is not null`,
           interview: requestAnswer.interview,
           answeredAt: requestAnswer.updatedAt,
-          // The CV link's own address sent again (AIV-P1-500) keeps its source, which no submission row names.
+          // The CV link's own address sent again (AIV-P1-500) keeps its source, which may have no row for this request.
           linkSourceId: linkRead.sourceId,
         })
         .from(requestItem)

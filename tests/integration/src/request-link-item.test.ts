@@ -26,7 +26,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { sql } from 'drizzle-orm';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // AIV-P1-500 against real PostgreSQL as aivera_app: an unreadable CV link is offered as a request item, the candidate
 // answers it on the portal through the same guarded link reader, and the address stays out of the audit entry. The
@@ -63,15 +63,19 @@ const approvedRubric = async () => ({
 const sentRequests: string[] = [];
 /** The `/dead/` pages that answer again: "the page is back up". */
 const backUp = new Set<string>();
+/** What happens while a `/dead/` page is being fetched, or while the mapping's model call runs. */
+let duringFetch: (() => Promise<unknown>) | null = null;
+let duringModel: (() => Promise<unknown>) | null = null;
 const html = (body: string) => new HttpResponse(body, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 const server = setupServer(
   http.get(`https://${PUBLIC}/robots.txt`, () => new HttpResponse(null, { status: 404 })),
   http.get(`https://${PUBLIC}/tarek/platform-migration`, () => new HttpResponse('Not here', { status: 404 })),
-  http.get(`https://${PUBLIC}/dead/:name`, ({ params }) =>
-    backUp.has(String(params.name))
+  http.get(`https://${PUBLIC}/dead/:name`, async ({ params }) => {
+    await duringFetch?.();
+    return backUp.has(String(params.name))
       ? html(`<html><head><title>Back up</title></head><body><article><p>${ANSWER_LINE}</p></article></body></html>`)
-      : new HttpResponse('Not here', { status: 404 }),
-  ),
+      : new HttpResponse('Not here', { status: 404 });
+  }),
   http.get(`https://${PUBLIC}/tarek/migration-write-up`, () =>
     html(
       `<html><head><title>Migration write-up</title></head><body><article><p>${ANSWER_LINE}</p></article></body></html>`,
@@ -104,9 +108,12 @@ const as = <T>(workspaceId: string, fn: (ctx: WorkspaceContext) => Promise<T>, u
 const rows = <T extends Record<string, unknown>>(workspaceId: string, query: ReturnType<typeof sql>) =>
   withWorkspace(app, workspaceId, async (tx) => [...(await tx.execute<T>(query))]);
 
-/** Relays the evidence outbox and delivers each envelope to the worker's handlers, until none is left. */
-async function pump() {
-  for (let pass = 0; pass < 10; pass++) {
+/**
+ * Relays the evidence outbox and delivers each envelope to the worker's handlers, until none is left or after `passes`;
+ * `together` delivers the first batch at once, as two worker replicas do.
+ */
+async function pump(passes = 10, together = false) {
+  for (let pass = 0; pass < passes; pass++) {
     const batch: Envelope[] = [];
     await createRelay({
       db: relayDb,
@@ -116,7 +123,7 @@ async function pump() {
       now: () => NOW,
     })();
     if (!batch.length) return;
-    for (const envelope of batch) {
+    const deliver = async (envelope: Envelope) => {
       const settled: string[] = [];
       await consumer.handle({
         body: envelope,
@@ -127,7 +134,9 @@ async function pump() {
       } satisfies Delivery);
       // Events nothing here handles (sent, opened, mapped) are dead-lettered as unknown; every other one completes.
       if (settled[0] !== 'unknown event type') expect(settled, envelope.type).toEqual(['complete']);
-    }
+    };
+    if (together && pass === 0) await Promise.all(batch.map(deliver));
+    else for (const envelope of batch) await deliver(envelope);
   }
 }
 
@@ -199,6 +208,7 @@ beforeAll(async () => {
     audit,
     now: () => NOW,
   });
+  const budget = createAiTokenBudget(app);
   const scheduler = { schedule: async () => '1', cancel: async () => undefined };
   const handlers: Handler<unknown>[] = [
     createRequestAnsweredHandler({ now: () => NOW, readPerson: readPersonAsSystem }) as Handler<unknown>,
@@ -226,7 +236,13 @@ beforeAll(async () => {
             },
           ],
         }),
-        budget: createAiTokenBudget(app),
+        budget: {
+          ...budget,
+          spentToday: async (...args) => {
+            await duringModel?.();
+            return budget.spentToday(...args);
+          },
+        },
         sleep: async () => {},
       }),
       approvedRubric,
@@ -579,7 +595,7 @@ const answerWith = async (
     interview: false,
   }));
   expect(await portal.saveAnswers(portalToken, answers, true)).toBe('sent');
-  return draft.id;
+  return { requestId: draft.id, token: portalToken };
 };
 /** Queues every unread link again with no workspace filter: row-level security alone decides which. */
 const requeue = (workspaceId: string) =>
@@ -598,7 +614,7 @@ describe("Feature: The candidate answers with the CV link's own address (AIV-P1-
     lukas = await person('Lukas Schmidt');
     link = await unreadableCvLink(lukas, dead('lukas'));
     backUp.add('lukas');
-    requestId = await answerWith(lukas, { linkSourceId: link }, dead('lukas'));
+    ({ requestId } = await answerWith(lukas, { linkSourceId: link }, dead('lukas')));
     await pump();
     // Read on the source it has: no second one, and the reason it could not be read is gone.
     expect(await workLinks(lukas)).toMatchObject([{ sourceId: link, via: 'cv', status: 'read', failure: null }]);
@@ -639,16 +655,30 @@ describe("Feature: The candidate answers with the CV link's own address (AIV-P1-
     expect(await readOf(lukas, link)).toMatchObject({ status: 'read' });
   });
 
-  it('two answers with the same dead address queue one read; a page still down counts zero', async () => {
+  it('two answers with the same dead address, delivered at once, queue one read; a page still down counts zero', async () => {
     const imran = await person('Imran Qureshi');
     const down = await unreadableCvLink(imran, dead('imran'));
     expect([await queued(down), fetches('imran')]).toEqual([1, 1]);
     await answerWith(imran, { linkSourceId: down }, dead('imran'));
     await answerWith(imran, { linkSourceId: down }, dead('imran'), JOB2);
-    await pump();
+    await pump(10, true);
     expect([await queued(down), fetches('imran')]).toEqual([2, 2]);
     expect(await readOf(imran, down)).toMatchObject({ status: 'not_reachable', failure: 'not_found' });
     expect(await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, imran, JOB))).toEqual([]);
+  });
+
+  // SAFETY: mutation check: removed the source kind condition from linkReadStore.requeue -> this test failed (the address was fetched again)
+  it('an address first sent as an answer to another request is not fetched again: it is scoped to that request', async () => {
+    const arjun = await person('Arjun Menon');
+    const cvLink = await unreadableCvLink(arjun, dead('arjun'));
+    await answerWith(arjun, { linkSourceId: cvLink }, dead('arjun-sent'));
+    await pump();
+    const sent = (await workLinks(arjun)).find((l) => l.url === dead('arjun-sent'))?.sourceId ?? '';
+    backUp.add('arjun-sent');
+    await answerWith(arjun, { linkSourceId: cvLink }, dead('arjun-sent'), JOB2);
+    await pump();
+    expect([await queued(sent), fetches('arjun-sent')]).toEqual([1, 1]);
+    expect(await readOf(arjun, sent)).toMatchObject({ via: 'portal', status: 'not_reachable' });
   });
 
   // SAFETY: mutation check: removed the private-address check in linkFetch.ts -> this test failed (the metadata address was fetched)
@@ -667,5 +697,155 @@ describe("Feature: The candidate answers with the CV link's own address (AIV-P1-
   it("another workspace cannot queue this one's read, even with the repository filter removed", async () => {
     expect(await requeue(w2)).toEqual([]);
     expect((await requeue(w1)).length).toBeGreaterThan(0);
+  });
+});
+
+/** Everything stored from the page behind `sourceId`, with the vectors of any item in the workspace. */
+const leftOf = async (sourceId: string) =>
+  (
+    await rows<{ items: number; links: number; chunks: number; title: string | null; fingerprint: string | null }>(
+      w1,
+      sql`select
+        (select count(*)::int from evidence.item where source_id = ${sourceId}) as items,
+        (select count(*)::int from evidence.competency_link l join evidence.item i on i.id = l.item_id
+          where i.source_id = ${sourceId}) as links,
+        (select count(*)::int from search.chunk) as chunks,
+        r.title, s.text_fingerprint as fingerprint
+        from evidence.link_read r join evidence.source s on s.id = r.source_id where r.source_id = ${sourceId}`,
+    )
+  )[0];
+const NOTHING = { items: 0, links: 0, chunks: 0, title: null, fingerprint: null };
+
+/** A CV link that could not be read, back up, whose address the candidate sends for the job. */
+const resent = async (name: string, page: string) => {
+  const candidateId = await person(name);
+  const sourceId = await unreadableCvLink(candidateId, dead(page));
+  backUp.add(page);
+  return { candidateId, sourceId, ...(await answerWith(candidateId, { linkSourceId: sourceId }, dead(page))) };
+};
+/** Whether a statement waits for another transaction's lock. */
+const waiting = async () =>
+  (await admin.execute(sql`select 1 from pg_stat_activity where wait_event_type = 'Lock' and datname = 'aivera'`))
+    .length > 0;
+
+describe('Feature: "Delete what I sent" removes a page read because of the answer (AIV-P1-500, #1527)', () => {
+  // SAFETY: mutation check: queueLinkRead returned `queued: false` for a link read again, so no portal_submission row -> this test failed (the page text stayed)
+  // SAFETY: mutation check: removeOwnersInTx call removed from deleteSources -> this test failed (the vector stayed)
+  it('after the page was read again: its text, vectors and competency links go, and the recruiter can ask again', async () => {
+    const hala = await resent('Hala Saleh', 'hala');
+    await pump();
+    await rows(
+      w1,
+      sql`insert into search.chunk (id, workspace_id, owner_module, owner_id, chunk_index, start_offset, end_offset, text_hash, embedding, created_at)
+        select gen_random_uuid(), workspace_id, 'evidence', id, 0, 0, 10, 'h', array_fill(0, array[3072])::halfvec, now()
+        from evidence.item where source_id = ${hala.sourceId}`,
+    );
+    // The page's own item, and one mapped from it for each of her jobs.
+    expect(await leftOf(hala.sourceId)).toMatchObject({ items: 3, links: 2, chunks: 3, title: 'Back up' });
+
+    expect(await portal.deleteSubmission(hala.token)).toBe('deleted');
+    expect(await leftOf(hala.sourceId)).toEqual(NOTHING);
+    await pump();
+    expect(await leftOf(hala.sourceId)).toEqual(NOTHING);
+    // Both jobs that counted it are assessed without it.
+    for (const jobId of [JOB, JOB2])
+      expect((await as(w1, (ctx) => evidence.getEvidenceMapping(ctx, hala.candidateId, jobId)))?.gaps).toMatchObject([
+        { competencyId: COST },
+      ]);
+    // The CV still lists the link, as not read; the request keeps its item.
+    expect(await workLinks(hala.candidateId)).toMatchObject([
+      { sourceId: hala.sourceId, url: dead('hala'), via: 'cv', status: 'not_reachable', failure: null },
+    ]);
+    expect(
+      await rows(w1, sql`select source_id from evidence.request_item where request_id = ${hala.requestId}`),
+    ).toEqual([{ source_id: hala.sourceId }]);
+
+    // Asked again and sent again, it is read and cited again.
+    await as(w1, (ctx) => evidence.closeRequest(ctx, hala.requestId));
+    await answerWith(hala.candidateId, { linkSourceId: hala.sourceId }, dead('hala'));
+    await pump();
+    expect(await leftOf(hala.sourceId)).toMatchObject({ items: 3, links: 2 });
+  });
+
+  // SAFETY: mutation check: removed the link_read reset at the top of deleteSources -> both rows failed (the page was stored after the deletion)
+  it.each([
+    ['before the worker takes it', 'Kristine Dela Cruz', 'kristine', false],
+    ['while the page is being fetched', 'Maria Santos', 'maria', true],
+  ])('while the read is pending, %s: nothing is stored', async (_when, name, page, inFlight) => {
+    const sent = await resent(name, page);
+    const remove = async () => expect(await portal.deleteSubmission(sent.token)).toBe('deleted');
+    await pump(1);
+    expect(await readOf(sent.candidateId, sent.sourceId)).toMatchObject({ status: 'pending' });
+    // My desk waits for the read before it says her answer is in.
+    const desk = await as(w1, (ctx) => evidence.listAnsweredRequests(ctx));
+    expect(desk.map((r) => r.requestId)).not.toContain(sent.requestId);
+    if (inFlight) duringFetch = remove;
+    else await remove();
+    try {
+      await pump();
+    } finally {
+      duringFetch = null;
+    }
+    expect(fetches(page)).toBe(inFlight ? 2 : 1);
+    expect(await leftOf(sent.sourceId)).toEqual(NOTHING);
+    // It reads as it did before she answered, with the reason.
+    expect(await readOf(sent.candidateId, sent.sourceId)).toMatchObject({
+      status: 'not_reachable',
+      failure: 'not_found',
+    });
+  });
+
+  // SAFETY: mutation check: removed the holdItems check from mapEvidence -> this test failed (the run stored the deleted text again)
+  it('while a mapping run is asking the model about the page: the run stores nothing of it', async () => {
+    const youssef = await resent('Youssef Aziz', 'youssef');
+    let deleted = false;
+    duringModel = async () => {
+      if (deleted) return;
+      deleted = true;
+      expect(await portal.deleteSubmission(youssef.token)).toBe('deleted');
+    };
+    try {
+      await pump();
+    } finally {
+      duringModel = null;
+    }
+    expect(deleted).toBe(true);
+    expect(await leftOf(youssef.sourceId)).toEqual(NOTHING);
+  });
+
+  // SAFETY: mutation check: removed the item lock at the top of deleteSources -> this test failed (the item the run stored stayed)
+  it('while a mapping run is storing its links: the deletion waits for it and removes them', async () => {
+    const maya = await resent('Maya Haddad', 'maya');
+    await pump();
+    let deletion: Promise<unknown> = Promise.resolve();
+    // What the run's write step does: holds the items it read, then stores its own.
+    await withWorkspace(app, w1, async (tx) => {
+      await tx.execute(sql`select 1 from evidence.item where source_id = ${maya.sourceId} for key share`);
+      await tx.execute(sql`insert into evidence.item
+        (id, workspace_id, source_id, candidate_id, excerpt, provenance, strength, limit_statement, synthetic, created_at)
+        select gen_random_uuid(), workspace_id, source_id, candidate_id, excerpt, provenance, strength, limit_statement, synthetic, created_at
+        from evidence.item where source_id = ${maya.sourceId} limit 1`);
+      deletion = portal.deleteSubmission(maya.token);
+      await vi.waitFor(async () => expect(await waiting()).toBe(true), { timeout: 8_000 });
+    });
+    expect(await deletion).toBe('deleted');
+    expect(await leftOf(maya.sourceId)).toEqual(NOTHING);
+  });
+
+  // SAFETY: mutation check: sourcesOf returned only the request's own rows -> this test failed (the page text stayed)
+  // SAFETY: mutation check: removed the candidate condition from sourcesOf -> this test failed (the other candidate's page went too)
+  it("from any of her requests that gave the address, and never another candidate's page at the same address", async () => {
+    const sneha = await person('Sneha Iyer');
+    const link = await unreadableCvLink(sneha, dead('shared'));
+    const first = await answerWith(sneha, { linkSourceId: link }, dead('shared'));
+    await pump();
+    // Still down then; read for her second request, whose row it now is.
+    const other = await resent('Huda Al Mansoori', 'shared');
+    await answerWith(sneha, { linkSourceId: link }, dead('shared'), JOB2);
+    await pump();
+    expect((await leftOf(link))?.items).toBe(3);
+    expect(await portal.deleteSubmission(first.token)).toBe('deleted');
+    expect(await leftOf(link)).toEqual(NOTHING);
+    expect((await leftOf(other.sourceId))?.items).toBe(3);
   });
 });

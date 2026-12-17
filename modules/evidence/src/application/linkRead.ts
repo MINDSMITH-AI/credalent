@@ -25,7 +25,7 @@ export type LinkRead = {
   title: string | null;
   /** `cv`: a work link written in the candidate's CV (AIV-P1-470); null or absent otherwise. */
   via?: LinkVia | null;
-  /** Why a `not_reachable` read could not be read (AIV-P1-470); null otherwise. */
+  /** Why a `not_reachable` read could not be read (AIV-P1-470), kept while it waits to be read again; null otherwise. */
   failure?: LinkFailure | null;
 };
 
@@ -50,10 +50,11 @@ export type LinkReadStore = {
     found?: { title?: string | null; failure?: LinkFailure | null },
   ): Promise<boolean>;
   /**
-   * Sends a `not_reachable` read back to `pending` (AIV-P1-500); false in any other status, so a link already read is
-   * never read again and answers sent at once queue one read.
+   * Sends a `not_reachable` read back to `pending`, its source captured `at` (AIV-P1-500); false in any other status, so
+   * a link already read is never read again and answers sent at once queue one read; and false for a link first sent as
+   * an answer, which stays scoped to the request it was sent for.
    */
-  requeue(workspaceId: string, sourceId: string): Promise<boolean>;
+  requeue(workspaceId: string, sourceId: string, at: Date): Promise<boolean>;
   setFingerprint(workspaceId: string, sourceId: string, textFingerprint: string | null): Promise<void>;
   /** Every link read of the candidate, oldest source first, with its status (AIV-P1-469). */
   listForCandidate(
@@ -91,8 +92,8 @@ export type LinkPorts = Pick<Ports, 'newId' | 'now'> & {
 /**
  * Stores a pending `shipped_product` source (or `portal_submission`, a link the candidate sent on the portal,
  * AIV-P1-042) for the link and queues its read, once per candidate and URL. A link the candidate sends on the portal
- * that could not be read before ("the page is back up", AIV-P1-500) is queued again on the source it has; `queued` is
- * false then, as no new source is made. Throws
+ * that the CV or an arrival gave and that could not be read ("the page is back up", AIV-P1-500) is queued again on the
+ * source it has. `queued` is false when no read was queued. Throws
  * `EvidenceError('source_url')` for an empty link or one longer than MAX_LINK_LENGTH.
  */
 export async function queueLinkRead(
@@ -134,9 +135,10 @@ export async function queueLinkRead(
   const existing = await store.insertOrGet(source, read);
   if (existing) {
     // Only the candidate's own answer: a redelivered arrival or CV parse never reads a dead link again.
-    if (read.via === 'portal' && (await store.requeue(workspaceId, existing)))
+    const again = read.via === 'portal' && (await store.requeue(workspaceId, existing, at));
+    if (again)
       await ports.publishLinkReadRequested(tx, { ...source, id: existing }, `link-read:${existing}:again:${source.id}`);
-    return { sourceId: existing, queued: false };
+    return { sourceId: existing, queued: again };
   }
   await ports.publishLinkReadRequested(tx, source);
   return { sourceId: source.id, queued: true };
@@ -224,6 +226,7 @@ export async function readLink(
   const textFingerprint = fingerprintText(text, ports.sha1);
   await store.setFingerprint(workspaceId, sourceId, textFingerprint);
   await flagCrossApplicantCopies(ports, tx, { ...source, textFingerprint });
-  await ports.publishRecorded(tx, source, [item.id]);
+  // Keyed by the item: a link read again after its first text was deleted is mapped and indexed again.
+  await ports.publishRecorded(tx, source, [item.id], `source:${sourceId}:${item.id}`);
   return { status: 'read', notes: notes.length, bytes, failure: null };
 }
