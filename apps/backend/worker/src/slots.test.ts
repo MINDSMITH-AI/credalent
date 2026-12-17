@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import * as assessment from '@credalent/assessment/composition';
+import { DecisionsRecordedV1 } from '@credalent/decisions';
 import * as decisions from '@credalent/decisions/composition';
 import type { Handler } from '@credalent/db/consumer';
 import * as evidence from '@credalent/evidence/composition';
@@ -18,6 +19,11 @@ const config = new Proxy(
   { encryptionKey: Buffer.alloc(32).toString('base64') },
   { get: (known, key) => Reflect.get(known, key) ?? { endpoint: 'https://documents.credalent.example' } },
 ) as never;
+// Two factories name their handler by the event they are given (a decision recorded, or a held one changed), and main.ts
+// calls each once per event: every factory is built with both, and a name that does not change is listed once.
+const recorded = new Proxy(config as object, {
+  get: (known, key) => (key === 'event' ? DecisionsRecordedV1 : Reflect.get(known, key)),
+}) as never;
 const compositions: Record<string, unknown> = {
   ...assessment,
   ...decisions,
@@ -33,13 +39,10 @@ const registered = new Set(
   readFileSync(new URL('./main.ts', import.meta.url), 'utf8').match(/\bcreate\w*Handlers?(?=\()/g),
 );
 const handlers = [...registered].flatMap((name) =>
-  (compositions[name] as (c: never) => Handler<unknown> | Handler<unknown>[])(config),
+  [config, recorded].flatMap((c) => (compositions[name] as (c: never) => Handler<unknown> | Handler<unknown>[])(c)),
 );
 const consumers = (of: (h: Handler<unknown>) => unknown) =>
-  handlers
-    .filter(of)
-    .map((h) => h.consumer)
-    .toSorted();
+  [...new Set(handlers.filter(of).map((h) => h.consumer))].toSorted();
 
 // One converted to make its calls between `steps` (AIV-P1-422) moves to the last list.
 // SAFETY: mutation check: removed `holdsWhileCalling` from evidence.link.read -> this test failed
@@ -78,7 +81,9 @@ it('these hold their transaction throughout and call nothing outside it but Serv
     'insights.interview.completed',
     'insights.interview.scheduled',
     'insights.pack.ready',
+    'insights.shortlist.decision-changed',
     'insights.shortlist.decisions-recorded',
+    'intake.stage.decision-changed',
     'intake.stage.decisions-recorded',
     'interviews.times.not-delivered',
   ]);
