@@ -11,13 +11,15 @@ import { assistantAction, taskLinkAction } from '../services/taskLink.ts';
 /** A throw (the network) reads as a failed save: the page keeps the words and tries again. */
 const call = (input: Parameters<typeof taskLinkAction>[0]) =>
   taskLinkAction(input).catch((): TaskResult => ({ status: 'failed' }));
+// The interview page's task (AIV-P2-102) rides the same actions, its link's token the credential.
+const as = (via: 'page' | undefined) => (via ? { via } : {});
 
 /**
  * The candidate's live task page (AIV-P2-055). On load the page's script starts the time box; the answer is saved every
  * 15 seconds (which also brings any extra time the interviewer gave) and once more when the time ends. It sends the
  * answer text, its format and the disclosure only: no focus, tab, paste or keystroke is watched or sent.
  */
-export function useTaskPageController(token: string, initial: TaskPage): TaskPageModel {
+export function useTaskPageController(token: string, initial: TaskPage, via?: 'page'): TaskPageModel {
   const [page, setPage] = useState(initial);
   const [answer, setAnswer] = useState(initial.answer);
   const [format, setFormat] = useState<AnswerFormat>(initial.answerFormat);
@@ -53,18 +55,18 @@ export function useTaskPageController(token: string, initial: TaskPage): TaskPag
   const send = useCallback(
     async (op: 'save' | 'submit') => {
       setSaving(true);
-      settle(await call({ token, op, ...latest.current }));
+      settle(await call({ token, op, ...latest.current, ...as(via) }));
       setSaving(false);
     },
-    [token, settle],
+    [token, settle, via],
   );
 
   // Starts the time box once the task is in front of the candidate (never on the server's GET), then saves every 15 s.
   useEffect(() => {
-    void call({ token, op: 'start' }).then(settle);
+    void call({ token, op: 'start', ...as(via) }).then(settle);
     const timer = setInterval(() => !done.current && void send('save'), AUTOSAVE_MS);
     return () => clearInterval(timer);
-  }, [token, settle, send]);
+  }, [token, settle, send, via]);
 
   // The counter, and the end of the time box: the words so far are sent and the page says so.
   useEffect(() => {
@@ -75,13 +77,13 @@ export function useTaskPageController(token: string, initial: TaskPage): TaskPag
       if (left > 0) return;
       deadline.current = null;
       // Sent, or already closed by the server's own clock: either way the last saved answer is the one sent.
-      void call({ token, op: 'submit', ...latest.current }).then(() => {
+      void call({ token, op: 'submit', ...latest.current, ...as(via) }).then(() => {
         done.current = true;
         setEnded('timeUp');
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [token]);
+  }, [token, via]);
 
   return {
     page,
@@ -96,7 +98,7 @@ export function useTaskPageController(token: string, initial: TaskPage): TaskPag
     onFormat: setFormat,
     onDisclosure: setDisclosure,
     onSubmit: () => void send('submit'),
-    onAskForTime: () => void call({ token, op: 'ask' }).then(settle),
+    onAskForTime: () => void call({ token, op: 'ask', ...as(via) }).then(settle),
     prompt,
     assistant,
     onPrompt: setPrompt,
@@ -107,7 +109,7 @@ export function useTaskPageController(token: string, initial: TaskPage): TaskPag
     onAsk: () => {
       if (!prompt.trim() || assistant === 'asking') return;
       setAssistant('asking');
-      void assistantAction({ token, prompt })
+      void assistantAction({ token, prompt, ...as(via) })
         .catch(() => ({ status: 'unavailable' as const }))
         .then((outcome) => {
           if ('page' in outcome) settle({ status: 'open', page: outcome.page });

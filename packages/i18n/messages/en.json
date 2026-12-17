@@ -7869,8 +7869,11 @@
       "not_allowed": "AI use: not allowed for this task."
     },
     "suggested": "Suggested time: {minutes} minutes",
-    "extra": "Includes {minutes} minutes of extra time",
+    "suggestedExtra": "Suggested time: {minutes} minutes (includes extra time)",
     "loading": "Opening the task…",
+    "sentHeading": "Your interviewer sent a task",
+    "options": "Choose one answer",
+    "warmUp": "A warm-up question. It is not counted in your assessment.",
     "timeLeft": "Time left",
     "formatLegend": "Answer as",
     "format": {
@@ -7943,10 +7946,23 @@
     "disclosureLabel": "AI use they described:",
     "noDisclosure": "No AI use described.",
     "rateNote": "Rate it under {competency}. The answer changes no score by itself.",
+    "warmUp": "Warm-up · not counted",
+    "warmUpNote": "A warm-up: its answer is not counted and reaches no rating, note or score.",
+    "optionsLabel": "Multiple-choice warm-up (optional)",
+    "optionsHint": "One option per line, 2 to 6. Leave empty for a written task. A warm-up is never counted and never a competency’s only task.",
+    "send": {
+      "title": "Live challenges",
+      "intro": "Optional. Send a short task to the candidate’s interview page, which they keep open beside the call. You see their answer here and rate it. Nothing is scored by itself.",
+      "preview": "Preview task",
+      "confirm": "Send to candidate",
+      "sent": "Sent to the candidate. It opens on their interview page within 5 seconds."
+    },
     "errors": {
       "task_not_started": "Start the interview before revealing a task.",
-      "task_open": "Close the open task before revealing another.",
-      "no_task_consent": "The candidate asked not to get live tasks.",
+      "task_open": "Close the open task before sending another.",
+      "no_task_consent": "The candidate did not agree to live tasks.",
+      "page_not_open": "Send a task once the candidate has opened their interview page.",
+      "warm_up_only": "Send a written task on this competency first. A warm-up is never its only task.",
       "task_not_found": "This task is no longer in the guide or the library.",
       "task_closed": "This task is no longer open.",
       "failed": "That did not work. Try again.",

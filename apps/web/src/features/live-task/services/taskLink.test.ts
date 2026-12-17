@@ -11,6 +11,7 @@ const page: TaskPage = {
   jobTitle: 'Senior Product Manager, Payments',
   title: 'Fix the decline mix',
   scenario: 'Synthetic scenario.',
+  options: null,
   aiPolicy: 'allowed_with_disclosure',
   minutes: 10,
   extraMinutes: 0,

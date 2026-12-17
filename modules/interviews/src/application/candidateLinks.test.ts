@@ -60,6 +60,8 @@ function joinSetup(row: CandidateLink | null = link(), booked = interview(), at 
     issue: vi.fn(),
     openFor: vi.fn(async () => []),
     findByHash: vi.fn(async () => stored),
+    markSeen: vi.fn(),
+    seenAt: vi.fn(),
     markRead: vi.fn(async (_w, _id, readAt, version) => {
       if (!stored || stored.guidelinesReadAt) return false;
       stored = { ...stored, guidelinesReadAt: readAt, guidelinesVersion: version };
@@ -304,7 +306,14 @@ describe('issueCandidateLink', () => {
     const issue = vi.fn<LinkStore['issue']>(async () => false);
     const ports: LinkPorts = {
       storeFor: () => ({ find: async () => booked }) as unknown as InterviewStore,
-      linksFor: () => ({ issue, openFor: vi.fn(async () => []), findByHash: vi.fn(), markRead: vi.fn() }),
+      linksFor: () => ({
+        issue,
+        openFor: vi.fn(async () => []),
+        findByHash: vi.fn(),
+        markRead: vi.fn(),
+        markSeen: vi.fn(),
+        seenAt: vi.fn(),
+      }),
       authorize: vi.fn(authorize),
       jobResource: async () => ({ jobId: id(10), clientId: null }),
       jobOpen: async () => undefined,
@@ -366,7 +375,14 @@ function listSetup(authorize: LinkPorts['authorize'] = async () => undefined, ro
         find: async (_w: string, interviewId: string) =>
           interviewId === id(99) ? null : interview({ id: interviewId }),
       }) as unknown as InterviewStore,
-    linksFor: () => ({ issue: vi.fn(), openFor, findByHash: vi.fn(), markRead: vi.fn() }),
+    linksFor: () => ({
+      issue: vi.fn(),
+      openFor,
+      findByHash: vi.fn(),
+      markRead: vi.fn(),
+      markSeen: vi.fn(),
+      seenAt: vi.fn(),
+    }),
     authorize: vi.fn(authorize),
     jobResource: async () => ({ jobId: id(10), clientId: null }),
     jobOpen: async () => undefined,

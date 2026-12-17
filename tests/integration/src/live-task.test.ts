@@ -9,8 +9,8 @@ import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace, readPersonAsSystem } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { createIntake, findApplication } from '@credalent/intake/composition';
-import { taskPath, type InterviewsContract, type TaskLinks } from '@credalent/interviews';
-import { createInterviews, createTaskLinks } from '@credalent/interviews/composition';
+import { taskPath, type InterviewsContract, type PageTasks, type TaskLinks } from '@credalent/interviews';
+import { createInterviews, createPageTasks, createTaskLinks } from '@credalent/interviews/composition';
 import type { JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
@@ -43,6 +43,7 @@ let workspaces: WorkspacesContract;
 let jobs: JobsContract;
 let interviews: InterviewsContract;
 let links: TaskLinks;
+let pages: PageTasks;
 let w1: string;
 let w2: string;
 let payments: string;
@@ -174,6 +175,7 @@ beforeAll(async () => {
   jobs = createJobs(workspaces, audit, clock);
   interviews = createInterviews(workspaces, jobs, createApprovedRubricReads().approvedRubric, findApplication, clock);
   links = createTaskLinks({ db: app, readJob: readJobAsSystem, workspaceActive: workspaceActiveAsSystem, now: clock });
+  pages = createPageTasks({ db: app, readJob: readJobAsSystem, workspaceActive: workspaceActiveAsSystem, now: clock });
   const newWorkspace = async (name: string) =>
     (
       await workspaces.createWorkspace({
@@ -321,6 +323,7 @@ describe('Scenario: The candidate answers on the signed link without signing in'
       // SAFETY: mutation check: sent the scenario before the time box started (pageOf without the openedAt check) -> this test failed
       // No scenario off the clock: a fetch that runs no script cannot read the task before its time starts.
       scenario: null,
+      options: null,
       aiPolicy: 'allowed_with_disclosure',
       minutes: 10,
       extraMinutes: 0,
@@ -1035,5 +1038,153 @@ describe('Scenario: A variant is previewed before it is revealed', () => {
       as(KARIM, w1, (ctx) => module.draftTaskVariant(ctx, interviewId, { source: fromGuide() })),
     ).rejects.toBeInstanceOf(ForbiddenError);
     expect(generateStructured).not.toHaveBeenCalled();
+  });
+});
+
+// AIV-P2-102: "Send to candidate": the task opens on the candidate's interview page, which asks for it every 5 seconds.
+
+/** The candidate's interview page link for the interview's round, open for a day; its token is the page's credential. */
+const pageLink = async (interviewId: string) => {
+  const token = `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll('-', '').slice(0, 43).padEnd(43, 'x');
+  await admin.execute(sql`insert into interviews.candidate_links
+    (id, workspace_id, interview_id, application_id, round, token_hash, created_at, expires_at)
+    select gen_random_uuid(), workspace_id, id, application_id, round, ${sha256(token)}, ${NOW.toISOString()}::timestamptz,
+      ${min(24 * 60).toISOString()}::timestamptz from interviews.interview where id = ${interviewId}`);
+  return token;
+};
+const send = (interviewId: string, userId = LINA, over: Record<string, unknown> = {}) =>
+  as(userId, w1, (ctx) =>
+    interviews.sendLiveTask(ctx, interviewId, {
+      source: fromGuide(),
+      title: 'Fix the decline mix',
+      aiPolicy: 'not_allowed',
+      minutes: 10,
+      ...over,
+    }),
+  );
+const answers = (token: string, answer: string, submit = true) =>
+  pages.saveAnswer(token, { answer, format: 'text', disclosure: '' }, submit);
+
+describe('Scenario: Send a task after a preview (AIV-P2-102)', () => {
+  it('opens on the page that asked in the last 30 seconds, with no link made and no token handed out', async () => {
+    const interviewId = await newInterview();
+    const token = await pageLink(interviewId);
+    expect(await pages.pollTask(token)).toEqual({ page: null });
+    at = min(0, 20);
+    const sent = await send(interviewId);
+    expect(Object.keys(sent)).toEqual(['attemptId']);
+    const polled = await pages.pollTask(token);
+    expect(polled?.page).toMatchObject({ title: 'Fix the decline mix', opened: false, scenario: null, options: null });
+    // The task's own link is unreachable: its token was never shown to anyone.
+    expect((await attempts())[0]).toMatchObject({ status: 'revealed' });
+    // The page starts the time box and the scenario appears; the answer goes through the same actions.
+    expect((await pages.startTask(token))?.scenario).toBe(SCENARIO);
+    expect(await answers(token, ANSWER)).toBe('sent');
+    expect((await panel(interviewId))[0]).toMatchObject({ status: 'submitted', answer: ANSWER, warmUp: false });
+  });
+
+  it('a page that asked more than 30 seconds ago, or never, takes none, and nothing is stored', async () => {
+    const interviewId = await newInterview();
+    const token = await pageLink(interviewId);
+    await expect(send(interviewId)).rejects.toMatchObject({ code: 'page_not_open' });
+    await pages.pollTask(token);
+    at = min(0, 31);
+    await expect(send(interviewId)).rejects.toMatchObject({ code: 'page_not_open' });
+    expect(await attempts()).toHaveLength(0);
+  });
+
+  it('refuses a candidate who said no to live tasks, and another task while one is open', async () => {
+    const interviewId = await newInterview();
+    const token = await pageLink(interviewId);
+    await pages.pollTask(token);
+    await send(interviewId);
+    await expect(send(interviewId)).rejects.toMatchObject({ code: 'task_open' });
+    expect(await attempts()).toHaveLength(1);
+    const refused = await newInterview();
+    const refusedToken = await pageLink(refused);
+    await pages.pollTask(refusedToken);
+    await admin.execute(sql`insert into interviews.candidate_consents
+      (id, workspace_id, interview_id, transcription, challenges, extra_time, wording_version, answered_at)
+      values (gen_random_uuid(), ${w1}, ${refused}, true, false, false, 'interview-consent@1', now())`);
+    // SAFETY: mutation check: removed the consent check from revealable -> this test failed (the send was stored)
+    await expect(send(refused)).rejects.toMatchObject({ code: 'no_task_consent' });
+    expect(await attempts()).toHaveLength(1);
+  });
+
+  it('is the interviewer who sends: a recruiter who is not the interviewer is refused and nothing is stored', async () => {
+    const interviewId = await newInterview();
+    await pages.pollTask(await pageLink(interviewId));
+    await expect(send(interviewId, KARIM)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await attempts()).toHaveLength(0);
+  });
+
+  it("another round's page, and an unknown or malformed token, see nothing of the task", async () => {
+    const interviewId = await newInterview();
+    const token = await pageLink(interviewId);
+    await pages.pollTask(token);
+    await send(interviewId);
+    const other = await newInterview(LINA, true, 'Daniel Novak');
+    expect((await pages.pollTask(await pageLink(other)))?.page).toBeNull();
+    expect(await pages.pollTask('x'.repeat(43))).toBeNull();
+    expect(await pages.pollTask('short')).toBeNull();
+    // The interview's own task link is not an interview link.
+    expect(await pages.pollTask(token.replace(/.$/, 'z'))).toBeNull();
+  });
+});
+
+describe('Scenario: Extra time is honoured without asking (AIV-P2-102)', () => {
+  it('opens 50 % longer for a candidate who asked, rounded up, and changes no rating', async () => {
+    const interviewId = await newInterview();
+    const token = await pageLink(interviewId);
+    await admin.execute(sql`insert into interviews.candidate_consents
+      (id, workspace_id, interview_id, transcription, challenges, extra_time, wording_version, answered_at)
+      values (gen_random_uuid(), ${w1}, ${interviewId}, true, true, true, 'interview-consent@1', now())`);
+    await pages.pollTask(token);
+    await send(interviewId, LINA, { minutes: 15 });
+    const polled = await pages.pollTask(token);
+    // 15 minutes suggested, 8 more: the page names the sum.
+    expect(polled?.page).toMatchObject({ minutes: 15, extraMinutes: 8, remainingMs: 23 * 60_000 });
+    expect((await attempts())[0]).toMatchObject({ extra_minutes: 8 });
+  });
+
+  it('adds none when the candidate did not ask', async () => {
+    const interviewId = await newInterview();
+    const token = await pageLink(interviewId);
+    await pages.pollTask(token);
+    await send(interviewId);
+    expect((await attempts())[0]).toMatchObject({ extra_minutes: 0 });
+  });
+});
+
+describe('Scenario: Multiple choice is a warm-up only (AIV-P2-102)', () => {
+  const options = ['Check the issuer mix first', 'Retrain the model', 'Wait a week'];
+
+  it('is refused as the only task on a competency, then sent after a written one, answered by an option only', async () => {
+    const interviewId = await newInterview();
+    const token = await pageLink(interviewId);
+    await pages.pollTask(token);
+    // SAFETY: mutation check: removed the `warm_up_only` check from create -> this test failed
+    await expect(send(interviewId, LINA, { options })).rejects.toMatchObject({ code: 'warm_up_only' });
+    expect(await attempts()).toHaveLength(0);
+    const written = await send(interviewId);
+    await as(LINA, w1, (ctx) => interviews.closeLiveTask(ctx, written.attemptId));
+    await pages.pollTask(token);
+    await send(interviewId, LINA, { options, aiPolicy: 'allowed_with_disclosure' });
+    const page = await pages.startTask(token);
+    // The options come with the clock, as the scenario does; the policy is never the helper's for a warm-up.
+    expect(page).toMatchObject({ options, aiPolicy: 'not_allowed' });
+    expect(await pages.saveAnswer(token, { answer: 'Make it up', format: 'text', disclosure: '' }, true)).toBeNull();
+    expect(await answers(token, options[0] ?? '')).toBe('sent');
+    expect((await panel(interviewId))[0]).toMatchObject({ warmUp: true, answer: options[0] });
+  });
+
+  it('keeps its options from a page whose time box has not started', async () => {
+    const interviewId = await newInterview();
+    const token = await pageLink(interviewId);
+    await pages.pollTask(token);
+    const written = await send(interviewId);
+    await as(LINA, w1, (ctx) => interviews.closeLiveTask(ctx, written.attemptId));
+    await send(interviewId, LINA, { options });
+    expect((await pages.pollTask(token))?.page).toMatchObject({ options: null, scenario: null });
   });
 });

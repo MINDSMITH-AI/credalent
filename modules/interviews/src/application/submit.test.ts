@@ -140,6 +140,8 @@ describe('Scenario: Submitting applies the change', () => {
       answer: 'Group the misses by retrieval and by grading.',
       answerFormat: 'text' as const,
       disclosure: 'Asked the helper to group the misses.',
+      sentToPage: false,
+      options: null,
     };
     const turn = {
       id: id(91),

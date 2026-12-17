@@ -1,9 +1,10 @@
 import 'server-only';
-import type { InterviewJoin, InterviewsContract, TaskLinks, TimePicks } from '@credalent/interviews';
+import type { InterviewJoin, InterviewsContract, PageTasks, TaskLinks, TimePicks } from '@credalent/interviews';
 import {
   createInterviewJoin,
   createInterviews,
   interviewAuditPorts,
+  createPageTasks,
   createTaskLinks,
   createTimePicks,
 } from '@credalent/interviews/composition';
@@ -101,13 +102,18 @@ export const getInterviewJoin = (): InterviewJoin =>
     audit: getAudit(),
   }));
 
+const taskLinksConfig = () => ({
+  db: getDb(),
+  readJob: readJobAsSystem,
+  workspaceActive: workspaceActiveAsSystem,
+  // The AI helper on AI-allowed tasks (AIV-P2-056): an unconfigured app reads "unavailable".
+  assistant: { ai: aiOrUnavailable('interviews.liveTaskAssist'), identifiersOf },
+});
+
 let taskLinks: TaskLinks | undefined;
 /** The candidate's live task page (AIV-P2-055): no session; the link's token is the only credential. */
-export const getTaskLinks = (): TaskLinks =>
-  (taskLinks ??= createTaskLinks({
-    db: getDb(),
-    readJob: readJobAsSystem,
-    workspaceActive: workspaceActiveAsSystem,
-    // The AI helper on AI-allowed tasks (AIV-P2-056): an unconfigured app reads "unavailable".
-    assistant: { ai: aiOrUnavailable('interviews.liveTaskAssist'), identifiersOf },
-  }));
+export const getTaskLinks = (): TaskLinks => (taskLinks ??= createTaskLinks(taskLinksConfig()));
+
+let pageTasks: PageTasks | undefined;
+/** The task sent to the candidate's interview page (AIV-P2-102): no session; the interview link's token is the credential. */
+export const getPageTasks = (): PageTasks => (pageTasks ??= createPageTasks(taskLinksConfig()));

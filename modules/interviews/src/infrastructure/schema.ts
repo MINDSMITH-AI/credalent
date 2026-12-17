@@ -348,6 +348,8 @@ export const candidateLinks = interviews
       revokedAt: timestamp('revoked_at', { withTimezone: true }),
       guidelinesReadAt: timestamp('guidelines_read_at', { withTimezone: true }),
       guidelinesVersion: text('guidelines_version'),
+      // When the candidate's page last asked for a task (AIV-P2-102): the page counts as open for 30 seconds after.
+      seenAt: timestamp('seen_at', { withTimezone: true }),
     },
     (t) => [
       unique('candidate_links_token_hash_key').on(t.tokenHash),
@@ -550,6 +552,9 @@ export const liveTaskAttempt = interviews
       answer: text().notNull().default(''),
       answerFormat: text('answer_format', { enum: ANSWER_FORMATS }).notNull().default('text'),
       disclosure: text().notNull().default(''),
+      // AIV-P2-102: sent to the candidate's interview page, and a multiple-choice warm-up's options.
+      sentToPage: boolean('sent_to_page').notNull().default(false),
+      options: jsonb().$type<string[]>(),
     },
     (t) => [
       unique('live_task_attempt_token_hash_key').on(t.tokenHash),
@@ -568,6 +573,11 @@ export const liveTaskAttempt = interviews
       check('live_task_attempt_minutes_check', sql`${t.minutes} between 5 and 20 and ${t.extraMinutes} >= 0`),
       check('live_task_attempt_answer_check', sql`char_length(${t.answer}) <= 20000`),
       check('live_task_attempt_disclosure_check', sql`char_length(${t.disclosure}) <= 1000`),
+      // Must match OPTIONS_MIN and OPTIONS_MAX (domain/liveTask.ts).
+      check(
+        'live_task_attempt_options_check',
+        sql`${t.options} is null or (jsonb_typeof(${t.options}) = 'array' and jsonb_array_length(${t.options}) between 2 and 6)`,
+      ),
       // Opened before answered; an answered one was opened.
       check(
         'live_task_attempt_times_check',

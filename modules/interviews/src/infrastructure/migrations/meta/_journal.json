@@ -225,6 +225,13 @@
       "when": 1797511262007,
       "tag": "0031_right_inertia",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797547321942,
+      "tag": "0032_purple_black_crow",
+      "breakpoints": true
     }
   ]
 }

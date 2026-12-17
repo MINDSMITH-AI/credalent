@@ -7,6 +7,7 @@ import { JoinClosed, JoinPage } from '@/features/interview-join/components/JoinP
 import type { JoinView } from '@/features/interview-join/domain/joinInterview.ts';
 import { useConsentController } from '@/features/interview-join/hooks/useConsentController.ts';
 import { useJoinController } from '@/features/interview-join/hooks/useJoinController.ts';
+import { PageTask } from './PageTask.tsx';
 
 export function JoinInterview({ token, page }: { token: string; page: JoinView }) {
   const t = useTranslations('interviewJoin');
@@ -17,6 +18,8 @@ export function JoinInterview({ token, page }: { token: string; page: JoinView }
   return (
     <PortalFrame {...(!gone && { header: t('header', { jobTitle: page.jobTitle }) })}>
       {gone ? <JoinClosed reason="gone" /> : <JoinPage model={model} consent={<ConsentSection model={consent} />} />}
+      {/* The task the interviewer sends during the call (AIV-P2-102); nothing shows until one is sent. */}
+      {!gone && <PageTask token={token} />}
     </PortalFrame>
   );
 }

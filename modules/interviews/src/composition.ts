@@ -57,6 +57,7 @@ import {
   MeetingSummarySubmittedV1,
   type InterviewJoin,
   type InterviewsContract,
+  type PageTasks,
   type TaskLinks,
   type TimePicks,
 } from './contracts/index.ts';
@@ -224,6 +225,7 @@ export function createInterviews(
       tasksFor: liveTaskStore,
       guidesFor: guideStore,
       consentsFor: consentStore,
+      linksFor: linkStore,
       rubric: approvedRubric,
       variantRules,
       ...(decisions?.variants && {
@@ -405,7 +407,7 @@ export function createInterviewJoin(config: {
  * aivera_public (only the two columns grants.sql names), then everything is read and written in that workspace's scoped
  * transaction. `readJob` is the jobs composition's `readJobAsSystem`.
  */
-export function createTaskLinks(config: {
+type TaskLinksConfig = {
   db: Db;
   readJob: (tx: Tx, workspaceId: string, jobId: string) => Promise<{ title: string } | null>;
   workspaceActive: (tx: Tx, workspaceId: string) => Promise<boolean>;
@@ -419,7 +421,17 @@ export function createTaskLinks(config: {
     identifiersOf(tx: Tx, workspaceId: string, candidateId: string): Promise<Identifiers | undefined>;
   };
   now?: () => Date;
-}): TaskLinks {
+};
+
+export const createTaskLinks = (config: TaskLinksConfig): TaskLinks => taskLinkUseCases(taskLinkPorts(config));
+
+/**
+ * The same task actions behind the candidate's interview page (AIV-P2-102): its link's hash is looked up as aivera_public
+ * (as `createInterviewJoin`), and the task is the one the interviewer sent to the page. Adds `pollTask`.
+ */
+export const createPageTasks = (config: TaskLinksConfig): PageTasks => taskLinkUseCases(taskLinkPorts(config), 'page');
+
+function taskLinkPorts(config: TaskLinksConfig): TaskLinkPorts {
   const { db, readJob, workspaceActive, assistant } = config;
   const assist: TaskLinkPorts['assist'] = async (workspaceId, request) => {
     if (!assistant) return 'unavailable';
@@ -432,7 +444,7 @@ export function createTaskLinks(config: {
       return 'unavailable';
     }
   };
-  return taskLinkUseCases({
+  return {
     ...(assistant && {
       assist,
       identifiersOf: ({ tx, workspaceId }, candidateId) => assistant.identifiersOf(tx, workspaceId, candidateId),
@@ -454,9 +466,21 @@ export function createTaskLinks(config: {
           .where(eq(liveTaskAttempt.tokenHash, tokenHash));
         return found?.workspaceId ?? null;
       }),
+    findPageWorkspace: (tokenHash) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`set local role aivera_public`);
+        // The policy shows aivera_public only the row with this hash (candidate_links_public_read).
+        await tx.execute(sql`select set_config('app.candidate_link_token_hash', ${tokenHash}, true)`);
+        const [found] = await tx
+          .select({ workspaceId: candidateLinks.workspaceId })
+          .from(candidateLinks)
+          .where(eq(candidateLinks.tokenHash, tokenHash));
+        return found?.workspaceId ?? null;
+      }),
+    linksFor: linkStore,
     inWorkspace: (workspaceId, work) => withWorkspace(db, workspaceId, work),
     readJobTitle: async ({ tx, workspaceId }, jobId) => (await readJob(tx, workspaceId, jobId))?.title ?? null,
-  });
+  };
 }
 
 /**

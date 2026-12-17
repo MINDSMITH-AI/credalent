@@ -234,7 +234,7 @@ test('Scenario: Extra time on request', async ({ page, browser, baseURL }) => {
     await expect(panel.getByText('The candidate asked for more time')).toHaveCount(0);
     // The page learns it with its next save (every 15 seconds): her time left grows by 10 minutes.
     await expect(timer).toHaveText(/^(19|20):\d\d$/, { timeout: 20_000 });
-    await expect(task.getByText('Includes 10 minutes of extra time')).toBeVisible();
+    await expect(task.getByText('Suggested time: 20 minutes (includes extra time)')).toBeVisible();
     await task.getByLabel('Your answer').fill('Check the issuer’s decline codes first.');
     await task.getByLabel('Which AI did you use, and for what?').fill('None.');
     await task.getByRole('button', { name: 'Submit answer' }).click();

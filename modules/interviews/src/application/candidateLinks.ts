@@ -32,6 +32,13 @@ export type LinkStore = {
   findByHash(workspaceId: string, tokenHash: string): Promise<CandidateLink | null>;
   /** Stores the tick once: false when it was already stored. */
   markRead(workspaceId: string, linkId: string, at: Date, version: string): Promise<boolean>;
+  /** Stamps the page as open now (AIV-P2-102). */
+  markSeen(workspaceId: string, linkId: string, at: Date): Promise<void>;
+  /**
+   * When the page of the round this interview belongs to last asked for a task, over the round's link that is open at
+   * `at`: null before it ever did, undefined when no link is open (the candidate has no page).
+   */
+  seenAt(workspaceId: string, interviewId: string, at: Date): Promise<Date | null | undefined>;
 };
 
 export type LinkPorts = Pick<Ports, 'storeFor' | 'authorize' | 'jobResource' | 'jobOpen' | 'newId' | 'now'> & {

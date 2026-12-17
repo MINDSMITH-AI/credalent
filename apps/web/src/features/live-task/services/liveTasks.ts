@@ -24,6 +24,8 @@ const KNOWN: readonly string[] = [
   'task_not_started',
   'task_open',
   'no_task_consent',
+  'page_not_open',
+  'warm_up_only',
   'task_not_found',
   'task_closed',
   'variant_failed',
@@ -65,6 +67,20 @@ export async function revealTask(
   return run('reveal live task', async (ctx) => {
     const { token } = await getInterviews().revealLiveTask(ctx, interviewId, task);
     return { path: taskPath(token), ...(await tasksOf(ctx, interviewId)) };
+  });
+}
+
+/**
+ * "Send to candidate" (AIV-P2-102): stores the task as the preview shows it, bound to the candidate's interview page.
+ * Nothing is copied and no link exists: the page asks for it every 5 seconds.
+ */
+export async function sendTask(input: unknown): Promise<{ tasks: LiveTaskView[] } | { error: PanelError }> {
+  const parsed = revealSchema.safeParse(input);
+  if (!parsed.success) notFound();
+  const { interviewId, ...task } = parsed.data;
+  return run('send live task', async (ctx) => {
+    await getInterviews().sendLiveTask(ctx, interviewId, task);
+    return tasksOf(ctx, interviewId);
   });
 }
 

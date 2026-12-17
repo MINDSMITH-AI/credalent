@@ -94,7 +94,33 @@ const attempt = (over: Partial<LiveTaskAttempt>): LiveTaskAttempt => ({
   answer: 'select decline_code, count(*) from auths group by 1',
   answerFormat: 'code',
   disclosure: 'Asked an assistant for the SQL syntax.',
+  sentToPage: false,
+  options: null,
   ...over,
+});
+describe('Scenario: A multiple-choice warm-up is never evidence (AIV-P2-102)', () => {
+  // SAFETY: mutation check: dropped the `!isWarmUp(a)` filter in toInterviewNoteEvidence -> this test failed
+  it('skips a warm-up answer, and keeps the written task beside it', () => {
+    const warmUp = attempt({
+      id: id(74),
+      revealedAt: at(40),
+      openedAt: at(41),
+      submittedAt: at(42),
+      options: ['a', 'b'],
+      answer: 'a',
+    });
+    const written = attempt({});
+    const [skipped] = toInterviewNoteEvidence({
+      ...scorecard(competency({ competencyId: RETRIEVAL, rating: 'partly_shown', note: NOTE })),
+      attempts: [warmUp],
+    });
+    expect(skipped).not.toHaveProperty('liveTask');
+    const [kept] = toInterviewNoteEvidence({
+      ...scorecard(competency({ competencyId: RETRIEVAL, rating: 'partly_shown', note: NOTE })),
+      attempts: [warmUp, written],
+    });
+    expect(kept).toHaveProperty('liveTask.title', 'Fix the decline mix');
+  });
 });
 describe('Scenario: Notes become interview_note evidence payloads', () => {
   it('a rated competency gives one payload with the author, the rating, the note and the interview', () => {

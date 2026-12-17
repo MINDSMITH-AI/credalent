@@ -1,0 +1,4 @@
+ALTER TABLE "interviews"."candidate_links" ADD COLUMN "seen_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "interviews"."live_task_attempt" ADD COLUMN "sent_to_page" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "interviews"."live_task_attempt" ADD COLUMN "options" jsonb;--> statement-breakpoint
+ALTER TABLE "interviews"."live_task_attempt" ADD CONSTRAINT "live_task_attempt_options_check" CHECK ("interviews"."live_task_attempt"."options" is null or (jsonb_typeof("interviews"."live_task_attempt"."options") = 'array' and jsonb_array_length("interviews"."live_task_attempt"."options") between 2 and 6));

@@ -31,6 +31,7 @@ import type {
   LibraryTaskView,
   LiveTaskView,
   RevealedTask,
+  SentTask,
   SaveToLibraryInput,
   TaskPage,
   TaskVariant,
@@ -76,6 +77,7 @@ export type {
   LibraryTaskView,
   LiveTaskView,
   RevealedTask,
+  SentTask,
   SaveToLibraryInput,
   TaskPage,
   TaskVariant,
@@ -275,6 +277,16 @@ export interface TaskLinks {
   askLiveTaskAssistant(token: string, prompt: unknown): Promise<AssistResult>;
 }
 
+/**
+ * The candidate's interview page asking for the task sent to it (AIV-P2-102), built by `createPageTasks`: the same task
+ * actions as `TaskLinks`, with the interview page's link (`/i/<token>`) as the credential, which reaches the live tasks
+ * of its own round only. Null for every link that is not open.
+ */
+export interface PageTasks extends TaskLinks {
+  /** The page asks (every 5 seconds): stamps it open and returns the task sent to it, if any. Changes no score. */
+  pollTask(token: string): Promise<{ page: TaskPage | null } | null>;
+}
+
 /** Every call takes the request context from `WorkspacesContract.withWorkspace` and runs in its scoped transaction. */
 export interface InterviewsContract {
   /**
@@ -381,6 +393,12 @@ export interface InterviewsContract {
    * a zod error for a malformed input. Writes no score, stage or status.
    */
   revealLiveTask(ctx: WorkspaceContext, interviewId: string, input: RevealInput): Promise<RevealedTask>;
+  /**
+   * "Send to candidate" (AIV-P2-102): as `revealLiveTask`, but bound to the candidate's interview page, with no token to
+   * paste. Also throws `page_not_open` unless that page asked in the last 30 seconds, and `warm_up_only` for a
+   * multiple-choice task (`options`) that is the competency's first. Extra time the candidate agreed to is added.
+   */
+  sendLiveTask(ctx: WorkspaceContext, interviewId: string, input: RevealInput): Promise<SentTask>;
   /** The interview's revealed tasks, newest first, as they stand now; an answer only once sent. Who as `revealLiveTask`. */
   getLiveTasks(ctx: WorkspaceContext, interviewId: string): Promise<LiveTaskView[]>;
   /**

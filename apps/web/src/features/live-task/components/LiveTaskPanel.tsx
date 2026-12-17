@@ -15,18 +15,29 @@
 //   shows the original and the variant side by side (two columns from the medium breakpoint, stacked below it), the
 //   variant with its quote of the original and the evidence it probes, "Use this variant" as the one primary button and
 //   "Make another" and "Use the original" (back to the original's preview) as secondary ones;
+// - AIV-P2-102: on the live page (mode `send`) the card is "Live challenges": "Send to candidate" is the preview card's
+//   one primary button and nothing is copied; the preview also takes the options of a multiple-choice warm-up, one per
+//   line, and a warm-up's answer reads "Warm-up · not counted";
 // - an AI-allowed task shows "AI use allowed for this task. Using it is not a mark against the candidate." and the AI
 //   helper's trail as it is sent: each prompt and reply under its time from opening, in ink, with no status colour.
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Input, Label, PreviewBanner, SegmentedControl } from '@credalent/ui';
+import { Button, Card, Input, Label, PreviewBanner, SegmentedControl, Textarea } from '@credalent/ui';
 import { useId } from 'react';
 import { AI_POLICIES, MINUTES_MAX, MINUTES_MIN, TITLE_MAX } from '@credalent/interviews';
-import { minSec, previewSchema, type AiPolicy, type LiveTaskModel, type LiveTaskView } from '../domain/liveTask.ts';
+import {
+  minSec,
+  parseOptions,
+  previewSchema,
+  type AiPolicy,
+  type LiveTaskModel,
+  type LiveTaskView,
+} from '../domain/liveTask.ts';
 
 export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
   const t = useTranslations('liveTask');
   const policy = useTranslations('liveTaskPage.aiPolicy');
   const titleId = useId();
+  const optionsId = useId();
   const minutesId = useId();
   const linkId = useId();
   const headingId = useId();
@@ -34,14 +45,15 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
   const nameOf = (competencyId: string) => model.competencies.find((c) => c.competencyId === competencyId)?.name ?? '';
   const guideTasks = model.competencies.filter((c) => c.guideTask);
   const { preview } = model;
+  const send = model.mode === 'send';
   return (
     <Card>
       <section aria-labelledby={headingId} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <h2 id={headingId} className="font-display text-section text-text">
-            {t('title')}
+            {t(send ? 'send.title' : 'title')}
           </h2>
-          <p className="max-w-[72ch] text-body text-text-2">{t('intro')}</p>
+          <p className="max-w-[72ch] text-body text-text-2">{t(send ? 'send.intro' : 'intro')}</p>
         </div>
         {!preview && model.canReveal && (
           <ul className="flex flex-col gap-2">
@@ -49,7 +61,7 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
               <li key={competencyId} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-body">{t('guideTask', { competency: name })}</span>
                 <Button size="compact" disabled={model.busy} onClick={() => model.onReveal(competencyId)}>
-                  {t('reveal')}
+                  {t(send ? 'send.preview' : 'reveal')}
                   <span className="sr-only">{`: ${name}`}</span>
                 </Button>
               </li>
@@ -90,15 +102,19 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
         {preview && (
           <PreviewBanner
             title={t('previewTitle')}
-            confirmLabel={model.variant ? t('useVariant') : t('revealAndCopy')}
-            pendingLabel={model.variant ? t('useVariant') : t('revealAndCopy')}
+            confirmLabel={model.variant ? t('useVariant') : t(send ? 'send.confirm' : 'revealAndCopy')}
+            pendingLabel={model.variant ? t('useVariant') : t(send ? 'send.confirm' : 'revealAndCopy')}
             cancelLabel={t('cancel')}
             consequence={model.variant ? t('variantNote') : undefined}
             errorMessage={t(`errors.${model.error ?? 'failed'}`)}
             // A title, and 5 to 20 minutes: the server refuses anything else.
             confirmDisabled={
-              !previewSchema.safeParse({ title: preview.title, aiPolicy: preview.aiPolicy, minutes: preview.minutes })
-                .success
+              !previewSchema.safeParse({
+                title: preview.title,
+                aiPolicy: preview.aiPolicy,
+                minutes: preview.minutes,
+                options: parseOptions(model.optionsText),
+              }).success
             }
             onConfirm={model.onConfirm}
             onCancel={model.onCancel}
@@ -182,6 +198,19 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
                   onChange={(event) => model.onChange({ minutes: Number(event.target.value) })}
                 />
               </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={optionsId}>{t('optionsLabel')}</Label>
+                <Textarea
+                  id={optionsId}
+                  rows={3}
+                  value={model.optionsText}
+                  onChange={(event) => model.onOptions(event.target.value)}
+                  aria-describedby={`${optionsId}-hint`}
+                />
+                <p id={`${optionsId}-hint`} className="text-meta text-text-2">
+                  {t('optionsHint')}
+                </p>
+              </div>
               <p className="text-meta text-text-2">
                 {t('probes', { competency: nameOf(preview.source.competencyId) })}
               </p>
@@ -199,6 +228,8 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
             {t(`errors.${model.error}`)}
           </p>
         )}
+        {/* Mounted empty, so the line is announced when a task is sent. */}
+        <output className="block text-body font-bold empty:hidden">{model.sentNote && t('send.sent')}</output>
         {model.link && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={linkId}>{t('copyLabel')}</Label>
@@ -236,6 +267,7 @@ function Task({ task, competency, model }: { task: LiveTaskView; competency: str
     <li className="flex flex-col gap-2 border-t border-border pt-3">
       <h3 className="text-body font-bold">{task.title}</h3>
       <p className="text-meta text-text-2">{t('probes', { competency })}</p>
+      {task.warmUp && <p className="text-meta font-bold">{t('warmUp')}</p>}
       <p className="text-body font-normal tabular-nums">
         {status}
         {task.extraMinutes > 0 && ` · ${t('extraGiven', { minutes: task.extraMinutes })}`}
@@ -290,7 +322,7 @@ function Task({ task, competency, model }: { task: LiveTaskView; competency: str
               <strong className="font-bold">{t('disclosureLabel')}</strong> {task.disclosure || t('noDisclosure')}
             </p>
           )}
-          <p className="text-meta text-text-2">{t('rateNote', { competency })}</p>
+          <p className="text-meta text-text-2">{t(task.warmUp ? 'warmUpNote' : 'rateNote', { competency })}</p>
         </div>
       )}
     </li>

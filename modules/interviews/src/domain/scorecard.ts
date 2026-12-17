@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import {
   answered,
+  isWarmUp,
   secondsTaken,
   type AiPolicy,
   type AnswerFormat,
@@ -179,7 +180,8 @@ export const toInterviewNoteEvidence = (scorecard: {
 }): InterviewNoteEvidence[] =>
   assessedRatings(scorecard.draft).map((rated) => {
     const attempt = (scorecard.attempts ?? [])
-      .filter((a) => a.competencyId === rated.competencyId && secondsTaken(a) !== null)
+      // SAFETY: a multiple-choice warm-up is never evidence (AIV-P2-102): its answer reaches no note, excerpt or rating.
+      .filter((a) => a.competencyId === rated.competencyId && secondsTaken(a) !== null && !isWarmUp(a))
       .toSorted((a, b) => b.revealedAt.getTime() - a.revealedAt.getTime())[0];
     return {
       kind: 'interview_note',

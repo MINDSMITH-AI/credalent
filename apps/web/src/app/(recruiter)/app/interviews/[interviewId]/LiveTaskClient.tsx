@@ -14,15 +14,19 @@ import type { ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
 export function LiveTaskClient({
   data,
   tasks,
+  mode = 'link',
   onPreviewOpen,
 }: {
   data: ScorecardData;
   tasks: LiveTaskView[];
+  /** `send` on the live page (AIV-P2-102): a task goes to the candidate's interview page; `link`: a link to paste. */
+  mode?: 'link' | 'send';
   onPreviewOpen: (open: boolean) => void;
 }) {
   const model = useLiveTaskController({
     interviewId: data.interviewId,
     canReveal: data.canEdit,
+    mode,
     competencies: data.competencies.map(({ competencyId, name, liveTask }) => ({
       competencyId,
       name,

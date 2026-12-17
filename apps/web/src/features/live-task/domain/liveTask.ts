@@ -21,14 +21,20 @@ export const AUTOSAVE_MS = 15_000;
 export const POLL_MS = 5_000;
 
 /** What the candidate's page posts: the token, what to do and, to save, the answer text, its format and the disclosure. */
+// `via` 'page': the token is the candidate's interview link and the task is the one sent to that page (AIV-P2-102).
+const via = z.literal('page').optional();
 export const taskActionSchema = z.discriminatedUnion('op', [
-  z.strictObject({ token: z.string().max(100), op: z.enum(['start', 'ask']) }),
-  answerInputSchema.extend({ token: z.string().max(100), op: z.enum(['save', 'submit']) }),
+  z.strictObject({ token: z.string().max(100), op: z.enum(['start', 'ask']), via }),
+  answerInputSchema.extend({ token: z.string().max(100), op: z.enum(['save', 'submit']), via }),
 ]);
+
+/** What the interview page posts to ask for its task (AIV-P2-102): the link's token only. */
+export const pollActionSchema = z.strictObject({ token: z.string().max(100) });
 
 /** What the candidate's AI helper posts (AIV-P2-056): the token and the prompt, nothing else. */
 export const assistActionSchema = z.strictObject({
   token: z.string().max(100),
+  via,
   prompt: z.string().max(ASSIST_CAPS.promptChars),
 });
 export const PROMPT_MAX = ASSIST_CAPS.promptChars;
@@ -39,6 +45,8 @@ export type AssistOutcome =
 
 /** `gone`: the link is not open, whatever the reason. `sent`: the answer was submitted. */
 export type TaskResult = { status: 'open'; page: TaskPage } | { status: 'sent' | 'gone' | 'limited' | 'failed' };
+/** The interview page's ask: its task, none yet, or a link that is not open. */
+export type PollResult = { status: 'open'; page: TaskPage } | { status: 'none' | 'gone' | 'limited' | 'failed' };
 export type TaskLoad = { status: 'open'; page: TaskPage } | { status: 'gone' | 'limited' };
 
 export type { AiPolicy, AnswerFormat, LibraryTaskView, LiveTaskView, TaskPage, TaskVariant };
@@ -77,7 +85,7 @@ export function clock(ms: number) {
 export const minSec = (seconds: number) => ({ minutes: Math.floor(seconds / 60), seconds: seconds % 60 });
 
 /** What the interviewer may change in the preview before revealing: the title, the AI-use policy and the minutes. */
-export const previewSchema = revealInputSchema.pick({ title: true, aiPolicy: true, minutes: true });
+export const previewSchema = revealInputSchema.pick({ title: true, aiPolicy: true, minutes: true, options: true });
 export type Preview = z.infer<typeof previewSchema>;
 
 /** A task the interviewer may reveal: the guide's on a competency, or one from the library. */
@@ -86,6 +94,18 @@ export type TaskSource =
 
 /** A task shown in the preview card: exactly what the candidate will see, bar the time left and the answer box. */
 export type Candidate = Preview & { source: TaskSource; scenario: string };
+
+/**
+ * A multiple-choice warm-up's options, one per line (AIV-P2-102); undefined for a written task. More or fewer than 2 to 6
+ * lines are passed through, so the server's schema (and the panel's `previewSchema` check) refuses them.
+ */
+export const parseOptions = (text: string): string[] | undefined => {
+  const lines = text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return lines.length > 0 ? lines : undefined;
+};
 
 export const revealSchema = revealInputSchema.extend({ interviewId: z.uuid() });
 export const variantSchema = z.strictObject({ interviewId: z.uuid(), source: originSchema });
@@ -96,6 +116,8 @@ export type LiveTaskPanelData = {
   interviewId: string;
   /** Who holds the scorecard, while it is open: the reveal controls show. The server checks again. */
   canReveal: boolean;
+  /** `send`: the live page (AIV-P2-102), a task goes to the candidate's interview page; `link`: the scorecard, a link to paste. */
+  mode: 'link' | 'send';
   /** Only an interview in progress takes a reveal; the server says so to anyone who tries before. */
   competencies: { competencyId: string; name: string; guideTask: (Preview & { scenario: string }) | null }[];
   tasks: LiveTaskView[];
@@ -107,6 +129,8 @@ export type PanelError =
   | 'no_task_consent'
   | 'task_not_found'
   | 'task_closed'
+  | 'page_not_open'
+  | 'warm_up_only'
   | 'variant_failed'
   | 'variant_duplicate'
   | 'variant_invalid'
@@ -115,6 +139,9 @@ export type PanelError =
 /** The interviewer panel's model (`useLiveTaskController`). */
 export type LiveTaskModel = {
   canReveal: boolean;
+  mode: LiveTaskPanelData['mode'];
+  /** "Sent to the candidate" after a send, until the next action. */
+  sentNote: boolean;
   competencies: LiveTaskPanelData['competencies'];
   tasks: LiveTaskView[];
   /** The task in the preview card: exactly what the candidate will see. Nothing is stored while it is open. */
@@ -131,6 +158,9 @@ export type LiveTaskModel = {
   drafting: boolean;
   onReveal: (competencyId: string) => void;
   onPick: () => Promise<void>;
+  /** The multiple-choice options as typed, one per line (AIV-P2-102). */
+  onOptions: (text: string) => void;
+  optionsText: string;
   onUse: (task: LibraryTaskView) => void;
   onChange: (patch: Partial<Preview>) => void;
   onCancel: () => void;
