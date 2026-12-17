@@ -22,7 +22,7 @@ module.exports = {
     collect: {
       startServerCommand: 'pnpm --filter web exec next start --port 3210',
       url: Object.keys(scriptBudgetKb).map((path) => origin + path),
-      numberOfRuns: 3,
+      numberOfRuns: 5,
     },
     assert: {
       // Lighthouse matches the URL after redirects; the last entry holds any page that ends up elsewhere, so a redirect
@@ -30,12 +30,12 @@ module.exports = {
       assertMatrix: [
         ...Object.entries(scriptBudgetKb).map(([path, kb]) => ({
           matchingUrlPattern: `^${origin}${path}$`,
-          aggregationMethod: 'median-run',
+          aggregationMethod: 'median',
           assertions: budgets(kb),
         })),
         {
           matchingUrlPattern: '.*',
-          aggregationMethod: 'median-run',
+          aggregationMethod: 'median',
           assertions: budgets(Math.max(...Object.values(scriptBudgetKb))),
         },
       ],
