@@ -38,8 +38,11 @@ it('Scenario: a published job copies its apply page address, and the LinkedIn-ta
   expect(copy).toHaveBeenLastCalledWith('linkedin', links.linkedin);
 });
 
-it('Scenario: a job that is not published points to where it is published', () => {
+it('Scenario: a job that is not published points to where it is published', async () => {
   show(null);
+  await userEvent.tab();
+  expect((await screen.findByRole('tooltip')).textContent).toContain('Publish to get an apply link');
+  expect(copy).not.toHaveBeenCalled();
   expect(screen.getByRole('link', { name: 'Publish to get an apply link' }).getAttribute('href')).toBe(
     '/app/jobs/j1/rubric',
   );

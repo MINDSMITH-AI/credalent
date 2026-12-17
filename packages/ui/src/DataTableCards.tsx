@@ -29,6 +29,7 @@ type Column<Row> = {
 };
 
 type Props<Row> = {
+  renderDetails?: ((row: Row) => ReactNode) | undefined;
   columns: Column<Row>[];
   stack: DataTableStack;
   /** Consecutive rows with the same group key (null: not grouped), as DataTable builds them. */
@@ -58,6 +59,7 @@ const hasContent = (node: ReactNode) => node !== null && node !== undefined && n
  * (the card is its positioning box); other controls sit above it.
  */
 export function DataTableCards<Row>({
+  renderDetails,
   columns,
   stack,
   runs,
@@ -180,6 +182,7 @@ export function DataTableCards<Row>({
                       );
                     })}
                   </dl>
+                  {renderDetails?.(row)}
                   {hasContent(action) && (
                     <div
                       data-card-action=""

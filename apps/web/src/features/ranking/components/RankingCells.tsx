@@ -5,7 +5,7 @@
 //   inside the name link so a phone card's cover link stays the name; an unread CV shows "?";
 // - "Best at" moved from under the name into the row's details; the cited words (AIV-P1-518) or reason line sits under the score, in the wide
 //   column, so the name column holds a name and a stage and never wraps (AIV-P1-551, ReasonLine.tsx);
-// - the details toggle sits under the name (DataTable draws no full-width expansion row): see CandidateDetails.tsx;
+// - the details toggle sits under the name: see CandidateDetails.tsx;
 // - "Main evidence gap" is the heaviest competency proven below the job's need (`gap`), "None" when none is, and
 //   "No evidence yet" for someone assessed with nothing to score: a gap to close, never a verdict (AGENTS.md 1.6).
 
@@ -19,7 +19,7 @@ import { RemovedLine } from '@/features/remove-from-job';
 import type { DuplicatesView } from '../domain/duplicates.ts';
 import { rankedRowId, rowName, type CandidateRow, type CandidateScore } from '../domain/ranking.ts';
 import { gap, suggestion, verifiedPercent } from '../domain/simple.ts';
-import { CandidateDetails, type DetailsView } from './CandidateDetails.tsx';
+import { type DetailsView } from './CandidateDetails.tsx';
 import { DuplicateActions } from './DuplicateActions.tsx';
 import { NotYet } from './ScoreCell.tsx';
 import { StageLine } from './StageLine.tsx';
@@ -75,30 +75,27 @@ export function NameCell({
         <DuplicateActions rowId={row.id} duplicates={row.duplicates} view={duplicates} />
       )}
       {jobId && details && row.score && (
-        <>
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={rankedRowId(row.personId)}
-            // One name whatever the state: aria-expanded says whether it is open (the chevron turns).
-            aria-label={t('details.for', { name })}
-            onClick={() => details.onOpenChange(open ? null : row.personId)}
-            className="mt-1 inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-meta font-bold text-action-text underline-offset-2 hover:underline"
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? rankedRowId(row.personId) : undefined}
+          // One name whatever the state: aria-expanded says whether it is open (the chevron turns).
+          aria-label={t('details.for', { name })}
+          onClick={() => details.onOpenChange(open ? null : row.personId)}
+          className="mt-1 inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-meta font-bold text-action-text underline-offset-2 hover:underline"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            className={`size-3.5 transition-transform duration-motion motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
           >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              className={`size-3.5 transition-transform duration-motion motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
-            >
-              <path d="m4 6 4 4 4-4" />
-            </svg>
-            {t('details.show')}
-          </button>
-          {open && <CandidateDetails row={row} jobId={jobId} name={name} onInvite={details.onInvite} />}
-        </>
+            <path d="m4 6 4 4 4-4" />
+          </svg>
+          {t('details.show')}
+        </button>
       )}
     </>
   );

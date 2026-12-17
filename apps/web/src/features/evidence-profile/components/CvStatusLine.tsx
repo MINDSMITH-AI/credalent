@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, StatusBadge, type StatusBadgeStatus } from '@credalent/ui';
+import { IconButton, StatusBadge, type StatusBadgeStatus } from '@credalent/ui';
+import { RefreshCw } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { CvRetryView, CvState, CvView } from '../domain/cvStatus.ts';
@@ -59,14 +60,13 @@ export function CvStatusLine({
     <span className="inline-flex flex-wrap items-center gap-2">
       <StatusBadge status={BADGE[cv.state]} label={t(WORDS[cv.state])} />
       {target && retry && (
-        <Button
-          size="compact"
+        <IconButton
+          icon={<RefreshCw className="size-4" aria-hidden="true" />}
+          label={t(target.kind === 'reassess' ? 'reassess' : 'retry')}
           disabled={retry.pending}
           aria-label={t(target.kind === 'reassess' ? 'reassessFor' : 'retryFor', { name })}
           onClick={() => retry.onRetry(target)}
-        >
-          {t(target.kind === 'reassess' ? 'reassess' : 'retry')}
-        </Button>
+        />
       )}
       {cv.anotherCv && (
         // Opens the message to this candidate; nothing is sent until a person confirms there (AGENTS.md 1.5).
