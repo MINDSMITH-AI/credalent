@@ -79,6 +79,7 @@ describe('the free CV check over real files (AIV-P3-010)', () => {
     expect(status(await checkCvFile(pdf([{ lines }])), 'page_count')).toBe('warn');
     const long = await checkCvFile(docx(paragraph(':'.repeat(200_000))));
     expect(long.checks.find((c) => c.id === 'text_layer')?.params.count).toBe(100_000);
+    expect(status(long, 'page_count')).toBe('warn');
   });
 
   // SAFETY: mutation check: removed the unzipped-size cap -> this test failed

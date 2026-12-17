@@ -143,7 +143,8 @@ function headerFooter(doc: CvExtraction): Outcome {
 const images = (doc: CvExtraction): Outcome => [doc.images ? 'warn' : 'pass', { count: doc.images }];
 
 function pageCount(doc: CvExtraction): Outcome {
-  if (doc.pageCount === null) return null;
+  // A DOCX has no page count, so it is listed only when it was cut.
+  if (doc.pageCount === null) return doc.truncated ? ['warn'] : null;
   return [doc.truncated || doc.pageCount > MAX_COMFORTABLE_PAGES ? 'warn' : 'pass', { count: doc.pageCount }];
 }
 
