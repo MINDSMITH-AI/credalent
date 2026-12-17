@@ -370,7 +370,7 @@ describe('A complimentary Plus (AIV-P5-028)', () => {
       });
     const one = grants(app, held.audit);
     await held.atAudit;
-    // Caught at once: it may refuse before `one` is awaited, and Vitest fails the run on an unhandled rejection.
+    // Caught at once: it may refuse while `one` is still awaited, and Vitest fails the run on an unhandled rejection.
     const two = code(grants(app2, audit));
     await waitForLockWait();
     held.release();
