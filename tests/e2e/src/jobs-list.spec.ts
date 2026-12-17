@@ -30,13 +30,16 @@ test('Scenario: The seeded workspace draws a card per active job', async ({ page
   await expectAccessible(page);
 });
 
-// AIV-P1-527: the header line counts jobs, and its "Needs your action" is the cards that say so.
+// AIV-P1-527: the header line counts jobs. It counts every job with something waiting on me, a draft's scoring guide
+// to approve included, so it is at least the cards that say "Needs your action".
 test('Scenario: The jobs list says how much needs me, in jobs', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/jobs');
-  const needs = await page.getByRole('article').filter({ hasText: 'Needs your action' }).count();
   await expect(page.getByText('All 5', { exact: true })).toBeVisible();
-  await expect(page.getByText(`Needs your action ${needs}`, { exact: true })).toBeVisible();
+  const needs = Number((await page.getByText(/^Needs your action \d+$/).innerText()).replace(/\D/g, ''));
+  expect(needs).toBeGreaterThanOrEqual(
+    await page.getByRole('article').filter({ hasText: 'Needs your action' }).count(),
+  );
   if (needs > 0) await expect(page.getByText(new RegExp(`^\\d+ things? to do across ${needs} jobs?$`))).toBeVisible();
   await expectAccessible(page);
 });

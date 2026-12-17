@@ -87,8 +87,9 @@ test('Scenario: Several jobs, best fit shown, and already submitted: flags with 
 test('Scenario: A person in several jobs is the same number on the Inbox and on their profile', async ({ page }) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox');
-  await expect(personRow(page, 'Youssef Aziz').getByText('Applied to 5 jobs')).toBeVisible();
-  await personRow(page, 'Youssef Aziz').locator('a[href^="/app/candidates/"]').first().click();
+  const youssef = await openRow(page, 'Youssef Aziz');
+  await expect(youssef.getByText('Applied to 5 jobs')).toBeVisible();
+  await youssef.locator('a[href^="/app/candidates/"]').first().click();
   await expect(page.getByText('Applied to 5 of 5 jobs.')).toBeVisible();
 });
 
