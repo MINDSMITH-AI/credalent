@@ -43,6 +43,7 @@ describe('CandidateSite', () => {
     const nav = within(screen.getByRole('navigation', { name: 'Candidate site' }));
     expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual([
       'Browse jobs',
+      'Free CV check',
       'How it works',
       'FAQs',
       'For recruiters',
@@ -60,6 +61,7 @@ describe('CandidateSite', () => {
     const nav = within(screen.getByRole('navigation', { name: 'Candidate site' }));
     expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual([
       'Browse jobs',
+      'Free CV check',
       'My applications',
       'How it works',
       'FAQs',

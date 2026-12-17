@@ -2,6 +2,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { dayAsDate, type Contract, type WorkPattern } from '@credalent/jobs';
 import { Button, buttonClassName, LevelMeter, Card, PageHeader, Checkbox } from '@credalent/ui';
 import Link from 'next/link';
+import { cvCheckHref } from '@/features/candidate-shell/domain/links.ts';
 import { candidateEvidenceText } from '../domain/jobs-list.ts';
 
 import { JobBanner } from './JobBanner.tsx';
@@ -200,6 +201,10 @@ export function JobDetail(props: JobDetailProps) {
               {!signedIn && <p className="text-meta text-text-2">{t('candidate.job.accountNeeded')}</p>}
             </>
           )}
+          {/* Readability only: the check against this job, and `?job=`, are AIV-P3-011's. */}
+          <Link href={cvCheckHref} className={buttonClassName('ghost')}>
+            {t('candidate.job.checkCv')}
+          </Link>
         </aside>
       </div>
     </article>

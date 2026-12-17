@@ -124,10 +124,11 @@ describe('JobDetail (AIV-P3-005)', () => {
       expect(judged.getByText(line)).toBeDefined();
   });
 
-  it('keeps the private check on the job page and links only to Apply', () => {
+  it('keeps the private check on the job page and links only to Apply and the CV readability check', () => {
     renderDetail();
     expect(screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Apply for this job', '/jobs/senior-ai-engineer-3f9a1c0b2d4e/apply'],
+      ['Check my CV is readable, free', '/candidates/cv-check'],
     ]);
   });
 
