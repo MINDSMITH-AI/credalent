@@ -1341,6 +1341,7 @@
     "step4": "Publish",
     "jobType": "Job type",
     "jobTypeHint": "The job type sets which kinds of work count as evidence.",
+    "jobTypeCoverage": "During the pilot, Credalent covers {count, plural, one {this # job type} other {these # job types}}. For another kind of job, its starter competencies and evidence will not fit.",
     "chooseJobType": "Choose a job type",
     "seniorityTrack": "Seniority track",
     "seniorityNotSet": "Not set",

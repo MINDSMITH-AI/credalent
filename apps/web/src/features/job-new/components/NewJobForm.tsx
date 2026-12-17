@@ -18,6 +18,7 @@
 //   half-made job through a refresh or a click away (AIV-P1-481).
 // - AIV-P1-556: the job type list groups each job type (a role) under its family, and "Seniority track" then
 //   "Seniority" follow it; no artboard draws them yet (ArchIntelligence board 8 names them only).
+// - AIV-P1-154: a line under "Job type" says which job types the pilot covers; the artboard has no such line.
 import type { ReactNode } from 'react';
 import {
   Button,
@@ -54,6 +55,8 @@ type NewJobLabels = {
   stepList: readonly [string, string, string, string];
   jobType: string;
   jobTypeHint: string;
+  /** AIV-P1-154: says the pilot covers only the listed job types. */
+  jobTypeCoverage: string;
   chooseJobType: string;
   evidence: string;
   title: string;
@@ -268,7 +271,7 @@ export function NewJobForm(props: NewJobFormProps) {
                 onChange={(e) => props.onJobTypeChange(e.target.value)}
                 aria-required="true"
                 aria-invalid={errors.jobType || undefined}
-                aria-describedby={`${id('type-hint')}${errors.jobType ? ` ${id('type-error')}` : ''}`}
+                aria-describedby={`${id('type-hint')} ${id('type-coverage')}${errors.jobType ? ` ${id('type-error')}` : ''}`}
               >
                 <option value="" disabled>
                   {labels.chooseJobType}
@@ -291,6 +294,9 @@ export function NewJobForm(props: NewJobFormProps) {
               <p id={id('type-hint')} className="text-meta text-text-2">
                 {labels.jobTypeHint}
                 {chosen?.evidence && ` ${labels.evidence} ${chosen.evidence}`}
+              </p>
+              <p id={id('type-coverage')} className="text-meta text-text-2">
+                {labels.jobTypeCoverage}
               </p>
               {errors.jobType && (
                 <p id={id('type-error')} role="alert" className="text-meta font-bold text-err-text">
