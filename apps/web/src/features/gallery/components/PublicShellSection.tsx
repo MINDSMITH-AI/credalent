@@ -14,6 +14,7 @@ export function PublicShellSection() {
         <div className="flex flex-wrap items-center gap-8">
           <Logo wordmark={p.brand} />
           <Logo wordmark={p.brand} suffix={p.suffix} />
+          <Logo wordmark={p.brand} suffix={p.suffix} stacked />
           <div data-theme="dark" className="rounded-card bg-surface p-4 text-text">
             <Logo wordmark={p.brand} />
           </div>

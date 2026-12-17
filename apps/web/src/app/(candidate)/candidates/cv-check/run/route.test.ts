@@ -4,15 +4,17 @@ const warn = vi.fn();
 vi.mock('@credalent/observability', () => ({ log: { warn, info: warn, error: warn, debug: warn } }));
 // Pilot mode's 404 is proven in pilot-mode.pilot.spec.ts (AIV-P2-094).
 vi.mock('@/server/flags', () => ({ candidateSite: () => undefined }));
-const checkCvFile = vi.fn<(bytes: Uint8Array) => Promise<unknown>>();
+const checkCvFile = vi.fn<(bytes: Uint8Array, job?: unknown) => Promise<unknown>>();
 vi.mock('@credalent/candidate-accounts/composition', () => ({ checkCvFile }));
+const findPublicJob = vi.fn<(slug: string) => Promise<unknown>>();
+vi.mock('@/server/publicJobs', () => ({ getPublicJobs: () => ({ findPublicJob }) }));
 
 const CV = 'sara@example.com Cut cost per request by 40%';
 
-const post = async (body: BodyInit, address: string) => {
+const post = async (body: BodyInit, address: string, query = '') => {
   const { POST } = await import('./route.ts');
   return POST(
-    new Request('https://credalent.example/candidates/cv-check/run', {
+    new Request(`https://credalent.example/candidates/cv-check/run${query}`, {
       method: 'POST',
       body,
       headers: { 'x-forwarded-for': address },
@@ -58,5 +60,41 @@ describe('POST /candidates/cv-check/run (AIV-P3-010)', () => {
     for (let i = 0; i < 10; i += 1) expect((await post('x', '203.0.113.3')).status).toBe(200);
     expect((await post('x', '203.0.113.3')).status).toBe(429);
     expect((await post('x', '203.0.113.4')).status).toBe(200);
+  });
+
+  const open = {
+    title: 'Senior AI Engineer',
+    descriptor: 'A BNPL fintech',
+    description: 'Retrieval.',
+    payBand: null,
+    competencies: [{ name: 'Python', levelNeeded: 4, candidateEvidence: null }],
+  };
+
+  // SAFETY: mutation check: passed found.job whole, then logged the result -> this test failed each time
+  it("checks against the open job's public words only, and logs nothing of the answer", async () => {
+    findPublicJob.mockResolvedValue({ open: true, job: open });
+    checkCvFile.mockResolvedValue({ checks: [], rows: [], passed: 0, match: { missing: ['kubernetes'], aid: 72 } });
+    const response = await post('x', '203.0.113.8', '?job=senior-ai-engineer-3f9a1c0b2d4e');
+    expect(response.status).toBe(200);
+    expect(checkCvFile.mock.calls[0]?.[1]).toEqual({
+      title: 'Senior AI Engineer',
+      description: 'Retrieval.',
+      competencies: [{ name: 'Python', candidateEvidence: null }],
+    });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed `!found?.open`, then logged error.message -> this test failed each time
+  it('answers readability alone for a job that is not open, a bad address or a failed read', async () => {
+    checkCvFile.mockResolvedValue({ checks: [], rows: [], passed: 0 });
+    findPublicJob.mockResolvedValueOnce({ open: false, job: open });
+    expect((await post('x', '203.0.113.9', '?job=closed-1')).status).toBe(200);
+    expect((await post('x', '203.0.113.9', '?job=Not%20A%20Slug')).status).toBe(200);
+    expect(findPublicJob).toHaveBeenCalledOnce();
+    findPublicJob.mockRejectedValueOnce(new Error(CV));
+    expect((await post('x', '203.0.113.9', '?job=closed-1')).status).toBe(200);
+    expect(checkCvFile.mock.calls.map((call) => call[1])).toEqual([undefined, undefined, undefined]);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/sara@example\.com|Cut cost/);
   });
 });

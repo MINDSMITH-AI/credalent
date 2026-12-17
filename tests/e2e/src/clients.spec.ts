@@ -47,7 +47,7 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
   await page.getByRole('button', { name: 'Draft competencies' }).click();
   await expect(page.getByRole('heading', { name: 'Missing from your description · 2 suggestions' })).toBeVisible();
   await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
-  await expect(page.getByText(/^Job saved\./)).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: /^Job saved\./ })).toBeFocused();
   await page.goto('/app/jobs?filter=drafts');
   const jobRow = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Staff Backend Engineer' }) });
   await expect(jobRow).toContainText('Dune Logistics');

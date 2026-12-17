@@ -4,11 +4,10 @@
 // candidate, Space ticks it; the row button chooses it (and, below tablet width, opens its detail screen).
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Checkbox, Skeleton, ToolbarSearch, ToolbarSelect } from '@credalent/ui';
+import { Avatar, Button, Card, Checkbox, Skeleton, ToolbarSearch, ToolbarSelect } from '@credalent/ui';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { PAGE_SIZE, selectable, SORTS, type EvidenceMatrixView, type ScoredRow } from '../domain/jobEvidence.ts';
-import { initials as initialsOf } from '@/features/shell/domain/shell.ts';
 import { CoverageBar } from './CoverageBar.tsx';
 import { RequestChip } from './RequestStatus.tsx';
 
@@ -144,12 +143,7 @@ function Item({ row, ready }: { row: ScoredRow; ready: EvidenceMatrixView }) {
         onKeyUp={(event) => event.key === ' ' && event.preventDefault()}
         className={`flex min-h-11 min-w-0 flex-1 items-center gap-3 p-3 text-start ${ready.requests ? 'ps-0' : ''} ${isActive ? 'border-s-2 border-action' : 'border-s-2 border-transparent'}`}
       >
-        <span
-          aria-hidden="true"
-          className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-subtle text-meta font-bold text-text inset-ring inset-ring-border"
-        >
-          {initialsOf(row.name ?? '') || '?'}
-        </span>
+        <Avatar name={row.name ?? ''} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <b className="truncate text-text">{name}</b>
           <CoverageBar row={row} />

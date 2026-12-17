@@ -1,3 +1,4 @@
+import { recording } from '@/features/decision-pack/domain/pack.ts';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { JOB_SCOPED_ROLES } from '@credalent/workspaces';
@@ -83,8 +84,8 @@ export async function loadMessage(
     const selection = chosen ? await Promise.all(chosen.flatMap((a) => (a ? [recipient(a, null)] : []))) : null;
     const decisions = decided && {
       packId: decided.id,
-      recordedBy: await recorderOf(decided.decisions[0]?.decidedBy),
-      recordedAt: decided.decisions[0]?.decidedAt ?? decided.preparedAt,
+      recordedBy: await recorderOf(recording(decided.decisions)?.decidedBy),
+      recordedAt: recording(decided.decisions)?.decidedAt ?? decided.preparedAt,
       advance: await decidedAs('advance'),
       not_advanced: await decidedAs('not_advanced'),
       hold: await decidedAs('hold'),

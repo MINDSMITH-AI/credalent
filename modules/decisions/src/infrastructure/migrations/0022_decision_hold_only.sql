@@ -1,0 +1,1 @@
+CREATE POLICY "decision_hold_only" ON "decisions"."decision" AS RESTRICTIVE FOR UPDATE TO public USING ("decisions"."decision"."decision" = 'hold') WITH CHECK ("decisions"."decision"."decision" <> 'hold');

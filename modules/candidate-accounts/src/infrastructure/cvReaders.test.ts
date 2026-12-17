@@ -104,4 +104,12 @@ describe('the free CV check over real files (AIV-P3-010)', () => {
     }
     for (const spy of spies) spy.mockRestore();
   });
+
+  it('matches a file against a job in the worker, and only when asked', async () => {
+    const job = { title: 'Senior AI Engineer', description: 'Retrieval in Kubernetes.', competencies: [] };
+    expect((await checkCvFile(twoColumnCv())).match).toBeUndefined();
+    const { match } = await checkCvFile(twoColumnCv(), job);
+    expect(match?.missing).toContain('kubernetes');
+    expect(match?.writing?.map((f) => f.excerpt)).toContain('Built an evaluation set of common refund questions');
+  });
 });

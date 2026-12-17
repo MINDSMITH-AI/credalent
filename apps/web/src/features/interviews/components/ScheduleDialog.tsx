@@ -15,7 +15,7 @@
 //   stay, and have their own actions.
 import { useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { MEETING_URL_MAX } from '@credalent/interviews';
-import { Button, Checkbox, Dialog, DialogFooter, Input, Label, Select } from '@credalent/ui';
+import { Button, Checkbox, Dialog, DialogFooter, Input, Label, Select, Note } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import { interviewersFor, type ScheduleView } from '../domain/schedule.ts';
 import { InterviewLinkPanel } from './InterviewLinkPanel.tsx';
@@ -199,19 +199,17 @@ export function ScheduleDialog({
               </p>
             )}
             {view.clashes.length > 0 && (
-              <div
-                role="alert"
-                className="flex w-full flex-col gap-2 rounded-md border border-warn-border bg-warn-bg p-3 text-warn-text"
-              >
+              <div role="alert" className="flex w-full flex-col gap-2">
                 {view.clashes.map(({ interviewerUserId, at }) => (
-                  <p key={interviewerUserId} className="flex items-start gap-2 text-meta font-bold">
-                    <WarnIcon />
-                    {t('schedule.clash', {
+                  <Note
+                    key={interviewerUserId}
+                    tone="warn"
+                    lead={t('schedule.clash', {
                       interviewer: nameOf(interviewerUserId),
                       at: new Date(at),
                       zone: zoneLabel(view.timeZone),
                     })}
-                  </p>
+                  />
                 ))}
                 <Button
                   type="button"
@@ -233,22 +231,5 @@ export function ScheduleDialog({
         </form>
       )}
     </Dialog>
-  );
-}
-
-function WarnIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      className="mt-0.5 size-3.5 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M8 2.5 14 13H2zM8 6.5v3m0 1.75v.25" />
-    </svg>
   );
 }

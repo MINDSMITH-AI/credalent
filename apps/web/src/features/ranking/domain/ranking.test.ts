@@ -20,6 +20,8 @@ import {
   toCandidateRows,
   topRanked,
   type CandidateRow,
+  quoteOf,
+  QUOTE_MAX,
 } from './ranking.ts';
 import { suggestionCounts } from './simple.ts';
 
@@ -403,5 +405,26 @@ describe('labelName', () => {
     expect(label({ name: 'Unnamed applicant', fileName: 'rana-cv.pdf' })).toBe('Name not read yet, rana-cv.pdf');
     expect(label({ name: 'Sara Al Qahtani' })).toBe('Sara Al Qahtani');
     expect(label({ name: null })).toBe('Unnamed applicant');
+  });
+});
+
+describe('quoteOf (AIV-P1-518)', () => {
+  const reason = { competency: 'LLM systems', itemId: 'i1', level: 4, claim: false };
+  const excerpt = { itemId: 'i1', text: 'authored 412 of 460 commits', source: 'llm-eval-harness', checkedAt: null };
+
+  it('quotes the very item a backed reason cites', () => {
+    expect(quoteOf(reason, excerpt)).toEqual({ text: excerpt.text, source: excerpt.source, checkedAt: null });
+    expect(quoteOf(reason, { ...excerpt, itemId: 'i2' })).toBeUndefined();
+    expect(quoteOf(undefined, excerpt)).toBeUndefined();
+  });
+
+  // SAFETY: mutation check: removed `reason.claim ||` from quoteOf -> this test failed (the claim was quoted)
+  it('never quotes a claim', () => {
+    expect(quoteOf({ ...reason, claim: true }, excerpt)).toBeUndefined();
+  });
+
+  it('cuts a long excerpt on a whole character', () => {
+    const long = quoteOf(reason, { ...excerpt, text: '𝔸'.repeat(QUOTE_MAX + 5) });
+    expect(long?.text).toBe(`${'𝔸'.repeat(QUOTE_MAX)}…`);
   });
 });

@@ -6,7 +6,7 @@ import { asAp } from './portalRequest.ts';
 
 // AIV-P3-015: journey J5, one new synthetic candidate from the home page to a withdrawn application, over the jobs
 // seed.ts publishes for "Candidate site employers". Each step's refusals, wording and isolation are proven by its own
-// spec or a lower layer. shortcut: the CV check step covers readability only; add the job check with AIV-P3-011.
+// spec or a lower layer.
 
 const EMPLOYER = 'employer@example.com';
 const JOB = 'Senior AI Engineer';
@@ -192,14 +192,15 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
     await expectAccessibleInBothThemes(page);
   });
 
-  await test.step('free CV check: a two-column CV passes three of four, with every check listed', async () => {
+  await test.step('free CV check: a two-column CV passes three of four, and reads against one job', async () => {
     await page.goto('/candidates');
     await page.getByRole('link', { name: 'Free CV check' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Free CV check' })).toBeVisible();
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Upload CV' }).click();
     await (await chooser).setFiles({ name: 'sara-cv.pdf', mimeType: 'application/pdf', buffer: twoColumnCv() });
-    await page.getByRole('button', { name: 'Run the check' }).click();
+    await page.getByRole('combobox', { name: 'Check against' }).selectOption({ label: JOB });
+    await page.getByRole('button', { name: 'Run the check' }).press('Enter');
     const result = page.getByRole('region', { name: 'Can software read it?' });
     await expect(result).toContainText('3 of 4 checks passed.');
     await expect(result).toContainText('The two-column layout may be read out of order. A single column is safer.');
@@ -207,6 +208,15 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
     await expect(result.getByRole('listitem').filter({ hasText: 'Two columns' })).toContainText(
       'FailTwo columnsOn page 1. Use a single column so software reads each section in order.',
     );
+    const match = page.getByRole('region', { name: `Your CV and ${JOB}` });
+    await expect(match).toContainText(/Match aid: \d+ of 100\s*Observed/);
+    await expect(match).toContainText('A reading aid, not an assessment. Recruiters never see it.');
+    await expect(match).toContainText('Words the job uses that your CV does not');
+    await expect(match).toContainText('Add one only if it is true for you.');
+    await expect(match).toContainText('No outcome: add a number if you have one');
+    await expect(match).toContainText('Built an evaluation set of common refund questions');
+    // Nothing of the CV or the result is in the address: the public job's slug alone may be.
+    expect(page.url()).toMatch(/\/candidates\/cv-check$/);
     await expectAccessibleInBothThemes(page);
   });
 });

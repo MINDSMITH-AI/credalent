@@ -8,3 +8,4 @@ You provide: up to two suggested prompts written as the person would ask them, a
 - Tool names are the real MCP tool names, never invented labels. A screen with no tool yet shows prompts only.
 - Anything the assistant or an agent changes goes through PreviewConfirm. The person confirms.
 - The UI and the agent show the same numbers in the same grammar: backed score first, claim range second.
+- **Dismiss and bring back:** closing removes the bar with no empty gap, moves focus to an "Ask Credalent" button in the page header's actions and announces where it went. That button restores the bar and focuses its first prompt. One choice per person, for every page (a flag cookie, no personal data), read on the server so a hidden bar never flashes.

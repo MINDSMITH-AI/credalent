@@ -23,7 +23,7 @@ describe('the CV read in its own thread (AIV-P3-010)', () => {
   // SAFETY: mutation check: removed worker.terminate() -> this test failed
   it('terminates a runaway parse at the time limit', async () => {
     const ticks = new Int32Array(new SharedArrayBuffer(4));
-    await expect(checkInThread(new Uint8Array(), runaway(ticks), 500)).rejects.toThrow(CvUnreadable);
+    await expect(checkInThread(new Uint8Array(), undefined, runaway(ticks), 500)).rejects.toThrow(CvUnreadable);
     const stopped = Atomics.load(ticks, 0);
     expect(stopped).toBeGreaterThan(0);
     await later(100);
@@ -32,6 +32,6 @@ describe('the CV read in its own thread (AIV-P3-010)', () => {
 
   // SAFETY: mutation check: removed the memory watch -> this test failed
   it('terminates one that takes too much memory, well before the time limit', async () => {
-    await expect(checkInThread(new Uint8Array(), hog, 60_000)).rejects.toThrow(CvUnreadable);
+    await expect(checkInThread(new Uint8Array(), undefined, hog, 60_000)).rejects.toThrow(CvUnreadable);
   }, 20_000);
 });

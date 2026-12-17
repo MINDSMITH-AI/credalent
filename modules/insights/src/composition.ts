@@ -113,7 +113,7 @@ export function createShortlistHandler(config: {
   return {
     event: config.event,
     inbox,
-    consumer: 'insights.shortlist.decisions-recorded',
+    consumer: `insights.shortlist.${config.event.type === 'DecisionsRecorded.v1' ? 'decisions-recorded' : 'decision-changed'}`,
     async handle(tx, { packId, jobId }, { workspaceId }) {
       const decisions = await config.decisionsOf(tx, workspaceId, packId);
       await readModelWriter(tx).shortlistDecided(

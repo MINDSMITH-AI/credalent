@@ -15,7 +15,7 @@ const RIGHT_BAND_MIN_FLUSH = 0.8;
 const MAX_COMFORTABLE_PAGES = 2;
 
 // The local part is bounded, so a long "a.a.a..." run without "@" stays linear.
-const EMAIL = /[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+/;
+export const EMAIL = /[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+/;
 // Seven characters at least; hasPhone then needs seven digits that are not all date parts.
 const PHONE = /\+?\d[\d\s().-]{5,}\d/g;
 const DATE_PART = /^(?:(?:19|20)\d{2}|0?[1-9]|1[0-2])$/;

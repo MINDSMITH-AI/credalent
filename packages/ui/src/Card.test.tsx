@@ -32,3 +32,22 @@ describe('Card', () => {
     expect(head?.lastElementChild).toBe(screen.getByRole('button', { name: 'All 12 candidates' }));
   });
 });
+
+const cardClasses = (text: string) => screen.getByText(text).closest('.rounded-card')?.className.split(' ') ?? [];
+
+describe('Card tones for the last hand-built boxes (AIV-P1-524)', () => {
+  it('a menu never clips its focus rings; a panel is ink-filled; a dock is square and edge to edge below lg', () => {
+    render(
+      <>
+        <Card tone="menu">Menu</Card>
+        <Card tone="panel">Step</Card>
+        <Card as="aside" tone="dock" aria-label="Apply">
+          Bar
+        </Card>
+      </>,
+    );
+    expect(cardClasses('Menu')).not.toContain('overflow-hidden');
+    expect(cardClasses('Step')).toEqual(expect.arrayContaining(['bg-panel', 'text-on-panel', 'overflow-hidden']));
+    expect(screen.getByRole('complementary', { name: 'Apply' }).className).toContain('max-lg:rounded-none');
+  });
+});

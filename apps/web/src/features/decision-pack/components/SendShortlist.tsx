@@ -15,6 +15,7 @@ import {
   SegmentedControl,
   Textarea,
   buttonClassName,
+  Avatar,
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -22,7 +23,6 @@ import { useId, type ReactNode } from 'react';
 import type { BrandingView } from '@/features/branding/domain/branding.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
-import { initials } from '@/features/shell/domain/shell.ts';
 import { recommendedFirst } from '../domain/client.ts';
 import { NOTE_MAX } from '../domain/pack.ts';
 import {
@@ -436,12 +436,7 @@ function Recipients({ page, view, name }: { page: SendPage; view: SendView; name
         if (row.owner)
           return (
             <div key={row.key} className="flex flex-wrap items-center gap-3.5 rounded-card bg-surface-subtle p-3.5">
-              <span
-                aria-hidden="true"
-                className="grid size-11 place-items-center rounded-full bg-surface font-bold text-text ring-1 ring-border ring-inset"
-              >
-                {initials(row.name)}
-              </span>
+              <Avatar name={row.name} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="font-bold text-text">{row.name}</span>
                 <span className="text-meta break-all text-text-2">{row.email}</span>

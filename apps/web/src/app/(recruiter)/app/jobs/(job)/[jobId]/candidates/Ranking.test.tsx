@@ -283,6 +283,18 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
     expect(screen.queryByText('Claim, not yet shown in work')).toBeNull();
   });
 
+  it('AIV-P1-518: a backed row quotes the cited words under the highlight, with their source, linked to the item', () => {
+    const row = withReason(scoredRow(1, 'Sara Al Qahtani', 68, 84, []), false);
+    const quote = { text: 'authored 412 of 460 commits', source: 'llm-eval-harness', checkedAt: null };
+    showRanking([{ ...row, score: row.score && { ...row.score, quote } }]);
+    expect(bodyRows()[0]?.querySelector('mark')?.textContent).toBe(`cited evidence ${quote.text}`);
+    expect(bodyRows()[0]?.textContent).toContain('Strongest evidence');
+    expect(screen.getByRole('link', { name: /llm-eval-harness/ }).getAttribute('href')).toBe(
+      `/app/candidates/p1?job=${JOB}#evidence-item-7`,
+    );
+    expect(bodyRows()[0]?.textContent).toContain('Largest part of the score');
+  });
+
   // SAFETY: mutation check: the claim tag and the claim wording removed from ReasonLine -> this test failed.
   it('labels a claim in that line a claim, and says it counts 0', () => {
     showRanking([withReason(scoredRow(1, 'Maria Santos', 0, 60, []), true)]);
@@ -337,7 +349,7 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
   it('Scenario: Before scoring, one line: an unscored applicant says where its CV is and nothing else', () => {
     showRanking(six);
     const lines = within(notAssessed()).getAllByRole('listitem');
-    expect(lines[4]?.textContent).toBe('?Name not read yetcv-f.pdfNewAssessing the evidence…');
+    expect(lines[4]?.textContent).toBe('Name not read yetcv-f.pdfNewAssessing the evidence…');
     for (const line of lines) expect(line.textContent).not.toContain('Not yet available');
   });
 

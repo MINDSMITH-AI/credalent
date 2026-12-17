@@ -77,6 +77,7 @@ export const sample = {
     assistant: 'Assistant drawer',
     upload: 'File picker',
     brand: 'Workspace logo tile and accents',
+    avatar: 'Avatar',
     navMenu: 'Site navigation menu (phone)',
     pageHeader: 'Page header',
     phone: 'Scrolling tabs and Actions menu (phone)',
@@ -102,6 +103,7 @@ export const sample = {
     checked('c', 'sneha', { name: 'Sneha Iyer', alsoIn: ['Staff Backend Engineer'] }),
     checked('d', 'new-d', { known: false }),
   ],
+  avatar: { sizes: 'Standard, large and extra large', unnamed: 'No name', name: 'Sara Al Qahtani' },
   brand: {
     workspace: 'Gulf Talent Partners',
     initials: 'GT',
@@ -478,6 +480,7 @@ export const sample = {
     input: 'Ask about what is on this page',
     ask: 'Ask',
     close: 'Close assistant',
+    suggested: 'Suggested from this page',
     suggestions: ['Who has the strongest retrieval evidence?', 'Which claims are still open?'],
   },
 } as const;

@@ -10,12 +10,12 @@ import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createConsumer, type Delivery } from '@credalent/db/consumer';
-import { DecisionsRecordedV1, HireCompletedV1, type DecisionsContract } from '@credalent/decisions';
+import { DecisionChangedV1, DecisionsRecordedV1, HireCompletedV1, type DecisionsContract } from '@credalent/decisions';
 import { createDecisions, readDecisionsAsSystem } from '@credalent/decisions/composition';
 import type { EvidenceContract } from '@credalent/evidence';
 import { createEvidence } from '@credalent/evidence/composition';
 import type { IntakeContract } from '@credalent/intake';
-import { createInsights, createHireHandler } from '@credalent/insights/composition';
+import { createInsights, createHireHandler, createShortlistHandler } from '@credalent/insights/composition';
 import { createDecisionStageHandler, createIntake, readApplicationIdAsSystem } from '@credalent/intake/composition';
 import type { JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
@@ -481,5 +481,136 @@ describe('Feature: Record hire completion and count interviews per completed hir
     expect((await as(ZAID, w1, (ctx) => insights.getMetric(ctx, 'interviews_per_completed_hire'))).actual.value).toBe(
       11,
     );
+  });
+});
+
+// AIV-P1-515: turning a hold into a final decision, the only recorded decision that changes.
+const stored = (candidateId: string) =>
+  admin.execute<{ decision: string; note: string }>(
+    sql`select decision, note from decisions.decision where pack_id = ${packId} and candidate_id = ${candidateId}`,
+  );
+const shortlistRow = () =>
+  admin.execute<{ accepted: boolean; held: boolean; decided_at: Date }>(
+    sql`select accepted, held, decided_at from insights.shortlist_decision where pack_id = ${packId} and candidate_id = ${huda}`,
+  );
+const envelopeOf = async (type: string): Promise<Envelope> => {
+  const [row] = await admin.execute<{ id: string; payload: unknown; occurred_at: Date }>(
+    sql`select id, payload, occurred_at from decisions.outbox where type = ${type}`,
+  );
+  if (!row) throw new Error(`No ${type} in decisions.outbox`);
+  const occurredAt = new Date(row.occurred_at).toISOString();
+  return { id: row.id, type, workspaceId: w1, payload: row.payload, occurredAt, correlationId: null };
+};
+const toInsights = async (type: string) => {
+  const event = type === 'DecisionChanged.v1' ? DecisionChangedV1 : DecisionsRecordedV1;
+  const settled: string[] = [];
+  const handler = createShortlistHandler({ event, decisionsOf: readDecisionsAsSystem });
+  await createConsumer({ db: app, queue: 'assessment', handlers: [handler], now: () => NOW }).handle({
+    body: await envelopeOf(type),
+    deliveryCount: 1,
+    complete: async () => void settled.push('complete'),
+    abandon: async () => void settled.push('abandon'),
+    deadLetter: async (reason) => void settled.push(`deadLetter: ${reason}`),
+  });
+  expect(settled).toEqual(['complete']);
+};
+
+describe('Scenario: A held candidate gets a final decision', () => {
+  const LATER = 'Product judgement evidence arrived and was checked.';
+  const advanceHuda = () => ({ packId, candidateId: huda, decision: 'advance' as const, reason: LATER });
+  // SAFETY: mutation check: removed authorize(ctx, 'decision.record', job) from decideHold -> this test failed (Hassan changed the hold)
+  it('a hiring owner, an interviewer and another workspace are refused; the hold stays', async () => {
+    for (const userId of [HASSAN, LINA])
+      await expect(as(userId, w1, (ctx) => decisions.decideHold(ctx, advanceHuda()))).rejects.toThrow(ForbiddenError);
+    await expect(as(FAISAL, w1, (ctx) => decisions.decideHold(ctx, advanceHuda()))).rejects.toMatchObject({
+      code: 'pack_not_found',
+    });
+    await expect(as(OMAR, w2, (ctx) => decisions.decideHold(ctx, advanceHuda()))).rejects.toMatchObject({
+      code: 'pack_not_found',
+    });
+    expect(await stored(huda)).toEqual([{ decision: 'hold', note: HUDA_WHY }]);
+  });
+
+  // SAFETY: mutation check: dropped the `decision = 'hold'` condition from replaceHold and policy decision_hold_only
+  // from migration 0022 -> this test failed (Arjun's decision changed)
+  it('no other decision ever changes, in the use case or in the database', async () => {
+    for (const candidateId of [sara, arjun])
+      await expect(
+        as(ZAID, w1, (ctx) => decisions.decideHold(ctx, { ...advanceHuda(), candidateId })),
+      ).rejects.toMatchObject({ code: 'not_held' });
+    // With the repository's conditions removed: the restrictive policy and the column grant still hold.
+    const rewrite = (workspaceId: string, candidateId: string) =>
+      withWorkspace(app, workspaceId, async (tx) =>
+        tx.execute(
+          sql`update decisions.decision set decision = 'advance' where candidate_id = ${candidateId} returning 1`,
+        ),
+      );
+    expect(await rewrite(w1, arjun)).toHaveLength(0);
+    // Another workspace cannot reach the held row either.
+    expect(await rewrite(w2, huda)).toHaveLength(0);
+    await expect(
+      withWorkspace(app, w1, (tx) => tx.execute(sql`update decisions.decision set pack_id = pack_id`)),
+    ).rejects.toMatchObject({ code: '42501' });
+    expect((await stored(arjun))[0]?.decision).toBe('do_not_advance');
+    expect((await stored(huda))[0]?.decision).toBe('hold');
+  });
+
+  it('two changes at once: one wins, with both decisions audited, the one stage moved and nobody contacted', async () => {
+    await toInsights('DecisionsRecorded.v1');
+    const [first] = await shortlistRow();
+    expect([first?.accepted, first?.held]).toEqual([false, true]);
+    const stageBefore = await stageOf(huda);
+    const before = await sideEffects();
+    const pool = createDb(urlFor('aivera_app'), { max: 2 });
+    const spaces = createWorkspaces(pool, audit);
+    const change = (decision: 'advance' | 'do_not_advance') =>
+      spaces.withWorkspace({ userId: ZAID }, w1, (ctx) => decisions.decideHold(ctx, { ...advanceHuda(), decision }));
+    const results = await Promise.allSettled([change('advance'), change('do_not_advance')]);
+    await pool.$client.end();
+    expect(results.map((r) => r.status).toSorted()).toEqual(['fulfilled', 'rejected']);
+    expect(results.find((r) => r.status === 'rejected')).toMatchObject({ reason: { code: 'not_held' } });
+    const winner = results[0]?.status === 'fulfilled' ? 'advance' : 'do_not_advance';
+    expect(await stored(huda)).toEqual([{ decision: winner, note: LATER }]);
+
+    const entries = await admin.execute<{
+      actor_id: string;
+      before: unknown;
+      after: { decision: string };
+      note: string;
+    }>(
+      sql`select actor_id, before, after, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note
+        from audit.entry where action = 'decision.recorded' and subject_id = ${huda} and before is not null`,
+    );
+    expect(entries).toEqual([
+      { actor_id: ZAID, before: { decision: 'hold' }, after: { packId, jobId, decision: winner }, note: LATER },
+    ]);
+    expect((await outboxTypes()).filter((t) => t === 'DecisionChanged.v1')).toHaveLength(1);
+    // Recording itself moves nothing; the worker moves this candidate alone, as for a first recording.
+    expect(await stageOf(huda)).toBe(stageBefore);
+    expect(await sideEffects()).toEqual(before);
+    const others = [await stageOf(sara), await stageOf(arjun)];
+    const settled: string[] = [];
+    const stageHandler = createDecisionStageHandler({
+      event: DecisionChangedV1,
+      decisionsOf: readDecisionsAsSystem,
+      audit,
+    });
+    await createConsumer({ db: app, queue: 'assessment', handlers: [stageHandler], now: () => NOW }).handle({
+      body: await envelopeOf('DecisionChanged.v1'),
+      deliveryCount: 1,
+      complete: async () => void settled.push('complete'),
+      abandon: async () => void settled.push('abandon'),
+      deadLetter: async (reason) => void settled.push(`deadLetter: ${reason}`),
+    });
+    expect(settled).toEqual(['complete']);
+    expect(await stageOf(huda)).toBe(winner === 'advance' ? 'round2_shortlist' : 'not_advanced');
+    // SAFETY: mutation check: the `only` filter in applyDecisions is mutation-checked in intake's unit test
+    expect([await stageOf(sara), await stageOf(arjun)]).toEqual(others);
+
+    // The insights read model follows, keeping when the pack was first decided.
+    await toInsights('DecisionChanged.v1');
+    expect(await shortlistRow()).toEqual([
+      { accepted: winner === 'advance', held: false, decided_at: first?.decided_at },
+    ]);
   });
 });

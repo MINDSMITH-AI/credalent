@@ -8,25 +8,8 @@ const repoRoot = join(import.meta.dirname, '..', '..', '..');
 /**
  * Every card in the web app is the shared `Card` from `@credalent/ui`, so a change to Card reaches every page
  * (AIV-P1-505, AIV-P1-524). A class expression with `rounded-card` (or `rounded-[...]`) and a border is a hand-built card.
- * The files below are the only exceptions. Each entry: the file (under apps/web/src/features), how many such
- * expressions it may hold, and why. The count is exact, so a new hand-built card in a listed file fails too.
+ * There are no exceptions: a box Card cannot draw is a new Card tone or prop, not an allowlist entry.
  */
-export const ALLOWED: readonly (readonly [string, number, string])[] = [
-  [
-    'shell/components/WorkspaceSwitcher.tsx',
-    1,
-    'a popover menu that is a list (ul role="menu"); Card wraps its body in a div',
-  ],
-  [
-    'ranking/components/RankingToolbar.tsx',
-    1,
-    'the columns menu is a fieldset with a screen-reader-only legend; Card draws a visible one',
-  ],
-  ['ops/components/FeatureMaster.tsx', 1, 'a flow step tile whose arrow is drawn outside its box; Card clips overflow'],
-  ['marketing-home/components/EvidenceCard.tsx', 1, 'a motion.div with its own tilt, not a plain element'],
-  ['public-jobs/components/JobDetail.tsx', 1, 'the apply bar: a bottom bar on phones, a card from lg'],
-];
-
 const FEATURES = 'apps/web/src/features/';
 const STRING = /"[^"\n]*"|'[^'\n]*'|`[^`]*`/g;
 const ROUNDED = /\brounded-(?:card|\[[^\]\s]+\])/;
@@ -89,18 +72,9 @@ const handBuilt = () => {
 describe('Every card is the shared Card (AIV-P1-505, AIV-P1-524)', () => {
   // SAFETY: mutation check: added a `rounded-card border border-border` class string to features/desk/components/ActionCards.tsx -> this test failed, naming apps/web/src/features/desk/components/ActionCards.tsx:<line>
   // SAFETY: mutation check: made handBuiltLines read only single strings (not the whole className) -> "sees the whole className expression" failed for the cn() and template forms
-  it('only the listed files hand-build a card-shaped box, and no more than listed', () => {
-    const allowed = new Map(ALLOWED.map(([file, count]) => [file, count]));
-    const over = [...handBuilt()]
-      .filter(([file, lines]) => lines.length > (allowed.get(file) ?? 0))
-      .flatMap(([file, lines]) => lines.map((line) => `${FEATURES}${file}:${line}`));
+  it('no feature file hand-builds a card-shaped box', () => {
+    const over = [...handBuilt()].flatMap(([file, lines]) => lines.map((line) => `${FEATURES}${file}:${line}`));
     expect(over, 'A hand-built card: use Card from @credalent/ui (AIV-P1-505)').toEqual([]);
-  });
-
-  it('every listed exception still exists, with its exact count', () => {
-    const found = handBuilt();
-    const stale = ALLOWED.filter(([file, count]) => found.get(file)?.length !== count).map(([file]) => file);
-    expect(stale).toEqual([]);
   });
 
   it.each([
