@@ -14,6 +14,7 @@ import {
   rowErrors,
   redraftChange,
   rubricJson,
+  skillsJson,
   starterCompetencies,
   visibleRows,
   weightsTotal,
@@ -26,6 +27,7 @@ import {
 } from '../domain/draft.ts';
 import { draftCompetencies } from '../services/draftCompetencies.ts';
 import { duplicateRubric } from '../services/duplicateRubric.ts';
+import { startFromTemplate } from '../services/startFromTemplate.ts';
 
 const withId = (c: DraftCompetency): DraftRow => ({ ...c, id: crypto.randomUUID(), removed: false });
 /** A drafted or pack row as the draft first shows it: a suggestion starts unticked, out of the rubric (AIV-P1-289). */
@@ -54,6 +56,8 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
     setAllRows((current) => balanced(next(current), held));
   };
   const [industry, setIndustry] = useState<string | null>(null);
+  // The suggested skills the recruiter ticked, by key (AIV-P1-560); a new draft starts them all unticked.
+  const [tickedSkills, setTickedSkills] = useState<ReadonlySet<string>>(() => new Set());
   // A competency named as a regional hint the recruiter tried to make mandatory, until the next accepted change.
   const [refusedId, setRefusedId] = useState<string | null>(null);
   const rows = visibleRows(allRows, industry);
@@ -69,7 +73,9 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
   // "Balance the others": the proposed weights, until the recruiter confirms or keeps hers (AIV-P1-482).
   const [balancing, setBalancing] = useState<ReturnType<typeof balanceProposal> | null>(null);
   // "Copy competencies from an earlier job" over rows already on the page asks first (AIV-P1-482).
-  const [copying, setCopying] = useState<{ jobId: string; from: string; title: string } | null>(null);
+  const [copying, setCopying] = useState<{ jobId: string; from: string; title: string; template: boolean } | null>(
+    null,
+  );
   // The form read by "Draft competencies" while the preview asks before replacing the rows on the page.
   const [redraft, setRedraft] = useState<FormData | null>(null);
   // "This draft has 9 competencies (was 10)": what a redraft changed, until the next edit (AIV-P1-485).
@@ -91,6 +97,7 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
         const key = next.industry?.key ?? null;
         const suggested = key ? packCompetencies(catalogue, key, next.jobType).map(offered) : [];
         setTyped([]);
+        setTickedSkills(new Set());
         setRows(() => withPack(next.competencies.map(offered), suggested), []);
         setRedraftNotice(
           replacing.length
@@ -105,21 +112,28 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
         setRefusedId(null);
       }
     });
-  const runCopy = (jobId: string, from: string) =>
+  // `template`: a role template's competencies (AIV-P1-559) instead of an earlier job's; the rows are a draft either way.
+  const runCopy = (jobId: string, from: string, template = false) =>
     startDrafting(async () => {
-      let copied: DraftCompetency[] | null;
+      let copied: { rows: DraftCompetency[]; skipped: number } | null;
       try {
-        copied = await duplicateRubric(jobId);
+        if (template) {
+          const found = await startFromTemplate(jobId);
+          copied = found && { rows: found.competencies, skipped: found.skipped };
+        } else {
+          const earlier = await duplicateRubric(jobId);
+          copied = earlier && { rows: earlier, skipped: 0 };
+        }
       } catch (error) {
         const failure = saveFailure(error);
         return setResult({ status: failure === 'saveForbidden' ? failure : 'copyFailed' });
       }
       if (!copied) return setResult({ status: 'copyFailed' });
       setTyped([]);
-      setRows(() => copied.map(withId), []);
+      setRows(() => copied.rows.map(withId), []);
       setIndustry(null);
       setEditingId(null);
-      setResult({ status: 'copied', from });
+      setResult({ status: 'copied', from, ...(template && { template: true as const, skipped: copied.skipped }) });
     });
   const total = weightsTotal(rows);
   return {
@@ -166,6 +180,22 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
     /** The kept competencies as the save posts them. */
     rubric: rubricJson(rows),
     /**
+     * The skills the description states (AIV-P1-560), each ticked or not, as the save posts the ticked ones.
+     * shortcut: not kept through a refresh (the kept draft holds competencies only), so a refresh drops the suggestions;
+     * add them to the kept draft's schema when recruiters reload mid-draft.
+     */
+    skills: {
+      list: (drafted?.skills ?? []).map((s) => ({ ...s, ticked: tickedSkills.has(s.key) })),
+      forReview: drafted?.skillsForReview ?? 0,
+      json: skillsJson((drafted?.skills ?? []).filter((s) => tickedSkills.has(s.key))),
+      onToggle: (key: string) =>
+        setTickedSkills((now) => {
+          const next = new Set(now);
+          if (!next.delete(key)) next.add(key);
+          return next;
+        }),
+    },
+    /**
      * A new draft replaces the rows; a failed one keeps what the recruiter already has. With rows on the page it asks
      * first (AGENTS.md 1.5): the preview lists what would be replaced.
      */
@@ -188,13 +218,18 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
      * own from here on. Over rows already on the page it asks first (AIV-P1-482). `from` is the job as listed.
      */
     onDuplicate: (jobId: string, from: string, title: string) => {
-      if (rows.some((row) => !row.removed)) setCopying({ jobId, from, title });
+      if (rows.some((row) => !row.removed)) setCopying({ jobId, from, title, template: false });
       else runCopy(jobId, from);
+    },
+    /** "Start from a template" (AIV-P1-559): as `onDuplicate`, with a role template's competencies. */
+    onTemplate: (templateId: string, name: string) => {
+      if (rows.some((row) => !row.removed)) setCopying({ jobId: templateId, from: name, title: name, template: true });
+      else runCopy(templateId, name, true);
     },
     /** The copy waiting for "Replace", with the competencies it would replace; null when none waits. */
     copying: copying && { title: copying.title, count: rows.filter((row) => !row.removed).length },
     onConfirmCopy: () => {
-      if (copying) runCopy(copying.jobId, copying.from);
+      if (copying) runCopy(copying.jobId, copying.from, copying.template);
       setCopying(null);
     },
     onCancelCopy: () => setCopying(null),

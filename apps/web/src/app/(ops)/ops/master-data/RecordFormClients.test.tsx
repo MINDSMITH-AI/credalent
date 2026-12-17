@@ -53,7 +53,9 @@ const draft: DraftModel = {
   packs: [telecom],
   usage: { jobTypes: { sales: { workspaces: 3, jobs: 12 } }, packs: {}, competencies: {} },
 };
-const row = telecom.competencies[0] as DraftModel['packs'][number]['competencies'][number];
+// Version 1 describes levels 1, 3 and 5 only; the row here has all five, so a save of it is complete (`legacy` has not).
+const legacy = telecom.competencies[0] as DraftModel['packs'][number]['competencies'][number];
+const row = { ...legacy, levels: { ...legacy.levels, 2: 'Does routine work alone', 4: 'Leads the hard cases' } };
 const BACK = '/ops/master-data/industry-packs/telecom';
 const REASON = 'Clearer meaning after review';
 
@@ -67,7 +69,7 @@ describe('Scenario Outline: A record is a page form, not a dialog', () => {
     editCompetency();
     expect(screen.queryByRole('dialog')).toBeNull();
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Competency', 'Meaning and levels', 'Where it applies', 'Publish']);
+    expect(headings).toEqual(['Competency', 'Meaning and levels', 'Where it applies', 'Indicators', 'Publish']);
     const form = screen.getByRole('textbox', { name: 'Name' }).closest('form') as HTMLElement;
     expect(form.className).toContain('max-w-200');
     // The label is a <label for>, so it is always visible; the help line is wired to the control.
@@ -98,7 +100,14 @@ describe('Scenario Outline: A record is a page form, not a dialog', () => {
 
   it('levels are a fixed grid of rows, with no add or remove', () => {
     editCompetency();
-    for (const level of [1, 3, 5]) expect(screen.getByRole('textbox', { name: `Level ${level}` })).toBeTruthy();
+    for (const word of [
+      'Foundation (1 of 5)',
+      'Developing (2 of 5)',
+      'Proficient (3 of 5)',
+      'Advanced (4 of 5)',
+      'Expert (5 of 5)',
+    ])
+      expect(screen.getByRole('textbox', { name: word })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Add a level|Remove|Move/ })).toBeNull();
   });
 });
@@ -208,15 +217,76 @@ describe('Scenario: Errors say how to fix them', () => {
 
   it('a level left empty shows its error under its own row', async () => {
     editCompetency();
-    await userEvent.clear(screen.getByRole('textbox', { name: 'Level 3' }));
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Proficient (3 of 5)' }));
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
     await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
-    const level = screen.getByRole('textbox', { name: 'Level 3' });
+    const level = screen.getByRole('textbox', { name: 'Proficient (3 of 5)' });
     expect(level.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(level.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
       'Describe what this level looks like.',
     );
-    expect(screen.getByRole('textbox', { name: 'Level 1' }).getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Foundation (1 of 5)' }).getAttribute('aria-invalid')).toBeNull();
+  });
+
+  // AIV-P1-557: a version published before the five levels has no level 2 or 4, so its form starts them empty and
+  // publishing needs them: "a save describes all five levels".
+  it('an entry published before levels 2 and 4 asks for them, and sends nothing until they are written', async () => {
+    show(<CompetencyFormClient draft={draft} packKey="telecom" row={{ ...legacy, status: 'live' }} />);
+    expect((screen.getByRole('textbox', { name: 'Developing (2 of 5)' }) as HTMLTextAreaElement).value).toBe('');
+    await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
+    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    expect(saveCompetency).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Advanced (4 of 5)' }).getAttribute('aria-invalid')).toBe('true');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Developing (2 of 5)' }), 'Does routine work alone');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Advanced (4 of 5)' }), 'Leads the hard cases');
+    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await waitFor(() => expect(saveCompetency).toHaveBeenCalledOnce());
+    expect(saveCompetency.mock.calls[0]?.[0]).toMatchObject({
+      levels: { 2: 'Does routine work alone', 4: 'Leads the hard cases' },
+    });
+  });
+
+  it('indicators are repeating rows: add focuses the new row, remove focuses the next, else the previous, else Add, and they are sent', async () => {
+    editCompetency();
+    expect(screen.queryByRole('button', { name: /^Move/ })).toBeNull();
+    const add = screen.getByRole('button', { name: 'Add an indicator' });
+    await userEvent.click(add);
+    const first = screen.getByRole('textbox', { name: 'Indicator 1' });
+    expect(document.activeElement).toBe(first);
+    await userEvent.type(first, 'Tests run in CI');
+    await userEvent.click(add);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Indicator 2' }), 'Failures are triaged');
+    await userEvent.click(add);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Indicator 3' }), 'Flaky tests are tracked');
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Failures are triaged' }));
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Indicator 2' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Flaky tests are tracked' }));
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Indicator 1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add a negative indicator' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Negative indicator 1' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a negative indicator' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add a negative indicator' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Negative indicator 1' }), 'Fixed sleeps in every test');
+    await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
+    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await waitFor(() => expect(saveCompetency).toHaveBeenCalledOnce());
+    expect(saveCompetency.mock.calls[0]?.[0]).toMatchObject({
+      indicators: ['Tests run in CI'],
+      negativeIndicators: ['Fixed sleeps in every test'],
+    });
+  });
+
+  it('an empty indicator row shows its error under its own row', async () => {
+    editCompetency();
+    await userEvent.click(screen.getByRole('button', { name: 'Add an indicator' }));
+    await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
+    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    const row1 = screen.getByRole('textbox', { name: 'Indicator 1' });
+    expect(row1.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(row1.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Write each indicator in a few words, or remove the empty row.',
+    );
+    expect(saveCompetency).not.toHaveBeenCalled();
   });
 
   it('a fairness refusal shows under the field it names, never the refused text elsewhere', async () => {
@@ -273,7 +343,14 @@ describe('Scenario: Add as draft', () => {
     await type('Name', 'Claims processing systems');
     await type('What it means', 'Builds the systems that take a claim from notice to payment.');
     await type('Evidence that counts', 'Claims workflow code and tests');
-    for (const level of [1, 3, 5]) await type(`Level ${level}`, `Level ${level} looks like this`);
+    for (const word of [
+      'Foundation (1 of 5)',
+      'Developing (2 of 5)',
+      'Proficient (3 of 5)',
+      'Advanced (4 of 5)',
+      'Expert (5 of 5)',
+    ])
+      await type(word, `${word} looks like this`);
     // Applies to is the first group; Default suggestion for repeats the same names.
     await userEvent.click(screen.getAllByRole('checkbox', { name: draft.jobTypes[0]?.label ?? '' })[0] as HTMLElement);
     await userEvent.click(screen.getByRole('button', { name: 'Add as draft' }));

@@ -25,7 +25,7 @@ function SampleRole() {
   const rows = sample.map(([key, level]) => (
     <li className="flex justify-between gap-2" key={key}>
       <span>{t(`candidate.home.sample.${key}`)}</span>
-      <strong className="shrink-0 text-brand-text">{t('candidate.job.level', { level })}</strong>
+      <strong className="shrink-0 text-brand-text">{t('proficiency.level', { level })}</strong>
     </li>
   ));
   const title = t('candidate.home.sampleTitle');
@@ -76,7 +76,7 @@ export function CandidateHome({ newJobs, signedIn, ...selection }: CandidateHome
     read: (
       <>
         <h3>{home('sample.retrieval')}</h3>
-        <p>{home('required', { level: sample[1][1] })}</p>
+        <p>{home('required', { level: t('proficiency.level', { level: sample[1][1] }) })}</p>
         <blockquote>{home('exampleQuestion')}</blockquote>
         <Link href="/jobs" className={more}>
           {home('browse')}

@@ -3,10 +3,29 @@
 import { AiUnavailable, BudgetExceeded, SchemaMismatch } from '@credalent/ai';
 import { log } from '@credalent/observability';
 import { forbidden, unstable_rethrow } from 'next/navigation';
-import { getCatalogue, getCompetencyDrafting, getDomainDetection } from '@/server/jobs';
+import { getCatalogue, getCompetencyDrafting, getDomainDetection, getLibrary, getSkillProposing } from '@/server/jobs';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
-import { toDetectedIndustry, toDraftCompetency, type DraftResult } from '../domain/draft.ts';
+import { suggestSkills, toDetectedIndustry, toDraftCompetency, type DraftResult } from '../domain/draft.ts';
 import { parseNewJobForm } from '../domain/jobNew.ts';
+
+/**
+ * How long after the competency draft the skill search may still hold the answer back (AIV-P1-560). Both start together,
+ * so a search that is as quick as the draft costs nothing; a slower one is waited for at most this long and then left
+ * out, so the draft returns at most 5 s later than without it. The search keeps its own 30 s task timeout (`@credalent/ai`).
+ */
+const SKILLS_GRACE_MS = 5000;
+
+async function withinGrace<T>(work: Promise<T>): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), SKILLS_GRACE_MS);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * "Draft competencies" (AIV-P1-008): validates step 1 (AGENTS.md 3.7) and, for an admin or recruiter of the active
@@ -26,14 +45,38 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
     // Authorised in its own short transaction: the model call (up to a minute) must not hold a database connection.
     const allowed = await inActiveWorkspace(async (ctx) => {
       await getWorkspaces().authorize(ctx, 'job.create');
-      return ctx.workspaceId;
+      // The skills this workspace may match: the platform's offered ones and its own, never another workspace's.
+      return { workspaceId: ctx.workspaceId, skills: (await getLibrary().getLibrary(ctx)).skills };
     });
     if (!allowed) forbidden();
     if (!description) return { status: 'empty' };
+    const { workspaceId, skills: librarySkills } = allowed.value;
+    const library = librarySkills
+      .filter((s) => !s.orphan)
+      .map((s) => ({
+        key: s.key,
+        name: s.name,
+        source: s.origin === 'new' ? ('workspace' as const) : ('platform' as const),
+        aliases: s.definition.aliases,
+      }));
+    // AIV-P1-558, AIV-P1-560: the skills the description states. Best effort: a failure (BudgetExceeded included) is logged
+    // by name and swallowed, and the draft returns without suggestions. Out-of-catalogue names go to the review queue.
+    // shortcut: a skill search outliving the 5 s grace keeps running after the response and still files out-of-catalogue
+    // names to the review queue, but the recruiter does not see "needs platform review"; stream the suggestions if recruiters miss them.
+    const skillsFound = (async () =>
+      getSkillProposing().proposeFromDescription(
+        workspaceId,
+        { jobType, title, description },
+        catalogue,
+        library,
+      ))().catch((error: unknown) => {
+      log.warn({ area: 'job-new', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'skills failed');
+      return null;
+    });
     const [draft, detection] = await Promise.all([
-      getCompetencyDrafting().draftCompetencies(allowed.value, { jobType, title, description, seniority }, catalogue),
+      getCompetencyDrafting().draftCompetencies(workspaceId, { jobType, title, description, seniority }, catalogue),
       getDomainDetection()
-        .detectDomain(allowed.value, { jobType, title, description, location }, catalogue)
+        .detectDomain(workspaceId, { jobType, title, description, location }, catalogue)
         .catch((error: unknown) => {
           if (!(error instanceof AiUnavailable || error instanceof BudgetExceeded)) throw error;
           // An outage or the budget is no industry: the recruiter can still choose one with "Add industry skills".
@@ -41,6 +84,8 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
           return null;
         }),
     ]);
+    const found = await withinGrace(skillsFound);
+    const linksOf = (key: string) => catalogue.skills.find((s) => s.key === key)?.links.map((l) => l.competency) ?? [];
     return {
       status: 'drafted',
       competencies: [...draft.competencies, ...draft.suggestions].map((c) => toDraftCompetency(description, c)),
@@ -49,6 +94,8 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
       guardNotes: draft.notes,
       jobType,
       ...toDetectedIndustry(description, detection),
+      skills: suggestSkills(found?.matched ?? [], library, linksOf, draft.competencies),
+      skillsForReview: found?.proposed ?? 0,
     };
   } catch (error) {
     unstable_rethrow(error);

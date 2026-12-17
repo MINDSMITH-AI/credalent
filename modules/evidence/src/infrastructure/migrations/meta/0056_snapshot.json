@@ -1,5 +1,5 @@
 {
-  "id": "eab6ff65-4a51-47ae-a1f3-3910eff10719",
+  "id": "c2c5a534-758a-48c6-8570-877335bb3422",
   "prevId": "8dc1a283-d65b-455e-87df-80782b8bc5c5",
   "version": "7",
   "dialect": "postgresql",
@@ -412,7 +412,35 @@
           "default": 0
         }
       },
-      "indexes": {},
+      "indexes": {
+        "cv_parse_candidate_idx": {
+          "name": "cv_parse_candidate_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "candidate_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "cv_parse_source_fk": {
           "name": "cv_parse_source_fk",
@@ -846,190 +874,6 @@
         "evidence_gap_coverage_check": {
           "name": "evidence_gap_coverage_check",
           "value": "(\"evidence\".\"evidence_gap\".\"kind\" = 'no_evidence') = (\"evidence\".\"evidence_gap\".\"files_inspected\" is null)\n          and (\"evidence\".\"evidence_gap\".\"files_inspected\" is null) = (\"evidence\".\"evidence_gap\".\"coverage_reason\" is null) and \"evidence\".\"evidence_gap\".\"files_inspected\" >= 0"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "evidence.github_proof": {
-      "name": "github_proof",
-      "schema": "evidence",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "request_id": {
-          "name": "request_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "candidate_id": {
-          "name": "candidate_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "login": {
-          "name": "login",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "proven_at": {
-          "name": "proven_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "github_proof_state_fk": {
-          "name": "github_proof_state_fk",
-          "tableFrom": "github_proof",
-          "tableTo": "github_proof_state",
-          "schemaTo": "evidence",
-          "columnsFrom": [
-            "workspace_id",
-            "request_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "request_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "github_proof_workspace_id_candidate_id_account_id_pk": {
-          "name": "github_proof_workspace_id_candidate_id_account_id_pk",
-          "columns": [
-            "workspace_id",
-            "candidate_id",
-            "account_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {
-        "github_proof_request_key": {
-          "name": "github_proof_request_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "workspace_id",
-            "request_id"
-          ]
-        }
-      },
-      "policies": {
-        "github_proof_tenant_isolation": {
-          "name": "github_proof_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"evidence\".\"github_proof\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
-          "withCheck": "\"evidence\".\"github_proof\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "github_account_check": {
-          "name": "github_account_check",
-          "value": "\"evidence\".\"github_proof\".\"account_id\" between 1 and 9007199254740991 and \"evidence\".\"github_proof\".\"login\" ~ '^[a-z0-9]([a-z0-9]|-[a-z0-9]){0,38}$' and length(\"evidence\".\"github_proof\".\"login\") <= 39"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "evidence.github_proof_state": {
-      "name": "github_proof_state",
-      "schema": "evidence",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "request_id": {
-          "name": "request_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state_hash": {
-          "name": "state_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "used_at": {
-          "name": "used_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "github_proof_state_request_fk": {
-          "name": "github_proof_state_request_fk",
-          "tableFrom": "github_proof_state",
-          "tableTo": "request",
-          "schemaTo": "evidence",
-          "columnsFrom": [
-            "workspace_id",
-            "request_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "github_proof_state_workspace_id_request_id_pk": {
-          "name": "github_proof_state_workspace_id_request_id_pk",
-          "columns": [
-            "workspace_id",
-            "request_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "github_proof_state_tenant_isolation": {
-          "name": "github_proof_state_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"evidence\".\"github_proof_state\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
-          "withCheck": "\"evidence\".\"github_proof_state\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "github_state_hash_check": {
-          "name": "github_state_hash_check",
-          "value": "\"evidence\".\"github_proof_state\".\"state_hash\" ~ '^[0-9a-f]{64}$'"
         }
       },
       "isRLSEnabled": true
@@ -1691,12 +1535,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "author_login": {
-          "name": "author_login",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "self_merged": {
           "name": "self_merged",
           "type": "boolean",
@@ -2206,158 +2044,6 @@
       },
       "isRLSEnabled": true
     },
-    "evidence.reference_detail": {
-      "name": "reference_detail",
-      "schema": "evidence",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "candidate_id": {
-          "name": "candidate_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_id": {
-          "name": "source_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "job_id": {
-          "name": "job_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "called_role": {
-          "name": "called_role",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "seniority": {
-          "name": "seniority",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "overlap_from": {
-          "name": "overlap_from",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "overlap_to": {
-          "name": "overlap_to",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "claims": {
-          "name": "claims",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "reference_detail_candidate_idx": {
-          "name": "reference_detail_candidate_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "candidate_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "job_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "reference_detail_source_fk": {
-          "name": "reference_detail_source_fk",
-          "tableFrom": "reference_detail",
-          "tableTo": "source",
-          "schemaTo": "evidence",
-          "columnsFrom": [
-            "workspace_id",
-            "source_id",
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "id",
-            "candidate_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "reference_detail_tenant_isolation": {
-          "name": "reference_detail_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"evidence\".\"reference_detail\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
-          "withCheck": "\"evidence\".\"reference_detail\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "reference_role_check": {
-          "name": "reference_role_check",
-          "value": "\"evidence\".\"reference_detail\".\"called_role\" in ('manager','peer','direct_report','client','other')"
-        },
-        "reference_seniority_check": {
-          "name": "reference_seniority_check",
-          "value": "\"evidence\".\"reference_detail\".\"seniority\" in ('more_senior','same_level','more_junior')"
-        },
-        "reference_origin_check": {
-          "name": "reference_origin_check",
-          "value": "\"evidence\".\"reference_detail\".\"origin\" in ('nominated','back_channel')"
-        },
-        "reference_overlap_check": {
-          "name": "reference_overlap_check",
-          "value": "\"evidence\".\"reference_detail\".\"overlap_from\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' and \"evidence\".\"reference_detail\".\"overlap_to\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' and \"evidence\".\"reference_detail\".\"overlap_from\" <= \"evidence\".\"reference_detail\".\"overlap_to\""
-        },
-        "reference_claims_check": {
-          "name": "reference_claims_check",
-          "value": "jsonb_typeof(\"evidence\".\"reference_detail\".\"claims\") = 'array' and jsonb_array_length(\"evidence\".\"reference_detail\".\"claims\") between 1 and 100"
-        }
-      },
-      "isRLSEnabled": true
-    },
     "evidence.repository_read": {
       "name": "repository_read",
       "schema": "evidence",
@@ -2391,13 +2077,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "login_matched": {
-          "name": "login_matched",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "emails": {
           "name": "emails",
@@ -2949,6 +2628,27 @@
         }
       },
       "indexes": {
+        "request_job_idx": {
+          "name": "request_job_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "job_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "request_open_key": {
           "name": "request_open_key",
           "columns": [

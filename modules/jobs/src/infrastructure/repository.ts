@@ -2,10 +2,13 @@ import type { Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { JobStore } from '../application/jobs.ts';
+import { competencyGuide, type CatalogueVersion, type CompetencyGuide } from '../domain/catalogue.ts';
 import type { WorkspaceUse } from '../domain/catalogue-usage.ts';
 import type { Competency, Job, RubricStatus } from '../domain/job.ts';
 import type { Seniority } from '../domain/seniority.ts';
-import { competency, job, jobInScope, publicJob, rubricVersion } from './schema.ts';
+import { readPublishedCatalogue } from './catalogue.ts';
+import type { SkillRequirement, SkillSnapshot, StoredSkillRequirement } from '../domain/rubric-skills.ts';
+import { competency, job, jobInScope, publicJob, rubricSkill, rubricVersion, workspaceLibrary } from './schema.ts';
 
 const toJob = ({
   payMinMinor,
@@ -64,6 +67,8 @@ export function jobStore(tx: Tx): JobStore {
         ...values,
         ...seniorityColumns(seniority ?? null),
         createRequestId: createRequestId ?? null,
+        // Pins the library the job starts under (AIV-P1-559); null while the workspace has none. RLS and the filter scope it.
+        libraryRevision: sql`(select ${workspaceLibrary.revision} from ${workspaceLibrary} where ${workspaceLibrary.workspaceId} = ${values.workspaceId})`,
         nextDeadlineOn: nextDeadline?.on ?? null,
         nextDeadlineKind: nextDeadline?.kind ?? null,
         payMinMinor: payBand?.minMinor ?? null,
@@ -153,10 +158,64 @@ export function jobStore(tx: Tx): JobStore {
     },
     competencyNames(workspaceId, versionId) {
       return tx
-        .select({ id: competency.id, name: competency.name })
+        .select({
+          id: competency.id,
+          name: competency.name,
+          packKey: competency.packKey,
+          packVersion: competency.packVersion,
+        })
         .from(competency)
         .where(and(eq(competency.workspaceId, workspaceId), eq(competency.rubricVersionId, versionId)))
         .orderBy(asc(competency.position));
+    },
+    async skills(workspaceId, versionId) {
+      const rows = await tx
+        .select()
+        .from(rubricSkill)
+        .where(and(eq(rubricSkill.workspaceId, workspaceId), eq(rubricSkill.rubricVersionId, versionId)))
+        .orderBy(asc(rubricSkill.position));
+      return rows.map((r): StoredSkillRequirement => ({
+        skillKey: r.skillKey,
+        source: r.source,
+        competencies: r.competencies,
+        levelNeeded: r.levelNeeded,
+        type: r.type,
+        weightPercent: r.weightPercent,
+        snapshot: r.snapshot,
+      }));
+    },
+    async replaceSkills(workspaceId, versionId, list: readonly SkillRequirement[]) {
+      await tx
+        .delete(rubricSkill)
+        .where(and(eq(rubricSkill.workspaceId, workspaceId), eq(rubricSkill.rubricVersionId, versionId)));
+      if (list.length > 0)
+        await tx.insert(rubricSkill).values(
+          list.map((r, position) => ({
+            id: uuidv7(),
+            workspaceId,
+            rubricVersionId: versionId,
+            position,
+            skillKey: r.skillKey,
+            source: r.source,
+            competencies: r.competencies,
+            levelNeeded: r.levelNeeded,
+            type: r.type,
+            weightPercent: r.weightPercent,
+          })),
+        );
+    },
+    async setSkillSnapshots(workspaceId, versionId, snapshots: ReadonlyMap<string, SkillSnapshot>) {
+      for (const [skillKey, snapshot] of snapshots)
+        await tx
+          .update(rubricSkill)
+          .set({ snapshot })
+          .where(
+            and(
+              eq(rubricSkill.workspaceId, workspaceId),
+              eq(rubricSkill.rubricVersionId, versionId),
+              eq(rubricSkill.skillKey, skillKey),
+            ),
+          );
     },
     async insertVersion(version, list) {
       await tx.insert(rubricVersion).values(version);
@@ -311,6 +370,7 @@ export function jobStore(tx: Tx): JobStore {
         .limit(1);
       if (real) return false;
       await tx.delete(publicJob).where(eq(publicJob.workspaceId, workspaceId));
+      await tx.delete(rubricSkill).where(eq(rubricSkill.workspaceId, workspaceId));
       await tx.delete(competency).where(eq(competency.workspaceId, workspaceId));
       await tx.delete(rubricVersion).where(eq(rubricVersion.workspaceId, workspaceId));
       await tx.delete(job).where(eq(job.workspaceId, workspaceId));
@@ -394,6 +454,52 @@ export async function approvedRubric(
     return await readApproved(tx, workspaceId, jobId);
   } finally {
     // Put the caller's scope back, so a member's transaction never keeps the lifted scope.
+    await tx.execute(sql`select set_config('app.job_scope', ${before?.scope ?? ''}, true)`);
+  }
+}
+
+/**
+ * The guide of each competency of the job's approved rubric, by competency id (AIV-P1-557): its level descriptions,
+ * indicators and code anchors from the catalogue version it was seeded from, so a later catalogue never changes them.
+ * Competencies with none are left out. Read as `approvedRubric` is, with the job scope lifted for this read only.
+ */
+export async function rubricGuides(tx: Tx, workspaceId: string, jobId: string): Promise<Map<string, CompetencyGuide>> {
+  const [before] = await tx.execute<{ scope: string | null }>(
+    sql`select current_setting('app.job_scope', true) as scope, set_config('app.job_scope', 'all', true)`,
+  );
+  try {
+    const [found] = await tx
+      .select({ id: rubricVersion.id, catalogueVersion: rubricVersion.catalogueVersion, jobType: job.jobType })
+      .from(rubricVersion)
+      .innerJoin(job, and(eq(job.workspaceId, rubricVersion.workspaceId), eq(job.id, rubricVersion.jobId)))
+      .where(
+        and(
+          eq(rubricVersion.workspaceId, workspaceId),
+          eq(rubricVersion.jobId, jobId),
+          eq(rubricVersion.status, 'approved'),
+        ),
+      );
+    const guides = new Map<string, CompetencyGuide>();
+    if (!found || found.catalogueVersion === null) return guides;
+    const rows = await tx
+      .select({
+        id: competency.id,
+        name: competency.name,
+        packKey: competency.packKey,
+        packVersion: competency.packVersion,
+      })
+      .from(competency)
+      .where(and(eq(competency.workspaceId, workspaceId), eq(competency.rubricVersionId, found.id)));
+    const catalogues = new Map<number, CatalogueVersion>();
+    for (const row of rows) {
+      const version = row.packVersion ?? found.catalogueVersion;
+      let catalogue = catalogues.get(version);
+      if (!catalogue) catalogues.set(version, (catalogue = await readPublishedCatalogue(tx, version)));
+      const guide = competencyGuide(catalogue, found.jobType, row.packKey, row.name);
+      if (guide) guides.set(row.id, guide);
+    }
+    return guides;
+  } finally {
     await tx.execute(sql`select set_config('app.job_scope', ${before?.scope ?? ''}, true)`);
   }
 }

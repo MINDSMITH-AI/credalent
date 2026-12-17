@@ -32,6 +32,10 @@ import {
 import { CATALOGUE_STATUSES, ENTRY_STATES, type CodeAnchors, type Labels } from '../domain/catalogue.ts';
 import { EVAL_RUN_STATUSES } from '../domain/catalogue-eval.ts';
 import { MODERATION_DECISIONS } from '../domain/moderation.ts';
+import { LINK_ROLES, SKILL_CATEGORIES } from '../domain/skills.ts';
+import { REQUIREMENT_SOURCES, type SkillSnapshot } from '../domain/rubric-skills.ts';
+import { PROPOSAL_SOURCES, PROPOSAL_STATUSES } from '../domain/skill-proposals.ts';
+import { DEFINITION_KINDS, DEFINITION_MODES, type TemplateCompetency, type TemplateSkill } from '../domain/library.ts';
 
 export const jobs = pgSchema('jobs');
 
@@ -104,6 +108,8 @@ export const job = jobs
       // The seniority it is for (AIV-P1-556): a track and one of its levels, or neither ("not set", jobs before it).
       seniorityTrack: text('seniority_track'),
       seniorityLevel: text('seniority_level'),
+      // The workspace library revision the job was created under (AIV-P1-559); null when the workspace had no library.
+      libraryRevision: integer('library_revision'),
     },
     (t) => [
       unique('job_workspace_id_key').on(t.workspaceId, t.id),
@@ -178,6 +184,8 @@ export const rubricVersion = jobs
       submittedAt: timestamp('submitted_at', { withTimezone: true }),
       // The published catalogue version it was seeded from (AIV-P1-190), for its code anchors; null before then.
       catalogueVersion: integer('catalogue_version'),
+      // The workspace library revision its skill snapshot was taken at (AIV-P1-560), set on approval; null before.
+      libraryRevision: integer('library_revision'),
     },
     (t) => [
       // Includes the workspace, so a version cannot hang off another workspace's job (key checks skip RLS).
@@ -255,6 +263,50 @@ export const competency = jobs
       tenantPolicy('competency_tenant_isolation', t.workspaceId),
       restrictive(
         'competency_job_scope',
+        sql`exists (select 1 from ${rubricVersion} where ${rubricVersion.id} = ${t.rubricVersionId})`,
+      ),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * A skill a rubric version requires (AIV-P1-560): the skill by key and where it comes from, the competencies of the
+ * version it sits under (by name, as rubrics name them), the level needed, mandatory or desirable and an optional weight on
+ * the skills' own scale. `snapshot` is the skill as approved (name, category, required-level text), written once, when the
+ * version is approved; an approved version's rows are frozen like its competencies (0042).
+ */
+export const rubricSkill = jobs
+  .table(
+    'rubric_skill',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      rubricVersionId: uuid('rubric_version_id').notNull(),
+      position: integer().notNull(),
+      skillKey: text('skill_key').notNull(),
+      source: text({ enum: REQUIREMENT_SOURCES }).notNull(),
+      competencies: text().array().notNull(),
+      levelNeeded: integer('level_needed').notNull(),
+      type: text({ enum: COMPETENCY_TYPES }).notNull(),
+      weightPercent: integer('weight_percent'),
+      snapshot: jsonb().$type<SkillSnapshot>(),
+    },
+    (t) => [
+      foreignKey({
+        name: 'rubric_skill_rubric_version_fk',
+        columns: [t.workspaceId, t.rubricVersionId],
+        foreignColumns: [rubricVersion.workspaceId, rubricVersion.id],
+      }),
+      unique('rubric_skill_version_position_key').on(t.workspaceId, t.rubricVersionId, t.position),
+      unique('rubric_skill_version_skill_key').on(t.workspaceId, t.rubricVersionId, t.skillKey),
+      check('rubric_skill_source_check', sql`${t.source} in ('platform', 'workspace')`),
+      check('rubric_skill_level_check', sql`${t.levelNeeded} between 1 and 5`),
+      check('rubric_skill_type_check', sql`${t.type} in ('mandatory', 'desirable')`),
+      check('rubric_skill_weight_check', sql`${t.weightPercent} between 1 and 100`),
+      check('rubric_skill_competencies_check', sql`cardinality(${t.competencies}) >= 1`),
+      tenantPolicy('rubric_skill_tenant_isolation', t.workspaceId),
+      restrictive(
+        'rubric_skill_job_scope',
         sql`exists (select 1 from ${rubricVersion} where ${rubricVersion.id} = ${t.rubricVersionId})`,
       ),
     ],
@@ -398,6 +450,7 @@ export const catalogueFamily = jobs.table(
   ],
 );
 
+// shortcut: the catalogue tables still hold an unused `retired` column; drop it with a `--custom` migration once this release is everywhere (#1617).
 export const catalogueJobType = jobs.table(
   'catalogue_job_type',
   {
@@ -410,8 +463,6 @@ export const catalogueJobType = jobs.table(
     // Code anchors per starter competency name (AIV-P1-190); validated at publish (validCodeAnchors).
     codeAnchors: jsonb('code_anchors').$type<Record<string, CodeAnchors>>().notNull().default({}),
     state: text({ enum: ENTRY_STATES }).notNull().default('published'),
-    // shortcut: kept in step with `state` (archived) so the previous image still reads the catalogue during a deploy (ADR-004 point 3, expand only); drop it in a later contract migration once no image reads it: the follow-up drop PR of AIV-P1-568 (chore/AIV-P1-568-drop-retired), released after this code.
-    retired: boolean().notNull().default(false),
     // Its family (AIV-P1-556); null until an operator places a job type added before families existed.
     family: text(),
   },
@@ -437,8 +488,6 @@ export const catalogueRegion = jobs.table(
     position: integer().notNull(),
     label: jsonb().$type<Labels>().notNull(),
     state: text({ enum: ENTRY_STATES }).notNull().default('published'),
-    // shortcut: kept in step with `state` (archived) so the previous image still reads the catalogue during a deploy (ADR-004 point 3, expand only); drop it in a later contract migration once no image reads it: the follow-up drop PR of AIV-P1-568 (chore/AIV-P1-568-drop-retired), released after this code.
-    retired: boolean().notNull().default(false),
   },
   (t) => [
     primaryKey({ name: 'catalogue_region_pkey', columns: [t.version, t.key] }),
@@ -460,8 +509,6 @@ export const cataloguePack = jobs.table(
     position: integer().notNull(),
     label: jsonb().$type<Labels>().notNull(),
     state: text({ enum: ENTRY_STATES }).notNull().default('published'),
-    // shortcut: kept in step with `state` (archived) so the previous image still reads the catalogue during a deploy (ADR-004 point 3, expand only); drop it in a later contract migration once no image reads it: the follow-up drop PR of AIV-P1-568 (chore/AIV-P1-568-drop-retired), released after this code.
-    retired: boolean().notNull().default(false),
   },
   (t) => [
     primaryKey({ name: 'catalogue_pack_pkey', columns: [t.version, t.key] }),
@@ -480,15 +527,25 @@ const skill = () => ({
   meaning: text().notNull(),
   evidence: text().notNull(),
   level1: text('level_1').notNull(),
+  // Null in versions published before AIV-P1-557 (immutable); every later save gives all five levels.
+  level2: text('level_2'),
   level3: text('level_3').notNull(),
+  level4: text('level_4'),
   level5: text('level_5').notNull(),
+  // Reviewer guidance (AIV-P1-557): what you see at a level, and what suggests it is overstated. Never scored.
+  indicators: text()
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  negativeIndicators: text('negative_indicators')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   // Job type keys: no foreign key reaches array elements, so the editor validates them (AIV-P2-045).
   appliesTo: text('applies_to').array().notNull(),
   levelNeeded: integer('level_needed').notNull(),
   type: text({ enum: ['desirable'] }).notNull(),
   state: text({ enum: ENTRY_STATES }).notNull().default('published'),
-  // shortcut: kept in step with `state` (archived) so the previous image still reads the catalogue during a deploy (ADR-004 point 3, expand only); drop it in a later contract migration once no image reads it: the follow-up drop PR of AIV-P1-568 (chore/AIV-P1-568-drop-retired), released after this code.
-  retired: boolean().notNull().default(false),
 });
 
 type SkillColumns = Record<'name' | 'meaning' | 'evidence' | 'levelNeeded' | 'type' | 'state', AnyPgColumn>;
@@ -535,6 +592,150 @@ export const catalogueRegionalHint = jobs.table(
 );
 
 /**
+ * A skill (AIV-P1-558, ADR-013 amendment): versioned like a pack, so a published version's skills never change. New in
+ * 0039, so it has `state` and no `retired` flag. Five level descriptions on the proficiency framework (AIV-P1-557).
+ */
+export const catalogueSkill = jobs.table(
+  'catalogue_skill',
+  {
+    version: version(),
+    key: text().notNull(),
+    position: integer().notNull(),
+    name: text().notNull(),
+    category: text({ enum: SKILL_CATEGORIES }).notNull(),
+    description: text().notNull(),
+    level1: text('level_1').notNull(),
+    level2: text('level_2').notNull(),
+    level3: text('level_3').notNull(),
+    level4: text('level_4').notNull(),
+    level5: text('level_5').notNull(),
+    state: text({ enum: ENTRY_STATES }).notNull().default('published'),
+  },
+  (t) => [
+    primaryKey({ name: 'catalogue_skill_pkey', columns: [t.version, t.key] }),
+    check('catalogue_skill_key_check', isKey(t.key)),
+    check(
+      'catalogue_skill_text_check',
+      sql`${filled(t.name)} and ${filled(t.description)} and ${filled(t.level1)} and ${filled(t.level2)} and ${filled(t.level3)} and ${filled(t.level4)} and ${filled(t.level5)}`,
+    ),
+    check(
+      'catalogue_skill_category_check',
+      sql`${t.category} in ('technical', 'tool', 'framework', 'method', 'domain', 'behavioural', 'leadership')`,
+    ),
+    check('catalogue_skill_state_check', stateCheck(t.state)),
+  ],
+);
+
+/**
+ * A skill's alias, kept as written and normalised (`normaliseAlias`, domain/skills.ts). Unique per version and skill, so
+ * the same normalised alias may sit on two skills: that is what "ambiguous" means. `context` is a job family key.
+ */
+export const catalogueSkillAlias = jobs.table(
+  'catalogue_skill_alias',
+  {
+    version: version(),
+    skillKey: text('skill_key').notNull(),
+    normalised: text().notNull(),
+    alias: text().notNull(),
+    context: text(),
+  },
+  (t) => [
+    primaryKey({ name: 'catalogue_skill_alias_pkey', columns: [t.version, t.skillKey, t.normalised] }),
+    foreignKey({
+      name: 'catalogue_skill_alias_skill_fk',
+      columns: [t.version, t.skillKey],
+      foreignColumns: [catalogueSkill.version, catalogueSkill.key],
+    }),
+    foreignKey({
+      name: 'catalogue_skill_alias_context_fk',
+      columns: [t.version, t.context],
+      foreignColumns: [catalogueFamily.version, catalogueFamily.key],
+    }),
+    index('catalogue_skill_alias_lookup_idx').on(t.version, t.normalised),
+    check('catalogue_skill_alias_text_check', sql`${filled(t.alias)} and ${filled(t.normalised)}`),
+  ],
+);
+
+/**
+ * A skill's link to a competency of the same version (many to many): `pack_key` is '' for a job type's starter
+ * competency, and `competency_key` is the competency's name without case or extra spaces. A skill cannot link twice to
+ * one competency (the primary key). See `SkillLink` for the rule when a skill sits under several.
+ */
+export const catalogueSkillLink = jobs.table(
+  'catalogue_skill_link',
+  {
+    version: version(),
+    skillKey: text('skill_key').notNull(),
+    packKey: text('pack_key').notNull().default(''),
+    competencyKey: text('competency_key').notNull(),
+    competency: text().notNull(),
+    importance: integer().notNull(),
+    role: text({ enum: LINK_ROLES }).notNull(),
+  },
+  (t) => [
+    primaryKey({
+      name: 'catalogue_skill_link_pkey',
+      columns: [t.version, t.skillKey, t.packKey, t.competencyKey],
+    }),
+    foreignKey({
+      name: 'catalogue_skill_link_skill_fk',
+      columns: [t.version, t.skillKey],
+      foreignColumns: [catalogueSkill.version, catalogueSkill.key],
+    }),
+    check('catalogue_skill_link_text_check', sql`${filled(t.competency)} and ${filled(t.competencyKey)}`),
+    // Must match IMPORTANCE_LEVELS (domain/skills.ts); changing it needs a new migration.
+    check('catalogue_skill_link_importance_check', sql`${t.importance} between 1 and 5`),
+    check('catalogue_skill_link_role_check', sql`${t.role} in ('fundamental', 'supporting')`),
+  ],
+);
+
+/**
+ * The skills review queue (AIV-P1-558): a skill the assistant proposed from a job description, waiting for an operator.
+ * A platform table: it holds the proposed name, a bounded excerpt of the description and the nearest existing skills,
+ * never a workspace, a job, a person or a candidate's text. Nothing in it is a skill until it is approved.
+ */
+export const skillProposal = jobs.table(
+  'skill_proposal',
+  {
+    id: uuid().primaryKey(),
+    name: text().notNull(),
+    normalisedName: text('normalised_name').notNull(),
+    categoryGuess: text('category_guess', { enum: SKILL_CATEGORIES }),
+    source: text({ enum: PROPOSAL_SOURCES }).notNull(),
+    excerpt: text(),
+    nearest: jsonb().$type<{ key: string; name: string }[]>().notNull(),
+    status: text({ enum: PROPOSAL_STATUSES }).notNull().default('pending'),
+    proposedAt: timestamp('proposed_at', { withTimezone: true }).notNull(),
+    decidedBy: text('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decidedReason: text('decided_reason'),
+    // The skill the proposal became (approved) or joined as an alias (merged).
+    decidedSkill: text('decided_skill'),
+  },
+  (t) => [
+    // The assistant proposing the same name twice leaves one pending row.
+    uniqueIndex('skill_proposal_pending_name_idx')
+      .on(t.normalisedName)
+      .where(sql`${t.status} = 'pending'`),
+    index('skill_proposal_status_idx').on(t.status, t.proposedAt),
+    check(
+      'skill_proposal_text_check',
+      sql`${filled(t.name)} and ${filled(t.normalisedName)} and char_length(${t.excerpt}) <= 400 and char_length(${t.name}) <= 120`,
+    ),
+    check('skill_proposal_source_check', sql`${t.source} = 'job_description'`),
+    check('skill_proposal_status_check', sql`${t.status} in ('pending', 'approved', 'merged', 'rejected')`),
+    check(
+      'skill_proposal_decided_check',
+      sql`(${t.status} = 'pending') = (${t.decidedBy} is null and ${t.decidedAt} is null and ${t.decidedReason} is null) and (${t.status} in ('approved', 'merged')) = (${t.decidedSkill} is not null)`,
+    ),
+    check(
+      'skill_proposal_reason_check',
+      sql`${t.decidedReason} is null or char_length(btrim(${t.decidedReason})) >= 10`,
+    ),
+  ],
+);
+
+/**
  * The eval runs on catalogue drafts (AIV-P2-048, ADR-013 point 12): each against the draft content it was asked for
  * (`content_hash`), with the keys it sends to the model and, once finished, the result. At most one runs per draft (the
  * partial unique index). A platform table: no workspace data, golden-case ids and rates only.
@@ -569,6 +770,128 @@ export const catalogueEvalRun = jobs.table(
     ),
   ],
 );
+
+/**
+ * A workspace's library (AIV-P1-559, ADR-013 amendment): one row per workspace, made by its first save. `revision` counts
+ * every save of a definition, template or the policy, and a job pins it when it is created (`job.library_revision`).
+ * The evidence policy sits here: the kinds it asks for by default, and the kinds it never asks for, which always
+ * include proprietary code and confidential material (AIV-P1-561).
+ */
+export const workspaceLibrary = jobs
+  .table(
+    'workspace_library',
+    {
+      workspaceId: uuid('workspace_id').primaryKey(),
+      revision: integer().notNull(),
+      askByDefault: text('ask_by_default')
+        .array()
+        .notNull()
+        .default(sql`'{}'::text[]`),
+      neverAsk: text('never_ask').array().notNull(),
+      updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+      updatedBy: uuid('updated_by').notNull(),
+    },
+    (t) => [
+      check('workspace_library_revision_check', sql`${t.revision} >= 1`),
+      // Must list exactly POLICY_KINDS (domain/library.ts); changing it needs a new migration.
+      check(
+        'workspace_library_ask_check',
+        sql`${t.askByDefault} <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note']`,
+      ),
+      check(
+        'workspace_library_never_check',
+        sql`${t.neverAsk} @> array['proprietary_code', 'confidential_material'] and ${t.neverAsk} <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note', 'proprietary_code', 'confidential_material'] and not (${t.askByDefault} && ${t.neverAsk})`,
+      ),
+      tenantPolicy('workspace_library_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * A workspace's own definition of a competency or a skill (AIV-P1-559). `new` is private to the workspace; `extends` and
+ * `overrides` name a platform entry: a skill by its key, a competency by its pack key and the key of its name
+ * (`nameKey`, as skill links do). A null field is "not set" (`resolveDefinition`). The platform tables are never written.
+ */
+export const libraryDefinition = jobs
+  .table(
+    'library_definition',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      kind: text({ enum: DEFINITION_KINDS }).notNull(),
+      mode: text({ enum: DEFINITION_MODES }).notNull(),
+      packKey: text('pack_key').notNull(),
+      key: text().notNull(),
+      name: text().notNull(),
+      category: text({ enum: SKILL_CATEGORIES }),
+      description: text(),
+      level1: text('level_1'),
+      level2: text('level_2'),
+      level3: text('level_3'),
+      level4: text('level_4'),
+      level5: text('level_5'),
+      indicators: text().array(),
+      negativeIndicators: text('negative_indicators').array(),
+      aliases: text().array(),
+      updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+      updatedBy: uuid('updated_by').notNull(),
+    },
+    (t) => [
+      unique('library_definition_ref_key').on(t.workspaceId, t.kind, t.packKey, t.key),
+      check('library_definition_kind_check', sql`${t.kind} in ('competency', 'skill')`),
+      check('library_definition_mode_check', sql`${t.mode} in ('extends', 'overrides', 'new')`),
+      check('library_definition_text_check', sql`${filled(t.key)} and ${filled(t.name)}`),
+      // A private definition has its own key, all it needs and no platform entry.
+      check(
+        'library_definition_new_check',
+        sql`${t.mode} <> 'new' or (${isKey(t.key)} and ${t.packKey} = '' and ${filled(t.description)} and ${t.level1} is not null and ${t.level2} is not null and ${t.level3} is not null and ${t.level4} is not null and ${t.level5} is not null)`,
+      ),
+      check(
+        'library_definition_category_check',
+        sql`(${t.kind} = 'skill' and ${t.mode} = 'new') = (${t.category} is not null)`,
+      ),
+      // Aliases are a skill's, indicators a competency's.
+      check(
+        'library_definition_lists_check',
+        sql`(${t.kind} = 'skill' and ${t.indicators} is null and ${t.negativeIndicators} is null) or (${t.kind} = 'competency' and ${t.aliases} is null)`,
+      ),
+      index('library_definition_workspace_idx').on(t.workspaceId, t.kind),
+      tenantPolicy('library_definition_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+/** A role template (AIV-P1-559): competencies and skills with levels and weights, and a seniority, a job starts from. */
+export const roleTemplate = jobs
+  .table(
+    'role_template',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      name: text().notNull(),
+      seniorityTrack: text('seniority_track'),
+      seniorityLevel: text('seniority_level'),
+      competencies: jsonb().$type<TemplateCompetency[]>().notNull(),
+      skills: jsonb().$type<TemplateSkill[]>().notNull(),
+      updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+      updatedBy: uuid('updated_by').notNull(),
+    },
+    (t) => [
+      unique('role_template_name_key').on(t.workspaceId, t.name),
+      check('role_template_name_check', sql`${filled(t.name)}`),
+      // As job_seniority_check; must list exactly SENIORITY_LEVELS.
+      check(
+        'role_template_seniority_check',
+        sql`coalesce((${t.seniorityTrack} is null and ${t.seniorityLevel} is null) or (${t.seniorityTrack} = 'individual' and ${t.seniorityLevel} in ('entry', 'junior', 'mid', 'senior', 'staff', 'principal')) or (${t.seniorityTrack} = 'management' and ${t.seniorityLevel} in ('lead', 'manager', 'senior_manager', 'director')), false)`,
+      ),
+      check(
+        'role_template_lists_check',
+        sql`jsonb_typeof(${t.competencies}) = 'array' and jsonb_typeof(${t.skills}) = 'array'`,
+      ),
+      tenantPolicy('role_template_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
 
 // Handled worker messages (AIV-P0-015), so a redelivered catalogue eval message is skipped (AIV-P2-048).
 export const inbox = inboxTable(jobs);

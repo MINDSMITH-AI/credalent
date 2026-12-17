@@ -45,7 +45,7 @@ test('Scenario: Save with weights totalling 100, after editing a level and type,
   await expect(page.getByText(/Level the job needs/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Edit Cost and reliability' }).focus();
   await page.keyboard.press('Enter');
-  await page.getByLabel('Level the job needs, Cost and reliability').selectOption({ label: '3 of 5' });
+  await page.getByLabel('Level the job needs, Cost and reliability').selectOption({ label: 'Proficient (3 of 5)' });
   await page.getByLabel('Type, Cost and reliability').selectOption({ label: 'Mandatory' });
   await page.getByRole('button', { name: 'Done' }).click();
   await save(page).focus();

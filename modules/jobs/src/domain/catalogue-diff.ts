@@ -3,10 +3,14 @@
 import type { EntryState } from './catalogue.ts';
 import type { EditorCompetency, EditorHint, EditorVersion } from './catalogue-draft.ts';
 
-export type DiffGroup = 'families' | 'jobTypes' | 'regions' | 'packs' | 'competencies' | 'hints';
+export type DiffGroup = 'families' | 'skills' | 'jobTypes' | 'regions' | 'packs' | 'competencies' | 'hints';
 export type DiffField =
   | 'label'
   | 'family'
+  | 'category'
+  | 'description'
+  | 'aliases'
+  | 'links'
   | 'evidence'
   | 'starters'
   | 'codeAnchors'
@@ -14,8 +18,12 @@ export type DiffField =
   | 'name'
   | 'meaning'
   | 'level1'
+  | 'level2'
   | 'level3'
+  | 'level4'
   | 'level5'
+  | 'indicators'
+  | 'negativeIndicators'
   | 'appliesTo'
   | 'core'
   | 'levelNeeded'
@@ -40,8 +48,12 @@ const skill = (c: EditorCompetency | EditorHint): Values => ({
   meaning: c.meaning,
   evidence: c.evidence,
   level1: c.levels[1],
+  level2: c.levels[2] ?? '',
   level3: c.levels[3],
+  level4: c.levels[4] ?? '',
   level5: c.levels[5],
+  indicators: list(c.indicators),
+  negativeIndicators: list(c.negativeIndicators),
   appliesTo: list(c.appliesTo),
   ...('core' in c && { core: list(c.core) }),
   levelNeeded: String(c.levelNeeded),
@@ -167,7 +179,29 @@ export function catalogueDiff(published: EditorVersion, draft: EditorVersion): C
       );
     }
   }
-  return [...families, ...jobTypes, ...order, ...regions, ...packs, ...competencies, ...hints];
+  const skills = draft.skills.flatMap((k) => {
+    const before = published.skills.find((b) => b.key === k.key);
+    const values = (x: typeof k): Values => ({
+      name: x.name,
+      category: x.category,
+      description: x.description,
+      level1: x.levels[1],
+      level2: x.levels[2],
+      level3: x.levels[3],
+      level4: x.levels[4],
+      level5: x.levels[5],
+      aliases: list(x.aliases.map((a) => (a.context ? `${a.alias} (${a.context})` : a.alias))),
+      links: list(x.links.map((l) => `${l.packKey ?? 'starter'}/${l.competency}: ${l.role} ${l.importance}`)),
+    });
+    return change(
+      'skills',
+      k.key,
+      { state: k.state, name: k.name, values: values(k) },
+      before && { state: before.state, name: before.name, values: values(before) },
+    );
+  });
+
+  return [...families, ...skills, ...jobTypes, ...order, ...regions, ...packs, ...competencies, ...hints];
 }
 
 /** How many entries the diff adds, edits and retires: the `catalogue.published` audit entry's counts. */

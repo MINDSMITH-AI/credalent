@@ -55,6 +55,7 @@ const show = (over: Partial<ComponentProps<typeof NewJobForm>> = {}) =>
         onCancelRedraft={vi.fn()}
         onSaving={() => true}
         rubric=""
+        skills=""
         drafting={false}
         drafted={false}
         detailsOpen={false}

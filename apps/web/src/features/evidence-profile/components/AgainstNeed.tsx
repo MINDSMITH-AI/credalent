@@ -36,6 +36,7 @@ const swatch = 'h-2.5 w-4.5 rounded-xs';
 
 function Radar({ rows }: { rows: readonly NeedRow[] }) {
   const t = useTranslations('againstNeed');
+  const tp = useTranslations('proficiency');
   const hatch = useId();
   const n = rows.length;
   // Scaled down, the wide box's labels are unreadable on a phone, so a narrow card draws its own box. SVG has no
@@ -81,7 +82,9 @@ function Radar({ rows }: { rows: readonly NeedRow[] }) {
         aria-label={t('radar', {
           count: n,
           levels: rows
-            .map(({ name, proven, claimed, needed }) => t('bar', { name, proven, claimed, needed }))
+            .map(({ name, proven, claimed, needed }) =>
+              t('bar', { name, proven, claimed, needed: tp('level', { level: needed }) }),
+            )
             .join('; '),
         })}
         className={`mx-auto block h-auto w-full ${narrow ? 'max-w-100' : 'max-w-180'}`}
@@ -264,8 +267,14 @@ export function AgainstNeed({
                     proven={row.proven}
                     claimed={row.claimed}
                     needed={row.needed}
-                    levelLabel={(v) => t('score.level', v)}
-                    barLabel={(v) => t('againstNeed.bar', { ...v, name: row.name })}
+                    levelLabel={(v) => t('score.level', { ...v, needed: t('proficiency.level', { level: v.needed }) })}
+                    barLabel={(v) =>
+                      t('againstNeed.bar', {
+                        ...v,
+                        needed: t('proficiency.level', { level: v.needed }),
+                        name: row.name,
+                      })
+                    }
                     aboveLabel={t('score.aboveNeed')}
                     meetsLabel={t('score.meetsNeed')}
                     shortLabel={(short, claimed) => t(claimed ? 'score.shortClaimed' : 'score.short', { short })}

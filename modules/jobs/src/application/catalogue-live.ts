@@ -25,6 +25,8 @@ export type LiveEditor = Pick<
   | 'saveDraftJobType'
   | 'saveDraftFamily'
   | 'saveDraftRoleFamily'
+  | 'saveDraftSkill'
+  | 'addSkillAlias'
   | 'setEntryState'
 >;
 
@@ -92,6 +94,8 @@ export function catalogueLive({
     saveDraftJobType: live((e) => e.saveDraftJobType),
     saveDraftFamily: live((e) => e.saveDraftFamily),
     saveDraftRoleFamily: live((e) => e.saveDraftRoleFamily),
+    saveDraftSkill: live((e) => e.saveDraftSkill),
+    addSkillAlias: live((e) => e.addSkillAlias),
     setEntryState: live((e) => e.setEntryState),
   };
 }

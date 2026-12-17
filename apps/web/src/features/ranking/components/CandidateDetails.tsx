@@ -61,9 +61,13 @@ export function CandidateDetails({
                         name: s.name,
                         proven: s.proven,
                         claimed: s.claimed,
-                        needed: s.levelNeeded,
+                        needed: t('proficiency.level', { level: s.levelNeeded }),
                       })
-                    : t('ranking.simple.panel.bar', { name: s.name, proven: s.proven, needed: s.levelNeeded })
+                    : t('ranking.simple.panel.bar', {
+                        name: s.name,
+                        proven: s.proven,
+                        needed: t('proficiency.level', { level: s.levelNeeded }),
+                      })
                 }
                 unavailableLabel={t('score.unavailable')}
               />

@@ -97,6 +97,7 @@ function WeightCell({ row }: { row: Row }) {
 
 function LevelCell({ row }: { row: Row }) {
   const t = useTranslations('rubric');
+  const tp = useTranslations('proficiency');
   const { editor } = row;
   return (
     <Select
@@ -107,7 +108,7 @@ function LevelCell({ row }: { row: Row }) {
     >
       {LEVELS.map((level) => (
         <option key={level} value={level}>
-          {t('level', { level })}
+          {tp('level', { level })}
         </option>
       ))}
     </Select>

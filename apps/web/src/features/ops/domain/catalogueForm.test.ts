@@ -35,6 +35,8 @@ const draft: DraftModel = {
   packs: [],
   regionEntries: [],
   hintEntries: [],
+  skillEntries: [],
+  familyOptions: [],
   changes: [],
   usage: { jobTypes: {}, packs: {}, competencies: {} },
 };
@@ -44,7 +46,15 @@ const filled = {
   name: 'Claims processing systems',
   meaning: 'Builds the systems that take a claim from notice to payment.',
   evidence: 'Claims workflow code and tests',
-  levels: { 1: 'Follows a runbook', 3: 'Owns a claims service', 5: 'Designs the claims platform' },
+  levels: {
+    1: 'Follows a runbook',
+    2: 'Works alone with guidance',
+    3: 'Owns a claims service',
+    4: 'Leads the hard cases',
+    5: 'Designs the claims platform',
+  },
+  indicators: [],
+  negativeIndicators: [],
   appliesTo: ['sales'],
   reason: 'Added for the insurance kit',
 };

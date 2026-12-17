@@ -73,6 +73,7 @@ export const sample = {
     table: 'Table, tabs and bulk actions',
     preview: 'Preview and confirm',
     formFooter: 'Form footer',
+    repeating: 'Repeating rows',
     assistant: 'Assistant drawer',
     upload: 'File picker',
     brand: 'Workspace logo tile and accents',
@@ -354,10 +355,10 @@ export const sample = {
     countsAsZero: 'Counts as zero',
   },
   levels: [
-    [5, '5 of 5'],
-    [4, '4 of 5'],
-    [3, '3 of 5'],
-    [1, '1 of 5'],
+    [5, 'Expert (5 of 5)'],
+    [4, 'Advanced (4 of 5)'],
+    [3, 'Proficient (3 of 5)'],
+    [1, 'Foundation (1 of 5)'],
   ],
   // The ranking's "At the needed level": a count of the scoring guide's competencies (AIV-P1-034).
   meetsNeed: { level: 4, of: 6, label: '4 of 6' },
@@ -447,6 +448,20 @@ export const sample = {
     close: 'Close preview',
   },
   // AIV-P1-568: the footer bar of a page form (DESIGN.md Forms).
+  repeating: {
+    rowsLegend: 'Aliases',
+    rowsHint: 'Other ways to write the skill. The order does not matter.',
+    rowLabel: (n: number) => `Alias ${n}`,
+    remove: (value: string) => `Remove ${value}`,
+    addRow: 'Add an alias',
+    values: ['AOAI', 'Azure OpenAI Service'],
+    groupLegend: 'Linked competencies',
+    groupHint: 'Each link has a competency and an importance.',
+    addGroup: 'Add a link',
+    groupRemove: (i: number) => `Remove link ${i + 1}`,
+    groupValues: ['RAG design', 'Evaluation design'],
+    groupField: (i: number) => `Competency ${i + 1}`,
+  },
   formFooter: {
     archive: 'Archive',
     cancel: 'Cancel',

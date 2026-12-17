@@ -7,6 +7,7 @@ import {
   nameKey,
   packForJobType,
   rebalanceWeights,
+  SKILL_REQUIREMENTS_MAX,
   type CatalogueCompetency,
   type CatalogueContent,
   type Competency,
@@ -42,6 +43,12 @@ export type DraftCompetency = Pick<
 /** `removed`: taken out of the rubric, kept on the page so it can be restored with its weight. */
 export type DraftRow = DraftCompetency & { id: string; removed: boolean };
 
+/**
+ * A skill the draft suggests the job requires (AIV-P1-560): a catalogue or library skill the description states, under
+ * the drafted competency it belongs with. It starts unticked; the recruiter keeps it, and nothing is approved.
+ */
+export type SuggestedSkill = { key: string; source: 'platform' | 'workspace'; name: string; competency: string };
+
 /** What "Draft competencies" answers. Nothing is saved in any of them. */
 export type DraftResult =
   | { status: 'idle' }
@@ -63,13 +70,20 @@ export type DraftResult =
       jobType: string;
       /** The hiring company's industry and the description sentence it rests on; null when none is clear. */
       industry: { key: string; excerpts: Excerpt[] } | null;
+      /** Catalogue and library skills the description states (AIV-P1-560); absent when the search failed or timed out. */
+      skills?: SuggestedSkill[];
+      /** How many names outside the catalogue went to the operator's review queue: "1 suggestion needs platform review". */
+      skillsForReview?: number;
     }
   /** The model failed, or its answer was rejected twice by the citation contract. */
   | { status: 'failed' }
   /** The workspace has used its daily AI budget. */
   | { status: 'budget' }
-  /** The competencies of an earlier job's rubric are the rows (AIV-P1-165); `from` is that job as the list named it. */
-  | { status: 'copied'; from: string }
+  /**
+   * The competencies of an earlier job's rubric are the rows (AIV-P1-165); `from` is that job as the list named it.
+   * `template`: they came from a role template instead (AIV-P1-559); `skipped` counts its competencies no longer offered.
+   */
+  | { status: 'copied'; from: string; template?: true; skipped?: number }
   /** That job or its rubric was not found, or the copy failed; nothing on the page changed. */
   | { status: 'copyFailed' }
   /** The call threw in the browser (a 403, the network); the rows already on the page stay (AIV-P2-064). */
@@ -110,6 +124,49 @@ export const toDraftCompetency = (
   excerpts: c.citations.map((citation) => excerptOf(description, citation.start, citation.end)),
   pack: null,
 });
+
+/**
+ * The skills the description states, as rows under the drafted competency their catalogue link names (else the first
+ * drafted one). A key the library does not hold is dropped; nothing without a competency to sit under is suggested.
+ */
+export function suggestSkills(
+  matched: readonly string[],
+  library: readonly { key: string; name: string; source: SuggestedSkill['source'] }[],
+  linked: (key: string) => readonly string[],
+  competencies: readonly { name: string }[],
+): SuggestedSkill[] {
+  const first = competencies[0]?.name;
+  if (!first) return [];
+  return [...new Set(matched)].flatMap((key) => {
+    const skill = library.find((s) => s.key === key);
+    if (!skill) return [];
+    const under = competencies.find((c) => linked(key).some((l) => nameKey(l) === nameKey(c.name)));
+    return [{ key, source: skill.source, name: skill.name, competency: under?.name ?? first }];
+  });
+}
+
+/** The ticked skills as the save posts them: the key, where it comes from and the competency it sits under. */
+export const skillsJson = (skills: readonly SuggestedSkill[]) =>
+  JSON.stringify(skills.map(({ key, source, competency }) => ({ key, source, competency })));
+
+const postedSkill = z.object({
+  key: z.string().regex(CATALOGUE_KEY),
+  source: z.enum(['platform', 'workspace']),
+  competency: z.string().max(120),
+});
+/** The posted `skills` field (AGENTS.md 3.7); an empty list when absent, null when it is not valid. */
+export function parseSkills(value: FormDataEntryValue | null): z.infer<typeof postedSkill>[] | null {
+  if (value === null || value === '') return [];
+  try {
+    const parsed = z
+      .array(postedSkill)
+      .max(SKILL_REQUIREMENTS_MAX)
+      .safeParse(JSON.parse(String(value)));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
 
 /** What a redraft changed in the competencies drawn from the description (AIV-P1-485); null when nothing differs. */
 export type RedraftChange = {
@@ -262,6 +319,17 @@ export const copiedCompetency = (c: Competency): DraftCompetency => ({
   weightPercent: c.weightPercent,
   levelNeeded: c.levelNeeded,
   type: c.type,
+  origin: 'added_by_recruiter',
+  why: null,
+  excerpts: [],
+  pack: null,
+});
+
+/** A role template's competency as a row of this job's draft (AIV-P1-559): the recruiter's own row from here on. */
+export const templateCompetency = (
+  c: Pick<DraftCompetency, 'name' | 'evidenceExpected' | 'weightPercent' | 'levelNeeded' | 'type'>,
+): DraftCompetency => ({
+  ...c,
   origin: 'added_by_recruiter',
   why: null,
   excerpts: [],

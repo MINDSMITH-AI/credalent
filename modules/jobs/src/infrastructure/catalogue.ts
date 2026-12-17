@@ -9,15 +9,42 @@ import {
   cataloguePackCompetency,
   catalogueRegion,
   catalogueRegionalHint,
+  catalogueSkill,
+  catalogueSkillAlias,
+  catalogueSkillLink,
   catalogueVersion,
 } from './schema.ts';
 
 type SkillRow = typeof catalogueRegionalHint.$inferSelect | typeof cataloguePackCompetency.$inferSelect;
-const skill = ({ name, meaning, evidence, level1, level3, level5, appliesTo, levelNeeded, type, state }: SkillRow) => ({
+const skill = ({
   name,
   meaning,
   evidence,
-  levels: { 1: level1, 3: level3, 5: level5 },
+  level1,
+  level2,
+  level3,
+  level4,
+  level5,
+  indicators,
+  negativeIndicators,
+  appliesTo,
+  levelNeeded,
+  type,
+  state,
+}: SkillRow) => ({
+  name,
+  meaning,
+  evidence,
+  // A version published before AIV-P1-557 has no 2 or 4: absent, never an empty string.
+  levels: {
+    1: level1,
+    ...(level2 !== null && { 2: level2 }),
+    3: level3,
+    ...(level4 !== null && { 4: level4 }),
+    5: level5,
+  },
+  indicators,
+  negativeIndicators,
   appliesTo,
   levelNeeded,
   type,
@@ -72,6 +99,13 @@ export async function readCatalogueVersion(tx: Tx, where: SQL): Promise<Catalogu
     )
     .where(eq(catalogueRegionalHint.version, version))
     .orderBy(catalogueRegion.position, catalogueRegionalHint.position);
+  const skills = await tx
+    .select()
+    .from(catalogueSkill)
+    .where(eq(catalogueSkill.version, version))
+    .orderBy(catalogueSkill.position);
+  const aliases = await tx.select().from(catalogueSkillAlias).where(eq(catalogueSkillAlias.version, version));
+  const links = await tx.select().from(catalogueSkillLink).where(eq(catalogueSkillLink.version, version));
   return {
     version,
     status: header.status,
@@ -92,6 +126,28 @@ export async function readCatalogueVersion(tx: Tx, where: SQL): Promise<Catalogu
       family,
     })),
     regions: regions.map(({ key, label, state }) => ({ key, label, state })),
+    skills: skills.map((k) => ({
+      key: k.key,
+      name: k.name,
+      category: k.category,
+      description: k.description,
+      levels: { 1: k.level1, 2: k.level2, 3: k.level3, 4: k.level4, 5: k.level5 },
+      // Aliases and links read in a fixed order (by their text), so a version compares the same wherever it is read.
+      aliases: aliases
+        .filter((a) => a.skillKey === k.key)
+        .toSorted((a, b) => (a.normalised < b.normalised ? -1 : 1))
+        .map((a) => ({ alias: a.alias, context: a.context })),
+      links: links
+        .filter((l) => l.skillKey === k.key)
+        .toSorted((a, b) => (`${a.packKey}:${a.competencyKey}` < `${b.packKey}:${b.competencyKey}` ? -1 : 1))
+        .map((l) => ({
+          packKey: l.packKey === '' ? null : l.packKey,
+          competency: l.competency,
+          importance: l.importance,
+          role: l.role,
+        })),
+      state: k.state,
+    })),
     packs: packs.map(({ key, label, state }) => ({
       key,
       label,

@@ -389,7 +389,6 @@
       "needsTitle": "What this job needs",
       "needsIntro": "You see this before you apply, so you know what will be judged.",
       "evidence": "Evidence expected:",
-      "level": "{level} of 5",
       "levelLabel": "Level needed:",
       "judgedTitle": "How you will be judged",
       "judgedWork": "On work you can show. There is no test.",
@@ -531,7 +530,7 @@
           "caption": "Review your examples before applying. Keep private work confidential and explain what you can discuss in an interview."
         }
       },
-      "required": "Required level · {level} of 5",
+      "required": "Required level · {level}",
       "exampleQuestion": "How did you test whether the assistant found the right information for a customer’s question?",
       "exampleTitle": "A work sample",
       "example": "“I built an evaluation set from common refund questions. It caught cases where the assistant returned the policy for the wrong market.”",
@@ -1052,7 +1051,7 @@
       "empty": "No jobs yet. Ask me to create one, or add one in Credalent."
     },
     "job": {
-      "competency": "{name}: weight {weight, number}%, level {level, number} needed",
+      "competency": "{name}: weight {weight, number}%, needs {level}",
       "links": "Open the job: {link}\nOpen its scoring guide: {guideLink}"
     },
     "confirm": {
@@ -1404,6 +1403,13 @@
   },
   "jobDraft": {
     "heading": "Competencies and weights",
+    "skills": {
+      "heading": "Skills the description states",
+      "note": "Tick the skills this job requires. Each is saved as desirable at Proficient (3 of 5) under the competency named, and you set the level, mandatory or desirable and weight on the scoring guide.",
+      "row": "{name}, under {competency}",
+      "private": "Private to this workspace",
+      "review": "{count, plural, one {# suggestion needs platform review} other {# suggestions need platform review}}"
+    },
     "before": "Choose Draft competencies to draft them from the description for {title}.",
     "beforeUntitled": "Choose Draft competencies to draft them from this job’s description.",
     "fromDescription": "From your job description · {count, plural, one {# competency} other {# competencies}}",
@@ -1416,7 +1422,6 @@
       "actions": "Actions"
     },
     "weight": "{weight}%",
-    "level": "{level} of 5",
     "types": {
       "mandatory": "Mandatory",
       "desirable": "Desirable"
@@ -1501,11 +1506,15 @@
     "duplicate": "Copy competencies from an earlier job",
     "duplicateChoose": "Choose a job",
     "duplicateAction": "Copy its competencies",
+    "template": "Start from a job template",
+    "templateChoose": "Choose a template",
+    "templateAction": "Use its competencies",
     "replaceTitle": "Replace {count, plural, one {the competency} other {the # competencies}} with those from {job}?",
     "replace": "Replace",
     "keepMine": "Keep mine",
     "copied": "Competencies copied from {job}. No candidate, note or decision was copied.",
     "copyFailed": "That scoring guide was not copied. Choose another job, or draft the competencies.",
+    "templateCopied": "Competencies filled in from the template {name}.{skipped, plural, =0 {} one { # competency is no longer in the catalogue and was left out.} other { # competencies are no longer in the catalogue and were left out.}} Review them: nothing is approved until a person approves it.",
     "draftChip": "Draft · {total}%",
     "draftedLead": "Drafted from the title and job type.",
     "draftedNote": "Review the weights with the hiring owner before you approve."
@@ -2077,8 +2086,11 @@
       "core": "Default suggestions",
       "more": "More from this kit",
       "desirable": "Desirable",
-      "levelNeeded": "Level {level, number} needed",
-      "level": "Level {level, number}",
+      "levelNeeded": "Needs {level}",
+      "noCodeAnchors": "No code anchors yet",
+      "indicators": "Indicators",
+      "negativeIndicators": "Negative indicators",
+      "guidance": "Guidance for reviewers. It never changes a score.",
       "loading": "Loading master data…",
       "error": "We could not load master data. Try again.",
       "retry": "Try again",
@@ -2170,7 +2182,6 @@
           "starter": "Starter competency {n, number}",
           "position": "Position in Add a job",
           "positionHint": "1 is first. Add a job offers {count, plural, one {# job type} other {# job types}} now.",
-          "level": "Level {level, number}",
           "appliesTo": "Applies to job types",
           "core": "Default suggestion for",
           "coreHint": "At most 4 default suggestions per job type in a kit.",
@@ -2182,7 +2193,16 @@
           "desirable": "Desirable",
           "reason": "Reason for this version",
           "reasonHint": "At least 10 characters. Required to publish a version.",
-          "levels": "Levels"
+          "levels": "Levels",
+          "indicators": "Indicators",
+          "indicatorsHint": "What a reviewer sees in work at the level this competency needs.",
+          "negativeIndicators": "Negative indicators",
+          "negativeIndicatorsHint": "What a reviewer does not see, or what suggests the level is overstated.",
+          "indicatorRow": "Indicator {n, number}",
+          "negativeIndicatorRow": "Negative indicator {n, number}",
+          "addIndicator": "Add an indicator",
+          "addNegativeIndicator": "Add a negative indicator",
+          "remove": "Remove {value}"
         },
         "appliesTo": "Applies to {jobTypes}",
         "coreFor": "Default suggestion for {jobTypes}",
@@ -2224,7 +2244,10 @@
           "duplicate": "Looks like another entry.",
           "looksLike": "Looks like",
           "code_anchors": "Code anchors must name one of the job type’s starter competencies and give at least one statement for levels 1, 3 and 5, each at most 200 characters.",
-          "fairness_region": "A region is a market whose rules a candidate can show competence in, never where someone lives or is from."
+          "fairness_region": "A region is a market whose rules a candidate can show competence in, never where someone lives or is from.",
+          "alias_taken": "An alias repeats another alias of this skill, or the skill’s own name.",
+          "link_twice": "A skill links to a competency once. Remove the repeated link.",
+          "link_target": "Link to a competency master data holds that is not archived."
         },
         "eval": {
           "title": "AI eval",
@@ -2272,7 +2295,8 @@
             "regions": "Regions",
             "packs": "Kits",
             "competencies": "Competencies",
-            "hints": "Regional hints"
+            "hints": "Regional hints",
+            "skills": "Skills"
           },
           "fields": {
             "label": "label",
@@ -2284,12 +2308,20 @@
             "name": "name",
             "meaning": "meaning",
             "level1": "level 1",
+            "level2": "level 2",
             "level3": "level 3",
+            "level4": "level 4",
             "level5": "level 5",
+            "indicators": "indicators",
+            "negativeIndicators": "negative indicators",
             "appliesTo": "job types",
             "core": "default suggestion for",
             "levelNeeded": "level needed",
-            "state": "state"
+            "state": "state",
+            "category": "category",
+            "description": "description",
+            "aliases": "aliases",
+            "links": "competency links"
           }
         },
         "version": "Version {version, number}",
@@ -2324,6 +2356,10 @@
           "relations": {
             "title": "Where it applies",
             "lead": "The job types it applies to, and which of them it is a default suggestion for."
+          },
+          "indicators": {
+            "title": "Indicators",
+            "lead": "Guidance a reviewer reads beside the levels. No indicator changes a score."
           }
         },
         "publish": {
@@ -2337,11 +2373,17 @@
           "meaning": "Say what this competency means.",
           "evidence": "Say what evidence shows it.",
           "levels": "Describe what this level looks like.",
+          "indicators": "Write each indicator in a few words, or remove the empty row.",
+          "negativeIndicators": "Write each negative indicator in a few words, or remove the empty row.",
           "appliesTo": "Choose at least one job type.",
           "core": "Choose job types this competency applies to.",
           "starters": "Add exactly four starter competencies.",
           "position": "Enter a whole number from 1.",
-          "reason": "Write a reason of at least 10 characters."
+          "reason": "Write a reason of at least 10 characters.",
+          "category": "Choose a category.",
+          "description": "Say what this skill is.",
+          "aliases": "Write each alias, or remove the empty row.",
+          "links": "Choose a competency for each link, or remove the empty row."
         }
       },
       "usage": {
@@ -2359,7 +2401,8 @@
           "families": "Job families",
           "industry-packs": "Industry kits",
           "evaluations": "Evaluations",
-          "regions": "Regions"
+          "regions": "Regions",
+          "skills": "Skills"
         },
         "subItems": "{competencies, plural, one {# competency} other {# competencies}}",
         "none": "— Not recorded"
@@ -2417,6 +2460,108 @@
         "system": "System",
         "unknown": "Unknown operator",
         "empty": "No eval run yet."
+      },
+      "skills": {
+        "intro": "Skills the catalogue knows, with the other names candidates use for them and the competencies each one supports. A skill proposed from a job description waits in the review queue until an operator approves it.",
+        "add": "Add a skill",
+        "edit": "Edit skill",
+        "empty": "No skills yet. Add the first one.",
+        "none": "None",
+        "reviewLink": "{count, plural, =0 {Review queue} one {Review queue (# waiting)} other {Review queue (# waiting)}}",
+        "columns": {
+          "skill": "Skill",
+          "category": "Category",
+          "aliases": "Aliases",
+          "links": "Competencies linked"
+        },
+        "form": {
+          "categories": {
+            "technical": "Technical",
+            "tool": "Tool",
+            "framework": "Framework",
+            "method": "Method",
+            "domain": "Domain",
+            "behavioural": "Behavioural",
+            "leadership": "Leadership"
+          },
+          "roles": {
+            "fundamental": "Fundamental",
+            "supporting": "Supporting"
+          },
+          "proposal": {
+            "title": "Proposed from a job description",
+            "lead": "The assistant proposed this skill from the sentence below. Check it, then give the skill its levels and publish it."
+          },
+          "sections": {
+            "skill": {
+              "title": "Skill",
+              "lead": "What it is called and the key the catalogue knows it by."
+            },
+            "content": {
+              "title": "Category, description and levels",
+              "lead": "What kind of skill it is, what it means and what each level looks like."
+            },
+            "relations": {
+              "title": "Aliases and competencies",
+              "lead": "Other names that mean this skill, and the competencies it supports."
+            }
+          },
+          "fields": {
+            "category": "Category",
+            "chooseCategory": "Choose a category",
+            "description": "What it is",
+            "aliases": "Aliases",
+            "aliasesHint": "Other names for this skill. An alias another skill also has is ambiguous unless a job family tells them apart.",
+            "addAlias": "Add an alias",
+            "aliasRow": "Alias {n, number}",
+            "contextRow": "Job family of alias {n, number}",
+            "noContext": "Any job family",
+            "links": "Competencies",
+            "linksHint": "The competencies this skill supports, how much it matters to each, and whether it is fundamental or supporting. A skill links to a competency once.",
+            "addLink": "Add a competency",
+            "linkRow": "Competency of link {n, number}",
+            "importanceRow": "Importance of link {n, number}",
+            "roleRow": "Fundamental or supporting, link {n, number}",
+            "removeLink": "Remove link {n, number}",
+            "chooseCompetency": "Choose a competency",
+            "gone": "No longer in master data",
+            "importance": "Importance {level, number} of 5"
+          }
+        }
+      },
+      "review": {
+        "title": "Skills review queue",
+        "intro": "Skills the assistant proposed from job descriptions. Nothing here is a skill, or can be chosen on a job, until you approve it.",
+        "empty": "No proposed skills are waiting.",
+        "excerpt": "From the job description",
+        "nearest": "Nearest skills",
+        "noNearest": "None is near",
+        "guess": "Guessed category: {category}",
+        "close": "Close",
+        "cancel": "Cancel",
+        "saving": "Saving…",
+        "reason": "Reason",
+        "reasonHint": "At least 10 characters. It is kept in the audit log.",
+        "reasonProblem": "Write a reason of at least 10 characters.",
+        "gone": "This proposal is gone or already decided. Reload to see the queue.",
+        "approve": {
+          "action": "Approve {name}",
+          "title": "Approve {name}"
+        },
+        "merge": {
+          "action": "Merge {name}",
+          "title": "Merge {name} into a skill",
+          "into": "Merge into",
+          "help": "The proposed name becomes an alias of this skill.",
+          "pick": "Choose a skill",
+          "choose": "Choose a skill to merge into.",
+          "save": "Merge"
+        },
+        "reject": {
+          "action": "Reject {name}",
+          "title": "Reject {name}",
+          "save": "Reject"
+        }
       }
     },
     "approvals": {
@@ -2609,6 +2754,11 @@
         "subscription": {
           "created": "Workspace subscription started",
           "complimentary_granted": "Complimentary Plus given to a candidate account"
+        },
+        "skill_proposal": {
+          "approved": "Proposed skill approved",
+          "merged": "Proposed skill merged into a skill",
+          "rejected": "Proposed skill rejected"
         }
       },
       "accountEnding": "Account ending {ending}"
@@ -3220,6 +3370,10 @@
         "label": "Interview rounds",
         "edit": "Edit rounds"
       },
+      "library": {
+        "label": "Workspace library",
+        "open": "Open the library"
+      },
       "noRejection": {
         "label": "No automatic rejection"
       },
@@ -3576,8 +3730,8 @@
     "rank": "#{rank}",
     "score": "· {score} of 100 backed by evidence",
     "reason": {
-      "backed": "Largest part of the score: {competency}, backed at {level} of 5.",
-      "claim": "Largest claim: {competency}, claimed at {level} of 5. A claim counts 0."
+      "backed": "Largest part of the score: {competency}, backed at {level}.",
+      "claim": "Largest claim: {competency}, claimed at {level}. A claim counts 0."
     },
     "group": "Your view of {name}",
     "views": {
@@ -3786,6 +3940,9 @@
       "basis": "Applications received, not page visits. An application that arrived by two sources shows under both, so the sources can add up to more than the total. The source is never used in scoring or ranking."
     }
   },
+  "proficiency": {
+    "level": "{level, select, 1 {Foundation} 2 {Developing} 3 {Proficient} 4 {Advanced} 5 {Expert} other {{level}}} ({level} of 5)"
+  },
   "rubric": {
     "tableCaption": "Competencies, levels and weights",
     "columns": {
@@ -3796,8 +3953,6 @@
       "actions": "Actions"
     },
     "weight": "{weight}%",
-    "level": "{level} of 5",
-    "levelOf": "Level {level} of 5",
     "levelMeaning": {
       "1": "Has used it with guidance.",
       "2": "Does routine tasks alone.",
@@ -3816,8 +3971,12 @@
     "successEmpty": "Not written yet.",
     "scoring": "Scoring definitions",
     "showScoring": "Show scoring definitions",
+    "levelGuide": "Level guide",
+    "indicators": "Indicators",
+    "negativeIndicators": "Negative indicators",
+    "guideNote": "Guidance for reviewers. It never changes a score.",
     "codeAnchors": "What each level looks like in code",
-    "codeAnchorLevel": "Level {level}",
+    "noCodeAnchors": "No code anchors yet",
     "strengthMeaning": {
       "strong": "Real work, authorship clear, checked by a second source.",
       "medium": "Real work, but authorship or scale is unclear.",
@@ -3840,6 +3999,51 @@
     "error": "We could not load this scoring guide. Try again.",
     "retry": "Try again",
     "separator": " · ",
+    "skills": {
+      "heading": "Required skills",
+      "intro": "Skills sit under one or more competencies. Their weights are their own scale and never change a competency weight. Leave every weight blank, or set them all to total 100.",
+      "forCompetency": "Skills required",
+      "pinnedOnApproval": "Skills pinned as they are today",
+      "none": "Skill score: Not assessed, no skill requirements set",
+      "notScored": "Skill score: Not assessed, skills are recorded here and not scored yet",
+      "count": "{count, plural, one {# skill required} other {# skills required}}",
+      "weight": "Skill weight {weight}%",
+      "weightLabel": "Skill weight (optional)",
+      "weightsTotal": "Skill weights total {total}",
+      "weightsTotalError": "Skill weights must total 100",
+      "weightsMixed": "Set a weight on every skill, or on none.",
+      "competencyMissing": "Put every skill under at least one competency of this scoring guide.",
+      "private": "Private to this workspace",
+      "pinned": "Pinned to catalogue version {catalogue} when approved",
+      "pinnedLibrary": "Pinned to catalogue version {catalogue} and library revision {revision} when approved",
+      "level": "Level the job needs",
+      "type": "Type",
+      "under": "Under",
+      "pick": "Add a skill",
+      "pickPlaceholder": "Choose a skill",
+      "optionPrivate": "{name} (private to this workspace)",
+      "remove": "Remove {name}",
+      "removeShort": "Remove",
+      "upgrade": {
+        "action": "Upgrade to version {version}",
+        "title": "Upgrade skills to catalogue version {to}",
+        "consequence": "A new draft version is made with these skills on catalogue version {to}. It needs approval. The approved version, on version {from}, stays in force until then.",
+        "changeAdded": "Added: {name}",
+        "changeRenamed": "Renamed: {from} -> {to}",
+        "changeDeprecated": "Deprecated or archived: {name}",
+        "changeLevelText": "Level text changed: {name} at level {level}",
+        "noChanges": "No skill changes. The new version only moves to the newer catalogue.",
+        "reason": "Why are you upgrading?",
+        "confirm": "Confirm upgrade",
+        "pending": "Upgrading…",
+        "cancel": "Cancel",
+        "close": "Close",
+        "upgraded": "A new draft version was made. Approve it to pin the new catalogue version.",
+        "openFirst": "Approve or discard the open version before upgrading.",
+        "stale": "The catalogue has a newer version than the one you reviewed. Close this and review the new preview.",
+        "failed": "That did not go through. Nothing was changed."
+      }
+    },
     "edit": {
       "start": "Edit scoring guide",
       "cancel": "Cancel",
@@ -3887,6 +4091,7 @@
       "returned": "Version {version} was returned with your note. {inForce, select, yes {The previously approved version still applies.} other {Nothing is assessed until a version is approved.}}",
       "sent": "Sent to the hiring owner. They can approve it or return it with a note. You can still approve it yourself.",
       "stale": "This version changed since you opened it. Reload to see the latest.",
+      "skillUnknown": "A required skill is no longer in the library. The recruiter must remove or replace it before this can be approved.",
       "failed": "That did not go through.",
       "newer": "A newer version is waiting for you",
       "newerBody": "The link you opened was for an earlier copy of this scoring guide. Review version {version} below instead. Nothing from the earlier copy was approved.",
@@ -4057,7 +4262,6 @@
       "weight": "Weight",
       "level": "Level needed",
       "weightValue": "{weight}%",
-      "levelValue": "{level} of 5",
       "changedSince": "What changed since version {version}",
       "changed": "Changed",
       "callout": "Nothing is assessed until you approve.",
@@ -4841,7 +5045,7 @@
       "weights": "Competencies and weights",
       "weight": "{name} {weight, number}%",
       "mustHaves": "Must-haves",
-      "mustHave": "{name} · level {level, number} needed",
+      "mustHave": "{name} · needs {level}",
       "noMustHaves": "This job has no must-haves"
     },
     "interviews": {
@@ -5386,10 +5590,10 @@
     },
     "reason": {
       "backed": "Largest part of the score:",
-      "backedLevel": ", backed at {level} of 5.",
+      "backedLevel": ", backed at {level}.",
       "claim": "No work inspected yet. Largest claim:",
       "claimShort": "Largest claim:",
-      "claimLevel": ", claimed at {level} of 5. A claim counts 0."
+      "claimLevel": ", claimed at {level}. A claim counts 0."
     },
     "missingCount": "{count, plural, one {# competency} other {# competencies}}",
     "columnsLegend": "Columns to show",
@@ -6907,7 +7111,7 @@
       "rowMeta": "weight {weight}% · needs {needed}",
       "strongest": "Strongest",
       "won": "Strongest on {count, plural, one {# competency} other {# competencies}}",
-      "belowNeed": "{name}: {proven} of 5, below the need of {needed}",
+      "belowNeed": "{name}: {proven}, below the need of {needed}",
       "verified": "{percent}% verified",
       "key": {
         "backed": "Backed by evidence",
@@ -7970,6 +8174,263 @@
     "from": "From {job}",
     "profile": "Profile",
     "profileFor": "Open the profile of {name}"
+  },
+  "workspaceLibrary": {
+    "pageTitle": "Workspace library",
+    "pageDescription": "Your own skills, competencies, job templates and evidence policy, on top of the platform catalogue.",
+    "breadcrumb": "Breadcrumb",
+    "basis": "Platform catalogue version {catalogue}. Library revision {revision, plural, =0 {not yet saved} other {#}}. A job keeps the revision it was started under.",
+    "readOnly": "Only an admin can change the library. You can read it and start jobs from its templates.",
+    "close": { "label": "Close" },
+    "categories": {
+      "technical": "Technical",
+      "tool": "Tool",
+      "framework": "Framework",
+      "method": "Method",
+      "domain": "Domain",
+      "behavioural": "Behavioural",
+      "leadership": "Leadership"
+    },
+    "skills": {
+      "title": "Skills",
+      "lead": "Platform skills are read-only here: you can override or extend one for this workspace. Your own skills are private to it.",
+      "add": "Add a private skill"
+    },
+    "competencies": {
+      "title": "Competencies",
+      "lead": "Platform competencies are read-only here: you can override or extend one for this workspace. Your own competencies are private to it.",
+      "add": "Add a private competency"
+    },
+    "templates": {
+      "title": "Job templates",
+      "lead": "A saved set of competencies, skills and levels a job starts from. A recruiter reviews the draft it fills in. Nothing is approved until a person approves it.",
+      "add": "Add a job template",
+      "empty": "No job templates yet.",
+      "counts": "{competencies, plural, one {# competency} other {# competencies}}, {skills, plural, =0 {no skills} one {# skill} other {# skills}}",
+      "chip": "Job template",
+      "edit": "Edit {name}"
+    },
+    "list": {
+      "origin": {
+        "platform": "Platform",
+        "new": "Private to this workspace",
+        "extends": "Extended by this workspace",
+        "overrides": "Overridden by this workspace",
+        "orphan": "No longer in the platform catalogue"
+      },
+      "editLabel": "Edit",
+      "removeLabel": "Remove",
+      "overridesLabel": "Override",
+      "extendsLabel": "Extend",
+      "edit": "Edit {name}",
+      "remove": "Remove {name}",
+      "overrides": "Override {name}",
+      "extends": "Extend {name}"
+    },
+    "remove": {
+      "title": "Remove {name}?",
+      "definitionLead": "The platform definition is not changed. Jobs already started keep what they pinned.",
+      "templateLead": "Jobs already started from it are not changed.",
+      "cancel": "Cancel",
+      "confirm": "Remove",
+      "removing": "Removing…",
+      "errors": {
+        "in_use": "A job template still uses it. Remove it from the template first.",
+        "not_found": "It is already gone. Reload the page.",
+        "failed": "Nothing was removed. Check your connection and try again.",
+        "invalid": "Nothing was removed. Reload the page and try again.",
+        "platform_not_found": "Nothing was removed. Reload the page and try again.",
+        "key_taken": "Nothing was removed. Reload the page and try again.",
+        "template_ref": "Nothing was removed. Reload the page and try again.",
+        "duplicate_name": "Nothing was removed. Reload the page and try again.",
+        "negative_indicators": "Nothing was removed. Reload the page and try again."
+      }
+    },
+    "policy": {
+      "title": "Evidence policy",
+      "lead": "The kinds of evidence this workspace would like to ask for by default, and the kinds it wants left out. Evidence requests will follow this setting. Proprietary code and confidential material are always left out.",
+      "asked": "Ask for by default",
+      "refused": "Never ask for",
+      "none": "None",
+      "edit": "Edit evidence policy",
+      "dialogTitle": "Evidence policy",
+      "dialogLead": "A kind can be asked for or left out, not both.",
+      "cancel": "Cancel",
+      "save": "Save evidence policy",
+      "saving": "Saving…",
+      "kinds": {
+        "cv": "CV",
+        "repository": "Code repository",
+        "document": "Document",
+        "shipped_product": "Shipped product",
+        "reference_call": "Reference call",
+        "portal_submission": "Candidate submission",
+        "interview_note": "Interview note",
+        "proprietary_code": "Proprietary code",
+        "confidential_material": "Confidential material"
+      },
+      "errors": {
+        "failed": "Nothing was saved. Check your connection and try again.",
+        "invalid": "Nothing was saved. A kind cannot be both asked for and refused.",
+        "not_found": "Nothing was saved. Reload the page and try again.",
+        "platform_not_found": "Nothing was saved. Reload the page and try again.",
+        "key_taken": "Nothing was saved. Reload the page and try again.",
+        "template_ref": "Nothing was saved. Reload the page and try again.",
+        "duplicate_name": "Nothing was saved. Reload the page and try again.",
+        "in_use": "Nothing was saved. Reload the page and try again.",
+        "negative_indicators": "Nothing was saved. Reload the page and try again."
+      }
+    },
+    "seniority": {
+      "individual": {
+        "entry": "Individual contributor, entry",
+        "junior": "Individual contributor, junior",
+        "mid": "Individual contributor, mid",
+        "senior": "Individual contributor, senior",
+        "staff": "Individual contributor, staff",
+        "principal": "Individual contributor, principal"
+      },
+      "management": {
+        "lead": "Management, lead",
+        "manager": "Management, manager",
+        "senior_manager": "Management, senior manager",
+        "director": "Management, director"
+      }
+    },
+    "form": {
+      "pageTitle": "Library definition",
+      "newTitle": {
+        "skill": "Add a private skill",
+        "competency": "Add a private competency"
+      },
+      "pageDescription": {
+        "new": "Only this workspace sees it, and it is never added to the platform catalogue.",
+        "overrides": "Your wording replaces the platform’s for this workspace. The platform definition does not change.",
+        "extends": "What you write is added after the platform’s text for this workspace. The platform definition does not change."
+      },
+      "optional": "{label} (optional)",
+      "unsaved": "Unsaved changes",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "remove": "Remove {value}",
+      "save": {
+        "new": "Save definition",
+        "overrides": "Save override",
+        "extends": "Save extension"
+      },
+      "identity": {
+        "title": "Identity",
+        "lead": {
+          "new": "What it is called. Its key is fixed once saved.",
+          "overrides": "The platform entry you override. Its name and key come from the platform.",
+          "extends": "The platform entry you extend. Its name and key come from the platform."
+        }
+      },
+      "content": {
+        "title": "Content",
+        "lead": {
+          "new": "What it means and what each of the five levels looks like.",
+          "overrides": "Change only what you need: a field you leave as it is stays the platform’s.",
+          "extends": "Write only what you add: it is shown after the platform’s text."
+        }
+      },
+      "lists": {
+        "title": "Related lists",
+        "lead": {
+          "skill": "Other names people use for this skill.",
+          "competency": "What a reviewer sees, and what suggests a claim is overstated. Guidance only: it never changes a score."
+        }
+      },
+      "fields": {
+        "name": "Name",
+        "nameFromPlatform": "From the platform catalogue.",
+        "key": "Key",
+        "keyHelp": "Lower case letters, digits and underscores, 3 to 48 characters.",
+        "keyFixed": "Fixed once saved.",
+        "category": "Category",
+        "categoryChoose": "Choose a category",
+        "categoryFixed": "Fixed once saved.",
+        "description": "Description",
+        "addedAfter": "Shown after the platform’s description.",
+        "levels": "What each level looks like",
+        "aliases": "Aliases",
+        "aliasesHint": "Other ways to write the skill. The order does not matter.",
+        "aliasRow": "Alias {n}",
+        "indicators": "Indicators",
+        "indicatorsHint": "What you see at the level. The order does not matter.",
+        "indicatorRow": "Indicator {n}",
+        "negativeIndicators": "Negative indicators",
+        "negativeIndicatorsHint": "What suggests a claim is overstated. You can add to the platform’s, never remove one.",
+        "negativeIndicatorRow": "Negative indicator {n}",
+        "add": {
+          "alias": "Add an alias",
+          "indicator": "Add an indicator",
+          "negativeIndicator": "Add a negative indicator"
+        }
+      },
+      "problems": {
+        "name": "Write a name.",
+        "key": "Use lower case letters, digits and underscores, 3 to 48 characters, starting with a letter.",
+        "category": "Choose a category.",
+        "description": "Write what it means.",
+        "levels": "Describe all five levels."
+      },
+      "errors": {
+        "negative_indicators": "Negative indicators cannot be removed",
+        "key_taken": "This key is already used in the catalogue or in your library. Choose another.",
+        "platform_not_found": "The platform no longer offers this entry. Go back to the library.",
+        "not_found": "This definition is gone. Go back to the library and reload it.",
+        "invalid": "Nothing was saved. Check the fields and try again.",
+        "template_ref": "Nothing was saved. Reload the page and try again.",
+        "duplicate_name": "Nothing was saved. Reload the page and try again.",
+        "in_use": "Nothing was saved. Reload the page and try again.",
+        "failed": "Nothing was saved. Check your connection and try again."
+      }
+    },
+    "template": {
+      "pageTitle": "Job template",
+      "newTitle": "Add a job template",
+      "pageDescription": "The competencies, skills and levels a job starts from. A recruiter reviews the draft it fills in.",
+      "choose": "Choose…",
+      "seniorityNone": "Not set",
+      "save": "Save job template",
+      "identity": {
+        "title": "Identity",
+        "lead": "What the template is called, and the seniority it is for."
+      },
+      "lists": {
+        "title": "Competencies and skills",
+        "lead": "Weights do not need to total 100: a job rebalances them proportionally. Skills are kept with the template and reach a scoring guide in a later release."
+      },
+      "types": {
+        "mandatory": "Mandatory",
+        "desirable": "Desirable"
+      },
+      "fields": {
+        "name": "Template name",
+        "seniority": "Seniority",
+        "seniorityHint": "Shapes the draft’s levels. It never changes a ranking.",
+        "competencies": "Competencies",
+        "competenciesHint": "Each with the level a job needs, its type and its weight in percent.",
+        "addCompetency": "Add a competency",
+        "removeCompetency": "Remove competency {n}",
+        "competencyRow": "Competency {n}",
+        "levelRow": "Level needed for competency {n}",
+        "typeRow": "Type of competency {n}",
+        "weightRow": "Weight of competency {n} in percent",
+        "skills": "Skills",
+        "skillsHint": "Each with the level a job needs.",
+        "addSkill": "Add a skill",
+        "removeSkill": "Remove skill {n}",
+        "skillRow": "Skill {n}",
+        "skillLevelRow": "Level needed for skill {n}"
+      },
+      "problems": {
+        "name": "Write a name.",
+        "competencies": "Add one to thirty competencies, each chosen from the list, with a weight from 1 to 100.",
+        "skills": "Choose a skill on every row."
+      }
+    }
   },
   "forms": {
     "leave": {

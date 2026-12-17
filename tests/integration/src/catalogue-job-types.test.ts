@@ -50,7 +50,7 @@ const outcome = (promise: Promise<unknown>) =>
       error instanceof CatalogueError ? error.code : error instanceof ZodError ? 'invalid' : Promise.reject(error),
   );
 const security = async (patch: Partial<DraftJobTypeInput> = {}): Promise<DraftJobTypeInput> => ({
-  version: 3,
+  version: 5,
   revision: await revision(),
   adding: true,
   key: 'security_engineering',
@@ -109,7 +109,7 @@ describe('Feature: Edit job types in a catalogue draft', () => {
     expect(await lastEntry()).toMatchObject({
       action: 'catalogue.entry_added',
       actorId: PIA,
-      after: { catalogueVersion: 3, revision: 1, entry: 'jobType', jobTypeKey: 'security_engineering' },
+      after: { catalogueVersion: 5, revision: 1, entry: 'jobType', jobTypeKey: 'security_engineering' },
     });
   });
 
@@ -136,8 +136,8 @@ describe('Feature: Edit job types in a catalogue draft', () => {
 
   // SAFETY: mutation check: made jobTypeKeyUsed return false (dropped the all-versions check) -> this test failed
   it('a key is never reused: every version counts, even one whose row the draft lost', async () => {
-    // A draft row lost outside the editor: version 2 still holds the key, so adding it again is refused.
-    await admin.execute(sql`delete from jobs.catalogue_job_type where version = 3 and key = 'sales'`);
+    // A draft row lost outside the editor: version 4 still holds the key, so adding it again is refused.
+    await admin.execute(sql`delete from jobs.catalogue_job_type where version = 5 and key = 'sales'`);
     expect(
       await outcome(editor.saveDraftJobType(PIA, await security({ key: 'sales', label: 'Sales again', position: 0 }))),
     ).toBe('key_taken');
@@ -163,7 +163,7 @@ describe('Feature: Edit job types in a catalogue draft', () => {
   it('Scenario: A published job type is retired, never deleted, and still shows its label after publish', async () => {
     expect(
       await editor.retireDraftEntry(PIA, {
-        version: 3,
+        version: 5,
         revision: await revision(),
         entry: 'jobType',
         jobTypeKey: 'technical_writing_support',
@@ -185,7 +185,7 @@ describe('Feature: Edit job types in a catalogue draft', () => {
     expect(
       await outcome(
         editor.retireDraftEntry(PIA, {
-          version: 3,
+          version: 5,
           revision: await revision(),
           entry: 'jobType',
           jobTypeKey: 'technical_writing_support',
@@ -200,15 +200,17 @@ describe('Feature: Edit job types in a catalogue draft', () => {
     const disputes = pack?.competencies.find((c) => c.name === 'Disputes and chargebacks');
     if (!disputes) throw new Error('version 1 has "Disputes and chargebacks"');
     expect(disputes.appliesTo).toContain('technical_writing_support');
-    const { position, name, meaning, evidence, levels, appliesTo, core } = disputes;
+    const { position, name, meaning, evidence, levels, indicators, negativeIndicators, appliesTo, core } = disputes;
     const edit = async (patch: { position: number | null; name: string }) =>
       editor.saveDraftCompetency(PIA, {
-        version: 3,
+        version: 5,
         revision: await revision(),
         packKey: 'payments_fintech',
         meaning: `${meaning} Edited.`,
         evidence,
-        levels,
+        levels: { 2: 'Works alone', 4: 'Leads the hard cases', ...levels },
+        indicators: [...indicators],
+        negativeIndicators: [...negativeIndicators],
         appliesTo: [...appliesTo],
         core: [...core],
         levelNeeded: 3,
@@ -221,21 +223,29 @@ describe('Feature: Edit job types in a catalogue draft', () => {
   it('a new job type is removed; not while a pack competency applies to it', async () => {
     const opened = await revision();
     await editor.saveDraftCompetency(PIA, {
-      version: 3,
+      version: 5,
       revision: opened,
       packKey: 'payments_fintech',
       position: null,
       name: 'Payment fraud detection',
       meaning: 'Finds and stops fraudulent payments.',
       evidence: 'Fraud rules with tests; incident reviews',
-      levels: { 1: 'Has tuned a fraud rule', 3: 'Owns a fraud service', 5: 'Designs fraud platforms' },
+      levels: {
+        1: 'Has tuned a fraud rule',
+        2: 'Works alone with guidance',
+        3: 'Owns a fraud service',
+        4: 'Leads the hard cases',
+        5: 'Designs fraud platforms',
+      },
+      indicators: [],
+      negativeIndicators: [],
       appliesTo: ['security_engineering'],
       core: [],
       levelNeeded: 3,
     });
     const retire = async () =>
       editor.retireDraftEntry(PIA, {
-        version: 3,
+        version: 5,
         revision: await revision(),
         entry: 'jobType',
         jobTypeKey: 'security_engineering',
@@ -244,7 +254,7 @@ describe('Feature: Edit job types in a catalogue draft', () => {
     const payments = (await editor.getEditor()).draft?.packs.find((p) => p.key === 'payments_fintech');
     const fraud = payments?.competencies.find((c) => c.name === 'Payment fraud detection');
     await editor.retireDraftEntry(PIA, {
-      version: 3,
+      version: 5,
       revision: await revision(),
       entry: 'competency',
       packKey: 'payments_fintech',
@@ -269,9 +279,9 @@ describe('Feature: Edit job types in a catalogue draft', () => {
   it('after publish, the retired key still resolves to its label and is no longer offered', async () => {
     // Publish is AIV-P2-049: stand in for it by marking the draft published.
     await admin.execute(sql`update jobs.catalogue_version set status = 'published', published_by = ${PIA},
-      published_at = ${NOW.toISOString()}, reason = 'Retire technical writing for the test' where version = 3`);
+      published_at = ${NOW.toISOString()}, reason = 'Retire technical writing for the test' where version = 5`);
     const published = await createCatalogueReads(app).getPublishedCatalogue();
-    expect(published.version).toBe(3);
+    expect(published.version).toBe(5);
     expect(jobTypeLabel(published, 'technical_writing_support')).toBe('Technical writing and support');
     expect(offeredJobTypes(published).map((t) => t.key)).not.toContain('technical_writing_support');
   });

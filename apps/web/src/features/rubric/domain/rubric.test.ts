@@ -8,6 +8,7 @@ import {
   reviewLink,
   reviewPath,
   rubricView,
+  skillIssue,
   weightsTotal,
 } from './rubric.ts';
 
@@ -77,8 +78,49 @@ describe('Rubric page view (AIV-P1-012)', () => {
       review: null,
       approvable: null,
       approvedCompetencies: 0,
-      codeAnchors: {},
+      guides: {},
+      skills: {},
+      skillOptions: [],
+      upgrade: null,
     });
+  });
+
+  // AIV-P1-560: the skills of a version are what it was saved with; an approved one shows its snapshot.
+  it("carries each version's required skills, with what it is pinned to", () => {
+    const view = rubricView(
+      [version(2, 'approved', { id: 'v2' })],
+      new Map(),
+      {},
+      {
+        versions: [
+          {
+            versionId: 'v2',
+            catalogueVersion: 4,
+            libraryRevision: 7,
+            skills: [
+              {
+                skillKey: 'vector_search',
+                source: 'platform',
+                competencies: ['Retrieval design'],
+                levelNeeded: 4,
+                type: 'mandatory',
+                weightPercent: null,
+                name: 'Vector search',
+                category: 'technical',
+                levelText: 'L4',
+                pinned: true,
+              },
+            ],
+          },
+        ],
+      },
+    );
+    expect(view.skills?.[2]).toMatchObject({
+      catalogueVersion: 4,
+      libraryRevision: 7,
+      rows: [{ name: 'Vector search' }],
+    });
+    expect(view.edit?.skills?.[0]?.skillKey).toBe('vector_search');
   });
 
   // ADR-014: the open draft or returned version is what a recruiter approves; a version sent for approval is `review`.
@@ -178,5 +220,26 @@ describe('decisionPanel', () => {
       canSend,
       withOwner,
     ]);
+  });
+});
+
+// AIV-P1-560: what the editor refuses before the jobs module does (it checks the same rules again).
+const skill = (weightPercent: number | null, competencies = ['Retrieval design']) => ({
+  weightPercent,
+  competencies,
+});
+
+describe('skillIssue', () => {
+  const comps = [{ name: 'Retrieval design' }, { name: 'Cost and reliability' }];
+  it('allows none, unweighted skills and weights totalling 100', () => {
+    expect(skillIssue([], comps)).toBeNull();
+    expect(skillIssue([skill(null), skill(null)], comps)).toBeNull();
+    expect(skillIssue([skill(50), skill(30), skill(20)], comps)).toBeNull();
+  });
+  it('refuses 60, 30 and 20, weights on some only, and a skill under no competency of the rubric', () => {
+    expect(skillIssue([skill(60), skill(30), skill(20)], comps)).toBe('weights');
+    expect(skillIssue([skill(100), skill(null)], comps)).toBe('mixed');
+    expect(skillIssue([skill(null, [])], comps)).toBe('competency');
+    expect(skillIssue([skill(null, ['Removed one'])], comps)).toBe('competency');
   });
 });

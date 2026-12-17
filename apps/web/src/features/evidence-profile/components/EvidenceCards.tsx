@@ -128,7 +128,7 @@ function LevelBar({ row }: { row: NeedRow }) {
       claimed={claimed}
       needed={needed}
       text={t('decisionPack.overview.cell', { proven, upTo: claimed })}
-      label={t('score.levelBar', { proven, claimed, needed, levels: 5 })}
+      label={t('score.levelBar', { proven, claimed, needed: t('proficiency.level', { level: needed }), levels: 5 })}
       unavailableLabel={t('score.unavailable')}
     />
   );

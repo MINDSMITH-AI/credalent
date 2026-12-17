@@ -84,6 +84,10 @@ type CompetencyDraftProps = RowHandlers & {
   earlierJobs: readonly { value: string; label: string; title: string }[];
   /** Copies that job's competencies into the draft; `from` is the job as the list names it, `title` its title. */
   onDuplicate: (jobId: string, from: string, title: string) => void;
+  /** The workspace's role templates (AIV-P1-559), to start the draft from; empty when it has none. */
+  templates: readonly { value: string; label: string }[];
+  /** Fills the draft from that template; the recruiter reviews it and saves it as the job's unapproved rubric. */
+  onTemplate: (templateId: string, name: string) => void;
   /** A copy waiting for "Replace", with the job's title and how many competencies it would replace; null otherwise. */
   copying: { title: string; count: number } | null;
   onConfirmCopy: () => void;
@@ -177,7 +181,12 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
     drafted: drafted && !result.competencies.some((c) => c.origin === 'from_description') ? t('none') : null,
     failed: t('failed'),
     budget: t('budget'),
-    copied: result.status === 'copied' ? t('copied', { job: result.from }) : null,
+    copied:
+      result.status === 'copied'
+        ? result.template
+          ? t('templateCopied', { name: result.from, skipped: result.skipped ?? 0 })
+          : t('copied', { job: result.from })
+        : null,
     copyFailed: t('copyFailed'),
     saveFailed: ta('saveFailed'),
     saveForbidden: ta('saveForbidden'),
@@ -237,6 +246,35 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
           </div>
           <Button type="submit" disabled={props.drafting}>
             {t('duplicateAction')}
+          </Button>
+        </form>
+      )}
+      {props.templates.length > 0 && (
+        // Its own form, as the earlier jobs': choosing a template here posts nothing of the job being added.
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const id = String(new FormData(e.currentTarget).get('template') ?? '');
+            const from = props.templates.find((template) => template.value === id);
+            if (from) props.onTemplate(id, from.label);
+          }}
+        >
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="job-draft-template">{t('template')}</Label>
+            <Select id="job-draft-template" name="template" defaultValue="" required>
+              <option value="" disabled>
+                {t('templateChoose')}
+              </option>
+              {props.templates.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <Button type="submit" disabled={props.drafting}>
+            {t('templateAction')}
           </Button>
         </form>
       )}
@@ -600,9 +638,10 @@ function WeightCell({ row }: { row: Row }) {
 
 function LevelCell({ row }: { row: Row }) {
   const t = useTranslations('jobDraft');
+  const tp = useTranslations('proficiency');
   const label = useFieldLabel(row);
   if (row.removed) return null;
-  if (!row.editing) return t('level', { level: row.levelNeeded });
+  if (!row.editing) return tp('level', { level: row.levelNeeded });
   return (
     <Select
       {...label(t('fields.level'))}
@@ -611,7 +650,7 @@ function LevelCell({ row }: { row: Row }) {
     >
       {LEVELS.map((level) => (
         <option key={level} value={level}>
-          {t('level', { level })}
+          {tp('level', { level })}
         </option>
       ))}
     </Select>

@@ -13,7 +13,7 @@ import {
   type JobsContract,
   type PublicJobsContract,
 } from '@credalent/jobs';
-import { createJobs, createPublicJobs } from '@credalent/jobs/composition';
+import { createJobs, createListingBackfill, createPublicJobs } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -549,5 +549,98 @@ describe('Feature: SEO for public jobs, the sitemap', () => {
 
   it('Scenario: While PILOT_MODE is on the sitemap lists no job', async () => {
     expect(await sitemapSlugs(true)).toEqual([]);
+  });
+});
+
+/** Saves and approves a rubric through `use`: auto-listing on or off (AIV-P1-571). */
+async function approveWith(use: JobsContract, jobId: string) {
+  const version = await as((ctx) =>
+    use.saveRubric(ctx, jobId, { successStatement: 'Ships.', competencies: rubricOf(SAE_RUBRIC) }),
+  );
+  await as((ctx) => use.approveRubric(ctx, version.id, 'Synthetic: approved for the test.'));
+}
+
+// AIV-P1-571 (owner, 17 Dec 2026): approving a rubric lists the job on the candidate site where sending is on, and the
+// owner's one-off backfill lists jobs approved before; a client's, closed or unpublished job stays off.
+describe('Auto-listing approved jobs (AIV-P1-571)', () => {
+  let auto: JobsContract;
+  const make = (title: string, more = {}) =>
+    as((ctx) =>
+      auto.createJob(ctx, {
+        title,
+        jobType: 'qa_test_automation',
+        description: `${title}, synthetic.`,
+        synthetic: true,
+        ...more,
+      }),
+    );
+  beforeAll(() => {
+    auto = createJobs(
+      workspaces,
+      createAudit(app, () => NOW),
+      () => NOW,
+      { autoListing: true },
+    );
+  });
+
+  // SAFETY: mutation check: removed the autoList call in approveRubric -> this test failed
+  it('Scenario: Approving a rubric lists the job under the workspace name, audited as auto', async () => {
+    const id = (await make('Auto Listed QA Engineer')).id;
+    await approveWith(auto, id);
+    const job = (await publicJobs.listPublicJobs()).find((j) => j.title === 'Auto Listed QA Engineer');
+    expect(job?.descriptor).toBe('Demo Hiring Co');
+    const [entry] = await as(({ tx }) =>
+      tx.execute<{ after: { via?: string } }>(
+        sql`select after from audit.entry where action = 'job.published' and subject_id = ${id}`,
+      ),
+    );
+    expect(entry?.after.via).toBe('auto');
+  });
+
+  // SAFETY: mutation check: dropped `job.clientId ||` from autoList -> this test failed
+  it("Scenario: A client's job, or any job where sending is off, is not listed", async () => {
+    await as((ctx) => workspaces.setWorkspaceType(ctx, 'agency'));
+    const client = await as((ctx) => workspaces.addClient(ctx, 'Synthetic Client Co'));
+    await approveWith(auto, (await make('Client QA Engineer', { clientId: client.id })).id);
+    await approveWith(jobs, (await make('Pilot QA Engineer')).id);
+    expect(await listed()).not.toContain('Client QA Engineer');
+    expect(await listed()).not.toContain('Pilot QA Engineer');
+  });
+
+  // SAFETY: mutation check: dropped `job.stage === 'closed' ||` from autoList -> this test failed
+  it('Scenario: A closed job is not listed by the backfill, and a long workspace name is cut to 80 characters', async () => {
+    const closed = (await make('Closed QA Engineer')).id;
+    await approveWith(jobs, closed);
+    await as((ctx) => auto.closeJob(ctx, closed, 'Synthetic: role filled.'));
+    const open = (await make('Long Name QA Engineer')).id;
+    await approveWith(jobs, open);
+    await createListingBackfill(
+      app,
+      createAudit(app, () => NOW),
+      () => NOW,
+    )([{ id: demo, name: 'x'.repeat(90) }]);
+    expect(await listed()).not.toContain('Closed QA Engineer');
+    expect((await publicJobs.listPublicJobs()).find((j) => j.title === 'Long Name QA Engineer')?.descriptor).toBe(
+      'x'.repeat(80),
+    );
+  });
+
+  // SAFETY: mutation check: dropped `job.publishedAt ||` from autoList -> this test failed
+  it('Scenario: The backfill lists approved jobs once and leaves an unpublished one off', async () => {
+    const later = (await make('Backfilled QA Engineer')).id;
+    await approveWith(jobs, later);
+    const off = (await make('Unpublished QA Engineer')).id;
+    await approveWith(auto, off);
+    await as((ctx) => auto.unpublishJob(ctx, off));
+    const backfill = createListingBackfill(
+      app,
+      createAudit(app, () => NOW),
+      () => NOW,
+    );
+    const workspace = [{ id: demo, name: 'Demo Hiring Co' }];
+    expect(await backfill(workspace)).toBeGreaterThanOrEqual(1);
+    expect(await listed()).toContain('Backfilled QA Engineer');
+    expect(await listed()).not.toContain('Unpublished QA Engineer');
+    expect(await backfill(workspace)).toBe(0);
   });
 });

@@ -37,6 +37,9 @@ The canvas's "Recruiter journey" page redraws the recruiter screens in Credalent
 | [`R-SignUp.dc.html`](artboards/R-SignUp.dc.html)                   | 1.2 Create workspace                                               | `/signup`                                         | 11        |
 | [`R-SignIn.dc.html`](artboards/R-SignIn.dc.html)                   | 1.3 Sign in                                                        | `/sign-in`                                        | 11        |
 | [`R-Settings.dc.html`](artboards/R-Settings.dc.html)               | 1.4 Workspace settings                                             | `/app/settings`                                   | 11        |
+| No artboard yet                                                    | 1.5 Workspace library (AIV-P1-559)                                 | `/app/settings/library`                           | 11        |
+| No artboard yet                                                    | 1.5 Add or edit a library definition (AIV-P1-559)                  | `/app/settings/library/definition/[id]`           | 11        |
+| No artboard yet                                                    | 1.5 Add or edit a job template (AIV-P1-559)                        | `/app/settings/library/templates/[id]`            | 11        |
 
 ## Case file artboards
 
@@ -150,6 +153,10 @@ The operator console, drawn for the first time in the canvas (it had only `opera
 | [`ALibrary.dc.html`](artboards/ALibrary.dc.html)           | Competency library                  | J0      | `/ops/master-data` (built, AIV-P2-044 to 049, P2-135) |
 | [`AJobTypeNew.dc.html`](artboards/AJobTypeNew.dc.html)     | Add a job type                      | J0      | `/ops/master-data/job-types/new`                      |
 | No artboard yet                                            | Job families (AIV-P1-556)           | J0      | `/ops/master-data/families`                           |
+| No artboard yet                                            | Skills library (AIV-P1-558)         | J0      | `/ops/master-data/skills`                             |
+| No artboard yet                                            | Add a skill (AIV-P1-558)            | J0      | `/ops/master-data/skills/new`                         |
+| No artboard yet                                            | Skill and its links (AIV-P1-558)    | J0      | `/ops/master-data/skills/[key]/edit`                  |
+| No artboard yet                                            | Skills review queue (AIV-P1-558)    | J0      | `/ops/master-data/skills/review`                      |
 | [`AJobType.dc.html`](artboards/AJobType.dc.html)           | Job type and its competencies       | J0      | `/ops/master-data/job-types/[id]`                     |
 | [`AQuality.dc.html`](artboards/AQuality.dc.html)           | Scoring quality                     | J0      | `/ops/quality`                                        |
 
@@ -176,3 +183,5 @@ Every route under `/app` is listed in `apps/web/src/features/shell/domain/naviga
 ### Candidate Jobs refresh (AIV-P1-554)
 
 [Browse jobs](artboards/CJobs554.dc.html) and [the job and private check](artboards/CJob554.dc.html) are the owner’s interactive references for #1598. Open them locally for the sample job ad. Account switches and sample results are design controls only. Retain the candidate shell, public employer descriptors, sticky Apply, dates and real account access in production. Only public job requirements and candidate-visible evidence wording may enter the preview. The current account has no assessed portfolio. Use a private wording check and personal checklist until candidate-owned evidence is available. Never infer an assessed level from a CV.
+
+**Workspace library (AIV-P1-559), as built:** no artboard draws it (ArchIntelligence board 8 shows the library as a list; this is a settings sub-page under the Forms rule), so each page lists its deviations at the top of its component. `/app/settings/library` lists skills and competencies (the platform's read-only with Override and Extend, the workspace's own marked "Private to this workspace" with Edit and Remove), the job templates and the evidence policy (a dialog); `/app/settings/library/definition/[id]` is the page form for a definition (`new` with `?kind=`, or `?kind=&mode=&pack=&key=` for an override or extension of a platform entry; an id is a stored one) and `/app/settings/library/templates/[id]` the page form for a template. Admins and recruiters read the library; only an admin changes it, and the form pages are admin-only (another workspace's id is the 404 page). The copy says "job template", never "role template", under the copy lint. Skills are chosen on a job through the library read, not yet on the scoring guide (AIV-P1-560).

@@ -10,12 +10,18 @@ import {
   cataloguePackCompetency,
   catalogueRegion,
   catalogueRegionalHint,
+  catalogueSkill,
+  catalogueSkillAlias,
+  catalogueSkillLink,
   catalogueVersion,
 } from './schema.ts';
 
 // Children before parents (foreign keys): the reverse of the order a draft is copied in. Eval runs stay: deleting the
 // version sets their version to null (migration 0021), so their tokens still count against the day's eval budget.
 const DRAFT_ROWS = [
+  catalogueSkillLink,
+  catalogueSkillAlias,
+  catalogueSkill,
   catalogueRegionalHint,
   cataloguePackCompetency,
   cataloguePack,

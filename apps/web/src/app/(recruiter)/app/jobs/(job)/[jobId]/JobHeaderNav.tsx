@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName } from '@credalent/ui';
+import { Button, buttonClassName, Tooltip } from '@credalent/ui';
+import { Download } from 'lucide-react';
 import { type ApplicationLinksView, CopyApplyLink, useCopyLink } from '@/features/application-links';
 import { AddApplicantsDialog, useAddApplicantsController } from '@/features/add-applicants';
 import { ChangeHiringOwner } from '@/features/job-header/components/ChangeHiringOwner.tsx';
@@ -94,9 +95,15 @@ export function JobHeaderNav({
             <CloseJob view={close} reopen={view.closed} />
             {/* Deviation (AIV-P2-133): no artboard draws it; it is the pilot gate's evidence (#148). Not a Next Link: a
                 prefetch would write an export to the audit log. */}
-            <a href={`/app/jobs/${view.jobId}/audit/export`} className={buttonClassName('secondary', 'wrap')}>
-              {t('exportAudit')}
-            </a>
+            <Tooltip content={t('exportAudit')}>
+              <a
+                href={`/app/jobs/${view.jobId}/audit/export`}
+                aria-label={t('exportAudit')}
+                className={buttonClassName('secondary', 'iconOnly')}
+              >
+                <Download aria-hidden="true" className="size-4" />
+              </a>
+            </Tooltip>
           </>
         )
       }

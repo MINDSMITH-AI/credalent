@@ -177,8 +177,8 @@ describe('get_job', () => {
       rubricLink: `${ORIGIN}/app/jobs/${DESIGNER}/rubric`,
       summary: [
         'Senior Product Designer · Design · Abu Dhabi · Writing the scoring guide · scoring guide Draft',
-        'Interaction design: weight 60%, level 4 needed',
-        'Design systems: weight 40%, level 3 needed',
+        'Interaction design: weight 60%, needs Advanced (4 of 5)',
+        'Design systems: weight 40%, needs Proficient (3 of 5)',
         `Open the job: ${ORIGIN}/app/jobs/${DESIGNER}`,
         `Open its scoring guide: ${ORIGIN}/app/jobs/${DESIGNER}/rubric`,
       ].join('\n'),

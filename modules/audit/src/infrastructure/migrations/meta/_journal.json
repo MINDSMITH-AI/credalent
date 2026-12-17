@@ -607,8 +607,29 @@
     {
       "idx": 86,
       "version": "7",
-      "when": 1797482220933,
-      "tag": "0086_amusing_vector",
+      "when": 1797455785710,
+      "tag": "0086_skill_proposal_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797460498005,
+      "tag": "0087_library_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1797487800695,
+      "tag": "0088_skills_upgraded_action",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1797506184821,
+      "tag": "0089_dark_timeslip",
       "breakpoints": true
     }
   ]

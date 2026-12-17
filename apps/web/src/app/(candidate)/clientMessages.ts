@@ -16,6 +16,7 @@ export const CLIENT_NAMESPACES = [
   'members',
   'pageTitles',
   'portal',
+  'proficiency',
   'publicShell',
   'shell',
   'theme',

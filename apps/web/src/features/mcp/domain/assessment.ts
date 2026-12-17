@@ -130,7 +130,7 @@ export function getRankingResult(
       // The ranking row's own reason line; a claim says it counts 0 (AGENTS.md 1.6).
       text: `${t(score.reason.claim ? 'ranking.reason.claim' : 'ranking.reason.backed')} ${score.reason.competency}${t(
         score.reason.claim ? 'ranking.reason.claimLevel' : 'ranking.reason.backedLevel',
-        { level: score.reason.level },
+        { level: t('proficiency.level', { level: score.reason.level }) },
       )}`,
       claim: score.reason.claim,
       citation: cited && citationOf(t, origin, jobId, cited),
@@ -280,11 +280,11 @@ export function getCandidateEvidenceResult(
     // AIV-P1-257: with nothing inspected there is no shortfall to report, as on the profile; it stays a gap to close.
     const text =
       need.inspected === false
-        ? t('mcp.evidence.notInspected', { upTo, needed: need.needed })
+        ? t('mcp.evidence.notInspected', { upTo, needed: t('proficiency.level', { level: need.needed }) })
         : t('decisionPack.overview.detail', {
             proven: need.proven,
             upTo,
-            needed: need.needed,
+            needed: t('proficiency.level', { level: need.needed }),
             state: short < 0 ? 'above' : short === 0 ? 'meets' : 'short',
             short,
           });

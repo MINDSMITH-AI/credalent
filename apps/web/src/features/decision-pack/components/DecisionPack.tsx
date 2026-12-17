@@ -304,6 +304,7 @@ function Pack({
 /** "Scoring guide": the success statement, the must-haves with their levels and the weights, collapsed by default. */
 function ScoringGuide({ role }: { role: NonNullable<PackPage['role']> }) {
   const t = useTranslations('decisionPack');
+  const tp = useTranslations('proficiency');
   return (
     <Accordion
       title={t('guide.title')}
@@ -316,7 +317,7 @@ function ScoringGuide({ role }: { role: NonNullable<PackPage['role']> }) {
       {role.mustHaves.length ? (
         <ul aria-label={t('role.mustHaves')} className="flex flex-col gap-1 text-body text-text">
           {role.mustHaves.map((c) => (
-            <li key={c.name}>{t('role.mustHave', { name: c.name, level: c.levelNeeded })}</li>
+            <li key={c.name}>{t('role.mustHave', { name: c.name, level: tp('level', { level: c.levelNeeded }) })}</li>
           ))}
         </ul>
       ) : (

@@ -16,15 +16,26 @@
 //   success means", Publish, scoring definitions and the approval history in a side column, the decision panel.
 // - A competency with code anchors shows "What each level looks like in code" in its details (AIV-P1-190), and one
 //   suggested by Credalent says so under its name; the artboard draws neither.
+// - Required skills (AIV-P1-560), which the artboard does not draw: each is listed in its competency's details with its
+//   level word, mandatory or desirable and weight; the card's footer holds "Skill score: Not assessed, ...", the pin and
+//   "Upgrade to version N" (a preview-confirm card, secondary so the view keeps one primary); edit mode adds a section
+//   per skill under the table (DESIGN.md Forms: label above the control, one column under 640 px).
 // - The version card's line ("Editing a weight creates version N", or "Edits go into version N" while one is open) and
 //   "Optional review before you approve" are said only to the recruiter who edits; the summary stays in edit mode.
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, DataTable, Label, Note, StatusBadge, StrengthMeter, Textarea } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
-import { STRENGTHS, weightsTotal, type RubricEditorView, type RubricView } from '../domain/rubric.ts';
+import {
+  STRENGTHS,
+  weightsTotal,
+  type RubricEditorView,
+  type RubricView,
+  type SkillUpgradeView,
+} from '../domain/rubric.ts';
 import { cells, type Row } from './RubricCells.tsx';
 import { NeedsList, RubricSummary } from './RubricNeeds.tsx';
+import { SkillsEditor, SkillsSummary } from './RubricSkills.tsx';
 
 export type RubricState =
   { status: 'loading' } | { status: 'error'; onRetry: () => void } | { status: 'ready'; rubric: RubricView };
@@ -37,6 +48,8 @@ type Props = {
   hiringOwner?: string | null;
   /** An invited hiring owner who has not accepted yet, for the summary card. */
   invitedOwner?: string | null;
+  /** "Upgrade to version N" for the skills (AIV-P1-560), for admins and recruiters when a newer catalogue applies. */
+  skillUpgrade?: SkillUpgradeView | null;
   /** The decision's buttons, at the top of the page (RubricDecisionActions); absent for readers. */
   actions?: ReactNode;
   /** The assistant strip (the shared Agent), for members who can ask; absent for everyone else. */
@@ -67,6 +80,7 @@ export function Rubric({
   agent,
   aside,
   asideEnd,
+  skillUpgrade = null,
 }: Props) {
   const t = useTranslations('rubric');
   const tc = useTranslations('tableCards');
@@ -76,7 +90,13 @@ export function Rubric({
   const rubric = state.status === 'ready' ? state.rubric : null;
   const editing = editor?.editing ? editor : null;
   const shown = editing?.competencies ?? rubric?.shown?.competencies ?? [];
-  const anchors = (!editing && rubric?.shown && rubric.codeAnchors[rubric.shown.version]) || {};
+  const guides = (!editing && rubric?.shown && rubric.guides[rubric.shown.version]) || {};
+  // What the shown version requires (AIV-P1-560): its snapshot once approved.
+  const skills = (rubric?.shown && rubric.skills?.[rubric.shown.version]) || {
+    rows: [],
+    catalogueVersion: null,
+    libraryRevision: null,
+  };
   const rows: Row[] = editing ? shown.map((c, index) => ({ ...c, id: String(index), index, editor: editing })) : [];
   const total = editing?.total ?? weightsTotal(shown);
   const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
@@ -144,7 +164,12 @@ export function Rubric({
               emptyMessage={t('noRubric')}
             />
           ) : (
-            <NeedsList state={state} competencies={shown} anchors={anchors} />
+            <NeedsList state={state} competencies={shown} guides={guides} skills={skills.rows} />
+          )}
+          {editing ? (
+            <SkillsEditor editor={editing} />
+          ) : (
+            shown.length > 0 && <SkillsSummary skills={skills} upgrade={skillUpgrade} />
           )}
           {(shown.length > 0 || editing) && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-6 py-4">

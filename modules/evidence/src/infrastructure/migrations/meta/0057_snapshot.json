@@ -1,6 +1,6 @@
 {
-  "id": "d9487979-39af-4223-8658-b7eb1cf8d2cb",
-  "prevId": "eab6ff65-4a51-47ae-a1f3-3910eff10719",
+  "id": "40db750c-08bd-4fb9-b933-81c8ae1f7501",
+  "prevId": "c2c5a534-758a-48c6-8570-877335bb3422",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -130,9 +130,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "comparison_mapping_idx": {
           "name": "comparison_mapping_idx",
@@ -151,9 +151,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "comparison_items_idx": {
           "name": "comparison_items_idx",
@@ -172,59 +172,59 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "comparison_mapping_fk": {
           "name": "comparison_mapping_fk",
           "tableFrom": "comparison",
+          "tableTo": "mapping",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "mapping_id"
           ],
-          "tableTo": "mapping",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "comparison_item_fk": {
           "name": "comparison_item_fk",
           "tableFrom": "comparison",
+          "tableTo": "item",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "item_id"
           ],
-          "tableTo": "item",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "comparison_other_item_fk": {
           "name": "comparison_other_item_fk",
           "tableFrom": "comparison",
+          "tableTo": "item",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "other_item_id"
           ],
-          "tableTo": "item",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -315,27 +315,27 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "competency_link_item_fk": {
           "name": "competency_link_item_fk",
           "tableFrom": "competency_link",
+          "tableTo": "item",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "item_id"
           ],
-          "tableTo": "item",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -412,25 +412,53 @@
           "default": 0
         }
       },
-      "indexes": {},
+      "indexes": {
+        "cv_parse_candidate_idx": {
+          "name": "cv_parse_candidate_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "candidate_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "cv_parse_source_fk": {
           "name": "cv_parse_source_fk",
           "tableFrom": "cv_parse",
+          "tableTo": "source",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "source_id",
             "candidate_id"
           ],
-          "tableTo": "source",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id",
             "candidate_id"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -497,20 +525,20 @@
         "document_read_source_fk": {
           "name": "document_read_source_fk",
           "tableFrom": "document_read",
+          "tableTo": "source",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "source_id",
             "candidate_id"
           ],
-          "tableTo": "source",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id",
             "candidate_id"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -632,9 +660,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "duplicate_flag_other_candidate_idx": {
           "name": "duplicate_flag_other_candidate_idx",
@@ -653,59 +681,59 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "duplicate_flag_source_fk": {
           "name": "duplicate_flag_source_fk",
           "tableFrom": "duplicate_flag",
+          "tableTo": "source",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "source_id",
             "candidate_id"
           ],
-          "tableTo": "source",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id",
             "candidate_id"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "cascade"
         },
         "duplicate_flag_other_source_fk": {
           "name": "duplicate_flag_other_source_fk",
           "tableFrom": "duplicate_flag",
+          "tableTo": "source",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "other_source_id",
             "other_candidate_id"
           ],
-          "tableTo": "source",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id",
             "candidate_id"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "duplicate_flag_pair_key": {
           "name": "duplicate_flag_pair_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "source_id",
             "other_source_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -792,38 +820,38 @@
         "evidence_gap_mapping_fk": {
           "name": "evidence_gap_mapping_fk",
           "tableFrom": "evidence_gap",
+          "tableTo": "mapping",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "mapping_id"
           ],
-          "tableTo": "mapping",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "evidence_gap_workspace_id_key": {
           "name": "evidence_gap_workspace_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "evidence_gap_competency_key": {
           "name": "evidence_gap_competency_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "mapping_id",
             "competency_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -896,18 +924,18 @@
         "github_proof_state_fk": {
           "name": "github_proof_state_fk",
           "tableFrom": "github_proof",
+          "tableTo": "github_proof_state",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "request_id"
           ],
-          "tableTo": "github_proof_state",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "request_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -923,11 +951,11 @@
       "uniqueConstraints": {
         "github_proof_request_key": {
           "name": "github_proof_request_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "request_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -990,18 +1018,18 @@
         "github_proof_state_request_fk": {
           "name": "github_proof_state_request_fk",
           "tableFrom": "github_proof_state",
+          "tableTo": "request",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "request_id"
           ],
-          "tableTo": "request",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1209,56 +1237,56 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "item_mapping_fk": {
           "name": "item_mapping_fk",
           "tableFrom": "item",
+          "tableTo": "mapping",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "mapping_id"
           ],
-          "tableTo": "mapping",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "item_source_fk": {
           "name": "item_source_fk",
           "tableFrom": "item",
+          "tableTo": "source",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "source_id",
             "candidate_id"
           ],
-          "tableTo": "source",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id",
             "candidate_id"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "item_workspace_id_key": {
           "name": "item_workspace_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1355,20 +1383,20 @@
         "link_read_source_fk": {
           "name": "link_read_source_fk",
           "tableFrom": "link_read",
+          "tableTo": "source",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "source_id",
             "candidate_id"
           ],
-          "tableTo": "source",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id",
             "candidate_id"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -1383,12 +1411,12 @@
       "uniqueConstraints": {
         "link_read_candidate_url_key": {
           "name": "link_read_candidate_url_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "candidate_id",
             "url"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1535,9 +1563,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -1545,11 +1573,11 @@
       "uniqueConstraints": {
         "mapping_workspace_id_key": {
           "name": "mapping_workspace_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1709,18 +1737,18 @@
         "merged_pull_request_item_fk": {
           "name": "merged_pull_request_item_fk",
           "tableFrom": "merged_pull_request",
+          "tableTo": "item",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "item_id"
           ],
-          "tableTo": "item",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1735,13 +1763,13 @@
       "uniqueConstraints": {
         "merged_pull_request_candidate_key": {
           "name": "merged_pull_request_candidate_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "candidate_id",
             "repository",
             "number"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1837,10 +1865,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"evidence\".\"outbox\".\"sent_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -1848,11 +1876,11 @@
       "uniqueConstraints": {
         "outbox_workspace_dedupe_key": {
           "name": "outbox_workspace_dedupe_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "dedupe_key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1942,45 +1970,45 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "portal_submission_request_fk": {
           "name": "portal_submission_request_fk",
           "tableFrom": "portal_submission",
+          "tableTo": "request",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "request_id"
           ],
-          "tableTo": "request",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "portal_submission_source_fk": {
           "name": "portal_submission_source_fk",
           "tableFrom": "portal_submission",
+          "tableTo": "source",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "source_id",
             "candidate_id"
           ],
-          "tableTo": "source",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id",
             "candidate_id"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2049,18 +2077,18 @@
         "portal_token_request_fk": {
           "name": "portal_token_request_fk",
           "tableFrom": "portal_token",
+          "tableTo": "request",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "request_id"
           ],
-          "tableTo": "request",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2075,10 +2103,10 @@
       "uniqueConstraints": {
         "portal_token_hash_key": {
           "name": "portal_token_hash_key",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -2178,12 +2206,12 @@
       "uniqueConstraints": {
         "profile_expansion_candidate_login_key": {
           "name": "profile_expansion_candidate_login_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "candidate_id",
             "login"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -2295,29 +2323,29 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "reference_detail_source_fk": {
           "name": "reference_detail_source_fk",
           "tableFrom": "reference_detail",
+          "tableTo": "source",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "source_id",
             "candidate_id"
           ],
-          "tableTo": "source",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id",
             "candidate_id"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2503,20 +2531,20 @@
         "repository_read_source_fk": {
           "name": "repository_read_source_fk",
           "tableFrom": "repository_read",
+          "tableTo": "source",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "source_id",
             "candidate_id"
           ],
-          "tableTo": "source",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id",
             "candidate_id"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2531,12 +2559,12 @@
       "uniqueConstraints": {
         "repository_read_candidate_url_key": {
           "name": "repository_read_candidate_url_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "candidate_id",
             "url"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -2650,27 +2678,27 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "repository_skill_grade_read_fk": {
           "name": "repository_skill_grade_read_fk",
           "tableFrom": "repository_skill_grade",
+          "tableTo": "repository_read",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "source_id"
           ],
-          "tableTo": "repository_read",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "source_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2772,18 +2800,18 @@
         "repository_skill_signal_read_fk": {
           "name": "repository_skill_signal_read_fk",
           "tableFrom": "repository_skill_signal",
+          "tableTo": "repository_read",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "source_id"
           ],
-          "tableTo": "repository_read",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "source_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2949,6 +2977,27 @@
         }
       },
       "indexes": {
+        "request_job_idx": {
+          "name": "request_job_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "job_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "request_open_key": {
           "name": "request_open_key",
           "columns": [
@@ -2972,10 +3021,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"evidence\".\"request\".\"status\" <> 'closed'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2983,11 +3032,11 @@
       "uniqueConstraints": {
         "request_workspace_id_key": {
           "name": "request_workspace_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -3088,20 +3137,20 @@
         "request_answer_item_fk": {
           "name": "request_answer_item_fk",
           "tableFrom": "request_answer",
+          "tableTo": "request_item",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "request_id",
             "competency_id"
           ],
-          "tableTo": "request_item",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "request_id",
             "competency_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3192,48 +3241,48 @@
         "request_item_source_fk": {
           "name": "request_item_source_fk",
           "tableFrom": "request_item",
+          "tableTo": "source",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "source_id"
           ],
-          "tableTo": "source",
-          "schemaTo": "evidence",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "request_item_request_fk": {
           "name": "request_item_request_fk",
           "tableFrom": "request_item",
+          "tableTo": "request",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "request_id"
           ],
-          "tableTo": "request",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "request_item_item_fk": {
           "name": "request_item_item_fk",
           "tableFrom": "request_item",
+          "tableTo": "item",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "item_id"
           ],
-          "tableTo": "item",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3318,34 +3367,34 @@
         "request_profile_item_request_fk": {
           "name": "request_profile_item_request_fk",
           "tableFrom": "request_profile_item",
+          "tableTo": "request",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "request_id"
           ],
-          "tableTo": "request",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "request_profile_item_expansion_fk": {
           "name": "request_profile_item_expansion_fk",
           "tableFrom": "request_profile_item",
+          "tableTo": "profile_expansion",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "expansion_id"
           ],
-          "tableTo": "profile_expansion",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3479,9 +3528,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "source_candidate_idx": {
           "name": "source_candidate_idx",
@@ -3500,9 +3549,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "source_cv_file_key": {
           "name": "source_cv_file_key",
@@ -3527,10 +3576,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"evidence\".\"source\".\"kind\" = 'cv'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -3538,12 +3587,12 @@
       "uniqueConstraints": {
         "source_workspace_candidate_key": {
           "name": "source_workspace_candidate_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "id",
             "candidate_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -3645,29 +3694,29 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "source_note_source_fk": {
           "name": "source_note_source_fk",
           "tableFrom": "source_note",
+          "tableTo": "source",
+          "schemaTo": "evidence",
           "columnsFrom": [
             "workspace_id",
             "source_id",
             "candidate_id"
           ],
-          "tableTo": "source",
-          "schemaTo": "evidence",
           "columnsTo": [
             "workspace_id",
             "id",
             "candidate_id"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -3701,10 +3750,10 @@
   "schemas": {
     "evidence": "evidence"
   },
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

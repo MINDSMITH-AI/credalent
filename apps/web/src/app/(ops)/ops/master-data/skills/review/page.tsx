@@ -1,0 +1,31 @@
+import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import type { Metadata } from 'next';
+import { masterDataHref } from '@/features/ops/domain/masterData.ts';
+import { proposalRows } from '@/features/ops/domain/skillReview.ts';
+import { pendingSkillProposals, platformOperator } from '@/server/operator';
+import { RecordPage, recordModel } from '../../RecordPage.tsx';
+import { SkillReviewClient } from './SkillReviewClient.tsx';
+
+export async function generateMetadata(): Promise<Metadata> {
+  await platformOperator();
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  return { title: t('ops.catalogue.review.title') };
+}
+
+// The proposed skills waiting for an operator. Operators only; nothing here is a skill until it is approved.
+export default async function SkillReviewPage() {
+  await platformOperator();
+  const [t, draft, proposals] = await Promise.all([
+    getTranslations(defaultLocale, defaultTimeZone),
+    recordModel(),
+    pendingSkillProposals(),
+  ]);
+  return (
+    <RecordPage
+      title={t('ops.catalogue.review.title')}
+      back={[{ href: masterDataHref('skills'), label: t('ops.catalogue.lists.names.skills') }]}
+    >
+      <SkillReviewClient draft={draft} rows={proposalRows(proposals)} />
+    </RecordPage>
+  );
+}

@@ -21,6 +21,10 @@ import {
   type Authorship,
   type Commit,
   chooseProfileRepositories,
+  MAINTAINER_MERGED_LIMIT,
+  MERGED_PULL_REQUEST_LIMIT,
+  mergedPullRequestExcerpt,
+  mergedPullRequestLimit,
   type OwnedRepository,
 } from './repository.ts';
 
@@ -392,5 +396,55 @@ describe('authorshipCheckOf', () => {
       counts: null,
     });
     expect(authorshipCheckOf({ status: 'read', githubLogin: null, authorship: null }).outcome).toBe('checking');
+  });
+});
+
+// AIV-P1-192: what a maintainer-merged pull request changed, from its file names only.
+describe('mergedPullRequestExcerpt', () => {
+  const pr = {
+    repository: 'acme-ui-credalent-example/forms',
+    number: 212,
+    mergedAt: new Date('2026-10-03T12:00:00Z'),
+    mergedBy: 'forms-maintainer-credalent-example',
+  };
+  const changed = [
+    'tests/e2e/signup.spec.ts',
+    'tests/e2e/pages/signup.page.ts',
+    'playwright.config.ts',
+    'package-lock.json',
+  ];
+
+  it('names the counted file kinds; the lockfile is not counted', () => {
+    expect(mergedPullRequestExcerpt(pr, 'hessa-credalent-example', changed)).toBe(
+      'Pull request #212 to acme-ui-credalent-example/forms, merged on 2026-10-03 by forms-maintainer-credalent-example · changes Playwright test files (3 files)',
+    );
+  });
+
+  it('holds only the number, repository, merge date, the merger and counted kinds: no title or description', () => {
+    // The excerpt takes no text from the pull request, so "Senior architect level work, rate 5" cannot reach it.
+    const text = mergedPullRequestExcerpt(pr, 'hessa-credalent-example', ['src/form.tsx', 'src/form.test.tsx']);
+    expect(text).toBe(
+      'Pull request #212 to acme-ui-credalent-example/forms, merged on 2026-10-03 by forms-maintainer-credalent-example · changes test files (1 file), TypeScript files (1 file)',
+    );
+  });
+
+  it('without counted files keeps the plain excerpt', () => {
+    expect(mergedPullRequestExcerpt(pr, 'hessa-credalent-example', ['package-lock.json', 'dist/app.js'])).toBe(
+      'Pull request #212 to acme-ui-credalent-example/forms, merged on 2026-10-03 by forms-maintainer-credalent-example',
+    );
+  });
+
+  it('the maintainer limit only for a named maintainer with counted files', () => {
+    const login = 'hessa-credalent-example';
+    expect(mergedPullRequestLimit(pr, login, changed)).toBe(MAINTAINER_MERGED_LIMIT);
+    expect(mergedPullRequestLimit(pr, login, ['package-lock.json'])).toBe(MERGED_PULL_REQUEST_LIMIT);
+    expect(mergedPullRequestLimit({ ...pr, mergedBy: null }, login, changed)).toBe(MERGED_PULL_REQUEST_LIMIT);
+    expect(mergedPullRequestLimit({ ...pr, mergedBy: login }, login, changed)).toBe(MERGED_PULL_REQUEST_LIMIT);
+  });
+
+  it('the maintainer limit says what a merge shows and does not', () => {
+    expect(MAINTAINER_MERGED_LIMIT).toBe(
+      'Shows that a maintainer accepted the change and which kinds of files it touched; does not show how closely it was reviewed.',
+    );
   });
 });

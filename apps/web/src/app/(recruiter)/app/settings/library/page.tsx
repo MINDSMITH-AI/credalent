@@ -1,0 +1,39 @@
+import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { PageLayout } from '@credalent/ui';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { loadLibrary } from '@/features/workspace-library/services/loadLibrary.ts';
+import { requireScreen } from '@/features/shell/services/request.ts';
+import { settingsLocked } from '@/server/workspace';
+import { LibraryOverviewClient } from './LibraryClients.tsx';
+
+export const generateMetadata = async (): Promise<Metadata> => ({
+  title: (await getTranslations(defaultLocale, defaultTimeZone))('workspaceLibrary.pageTitle'),
+});
+
+// The workspace library (AIV-P1-559): admins and recruiters read it (`library.read`), only an admin changes it
+// (`library.manage`); a hiring owner or interviewer gets the not-found page, as for every screen they may not open.
+// Deviation: no artboard draws it as a page (see LibraryOverview).
+export default async function LibraryPage() {
+  await requireScreen('settings');
+  if (await settingsLocked()) return null;
+  const data = await loadLibrary();
+  if (!data) notFound();
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  return (
+    <PageLayout
+      breadcrumb={
+        <nav aria-label={t('workspaceLibrary.breadcrumb')} className="text-meta text-text-2">
+          <Link href="/app/settings" className="underline underline-offset-2 hover:text-text">
+            {t('shell.nav.settings')}
+          </Link>
+        </nav>
+      }
+      title={t('workspaceLibrary.pageTitle')}
+      description={t('workspaceLibrary.pageDescription')}
+    >
+      <LibraryOverviewClient {...data} />
+    </PageLayout>
+  );
+}

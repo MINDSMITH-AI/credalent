@@ -5,6 +5,7 @@ import type { CatalogueContent } from '@credalent/jobs';
 import { PageLayout } from '@credalent/ui';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { CompetencyDraft } from '@/features/job-new/components/CompetencyDraft.tsx';
+import { SuggestedSkills } from '@/features/job-new/components/SuggestedSkills.tsx';
 import { NewJobForm } from '@/features/job-new/components/NewJobForm.tsx';
 import { useCompetencyDraftController } from '@/features/job-new/hooks/useCompetencyDraftController.ts';
 import { useNewJobController } from '@/features/job-new/hooks/useNewJobController.ts';
@@ -19,6 +20,8 @@ type Props = Pick<
   breadcrumb: ReactNode;
   title: string;
   earlierJobs: ComponentProps<typeof CompetencyDraft>['earlierJobs'];
+  /** The workspace's role templates (AIV-P1-559); empty when it has none. */
+  templates: ComponentProps<typeof CompetencyDraft>['templates'];
   /** The workspace and user the half-made job is kept for in this tab (AIV-P1-481). */
   draftScope: string;
 };
@@ -33,6 +36,7 @@ function AddJob({
   defaultJobType,
   catalogue,
   earlierJobs,
+  templates,
   breadcrumb,
   title,
   draftScope,
@@ -46,6 +50,7 @@ function AddJob({
     onSaving,
     onUseStarters,
     rubric,
+    skills,
     replacing,
     onConfirmRedraft,
     onCancelRedraft,
@@ -81,6 +86,7 @@ function AddJob({
         onCancelRedraft={onCancelRedraft}
         onSaving={onSaving}
         rubric={rubric}
+        skills={skills.json}
         drafting={draft.drafting}
         drafted={draft.rows.length > 0}
         draftHelp={job.title.trim() ? t('jobDraft.before', { title: job.title.trim() }) : t('jobDraft.beforeUntitled')}
@@ -92,14 +98,18 @@ function AddJob({
         onStay={unsaved.onStay}
         onLeave={unsaved.onLeave}
         draftSection={
-          <CompetencyDraft
-            {...draft}
-            result={result}
-            earlierJobs={earlierJobs}
-            title={job.title}
-            evidence={props.jobTypes.find((type) => type.value === job.jobType)?.evidence ?? null}
-            onUseStarters={() => onUseStarters(job.jobType)}
-          />
+          <>
+            <CompetencyDraft
+              {...draft}
+              result={result}
+              earlierJobs={earlierJobs}
+              templates={templates}
+              title={job.title}
+              evidence={props.jobTypes.find((type) => type.value === job.jobType)?.evidence ?? null}
+              onUseStarters={() => onUseStarters(job.jobType)}
+            />
+            <SuggestedSkills skills={skills.list} forReview={skills.forReview} onToggle={skills.onToggle} />
+          </>
         }
       />
     </PageLayout>

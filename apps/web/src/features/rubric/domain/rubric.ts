@@ -1,4 +1,16 @@
-import type { applicationsNotice, CodeAnchors, Competency, Rubric, RubricStatus } from '@credalent/jobs';
+import {
+  nameKey,
+  type applicationsNotice,
+  type CompetencyGuide,
+  type Competency,
+  type RequirementSource,
+  type Rubric,
+  type RubricSkillView,
+  type RubricStatus,
+  type RubricVersionSkills,
+  type SkillRequirement,
+  type SkillUpgradePreview,
+} from '@credalent/jobs';
 import { z } from 'zod';
 import type { ApplicationLinks } from '@/features/application-links/domain/applicationLinks.ts';
 import type { SaveFailure } from '@/features/shell/domain/saveFailure.ts';
@@ -24,7 +36,15 @@ export type ReviewView = {
   approvedVersion: number | null;
   successStatement: string;
   competencies: Competency[];
+  /** The skills it would pin on approval (AIV-P1-560); absent is none. */
+  skills?: RubricSkillView[];
 };
+
+/** One version's required skills and what it is pinned to (AIV-P1-560). */
+export type SkillsView = { rows: RubricSkillView[]; catalogueVersion: number | null; libraryRevision: number | null };
+
+/** A skill the picker offers: the platform's offered skills and this workspace's own (AIV-P1-560). */
+export type SkillOption = { key: string; source: RequirementSource; name: string };
 
 /** The rubric page as the server hands it to the browser: plain data, only what it shows. */
 export type RubricView = {
@@ -35,15 +55,24 @@ export type RubricView = {
    * What "Edit rubric" opens (AIV-P1-013): the open version, so a second editor resumes it, or else the approved one;
    * null when there is neither. `base` goes back with the save, which is refused if the version moved on since.
    */
-  edit: { base: RubricBase; successStatement: string; competencies: Competency[] } | null;
+  edit: { base: RubricBase; successStatement: string; competencies: Competency[]; skills?: RubricSkillView[] } | null;
   /** The version awaiting approval, or null when none is. */
   review: ReviewView | null;
   /** The open draft or returned version, which an admin or recruiter may approve directly (ADR-014), or null. */
   approvable: ReviewView | null;
   /** How many competencies the approved version has: what the candidate site lists (AIV-P1-015). */
   approvedCompetencies: number;
-  /** Code anchors (AIV-P1-190) by version number, then competency name; only competencies that have them. */
-  codeAnchors: Record<number, Record<string, CodeAnchors>>;
+  /**
+   * What the catalogue says about each competency (AIV-P1-557: level descriptions, indicators, AIV-P1-190 code anchors)
+   * by version number, then competency name; only competencies that have a guide. Guidance, never a score input.
+   */
+  guides: Record<number, Record<string, CompetencyGuide>>;
+  /** Each shown version's required skills, by version number; a version with none has an empty list. */
+  skills?: Record<number, SkillsView>;
+  /** What an admin or recruiter may require: empty for anyone else. */
+  skillOptions?: SkillOption[];
+  /** What "Upgrade to version N" would change; null when none applies or the viewer cannot edit. */
+  upgrade?: SkillUpgradePreview | null;
 };
 
 export type RubricBase = { versionId: string; revision: number };
@@ -52,6 +81,11 @@ export type RubricBase = { versionId: string; revision: number };
 export type RubricEditorView = {
   editing: boolean;
   competencies: Competency[];
+  /** The skills being edited (AIV-P1-560); absent is none. */
+  skills?: RubricSkillView[];
+  /** What is wrong with the skills, if anything; Save waits for it to be fixed. */
+  skillIssue?: SkillIssue | null;
+  skillOptions?: readonly SkillOption[];
   successStatement: string;
   total: number;
   canSave: boolean;
@@ -63,6 +97,9 @@ export type RubricEditorView = {
   onChange: (index: number, patch: Partial<Competency>) => void;
   onAdd: () => void;
   onRemove: (index: number) => void;
+  onSkillChange?: (index: number, patch: Partial<SkillRequirement>) => void;
+  onSkillAdd?: (option: SkillOption) => void;
+  onSkillRemove?: (index: number) => void;
   onSuccessStatement: (value: string) => void;
   onSave: () => void;
   /** "Send changes for approval"; absent where sending is off (the pilot, AIV-P1-165): "Save draft" leads instead. */
@@ -74,7 +111,7 @@ export type RubricDecisionView = {
   returning: boolean;
   note: string;
   pending: boolean;
-  status: 'idle' | 'approved' | 'returned' | 'sent' | 'stale' | 'failed' | SaveFailure;
+  status: 'idle' | 'approved' | 'returned' | 'sent' | 'stale' | 'skillUnknown' | 'failed' | SaveFailure;
   /** The version the last decision was about, and whether an approved one stays in force, for its message after the
    * page reloads without it. */
   decided: { version: number; inForce: boolean } | null;
@@ -94,8 +131,24 @@ export type RubricDecisionView = {
   onSend: () => void;
 };
 
+/** What "Upgrade to version N" returns: `open`, a version is already open and must be decided first. */
+export type UpgradeResult = { ok: true } | { error: 'open' | 'stale' | 'failed' };
+
+/** The upgrade preview as the rubric component shows it: the controller's view model and handlers (AIV-P1-560). */
+export type SkillUpgradeView = {
+  preview: SkillUpgradePreview;
+  open: boolean;
+  reason: string;
+  pending: boolean;
+  status: 'idle' | 'upgraded' | 'open' | 'stale' | 'failed' | SaveFailure;
+  onOpenChange: (open: boolean) => void;
+  onReason: (value: string) => void;
+  /** Confirm: the only path that creates the new version. Rejects when it was not made, so the card says so. */
+  onConfirm: () => Promise<void>;
+};
+
 /** What a decision returns to the page. */
-export type DecisionResult = { ok: true } | { error: 'stale' | 'failed' };
+export type DecisionResult = { ok: true } | { error: 'stale' | 'skillUnknown' | 'failed' };
 
 /**
  * The approver reads the version awaiting approval, the one they decide on, in place of the approved one (AIV-P1-014).
@@ -210,8 +263,14 @@ export type SaveResult = { base: RubricBase } | { error: 'stale' | 'failed' };
 export function rubricView(
   versions: Rubric[],
   names: ReadonlyMap<string, string>,
-  codeAnchors: RubricView['codeAnchors'] = {},
+  guides: RubricView['guides'] = {},
+  skillData: {
+    versions?: readonly RubricVersionSkills[];
+    options?: SkillOption[];
+    upgrade?: SkillUpgradePreview | null;
+  } = {},
 ): RubricView {
+  const skillsOf = (versionId: string) => skillData.versions?.find((s) => s.versionId === versionId)?.skills ?? [];
   const approved = versions.find((v) => v.status === 'approved');
   const shown = approved ?? versions[0];
   const open = versions.find(
@@ -226,9 +285,25 @@ export function rubricView(
     approvedVersion: approved?.version ?? null,
     successStatement: v.successStatement,
     competencies: v.competencies,
+    skills: skillsOf(v.id),
   });
   return {
-    codeAnchors,
+    guides,
+    skills: Object.fromEntries(
+      versions.map((v) => {
+        const found = skillData.versions?.find((s) => s.versionId === v.id);
+        return [
+          v.version,
+          {
+            rows: found?.skills ?? [],
+            catalogueVersion: found?.catalogueVersion ?? null,
+            libraryRevision: found?.libraryRevision ?? null,
+          },
+        ];
+      }),
+    ),
+    skillOptions: skillData.options ?? [],
+    upgrade: skillData.upgrade ?? null,
     approvedCompetencies: approved?.competencies.length ?? 0,
     review: open?.status === 'awaiting_approval' ? reviewOf(open) : null,
     approvable: open && open.status !== 'awaiting_approval' ? reviewOf(open) : null,
@@ -237,6 +312,7 @@ export function rubricView(
           base: { versionId: editable.id, revision: editable.revision },
           successStatement: editable.successStatement,
           competencies: editable.competencies,
+          skills: skillsOf(editable.id),
         }
       : null,
     shown: shown
@@ -261,6 +337,36 @@ export function rubricView(
     })),
   };
 }
+
+/** What is wrong with a rubric's skills (AIV-P1-560): the jobs module checks the same rules again. */
+export type SkillIssue = 'weights' | 'mixed' | 'competency';
+
+/** The skills' own weights; they never join the competencies' total. */
+export const skillWeightsTotal = (skills: readonly Pick<SkillRequirement, 'weightPercent'>[]) =>
+  skills.reduce((sum, s) => sum + (s.weightPercent ?? 0), 0);
+
+export function skillIssue(
+  skills: readonly Pick<SkillRequirement, 'weightPercent' | 'competencies'>[],
+  competencies: readonly Pick<Competency, 'name'>[],
+): SkillIssue | null {
+  const names = new Set(competencies.map((c) => nameKey(c.name)));
+  if (skills.some((s) => s.competencies.length === 0 || !s.competencies.every((c) => names.has(nameKey(c)))))
+    return 'competency';
+  const set = skills.filter((s) => s.weightPercent !== null);
+  if (set.length === 0) return null;
+  if (set.length !== skills.length) return 'mixed';
+  return skillWeightsTotal(skills) === 100 && set.every((s) => (s.weightPercent ?? 0) >= 1) ? null : 'weights';
+}
+
+/** A skill as the save posts it: the requirement only, never its display name or level text. */
+export const toRequirement = (s: SkillRequirement): SkillRequirement => ({
+  skillKey: s.skillKey,
+  source: s.source,
+  competencies: s.competencies,
+  levelNeeded: s.levelNeeded,
+  type: s.type,
+  weightPercent: s.weightPercent,
+});
 
 export const weightsTotal = (competencies: readonly Pick<Competency, 'weightPercent'>[]) =>
   competencies.reduce((sum, c) => sum + c.weightPercent, 0);

@@ -5,6 +5,17 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { CatalogueVersionDetail, CatalogueVersionSummary } from '../application/catalogue-history.ts';
 import type { DetectDomainInput, DomainDetection } from '../application/detect-domain.ts';
+import type { DefinitionTarget, DefinitionView, Library, TemplateDraftCompetency } from '../application/library.ts';
+import type {
+  DefinitionInput,
+  EvidencePolicy,
+  EvidencePolicyInput,
+  LibraryDefinition,
+  RoleTemplate,
+  TemplateInput,
+} from '../domain/library.ts';
+import type { RubricSkillView, RubricVersionSkills, SkillUpgradePreview } from '../application/rubric-skills.ts';
+import type { ListedLibrarySkill, ProposeSkillsInput, SkillsFound } from '../application/propose-skills.ts';
 import type { CompetencyDraft, DraftInput } from '../application/draft-competencies.ts';
 import type {
   Connector,
@@ -13,7 +24,7 @@ import type {
   PublishJobInput,
   SaveRubricInput,
 } from '../application/jobs.ts';
-import type { CatalogueVersion, CompetencyCodeAnchors } from '../domain/catalogue.ts';
+import type { CatalogueVersion, CompetencyCodeAnchors, CompetencyGuide } from '../domain/catalogue.ts';
 import type { WorkspaceUse } from '../domain/catalogue-usage.ts';
 import type { DraftEval, EvalRequestInput, EvalRunRecord } from '../domain/catalogue-eval.ts';
 import type {
@@ -26,6 +37,8 @@ import type {
   DraftPackInput,
   DraftRegionInput,
   DraftRoleFamilyInput,
+  DraftSkillInput,
+  AddSkillAliasInput,
   EntryStateInput,
   PublishDraftInput,
   RetireEntryInput,
@@ -43,6 +56,7 @@ import type {
   RubricToApprove,
   RubricVersion,
 } from '../domain/job.ts';
+import type { NewProposalInput, RejectProposalInput, SkillProposal } from '../domain/skill-proposals.ts';
 import type { ApplyCompetency } from '../domain/apply.ts';
 import type { PublicJob, PublicJobLookup } from '../domain/public-job.ts';
 import type { ListingFlag, ModerationDecisionInput } from '../domain/moderation.ts';
@@ -52,6 +66,8 @@ export type { CatalogueUse, Use, WorkspaceUse } from '../domain/catalogue-usage.
 export {
   canMoveEntry,
   CATALOGUE_KEY,
+  codeAnchorsOf,
+  competencyGuide,
   ENTRY_STATES,
   ENTRY_TRANSITIONS,
   isArchived,
@@ -78,11 +94,14 @@ export type {
   CatalogueVersion,
   CodeAnchors,
   CompetencyCodeAnchors,
+  CompetencyGuide,
   EntryState,
   Labels,
+  LevelDescriptions,
   PackForJobType,
 } from '../domain/catalogue.ts';
 export {
+  assertFairSkill,
   CatalogueError,
   competencyStatus,
   discardDraftSchema,
@@ -93,6 +112,9 @@ export {
   draftPackSchema,
   draftRegionSchema,
   draftRoleFamilySchema,
+  draftSkillSchema,
+  addSkillAliasSchema,
+  skillStatus,
   familyStatus,
   hintStatus,
   isHintNewInDraft,
@@ -105,6 +127,78 @@ export {
   entryStateSchema,
   retireEntrySchema,
 } from '../domain/catalogue-draft.ts';
+export {
+  PROFICIENCY_FRAMEWORK,
+  PROFICIENCY_LEVELS,
+  PROFICIENCY_LEVEL_KEYS,
+  proficiencyKey,
+} from '../domain/proficiency.ts';
+export type { ProficiencyLevel, ProficiencyLevelKey } from '../domain/proficiency.ts';
+export {
+  IMPORTANCE_LEVELS,
+  LINK_ROLES,
+  SKILL_CATEGORIES,
+  findSkillDuplicate,
+  linkKey,
+  nearestSkills,
+  normaliseAlias,
+  resolveSkill,
+} from '../domain/skills.ts';
+export type {
+  CatalogueSkill,
+  LinkRole,
+  SkillAlias,
+  SkillCategory,
+  SkillLevels,
+  SkillLink,
+  SkillMatch,
+} from '../domain/skills.ts';
+export {
+  DEFINITION_KINDS,
+  DEFINITION_MODES,
+  LibraryError,
+  NEVER_ASKED,
+  POLICY_KINDS,
+  TEMPLATE_COMPETENCIES_MAX,
+  TEMPLATE_SKILLS_MAX,
+  DEFAULT_POLICY,
+  definitionInputSchema,
+  evidencePolicySchema,
+  resolveDefinition,
+  templateInputSchema,
+} from '../domain/library.ts';
+export type {
+  DefinitionField,
+  DefinitionInput,
+  EvidencePolicyInput,
+  TemplateInput,
+  DefinitionKind,
+  DefinitionMode,
+  DefinitionRef,
+  EvidencePolicy,
+  LibraryErrorCode,
+  FieldSource,
+  Levels,
+  LibraryDefinition,
+  ResolvedDefinition,
+  RoleTemplate,
+  TemplateCompetency,
+  TemplateSkill,
+} from '../domain/library.ts';
+export type {
+  DefinitionTarget,
+  DefinitionView,
+  Library,
+  LibraryEntry,
+  TemplateDraftCompetency,
+} from '../application/library.ts';
+export { EXCERPT_MAX, ProposalError, newProposalSchema, rejectProposalSchema } from '../domain/skill-proposals.ts';
+export type {
+  NewProposalInput,
+  ProposalStatus,
+  RejectProposalInput,
+  SkillProposal,
+} from '../domain/skill-proposals.ts';
 export { catalogueDiff } from '../domain/catalogue-diff.ts';
 export type { CatalogueChange, DiffField, DiffGroup } from '../domain/catalogue-diff.ts';
 export type {
@@ -119,6 +213,8 @@ export type {
   DraftPackInput,
   DraftRegionInput,
   DraftRoleFamilyInput,
+  DraftSkillInput,
+  AddSkillAliasInput,
   EditorCompetency,
   EditorHint,
   EditorVersion,
@@ -138,6 +234,7 @@ export {
   JobClosedError,
   assertJobOpen,
   PUBLIC_DESCRIPTOR_MAX,
+  REASON_MAX,
   rebalanceWeights,
   RETURN_NOTE_MAX,
   RUBRIC_STATUSES,
@@ -318,6 +415,26 @@ export interface JobsContract {
    * (AIV-P1-012). Null as `getJob`. Every role that may view the job.
    */
   listRubricVersions(ctx: WorkspaceContext, jobId: string): Promise<Rubric[] | null>;
+  /**
+   * The skills each rubric version of the job requires (AIV-P1-560), newest first, each with the catalogue version and
+   * library revision it is pinned to. An approved or superseded version reads the snapshot taken when it was approved,
+   * never today's master data. Null as `getJob`; every role that may view the job. Nothing here scores a skill.
+   */
+  listRubricSkills(ctx: WorkspaceContext, jobId: string): Promise<RubricVersionSkills[] | null>;
+  /**
+   * What "Upgrade to version N" would change for the approved rubric's skills (renamed, deprecated or archived, level
+   * text changed, newly linked); null with no skills or on the newest version. Writes nothing. Admins and recruiters
+   * (`rubric.edit`).
+   */
+  previewSkillUpgrade(ctx: WorkspaceContext, jobId: string): Promise<SkillUpgradePreview | null>;
+  /**
+   * The person's confirmed upgrade: a new draft version with the approved one's competencies and skills on the newest
+   * catalogue version, needing its own approval; the approved one stays in force. `reason` 1 to 500 characters
+   * (`JobError('reason')`). `JobError('skill_upgrade')` with nothing to upgrade to, `skill_upgrade_open` while a version
+   * is open. `toVersion` is the catalogue version the person previewed: `skill_upgrade_stale` when a newer one is
+   * published since, and nothing is written. Audited `rubric.skills_upgraded` with the reason as its note.
+   */
+  confirmSkillUpgrade(ctx: WorkspaceContext, jobId: string, toVersion: number, reason: string): Promise<RubricVersion>;
   /** What assessment reads: the approved version and its competencies, or null when none is approved. */
   getApprovedRubric(ctx: WorkspaceContext, jobId: string): Promise<Rubric | null>;
   /**
@@ -327,6 +444,15 @@ export interface JobsContract {
    * without `job.view`.
    */
   codeAnchorsFor(ctx: WorkspaceContext, rubricVersionId: string): Promise<CompetencyCodeAnchors[]>;
+  /**
+   * What the catalogue says about each competency of a rubric version (AIV-P1-557): its level descriptions and
+   * indicators, and its job type's code anchors, from the catalogue version it was seeded from; competencies with none
+   * are left out. Guidance a reviewer reads: it never reaches a score. Access and errors as `codeAnchorsFor`.
+   */
+  competencyGuidesFor(
+    ctx: WorkspaceContext,
+    rubricVersionId: string,
+  ): Promise<{ competencyId: string; name: string; guide: CompetencyGuide }[]>;
   /**
    * Admins and recruiters. Edits the version not yet approved in place (back to draft) or starts the next version;
    * the approved version stays in force. One open version per job: editing resumes it. With no change note given, it is
@@ -504,6 +630,21 @@ export interface CatalogueEditor {
    */
   saveDraftRoleFamily(operatorId: string, input: DraftRoleFamilyInput): Promise<void>;
   /**
+   * Adds (`adding`) or edits a skill with its aliases and links to competencies (AIV-P1-558). Refused: a key the draft
+   * holds (`key_taken`), an archived skill (`entry_retired`), a repeated alias (`alias_taken`), an alias context that is
+   * not an offered family (`family`), a competency linked twice (`link_twice`), a link to a competency the draft does
+   * not hold (`link_target`), a name that reads like another skill's name or alias without a `duplicateReason`
+   * (`duplicate`), and the fairness rules. With `proposalId` it approves that review-queue proposal in the same save.
+   * `catalogue.entry_added` / `catalogue.entry_edited`, then `skill_proposal.approved`.
+   */
+  saveDraftSkill(operatorId: string, input: DraftSkillInput): Promise<void>;
+  /**
+   * Merges a pending review-queue proposal into a skill: its name becomes an alias (AIV-P1-558). `not_found` for an
+   * unknown skill or a proposal no longer pending; `alias_taken` when the skill already reads that way.
+   * `catalogue.entry_edited`, then `skill_proposal.merged`.
+   */
+  addSkillAlias(operatorId: string, input: AddSkillAliasInput): Promise<void>;
+  /**
    * Retires a pack, competency, job type, region or regional hint a published version holds (`catalogue.entry_retired`), or removes one new in
    * this draft (`catalogue.entry_removed`); a new job type a pack entry applies to is not removed (`job_type_in_use`).
    * Returns which.
@@ -543,6 +684,8 @@ export interface CatalogueEditor {
     | 'saveDraftJobType'
     | 'saveDraftFamily'
     | 'saveDraftRoleFamily'
+    | 'saveDraftSkill'
+    | 'addSkillAlias'
     | 'setEntryState'
   >;
   /** The newest eval runs of every draft, newest first (at most 50). */
@@ -569,6 +712,88 @@ export interface CatalogueEditor {
   /** Published version `version` with its entries and its diff against the version before; null when none has it. */
   getVersion(version: number): Promise<CatalogueVersionDetail | null>;
 }
+
+/**
+ * The skills review queue (AIV-P1-558). Listing and rejecting are for /ops only (behind `platformOperator()`); approving
+ * is `CatalogueEditor.live.saveDraftSkill` with a `proposalId` and merging is `live.addSkillAlias`, because both change
+ * the catalogue. `proposeSkills` is the intake: the system's, with no operator and no workspace.
+ */
+export interface SkillReview {
+  /** Pending proposals, oldest first. */
+  listPending(): Promise<SkillProposal[]>;
+  /** One proposal, pending or decided; null when there is none. */
+  getProposal(id: string): Promise<SkillProposal | null>;
+  /**
+   * Rejects a pending proposal with the operator's reason (10 to 500 characters). `ProposalError` `not_found` or
+   * `not_pending`. `skill_proposal.rejected`.
+   */
+  rejectProposal(operatorId: string, input: RejectProposalInput): Promise<void>;
+  /**
+   * Files the assistant's proposals as pending (AIV-P1-558): a name that already resolves to an offered skill or
+   * already waits is left out, the rest keep their excerpt (at most `EXCERPT_MAX` characters) and the nearest existing
+   * skills. Nothing proposed is a skill, and nothing here reads or stores a workspace, a job or a person. Returns how
+   * many were filed.
+   */
+  proposeSkills(proposals: readonly NewProposalInput[]): Promise<number>;
+}
+
+/**
+ * The workspace library (AIV-P1-559, ADR-013 amendment): a workspace's own competencies, skills, role templates and
+ * evidence policy on top of the platform catalogue. Every call takes the request context from
+ * `WorkspacesContract.withWorkspace` and runs in its scoped transaction, so the workspace id never comes from client
+ * input and another workspace's rows are never visible (ADR-005). Reads are for admins and recruiters
+ * (`library.read`); a hiring owner or interviewer, even granted a job, is refused (`ForbiddenError`). Writes are
+ * the admin's (`library.manage`; a recruiter gets `ForbiddenError`), audited and counted in the library revision,
+ * which a job pins when it is created. Refusals by rule throw `LibraryError`. Nothing here writes the platform catalogue.
+ */
+export interface WorkspaceLibrary {
+  /**
+   * The platform's offered skills and competencies resolved with the workspace's definitions (each field with where it
+   * came from), the workspace's private ones, its role templates and evidence policy. What a job picks a private skill from.
+   */
+  getLibrary(ctx: WorkspaceContext): Promise<Library>;
+  /** The role templates' ids and names, for "Start from a template" in Add a job. */
+  listTemplates(ctx: WorkspaceContext): Promise<{ id: string; name: string }[]>;
+  /** One definition by its id, or by the platform entry it names, beside that entry; null (404) when the workspace holds none and the platform has none. */
+  getDefinition(ctx: WorkspaceContext, target: DefinitionTarget): Promise<DefinitionView | null>;
+  /**
+   * Makes a definition (`extends`, `overrides` or `new`) or changes the one `input.id` names, whose kind, mode and key
+   * stay as stored. `LibraryError`: `invalid`, `key_taken`, `platform_not_found`, `not_found` and
+   * `negative_indicators` ("Negative indicators cannot be removed") for an override that drops one.
+   */
+  saveDefinition(ctx: WorkspaceContext, input: DefinitionInput): Promise<LibraryDefinition>;
+  /** Removes a definition; `LibraryError('in_use')` while a template names a private one. */
+  deleteDefinition(ctx: WorkspaceContext, id: string): Promise<void>;
+  getTemplate(ctx: WorkspaceContext, id: string): Promise<RoleTemplate | null>;
+  /** Makes or changes a role template; every competency and skill it names must be offered or be a private one (`template_ref`). */
+  saveTemplate(ctx: WorkspaceContext, input: TemplateInput): Promise<RoleTemplate>;
+  deleteTemplate(ctx: WorkspaceContext, id: string): Promise<void>;
+  /** A template's competencies as Add a job's draft rows; nothing is saved or approved. Null when there is no such template. */
+  templateDraft(
+    ctx: WorkspaceContext,
+    id: string,
+  ): Promise<{ name: string; competencies: TemplateDraftCompetency[]; skipped: number } | null>;
+  savePolicy(ctx: WorkspaceContext, input: EvidencePolicyInput): Promise<EvidencePolicy>;
+}
+
+/**
+ * "Propose skills from a job description" (AIV-P1-558): reads the description against the catalogue's offered skills and
+ * files each skill it states that the catalogue lacks in the operator's review queue. Never changes the catalogue; the
+ * description is the only text sent, and nothing about a workspace, job or person is stored. Returns the keys of the
+ * catalogue skills the description states (for AIV-P1-560) and how many names were filed. A rejected answer finds nothing.
+ */
+export interface SkillProposing {
+  proposeFromDescription(
+    workspaceId: string,
+    input: ProposeSkillsInput,
+    catalogue: Pick<CatalogueVersion, 'version' | 'skills'>,
+    library?: readonly ListedLibrarySkill[],
+  ): Promise<SkillsFound>;
+}
+export type { ListedLibrarySkill, ProposeSkillsInput, SkillsFound };
+export type { RubricSkillView, RubricVersionSkills, SkillUpgradePreview };
+export { REQUIREMENT_SOURCES, SKILL_REQUIREMENTS_MAX } from '../domain/rubric-skills.ts';
+export type { RequirementSource, SkillChange, SkillRequirement } from '../domain/rubric-skills.ts';
 
 /**
  * The candidate site's reads (AIV-P3-002). No workspace and no session: every call runs as the aivera_public database
@@ -681,4 +906,10 @@ export interface ApprovedRubricReads {
       packKey: string | null;
     })[];
   } | null>;
+  /**
+   * The guide of each competency of the job's approved rubric, by competency id (AIV-P1-557): level descriptions,
+   * indicators and code anchors from the catalogue version it was seeded from; a competency with none is left out.
+   * Guidance for the mapping prompt and the reviewer only: it never reaches a score.
+   */
+  rubricGuides(tx: Tx, workspaceId: string, jobId: string): Promise<Map<string, CompetencyGuide>>;
 }

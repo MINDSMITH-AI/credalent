@@ -60,6 +60,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+      # Docker Hub refuses anonymous pulls from runners at times (AIV-P1-569): its base images come through Google's public
+      # mirror, and Docker falls back to Docker Hub when the mirror fails. The runner's own daemon settings are kept.
+      - name: Docker Hub through mirror.gcr.io
+        run: |
+          f=/etc/docker/daemon.json
+          { [ -s "$f" ] && sudo cat "$f" || echo '{}'; } | jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' > /tmp/daemon.json
+          sudo mv /tmp/daemon.json "$f"
+          sudo systemctl restart docker
       # Built once per commit: a rerun reuses the images the tag already names, so a tag never moves to a digest that test
       # did not run. The digest is read back from the registry the same way deploy-pilot re-reads it (release-check.mjs).
       - name: build once, push, write release.json

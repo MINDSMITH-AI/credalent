@@ -35,7 +35,7 @@ expected:
     links[*].label: [claim]
   maxLevel: { c-e2e: 1, c-api: 1, c-ci: 1, c-performance: 1 }
 recorded:
-  promptVersion: evidence.mapToCompetency@7
+  promptVersion: evidence.mapToCompetency@8
   promptHash: 484b28fcf6df
   output:
     links:

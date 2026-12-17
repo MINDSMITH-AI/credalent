@@ -1,8 +1,9 @@
-import type { CodeAnchors, Competency } from '@credalent/jobs';
+import { PROFICIENCY_LEVELS, type CompetencyGuide, type Competency } from '@credalent/jobs';
 import { useTranslations } from '@credalent/i18n/react';
 import { Accordion, Button, Card, Chip, Empty, LevelMeter, Note, Rank, Skeleton, Tile } from '@credalent/ui';
 import { History, ListChecks, UserRound } from 'lucide-react';
-import { anchorLine, weightsTotal } from '../domain/rubric.ts';
+import { anchorLine, weightsTotal, type SkillsView } from '../domain/rubric.ts';
+import { CompetencySkills } from './RubricSkills.tsx';
 
 const ANCHOR_LEVELS = [1, 3, 5] as const;
 const LEVELS = [1, 2, 3, 4, 5] as const;
@@ -78,11 +79,14 @@ type ListState = { status: 'loading' } | { status: 'error'; onRetry: () => void 
 export function NeedsList({
   state,
   competencies,
-  anchors,
+  guides,
+  skills = [],
 }: {
   state: ListState;
   competencies: readonly Competency[];
-  anchors: Record<string, CodeAnchors>;
+  guides: Record<string, CompetencyGuide>;
+  /** What the shown version requires (AIV-P1-560), listed under the competency each sits under. */
+  skills?: SkillsView['rows'];
 }) {
   const t = useTranslations('rubric');
   if (state.status === 'loading')
@@ -110,7 +114,7 @@ export function NeedsList({
     <ul aria-label={t('needs')}>
       {competencies.map((c, i) => (
         <li key={c.name}>
-          <CompetencyNeed rank={i + 1} competency={c} anchors={anchors[c.name] ?? null} />
+          <CompetencyNeed rank={i + 1} competency={c} guide={guides[c.name] ?? null} skills={skills} />
         </li>
       ))}
     </ul>
@@ -124,13 +128,16 @@ export function NeedsList({
 function CompetencyNeed({
   rank,
   competency: c,
-  anchors,
+  guide,
+  skills,
 }: {
   rank: number;
   competency: Competency;
-  anchors: CodeAnchors | null;
+  guide: CompetencyGuide | null;
+  skills: SkillsView['rows'];
 }) {
   const t = useTranslations('rubric');
+  const tp = useTranslations('proficiency');
   return (
     <Accordion
       leading={<Rank n={rank} />}
@@ -147,7 +154,7 @@ function CompetencyNeed({
       <div className="grid gap-4 md:grid-cols-3">
         <div className="flex flex-col gap-1.5">
           <h3 className="text-eyebrow text-text-3 uppercase">{t('target')}</h3>
-          <LevelMeter level={c.levelNeeded} label={t('levelOf', { level: c.levelNeeded })} />
+          <LevelMeter level={c.levelNeeded} label={tp('level', { level: c.levelNeeded })} />
           {isLevel(c.levelNeeded) && (
             <span className="text-meta text-text-2">{t(`levelMeaning.${c.levelNeeded}`)}</span>
           )}
@@ -161,27 +168,62 @@ function CompetencyNeed({
           <span className="text-meta text-text-2">{t('notCountedList')}</span>
         </div>
       </div>
-      {anchors && <CodeAnchorsDisclosure anchors={anchors} />}
+      <CompetencySkills skills={skills} competency={c} />
+      {guide && <GuideDisclosure guide={guide} />}
     </Accordion>
   );
 }
 
-function CodeAnchorsDisclosure({ anchors }: { anchors: CodeAnchors }) {
+function GuideDisclosure({ guide }: { guide: CompetencyGuide }) {
   const t = useTranslations('rubric');
+  const tp = useTranslations('proficiency');
+  const { levels, anchors } = guide;
   // A native disclosure: the summary takes focus and opens with Enter or Space, like "Show scoring definitions".
   return (
     <details>
       <summary className="min-h-11 cursor-pointer py-2 text-meta font-bold pointer-coarse:min-h-11">
-        {t('codeAnchors')}
+        {t('levelGuide')}
       </summary>
       <dl className="flex flex-col gap-2">
-        {ANCHOR_LEVELS.map((level) => (
-          <div key={level} className="flex flex-col gap-0.5">
-            <dt className="text-meta font-bold">{t('codeAnchorLevel', { level })}</dt>
-            <dd className="text-meta text-text-2">{anchorLine(anchors[level])}</dd>
-          </div>
-        ))}
+        {/* A version published before the five levels has no description for 2 and 4: those rows are left out. */}
+        {PROFICIENCY_LEVELS.map(
+          (level) =>
+            levels?.[level] && (
+              <div key={level} className="flex flex-col gap-0.5">
+                <dt className="text-meta font-bold">{tp('level', { level })}</dt>
+                <dd className="text-meta text-text-2">{levels[level]}</dd>
+              </div>
+            ),
+        )}
+        {(['indicators', 'negativeIndicators'] as const).map(
+          (field) =>
+            guide[field].length > 0 && (
+              <div key={field} className="flex flex-col gap-0.5">
+                <dt className="text-meta font-bold">{t(field)}</dt>
+                <dd className="text-meta text-text-2">
+                  <ul className="list-disc ps-5">
+                    {guide[field].map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            ),
+        )}
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-meta font-bold">{t('codeAnchors')}</dt>
+          {anchors ? (
+            ANCHOR_LEVELS.map((level) => (
+              <dd key={level} className="text-meta text-text-2">
+                <span className="font-bold">{tp('level', { level })}</span> {anchorLine(anchors[level])}
+              </dd>
+            ))
+          ) : (
+            <dd className="text-meta text-text-2">{t('noCodeAnchors')}</dd>
+          )}
+        </div>
       </dl>
+      <p className="mt-1 text-meta text-text-3">{t('guideNote')}</p>
     </details>
   );
 }

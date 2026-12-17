@@ -1,6 +1,6 @@
 // Builds the jobs module for an app (ADR-002: only apps import this).
 import type { AiClient } from '@credalent/ai';
-import type { AuditContract } from '@credalent/audit';
+import type { AuditContract, NewEntry } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db/client';
 import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
@@ -16,8 +16,11 @@ import { catalogueLive } from './application/catalogue-live.ts';
 import { catalogueEval, runDraftEval, type EvalKeys, type EvalOutcome } from './application/catalogue-eval.ts';
 import { domainDetection } from './application/detect-domain.ts';
 import { competencyDrafting } from './application/draft-competencies.ts';
-import { jobsUseCases, type Ports } from './application/jobs.ts';
+import { autoList, jobsUseCases, type Ports } from './application/jobs.ts';
+import { libraryUseCases } from './application/library.ts';
 import { listingModeration } from './application/moderation.ts';
+import { skillProposing } from './application/propose-skills.ts';
+import { skillReview } from './application/skill-review.ts';
 import {
   CatalogueEvalRequestedV1,
   JobPublishedV1,
@@ -34,13 +37,19 @@ import {
   type JobsContract,
   type ListingModeration,
   type PublicJobsContract,
+  type SkillProposing,
+  type SkillReview,
+  type WorkspaceLibrary,
 } from './contracts/index.ts';
 import { readPublishedCatalogue } from './infrastructure/catalogue.ts';
+import { libraryStore } from './infrastructure/library.ts';
 import { draftStore } from './infrastructure/catalogue-draft.ts';
 import { historyStore } from './infrastructure/catalogue-history.ts';
 import { CATALOGUE_EVAL_SCOPE, evalStore, runStore } from './infrastructure/catalogue-eval.ts';
 import { publishStore } from './infrastructure/catalogue-publish.ts';
+import { proposalStore } from './infrastructure/skill-review.ts';
 import { heaviestTwo } from './domain/apply.ts';
+import { resolveSkills } from './domain/rubric-skills.ts';
 import { APPLICATIONS_TIME_ZONE, applicationsState } from './domain/applications.ts';
 import {
   findApplyJob,
@@ -59,6 +68,7 @@ import {
   jobHiringOwner,
   jobStore,
   jobTitle,
+  rubricGuides,
 } from './infrastructure/repository.ts';
 import { inbox, outbox } from './infrastructure/schema.ts';
 
@@ -79,8 +89,12 @@ export function createJobs(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'listClients' | 'getWorkspace' | 'setJobOwner'>,
   audit: Pick<AuditContract, 'record'>,
   now: () => Date = () => new Date(),
+  // On where the app may send (OUTBOUND): approving a rubric then lists the job on the candidate site (autoList).
+  { autoListing = false }: { autoListing?: boolean } = {},
 ): JobsContract {
   return jobsUseCases({
+    autoListing,
+    workspaceName: async (ctx) => (await workspaces.getWorkspace(ctx))?.name ?? null,
     storeFor: jobStore,
     authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
     listClients: (ctx) => workspaces.listClients(ctx),
@@ -95,6 +109,30 @@ export function createJobs(
         occurredAt,
       }),
     publishListingChange,
+    skillLibrary: async (ctx, catalogue) => {
+      const library = libraryStore(ctx.tx);
+      return {
+        revision: (await library.library(ctx.workspaceId))?.revision ?? null,
+        skills: resolveSkills(catalogue, await library.definitions(ctx.workspaceId)),
+      };
+    },
+    audit: (ctx, entry) =>
+      audit.record({ tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } }, entry),
+    newId: () => uuidv7(),
+    now,
+  });
+}
+
+/** The workspace library (AIV-P1-559): every call in the request's `withWorkspace` transaction, so no pool is needed. */
+export function createLibrary(
+  workspaces: Pick<WorkspacesContract, 'authorize'>,
+  audit: Pick<AuditContract, 'record'>,
+  now: () => Date = () => new Date(),
+): WorkspaceLibrary {
+  return libraryUseCases({
+    storeFor: libraryStore,
+    authorize: (ctx, action) => workspaces.authorize(ctx, action),
+    publishedCatalogue: (ctx) => readPublishedCatalogue(ctx.tx),
     audit: (ctx, entry) =>
       audit.record({ tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } }, entry),
     newId: () => uuidv7(),
@@ -244,6 +282,22 @@ export function createCatalogueEditor(
   };
 }
 
+/**
+ * The skills review queue (AIV-P1-558) on the app's pool, with no workspace: a platform table. Listing and rejecting are
+ * for /ops only, behind platformOperator(); `proposeSkills` is the intake, which holds no workspace, job or person.
+ */
+export function createSkillReview(
+  db: Db,
+  audit: Pick<AuditContract, 'recordPlatform'>,
+  now: () => Date = () => new Date(),
+): SkillReview {
+  return skillReview({
+    inTransaction: (work) => db.transaction((tx) => work(proposalStore(tx, audit))),
+    now,
+    newId: uuidv7,
+  });
+}
+
 /** The worker queue the catalogue eval job is consumed from (infra/modules/messaging.bicep). */
 export const CATALOGUE_EVAL_QUEUE = 'jobs';
 
@@ -282,6 +336,12 @@ export function createCatalogueEvalHandler(config: {
 export const createCompetencyDrafting = (ai: Pick<AiClient, 'generateStructured'>): CompetencyDrafting =>
   competencyDrafting(ai);
 
+/** "Propose skills from a job description" (AIV-P1-558) on the app's AI client, filing in `review`'s queue. */
+export const createSkillProposing = (
+  ai: Pick<AiClient, 'generateStructured'>,
+  review: Pick<SkillReview, 'proposeSkills'>,
+): SkillProposing => skillProposing(ai, review);
+
 /** "Detect the job's industry" on the app's AI client, as `createCompetencyDrafting`. */
 export const createDomainDetection = (ai: Pick<AiClient, 'generateStructured'>): DomainDetecting => domainDetection(ai);
 
@@ -291,7 +351,7 @@ export const createDomainDetection = (ai: Pick<AiClient, 'generateStructured'>):
  * itself: the web app's ranked table (AIV-P1-034) calls it in the member's transaction only after `listRanking`
  * authorised the job.
  */
-export const createApprovedRubricReads = (): ApprovedRubricReads => ({ approvedRubric });
+export const createApprovedRubricReads = (): ApprovedRubricReads => ({ approvedRubric, rubricGuides });
 
 /** A job's title as the system reads it, for the candidate upload portal (AIV-P1-041); null when there is no such job. */
 export const readJobTitleAsSystem = jobTitle;
@@ -316,3 +376,36 @@ export async function readJobDomainAsSystem(tx: Tx, workspaceId: string, jobId: 
 }
 /** A job's hiring owner as the system reads it, for the insights read model's hiring manager hours (AIV-P2-026). */
 export const readJobHiringOwnerAsSystem = jobHiringOwner;
+
+/**
+ * The owner's one-off listing of jobs approved before auto-listing (owner, 17 Dec 2026): in each given workspace's own
+ * scoped transaction with the job scope lifted, every job `autoList` takes (not closed, never published, no client,
+ * an approved rubric) is listed, audited as the system. Idempotent: a listed job is published, so a rerun skips it.
+ * Returns how many jobs were listed.
+ */
+export function createListingBackfill(
+  db: Db,
+  audit: Pick<AuditContract, 'record'>,
+  now: () => Date = () => new Date(),
+) {
+  return async (workspaces: readonly { id: string; name: string }[]): Promise<number> => {
+    let listed = 0;
+    for (const { id: workspaceId, name } of workspaces) {
+      listed += await withWorkspace(db, workspaceId, async (tx) => {
+        await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
+        const store = jobStore(tx);
+        const ctx = { tx, workspaceId };
+        let count = 0;
+        for (const job of await store.listJobs(workspaceId)) {
+          const approved = await store.approvedVersion(workspaceId, job.id);
+          if (!approved) continue;
+          const record = (entry: NewEntry) => audit.record({ tx, workspaceId, actor: { type: 'system' } }, entry);
+          const ports = { storeFor: jobStore, newId: () => uuidv7(), publishListingChange };
+          if (await autoList(ports, ctx, job, approved.id, name, now(), record)) count++;
+        }
+        return count;
+      });
+    }
+    return listed;
+  };
+}

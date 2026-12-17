@@ -40,6 +40,14 @@ export {
   draftCompetenciesRequest,
   draftCompetenciesSchema,
 } from './prompts/jobs.draftCompetencies.ts';
+export {
+  PROPOSE_SKILL_CATEGORIES,
+  PROPOSE_SKILLS_SYSTEM,
+  PROPOSE_SKILLS_VERSION,
+  proposeSkillsRequest,
+  proposeSkillsSchema,
+} from './prompts/jobs.proposeSkills.ts';
+export type { ListedSkill } from './prompts/jobs.proposeSkills.ts';
 export { PARSE_CV_SYSTEM, PARSE_CV_VERSION, parseCvRequest, parseCvSchema } from './prompts/evidence.parseCv.ts';
 export {
   DETECT_DOMAIN_SYSTEM,
@@ -49,10 +57,12 @@ export {
 } from './prompts/jobs.detectDomain.ts';
 // The system prompt is exported so eval.test.ts checks it never repeats or overrides the shared untrusted-content rule.
 export {
+  MAP_TO_COMPETENCY_GUIDE_RULES,
   MAP_TO_COMPETENCY_SYSTEM,
   MAP_TO_COMPETENCY_VERSION,
   mapToCompetencyRequest,
 } from './prompts/evidence.mapToCompetency.ts';
+export type { CompetencyGuideInput } from './prompts/evidence.mapToCompetency.ts';
 export {
   COMPARE_EXCERPTS_SYSTEM,
   COMPARE_EXCERPTS_VERSION,

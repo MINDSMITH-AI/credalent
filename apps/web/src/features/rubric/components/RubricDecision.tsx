@@ -34,7 +34,7 @@ export function RubricDecision({ review, decision, outdatedLink, canReturn, with
   const { status } = decision;
   const done = status === 'approved' || status === 'returned' ? status : null;
   const problem =
-    status === 'stale' || status === 'failed'
+    status === 'stale' || status === 'skillUnknown' || status === 'failed'
       ? t(status)
       : status === 'saveFailed' || status === 'saveForbidden'
         ? ta(status)
@@ -115,6 +115,7 @@ export function RubricDecisionActions({
 }: Pick<Props, 'review' | 'decision' | 'canReturn' | 'canSend'>) {
   const t = useTranslations('rubric.decide');
   const tr = useTranslations('rubric');
+  const tp = useTranslations('proficiency');
   const reasonId = useId();
   if (!review || decision.returning) return null;
   return (
@@ -157,13 +158,27 @@ export function RubricDecisionActions({
                 <span className="text-meta text-text-2">
                   {[
                     tr('weight', { weight: c.weightPercent }),
-                    tr('levelOf', { level: c.levelNeeded }),
+                    tp('level', { level: c.levelNeeded }),
                     tr(`type.${c.type}`),
                   ].join(tr('separator'))}
                 </span>
               </li>
             ))}
           </ul>
+          {review.skills && review.skills.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <h3 className="text-eyebrow text-text-3 uppercase">{tr('skills.pinnedOnApproval')}</h3>
+              <ul className="flex flex-col gap-1">
+                {review.skills.map((s) => (
+                  <li key={s.skillKey} className="text-meta text-text-2">
+                    <span className="font-bold text-text">{s.name}</span>
+                    {tr('separator')}
+                    {[tp('level', { level: s.levelNeeded }), tr(`type.${s.type}`)].join(tr('separator'))}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={reasonId}>{t('reason')}</Label>
             <Textarea

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  changedFileKinds,
   classifySkill,
   cleanDetail,
   configSignals,
@@ -216,6 +217,46 @@ describe('pathSignals', () => {
     const dts = pathSignals(['types/api.d.ts', 'types/models.d.ts']);
     expect(dts.every((s) => s.weight === 'declaration')).toBe(true);
     expect(gradeOf('TypeScript', dts)).toBe('PARTIAL');
+  });
+});
+
+// AIV-P1-192: a merged pull request's changed paths, each file counted once.
+describe('changedFileKinds', () => {
+  it('a test tool claims its config, its specs and the code in its test folders', () => {
+    expect(
+      changedFileKinds([
+        'tests/e2e/signup.spec.ts',
+        'tests/e2e/pages/signup.page.ts',
+        'playwright.config.ts',
+        'package-lock.json',
+      ]),
+    ).toEqual([{ skill: 'Playwright', test: true, files: 3 }]);
+  });
+
+  it('with two test tools shown, test-folder code is plain test files', () => {
+    expect(changedFileKinds(['playwright.config.ts', 'k6/load.js', 'tests/helpers.ts'])).toEqual([
+      { skill: null, test: true, files: 1 },
+      { skill: 'k6', test: true, files: 1 },
+      { skill: 'Playwright', test: true, files: 1 },
+    ]);
+  });
+
+  it('example, fixture, vendored, generated and extensionless paths count for nothing; other code counts under its language or tool', () => {
+    expect(
+      changedFileKinds([
+        'examples/demo.spec.ts',
+        'examples/app/tests/helper.ts',
+        'tests/fixtures/data.ts',
+        'tests/ts',
+        'node_modules/x/test/a.spec.js',
+        'yarn.lock',
+        'src/api.py',
+        'Dockerfile',
+      ]),
+    ).toEqual([
+      { skill: 'Docker', test: false, files: 1 },
+      { skill: 'Python', test: false, files: 1 },
+    ]);
   });
 });
 

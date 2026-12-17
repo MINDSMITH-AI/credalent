@@ -40,6 +40,9 @@ export default defineConfig({
   globalSetup: ['./azurite.ts', './seed.ts', './warm.ts'],
   forbidOnly: ci,
   retries: ci ? 1 : 0,
+  // A loaded CI runner can take over 5 s to answer a redirect (AIV-P1-573); a test must hold such a wait.
+  timeout: ci ? 60_000 : 30_000,
+  expect: { timeout: ci ? 30_000 : 5_000 },
   // One worker in CI (AIV-P5-030): a shard's spec files share one seeded database, and the default (half the runner's
   // CPUs) gave one or two workers by runner, so specs ran side by side only on some runs and raced on shared rows.
   // The fourteen shards in pr.yml carry the parallelism.
@@ -153,6 +156,8 @@ export default defineConfig({
         // AIV-P1-165: sending on, for the specs of the send features (invitations, rubric emails, publishing); the
         // unconfigured app below keeps the pilot's default, off (pilot-no-send.unconfigured.spec.ts).
         OUTBOUND: 'on',
+        // Approvals in the gallery's specs must not list jobs the candidate-site specs count (AIV-P1-571).
+        AUTO_LIST_JOBS: 'off',
         // AIV-P5-014: the website's "Tell us the role you need" writes here; the other apps have none, so no button.
         TEAM_INBOX: 'team@credalent.example',
         // AIV-P2-094: the candidate site open, for the J5 candidate specs; the pilot-mode app below has it closed.

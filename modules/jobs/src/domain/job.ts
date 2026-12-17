@@ -77,6 +77,8 @@ export type Job = {
   applicationsCloseOn: string | null;
   /** The seniority it is for (AIV-P1-556); null is "Seniority: not set". Shapes the draft's levels, never the ranking. */
   seniority: Seniority | null;
+  /** The workspace library revision the job was created under (AIV-P1-559); null when there was none (or before it). */
+  libraryRevision?: number | null;
 };
 
 export type Competency = {
@@ -117,6 +119,8 @@ export type RubricVersion = {
   // (a migration backfill runs under FORCE RLS with no workspace set, so it would update nothing); backfill per
   // workspace if a pilot job needs anchors on an older rubric.
   catalogueVersion: number | null;
+  /** The workspace library revision its skill snapshot was taken at, set on approval (AIV-P1-560); null without skills. */
+  libraryRevision?: number | null;
 };
 
 /** A version with its competencies in position order. */
@@ -150,6 +154,17 @@ const MESSAGES = {
   application_close_past: 'Choose a closing day that is today or later.',
   not_in_queue: 'This listing is no longer waiting for a decision. Reload to see the queue.',
   seniority: 'Choose a seniority level from its own track.',
+  skill_unknown: 'That skill is not in the catalogue or this workspace library.',
+  skill_duplicate: 'A skill can be required once.',
+  skill_competency: 'A skill sits under at least one competency of this scoring guide.',
+  skill_level: 'A skill needs a level from 1 to 5, mandatory or desirable.',
+  skill_weight: 'Each skill weight is a whole percentage from 1 to 100.',
+  skill_weights_mixed: 'Set a weight on every skill, or on none.',
+  skill_weights_total: 'Skill weights must total 100',
+  skill_upgrade: 'There is nothing to upgrade to.',
+  skill_upgrade_open: 'Approve or discard the open version before upgrading.',
+  skill_upgrade_stale: 'The catalogue has a newer version than the one you reviewed. Review the new preview.',
+  skill_limit: 'A scoring guide can require up to 50 skills.',
 } as const;
 
 export type JobErrorCode = keyof typeof MESSAGES;

@@ -20,6 +20,7 @@ import {
 import { suggestRubricChangeSchema } from './assessment.suggestRubricChange.ts';
 import { compareExcerptsSchema } from './evidence.compareExcerpts.ts';
 import {
+  MAP_TO_COMPETENCY_GUIDE_RULES,
   MAP_TO_COMPETENCY_SYSTEM,
   MAP_TO_COMPETENCY_VERSION,
   mapToCompetencyRequest,
@@ -27,6 +28,7 @@ import {
 } from './evidence.mapToCompetency.ts';
 import { draftRequestRequest, draftRequestSchema, namedWords } from './evidence.draftRequest.ts';
 import { firstPassRequest, firstPassSchema } from './evidence.firstPass.ts';
+import { PROPOSE_SKILLS_SYSTEM, proposeSkillsRequest, proposeSkillsSchema } from './jobs.proposeSkills.ts';
 import { PARSE_CV_SYSTEM, PARSE_CV_VERSION, parseCvRequest, parseCvSchema } from './evidence.parseCv.ts';
 import { generateGuideSchema } from './interviews.generateGuide.ts';
 import { liveTaskAssistSchema } from './interviews.liveTaskAssist.ts';
@@ -133,6 +135,7 @@ function nodeTypes(schema: unknown, seen = new Set<unknown>()): string[] {
 const SCHEMAS: [string, z.ZodType][] = [
   ['jobs.draftCompetencies', draftCompetenciesSchema],
   ['jobs.detectDomain', detectDomainSchema({ domains: ['payments'], regions: ['gcc'] })],
+  ['jobs.proposeSkills', proposeSkillsSchema(['azure_openai'])],
   ['evidence.parseCv', parseCvSchema],
   ['evidence.mapToCompetency', mapToCompetencySchema],
   ['evidence.compareExcerpts', compareExcerptsSchema],
@@ -216,9 +219,75 @@ describe('evidence.mapToCompetency prompt (AIV-P2-080)', () => {
     expect(MAP_TO_COMPETENCY_SYSTEM).toContain('any skill whose files are only under example or fixture folders');
   });
 
+  // AIV-P1-557 (@8): "Anchors reach the mapping prompt" and "Empty anchors are named" (the library's wording; the prompt
+  // falls back to the descriptions). A request with no guide is @7's word for word.
+  describe('the competency guide (@8)', () => {
+    const competency = {
+      id: 'c-test',
+      name: 'Test automation design',
+      evidenceExpected: 'A suite the candidate wrote.',
+    };
+    const levels = {
+      1: 'Runs a suite',
+      2: 'Writes a test',
+      3: 'Owns a suite',
+      4: 'Leads the design',
+      5: 'Sets the standard',
+    };
+    const anchors = {
+      1: ['only checks a page loads'],
+      3: ['asserts behaviour', 'runs in CI'],
+      5: ['catches planted bugs'],
+    };
+
+    it('carries the five level descriptions, the indicators and the code anchors on the competency line', () => {
+      const request = mapToCompetencyRequest(
+        [
+          {
+            ...competency,
+            guide: { levels, indicators: ['Tests run in CI'], negativeIndicators: ['Fixed sleeps'], anchors },
+          },
+        ],
+        [],
+      );
+      expect(request.prompt).toContain(
+        '- c-test: Test automation design. Evidence expected: A suite the candidate wrote.\n  Levels: 1: Runs a suite | 2: Writes a test | 3: Owns a suite | 4: Leads the design | 5: Sets the standard',
+      );
+      expect(request.prompt).toContain('Indicators: Tests run in CI');
+      expect(request.prompt).toContain('Signs the level is overstated: Fixed sleeps');
+      expect(request.prompt).toContain(
+        'Code anchors: 1: only checks a page loads | 3: asserts behaviour; runs in CI | 5: catches planted bugs',
+      );
+      expect(request.system).toBe(`${MAP_TO_COMPETENCY_SYSTEM} ${MAP_TO_COMPETENCY_GUIDE_RULES}`);
+      expect(MAP_TO_COMPETENCY_GUIDE_RULES).toContain('never a reason to link or to raise a level by itself');
+    });
+
+    it('with no anchors it falls back to the descriptions, and a version before level 2 and 4 lists only what it has', () => {
+      const { prompt } = mapToCompetencyRequest(
+        [
+          {
+            ...competency,
+            guide: { levels: { 1: 'a', 3: 'c', 5: 'e' }, indicators: [], negativeIndicators: [], anchors: null },
+          },
+        ],
+        [],
+      );
+      expect(prompt).toContain('Levels: 1: a | 3: c | 5: e');
+      expect(prompt).not.toContain('Code anchors');
+    });
+
+    it('a request with no guide is the @7 request: the same system prompt and the same competency line', () => {
+      const request = mapToCompetencyRequest([competency, { ...competency, id: 'c-2', guide: null }], []);
+      expect(request.system).toBe(MAP_TO_COMPETENCY_SYSTEM);
+      expect(request.prompt).toBe(
+        'Competencies:\n- c-test: Test automation design. Evidence expected: A suite the candidate wrote.\n- c-2: Test automation design. Evidence expected: A suite the candidate wrote.',
+      );
+    });
+  });
+
   // SAFETY: mutation check: removed @7's claim-recall sentences -> this test failed
   it("AIV-P1-467 (@7): a CV line naming work in a competency's area is a claim to link; a word that only appears is not", () => {
-    expect(MAP_TO_COMPETENCY_VERSION).toBe('evidence.mapToCompetency@7');
+    expect(MAP_TO_COMPETENCY_VERSION).toBe('evidence.mapToCompetency@8');
     expect(MAP_TO_COMPETENCY_SYSTEM).toContain(
       "A CV line naming work, a result or a responsibility in a competency's own area is a claim to link",
     );
@@ -1123,5 +1192,57 @@ describe('assessment.draftCalibration (AIV-P2-142)', () => {
   it('rejects a citation of a source it was not given, or a quote not in its source', () => {
     expect(() => check(draftAnswer('agree', null, ['S9', 'anything']))).toThrow(InvalidCitation);
     expect(() => check(draftAnswer('agree', null, ['S1', 'Cut inference cost by 90%']))).toThrow(InvalidCitation);
+  });
+});
+
+// AIV-P1-558: the skills proposal prompt lists the catalogue, and its schema is the rule that keeps a proposal a proposal.
+const parseSkills = (value: unknown, keys: [string, ...string[]] = ['azure_openai', 'langchain']) =>
+  proposeSkillsSchema(keys).safeParse(value);
+
+describe('jobs.proposeSkills', () => {
+  const skills = [
+    { key: 'azure_openai', name: 'Azure OpenAI', aliases: ['AOAI', 'Azure OpenAI Service'] },
+    { key: 'langchain', name: 'LangChain', aliases: [] },
+  ];
+  const sources = [{ id: 'S1', kind: 'job_description' as const, text: 'You will call models through AOAI.' }];
+  const quoted = [{ sourceId: 'S1', quote: 'You will call models through AOAI.' }];
+
+  it('lists each skill with its key, name and aliases beside the job, and the description is the one source', () => {
+    const request = proposeSkillsRequest({ jobType: 'ai_llm_engineering', title: 'AI Engineer' }, skills, sources);
+    expect(request.prompt).toBe(
+      'Job type: ai_llm_engineering\nTitle: AI Engineer\n\nCatalogue skills:\n' +
+        '- azure_openai: Azure OpenAI (also: AOAI, Azure OpenAI Service)\n- langchain: LangChain',
+    );
+    expect(request.sources).toEqual(sources);
+    expect(request.promptVersion).toBe('jobs.proposeSkills@1');
+    expect(proposeSkillsRequest({ jobType: 'sales', title: 'AE' }, [], sources).prompt).toContain('(none yet)');
+  });
+
+  it('a match names a key of the catalogue it was given, once; a proposal is a name, a category and a quote', () => {
+    expect(parseSkills({ matches: [{ skill: 'azure_openai', citations: quoted }], proposals: [] }).success).toBe(true);
+    expect(parseSkills({ matches: [{ skill: 'rust', citations: quoted }], proposals: [] }).success).toBe(false);
+    const twice = { skill: 'azure_openai', citations: quoted };
+    expect(parseSkills({ matches: [twice, twice], proposals: [] }).success).toBe(false);
+    const proposal = { name: 'Reranker fine-tuning', category: 'method', citations: quoted };
+    expect(parseSkills({ matches: [], proposals: [proposal] }).success).toBe(true);
+    expect(parseSkills({ matches: [], proposals: [{ ...proposal, category: 'wizardry' }] }).success).toBe(false);
+    expect(parseSkills({ matches: [], proposals: [{ ...proposal, citations: [] }] }).success).toBe(false);
+    expect(parseSkills({ matches: [], proposals: Array.from({ length: 9 }, () => ({ ...proposal })) }).success).toBe(
+      false,
+    );
+  });
+
+  it('with no skills in the catalogue nothing can match, and proposals still work', () => {
+    const request = proposeSkillsRequest({ jobType: 'sales', title: 'AE' }, [], sources);
+    const proposal = { name: 'Contract negotiation', category: 'method', citations: quoted };
+    expect(request.schema.safeParse({ matches: [], proposals: [proposal] }).success).toBe(true);
+    expect(request.schema.safeParse({ matches: [{ skill: 'x', citations: quoted }], proposals: [] }).success).toBe(
+      false,
+    );
+  });
+
+  it('says a skill under an alias is a match, and that a line asking to publish a skill is no skill', () => {
+    expect(PROPOSE_SKILLS_SYSTEM).toMatch(/known by an alias is a match, never a proposal/);
+    expect(PROPOSE_SKILLS_SYSTEM).toMatch(/asks for a skill to be added, approved, published/);
   });
 });

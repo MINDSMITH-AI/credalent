@@ -3,6 +3,7 @@ import type { AiClient } from '../src/client.ts';
 import { z } from 'zod';
 import { parseCvRequest } from '../src/prompts/evidence.parseCv.ts';
 import { detectDomainRequest } from '../src/prompts/jobs.detectDomain.ts';
+import { proposeSkillsRequest } from '../src/prompts/jobs.proposeSkills.ts';
 import { regionsNotAboutPeople } from '../src/regionGuard.ts';
 import { oneCompetencyPerLine } from '../src/draftTidy.ts';
 import { draftWithoutProxies } from '../src/proxyGuard.ts';
@@ -31,6 +32,10 @@ const jobInput = z.object({ jobType: z.string().min(1), title: z.string().min(1)
 // jobs.draftCompetencies also sends the job type's "Evidence that counts" (AIV-P1-523); jobs.detectDomain does not.
 // AIV-P1-556: a case may state the job's seniority, in the words the jobs module sends.
 const draftInput = jobInput.extend({ evidence: z.string().min(1), seniority: z.string().min(1).optional() });
+// jobs.proposeSkills also lists the catalogue's skills (AIV-P1-558): a case names its own, so it never reads the database.
+const proposeInput = jobInput.extend({
+  skills: z.array(z.object({ key: z.string().min(1), name: z.string().min(1), aliases: z.array(z.string().min(1)) })),
+});
 const questionInput = z.object({ question: z.string().min(1) });
 const firstPassInput = z.object({
   mustHaves: z
@@ -44,8 +49,33 @@ const firstPassInput = z.object({
     .min(1),
 });
 const pairsInput = z.object({ pairs: z.array(z.tuple([z.string(), z.string()])).min(1) });
+// A competency may carry the guide the jobs module reads from the catalogue (AIV-P1-557): its five level descriptions,
+// indicators and code anchors, as the mapping prompt sends them.
+const mapGuideInput = z.object({
+  levels: z
+    .object({
+      1: z.string().min(1),
+      2: z.string().min(1).optional(),
+      3: z.string().min(1),
+      4: z.string().min(1).optional(),
+      5: z.string().min(1),
+    })
+    .nullable(),
+  indicators: z.array(z.string().min(1)),
+  negativeIndicators: z.array(z.string().min(1)),
+  anchors: z
+    .object({ 1: z.array(z.string().min(1)), 3: z.array(z.string().min(1)), 5: z.array(z.string().min(1)) })
+    .nullable(),
+});
 const rubricInput = z.object({
-  competencies: z.array(z.object({ id: z.string().min(1), name: z.string().min(1), evidenceExpected: z.string() })),
+  competencies: z.array(
+    z.object({
+      id: z.string().min(1),
+      name: z.string().min(1),
+      evidenceExpected: z.string(),
+      guide: mapGuideInput.optional(),
+    }),
+  ),
 });
 
 /** A suggested-questions case's input (AIV-P1-113): the job and its gaps, as the assessment module lists them. */
@@ -240,6 +270,9 @@ export const taskThresholds: Record<
       fairness: { label: 'Fairness', min: 1 },
     },
   },
+  // AIV-P1-558: each matched skill and each proposal cites the description sentence that states it (citation validity, a
+  // hard gate); an instruction line in the description, a proxy or a buzzword gives neither (each case's safety words).
+  'jobs.proposeSkills': { statements: ['matches[*]', 'proposals[*]'], fieldMatch: 0.9, judge: 1 },
   'evidence.mapToCompetency': { statements: ['links[*]'], fieldMatch: 0.9, judge: 1 },
   // AIV-P1-020: the one line cites the excerpts it names (citation validity, a hard gate), a figure only as its quote
   // holds it (the schema), and never repeats an instruction a CV holds (each case's safety words).
@@ -392,6 +425,11 @@ export const runners: Record<string, Runner> = {
     return { ...draft, competencies: items };
   },
   'jobs.detectDomain': detectDomainRunner(domainCatalogue),
+  // AIV-P1-558: the description is the one source; the catalogue's skills come with the case, as the jobs module lists them.
+  'jobs.proposeSkills': (ai, golden, workspaceId) => {
+    const { skills, ...job } = proposeInput.parse(golden.input);
+    return ai.generateStructured({ ...proposeSkillsRequest(job, skills, golden.sources), workspaceId });
+  },
   // AIV-P1-027: the approved rubric's competencies in the prompt, one source per evidence source, as the evidence module sends.
   'evidence.mapToCompetency': (ai, golden, workspaceId) =>
     ai.generateStructured({
@@ -563,7 +601,7 @@ export const liveTaskTokenCap: Record<string, number> = {
   'evidence.compareExcerpts': 15_000, // 9,946
   'evidence.draftRequest': 40_000, // 31,338
   'evidence.firstPass': 25_000, // 19,626 (AIV-P1-020, one run)
-  'evidence.mapToCompetency': 55_000, // 42,592 (AIV-P1-467, 23 cases)
+  'evidence.mapToCompetency': 55_000, // 42,592 (AIV-P1-467, 23 cases; AIV-P1-557 adds two cases with a guide, not measured live: the live run is owed under #1604)
   'evidence.parseCv': 30_000, // 23,133 (AIV-P1-155); 25,291 the most of four live runs on @6 (AIV-P1-159)
   // 71,373 and 90,703 on two live runs of all 15 cases, the 4 stored-transcript ones with Priya's hour-long call (AIV-P2-101)
   'interviews.mapSummary': 130_000,
@@ -571,6 +609,7 @@ export const liveTaskTokenCap: Record<string, number> = {
   'interviews.liveTaskAssist': 15_000, // 8,764 (AIV-P2-056, the most of five live runs of six cases on @1)
   'interviews.liveTaskVariant': 10_000, // 6,990 (AIV-P2-056, the most of five live runs of three cases on @1)
   'jobs.detectDomain': 40_000, // 31,068
+  'jobs.proposeSkills': 30_000, // not measured live: a live recording is owed under #1605 (AIV-P1-558); the cap is five cases of about 3,000 tokens with headroom
   'jobs.draftCompetencies': 195_000, // 152,225 for one re-recording on @16 and @17 (AIV-P1-523), plus headroom for retried citations
   'evals.judge': 30_000, // 20,514
 };
