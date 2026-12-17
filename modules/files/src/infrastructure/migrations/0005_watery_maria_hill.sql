@@ -1,0 +1,1 @@
+CREATE INDEX "file_uploader_idx" ON "files"."file" USING btree ("workspace_id","uploaded_by","status");

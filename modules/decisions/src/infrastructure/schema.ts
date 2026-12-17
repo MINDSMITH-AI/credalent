@@ -6,6 +6,7 @@ import {
   check,
   date,
   foreignKey,
+  index,
   integer,
   jsonb,
   pgPolicy,
@@ -43,6 +44,8 @@ export const pack = decisions
     },
     (t) => [
       unique('pack_workspace_id_key').on(t.workspaceId, t.id),
+      // Slow-list indexes (owner, 17 Dec 2026): a job's packs, newest first (listForJob, per job on Candidates and My desk).
+      index('pack_job_idx').on(t.workspaceId, t.jobId, t.preparedAt),
       // Must list exactly STATUSES (domain/pack.ts); changing it needs a migration.
       check('pack_status_check', sql`${t.status} in ('draft', 'ready', 'decided')`),
       // NAME_MAX (domain/pack.ts).
@@ -298,6 +301,9 @@ export const packShare = decisions
       // A reminder needs a day to remind after.
       check('pack_share_remind_check', sql`not ${t.remind} or ${t.answerBy} is not null`),
       tenantPolicy('pack_share_tenant_isolation', t.workspaceId),
+      // Slow-list indexes (owner, 17 Dec 2026): a pack's links, and the links a member shared.
+      index('pack_share_pack_idx').on(t.workspaceId, t.packId),
+      index('pack_share_shared_by_idx').on(t.workspaceId, t.sharedBy, t.sharedAt),
       // The client page's one cross-workspace read: aivera_public finds a link's workspace by its hash (grants.sql), and
       // everything else is read in that workspace's scoped transaction. Reads only, as that role only, and only the row
       // whose hash the transaction set in `app.pack_share_token_hash`: the role can never list the links.

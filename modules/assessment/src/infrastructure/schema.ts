@@ -171,6 +171,8 @@ export const interviewChange = assessment
     },
     (t) => [
       index('interview_change_candidate_job_idx').on(t.workspaceId, t.candidateId, t.jobId, t.appliedAt),
+      // Slow-list indexes (owner, 17 Dec 2026): a job's changes in order (interviewChangesForJob, every ranking).
+      index('interview_change_job_idx').on(t.workspaceId, t.jobId, t.appliedAt, t.id),
       // One apply per idempotency key: a retry can never store a second set of changes.
       uniqueIndex('interview_change_idempotency_idx').on(t.workspaceId, t.idempotencyKey, t.competencyId),
       check(
