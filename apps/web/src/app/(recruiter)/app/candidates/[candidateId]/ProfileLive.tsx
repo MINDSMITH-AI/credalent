@@ -16,7 +16,6 @@ import { IN_PROGRESS } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { AddWorkLink } from '@/features/evidence/components/AddWorkLink.tsx';
 import { useAddWorkLinkController } from '@/features/evidence/hooks/useAddWorkLinkController.ts';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
-import { ConfirmedLogin } from '@/features/evidence-requests/components/ConfirmedLogin.tsx';
 import { NotDelivered } from '@/features/evidence-requests/components/NotDelivered.tsx';
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
 import type { ProfileData } from '@/features/evidence-profile/domain/profile.ts';
@@ -88,11 +87,9 @@ export function ProfileLive({
   /** My desk's "Step in" (AIV-P2-017): focus "Request evidence" on arrival; a URL never opens or creates anything. */
   openRequest?: boolean;
   /**
-   * The candidate's request: how its email was not delivered (AIV-P1-170), and the GitHub login she confirmed
-   * (AIV-P1-187); absent for members who send no requests.
+   * The candidate's request: delivery failure and when it was sent (AIV-P1-170, AIV-P1-466), absent for members who send no requests.
    */
-  requestStatus?:
-    { notDelivered: DeliveryFailure | null; confirmedLogin: string | null; requestedAt: string | null } | undefined;
+  requestStatus?: { notDelivered: DeliveryFailure | null; requestedAt: string | null } | undefined;
   children?: ReactNode;
 }) {
   const t = useTranslations('ranking');
@@ -228,7 +225,6 @@ export function ProfileLive({
           </SuccessBanner>
           <AddToPack view={pack} />
           {requestStatus?.notDelivered && <NotDelivered failure={requestStatus.notDelivered} />}
-          {requestStatus?.confirmedLogin && <ConfirmedLogin login={requestStatus.confirmedLogin} />}
           <EvidenceRequestPreview view={request} />
           <ArchiveDialog view={archive} />
           {next.canRemove && row && <RemoveFromJob view={removal} />}

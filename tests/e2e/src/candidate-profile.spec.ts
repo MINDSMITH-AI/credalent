@@ -406,6 +406,14 @@ test(`Scenarios: Retrieval and evaluation, A claim counts zero, Only cited text 
   // else, and nothing was written to browser storage (AGENTS.md 1.2).
   expect(new URL(page.url()).search).toMatch(/^\?job=[0-9a-f-]{36}$/);
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual(storedBefore);
+
+  // AIV-P2-116: the shared ranking fixture must stay unchanged. Exercise the link, mapped choices and exit here.
+  await page.getByRole('link', { name: 'Record a reference' }).press('Enter');
+  const claimSelect = page.getByRole('combobox', { name: 'Claim 1' });
+  await expect(claimSelect.getByRole('option', { name: /Shipped a merchant help assistant/ }).first()).toBeAttached();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Cancel' }).press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: SARA })).toBeVisible();
 });
 
 // AIV-P1-257 "A link to a cited item opens its competency": from the ranking row's reason line, by keyboard.

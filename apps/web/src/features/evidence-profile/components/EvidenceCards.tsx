@@ -12,6 +12,7 @@ import { icon } from './icon.tsx';
 import type { Finding } from '../domain/history.ts';
 import { FindingLines, LimitLine, Standing } from './Standing.tsx';
 
+// Deviation AIV-P2-117: reference answers sit beside only the cited claim they concern. The artboard has no reference detail.
 // AIV-P1-045: "Competency by competency" of the Candidate artboard (docs/01-design/artboards/Candidate.dc.html): the
 // heading and intro, then one row per competency, heaviest first: name and weight, strength, provenance tag, the cited
 // text highlighted, source chips and the "Limit:" line.
@@ -319,6 +320,11 @@ export function EvidenceCards({
                           <span>{cited(item)}</span>
                           {/* SAFETY: an item weaker than the row's lead says so itself; it never reads under the lead's tag. */}
                           {item.own && <Standing {...item.own} under={card.lead} />}
+                          {item.answers?.map((answer) => (
+                            <span key={answer} className="text-meta text-text-2">
+                              {t(`references.${answer}`)}
+                            </span>
+                          ))}
                           {item.countedFor && (
                             <span className="text-meta text-text-2">
                               {t('candidateProfile.sameLine', { competency: item.countedFor })}

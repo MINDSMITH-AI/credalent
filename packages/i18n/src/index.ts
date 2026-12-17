@@ -20,6 +20,7 @@ export const formats = {
   dateTime: {
     weekday: { weekday: 'short' },
     weekdayLong: { weekday: 'long' },
+    monthYear: { month: 'short', year: 'numeric' },
     dayMonth: { day: 'numeric', month: 'short' },
     dayMonthLong: { day: 'numeric', month: 'long' },
     fullDate: { day: 'numeric', month: 'long', year: 'numeric' },

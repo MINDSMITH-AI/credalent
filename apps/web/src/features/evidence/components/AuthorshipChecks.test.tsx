@@ -62,9 +62,7 @@ describe('AuthorshipChecks', () => {
     expect(lines[0]?.textContent).toContain('Their own work');
     expect(lines[0]?.textContent).toContain('Authored 412 of 460 commits.');
     expect(lines[1]?.textContent).toContain('Authorship unclear');
-    expect(lines[1]?.textContent).toContain(
-      'Authored 150 of 160 commits. No GitHub login supplied, so the match rests on email.',
-    );
+    expect(lines[1]?.textContent).toContain('Authored 150 of 160 commits. GitHub account ownership is unclear.');
     expect(lines[2]?.textContent).toContain('Small share of the work');
     expect(lines[2]?.textContent).toContain('Authored 3 of 18 commits. Counts as supporting evidence only.');
     expect(lines[3]?.textContent).toContain('Authored 412 of the newest 5,000 commits, 38 only touch generated files.');

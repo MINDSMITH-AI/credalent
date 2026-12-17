@@ -76,7 +76,7 @@ import {
 //   recorded and, last, "A public repository of your own work" for a listed GitHub profile Credalent could not read,
 //   with a checkbox to leave it out unless it is the only item; the bulk preview sends every item. Left out, it is
 //   removed at the send, so "See what Maria will see" still shows its slot until then;
-// - and, last, "Confirm the GitHub login on your CV" (AIV-P1-187) when the authorship cap holds a CV-profile
+// - and, last, "Prove your GitHub account" (AIV-P1-187) when the authorship cap holds a CV-profile
 //   repository down: it cannot be left out, and the message gains one line asking for it.
 // - AIV-P1-455, AIV-P1-466: a competency ask lists as "Nothing is on file for {competency} yet: {evidence expected}",
 //   after the claims; the message asks for it in the rubric's words, unquoted, so a draft of asks alone needs no rewrite.

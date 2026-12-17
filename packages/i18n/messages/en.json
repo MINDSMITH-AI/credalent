@@ -1125,7 +1125,7 @@
       "item": "{n, number}. {text}",
       "listedProfile": "A public repository, because the CV lists a GitHub profile Credalent could not read",
       "link": "The work behind a link in the CV that could not be opened",
-      "login": "Confirming the GitHub login the CV lists",
+      "login": "Proving control of the GitHub account by signing in",
       "message": "The message the candidate will read:\n{message}",
       "to": "Sent to the candidate’s email on file.",
       "sent": "Sent to {candidate}. Credalent follows up as stated, and the evidence updates when they answer.",
@@ -7033,6 +7033,78 @@
       "backed": "{value} backed"
     }
   },
+  "references": {
+    "title": "References",
+    "record": "Record a reference",
+    "who": "Reference call",
+    "guide": "Record only how they worked with the candidate. Never write their name or contact details.",
+    "calledRole": "Relationship to the candidate",
+    "seniority": "Seniority relative to the candidate",
+    "origin": "How the referee was chosen",
+    "calledOn": "Date of call",
+    "overlapFrom": "Worked together from",
+    "overlapTo": "Worked together to",
+    "claims": "Claims discussed",
+    "claimGuide": "Choose the exact statement you asked about and record what the referee said.",
+    "claim": "Claim {n}",
+    "answer": "What did the referee confirm?",
+    "notes": "Referee’s words",
+    "add": "Add a claim",
+    "remove": "Remove claim {n}",
+    "choose": "Choose an option",
+    "cancel": "Cancel",
+    "save": "Save reference",
+    "saving": "Saving reference…",
+    "unsaved": "Unsaved changes",
+    "empty": "There are no mapped claims to discuss yet.",
+    "roles": {
+      "manager": "Manager",
+      "peer": "Peer",
+      "direct_report": "Direct report",
+      "client": "Client",
+      "other": "Other"
+    },
+    "seniorities": {
+      "more_senior": "More senior",
+      "same_level": "Same level",
+      "more_junior": "More junior"
+    },
+    "origins": {
+      "nominated": "Nominated by the candidate",
+      "back_channel": "Back-channel: not nominated by the candidate"
+    },
+    "answers": {
+      "confirmed": "Confirmed",
+      "did_not_confirm": "Did not confirm",
+      "could_not_say": "Could not say"
+    },
+    "summary": "Reference call, {date, date, dayMonth} · {role}, {seniority} · Worked together {from, date, monthYear} to {to, date, monthYear} · {origin}",
+    "claimAnswer": "{answer}: {excerpt}",
+    "confirmed": "Confirmed by a reference",
+    "did_not_confirm": "The referee did not confirm this",
+    "errors": {
+      "reference_role": "Choose how the referee worked with the candidate.",
+      "seniority": "Choose the referee’s seniority.",
+      "origin": "Choose how the referee was found.",
+      "called_on": "Enter a valid date on or before today.",
+      "month": "Enter a month and year.",
+      "overlap_order": "The overlap must start before it ends.",
+      "overlap_future": "The overlap cannot end in the future.",
+      "reference_claim": "Choose a claim from this candidate’s evidence.",
+      "answer": "Choose the referee’s answer.",
+      "notes": "Enter the referee’s words in up to 2,000 characters.",
+      "duplicate": "Choose each claim only once.",
+      "failed": "Could not save this reference. Check the details and try again."
+    }
+  },
+  "githubProof": {
+    "title": "GitHub account",
+    "proven": "Account confirmed by GitHub sign-in, {at, date, dayMonth}",
+    "differs": "Confirmed account differs from the profile on the CV",
+    "gap": "GitHub account not confirmed",
+    "request": "Request evidence",
+    "requestLabel": "Request evidence of GitHub account ownership"
+  },
   "authorshipChecks": {
     "title": "Authorship checks",
     "caption": "Authorship checks, one line per repository read",
@@ -7048,7 +7120,7 @@
     },
     "reason": {
       "own": "Authored {authored, number} of {truncated, select, yes {the newest } other {}}{total, number} commits{generated, plural, =0 {} other {, # only touch generated files}}.",
-      "unclear": "Authored {authored, number} of {truncated, select, yes {the newest } other {}}{total, number} commits{generated, plural, =0 {} other {, # only touch generated files}}. No GitHub login supplied, so the match rests on email.",
+      "unclear": "Authored {authored, number} of {truncated, select, yes {the newest } other {}}{total, number} commits{generated, plural, =0 {} other {, # only touch generated files}}. GitHub account ownership is unclear.",
       "unmatched": "Authored {authored, number} of {truncated, select, yes {the newest } other {}}{total, number} commits{generated, plural, =0 {} other {, # only touch generated files}}. {generated, plural, =0 {No commit} other {No commit beyond generated files}} could be matched to the candidate, so none of this repository counts.",
       "shared": "Authored {authored, number} of {truncated, select, yes {the newest } other {}}{total, number} commits{generated, plural, =0 {} other {, # only touch generated files}}.",
       "small": "Authored {authored, number} of {truncated, select, yes {the newest } other {}}{total, number} commits{generated, plural, =0 {} other {, # only touch generated files}}. Counts as supporting evidence only."
@@ -7154,7 +7226,7 @@
       "title": "What it asks for",
       "listedProfile": "A public repository of your own work",
       "leaveOut": "Untick the repository to leave it out. The claims are sent either way.",
-      "confirmLogin": "Confirm the GitHub login on your CV",
+      "confirmLogin": "Prove your GitHub account",
       "link": "Send the work behind this link, or a link we can open",
       "nothingOnFile": "Nothing is on file for {competency} yet: {expected}",
       "thisCompetency": "this competency"
@@ -7208,7 +7280,7 @@
       "close": "A link or file is fine. Please remove anything confidential to your employer.",
       "askListedProfile": "Your CV lists a GitHub profile we could not open. To complete your assessment for {jobTitle}, could you share a link to a public repository of your own work?",
       "askLink": "{after, select, yes {Also, {count, plural, one {there is a link in your CV we could not open} other {there are # links in your CV we could not open}}.} other {To complete your assessment for {jobTitle}, we need help with {count, plural, one {a link in your CV we could not open} other {# links in your CV we could not open}}.}} Could you send the work behind {count, plural, one {it} other {them}}, or {count, plural, one {a link} other {links}} we can open?",
-      "askLogin": "On the upload page, please also confirm the GitHub login your CV lists, so we can match your commits to you.",
+      "askLogin": "On the upload page, please sign in with GitHub to prove your account and help us match your commits to you.",
       "askCompetencies": "{after, select, yes {We would also like to see work that shows {count, plural, one {this competency} other {these competencies}}:} other {To complete your assessment for {jobTitle}, could you share work that shows {count, plural, one {this competency} other {these competencies}}?}}",
       "askCompetency": "{named, select, yes {{name}: {expected}} other {{expected}}}"
     },
@@ -7216,10 +7288,6 @@
       "status": "Not delivered",
       "failed": "The email could not be delivered. Send it again from My desk.",
       "bounced": "The email bounced. Check the address on record, then send it again from My desk."
-    },
-    "confirmedLogin": {
-      "status": "Candidate-confirmed",
-      "line": "The candidate confirmed the GitHub login {login}. It is their own claim: the repository stays capped at Medium until a second source confirms it."
     },
     "nothingSent": "Nothing changes until you confirm, and nothing is sent. {followUp, select, on {A reminder after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}}",
     "nothingSentLink": "Nothing is created until you confirm. Credalent sends nothing: you send the link.",

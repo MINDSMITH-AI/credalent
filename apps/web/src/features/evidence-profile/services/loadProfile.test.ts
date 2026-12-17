@@ -21,6 +21,8 @@ const fake = vi.hoisted(() => ({
   cvParse: vi.fn(),
   statuses: vi.fn(),
   mapping: vi.fn(),
+  references: vi.fn(),
+  checks: vi.fn(),
   listed: vi.fn(),
   unavailable: vi.fn(),
   added: vi.fn(),
@@ -61,6 +63,8 @@ vi.mock('@/server/evidence', () => ({
     getCvParse: fake.cvParse,
     listCvStatuses: fake.statuses,
     getEvidenceMapping: fake.mapping,
+    listReferences: fake.references,
+    listAuthorshipChecks: fake.checks,
     listListedProfiles: fake.listed,
     listUnavailableRepositoryReads: fake.unavailable,
     listWorkLinks: fake.workLinks,
@@ -170,6 +174,8 @@ beforeEach(() => {
   fake.statuses.mockResolvedValue([]);
   fake.mapping.mockResolvedValue(null);
   fake.listed.mockResolvedValue([]);
+  fake.references.mockResolvedValue([]);
+  fake.checks.mockResolvedValue([]);
   fake.unavailable.mockResolvedValue([]);
   fake.added.mockResolvedValue([]);
   fake.workLinks.mockResolvedValue([]);
@@ -400,6 +406,7 @@ describe('loadProfile', () => {
       },
       explanation: { source: 'template', statements },
       competencies: [card],
+      referenceHref: '/app/candidates/' + SARA + '/reference?job=' + JOB,
       // AIV-P1-044: a row only for the competency the approved rubric names.
       needs: [
         // AIV-P1-257: inspected, from the item behind the backed level.
@@ -733,5 +740,31 @@ describe('loadProfile: CV facts', () => {
     assessed();
     fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: VERSION, rows: [] });
     expect(await loadProfile(SARA, JOB)).toMatchObject({ cvFacts: null });
+  });
+});
+
+// SAFETY: mutation check: removed the nominated origin check -> back_channel: confirmed failed.
+describe('AIV-P2-116 and AIV-P2-117: only the exact item a nominated referee confirms carries the confirmation', () => {
+  it.each([
+    ['nominated', 'confirmed', ['confirmed']],
+    ['nominated', 'did_not_confirm', ['did_not_confirm']],
+    ['nominated', 'could_not_say', []],
+    ['back_channel', 'confirmed', []],
+  ])('%s: %s', async (origin, answer, answers) => {
+    assessed();
+    fake.references.mockResolvedValue([
+      {
+        origin,
+        claims: [
+          { itemId: 'i1', answer },
+          { itemId: 'i2', answer: 'did_not_confirm' },
+        ],
+      },
+    ]);
+    ctx.role = 'interviewer';
+    const profile = await loadProfile(SARA, JOB);
+    expect(profile).not.toHaveProperty('referenceHref');
+    expect(profile).toMatchObject({ competencies: [{ items: [{ id: 'i1', answers }] }] });
+    expect(fake.references).toHaveBeenCalledWith(ctx, SARA, JOB);
   });
 });

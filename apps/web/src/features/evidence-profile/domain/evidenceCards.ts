@@ -5,8 +5,10 @@ import {
   type EvidenceItemView,
   type EvidenceSource,
   type Provenance,
+  type ReferenceView,
   type Strength,
 } from '@credalent/evidence';
+import { referenceAnswers } from './references.ts';
 import type { DuplicateNote } from './duplicates.ts';
 
 // "Competency by competency" (AIV-P1-045): what each competency's score rests on, built from the stored assessment's
@@ -53,6 +55,7 @@ export type EvidenceCard = {
     own: EvidenceCard['lead'];
     /** The competency this CV line counts for instead (AIV-P1-285): "Same CV line as {competency}: counted once". */
     countedFor?: string;
+    answers?: ReturnType<typeof referenceAnswers>;
   }[];
   sources: SourceChip[];
   /**
@@ -173,6 +176,7 @@ export function evidenceCards(
   canOpenFiles: boolean,
   /** The notes by the candidate's flagged source id; empty for a member who may not see them. */
   duplicates: ReadonlyMap<string, DuplicateNote[]> = new Map(),
+  references: readonly ReferenceView[] = [],
 ): EvidenceCard[] {
   const byId = new Map(evidence.map((item) => [item.id, item]));
   // SAFETY: a finding never reads as a claim or under the claim limit (AIV-P1-473).
@@ -198,6 +202,7 @@ export function evidenceCards(
         excerpt: i.excerpt,
         source: citation(i.source, i.excerptSpan ?? null),
         date: i.dateExcerpt ?? null,
+        ...(references.length > 0 && { answers: referenceAnswers(references, i.id) }),
         // SAFETY: the highlighter marks only what the proven level rests on; a claim is never highlighted, whatever
         // its strength (a CV line is stored as Supporting, "Claim, not yet shown in work").
         highlighted: backs && i.provenance !== 'claim',

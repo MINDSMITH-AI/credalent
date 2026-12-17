@@ -22,6 +22,7 @@ import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { cvView, IN_PROGRESS, type CvView } from '../domain/cvStatus.ts';
 import { duplicateNotes, type DuplicateNote } from '../domain/duplicates.ts';
 import { evidenceCards, sourceNotes, type SourceNoteView } from '../domain/evidenceCards.ts';
+import { isReferable, referenceHref } from '../domain/references.ts';
 import { needRows } from '../domain/needs.ts';
 import type { Fit, ProfileData } from '../domain/profile.ts';
 import { addedLinkState, unreadCvLinks, type AddedLink } from '../domain/workLinks.ts';
@@ -153,7 +154,13 @@ export async function loadProfile(
     const unavailableRepositories = await getEvidence().listUnavailableRepositoryReads(ctx, candidateId, job);
     const workLinks = await getEvidence().listWorkLinks(ctx, candidateId, job);
     const addedLinks = await addedLinksOf(ctx, applicant.applicationId, workLinks, seesFiles);
+    const references = await getEvidence().listReferences(ctx, candidateId, job);
+    const githubChecks = (await getEvidence().listAuthorshipChecks(ctx, job, [candidateId])).filter(
+      (c) => c.provenAt || c.loginCapped || c.proofDiffers,
+    );
     const base = {
+      ...(references.length && { references }),
+      ...(githubChecks.length && { githubChecks }),
       jobId: job,
       jobTitle: found.title,
       client: await clientName(ctx, found.clientId),
@@ -239,7 +246,8 @@ export async function loadProfile(
       // Asked below, once this transaction has closed.
       explanation: null,
       // With no storage account no file can be opened, so no file link is drawn.
-      competencies: evidenceCards(results, names, evidence, seesFiles && getFiles() !== null, duplicates),
+      competencies: evidenceCards(results, names, evidence, seesFiles && getFiles() !== null, duplicates, references),
+      ...(seesFiles && evidence.some((i) => isReferable(i, job)) && { referenceHref: referenceHref(candidateId, job) }),
       needs: needRows(results, names, evidence),
       notes: seesFiles ? await notesOf(ctx, evidence) : [],
       // From the evidence already read above; a job-scoped member gets the count, not the CV's lines (AGENTS.md 1.9).

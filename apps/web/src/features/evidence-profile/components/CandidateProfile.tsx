@@ -62,6 +62,7 @@ import type { DuplicateView } from '../domain/duplicates.ts';
 import type { NameView } from '../domain/name.ts';
 import { evidenceAnchor, SECTIONS, type Fit, type ProfileData } from '../domain/profile.ts';
 import { findingsOf, type HistoryView, type RolesView } from '../domain/history.ts';
+import { ReferencePanel, GitHubChecks } from './ReferencePanel.tsx';
 import { AcrossJobs } from './AcrossJobs.tsx';
 import { AgainstNeed } from './AgainstNeed.tsx';
 import { CorrectName } from './CorrectName.tsx';
@@ -365,6 +366,8 @@ export function CandidateProfile({
                 needs={view.needs}
               />
             )}
+            {view.githubChecks && <GitHubChecks checks={view.githubChecks} onRequest={actions?.requestEvidence} />}
+            {(view.referenceHref || view.references) && <ReferencePanel view={view} />}
             {answers}
           </div>
         </div>
