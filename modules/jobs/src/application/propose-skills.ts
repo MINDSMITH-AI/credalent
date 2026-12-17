@@ -19,6 +19,9 @@ import type { SkillReview } from '../contracts/index.ts';
 export type ProposeSkillsInput = { jobType: string; title: string; description: string };
 
 /** What one description gave: the keys of catalogue skills it states, and how many new names were filed for review. */
+/** A skill the description may be matched to: a catalogue key, its name and the other names it is known by. */
+export type ListedLibrarySkill = { key: string; name: string; aliases: readonly string[] };
+
 export type SkillsFound = { matched: readonly string[]; proposed: number };
 
 const NOTHING: SkillsFound = { matched: [], proposed: 0 };
@@ -34,11 +37,19 @@ export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review:
       workspaceId: string,
       input: ProposeSkillsInput,
       catalogue: { version: number; skills: readonly CatalogueSkill[] },
+      /**
+       * The skills to match against instead of the catalogue's (AIV-P1-560): the caller's resolved library, the
+       * platform's offered skills with the workspace's alias additions and its own private skills. Only ever this
+       * workspace's; a key outside it fails the answer's schema, so a match is always one of these.
+       */
+      library?: readonly ListedLibrarySkill[],
     ): Promise<SkillsFound> {
       const sources: Source[] = [{ id: 'description', kind: 'job_description', text: input.description }];
-      const listed = catalogue.skills
-        .filter(isOffered)
-        .map((s) => ({ key: s.key, name: s.name, aliases: s.aliases.map((a) => a.alias) }));
+      const listed =
+        library ??
+        catalogue.skills
+          .filter(isOffered)
+          .map((s) => ({ key: s.key, name: s.name, aliases: s.aliases.map((a) => a.alias) }));
       try {
         const answer = await ai.generateStructured({
           ...proposeSkillsRequest(input, listed, sources),

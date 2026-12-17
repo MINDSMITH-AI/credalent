@@ -13,6 +13,7 @@ const authorize = vi.fn(async (c: { role: Role }, action: string) => {
 const draft = vi.fn();
 const detect = vi.fn();
 const proposeSkills = vi.fn();
+const getLibrary = vi.fn();
 const createJob = vi.fn();
 
 vi.mock('@/server/workspace', () => ({
@@ -30,13 +31,12 @@ vi.mock('@/server/jobs', () => ({
   getCompetencyDrafting: () => ({ draftCompetencies: draft }),
   getDomainDetection: () => ({ detectDomain: detect }),
   getSkillProposing: () => ({ proposeFromDescription: proposeSkills }),
+  getLibrary: () => ({ getLibrary }),
   getJobs: () => ({ createJob }),
   getCatalogue: () => ({
     getPublishedCatalogue: async () => (await import('@/test/catalogue-v1.ts')).CATALOGUE_V1,
   }),
 }));
-// `after` runs its callback at once here; the real one runs it once the response is sent.
-vi.mock('next/server', () => ({ after: (work: () => Promise<void>) => void work() }));
 vi.mock('next/navigation', () => ({
   forbidden: () => {
     throw new Error('NEXT_HTTP_ERROR_FALLBACK;403');
@@ -60,6 +60,12 @@ beforeEach(() => {
   role = 'recruiter';
   detect.mockResolvedValue({ domain: 'none', citations: [], regions: [] });
   proposeSkills.mockResolvedValue({ matched: [], proposed: 0 });
+  getLibrary.mockResolvedValue({
+    skills: [
+      { key: 'rag_evaluation', name: 'RAG evaluation', origin: 'platform', definition: { aliases: ['RAG evals'] } },
+      { key: 'acme_ranking', name: 'Acme ranking', origin: 'new', definition: { aliases: [] } },
+    ],
+  });
   draft.mockResolvedValue({
     leftOutNonSkill: false,
     leftOut: null,
@@ -115,6 +121,8 @@ describe('draftCompetencies (server action)', () => {
       guardNotes: [],
       jobType: 'ai_llm_engineering',
       industry: null,
+      skills: [],
+      skillsForReview: 0,
     });
     expect(detect).toHaveBeenCalledWith(
       'w1',
@@ -125,15 +133,39 @@ describe('draftCompetencies (server action)', () => {
     expect(createJob).not.toHaveBeenCalled();
   });
 
-  // AIV-P1-558: skills the description states that the catalogue lacks go to the operators' review queue.
-  it('proposes skills from the description beside the draft, and the recruiter sees nothing of it', async () => {
+  // AIV-P1-560 Scenario: The draft only proposes catalogue skills.
+  it("matches the description against the workspace's own library and suggests the skills it states", async () => {
+    proposeSkills.mockResolvedValue({ matched: ['acme_ranking', 'not_in_library'], proposed: 1 });
     const result = await submit(job);
     expect(proposeSkills).toHaveBeenCalledWith(
       'w1',
       { jobType: 'ai_llm_engineering', title: 'Senior AI Engineer', description },
       expect.objectContaining({ version: 1 }),
+      [
+        { key: 'rag_evaluation', name: 'RAG evaluation', source: 'platform', aliases: ['RAG evals'] },
+        { key: 'acme_ranking', name: 'Acme ranking', source: 'workspace', aliases: [] },
+      ],
     );
-    expect(JSON.stringify(result)).not.toMatch(/proposed|skills/i);
+    // A private skill matches and sits under the first drafted competency; a key outside the library is dropped; the
+    // one name outside the catalogue is counted for the recruiter's "needs platform review" line.
+    expect(result).toMatchObject({
+      skills: [
+        { key: 'acme_ranking', source: 'workspace', name: 'Acme ranking', competency: 'Retrieval and evaluation' },
+      ],
+      skillsForReview: 1,
+    });
+  });
+
+  it('waits for the skill search no longer than the grace after the draft, then returns without suggestions', async () => {
+    vi.useFakeTimers();
+    try {
+      proposeSkills.mockReturnValue(new Promise(() => undefined));
+      const result = submit(job);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await result).toMatchObject({ status: 'drafted', skills: [], skillsForReview: 0 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a proposal that fails, an outage or a bug, never fails the draft', async () => {

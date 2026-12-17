@@ -463,6 +463,17 @@ async function seed(
           origin: 'from_description',
         },
       ],
+      // jobs.rubric_skill (AIV-P1-560): the workspace's private skill, so the leak check has a row to miss.
+      skills: [
+        {
+          skillKey: 'private_skill',
+          source: 'workspace',
+          competencies: ['Evaluation design'],
+          levelNeeded: 3,
+          type: 'desirable',
+          weightPercent: null,
+        },
+      ],
     });
     // Approved, so the cross-workspace getApprovedRubric check has a real rubric to miss.
     await jobs.submitRubric(ctx, rubric.id);

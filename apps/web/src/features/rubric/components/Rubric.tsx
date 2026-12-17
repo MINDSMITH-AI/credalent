@@ -22,9 +22,16 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, DataTable, Label, Note, StatusBadge, StrengthMeter, Textarea } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
-import { STRENGTHS, weightsTotal, type RubricEditorView, type RubricView } from '../domain/rubric.ts';
+import {
+  STRENGTHS,
+  weightsTotal,
+  type RubricEditorView,
+  type RubricView,
+  type SkillUpgradeView,
+} from '../domain/rubric.ts';
 import { cells, type Row } from './RubricCells.tsx';
 import { NeedsList, RubricSummary } from './RubricNeeds.tsx';
+import { SkillsEditor, SkillsSummary } from './RubricSkills.tsx';
 
 export type RubricState =
   { status: 'loading' } | { status: 'error'; onRetry: () => void } | { status: 'ready'; rubric: RubricView };
@@ -37,6 +44,8 @@ type Props = {
   hiringOwner?: string | null;
   /** An invited hiring owner who has not accepted yet, for the summary card. */
   invitedOwner?: string | null;
+  /** "Upgrade to version N" for the skills (AIV-P1-560), for admins and recruiters when a newer catalogue applies. */
+  skillUpgrade?: SkillUpgradeView | null;
   /** The decision's buttons, at the top of the page (RubricDecisionActions); absent for readers. */
   actions?: ReactNode;
   /** The assistant strip (the shared Agent), for members who can ask; absent for everyone else. */
@@ -67,6 +76,7 @@ export function Rubric({
   agent,
   aside,
   asideEnd,
+  skillUpgrade = null,
 }: Props) {
   const t = useTranslations('rubric');
   const tc = useTranslations('tableCards');
@@ -77,6 +87,12 @@ export function Rubric({
   const editing = editor?.editing ? editor : null;
   const shown = editing?.competencies ?? rubric?.shown?.competencies ?? [];
   const guides = (!editing && rubric?.shown && rubric.guides[rubric.shown.version]) || {};
+  // What the shown version requires (AIV-P1-560): its snapshot once approved.
+  const skills = (rubric?.shown && rubric.skills?.[rubric.shown.version]) || {
+    rows: [],
+    catalogueVersion: null,
+    libraryRevision: null,
+  };
   const rows: Row[] = editing ? shown.map((c, index) => ({ ...c, id: String(index), index, editor: editing })) : [];
   const total = editing?.total ?? weightsTotal(shown);
   const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
@@ -144,7 +160,12 @@ export function Rubric({
               emptyMessage={t('noRubric')}
             />
           ) : (
-            <NeedsList state={state} competencies={shown} guides={guides} />
+            <NeedsList state={state} competencies={shown} guides={guides} skills={skills.rows} />
+          )}
+          {editing ? (
+            <SkillsEditor editor={editing} />
+          ) : (
+            shown.length > 0 && <SkillsSummary skills={skills} upgrade={skillUpgrade} />
           )}
           {(shown.length > 0 || editing) && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-6 py-4">

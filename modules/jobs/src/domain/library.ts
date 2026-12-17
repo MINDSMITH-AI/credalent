@@ -304,13 +304,13 @@ export const DEFAULT_POLICY: EvidencePolicy = { askByDefault: [], neverAsk: [...
 
 // ---- The platform side -------------------------------------------------------------------------------------------
 
-const asLevels = (l: { 1: string; 2?: string | undefined; 3: string; 4?: string | undefined; 5: string }): Levels => [
-  l[1],
-  l[2] ?? null,
-  l[3],
-  l[4] ?? null,
-  l[5],
-];
+export const asLevels = (l: {
+  1: string;
+  2?: string | undefined;
+  3: string;
+  4?: string | undefined;
+  5: string;
+}): Levels => [l[1], l[2] ?? null, l[3], l[4] ?? null, l[5]];
 
 /**
  * The offered platform entries of a catalogue version as the resolver reads them (archived and draft ones are not

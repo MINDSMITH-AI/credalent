@@ -195,6 +195,7 @@ describe('Migrations', () => {
         'outbox',
         'public_job',
         'role_template',
+        'rubric_skill',
         'rubric_version',
         'workspace_library',
       ].map((name) => ({
@@ -225,6 +226,8 @@ describe('Migrations', () => {
       { table: 'public_job', name: 'public_job_public_read', permissive: 'PERMISSIVE' },
       { table: 'public_job', name: 'public_job_tenant_isolation', permissive: 'PERMISSIVE' },
       { table: 'role_template', name: 'role_template_tenant_isolation', permissive: 'PERMISSIVE' },
+      { table: 'rubric_skill', name: 'rubric_skill_job_scope', permissive: 'RESTRICTIVE' },
+      { table: 'rubric_skill', name: 'rubric_skill_tenant_isolation', permissive: 'PERMISSIVE' },
       { table: 'rubric_version', name: 'rubric_version_job_scope', permissive: 'RESTRICTIVE' },
       { table: 'rubric_version', name: 'rubric_version_tenant_isolation', permissive: 'PERMISSIVE' },
       { table: 'workspace_library', name: 'workspace_library_tenant_isolation', permissive: 'PERMISSIVE' },

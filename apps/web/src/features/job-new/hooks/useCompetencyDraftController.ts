@@ -14,6 +14,7 @@ import {
   rowErrors,
   redraftChange,
   rubricJson,
+  skillsJson,
   starterCompetencies,
   visibleRows,
   weightsTotal,
@@ -55,6 +56,8 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
     setAllRows((current) => balanced(next(current), held));
   };
   const [industry, setIndustry] = useState<string | null>(null);
+  // The suggested skills the recruiter ticked, by key (AIV-P1-560); a new draft starts them all unticked.
+  const [tickedSkills, setTickedSkills] = useState<ReadonlySet<string>>(() => new Set());
   // A competency named as a regional hint the recruiter tried to make mandatory, until the next accepted change.
   const [refusedId, setRefusedId] = useState<string | null>(null);
   const rows = visibleRows(allRows, industry);
@@ -94,6 +97,7 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
         const key = next.industry?.key ?? null;
         const suggested = key ? packCompetencies(catalogue, key, next.jobType).map(offered) : [];
         setTyped([]);
+        setTickedSkills(new Set());
         setRows(() => withPack(next.competencies.map(offered), suggested), []);
         setRedraftNotice(
           replacing.length
@@ -175,6 +179,22 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
     },
     /** The kept competencies as the save posts them. */
     rubric: rubricJson(rows),
+    /**
+     * The skills the description states (AIV-P1-560), each ticked or not, as the save posts the ticked ones.
+     * shortcut: not kept through a refresh (the kept draft holds competencies only), so a refresh drops the suggestions;
+     * add them to the kept draft's schema when recruiters reload mid-draft.
+     */
+    skills: {
+      list: (drafted?.skills ?? []).map((s) => ({ ...s, ticked: tickedSkills.has(s.key) })),
+      forReview: drafted?.skillsForReview ?? 0,
+      json: skillsJson((drafted?.skills ?? []).filter((s) => tickedSkills.has(s.key))),
+      onToggle: (key: string) =>
+        setTickedSkills((now) => {
+          const next = new Set(now);
+          if (!next.delete(key)) next.add(key);
+          return next;
+        }),
+    },
     /**
      * A new draft replaces the rows; a failed one keeps what the recruiter already has. With rows on the page it asks
      * first (AGENTS.md 1.5): the preview lists what would be replaced.

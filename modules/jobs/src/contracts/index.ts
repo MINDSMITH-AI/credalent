@@ -14,7 +14,8 @@ import type {
   RoleTemplate,
   TemplateInput,
 } from '../domain/library.ts';
-import type { ProposeSkillsInput, SkillsFound } from '../application/propose-skills.ts';
+import type { RubricSkillView, RubricVersionSkills, SkillUpgradePreview } from '../application/rubric-skills.ts';
+import type { ListedLibrarySkill, ProposeSkillsInput, SkillsFound } from '../application/propose-skills.ts';
 import type { CompetencyDraft, DraftInput } from '../application/draft-competencies.ts';
 import type {
   Connector,
@@ -233,6 +234,7 @@ export {
   JobClosedError,
   assertJobOpen,
   PUBLIC_DESCRIPTOR_MAX,
+  REASON_MAX,
   rebalanceWeights,
   RETURN_NOTE_MAX,
   RUBRIC_STATUSES,
@@ -413,6 +415,25 @@ export interface JobsContract {
    * (AIV-P1-012). Null as `getJob`. Every role that may view the job.
    */
   listRubricVersions(ctx: WorkspaceContext, jobId: string): Promise<Rubric[] | null>;
+  /**
+   * The skills each rubric version of the job requires (AIV-P1-560), newest first, each with the catalogue version and
+   * library revision it is pinned to. An approved or superseded version reads the snapshot taken when it was approved,
+   * never today's master data. Null as `getJob`; every role that may view the job. Nothing here scores a skill.
+   */
+  listRubricSkills(ctx: WorkspaceContext, jobId: string): Promise<RubricVersionSkills[] | null>;
+  /**
+   * What "Upgrade to version N" would change for the approved rubric's skills (renamed, deprecated or archived, level
+   * text changed, newly linked); null with no skills or on the newest version. Writes nothing. Admins and recruiters
+   * (`rubric.edit`).
+   */
+  previewSkillUpgrade(ctx: WorkspaceContext, jobId: string): Promise<SkillUpgradePreview | null>;
+  /**
+   * The person's confirmed upgrade: a new draft version with the approved one's competencies and skills on the newest
+   * catalogue version, needing its own approval; the approved one stays in force. `reason` 1 to 500 characters
+   * (`JobError('reason')`). `JobError('skill_upgrade')` with nothing to upgrade to, `skill_upgrade_open` while a version
+   * is open. Audited `rubric.saved` with the reason as its note.
+   */
+  confirmSkillUpgrade(ctx: WorkspaceContext, jobId: string, reason: string): Promise<RubricVersion>;
   /** What assessment reads: the approved version and its competencies, or null when none is approved. */
   getApprovedRubric(ctx: WorkspaceContext, jobId: string): Promise<Rubric | null>;
   /**
@@ -765,9 +786,13 @@ export interface SkillProposing {
     workspaceId: string,
     input: ProposeSkillsInput,
     catalogue: Pick<CatalogueVersion, 'version' | 'skills'>,
+    library?: readonly ListedLibrarySkill[],
   ): Promise<SkillsFound>;
 }
-export type { ProposeSkillsInput, SkillsFound };
+export type { ListedLibrarySkill, ProposeSkillsInput, SkillsFound };
+export type { RubricSkillView, RubricVersionSkills, SkillUpgradePreview };
+export { REQUIREMENT_SOURCES, SKILL_REQUIREMENTS_MAX } from '../domain/rubric-skills.ts';
+export type { RequirementSource, SkillChange, SkillRequirement } from '../domain/rubric-skills.ts';
 
 /**
  * The candidate site's reads (AIV-P3-002). No workspace and no session: every call runs as the aivera_public database

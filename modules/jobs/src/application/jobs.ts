@@ -58,12 +58,25 @@ import {
   type ApplicationDaysInput,
 } from '../domain/applications.ts';
 import { slugFor } from '../domain/public-job.ts';
+import type { SkillRequirement } from '../domain/rubric-skills.ts';
+import {
+  checkSkills,
+  sameRequirements,
+  skillUpgradePreview,
+  snapshotSkills,
+  viewSkills,
+  withoutSnapshot,
+  type RubricVersionSkills,
+  type SkillLibraryPort,
+  type SkillStore,
+  type SkillUpgradePreview,
+} from './rubric-skills.ts';
 
 /**
  * The store over one workspace-scoped transaction. Every method filters by `workspaceId`, and every job read also by
  * the transaction's job scope (ADR-005 point 6), so a hiring owner's query returns only granted jobs.
  */
-export type JobStore = {
+export type JobStore = SkillStore & {
   /** `createRequestId`: the Add a job page's id for this save (AIV-P1-481); null for any other job. */
   insertJob(job: Job, createRequestId?: string): Promise<void>;
   /** The job a save with this request id created, once that save committed; null when none did. */
@@ -122,7 +135,9 @@ export type JobStore = {
     workspaceId: string,
     versionId: string,
     status: RubricVersion['status'],
-    change?: Partial<Pick<RubricVersion, 'approvedBy' | 'approvedAt' | 'submittedBy' | 'returnNote'>> & {
+    change?: Partial<
+      Pick<RubricVersion, 'approvedBy' | 'approvedAt' | 'submittedBy' | 'returnNote' | 'libraryRevision'>
+    > & {
       submittedAt?: Date;
     },
   ): Promise<void>;
@@ -150,6 +165,11 @@ export type Ports = {
   setJobOwner(ctx: WorkspaceContext, input: SetJobOwnerInput): Promise<void>;
   /** The latest published catalogue (ADR-013 point 15), or published version `version`, read in `ctx.tx`. */
   publishedCatalogue(ctx: WorkspaceContext, version?: number): Promise<CatalogueVersion>;
+  /**
+   * The skills a rubric may require at a catalogue version, with the workspace's library on top (AIV-P1-560). Reads the
+   * workspace's definitions in `ctx.tx`; the caller has authorised the job, so it checks no role itself.
+   */
+  skillLibrary: SkillLibraryPort;
   /** Whether the context's workspace is flagged synthetic (AGENTS.md 1.1). */
   isSyntheticWorkspace(ctx: WorkspaceContext): Promise<boolean>;
   /**
@@ -183,7 +203,12 @@ export type Connector = { client: string; tool: string };
  * A new job with its first rubric's competencies, in display order (AIV-P1-010). `requestId`: the page's id for this
  * save (AIV-P1-481); the same id again returns the job it created and writes nothing.
  */
-export type CreateJobWithDraftRubricInput = CreateJobInput & { competencies: Competency[]; requestId?: string };
+export type CreateJobWithDraftRubricInput = CreateJobInput & {
+  competencies: Competency[];
+  requestId?: string;
+  /** Skills the recruiter kept from the draft's suggestions (AIV-P1-560); each sits under a competency of the rubric. */
+  skills?: SkillRequirement[];
+};
 
 /**
  * A rubric as the recruiter saves it; competencies in display order. `base` is the version the editor opened (the open
@@ -195,6 +220,11 @@ export type SaveRubricInput = {
   changeNote?: string | null;
   competencies: Competency[];
   base?: { versionId: string; revision: number };
+  /**
+   * The skills the job requires (AIV-P1-560). Left out keeps the version's own (a new version starts from the approved
+   * one's); `[]` clears them. Never changes a competency weight.
+   */
+  skills?: SkillRequirement[];
 };
 
 /** One row of the candidate site's read model, as the publishing transaction writes it. */
@@ -330,6 +360,7 @@ export function jobsUseCases({
   isSyntheticWorkspace,
   publishRubricApproved,
   publishListingChange,
+  skillLibrary,
   audit,
   newId,
   now,
@@ -495,6 +526,8 @@ export function jobsUseCases({
       const competencies = rebalanceWeights(input.competencies);
       const catalogue = await publishedCatalogue(ctx);
       assertValidCompetencies(competencies, catalogue);
+      const skills = input.skills ?? [];
+      await checkSkills(ctx, skillLibrary, catalogue, skills, competencies, []);
       const job = await insertNewJob(ctx, input, catalogue, input.requestId);
       const rubricVersion: RubricVersion = {
         id: newId(),
@@ -515,6 +548,7 @@ export function jobsUseCases({
         catalogueVersion: catalogue.version,
       };
       await store.insertVersion(rubricVersion, competencies);
+      if (skills.length > 0) await store.replaceSkills(ctx.workspaceId, rubricVersion.id, skills);
       await grantOwner(ctx, job);
       await audit(ctx, {
         action: 'job.created',
@@ -824,6 +858,10 @@ export function jobsUseCases({
       const kept = latest ? await store.competencies(ctx.workspaceId, latest.id) : [];
       const catalogue = await publishedCatalogue(ctx);
       assertValidCompetencies(input.competencies, catalogue, kept);
+      const keptSkills = latest ? (await store.skills(ctx.workspaceId, latest.id)).map(withoutSnapshot) : [];
+      const skills = input.skills ?? keptSkills;
+      // Checked on every save, also when carried over: a competency a skill sits under cannot be removed from under it.
+      await checkSkills(ctx, skillLibrary, catalogue, skills, input.competencies, keptSkills);
       // One open version per job (rubric_version_one_open_idx): editing resumes it.
       const open = latest && editsInPlace(latest) ? latest : null;
       const approved = await store.approvedVersion(ctx.workspaceId, job.id);
@@ -831,11 +869,18 @@ export function jobsUseCases({
       const expected = open ?? approved;
       if (input.base && (expected?.id !== input.base.versionId || expected.revision !== input.base.revision))
         throw new JobError('stale');
+      const approvedSkills = approved ? (await store.skills(ctx.workspaceId, approved.id)).map(withoutSnapshot) : [];
+      const skillsNote = approved && !sameRequirements(approvedSkills, skills) ? 'Skill requirements changed.' : null;
       const content = {
         successStatement: input.successStatement.trim(),
         changeNote:
           input.changeNote?.trim() ||
-          (approved && describeChanges(await store.competencies(ctx.workspaceId, approved.id), input.competencies)) ||
+          [
+            approved && describeChanges(await store.competencies(ctx.workspaceId, approved.id), input.competencies),
+            skillsNote,
+          ]
+            .filter(Boolean)
+            .join(' ') ||
           null,
         status: 'draft' as const,
       };
@@ -845,7 +890,15 @@ export function jobsUseCases({
           action: 'rubric.saved',
           subject: { type: 'rubric_version', id: version.id },
           before: { status: open?.status ?? null, revision: open?.revision ?? null },
-          after: { status: version.status, jobId: job.id, version: version.version, revision: version.revision },
+          after: {
+            status: version.status,
+            jobId: job.id,
+            version: version.version,
+            revision: version.revision,
+            // Audited with the rest: which skills are required changes only through a save (AIV-P1-560).
+            skillRequirements: skills.length,
+            skillsChanged: !sameRequirements(keptSkills, skills),
+          },
         });
         return version;
       };
@@ -853,6 +906,7 @@ export function jobsUseCases({
         // Re-seeded: its competencies were just checked against this catalogue version.
         const version = { ...open, ...content, revision: open.revision + 1, catalogueVersion: catalogue.version };
         await store.replaceDraft(version, input.competencies);
+        if (input.skills) await store.replaceSkills(ctx.workspaceId, version.id, skills);
         return saved(version);
       }
       const version: RubricVersion = {
@@ -871,6 +925,7 @@ export function jobsUseCases({
         catalogueVersion: catalogue.version,
       };
       await store.insertVersion(version, input.competencies);
+      if (skills.length > 0) await store.replaceSkills(ctx.workspaceId, version.id, skills);
       return saved(version);
     },
 
@@ -929,10 +984,22 @@ export function jobsUseCases({
       const approvalReason = validApprovalReason(reason);
       const store = storeFor(ctx.tx);
       const previous = await store.approvedVersion(ctx.workspaceId, job.id);
+      // The skills pinned as they are today, while the version is still open: an approved one is frozen (AIV-P1-560).
+      const pinned = await snapshotSkills(
+        ctx,
+        store,
+        skillLibrary,
+        await publishedCatalogue(ctx, version.catalogueVersion ?? undefined),
+        version,
+      );
       // Superseded first: the partial unique index allows one approved version per job at any moment.
       if (previous) await store.setStatus(ctx.workspaceId, previous.id, 'superseded');
       const at = now();
-      await store.setStatus(ctx.workspaceId, versionId, 'approved', { approvedBy: ctx.userId, approvedAt: at });
+      await store.setStatus(ctx.workspaceId, versionId, 'approved', {
+        approvedBy: ctx.userId,
+        approvedAt: at,
+        ...(pinned && { libraryRevision: pinned.libraryRevision }),
+      });
       // A published job's listing follows the approved version at once; a draft never reaches it.
       if (job.published && job.publicDescriptor && job.publishedAt)
         await writePublicJob(ctx, job, versionId, job.publicDescriptor, job.publishedAt);
@@ -952,8 +1019,122 @@ export function jobsUseCases({
         subject: { type: 'rubric_version', id: versionId },
         note: approvalReason,
         before: { status: version.status, approvedVersionId: previous?.id ?? null },
-        after: { status: 'approved', jobId: job.id, version: version.version, actingAs },
+        after: {
+          status: 'approved',
+          jobId: job.id,
+          version: version.version,
+          actingAs,
+          ...(pinned && {
+            skillRequirements: pinned.count,
+            catalogueVersion: pinned.catalogueVersion,
+            libraryRevision: pinned.libraryRevision,
+            skillSnapshot: pinned.summary,
+          }),
+        },
       });
+    },
+
+    /**
+     * The skills of each version of the job (AIV-P1-560), newest first: an approved or superseded version shows the
+     * snapshot taken when it was approved, never today's master data; an open one shows the library's. `job.view`.
+     */
+    async listRubricSkills(ctx: WorkspaceContext, jobId: string): Promise<RubricVersionSkills[] | null> {
+      const store = storeFor(ctx.tx);
+      const job = await store.getJob(ctx.workspaceId, jobId);
+      if (!job) return null;
+      await authorize(ctx, 'job.view', resourceOf(job));
+      const versions = await store.listVersions(ctx.workspaceId, jobId);
+      const latest = await publishedCatalogue(ctx);
+      return Promise.all(versions.map((v) => viewSkills(ctx, store, skillLibrary, latest, v)));
+    },
+
+    /**
+     * What "Upgrade to version N" would change for the approved rubric's skills (AIV-P1-560): renamed, deprecated or
+     * archived, level text changed, and newly linked skills. Null when it has no skills or is on the newest version.
+     * Writes nothing. `rubric.edit`.
+     */
+    async previewSkillUpgrade(ctx: WorkspaceContext, jobId: string): Promise<SkillUpgradePreview | null> {
+      const job = await visibleJob(ctx, jobId, 'rubric.edit');
+      const store = storeFor(ctx.tx);
+      const approved = await store.approvedVersion(ctx.workspaceId, job.id);
+      if (!approved) return null;
+      return skillUpgradePreview(
+        ctx,
+        store,
+        skillLibrary,
+        (version) => publishedCatalogue(ctx, version),
+        await publishedCatalogue(ctx),
+        approved,
+        await store.competencies(ctx.workspaceId, approved.id),
+      );
+    },
+
+    /**
+     * Confirms the upgrade with the person's reason (AIV-P1-560): a new draft version holding the approved one's
+     * competencies and skills on the newest catalogue version, which needs its own approval; the approved version stays
+     * in force. `JobError('skill_upgrade')` when there is nothing to upgrade to or a version is already open
+     * (`skill_upgrade_open`). Audited `rubric.saved` with the reason, last.
+     */
+    async confirmSkillUpgrade(ctx: WorkspaceContext, jobId: string, reason: string): Promise<RubricVersion> {
+      const job = await visibleJob(ctx, jobId, 'rubric.edit', true);
+      assertJobOpen(job);
+      const note = validReason(reason);
+      const store = storeFor(ctx.tx);
+      const approved = await store.approvedVersion(ctx.workspaceId, job.id);
+      const latestVersion = await store.latestVersion(ctx.workspaceId, job.id);
+      if (!approved) throw new JobError('skill_upgrade');
+      if (latestVersion && editsInPlace(latestVersion)) throw new JobError('skill_upgrade_open');
+      const catalogue = await publishedCatalogue(ctx);
+      const competencies = await store.competencies(ctx.workspaceId, approved.id);
+      const preview = await skillUpgradePreview(
+        ctx,
+        store,
+        skillLibrary,
+        (v) => publishedCatalogue(ctx, v),
+        catalogue,
+        approved,
+        competencies,
+      );
+      if (!preview) throw new JobError('skill_upgrade');
+      const version: RubricVersion = {
+        id: newId(),
+        workspaceId: ctx.workspaceId,
+        jobId: job.id,
+        version: (latestVersion?.version ?? approved.version) + 1,
+        status: 'draft',
+        successStatement: approved.successStatement,
+        changeNote: `Skills moved to catalogue version ${preview.toVersion}.`,
+        createdBy: ctx.userId,
+        createdAt: now(),
+        approvedBy: null,
+        approvedAt: null,
+        submittedBy: null,
+        returnNote: null,
+        revision: 0,
+        catalogueVersion: catalogue.version,
+      };
+      await store.insertVersion(version, competencies);
+      await store.replaceSkills(
+        ctx.workspaceId,
+        version.id,
+        (await store.skills(ctx.workspaceId, approved.id)).map(withoutSnapshot),
+      );
+      await audit(ctx, {
+        action: 'rubric.saved',
+        subject: { type: 'rubric_version', id: version.id },
+        note,
+        before: { status: null, revision: null },
+        after: {
+          status: 'draft',
+          jobId: job.id,
+          version: version.version,
+          revision: 0,
+          skillUpgradeFrom: preview.fromVersion,
+          skillUpgradeTo: preview.toVersion,
+          skillChanges: preview.changes.length,
+        },
+      });
+      return version;
     },
 
     /**
