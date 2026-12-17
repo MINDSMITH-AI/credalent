@@ -94,6 +94,7 @@ import {
   type ExpansionQueuePorts,
 } from './application/profileExpansion.ts';
 import { evidenceStore } from './infrastructure/repository.ts';
+import { proofsFor } from './infrastructure/githubProofStore.ts';
 import { repositoryReadStore } from './infrastructure/repositoryReadStore.ts';
 import { answerStore, requestStore } from './infrastructure/requestStore.ts';
 import { inbox, outbox, portalToken } from './infrastructure/schema.ts';
@@ -289,6 +290,11 @@ export function createEvidence(
   };
   return {
     ...evidenceUseCases(ports),
+    async getGitHubProofs(ctx, candidateId, jobId) {
+      const job = await candidateJob(ctx, candidateId, jobId);
+      await ports.authorize(ctx, 'candidate.view', job ?? undefined);
+      return job ? proofsFor(ctx.tx, ctx.workspaceId, candidateId) : [];
+    },
     ...searchUseCases({ ...ports, ...(search && { search }) }),
     ...repositoryReadUseCases({
       ...ports,

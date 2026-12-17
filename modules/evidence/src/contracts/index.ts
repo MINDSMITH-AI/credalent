@@ -294,7 +294,10 @@ export const LinkReadRequestedV1 = {
  * so the workspace id never comes from client input (ADR-005). Role checks go through the workspaces `authorize`;
  * refusals throw `ForbiddenError`, rule failures `EvidenceError`.
  */
+export type GitHubProof = { accountId: number; login: string; provenAt: Date; requestId: string };
+
 export interface EvidenceContract {
+  getGitHubProofs(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<GitHubProof[]>;
   /**
    * Stores one source and the items it backs, with their competency links, and writes `EvidenceRecorded.v1` in the
    * same transaction. Admins and recruiters. Throws `EvidenceError` (`claim_strength` "A claim cannot be stronger than
