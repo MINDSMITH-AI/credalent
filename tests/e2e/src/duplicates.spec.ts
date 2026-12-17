@@ -197,6 +197,7 @@ test(`Scenario: A likely duplicate needs a person: "Merge?" previews by keyboard
   await expect(page.getByText(/^Possible duplicate of/)).toHaveCount(1);
 
   const merge = omar.getByRole('button', { name: 'Merge?' });
+  await hydrated(merge);
   await merge.focus();
   await page.keyboard.press('Enter');
   const card = page.getByRole('dialog', { name: 'Preview: merge Omar Alsuwaidi into Omar Al Suwaidi' });
@@ -225,6 +226,7 @@ test(`Scenario: Undo a merge: an admin previews "Undo merge" by keyboard, nothin
   await expect(sneha).toContainText('1 duplicate merged');
 
   const undo = sneha.getByRole('button', { name: 'Undo merge' });
+  await hydrated(undo);
   await undo.focus();
   await page.keyboard.press('Enter');
   const card = page.getByRole('dialog', { name: 'Preview: undo the merge of Sneha Iyer' });
@@ -275,6 +277,7 @@ test(`Scenario: Same email and phone on another job: the flag says why, the prev
   const rana = row(page.getByRole('table', { name: 'Ranked candidates' }), 'Rana Khoury');
   await expect(rana).toContainText('Possible duplicate of Rana Khoury from “VP of Product”: same email and phone.');
   const merge = rana.getByRole('button', { name: 'Merge?' });
+  await hydrated(merge);
   await merge.focus();
   await page.keyboard.press('Enter');
   const card = page.getByRole('dialog', { name: 'Preview: merge Rana Khoury into Rana Khoury' });
