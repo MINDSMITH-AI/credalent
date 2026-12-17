@@ -2233,7 +2233,10 @@
           "duplicate": "Looks like another entry.",
           "looksLike": "Looks like",
           "code_anchors": "Code anchors must name one of the job type’s starter competencies and give at least one statement for levels 1, 3 and 5, each at most 200 characters.",
-          "fairness_region": "A region is a market whose rules a candidate can show competence in, never where someone lives or is from."
+          "fairness_region": "A region is a market whose rules a candidate can show competence in, never where someone lives or is from.",
+          "alias_taken": "An alias repeats another alias of this skill, or the skill’s own name.",
+          "link_twice": "A skill links to a competency once. Remove the repeated link.",
+          "link_target": "Link to a competency master data holds that is not archived."
         },
         "eval": {
           "title": "AI eval",
@@ -2281,7 +2284,8 @@
             "regions": "Regions",
             "packs": "Kits",
             "competencies": "Competencies",
-            "hints": "Regional hints"
+            "hints": "Regional hints",
+            "skills": "Skills"
           },
           "fields": {
             "label": "label",
@@ -2302,7 +2306,11 @@
             "appliesTo": "job types",
             "core": "default suggestion for",
             "levelNeeded": "level needed",
-            "state": "state"
+            "state": "state",
+            "category": "category",
+            "description": "description",
+            "aliases": "aliases",
+            "links": "competency links"
           }
         },
         "version": "Version {version, number}",
@@ -2360,7 +2368,11 @@
           "core": "Choose job types this competency applies to.",
           "starters": "Add exactly four starter competencies.",
           "position": "Enter a whole number from 1.",
-          "reason": "Write a reason of at least 10 characters."
+          "reason": "Write a reason of at least 10 characters.",
+          "category": "Choose a category.",
+          "description": "Say what this skill is.",
+          "aliases": "Write each alias, or remove the empty row.",
+          "links": "Choose a competency for each link, or remove the empty row."
         }
       },
       "usage": {
@@ -2378,7 +2390,8 @@
           "families": "Job families",
           "industry-packs": "Industry kits",
           "evaluations": "Evaluations",
-          "regions": "Regions"
+          "regions": "Regions",
+          "skills": "Skills"
         },
         "subItems": "{competencies, plural, one {# competency} other {# competencies}}",
         "none": "— Not recorded"
@@ -2436,6 +2449,108 @@
         "system": "System",
         "unknown": "Unknown operator",
         "empty": "No eval run yet."
+      },
+      "skills": {
+        "intro": "Skills the catalogue knows, with the other names candidates use for them and the competencies each one supports. A skill proposed from a job description waits in the review queue until an operator approves it.",
+        "add": "Add a skill",
+        "edit": "Edit skill",
+        "empty": "No skills yet. Add the first one.",
+        "none": "None",
+        "reviewLink": "{count, plural, =0 {Review queue} one {Review queue (# waiting)} other {Review queue (# waiting)}}",
+        "columns": {
+          "skill": "Skill",
+          "category": "Category",
+          "aliases": "Aliases",
+          "links": "Competencies linked"
+        },
+        "form": {
+          "categories": {
+            "technical": "Technical",
+            "tool": "Tool",
+            "framework": "Framework",
+            "method": "Method",
+            "domain": "Domain",
+            "behavioural": "Behavioural",
+            "leadership": "Leadership"
+          },
+          "roles": {
+            "fundamental": "Fundamental",
+            "supporting": "Supporting"
+          },
+          "proposal": {
+            "title": "Proposed from a job description",
+            "lead": "The assistant proposed this skill from the sentence below. Check it, then give the skill its levels and publish it."
+          },
+          "sections": {
+            "skill": {
+              "title": "Skill",
+              "lead": "What it is called and the key the catalogue knows it by."
+            },
+            "content": {
+              "title": "Category, description and levels",
+              "lead": "What kind of skill it is, what it means and what each level looks like."
+            },
+            "relations": {
+              "title": "Aliases and competencies",
+              "lead": "Other names that mean this skill, and the competencies it supports."
+            }
+          },
+          "fields": {
+            "category": "Category",
+            "chooseCategory": "Choose a category",
+            "description": "What it is",
+            "aliases": "Aliases",
+            "aliasesHint": "Other names for this skill. An alias another skill also has is ambiguous unless a job family tells them apart.",
+            "addAlias": "Add an alias",
+            "aliasRow": "Alias {n, number}",
+            "contextRow": "Job family of alias {n, number}",
+            "noContext": "Any job family",
+            "links": "Competencies",
+            "linksHint": "The competencies this skill supports, how much it matters to each, and whether it is fundamental or supporting. A skill links to a competency once.",
+            "addLink": "Add a competency",
+            "linkRow": "Competency of link {n, number}",
+            "importanceRow": "Importance of link {n, number}",
+            "roleRow": "Fundamental or supporting, link {n, number}",
+            "removeLink": "Remove link {n, number}",
+            "chooseCompetency": "Choose a competency",
+            "gone": "No longer in master data",
+            "importance": "Importance {level, number} of 5"
+          }
+        }
+      },
+      "review": {
+        "title": "Skills review queue",
+        "intro": "Skills the assistant proposed from job descriptions. Nothing here is a skill, or can be chosen on a job, until you approve it.",
+        "empty": "No proposed skills are waiting.",
+        "excerpt": "From the job description",
+        "nearest": "Nearest skills",
+        "noNearest": "None is near",
+        "guess": "Guessed category: {category}",
+        "close": "Close",
+        "cancel": "Cancel",
+        "saving": "Saving…",
+        "reason": "Reason",
+        "reasonHint": "At least 10 characters. It is kept in the audit log.",
+        "reasonProblem": "Write a reason of at least 10 characters.",
+        "gone": "This proposal is gone or already decided. Reload to see the queue.",
+        "approve": {
+          "action": "Approve {name}",
+          "title": "Approve {name}"
+        },
+        "merge": {
+          "action": "Merge {name}",
+          "title": "Merge {name} into a skill",
+          "into": "Merge into",
+          "help": "The proposed name becomes an alias of this skill.",
+          "pick": "Choose a skill",
+          "choose": "Choose a skill to merge into.",
+          "save": "Merge"
+        },
+        "reject": {
+          "action": "Reject {name}",
+          "title": "Reject {name}",
+          "save": "Reject"
+        }
       }
     },
     "approvals": {
@@ -2628,6 +2743,11 @@
         "subscription": {
           "created": "Workspace subscription started",
           "complimentary_granted": "Complimentary Plus given to a candidate account"
+        },
+        "skill_proposal": {
+          "approved": "Proposed skill approved",
+          "merged": "Proposed skill merged into a skill",
+          "rejected": "Proposed skill rejected"
         }
       },
       "accountEnding": "Account ending {ending}"

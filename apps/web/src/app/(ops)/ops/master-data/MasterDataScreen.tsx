@@ -11,6 +11,7 @@ import {
   catalogueEditorView,
   catalogueEvalRuns,
   catalogueUsage,
+  pendingSkillProposals,
   platformOperator,
 } from '@/server/operator';
 import { MasterDataClient } from './MasterDataClient.tsx';
@@ -19,13 +20,14 @@ import { MasterDataClient } from './MasterDataClient.tsx';
 // error.tsx in this folder.
 export async function MasterDataScreen({ section }: { section: MasterDataSection }) {
   await platformOperator();
-  const [t, view, draftEval, usage, runs] = await Promise.all([
+  const [t, view, draftEval, usage, runs, proposals] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),
     catalogueEditorView(),
     catalogueDraftEval(),
     // A failed usage read leaves the editor working; the column then shows no counts rather than a wrong zero.
     catalogueUsage().catch(() => undefined),
     section.name === 'evaluations' || section.name === 'overview' ? catalogueEvalRuns() : undefined,
+    section.name === 'skills' ? pendingSkillProposals() : undefined,
   ]);
   const model = tablesModel(view, usage);
   const pack = section.name === 'pack' ? model.packs.find((p) => p.key === section.key) : undefined;
@@ -63,6 +65,7 @@ export async function MasterDataScreen({ section }: { section: MasterDataSection
           draft={model}
           evalView={evalView(draftEval) ?? { status: 'not_run' }}
           runs={runs}
+          pendingSkills={proposals?.length}
         />
       </div>
     </>

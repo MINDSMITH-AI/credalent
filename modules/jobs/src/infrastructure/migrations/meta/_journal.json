@@ -274,6 +274,20 @@
       "when": 1797449045766,
       "tag": "0038_proficiency_catalogue_version",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797455804536,
+      "tag": "0039_skills_catalogue",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797456033947,
+      "tag": "0040_skills_seed_ai_llm",
+      "breakpoints": true
     }
   ]
 }

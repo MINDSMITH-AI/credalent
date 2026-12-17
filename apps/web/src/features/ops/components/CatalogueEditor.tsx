@@ -93,12 +93,12 @@ export function MasterDataTabs({ current }: { current?: MasterDataList }) {
   );
 }
 
-const muted = (value: string) => <span className="text-text-2">{value}</span>;
-const keyText = (value: string) => <span className="font-mono text-meta text-text-2">{value}</span>;
-const strong = (value: string) => <span className="font-bold">{value}</span>;
+export const muted = (value: string) => <span className="text-text-2">{value}</span>;
+export const keyText = (value: string) => <span className="font-mono text-meta text-text-2">{value}</span>;
+export const strong = (value: string) => <span className="font-bold">{value}</span>;
 
 /** Edit (a page form) and Change state; nothing is deleted, an entry leaves by a state change. */
-function RowActions({ name, editHref, onState }: { name: string; editHref: string; onState: () => void }) {
+export function RowActions({ name, editHref, onState }: { name: string; editHref: string; onState: () => void }) {
   const t = useTranslations('ops.catalogue.editor');
   return (
     <div className="flex justify-end gap-1">
@@ -119,11 +119,11 @@ function RowActions({ name, editHref, onState }: { name: string; editHref: strin
   );
 }
 
-type T = ReturnType<typeof useTranslations<'ops.catalogue'>>;
+export type T = ReturnType<typeof useTranslations<'ops.catalogue'>>;
 type TP = ReturnType<typeof useTranslations<'proficiency'>>;
 
 /** The status column every list ends with, then its actions while a draft is open; a retired row has none. */
-const endColumns = <Row extends { status: EntryStatus }>(
+export const endColumns = <Row extends { status: EntryStatus }>(
   t: T,
   actions: ((row: Row) => ReactNode) | undefined,
 ): DataTableColumn<Row>[] => [
@@ -141,7 +141,7 @@ const endColumns = <Row extends { status: EntryStatus }>(
 ];
 
 /** One list: its heading, its add button and its table. */
-function List<Row>({
+export function List<Row>({
   title,
   hint,
   add,
@@ -181,7 +181,10 @@ function List<Row>({
 }
 
 /** "Used by" (AIV-P1-555): workspaces and jobs, counted over every workspace, with the basis said in the header. */
-const usageColumn = <Row,>(t: T, of: (row: Row) => { use: Use | null; dependents: number }): DataTableColumn<Row> => ({
+export const usageColumn = <Row,>(
+  t: T,
+  of: (row: Row) => { use: Use | null; dependents: number },
+): DataTableColumn<Row> => ({
   id: 'usage',
   header: t('usage.header'),
   basis: { kind: 'observed', label: t('usage.observed') },

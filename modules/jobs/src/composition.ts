@@ -18,6 +18,8 @@ import { domainDetection } from './application/detect-domain.ts';
 import { competencyDrafting } from './application/draft-competencies.ts';
 import { autoList, jobsUseCases, type Ports } from './application/jobs.ts';
 import { listingModeration } from './application/moderation.ts';
+import { skillProposing } from './application/propose-skills.ts';
+import { skillReview } from './application/skill-review.ts';
 import {
   CatalogueEvalRequestedV1,
   JobPublishedV1,
@@ -34,12 +36,15 @@ import {
   type JobsContract,
   type ListingModeration,
   type PublicJobsContract,
+  type SkillProposing,
+  type SkillReview,
 } from './contracts/index.ts';
 import { readPublishedCatalogue } from './infrastructure/catalogue.ts';
 import { draftStore } from './infrastructure/catalogue-draft.ts';
 import { historyStore } from './infrastructure/catalogue-history.ts';
 import { CATALOGUE_EVAL_SCOPE, evalStore, runStore } from './infrastructure/catalogue-eval.ts';
 import { publishStore } from './infrastructure/catalogue-publish.ts';
+import { proposalStore } from './infrastructure/skill-review.ts';
 import { heaviestTwo } from './domain/apply.ts';
 import { APPLICATIONS_TIME_ZONE, applicationsState } from './domain/applications.ts';
 import {
@@ -249,6 +254,22 @@ export function createCatalogueEditor(
   };
 }
 
+/**
+ * The skills review queue (AIV-P1-558) on the app's pool, with no workspace: a platform table. Listing and rejecting are
+ * for /ops only, behind platformOperator(); `proposeSkills` is the intake, which holds no workspace, job or person.
+ */
+export function createSkillReview(
+  db: Db,
+  audit: Pick<AuditContract, 'recordPlatform'>,
+  now: () => Date = () => new Date(),
+): SkillReview {
+  return skillReview({
+    inTransaction: (work) => db.transaction((tx) => work(proposalStore(tx, audit))),
+    now,
+    newId: uuidv7,
+  });
+}
+
 /** The worker queue the catalogue eval job is consumed from (infra/modules/messaging.bicep). */
 export const CATALOGUE_EVAL_QUEUE = 'jobs';
 
@@ -286,6 +307,12 @@ export function createCatalogueEvalHandler(config: {
 /** "Draft competencies" on the app's AI client (`createAiClient` with the workspaces budget store). */
 export const createCompetencyDrafting = (ai: Pick<AiClient, 'generateStructured'>): CompetencyDrafting =>
   competencyDrafting(ai);
+
+/** "Propose skills from a job description" (AIV-P1-558) on the app's AI client, filing in `review`'s queue. */
+export const createSkillProposing = (
+  ai: Pick<AiClient, 'generateStructured'>,
+  review: Pick<SkillReview, 'proposeSkills'>,
+): SkillProposing => skillProposing(ai, review);
 
 /** "Detect the job's industry" on the app's AI client, as `createCompetencyDrafting`. */
 export const createDomainDetection = (ai: Pick<AiClient, 'generateStructured'>): DomainDetecting => domainDetection(ai);

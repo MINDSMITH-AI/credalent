@@ -16,6 +16,17 @@ test.skip(!process.env['CI'] && !process.env['E2E_PUBLISH_CATALOGUE'], 'saves pe
 const LEDGER = 'Ledger and double-entry accounting';
 const IDEMPOTENT = 'Idempotent payment APIs and retries';
 
+/** Files a pending skill proposal as the assistant does, straight in the review queue's table (the draft step that makes one needs a model). */
+const propose = async (name: string, excerpt: string) => {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    await db.execute(sql`insert into jobs.skill_proposal (id, name, normalised_name, category_guess, source, excerpt, nearest, status, proposed_at)
+      values (gen_random_uuid(), ${name}, ${name.toLowerCase()}, 'method', 'job_description', ${excerpt}, '[]'::jsonb, 'pending', now())`);
+  } finally {
+    await db.$client.end();
+  }
+};
+
 const row = (page: Page, name: string) =>
   page.locator('main tbody tr').filter({ has: page.locator('td:first-child').getByText(name, { exact: true }) });
 
@@ -144,4 +155,48 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await expect(page.getByText(IDEMPOTENT)).toBeVisible();
   await expect(page.getByText('Deprecated: choose its replacement')).toBeVisible();
   await expect(page.getByText(LEDGER)).toHaveCount(0);
+});
+
+// AIV-P1-558: the skills catalogue. A skill the assistant proposed from a job description waits in the review queue; an
+// operator approves it with a reason, and it appears in the Skills library as a live skill. Nothing proposed is a skill before.
+test('Scenario: An operator approves a proposed skill and sees it in the library', async ({ page }) => {
+  test.setTimeout(90_000);
+  const id = Date.now().toString(36);
+  const name = `Reranker fine-tuning ${id}`;
+  await propose(name, 'You will fine-tune rerankers on our own relevance data.');
+  await signInOperator(page, 'pia.platform@example.com');
+
+  // Not in the library yet, and the queue holds it with its excerpt.
+  await page.goto('/ops/master-data/skills');
+  await expect(row(page, name)).toHaveCount(0);
+  await page.getByRole('link', { name: /Review queue \(\d+ waiting\)/ }).click();
+  await expect(page).toHaveURL(/\/ops\/master-data\/skills\/review$/);
+  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name }) });
+  await expect(card).toContainText('You will fine-tune rerankers on our own relevance data.');
+  await expectAccessible(page);
+
+  // Approve opens the Add skill form on the proposal: five levels are needed, so a page, not a dialog.
+  await card.getByRole('link', { name: `Approve ${name}` }).click();
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(name);
+  await page.getByRole('textbox', { name: 'What it is' }).fill('Adjusting a reranking model to a document set.');
+  for (const [level, word] of [
+    [1, 'Foundation (1 of 5)'],
+    [2, 'Developing (2 of 5)'],
+    [3, 'Proficient (3 of 5)'],
+    [4, 'Advanced (4 of 5)'],
+    [5, 'Expert (5 of 5)'],
+  ] as const)
+    await page.getByRole('textbox', { name: word }).fill(`What level ${level} looks like for this skill.`);
+  await page.getByRole('button', { name: 'Add an alias' }).click();
+  await page.getByRole('textbox', { name: 'Alias 1' }).fill(`Reranker tuning ${id}`);
+  await page.getByLabel('Reason for this version').fill('Stated in many search jobs');
+  await page.getByRole('button', { name: 'Publish version' }).click();
+
+  // The queue is empty of it, and the library lists it live with its alias.
+  await expect(page).toHaveURL(/\/ops\/master-data\/skills\/review$/);
+  await expect(page.getByRole('heading', { name })).toHaveCount(0);
+  await page.goto('/ops/master-data/skills');
+  await expect(row(page, name)).toContainText('Live');
+  await expect(row(page, name)).toContainText(`Reranker tuning ${id}`);
+  await expectAccessible(page);
 });

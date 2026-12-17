@@ -1,5 +1,6 @@
 // The catalogue as stored in the database (ADR-013): one version covers job types, regions, packs and hints.
 import { z } from 'zod';
+import type { CatalogueSkill } from './skills.ts';
 
 export const CATALOGUE_STATUSES = ['draft', 'published'] as const;
 export type CatalogueStatus = (typeof CATALOGUE_STATUSES)[number];
@@ -113,9 +114,11 @@ export type CatalogueVersion = {
   readonly jobTypes: readonly CatalogueJobType[];
   readonly regions: readonly CatalogueRegion[];
   readonly packs: readonly CataloguePack[];
+  /** The skills, each with its aliases and its links to competencies (AIV-P1-558); empty in the versions before it. */
+  readonly skills: readonly CatalogueSkill[];
 };
 
-/** A version's entries without who published it and why: what a recruiter's page needs. */
+/** A version's entries without who published it and why, and without skills: what a recruiter's page needs. */
 export type CatalogueContent = Pick<CatalogueVersion, 'version' | 'families' | 'jobTypes' | 'regions' | 'packs'>;
 
 /** A catalogue key (ADR-013 point 5), as the database's key format check has it. */

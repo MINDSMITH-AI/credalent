@@ -14,6 +14,10 @@ import {
   draftPackSchema,
   draftRegionSchema,
   draftRoleFamilySchema,
+  draftSkillSchema,
+  addSkillAliasSchema,
+  assertFairSkill,
+  assertSkillFits,
   entryStateSchema,
   findDuplicate,
   isHintNewInDraft,
@@ -30,9 +34,12 @@ import {
   type DraftPackInput,
   type DraftRegionInput,
   type DraftRoleFamilyInput,
+  type DraftSkillInput,
+  type AddSkillAliasInput,
   type EntryStateInput,
   type RetireEntryInput,
 } from '../domain/catalogue-draft.ts';
+import { normaliseAlias, repeatedAlias, type CatalogueSkill, type SkillAlias } from '../domain/skills.ts';
 
 /** One transaction's view of the catalogue tables; the platform audit write joins it. */
 export type DraftStore = {
@@ -56,6 +63,15 @@ export type DraftStore = {
   putFamily(version: number, adding: boolean, family: { key: string; label: string }): Promise<void>;
   /** Places the job type in `family`. */
   setRoleFamily(version: number, jobTypeKey: string, family: string): Promise<void>;
+  /** Replaces the skill's row (inserted at the end when `adding`) and its aliases and links with the saved ones (AIV-P1-558). */
+  putSkill(version: number, input: Omit<CatalogueSkill, 'state'> & { adding: boolean }): Promise<void>;
+  /** The name of the review-queue proposal while it is pending, else null. */
+  pendingProposal(id: string): Promise<string | null>;
+  /** Settles a pending proposal; false when it was not pending (decided meanwhile). */
+  decideProposal(
+    id: string,
+    decision: { status: 'approved' | 'merged'; operatorId: string; at: Date; reason: string; skillKey: string },
+  ): Promise<boolean>;
   /** Whether any catalogue version, the draft included, holds this job type key. */
   jobTypeKeyUsed(key: string): Promise<boolean>;
   /** Inserts (`adding`) or updates the job type's English texts and starters, then orders the job types as `order`. */
@@ -78,7 +94,8 @@ export type DraftEntry =
   | { entry: 'regionalHint'; packKey: string; region: string; position: number }
   | { entry: 'jobType'; jobTypeKey: string }
   | { entry: 'region'; region: string }
-  | { entry: 'family'; family: string };
+  | { entry: 'family'; family: string }
+  | { entry: 'skill'; skill: string };
 
 export type CatalogueEditorPorts = {
   inTransaction<T>(work: (store: DraftStore) => Promise<T>): Promise<T>;
@@ -105,14 +122,15 @@ export const begin = async (
 };
 /** Refuses a new or renamed entry that reads like another unless the operator gave a reason to go on. */
 const assertNotDuplicate = (
-  existing: readonly { id: string; name: string }[],
+  existing: readonly { id: string; name: string; aliases?: readonly string[] }[],
   name: string,
   self: string | null,
   renamed: boolean,
   reason: string | undefined,
   field: 'name' | 'label',
+  same?: (text: string) => string,
 ) => {
-  const found = renamed && !reason ? findDuplicate(existing, name, self) : undefined;
+  const found = renamed && !reason ? findDuplicate(existing, name, self, same) : undefined;
   // A competency's id is `<kit>:<position>`, so its head says which kit holds the match.
   if (found)
     throw new CatalogueError('duplicate', {
@@ -126,6 +144,7 @@ const findEntry = (draft: CatalogueDraft, entry: DraftEntry): { state: EntryStat
   if (entry.entry === 'jobType') return draft.jobTypes.find((t) => t.key === entry.jobTypeKey);
   if (entry.entry === 'region') return draft.regions.find((r) => r.key === entry.region);
   if (entry.entry === 'family') return draft.families.find((f) => f.key === entry.family);
+  if (entry.entry === 'skill') return draft.skills.find((k) => k.key === entry.skill);
   const pack = draft.packs.find((p) => p.key === entry.packKey);
   if (entry.entry === 'pack') return pack;
   if (entry.entry === 'competency') return pack?.competencies.find((c) => c.position === entry.position);
@@ -465,6 +484,119 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
             input.duplicateReason,
           ),
         );
+      });
+    },
+
+    /**
+     * Adds or edits a skill with its aliases and its links to competencies (AIV-P1-558): fairness first, then the key,
+     * aliases, links and a name that reads like another skill's name or alias (a reason lets it through). With
+     * `proposalId` the same save approves that review-queue proposal, with the save's reason.
+     */
+    saveDraftSkill: async (operatorId: string, raw: DraftSkillInput): Promise<void> => {
+      const parsed = draftSkillSchema.parse(raw);
+      const {
+        revision: _revision,
+        version: _version,
+        draft: asDraft,
+        duplicateReason,
+        reason,
+        proposalId,
+        ...input
+      } = parsed;
+      assertFairSkill(input);
+      return inTransaction(async (store) => {
+        const { draft, version, next } = await begin(store, parsed);
+        const before = draft.skills.find((k) => k.key === input.key);
+        if (input.adding && before) throw new CatalogueError('key_taken', { field: 'key' });
+        if (!input.adding && !before) throw new CatalogueError('not_found');
+        if (isArchived(before)) throw new CatalogueError('entry_retired');
+        assertSkillFits(draft, input);
+        assertNotDuplicate(
+          draft.skills.map((k) => ({ id: k.key, name: k.name, aliases: k.aliases.map((a) => a.alias) })),
+          input.name,
+          input.key,
+          input.adding || before?.name !== input.name,
+          duplicateReason,
+          'name',
+          normaliseAlias,
+        );
+        await store.touch(version, operatorId, now());
+        await store.putSkill(version, input);
+        const state = savedState(input.adding, before, asDraft);
+        if (state) await store.setState(version, { entry: 'skill', skill: input.key }, state);
+        await store.recordPlatform(
+          audit(
+            operatorId,
+            input.adding ? 'catalogue.entry_added' : 'catalogue.entry_edited',
+            {
+              catalogueVersion: version,
+              revision: next,
+              entry: 'skill',
+              skillKey: input.key,
+              ...movedToPublished(state),
+            },
+            duplicateReason,
+          ),
+        );
+        if (proposalId && reason) {
+          const settled = await store.decideProposal(proposalId, {
+            status: 'approved',
+            operatorId,
+            at: now(),
+            reason,
+            skillKey: input.key,
+          });
+          if (!settled) throw new CatalogueError('not_found');
+          await store.recordPlatform({
+            actorId: operatorId,
+            action: 'skill_proposal.approved',
+            subject: { type: 'skill_proposal', id: proposalId },
+            note: reason,
+            after: { catalogueVersion: version, entry: 'skill', skillKey: input.key },
+          });
+        }
+      });
+    },
+
+    /**
+     * Merges a pending review-queue proposal into a skill (AIV-P1-558): the proposed name becomes one of its aliases,
+     * with no context. Refused when the skill already reads that way (`alias_taken`).
+     */
+    addSkillAlias: async (operatorId: string, raw: AddSkillAliasInput): Promise<void> => {
+      const input = addSkillAliasSchema.parse(raw);
+      return inTransaction(async (store) => {
+        const { draft, version, next } = await begin(store, input);
+        const skill = draft.skills.find((k) => k.key === input.skillKey);
+        const name = await store.pendingProposal(input.proposalId);
+        if (!skill || name === null) throw new CatalogueError('not_found');
+        if (isArchived(skill)) throw new CatalogueError('entry_retired');
+        const aliases: SkillAlias[] = [...skill.aliases, { alias: name, context: null }];
+        if (repeatedAlias(skill.name, aliases)) throw new CatalogueError('alias_taken');
+        await store.touch(version, operatorId, now());
+        await store.putSkill(version, { ...skill, adding: false, aliases: [...aliases] });
+        await store.recordPlatform(
+          audit(operatorId, 'catalogue.entry_edited', {
+            catalogueVersion: version,
+            revision: next,
+            entry: 'skill',
+            skillKey: skill.key,
+          }),
+        );
+        const settled = await store.decideProposal(input.proposalId, {
+          status: 'merged',
+          operatorId,
+          at: now(),
+          reason: input.reason,
+          skillKey: skill.key,
+        });
+        if (!settled) throw new CatalogueError('not_found');
+        await store.recordPlatform({
+          actorId: operatorId,
+          action: 'skill_proposal.merged',
+          subject: { type: 'skill_proposal', id: input.proposalId },
+          note: input.reason,
+          after: { catalogueVersion: version, entry: 'skill', skillKey: skill.key },
+        });
       });
     },
 

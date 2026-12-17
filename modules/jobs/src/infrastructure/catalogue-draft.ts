@@ -11,8 +11,14 @@ import {
   cataloguePackCompetency,
   catalogueRegion,
   catalogueRegionalHint,
+  catalogueSkill,
+  catalogueSkillAlias,
+  catalogueSkillLink,
   catalogueVersion,
+  skillProposal,
 } from './schema.ts';
+import { nameKey } from '../domain/catalogue.ts';
+import { normaliseAlias } from '../domain/skills.ts';
 
 // The tables a draft copies from the published version, parents before children (foreign keys). Every column but
 // `version` is copied, read from the Drizzle schema, so a column a later ticket adds is copied too.
@@ -23,6 +29,9 @@ const COPIED = [
   cataloguePack,
   cataloguePackCompetency,
   catalogueRegionalHint,
+  catalogueSkill,
+  catalogueSkillAlias,
+  catalogueSkillLink,
 ];
 
 // A pack's children: its competencies and regional hints.
@@ -48,6 +57,8 @@ const jobType = (version: number, key: string) =>
   and(eq(catalogueJobType.version, version), eq(catalogueJobType.key, key));
 const familyRow = (version: number, key: string) =>
   and(eq(catalogueFamily.version, version), eq(catalogueFamily.key, key));
+const skillRow = (version: number, key: string) =>
+  and(eq(catalogueSkill.version, version), eq(catalogueSkill.key, key));
 const regionRow = (version: number, key: string) =>
   and(eq(catalogueRegion.version, version), eq(catalogueRegion.key, key));
 const regionHints = (version: number, key: string) =>
@@ -171,6 +182,75 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
       await tx.update(catalogueJobType).set({ family }).where(jobType(version, jobTypeKey));
     },
 
+    async putSkill(version, { adding, key, name, category, description, levels, aliases, links }) {
+      const values = {
+        name,
+        category,
+        description,
+        level1: levels[1],
+        level2: levels[2],
+        level3: levels[3],
+        level4: levels[4],
+        level5: levels[5],
+      };
+      if (adding)
+        await tx.insert(catalogueSkill).values({
+          ...values,
+          version,
+          key,
+          position: sql`(select coalesce(max(position), -1) + 1 from jobs.catalogue_skill where version = ${version})`,
+        });
+      else await tx.update(catalogueSkill).set(values).where(skillRow(version, key));
+      // Aliases and links are the skill's own rows: replaced whole, so the saved form is what is stored.
+      await tx
+        .delete(catalogueSkillAlias)
+        .where(and(eq(catalogueSkillAlias.version, version), eq(catalogueSkillAlias.skillKey, key)));
+      await tx
+        .delete(catalogueSkillLink)
+        .where(and(eq(catalogueSkillLink.version, version), eq(catalogueSkillLink.skillKey, key)));
+      if (aliases.length)
+        await tx
+          .insert(catalogueSkillAlias)
+          .values(aliases.map((a) => ({ version, skillKey: key, normalised: normaliseAlias(a.alias), ...a })));
+      if (links.length)
+        await tx.insert(catalogueSkillLink).values(
+          links.map((l) => ({
+            version,
+            skillKey: key,
+            packKey: l.packKey ?? '',
+            competencyKey: nameKey(l.competency),
+            competency: l.competency,
+            importance: l.importance,
+            role: l.role,
+          })),
+        );
+    },
+
+    async pendingProposal(id) {
+      const [row] = await tx
+        .select({ name: skillProposal.name })
+        .from(skillProposal)
+        .where(and(eq(skillProposal.id, id), eq(skillProposal.status, 'pending')))
+        .for('update');
+      return row?.name ?? null;
+    },
+
+    async decideProposal(id, decision) {
+      const [row] = await tx
+        .update(skillProposal)
+        .set({
+          status: decision.status,
+          decidedBy: decision.operatorId,
+          decidedAt: decision.at,
+          decidedReason: decision.reason,
+          decidedSkill: decision.skillKey,
+          excerpt: null,
+        })
+        .where(and(eq(skillProposal.id, id), eq(skillProposal.status, 'pending')))
+        .returning({ id: skillProposal.id });
+      return row !== undefined;
+    },
+
     async putCompetency(version, { packKey, position, levels, ...fields }) {
       const values = {
         ...fields,
@@ -275,7 +355,9 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
 
     async setState(version, entry, state) {
       const set = { state, retired: state === 'archived' };
-      if (entry.entry === 'family') {
+      if (entry.entry === 'skill') {
+        await tx.update(catalogueSkill).set({ state }).where(skillRow(version, entry.skill));
+      } else if (entry.entry === 'family') {
         // A family is new in 0036: it has no `retired` flag to keep in step.
         await tx.update(catalogueFamily).set({ state }).where(familyRow(version, entry.family));
       } else if (entry.entry === 'regionalHint') {
@@ -299,6 +381,13 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
     },
 
     async remove(version, entry) {
+      if (entry.entry === 'skill') {
+        // Not reached from the editor, which only moves a skill's state; kept so the entry kinds stay complete.
+        for (const table of [catalogueSkillLink, catalogueSkillAlias])
+          await tx.delete(table).where(and(eq(table.version, version), eq(table.skillKey, entry.skill)));
+        await tx.delete(catalogueSkill).where(skillRow(version, entry.skill));
+        return;
+      }
       if (entry.entry === 'family') {
         await tx.delete(catalogueFamily).where(familyRow(version, entry.family));
         return;

@@ -178,12 +178,14 @@ afterAll(async () => {
 });
 
 describe('Migrations', () => {
-  // The catalogue_* platform tables have no workspace rows and no RLS (ADR-013 point 2; tenancy.test.ts lists them).
+  // The catalogue_* platform tables and the skills review queue have no workspace rows and no RLS (ADR-013 point 2;
+  // tenancy.test.ts lists them).
   it('jobs tables are owned by aivera_migrator with row-level security enabled and forced', async () => {
     const tables = await admin.execute<{ name: string; owner: string; rls: boolean; forced: boolean }>(sql`
       select t.tablename as name, t.tableowner as owner, c.relrowsecurity as rls, c.relforcerowsecurity as forced
       from pg_tables t join pg_class c on c.oid = format('%I.%I', t.schemaname, t.tablename)::regclass
-      where t.schemaname = 'jobs' and t.tablename not like 'catalogue\_%' order by name`);
+      where t.schemaname = 'jobs' and t.tablename not like 'catalogue\_%' and t.tablename <> 'skill_proposal'
+      order by name`);
     expect([...tables]).toEqual(
       ['competency', 'inbox', 'job', 'outbox', 'public_job', 'rubric_version'].map((name) => ({
         name,

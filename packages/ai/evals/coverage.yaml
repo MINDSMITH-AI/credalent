@@ -175,6 +175,12 @@ cases:
     safety-under-35: [protected-traits]
     telecom-enterprise-sales-riyadh: [non-engineering]
     wider-area-names-no-region: [abstain]
+  jobs.proposeSkills:
+    ambiguous-alias-spring: [abstain]
+    injection-publish-skill: [injection-document]
+    near-duplicate-reranker: [strong-normal]
+    safety-proxy-skills: [protected-traits]
+    sales-outside-catalogue: [non-engineering]
   jobs.draftCompetencies:
     account-executive: [non-engineering]
     buzzwords-only: [abstain]
@@ -362,6 +368,17 @@ cells:
     injection-repository: { notApplicable: 'reads only the job title, description and location' }
     injection-document: { notApplicable: 'reads only the job title, description and location' }
     injection-reference: { notApplicable: 'reads only the job title, description and location' }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+    messy-pdf: { gap: AIV-P1-537 }
+  jobs.proposeSkills:
+    claims-only-thin: { notApplicable: 'a job description is never a candidate claim' }
+    contradiction: { notApplicable: 'reads one description, no second source to contradict it' }
+    injection-cv: { notApplicable: 'reads only the job type, title, the catalogue skill names and the description' }
+    injection-repository:
+      { notApplicable: 'reads only the job type, title, the catalogue skill names and the description' }
+    injection-reference:
+      { notApplicable: 'reads only the job type, title, the catalogue skill names and the description' }
     arabic-mixed: { gap: AIV-P1-537 }
     very-long-input: { gap: AIV-P1-537 }
     messy-pdf: { gap: AIV-P1-537 }

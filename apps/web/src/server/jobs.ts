@@ -6,6 +6,7 @@ import type {
   CompetencyDrafting,
   DomainDetecting,
   JobsContract,
+  SkillProposing,
 } from '@credalent/jobs';
 import {
   createApprovedRubricReads,
@@ -13,6 +14,8 @@ import {
   createCompetencyDrafting,
   createDomainDetection,
   createJobs,
+  createSkillProposing,
+  createSkillReview,
 } from '@credalent/jobs/composition';
 import { getAi } from './ai';
 import { getDb } from './db';
@@ -35,6 +38,11 @@ export const getCompetencyDrafting = (): CompetencyDrafting => (drafting ??= cre
 let detection: DomainDetecting | undefined;
 /** "Detect the job's industry" (AIV-P1-063) on the app's AI client. */
 export const getDomainDetection = (): DomainDetecting => (detection ??= createDomainDetection(getAi()));
+
+let proposing: SkillProposing | undefined;
+/** "Propose skills from a job description" (AIV-P1-558): what it finds waits in the operators' review queue. */
+export const getSkillProposing = (): SkillProposing =>
+  (proposing ??= createSkillProposing(getAi(), createSkillReview(getDb(), createAudit(getDb()))));
 
 let catalogue: CatalogueReads | undefined;
 /** The catalogue (ADR-013): everything outside /ops reads only its latest published version. */

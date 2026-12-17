@@ -28,6 +28,7 @@ describe('master data', () => {
     expect(rows.map((r) => [r.list, r.entries])).toEqual([
       ['job-types', 9],
       ['industry-packs', 8],
+      ['skills', 0],
       ['regions', 3],
       ['evaluations', 5],
     ]);
