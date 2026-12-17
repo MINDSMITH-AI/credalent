@@ -962,14 +962,17 @@ describe('Scenario: Closing tells me and closes requests and client links', () =
       }),
     );
     await inside;
-    const sending = as(ZAID, w1, (ctx) =>
-      decisions.sharePack(ctx, { reason: 'Client review', packId, recipients: [{ ...CPO, view: view() }] }),
-    );
+    // Handled from the start: once the close commits the share rejects, and a rejection with no handler yet fails the run.
+    const refused = expect(
+      as(ZAID, w1, (ctx) =>
+        decisions.sharePack(ctx, { reason: 'Client review', packId, recipients: [{ ...CPO, view: view() }] }),
+      ),
+    ).rejects.toMatchObject({ name: 'JobClosedError' });
     // The share is waiting on the close's hold of the job; let the close finish.
     await new Promise((resolve) => setTimeout(resolve, 300));
     release();
     await closing;
-    await expect(sending).rejects.toMatchObject({ name: 'JobClosedError' });
+    await refused;
     expect(await shareRows()).toHaveLength(before);
     expect(await shares.openShare(live)).toEqual({ status: 'revoked' });
     await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, jobId, 'Synthetic: one more place.'));
