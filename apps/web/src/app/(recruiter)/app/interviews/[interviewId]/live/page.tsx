@@ -1,14 +1,10 @@
-import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { loadScorecard } from '@/features/scorecard/services/loadScorecard.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
+import { interviewMetadata } from '../metadata.ts';
 import { LiveClient } from './LiveClient.tsx';
 
-// The title names the page, never the person: it reaches the browser's history (AGENTS.md 1.2).
-export const generateMetadata = async (): Promise<Metadata> => ({
-  title: (await getTranslations(defaultLocale, defaultTimeZone))('scorecard.live.pageTitle'),
-});
+export const generateMetadata = interviewMetadata('scorecard.live.pageTitle');
 
 // The live interview page (AIV-P1-196), at /app/interviews/[interviewId]/live: the scorecard laid out for use during
 // the call. loadScorecard decides who may open it, as for the scorecard page: 404 for an interview of another
