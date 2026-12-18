@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, pickJobTypeAndTitle } from './gallery.ts';
+import { describeJob, expectAccessible, pickJobTypeAndTitle } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-083 (ADR-014): the recruiter on a job approves its scoring guide. A recruiter alone in a fresh workspace with no
@@ -16,6 +16,7 @@ const DESCRIPTION =
 
 async function addJob(page: Page, title: string, withOwner = false) {
   await page.goto('/app/jobs/new');
+  await describeJob(page);
   await pickJobTypeAndTitle(page, title);
   await page.getByLabel('Job description').fill(DESCRIPTION);
   // The workspace's only hiring owner, when it has one.

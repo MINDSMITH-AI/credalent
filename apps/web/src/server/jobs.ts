@@ -4,15 +4,18 @@ import type {
   ApprovedRubricReads,
   CatalogueReads,
   CompetencyDrafting,
+  DetailsExtracting,
   DomainDetecting,
   JobsContract,
   SkillProposing,
+  SkillReview,
   WorkspaceLibrary,
 } from '@credalent/jobs';
 import {
   createApprovedRubricReads,
   createCatalogueReads,
   createCompetencyDrafting,
+  createDetailsExtraction,
   createDomainDetection,
   createJobs,
   createLibrary,
@@ -38,6 +41,10 @@ let drafting: CompetencyDrafting | undefined;
 /** "Draft competencies" (AIV-P1-008) on the app's AI client. */
 export const getCompetencyDrafting = (): CompetencyDrafting => (drafting ??= createCompetencyDrafting(getAi()));
 
+let extraction: DetailsExtracting | undefined;
+/** "Read the job's details" (AIV-P1-670) on the app's AI client. */
+export const getDetailsExtraction = (): DetailsExtracting => (extraction ??= createDetailsExtraction(getAi()));
+
 let detection: DomainDetecting | undefined;
 /** "Detect the job's industry" (AIV-P1-063) on the app's AI client. */
 export const getDomainDetection = (): DomainDetecting => (detection ??= createDomainDetection(getAi()));
@@ -46,6 +53,10 @@ let proposing: SkillProposing | undefined;
 /** "Propose skills from a job description" (AIV-P1-558): what it finds waits in the operators' review queue. */
 export const getSkillProposing = (): SkillProposing =>
   (proposing ??= createSkillProposing(getAi(), createSkillReview(getDb(), createAudit(getDb()))));
+
+let review: SkillReview | undefined;
+/** The skills review queue (AIV-P1-558): a recruiter's typed skill name is filed here (AIV-P1-670). */
+export const getSkillReview = (): SkillReview => (review ??= createSkillReview(getDb(), createAudit(getDb())));
 
 let catalogue: CatalogueReads | undefined;
 /** The catalogue (ADR-013): everything outside /ops reads only its latest published version. */

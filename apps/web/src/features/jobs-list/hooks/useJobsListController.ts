@@ -1,40 +1,16 @@
-import { useAskAssistant } from '@/features/assistant';
 import { useSearchParams } from 'next/navigation';
-import {
-  actionTotals,
-  filterByClient,
-  filterCounts,
-  filterJobs,
-  parseClient,
-  parseFilter,
-  type ClientOption,
-  type JobFilter,
-  type JobRow,
-} from '../domain/jobsList.ts';
+import { filterCounts, filterJobs, parseFilter, type JobFilter, type JobRow } from '../domain/jobsList.ts';
 import { replaceInUrl } from '../services/filterUrl.ts';
 
-/**
- * The Jobs list: the filters from the URL, the rows they show, and each tab's count. An agency also filters by client
- * (AIV-P1-056), kept in the URL as the client's id so reload and Back keep it (AIV-P1-165); the tabs count within the
- * chosen client. `clients` is null for an in-house team.
- */
-export function useJobsListController(rows: JobRow[], clients: ClientOption[] | null) {
+/** The Jobs list: the tab from the URL, the rows it shows, and each tab's count. */
+export function useJobsListController(rows: JobRow[]) {
   const params = useSearchParams();
-  const onAsk = useAskAssistant();
   const filter = parseFilter(params.get('filter'));
-  const client = parseClient(params.get('client'), clients);
-  const scoped = filterByClient(rows, client);
   return {
     status: 'ready' as const,
     filter,
-    counts: filterCounts(scoped),
-    action: actionTotals(scoped),
-    total: rows.length,
-    rows: filterJobs(scoped, filter),
-    onFilterChange: (next: JobFilter) => replaceInUrl('filter', next === 'active' ? '' : next),
-    clients,
-    client,
-    onAsk,
-    onClientChange: (next: string) => replaceInUrl('client', next),
+    counts: filterCounts(rows),
+    rows: filterJobs(rows, filter),
+    onFilterChange: (next: JobFilter) => replaceInUrl(next === 'active' ? '' : next),
   };
 }

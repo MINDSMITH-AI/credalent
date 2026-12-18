@@ -83,6 +83,8 @@ export type Job = {
   publicSlug: string | null;
   /** A recruiter hid the job from the candidate site (AIV-P1-668); it is never listed while true. */
   hiddenFromCandidates: boolean;
+  /** The recruiter's own notes on the job (AIV-P1-670); never shown to candidates, never read by ranking. Absent or null: none. */
+  notes?: string | null;
 };
 
 export type Competency = {

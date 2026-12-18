@@ -2,7 +2,8 @@
 
 // `candidate_sheet`: a CSV or Excel file of candidates a recruiter imports (AIV-P1-103), read by the worker only.
 // `workspace_logo`: a workspace's logo, uploaded by an admin in Settings (AIV-P2-077, ADR-016 point 2).
-export const PURPOSES = ['cv', 'evidence', 'portal', 'candidate_sheet', 'workspace_logo'] as const;
+// `job_description`: the PDF or Word file a recruiter's new job was read from, kept with the job (AIV-P1-670).
+export const PURPOSES = ['cv', 'evidence', 'portal', 'candidate_sheet', 'workspace_logo', 'job_description'] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 export const FILE_STATUSES = ['pending', 'clean', 'infected', 'rejected'] as const;
@@ -38,6 +39,7 @@ export const UPLOAD_LIMITS = {
   portal: { ...documents, message: 'limits.evidence' },
   candidate_sheet: { extensions: ['csv', 'xlsx'], maxBytes: 2 * MB, message: 'limits.sheet' },
   workspace_logo: { extensions: ['png', 'svg'], maxBytes: 1 * MB, message: 'limits.logo' },
+  job_description: { extensions: ['pdf', 'docx'], maxBytes: 5 * MB, message: 'limits.jobDescription' },
 } as const satisfies Record<Purpose, { extensions: readonly Extension[]; maxBytes: number; message: string }>;
 export type LimitMessage = (typeof UPLOAD_LIMITS)[Purpose]['message'];
 

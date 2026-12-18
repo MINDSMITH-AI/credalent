@@ -1,7 +1,7 @@
 import { Worker } from 'node:worker_threads';
 import { describe, expect, it } from 'vitest';
 import { oneColumnCv } from './cvFixtures.ts';
-import { CvUnreadable } from './cvReaders.ts';
+import { DocumentUnreadable as CvUnreadable } from '@credalent/documents';
 import { checkInThread } from './cvThread.ts';
 
 /** A worker that never answers: it counts into shared memory for as long as it lives. */

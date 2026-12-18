@@ -1,5 +1,10 @@
 [
   {
+    "when": "Meridian Digital is hiring in Dubai",
+    "and": "give four facts about the job",
+    "completion": "{\"title\": {\"found\": true, \"value\": \"Senior AI Engineer\", \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"Senior AI Engineer\"}]}, \"company\": {\"found\": true, \"value\": \"Meridian Digital\", \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"Meridian Digital is hiring in Dubai.\"}]}, \"location\": {\"found\": true, \"value\": \"Dubai\", \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"Meridian Digital is hiring in Dubai.\"}]}, \"workMode\": {\"found\": true, \"value\": \"on_site\", \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"This is an on-site role at our Dubai office.\"}]}}"
+  },
+  {
     "when": "Which code would you check first?",
     "completion": "{\"reply\": \"Start with 91: the issuer was unavailable, so retrying later may approve it.\"}"
   },

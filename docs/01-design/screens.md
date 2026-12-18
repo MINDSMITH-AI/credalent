@@ -41,6 +41,16 @@ The canvas's "Recruiter journey" page redraws the recruiter screens in Credalent
 | No artboard yet                                                    | 1.5 Add or edit a library definition (AIV-P1-559)                  | `/app/settings/library/definition/[id]`           | 11        |
 | No artboard yet                                                    | 1.5 Add or edit a job template (AIV-P1-559)                        | `/app/settings/library/templates/[id]`            | 11        |
 
+### Pilot recruiter screens (AIV-P1-670, journey J1)
+
+The canvas page "Recruiter pilot". P1 and P2 are built; P3 is ported only for its skill tags and the actions that add or remove one, and the rest of P3 (the requirements list, the title chips, the weights bar) is a follow-up. The pilot shell the artboards draw (Jobs and Candidates nav, top search, "Ask Credalent") is not built.
+
+| Artboard file                                            | Title                                                     | Route                         | Journey |
+| -------------------------------------------------------- | --------------------------------------------------------- | ----------------------------- | ------- |
+| [`Pilot-Jobs.dc.html`](artboards/Pilot-Jobs.dc.html)     | P1 Jobs: cards in Open, Drafts and Closed                 | `/app/jobs`                   | J1      |
+| [`Pilot-JobNew.dc.html`](artboards/Pilot-JobNew.dc.html) | P2 Add a job: paste or drop the description               | `/app/jobs/new`               | J1      |
+| [`Pilot-Review.dc.html`](artboards/Pilot-Review.dc.html) | P3 Review competencies and requirements (skill tags only) | `/app/jobs/new` (Review step) | J1      |
+
 ## Case file artboards
 
 | Artboard file                                                                                              | Title                                                                                                                                                                                                                                                                                                                                              | Journey | Route (planned)                                                                                                                                                                                   |

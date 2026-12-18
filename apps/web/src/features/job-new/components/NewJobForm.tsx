@@ -1,16 +1,24 @@
-// AIV-P1-507 (R-JobNew): the shared Steps, and "The job" beside the competencies as two cards. Not ported, each its own
-// ticket: the assistant strip (Ask Credalent is not wired here), the "Drop the job description" zone (reading a PDF or
-// Word file is not built), and a page-header "Continue to approval" (the save stays below the competencies).
-// Deviations from the RoleNew artboard:
+// Pilot-JobNew artboard (docs/01-design/artboards/Pilot-JobNew.dc.html) and, for the job card beside the competencies,
+// R-JobNew (AIV-P1-507), AIV-P1-670. Deviations:
+// - The pilot shell (nav of Jobs and Candidates, top search, "Ask Credalent") is not ported: it is not this ticket.
+// - The steps read Paste, Review, Open as drawn. Open is "Save job and rubric", then the hiring owner's approval, which opens the
+//   job to candidates (AIV-P1-668): "Open" is how the artboard names that step; no approval word fits it better.
+// - Before drafting the page also shows the right column (the earlier-job and role-template pickers and the draft heading);
+//   the artboard's first step holds only the box, notes, "Draft competencies" and the link.
+// - The artboard's "Reuse competencies from an earlier job" link is the existing earlier-jobs picker, unchanged.
+// - Your notes are kept in the draft and saved with the job; they do not reach competency drafting yet (that needs a new prompt
+//   version of jobs.draftCompetencies: a follow-up), and no screen shows them to candidates.
+// - The job fields (title, job type, seniority, client or team, location, work mode, hiring owner) are the job card, shown once
+//   there is a draft (or the description names no job type to draft for), prefilled from what Credalent read and editable. The
+//   artboard's P3 title chips are read-only; the fields here stay editable until saved.
+// - Once there is a draft, the description and notes collapse with the fields to one line (title and job type) and
+//   "Edit job details" (AIV-P1-165), so the competencies lead.
+// - The company read from the description fills the client when it is one the agency already has, else nothing (adding a
+//   client is its own action); an in-house workspace gets it as the team name.
 // - Copy follows the plain-words pass (AIV-P1-165 §15: "scoring guide", competencies explained), not the artboard's terms.
 // - Re-drafting over edited competencies first shows the shared preview-confirm card listing what will be replaced
 //   (AIV-P2-064, AGENTS.md 1.5).
-// - Once there is a draft, "1. The job" collapses to one line (title and job type) with "Edit job details", so the
-//   competencies lead; the artboard keeps the fields open (AIV-P1-165, #677 section 2).
-// - The steps read Describe, Draft, Review, Approve (AIV-P1-382), in every workspace: the artboard's long step names and
-//   "Hiring owner approves" are prose; who approves is said under the hiring owner field.
-// - The help before drafting sits above "Draft competencies", and "Discard" is drawn only once something was typed.
-// - "Save job and rubric" is drawn only once there is a draft to save; the artboard draws it from the start (#677).
+// - "Save job and rubric" is drawn only once there is a draft to save (#677).
 // - The job type follows the title until the recruiter picks one; the artboard starts from a fixed job type (#677).
 // - "Save draft" keeps the half-made job in this browser tab only, until it is closed (the AIV-P1-481 keep, sessionStorage): no job record, nothing assessed;
 //   it is drawn once something was typed, and a plain line says where it is kept.
@@ -33,9 +41,14 @@ import {
   Steps,
   Textarea,
 } from '@credalent/ui';
+import { JobDescriptionBox } from './JobDescriptionBox.tsx';
+import { WORK_PATTERNS } from '@credalent/jobs';
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
 import {
   byFamily,
   DESCRIPTION_MAX,
+  NOTES_MAX,
   descriptionPlaceholder,
   TEXT_MAX,
   type JobTypeOption,
@@ -52,13 +65,25 @@ type NewJobLabels = {
   steps: string;
   stepDone: string;
   theJob: string;
-  stepList: readonly [string, string, string, string];
+  stepList: readonly [string, string, string];
   jobType: string;
   jobTypeHint: string;
   /** AIV-P1-154: says the pilot covers only the listed job types. */
   jobTypeCoverage: string;
   chooseJobType: string;
   evidence: string;
+  paste: {
+    drop: string;
+    choose: string;
+    reading: string;
+    addNotes: string;
+    notes: string;
+    notesOptional: string;
+    notesHint: string;
+    workMode: string;
+    workModeNotStated: string;
+    workModes: Record<(typeof WORK_PATTERNS)[number], string>;
+  };
   title: string;
   description: string;
   descriptionHint: string;
@@ -110,8 +135,19 @@ type Option = { value: string; label: string };
 
 type NewJobFormProps = {
   state: NewJobState;
-  /** What drafting does, above "Draft competencies" until there is a draft (AIV-P1-382). */
+  /** What reading the description does, above "Draft competencies" until there is a draft (AIV-P1-670). */
   draftHelp: string;
+  /** "Draft competencies" also reads the description's details (the first draft only). */
+  extract: boolean;
+  /** The job card shows before there is a draft: a draft was tried (it needs a job type, or failed), so the recruiter fills the job in. */
+  detailsNeeded: boolean;
+  /** "We could not read the details. Fill them in on the next screen." when reading them failed; null otherwise. */
+  detailsNotice: string | null;
+  /** A dropped or chosen file: its text fills the description (AIV-P1-670). */
+  onFile: (file: File) => void;
+  /** The plain message for a file that could not be read; null when the last one could. */
+  fileMessage: string | null;
+  reading: boolean;
   /** "Save job and rubric": saves the job with rubric version 1 as a draft (AIV-P1-010). */
   action: (form: FormData) => void;
   pending: boolean;
@@ -178,7 +214,51 @@ const id = (field: string) => `job-new-${field}`;
 // drafts, which drops the focus it had.
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
-/** Add a job, step 1 "Job and description" (RoleNew artboard, AIV-P1-007). */
+/** Notes the recruiter may add to the description (AIV-P1-670): kept in the draft and saved with the job. */
+function Notes({ labels, defaultValue }: { labels: NewJobLabels['paste']; defaultValue: string }) {
+  const [open, setOpen] = useState(defaultValue !== '');
+  // Opened with the button, which then leaves: the box takes its focus. Restored notes do not take it.
+  const [opened, setOpened] = useState(false);
+  if (!open)
+    return (
+      <div>
+        <Button
+          size="compact"
+          aria-expanded="false"
+          aria-controls={id('notes')}
+          onClick={() => {
+            setOpened(true);
+            setOpen(true);
+          }}
+        >
+          <Plus aria-hidden="true" className="size-3.5" />
+          {labels.addNotes}
+        </Button>
+      </div>
+    );
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id('notes')}>
+        {labels.notes}
+        <span className="ms-1 font-normal text-text-2">{labels.notesOptional}</span>
+      </Label>
+      <Textarea
+        id={id('notes')}
+        name="notes"
+        rows={4}
+        maxLength={NOTES_MAX}
+        defaultValue={defaultValue}
+        ref={opened ? focusOnMount : undefined}
+        aria-describedby={id('notes-hint')}
+      />
+      <p id={id('notes-hint')} className="text-meta text-text-2">
+        {labels.notesHint}
+      </p>
+    </div>
+  );
+}
+
+/** Add a job: "Paste" the description, then "Review" the job card and competencies (Pilot-JobNew artboard, AIV-P1-670). */
 export function NewJobForm(props: NewJobFormProps) {
   const { state, errors, labels, jobType, pending } = props;
   const chosen = props.jobTypes.find((t) => t.value === jobType);
@@ -186,6 +266,7 @@ export function NewJobForm(props: NewJobFormProps) {
   const track = props.seniority.find((t) => t.value === props.seniorityTrack);
   const optional = <span className="ms-1 font-normal text-text-2">{labels.optional}</span>;
   // A field to fix is never hidden: the fields open again with their error.
+  const showFields = props.drafted || props.detailsNeeded;
   const collapsed = props.drafted && !props.detailsOpen && !errors.title && !errors.jobType && !errors.seniority;
   return (
     <>
@@ -229,6 +310,7 @@ export function NewJobForm(props: NewJobFormProps) {
           >
             <input type="hidden" name="rubric" value={props.rubric} />
             <input type="hidden" name="skills" value={props.skills} />
+            <input type="hidden" name="extract" value={props.extract ? '1' : ''} />
             {props.drafted && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <p tabIndex={-1} ref={focusOnMount} className="text-body font-bold text-text">
@@ -245,7 +327,26 @@ export function NewJobForm(props: NewJobFormProps) {
               </div>
             )}
             {/* Hidden, not removed: Save posts the fields and Draft reads them while they are collapsed. */}
-            <div id={id('fields')} hidden={collapsed} className="flex flex-col gap-3">
+            <div id={id('paste')} hidden={collapsed} className="flex flex-col gap-3">
+              <JobDescriptionBox
+                id={id('description')}
+                name="description"
+                defaultValue={state.values.description}
+                placeholder={descriptionPlaceholder(labels.placeholderIntro, chosen?.starters ?? [])}
+                maxLength={DESCRIPTION_MAX}
+                describedBy={id('description-hint')}
+                labels={{ label: labels.description, ...labels.paste }}
+                message={props.fileMessage}
+                reading={props.reading}
+                onFile={props.onFile}
+              />
+              <p id={id('description-hint')} className="text-meta text-text-2">
+                {labels.descriptionHint}
+              </p>
+              <Notes labels={labels.paste} defaultValue={state.values.notes} />
+            </div>
+            <div id={id('fields')} hidden={collapsed || !showFields} className="flex flex-col gap-3">
+              {props.detailsNotice && <output className="block text-body text-text">{props.detailsNotice}</output>}
               <Label htmlFor={id('title')}>{labels.title}</Label>
               <Input
                 id={id('title')}
@@ -355,20 +456,6 @@ export function NewJobForm(props: NewJobFormProps) {
                 </>
               )}
 
-              <Label htmlFor={id('description')}>{labels.description}</Label>
-              <Textarea
-                id={id('description')}
-                name="description"
-                rows={8}
-                maxLength={DESCRIPTION_MAX}
-                defaultValue={state.values.description}
-                placeholder={descriptionPlaceholder(labels.placeholderIntro, chosen?.starters ?? [])}
-                aria-describedby={id('description-hint')}
-              />
-              <p id={id('description-hint')} className="text-meta text-text-2">
-                {labels.descriptionHint}
-              </p>
-
               {props.clients ? (
                 <>
                   <Label htmlFor={id('client')}>{labels.client}</Label>
@@ -396,6 +483,19 @@ export function NewJobForm(props: NewJobFormProps) {
                 {optional}
               </Label>
               <Input id={id('location')} name="location" maxLength={TEXT_MAX} defaultValue={state.values.location} />
+
+              <Label htmlFor={id('work-mode')}>
+                {labels.paste.workMode}
+                {optional}
+              </Label>
+              <Select id={id('work-mode')} name="workMode" defaultValue={state.values.workMode}>
+                <option value="">{labels.paste.workModeNotStated}</option>
+                {WORK_PATTERNS.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {labels.paste.workModes[mode]}
+                  </option>
+                ))}
+              </Select>
 
               {props.hiringOwners.length ? (
                 <>

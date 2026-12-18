@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, hydrated } from './gallery.ts';
+import { describeJob, expectAccessible, hydrated } from './gallery.ts';
 
 // AIV-P1-481 J1, Add a job: a half-made job survives a refresh or a click away, a save moves to the saved job, and a
 // double click saves one job. The fake model drafts from tests/e2e/ai-fixtures.json (the job-save.spec.ts description:
@@ -17,6 +17,7 @@ async function draft(page: Page, title: string) {
   await page.goto('/app/jobs/new');
   // A pick before React hydrates is reset, and the title would then pick the job type.
   await hydrated(page.getByLabel('Job title'));
+  await describeJob(page);
   await page.getByLabel('Job type').selectOption({ label: 'AI and LLM engineering' });
   await page.getByLabel('Job title').fill(title);
   await page.getByLabel('Job description').fill(DESCRIPTION);

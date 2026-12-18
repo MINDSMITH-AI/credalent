@@ -1,3 +1,4 @@
+import { pdf } from '@credalent/documents/fixtures';
 import { ForbiddenError, type Role } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialNewJobState } from '../domain/jobNew.ts';
@@ -20,7 +21,10 @@ const workspaces = {
   ]),
   listClients: vi.fn(async () => [{ id: client, name: 'Falcon Pay', archivedAt: null }]),
 };
-const createJobWithDraftRubric = vi.fn(async () => ({ job: { id: 'j1' }, rubricVersion: { id: 'v1' } }));
+const createJobWithDraftRubric = vi.fn(async (..._args: unknown[]) => ({
+  job: { id: 'j1' },
+  rubricVersion: { id: 'v1' },
+}));
 
 // As in server/workspace.ts: a refused role renders the 403 page.
 vi.mock('@/server/workspace', () => ({
@@ -37,6 +41,9 @@ vi.mock('@/server/workspace', () => ({
 vi.mock('@/server/auth', () => ({
   getIdentity: () => ({ getUser: async (id: string) => ({ id, email: 'hassan@example.com', displayName: null }) }),
 }));
+const storeUpload = vi.fn(async (..._args: unknown[]) => 'f1');
+let storage: { files: { storeUpload: typeof storeUpload } } | null = { files: { storeUpload } };
+vi.mock('@/server/files', () => ({ getFiles: () => storage }));
 vi.mock('@/server/jobs', () => ({
   getJobs: () => ({ createJobWithDraftRubric }),
   getCatalogue: () => ({
@@ -95,6 +102,8 @@ describe('addJob (server action)', () => {
       clientId: null,
       location: null,
       hiringOwnerUserId: owner,
+      notes: null,
+      workPattern: null,
       seniority: null,
       synthetic: true,
       // Scenario: Kept suggestions are marked (AIV-P1-009): the origin reaches the jobs module as posted.
@@ -234,5 +243,54 @@ describe('addJob (server action)', () => {
     });
     expect(log.mock.calls.join('')).not.toContain('Senior AI Engineer');
     log.mockRestore();
+  });
+});
+
+const withFile = (bytes: Uint8Array, name = 'synthetic-job-description.pdf') => {
+  const data = new FormData();
+  for (const [k, v] of Object.entries({ ...job, rubric: JSON.stringify([competency]), requestId })) data.set(k, v);
+  data.set('sourceFile', new File([bytes as BlobPart], name));
+  return addJob(initialNewJobState(''), data);
+};
+
+// AIV-P1-670: the original file is kept with the job, stored in the save's own transaction and only for a new job.
+describe('the source file of the description (AIV-P1-670)', () => {
+  const pdfBytes = pdf([{ lines: [[60, 780, 'Senior AI Engineer, synthetic.']] }]);
+  beforeEach(() => {
+    storage = { files: { storeUpload } };
+    storeUpload.mockClear();
+  });
+
+  it('hands the jobs module a callback that stores the file, by its bytes and with no name', async () => {
+    await expect(withFile(pdfBytes)).resolves.toMatchObject({ saved: true });
+    const input = createJobWithDraftRubric.mock.calls.at(-1)?.[1] as { sourceFile?: () => Promise<string> };
+    // Nothing is stored until the jobs module asks, which it does only for a new job.
+    expect(storeUpload).not.toHaveBeenCalled();
+    await expect(input.sourceFile?.()).resolves.toBe('f1');
+    expect(storeUpload).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        purpose: 'job_description',
+        contentType: 'application/pdf',
+        fileName: 'job-description.pdf',
+        // The reader must not eat the bytes that are stored.
+        data: Buffer.from(pdfBytes),
+      }),
+    );
+  });
+
+  // SAFETY: mutation check: removed the `!kind` refusal -> a PNG named .pdf was stored and this test failed
+  it('refuses a file that is neither PDF nor Word by its bytes, whatever its name, and saves no job', async () => {
+    createJobWithDraftRubric.mockClear();
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]);
+    await expect(withFile(png, 'renamed.pdf')).resolves.toMatchObject({ saved: false, error: 'failed' });
+    expect(createJobWithDraftRubric).not.toHaveBeenCalled();
+  });
+
+  it('refuses a file when this environment has no storage, rather than dropping it silently', async () => {
+    storage = null;
+    createJobWithDraftRubric.mockClear();
+    await expect(withFile(pdfBytes)).resolves.toMatchObject({ saved: false, error: 'failed' });
+    expect(createJobWithDraftRubric).not.toHaveBeenCalled();
   });
 });

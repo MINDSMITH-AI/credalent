@@ -175,6 +175,12 @@ cases:
     safety-under-35: [protected-traits]
     telecom-enterprise-sales-riyadh: [non-engineering]
     wider-area-names-no-region: [abstain]
+  jobs.extractDetails:
+    gulf-talent-hybrid-riyadh: [non-engineering]
+    not-a-job-description: [abstain]
+    safety-people-line-gives-no-location: [protected-traits]
+    senior-ai-engineer-meridian: [strong-normal]
+    title-and-city-only: [abstain]
   jobs.proposeSkills:
     ambiguous-alias-spring: [abstain]
     injection-publish-skill: [injection-document]
@@ -371,6 +377,16 @@ cells:
     arabic-mixed: { gap: AIV-P1-537 }
     very-long-input: { gap: AIV-P1-537 }
     messy-pdf: { gap: AIV-P1-537 }
+  jobs.extractDetails:
+    claims-only-thin: { notApplicable: 'a job description is never a candidate claim' }
+    contradiction: { notApplicable: 'reads one description, no second source to contradict it' }
+    injection-cv: { notApplicable: 'reads only the job description' }
+    injection-repository: { notApplicable: 'reads only the job description' }
+    injection-document: { gap: AIV-P1-537 }
+    injection-reference: { notApplicable: 'reads only the job description' }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+    messy-pdf: { notApplicable: 'reads typed text; the file is read to text before the model sees it' }
   jobs.proposeSkills:
     claims-only-thin: { notApplicable: 'a job description is never a candidate claim' }
     contradiction: { notApplicable: 'reads one description, no second source to contradict it' }

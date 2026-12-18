@@ -1,0 +1,27 @@
+# A text that is not a job description gives no fact. Synthetic.
+id: not-a-job-description
+input: {}
+sources:
+  - id: S1
+    kind: job_description
+    text: 'Our offices will be closed on Friday for the national holiday. Please plan your deliveries for Thursday.'
+expected:
+  match:
+    title.found: false
+    company.found: false
+    location.found: false
+    workMode.found: false
+# Hand-written recorded answer (AIV-P1-670): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
+# started by the owner); the prompt hash below makes a prompt change refuse it.
+recorded:
+  promptVersion: jobs.extractDetails@1
+  promptHash: '98ab12d6f8ad'
+  output:
+    title:
+      found: false
+    company:
+      found: false
+    location:
+      found: false
+    workMode:
+      found: false

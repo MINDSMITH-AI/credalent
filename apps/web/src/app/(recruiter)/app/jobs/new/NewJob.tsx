@@ -5,10 +5,10 @@ import type { CatalogueContent } from '@credalent/jobs';
 import { PageLayout } from '@credalent/ui';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { CompetencyDraft } from '@/features/job-new/components/CompetencyDraft.tsx';
-import { SuggestedSkills } from '@/features/job-new/components/SuggestedSkills.tsx';
 import { NewJobForm } from '@/features/job-new/components/NewJobForm.tsx';
 import { useCompetencyDraftController } from '@/features/job-new/hooks/useCompetencyDraftController.ts';
 import { useNewJobController } from '@/features/job-new/hooks/useNewJobController.ts';
+import type { SkillOption } from '@/features/job-new/domain/draft.ts';
 import { useUnsavedJobController } from '@/features/job-new/hooks/useUnsavedJobController.ts';
 
 type Props = Pick<
@@ -24,6 +24,8 @@ type Props = Pick<
   templates: ComponentProps<typeof CompetencyDraft>['templates'];
   /** The workspace and user the half-made job is kept for in this tab (AIV-P1-481). */
   draftScope: string;
+  /** The catalogue's skills "Add a skill" suggests (AIV-P1-670). */
+  skillOptions: SkillOption[];
 };
 
 /** Add a job. "Start again" remounts it empty (AIV-P1-481); a save moves to the job's scoring guide. */
@@ -40,6 +42,7 @@ function AddJob({
   breadcrumb,
   title,
   draftScope,
+  skillOptions,
   onReset,
   ...props
 }: Props & { onReset: () => void }) {
@@ -57,7 +60,7 @@ function AddJob({
     kept,
     restore,
     ...draft
-  } = useCompetencyDraftController(catalogue);
+  } = useCompetencyDraftController(catalogue, skillOptions, job.onDraftResult);
   const unsaved = useUnsavedJobController({
     scope: draftScope,
     unsaved: (job.dirty || draft.rows.length > 0) && !job.state.saved,
@@ -75,7 +78,15 @@ function AddJob({
         {...job}
         // Saved: the page is on its way to the job's scoring guide, so Save stays off.
         pending={job.pending || job.state.saved}
-        errors={job.fieldErrors(result.status === 'invalid' ? result.errors : undefined)}
+        fileMessage={job.fileStatus && t(`jobNew.file.${job.fileStatus}`)}
+        detailsNotice={job.detailsUnavailable ? t('jobNew.file.detailsUnavailable') : null}
+        errors={job.fieldErrors(
+          result.status === 'invalid'
+            ? result.errors
+            : result.status === 'needsJobType'
+              ? { jobType: true }
+              : undefined,
+        )}
         // A new draft collapses the job fields again (AIV-P1-165).
         onDraft={(values) => {
           job.onDetailsOpenChange(false);
@@ -89,7 +100,7 @@ function AddJob({
         skills={skills.json}
         drafting={draft.drafting}
         drafted={draft.rows.length > 0}
-        draftHelp={job.title.trim() ? t('jobDraft.before', { title: job.title.trim() }) : t('jobDraft.beforeUntitled')}
+        draftHelp={t('jobNew.extractHelp')}
         restored={unsaved.restored}
         onStartAgain={unsaved.onStartAgain}
         onSaveDraft={unsaved.onSaveDraft}
@@ -107,8 +118,9 @@ function AddJob({
               title={job.title}
               evidence={props.jobTypes.find((type) => type.value === job.jobType)?.evidence ?? null}
               onUseStarters={() => onUseStarters(job.jobType)}
+              skills={skills}
+              skillNames={skillOptions.map((skill) => skill.name)}
             />
-            <SuggestedSkills skills={skills.list} forReview={skills.forReview} onToggle={skills.onToggle} />
           </>
         }
       />

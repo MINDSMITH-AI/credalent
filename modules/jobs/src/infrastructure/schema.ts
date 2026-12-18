@@ -114,6 +114,9 @@ export const job = jobs
       publicSlug: text('public_slug'),
       // A recruiter hid the job from the candidate site (AIV-P1-668); its link still takes applications.
       hiddenFromCandidates: boolean('hidden_from_candidates').notNull().default(false),
+      // The recruiter's own notes on the job (AIV-P1-670): call notes, a transcript or client emails. Never on the
+      // candidate site, never read by ranking; null when there are none.
+      notes: text(),
     },
     (t) => [
       unique('job_workspace_id_key').on(t.workspaceId, t.id),
@@ -314,6 +317,34 @@ export const rubricSkill = jobs
         'rubric_skill_job_scope',
         sql`exists (select 1 from ${rubricVersion} where ${rubricVersion.id} = ${t.rubricVersionId})`,
       ),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * The PDF or Word file a job was read from (AIV-P1-670): one per job, written in the transaction that creates the job. The
+ * file itself is the files module's, by opaque id (ADR-004 6: no foreign key across modules). Deleting the job deletes the row;
+ * its blob is removed by the same use case (there is none yet: no job is ever deleted).
+ */
+export const jobSourceFile = jobs
+  .table(
+    'job_source_file',
+    {
+      jobId: uuid('job_id').notNull(),
+      workspaceId: uuid('workspace_id').notNull(),
+      fileId: uuid('file_id').notNull(),
+      createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      primaryKey({ name: 'job_source_file_pkey', columns: [t.workspaceId, t.jobId] }),
+      unique('job_source_file_file_key').on(t.workspaceId, t.fileId),
+      foreignKey({
+        name: 'job_source_file_job_fk',
+        columns: [t.workspaceId, t.jobId],
+        foreignColumns: [job.workspaceId, job.id],
+      }).onDelete('cascade'),
+      tenantPolicy('job_source_file_tenant_isolation', t.workspaceId),
+      restrictive('job_source_file_job_scope', sql`exists (select 1 from ${job} where ${job.id} = ${t.jobId})`),
     ],
   )
   .enableRLS();

@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { createAssessment } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
@@ -339,17 +338,16 @@ test("Scenario: Export the job's audit trail as CSV; everyone else is refused an
     await signIn(page, { email: zaid });
     await expect(page).toHaveURL(/\/app$/);
     await page.goto(`/app/jobs/${jobId}/candidates`);
-    const item = page.getByRole('link', { name: 'Export audit trail (CSV)' });
-    await expect(item).toBeVisible();
-    // The keyboard path: the next stop after "Close job", opened with Enter.
-    await page.getByRole('button', { name: 'Close job' }).focus();
-    await page.keyboard.press('Tab');
-    await expect(item).toBeFocused();
-    const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+    // AIV-P2-133: the job header has no export button (owner, 18 Dec 2026, AIV-P1-670); the pilot gate's evidence is
+    // fetched by the export's address, which the audit log records as before.
+    await expect(page.getByRole('link', { name: 'Export audit trail (CSV)' })).toHaveCount(0);
     const path = `/app/jobs/${jobId}/audit/export`;
-    expect(new URL(download.url()).pathname + new URL(download.url()).search).toBe(path);
-    expect(download.suggestedFilename()).toMatch(new RegExp(`^audit-${jobId}-\\d{4}-\\d{2}-\\d{2}\\.csv$`));
-    const file = await readFile(await download.path(), 'utf8');
+    const download = await page.request.get(path);
+    expect(download.status()).toBe(200);
+    expect(download.headers()['content-disposition']).toMatch(
+      new RegExp(`filename="?audit-${jobId}-\\d{4}-\\d{2}-\\d{2}\\.csv"?`),
+    );
+    const file = await download.text();
     const [header, intro, ...rows] = file.trimEnd().split('\r\n');
     expect(header).toBe(
       '﻿"Time (UTC)","Time (Gulf time)","Action","Made by","Actor type","Kind","About","Reason","Change","Entry id"',
@@ -382,7 +380,6 @@ test("Scenario: Export the job's audit trail as CSV; everyone else is refused an
       await expect(page).toHaveURL(/\/app(\/|$)/);
       await page.goto(`/app/jobs/${jobId}/candidates`);
       await expect(page.getByRole('heading', { level: 1, name: 'Senior AI Engineer' })).toBeVisible();
-      await expect(item).toHaveCount(0);
       // SAFETY: mutation check: removed the authorize call from exportAuditTrail -> this check failed (the file downloaded)
       expect((await page.goto(path))?.status()).toBe(403);
       await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();

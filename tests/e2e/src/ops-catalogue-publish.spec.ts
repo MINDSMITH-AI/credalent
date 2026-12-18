@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn, signInOperator } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { describeJob, expectAccessible } from './gallery.ts';
 
 // AIV-P2-136 J0: a master data save is live at once: Pia Platform adds, edits and deletes, Mira's Add a job follows,
 // and each save is a version in the history. Every save is permanent and recruiter specs read these lists, so this is
@@ -139,6 +139,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await page.context().clearCookies();
   await signIn(page, { email: 'mira@example.com' });
   await page.goto('/app/jobs/new');
+  await describeJob(page);
   await page.getByLabel('Job type').selectOption({ label: 'Software engineering' });
   await page.getByLabel('Job title').fill(`Studio Tools Engineer ${id}`);
   await page.getByLabel('Location').fill('Al Quoz studio');

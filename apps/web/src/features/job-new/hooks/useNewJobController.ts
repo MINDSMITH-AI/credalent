@@ -1,10 +1,14 @@
 import { useRouter } from 'next/navigation';
 import type { Route } from 'next';
 import type { CatalogueContent } from '@credalent/jobs';
-import { useActionState, useRef, useState } from 'react';
+import { useActionState, useRef, useState, useTransition } from 'react';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { saveFailure } from '@/features/shell/domain/saveFailure.ts';
+import type { DetailsRead, DraftResult } from '../domain/draft.ts';
+import type { ReadFileResult } from '../domain/jobFile.ts';
 import {
+  DESCRIPTION_ID,
+  FORM_ID,
   formValues,
   guessJobType,
   initialNewJobState,
@@ -14,6 +18,7 @@ import {
 } from '../domain/jobNew.ts';
 import { addJob } from '../services/addJob.ts';
 import { clearDraft } from '../services/draftStorage.ts';
+import { readJobDescription } from '../services/readJobDescription.ts';
 
 /**
  * Add a job: the posted "Save job and rubric" action and its last result, the chosen job type (it drives the description
@@ -28,6 +33,7 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
   // Made on the first save, not on render, so the server and browser renders agree.
   // shortcut: kept in the page only, so a retry after a reload is a new id; keep it in the kept draft if that matters.
   const requestId = useRef<string | null>(null);
+  const sourceFile = useRef<File | null>(null);
   const [initial] = useState(() => initialNewJobState(defaultJobType));
   const [state, action, pending] = useActionState(
     async (previous: NewJobState, form: FormData): Promise<NewJobState> => {
@@ -35,6 +41,8 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
       if (previous.saved) return previous;
       requestId.current ??= crypto.randomUUID();
       form.set('requestId', requestId.current);
+      // The file the description was read from goes with the save, and is stored only when the job is (AIV-P1-670).
+      if (sourceFile.current) form.set('sourceFile', sourceFile.current);
       let next: NewJobState;
       try {
         next = await addJob(previous, form);
@@ -63,7 +71,62 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
+  // AIV-P1-670: a dropped file's message, what reading the description gave, and whether the job card shows before a draft.
+  const [fileStatus, setFileStatus] = useState<Exclude<ReadFileResult['status'], 'read'> | null>(null);
+  const [reading, startReading] = useTransition();
+  const [details, setDetails] = useState<DetailsRead | null>(null);
+  const [detailsNeeded, setDetailsNeeded] = useState(false);
   return {
+    /** A file's text fills the description box and stays editable; one that cannot be read changes nothing (AIV-P1-670). */
+    onFile: (file: File) => {
+      setFileStatus(null);
+      const data = new FormData();
+      data.set('file', file);
+      startReading(async () => {
+        let result: Awaited<ReturnType<typeof readJobDescription>>;
+        try {
+          result = await readJobDescription(data);
+        } catch {
+          result = { status: 'unreadable' };
+        }
+        if (result.status !== 'read') return setFileStatus(result.status);
+        const box = document.getElementById(DESCRIPTION_ID) as HTMLTextAreaElement | null;
+        if (!box) return;
+        box.value = result.text;
+        sourceFile.current = file;
+        // The form's own input handler keeps the draft and the values, as for typing.
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        box.focus();
+      });
+    },
+    /** Why the last file could not be read; the page words it. */
+    fileStatus,
+    reading,
+    /** Reading the description's details is asked once, with the first draft. */
+    extract: details === null,
+    detailsNeeded,
+    detailsUnavailable: details?.status === 'unavailable',
+    /**
+     * What a draft read from the description fills in on the job card: only what the recruiter has not typed (AIV-P1-670),
+     * and the job type it drafted for until she picks one.
+     */
+    onDraftResult: (result: DraftResult) => {
+      const read =
+        result.status === 'drafted' ? result.details : result.status === 'needsJobType' ? result.details : null;
+      // Whatever a draft answered, the card shows: a failed one still lets the recruiter fill the job in (AIV-P1-670).
+      setDetailsNeeded(result.status !== 'idle' && result.status !== 'empty');
+      if (!read) return;
+      setDetails(read);
+      const el = document.getElementById(FORM_ID) as HTMLFormElement | null;
+      if (el && read.status === 'read')
+        for (const [name, value] of Object.entries(read.values)) {
+          const field = el.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | null;
+          if (field && !field.value) field.value = value;
+        }
+      if (el) setValues(formValues(new FormData(el)));
+      if (read.status === 'read' && read.values.title && !title.trim()) setTitle(read.values.title);
+      if (result.status === 'drafted' && !typeChosen) setJobType(result.jobType);
+    },
     state: shown,
     action,
     pending,
@@ -95,7 +158,10 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
     dirty,
     onInput: (form: HTMLFormElement) => {
       setDirty(true);
-      setValues(formValues(new FormData(form)));
+      const next = formValues(new FormData(form));
+      // An emptied description no longer comes from the file that filled it: that file is not saved with the job.
+      if (!next.description.trim()) sourceFile.current = null;
+      setValues(next);
     },
     /** The kept draft's job fields, after a refresh. */
     restore: (kept: NewJobValues) => {

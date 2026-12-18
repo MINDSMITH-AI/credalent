@@ -48,6 +48,13 @@ export {
   proposeSkillsSchema,
 } from './prompts/jobs.proposeSkills.ts';
 export type { ListedSkill } from './prompts/jobs.proposeSkills.ts';
+export {
+  EXTRACT_DETAILS_SYSTEM,
+  EXTRACT_DETAILS_VERSION,
+  EXTRACT_WORK_MODES,
+  extractDetailsRequest,
+  extractDetailsSchema,
+} from './prompts/jobs.extractDetails.ts';
 export { PARSE_CV_SYSTEM, PARSE_CV_VERSION, parseCvRequest, parseCvSchema } from './prompts/evidence.parseCv.ts';
 export {
   DETECT_DOMAIN_SYSTEM,

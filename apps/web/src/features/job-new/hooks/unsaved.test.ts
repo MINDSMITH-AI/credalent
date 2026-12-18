@@ -28,6 +28,8 @@ const values = {
   clientId: '',
   location: '',
   hiringOwnerUserId: '',
+  workMode: '',
+  notes: '',
 };
 const kept: Omit<KeptDraft, 'values'> = { rows: [], typed: [], industry: null, drafted: null, copiedFrom: null };
 const parts = (unsaved: boolean) => ({

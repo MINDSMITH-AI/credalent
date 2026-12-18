@@ -3,10 +3,32 @@
 import { AiUnavailable, BudgetExceeded, SchemaMismatch } from '@credalent/ai';
 import { log } from '@credalent/observability';
 import { forbidden, unstable_rethrow } from 'next/navigation';
-import { getCatalogue, getCompetencyDrafting, getDomainDetection, getLibrary, getSkillProposing } from '@/server/jobs';
-import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
-import { suggestSkills, toDetectedIndustry, toDraftCompetency, type DraftResult } from '../domain/draft.ts';
-import { parseNewJobForm } from '../domain/jobNew.ts';
+import { senioritySchema } from '@credalent/jobs';
+import {
+  getCatalogue,
+  getCompetencyDrafting,
+  getDetailsExtraction,
+  getDomainDetection,
+  getLibrary,
+  getSkillProposing,
+} from '@/server/jobs';
+import { inActiveWorkspace } from '@/server/workspace';
+import {
+  suggestSkills,
+  toDetectedIndustry,
+  toDraftCompetency,
+  type DetailsRead,
+  type DraftResult,
+} from '../domain/draft.ts';
+import {
+  DESCRIPTION_MAX,
+  TEXT_MAX,
+  defaultJobType,
+  detailsToValues,
+  formValues,
+  guessJobType,
+} from '../domain/jobNew.ts';
+import { newJobOptions } from './newJobOptions.ts';
 
 /**
  * How long after the competency draft the skill search may still hold the answer back (AIV-P1-560). Both start together,
@@ -38,18 +60,46 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
     // shortcut: the detection still answers regions that nothing reads (AIV-P2-137), drop them from the prompt with an eval run (AIV-P2-138).
     // The published version (ADR-013 point 15): it validates the job type and is the detection's pack and region list.
     const catalogue = await getCatalogue().getPublishedCatalogue();
-    const parsed = parseNewJobForm(form, catalogue);
-    if ('state' in parsed)
-      return parsed.state.error ? { status: 'failed' } : { status: 'invalid', errors: parsed.state.errors };
-    const { jobType, title, description, location, seniority } = parsed.input;
+    // AIV-P1-670: the first step posts only the description; the job's title, type and location are what it says, or what the
+    // recruiter typed on the job card. The save checks the whole job again.
+    const values = formValues(form);
+    const description = values.description.trim();
+    if (!description) return { status: 'empty' };
+    if (values.title.length > TEXT_MAX || values.location.length > TEXT_MAX || description.length > DESCRIPTION_MAX)
+      return { status: 'failed' };
     // Authorised in its own short transaction: the model call (up to a minute) must not hold a database connection.
     const allowed = await inActiveWorkspace(async (ctx) => {
-      await getWorkspaces().authorize(ctx, 'job.create');
+      // `job.create`: anyone else gets the 403 page.
+      const options = await newJobOptions(ctx);
       // The skills this workspace may match: the platform's offered ones and its own, never another workspace's.
-      return { workspaceId: ctx.workspaceId, skills: (await getLibrary().getLibrary(ctx)).skills };
+      return {
+        workspaceId: ctx.workspaceId,
+        skills: (await getLibrary().getLibrary(ctx)).skills,
+        clients: options.clients,
+        hiringFocus: options.hiringFocus,
+      };
     });
     if (!allowed) forbidden();
-    if (!description) return { status: 'empty' };
+    // Only the first draft reads the description's details (the page says so with `extract`); a redraft keeps the card.
+    let read: DetailsRead | undefined;
+    if (form.get('extract') === '1') {
+      try {
+        const found = await getDetailsExtraction().extractDetails(allowed.value.workspaceId, description);
+        read = { status: 'read', values: detailsToValues(found, allowed.value.clients) };
+      } catch (error) {
+        unstable_rethrow(error);
+        // An outage, the budget or an answer the contract rejected is no details: the recruiter fills the card in.
+        log.warn({ area: 'job-new', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'details failed');
+        read = { status: 'unavailable' };
+      }
+    }
+    const title = values.title.trim() || (read?.status === 'read' ? (read.values.title ?? '') : '');
+    const location = values.location.trim() || (read?.status === 'read' ? (read.values.location ?? '') : '') || null;
+    // The job type the recruiter chose, else the title's (AIV-P1-165), else the workspace's hiring focus; none: ask.
+    const jobType =
+      values.jobType || guessJobType(title, catalogue) || defaultJobType(allowed.value.hiringFocus, catalogue);
+    if (!jobType) return { status: 'needsJobType', details: read ?? { status: 'unavailable' } };
+    const seniority = senioritySchema.safeParse({ track: values.seniorityTrack, level: values.seniorityLevel });
     const { workspaceId, skills: librarySkills } = allowed.value;
     const library = librarySkills
       .filter((s) => !s.orphan)
@@ -74,7 +124,11 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
       return null;
     });
     const [draft, detection] = await Promise.all([
-      getCompetencyDrafting().draftCompetencies(workspaceId, { jobType, title, description, seniority }, catalogue),
+      getCompetencyDrafting().draftCompetencies(
+        workspaceId,
+        { jobType, title, description, seniority: seniority.success ? seniority.data : null },
+        catalogue,
+      ),
       getDomainDetection()
         .detectDomain(workspaceId, { jobType, title, description, location }, catalogue)
         .catch((error: unknown) => {
@@ -93,6 +147,7 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
       leftOutLine: draft.leftOut,
       guardNotes: draft.notes,
       jobType,
+      ...(read && { details: read }),
       ...toDetectedIndustry(description, detection),
       skills: suggestSkills(found?.matched ?? [], library, linksOf, draft.competencies),
       skillsForReview: found?.proposed ?? 0,

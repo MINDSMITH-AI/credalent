@@ -3,6 +3,7 @@ import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
 import {
   byFamily,
   defaultJobType,
+  detailsToValues,
   descriptionPlaceholder,
   guessJobType,
   jobTypeOptions,
@@ -33,9 +34,39 @@ describe('parseNewJobForm', () => {
         clientId: null,
         location: null,
         hiringOwnerUserId: null,
+        notes: null,
+        workPattern: null,
         seniority: null,
       },
     });
+  });
+
+  it('AIV-P1-670: keeps the edited work mode and the notes, and refuses a work mode that is not one of three', () => {
+    const parsed = parseNewJobForm(
+      form({ jobType: 'sales', title: 'AE', workMode: 'remote', notes: ' Call with the Head of Product. ' }),
+      CATALOGUE_V1,
+    );
+    expect(parsed).toMatchObject({ input: { workPattern: 'remote', notes: 'Call with the Head of Product.' } });
+    expect(parseNewJobForm(form({ jobType: 'sales', title: 'AE', workMode: 'anywhere' }), CATALOGUE_V1)).toHaveProperty(
+      'state',
+    );
+  });
+
+  it('AIV-P1-670: the company is a client of the agency by its name, the team of an in-house workspace', () => {
+    const read = {
+      title: { value: 'Senior AI Engineer', quote: 'Senior AI Engineer' },
+      company: { value: 'Meridian Digital', quote: 'Meridian Digital' },
+      location: null,
+      workMode: { value: 'on_site' as const, quote: 'on-site' },
+    };
+    const clients = [{ value: 'c1', label: 'meridian digital' }];
+    expect(detailsToValues(read, clients)).toEqual({
+      title: 'Senior AI Engineer',
+      workMode: 'on_site',
+      clientId: 'c1',
+    });
+    expect(detailsToValues(read, [{ value: 'c2', label: 'Falcon Pay' }])).not.toHaveProperty('clientId');
+    expect(detailsToValues(read, null)).toMatchObject({ team: 'Meridian Digital' });
   });
 
   it('keeps a hiring owner id', () => {
@@ -60,6 +91,8 @@ describe('parseNewJobForm', () => {
           clientId: '',
           location: '',
           hiringOwnerUserId: '',
+          workMode: '',
+          notes: '',
           seniorityTrack: '',
           seniorityLevel: '',
         },

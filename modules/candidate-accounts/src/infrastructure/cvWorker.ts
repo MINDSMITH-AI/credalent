@@ -3,7 +3,7 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { matchJob } from '../domain/cv-check/jobMatch.ts';
 import { checkExtraction } from '../domain/cv-check/rows.ts';
 import type { CvExtraction, CvJob } from '../domain/cv-check/types.ts';
-import { readCv } from './cvReaders.ts';
+import { readDocument as readCv } from '@credalent/documents';
 
 // A worker's port has no origin: the rule is for window.postMessage.
 /* oxlint-disable unicorn/require-post-message-target-origin */

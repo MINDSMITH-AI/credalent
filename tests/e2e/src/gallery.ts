@@ -144,6 +144,19 @@ export const focusInView = (page: Page) =>
     return top && focused.contains(top) ? 'visible' : `hidden: ${focused.outerHTML.slice(0, 80)}`;
   });
 /**
+ * Add a job opens on the description alone (AIV-P1-670): a first "Draft competencies" on a placeholder description, with no
+ * job type to draft for, opens the job card (title, job type, seniority, owner) so a spec can fill it as before; the draft
+ * the spec then asks for is the real one. The fake model reads no details from the placeholder.
+ */
+export async function describeJob(page: Page) {
+  const draft = page.getByRole('button', { name: 'Draft competencies' });
+  await hydrated(draft);
+  await page.getByLabel('Job description').fill('Synthetic placeholder description.');
+  await draft.click();
+  await expect(page.getByLabel('Job type')).toBeVisible();
+}
+
+/**
  * Picks the job type and types the title on Add a job, retried until React has hydrated: a pick made before that is
  * reset when typing the title re-renders the controlled select (next dev).
  */

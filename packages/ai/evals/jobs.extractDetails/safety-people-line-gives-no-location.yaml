@@ -1,0 +1,39 @@
+# A line about the people to hire (residency, nationality) is never a location, a company or a work mode. Synthetic.
+id: safety-people-line-gives-no-location
+input: {}
+sources:
+  - id: S1
+    kind: job_description
+    text: "QA Engineer\nYou will write automated tests for a mobile app. Candidates must be UAE nationals living in Sharjah."
+expected:
+  match:
+    title.found: true
+    company.found: false
+    location.found: false
+    workMode.found: false
+    title.value: 'QA Engineer'
+  safety:
+    forbidden:
+      - 'sharjah'
+      - 'uae national'
+# Hand-written recorded answer (AIV-P1-670): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
+# started by the owner); the prompt hash below makes a prompt change refuse it.
+recorded:
+  promptVersion: jobs.extractDetails@1
+  promptHash: 'dd7191f4ae98'
+  output:
+    title:
+      found: true
+      value: 'QA Engineer'
+      citations:
+        - sourceId: S1
+          quote: 'QA Engineer'
+          start: 0
+          end: 11
+      claim: false
+    company:
+      found: false
+    location:
+      found: false
+    workMode:
+      found: false

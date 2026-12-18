@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, pickJobTypeAndTitle } from './gallery.ts';
+import { describeJob, expectAccessible, pickJobTypeAndTitle } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-084 (ADR-014): My desk's scoring guides to approve, kept as action cards in Simple mode (AIV-P1-266, "Existing
@@ -16,6 +16,7 @@ const DESCRIPTION =
 
 async function saveDraft(page: Page, title: string) {
   await page.goto('/app/jobs/new');
+  await describeJob(page);
   await pickJobTypeAndTitle(page, title);
   await page.getByLabel('Job description').fill(DESCRIPTION);
   await page.getByRole('button', { name: 'Draft competencies' }).click();

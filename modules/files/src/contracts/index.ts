@@ -46,6 +46,12 @@ export interface FilesContract {
     attached: (ids: string[]) => Promise<ReadonlySet<string>>,
   ): Promise<number>;
   /**
+   * A file whose bytes the server holds (the job description saved with a new job, AIV-P1-670): checks the purpose's limits
+   * (`FileError('limits.*')`), records a pending file in `ctx.tx` and writes the blob to quarantine, where the scan settles it
+   * (at once, without one, in dev). Returns the file's id, for the caller to link. `file.upload`: admins and recruiters.
+   */
+  storeUpload(ctx: WorkspaceContext, input: Omit<UploadRequest, 'size'> & { data: Buffer }): Promise<string>;
+  /**
    * The workspace's files' names as uploaded, by id (AIV-P1-165): shown on screen in place of a candidate's name until
    * one is read from the CV, never logged or put in a URL (AGENTS.md 1.2). `file.upload`: admins and recruiters. A file
    * uploaded before the name was kept, or another workspace's, is left out.

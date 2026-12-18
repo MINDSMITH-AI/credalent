@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, hydrated, primaryButtons } from './gallery.ts';
+import { describeJob, expectAccessible, hydrated, primaryButtons } from './gallery.ts';
 
 // AIV-P1-010 J1 step 5, Add a job step 3: save the job with rubric version 1 as a draft. The fake model answers from
 // tests/e2e/ai-fixtures.json (the eval set's senior-ai-engineer case: 4 drafted competencies totalling 100%, and 2
@@ -17,6 +17,7 @@ async function draft(page: Page, title: string) {
   await signIn(page, { email: 'mira@example.com' });
   await page.goto('/app/jobs/new');
   await hydrated(page.getByLabel('Job type'));
+  await describeJob(page);
   await page.getByLabel('Job type').selectOption({ label: 'AI and LLM engineering' });
   // AIV-P1-556: the draft proposes each level for this seniority; nothing is saved until the recruiter saves.
   await page.getByLabel('Seniority track').selectOption({ label: 'Individual contributor' });
@@ -65,7 +66,12 @@ test('Scenario: Save with weights totalling 100, after editing a level and type,
 
   // Scenario: Nothing is assessed from a draft.
   await page.goto('/app/jobs?filter=drafts');
-  await expect(jobsRow(page, title)).toContainText('Draft, needs approval');
+  await expect(jobsRow(page, title)).toContainText('Draft');
+  await expect(jobsRow(page, title).getByRole('definition')).toHaveText([
+    '–Not yet available',
+    '–Not yet available',
+    '–Not yet available',
+  ]);
 });
 
 test('Scenario: Validation: a competency with no name blocks saving and nothing is stored', async ({ page }) => {

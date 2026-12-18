@@ -667,11 +667,8 @@ test('AIV-P1-116 Scenarios: No private data is shown, and Nothing leaves Credale
   // No CV or evidence file, and no way to download, mail, send or share the pack.
   await expect(page.locator('a[href*="/files"], a[href^="mailto:"], a[href^="tel:"], a[download]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /download|send|share|export|copy|print|email/i })).toHaveCount(0);
-  // The job header's own link (AIV-P2-133) is the recruiter's audit trail of the job, not the pack; any other fails.
-  // An icon link since the owner's leaner header (17 Dec 2026): its name is its aria-label.
-  const outgoing = page.getByRole('link', { name: /download|send|share|export|copy|print|email/i });
-  await expect(outgoing).toHaveCount(1);
-  await expect(outgoing).toHaveAccessibleName('Export audit trail (CSV)');
+  // Nothing else: the job header's audit export button is gone too (owner, 18 Dec 2026, AIV-P1-670).
+  await expect(page.getByRole('link', { name: /download|send|share|export|copy|print|email/i })).toHaveCount(0);
   // Only "Review" and the scoring guide open anything; the hiring owner's answers are disabled here (AIV-P1-551).
   await expect(
     shortlist(page)

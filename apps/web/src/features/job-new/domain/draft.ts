@@ -17,7 +17,7 @@ import {
 } from '@credalent/jobs';
 import { z } from 'zod';
 import type { SaveFailure } from '@/features/shell/domain/saveFailure.ts';
-import type { NewJobState } from './jobNew.ts';
+import type { DetailsValues, NewJobState } from './jobNew.ts';
 
 // Add a job, steps 2 and 3 "Competencies, drafted and suggested" and "Save to the job as its rubric" (AIV-P1-008 to
 // AIV-P1-010), with the industry's pack suggestions (AIV-P1-064). Pure: no React, no I/O (ADR-003).
@@ -49,10 +49,21 @@ export type DraftRow = DraftCompetency & { id: string; removed: boolean };
  */
 export type SuggestedSkill = { key: string; source: 'platform' | 'workspace'; name: string; competency: string };
 
+/**
+ * What reading the description for the job's title, company, location and work mode gave: the values to prefill, or why not.
+ * `unavailable`: the AI failed, timed out or was refused, and the recruiter fills the card in.
+ */
+export type DetailsRead = { status: 'read'; values: DetailsValues } | { status: 'unavailable' };
+
 /** What "Draft competencies" answers. Nothing is saved in any of them. */
 export type DraftResult =
   | { status: 'idle' }
   | { status: 'invalid'; errors: NewJobState['errors'] }
+  /**
+   * The description was read but names no job type the catalogue offers and the workspace has no hiring focus to fall back
+   * on (AIV-P1-670): the job card opens with what was read, and the recruiter picks one. Nothing is drafted.
+   */
+  | { status: 'needsJobType'; details: DetailsRead }
   /** No description to draft from. */
   | { status: 'empty' }
   /**
@@ -74,6 +85,8 @@ export type DraftResult =
       skills?: SuggestedSkill[];
       /** How many names outside the catalogue went to the operator's review queue: "1 suggestion needs platform review". */
       skillsForReview?: number;
+      /** What reading the description for the job card gave (AIV-P1-670); absent on a redraft, which reads nothing again. */
+      details?: DetailsRead;
     }
   /** The model failed, or its answer was rejected twice by the citation contract. */
   | { status: 'failed' }
@@ -145,9 +158,32 @@ export function suggestSkills(
   });
 }
 
-/** The ticked skills as the save posts them: the key, where it comes from and the competency it sits under. */
-export const skillsJson = (skills: readonly SuggestedSkill[]) =>
-  JSON.stringify(skills.map(({ key, source, competency }) => ({ key, source, competency })));
+/**
+ * A skill shown as a tag under a competency (AIV-P1-670). `key` is a catalogue or library skill, which the save keeps under
+ * the competency; null is a name the recruiter typed that the catalogue lacks, filed for the operator's review (AIV-P1-558)
+ * and shown as a tag only until then (a skill with no key cannot be a requirement).
+ */
+/** A catalogue skill the "Add a skill" box takes: its key, name and the other names it is known by. */
+export type SkillOption = { key: string; name: string; names: readonly string[] };
+
+export type SkillTag = { rowId: string; key: string | null; source: SuggestedSkill['source']; name: string };
+
+/** The skills the description states, as tags under the rows their competency names. */
+export function tagsFor(rows: readonly { id: string; name: string }[], skills: readonly SuggestedSkill[]): SkillTag[] {
+  return skills.flatMap(({ key, source, name, competency }) => {
+    const row = rows.find((r) => nameKey(r.name) === nameKey(competency));
+    return row ? [{ rowId: row.id, key, source, name }] : [];
+  });
+}
+
+/** The tags as the save posts them: the key, where it comes from and the competency it sits under now. Tags with no key or no kept competency are left out. */
+export const skillsJson = (tags: readonly SkillTag[], rows: readonly { id: string; name: string }[]) =>
+  JSON.stringify(
+    tags.flatMap(({ rowId, key, source }) => {
+      const row = rows.find((r) => r.id === rowId);
+      return key && row ? [{ key, source, competency: row.name }] : [];
+    }),
+  );
 
 const postedSkill = z.object({
   key: z.string().regex(CATALOGUE_KEY),
@@ -498,6 +534,8 @@ export const keptDraftSchema = z.object({
       z.enum(['jobType', 'title', 'description', 'team', 'clientId', 'location', 'hiringOwnerUserId']),
       z.string(),
     )
+    // A draft kept before AIV-P1-670 has no work mode or notes.
+    .and(z.object({ workMode: z.string().default(''), notes: z.string().default('') }))
     // A draft kept before AIV-P1-556 has no seniority: not set.
     .and(z.object({ seniorityTrack: z.string().default(''), seniorityLevel: z.string().default('') })),
   rows: z.array(draftRow).max(RUBRIC_MAX * 2),

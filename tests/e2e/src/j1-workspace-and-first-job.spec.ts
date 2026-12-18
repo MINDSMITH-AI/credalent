@@ -6,7 +6,7 @@ import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, pickJobTypeAndTitle } from './gallery.ts';
+import { describeJob, expectAccessible, hydrated, pickJobTypeAndTitle } from './gallery.ts';
 import { approvalRow, PIA, signUpWorkspace, syntheticUser, WAITING } from './workspaces.ts';
 
 // AIV-P1-050, journey J1 as one flow (docs/01-design/journeys.md): sign up, wait for the operator, add the Senior AI
@@ -81,6 +81,7 @@ test('J1: sign up, add a job, approve its scoring guide, and the job is on the c
     await r.goto('/app/jobs/new');
     await expect(r.getByRole('heading', { level: 1, name: 'Add a job' })).toBeVisible({ timeout: 2000 });
   }).toPass();
+  await describeJob(r);
   await pickJobTypeAndTitle(r, title);
   await r.getByLabel('Job description').fill(DESCRIPTION);
   await r.getByLabel('Hiring owner').selectOption({ index: 1 });
@@ -102,7 +103,7 @@ test('J1: sign up, add a job, approve its scoring guide, and the job is on the c
   // Its scoring guide is not approved yet, so its card is under Drafts.
   await r.goto('/app/jobs?filter=drafts');
   const row = r.getByRole('article').filter({ has: r.getByRole('link', { name: title }) });
-  await expect(row).toContainText('Scoring guide approval pending');
+  await expect(row).toContainText('Draft');
   await row.getByRole('link', { name: title }).click();
   await expect(r).toHaveTitle(`Scoring guide · ${title} · Credalent`);
 
@@ -120,9 +121,9 @@ test('J1: sign up, add a job, approve its scoring guide, and the job is on the c
   );
   await ownerContext.close();
 
-  // The Jobs list shows the rubric approved.
+  // The Jobs list shows the job Open (AIV-P1-670): its scoring guide is approved.
   await r.goto('/app/jobs');
-  await expect(row).toContainText('Approved');
+  await expect(row).toContainText('Open');
 
   // No publish step (AIV-P1-668): approving the guide put the job on the candidate site under the workspace's name.
   // shortcut: the job stays listed (no Unpublish since AIV-P1-668); the publish shard has its own database, so reset a reused local one by hand.

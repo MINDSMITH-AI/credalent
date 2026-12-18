@@ -1,4 +1,10 @@
-import { offeredJobTypes, senioritySchema, type CatalogueContent } from '@credalent/jobs';
+import {
+  offeredJobTypes,
+  senioritySchema,
+  WORK_PATTERNS,
+  type CatalogueContent,
+  type ExtractedDetails,
+} from '@credalent/jobs';
 import { z } from 'zod';
 import type { SaveFailure } from '@/features/shell/domain/saveFailure.ts';
 
@@ -14,6 +20,9 @@ const FIELDS = [
   'clientId',
   'location',
   'hiringOwnerUserId',
+  // AIV-P1-670: the work mode (on_site, hybrid, remote; '' is not stated) and the recruiter's own notes.
+  'workMode',
+  'notes',
 ] as const;
 type Field = (typeof FIELDS)[number];
 export type NewJobValues = Record<Field, string>;
@@ -28,7 +37,12 @@ const optional = (max: number) =>
 const optionalId = z.union([z.literal('').transform(() => null), z.uuid()]);
 
 export const TEXT_MAX = 200;
+/** The ids the page's controller reaches by: the form and its description box. */
+export const FORM_ID = 'job-new-form';
+export const DESCRIPTION_ID = 'job-new-description';
 export const DESCRIPTION_MAX = 20_000;
+// Call notes, a transcript or client emails: as long as a description, kept with the job (AIV-P1-670).
+export const NOTES_MAX = 20_000;
 
 /** The job's own fields, the same rules when it is added and when it is edited (AIV-P1-207). */
 export const jobDetailsFields = {
@@ -67,9 +81,12 @@ const newJobForm = (catalogue: CatalogueContent) =>
       team: optional(TEXT_MAX),
       clientId: optionalId,
       hiringOwnerUserId: optionalId,
+      workMode: z.union([z.literal('').transform(() => null), z.enum(WORK_PATTERNS)]),
+      notes: optional(NOTES_MAX),
     })
-    .transform(({ seniorityTrack, seniorityLevel, ...job }, ctx) => ({
+    .transform(({ seniorityTrack, seniorityLevel, workMode, ...job }, ctx) => ({
       ...job,
+      workPattern: workMode,
       seniority: toSeniority({ seniorityTrack, seniorityLevel }, ctx),
     }));
 export type NewJobInput = z.infer<ReturnType<typeof newJobForm>>;
@@ -198,3 +215,25 @@ export const guessJobType = (title: string, catalogue: CatalogueContent): string
     TITLE_KEYWORDS.find(([key, pattern]) => pattern.test(words) && offered.some((t) => t.key === key))?.[0] ?? null
   );
 };
+
+/** What a description's details fill in on the job card: only a field the recruiter has not typed is filled. */
+export type DetailsValues = Partial<Pick<NewJobValues, 'title' | 'location' | 'workMode' | 'clientId' | 'team'>>;
+
+/**
+ * The extracted details as form values (AIV-P1-670). The company is a client of an agency when its name is one of the
+ * workspace's clients, else left out; a team's company is its own team name. Nothing is guessed: a missing detail stays empty.
+ */
+export function detailsToValues(
+  details: Pick<ExtractedDetails, 'title' | 'company' | 'location' | 'workMode'>,
+  clients: readonly { value: string; label: string }[] | null,
+): DetailsValues {
+  const company = details.company?.value.trim().toLowerCase();
+  const client = company ? clients?.find((c) => c.label.trim().toLowerCase() === company) : undefined;
+  return {
+    ...(details.title && { title: details.title.value }),
+    ...(details.location && { location: details.location.value }),
+    ...(details.workMode && { workMode: details.workMode.value }),
+    ...(client && { clientId: client.value }),
+    ...(!clients && details.company && { team: details.company.value }),
+  };
+}

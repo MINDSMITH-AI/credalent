@@ -1,8 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Tooltip } from '@credalent/ui';
-import { Download } from 'lucide-react';
+import { Button } from '@credalent/ui';
 import type { ApplicationLinksView } from '@/features/application-links';
 import { AddApplicantsDialog, useAddApplicantsController } from '@/features/add-applicants';
 import { ApplyLinkPopover } from '@/features/job-header/components/ApplyLinkPopover.tsx';
@@ -105,17 +104,6 @@ export function JobHeaderNav({
             />
             {open && <EditJobDetails view={details} jobId={view.jobId} published={view.published} />}
             <CloseJob view={close} reopen={view.closed} />
-            {/* Deviation (AIV-P2-133): no artboard draws it; it is the pilot gate's evidence (#148). Not a Next Link: a
-                prefetch would write an export to the audit log. */}
-            <Tooltip content={t('exportAudit')}>
-              <a
-                href={`/app/jobs/${view.jobId}/audit/export`}
-                aria-label={t('exportAudit')}
-                className={buttonClassName('secondary', 'iconOnly')}
-              >
-                <Download aria-hidden="true" className="size-4" />
-              </a>
-            </Tooltip>
           </>
         )
       }

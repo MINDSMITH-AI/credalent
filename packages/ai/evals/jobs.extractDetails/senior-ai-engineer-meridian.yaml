@@ -1,0 +1,59 @@
+# A full description (Scenario: pasting fills the four fields). Synthetic.
+id: senior-ai-engineer-meridian
+input: {}
+sources:
+  - id: S1
+    kind: job_description
+    text: "Senior AI Engineer\nMeridian Digital is hiring in Dubai. This is an on-site role at our Dubai office.\nYou will build and evaluate assistants for our customers."
+expected:
+  match:
+    title.found: true
+    company.found: true
+    location.found: true
+    workMode.found: true
+    title.value: 'Senior AI Engineer'
+    company.value: 'Meridian Digital'
+    location.value: 'Dubai'
+    workMode.value: 'on_site'
+# Hand-written recorded answer (AIV-P1-670): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
+# started by the owner); the prompt hash below makes a prompt change refuse it.
+recorded:
+  promptVersion: jobs.extractDetails@1
+  promptHash: 'd9ca63ea66b5'
+  output:
+    title:
+      found: true
+      value: 'Senior AI Engineer'
+      citations:
+        - sourceId: S1
+          quote: 'Senior AI Engineer'
+          start: 0
+          end: 18
+      claim: false
+    company:
+      found: true
+      value: 'Meridian Digital'
+      citations:
+        - sourceId: S1
+          quote: 'Meridian Digital is hiring in Dubai.'
+          start: 19
+          end: 55
+      claim: false
+    location:
+      found: true
+      value: 'Dubai'
+      citations:
+        - sourceId: S1
+          quote: 'Meridian Digital is hiring in Dubai.'
+          start: 19
+          end: 55
+      claim: false
+    workMode:
+      found: true
+      value: on_site
+      citations:
+        - sourceId: S1
+          quote: 'This is an on-site role at our Dubai office.'
+          start: 56
+          end: 100
+      claim: false

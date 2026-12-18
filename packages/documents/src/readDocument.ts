@@ -1,17 +1,46 @@
-// Reads a CV's own text and layout from a PDF or DOCX in memory (AIV-P3-010): nothing is written anywhere, and no
-// error carries the file's text. What it reads follows Resume-Matcher's extract.py (Apache-2.0), over unpdf, fflate
-// and fast-xml-parser instead of pdfminer and python-docx, and modified. See THIRD_PARTY_NOTICES.md.
+// Reads a file's own text and layout from a PDF or DOCX in memory: nothing is written anywhere, and no error carries
+// the file's text. Shared by the free CV check (AIV-P3-010) and Add a job's job description (AIV-P1-670); one set of caps
+// for both. What it reads follows Resume-Matcher's extract.py (Apache-2.0), over unpdf, fflate and fast-xml-parser
+// instead of pdfminer and python-docx, and modified. See THIRD_PARTY_NOTICES.md.
 import { XMLParser } from 'fast-xml-parser';
 import { strFromU8, unzipSync } from 'fflate';
 import { getDocumentProxy, getResolvedPDFJS } from 'unpdf';
-import type { CvExtraction, PageLayout, TextBox } from '../domain/cv-check/types.ts';
+
+/** One run of text on a PDF page, in points from the page's top left. */
+export type TextBox = { x0: number; x1: number; y0: number; y1: number; text: string };
+
+export type PageLayout = { width: number; height: number; boxes: TextBox[]; images: number };
+
+export type DocumentExtraction = {
+  kind: 'pdf' | 'docx';
+  /** The file's own text in its own order: no OCR. */
+  text: string;
+  /** PDF only: the pages read. */
+  pages: PageLayout[];
+  /** PDF only: all pages, read or not. */
+  pageCount: number | null;
+  truncated: boolean;
+  images: number;
+  /** DOCX only, as are the three below. */
+  columns: number;
+  tables: number;
+  textBoxText: string;
+  /** Header and footer text. */
+  marginText: string;
+};
 
 /** Not a PDF or Word file we can read, or one too large to read safely. Says nothing about the content. */
-export class CvUnreadable extends Error {
-  override name = 'CvUnreadable';
+export class DocumentUnreadable extends Error {
+  override name = 'DocumentUnreadable';
+  /** Why, as a fixed code: `unsupported` is not PDF or Word, `too_large` a zip that inflates past the cap, else `corrupt`. */
+  readonly reason: 'unsupported' | 'too_large' | 'corrupt';
+  constructor(reason: DocumentUnreadable['reason'] = 'corrupt') {
+    super(`Document unreadable: ${reason}`);
+    this.reason = reason;
+  }
 }
 
-// These caps bound an ordinary large file's cost; cvThread.ts bounds a hostile one's time and memory.
+// These caps bound an ordinary large file's cost; the CV check's cvThread.ts bounds a hostile one's time and memory.
 const MAX_PAGES = 10;
 // The column check grows with the square of the boxes; a real CV page has a few hundred.
 const MAX_ITEMS_PER_PAGE = 2_000;
@@ -44,7 +73,7 @@ function boxesOf(items: Item[], toPage: (x: number, y: number) => number[]): Tex
   return boxes;
 }
 
-async function readPdf(bytes: Uint8Array): Promise<CvExtraction> {
+async function readPdf(bytes: Uint8Array): Promise<DocumentExtraction> {
   const { OPS } = await getResolvedPDFJS();
   const paint = new Set<number>([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject]);
   // verbosity 0: pdf.js warnings can name what is inside the file.
@@ -127,23 +156,23 @@ function textOf(nodes: Node[], found: Found): string {
 
 const DOCX_PARTS = /^word\/(document|header\d*|footer\d*)\.xml$/;
 
-function readDocx(bytes: Uint8Array): CvExtraction {
+function readDocx(bytes: Uint8Array): DocumentExtraction {
   let unzipped = 0;
   // A part is inflated into a buffer of its declared size, so the sum bounds what a zip bomb can take.
   const files = unzipSync(bytes, {
     filter: (file) => {
       if (!DOCX_PARTS.test(file.name)) return false;
       unzipped += file.originalSize;
-      if (unzipped > MAX_UNZIPPED_BYTES) throw new CvUnreadable();
+      if (unzipped > MAX_UNZIPPED_BYTES) throw new DocumentUnreadable('too_large');
       return true;
     },
   });
-  if (!files['word/document.xml']) throw new CvUnreadable();
+  if (!files['word/document.xml']) throw new DocumentUnreadable();
   const found: Found = { tables: 0, images: 0, columns: 1, textBoxText: '' };
   const read = (name: string) => {
     const source = strFromU8(files[name] ?? new Uint8Array());
     // Word writes no DTD; one could define entities that expand without end.
-    if (source.includes('<!DOCTYPE')) throw new CvUnreadable();
+    if (source.includes('<!DOCTYPE')) throw new DocumentUnreadable();
     return textOf(xml.parse(source) as Node[], found);
   };
   const text = read('word/document.xml');
@@ -167,8 +196,8 @@ function readDocx(bytes: Uint8Array): CvExtraction {
   };
 }
 
-/** No check reads more text than any CV holds; what is cut warns as truncated. */
-function bounded(doc: CvExtraction): CvExtraction {
+/** No check reads more text than any document holds; what is cut warns as truncated. */
+function bounded(doc: DocumentExtraction): DocumentExtraction {
   const cut = (text: string) => text.slice(0, MAX_TEXT_CHARACTERS);
   return {
     ...doc,
@@ -180,13 +209,15 @@ function bounded(doc: CvExtraction): CvExtraction {
 }
 
 /** The kind comes from the file's first bytes, never from a name or a type the browser sends. */
-export async function readCv(bytes: Uint8Array): Promise<CvExtraction> {
+export async function readDocument(bytes: Uint8Array): Promise<DocumentExtraction> {
   const head = strFromU8(bytes.subarray(0, 1024), true);
   try {
     if (head.includes('%PDF-')) return bounded(await readPdf(bytes));
     if (head.startsWith('PK\x03\x04')) return bounded(readDocx(bytes));
-  } catch {
-    // A parser's message can quote the file: nothing of it leaves here.
+  } catch (error) {
+    // A parser's message can quote the file: nothing of it leaves here, only our own fixed reason.
+    if (error instanceof DocumentUnreadable && error.reason === 'too_large') throw error;
+    throw new DocumentUnreadable();
   }
-  throw new CvUnreadable();
+  throw new DocumentUnreadable('unsupported');
 }

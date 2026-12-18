@@ -15,6 +15,8 @@ const detect = vi.fn();
 const proposeSkills = vi.fn();
 const getLibrary = vi.fn();
 const createJob = vi.fn();
+const extract = vi.fn();
+let hiringFocus = '';
 
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => ({ authorize }),
@@ -27,7 +29,14 @@ vi.mock('@/server/workspace', () => ({
     }
   },
 }));
+vi.mock('./newJobOptions.ts', () => ({
+  newJobOptions: async (c: ReturnType<typeof ctx>) => {
+    await authorize(c, 'job.create');
+    return { clients: null, hiringFocus };
+  },
+}));
 vi.mock('@/server/jobs', () => ({
+  getDetailsExtraction: () => ({ extractDetails: extract }),
   getCompetencyDrafting: () => ({ draftCompetencies: draft }),
   getDomainDetection: () => ({ detectDomain: detect }),
   getSkillProposing: () => ({ proposeFromDescription: proposeSkills }),
@@ -58,6 +67,7 @@ const start = description.indexOf('build');
 beforeEach(() => {
   vi.clearAllMocks();
   role = 'recruiter';
+  hiringFocus = '';
   detect.mockResolvedValue({ domain: 'none', citations: [], regions: [] });
   proposeSkills.mockResolvedValue({ matched: [], proposed: 0 });
   getLibrary.mockResolvedValue({
@@ -216,10 +226,77 @@ describe('draftCompetencies (server action)', () => {
     await expect(submit(job)).resolves.toEqual({ status: 'failed' });
   });
 
-  it('asks for a title before drafting', async () => {
-    await expect(submit({ ...job, title: ' ' })).resolves.toEqual({ status: 'invalid', errors: { title: true } });
+  // AIV-P1-670 Scenario: Pasting a job description fills the job fields.
+  it('reads the details with the first draft and drafts from the title it read', async () => {
+    const found = {
+      title: { value: 'Senior AI Engineer', quote: 'Senior AI Engineer' },
+      company: { value: 'Meridian Digital', quote: 'Meridian Digital' },
+      location: { value: 'Dubai', quote: 'Dubai' },
+      workMode: { value: 'on_site', quote: 'on-site' },
+    };
+    extract.mockResolvedValue(found);
+    const result = await submit({ description, extract: '1' });
+    expect(extract).toHaveBeenCalledWith('w1', description);
+    expect(draft).toHaveBeenCalledWith(
+      'w1',
+      expect.objectContaining({ title: 'Senior AI Engineer', jobType: 'ai_llm_engineering' }),
+      expect.anything(),
+    );
+    expect(result).toMatchObject({
+      status: 'drafted',
+      details: {
+        status: 'read',
+        values: { title: 'Senior AI Engineer', location: 'Dubai', workMode: 'on_site', team: 'Meridian Digital' },
+      },
+    });
+  });
+
+  it('reads nothing again on a redraft, and never overwrites what the recruiter typed', async () => {
+    const result = await submit(job);
+    expect(extract).not.toHaveBeenCalled();
+    expect(result).not.toHaveProperty('details');
+    extract.mockResolvedValue({
+      title: { value: 'Other', quote: 'Other' },
+      company: null,
+      location: null,
+      workMode: null,
+    });
+    await submit({ ...job, extract: '1' });
+    expect(draft).toHaveBeenLastCalledWith(
+      'w1',
+      expect.objectContaining({ title: 'Senior AI Engineer' }),
+      expect.anything(),
+    );
+  });
+
+  // AIV-P1-670 Scenario: The AI is unavailable.
+  it.each([
+    new AiUnavailable('jobs.extractDetails', 'http 500'),
+    new BudgetExceeded('jobs.extractDetails', 'w1'),
+    new SchemaMismatch('jobs.extractDetails', []),
+  ])('an extraction that fails (%s) fills nothing and the draft still runs', async (error) => {
+    extract.mockRejectedValue(error);
+    const result = await submit({ ...job, extract: '1' });
+    expect(result).toMatchObject({ status: 'drafted', details: { status: 'unavailable' } });
+    expect(draft).toHaveBeenCalled();
+  });
+
+  it('with no job type to draft for, asks for one and drafts nothing', async () => {
+    extract.mockResolvedValue({ title: null, company: null, location: null, workMode: null });
+    await expect(submit({ description, extract: '1' })).resolves.toEqual({
+      status: 'needsJobType',
+      details: { status: 'read', values: {} },
+    });
     expect(draft).not.toHaveBeenCalled();
-    expect(detect).not.toHaveBeenCalled();
+    // The workspace's hiring focus is the fallback.
+    hiringFocus = 'ai_llm_engineering';
+    await expect(submit({ description, extract: '1' })).resolves.toMatchObject({ status: 'drafted' });
+  });
+
+  it('reads no details for a member who may not draft', async () => {
+    role = 'interviewer';
+    await expect(submit({ ...job, extract: '1' })).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(extract).not.toHaveBeenCalled();
   });
 
   it('calls no model without a description', async () => {

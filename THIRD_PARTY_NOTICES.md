@@ -90,7 +90,7 @@ SOFTWARE.
   `apps/backend/app/services/ats_parse/` (`checks.py`, `headings.py`, `normalize.py`, `extract.py`).
 - Used in: `modules/candidate-accounts/src/domain/cv-check/checks.ts`,
   `modules/candidate-accounts/src/domain/cv-check/headings.ts` and
-  `modules/candidate-accounts/src/infrastructure/cvReaders.ts` (the free CV check, AIV-P3-010).
+  `packages/documents/src/readDocument.ts` (the free CV check, AIV-P3-010, and Add a job, AIV-P1-670).
 - Modified: rewritten in TypeScript over unpdf, fflate and fast-xml-parser; thresholds kept; results carry ids, statuses,
   counts and page numbers and are mapped to four rows; English headings only; the parse score, template expectations,
   academic CV mode and round trip are not ported.

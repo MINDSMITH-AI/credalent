@@ -2,28 +2,11 @@
 // counts and page numbers only; the job match (AIV-P3-011) also quotes the CV back to whoever sent it. Neither is stored
 // or logged (AGENTS.md 1.2).
 
-/** One run of text on a PDF page, in points from the page's top left. */
-export type TextBox = { x0: number; x1: number; y0: number; y1: number; text: string };
+import type { DocumentExtraction } from '@credalent/documents';
 
-export type PageLayout = { width: number; height: number; boxes: TextBox[]; images: number };
-
-export type CvExtraction = {
-  kind: 'pdf' | 'docx';
-  /** The file's own text in its own order: no OCR. */
-  text: string;
-  /** PDF only: the pages read. */
-  pages: PageLayout[];
-  /** PDF only: all pages, read or not. */
-  pageCount: number | null;
-  truncated: boolean;
-  images: number;
-  /** DOCX only, as are the three below. */
-  columns: number;
-  tables: number;
-  textBoxText: string;
-  /** Header and footer text. */
-  marginText: string;
-};
+export type { PageLayout, TextBox } from '@credalent/documents';
+/** What the shared reader hands the CV check. */
+export type CvExtraction = DocumentExtraction;
 
 export type CheckStatus = 'pass' | 'warn' | 'fail';
 

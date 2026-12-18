@@ -4,10 +4,13 @@ import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
 import { forbidden, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
+import { getFiles } from '@/server/files';
 import { getCatalogue, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { nameKey } from '@credalent/jobs';
 import { parseRubric, parseSkills } from '../domain/draft.ts';
+import { readDocument } from '@credalent/documents';
+import { CONTENT_TYPE_OF, MAX_JOB_FILE_BYTES } from '../domain/jobFile.ts';
 import { formValues, parseNewJobForm, type NewJobState } from '../domain/jobNew.ts';
 import { newJobOptions } from './newJobOptions.ts';
 
@@ -37,14 +40,30 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
   // The page's id for this save (AIV-P1-481): a double submit or a retry returns the job it already created.
   const requestId = z.uuid().safeParse(form.get('requestId'));
   const kept = parseSkills(form.get('skills'));
-  if (!competencies || !requestId.success || !kept) return failed;
-  // The skills the recruiter ticked (AIV-P1-560), each under its competency, or the first when she renamed or removed it.
+  // The PDF or Word file the description was read from, posted again with the save (AIV-P1-670): stored only here, with the job.
+  const upload = form.get('sourceFile');
+  const file = upload instanceof File && upload.size > 0 ? upload : null;
+  if (file && file.size > MAX_JOB_FILE_BYTES) return failed;
+  const storage = file ? getFiles() : null;
+  if (!competencies || !requestId.success || !kept || (file && !storage)) return failed;
+  const bytes = file ? new Uint8Array(await file.arrayBuffer()) : null;
+  // SAFETY: the kind is read by the one shared reader from the file's own bytes, never the name or type the browser sent;
+  // a file it cannot read is refused unsaved.
+  // A copy: the PDF reader takes over the buffer it is given, and the stored file must be the bytes posted.
+  const kind = bytes
+    ? await readDocument(bytes.slice()).then(
+        (doc) => doc.kind,
+        () => null,
+      )
+    : null;
+  if (bytes && !kind) return failed;
+  // The skills the recruiter kept as tags (AIV-P1-560, AIV-P1-670), each under its competency, or the first when it was renamed or removed.
   const first = competencies[0]?.name ?? '';
   const skills = kept.map((s) => ({
     skillKey: s.key,
     source: s.source,
     competencies: [competencies.find((c) => nameKey(c.name) === nameKey(s.competency))?.name ?? first],
-    // shortcut: every ticked suggestion starts at level 3, desirable, no weight; the recruiter adjusts it on the rubric, let the draft set them if that is a chore.
+    // shortcut: every kept skill starts at level 3, desirable, no weight; the recruiter adjusts it on the rubric, let the draft set them if that is a chore.
     levelNeeded: 3,
     type: 'desirable' as const,
     weightPercent: null,
@@ -61,6 +80,19 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
         competencies,
         skills,
         requestId: requestId.data,
+        ...(file &&
+          storage &&
+          kind &&
+          bytes && {
+            // Stored in this transaction, only when a new job is made; the audit entry names the file's id alone.
+            sourceFile: () =>
+              storage.files.storeUpload(ctx, {
+                purpose: 'job_description',
+                fileName: `job-description.${kind}`,
+                contentType: CONTENT_TYPE_OF[kind],
+                data: Buffer.from(bytes),
+              }),
+          }),
       });
     });
   } catch (error) {

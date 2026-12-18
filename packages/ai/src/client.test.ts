@@ -136,6 +136,8 @@ describe('Scenario: A task resolves to its configured deployment', () => {
     writeFileSync(
       file,
       JSON.stringify([
+        // AIV-P1-670: `and` also has to be in the prompt, so one text answers two different asks.
+        { when: 'data engineer', and: 'never in this prompt', completion: '{"ready":true}' },
         { when: 'data engineer', completion: '{"ready":false}' },
         { when: 'flaky engineer', status: 500 },
       ]),

@@ -15,6 +15,7 @@ import { cataloguePublish } from './application/catalogue-publish.ts';
 import { catalogueLive } from './application/catalogue-live.ts';
 import { catalogueEval, runDraftEval, type EvalKeys, type EvalOutcome } from './application/catalogue-eval.ts';
 import { domainDetection } from './application/detect-domain.ts';
+import { detailsExtraction } from './application/extract-details.ts';
 import { competencyDrafting } from './application/draft-competencies.ts';
 import { autoList, jobsUseCases, slugOf, type Ports } from './application/jobs.ts';
 import { libraryUseCases } from './application/library.ts';
@@ -32,6 +33,7 @@ import {
   type CatalogueUsageReads,
   type CatalogueReads,
   type CompetencyDrafting,
+  type DetailsExtracting,
   type DomainDetecting,
   type JobCounts,
   type JobsContract,
@@ -343,6 +345,10 @@ export const createSkillProposing = (
   ai: Pick<AiClient, 'generateStructured'>,
   review: Pick<SkillReview, 'proposeSkills'>,
 ): SkillProposing => skillProposing(ai, review);
+
+/** "Read the job's details" (AIV-P1-670) on the app's AI client, as `createCompetencyDrafting`. */
+export const createDetailsExtraction = (ai: Pick<AiClient, 'generateStructured'>): DetailsExtracting =>
+  detailsExtraction(ai);
 
 /** "Detect the job's industry" on the app's AI client, as `createCompetencyDrafting`. */
 export const createDomainDetection = (ai: Pick<AiClient, 'generateStructured'>): DomainDetecting => domainDetection(ai);
