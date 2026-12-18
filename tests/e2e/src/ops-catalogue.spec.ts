@@ -33,9 +33,9 @@ async function openMasterData(page: Page, path = '') {
 test('Scenario: Every master data list is listed, each with its own table', async ({ page }) => {
   await openMasterData(page);
   await expect(
-    page.getByRole('navigation', { name: 'Operations' }).getByRole('link', { name: 'Competency library' }),
+    page.getByRole('navigation', { name: 'Operations' }).getByRole('link', { name: 'Master data' }),
   ).toBeVisible();
-  const lists = page.getByRole('table', { name: 'Competency library' });
+  const lists = page.getByRole('table', { name: 'Master data' });
   for (const [name, count] of [
     // AIV-P1-483: the e2e setup publishes the three leadership job types (tools/seed/src/job-types.ts).
     ['Job types', '13'],

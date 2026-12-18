@@ -84,14 +84,16 @@ describe('the budget form', () => {
     show(<AiBudgetForm overridden={false} view={view({ budget: '99,999', error: 'bounds' })} />);
     const field = screen.getByRole('textbox', { name: 'New daily budget (tokens)' });
     expect(field.getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByRole('alert').textContent).toBe('The budget must be between 100,000 and 10,000,000.');
-    expect(field.getAttribute('aria-describedby')).toContain(screen.getByRole('alert').id);
+    const error = screen.getByText('The budget must be between 100,000 and 10,000,000.');
+    expect(field.getAttribute('aria-describedby')).toContain(error.id);
+    expect(document.activeElement).toBe(field);
   });
 
   it('a missing reason is flagged on the reason', () => {
     show(<AiBudgetForm overridden={false} view={view({ error: 'reason' })} />);
     expect(screen.getByRole('textbox', { name: 'Reason' }).getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByRole('alert').textContent).toBe('Write the reason for this change.');
+    expect(screen.getByText('Write the reason for this change.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Reason' }));
   });
 
   it('Enter in the field asks for the preview; "Reset to default" shows only for an override', async () => {

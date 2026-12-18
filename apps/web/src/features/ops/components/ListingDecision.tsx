@@ -4,11 +4,12 @@
 // Deviations: the decision is the shared SegmentedControl (native radios) with a visible "Decision" legend, not pressed
 // buttons; the message and reason fields both show for "Ask for a fix" and "Remove" (the ticket needs both), empty, not
 // prefilled; "Review decision" opens the shared preview-confirm card, which the artboard does not draw; the card title is
-// the shared `text-card` token (16 px), the nearest to the artboard's 15 px h3, as an h2 under the page's h1.
+// the shared `text-card` token (16 px), the nearest to the artboard's 15 px h3, as an h2 under the page's h1. The message
+// and reason are shared `Field`s (label above, error with icon), not the artboard's bare inputs; one primary button.
 import { MODERATION_DECISIONS, type ModerationDecision } from '@credalent/jobs';
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Input, Label, PreviewConfirmCard, SegmentedControl } from '@credalent/ui';
-import { useId } from 'react';
+import { Button, Card, Field, FieldError, Input, PreviewConfirmCard, SegmentedControl } from '@credalent/ui';
+import { useEffect, useId, useRef } from 'react';
 import { findingKey, type ListingDecisionView, type QueueItem } from '../domain/moderation.ts';
 
 export function ListingDecision({
@@ -28,10 +29,16 @@ export function ListingDecision({
   const finding = findingKey(item.flags);
   const age = item.flags.find((f) => f.rule === 'age')?.limit;
   const fixes = item.flags.map((f) => t(`fix.${f.rule}`));
+  const cardRef = useRef<HTMLElement>(null);
+  const { decision, message, reason } = view.errors;
+  // The shared field error has no live region: a failed review moves focus to the first invalid field, which reads it.
+  useEffect(() => {
+    if (decision || message || reason) cardRef.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus();
+  }, [decision, message, reason]);
   const needsText = view.decision === 'fix_asked' || view.decision === 'removed';
   return (
     <Card>
-      <section aria-labelledby={headingId} className="flex flex-col gap-2.5">
+      <section ref={cardRef} aria-labelledby={headingId} className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="inline-flex h-6 items-center rounded-control border border-border bg-surface-subtle px-2 text-meta font-normal text-text-2">
             {t('jobListing')}
@@ -57,24 +64,36 @@ export function ListingDecision({
           options={MODERATION_DECISIONS.map((d) => ({ value: d, label: t(`choices.${d}`) }))}
           {...(view.errors.decision && { 'aria-invalid': true, 'aria-describedby': decisionErrorId })}
         />
-        {view.errors.decision && <FieldError id={decisionErrorId}>{t('chooseDecision')}</FieldError>}
+        {view.errors.decision && (
+          <div role="alert">
+            <FieldError id={decisionErrorId}>{t('chooseDecision')}</FieldError>
+          </div>
+        )}
         {needsText && (
-          <>
-            <TextField
-              label={t('message')}
-              value={view.message}
-              onChange={view.onMessageChange}
-              error={view.errors.message}
-              max={1000}
-            />
-            <TextField
-              label={t('reason')}
-              value={view.reason}
-              onChange={view.onReasonChange}
-              error={view.errors.reason}
-              max={500}
-            />
-          </>
+          <div className="flex flex-col gap-4">
+            <Field label={t('message')} error={view.errors.message ? t('messageError') : undefined}>
+              {(control) => (
+                <Input
+                  {...control}
+                  required
+                  maxLength={1000}
+                  value={view.message}
+                  onChange={(event) => view.onMessageChange(event.target.value)}
+                />
+              )}
+            </Field>
+            <Field label={t('reason')} error={view.errors.reason ? t('reasonError') : undefined}>
+              {(control) => (
+                <Input
+                  {...control}
+                  required
+                  maxLength={500}
+                  value={view.reason}
+                  onChange={(event) => view.onReasonChange(event.target.value)}
+                />
+              )}
+            </Field>
+          </div>
         )}
         <PreviewConfirmCard
           title={view.decision ? t(`confirm.${view.decision}.title`, { name }) : ''}
@@ -98,46 +117,5 @@ export function ListingDecision({
         </PreviewConfirmCard>
       </section>
     </Card>
-  );
-}
-
-function FieldError({ id, children }: { id?: string; children: string }) {
-  return (
-    <p id={id} role="alert" className="text-meta font-bold text-err-text">
-      {children}
-    </p>
-  );
-}
-
-/** A required one-line field whose error is its own label, as the ticket words it ("Reason (required, …)"). */
-function TextField({
-  label,
-  value,
-  onChange,
-  error,
-  max,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  error: boolean;
-  max: number;
-}) {
-  const id = useId();
-  const errorId = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        required
-        maxLength={max}
-        value={value}
-        aria-invalid={error || undefined}
-        aria-describedby={error ? errorId : undefined}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {error && <FieldError id={errorId}>{label}</FieldError>}
-    </div>
   );
 }

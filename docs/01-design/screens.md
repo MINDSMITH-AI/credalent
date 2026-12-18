@@ -150,7 +150,7 @@ The operator console, drawn for the first time in the canvas (it had only `opera
 | [`ACreditNote.dc.html`](artboards/ACreditNote.dc.html)     | Credit note                         | J0      | route set by AIV-P5-069 (#1381)                       |
 | [`AModeration.dc.html`](artboards/AModeration.dc.html)     | Moderation                          | J0      | `/ops/moderation`                                     |
 | [`APrivacy.dc.html`](artboards/APrivacy.dc.html)           | Privacy requests                    | J0      | `/ops/privacy`                                        |
-| [`ALibrary.dc.html`](artboards/ALibrary.dc.html)           | Competency library                  | J0      | `/ops/master-data` (built, AIV-P2-044 to 049, P2-135) |
+| [`ALibrary.dc.html`](artboards/ALibrary.dc.html)           | Master data (competency library)    | J0      | `/ops/master-data` (built, AIV-P2-044 to 049, P2-135) |
 | [`AJobTypeNew.dc.html`](artboards/AJobTypeNew.dc.html)     | Add a job type                      | J0      | `/ops/master-data/job-types/new`                      |
 | No artboard yet                                            | Job families (AIV-P1-556)           | J0      | `/ops/master-data/families`                           |
 | No artboard yet                                            | Skills library (AIV-P1-558)         | J0      | `/ops/master-data/skills`                             |

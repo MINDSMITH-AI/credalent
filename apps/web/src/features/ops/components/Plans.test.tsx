@@ -309,7 +309,8 @@ describe('Create a plan', () => {
     expect(price.getAttribute('aria-invalid')).toBe('true');
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toBe('Enter the add-on price in AED, such as 300.');
-    expect(price.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+    const refusal = alert.querySelector('p');
+    expect(price.getAttribute('aria-describedby')?.split(' ')).toContain(refusal?.id);
   });
 
   it('shows a refusal beside its field, named for assistive technology', () => {

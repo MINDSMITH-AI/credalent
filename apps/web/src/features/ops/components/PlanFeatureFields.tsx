@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Input, SegmentedControl } from '@credalent/ui';
+import { FieldError, Input, SegmentedControl } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import type { Feature, FormErrors, PlanFormValues } from '../domain/plans.ts';
 import { FieldRow } from './FieldRow.tsx';
@@ -103,9 +103,9 @@ export function PlanFeatureFields({
                 </FieldRow>
               )}
               {message && (
-                <p id={`${id}-error`} role="alert" className="text-meta font-bold text-err-text">
-                  {message}
-                </p>
+                <div role="alert">
+                  <FieldError id={`${id}-error`}>{message}</FieldError>
+                </div>
               )}
             </div>
           );

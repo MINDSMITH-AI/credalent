@@ -170,7 +170,7 @@ export function RecordForm({
     <>
       <RefusalText error={refusal} />
       {refusal.error === 'stale' && (
-        <Button size="compact" onClick={() => window.location.reload()}>
+        <Button variant="secondary" size="compact" onClick={() => window.location.reload()}>
           {t('reload')}
         </Button>
       )}
@@ -195,7 +195,7 @@ export function RecordForm({
           {t('cancel')}
         </Button>
         {!publishOnly && (entry === null || entry === 'draft') && (
-          <Button disabled={pending !== null} onClick={() => void form.onSubmit('draft')}>
+          <Button variant="secondary" disabled={pending !== null} onClick={() => void form.onSubmit('draft')}>
             {entry === null ? t('addAsDraft') : t('saveDraft')}
           </Button>
         )}

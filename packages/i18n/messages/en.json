@@ -1900,6 +1900,7 @@
   "ops": {
     "title": "Credalent operations",
     "metadataOnly": "Platform metadata only. Candidate data never appears here.",
+    "loading": "Loading the overview…",
     "home": {
       "tiles": "Platform counts",
       "observed": "Observed",
@@ -1933,7 +1934,7 @@
       "workspaces": "Workspaces",
       "approvals": "Approvals",
       "moderation": "Moderation",
-      "master-data": "Competency library",
+      "master-data": "Master data",
       "audit": "Audit log",
       "quality": "Scoring quality"
     },
@@ -1968,6 +1969,7 @@
       "empty": "No workspaces yet.",
       "noMatch": "No workspace matches “{query}”.",
       "loading": "Loading workspaces…",
+      "detailLoading": "Loading the workspace…",
       "error": "We could not load workspaces. Try again.",
       "retry": "Try again",
       "pages": "Page {page, number} of {count, number}",
@@ -2072,7 +2074,7 @@
       }
     },
     "catalogue": {
-      "title": "Competency library",
+      "title": "Master data",
       "jobTypes": "Job types · version {version, number}",
       "columns": {
         "jobType": "Job type",
@@ -2810,6 +2812,8 @@
       },
       "message": "Message to the owner (required)",
       "reason": "Reason (required, shown to the owner)",
+      "messageError": "Write what the owner should change in the listing.",
+      "reasonError": "Write why, in a sentence the owner can read.",
       "review": "Review decision",
       "reviewLabel": "Review decision for {name}",
       "confirm": {
@@ -3041,6 +3045,7 @@
       },
       "new": {
         "title": "Create a plan",
+        "loading": "Loading the plan form…",
         "description": "A new plan for workspaces or candidates. It starts as a draft and nobody can buy it until you put it on sale.",
         "details": "Plan details",
         "preview": "Preview pricing card",
@@ -3150,6 +3155,7 @@
     },
     "subscriptions": {
       "title": "Create a subscription",
+      "loading": "Loading the subscription form…",
       "description": "Start a paid, trial or complimentary plan for a workspace or a candidate. Nothing is charged until you confirm.",
       "breadcrumb": {
         "label": "Breadcrumb",

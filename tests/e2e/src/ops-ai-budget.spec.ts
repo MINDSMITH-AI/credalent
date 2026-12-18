@@ -19,7 +19,7 @@ const rowOf = (page: Page, name: string) =>
     .filter({ has: page.getByRole('link', { name, exact: true }), hasText: 'Synthetic' })
     .first();
 // The form's own alert, not the router's empty announcer (also role="alert").
-const fieldAlert = (page: Page) => page.getByRole('alert').and(page.locator('p'));
+const fieldAlert = (page: Page) => page.getByText(bounds);
 /** The definition next to a term in the detail page's lists. */
 const fact = (page: Page, term: string) =>
   page
@@ -109,6 +109,6 @@ test('a missing reason is refused before the preview', async ({ page }) => {
   await (await openWorkspace(page, 'Nadia Freelance')).getByRole('link').click();
   await page.getByRole('textbox', { name: 'New daily budget (tokens)' }).fill('500,000');
   await page.getByRole('button', { name: 'Preview change' }).click();
-  await expect(fieldAlert(page)).toHaveText('Write the reason for this change.');
+  await expect(page.getByText('Write the reason for this change.')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
