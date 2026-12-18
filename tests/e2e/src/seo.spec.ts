@@ -4,12 +4,15 @@ import { signIn } from './auth.ts';
 // AIV-P5-005, journey J7 step 5: what search engines and social previews are told, signed out, and that the private
 // pages say "noindex". Synthetic jobs published by seed.ts.
 const SEEDED = ['Senior AI Engineer'] as const;
+const SEEDED_DESCRIPTOR = 'A BNPL fintech';
 
 const jobHrefs = async (page: import('@playwright/test').Page) => {
   const hrefs: Record<string, string> = {};
   for (const title of SEEDED) {
     await page.goto(`/jobs?q=${encodeURIComponent(title)}`);
-    hrefs[title] = (await page.getByRole('link', { name: title, exact: true }).first().getAttribute('href')) ?? '';
+    // Other specs' approved jobs share the title and are listed too (AIV-P1-668): take seed.ts's, by its descriptor.
+    const card = page.getByRole('listitem').filter({ hasText: SEEDED_DESCRIPTOR });
+    hrefs[title] = (await card.getByRole('link', { name: title, exact: true }).getAttribute('href')) ?? '';
   }
   return hrefs;
 };
