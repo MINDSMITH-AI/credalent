@@ -273,6 +273,8 @@ describe('the source file of the description (AIV-P1-670)', () => {
         purpose: 'job_description',
         contentType: 'application/pdf',
         fileName: 'job-description.pdf',
+        // The reader must not eat the bytes that are stored.
+        data: Buffer.from(pdfBytes),
       }),
     );
   });

@@ -113,7 +113,8 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
     onDraftResult: (result: DraftResult) => {
       const read =
         result.status === 'drafted' ? result.details : result.status === 'needsJobType' ? result.details : null;
-      setDetailsNeeded(result.status === 'needsJobType');
+      // Whatever a draft answered, the card shows: a failed one still lets the recruiter fill the job in (AIV-P1-670).
+      setDetailsNeeded(result.status !== 'idle' && result.status !== 'empty');
       if (!read) return;
       setDetails(read);
       const el = document.getElementById(FORM_ID) as HTMLFormElement | null;

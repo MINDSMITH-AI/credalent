@@ -49,8 +49,9 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
   const bytes = file ? new Uint8Array(await file.arrayBuffer()) : null;
   // SAFETY: the kind is read by the one shared reader from the file's own bytes, never the name or type the browser sent;
   // a file it cannot read is refused unsaved.
+  // A copy: the PDF reader takes over the buffer it is given, and the stored file must be the bytes posted.
   const kind = bytes
-    ? await readDocument(bytes).then(
+    ? await readDocument(bytes.slice()).then(
         (doc) => doc.kind,
         () => null,
       )

@@ -139,7 +139,7 @@ type NewJobFormProps = {
   draftHelp: string;
   /** "Draft competencies" also reads the description's details (the first draft only). */
   extract: boolean;
-  /** The job card shows before there is a draft: the description names no job type, so the recruiter picks one. */
+  /** The job card shows before there is a draft: a draft was tried (it needs a job type, or failed), so the recruiter fills the job in. */
   detailsNeeded: boolean;
   /** "We could not read the details. Fill them in on the next screen." when reading them failed; null otherwise. */
   detailsNotice: string | null;
