@@ -9,7 +9,8 @@ import type { InboxRow } from '../domain/inbox.ts';
 // AIV-P1-023: the Inbox artboard's bulk bar and its preview. Deviations, each for a ticket or a rule:
 // - no "Request evidence" in the bar: its preview and send are AIV-P1-038/039 (the ticket's "Not in this ticket");
 // - the bar sits after the list, not in the table card's header strip: the shared BulkActionBar is a card of its own
-//   that sticks to the foot of the window, as on the ranking, so ticking a row never moves the list; the preview is the shared PreviewConfirmCard dialog, listing everyone it moves
+//   that sticks to the foot of the window, as on the ranking, so ticking a row never moves the list; the preview is
+//   the shared PreviewConfirmCard dialog, listing everyone it moves
 //   (the artboard draws it inline; every table and bulk action opens a dialog, owner, 18 Dec 2026);
 // - no per-row action buttons: a single row is acted on by selecting it, through the same bar and preview;
 // - a person in several jobs is assessed fully for their best-fit job only and may stay in the Inbox under another

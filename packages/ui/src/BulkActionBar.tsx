@@ -42,8 +42,9 @@ export type BulkActionBarProps<P extends object> = {
 /**
  * Shows while rows are selected. Render it after the table: it sticks to the foot of the window while the table
  * scrolls past (owner, 18 Dec 2026), so ticking a row never moves the table and the actions stay in reach. In the
- * page's flow, it takes its own height, so nothing ends under it; under the assistant drawer and dialogs (z-30). The
- * count is a live status, kept mounted so each change is announced.
+ * page's flow, it takes its own height, so nothing ends under it. Under the assistant's floating window and corner icon
+ * and dialogs (z-30); styles.css lifts it above the icon and clear of the open window. The count is a live status, kept
+ * mounted so each change is announced.
  */
 export function BulkActionBar<P extends object>({
   label,

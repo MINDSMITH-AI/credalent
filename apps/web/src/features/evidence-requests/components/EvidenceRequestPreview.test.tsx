@@ -254,8 +254,12 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
   it('drafting is announced, never drawn above the table, and the opener keeps focus', () => {
     show(view([], { status: 'drafting' }));
     const status = screen.getByText('Drafting the message…');
-    expect(status.tagName).toBe('OUTPUT');
+    expect(status.getAttribute('aria-live')).toBe('polite');
     expect(status.className).toBe('sr-only');
+    // Mounted empty with the preview, so the drafting text is announced when it arrives.
+    cleanup();
+    show(view([], { status: 'idle' }));
+    expect(document.querySelector('[aria-live="polite"].sr-only')?.textContent).toBe('');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -266,9 +270,9 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
   ] as const)('the %s state says so in a dialog, never above the table, with no preview', async (status, text) => {
     const onCancel = vi.fn();
     show(view([], { status, onCancel }));
-    const dialog = screen.getByRole('dialog', { name: text });
+    const dialog = screen.getByRole('dialog', { name: 'Request evidence' });
+    expect(within(dialog).getByText(text)).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: /^Preview/ })).toBeNull();
-    expect(dialog).toBeTruthy();
     await userEvent.keyboard('{Escape}');
     expect(onCancel).toHaveBeenCalledOnce();
   });

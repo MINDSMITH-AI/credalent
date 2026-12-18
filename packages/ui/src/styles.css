@@ -227,10 +227,19 @@ body:has([data-assistant-launcher]) {
     padding-block-end: 38rem;
     scroll-padding-block-end: 38rem;
   }
-  /* The open bulk bar sticks to the foot of the window: a row reached by keyboard scrolls clear of it (WCAG 2.4.11). */
-  html:has([data-bulk-bar]) {
-    scroll-padding-block-end: 7rem;
+  /* The open assistant window covers the end of the foot from lg up: the stuck bulk bar keeps clear of it. */
+  body:has([data-assistant-drawer][data-state='open']) [data-bulk-bar] {
+    margin-inline-end: 26rem;
+    max-width: calc(100% - 26rem);
   }
+}
+/* AIV-P1-681: the open bulk bar sticks to the foot of the window. A row reached by keyboard scrolls clear of it at any
+   width (WCAG 2.4.11; 9rem covers a bar wrapped to two rows), and it sits above the assistant's corner icon. */
+html:has([data-bulk-bar]) {
+  scroll-padding-block-end: 9rem;
+}
+body:has([data-assistant-launcher]) [data-bulk-bar] {
+  bottom: 5rem;
 }
 
 /* AIV-P0-023 score bar (Credalent Blue .cr-score: solid score-fill is backed, the claim-a/claim-b hatch rests on a claim,

@@ -94,6 +94,11 @@ export function EvidenceRequestPreview({ view }: { view: RequestPreviewView }) {
         {status === 'sent' &&
           (one ? t('sentOne', { name: one.name ?? t('unnamed') }) : t('sentMany', { count: people.length }))}
       </SuccessBanner>
+      {/* Drafting is announced, never drawn above the table (AIV-P1-681); mounted empty, so the text is announced. Not a
+          dialog: one closing as the card opens would leave the card nothing to return focus to. */}
+      <p aria-live="polite" className="sr-only">
+        {status === 'drafting' && t('drafting')}
+      </p>
       {status === 'ready' ? (
         <Card view={view} />
       ) : status === 'linked' ? (
@@ -132,20 +137,17 @@ export function EvidenceRequestPreview({ view }: { view: RequestPreviewView }) {
           onConfirm={view.onReissue}
           onCancel={view.onCancel}
         />
-      ) : status === 'drafting' ? (
-        // Announced, never drawn above the table (AIV-P1-681). Not a dialog: one closing as the card opens would leave
-        // the card nothing to return focus to, so the opener keeps focus until the card takes it.
-        <output className="sr-only">{t('drafting')}</output>
       ) : (
         status !== 'idle' &&
-        status !== 'sent' && (
+        status !== 'sent' &&
+        status !== 'drafting' && (
           // In a dialog too, so nothing is drawn above the table (AIV-P1-681).
-          <Dialog
-            open
-            onOpenChange={(open) => !open && view.onCancel()}
-            title={t(status === 'failed' ? 'openFailed' : status)}
-            closeLabel={t('link.close')}
-          />
+          <Dialog open onOpenChange={(open) => !open && view.onCancel()} title={t('open')} closeLabel={t('link.close')}>
+            <p className="text-body text-text">{t(status === 'failed' ? 'openFailed' : status)}</p>
+            <DialogFooter>
+              <Button onClick={view.onCancel}>{t('link.close')}</Button>
+            </DialogFooter>
+          </Dialog>
         )
       )}
     </>

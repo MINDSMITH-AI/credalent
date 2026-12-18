@@ -1370,9 +1370,11 @@ describe('Scenario: Cannot add from another job (AIV-P2-010)', () => {
 
 // While a dialog is open the page behind it is inert, so no user can open a second preview; the state still allows one
 // at a time, so the test fires the other opener directly (fireEvent ignores the inert page) to prove it.
+// The dialog hides the page with aria-hidden, which blanks the bar's name: find it by its hook.
+const barBehindDialog = () => document.querySelector<HTMLElement>('[data-bulk-bar]') ?? screen.getByText('no bulk bar');
 const pressBehindDialog = (name: string) =>
   fireEvent.click(
-    within(screen.getByRole('region', { name: 'Bulk actions', hidden: true })).getByRole('button', {
+    within(barBehindDialog()).getByRole('button', {
       name,
       hidden: true,
     }),
@@ -2261,7 +2263,10 @@ describe('Feature: One candidate review table (ranking redesign)', () => {
     expect(bodyRows()).toHaveLength(6);
     await pick('Candidate 7');
     expect(within(bar()).getByRole('status').textContent).toBe('2 selected · 1 not shown in the table');
-    // Both sit in the bar, which sticks to the foot of the window, so ticking a row never moves the table (AIV-P1-681).
+    // Both sit in the bar, which comes after the table and sticks to the foot of the window, so ticking a row never
+    // moves the table (AIV-P1-681).
+    // SAFETY: mutation check: rendered <Bulk> before the DataTable in RankingTable.tsx -> this test failed
+    expect(table().compareDocumentPosition(bar()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(within(bar()).getByRole('button', { name: 'Select all 30 matching' }));
     expect(within(bar()).getByRole('status').textContent).toBe('30 selected · 24 not shown in the table');
     await userEvent.click(within(bar()).getByRole('button', { name: 'Clear selection' }));
@@ -2382,7 +2387,7 @@ describe('Scenario: The first-pass preview shares the view with the other previe
     // The first-pass dialog makes the page inert, so fire the clicks directly (as in AIV-P2-010 above).
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select Sara Al Qahtani', hidden: true }));
     fireEvent.click(
-      within(screen.getByRole('region', { name: 'Bulk actions', hidden: true })).getByRole('button', {
+      within(barBehindDialog()).getByRole('button', {
         name: 'Invite to interview',
         hidden: true,
       }),
