@@ -1805,6 +1805,30 @@ describe('Feature: Read a test plan for testing competencies (AIV-P1-186), and h
 const selectionOf = async (sourceId: string) =>
   (await as(ALEX, w1, (ctx) => evidence.getRepositoryRead(ctx, sourceId)))?.codeSelection;
 
+/** A QA job whose "Test automation design" (the starter with code anchors) expects `expected`. */
+const anchoredJob = (expected: string) =>
+  as(ALEX, w1, async (ctx) => {
+    const created = await jobs.createJob(ctx, {
+      title: 'QA Automation Engineer',
+      jobType: 'qa_test_automation',
+      description: 'QA Automation Engineer, synthetic demo job.',
+      synthetic: true,
+    });
+    const rubric = await jobs.saveRubric(ctx, created.id, {
+      successStatement: 'Ships safely.',
+      competencies: [
+        competency('Test automation design', expected, 60),
+        competency('Stakeholder communication', 'Release notes people read.', 40),
+      ],
+    });
+    await jobs.submitRubric(ctx, rubric.id);
+    await jobs.approveRubric(ctx, rubric.id, 'Synthetic: approved for the test.');
+    const approved = await createApprovedRubricReads().approvedRubric(ctx.tx, w1, created.id);
+    const design = approved?.competencies.find((c) => c.name === 'Test automation design');
+    if (!design) throw new Error('The rubric was not approved.');
+    return { id: created.id, design: design.id };
+  });
+
 describe('Feature: Deterministic choice of the candidate files to read (AIV-P1-193)', () => {
   const SPECS = Array.from({ length: 9 }, (_, i) => `tests/e2e/flow-${i + 1}.spec.ts`);
   const HEAD = 'a1b2c3d'.padEnd(40, '0');
@@ -1851,27 +1875,7 @@ describe('Feature: Deterministic choice of the candidate files to read (AIV-P1-1
   };
 
   beforeAll(async () => {
-    qa = await as(ALEX, w1, async (ctx) => {
-      const created = await jobs.createJob(ctx, {
-        title: 'QA Automation Engineer',
-        jobType: 'qa_test_automation',
-        description: 'QA Automation Engineer, synthetic demo job.',
-        synthetic: true,
-      });
-      const rubric = await jobs.saveRubric(ctx, created.id, {
-        successStatement: 'Ships safely.',
-        competencies: [
-          competency('Test automation design', 'Suites that are easy to change.', 60),
-          competency('Stakeholder communication', 'Release notes people read.', 40),
-        ],
-      });
-      await jobs.submitRubric(ctx, rubric.id);
-      await jobs.approveRubric(ctx, rubric.id, 'Synthetic: approved for the test.');
-      const approved = await createApprovedRubricReads().approvedRubric(ctx.tx, w1, created.id);
-      const design = approved?.competencies.find((c) => c.name === 'Test automation design');
-      if (!design) throw new Error('The rubric was not approved.');
-      return { id: created.id, design: design.id };
-    });
+    qa = await anchoredJob('Suites that are easy to change.');
   });
 
   // SAFETY: mutation check: `files_read` logged as the chosen paths instead of their count -> this test failed
@@ -1947,5 +1951,37 @@ describe('Feature: Deterministic choice of the candidate files to read (AIV-P1-1
     expect(fetched.get(`${login}/cart-service`) ?? []).not.toContain('src/app.ts');
     // Only the authorship item: nothing new for mapping to score.
     expect(items.map((i) => i.excerptSpan)).toEqual([null]);
+  });
+
+  // SAFETY: mutation check: every job's competencies chosen in one selectCode call (one shared budget) -> this test failed
+  it("Scenario: One job's choice never depends on the candidate's other jobs: the caps hold per job", async () => {
+    const playwrightJob = await anchoredJob('Suites she wrote in Playwright.');
+    const cypressJob = await anchoredJob('Suites she wrote in Cypress.');
+    appliedTo = [playwrightJob.id, cypressJob.id];
+    const login = 'noura-credalent-example';
+    const head = 'c0ffee1'.padEnd(40, '0');
+    const playwright = Array.from({ length: 6 }, (_, i) => `tests/e2e/pay-${i + 1}.spec.ts`);
+    const cypress = Array.from({ length: 6 }, (_, i) => `cypress/e2e/refund-${i + 1}.cy.ts`);
+    // 60 KB each: one shared 256 KB budget would hold the first job's 4 files and none of the second's.
+    const big = 'x'.repeat(60 * 1024);
+    repos.set(`${login}/suites`, {
+      paths: ['playwright.config.ts', ...playwright, ...cypress],
+      files: Object.fromEntries([...playwright, ...cypress].map((p) => [p, big])),
+      commits: commits(1, { sha: head, login, files: [...playwright, ...cypress] }),
+    });
+    const bySeed = (paths: string[]) =>
+      paths
+        .map((p) => ({ p, key: createHash('sha256').update(`${head}:${p}`).digest('hex') }))
+        .toSorted((a, b) => (a.key < b.key ? -1 : 1))
+        .slice(0, 4)
+        .map((x) => x.p);
+    const { sourceId } = await read(await person('Noura Al Suwaidi'), login, login, 'suites');
+    expect(await selectionOf(sourceId)).toEqual({
+      commitSha: head,
+      competencies: [
+        { competencyId: playwrightJob.design, read: bySeed(playwright), skipped: 2 },
+        { competencyId: cypressJob.design, read: bySeed(cypress), skipped: 2 },
+      ],
+    });
   });
 });

@@ -39,7 +39,7 @@ const seed = (commitSha: string, path: string) => createHash('sha256').update(`$
 /**
  * The files to read at `commitSha` for one job's competencies, in the order given: of the files `credits` gives a skill the
  * competency asks for and the candidate wrote (`own`), the first 4 by sha256(commit + ":" + path), within 12 files and
- * 256 KB per repository. A file over 64 KB is skipped, never truncated; one already read for an earlier competency
+ * 256 KB for the job. A file over 64 KB is skipped, never truncated; one already read for an earlier competency
  * counts again at no cost. A file of unknown size counts as 64 KB.
  */
 export function selectCode(
