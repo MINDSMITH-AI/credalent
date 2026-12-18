@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { buttonClassName } from '@credalent/ui';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SignInForm } from './SignInForm.tsx';
@@ -57,5 +58,29 @@ describe('SignInForm (AIV-P1-531)', () => {
       value: 'password',
     });
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toHaveProperty('formNoValidate', true);
+  });
+
+  it('makes Google the primary, first button when Settings asks for a second factor', () => {
+    render(
+      <SignInForm
+        action={async () => undefined}
+        next="/app/settings"
+        error="Settings needs a second factor."
+        labels={{ ...labels, errorLead: 'One more step.' }}
+        google
+        stepUp
+        candidateNotice={null}
+      />,
+    );
+    const names = screen.getAllByRole('button').map((b) => b.getAttribute('value'));
+    expect(names.slice(0, 2)).toEqual(['google', 'password']);
+    expect(screen.getByRole('button', { name: 'Continue with Google' }).className).toContain(
+      buttonClassName('primary', 'large'),
+    );
+    expect(screen.getByRole('button', { name: 'Continue with email' }).className).toContain(
+      buttonClassName('secondary', 'large'),
+    );
+    expect(screen.getByText('One more step.')).toBeTruthy();
+    expect(screen.queryByText('Not signed in.')).toBeNull();
   });
 });

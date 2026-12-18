@@ -948,6 +948,7 @@
       "failed": "Sign-in did not finish. Try again."
     },
     "errorLead": "Not signed in.",
+    "settingsErrorLead": "One more step.",
     "or": "or",
     "panelLabel": "Why Credalent"
   },

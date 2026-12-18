@@ -56,6 +56,9 @@ for (const path of ['/app/settings', '/app/settings/members'])
     await page.getByRole('link', { name: 'Sign in with a second factor' }).click();
     await expect(page).toHaveURL(`/sign-in?next=${encodeURIComponent(path)}&error=mfa_required`);
     await expect(page.getByRole('alert').filter({ hasText: SETTINGS_COPY })).toBeVisible();
+    // The step-up says "One more step." and leads with Google, the sign-in that proves a second factor.
+    await expect(page.getByText('One more step.')).toBeVisible();
+    await expect(page.locator('form').getByRole('button').first()).toHaveText('Continue with Google');
     await signIn(page, { email: 'alex@example.com' });
     // The members address redirects to its section on the settings page, so it lands there.
     await expect(page).toHaveURL(path.replace('/members', '#members'));
