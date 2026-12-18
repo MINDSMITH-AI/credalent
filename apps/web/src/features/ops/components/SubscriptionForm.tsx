@@ -180,9 +180,9 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                     )}
                   </FieldRow>
                   {view.search.failed && (
-                    <p role="alert" className="text-meta font-bold text-err-text">
-                      {t('form.searchFailed')}
-                    </p>
+                    <div role="alert">
+                      <FieldError id="subscription-search-failed">{t('form.searchFailed')}</FieldError>
+                    </div>
                   )}
                   {view.search.results &&
                     (view.search.results.length === 0 ? (

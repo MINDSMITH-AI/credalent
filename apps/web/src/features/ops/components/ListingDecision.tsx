@@ -9,7 +9,7 @@
 import { MODERATION_DECISIONS, type ModerationDecision } from '@credalent/jobs';
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Field, FieldError, Input, PreviewConfirmCard, SegmentedControl } from '@credalent/ui';
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { findingKey, type ListingDecisionView, type QueueItem } from '../domain/moderation.ts';
 
 export function ListingDecision({
@@ -29,10 +29,16 @@ export function ListingDecision({
   const finding = findingKey(item.flags);
   const age = item.flags.find((f) => f.rule === 'age')?.limit;
   const fixes = item.flags.map((f) => t(`fix.${f.rule}`));
+  const cardRef = useRef<HTMLElement>(null);
+  const { decision, message, reason } = view.errors;
+  // The shared field error has no live region: a failed review moves focus to the first invalid field, which reads it.
+  useEffect(() => {
+    if (decision || message || reason) cardRef.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus();
+  }, [decision, message, reason]);
   const needsText = view.decision === 'fix_asked' || view.decision === 'removed';
   return (
     <Card>
-      <section aria-labelledby={headingId} className="flex flex-col gap-2.5">
+      <section ref={cardRef} aria-labelledby={headingId} className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="inline-flex h-6 items-center rounded-control border border-border bg-surface-subtle px-2 text-meta font-normal text-text-2">
             {t('jobListing')}
@@ -58,7 +64,11 @@ export function ListingDecision({
           options={MODERATION_DECISIONS.map((d) => ({ value: d, label: t(`choices.${d}`) }))}
           {...(view.errors.decision && { 'aria-invalid': true, 'aria-describedby': decisionErrorId })}
         />
-        {view.errors.decision && <FieldError id={decisionErrorId}>{t('chooseDecision')}</FieldError>}
+        {view.errors.decision && (
+          <div role="alert">
+            <FieldError id={decisionErrorId}>{t('chooseDecision')}</FieldError>
+          </div>
+        )}
         {needsText && (
           <div className="flex flex-col gap-4">
             <Field label={t('message')} error={view.errors.message ? t('messageError') : undefined}>

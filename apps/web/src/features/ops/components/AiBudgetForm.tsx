@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Field, Input, PreviewConfirmCard, SuccessBanner, Textarea } from '@credalent/ui';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { AI_DAILY_TOKEN_BUDGET, type AiBudgetView } from '../domain/aiBudget.ts';
 
 const BUDGET_INPUT = 'ops-ai-budget';
@@ -19,6 +19,11 @@ export function AiBudgetForm({ overridden, view }: { overridden: boolean; view: 
   const t = useTranslations('ops.workspaces.ai');
   const { error, preview } = view;
   const inputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  // The shared field error has no live region: a failed preview moves focus to the field, which then reads its error.
+  useEffect(() => {
+    if (error) formRef.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus();
+  }, [error]);
 
   return (
     <section aria-labelledby={`${BUDGET_INPUT}-title`} className="mt-6 flex max-w-xl flex-col gap-3">
@@ -29,6 +34,7 @@ export function AiBudgetForm({ overridden, view }: { overridden: boolean; view: 
         {view.saved !== undefined && (view.saved === null ? t('savedDefault') : t('saved', { budget: view.saved }))}
       </SuccessBanner>
       <form
+        ref={formRef}
         noValidate
         className="flex flex-col gap-5"
         onSubmit={(event) => {

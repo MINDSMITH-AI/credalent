@@ -96,6 +96,19 @@ describe('Scenario: Trigger names start with the visible text (WCAG 2.5.3)', () 
   });
 });
 
+describe('Scenario: Message required', () => {
+  it('"Ask for a fix" with no message says what to write and moves focus to it', async () => {
+    showCard(
+      warehouse,
+      vi.fn(async () => {}),
+    );
+    await userEvent.click(screen.getByRole('radio', { name: 'Ask for a fix' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Review decision/ }));
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message to the owner (required)' }));
+    expect(screen.getByText('Write what the owner should change in the listing.')).toBeTruthy();
+  });
+});
+
 describe('Scenario: Reason required', () => {
   it('"Remove" with no reason says what to enter under the reason and opens no preview', async () => {
     const onConfirm = vi.fn(async () => {});
@@ -107,6 +120,7 @@ describe('Scenario: Reason required', () => {
     );
     const reason = screen.getByRole('textbox', { name: 'Reason (required, shown to the owner)' });
     expect(reason.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(reason);
     expect(reason.getAttribute('aria-describedby')).toBeTruthy();
     expect(screen.getByText('Write why, in a sentence the owner can read.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
