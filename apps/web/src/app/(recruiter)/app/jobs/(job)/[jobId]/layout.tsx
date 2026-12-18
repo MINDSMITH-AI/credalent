@@ -35,7 +35,6 @@ export default async function JobLayout({ children, params }: LayoutProps<'/app/
           applyLinks={pilotMode() ? null : applicationLinks(env().AUTH_URL, loaded.header.job.publicSlug)}
           hired={loaded.hired}
           invitedOwner={loaded.invitedOwner}
-          outbound={loaded.outbound}
         />
       </div>
       {children}

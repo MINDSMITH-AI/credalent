@@ -209,12 +209,23 @@
       --text-title: 26px;
     }
   }
-  /* AIV-P0-920: from lg up the open assistant drawer sits beside the page, so nothing on the page is under it.
-     64rem matches AssistantDrawer's modal query; 24rem is its max-w-sm. */
-  @media (width >= 64rem) {
-    body:has([data-assistant-drawer][data-state='open']) {
-      padding-inline-end: 24rem;
-    }
+}
+
+/* AIV-P1-680: the assistant is a floating window (bottom-20 up) and a corner icon. The window never taller than the space
+   above its offset, so its title and close button stay on screen at 200% zoom; from lg up, where it is not modal, and
+   always for the icon, the page gets room and scroll padding so a focused control is never hidden under them (WCAG 2.4.11).
+   38rem = the 32rem window + its 5rem offset + 1rem gap; 5rem clears the 3rem icon. */
+[data-assistant-drawer] {
+  max-height: calc(100dvh - 6rem);
+}
+body:has([data-assistant-launcher]) {
+  padding-block-end: 5rem;
+  scroll-padding-block-end: 5rem;
+}
+@media (width >= 64rem) {
+  body:has([data-assistant-drawer][data-state='open']) {
+    padding-block-end: 38rem;
+    scroll-padding-block-end: 38rem;
   }
 }
 

@@ -309,8 +309,6 @@ export function AppShell({
                 )}
               </svg>
             </Button>
-            {/* AIV-P2-029: after the theme toggle, beside the avatar, as the artboards place it. */}
-            {assistant}
           </div>
           {/* AIV-P1-228: the avatar opens the member's account page and shows initials only. The operator has no
               account page: the avatar only says who is acting. */}
@@ -335,6 +333,8 @@ export function AppShell({
           )}
         </div>
       </header>
+      {/* AIV-P2-029: a floating window and its corner icon (owner, 18 Dec 2026), outside the header so a phone's closed menu does not hide it. */}
+      {assistant}
       {/* The sidebar's panel down the whole page (AIV-P1-292): the sticky nav fills the viewport, this fills the column
           below it on a page longer than the screen, so the page background never shows under the sidebar. */}
       <div

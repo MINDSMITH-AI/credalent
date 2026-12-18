@@ -139,6 +139,8 @@ test('Scenario: Assigning a hiring owner does not nag a solo recruiter', async (
     await page.goto(`/app/jobs/${jobId}/description`);
     await expect(page.getByText(/Hiring owner: not assigned/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Assign one' })).toHaveCount(0);
+    // AIV-P1-680: no invite button in the header; "not assigned" is enough.
+    await expect(page.getByRole('button', { name: 'Invite someone new' })).toHaveCount(0);
 
     const owner = await syntheticUser(db, `owner.${Date.now()}@example.com`);
     await withWorkspace(db, workspaceId, (tx) =>

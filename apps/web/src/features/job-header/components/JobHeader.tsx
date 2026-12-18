@@ -61,7 +61,7 @@ export function AddCvsButton(props: ButtonProps) {
 
 /**
  * Every job page's header (AIV-P1-011): breadcrumb, title, where the job stands, and its stages as links. Deviations: the
- * Rubric artboard draws neither "Hiring owner: invited {name}, not yet accepted" nor "Invite someone new" (AIV-P1-280),
+ * Rubric artboard draws neither "Hiring owner: invited {name}, not yet accepted" (AIV-P1-280), nor an invite button (removed 18 Dec),
  * nor the application days' badge of a published job (AIV-P3-017: no artboard draws the dates), nor a closed job's line
  * "This job is closed. Reopen it to make changes." (AIV-P1-478: no artboard draws a closed job).
  */
@@ -83,7 +83,7 @@ export function JobHeader({
   onDescription?: boolean;
   /** "Edit" beside the description heading: opens the same edit-details dialog as the header button. */
   onEditDescription?: () => void;
-  /** The hiring-owner controls inline after the hiring owner's name: "Change hiring owner" (AIV-P1-097), "Invite someone new" (AIV-P1-280). */
+  /** The hiring-owner controls inline after the hiring owner's name: "Change hiring owner" or "Assign one" (AIV-P1-097). */
   ownerAction?: ReactNode;
   /** The Add CVs dialog and its button, for admins and recruiters only; the add-applicants action checks it again. */
   addCvs?: ReactNode;
