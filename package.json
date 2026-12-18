@@ -27,7 +27,7 @@
     "web-vitals": "pnpm --filter web exec next build && lhci autorun"
   },
   "devDependencies": {
-    "@lhci/cli": "0.16.0",
+    "@lhci/cli": "0.16.1",
     "lefthook": "2.3.1",
     "oxlint": "1.96.0",
     "prettier": "3.10.2",
