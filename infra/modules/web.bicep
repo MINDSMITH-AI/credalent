@@ -34,6 +34,7 @@ param aiServiceUrl string = ''
 param aiServiceAudience string = ''
 @description('Whether Defender scans uploads; off in dev only (owner, 20 Nov 2026).')
 param malwareScanning bool
+@description('ADMIN_SECOND_FACTOR (AIV-P1-396): false waives a workspace admin\'s second factor; only dev and test may, the app refuses it on the pilot and production.')
 param adminSecondFactor bool
 @description('Whether the recruiter pilot closes the candidate site and hides prices (AIV-P2-094).')
 param pilotMode bool
