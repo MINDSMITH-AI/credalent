@@ -511,7 +511,7 @@ test(`Scenario: An unreadable profile appears as a claim, and the recruiter reac
   // and nothing on file speaks to its competencies, so since AIV-P1-466 the draft first asks, per competency, for work
   // that would show it, in the rubric's own words.
   await request.click();
-  const card = page.getByRole('region', { name: 'Preview: evidence request to Maria Santos' });
+  const card = page.getByRole('dialog', { name: 'Preview: evidence request to Maria Santos' });
   await expect(card).toBeVisible();
   const items = card.getByRole('region', { name: 'What it asks for' });
   // AIV-P2-111: her two repositories are held at Medium until her account is proven (seed.ts), so she is asked to sign in.

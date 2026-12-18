@@ -179,7 +179,7 @@ async function openPreview(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: SARA })).toBeVisible();
   await page.getByRole('button', { name: 'Request evidence', exact: true }).first().focus();
   await page.keyboard.press('Enter');
-  const card = page.getByRole('region', { name: `Preview: evidence request to ${SARA}` });
+  const card = page.getByRole('dialog', { name: `Preview: evidence request to ${SARA}` });
   await expect(card).toBeVisible();
   await card.getByRole('textbox', { name: 'Message' }).fill(MESSAGE);
   return { card, urls };
@@ -227,7 +227,7 @@ test.describe.serial('a merged record’s email', () => {
     await expect(confirm).toBeEnabled();
     await confirm.focus();
     await page.keyboard.press('Enter');
-    const panel = page.getByRole('region', { name: `Evidence request to ${SARA}` });
+    const panel = page.getByRole('dialog', { name: `Evidence request to ${SARA}` });
     await expect(panel).toContainText('Sent by you (link copied)');
     await expect(panel).toContainText('No email on file for this candidate.');
     expect(await stored()).toMatchObject({ status: 'sent', channel: 'link', followUps: 0, emails: 0 });

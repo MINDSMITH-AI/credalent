@@ -2,18 +2,19 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { useEffect, useRef } from 'react';
-import { Button, PreviewBanner, SuccessBanner } from '@credalent/ui';
+import { Button, PreviewConfirmCard, SuccessBanner } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { FirstPassView } from '../domain/firstPass.ts';
 
 // AIV-P1-333: "Run first pass on N" (no artboard draws it; the Inbox artboard assumes every first pass ran). The one
-// primary action of the Inbox while anyone waits for a first pass, above the views; its preview is the shared inline
-// PreviewBanner listing everyone it runs for, as the bulk bar's; with everyone done, a line links to the ranking.
+// primary action of the Inbox while anyone waits for a first pass, above the views; its preview is the shared
+// PreviewConfirmCard dialog listing everyone it runs for, as the bulk bar's; with everyone done, a line links to the ranking.
 
 export function InboxFirstPass({ firstPass }: { firstPass: FirstPassView }) {
   const t = useTranslations('inbox.firstPassRun');
   const tConfirm = useTranslations('mcp.confirm');
+  const close = useTranslations('inbox')('close');
   const { people, preview, done, refused } = firstPass;
   const run = useRef<HTMLButtonElement>(null);
   // After a refused run the preview is gone: focus returns to the button that opens it again (WCAG 2.4.3).
@@ -30,15 +31,17 @@ export function InboxFirstPass({ firstPass }: { firstPass: FirstPassView }) {
       )}
       {people.length > 0 && (
         <div>
-          <Button ref={run} variant="primary" aria-expanded={preview !== null} onClick={firstPass.onPreview}>
+          <Button ref={run} variant="primary" aria-haspopup="dialog" onClick={firstPass.onPreview}>
             {t('run', { count: people.length })}
           </Button>
         </div>
       )}
       {preview && (
-        <PreviewBanner
+        <PreviewConfirmCard
           key={firstPass.opened}
-          level={2}
+          open
+          onOpenChange={() => {}}
+          closeLabel={close}
           title={t('preview', { count: preview.length })}
           consequence={tConfirm('nothingChanges')}
           confirmLabel={t('confirm', { count: preview.length })}
@@ -55,7 +58,7 @@ export function InboxFirstPass({ firstPass }: { firstPass: FirstPassView }) {
               </li>
             ))}
           </ul>
-        </PreviewBanner>
+        </PreviewConfirmCard>
       )}
       {firstPass.everyoneDone && (
         <p className="text-body">

@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Label, PreviewBanner, RadioGroup, SuccessBanner, Textarea } from '@credalent/ui';
+import { Button, Label, PreviewConfirmCard, RadioGroup, SuccessBanner, Textarea } from '@credalent/ui';
 import { useId } from 'react';
 import {
   jobsOf,
@@ -13,11 +13,11 @@ import {
 } from '../domain/removal.ts';
 
 // AIV-P1-465. No artboard draws removal (Inbox, SimpleResults S.3, CandidateNew 5.2c): the preview is the shared
-// PreviewBanner with the house RadioGroup and Textarea for the reason, and the outcome the shared SuccessBanner with
-// Undo. Each placement is a deviation until the canvas draws it.
+// PreviewConfirmCard dialog (every table and row action opens a dialog, owner, 18 Dec 2026) with the house RadioGroup
+// and Textarea for the reason, and the outcome the shared SuccessBanner with Undo. Each placement is a deviation until the canvas draws it.
 
 /** The outcome of the last removal or restore (with Undo), and the open preview. */
-export function RemoveFromJob({ view, level = 2 }: { view: RemoveFromJobView; level?: 2 | 3 }) {
+export function RemoveFromJob({ view }: { view: RemoveFromJobView }) {
   const t = useTranslations('removeFromJob');
   const id = useId();
   const { preview, done } = view;
@@ -49,9 +49,11 @@ export function RemoveFromJob({ view, level = 2 }: { view: RemoveFromJobView; le
         </p>
       )}
       {preview && (
-        <PreviewBanner
+        <PreviewConfirmCard
           key={view.opened}
-          level={level}
+          open
+          onOpenChange={() => {}}
+          closeLabel={t('close')}
           title={t('title', { count: preview.targets.length, job: jobsOf(preview.targets) })}
           confirmLabel={t('action')}
           pendingLabel={t('pending')}
@@ -98,7 +100,7 @@ export function RemoveFromJob({ view, level = 2 }: { view: RemoveFromJobView; le
               </p>
             </div>
           )}
-        </PreviewBanner>
+        </PreviewConfirmCard>
       )}
     </>
   );

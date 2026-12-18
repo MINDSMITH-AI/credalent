@@ -151,6 +151,24 @@ describe('Scenario: Selecting rows reveals the bulk-action bar', () => {
     expect(screen.getByRole('status').textContent).toBe('1 selected');
   });
 
+  // SAFETY: mutation check: dropped `fixed` from the open bar's classes -> 'floats over the window…' failed
+  it('floats over the window while open, so ticking a row never moves the table, and holds the extra controls', async () => {
+    render(<InboxHarness rows={inbox} onPreview={vi.fn()} />);
+    expect(document.querySelector('[data-bulk-bar]')).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Youssef Aziz' }));
+    const bar = screen.getByRole('region', { name: 'Bulk actions' });
+    expect(bar.className.split(' ')).toEqual(expect.arrayContaining(['fixed', 'bottom-4', 'z-40']));
+    expect(bar.hasAttribute('data-bulk-bar')).toBe(true);
+    render(
+      <BulkActionBar label="Other" selectedIds={['a1']} selectedLabel="1" actions={[]} onPreview={vi.fn()}>
+        <button type="button">Clear selection</button>
+      </BulkActionBar>,
+    );
+    expect(
+      within(screen.getByRole('region', { name: 'Other' })).getByRole('button', { name: 'Clear selection' }),
+    ).toBeTruthy();
+  });
+
   it('each checkbox is inside a 44px label target', () => {
     render(<InboxHarness rows={inbox} onPreview={vi.fn()} />);
     const label = screen.getByRole('checkbox', { name: 'Select Youssef Aziz' }).closest('label');

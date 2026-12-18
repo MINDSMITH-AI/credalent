@@ -309,7 +309,7 @@ async function openRanking(page: Page) {
   return table;
 }
 const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
-const preview = (page: Page) => page.getByRole('region', { name: /^Preview: / });
+const preview = (page: Page) => page.getByRole('dialog', { name: /^Preview: / });
 const row = (page: Page, name: string) =>
   page.getByRole('table', { name: 'Ranked candidates' }).getByRole('row').filter({ hasText: name });
 const tick = (page: Page, name: string) =>
@@ -348,10 +348,17 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   await expect(
     preview(page).getByRole('img', { name: /^55 of 100 backed by evidence · up to \d+ if claims hold$/ }),
   ).toHaveCount(3);
-  await expect(row(page, 'Sara Al Qahtani')).not.toContainText('Open decision pack');
-  // Focus moved into the preview: Tab reaches the pack choice, its name, the reason (AIV-P1-165), then Confirm.
-  await page.keyboard.press('Tab');
-  await expect(preview(page).getByRole('radio', { name: 'New pack' })).toBeFocused();
+  // The open dialog hides the page from the accessibility tree: look behind it.
+  await expect(
+    page
+      .getByRole('table', { name: 'Ranked candidates', includeHidden: true })
+      .getByRole('row', { includeHidden: true })
+      .filter({ hasText: 'Sara Al Qahtani' }),
+  ).not.toContainText('Open decision pack');
+  // The preview is a dialog: focus lands on Cancel. From the pack choice, Tab reaches its name, the reason (AIV-P1-165),
+  // then Confirm.
+  await expect(preview(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await preview(page).getByRole('radio', { name: 'New pack' }).focus();
   await expect(preview(page).getByRole('radio', { name: 'New pack' })).toBeChecked();
   await page.keyboard.press('Tab');
   await expect(preview(page).getByRole('textbox', { name: 'Pack name' })).toBeFocused();

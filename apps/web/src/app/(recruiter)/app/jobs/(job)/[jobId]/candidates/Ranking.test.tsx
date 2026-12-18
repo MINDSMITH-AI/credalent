@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useReducer } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -1001,7 +1001,7 @@ describe('Scenario: Request evidence previews first (AIV-P1-036)', () => {
     requestable();
     for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori']) await pick(name);
     await userEvent.click(within(bar()).getByRole('button', { name: 'Request evidence' }));
-    const card = await screen.findByRole('region', { name: 'Preview: evidence requests to 3 people' });
+    const card = await screen.findByRole('dialog', { name: 'Preview: evidence requests to 3 people' });
     expect(within(card).getByText('Not sent yet')).toBeTruthy();
     // One draft per selected person, by person id: the drafts are theirs, not the application’s.
     expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId).toSorted()).toEqual(['p1', 'p2', 'p3']);
@@ -1035,7 +1035,7 @@ describe('Scenario: Request evidence previews first (AIV-P1-036)', () => {
     requestable();
     for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori']) await pick(name);
     await userEvent.click(within(bar()).getByRole('button', { name: 'Request evidence' }));
-    const card = await screen.findByRole('region', { name: 'Preview: evidence request to Sara Al Qahtani' });
+    const card = await screen.findByRole('dialog', { name: 'Preview: evidence request to Sara Al Qahtani' });
     expect(card.textContent).toContain(
       'Not included: Arjun Menon (asked already) and Huda Al Mansoori (the request could not be drafted).',
     );
@@ -1054,21 +1054,21 @@ describe('Scenario: Request evidence previews first (AIV-P1-036)', () => {
     expect(fake.openRequest).not.toHaveBeenCalled();
   });
 
-  it('Cancel sends nothing, and opening another preview closes this one', async () => {
+  it('Cancel sends nothing, and the page is usable again for the next preview', async () => {
     fake.openRequest.mockImplementation(drafted);
     requestable();
     for (const name of ['Sara Al Qahtani', 'Arjun Menon']) await pick(name);
     await userEvent.click(within(bar()).getByRole('button', { name: 'Request evidence' }));
-    await screen.findByRole('region', { name: 'Preview: evidence requests to 2 people' });
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Add to decision pack' }));
-    expect(screen.queryByRole('region', { name: 'Preview: evidence requests to 2 people' })).toBeNull();
+    const first = await screen.findByRole('dialog', { name: 'Preview: evidence requests to 2 people' });
+    await userEvent.click(within(first).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Preview: evidence requests to 2 people' })).toBeNull();
     await userEvent.click(within(bar()).getByRole('button', { name: 'Request evidence' }));
     await userEvent.click(
-      within(await screen.findByRole('region', { name: /^Preview: evidence request/ })).getByRole('button', {
+      within(await screen.findByRole('dialog', { name: /^Preview: evidence request/ })).getByRole('button', {
         name: 'Cancel',
       }),
     );
-    expect(screen.queryByRole('region', { name: /^Preview: evidence request/ })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /^Preview: evidence request/ })).toBeNull();
     expect(fake.sendRequests).not.toHaveBeenCalled();
   });
 
@@ -1077,7 +1077,7 @@ describe('Scenario: Request evidence previews first (AIV-P1-036)', () => {
     requestable(false);
     for (const name of ['Sara Al Qahtani', 'Arjun Menon']) await pick(name);
     await userEvent.click(within(bar()).getByRole('button', { name: 'Request evidence' }));
-    const card = await screen.findByRole('region', { name: 'Preview: evidence requests to 2 people' });
+    const card = await screen.findByRole('dialog', { name: 'Preview: evidence requests to 2 people' });
     expect(within(card).getByRole<HTMLButtonElement>('button', { name: 'Send 2 requests' }).disabled).toBe(true);
     expect(card.textContent).toContain('nothing leaves Credalent');
   });
@@ -1086,7 +1086,7 @@ describe('Scenario: Request evidence previews first (AIV-P1-036)', () => {
 // AIV-P1-114: a recruiter chooses who to interview, after a preview. The server action is faked: these tests check what
 // is shown and sent; the stage, interview and audit writes are in tests/integration/src/choose-for-interview.test.ts.
 const choosable = (rows = nine) => showRanking(rows, false, ['chooseForInterview']);
-const preview = () => screen.getByRole('region', { name: /^Preview: / });
+const preview = () => screen.getByRole('dialog', { name: /^Preview: / });
 
 describe('Scenario: Preview, then confirm (AIV-P1-114)', () => {
   // SAFETY: mutation check: dropped `|| !view.reasonValid` from confirmDisabled -> this test failed (sent with no reason)
@@ -1112,8 +1112,8 @@ describe('Scenario: Preview, then confirm (AIV-P1-114)', () => {
     expect(text).not.toContain('Interviewer: You');
     const reason = within(preview()).getByRole<HTMLTextAreaElement>('textbox', { name: 'Reason' });
     expect(reason.value).toBe('First shortlist');
-    // Focus moves into the preview, so the keyboard path continues there.
-    expect(document.activeElement).toBe(reason);
+    // Focus moves into the dialog, on Cancel (the design-system rule), so the keyboard path continues there.
+    expect(document.activeElement).toBe(within(preview()).getByRole('button', { name: 'Cancel' }));
     expect(fake.choose).not.toHaveBeenCalled();
 
     await userEvent.clear(reason);
@@ -1132,7 +1132,7 @@ describe('Scenario: Preview, then confirm (AIV-P1-114)', () => {
     });
     // The action’s revalidatePath returns the new rows; no refresh beside it (AIV-P1-171).
     expect(fake.refresh).not.toHaveBeenCalled();
-    expect(screen.queryByRole('region', { name: /^Preview: / })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /^Preview: / })).toBeNull();
     expect(screen.getByText(/2 people chosen for interview\. They are on the Interviews page/)).toBeTruthy();
     // The selection is cleared for good: no bar, no ticked row, nothing in the URL (AIV-P1-149).
     expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
@@ -1208,7 +1208,7 @@ describe('Scenario: Cancel changes nothing (AIV-P1-114)', () => {
     await userEvent.click(within(bar()).getByRole('button', { name: 'Invite to interview' }));
     expect(preview().textContent).toContain('No evidence gap to investigate');
     await userEvent.click(within(preview()).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('region', { name: /^Preview: / })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /^Preview: / })).toBeNull();
     expect(fake.choose).not.toHaveBeenCalled();
   });
 });
@@ -1368,35 +1368,40 @@ describe('Scenario: Cannot add from another job (AIV-P2-010)', () => {
   });
 });
 
+// While a dialog is open the page behind it is inert, so no user can open a second preview; the state still allows one
+// at a time, so the test fires the other opener directly (fireEvent ignores the inert page) to prove it.
+const pressBehindDialog = (name: string) =>
+  fireEvent.click(
+    within(screen.getByRole('region', { name: 'Bulk actions', hidden: true })).getByRole('button', {
+      name,
+      hidden: true,
+    }),
+  );
 describe('One preview at a time (AIV-P2-010)', () => {
   // SAFETY: mutation check: dropped the onCancel of the other preview in RankingTable’s onPreview -> this test failed (2 previews)
   it('opening one bulk preview closes the other, so only one Confirm shows', async () => {
     packable(nine, [], ['chooseForInterview', 'addToPack']);
     await pick('Sara Al Qahtani');
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Invite to interview' }));
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Add to decision pack' }));
-    expect(screen.getAllByRole('region', { name: /^Preview: / })).toHaveLength(1);
+    pressBehindDialog('Invite to interview');
+    pressBehindDialog('Add to decision pack');
+    expect(screen.getAllByRole('dialog', { name: /^Preview: / })).toHaveLength(1);
     expect(preview().textContent).toContain('decision pack');
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Invite to interview' }));
-    expect(screen.getAllByRole('region', { name: /^Preview: / })).toHaveLength(1);
+    pressBehindDialog('Invite to interview');
+    expect(screen.getAllByRole('dialog', { name: /^Preview: / })).toHaveLength(1);
     expect(preview().textContent).toContain('chosen for interview');
   });
 });
 
-describe('Scenario: The preview card is visible and focused on a scrolled ranking (AIV-P1-165)', () => {
-  // SAFETY: mutation check: dropped `key={view.opened}` from both PreviewBanners -> this test failed for both (scrolled once, focus left on the button)
+describe('Scenario: The preview dialog takes focus (AIV-P1-165)', () => {
+  // The old "pressed again brings the card back into view" cannot happen: the open dialog covers the page. Closing and
+  // returning focus to the opener is the outline below.
   for (const action of ['Invite to interview', 'Add to decision pack'])
-    it(`"${action}" pressed again while its preview is open brings the card back into view and focus into it`, async () => {
+    it(`"${action}" opens a dialog with focus on its Cancel button`, async () => {
       packable(nine, [], ['chooseForInterview', 'addToPack']);
       await pick('Sara Al Qahtani');
-      const button = within(bar()).getByRole('button', { name: action });
-      await userEvent.click(button);
-      expect(preview().contains(document.activeElement)).toBe(true);
-      await pick('Arjun Menon');
-      await userEvent.click(button);
-      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(2);
-      expect(preview().contains(document.activeElement)).toBe(true);
-      expect(preview().textContent).toContain('Arjun Menon');
+      await userEvent.click(within(bar()).getByRole('button', { name: action }));
+      expect(document.activeElement).toBe(within(preview()).getByRole('button', { name: 'Cancel' }));
+      expect(preview().textContent).toContain('Sara Al Qahtani');
     });
 });
 
@@ -1414,7 +1419,7 @@ describe('Scenario Outline: Cancelling a bulk preview returns focus to its opene
       expect(preview().contains(document.activeElement)).toBe(true);
       if (key === 'Cancel') within(preview()).getByRole('button', { name: 'Cancel' }).focus();
       await userEvent.keyboard(key === 'Cancel' ? '{Enter}' : key);
-      expect(screen.queryByRole('region', { name: /^Preview: / })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: /^Preview: / })).toBeNull();
       expect(document.activeElement).toBe(opener);
     });
 });
@@ -1687,7 +1692,7 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
     fake.openRequest.mockImplementation(drafted);
     requestable(true, tiedBands());
     await userEvent.click(screen.getByRole('button', { name: 'Request evidence from 4 who need it' }));
-    const card = await screen.findByRole('region', { name: 'Preview: evidence requests to 4 people' });
+    const card = await screen.findByRole('dialog', { name: 'Preview: evidence requests to 4 people' });
     expect(within(card).getByText('Not sent yet')).toBeTruthy();
     expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(['p1', 'p2', 'p3', 'p4']);
     expect(fake.sendRequests).not.toHaveBeenCalled();
@@ -1724,7 +1729,7 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
     const twelve = Array.from({ length: 12 }, (_, i) => cvOnly(i + 1, `Candidate ${i + 1}`, 25, 1, 12));
     requestable(true, twelve);
     await userEvent.click(screen.getByRole('button', { name: 'Request evidence from the first 10 of 12 who need it' }));
-    await screen.findByRole('region', { name: 'Preview: evidence requests to 10 people' });
+    await screen.findByRole('dialog', { name: 'Preview: evidence requests to 10 people' });
     expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(
       twelve.slice(0, 10).map((row) => row.personId),
     );
@@ -1926,9 +1931,9 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     expect(request.className).toContain('bg-action');
     await userEvent.click(screen.getByRole('button', { name: 'Details, Priya Nair' }));
     await userEvent.click(within(ranked()).getByRole('button', { name: 'Invite to interview, Priya Nair' }));
-    await screen.findByRole('region', { name: /^Preview: / });
+    await screen.findByRole('dialog', { name: /^Preview: / });
     expect(request.className).not.toContain('bg-action');
-    expect(screen.getByRole('link', { name: 'Compare top 3' }).className).not.toContain('bg-action');
+    expect(screen.getByRole('link', { name: 'Compare top 3', hidden: true }).className).not.toContain('bg-action');
   });
 
   it('names no top pick on a tie', () => {
@@ -1985,7 +1990,7 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     showRanking(qa, false, ['chooseForInterview']);
     await userEvent.click(screen.getByRole('button', { name: 'Details, Priya Nair' }));
     await userEvent.click(within(ranked()).getByRole('button', { name: 'Invite to interview, Priya Nair' }));
-    expect((await screen.findByRole('region', { name: /^Preview: / })).textContent).toContain(
+    expect((await screen.findByRole('dialog', { name: /^Preview: / })).textContent).toContain(
       'Nothing changes until you confirm.',
     );
     expect(fake.choose).not.toHaveBeenCalled();
@@ -2030,7 +2035,7 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
     expect(within(row).queryByRole('button', { name: /^More actions/ })).toBeNull();
     expect(notAssessed().textContent).not.toContain('Tarek Mansour');
     await userEvent.click(within(row).getByRole('button', { name: 'Request evidence, Tarek Mansour' }));
-    expect(await screen.findByRole('region', { name: 'Preview: evidence request to Tarek Mansour' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Preview: evidence request to Tarek Mansour' })).toBeTruthy();
     expect(fake.sendRequests).not.toHaveBeenCalled();
   });
 
@@ -2043,8 +2048,8 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
       ['chooseForInterview'],
     );
     await userEvent.click(within(table()).getByRole('button', { name: 'Invite to interview, Priya Nair' }));
-    expect(await screen.findByRole('region', { name: /^Preview: / })).toBeTruthy();
-    expect(screen.getByRole('region', { name: /^Preview: / }).textContent).toContain('Priya Nair');
+    expect(await screen.findByRole('dialog', { name: /^Preview: / })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: /^Preview: / }).textContent).toContain('Priya Nair');
     expect(fake.choose).not.toHaveBeenCalled();
   });
 
@@ -2282,11 +2287,12 @@ describe('Feature: One candidate review table (ranking redesign)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     await pick('Candidate 8');
     await userEvent.click(screen.getByRole('button', { name: 'Request evidence from the 2 selected candidates' }));
-    await screen.findByRole('region', { name: 'Preview: evidence requests to 2 people' });
+    const first = await screen.findByRole('dialog', { name: 'Preview: evidence requests to 2 people' });
     expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(['p2', 'p8']);
     fake.openRequest.mockClear();
+    await userEvent.click(within(first).getByRole('button', { name: 'Cancel' }));
     await userEvent.click(within(bar()).getByRole('button', { name: 'Request evidence' }));
-    await screen.findByRole('region', { name: 'Preview: evidence requests to 2 people' });
+    await screen.findByRole('dialog', { name: 'Preview: evidence requests to 2 people' });
     expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(['p2', 'p8']);
     expect(fake.sendRequests).not.toHaveBeenCalled();
   });
@@ -2353,8 +2359,8 @@ const renderWithFirstPass = () =>
       />
     </IntlProvider>,
   );
-const summaryRequest = () => screen.getByRole('button', { name: /^Request evidence from / });
-const firstPassPreview = () => screen.queryByRole('region', { name: /^Run the first pass on / });
+const summaryRequest = () => screen.getByRole('button', { name: /^Request evidence from /, hidden: true });
+const firstPassPreview = () => screen.queryByRole('dialog', { name: /^Run the first pass on / });
 
 describe('Scenario: The first-pass preview shares the view with the other previews', () => {
   // SAFETY: mutation check: dropped the first-pass preview from the summary's `primary` -> this test failed
@@ -2372,8 +2378,14 @@ describe('Scenario: The first-pass preview shares the view with the other previe
     renderWithFirstPass();
     await userEvent.click(screen.getByRole('button', { name: /^Run first pass for / }));
     expect(firstPassPreview()).not.toBeNull();
-    await pick('Sara Al Qahtani');
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Invite to interview' }));
+    // The first-pass dialog makes the page inert, so fire the clicks directly (as in AIV-P2-010 above).
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Sara Al Qahtani', hidden: true }));
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Bulk actions', hidden: true })).getByRole('button', {
+        name: 'Invite to interview',
+        hidden: true,
+      }),
+    );
     expect(firstPassPreview()).toBeNull();
     expect(preview()).toBeTruthy();
   });

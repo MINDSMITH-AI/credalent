@@ -137,7 +137,7 @@ async function openRanking(page: Page) {
   return table;
 }
 const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
-const preview = (page: Page) => page.getByRole('region', { name: /^Preview: / });
+const preview = (page: Page) => page.getByRole('dialog', { name: /^Preview: / });
 
 // SAFETY: mutation check: dropped clearSelection() from useChooseController's onConfirm -> this test failed (2 rows stayed checked)
 test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
@@ -170,14 +170,19 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   // AIV-P1-281 Scenario: Invite to interview lists the panel: no fixed "Interviewer: You".
   await expect(preview(page)).not.toContainText('Interviewer: You');
   await expect(preview(page)).toContainText('Add more interviewers when you schedule');
-  // Focus moved into the preview, on the reason, prefilled.
-  const reason = preview(page).getByRole('textbox', { name: 'Reason' });
-  await expect(reason).toBeFocused();
-  await expect(reason).toHaveValue('First shortlist');
+  // The preview is a dialog: focus lands on Cancel, never on Confirm; the reason is prefilled.
+  await expect(preview(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expect(preview(page).getByRole('textbox', { name: 'Reason' })).toHaveValue('First shortlist');
   // Nothing has changed yet.
-  await expect(table.getByRole('row').filter({ hasText: 'Daniel Novak' })).not.toContainText('Chosen for interview');
+  // The open dialog hides the page from the accessibility tree: look behind it.
+  await expect(
+    page
+      .getByRole('table', { name: 'Ranked candidates', includeHidden: true })
+      .getByRole('row', { includeHidden: true })
+      .filter({ hasText: 'Daniel Novak' }),
+  ).not.toContainText('Chosen for interview');
 
-  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
   await expect(preview(page).getByRole('button', { name: 'Choose 2 for interview' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(

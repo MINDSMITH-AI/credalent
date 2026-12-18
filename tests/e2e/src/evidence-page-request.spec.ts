@@ -166,7 +166,7 @@ const tickThree = (page: Page) =>
       .check({ timeout: 1000 });
     await expect(page.getByRole('button', { name: 'Request evidence (3)' })).toBeVisible({ timeout: 1000 });
   }).toPass();
-const preview = (page: Page) => page.getByRole('region', { name: 'Preview: evidence requests to 3 people' });
+const preview = (page: Page) => page.getByRole('dialog', { name: 'Preview: evidence requests to 3 people' });
 const CONSEQUENCE =
   'Priya Nair, Omar Al Suwaidi, and Maria Santos each get a message naming only their own gaps, with a two-minute upload page. Reminders after 3 days, at most once. Replies go to you.';
 
@@ -189,8 +189,9 @@ test('Scenario: Cancel sends nothing, by keyboard', async ({ page }) => {
     if ((await preview(page).count()) === 0) await page.keyboard.press('Enter');
     await expect(preview(page)).toBeVisible({ timeout: 2000 });
   }).toPass();
-  // Focus moves into the preview: the first message.
-  await expect(preview(page).getByRole('textbox', { name: 'Message to Priya Nair' })).toBeFocused();
+  // The preview is a dialog: focus lands on Cancel; the first message is in it.
+  await expect(preview(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expect(preview(page).getByRole('textbox', { name: 'Message to Priya Nair' })).toBeVisible();
   await expect(preview(page).getByText('Not sent yet')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(preview(page)).toHaveCount(0);
@@ -208,7 +209,7 @@ test('Scenario: Ticked rows are the ones asked (keyboard)', async ({ page }) => 
   await expect(box).toBeChecked();
   await expect(page.getByRole('button', { name: 'Request evidence (1)' })).toBeVisible();
   await page.getByRole('button', { name: 'Request evidence (1)' }).click();
-  await expect(page.getByRole('region', { name: 'Preview: evidence request to Omar Al Suwaidi' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Preview: evidence request to Omar Al Suwaidi' })).toBeVisible();
   await page.keyboard.press('Escape');
   expect((await requests()).map(({ status, emails }) => ({ status, emails }))).toEqual(
     PEOPLE.map(() => ({ status: 'draft', emails: 0 })),

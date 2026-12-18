@@ -23,7 +23,7 @@ test('Scenario Outline: Every bulk preview on the ranking says "Nothing changes 
   for (const name of ['Sara Al Qahtani', 'Daniel Novak']) await tick(table, name);
   for (const action of ['Invite to interview', 'Add to decision pack', 'Request evidence']) {
     await bar(page).getByRole('button', { name: action }).click();
-    const card = page.getByRole('region', { name: /^Preview: / });
+    const card = page.getByRole('dialog', { name: /^Preview: / });
     // One request-able person reads "...confirm, and nothing is sent.", several "...confirm. Nothing is sent...".
     await expect(card).toContainText(/Nothing changes until you confirm[.,]/);
     await card.getByRole('button', { name: 'Cancel' }).click();

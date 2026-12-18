@@ -343,7 +343,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
     .getByRole('region', { name: 'Bulk actions' })
     .getByRole('button', { name: 'Add to decision pack' })
     .click();
-  const packPreview = page.getByRole('region', { name: /^Preview: add 3 candidates to a decision pack/ });
+  const packPreview = page.getByRole('dialog', { name: /^Preview: add 3 candidates to a decision pack/ });
   await packPreview.getByRole('textbox', { name: 'Pack name' }).fill('Round 2 shortlist');
   await packPreview.getByRole('button', { name: 'Add 3 to the pack' }).click();
   await expect(page.getByText('3 candidates added to Round 2 shortlist.')).toBeVisible();

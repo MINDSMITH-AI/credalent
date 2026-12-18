@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { Button } from './Button.tsx';
 import { cx } from './cx.ts';
 
@@ -32,11 +33,17 @@ export type BulkActionBarProps<P extends object> = {
   actions: BulkAction<P>[];
   /** Receives the preview an action built; the caller opens the preview-confirm card with it. */
   onPreview: (preview: P) => void;
-  /** For layout (margin, sticky placement), not for size or colour. */
+  /** For layout, not for size or colour. */
   className?: string;
+  /** More selection controls after the actions, such as "Select all N matching" and "Clear selection". */
+  children?: ReactNode;
 };
 
-/** Shows while rows are selected. The count is a live status, kept mounted so each change is announced. */
+/**
+ * Shows while rows are selected, floating over the foot of the window (owner, 18 Dec 2026): ticking a row never moves
+ * the table, and the actions stay in reach wherever the list is scrolled. Under dialogs (z-40). The count is a live
+ * status, kept mounted so each change is announced.
+ */
 export function BulkActionBar<P extends object>({
   label,
   selectedIds,
@@ -45,14 +52,17 @@ export function BulkActionBar<P extends object>({
   actions,
   onPreview,
   className,
+  children,
 }: BulkActionBarProps<P>) {
   const open = selectedIds.length > 0;
   return (
     // Named only while open: an unnamed section has no role, so the closed bar is not announced as an empty region.
     <section
       aria-label={open ? label : undefined}
+      data-bulk-bar={open || undefined}
       className={cx(
-        open && 'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-border bg-surface p-3 shadow-1',
+        open &&
+          'fixed inset-x-4 bottom-4 z-40 mx-auto flex w-fit flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-border-strong bg-surface-raised p-3 shadow-pop',
         open && className,
       )}
     >
@@ -66,6 +76,7 @@ export function BulkActionBar<P extends object>({
               {action.label}
             </Button>
           ))}
+          {children}
         </div>
       )}
     </section>

@@ -128,7 +128,7 @@ async function addCvs(workspaceId: string, userId: string, jobId: string) {
 
 const table = (page: Page) => page.getByRole('table', { name: t('ranking.caption') });
 const row = (page: Page, name: string) => table(page).getByRole('row').filter({ hasText: name });
-const preview = (page: Page) => page.getByRole('region', { name: /^Preview: / });
+const preview = (page: Page) => page.getByRole('dialog', { name: /^Preview: / });
 /**
  * Presses Enter on `target` until `then` holds: a key press before the page hydrates is lost. A slow action may land
  * after the attempt gave up, taking `target` away (a save that navigates), so a retry presses only while it is there.

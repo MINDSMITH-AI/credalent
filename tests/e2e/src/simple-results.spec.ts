@@ -93,7 +93,7 @@ test('Scenario: "Invite to interview" changes nothing until a person confirms', 
   const ranked = await openResults(page);
   await ranked.getByRole('button', { name: 'Details, Huda Al Mansoori' }).click();
   await ranked.getByRole('button', { name: 'Invite to interview, Huda Al Mansoori' }).click();
-  const note = page.getByRole('region', { name: /^Preview: / });
+  const note = page.getByRole('dialog', { name: /^Preview: / });
   await expect(note).toBeVisible();
   await expect(note).toContainText('Nothing changes until you confirm.');
   await page.getByRole('button', { name: 'Cancel' }).click();

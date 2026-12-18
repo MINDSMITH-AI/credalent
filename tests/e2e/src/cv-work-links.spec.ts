@@ -132,7 +132,7 @@ test('Scenario: An unreadable link counts zero and is offered as a request item,
   await ask.focus();
   await page.keyboard.press('Enter');
   // The request's own preview opens; nothing is sent until a person confirms (AGENTS.md 1.5).
-  const preview = page.getByRole('region', { name: `Preview: evidence request to ${TAREK}` });
+  const preview = page.getByRole('dialog', { name: `Preview: evidence request to ${TAREK}` });
   await expect(preview).toBeVisible();
   await expect(preview.getByText('Not sent yet')).toBeVisible();
   // The item is listed, ticked, with the address the CV gave; the message names it without the address.

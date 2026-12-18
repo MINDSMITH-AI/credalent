@@ -269,7 +269,7 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   // Opening the preview stores a private, unsent draft (AIV-P1-038); Cancel sends nothing.
   await summary.getByRole('button', { name: 'Request evidence' }).focus();
   await page.keyboard.press('Enter');
-  const preview = page.getByRole('region', { name: 'Preview: evidence request to Priya Nair' });
+  const preview = page.getByRole('dialog', { name: 'Preview: evidence request to Priya Nair' });
   await expect(preview.getByText('Not sent yet')).toBeVisible();
   await preview.getByRole('button', { name: 'Cancel' }).focus();
   await page.keyboard.press('Enter');
@@ -295,7 +295,7 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   // The card's "Request evidence" opens the preview for the three with nothing backed, by keyboard; Cancel sends nothing.
   await next.getByRole('button', { name: 'Request evidence from those with nothing backed' }).focus();
   await page.keyboard.press('Enter');
-  const many = page.getByRole('region', { name: 'Preview: evidence requests to 3 people' });
+  const many = page.getByRole('dialog', { name: 'Preview: evidence requests to 3 people' });
   await expect(many.getByText('Not sent yet')).toBeVisible();
   await many.getByRole('button', { name: 'Cancel' }).focus();
   await page.keyboard.press('Enter');
@@ -340,7 +340,7 @@ test('Scenarios: Tied bands and no top pick; "Request evidence" previews and sen
   // By keyboard: the head's "Request evidence" opens the preview with the first candidates' drafts; Cancel sends nothing.
   await page.getByRole('button', { name: 'Request evidence from 3 who need it' }).focus();
   await page.keyboard.press('Enter');
-  const preview = page.getByRole('region', { name: 'Preview: evidence requests to 3 people' });
+  const preview = page.getByRole('dialog', { name: 'Preview: evidence requests to 3 people' });
   await expect(preview.getByText('Not sent yet')).toBeVisible();
   await preview.getByRole('button', { name: 'Cancel' }).focus();
   await page.keyboard.press('Enter');

@@ -100,7 +100,7 @@ async function createByLink(page: Page, { candidateId, jobId }: { candidateId: s
   await page.goto(`/app/candidates/${candidateId}?job=${jobId}`);
   // The header's button; Maria's listed GitHub profile claim carries its own (AIV-P1-179).
   await page.getByRole('button', { name: 'Request evidence', exact: true }).first().click();
-  const card = page.getByRole('region', { name: `Preview: evidence request to ${MARIA}` });
+  const card = page.getByRole('dialog', { name: `Preview: evidence request to ${MARIA}` });
   await expect(card).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send request' })).toHaveCount(0);
   // AIV-P1-210: her CV lists a GitHub profile that could not be read (seed.ts): its own item, after her claim, which
@@ -119,7 +119,7 @@ async function createByLink(page: Page, { candidateId, jobId }: { candidateId: s
   const confirm = card.getByRole('button', { name: 'Create request and copy link' });
   await confirm.focus();
   await page.keyboard.press('Enter');
-  const panel = page.getByRole('region', { name: `Evidence request to ${MARIA}` });
+  const panel = page.getByRole('dialog', { name: `Evidence request to ${MARIA}` });
   await expect(panel).toContainText('Sent by you (link copied)');
   // AIV-P1-286: why it went by link.
   await expect(panel).toContainText('Sending email is off here.');
@@ -196,17 +196,18 @@ test('Scenario: A lost link is replaced, never shown again: the old link opens n
   const maria = await freshMaria();
   await signIn(page, { email: AP });
   const { panel, link: lost } = await createByLink(page, maria);
-  await panel.getByRole('button', { name: 'Close' }).click();
+  // The footer's Close, not the dialog's × of the same name.
+  await panel.locator('[data-dialog-footer]').getByRole('button', { name: 'Close' }).click();
   await expect(panel).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Request evidence', exact: true }).first().click();
   await expect(page.getByText('Sent by you (link copied)')).toBeVisible();
   await expect(page.getByText('Follow up yourself: Credalent does not chase a link you sent.')).toBeVisible();
   await page.getByRole('button', { name: 'Make a new link' }).click();
-  const card = page.getByRole('region', { name: `Preview: a new upload-page link for ${MARIA}` });
+  const card = page.getByRole('dialog', { name: `Preview: a new upload-page link for ${MARIA}` });
   await card.getByRole('button', { name: 'Make a new link' }).click();
   const fresh = await page
-    .getByRole('region', { name: `Evidence request to ${MARIA}` })
+    .getByRole('dialog', { name: `Evidence request to ${MARIA}` })
     .getByRole('textbox', { name: 'Link to the upload page' })
     .inputValue();
   expect(fresh).not.toBe(lost);

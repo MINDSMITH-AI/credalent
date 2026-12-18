@@ -333,7 +333,7 @@ test('Scenario: Sending opens the shortlist flow and sends nothing until a perso
   await compareTop(page);
   const send = page.getByRole('button', { name: 'Send shortlist to Falcon Pay' });
   // shortcut: until the send-shortlist page lands (AIV-P1-268), "Send shortlist…" opens the add-to-pack preview.
-  const preview = page.getByRole('region', { name: /^Preview: / });
+  const preview = page.getByRole('dialog', { name: /^Preview: / });
   await expect(async () => {
     await send.focus();
     await page.keyboard.press('Enter');

@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { BulkActionBar, Button, PreviewBanner, SuccessBanner } from '@credalent/ui';
+import { BulkActionBar, Button, PreviewConfirmCard, SuccessBanner } from '@credalent/ui';
 import { MAX_MOVE, MOVES, type InboxBulkView, type Move } from '../domain/bulk.ts';
 import type { InboxRow } from '../domain/inbox.ts';
 
@@ -9,7 +9,8 @@ import type { InboxRow } from '../domain/inbox.ts';
 // AIV-P1-023: the Inbox artboard's bulk bar and its preview. Deviations, each for a ticket or a rule:
 // - no "Request evidence" in the bar: its preview and send are AIV-P1-038/039 (the ticket's "Not in this ticket");
 // - the bar and the preview sit above the views, not in the table card's header strip: the shared BulkActionBar is a
-//   card of its own, as on the ranking; the preview is the shared inline PreviewBanner, listing everyone it moves;
+//   card of its own, as on the ranking; the preview is the shared PreviewConfirmCard dialog, listing everyone it moves
+//   (the artboard draws it inline; every table and bulk action opens a dialog, owner, 18 Dec 2026);
 // - no per-row action buttons: a single row is acted on by selecting it, through the same bar and preview;
 // - a person in several jobs is assessed fully for their best-fit job only and may stay in the Inbox under another
 //   (the owner's decision on #87); the talent pool takes every new application of theirs.
@@ -19,6 +20,7 @@ export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {
   const t = useTranslations('inbox.bulk');
   const tRemove = useTranslations('removeFromJob');
   const tConfirm = useTranslations('mcp.confirm');
+  const close = useTranslations('inbox')('close');
   const { onRemove } = bulk;
   const { preview, done } = bulk;
   return (
@@ -34,9 +36,11 @@ export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {
         )}
       </SuccessBanner>
       {preview && (
-        <PreviewBanner
+        <PreviewConfirmCard
           key={bulk.opened}
-          level={2}
+          open
+          onOpenChange={() => {}}
+          closeLabel={close}
           title={t(`preview.${preview.to}`, { count: preview.people.length })}
           consequence={tConfirm('nothingChanges')}
           confirmLabel={t(`actions.${preview.to}`)}
@@ -53,7 +57,7 @@ export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {
               </li>
             ))}
           </ul>
-        </PreviewBanner>
+        </PreviewConfirmCard>
       )}
       <BulkActionBar<{ to: Move | 'remove'; ids: readonly string[] }>
         label={t('label')}
