@@ -8,6 +8,8 @@ import { Plus, X } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { SkillTag } from '../domain/draft.ts';
 
+const focusOnMount = (el: HTMLElement | null) => el?.focus();
+
 type Props = {
   competency: string;
   tags: readonly SkillTag[];
@@ -33,7 +35,7 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove }: Props)
                 <button
                   type="button"
                   aria-label={t('remove', { name: tag.name })}
-                  className="-me-1 inline-flex size-6 items-center justify-center rounded-tag hover:bg-surface-subtle"
+                  className="-my-1.5 -me-2 inline-flex size-11 items-center justify-center rounded-tag hover:bg-surface-subtle"
                   onClick={() => onRemove(tag.name)}
                 >
                   <X aria-hidden="true" className="size-3.5" />
@@ -59,7 +61,7 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove }: Props)
             list={list}
             maxLength={120}
             aria-label={t('addLabel', { competency })}
-            ref={(el) => el?.focus()}
+            ref={focusOnMount}
           />
           <datalist id={list}>
             {options.map((name) => (

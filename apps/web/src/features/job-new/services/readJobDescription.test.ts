@@ -59,6 +59,7 @@ describe('readJobDescription (server action)', () => {
       'tooLong',
     ],
     ['a .docx over 5 MB when unzipped', oversizedDocx(), 'tooLarge'],
+    ['a DOCX of more text than the description box holds', docx(paragraph('word '.repeat(5000))), 'tooLong'],
     ['a PNG renamed to .pdf', new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]), 'unsupported'],
   ] as const)('%s gets one fixed status', async (_what, bytes, status) => {
     await expect(read(bytes, 'renamed.pdf')).resolves.toEqual({ status });

@@ -13,6 +13,8 @@
 //   artboard's P3 title chips are read-only; the fields here stay editable until saved.
 // - Once there is a draft, the description and notes collapse with the fields to one line (title and job type) and
 //   "Edit job details" (AIV-P1-165), so the competencies lead.
+// - The company read from the description fills the client when it is one the agency already has, else nothing (adding a
+//   client is its own action); an in-house workspace gets it as the team name.
 // - Copy follows the plain-words pass (AIV-P1-165 §15: "scoring guide", competencies explained), not the artboard's terms.
 // - Re-drafting over edited competencies first shows the shared preview-confirm card listing what will be replaced
 //   (AIV-P2-064, AGENTS.md 1.5).

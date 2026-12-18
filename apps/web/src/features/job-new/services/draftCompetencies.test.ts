@@ -293,6 +293,12 @@ describe('draftCompetencies (server action)', () => {
     await expect(submit({ description, extract: '1' })).resolves.toMatchObject({ status: 'drafted' });
   });
 
+  it('reads no details for a member who may not draft', async () => {
+    role = 'interviewer';
+    await expect(submit({ ...job, extract: '1' })).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(extract).not.toHaveBeenCalled();
+  });
+
   it('calls no model without a description', async () => {
     await expect(submit({ ...job, description: '  ' })).resolves.toEqual({ status: 'empty' });
     expect(draft).not.toHaveBeenCalled();

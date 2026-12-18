@@ -7,6 +7,8 @@
 // - The title is the card's link (to the ranking, or the scoring guide before approval); the card's one action is a
 //   secondary button, so "Add a job" stays the page's one primary.
 // - An open job with no CVs shows "Add CVs" only to those who may import; a hiring owner or interviewer gets "See shortlist".
+// - "Finish job" opens the job's scoring guide page (where its drafted competencies and skill tags are), not Add a job again:
+//   the draft is already a saved job.
 // - Not shown, by the ticket: stage, hiring owner, client filter, search and the pace chip of the earlier cards.
 import { useTranslations } from '@credalent/i18n/react';
 import { buttonClassName, Card, Chip, ValueBasis, type ChipTone } from '@credalent/ui';
@@ -47,8 +49,8 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
       </div>
       {chips.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label={t('detailsLabel')}>
-          {chips.map((chip) => (
-            <li key={chip}>
+          {chips.map((chip, i) => (
+            <li key={`${i}-${chip}`}>
               <Chip>{chip}</Chip>
             </li>
           ))}

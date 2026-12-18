@@ -4,6 +4,7 @@ import { DocumentUnreadable, readDocument } from '@credalent/documents';
 import { log } from '@credalent/observability';
 import { forbidden, unstable_rethrow } from 'next/navigation';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
+import { DESCRIPTION_MAX } from '../domain/jobNew.ts';
 import { MAX_JOB_FILE_BYTES, type ReadFileResult } from '../domain/jobFile.ts';
 
 /**
@@ -22,10 +23,15 @@ export async function readJobDescription(form: FormData): Promise<ReadFileResult
     const file = form.get('file');
     if (!(file instanceof File) || file.size === 0) return { status: 'unreadable' };
     if (file.size > MAX_JOB_FILE_BYTES) return { status: 'tooLarge' };
+    // shortcut: read on the web server's own thread, with the reader's caps only (the CV check adds a worker thread with a
+    // time and memory limit for strangers' files); this is a signed-in recruiter's file, so move the limits into
+    // @credalent/documents and use them here if recruiters upload files they did not receive from a client.
     const document = await readDocument(new Uint8Array(await file.arrayBuffer()));
     // Cut by a cap (pages or characters): half a description is worse than none.
     if (document.truncated) return { status: 'tooLong' };
     const text = document.text.trim();
+    // More than the description box holds (and the draft and the save accept) is too long, not half a description.
+    if (text.length > DESCRIPTION_MAX) return { status: 'tooLong' };
     return text ? { status: 'read', text } : { status: 'noText' };
   } catch (error) {
     unstable_rethrow(error);

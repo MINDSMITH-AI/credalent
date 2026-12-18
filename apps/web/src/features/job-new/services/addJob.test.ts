@@ -1,3 +1,4 @@
+import { pdf } from '@credalent/documents/fixtures';
 import { ForbiddenError, type Role } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialNewJobState } from '../domain/jobNew.ts';
@@ -254,7 +255,7 @@ const withFile = (bytes: Uint8Array, name = 'synthetic-job-description.pdf') => 
 
 // AIV-P1-670: the original file is kept with the job, stored in the save's own transaction and only for a new job.
 describe('the source file of the description (AIV-P1-670)', () => {
-  const pdfBytes = new TextEncoder().encode('%PDF-1.4 synthetic');
+  const pdfBytes = pdf([{ lines: [[60, 780, 'Senior AI Engineer, synthetic.']] }]);
   beforeEach(() => {
     storage = { files: { storeUpload } };
     storeUpload.mockClear();

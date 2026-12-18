@@ -9,7 +9,8 @@ import { getCatalogue, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { nameKey } from '@credalent/jobs';
 import { parseRubric, parseSkills } from '../domain/draft.ts';
-import { kindOf, MAX_JOB_FILE_BYTES } from '../domain/jobFile.ts';
+import { readDocument } from '@credalent/documents';
+import { CONTENT_TYPE_OF, MAX_JOB_FILE_BYTES } from '../domain/jobFile.ts';
 import { formValues, parseNewJobForm, type NewJobState } from '../domain/jobNew.ts';
 import { newJobOptions } from './newJobOptions.ts';
 
@@ -46,16 +47,22 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
   const storage = file ? getFiles() : null;
   if (!competencies || !requestId.success || !kept || (file && !storage)) return failed;
   const bytes = file ? new Uint8Array(await file.arrayBuffer()) : null;
-  const kind = bytes && kindOf(bytes);
-  // SAFETY: the kind is the file's own bytes, never the name or type the browser sent; anything else is refused unsaved.
+  // SAFETY: the kind is read by the one shared reader from the file's own bytes, never the name or type the browser sent;
+  // a file it cannot read is refused unsaved.
+  const kind = bytes
+    ? await readDocument(bytes).then(
+        (doc) => doc.kind,
+        () => null,
+      )
+    : null;
   if (bytes && !kind) return failed;
-  // The skills the recruiter ticked (AIV-P1-560), each under its competency, or the first when she renamed or removed it.
+  // The skills the recruiter kept as tags (AIV-P1-560, AIV-P1-670), each under its competency, or the first when it was renamed or removed.
   const first = competencies[0]?.name ?? '';
   const skills = kept.map((s) => ({
     skillKey: s.key,
     source: s.source,
     competencies: [competencies.find((c) => nameKey(c.name) === nameKey(s.competency))?.name ?? first],
-    // shortcut: every ticked suggestion starts at level 3, desirable, no weight; the recruiter adjusts it on the rubric, let the draft set them if that is a chore.
+    // shortcut: every kept skill starts at level 3, desirable, no weight; the recruiter adjusts it on the rubric, let the draft set them if that is a chore.
     levelNeeded: 3,
     type: 'desirable' as const,
     weightPercent: null,
@@ -80,8 +87,8 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
             sourceFile: () =>
               storage.files.storeUpload(ctx, {
                 purpose: 'job_description',
-                fileName: `job-description.${kind.extension}`,
-                contentType: kind.contentType,
+                fileName: `job-description.${kind}`,
+                contentType: CONTENT_TYPE_OF[kind],
                 data: Buffer.from(bytes),
               }),
           }),

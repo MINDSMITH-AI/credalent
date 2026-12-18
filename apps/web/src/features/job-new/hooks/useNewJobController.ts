@@ -157,7 +157,10 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
     dirty,
     onInput: (form: HTMLFormElement) => {
       setDirty(true);
-      setValues(formValues(new FormData(form)));
+      const next = formValues(new FormData(form));
+      // An emptied description no longer comes from the file that filled it: that file is not saved with the job.
+      if (!next.description.trim()) sourceFile.current = null;
+      setValues(next);
     },
     /** The kept draft's job fields, after a refresh. */
     restore: (kept: NewJobValues) => {

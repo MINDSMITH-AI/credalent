@@ -3713,7 +3713,6 @@
     },
     "assessed": "{count, plural, one {# candidate assessed} other {# candidates assessed}}",
     "addCvs": "Add CVs",
-    "exportAudit": "Export audit trail (CSV)",
     "done": "Done",
     "stages": {
       "rubric": "Scoring guide",

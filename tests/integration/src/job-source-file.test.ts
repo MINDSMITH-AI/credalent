@@ -164,16 +164,4 @@ describe('AIV-P1-670: the source file is kept with the job', () => {
     );
     expect(row?.forced).toBe(true);
   });
-
-  it('removing a job removes its row', async () => {
-    const { job } = await as(ALEX, meridian, (ctx) =>
-      jobs.createJobWithDraftRubric(
-        ctx,
-        newJob(req(6), async () => file(6)),
-      ),
-    );
-    // No job is ever deleted in the product yet; the cascade is what a future deletion relies on.
-    await admin.execute(sql`delete from jobs.job_source_file where job_id = ${job.id}`);
-    expect((await sourceRows(meridian)).some((r) => r.job_id === job.id)).toBe(false);
-  });
 });
