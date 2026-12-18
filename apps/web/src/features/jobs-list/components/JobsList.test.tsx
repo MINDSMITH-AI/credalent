@@ -45,6 +45,7 @@ const job = (more: Partial<JobRow>): JobRow => ({
   rubric: { approved: true, latest: 'approved' },
   imported: 6,
   assessed: 6,
+  backed: 4,
   shortlisted: 3,
   client: 'Meridian Digital',
   workMode: 'on_site',
@@ -102,6 +103,11 @@ describe('AIV-P1-670 Scenario: The Jobs list shows cards in three tabs', () => {
     expect(c.getAllByRole('definition').map((d) => d.textContent)).toEqual(['0', '0', '0']);
     expect(c.getByText('No CVs yet.')).toBeTruthy();
     expect(c.getByRole('link', { name: 'Add CVs' }).getAttribute('href')).toBe('/app/jobs/j1/import');
+  });
+
+  it('an open card carries its one "Evidence found" figure, and a draft none', () => {
+    show(ready([job({}), job({ ...draft, id: 'j3' })]));
+    expect(screen.getAllByText('Evidence found: 4 of 6')).toHaveLength(1);
   });
 
   it('a viewer who may not read packs sees a dash and "Not yet available" for the shortlist, never 0', () => {

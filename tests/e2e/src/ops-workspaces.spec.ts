@@ -59,7 +59,8 @@ test('Scenario: Listing workspaces', async ({ page }) => {
     /\d{4}$/,
     '3',
     /^\d+$/,
-    '1,500',
+    // Seeded at 1,500; other specs of the shard draft in Demo and add their own use (AIV-P1-670 reads each description too).
+    /^[\d,]+$/,
     'Active',
   ]);
   await expectAccessible(page);

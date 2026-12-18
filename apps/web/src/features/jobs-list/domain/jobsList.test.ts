@@ -22,6 +22,7 @@ const row = (title: string, more: Partial<JobRow>): JobRow => ({
   rubric: { approved: true, latest: 'approved' },
   imported: 0,
   assessed: 0,
+  backed: 0,
   shortlisted: 0,
   client: null,
   workMode: null,

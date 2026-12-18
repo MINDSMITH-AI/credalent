@@ -7,6 +7,8 @@ export type JobRow = Pick<DeskJob, 'id' | 'title' | 'team' | 'location' | 'stage
   imported: number;
   /** Candidates assessed on the approved rubric version; 0 before one is approved (AIV-P1-099). */
   assessed: number;
+  /** Of those assessed, the people with a competency backed by evidence: "Evidence found" (`evidenceFound`, AIV-P1-326). */
+  backed: number;
   /** The distinct people in the job's decision packs, which is the shortlist (AIV-P1-268); 0 with none; null for a viewer who may not read packs. */
   shortlisted: number | null;
   /** The agency client's name; null for the team's own job (AIV-P1-056). */
@@ -21,7 +23,7 @@ export type JobRow = Pick<DeskJob, 'id' | 'title' | 'team' | 'location' | 'stage
 
 export const toJobRow = (
   job: DeskJob,
-  facts: Pick<JobRow, 'imported' | 'assessed' | 'shortlisted'>,
+  facts: Pick<JobRow, 'imported' | 'assessed' | 'backed' | 'shortlisted'>,
   client: string | null,
   best?: ScoreFigures | null,
 ): JobRow => ({

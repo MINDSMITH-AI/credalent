@@ -1862,6 +1862,7 @@
       "returned": "Returned, needs changes"
     },
     "observed": "Observed",
+    "evidenceFound": "Evidence found: {backed} of {assessed}",
     "notYetAvailable": "Not yet available",
     "loading": "Loading jobs…",
     "error": "We could not load your jobs. Try again.",

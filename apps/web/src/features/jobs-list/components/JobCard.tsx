@@ -76,6 +76,10 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
           ))}
         </dl>
         {figures && <ValueBasis basis="observed" label={t('observed')} />}
+        {/* The one "Evidence found" figure of the Value dashboard, for a screen reader and the value-agrees spec. */}
+        {figures && row.assessed > 0 && (
+          <p className="sr-only">{t('evidenceFound', { backed: row.backed, assessed: row.assessed })}</p>
+        )}
       </div>
       <p className="min-h-5.5 text-body text-text-2">
         <Summary row={row} />

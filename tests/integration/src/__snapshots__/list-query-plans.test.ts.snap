@@ -620,7 +620,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     "you": {},
   },
   "jobs": {
-    "all": "74b923c0f32ed8e6",
+    "all": "fa77649c5116cfc1",
     "header": {
       "add": null,
       "intro": "Each job ranks its candidates on evidence of real work.",
@@ -630,6 +630,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     "rows": [
       {
         "assessed": 79,
+        "backed": 79,
         "best": {
           "backed": 66,
           "upTo": 80,
@@ -650,6 +651,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "best": {
           "backed": 72,
           "upTo": 80,
@@ -670,6 +672,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "best": {
           "backed": 64,
           "upTo": 80,
@@ -690,6 +693,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "best": {
           "backed": 74,
           "upTo": 80,
@@ -710,6 +714,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "best": {
           "backed": 64,
           "upTo": 80,
@@ -730,6 +735,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "best": {
           "backed": 74,
           "upTo": 80,
@@ -750,6 +756,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "best": {
           "backed": 64,
           "upTo": 80,
@@ -770,6 +777,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "best": {
           "backed": 74,
           "upTo": 80,
@@ -814,7 +822,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     "you": {},
   },
   "jobs": {
-    "all": "8b2014c53fb1f5ba",
+    "all": "efb8ecbfc4b0ecbf",
     "header": {
       "add": null,
       "intro": "Each job ranks its candidates on evidence of real work.",
@@ -824,6 +832,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     "rows": [
       {
         "assessed": 79,
+        "backed": 79,
         "client": null,
         "id": "f11d81ba-ed24-41a9-8920-40cba882fed2",
         "imported": 99,
@@ -832,7 +841,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "approved": true,
           "latest": "approved",
         },
-        "shortlisted": 0,
+        "shortlisted": null,
         "stage": "collecting_evidence",
         "team": null,
         "title": "Synthetic role 6",
@@ -840,6 +849,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "client": null,
         "id": "6421f2db-e88a-421a-8275-df3b51d1947d",
         "imported": 99,
@@ -848,7 +858,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "approved": true,
           "latest": "approved",
         },
-        "shortlisted": 0,
+        "shortlisted": null,
         "stage": "collecting_evidence",
         "team": null,
         "title": "Synthetic role 12",
@@ -856,6 +866,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "client": null,
         "id": "622d0bd5-4e40-418b-878c-5334ffc09347",
         "imported": 99,
@@ -864,7 +875,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "approved": true,
           "latest": "approved",
         },
-        "shortlisted": 0,
+        "shortlisted": null,
         "stage": "collecting_evidence",
         "team": null,
         "title": "Synthetic role 24",
@@ -872,6 +883,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "client": null,
         "id": "e824a752-6175-4e96-8ae7-0367973a955b",
         "imported": 99,
@@ -880,7 +892,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "approved": true,
           "latest": "approved",
         },
-        "shortlisted": 0,
+        "shortlisted": null,
         "stage": "collecting_evidence",
         "team": null,
         "title": "Synthetic role 54",
@@ -888,6 +900,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "client": null,
         "id": "551d7724-c546-4aef-861f-8e81e7fa4c2c",
         "imported": 99,
@@ -896,7 +909,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "approved": true,
           "latest": "approved",
         },
-        "shortlisted": 0,
+        "shortlisted": null,
         "stage": "collecting_evidence",
         "team": null,
         "title": "Synthetic role 84",
@@ -904,6 +917,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "client": null,
         "id": "6e6d1680-01d8-4ed0-8139-fc1dc2569360",
         "imported": 99,
@@ -912,7 +926,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "approved": true,
           "latest": "approved",
         },
-        "shortlisted": 0,
+        "shortlisted": null,
         "stage": "collecting_evidence",
         "team": null,
         "title": "Synthetic role 114",
@@ -920,6 +934,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "client": null,
         "id": "bc7315b6-9f01-414b-8c49-e6e7130cde3b",
         "imported": 99,
@@ -928,7 +943,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "approved": true,
           "latest": "approved",
         },
-        "shortlisted": 0,
+        "shortlisted": null,
         "stage": "collecting_evidence",
         "team": null,
         "title": "Synthetic role 144",
@@ -936,6 +951,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "client": null,
         "id": "c605f4a0-9db9-45b5-8091-618c6c0b4e64",
         "imported": 99,
@@ -944,7 +960,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "approved": true,
           "latest": "approved",
         },
-        "shortlisted": 0,
+        "shortlisted": null,
         "stage": "collecting_evidence",
         "team": null,
         "title": "Synthetic role 174",
@@ -1210,7 +1226,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     },
   },
   "jobs": {
-    "all": "7c3eabe4e8b2a759",
+    "all": "73db2e179d41ece6",
     "header": {
       "add": "Add a job",
       "intro": "Each job ranks its candidates on evidence of real work.",
@@ -1220,6 +1236,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     "rows": [
       {
         "assessed": 0,
+        "backed": 0,
         "best": null,
         "client": "Client 0",
         "id": "b857e495-b136-4e0e-8f2e-e30b2f200195",
@@ -1237,6 +1254,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "client": "Client 3",
         "id": "1462abef-8c3a-4142-84e3-eba3897f938d",
         "imported": 99,
@@ -1253,6 +1271,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "best": {
           "backed": 66,
           "upTo": 80,
@@ -1273,6 +1292,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "best": {
           "backed": 69,
           "upTo": 80,
@@ -1293,6 +1313,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "best": {
           "backed": 72,
           "upTo": 80,
@@ -1313,6 +1334,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "client": "Client 5",
         "id": "71e09984-a6d7-43f8-8496-0f0c33c38d60",
         "imported": 99,
@@ -1329,6 +1351,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "best": {
           "backed": 78,
           "upTo": 80,
@@ -1349,6 +1372,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       },
       {
         "assessed": 79,
+        "backed": 79,
         "best": {
           "backed": 61,
           "upTo": 80,
