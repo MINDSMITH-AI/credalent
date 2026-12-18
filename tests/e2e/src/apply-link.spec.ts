@@ -23,7 +23,8 @@ async function asTariq(work: (jobs: JobsContract, ctx: WorkspaceContext, job: Jo
   try {
     const audit = createAudit(db);
     const workspaces = createWorkspaces(db, audit);
-    const jobs = createJobs(workspaces, audit);
+    // autoListing on, as the app runs where sending is on: showing a job then lists it.
+    const jobs = createJobs(workspaces, audit, undefined, { autoListing: true });
     const [tariq] = await db.execute<{ id: string }>(
       sql`select id from identity."user" where email = 'tariq@example.com'`,
     );
