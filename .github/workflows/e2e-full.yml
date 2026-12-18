@@ -12,24 +12,29 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
+# The label is in the group: adding an unrelated label must not cancel a running "full-e2e" run.
 concurrency:
-  group: e2e-full-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: e2e-full-${{ github.event_name == 'pull_request' && format('{0}-{1}', github.ref, github.event.label.name) || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  e2e:
+  # Not named "e2e": a skipped job reports a passing check of its own name, and the required check "e2e" (pr.yml) must
+  # come from pr.yml alone, never from a label event.
+  full:
     if: github.event_name != 'pull_request' || github.event.label.name == 'full-e2e'
     uses: ./.github/workflows/e2e.yml
     with:
       mode: full
 
   notify:
-    needs: e2e
+    needs: full
     if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Only a failure or a pass changes the issue: a cancelled run does neither ("report", notify-failure.mjs).
@@ -37,5 +42,5 @@ jobs:
           node infra/scripts/notify-failure.mjs --title "Full e2e failed" --outcome "$OUTCOME"
           --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
         env:
-          OUTCOME: ${{ needs.e2e.result == 'success' && 'success' || needs.e2e.result == 'failure' && 'failure' || 'report' }}
+          OUTCOME: ${{ needs.full.result == 'success' && 'success' || needs.full.result == 'failure' && 'failure' || 'report' }}
           GH_TOKEN: ${{ github.token }}

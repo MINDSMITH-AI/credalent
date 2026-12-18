@@ -45,14 +45,14 @@ jobs:
   # The whole Playwright suite on this commit, once per release: pushes to main run only the smoke list on their pull
   # request (pr.yml), so this is where a cross-feature break is stopped before anything is built (Actions minutes, owner
   # 18 Dec 2026).
-  e2e:
+  full-e2e:
     needs: gate
     uses: ./.github/workflows/e2e.yml
     with:
       mode: full
 
   images:
-    needs: [gate, e2e]
+    needs: [gate, full-e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

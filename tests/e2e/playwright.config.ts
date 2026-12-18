@@ -54,7 +54,7 @@ export default defineConfig({
   // budget such as pilot-journey.spec.ts's test.setTimeout is set from (AIV-P1-171).
   reportSlowTests: { max: 5, threshold: 30_000 },
   // The HTML report carries both, and CI uploads it when a test fails (AIV-P0-032).
-  use: { baseURL: mainOrigin, trace: 'on-first-retry', screenshot: 'only-on-failure' },
+  use: { baseURL: mainOrigin, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   // CI shards by project (AIV-P0-929, e2e.yml): "gallery" in four (AIV-P1-299), then "publish" and
   // "unconfigured" with --no-deps against their own database, since plain --shard keeps "publish" and "gallery" in one
   // shard.
@@ -68,8 +68,6 @@ export default defineConfig({
         /j1-workspace-and-first-job\.spec\.ts$/,
         /ops-moderation\.spec\.ts$/,
         /ops-catalogue-publish\.spec\.ts$/,
-        // The pilot-mode project runs it on the app as the pilot runs it; a second run here proved nothing more.
-        /pilot-journey\.spec\.ts$/,
       ],
       use: { ...devices['Desktop Chrome'] },
     },

@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.mode == 'smoke' && '[{"name":"smoke"}]' || '[{"name":"gallery-1","shard":1},{"name":"gallery-2","shard":2},{"name":"gallery-3","shard":3},{"name":"gallery-4","shard":4},{"name":"publish-unconfigured","args":"--project=publish --project=catalogue-publish --project=unconfigured --no-deps"},{"name":"pilot-mode","args":"--project=pilot-mode"}]') }}
+        include: ${{ fromJSON(inputs.mode == 'smoke' && '[{"name":"smoke"}]' || inputs.mode == 'full' && '[{"name":"gallery-1","shard":1},{"name":"gallery-2","shard":2},{"name":"gallery-3","shard":3},{"name":"gallery-4","shard":4},{"name":"publish-unconfigured","args":"--project=publish --project=catalogue-publish --project=unconfigured --no-deps"},{"name":"pilot-mode","args":"--project=pilot-mode"}]' || '') }}
     # The Playwright image: it ships Chromium and its system deps. Pinned by digest; keep the tag equal to
     # @playwright/test in tests/e2e/package.json.
     container:
@@ -83,6 +83,8 @@ jobs:
           SHARD: ${{ matrix.shard }}
           ARGS: ${{ matrix.args }}
         run: |
+          # A spec name is a path; never let the shell expand it.
+          set -f
           if [ "$MODE" = smoke ]; then
             # --no-deps: "publish" would otherwise run the whole gallery first. shortcut: a pull request that changes only
             # product code runs the smoke list, not the specs of the feature it touched; the full run (twice a week, the
