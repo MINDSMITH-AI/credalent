@@ -34,6 +34,7 @@ param aiServiceUrl string = ''
 param aiServiceAudience string = ''
 @description('Whether Defender scans uploads; off in dev only (owner, 20 Nov 2026).')
 param malwareScanning bool
+param adminSecondFactor bool
 @description('Whether the recruiter pilot closes the candidate site and hides prices (AIV-P2-094).')
 param pilotMode bool
 @description('Whether email, invitations and public listings leave the app (AIV-P1-165); off in the pilot (AIV-P1-212).')
@@ -186,6 +187,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             // Uploads (AIV-P0-016). With scanning off the web app settles uploads itself after re-checking the blob.
             { name: 'AZURE_STORAGE_BLOB_URL', value: blobUrl }
             { name: 'MALWARE_SCANNING', value: malwareScanning ? 'on' : 'off' }
+            { name: 'ADMIN_SECOND_FACTOR', value: adminSecondFactor ? 'on' : 'off' }
             // The recruiter pilot (AIV-P2-094): the candidate site answers 404 and no price or plan shows.
             { name: 'PILOT_MODE', value: pilotMode ? 'on' : 'off' }
             // Email, invitations and public listings (AIV-P1-165); on needs NOTIFICATIONS_ENCRYPTION_KEY and AUTH_URL, set above.

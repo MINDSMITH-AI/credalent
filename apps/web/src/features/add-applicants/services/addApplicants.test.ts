@@ -33,6 +33,7 @@ vi.mock('@/server/auth', () => ({
   sessionProof: async () => ({ mfaAt: 1 }),
 }));
 vi.mock('@/server/db', () => ({ getDb: () => ({}) }));
+vi.mock('@/server/env', () => ({ env: () => ({ ADMIN_SECOND_FACTOR: 'on' }) }));
 vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({}) }));
 vi.mock('@credalent/workspaces/composition', () => ({
   createWorkspaces: () => ({

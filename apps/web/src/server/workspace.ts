@@ -21,6 +21,7 @@ import { z } from 'zod';
 import { secondFactorHref } from '@/features/sign-in/domain/signIn.ts';
 import { getIdentity, getSessionUserId, sessionProof, type SessionLimits } from './auth';
 import { getDb, getProbeDb } from './db';
+import { env } from './env';
 import { getJobs } from './jobs';
 
 // The request context (AIV-P0-010, ADR-005): every server action, route handler and recruiter page runs in the
@@ -42,7 +43,9 @@ const SECOND_FACTOR_HOURS = 12;
 export const freshSecondFactor = (mfaAt: number | null | undefined, now: number): boolean =>
   typeof mfaAt === 'number' && now - mfaAt <= SECOND_FACTOR_HOURS * 60 * 60;
 
-const proofFresh = async () => freshSecondFactor((await sessionProof())?.mfaAt, Math.floor(Date.now() / 1000));
+const proofFresh = async () =>
+  freshSecondFactor((await sessionProof())?.mfaAt, Math.floor(Date.now() / 1000)) ||
+  env().ADMIN_SECOND_FACTOR === 'off';
 
 /** The request's session for the workspace context: who, and whether a fresh second factor is proven (AIV-P1-396). */
 const sessionOf = async (userId: string) => ({ userId, secondFactor: await proofFresh() });

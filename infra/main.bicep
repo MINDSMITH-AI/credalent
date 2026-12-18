@@ -37,6 +37,8 @@ param githubProofEnabled bool = false
 param entraMfaAcr string = ''
 @description('Defender for Storage malware scanning on uploads (AIV-P0-016). Off in dev because of its cost (owner, 20 Nov 2026); the pilot and production set it true.')
 param malwareScanning bool = false
+@description('ADMIN_SECOND_FACTOR (AIV-P1-396): false waives the second factor for a workspace admin on dev and test; the pilot sets true and the app refuses off there.')
+param adminSecondFactor bool = false
 @description('The recruiter pilot (AIV-P2-094): the candidate site answers 404 and no price or plan shows. On in dev and the pilot; the owner turns it off without a rebuild (docs/runbooks/pilot-environment.md).')
 param pilotMode bool = true
 @description('Email, invitations and public job listings leave the app (AIV-P1-165). On in dev and test, off in the pilot until the owner decides (owner, 1 Dec 2026; AIV-P1-212).')
@@ -224,6 +226,7 @@ module web 'modules/web.bicep' = {
     entraMfaAcr: entraMfaAcr
     blobUrl: blobUrl
     malwareScanning: malwareScanning
+    adminSecondFactor: adminSecondFactor
     pilotMode: pilotMode
     outbound: outbound
     aiServiceUrl: empty(aiServiceAudience) ? '' : aiService!.outputs.url
