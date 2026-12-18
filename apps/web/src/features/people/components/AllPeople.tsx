@@ -129,21 +129,6 @@ export function AllPeople({
         }
       />
       <ArchiveDialog view={archive} />
-      <BulkActionBar<{ ids: readonly string[] }>
-        label={t('archive.bulkLabel')}
-        selectedIds={view.selectedIds}
-        selectedLabel={t('archive.selected', { count: view.selectedIds.length })}
-        actions={[
-          {
-            id: mode,
-            label: t(`archive.${mode}`),
-            preview: (ids: readonly string[]) => ({ ids }),
-          },
-        ]}
-        onPreview={({ ids }) =>
-          void archive.onPreview(mode, rows.filter((row) => ids.includes(row.personId)).map(target))
-        }
-      />
       <DataTable
         caption={t('all.caption')}
         columns={columns}
@@ -175,6 +160,22 @@ export function AllPeople({
           error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
         })}
         {...(view.status === 'ready' && view.data.total > 0 && { footer: <Footer view={view} /> })}
+      />
+      {/* After the table: it sticks to the foot of the window, so ticking a row never moves the table. */}
+      <BulkActionBar<{ ids: readonly string[] }>
+        label={t('archive.bulkLabel')}
+        selectedIds={view.selectedIds}
+        selectedLabel={t('archive.selected', { count: view.selectedIds.length })}
+        actions={[
+          {
+            id: mode,
+            label: t(`archive.${mode}`),
+            preview: (ids: readonly string[]) => ({ ids }),
+          },
+        ]}
+        onPreview={({ ids }) =>
+          void archive.onPreview(mode, rows.filter((row) => ids.includes(row.personId)).map(target))
+        }
       />
     </div>
   );

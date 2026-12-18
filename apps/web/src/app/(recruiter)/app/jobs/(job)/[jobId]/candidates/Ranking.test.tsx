@@ -2261,9 +2261,10 @@ describe('Feature: One candidate review table (ranking redesign)', () => {
     expect(bodyRows()).toHaveLength(6);
     await pick('Candidate 7');
     expect(within(bar()).getByRole('status').textContent).toBe('2 selected · 1 not shown in the table');
-    await userEvent.click(screen.getByRole('button', { name: 'Select all 30 matching' }));
+    // Both sit in the bar, which sticks to the foot of the window, so ticking a row never moves the table (AIV-P1-681).
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Select all 30 matching' }));
     expect(within(bar()).getByRole('status').textContent).toBe('30 selected · 24 not shown in the table');
-    await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Clear selection' }));
     expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
     expect(new URLSearchParams(window.location.search).has('selected')).toBe(false);
   });

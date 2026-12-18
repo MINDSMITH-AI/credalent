@@ -344,9 +344,6 @@ export function RankingTable({
       )}
       {pack && <AddToPack view={pack} />}
       {request?.preview}
-      {selection && ready && (
-        <Bulk ready={ready} selection={selection} choose={choose} pack={pack} request={request} open={openPreview} />
-      )}
       {ready && ready.assessing > 0 && (
         <output className="flex flex-wrap items-center gap-2 text-body text-text">
           <StatusBadge status="informational" label={t('assessing', { count: ready.assessing })} />
@@ -433,6 +430,10 @@ export function RankingTable({
           error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
         })}
       />
+      {/* After the table: it sticks to the foot of the window, so ticking a row never moves the table. */}
+      {selection && ready && (
+        <Bulk ready={ready} selection={selection} choose={choose} pack={pack} request={request} open={openPreview} />
+      )}
       {ready && ready.notAssessed.length > 0 && (
         <NotAssessed
           rows={ready.notAssessed}

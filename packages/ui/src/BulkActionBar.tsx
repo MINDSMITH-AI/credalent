@@ -40,9 +40,10 @@ export type BulkActionBarProps<P extends object> = {
 };
 
 /**
- * Shows while rows are selected, floating over the foot of the window (owner, 18 Dec 2026): ticking a row never moves
- * the table, and the actions stay in reach wherever the list is scrolled. Under dialogs (z-40). The count is a live
- * status, kept mounted so each change is announced.
+ * Shows while rows are selected. Render it after the table: it sticks to the foot of the window while the table
+ * scrolls past (owner, 18 Dec 2026), so ticking a row never moves the table and the actions stay in reach. In the
+ * page's flow, it takes its own height, so nothing ends under it; under the assistant drawer and dialogs (z-30). The
+ * count is a live status, kept mounted so each change is announced.
  */
 export function BulkActionBar<P extends object>({
   label,
@@ -62,7 +63,7 @@ export function BulkActionBar<P extends object>({
       data-bulk-bar={open || undefined}
       className={cx(
         open &&
-          'fixed inset-x-4 bottom-4 z-40 mx-auto flex w-fit flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-border-strong bg-surface-raised p-3 shadow-pop',
+          'sticky bottom-4 z-30 mx-auto flex w-fit max-w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-border-strong bg-surface-raised p-3 shadow-pop print:hidden',
         open && className,
       )}
     >

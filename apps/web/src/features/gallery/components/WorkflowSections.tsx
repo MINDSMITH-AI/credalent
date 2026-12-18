@@ -84,13 +84,6 @@ export function WorkflowSections(c: WorkflowProps) {
             { value: 'round', label: tb.tabs.round, count: 1 },
           ]}
         />
-        <BulkActionBar
-          label={tb.bulk}
-          selectedIds={c.selectedIds}
-          selectedLabel={tb.selected(c.selectedIds.length)}
-          actions={[{ id: 'request', label: tb.request, preview: (ids) => ({ ids }) }]}
-          onPreview={() => c.onBulkOpenChange(true)}
-        />
         <State title={tb.states.full}>
           <DataTable
             {...table}
@@ -105,6 +98,13 @@ export function WorkflowSections(c: WorkflowProps) {
             }}
           />
         </State>
+        <BulkActionBar
+          label={tb.bulk}
+          selectedIds={c.selectedIds}
+          selectedLabel={tb.selected(c.selectedIds.length)}
+          actions={[{ id: 'request', label: tb.request, preview: (ids) => ({ ids }) }]}
+          onPreview={() => c.onBulkOpenChange(true)}
+        />
         <State title={tb.states.stacked}>
           <DataTable
             {...table}

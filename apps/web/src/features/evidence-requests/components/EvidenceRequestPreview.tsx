@@ -132,12 +132,20 @@ export function EvidenceRequestPreview({ view }: { view: RequestPreviewView }) {
           onConfirm={view.onReissue}
           onCancel={view.onCancel}
         />
+      ) : status === 'drafting' ? (
+        // Announced, never drawn above the table (AIV-P1-681). Not a dialog: one closing as the card opens would leave
+        // the card nothing to return focus to, so the opener keeps focus until the card takes it.
+        <output className="sr-only">{t('drafting')}</output>
       ) : (
         status !== 'idle' &&
         status !== 'sent' && (
-          <output className="block text-body text-text-2">
-            {t(status === 'drafting' ? 'drafting' : status === 'failed' ? 'openFailed' : status)}
-          </output>
+          // In a dialog too, so nothing is drawn above the table (AIV-P1-681).
+          <Dialog
+            open
+            onOpenChange={(open) => !open && view.onCancel()}
+            title={t(status === 'failed' ? 'openFailed' : status)}
+            closeLabel={t('link.close')}
+          />
         )
       )}
     </>
@@ -373,6 +381,8 @@ function LinkPanel({ view }: { view: RequestPreviewView }) {
   const linkId = useId();
   const messageId = useId();
   const input = useRef<HTMLInputElement>(null);
+  // shortcut: opened by the Confirm its own mount replaces, so on close focus falls to the page, not to "Request
+  // evidence"; pass the page's opener as onCloseAutoFocus if keyboard users report it.
   const name = view.people[0]?.name ?? t('unnamed');
   if (!view.link) return null;
   return (

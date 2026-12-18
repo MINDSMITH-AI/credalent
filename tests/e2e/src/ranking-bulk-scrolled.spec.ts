@@ -20,9 +20,9 @@ import { approvedWorkspace } from './workspaces.ts';
 // AIV-P1-165 (section 9, causes found 1): the bulk bar's "Invite to interview" and "Add to decision pack" on a ranking
 // of 30, scrolled as a pilot recruiter scrolls it. This spec has a workspace of its own: Ayesha Perera (admin) and a
 // Senior AI Engineer job with an approved scoring guide and no hiring owner; Maria Santos and Priya Nair assessed at 55, and 28
-// synthetic applicants assessed lower (the ranking holds the assessed only, AIV-P1-322). The bar sits above the table, so a person who ticked rows near the bottom
-// scrolls back up until it shows at the top of the window. The preview opens in a dialog over the page (owner,
-// 18 Dec 2026), so it is in view however far the ranking is scrolled.
+// synthetic applicants assessed lower (the ranking holds the assessed only, AIV-P1-322). The bar sits after the table and sticks to the foot of the window, and
+// the preview opens in a dialog over the page (owner, 18 Dec 2026), so both are in view however far the ranking is
+// scrolled.
 // Serial: the decision pack the first test builds is the second's "existing pack".
 test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 1280, height: 800 } });

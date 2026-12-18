@@ -43,7 +43,7 @@ import type { ReactNode } from 'react';
 import { rowsInView, shownViews, type InboxData, type InboxRow, type View } from '../domain/inbox.ts';
 import type { InboxBulkView } from '../domain/bulk.ts';
 import type { FirstPassView } from '../domain/firstPass.ts';
-import { InboxBulk } from './InboxBulk.tsx';
+import { InboxBulk, InboxBulkBar } from './InboxBulk.tsx';
 import { InboxFirstPass } from './InboxFirstPass.tsx';
 import { InboxRowItem } from './InboxRowItem.tsx';
 
@@ -216,6 +216,7 @@ export function Inbox({
           </>
         ) : null}
       </Card>
+      {bulk && <InboxBulkBar bulk={bulk} />}
     </div>
   );
 }

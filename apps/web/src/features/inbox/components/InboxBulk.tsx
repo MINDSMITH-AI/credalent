@@ -8,20 +8,18 @@ import type { InboxRow } from '../domain/inbox.ts';
 // AIV-P1-465 deviation: no artboard draws Remove from job or Restore to job here; placed as the ticket says until the canvas does.
 // AIV-P1-023: the Inbox artboard's bulk bar and its preview. Deviations, each for a ticket or a rule:
 // - no "Request evidence" in the bar: its preview and send are AIV-P1-038/039 (the ticket's "Not in this ticket");
-// - the bar and the preview sit above the views, not in the table card's header strip: the shared BulkActionBar is a
-//   card of its own, as on the ranking; the preview is the shared PreviewConfirmCard dialog, listing everyone it moves
+// - the bar sits after the list, not in the table card's header strip: the shared BulkActionBar is a card of its own
+//   that sticks to the foot of the window, as on the ranking, so ticking a row never moves the list; the preview is the shared PreviewConfirmCard dialog, listing everyone it moves
 //   (the artboard draws it inline; every table and bulk action opens a dialog, owner, 18 Dec 2026);
 // - no per-row action buttons: a single row is acted on by selecting it, through the same bar and preview;
 // - a person in several jobs is assessed fully for their best-fit job only and may stay in the Inbox under another
 //   (the owner's decision on #87); the talent pool takes every new application of theirs.
 
-/** The outcome of the last confirmed move, the open preview, and the bar while people are selected. */
+/** The outcome of the last confirmed move and the open preview. */
 export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {
   const t = useTranslations('inbox.bulk');
-  const tRemove = useTranslations('removeFromJob');
   const tConfirm = useTranslations('mcp.confirm');
   const close = useTranslations('inbox')('close');
-  const { onRemove } = bulk;
   const { preview, done } = bulk;
   return (
     <>
@@ -59,32 +57,41 @@ export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {
           </ul>
         </PreviewConfirmCard>
       )}
-      <BulkActionBar<{ to: Move | 'remove'; ids: readonly string[] }>
-        label={t('label')}
-        selectedIds={bulk.selectedIds}
-        selectedLabel={t('selected', { count: bulk.selectedIds.length })}
-        actions={[
-          ...MOVES.map((to) => ({
-            id: to,
-            label: bulk.tooMany(to) ? t('tooMany', { max: MAX_MOVE }) : t(`actions.${to}`),
-            disabled: bulk.tooMany(to),
-            preview: (ids: readonly string[]) => ({ to, ids }),
-          })),
-          // AIV-P1-465: the application on the job each row shows; the app renders its preview with the reason.
-          ...(onRemove
-            ? [
-                {
-                  id: 'remove',
-                  label: bulk.selectedIds.length > MAX_MOVE ? t('tooMany', { max: MAX_MOVE }) : tRemove('action'),
-                  disabled: bulk.selectedIds.length > MAX_MOVE,
-                  preview: (ids: readonly string[]) => ({ to: 'remove' as const, ids }),
-                },
-              ]
-            : []),
-        ]}
-        onPreview={({ to, ids }) => (to === 'remove' ? onRemove?.(ids) : bulk.onPreview(to, ids))}
-      />
     </>
+  );
+}
+
+/** The bar while people are selected, after the list: it sticks to the foot of the window, so the list never moves. */
+export function InboxBulkBar({ bulk }: { bulk: InboxBulkView }) {
+  const t = useTranslations('inbox.bulk');
+  const tRemove = useTranslations('removeFromJob');
+  const { onRemove } = bulk;
+  return (
+    <BulkActionBar<{ to: Move | 'remove'; ids: readonly string[] }>
+      label={t('label')}
+      selectedIds={bulk.selectedIds}
+      selectedLabel={t('selected', { count: bulk.selectedIds.length })}
+      actions={[
+        ...MOVES.map((to) => ({
+          id: to,
+          label: bulk.tooMany(to) ? t('tooMany', { max: MAX_MOVE }) : t(`actions.${to}`),
+          disabled: bulk.tooMany(to),
+          preview: (ids: readonly string[]) => ({ to, ids }),
+        })),
+        // AIV-P1-465: the application on the job each row shows; the app renders its preview with the reason.
+        ...(onRemove
+          ? [
+              {
+                id: 'remove',
+                label: bulk.selectedIds.length > MAX_MOVE ? t('tooMany', { max: MAX_MOVE }) : tRemove('action'),
+                disabled: bulk.selectedIds.length > MAX_MOVE,
+                preview: (ids: readonly string[]) => ({ to: 'remove' as const, ids }),
+              },
+            ]
+          : []),
+      ]}
+      onPreview={({ to, ids }) => (to === 'remove' ? onRemove?.(ids) : bulk.onPreview(to, ids))}
+    />
   );
 }
 

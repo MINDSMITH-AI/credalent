@@ -251,15 +251,26 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     expect(screen.queryByText('Message, drafted by Credalent')).toBeNull();
   });
 
+  it('drafting is announced, never drawn above the table, and the opener keeps focus', () => {
+    show(view([], { status: 'drafting' }));
+    const status = screen.getByText('Drafting the message…');
+    expect(status.tagName).toBe('OUTPUT');
+    expect(status.className).toBe('sr-only');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it.each([
-    ['drafting', 'Drafting the message…'],
     ['nothing', 'Nothing rests on a claim for this job, so there is nothing to request.'],
     ['alreadySent', 'An evidence request to this candidate is already on its way for this job.'],
     ['failed', 'The request could not be drafted.'],
-  ] as const)('the %s state says so, with no preview', (status, text) => {
-    show(view([], { status }));
-    expect(screen.getByText(text).tagName).toBe('OUTPUT');
-    expect(screen.queryByRole('dialog')).toBeNull();
+  ] as const)('the %s state says so in a dialog, never above the table, with no preview', async (status, text) => {
+    const onCancel = vi.fn();
+    show(view([], { status, onCancel }));
+    const dialog = screen.getByRole('dialog', { name: text });
+    expect(screen.queryByRole('dialog', { name: /^Preview/ })).toBeNull();
+    expect(dialog).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledOnce();
   });
 });
 

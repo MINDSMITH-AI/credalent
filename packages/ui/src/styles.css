@@ -227,10 +227,9 @@ body:has([data-assistant-launcher]) {
     padding-block-end: 38rem;
     scroll-padding-block-end: 38rem;
   }
-  /* The open bulk bar floats over the foot of the window: room for it after the page, so the last rows and the
-     pagination can scroll clear of it and nothing above the table moves when a row is ticked. */
-  body:has([data-bulk-bar]) {
-    padding-block-end: 7rem;
+  /* The open bulk bar sticks to the foot of the window: a row reached by keyboard scrolls clear of it (WCAG 2.4.11). */
+  html:has([data-bulk-bar]) {
+    scroll-padding-block-end: 7rem;
   }
 }
 
