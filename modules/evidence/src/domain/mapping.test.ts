@@ -1,3 +1,4 @@
+import { AUTHORSHIP_LIMIT, NO_LOGIN_LIMIT } from './repository.ts';
 import { createHash } from 'node:crypto';
 import { findQuote } from '@credalent/ai';
 import { describe, expect, it } from 'vitest';
@@ -24,7 +25,7 @@ import {
   type MapSource,
   type ModelLink,
 } from './mapping.ts';
-import { corroboratedCompetencies } from './corroboration.ts';
+import { corroboratedItems } from './corroboration.ts';
 import type { SkillGrade, GradeReason } from './skill-signals/classify.ts';
 
 // AIV-P1-027 post-model guards. Synthetic cast only (docs/00-product/personas.md).
@@ -116,7 +117,7 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
         strength: 'strong',
         provenance: 'submitted',
         level: 4,
-        limit: 'Shows the tooling, not how results changed product decisions.',
+        limit: AUTHORSHIP_LIMIT,
         ceiling: 'strong',
       },
     ]);
@@ -397,7 +398,7 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
       });
 
       // SAFETY: mutation check: `overlaps(source.declarationSpans, ...)` removed from `claim` in guardLinks -> both rows
-      // failed (the README line was stored Candidate-submitted, an origin corroboratedCompetencies counts, so it became
+      // failed (the README line was stored Candidate-submitted, an origin corroboratedItems counts, so it became
       // "Independently corroborated" and counted in the backed score)
       it.each(['claim', 'submitted'] as const)('a README declaration labelled %s is a claim at Supporting', (label) => {
         const [stored] = guard(
@@ -600,13 +601,13 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
     });
     const { links } = guard([noteLink, refLink], [note, reference]);
     expect(links.find((l) => l.sourceId === 'note')).toMatchObject({ provenance: 'claim', strength: 'supporting' });
-    const corroborated = corroboratedCompetencies({
+    const corroborated = corroboratedItems({
       links,
       sources: [origin('note', 'portal_submission'), origin('ref', 'reference_call')],
       originGroups: [],
       logins: [],
     });
-    expect(corroborated.has(LLM)).toBe(false);
+    expect(corroborated.size).toBe(0);
     const settled = settleProvenance(links, [note, reference], corroborated);
     expect(settled.find((l) => l.sourceId === 'note')?.provenance).toBe('claim');
     expect(settled.some((l) => l.provenance === 'corroborated')).toBe(false);
@@ -637,7 +638,7 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
   it('Scenario: A second independent source can still raise strength', () => {
     const sources = [own('document', 'letter'), repo()];
     const { links } = guard([expert('letter'), link({ competencyId: LLM })], sources);
-    expect(settleProvenance(links, sources, new Set([LLM])).map((l) => [l.sourceId, l.provenance, l.strength])).toEqual(
+    expect(settleProvenance(links, sources, new Set(links)).map((l) => [l.sourceId, l.provenance, l.strength])).toEqual(
       [
         ['letter', 'corroborated', 'medium'],
         ['repo', 'corroborated', 'strong'],
@@ -647,7 +648,6 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
 
   // Owner decision, 5 Dec 2026: the Rubric page's Strong is "checked by a second source" (AGENTS.md 1.6).
   describe('Scenario: Strong needs a second source', () => {
-    const LIMIT = 'Shows the tooling, not how results changed product decisions.';
     const weights = [{ id: RETRIEVAL, weight: 20 }];
 
     // SAFETY: mutation check: removed the Strong-needs-corroborated step from settleProvenance -> this test failed (Strong, level 5, stored on one source)
@@ -677,12 +677,13 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
     });
 
     it('independently corroborated, the same link is Strong at its level, with its own limit', () => {
-      expect(settleProvenance(alone(), [repo()], new Set([RETRIEVAL]))).toEqual([
+      const links = alone();
+      expect(settleProvenance(links, [repo()], new Set(links))).toEqual([
         expect.objectContaining({
           strength: 'strong',
           provenance: 'corroborated',
           level: 5,
-          limit: LIMIT,
+          limit: AUTHORSHIP_LIMIT,
           ceiling: 'strong',
         }),
       ]);
@@ -767,7 +768,7 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
   it("Scenario: An interviewer's note or summary is never independently corroborated (AIV-P1-115)", () => {
     const sources = [own('interview_note', 'summary'), repo()];
     const { links } = guard([expert('summary'), link({ competencyId: LLM })], sources);
-    expect(settleProvenance(links, sources, new Set([LLM])).map((l) => [l.sourceId, l.provenance, l.strength])).toEqual(
+    expect(settleProvenance(links, sources, new Set(links)).map((l) => [l.sourceId, l.provenance, l.strength])).toEqual(
       [
         ['summary', 'submitted', 'supporting'],
         ['repo', 'corroborated', 'strong'],
@@ -778,7 +779,7 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
   // SAFETY: mutation check: called STRENGTH_CAP[authorship] directly instead of strengthCapOf -> "The GitHub login limit applies in mapping" failed
   it('Scenario: The GitHub login limit applies in mapping', () => {
     const noLogin = guard([link({ level: 5 })], [repo({ hasLogin: false })]).links[0];
-    expect(noLogin).toMatchObject({ strength: 'medium', ceiling: 'medium', level: 4 });
+    expect(noLogin).toMatchObject({ strength: 'medium', ceiling: 'medium', level: 4, limit: NO_LOGIN_LIMIT });
     expect(guard([link()], [repo({ hasLogin: true })]).links[0]?.strength).toBe('strong');
   });
 });

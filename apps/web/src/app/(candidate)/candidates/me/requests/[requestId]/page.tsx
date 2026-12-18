@@ -1,3 +1,4 @@
+import { proofMessage } from '@/features/evidence-portal/services/loadPortal.ts';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata, Route } from 'next';
 import { notFound, redirect } from 'next/navigation';
@@ -28,5 +29,5 @@ export default async function MyRequestPage({ params }: PageProps<'/candidates/m
   if (!page) notFound();
   // Sent already: My applications says so. "Delete what I sent" stays on the emailed link (AIV-P1-042).
   if (page.answered) redirect(CANDIDATE_HOME as Route);
-  return <RequestView requestId={requestId} page={page} />;
+  return <RequestView proofMessage={await proofMessage()} requestId={requestId} page={page} />;
 }

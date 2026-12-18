@@ -1,6 +1,6 @@
 import type { RowInterview } from '@/features/ranking/domain/ranking.ts';
 import type { ExplanationStatement, RankingRow } from '@credalent/assessment';
-import type { ListedProfile } from '@credalent/evidence';
+import type { ListedProfile, AuthorshipCheckView, ReferenceView } from '@credalent/evidence';
 import type { Stage } from '@credalent/intake';
 import type { Glance } from '@/features/ranking/domain/glance.ts';
 import type { CvFacts } from './cvFacts.ts';
@@ -71,6 +71,9 @@ export type ProfileData = {
   explanation: { source: 'ai' | 'template'; statements: ExplanationStatement[] } | 'unavailable' | null;
   /** "Competency by competency" (AIV-P1-045), heaviest first; empty with no result on the approved rubric version. */
   competencies: EvidenceCard[];
+  references?: ReferenceView[];
+  referenceHref?: string;
+  githubChecks?: Pick<AuthorshipCheckView, 'sourceId' | 'repository' | 'provenAt' | 'loginCapped' | 'proofDiffers'>[];
   /** "Against what the job needs" (AIV-P1-044), in the cards' order; empty with no result on the approved version. */
   needs: NeedRow[];
   /** "Unusual content in this source" notes on the candidate's sources; admins and recruiters only. */

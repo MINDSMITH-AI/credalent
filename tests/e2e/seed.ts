@@ -577,6 +577,7 @@ export default async function seed() {
         await withWorkspace(db, workspaceId, (tx) =>
           seedRepositoryRead(tx, workspaceId, {
             ...seeded,
+            proof: { jobId: sae, requestedBy: recruiter, accountId: 4200 + i },
             candidateId: personId,
             at: new Date('2026-11-12T08:00:00.000Z'),
           }),
@@ -990,10 +991,10 @@ export default async function seed() {
                 excerpt: `authored ${authored} of ${total} commits`,
                 excerptSpan: null,
                 provenance: 'submitted',
-                // No login supplied: authorship unclear, so never above Medium (evidence `strengthCapOf`).
+                // Account not proven: authorship unclear, so never above Medium (evidence `strengthCapOf`).
                 strength: 'medium',
                 limit:
-                  'Authorship unclear: no GitHub login supplied. Measured from the commit history of the default ' +
+                  'Authorship unclear: GitHub account not proven. Measured from the commit history of the default ' +
                   'branch; does not show code quality or who reviewed the work.',
                 competencies: [{ jobId: sae, competencyId: competency('Retrieval and evaluation'), level: 2 }],
               },

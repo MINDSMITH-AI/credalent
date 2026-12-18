@@ -3,6 +3,7 @@ import { DbQueryError, type Tx } from '@credalent/db/client';
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import { EvidenceError } from '../domain/evidence.ts';
 import { WAITING, type OpenClaim } from '../domain/request.ts';
+import { proofsFor } from './githubProofStore.ts';
 import { heldByLoginCap } from '../domain/repository.ts';
 import type { AnswerStore } from '../application/portal.ts';
 import type { RequestStore } from '../application/requests.ts';
@@ -141,20 +142,24 @@ export function requestStore(tx: Tx): RequestStore {
         .from(repositoryRead)
         .where(and(eq(repositoryRead.workspaceId, workspaceId), eq(repositoryRead.candidateId, candidateId)))
         .orderBy(asc(repositoryRead.url));
+      const proofs = await proofsFor(tx, workspaceId, candidateId);
       const held = reads.find((r) =>
-        heldByLoginCap({
-          ...r,
-          authorship:
-            r.totalCommits === null || r.authoredCommits === null
-              ? null
-              : {
-                  totalCommits: r.totalCommits,
-                  authoredCommits: r.authoredCommits,
-                  generatedOnlyCommits: r.generatedOnlyCommits ?? 0,
-                  generatedChecked: r.generatedChecked ?? 0,
-                  truncated: r.commitsTruncated ?? false,
-                },
-        }),
+        heldByLoginCap(
+          {
+            ...r,
+            authorship:
+              r.totalCommits === null || r.authoredCommits === null
+                ? null
+                : {
+                    totalCommits: r.totalCommits,
+                    authoredCommits: r.authoredCommits,
+                    generatedOnlyCommits: r.generatedOnlyCommits ?? 0,
+                    generatedChecked: r.generatedChecked ?? 0,
+                    truncated: r.commitsTruncated ?? false,
+                  },
+          },
+          proofs,
+        ),
       );
       return held?.sourceId ?? null;
     },

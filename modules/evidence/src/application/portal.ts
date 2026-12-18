@@ -1,7 +1,7 @@
 import type { NewEntry } from '@credalent/audit';
 import type { Tx } from '@credalent/db';
 import { EvidenceError } from '../domain/evidence.ts';
-import { confirmedLoginOf } from '../domain/repository.ts';
+import { isGitHubLogin } from '../domain/repository.ts';
 import {
   answeredAll,
   answersFor,
@@ -41,10 +41,7 @@ export type PortalView = {
   }[];
   /** What the candidate saved so far. */
   answers: PortalAnswer[];
-  /**
-   * The request asks her to confirm the GitHub login her CV lists (AIV-P1-187), and the one she confirmed so far, or
-   * null. It is her own claim: it never lifts the authorship cap.
-   */
+  /** The sign-in ask and the proven login, never an old typed answer. */
   confirmLogin: boolean;
   login: string | null;
   /**
@@ -79,7 +76,26 @@ export type AnswerStore = {
   setListedProfileAnswer(workspaceId: string, requestId: string, answer: PortalAnswer | null, at: Date): Promise<void>;
 };
 
+type Account = { accountId: number; login: string };
 export type PortalPorts = OutcomePorts & {
+  proofStore(
+    tx: Tx,
+    workspaceId: string,
+    requestId: string,
+  ): {
+    issue(hash: string, expiresAt: Date): Promise<void>;
+    consume(hash: string, now: Date): Promise<boolean>;
+    current(hash: string, now: Date): Promise<boolean>;
+    record(candidateId: string, accountId: number, login: string, now: Date): Promise<void>;
+    /** Returns the jobs of the other requests whose proof of the same account went too. */
+    remove(): Promise<string[]>;
+  };
+  provenLogin(tx: Tx, request: EvidenceRequestView): Promise<string | null>;
+  newState(): string;
+  publishProof(scope: PortalScope, sourceId: string, login: string, at: Date): Promise<void>;
+  /** False where no GitHub app is registered: sign-in cannot be completed, so sending must not wait for it. */
+  canProve: boolean;
+  exchange(code: string, verifier: string): Promise<Account | null>;
   /** SHA-256 hex of a token, as `sendRequest` stored it. */
   hash(token: string): string;
   /** The link with this hash, read across workspaces as aivera_public (its hash, workspace, request, expiry only). */
@@ -203,7 +219,7 @@ export function portalUseCases(p: PortalPorts) {
       answers,
       answered,
       confirmLogin: !!request.loginSourceId,
-      login: request.confirmedLogin ?? null,
+      login: await p.provenLogin(tx, request),
     };
   }
 
@@ -229,6 +245,43 @@ export function portalUseCases(p: PortalPorts) {
 
   return {
     withToken,
+    async startGitHubProof(key: PortalKey) {
+      const issued = await withToken(key, async ({ tx, workspaceId, request }) => {
+        if (!request.loginSourceId || (await p.provenLogin(tx, request))) return null;
+        const state = p.newState();
+        await p.proofStore(tx, workspaceId, request.id).issue(p.hash(state), new Date(p.now().getTime() + 600_000));
+        return state;
+      });
+      return issued?.value ?? null;
+    },
+    async finishGitHubProof(key: PortalKey, state: string, code: string | null, verifier: string) {
+      const hash = p.hash(state);
+      // Consume before network I/O. Even a failed exchange cannot be replayed.
+      const used = await withToken(key, async ({ tx, workspaceId, request }) =>
+        request.loginSourceId && (await p.proofStore(tx, workspaceId, request.id).consume(hash, p.now()))
+          ? request.candidateId
+          : null,
+      );
+      if (!used?.value) return 'expired' as const;
+      if (!code) return 'cancelled' as const;
+      const account = await p.exchange(code, verifier);
+      const login = account?.login.toLowerCase() ?? '';
+      if (!account || !isGitHubLogin(login) || !Number.isSafeInteger(account.accountId) || account.accountId <= 0)
+        return 'failed' as const;
+      // A newer sign-in, closure or merge during the exchange invalidates this response.
+      const done = await withToken(key, async (scope) => {
+        const { tx, workspaceId, request } = scope;
+        const { candidateId, loginSourceId } = request;
+        const store = p.proofStore(tx, workspaceId, request.id);
+        const now = p.now();
+        if (!loginSourceId || candidateId !== used.value || !(await store.current(hash, now))) return false;
+        await store.record(candidateId, account.accountId, login, now);
+        await p.requestStoreFor(tx).setConfirmedLogin(workspaceId, request.id, login);
+        await p.publishProof(scope, loginSourceId, login, now);
+        return true;
+      });
+      return done?.value ? ('proven' as const) : ('expired' as const);
+    },
 
     /**
      * Runs `work` in the workspace of a link that opens a page, waiting or already sent (as `openPortal`), with nothing
@@ -290,13 +343,13 @@ export function portalUseCases(p: PortalPorts) {
           if (!sources.length && !files && !answers.length && !request.confirmedLogin) return 'deleted' as const;
           await p.answerStoreFor(tx).replace(workspaceId, request.id, [], p.now());
           await p.answerStoreFor(tx).setListedProfileAnswer(workspaceId, request.id, null, p.now());
-          // The confirmed login is something she sent too (AIV-P1-187).
+          const unproven = request.loginSourceId ? await p.proofStore(tx, workspaceId, request.id).remove() : [];
           await p.requestStoreFor(tx).setConfirmedLogin(workspaceId, request.id, null);
           const { candidateId, jobId } = request;
           // The listed-profile answer alone was never evidence (AIV-P1-210): nothing to map again.
-          if (sources.length || files || request.items.length)
+          if (sources.length || files || request.items.length || request.confirmedLogin)
             // A CV link read again (AIV-P1-500) backs any job: each one that counted it is assessed without it.
-            for (const job of new Set([jobId, ...jobIds]))
+            for (const job of new Set([jobId, ...jobIds, ...unproven]))
               await p.publishMappingRequested(tx, { workspaceId, candidateId, jobId: job }, p.now());
           await p.audit(tx, workspaceId, candidateId, {
             action: 'evidence_request.submission_deleted',
@@ -314,7 +367,7 @@ export function portalUseCases(p: PortalPorts) {
      * Saves the answers against the link ("Save and finish later"), or with `send` sends them: then every item needs
      * a link, a file, a note (AIV-P1-286) or the interview choice (`incomplete` otherwise, and nothing is saved), and the request is
      * recorded as answered, so the link opens nothing after. `invalid` for an item or file that is not this request's,
-     * or a GitHub login GitHub would refuse (AIV-P1-187: `login`, kept lower-cased; it also needs one to send);
+     * a GitHub proof is accepted only from the callback, never in the answers;
      * `answered` when it was sent already, a second tab's send among them: nothing is overwritten. `onSent` runs in the
      * same transaction once it is recorded as answered (AIV-P3-013: the account's consent and link), never on a save.
      */
@@ -322,24 +375,22 @@ export function portalUseCases(p: PortalPorts) {
       key: PortalKey,
       answers: PortalAnswer[],
       send: boolean,
-      login: string | null = null,
+
       onSent?: (scope: PortalScope) => Promise<void>,
     ): Promise<SaveOutcome | null> {
       const saved = await scoped(key, true, async (scope): Promise<SaveOutcome> => {
         const done = await checked(scope, answers);
         if (!done) return 'invalid';
-        const confirmed = login === null ? null : confirmedLoginOf(login);
-        // SAFETY: a login GitHub would refuse, or one for a request that asks none, is never stored.
-        if (login !== null && (confirmed === null || !scope.request.loginSourceId)) return 'invalid';
         const { kept, profile } = done;
         const listed = scope.request.listedProfile;
         const items = [...scope.request.items, ...(listed ? [{ competencyId: listed.expansionId }] : [])];
         if (send && !answeredAll(items, [...kept, ...(profile ? [profile] : [])])) return 'incomplete';
-        if (send && scope.request.loginSourceId && confirmed === null) return 'incomplete';
+        const needsProof = p.canProve && !!scope.request.loginSourceId;
+        if (send && needsProof && !(await p.provenLogin(scope.tx, scope.request))) return 'incomplete';
         const store = p.answerStoreFor(scope.tx);
         await store.replace(scope.workspaceId, scope.request.id, kept, p.now());
         await store.setListedProfileAnswer(scope.workspaceId, scope.request.id, profile, p.now());
-        await p.requestStoreFor(scope.tx).setConfirmedLogin(scope.workspaceId, scope.request.id, confirmed);
+
         if (!send) return 'saved';
         await recordRequestOutcome(p, scope.tx, scope.workspaceId, scope.request.id, 'answered');
         await onSent?.(scope);

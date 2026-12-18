@@ -110,7 +110,7 @@ async function createByLink(page: Page, { candidateId, jobId }: { candidateId: s
   await expect(items.getByRole('listitem')).toHaveText([
     `“${CLAIM}”`,
     'A public repository of your own work',
-    'Confirm the GitHub login on your CV',
+    'Prove your GitHub account',
   ]);
   await expect(items.getByRole('checkbox', { name: 'A public repository of your own work' })).toBeChecked();
   await expect(card.getByRole('textbox', { name: 'Message' })).not.toHaveValue(/GitHub profile we could not open/);
@@ -177,8 +177,10 @@ test('Scenario: Confirming creates the request and shows the link once, and the 
       .getByRole('region', { name: '2. A public repository of your own work' })
       .getByRole('checkbox', { name: 'I cannot share this. I would rather walk through it in the interview.' })
       .check();
-    // AIV-P1-187: the request asks for her GitHub login, and it cannot be sent without one.
-    await candidate.getByRole('textbox', { name: 'GitHub login' }).fill('maria-credalent-example');
+    // AIV-P2-111: the request asks her to prove her account, and it cannot be sent without that. This app has no GitHub
+    // settings, so she is told, and can still send what she answered.
+    await candidate.getByRole('button', { name: 'Sign in with GitHub' }).click();
+    await expect(candidate.getByText(/GitHub sign-in is unavailable/)).toBeVisible();
     await candidate.getByRole('button', { name: 'Send to the hiring team' }).click();
     await expect(candidate.getByText(/^Thank you, Maria\./)).toBeVisible();
   } finally {

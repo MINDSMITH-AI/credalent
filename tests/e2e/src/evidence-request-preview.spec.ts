@@ -66,7 +66,9 @@ async function leftBehind(candidateId: string, jobId: string) {
     const workspaceId = (await createWorkspaces(db, createAudit(db)).activeWorkspace(user?.id ?? '')) ?? '';
     return await withWorkspace(db, workspaceId, async (tx) => {
       const requests = await tx.execute<{ id: string; status: string }>(
-        sql`select id, status from evidence.request where candidate_id = ${candidateId} and job_id = ${jobId}`,
+        // Not the closed request behind her seeded GitHub proof (AIV-P2-111).
+        sql`select id, status from evidence.request r where candidate_id = ${candidateId} and job_id = ${jobId}
+          and not exists (select 1 from evidence.github_proof p where p.request_id = r.id)`,
       );
       // One open request per candidate and job (request_open_key).
       const id = requests[0]?.id ?? '';

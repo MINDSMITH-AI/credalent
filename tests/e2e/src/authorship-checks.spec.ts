@@ -15,7 +15,7 @@ import { expectAccessible } from './gallery.ts';
 // Maria's two reads with no login, and Tarek's 0 of 17, no commit matched to him (AIV-P1-459). Sorted by ranking order,
 // so each line is found by the candidate's name and repository.
 const AP = 'ap@example.com';
-const NO_LOGIN = 'No GitHub login supplied, so the match rests on email.';
+const NO_LOGIN = 'GitHub account ownership is unclear.';
 
 /** Opens the job from the Jobs list, then its Evidence stage; returns the job id. */
 async function openEvidence(page: Page) {

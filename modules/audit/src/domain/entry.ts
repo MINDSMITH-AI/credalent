@@ -35,6 +35,8 @@ export const ACTIONS = [
   'invitation.accepted',
   'member.removed',
   'job.stage_changed',
+  'github_login.proven',
+  'reference.recorded',
   'evidence.flag_resolved',
   'evidence_request.created',
   'evidence_request.sent',

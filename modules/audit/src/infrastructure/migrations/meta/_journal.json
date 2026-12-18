@@ -624,6 +624,13 @@
       "when": 1797487800695,
       "tag": "0088_skills_upgraded_action",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1797506184821,
+      "tag": "0089_dark_timeslip",
+      "breakpoints": true
     }
   ]
 }

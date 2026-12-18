@@ -425,6 +425,25 @@ describe('EvidenceCards: Score bar and Chain', () => {
   });
 });
 
+// AIV-P2-116 and AIV-P2-117: what the referee said sits beside the one claim it concerns.
+it.each([
+  ['confirmed', 'Confirmed by a reference'],
+  ['did_not_confirm', 'The referee did not confirm this'],
+] as const)('a reference answer of %s reads beside its claim', (answer, line) => {
+  const claimed = chained('claim', 0);
+  render(
+    <IntlProvider {...intl}>
+      <EvidenceCards
+        cards={[{ ...claimed, items: claimed.items.map((item) => ({ ...item, answers: [answer] })) }]}
+        notes={[]}
+        needs={[{ competencyId: 'c1', name: 'Test automation', proven: 0, claimed: 3, needed: 3 }]}
+      />
+    </IntlProvider>,
+  );
+  openAll();
+  expect(screen.getByText(line).closest('li')).toBeTruthy();
+});
+
 // AIV-P1-520: one highlight, one source line; each source is shown once, and with none the fact stays plain.
 const drawItem = (source: string | undefined, highlighted: boolean) => {
   render(

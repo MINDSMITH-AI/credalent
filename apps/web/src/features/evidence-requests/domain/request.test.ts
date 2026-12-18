@@ -147,19 +147,17 @@ describe('Feature: Send evidence requests after the preview (AIV-P1-039)', () =>
   });
 });
 
-describe('Confirm the GitHub login on your CV (AIV-P1-187)', () => {
+describe('Prove your GitHub account (AIV-P1-187)', () => {
   const ask =
-    'On the upload page, please also confirm the GitHub login your CV lists, so we can match your commits to you.';
+    'On the upload page, please sign in with GitHub to prove your account and help us match your commits to you.';
 
   it('the message gains one line asking for it, before the close', () => {
     const message = composeMessage(text, list, sara, draft({ confirmLogin: true }));
     expect(message.split('\n\n').at(-2)).toBe(ask);
   });
 
-  it('alone, the message asks only for the login, never for a repository', () => {
+  it('alone, the message asks only for sign-in, never for a repository', () => {
     const only = composeMessage(text, list, sara, draft({ confirmLogin: true, claims: [], drafted: null }));
-    expect(only).toBe(
-      ['Hi Sara,', ask, 'A link or file is fine. Please remove anything confidential to your employer.'].join('\n\n'),
-    );
+    expect(only).toBe(['Hi Sara,', ask].join('\n\n'));
   });
 });

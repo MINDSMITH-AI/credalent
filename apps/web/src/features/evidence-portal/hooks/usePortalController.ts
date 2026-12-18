@@ -4,7 +4,6 @@ import { uploadDefaults, uploadFile } from '@/features/files';
 import { acceptFor } from '@/features/files/domain/files.ts';
 import {
   answersOf,
-  isGitHubLogin,
   initialItems,
   PORTAL_MAX_BYTES,
   type ItemState,
@@ -20,6 +19,8 @@ export type PortalServices = Pick<
 export type PortalOptions = {
   services?: PortalServices;
   account?: boolean;
+  proofMessage?: PortalModel['proofMessage'] | undefined;
+  prove?: (token: string) => Promise<'gone' | 'unavailable' | 'limited'>;
   sendAndLink?: PortalServices['savePortalAnswers'] | undefined;
 };
 
@@ -34,12 +35,11 @@ export type PortalOptions = {
 export function usePortalController(
   token: string | null,
   page: PortalView,
-  { services = actions, account = false, sendAndLink }: PortalOptions = {},
+  { services = actions, account = false, sendAndLink, prove, proofMessage = null }: PortalOptions = {},
 ): PortalModel {
   const [items, setItems] = useState(() => initialItems(page));
   const [phase, setPhase] = useState<Phase>('editing');
-  const [login, setLogin] = useState(page.login ?? '');
-  const [loginError, setLoginError] = useState(false);
+  const [message, setMessage] = useState(proofMessage);
   const [linkConsent, setLinkConsent] = useState(false);
   // The latest upload per item: an older one's results are dropped when a newer file is chosen.
   const runs = useRef(new Map<string, number>());
@@ -50,24 +50,28 @@ export function usePortalController(
       return current ? { ...all, [id]: { ...current, ...patch } } : all;
     });
 
-  async function submit(send: boolean) {
+  async function submit(send: boolean, signingIn = false) {
     // A ref, not state: two presses in one tick both see the state from before.
     if (!token || busy.current) return;
-    // A login GitHub would refuse is stopped here, and on the server again; nothing is saved (AIV-P1-187).
-    const typed = login.trim();
-    if (page.confirmLogin && typed !== '' && !isGitHubLogin(typed)) return setLoginError(true);
-    setLoginError(false);
     busy.current = true;
     setPhase(send ? 'sending' : 'saving');
     const input = {
       token,
       answers: answersOf(items),
       send,
-      login: page.confirmLogin && typed ? typed : null,
     };
     const result = await (
       send && linkConsent && sendAndLink ? sendAndLink({ ...input, linkConsent }) : services.savePortalAnswers(input)
     ).catch(() => 'failed' as const);
+    if (signingIn && result === 'saved' && prove) {
+      const outcome = await prove(token).catch(() => 'failed' as const);
+      busy.current = false;
+      if (outcome === 'unavailable') {
+        setMessage(outcome);
+        setPhase('editing');
+      } else setPhase(outcome);
+      return;
+    }
     busy.current = false;
     setPhase(result);
   }
@@ -83,9 +87,9 @@ export function usePortalController(
     onLink: (id, link) => update(id, { link }),
     onInterview: (id, interview) => update(id, { interview }),
     onNote: (id, note) => update(id, { note }),
-    login,
-    loginError,
-    onLogin: setLogin,
+    login: page.login,
+    proofMessage: message,
+    onProve: () => void submit(false, true),
     onFile(id, file) {
       if (!token) return;
       const mine = (runs.current.get(id) ?? 0) + 1;

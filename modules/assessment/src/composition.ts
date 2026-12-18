@@ -313,7 +313,16 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
       holdsWhileCalling: true,
       handle: (
         tx,
-        { candidateId, jobId, rubricVersionId, mappingId, classifierVersion, unmatchedAuthorship },
+        {
+          candidateId,
+          jobId,
+          rubricVersionId,
+          mappingId,
+          classifierVersion,
+          unmatchedAuthorship,
+          githubProven,
+          narrowedReferences,
+        },
         envelope,
       ) => {
         // shortcut: English literals the score history shows as stored, like the default note above; key them in en.json
@@ -321,6 +330,8 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
         const note = [
           classifierVersion && `repository re-read: classifier version ${classifierVersion}`,
           unmatchedAuthorship && UNMATCHED_AUTHORSHIP_NOTE,
+          githubProven && 'GitHub account proven',
+          narrowedReferences && 'Corroboration narrowed to confirmed claims',
         ]
           .filter(Boolean)
           .join('; ');
@@ -341,6 +352,8 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
       mappingId: string;
       classifierVersion?: number | undefined;
       unmatchedAuthorship?: true | undefined;
+      githubProven?: true | undefined;
+      narrowedReferences?: true | undefined;
     }>,
     {
       event: ContradictionResolvedV1,

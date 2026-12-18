@@ -1,6 +1,7 @@
 // A mocked OIDC provider standing in for the Entra External ID tenant in the end-to-end tests (AIV-P0-009). Node's
 // standard library only. Its sign-in page plays the tenant's user flow: the test types the email, chooses whether the
 // provider calls it verified, and continues. It checks PKCE and signs RS256 ID tokens like the real tenant.
+// It also stands in for GitHub's sign-in (AIV-P2-111): /login/oauth/authorize, /login/oauth/access_token and /user.
 // Usage: node mock-oidc.ts (listens on MOCK_OIDC_PORT, default 3299). Synthetic people only (AGENTS.md 1.1).
 import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -24,6 +25,21 @@ type Grant = {
   mfa: boolean;
 };
 const grants = new Map<string, Grant>();
+
+const gitHubCodes = new Map<string, { login: string; challenge: string }>();
+const gitHubTokens = new Map<string, string>();
+
+const gitHubPage = (query: URLSearchParams) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mock GitHub sign-in</title></head><body>
+<h1>Mock GitHub sign-in</h1>
+<form method="post" action="/login/oauth/authorize">
+  ${['redirect_uri', 'state', 'code_challenge']
+    .map((name) => `<input type="hidden" name="${name}" value="${escape(query.get(name) ?? '')}">`)
+    .join('')}
+  <label>Login <input name="login"></label>
+  <button type="submit" name="decision" value="authorize">Authorize</button>
+  <button type="submit" name="decision" value="cancel">Cancel</button>
+</form></body></html>`;
 
 const b64 = (value: string | Buffer) => Buffer.from(value).toString('base64url');
 const escape = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -156,6 +172,41 @@ createServer(async (request, response) => {
       expires_in: 600,
       id_token: idToken(grant),
     });
+  }
+  if (url.pathname === '/login/oauth/authorize' && request.method === 'GET') {
+    // As the real app is registered: PKCE, and no scope at all (public profile only).
+    if (url.searchParams.get('code_challenge_method') !== 'S256' || url.searchParams.get('scope') !== '')
+      return json(response, 400, { error: 'invalid_request' });
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    return response.end(gitHubPage(url.searchParams));
+  }
+  if (url.pathname === '/login/oauth/authorize' && request.method === 'POST') {
+    const form = await readForm(request);
+    const back = new URL(form.get('redirect_uri') ?? '');
+    back.searchParams.set('state', form.get('state') ?? '');
+    if (form.get('decision') === 'cancel') back.searchParams.set('error', 'access_denied');
+    else {
+      const code = randomUUID();
+      gitHubCodes.set(code, { login: form.get('login') ?? '', challenge: form.get('code_challenge') ?? '' });
+      back.searchParams.set('code', code);
+    }
+    response.writeHead(302, { location: back.href });
+    return response.end();
+  }
+  if (url.pathname === '/login/oauth/access_token' && request.method === 'POST') {
+    const form = await readForm(request);
+    const grant = gitHubCodes.get(form.get('code') ?? '');
+    gitHubCodes.delete(form.get('code') ?? '');
+    const verifier = form.get('code_verifier') ?? '';
+    if (!grant || b64(createHash('sha256').update(verifier).digest()) !== grant.challenge)
+      return json(response, 200, { error: 'bad_verification_code' });
+    const token = randomUUID();
+    gitHubTokens.set(token, grant.login);
+    return json(response, 200, { access_token: token, scope: '', token_type: 'bearer' });
+  }
+  if (url.pathname === '/user' && request.method === 'GET') {
+    const login = gitHubTokens.get((request.headers.authorization ?? '').replace('Bearer ', ''));
+    return login ? json(response, 200, { id: 4242, login }) : json(response, 401, {});
   }
   response.writeHead(404).end();
 }).listen(port, () => console.error(`mock OIDC provider on ${issuer}`));

@@ -17,6 +17,7 @@ import { createJobs } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
+import { provenAccount } from './githubProofFixture.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // AIV-P1-018 acceptance scenarios against real PostgreSQL, connected as the non-owner aivera_app role (ADR-004, ADR-005).
@@ -1110,5 +1111,41 @@ describe('Scenario: An email on a record merged into a candidate reaches her whi
       'arjun.m@example.com',
       'a.menon@example.com',
     ]);
+  });
+});
+
+const owners = () =>
+  rows<{ candidate_id: string; login: string }>(
+    sql`select candidate_id, login from evidence.github_proof order by login`,
+  );
+
+describe('A proof of a GitHub account follows the merged person (AIV-P2-111)', () => {
+  it('moves to the survivor on a merge and back on its undo', async () => {
+    clock = NOW;
+    const newPerson = (displayName: string, email: string) =>
+      as(
+        ALEX,
+        w1,
+        async (ctx) =>
+          (
+            await candidates.findOrCreatePerson(ctx, {
+              displayName,
+              identifiers: [{ type: 'email', value: email }],
+              synthetic: true,
+            })
+          ).personId,
+      );
+    const survivor = await newPerson('Maria Santos', 'maria.proof@example.com');
+    const duplicate = await newPerson('Maria Santos', 'maria.proof.second@example.com');
+    const { sourceId } = await repository(duplicate, 'proof-suite');
+    await withWorkspace(app, w1, (tx) =>
+      provenAccount(tx, w1, duplicate, sourceId, 'maria-credalent-example', crypto.randomUUID(), ALEX, NOW),
+    );
+    const { mergeId } = await as(ALEX, w1, (ctx) =>
+      candidates.mergePeople(ctx, survivor, duplicate, 'Same person, two emails'),
+    );
+    expect(await owners()).toEqual([{ candidate_id: survivor, login: 'maria-credalent-example' }]);
+    await as(ALEX, w1, (ctx) => candidates.unmergePeople(ctx, mergeId, 'Two different people'));
+    expect(await owners()).toEqual([{ candidate_id: duplicate, login: 'maria-credalent-example' }]);
   });
 });

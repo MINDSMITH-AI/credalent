@@ -127,6 +127,11 @@ beforeAll(async () => {
         githubLogin,
         status,
         ...numbers,
+        proof: {
+          jobId: JOB,
+          requestedBy: ALEX,
+          accountId: 4200 + reads.findIndex((r) => r.candidateId === candidateId),
+        },
         at: NOW,
       });
   });
@@ -230,9 +235,9 @@ describe('Scenario: Job scope, server-side', () => {
     expect(await as(HASSAN, w1, (ctx) => evidence.listAuthorshipChecks(ctx, JOB, []))).toEqual([]);
   });
 
-  it('what a granted hiring owner gets holds outcome, repository name and numbers, nothing more', async () => {
+  it('what a granted hiring owner gets holds outcome, repository name, proof date and numbers, nothing more', async () => {
     const [first] = await checks(HASSAN, w1);
-    expect(Object.keys(first ?? {}).toSorted()).toEqual(['candidateId', 'check', 'repository', 'sourceId']);
+    expect(Object.keys(first ?? {}).toSorted()).toEqual(['candidateId', 'check', 'provenAt', 'repository', 'sourceId']);
     expect(Object.keys(first?.check ?? {}).toSorted()).toEqual(['counts', 'outcome']);
   });
 });
@@ -243,5 +248,20 @@ describe('Scenario: Workspace isolation', () => {
     expect([
       ...(await withWorkspace(app, w2, (tx) => tx.execute(sql`select * from evidence.repository_read`))),
     ]).toEqual([]);
+  });
+});
+
+// AIV-P2-111 "A different account is recorded as what it is". Last in the file: it rewrites Sara's stored read.
+describe('Scenario: A proven account that is not the CV profile’s', () => {
+  it('says the accounts differ, shows no proof date for the profile, and keeps the gap', async () => {
+    const sara = async () => (await checks(ALEX, w1)).find((f) => f.candidateId === SARA);
+    expect(await sara()).toMatchObject({ provenAt: NOW });
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`update evidence.repository_read set via = 'cv_profile', github_login = null,
+        url = 'https://github.com/other-credalent-example/llm-eval-harness' where candidate_id = ${SARA}`),
+    );
+    const line = await sara();
+    expect(line).toMatchObject({ proofDiffers: true, loginCapped: true });
+    expect(line).not.toHaveProperty('provenAt');
   });
 });

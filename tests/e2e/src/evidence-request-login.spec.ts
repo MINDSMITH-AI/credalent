@@ -18,9 +18,9 @@ import { expect, test } from './csp.ts';
 import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P1-187, J2: Maria Santos's CV links the GitHub profile maria-credalent-example, whose qa-suite has all 8 commits
-// hers but is capped at Medium for want of a login. The recruiter asks her to confirm it; she does on the upload page.
-// Owner decision (4 Dec 2026): what she confirms is her own claim, shown as candidate-confirmed, and the cap stays.
+// AIV-P2-111 and AIV-P2-116, J2: Maria Santos's CV links the GitHub profile maria-credalent-example, whose qa-suite has
+// all 8 commits hers but is capped at Medium until the account is proven. The recruiter asks; she signs in with GitHub
+// (played by mock-oidc.ts) on the upload page; the recruiter sees the proof and records a reference.
 // A workspace of its own. The repository read is written as the worker would measure it (repository-read.test.ts
 // proves the worker); the link's token is set here, since the email that carries it is not delivered in e2e. Serial.
 test.describe.configure({ mode: 'serial' });
@@ -33,6 +33,7 @@ const answerAsks = async (page: Page) => {
   for (const box of await page.getByRole('checkbox', { name: INTERVIEW }).all()) await box.check();
 };
 let creator: string;
+let creatorUserId: string;
 let workspaceId: string;
 let jobId: string;
 let personId: string;
@@ -53,6 +54,7 @@ test.beforeAll(async () => {
   creator = `ap+login-${stamp}@example.com`;
   const made = await approvedWorkspace(creator, `Login ${stamp}`);
   workspaceId = made.workspaceId;
+  creatorUserId = made.creatorUserId;
   const db = createDb(databaseUrl, { max: 1 });
   try {
     const audit = createAudit(db);
@@ -66,7 +68,7 @@ test.beforeAll(async () => {
       const job = await jobs.createJob(ctx, {
         title: 'QA Automation Engineer',
         jobType: 'qa_test_automation',
-        description: 'QA Automation Engineer, synthetic e2e job for the GitHub login request.',
+        description: 'QA Automation Engineer, synthetic e2e job for the GitHub account request.',
         synthetic: true,
       });
       jobId = job.id;
@@ -99,7 +101,7 @@ test.beforeAll(async () => {
         via: 'cv_profile',
       }));
       await ctx.tx.execute(sql`update evidence.repository_read set status = 'read', total_commits = 8,
-        authored_commits = 8, generated_only_commits = 0, generated_checked = 8, commits_truncated = false
+        authored_commits = 8, login_matched = true, generated_only_commits = 0, generated_checked = 8, commits_truncated = false
         where source_id = ${sourceId}`);
       await assessment.assessCandidate(ctx, {
         candidateId: personId,
@@ -113,7 +115,7 @@ test.beforeAll(async () => {
   }
 });
 
-/** Maria's request as stored: status, the login she confirmed, the source it asks about, and the read's own login. */
+/** Maria's request as stored: status, the proven login, the source it asks about, and the read's own login. */
 const stored = async () => {
   const db = createDb(databaseUrl, { max: 1 });
   try {
@@ -144,10 +146,12 @@ test('Scenario: The ask is previewed, and nothing is sent until the person sends
   await page.getByRole('button', { name: 'Request evidence', exact: true }).focus();
   await page.keyboard.press('Enter');
   const preview = page.getByRole('region', { name: `Preview: evidence request to ${MARIA}` });
-  await expect(preview.getByRole('listitem').filter({ hasText: 'Confirm the GitHub login on your CV' })).toBeVisible({
+  await expect(preview.getByRole('listitem').filter({ hasText: 'Prove your GitHub account' })).toBeVisible({
     timeout: 30_000,
   });
-  await expect(preview.getByRole('textbox', { name: 'Message' })).toHaveValue(/confirm the GitHub login your CV lists/);
+  await expect(preview.getByRole('textbox', { name: 'Message' })).toHaveValue(
+    /sign in with GitHub to prove your account/,
+  );
   await expectAccessible(page);
   expect(await stored()).toMatchObject({ status: 'draft', source: sourceId, login: null });
   await preview.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Missing backlog evidence');
@@ -169,46 +173,111 @@ test('Scenario: The ask is previewed, and nothing is sent until the person sends
   }
 });
 
-test('Scenario: The upload page asks for the login, and refuses what GitHub would', async ({ page }) => {
+test('Scenario: Cancelling at GitHub, or an expired link, records nothing (keyboard, axe)', async ({ page }) => {
   await page.goto(`/r/${token}`);
-  const field = page.getByRole('textbox', { name: 'GitHub login' });
-  await expect(page.getByRole('heading', { level: 2, name: '1. Test automation' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: '3. Your GitHub login' })).toBeVisible();
-  await answerAsks(page);
-  await field.focus();
-  await page.keyboard.type('-maria');
-  await page.getByRole('button', { name: 'Send to the hiring team' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(
-    page.getByText('Enter a GitHub login: letters, numbers and single hyphens, up to 39 characters.'),
-  ).toBeVisible();
-  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByRole('heading', { level: 2, name: '3. Prove your GitHub account' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: /GitHub/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sign in with GitHub' }).press('Enter');
+  await page.getByRole('button', { name: 'Cancel' }).press('Enter');
+  await expect(page.getByText('GitHub sign-in was cancelled. Nothing was recorded.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible();
+  await expectAccessible(page);
+  expect(await stored()).toMatchObject({ status: 'opened', login: null });
+
+  // A state nobody issued, from a browser that started nothing.
+  const bad = await page.goto(`/r/github/callback?state=${'A'.repeat(43)}&code=synthetic`);
+  expect(bad?.status()).toBe(400);
+  await expect(page.getByText('This sign-in link has expired. Start again from your upload page.')).toBeVisible();
   expect(await stored()).toMatchObject({ login: null });
 });
 
-test('Scenario: The login she confirms is recorded as hers, and the authorship cap stays (keyboard)', async ({
-  page,
-}) => {
+test('Scenario: She signs in, the proof is recorded and the recruiter sees it (keyboard)', async ({ page }) => {
+  const callbacks: string[][] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === '/r/github/callback') callbacks.push([...url.searchParams.keys()].toSorted());
+  });
   await page.goto(`/r/${token}`);
-  const field = page.getByRole('textbox', { name: 'GitHub login' });
   await answerAsks(page);
-  await field.focus();
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.keyboard.type('Maria-Credalent-Example');
-  await page.getByRole('button', { name: 'Send to the hiring team' }).focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Sign in with GitHub' }).press('Enter');
+  await page.getByRole('textbox', { name: 'Login' }).fill('Maria-Credalent-Example');
+  await page.getByRole('button', { name: 'Authorize' }).press('Enter');
+  await expect(page.getByText('GitHub account confirmed: maria-credalent-example')).toBeVisible();
+  // Nothing personal in an address: the callback carries only the code and the state.
+  expect(callbacks).toStrictEqual([['code', 'state']]);
+  expect(new URL(page.url()).pathname).toBe(`/r/${token}`);
+  // What she had answered was saved before she left for GitHub.
+  for (const box of await page.getByRole('checkbox', { name: INTERVIEW }).all()) await expect(box).toBeChecked();
+  await page.getByRole('button', { name: 'Send to the hiring team' }).press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'Thank you, Maria.' })).toBeVisible();
-  // Kept lower-cased, on the request only: the repository read keeps no supplied login, so its cap is unchanged.
+  // Her CV profile's read is hers by its owner; signing in writes nothing on a read until a re-read matches commits.
   expect(await stored()).toMatchObject({ status: 'answered', login: 'maria-credalent-example', readLogin: null });
-  // The login never reaches the page's URL.
-  expect(page.url()).not.toContain('maria-credalent-example');
 
   await signedIn(page, `/app/candidates/${personId}?job=${jobId}`);
   await expect(page.getByRole('heading', { level: 1, name: MARIA })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('Candidate-confirmed', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Account confirmed by GitHub sign-in, \d{1,2} \w{3}$/)).toBeVisible();
+  await expect(page.getByText('GitHub account not confirmed', { exact: true })).toHaveCount(0);
+});
+
+test('Scenario: A nominated manager confirms one claim, recorded by role only (keyboard, axe)', async ({ page }) => {
+  const claim = 'Raised regression coverage to 85%';
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const audit = createAudit(db);
+    const workspaces = createWorkspaces(db, audit);
+    const evidence = createEvidence(
+      workspaces,
+      audit,
+      undefined,
+      createCandidateJobResolver(createJobs(workspaces, audit)),
+    );
+    await workspaces.withWorkspace({ userId: creatorUserId }, workspaceId, async (ctx) => {
+      const rubric = await createApprovedRubricReads().approvedRubric(ctx.tx, workspaceId, jobId);
+      await evidence.recordEvidence(ctx, {
+        candidateId: personId,
+        source: {
+          kind: 'cv',
+          label: 'CV',
+          url: null,
+          blobFileId: null,
+          capturedAt: new Date('2026-11-10T08:00:00.000Z'),
+          checkedAt: null,
+          checkMethod: null,
+        },
+        items: [
+          {
+            excerpt: claim,
+            excerptSpan: null,
+            provenance: 'claim',
+            strength: 'supporting',
+            limit: 'A claim until a document or a second source supports it.',
+            competencies: [{ jobId, competencyId: rubric?.competencies[0]?.id ?? '', level: 3 }],
+          },
+        ],
+        synthetic: true,
+      });
+    });
+  } finally {
+    await db.$client.end();
+  }
+
+  await signedIn(page, `/app/candidates/${personId}?job=${jobId}`);
+  await page.getByRole('link', { name: 'Record a reference' }).press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Record a reference' })).toBeVisible();
+  await page.getByLabel('How the referee was chosen').selectOption('Nominated by the candidate');
+  await page.getByLabel('Relationship to the candidate').selectOption('Manager');
+  await page.getByLabel('Seniority relative to the candidate').selectOption('More senior');
+  await page.getByLabel('Worked together from').fill('2023-03');
+  await page.getByLabel('Worked together to').fill('2025-06');
+  const select = page.getByRole('combobox', { name: 'Claim 1' });
+  const option = await select.getByRole('option', { name: new RegExp(claim) }).getAttribute('value');
+  await select.selectOption(option ?? '');
+  await page.getByLabel('What did the referee confirm?').selectOption('Confirmed');
+  await page.getByLabel('Referee’s words').fill('Synthetic: saw the coverage report.');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Save reference' }).press('Enter');
   await expect(
-    page.getByText(
-      'The candidate confirmed the GitHub login maria-credalent-example. It is their own claim: the repository stays capped at Medium until a second source confirms it.',
-    ),
+    page.getByText(/Manager, more senior · Worked together Mar 2023 to Jun 2025 · Nominated by the candidate$/),
   ).toBeVisible();
+  await expect(page.getByText(`Confirmed: ${claim}`)).toBeVisible();
 });

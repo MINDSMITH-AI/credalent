@@ -65,7 +65,7 @@ export type DraftPreview = {
    * item (AIV-P1-210), listed after the claims, which the person may leave out unless it is the only one.
    */
   listedProfile: boolean;
-  /** The request asks the candidate to confirm the GitHub login her CV lists (AIV-P1-187), last; it cannot be left out. */
+  /** The request asks the candidate to prove the GitHub account (AIV-P2-111), last; it cannot be left out. */
   confirmLogin: boolean;
   /** No email on file for the candidate (AIV-P1-286): one request goes by a copied link. */
   noEmail?: boolean;
@@ -144,7 +144,7 @@ export type PreviewPerson = {
   links: string[];
   /** The listed-profile item (AIV-P1-210): null when the request has none, false when the person left it out. */
   listedProfile: boolean | null;
-  /** The request asks the candidate to confirm her GitHub login (AIV-P1-187). */
+  /** The request asks the candidate to prove the GitHub account (AIV-P2-111). */
   confirmLogin: boolean;
   /** The template's ask, quoting the claims as recorded, unless the model drafted the message; null then. */
   templateAsk: string | null;
@@ -282,11 +282,13 @@ export function composeMessage(
         ),
       ].join('\n')
     : null;
-  // The login item's own line (AIV-P1-187): the upload page asks for it.
+  // Proof alone requires no file or link.
   const login = draft.confirmLogin ? t('askLogin') : null;
   // The CV link item (AIV-P1-500): named, never quoted, so the message and the email carry no address.
   const link = draft.links.length
     ? t('askLink', { jobTitle, count: draft.links.length, after: ask || competencies ? 'yes' : 'no' })
     : null;
-  return [greeting, ask, competencies, link, login, t('close')].filter((part) => part !== null).join('\n\n');
+  return [greeting, ask, competencies, link, login, ask || competencies || link ? t('close') : null]
+    .filter((part) => part !== null)
+    .join('\n\n');
 }

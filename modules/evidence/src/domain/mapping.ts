@@ -1,7 +1,7 @@
 // Evidence mapped to a job's competencies (AIV-P1-027): the deterministic guards after the model. Pure. The model only
 // suggests a strength; these rules decide what is stored, and the lowest applicable cap wins. A gap is never negative
 // evidence: it lowers nothing and is never a reason to reject (AGENTS.md 1.6).
-import { strengthCapOf, type AuthorshipClass } from './repository.ts';
+import { NO_LOGIN_LIMIT, AUTHORSHIP_LIMIT, strengthCapOf, type AuthorshipClass } from './repository.ts';
 import type { Provenance, SourceKind, Strength } from './evidence.ts';
 import type { Citation, GradeReason, SkillGrade } from './skill-signals/classify.ts';
 
@@ -25,7 +25,7 @@ export const SECOND_SOURCE_CHANGE =
  * `cap`, the strongest it can back: nobody else can inspect how a document, a submission or a page the candidate
  * published was made, and a reference call or an interview note is an indirect signal (the Rubric page's Supporting);
  * `ownAccount`, written by the candidate, so alone it is a claim. Neither these nor an interview note is independent
- * of the candidate; only a reference call is (`isIndependent` in corroboration.ts). A CV is a claim by the claim rule.
+ * of the candidate; only nominated references confirm specific claims. A CV is a claim by the claim rule.
  */
 const KINDS: Record<Exclude<SourceKind, 'repository' | 'cv'>, { cap: Strength; ownAccount: boolean }> = {
   document: { cap: 'medium', ownAccount: true },
@@ -53,7 +53,7 @@ export const servedBy = (requestedAt: Date, newestRunAt: Date | null) =>
 
 /** The highest level 0–5 a link can show under each ceiling: expert needs Strong; an indirect signal shows 2 at most. */
 // shortcut: a first calibration of level against strength; revisit it with the pilot's rubric reviews.
-const LEVEL_CAP: Record<Strength, number> = { strong: 5, medium: 4, supporting: 2, claim: 1 };
+export const LEVEL_CAP: Record<Strength, number> = { strong: 5, medium: 4, supporting: 2, claim: 1 };
 
 /** One of the candidate's sources as the model saw it. */
 export type MapSource = {
@@ -61,7 +61,7 @@ export type MapSource = {
   kind: SourceKind;
   /** The repository read's authorship class; null when nothing was measured (or not a repository). */
   authorship: AuthorshipClass | null;
-  /** Whether the repository read matched commits by a GitHub login the candidate supplied; false for other kinds. */
+  /** Whether the repository read matched commits by a GitHub login the candidate proved; false for other kinds. */
   hasLogin: boolean;
   /**
    * A note the candidate wrote on the upload page (AIV-P1-286): their own words with nothing to inspect, so every link
@@ -326,7 +326,15 @@ export function guardLinks(input: {
             claim ? lowest(...caps, ...(overRated ? (['supporting'] as const) : [])) : lowest(link.strength, ceiling)
           ],
         ),
-        limit: claim ? (source.answerLink ? ANSWER_LINK_LIMIT : CLAIM_LIMIT) : link.limit,
+        limit: claim
+          ? source.answerLink
+            ? ANSWER_LINK_LIMIT
+            : CLAIM_LIMIT
+          : source.kind === 'repository' && source.authorship && citation.quote.startsWith('authored ')
+            ? source.hasLogin
+              ? AUTHORSHIP_LIMIT
+              : NO_LOGIN_LIMIT
+            : link.limit,
         ceiling,
       };
       kept.push(stored);
@@ -337,8 +345,7 @@ export function guardLinks(input: {
 }
 
 /**
- * Provenance and strength once corroboration is known (AIV-P1-029, AIV-P1-087): a Candidate-submitted link on a
- * corroborated competency becomes "Independently corroborated"; otherwise one from the candidate's own account is a
+ * Provenance and strength once corroboration is known (AIV-P1-029, AIV-P1-087): a corroborated Candidate-submitted link becomes "Independently corroborated"; otherwise one from the candidate's own account is a
  * claim, at most Supporting, so it counts zero in the backed score and only widens "up to N if claims hold" (AGENTS.md
  * 1.6). Then Strong is kept only by a corroborated link (AIV-P1-273, owner decision of 5 Dec 2026): the Rubric page's
  * Strong is "checked by a second source".
@@ -348,7 +355,7 @@ export function settleProvenance<
 >(
   links: readonly L[],
   sources: readonly Pick<MapSource, 'id' | 'kind' | 'answerLink'>[],
-  corroborated: ReadonlySet<string>,
+  corroborated: ReadonlySet<L>,
 ): L[] {
   const byId = new Map(sources.map((s) => [s.id, s]));
   const settle = (l: L): L => {
@@ -358,7 +365,7 @@ export function settleProvenance<
     // SAFETY: an interviewer's note or summary is one person's word about the candidate: other sources on the
     // competency never make it "Independently corroborated" (AGENTS.md 1.6, AIV-P1-115). A backstop: the mapping run
     // already keeps linked interview notes out.
-    if (corroborated.has(l.competencyId) && kind !== 'interview_note') return { ...l, provenance: 'corroborated' };
+    if (corroborated.has(l) && kind !== 'interview_note') return { ...l, provenance: 'corroborated' };
     if (!kind || kind === 'repository' || kind === 'cv' || !KINDS[kind].ownAccount) return l;
     return {
       ...l,

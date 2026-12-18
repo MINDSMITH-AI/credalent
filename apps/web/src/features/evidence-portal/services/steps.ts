@@ -2,8 +2,10 @@ import 'server-only';
 import type { PortalAnswer, PortalKey, PortalScope } from '@credalent/evidence';
 import { FileError, type FileStatus } from '@credalent/files';
 import { log } from '@credalent/observability';
-import { unstable_rethrow } from 'next/navigation';
+import type { Route } from 'next';
+import { redirect, unstable_rethrow } from 'next/navigation';
 import { fileIdSchema, uploadRequestSchema, type RequestUploadResult } from '@/features/files/domain/files.ts';
+import { authorizeGitHub, githubSettings } from '@/server/githubProof';
 import { getPortal, getPortalUploads } from '@/server/portal';
 import { PORTAL_FILES_PER_ITEM, type SaveResult } from '../domain/portal.ts';
 import { portalAllowed } from './limit.ts';
@@ -14,16 +16,26 @@ import { portalAllowed } from './limit.ts';
 export const failed = (area: string, error: unknown) =>
   log.warn({ area: 'evidence-portal', 'error.type': error instanceof Error ? error.name : 'unknown' }, area);
 
-type Answers = { answers: PortalAnswer[]; send: boolean; login?: string | null | undefined };
+/** Sends the browser to GitHub for the request `resolve` finds; `returnKey` is what brings it back (AIV-P2-111). */
+export async function beginGitHubProof(resolve: Resolve, returnKey: string) {
+  const settings = githubSettings();
+  if (!settings) return 'unavailable' as const;
+  const key = await resolve();
+  const state = key && (await getPortal().startGitHubProof(key));
+  if (!state) return 'gone' as const;
+  redirect((await authorizeGitHub(settings, state, returnKey)) as Route);
+}
+
+type Answers = { answers: PortalAnswer[]; send: boolean };
 
 /** `onSent` runs in the transaction that records the send, so it commits with it or not at all. */
 export async function saveAnswers(
   key: PortalKey,
-  { answers, send, login = null }: Answers,
+  { answers, send }: Answers,
   onSent?: (scope: PortalScope) => Promise<void>,
 ): Promise<SaveResult> {
   try {
-    return (await getPortal().saveAnswers(key, answers, send, login, onSent)) ?? 'gone';
+    return (await getPortal().saveAnswers(key, answers, send, onSent)) ?? 'gone';
   } catch (error) {
     unstable_rethrow(error);
     failed('portal answers not saved', error);

@@ -1,4 +1,5 @@
 'use client';
+import { startGitHubProof } from '@/features/evidence-portal/services/github.ts';
 
 import { useLinkCodeController } from '@/features/candidate-applications/hooks/useLinkCodeController.ts';
 import { sendAndLink } from '@/features/candidate-applications/services/answerRequest.ts';
@@ -15,14 +16,20 @@ export function Portal({
   page,
   branding = null,
   offersLink = false,
+  proofMessage,
 }: {
   token: string | null;
   page: Page;
   /** The workspace's header (AIV-P2-079); null keeps Credalent's. */
   branding?: BrandingView | null;
   offersLink?: boolean;
+  proofMessage?: 'cancelled' | 'failed' | null;
 }) {
-  const model = usePortalController(token, page, { sendAndLink: offersLink ? sendAndLink : undefined });
+  const model = usePortalController(token, page, {
+    prove: startGitHubProof,
+    proofMessage,
+    sendAndLink: offersLink ? sendAndLink : undefined,
+  });
   const linkCode = useLinkCodeController();
   const waiting = model.phase === 'linkCode' || model.phase === 'linkRefused';
   return (

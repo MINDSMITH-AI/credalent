@@ -93,6 +93,12 @@ const webEnvSchema = z
       // A version is 0 to 255 (one byte of the link).
       .regex(/^(?:25[0-5]|2[0-4]\d|1?\d?\d):[A-Za-z0-9+/]{43}=(?:,(?:25[0-5]|2[0-4]\d|1?\d?\d):[A-Za-z0-9+/]{43}=)*$/)
       .optional(),
+    GITHUB_PROOF_CLIENT_ID: z.string().min(1).optional(),
+    GITHUB_PROOF_CLIENT_SECRET: z.string().min(1).optional(),
+    GITHUB_PROOF_MOCK_PORT: z
+      .string()
+      .regex(/^[1-9][0-9]{0,4}$/)
+      .optional(),
     AUTH_URL: z.url({ protocol: /^https?$/ }).optional(),
     // AIV-P1-224: the end-to-end tests' stand-in MCP client (server/oauth.ts), whose metadata cannot be fetched from
     // localhost through the SSRF guard. Local only.
@@ -141,6 +147,10 @@ const webEnvSchema = z
     },
   )
   // SAFETY: the test client's callback is never an allowed redirect outside a developer's machine and CI.
+  .refine((e) => !e.GITHUB_PROOF_MOCK_PORT || e.APP_ENV === 'local', { path: ['GITHUB_PROOF_MOCK_PORT'] })
+  .refine((e) => Boolean(e.GITHUB_PROOF_CLIENT_ID) === Boolean(e.GITHUB_PROOF_CLIENT_SECRET), {
+    path: ['GITHUB_PROOF_CLIENT_ID'],
+  })
   .refine((e) => e.OAUTH_TEST_CLIENT === 'off' || e.APP_ENV === 'local', { path: ['OAUTH_TEST_CLIENT'] })
   .refine((e) => e.DELETE_LINK_KEYS || !e.NOTIFICATIONS_ENCRYPTION_KEY || !['pilot', 'prod'].includes(e.APP_ENV), {
     path: ['DELETE_LINK_KEYS'],

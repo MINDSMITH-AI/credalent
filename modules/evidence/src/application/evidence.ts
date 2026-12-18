@@ -9,15 +9,15 @@ import {
   checkSource,
   EvidenceError,
   INTERVIEW_SUMMARY_LIMIT,
-  REFERENCE_ROLES,
   SCORECARD_FINDING_LIMIT,
   type CompetencyLink,
   type EvidenceItem,
   type EvidenceSource,
-  type ReferenceRole,
   type SourceDescription,
   isCandidatesWord,
 } from '../domain/evidence.ts';
+import { referenceLinks, referenceSchema, type StructuredReference, type ReferenceView } from '../domain/reference.ts';
+import { referenceTargets, referenceViews } from './references.ts';
 import type { Comparison, Resolution } from '../domain/corroboration.ts';
 import type { LinkVia } from '../domain/link.ts';
 import type { RepositoryVia } from '../domain/repository.ts';
@@ -54,6 +54,12 @@ export type CitedExcerpt = {
 
 /** The store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type EvidenceStore = {
+  insertReference(workspaceId: string, sourceId: string, details: StructuredReference): Promise<void>;
+  references(
+    workspaceId: string,
+    candidateId: string,
+    jobId: string,
+  ): Promise<(StructuredReference & { sourceId: string })[]>;
   insert(source: EvidenceSource, items: EvidenceItem[], links: (CompetencyLink & { itemId: string })[]): Promise<void>;
   /**
    * The link's level before (null when new), or null when the workspace has no such item. Linking twice keeps one link,
@@ -140,6 +146,7 @@ export type Ports = {
     itemIds: string[],
     dedupeKey?: string,
     classifierVersion?: number,
+    githubProven?: boolean,
   ): Promise<void>;
   /** Asks the assessment queue to score the comparison's candidate for its job again (AIV-P1-098). */
   publishContradictionResolved(
@@ -226,17 +233,6 @@ export async function flagCrossApplicantCopies(
   for (const f of flags)
     logFlagged({ flagId: f.id, sourceId: f.sourceId, otherSourceId: f.otherSourceId, similarity: f.similarity });
 }
-
-/** A recruiter's notes of a reference call: who was called by role only, never a name or contact (AGENTS.md 1.2). */
-export type RecordReferenceCallInput = {
-  candidateId: string;
-  /** The day of the call, YYYY-MM-DD. */
-  calledOn: string;
-  calledRole: ReferenceRole;
-  /** What the reference said, as the recruiter wrote it down. */
-  notes: string;
-  synthetic: boolean;
-};
 
 export const REFERENCE_LIMIT = "One person's account, noted by the recruiter; it does not show the work itself.";
 
@@ -328,42 +324,84 @@ export function evidenceUseCases({
       return record(ctx, input);
     },
 
-    /**
-     * A reference call as a `reference_call` source ("Reference call, 11 Nov") with one Supporting item, the notes.
-     * Admins and recruiters only. The notes are fingerprinted, so notes copied from the candidate's own write-up are
-     * one origin with it and never corroborate it (AIV-P1-029).
-     */
-    async recordReferenceCall(ctx: WorkspaceContext, input: RecordReferenceCallInput): Promise<RecordEvidenceResult> {
+    async listReferences(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<ReferenceView[]> {
+      const job = await candidateJob(ctx, candidateId, jobId);
+      await authorize(ctx, 'candidate.view', job ?? undefined);
+      if (!job) throw new EvidenceError('not_found');
+      const store = storeFor(ctx.tx);
+      const refs = await referenceTargets(store, ctx.workspaceId, candidateId, jobId);
+      if (!refs.length) return [];
+      return referenceViews(refs, await store.list(ctx.workspaceId, { candidateId }, jobId));
+    },
+
+    async recordReferenceCall(ctx: WorkspaceContext, input: StructuredReference): Promise<RecordEvidenceResult> {
       await authorize(ctx, 'candidate.create');
-      if (!REFERENCE_ROLES.includes(input.calledRole)) throw new EvidenceError('reference_role');
-      const day = /^\d{4}-\d{2}-\d{2}$/u.test(input.calledOn) ? new Date(`${input.calledOn}T00:00:00Z`) : null;
-      // A real past or present day: 2026-02-31 would roll over to 3 March.
-      if (!day || Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== input.calledOn || day > now())
-        throw new EvidenceError('called_on');
+      const parsed = referenceSchema(now().toISOString().slice(0, 10)).safeParse(input);
+      if (!parsed.success) {
+        const issue = parsed.error.issues[0];
+        if (issue?.path[0] === 'calledRole') throw new EvidenceError('reference_role');
+        if (issue?.path[0] === 'calledOn') throw new EvidenceError('called_on');
+        const code = issue?.message;
+        throw new EvidenceError(
+          code === 'overlap_order' || code === 'overlap_future' || code === 'reference_claim'
+            ? code
+            : 'reference_details',
+        );
+      }
+      const { candidateId, jobId, calledOn, calledRole, claims, origin } = parsed.data;
+      const job = await candidateJob(ctx, candidateId, jobId);
+      if (!job) throw new EvidenceError('reference_claim');
+      await authorize(ctx, 'candidate.create', job);
+      const store = storeFor(ctx.tx);
+      const items = await store.list(ctx.workspaceId, { candidateId, itemIds: claims.map((c) => c.itemId) }, jobId);
+      if (
+        items.length !== claims.length ||
+        items.some(
+          (i) => !i.competencies.length || i.source.kind === 'reference_call' || i.source.kind === 'interview_note',
+        )
+      )
+        throw new EvidenceError('reference_claim');
+      const day = new Date(`${calledOn}T00:00:00Z`);
       const date = day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-      return record(ctx, {
-        candidateId: input.candidateId,
+      const label = `Reference call, ${date}`;
+      const confirmed = claims.filter((c) => c.answer === 'confirmed');
+      const backs = referenceLinks(
+        origin,
+        claims,
+        items.map((i) => ({ id: i.id, kind: i.source.kind, competencies: i.competencies })),
+      );
+      // Raw notes live only in reference_detail. No unconfirmed or back-channel statement enters scoring or comparison.
+      const result = await record(ctx, {
+        candidateId,
         source: {
           kind: 'reference_call',
-          label: `Reference call, ${date}`,
+          label,
           url: null,
           blobFileId: null,
           capturedAt: day,
           checkedAt: day,
-          checkMethod: `Reference call (${input.calledRole.replaceAll('_', ' ')})`,
+          checkMethod: `Reference call (${calledRole.replaceAll('_', ' ')})`,
         },
         items: [
           {
-            excerpt: input.notes.trim(),
+            excerpt: label,
             excerptSpan: null,
             provenance: 'submitted',
             strength: 'supporting',
             limit: REFERENCE_LIMIT,
+            competencies: backs.map((link) => ({ jobId, ...link })),
           },
         ],
-        synthetic: input.synthetic,
-        text: input.notes,
+        synthetic: await isSyntheticWorkspace(ctx),
+        text: confirmed.map((c) => c.notes).join('\n'),
       });
+      await store.insertReference(ctx.workspaceId, result.sourceId, parsed.data);
+      await audit(ctx, {
+        action: 'reference.recorded',
+        subject: { type: 'evidence_source', id: result.sourceId },
+        after: { candidateId, jobId, calledRole, origin, confirmedCount: confirmed.length },
+      });
+      return result;
     },
 
     /**

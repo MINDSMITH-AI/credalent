@@ -23,33 +23,24 @@ const services = () => {
   return { savePortalAnswers } as unknown as typeof actions & { savePortalAnswers: typeof savePortalAnswers };
 };
 
-describe('usePortalController: the GitHub login', () => {
-  // SAFETY: mutation check: removed the isGitHubLogin guard from submit in usePortalController -> this test failed (the refused login was sent)
-  it.each(['-maria', 'maria--santos', 'https://github.com/maria-credalent-example'])(
-    'a login GitHub would refuse (%j) is flagged and nothing is saved',
-    async (login) => {
-      const s = services();
-      const { result } = renderHook(() => usePortalController(TOKEN, page, { services: s }));
-      act(() => result.current.onLogin(login));
-      await act(async () => result.current.onSend());
-      expect(result.current.loginError).toBe(true);
-      expect(s.savePortalAnswers).not.toHaveBeenCalled();
-    },
-  );
+it('saves the draft without a login before requesting sign-in', async () => {
+  const s = services();
+  const prove = vi.fn(async () => 'unavailable' as const);
+  const { result } = renderHook(() => usePortalController(TOKEN, page, { services: s, prove }));
+  await act(async () => result.current.onProve());
+  expect(s.savePortalAnswers).toHaveBeenCalledWith({ token: TOKEN, answers: [], send: false });
+  expect(s.savePortalAnswers).toHaveBeenCalledBefore(prove);
+  expect(prove).toHaveBeenCalledWith(TOKEN);
+  expect(result.current.proofMessage).toBe('unavailable');
+});
 
-  it('a login she confirms is sent as typed; the server keeps it lower-cased', async () => {
-    const s = services();
-    const { result } = renderHook(() => usePortalController(TOKEN, page, { services: s }));
-    act(() => result.current.onLogin('Maria-Credalent-Example'));
-    await act(async () => result.current.onSave());
-    expect(result.current.loginError).toBe(false);
-    expect(s.savePortalAnswers).toHaveBeenCalledWith({
-      token: TOKEN,
-      answers: [],
-      send: false,
-      login: 'Maria-Credalent-Example',
-    });
-  });
+it('a sign-in that cannot start shows as failed, and can be tried again', async () => {
+  const prove = vi.fn(async (): Promise<'unavailable'> => Promise.reject(new Error('offline')));
+  const { result } = renderHook(() => usePortalController(TOKEN, page, { services: services(), prove }));
+  await act(async () => result.current.onProve());
+  expect(result.current.phase).toBe('failed');
+  await act(async () => result.current.onProve());
+  expect(prove).toHaveBeenCalledTimes(2);
 });
 
 // AIV-P3-013: a signed-in candidate on an emailed link.

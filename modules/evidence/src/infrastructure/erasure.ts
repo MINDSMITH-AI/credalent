@@ -11,6 +11,8 @@ import {
   documentRead,
   duplicateFlag,
   evidenceGap,
+  githubProof,
+  githubProofState,
   item,
   linkRead,
   mapping,
@@ -116,6 +118,21 @@ export const evidenceErasure: ErasureParticipant = {
     // Same transaction as the items: a failure rolls both back, so no embedding of erased text stays (AIV-P1-405).
     await removeOwnersInTx(tx, workspaceId, SEARCH_OWNER, items);
     counts['search_owner'] = items.length;
+    // A merge can leave their proof on a request that stayed with the other record: its state takes the proof with it.
+    await del(
+      'github_proof_state',
+      githubProofState,
+      and(
+        inWs(githubProofState),
+        inArray(
+          githubProofState.requestId,
+          tx
+            .select({ id: githubProof.requestId })
+            .from(githubProof)
+            .where(and(inWs(githubProof), eq(githubProof.candidateId, personId))),
+        ),
+      ),
+    );
     // Their requests' items, answers and portal tokens cascade; another candidate's request quoting their item goes too.
     await del('request', request, and(inWs(request), eq(request.candidateId, personId)));
     if (items.length)

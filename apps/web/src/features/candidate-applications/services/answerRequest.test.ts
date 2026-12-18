@@ -13,7 +13,7 @@ const KEY = { workspaceId: 'w1', requestId: MINE };
 const state = vi.hoisted(() => ({ pilot: false, userId: 'sara' as string | null, allowed: true }));
 const portal = vi.hoisted(() => ({
   saveAnswers: vi.fn(async (...args: unknown[]) => {
-    const onSent = args[4] as ((scope: unknown) => Promise<void>) | undefined;
+    const onSent = args[3] as ((scope: unknown) => Promise<void>) | undefined;
     await onSent?.({ tx: {}, workspaceId: 'w1', request: {} });
     return 'sent';
   }),
@@ -114,7 +114,7 @@ describe('answering with the candidate session', () => {
       expect(await actions.sendAndLink(input)).toBe('invalid');
     untouched();
     expect(await actions.sendAndLink(linking)).toBe('sent');
-    expect(portal.saveAnswers).toHaveBeenCalledWith(TOKEN, [], true, null, expect.any(Function));
+    expect(portal.saveAnswers).toHaveBeenCalledWith(TOKEN, [], true, expect.any(Function));
   });
 });
 

@@ -12,3 +12,9 @@ BEGIN
     GRANT SELECT (token_hash, workspace_id, request_id, expires_at) ON evidence.portal_token TO aivera_public;
   END IF;
 END $$;
+
+-- A proof of a GitHub account (AIV-P2-111) is written once. The app changes only whose it is, when a duplicate merge
+-- moves a person's records (mergeRecords.ts), and cannot delete one. It still goes with its sign-in state or request:
+-- deleting evidence.github_proof_state cascades to the proof, and a cascade runs as the table's owner.
+REVOKE UPDATE, DELETE ON evidence.github_proof FROM aivera_app;
+GRANT UPDATE (candidate_id) ON evidence.github_proof TO aivera_app;

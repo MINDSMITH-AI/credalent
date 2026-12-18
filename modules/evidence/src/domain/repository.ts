@@ -54,8 +54,8 @@ export function parseRepositoryUrl(url: string): { owner: string; name: string }
   return match?.[1] && match[2] ? { owner: match[1].toLowerCase(), name: match[2].toLowerCase() } : null;
 }
 
-/** Shown on a read made with no GitHub login: only the candidate's emails matched commits, so Strong is out of reach. */
-export const NO_LOGIN_LIMIT = 'Authorship unclear: no GitHub login supplied.';
+/** GitHub sign-in and matching commits are both required before a repository can reach Strong. */
+export const NO_LOGIN_LIMIT = 'Authorship unclear: GitHub account not proven.';
 
 // `12345+login@users.noreply.github.com` and `login@users.noreply.github.com` are GitHub's private addresses for a login.
 const NOREPLY = /^(?:\d+\+)?([^@]+)@users\.noreply\.github\.com$/;
@@ -137,22 +137,39 @@ export const STRENGTH_CAP: Record<Exclude<AuthorshipClass, 'unmatched'>, Strengt
   minor: 'supporting',
 };
 
+/** A typed login can locate commits but never proves control of the account (AIV-P2-112). */
+type LoginRead = { via: string | null; githubLogin: string | null; url: string; loginMatched: boolean };
+
+export const measuredLogin = (read: LoginRead) =>
+  read.githubLogin?.toLowerCase() ?? (read.via === 'cv_profile' ? parseRepositoryUrl(read.url)?.owner : undefined);
+
+export function provenLogin<T extends { login: string }>(read: LoginRead, proofs: readonly T[]): T | undefined {
+  const login = measuredLogin(read);
+  return read.loginMatched ? proofs.find((p) => p.login.toLowerCase() === login) : undefined;
+}
+
 /**
- * A repository a GitHub profile on the CV led to whose strength only the missing login holds down (AIV-P1-187): read,
- * clearly the candidate's by the commits, with no login supplied. Asking the candidate to confirm the login records
- * it as the candidate's own claim: it never lifts the cap (owner decision, 4 Dec 2026; AGENTS.md 1.6).
+ * The login to measure a read by: the one supplied, else the newest proven one (`proofs` newest first), and for a CV
+ * profile only its owner. A proven one is stored on the read only once commits match it, so a wrong one never pins it.
  */
-export const heldByLoginCap = (read: {
-  via: string | null;
-  githubLogin: string | null;
-  status: string;
-  authorship: Authorship | null;
-}): boolean =>
-  read.via === 'cv_profile' &&
-  read.githubLogin === null &&
+export const loginToMeasure = (read: LoginRead, proofs: readonly { login: string }[]): string | null => {
+  if (read.githubLogin) return read.githubLogin;
+  const owner = measuredLogin(read);
+  return (owner ? proofs.find((p) => p.login === owner) : proofs[0])?.login ?? null;
+};
+
+/** Ask only when signing in could lift the cap. A proved account with email-only matches needs different evidence. */
+export const heldByLoginCap = (
+  read: LoginRead & {
+    status: string;
+    authorship: Authorship | null;
+  },
+  proofs: readonly { login: string }[],
+): boolean =>
   read.status === 'read' &&
   read.authorship !== null &&
-  classifyAuthorship(read.authorship) === 'clear';
+  classifyAuthorship(read.authorship) === 'clear' &&
+  !proofs.some((p) => p.login.toLowerCase() === measuredLogin(read));
 
 /** A login as the candidate typed it, lower-cased as GitHub treats it, or null when GitHub would refuse it. */
 export const confirmedLoginOf = (input: string): string | null => {
@@ -192,7 +209,7 @@ export function authorshipCheckOf(read: {
   return { outcome, counts: { totalCommits, authoredCommits, generatedOnlyCommits, truncated } };
 }
 
-/** The read's cap: with no GitHub login supplied, authorship is unclear, so never above Medium (AIV-P1-076). */
+/** Without proof of the account matching the work, authorship stays unclear (AIV-P2-112). */
 export const strengthCapOf = (cls: Exclude<AuthorshipClass, 'unmatched'>, hasLogin: boolean): Strength =>
   hasLogin || cls !== 'clear' ? STRENGTH_CAP[cls] : 'medium';
 

@@ -1,3 +1,4 @@
+import { provenAccount } from './githubProofFixture.ts';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -8,6 +9,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates } from '@credalent/candidates/composition';
+import { newEnvelope } from '@credalent/db/outbox';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createConsumer, type Delivery, type Handler, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
@@ -340,6 +342,9 @@ async function read(
   return { sourceId, settled, view, items };
 }
 
+const rows = async (workspaceId: string, query: ReturnType<typeof sql>) =>
+  withWorkspace(app, workspaceId, async (tx) => [...(await tx.execute<Record<string, unknown>>(query))]);
+
 const mergedPullRequests = async (candidateId: string) =>
   [
     ...(await withWorkspace(app, w1, (tx) =>
@@ -426,7 +431,7 @@ describe('Scenario: Authorship is measured from commit history (with generated-o
         ...commits(48, { login: 'rami-credalent-example' }),
       ],
     });
-    const { settled, view, items } = await read(sara, SARA, SARA, 'llm-eval-harness');
+    const { sourceId, settled, view, items } = await read(sara, SARA, SARA, 'llm-eval-harness');
     expect(settled).toEqual(['complete']);
     // The generated-only check covers the newest 300 of her 412 commits and says so (the ticket's shortcut).
     expect(items).toMatchObject([
@@ -445,11 +450,15 @@ describe('Scenario: Authorship is measured from commit history (with generated-o
       generatedChecked: 300,
       share: { numerator: 374, denominator: 460 },
       authorship: 'clear',
-      strengthCap: 'strong',
+      strengthCap: 'medium',
       languages: { Python: 120_400, Shell: 2_100 },
       pushedAt: new Date('2026-11-11T10:00:00Z'),
       hasTests: true,
       hasCi: true,
+    });
+    await withWorkspace(app, w1, (tx) => provenAccount(tx, w1, sara.id, sourceId, SARA, JOB, ALEX, NOW));
+    expect(await as(ALEX, w1, (ctx) => evidence.getRepositoryRead(ctx, sourceId))).toMatchObject({
+      strengthCap: 'strong',
     });
   });
 });
@@ -482,7 +491,19 @@ describe('Scenario: GitHub is called with no transaction open (AIV-P1-422)', () 
 });
 
 describe('Scenario: No GitHub login supplied', () => {
-  it('once read, the source shows "Authorship unclear: no GitHub login supplied" and cannot back more than Medium', async () => {
+  it('a proven login cannot lift email-only commits to Strong', async () => {
+    const emailOnly = await person('Hessa Al Mazrouei');
+    const login = 'hessa-credalent-example';
+    repos.set(`${login}/email-only`, { commits: commits(5, { email: emailOnly.email }) });
+    const { sourceId } = await read(emailOnly, login, login, 'email-only');
+    await withWorkspace(app, w1, (tx) => provenAccount(tx, w1, emailOnly.id, sourceId, login, JOB, ALEX, NOW));
+    expect(await as(ALEX, w1, (ctx) => evidence.getRepositoryRead(ctx, sourceId))).toMatchObject({
+      strengthCap: 'medium',
+      loginMatched: false,
+    });
+  });
+
+  it('once read, the source shows "Authorship unclear: GitHub account not proven" and cannot back more than Medium', async () => {
     const maria = await person('Maria Santos');
     repos.set('maria-credalent-example/ledger-sync', {
       commits: [
@@ -496,7 +517,7 @@ describe('Scenario: No GitHub login supplied', () => {
     expect(items).toMatchObject([{ excerpt: 'authored 30 of 35 commits', strength: 'medium' }]);
     // Linked directly, so its chip stays plain (AIV-P1-118).
     expect(items[0]?.source.via).toBeNull();
-    expect(items[0]?.limit).toMatch(/^Authorship unclear: no GitHub login supplied\. /);
+    expect(items[0]?.limit).toMatch(/^Authorship unclear: GitHub account not proven\. /);
   });
 });
 
@@ -510,7 +531,7 @@ describe('AIV-P1-112: a repository reached through a GitHub profile in a CV', ()
     // SAFETY: mutation check: `strengthCapOf(cls, githubLogin !== null || read.via !== null)` in getRepositoryRead -> "stays 'Authorship unclear' and capped at Medium" failed (view.strengthCap was 'strong')
     expect(view).toMatchObject({ via: 'cv_profile', authoredCommits: 35, totalCommits: 35, strengthCap: 'medium' });
     expect(items).toMatchObject([{ strength: 'medium' }]);
-    expect(items[0]?.limit).toMatch(/^Authorship unclear: no GitHub login supplied\. /);
+    expect(items[0]?.limit).toMatch(/^Authorship unclear: GitHub account not proven\. /);
     // AIV-P1-118: the profile's evidence read says how the repository was reached, for its source chip, and carries
     // the repository's name, never the login or emails the read matched commits by.
     expect(items[0]?.source).toMatchObject({ kind: 'repository', label: 'rag-notebook', via: 'cv_profile' });
@@ -717,6 +738,92 @@ describe('Scenario: Bulk lockfile commits cannot make authorship look strong', (
     const { view } = await read(rana, 'rana-credalent-example', 'rana-credalent-example', 'pricing-sim');
     expect(view?.share).toEqual({ numerator: 50, denominator: 400 });
     expect(view?.strengthCap).not.toBe('strong');
+  });
+});
+
+const stored = async (sourceId: string) =>
+  (
+    await rows(w1, sql`select github_login, login_matched from evidence.repository_read where source_id = ${sourceId}`)
+  )[0];
+
+/** What `onGitHubProof` queues for a read once an account is proven. */
+const reread = async (candidateId: string, sourceId: string) => {
+  const envelope = newEnvelope(RepositoryReadRequestedV1, {
+    workspaceId: w1,
+    payload: { candidateId, sourceId, githubProven: true },
+    occurredAt: NOW,
+  });
+  expect(await consume([envelope])).toEqual(['complete']);
+};
+
+const prove = (candidateId: string, sourceId: string, login: string, at: Date) =>
+  withWorkspace(app, w1, (tx) => provenAccount(tx, w1, candidateId, sourceId, login, JOB, ALEX, at));
+
+describe('Feature: A read takes the proven account only once its commits match (AIV-P2-111)', () => {
+  // SAFETY: mutation check: kept the proven login on a read before its commits matched -> this test failed
+  it('a wrong account proven first does not pin the read: a later proof takes effect', async () => {
+    const who = await person('Kristine Dela Cruz');
+    repos.set('kristine-org-credalent-example/kit', { commits: commits(6, { login: 'kristine-credalent-example' }) });
+    const { sourceId } = await read(who, null, 'kristine-org-credalent-example', 'kit');
+    await prove(who.id, sourceId, 'other-credalent-example', NOW);
+    await reread(who.id, sourceId);
+    expect(await stored(sourceId)).toEqual({ github_login: null, login_matched: false });
+    // A new read while only the wrong account is proven takes it no further.
+    repos.set('kristine-org-credalent-example/kit2', { commits: commits(2, { login: 'kristine-credalent-example' }) });
+    const second = await read(who, null, 'kristine-org-credalent-example', 'kit2');
+    expect(await stored(second.sourceId)).toEqual({ github_login: null, login_matched: false });
+    await prove(who.id, sourceId, 'kristine-credalent-example', new Date(NOW.getTime() + 1000));
+    await reread(who.id, sourceId);
+    expect(await stored(sourceId)).toEqual({ github_login: 'kristine-credalent-example', login_matched: true });
+    // Marked as the proof's, so deleting the proof takes it off the read again.
+    expect(
+      await rows(w1, sql`select login_from_proof from evidence.repository_read where source_id = ${sourceId}`),
+    ).toEqual([{ login_from_proof: true }]);
+  });
+
+  // SAFETY: mutation check: removed the proof recheck before store.finish -> this test failed
+  it('a proof deleted while GitHub is being read leaves no login on the read', async () => {
+    const who = await person('Kristine Dela Cruz Two');
+    const login = 'kristine-two-credalent-example';
+    repos.set('kristine-org-credalent-example/late', { commits: commits(6, { login }) });
+    const { sourceId } = await read(who, null, 'kristine-org-credalent-example', 'late');
+    await prove(who.id, sourceId, login, NOW);
+    github.use(
+      // Answers nothing, so the fixture's own handler serves the commits once the proof is gone.
+      http.get(
+        `${API}/repos/:owner/:repo/commits`,
+        async () => {
+          await admin.execute(sql`delete from evidence.github_proof_state where request_id in
+            (select request_id from evidence.github_proof where candidate_id = ${who.id})`);
+          return undefined;
+        },
+        { once: true },
+      ),
+    );
+    await reread(who.id, sourceId);
+    expect(await stored(sourceId)).toEqual({ github_login: null, login_matched: false });
+  });
+
+  it.each([
+    ['a measured repository', 'own-work', false],
+    ['a fork', 'forked-work', true],
+  ])('fills the author of upstream pull requests stored before the proof, re-reading %s', async (_case, name, fork) => {
+    const login = `yusuf-${name}-credalent-example`;
+    const who = await person(`Yusuf Rahman ${name}`);
+    repos.set(`${login}/${name}`, { commits: commits(4, { login }) });
+    if (fork) forks.add(`${login}/${name}`);
+    repos.set(`upstream-credalent-example/${name}-lib`, { commits: [] });
+    pulls.set(login, [{ owner: 'upstream-credalent-example', name: `${name}-lib`, number: 5, mergedBy: login }]);
+    const { sourceId } = await read(who, login, login, name);
+    await admin.execute(
+      sql`update evidence.merged_pull_request set author_login = null where candidate_id = ${who.id}`,
+    );
+    await admin.execute(sql`update evidence.repository_read set login_matched = false where source_id = ${sourceId}`);
+    await prove(who.id, sourceId, login, NOW);
+    await reread(who.id, sourceId);
+    expect(
+      await rows(w1, sql`select author_login from evidence.merged_pull_request where candidate_id = ${who.id}`),
+    ).toEqual([{ author_login: login }]);
   });
 });
 
