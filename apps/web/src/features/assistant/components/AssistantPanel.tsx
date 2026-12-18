@@ -5,8 +5,8 @@
 //   is shown (AGENTS.md 1.6), so no unchecked sentence is ever on screen.
 // - The preview has no "Edit": a planned round's interviewer and questions are edited on the interview page once
 //   confirmed, and a draft request on the candidate's profile; Cancel then asking again changes the proposal.
-// - The drawer overlays the page below 1024 px and sits beside it above (the shared AssistantDrawer), where the artboard
-//   draws it as a column of the page. The shared drawer (AIV-P0-024, its gallery baselines) also puts the "Context: …"
+// - The launcher is an icon at the bottom corner, not a worded button in the top bar, and the window is a floating chat window opened from an icon at the bottom corner (owner, 18 Dec), where the artboard
+//   draws a column of the page. The shared drawer (AIV-P0-024, its gallery baselines) also puts the "Context: …"
 //   line at the top of the body rather than under the title, has no "Ask Credalent" placeholder (the label says it),
 //   and keeps "Ask" secondary: the page beside it keeps its one primary button (DESIGN.md).
 // - Suggestion buttons are bold and violet (the shared drawer, AIV-P1-522), where the artboard draws them medium.
@@ -57,9 +57,14 @@ export function AssistantPanel({ view }: { view: AssistantView }) {
       onAsk={view.onAsk}
       suggestions={{ title: t('suggested'), questions: suggestions }}
       trigger={
-        <Button>
+        <Button
+          size="iconOnly"
+          aria-label={t('open')}
+          title={t('open')}
+          data-assistant-launcher=""
+          className="fixed bottom-4 end-4 z-40 shadow-pop"
+        >
           {sparkle}
-          {t('open')}
         </Button>
       }
     >

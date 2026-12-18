@@ -28,9 +28,9 @@ export type AssistantDrawerProps = {
   children?: ReactNode;
 };
 
-// Below lg there is no room to sit beside the page, so the drawer overlays it and is modal: focus stays in it and the
-// page is hidden from assistive tech. From lg up it sits beside the page (styles.css pads the page by the drawer's
-// width). 64rem is Tailwind's lg and must match the media query in styles.css.
+// It is a floating chat window at the bottom corner, over the page. Below lg it is modal: focus stays in it and the
+// page is hidden from assistive tech. From lg up it is not, so the page stays readable beside it. 64rem is Tailwind's lg.
+// shortcut: the window is a fixed 32rem tall from sm up (clamped by styles.css), no resize or drag; add it if recruiters ask.
 const covers = '(width < 64rem)';
 const subscribe = (onChange: () => void) => {
   const query = matchMedia(covers);
@@ -38,7 +38,7 @@ const subscribe = (onChange: () => void) => {
   return () => query.removeEventListener('change', onChange);
 };
 
-// From lg up it is non-modal on purpose: the assistant talks about the page beside it, so the recruiter must keep
+// From lg up it is non-modal on purpose: the assistant talks about the page under it, so the recruiter must keep
 // reading, scrolling and selecting that page while it is open. Radix still closes it on Escape, returns focus to the
 // trigger and names it by its title. Keyboard path: Tab off either end of the drawer goes to the opener ("Ask Credalent"),
 // from where Tab carries on through the page, and pressing the opener again comes back to the question field.
@@ -104,7 +104,7 @@ export function AssistantDrawer({
             e.preventDefault();
             triggerRef.current.focus();
           }}
-          className="fixed inset-y-0 end-0 z-40 flex w-full max-w-sm flex-col border-s border-border bg-surface-raised shadow-pop transition-opacity duration-motion ease-case starting:opacity-0 motion-reduce:transition-none"
+          className="fixed inset-x-4 top-24 bottom-20 z-40 flex flex-col sm:inset-x-auto sm:end-4 sm:top-auto sm:h-128 sm:w-96 overflow-hidden rounded-card border border-border bg-surface-raised shadow-pop transition-opacity duration-motion ease-case starting:opacity-0 motion-reduce:transition-none"
         >
           <div className="flex items-center justify-between gap-2 border-b border-ai-border bg-ai-bg p-4">
             <DialogPrimitive.Title className="font-display text-section text-ai-text">{title}</DialogPrimitive.Title>

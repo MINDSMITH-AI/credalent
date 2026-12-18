@@ -2,7 +2,6 @@
 
 import { createContext, useContext, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Button } from './Button.tsx';
 import { CloseIcon } from './CloseIcon.tsx';
 import { cx } from './cx.ts';
 import { IconButton } from './IconButton.tsx';
@@ -48,6 +47,7 @@ export type AgentProps = {
  * It never applies anything: a suggestion that changes data goes through the shared PreviewConfirm (AGENTS.md 1.5).
  * Hidden, it leaves a button in the page header's `data-agent-reopen` slot (in place on a page with no header).
  */
+// Deviations from the AgentBar (owner, 18 Dec 2026): a smaller strip (py-2, a 28 px icon, 12 px prompt) and an icon-only reopen button.
 // Deviation from the AgentBar: its prompts are 44 px targets, not 32 px pills (AGENTS.md section 4 touch targets).
 export function Agent({ prompt, suggestions, onSelect, actions, confirmNote, className }: AgentProps) {
   const preference = useContext(Preference);
@@ -75,33 +75,32 @@ export function Agent({ prompt, suggestions, onSelect, actions, confirmNote, cla
   if (preference && hidden) {
     if (slot === undefined) return null;
     const reopen = (
-      <Button
+      <IconButton
         ref={focus}
         className={cx('border-ai-border text-ai-text', !slot && 'self-end')}
         aria-description={preference.hiddenHint}
+        label={preference.showLabel}
+        icon={<SparkleIcon />}
         onClick={() => toggle(false)}
-      >
-        <SparkleIcon />
-        {preference.showLabel}
-      </Button>
+      />
     );
     return slot ? createPortal(reopen, slot) : reopen;
   }
   return (
     <div
       className={cx(
-        'relative flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-ai-border bg-ai-bg py-4 ps-5 pe-3 text-ai-text',
+        'relative flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-ai-border bg-ai-bg py-2 ps-3 pe-2 text-ai-text',
         className,
       )}
     >
       <span
         aria-hidden="true"
-        className="grid size-9 shrink-0 place-items-center rounded-control border border-ai-border bg-surface"
+        className="grid size-7 shrink-0 place-items-center rounded-control border border-ai-border bg-surface"
       >
-        <SparkleIcon className="size-4.5" />
+        <SparkleIcon className="size-4" />
       </span>
       <div className={cx('min-w-0 flex-1 basis-60', preference !== null && 'max-md:pe-11')}>
-        <p className="text-label font-bold">{prompt}</p>
+        <p className="text-meta font-bold">{prompt}</p>
         {(confirmNote || actions) && (
           <div className="text-meta">
             {confirmNote && <span className="me-1">{confirmNote}</span>}

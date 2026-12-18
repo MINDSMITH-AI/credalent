@@ -133,7 +133,7 @@ Text selection uses the highlight. The marketing site's, the candidate home's an
 
 ## Screen layout
 
-- Recruiter app: left sidebar (My desk, Inbox, Jobs, Candidates, Talent pool, Interviews, Decision packs, Value dashboard; counts as badges), top bar with search, "Synthetic demo data" label, "Ask Credalent" and the account menu; the assistant opens as a side drawer.
+- Recruiter app: left sidebar (My desk, Inbox, Jobs, Candidates, Talent pool, Interviews, Decision packs, Value dashboard; counts as badges), top bar with search, "Synthetic demo data" label and the account menu; "Ask Credalent" is a round icon at the bottom corner that opens the assistant as a floating chat window over the page (owner, 18 Dec 2026).
 - Job pages share one step bar: seven steps, Calibrate optional, their names and states as [screens.md](docs/01-design/screens.md) lists them (AIV-P1-255, AIV-P1-330, AIV-P1-337). Each step's state is in its accessible name.
 - Pages are fluid: no max-width container, one equal gutter of `clamp(16px, 3vw, 32px)` on both sides of the page and the top bar in the recruiter app and the operator console (AIV-P1-309); every paragraph in the page is capped at 72ch by one base-layer rule in `globals.css` (a `max-w` class on it still wins), and forms and the ranking chart keep their own width limits, start-aligned. Menus stack and wide tables scroll inside their box at phone width.
 
