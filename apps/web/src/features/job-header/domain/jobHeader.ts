@@ -271,7 +271,7 @@ export function jobHeaderView(
     calibration,
     // shortcut: Calibrate leaves the step bar (owner, 19 Dec 2026): "Calibrate with AI" is on Ranking now. The page and its
     // route stay; bring the step back here if the manual cards return to the flow.
-    stages: JOB_PAGES.filter((page) => page !== 'calibrate').map((page) => ({
+    stages: REQUIRED_PAGES.map((page) => ({
       page,
       count: counts[page] ?? 0,
       state: states[page],

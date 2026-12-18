@@ -22,6 +22,8 @@ export function useDraftController(
   const router = useRouter();
   const [status, setStatus] = useState<DraftView['status']>('idle');
   const [cards, setCards] = useState<DraftCard[]>([]);
+  // Ranking has no calibration until the person asks: drafting starts it and gives its id (`calibrationId` is then '').
+  const [started, setStarted] = useState('');
   // A ref, not state: two clicks in one tick both see the state from before (as PreviewConfirm guards Confirm).
   const asking = useRef(false);
   const patch = (id: string, change: (card: DraftCard) => Partial<DraftCard>) =>
@@ -38,6 +40,7 @@ export function useDraftController(
       const outcome = await services.draftViews(jobId).catch(() => ({ status: 'failed' as const }));
       asking.current = false;
       if (outcome.status === 'failed') return setStatus('failed');
+      setStarted(outcome.calibrationId);
       setCards(draftCards(outcome.drafts));
       setStatus('open');
     },
@@ -46,7 +49,7 @@ export function useDraftController(
       setStatus('idle');
     },
     async onConfirm() {
-      const views = toConfirm(calibrationId, cards);
+      const views = toConfirm(calibrationId || started, cards);
       const result = await services.confirmViews(views);
       if (!result.ok) throw new Error('views not confirmed');
       onConfirmed(views);

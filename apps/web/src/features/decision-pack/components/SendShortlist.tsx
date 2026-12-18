@@ -167,7 +167,10 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
                 </section>
               )}
             </div>
-            <aside className="flex flex-col gap-2.5 lg:sticky lg:top-4" aria-labelledby="client-sees">
+            <aside
+              className="flex flex-col gap-2.5 lg:sticky lg:top-[calc(var(--sticky-offset)+1rem)]"
+              aria-labelledby="client-sees"
+            >
               <span id="client-sees" className="text-meta font-bold text-text-2">
                 {name ? t('sees', { name }) : t('seesNoName')}
               </span>

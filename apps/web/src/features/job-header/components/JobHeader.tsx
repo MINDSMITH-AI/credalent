@@ -19,6 +19,20 @@ const showInBar = (el: HTMLElement | null) => {
   if (step.left < box.left) bar.scrollLeft -= box.left - step.left;
 };
 
+// The pinned header's height, for what must clear it (globals.css --sticky-offset). Cleaned up when it leaves.
+const publishHeight = (el: HTMLElement | null) => {
+  if (!el || typeof ResizeObserver === 'undefined') return;
+  const root = document.documentElement;
+  const publish = () => root.style.setProperty('--job-header', `${el.offsetHeight}px`);
+  publish();
+  const watch = new ResizeObserver(publish);
+  watch.observe(el);
+  return () => {
+    watch.disconnect();
+    root.style.removeProperty('--job-header');
+  };
+};
+
 const lock = (
   <svg aria-hidden="true" viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2">
     <rect x="5" y="11" width="14" height="9" rx="2" />
@@ -119,7 +133,10 @@ export function JobHeader({
   return (
     // The title and step bar stay under the top bar while the page scrolls (owner, 19 Dec 2026), on screens tall enough to
     // leave room for the page under them; the page-coloured background hides what scrolls beneath.
-    <div className="flex flex-col gap-6 [@media(min-height:50rem)]:sticky [@media(min-height:50rem)]:top-0 lg:[@media(min-height:50rem)]:top-[var(--shell-top,0px)] [@media(min-height:50rem)]:z-20 [@media(min-height:50rem)]:bg-bg [@media(min-height:50rem)]:pb-3">
+    <div
+      ref={publishHeight}
+      className="flex flex-col gap-6 [@media(min-height:50rem)]:sticky [@media(min-height:50rem)]:top-0 lg:[@media(min-height:50rem)]:top-[var(--shell-top,0px)] [@media(min-height:50rem)]:z-20 [@media(min-height:50rem)]:bg-bg [@media(min-height:50rem)]:pb-3"
+    >
       <PageHeader
         breadcrumb={
           <nav aria-label={t('jobHeader.breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-text-2">

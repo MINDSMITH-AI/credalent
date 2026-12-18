@@ -5,8 +5,8 @@ import { useTranslations } from '@credalent/i18n/react';
 import { useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { useAskAssistant } from '@/features/assistant';
+import type { CalibrateCard } from '@/features/calibrate/domain/calibrate.ts';
 import { CalibrateWithAi } from '@/features/calibrate/components/CalibrateWithAi.tsx';
-import type { CalibrateData } from '@/features/calibrate/domain/calibrate.ts';
 import { useDraftController } from '@/features/calibrate/hooks/useDraftController.ts';
 import { useCvRetryController } from '@/features/evidence-profile';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
@@ -25,16 +25,38 @@ import { useRankingController } from '@/features/ranking/hooks/useRankingControl
 import { dropInviteFromUrl } from '@/features/ranking/services/selectionUrl.ts';
 import { RemoveFromJob, useRemoveFromJobController } from '@/features/remove-from-job';
 
+/** The preview's cards are the people the draft asked about, as the ranking lists them. */
+const drafted = (rows: RankingData['rows'], cards: { candidateId: string }[]): CalibrateCard[] =>
+  cards.flatMap(({ candidateId }) => {
+    const row = rows.find((r) => r.personId === candidateId);
+    return row?.score
+      ? [
+          {
+            candidateId,
+            rank: row.score.rank,
+            name: row.name,
+            backedScore: row.score.backedScore,
+            reason: null,
+            view: null,
+            text: '',
+            others: [],
+          },
+        ]
+      : [];
+  });
+
+// Deviation from R-Ranking (owner, 19 Dec 2026): a secondary "Calibrate with AI" above the table, since Calibrate left the
+// step bar; the artboard draws none.
 export function Ranking({
   canSendEvidence,
   followUpPolicy,
-  calibration,
+  canCalibrate = false,
   ...data
 }: RankingData & {
   canSendEvidence: boolean;
   followUpPolicy: FollowUpPolicy;
-  /** The job's calibration when this member may draft views with AI; null: no button. */
-  calibration?: Extract<CalibrateData, { status: 'ready' }> | null;
+  /** This member may draft calibration views with AI here: the button is drawn. */
+  canCalibrate?: boolean;
 }) {
   const t = useTranslations('ranking');
   const view = useRankingController(data);
@@ -52,7 +74,7 @@ export function Ranking({
     data.jobTitle ? t('pack.defaultName', { job: data.jobTitle }) : '',
     clearSelection,
   );
-  const draft = useDraftController(data.jobId, calibration?.calibrationId ?? '', () => undefined);
+  const draft = useDraftController(data.jobId, '', () => undefined);
   const retry = useCvRetryController(scoredAtOf(data.rows));
   const removal = useRemoveFromJobController();
   const firstPass = useRunFirstPassController();
@@ -124,7 +146,7 @@ export function Ranking({
           onAsk={ask ?? undefined}
         />
       )}
-      {calibration && <CalibrateWithAi six={calibration.cards} draft={draft} />}
+      {canCalibrate && <CalibrateWithAi six={drafted(live, draft.cards)} draft={draft} />}
       {data.canRemove && <RemoveFromJob view={removal} />}
       <RankingTable
         view={view}

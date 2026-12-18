@@ -1,7 +1,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button } from '@credalent/ui';
 
-/** Previous, "Page N of M" and Next: the one pager of both Candidates views. */
+/** Previous, "Page N of M" and Next: the one pager of both Candidates views, so it reads the `people.all` words. */
 export function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (page: number) => void }) {
   const t = useTranslations('people.all');
   return (

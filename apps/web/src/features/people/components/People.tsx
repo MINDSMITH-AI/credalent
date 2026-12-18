@@ -55,6 +55,7 @@ import { Pager } from './Pager.tsx';
 // - a person's other jobs open under the "In N jobs" chip in their row (a native disclosure), as before;
 // - the Agent strip's suggested question asks Ask Credalent and is drawn only when the member may ask (`onAsk`); no MCP
 //   tool name is drawn until the tool it names is confirmed;
+// - a pager under the table, 20 people a page (owner, 19 Dec 2026), which no artboard draws;
 // - the "In a live process / All people" switch (AIV-P2-139) is the page's, above this table.
 
 export type PeopleView =

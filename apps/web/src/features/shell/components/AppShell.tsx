@@ -13,6 +13,7 @@
 // "Credalent website" link, no search box and no "Synthetic demo data" chip in the bar; Approvals is an extra item.
 // Deviation (AIV-P1-462): the sidebar's top padding is 12 px from 1024 px, not the artboard's 16 px, so its logo row
 // shares the 64 px top bar's centre line (the operator console's sidebar too).
+// Deviation (owner, 19 Dec 2026): Interviews follows Jobs, where the artboards put Candidates first.
 // Section counts only where a contract supplies a real one (AGENTS.md 1.7, AIV-P1-094): Inbox (AIV-P1-021), Interviews
 // (AIV-P2-002).
 import { useTranslations } from '@credalent/i18n/react';
@@ -174,8 +175,8 @@ export function AppShell({
   useEffect(() => {
     const bar = headerRef.current;
     if (!bar) return;
-    const root = bar.parentElement;
-    const publish = () => root?.style.setProperty('--shell-top', `${bar.offsetHeight}px`);
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty('--shell-top', `${bar.offsetHeight}px`);
     publish();
     if (typeof ResizeObserver === 'undefined') return;
     const watch = new ResizeObserver(publish);
@@ -487,7 +488,7 @@ export function AppShell({
           </form>
         </div>
       </nav>
-      <div className="lg:ms-60">
+      <div className="lg:ms-60 print:ms-0">
         <PageContainer as="main" id="content" data-page-shell tabIndex={-1}>
           {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
           {member?.workspace.status === 'suspended' && <Note className="max-w-none">{t('paused')}</Note>}

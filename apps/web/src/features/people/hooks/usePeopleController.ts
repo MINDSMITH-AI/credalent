@@ -11,6 +11,7 @@ import {
   peopleOnTab,
   type PeopleData,
 } from '../domain/people.ts';
+import { pageCount } from '../domain/allPeople.ts';
 import { replaceParamInUrl } from '../services/tabUrl.ts';
 
 /** Candidates (all jobs): the status tab, the job and the pipeline stage from the URL, and the rows they show. */
@@ -24,7 +25,7 @@ export function usePeopleController(data: PeopleData) {
   // The page belongs to the filters it was chosen under: changing one starts again at the first page.
   const filters = `${job}|${tab}|${stage}`;
   const [chosen, setChosen] = useState({ filters, page: 0 });
-  const pages = Math.max(1, Math.ceil(all.length / LIVE_PAGE_SIZE));
+  const pages = pageCount(all.length, LIVE_PAGE_SIZE);
   const page = Math.min(chosen.filters === filters ? chosen.page : 0, pages - 1);
   return {
     status: 'ready' as const,

@@ -40,7 +40,7 @@ export function EvidenceList({ view }: { view: ListView }) {
     body = <p className="p-4 text-body text-text-2">{ready.counts.all === 0 ? t('empty') : t('table.noMatch')}</p>;
   else body = <Rows ready={ready} />;
   return (
-    <div className="flex flex-col gap-3 lg:sticky lg:top-4 lg:self-start">
+    <div className="flex flex-col gap-3 lg:sticky lg:top-[calc(var(--sticky-offset)+1rem)] lg:self-start">
       <Card flush contentClassName="flex flex-col">
         <div className="flex flex-col gap-3 border-b border-border p-4">
           <div className="flex items-center justify-between gap-3">

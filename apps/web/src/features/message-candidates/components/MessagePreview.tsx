@@ -12,7 +12,10 @@ export function MessagePreview({ view, sender, workspace }: { view: MessageView;
   const t = useTranslations('messageCandidates');
   const { preview, people, shown } = view;
   return (
-    <section aria-labelledby="preview" className="flex flex-col gap-3 lg:sticky lg:top-4">
+    <section
+      aria-labelledby="preview"
+      className="flex flex-col gap-3 lg:sticky lg:top-[calc(var(--sticky-offset)+1rem)]"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="preview" className="text-section text-text">
           {t('preview.title')}

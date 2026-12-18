@@ -28,7 +28,7 @@ export async function draftViews(jobId: unknown): Promise<DraftOutcome> {
       },
       'views drafted',
     );
-    return { status: 'drafted', drafts: outcome.drafts };
+    return { status: 'drafted', calibrationId: outcome.calibrationId, drafts: outcome.drafts };
   } catch (error) {
     unstable_rethrow(error);
     log.warn({ area: 'calibrate', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'views not drafted');

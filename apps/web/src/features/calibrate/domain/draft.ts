@@ -8,7 +8,8 @@ export type Draft = CalibrationDraft;
 
 /** What drafting gave the page: the six drafts (`draft` null: no draft for that candidate), or nothing at all. */
 export type DraftOutcome =
-  { status: 'drafted'; drafts: { candidateId: string; draft: Draft | null }[] } | { status: 'failed' };
+  | { status: 'drafted'; calibrationId: string; drafts: { candidateId: string; draft: Draft | null }[] }
+  | { status: 'failed' };
 
 /** One card of the preview: the draft as drafted, and the person's view and reason, prefilled from it. */
 export type DraftCard = { candidateId: string; draft: Draft | null; view: View | null; text: string; editing: boolean };

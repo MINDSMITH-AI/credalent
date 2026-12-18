@@ -25,6 +25,7 @@ const setup = () => renderHook(() => useDraftController(JOB, CAL, onConfirmed, {
 const opened = async () => {
   draftViews.mockResolvedValue({
     status: 'drafted',
+    calibrationId: 'cal',
     drafts: [
       { candidateId: SARA, draft: draft('agree', null) },
       { candidateId: RANA, draft: null },
