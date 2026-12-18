@@ -3,13 +3,16 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, buttonClassName, Tooltip } from '@credalent/ui';
 import { Download } from 'lucide-react';
-import { type ApplicationLinksView, CopyApplyLink, useCopyLink } from '@/features/application-links';
+import type { ApplicationLinksView } from '@/features/application-links';
 import { AddApplicantsDialog, useAddApplicantsController } from '@/features/add-applicants';
+import { ApplyLinkPopover } from '@/features/job-header/components/ApplyLinkPopover.tsx';
 import { ChangeHiringOwner } from '@/features/job-header/components/ChangeHiringOwner.tsx';
 import { CloseJob } from '@/features/job-header/components/CloseJob.tsx';
 import { EditJobDetails } from '@/features/job-header/components/EditJobDetails.tsx';
 import { AddCvsButton, JobHeader } from '@/features/job-header/components/JobHeader.tsx';
+import { listingOf } from '@/features/job-header/domain/applyLink.ts';
 import { type InvitedOwner, type JobHeaderView } from '@/features/job-header/domain/jobHeader.ts';
+import { useApplyLinkController } from '@/features/job-header/hooks/useApplyLinkController.ts';
 import { useChangeOwnerController } from '@/features/job-header/hooks/useChangeOwnerController.ts';
 import { useCloseJobController } from '@/features/job-header/hooks/useCloseJobController.ts';
 import { useEditDetailsController } from '@/features/job-header/hooks/useEditDetailsController.ts';
@@ -27,7 +30,7 @@ export function JobHeaderNav({
 }: {
   view: JobHeaderView;
   canImport: boolean;
-  /** The published job's public apply addresses; null while it is not published (AIV-P1-551). */
+  /** The job's public apply addresses; null while pilot mode keeps the candidate site closed (AIV-P1-551). */
   applyLinks: ApplicationLinksView | null;
   hired: boolean;
   invitedOwner: InvitedOwner | null;
@@ -48,14 +51,13 @@ export function JobHeaderNav({
   // A closed job takes nothing new (AIV-P1-478): no CVs, no invitations, no edits until it is reopened.
   const open = !view.closed;
   const inviting = canImport && open && view.hiringOwner === null;
-  const copyLink = useCopyLink();
   const addCvs = useAddApplicantsController(view.jobId);
   const close = useCloseJobController(
     view.jobId,
     view.closed,
     t(view.closed ? 'reopen.defaultReason' : hired ? 'close.defaultReasonHired' : 'close.defaultReason', { job }),
   );
-  const details = useEditDetailsController(view.jobId, {
+  const saved = {
     title: view.title,
     description: view.description,
     location: view.location ?? '',
@@ -65,7 +67,9 @@ export function JobHeaderNav({
     applicationsCloseOn: view.applicationsCloseOn ?? '',
     seniorityTrack: view.seniority?.track ?? '',
     seniorityLevel: view.seniority?.level ?? '',
-  });
+  };
+  const details = useEditDetailsController(view.jobId, saved);
+  const applyLink = useApplyLinkController(view.jobId, saved, view.hidden, applyLinks?.direct ?? null);
   const current = useCurrentJobPage();
   const onDescription = useOnDescriptionPage();
   const changeOwner = view.ownerChange && (
@@ -88,9 +92,17 @@ export function JobHeaderNav({
       jobActions={
         canImport && (
           <>
-            {open && (
-              <CopyApplyLink links={applyLinks} copyLink={copyLink} publishHref={`/app/jobs/${view.jobId}/rubric`} />
-            )}
+            <ApplyLinkPopover
+              view={applyLink}
+              url={applyLinks?.direct ?? null}
+              closed={view.closed}
+              listing={listingOf({
+                ...view.rubric,
+                published: view.published,
+                hidden: view.hidden,
+                client: view.client,
+              })}
+            />
             {open && <EditJobDetails view={details} jobId={view.jobId} published={view.published} />}
             <CloseJob view={close} reopen={view.closed} />
             {/* Deviation (AIV-P2-133): no artboard draws it; it is the pilot gate's evidence (#148). Not a Next Link: a

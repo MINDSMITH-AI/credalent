@@ -1,16 +1,13 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { applicationsNotice, roleLabel } from '@credalent/jobs';
+import { roleLabel } from '@credalent/jobs';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { applicationLinks } from '@/features/application-links/domain/applicationLinks.ts';
 import { Rubric } from '@/features/rubric/components/Rubric.tsx';
 import { reviewLink } from '@/features/rubric/domain/rubric.ts';
 import { loadRubric } from '@/features/rubric/services/loadRubric.ts';
-import { env } from '@/server/env';
 import { getCatalogue } from '@/server/jobs';
-import { pilotMode } from '@/server/flags';
 import { outboundOn } from '@/server/notifications';
 import { loadJob } from '../loadJob.ts';
 import { jobPageMetadata } from '../metadata.ts';
@@ -88,20 +85,6 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
       saved={query['saved'] === '1'}
       // A closed job is neither listed again nor sent anywhere from here (AIV-P1-478); the server refuses it too.
       outbound={outboundOn() && header?.job.stage !== 'closed'}
-      publication={{
-        published: header?.job.published ?? false,
-        approved: Boolean(header?.approved),
-        // No "View public listing" into the candidate site while the pilot keeps it closed (AIV-P2-094).
-        slug: pilotMode() ? null : (header?.publicSlug ?? null),
-        links: pilotMode() ? null : applicationLinks(env().AUTH_URL, header?.publicSlug ?? null),
-        descriptor: header?.job.publicDescriptor ?? null,
-        competencies: loaded.rubric.approvedCompetencies,
-        applicationsOpenOn: header?.job.applicationsOpenOn ?? '',
-        applicationsCloseOn: header?.job.applicationsCloseOn ?? '',
-        // shortcut: the system clock, not the injected Clock port (AGENTS.md 3.9); take it from the port when the web
-        // app has one.
-        applications: header ? applicationsNotice(header.job, new Date()) : null,
-      }}
     />,
   );
 }

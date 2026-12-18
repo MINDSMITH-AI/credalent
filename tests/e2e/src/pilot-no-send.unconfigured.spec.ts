@@ -5,7 +5,7 @@ import { expectAccessible } from './gallery.ts';
 // AIV-P1-165 Scenario Outline: Send actions are off the pilot path, run by the "unconfigured" project: an app with
 // OUTBOUND unset, so off, as on dev and in the pilot (playwright.config.ts). This app has no fake model, so the saved
 // page's buttons are JobSaved.test.tsx; that the server queues no email and publishes nothing with the buttons gone is
-// apps/web/src/server/notifications.test.ts, rubricEmails.test.ts and publishListing.test.ts.
+// apps/web/src/server/notifications.test.ts and rubricEmails.test.ts.
 
 // Alex's "Applied AI Engineer" (seed.ts): rubric version 2 approved, with a hiring owner, not published.
 test('The rubric page offers no send or publish, in reading and in edit mode', async ({ page }) => {
@@ -14,7 +14,11 @@ test('The rubric page offers no send or publish, in reading and in edit mode', a
   await page.getByRole('link', { name: 'Applied AI Engineer' }).click();
   await page.getByRole('link', { name: /^1\. Scoring guide/ }).click();
   await expect(page).toHaveTitle('Scoring guide · Applied AI Engineer · Credalent');
-  await expect(page.getByRole('heading', { name: 'Publish on Credalent jobs' })).toHaveCount(0);
+  // Pilot mode: the apply-link icon has no link to give and says why (AIV-P1-669).
+  await page.getByRole('button', { name: 'Apply link and visibility' }).click();
+  await expect(page.getByLabel('Link for candidates')).toHaveCount(0);
+  await expect(page.getByText(/candidate site opens after the pilot/)).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Send to the hiring owner' })).toHaveCount(0);
   await expectAccessible(page);
 

@@ -55,12 +55,9 @@ type Props = {
   /** The assistant strip (the shared Agent), for members who can ask; absent for everyone else. */
   agent?: ReactNode;
   /**
-   * Panels first in the side column: the hiring owner's approval panel (AIV-P1-014) and, for admins and recruiters,
-   * Publish (AIV-P1-015); absent for everyone else.
+   * Panels first in the side column: the hiring owner's approval panel (AIV-P1-014); absent for everyone else.
    */
   aside?: ReactNode;
-  /** Panels after "What success means" (Publish). */
-  asideEnd?: ReactNode;
 };
 
 /**
@@ -79,7 +76,6 @@ export function Rubric({
   actions,
   agent,
   aside,
-  asideEnd,
   skillUpgrade = null,
 }: Props) {
   const t = useTranslations('rubric');
@@ -221,7 +217,6 @@ export function Rubric({
                 <p className="text-text-2">{rubric.shown?.successStatement || t('successEmpty')}</p>
               )}
             </Card>
-            {asideEnd}
             <Card title={t('scoring')} level={2}>
               {/* Collapsed until asked for (AIV-P1-165); the summary takes focus and opens with Enter or Space. */}
               <details>

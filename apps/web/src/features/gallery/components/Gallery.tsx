@@ -22,6 +22,7 @@ import {
   Textarea,
   Toast,
   ToastProvider,
+  Popover,
   Tooltip,
 } from '@credalent/ui';
 import { sample } from '../domain/sample.ts';
@@ -222,6 +223,9 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
             <Tooltip content={sample.overlays.tooltipText}>
               <Button>{sample.overlays.tooltip}</Button>
             </Tooltip>
+            <Popover label={sample.overlays.popoverLabel} trigger={<Button>{sample.overlays.popover}</Button>}>
+              <p>{sample.overlays.popoverText}</p>
+            </Popover>
             <Button onClick={() => onToastOpenChange(true)}>{sample.overlays.showToast}</Button>
           </div>
           <Toast

@@ -162,15 +162,15 @@ test('Scenario: The pilot shows no Create a subscription: an operator gets 404',
   await expect(page.getByRole('button', { name: 'Create subscription' })).toHaveCount(0);
 });
 
-test('Scenario: The rubric page of a job with a public listing has no "View public listing"', async ({ page }) => {
+test('Scenario: The apply-link icon of a job with a public listing gives no link', async ({ page }) => {
   // seed.ts's candidate-site employer: its five jobs are listed on the (closed) candidate site.
   await signIn(page, { email: 'employer@example.com' });
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer', exact: true }).click();
   await page.getByRole('link', { name: /^1\. Scoring guide/ }).click();
-  await expect(page.getByText('Published', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Unpublish' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'View public listing' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Apply link and visibility' }).click();
+  await expect(page.getByLabel('Link for candidates')).toHaveCount(0);
+  await expect(page.getByText(/candidate site opens after the pilot/)).toBeVisible();
   await expect(page.locator('a[href^="/candidates"], a[href^="/jobs"]')).toHaveCount(0);
 });
 

@@ -1,6 +1,5 @@
 import {
   nameKey,
-  type applicationsNotice,
   type CompetencyGuide,
   type Competency,
   type RequirementSource,
@@ -12,7 +11,6 @@ import {
   type SkillUpgradePreview,
 } from '@credalent/jobs';
 import { z } from 'zod';
-import type { ApplicationLinks } from '@/features/application-links/domain/applicationLinks.ts';
 import type { SaveFailure } from '@/features/shell/domain/saveFailure.ts';
 
 /** One line of the approval history: who approved and when, or the change that made the next version. */
@@ -182,50 +180,6 @@ export function reviewLink(params: Record<string, string | string[] | undefined>
 /** The approval email's link to the version awaiting approval: opaque ids only (AGENTS.md 1.2). */
 export const reviewPath = (jobId: string, review: { versionId: string; revision: number }) =>
   `/app/jobs/${jobId}/rubric?version=${review.versionId}&revision=${review.revision}`;
-
-/** The rubric page's Publish panel (AIV-P1-015): whether the job is listed, and what publishing needs. */
-export type PublicationView = {
-  published: boolean;
-  /** Publishing needs an approved rubric. */
-  approved: boolean;
-  /** The candidate site's slug while published, for "View public listing"; null while pilot mode closes the site. */
-  slug: string | null;
-  /** The direct and LinkedIn application links to copy (AIV-P3-018); null without a public origin or while the site is closed. */
-  links: ApplicationLinks | null;
-  /** How the candidate site names the employer, from the last time it was published. */
-  descriptor: string | null;
-  /** How many competencies candidates see. */
-  competencies: number;
-  /** When public applications open and close (AIV-P3-017), prefilled in the preview; '' is no limit. */
-  applicationsOpenOn: string;
-  applicationsCloseOn: string;
-  /** The published card's "Applications close 31 December 2026" (AIV-P3-017); null with nothing to say. */
-  applications: ReturnType<typeof applicationsNotice>;
-};
-
-/** The Publish panel's controller: the preview, the descriptor typed in it, and the outcome (AIV-P1-015). */
-export type PublishView = {
-  previewing: boolean;
-  descriptor: string;
-  pending: boolean;
-  status: 'idle' | 'published' | 'unpublished' | 'descriptor' | 'daysOrder' | 'closePast' | 'failed';
-  /** The application days typed in the preview (AIV-P3-017), '' for none. */
-  days: { applicationsOpenOn: string; applicationsCloseOn: string };
-  onPreview: () => void;
-  onCancel: () => void;
-  onDescriptor: (value: string) => void;
-  onDay: (field: 'applicationsOpenOn' | 'applicationsCloseOn', value: string) => void;
-  /** Rejects when nothing was published, so the preview shows why. */
-  onPublish: () => Promise<void>;
-  onUnpublish: () => void;
-  /** After Cancel, focus returns to "Publish this job" rather than dropping to the page. */
-  returnFocus: boolean;
-};
-
-export type PublishResult = { ok: true } | { error: 'descriptor' | 'daysOrder' | 'closePast' | 'failed' };
-
-/** The candidate site's page for a published job. */
-export const publicListingPath = (slug: string) => `/jobs/${slug}`;
 
 /**
  * What the approval panel offers (AIV-P1-083, ADR-014), matching the jobs module's rule: an editor (admin or

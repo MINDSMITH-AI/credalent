@@ -28,6 +28,8 @@ export { Toast, ToastProvider } from './Toast.tsx';
 export type { ToastProps, ToastProviderProps } from './Toast.tsx';
 export { Tooltip } from './Tooltip.tsx';
 export type { TooltipProps } from './Tooltip.tsx';
+export { Popover } from './Popover.tsx';
+export type { PopoverProps } from './Popover.tsx';
 
 export { EvidenceHighlight } from './EvidenceHighlight.tsx';
 export { SourceLine } from './EvidenceHighlight.tsx';

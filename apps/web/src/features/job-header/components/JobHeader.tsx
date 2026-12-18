@@ -154,8 +154,8 @@ export function JobHeader({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {view.closed && <StatusBadge status="informational" label={t('jobHeader.closed')} />}
-            {/* Only while published: the days stop public applications, nothing else (AIV-P3-017). */}
-            {view.published && view.applications && <ApplicationsBadge notice={view.applications} />}
+            {/* Every open listed job: the days stop public applications, nothing else (AIV-P3-017). */}
+            {view.published && !view.hidden && view.applications && <ApplicationsBadge notice={view.applications} />}
             <StatusBadge
               status={view.rubric.approved ? 'supported' : 'needsValidation'}
               label={t(`jobsList.rubric.${rubricLabel(view.rubric)}`)}
