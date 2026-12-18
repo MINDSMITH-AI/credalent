@@ -54,16 +54,16 @@ describe('The console shell', () => {
       'Workspaces',
       'Approvals',
       'Moderation',
-      'Competency library',
+      'Master data',
       'Audit log',
       'Scoring quality',
     ]);
-    expect(nav().textContent).not.toMatch(/Coming later|Master data|Billing|Credalent operations/);
+    expect(nav().textContent).not.toMatch(/Coming later|Billing|Credalent operations/);
   });
 
   it('marks the current section, also for a nested page', () => {
     show('/ops/master-data/versions');
-    expect(within(nav()).getByRole('link', { name: 'Competency library' }).getAttribute('aria-current')).toBe('page');
+    expect(within(nav()).getByRole('link', { name: 'Master data' }).getAttribute('aria-current')).toBe('page');
     expect(within(nav()).getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull();
   });
 

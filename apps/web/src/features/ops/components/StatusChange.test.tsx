@@ -70,6 +70,20 @@ describe('Scenario: Suspending needs a reason and a confirmation', () => {
   });
 });
 
+describe('Scenario: Trigger names start with the visible text (WCAG 2.5.3)', () => {
+  it.each(['suspend', 'reactivate', 'approve', 'reject'] as const)(
+    '%s keeps its visible word at the start of its name',
+    (change) => {
+      render(<Card onConfirm={async () => {}} change={change} />);
+      const button = screen.getAllByRole('button')[0] as HTMLElement;
+      const name = button.getAttribute('aria-label') ?? '';
+      // An icon-only trigger shows its word as a tooltip, so its name carries the word too.
+      expect(name.toLowerCase().startsWith(change === 'reject' ? 'do not' : change)).toBe(true);
+      if (button.textContent) expect(name.startsWith(button.textContent)).toBe(true);
+    },
+  );
+});
+
 describe('Scenario: A suspension is applied and audited', () => {
   const workspace: WorkspaceRow = {
     id: '0190d4a2-0000-7000-8000-0000000000b2',

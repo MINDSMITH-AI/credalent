@@ -6,6 +6,7 @@ import {
   Button,
   buttonClassName,
   Card,
+  FieldError,
   Input,
   PageHeader,
   PreviewBanner,
@@ -404,18 +405,18 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                 <li>{t('previewItems.notYet')}</li>
               </ul>
               {view.failure && (
-                <p role="alert" className="text-meta font-bold text-err-text">
-                  {t(`errors.${view.failure}`)}
-                </p>
+                <div role="alert">
+                  <FieldError id="subscription-failure">{t(`errors.${view.failure}`)}</FieldError>
+                </div>
               )}
             </div>
           </PreviewBanner>
         ) : (
           <>
             {view.failure && (
-              <p role="alert" className="text-meta font-bold text-err-text">
-                {t(`errors.${view.failure}`)}
-              </p>
+              <div role="alert">
+                <FieldError id="subscription-failure">{t(`errors.${view.failure}`)}</FieldError>
+              </div>
             )}
             <div className="flex flex-wrap gap-2">
               <Button type="submit" variant="primary" disabled={view.previewing}>

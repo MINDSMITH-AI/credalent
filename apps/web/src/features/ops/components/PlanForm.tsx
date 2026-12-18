@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   Chip,
+  FieldError,
   Input,
   PageHeader,
   SegmentedControl,
@@ -334,9 +335,9 @@ export function PlanForm(view: PlanFormView) {
             </Card>
             <p className="text-meta text-text-2">{t('new.draftNote')}</p>
             {view.failure && (
-              <p role="alert" className="text-meta font-bold text-err-text">
-                {t(`form.errors.${view.failure}`)}
-              </p>
+              <div role="alert">
+                <FieldError id="plan-failure">{t(`form.errors.${view.failure}`)}</FieldError>
+              </div>
             )}
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="primary" disabled={view.saving} onClick={() => void view.onSave()}>

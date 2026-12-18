@@ -1,7 +1,7 @@
 'use client';
 
-import { Button, IconButton, Label, PreviewConfirmCard, SuccessBanner, Textarea } from '@credalent/ui';
-import { useId, type ReactNode } from 'react';
+import { Button, Field, IconButton, PreviewConfirmCard, SuccessBanner, Textarea } from '@credalent/ui';
+import type { ReactNode } from 'react';
 
 export type ReasonedChangeProps = {
   labels: {
@@ -37,6 +37,8 @@ export type ReasonedChangeProps = {
   children?: ReactNode;
 };
 
+// Deviation: the reason field sits inside the shared preview-confirm card, which the artboards do not draw.
+// The trigger's accessible name starts with its visible word (WCAG 2.5.3); the card has one primary button, Confirm.
 /**
  * An operator's change on the shared preview-confirm card (AIV-P2-037, AIV-P2-039): what will happen, a required reason
  * when the change needs one, and Confirm, which stays disabled until the reason is long enough.
@@ -54,8 +56,6 @@ export function ReasonedChange({
   leadingIcon,
   children,
 }: ReasonedChangeProps) {
-  const reasonId = useId();
-  const hintId = useId();
   return (
     <div className="flex flex-col gap-3">
       <PreviewConfirmCard
@@ -85,21 +85,18 @@ export function ReasonedChange({
         <p>{labels.body}</p>
         {children}
         {reason && (
-          <div className="mt-4 flex flex-col gap-1.5">
-            <Label htmlFor={reasonId}>{labels.reason}</Label>
-            <Textarea
-              id={reasonId}
-              aria-describedby={hintId}
-              required
-              maxLength={500}
-              rows={3}
-              value={reason.value}
-              onChange={(e) => reason.onChange(e.target.value)}
-            />
-            <p id={hintId} className="text-meta text-text-2">
-              {reason.hint}
-            </p>
-          </div>
+          <Field className="mt-4" label={labels.reason} help={reason.hint}>
+            {(control) => (
+              <Textarea
+                {...control}
+                required
+                maxLength={500}
+                rows={3}
+                value={reason.value}
+                onChange={(e) => reason.onChange(e.target.value)}
+              />
+            )}
+          </Field>
         )}
       </PreviewConfirmCard>
       <SuccessBanner>{done}</SuccessBanner>

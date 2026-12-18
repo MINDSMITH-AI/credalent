@@ -8,6 +8,8 @@ import { ReasonedChange } from './ReasonedChange.tsx';
 // Only approve and reject sit side by side in a row; Suspend and Reactivate are a page's lone action, so stay text.
 const icons = { approve: Check, reject: X } as const;
 
+// Deviation from the artboard: the confirm step is the shared PreviewConfirmCard dialog, not an inline panel (one
+// preview-confirm pattern, AGENTS.md 4).
 /** Suspend, reactivate, approve or reject one workspace (AIV-P2-037, AIV-P2-039). */
 export function StatusChange(view: StatusChangeView) {
   const t = useTranslations('ops.workspaces.change');
