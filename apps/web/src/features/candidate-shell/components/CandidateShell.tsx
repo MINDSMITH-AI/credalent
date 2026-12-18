@@ -6,7 +6,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { policyLinks } from '@/features/marketing-home/domain/links.ts';
 import { accountLink, footerLinks, headerLinks, isCurrent, myApplicationsLink, signInLink } from '../domain/links.ts';
-import { AccountMenu } from './AccountMenu.tsx';
+import { AccountMenu, type AccountMenuProps } from './AccountMenu.tsx';
 
 // Deviation from the artboards: no Plans or Portfolio links until those pages exist (AIV-P1-095).
 // Deviation from the artboards: signed in, My applications is a text link and an Account menu holds My applications and
@@ -19,6 +19,8 @@ export type CandidateShellProps = {
   pathname: string;
   /** Ends only the candidate session and lands on the candidate sign-in page. */
   signOutAction: () => Promise<void>;
+  /** State of the signed-in account menu (from the controller). */
+  accountMenu: AccountMenuProps['menu'];
   /**
    * The copyright line, worded on the server: the same in both renders, and formatting a first message in the browser
    * loads its locale data, a third of this shell's hydration time (AIV-P5-006).
@@ -34,6 +36,7 @@ export function CandidateShell({
   signedIn,
   pathname,
   signOutAction,
+  accountMenu,
   copyright,
   themeControl,
   children,
@@ -97,7 +100,7 @@ export function CandidateShell({
         )}
         {/* Secondary, not primary: the page below owns the one primary action (DESIGN.md). */}
         {signedIn ? (
-          <AccountMenu signOutAction={signOutAction} />
+          <AccountMenu menu={accountMenu} signOutAction={signOutAction} />
         ) : (
           <Link
             href={accountLink.href}

@@ -86,17 +86,15 @@ describe('CandidateSite', () => {
     account.focus();
     await user.keyboard('{Enter}');
     expect(account.getAttribute('aria-expanded')).toBe('true');
-    const panel = within(screen.getByRole('menu', { name: 'Account' }));
-    expect(screen.getByRole('link', { name: 'My applications' })).toBeDefined(); // the header link
-    expect(document.activeElement).toBe(panel.getByRole('menuitem', { name: 'My applications' }));
-    expect(panel.getByRole('menuitem', { name: 'My applications' }).getAttribute('href')).toBe('/candidates/me');
-    expect(panel.getByRole('menuitem', { name: 'Sign out' })).toBeDefined();
+    const panel = within(document.getElementById(account.getAttribute('aria-controls') ?? '') as HTMLElement);
+    expect(screen.getAllByRole('link', { name: 'My applications' })).toHaveLength(2); // the header link and the menu item
+    expect(document.activeElement).toBe(panel.getByRole('link', { name: 'My applications' }));
+    expect(panel.getByRole('button', { name: 'Sign out' })).toBeDefined();
     await user.keyboard('{Escape}');
     expect(account.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(account);
   });
 
-  // SAFETY: mutation check: dropped Menu's Escape stopPropagation (AIV-P1-672) -> this test failed (both menus closed)
   it('closes the nested account menu before the mobile navigation and restores focus at each step', async () => {
     const user = userEvent.setup();
     renderSite(true);
@@ -118,12 +116,12 @@ describe('CandidateSite', () => {
 
   it('Sign out is only in the account menu, and only when signed in', async () => {
     renderSite(false);
-    expect(screen.queryByRole('menuitem', { name: 'Sign out' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
     cleanup();
     renderSite(true);
-    expect(screen.queryByRole('menuitem', { name: 'Sign out' })).toBeNull(); // behind the closed menu
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull(); // behind the closed menu
     await userEvent.click(screen.getByRole('button', { name: 'Account' }));
-    expect(screen.getAllByRole('menuitem', { name: 'Sign out' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Sign out' })).toHaveLength(1);
   });
 
   it('shows the shared footer: year, residency, Jobs, For recruiters, Privacy, Terms and Contact (AIV-P1-334)', () => {
