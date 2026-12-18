@@ -1,0 +1,46 @@
+name: e2e-full
+# The whole Playwright suite (e2e.yml, mode full), off the per-push path (Actions minutes, owner 18 Dec 2026): Monday and
+# Thursday at 03:00 UTC, by hand, and on a pull request when someone adds the label "full-e2e" (one run per label added).
+# release.yml runs it too, before building images. A red scheduled run opens or updates one issue "Full e2e failed"; the
+# next green run closes it.
+on:
+  schedule:
+    - cron: '0 3 * * 1,4'
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+# The label is in the group: adding an unrelated label must not cancel a running "full-e2e" run.
+concurrency:
+  group: e2e-full-${{ github.event_name == 'pull_request' && format('{0}-{1}', github.ref, github.event.label.name) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Not named "e2e": a skipped job reports a passing check of its own name, and the required check "e2e" (pr.yml) must
+  # come from pr.yml alone, never from a label event.
+  full:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'full-e2e'
+    uses: ./.github/workflows/e2e.yml
+    with:
+      mode: full
+
+  notify:
+    needs: full
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Only a failure or a pass changes the issue: a cancelled run does neither ("report", notify-failure.mjs).
+      - run: >
+          node infra/scripts/notify-failure.mjs --title "Full e2e failed" --outcome "$OUTCOME"
+          --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        env:
+          OUTCOME: ${{ needs.full.result == 'success' && 'success' || needs.full.result == 'failure' && 'failure' || 'report' }}
+          GH_TOKEN: ${{ github.token }}

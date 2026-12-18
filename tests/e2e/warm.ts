@@ -106,7 +106,7 @@ async function signedIn(context: BrowserContext, baseURL: string, from: string, 
   return context;
 }
 
-// CI runs one project set per shard (pr.yml, `--project=<name>`): the pilot-mode shard warms only its own app, the
+// CI runs one project set per job (e2e.yml, `--project=<name>`; the PR smoke run passes none, so every app is warmed): the pilot-mode shard warms only its own app, the
 // others only the main app. A run with no --project (locally) warms both.
 const selected = process.argv.flatMap((arg) => (arg.startsWith('--project=') ? [arg.slice('--project='.length)] : []));
 
