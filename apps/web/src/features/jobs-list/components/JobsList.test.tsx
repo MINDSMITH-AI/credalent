@@ -104,6 +104,13 @@ describe('AIV-P1-670 Scenario: The Jobs list shows cards in three tabs', () => {
     expect(c.getByRole('link', { name: 'Add CVs' }).getAttribute('href')).toBe('/app/jobs/j1/import');
   });
 
+  it('a viewer who may not read packs sees a dash and "Not yet available" for the shortlist, never 0', () => {
+    show(ready([job({ shortlisted: null })]));
+    const shortlist = card('Senior AI Engineer').getAllByRole('definition')[2] as HTMLElement;
+    expect(shortlist.textContent).toBe('–Not yet available');
+    expect(card('Senior AI Engineer').getAllByRole('definition')[0]?.textContent).toBe('6');
+  });
+
   it('the summary line names the top score and never a candidate', () => {
     show(ready([job({ best: { backed: 82, upTo: 90 } })]));
     expect(card('Senior AI Engineer').getByText(/^Top candidate scores 82/)).toBeTruthy();

@@ -9,8 +9,7 @@ import { getCatalogue, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { nameKey } from '@credalent/jobs';
 import { parseRubric, parseSkills } from '../domain/draft.ts';
-import { readDocument } from '@credalent/documents';
-import { CONTENT_TYPE_OF, MAX_JOB_FILE_BYTES } from '../domain/jobFile.ts';
+import { CONTENT_TYPE_OF, fileKind, MAX_JOB_FILE_BYTES } from '../domain/jobFile.ts';
 import { formValues, parseNewJobForm, type NewJobState } from '../domain/jobNew.ts';
 import { newJobOptions } from './newJobOptions.ts';
 
@@ -46,17 +45,6 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
   if (file && file.size > MAX_JOB_FILE_BYTES) return failed;
   const storage = file ? getFiles() : null;
   if (!competencies || !requestId.success || !kept || (file && !storage)) return failed;
-  const bytes = file ? new Uint8Array(await file.arrayBuffer()) : null;
-  // SAFETY: the kind is read by the one shared reader from the file's own bytes, never the name or type the browser sent;
-  // a file it cannot read is refused unsaved.
-  // A copy: the PDF reader takes over the buffer it is given, and the stored file must be the bytes posted.
-  const kind = bytes
-    ? await readDocument(bytes.slice()).then(
-        (doc) => doc.kind,
-        () => null,
-      )
-    : null;
-  if (bytes && !kind) return failed;
   // The skills the recruiter kept as tags (AIV-P1-560, AIV-P1-670), each under its competency, or the first when it was renamed or removed.
   const first = competencies[0]?.name ?? '';
   const skills = kept.map((s) => ({
@@ -74,14 +62,18 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
       const options = await newJobOptions(ctx);
       // Only an active hiring owner the page offered; the jobs module checks the client is the workspace's.
       if (!offered(options.hiringOwners, input.hiringOwnerUserId)) return null;
+      // Only after `job.create` is checked above: the kind comes from the file's own first bytes, never the name or type the
+      // browser sent, and a file that is neither PDF nor Word is refused unsaved.
+      const bytes = file ? new Uint8Array(await file.arrayBuffer()) : null;
+      const kind = bytes && fileKind(bytes);
+      if (bytes && !kind) return 'refused';
       return getJobs().createJobWithDraftRubric(ctx, {
         ...input,
         synthetic: options.synthetic,
         competencies,
         skills,
         requestId: requestId.data,
-        ...(file &&
-          storage &&
+        ...(storage &&
           kind &&
           bytes && {
             // Stored in this transaction, only when a new job is made; the audit entry names the file's id alone.
@@ -102,7 +94,7 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
     return failed;
   }
   if (!result) forbidden();
-  if (!result.value) return failed;
+  if (result.value === 'refused' || !result.value) return failed;
   revalidatePath('/app/jobs');
   return {
     errors: {},

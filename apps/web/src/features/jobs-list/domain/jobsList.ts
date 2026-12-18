@@ -7,8 +7,8 @@ export type JobRow = Pick<DeskJob, 'id' | 'title' | 'team' | 'location' | 'stage
   imported: number;
   /** Candidates assessed on the approved rubric version; 0 before one is approved (AIV-P1-099). */
   assessed: number;
-  /** The distinct people in the job's decision packs, which is the shortlist (AIV-P1-268); 0 with none. */
-  shortlisted: number;
+  /** The distinct people in the job's decision packs, which is the shortlist (AIV-P1-268); 0 with none; null for a viewer who may not read packs. */
+  shortlisted: number | null;
   /** The agency client's name; null for the team's own job (AIV-P1-056). */
   client: string | null;
   workMode: WorkPattern | null;
@@ -81,8 +81,8 @@ export type JobStatus = 'open' | 'draft' | 'closed';
 export const statusOf = (row: Pick<JobRow, 'stage' | 'rubric'>): JobStatus =>
   row.stage === 'closed' ? 'closed' : row.rubric.approved ? 'open' : 'draft';
 
-/** The card's three figures; a draft has none yet: "–", never 0 (AGENTS.md 1.7). */
-export const funnelOf = (row: JobRow): [number, number, number] | null =>
+/** The card's three figures; a draft has none yet, and a viewer without `pack.view` has no shortlist figure: "–", never 0 (AGENTS.md 1.7). */
+export const funnelOf = (row: JobRow): [number, number, number | null] | null =>
   statusOf(row) === 'draft' ? null : [row.imported, row.assessed, row.shortlisted];
 
 /** The card's one action: where the job's next step is done. */

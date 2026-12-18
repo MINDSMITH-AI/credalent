@@ -3,7 +3,7 @@
 // text box that suggests the catalogue's skills as you type (a native datalist): a name the catalogue lacks is filed for the
 // operator's review and shows as a tag marked "for review", which the scoring guide does not hold until it is a skill.
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Chip, Input } from '@credalent/ui';
+import { Button, Chip, IconButton, Input } from '@credalent/ui';
 import { Plus, X } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { SkillTag } from '../domain/draft.ts';
@@ -32,14 +32,13 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove }: Props)
               <Chip>
                 {tag.name}
                 {tag.key === null && <span className="text-text-2">{t('forReview')}</span>}
-                <button
-                  type="button"
-                  aria-label={t('remove', { name: tag.name })}
-                  className="-my-1.5 -me-2 inline-flex size-11 items-center justify-center rounded-tag hover:bg-surface-subtle"
+                <IconButton
+                  variant="ghost"
+                  label={t('remove', { name: tag.name })}
+                  icon={<X aria-hidden="true" className="size-3.5" />}
+                  className="-my-1.5 -me-2"
                   onClick={() => onRemove(tag.name)}
-                >
-                  <X aria-hidden="true" className="size-3.5" />
-                </button>
+                />
               </Chip>
             </li>
           ))}

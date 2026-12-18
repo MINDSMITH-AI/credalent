@@ -64,8 +64,8 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
               className="flex flex-col items-center gap-0.5 rounded-control bg-surface-subtle px-1 py-2"
             >
               <dd className="order-first text-card font-bold tabular-nums text-text">
-                {figures ? (
-                  figures[i]
+                {(figures?.[i] ?? null) !== null ? (
+                  figures?.[i]
                 ) : (
                   <>
                     <span aria-hidden="true">{'–'}</span>

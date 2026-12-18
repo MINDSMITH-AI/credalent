@@ -1409,6 +1409,7 @@
     "paste": {
       "drop": "Or drop a PDF or Word file here",
       "choose": "Choose a PDF or Word file",
+      "limits": "PDF or Word, up to 5 MB.",
       "reading": "Reading the file…",
       "addNotes": "Add your notes",
       "notes": "Your notes",

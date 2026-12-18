@@ -293,4 +293,15 @@ describe('the source file of the description (AIV-P1-670)', () => {
     await expect(withFile(pdfBytes)).resolves.toMatchObject({ saved: false, error: 'failed' });
     expect(createJobWithDraftRubric).not.toHaveBeenCalled();
   });
+
+  // SAFETY: mutation check: moved the file read above newJobOptions in addJob -> this test failed (the interviewer's file was read)
+  it('refuses a member without job.create before the posted file is read, and stores nothing', async () => {
+    role = 'interviewer';
+    const read = vi.spyOn(File.prototype, 'arrayBuffer');
+    await expect(withFile(pdfBytes)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(read).not.toHaveBeenCalled();
+    expect(createJobWithDraftRubric).not.toHaveBeenCalled();
+    expect(storeUpload).not.toHaveBeenCalled();
+    read.mockRestore();
+  });
 });

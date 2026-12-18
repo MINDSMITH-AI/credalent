@@ -281,7 +281,7 @@ export type {
   SuggestedCompetency,
 } from '../application/draft-competencies.ts';
 export type { DetectDomainInput, DomainDetection } from '../application/detect-domain.ts';
-export type { ExtractedDetails, ExtractedField } from '../application/extract-details.ts';
+export type { ExtractedDetails } from '../application/extract-details.ts';
 export { HISTORY_PAGE_SIZE, SEED_ACTOR } from '../application/catalogue-history.ts';
 export type { CatalogueVersionDetail, CatalogueVersionSummary } from '../application/catalogue-history.ts';
 export { evalAllowsPublish, evalRequestSchema } from '../domain/catalogue-eval.ts';
