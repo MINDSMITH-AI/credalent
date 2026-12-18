@@ -80,7 +80,6 @@ export default async function NewJobPage() {
           seniorityLevel: t('jobNew.seniorityLevel'),
           chooseLevel: t('jobNew.chooseLevel'),
           evidence: t('jobNew.evidence'),
-          pasteTitle: t('jobNew.pasteTitle'),
           paste: {
             drop: t('jobNew.paste.drop'),
             choose: t('jobNew.paste.choose'),

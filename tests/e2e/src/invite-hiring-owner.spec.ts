@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { describeJob, expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-280, J1: Add a job, then invite a hiring owner for it from the job header of the scoring guide the save moves to
@@ -24,6 +24,7 @@ test('Scenario: Invite right after saving, from the keyboard', async ({ page }) 
   await page.waitForURL(/\/app/);
   await page.goto('/app/jobs/new');
   const title = 'Senior QA Automation Engineer (E2E run 6 Dec)';
+  await describeJob(page);
   await page.getByLabel('Job type').selectOption({ label: 'AI and LLM engineering' });
   await page.getByLabel('Job title').fill(title);
   await page.getByLabel('Job description').fill(DESCRIPTION);

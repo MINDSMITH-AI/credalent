@@ -1294,6 +1294,9 @@ importers:
       '@credalent/decisions':
         specifier: workspace:*
         version: link:../../modules/decisions
+      '@credalent/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@credalent/evidence':
         specifier: workspace:*
         version: link:../../modules/evidence

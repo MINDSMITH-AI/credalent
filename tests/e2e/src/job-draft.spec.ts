@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { describeJob, expectAccessible } from './gallery.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 
 // AIV-P1-008 J1 step 4, Add a job step 2: Draft competencies. The model is the fake, answering from recorded fixtures
@@ -18,6 +18,7 @@ const FAILING = 'You will keep our flaky assistants running.';
 async function fill(page: Page, title: string, description: string, email = 'mira@example.com') {
   await signIn(page, { email });
   await page.goto('/app/jobs/new');
+  await describeJob(page);
   await page.getByLabel('Job type').selectOption({ label: 'AI and LLM engineering' });
   await page.getByLabel('Job title').fill(title);
   await page.getByLabel('Job description').fill(description);
@@ -144,7 +145,7 @@ test('Scenario: The longer draft stays a draft the recruiter decides on', async 
   // AIV-P1-289) and weights totalling 100.
   await jobs.goto('/app/jobs?filter=drafts');
   await expect(jobs.getByRole('article').filter({ has: jobs.getByRole('link', { name: title }) })).toContainText(
-    'Draft, needs approval',
+    'Draft',
   );
   await jobs.getByRole('link', { name: title }).click();
   await expect(jobs.getByRole('heading', { name: 'Version 1 is ready for you to approve' })).toBeVisible();

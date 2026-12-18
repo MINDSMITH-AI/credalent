@@ -87,14 +87,14 @@ test('Scenario: Close a job with a reason, find it under Closed, and reopen it',
   await expectAccessible(page);
 
   await page.goto('/app/jobs');
-  await expect(page.getByRole('radio', { name: 'Active 0' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Open 0' })).toBeChecked();
   await expect(page.getByRole('link', { name: 'Senior AI Engineer' })).toHaveCount(0);
   await page.goto('/app/jobs?filter=closed');
   await expect(page.getByRole('radio', { name: 'Closed 1' })).toBeChecked();
   const row = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Senior AI Engineer' }) });
   await expect(row).toContainText('Closed');
-  // AIV-P1-478: a closed job's next action is "Reopen job", never "Add CVs".
-  await expect(row.getByRole('link', { name: 'Reopen job' })).toBeVisible();
+  // AIV-P1-670: a closed job's one action is "See shortlist" (it reopens from its header, AIV-P1-478), never "Add CVs".
+  await expect(row.getByRole('link', { name: 'See shortlist' })).toBeVisible();
   await expect(row).not.toContainText('Add CVs');
 
   await row.getByRole('link', { name: 'Senior AI Engineer' }).click();

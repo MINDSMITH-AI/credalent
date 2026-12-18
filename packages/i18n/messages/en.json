@@ -1405,7 +1405,6 @@
       "draft": "Draft this job from a description"
     },
     "pageDescription": "Paste the job description. Credalent does the rest.",
-    "pasteTitle": "Paste the job description",
     "extractHelp": "Credalent reads the title, company, location and work mode for you. You can change them on the next screen.",
     "paste": {
       "drop": "Or drop a PDF or Word file here",
@@ -1414,7 +1413,7 @@
       "addNotes": "Add your notes",
       "notes": "Your notes",
       "notesOptional": "Optional",
-      "notesHint": "Call notes, a transcript or client emails. They are kept with the job; they are never shown to candidates.",
+      "notesHint": "Call notes, a transcript or client emails. They are kept with the job and never shown to candidates.",
       "workMode": "Work mode",
       "workModeNotStated": "Not stated",
       "workModes": {

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { describeJob, expectAccessible } from './gallery.ts';
 
 // AIV-P1-064 J1, Add a job step 2: the detected industry's pack suggestions, added, edited or removed by the recruiter;
 // they start unticked (AIV-P1-289).
@@ -21,6 +21,7 @@ const CORE = [
 async function draft(page: Page, title: string, description: string, location: string) {
   await signIn(page, { email: 'mira@example.com' });
   await page.goto('/app/jobs/new');
+  await describeJob(page);
   await page.getByLabel('Job type').selectOption({ label: 'Software engineering' });
   await page.getByLabel('Job title').fill(title);
   await page.getByLabel('Location').fill(location);

@@ -89,12 +89,7 @@ test('Scenario: An agency can start from an earlier job or rubric, from the keyb
   const title = `Staff Backend Engineer ${Date.now()}`;
   await signIn(page, { email: creator });
   await page.goto('/app/jobs/new');
-  await hydrated(page.getByLabel('Job title'));
-  await page.getByLabel('Job title').pressSequentially(title);
-  // The job type follows the title (AIV-P1-165).
-  await expect(page.getByLabel('Job type')).toHaveValue('software_engineering');
-  await page.getByLabel('Team or client').selectOption({ label: 'Falcon Pay' });
-
+  await hydrated(page.getByLabel('Copy competencies from an earlier job'));
   const source = page.getByLabel('Copy competencies from an earlier job');
   await source.focus();
   await source.selectOption({ label: SOURCE });
@@ -105,6 +100,11 @@ test('Scenario: An agency can start from an earlier job or rubric, from the keyb
   await expect(
     page.getByText(`Competencies copied from ${SOURCE}. No candidate, note or decision was copied.`),
   ).toBeVisible();
+  // The copy has no job fields: the job card opens behind "Edit job details", and the job type follows the title (AIV-P1-165).
+  await page.getByRole('button', { name: 'Edit job details' }).click();
+  await page.getByLabel('Job title').pressSequentially(title);
+  await expect(page.getByLabel('Job type')).toHaveValue('software_engineering');
+  await page.getByLabel('Team or client').selectOption({ label: 'Falcon Pay' });
   const rows = page.getByRole('table', { name: 'Drafted competencies' }).getByRole('row');
   for (const [i, c] of RUBRIC.entries()) {
     const cells = rows.nth(i + 1).getByRole('cell');

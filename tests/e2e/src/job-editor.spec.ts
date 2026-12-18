@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, hydrated } from './gallery.ts';
+import { describeJob, expectAccessible, hydrated } from './gallery.ts';
 
 // AIV-P1-482 J1, Add a job: the scoring guide editor changes only what the recruiter changes, and fixed field errors
 // clear. The fake model answers from tests/e2e/ai-fixtures.json: drafting by the description, the industry by the
@@ -21,6 +21,7 @@ async function draft(page: Page, { type, description, location = '' }: Record<st
   await page.goto('/app/jobs/new');
   // A pick before React hydrates is reset, and the title would then pick the job type.
   await hydrated(page.getByLabel('Job title'));
+  await describeJob(page);
   await page.getByLabel('Job type').selectOption({ label: type ?? '' });
   await page.getByLabel('Job title').fill(`Editor case ${Date.now()}`);
   if (location) await page.getByLabel('Location').fill(location);

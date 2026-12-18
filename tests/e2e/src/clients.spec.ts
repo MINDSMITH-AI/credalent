@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, pickJobTypeAndTitle } from './gallery.ts';
+import { describeJob, expectAccessible, pickJobTypeAndTitle } from './gallery.ts';
 
 // AIV-P1-056 J1 step 3, agency variant (the ticket's archive examples use Dune Logistics, which has the job). seed.ts: Zaid is a recruiter in the agency Oasis Talent (no clients yet), where
 // Faisal Client is a hiring owner with no grants; Alex's Demo Hiring Co is an in-house team. The fake model drafts from
@@ -40,6 +40,7 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
   await page.goto('/app/jobs/new');
   const picker = page.getByLabel('Team or client');
   await expect(picker.locator('option')).toHaveText(['Our team', 'Dune Logistics', 'Falcon Pay']);
+  await describeJob(page);
   await pickJobTypeAndTitle(page, 'Staff Backend Engineer');
   await page.getByLabel('Job description').fill(DESCRIPTION);
   await picker.selectOption({ label: 'Dune Logistics' });
@@ -51,34 +52,17 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
   await page.goto('/app/jobs?filter=drafts');
   const jobRow = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Staff Backend Engineer' }) });
   await expect(jobRow).toContainText('Dune Logistics');
-  await expect(jobRow).toContainText('Faisal Client');
+  // AIV-P1-670: the card holds the client as a chip; the hiring owner, the stage and the client filter are not on it.
+  await expect(jobRow.getByText('Dune Logistics', { exact: true })).toBeVisible();
 
-  // The Client filter. AIV-P1-165 "The client filter survives reload": the URL carries the client's opaque id, never
-  // its name, so a reload and Back keep the filter.
-  const filter = page.getByLabel('Client', { exact: true });
-  await filter.selectOption({ label: 'Dune Logistics' });
-  await expect(jobRow).toBeVisible();
-  // The new job is a draft: Back to Jobs opened the Drafts tab, which the client filter keeps.
-  await expect(page).toHaveURL(/\/app\/jobs\?filter=drafts&client=[0-9a-f]{8}-[0-9a-f-]{27}$/);
-  expect(page.url()).not.toMatch(/dune/i);
-  await page.reload();
-  await expect(filter.locator('option:checked')).toHaveText('Dune Logistics');
-  await expect(jobRow).toBeVisible();
-  await jobRow.getByRole('link', { name: 'Staff Backend Engineer' }).click();
-  await expect(page).toHaveURL(/\/rubric$/);
-  await page.goBack();
-  await expect(filter.locator('option:checked')).toHaveText('Dune Logistics');
-
-  // AIV-P1-165 "Agencies have a Clients entry": the sidebar lists each client, linking to Jobs filtered to it.
+  // AIV-P1-165 "Agencies have a Clients entry": the sidebar lists each client, linking to Jobs with the client's opaque id.
   const sidebar = page.getByRole('navigation', { name: 'Primary' });
   await expect(sidebar.getByRole('link', { name: 'Clients' })).toHaveAttribute('href', '/app/settings#clients');
   await expect(sidebar.getByRole('link', { name: 'Dune Logistics' })).toBeVisible();
-  await sidebar.getByRole('link', { name: 'Falcon Pay' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/app\/jobs\?client=[0-9a-f]{8}-[0-9a-f-]{27}$/);
-  await expect(filter.locator('option:checked')).toHaveText('Falcon Pay');
-  await expect(page.getByText('No jobs match this tab.')).toBeVisible();
-  await expect(jobRow).toHaveCount(0);
+  await expect(sidebar.getByRole('link', { name: 'Falcon Pay' })).toHaveAttribute(
+    'href',
+    /\/app\/jobs\?client=[0-9a-f]{8}-[0-9a-f-]{27}$/,
+  );
 
   // Scenario: Archiving asks for confirmation, by keyboard: Escape cancels and returns focus to the button.
   await page.goto('/app/settings/clients');
@@ -94,12 +78,13 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
   await page.goto('/app/jobs/new');
   await expect(page.getByLabel('Team or client').locator('option')).toHaveText(['Our team', 'Falcon Pay']);
   await page.goto('/app/jobs?filter=drafts');
-  await expect(jobRow).toContainText('Dune Logistics');
+  await expect(jobRow.getByText('Dune Logistics', { exact: true })).toBeVisible();
 });
 
 test('Scenario: In-house workspaces have no clients', async ({ page }) => {
   await signIn(page, { email: 'alex@example.com' });
   await page.goto('/app/jobs/new');
+  await describeJob(page);
   await expect(page.getByRole('textbox', { name: /^Team/ })).toBeVisible();
   await expect(page.getByLabel('Team or client')).toHaveCount(0);
   await page.goto('/app/settings');

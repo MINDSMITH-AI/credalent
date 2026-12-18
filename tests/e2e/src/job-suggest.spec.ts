@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { describeJob, expectAccessible } from './gallery.ts';
 
 // AIV-P1-009 J1 step 4, Add a job step 2: what the description leaves out. The fake model answers from recorded fixtures
 // (tests/e2e/ai-fixtures.json, the eval set's senior-ai-engineer case). The suggestions per job type are the eval set's
@@ -15,6 +15,7 @@ const DESCRIPTION =
 async function draft(page: Page, description: string) {
   await signIn(page, { email: 'mira@example.com' });
   await page.goto('/app/jobs/new');
+  await describeJob(page);
   await page.getByLabel('Job type').selectOption({ label: 'AI and LLM engineering' });
   await page.getByLabel('Job title').fill('Senior AI Engineer');
   await page.getByLabel('Job description').fill(description);

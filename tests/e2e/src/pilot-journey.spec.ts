@@ -14,7 +14,7 @@ import { databaseUrl } from '../playwright.config.ts';
 import { t } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, pickJobTypeAndTitle } from './gallery.ts';
+import { describeJob, expectAccessible, hydrated, pickJobTypeAndTitle } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-165 Definition of done: one pilot recruiter runs the whole path, axe clean at the ranking:
@@ -162,6 +162,7 @@ test('The whole pilot path, with axe clean, and nothing is sent', async ({ page 
 
   // Add a job: the fake model drafts its competencies, then Job saved.
   await page.goto('/app/jobs/new');
+  await describeJob(page);
   await pickJobTypeAndTitle(page, title);
   await page.getByLabel(t('jobNew.description')).fill(DESCRIPTION);
   await page.getByRole('button', { name: t('jobNew.submit') }).click();

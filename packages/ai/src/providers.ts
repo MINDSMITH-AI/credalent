@@ -35,12 +35,18 @@ export function azureProvider(options: {
 /**
  * A canned answer for every prompt whose JSON text contains `when` (`"Title: Senior AI Engineer"`): a completion, or an
  * HTTP status every attempt fails with, and its response body (Azure's content filter refusal, AIV-P1-136). The first
- * match wins. End-to-end tests load them from `AI_FAKE_FIXTURES`.
+ * match wins. `and`, when given, must be in the prompt too (AIV-P1-670: one description is read for its details and drafted
+ * from, and the two calls need different answers). End-to-end tests load them from `AI_FAKE_FIXTURES`.
  */
 const fakeFixtures = z.array(
   z.union([
-    z.object({ when: z.string().min(1), completion: z.string() }),
-    z.object({ when: z.string().min(1), status: z.number().int().min(400).max(599), body: z.string().optional() }),
+    z.object({ when: z.string().min(1), and: z.string().min(1).optional(), completion: z.string() }),
+    z.object({
+      when: z.string().min(1),
+      and: z.string().min(1).optional(),
+      status: z.number().int().min(400).max(599),
+      body: z.string().optional(),
+    }),
   ]),
 );
 type FakeFixture = z.infer<typeof fakeFixtures>[number];
@@ -91,7 +97,7 @@ export function fakeProvider(
         doGenerate: async ({ prompt }) => {
           failNext();
           const asked = JSON.stringify(prompt);
-          const fixture = options.fixtures?.find((f) => asked.includes(f.when));
+          const fixture = options.fixtures?.find((f) => asked.includes(f.when) && (!f.and || asked.includes(f.and)));
           if (fixture && 'status' in fixture) throw fakeError(fixture.status, fixture.body);
           const text = fixture?.completion ?? options.completion ?? '{}'; // callers pass output that matches their schema
           return {

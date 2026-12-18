@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { signIn } from './auth.ts';
-import { expectAccessible, hydrated, pickJobTypeAndTitle } from './gallery.ts';
+import { describeJob, expectAccessible, hydrated, pickJobTypeAndTitle } from './gallery.ts';
 import { expectRefused } from './refused.ts';
 
 // AIV-P1-014 J1 step: Tariq (admin of "Approvals Co", seed.ts) adds a job owned by the Head of Engineering and sends
@@ -33,6 +33,7 @@ async function addJob(page: Page, title: string) {
   await signIn(page, { email: 'tariq@example.com' });
   await page.goto('/app/jobs/new');
   await hydrated(page.getByLabel('Job type'));
+  await describeJob(page);
   await pickJobTypeAndTitle(page, title);
   await page.getByLabel('Job description').fill(DESCRIPTION);
   // The only hiring owner; their name is what the mocked sign-in gave them.
@@ -52,8 +53,7 @@ async function addJobAndSend(page: Page, title: string) {
     'Sent to the hiring owner. They can approve it or return it with a note. You can still approve it yourself.',
   );
   await page.goto('/app/jobs?filter=drafts');
-  await expect(jobsRow(page, title)).toContainText('Draft, needs approval');
-  await expect(jobsRow(page, title)).toContainText('Scoring guide approval pending');
+  await expect(jobsRow(page, title)).toContainText('Draft');
 
   // My desk: waiting on the hiring owner.
   await openDesk(page);

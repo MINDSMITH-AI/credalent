@@ -70,8 +70,6 @@ type NewJobLabels = {
   jobTypeCoverage: string;
   chooseJobType: string;
   evidence: string;
-  /** The first step's heading and its description box (AIV-P1-670). */
-  pasteTitle: string;
   paste: {
     drop: string;
     choose: string;
@@ -217,10 +215,20 @@ const focusOnMount = (element: HTMLElement | null) => element?.focus();
 /** Notes the recruiter may add to the description (AIV-P1-670): kept in the draft and saved with the job. */
 function Notes({ labels, defaultValue }: { labels: NewJobLabels['paste']; defaultValue: string }) {
   const [open, setOpen] = useState(defaultValue !== '');
+  // Opened with the button, which then leaves: the box takes its focus. Restored notes do not take it.
+  const [opened, setOpened] = useState(false);
   if (!open)
     return (
       <div>
-        <Button size="compact" aria-expanded="false" aria-controls={id('notes')} onClick={() => setOpen(true)}>
+        <Button
+          size="compact"
+          aria-expanded="false"
+          aria-controls={id('notes')}
+          onClick={() => {
+            setOpened(true);
+            setOpen(true);
+          }}
+        >
           <Plus aria-hidden="true" className="size-3.5" />
           {labels.addNotes}
         </Button>
@@ -238,6 +246,7 @@ function Notes({ labels, defaultValue }: { labels: NewJobLabels['paste']; defaul
         rows={4}
         maxLength={NOTES_MAX}
         defaultValue={defaultValue}
+        ref={opened ? focusOnMount : undefined}
         aria-describedby={id('notes-hint')}
       />
       <p id={id('notes-hint')} className="text-meta text-text-2">
@@ -277,7 +286,7 @@ export function NewJobForm(props: NewJobFormProps) {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(300px,1fr)_minmax(380px,1.76fr)]">
         <Card as="section" aria-labelledby={id('the-job')} contentClassName="flex flex-col gap-3">
           <h2 id={id('the-job')} className="font-display text-section text-text">
-            {showFields ? labels.theJob : labels.pasteTitle}
+            {labels.theJob}
           </h2>
           {/* Keyed on the result, so a refused submit shows the fields again with what was typed. */}
           <form
