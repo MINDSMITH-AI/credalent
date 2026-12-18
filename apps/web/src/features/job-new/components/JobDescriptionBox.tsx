@@ -1,6 +1,6 @@
 // "Job description" box with a drop zone (Pilot-JobNew artboard, AIV-P1-670). Deviations from the artboard: the drop zone is the
-// shared FilePicker (a real, keyboard-reachable "Choose a PDF or Word file" button, the limits line, a larger zone than the
-// artboard's single line); a file that cannot be read gets one plain message with an icon and leaves the box as it was;
+// shared FilePicker (a real, keyboard-reachable "Choose a PDF or Word file" button, the limits line, a slim dashed row
+// where the artboard has one text line; the box is tall, min 20rem, so the description leads the page); a file that cannot be read gets one plain message with an icon and leaves the box as it was;
 // the box keeps the text of the file and stays editable.
 import { FilePicker, Label, Textarea } from '@credalent/ui';
 
@@ -38,7 +38,8 @@ export function JobDescriptionBox({
       <Textarea
         id={id}
         name={name}
-        rows={10}
+        rows={16}
+        className="min-h-80"
         maxLength={maxLength}
         defaultValue={defaultValue}
         placeholder={placeholder}
@@ -49,6 +50,7 @@ export function JobDescriptionBox({
         hint={labels.limits}
         accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         dropText={labels.drop}
+        compact
         disabled={reading}
         status={reading ? labels.reading : null}
         error={message}

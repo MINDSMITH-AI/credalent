@@ -285,8 +285,10 @@ export function NewJobForm(props: NewJobFormProps) {
           </Button>
         </output>
       )}
-      {/* R-JobNew: "The job" beside the competencies, each a card. */}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(300px,1fr)_minmax(380px,1.76fr)]">
+      {/* R-JobNew: "The job" beside the competencies, each a card; the job card is the wider one until there is a draft. */}
+      <div
+        className={`grid items-start gap-4 ${props.drafted ? 'lg:grid-cols-[minmax(300px,1fr)_minmax(380px,1.76fr)]' : 'lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]'}`}
+      >
         <Card as="section" aria-labelledby={id('the-job')} contentClassName="flex flex-col gap-3">
           <h2 id={id('the-job')} className="font-display text-section text-text">
             {labels.theJob}
