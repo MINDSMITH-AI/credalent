@@ -4,12 +4,12 @@ import { log } from '@credalent/observability';
 import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { getAssessment } from '@/server/assessment';
-import { workspaceSteps } from '@/server/workspace';
+import { inActiveWorkspace, workspaceSteps } from '@/server/workspace';
 import type { DraftOutcome } from '../domain/draft.ts';
 
 /**
  * "Calibrate with AI" (AIV-P2-142): the six drafted views for the person asking, one model call per candidate, so the
- * workspace's AI allowance is spent only when they ask. Assessment authorises the job first (`calibration.record`:
+ * workspace's AI allowance is spent only when they ask. It starts the job's calibration if none is, as Calibrate's page does. Assessment authorises the job first (`calibration.record`:
  * an interviewer or a job not granted gets the 403 page, and no model is asked). Nothing is stored: the drafts go to
  * the preview, and only "Confirm all" stores views. Logs ids and counts, never a view's reason or a name.
  */
@@ -18,6 +18,8 @@ export async function draftViews(jobId: unknown): Promise<DraftOutcome> {
   const parsed = z.uuid().safeParse(jobId);
   if (!parsed.success) return { status: 'failed' };
   try {
+    // Asking is the start: Ranking offers the button before anyone opened Calibrate. Idempotent; same policy as recording.
+    await inActiveWorkspace((ctx) => getAssessment().startCalibration(ctx, parsed.data));
     const outcome = await getAssessment().draftCalibration(workspaceSteps(), parsed.data);
     if (outcome?.status !== 'drafted') return { status: 'failed' };
     log.info(

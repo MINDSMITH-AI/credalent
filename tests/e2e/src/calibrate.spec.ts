@@ -348,6 +348,27 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
 // AIV-P2-142, "Calibrate with AI", on the fake model (tests/e2e/ai-fixtures.json answers by rank: rank 3 "higher" on a
 // claim, rank 7 citing a source it was not given, the others "agree"). A workspace of its own, so the first test's
 // views are not in its counts.
+// AIV-P1-682: Ranking offers "Calibrate with AI" before anyone opened Calibrate; asking starts the calibration. Nothing is
+// stored by drafting or by Discard.
+test('J2 Ranking: Calibrate with AI drafts on a job whose Calibrate page was never opened', async ({ page }) => {
+  test.setTimeout(120_000);
+  const stamp = Date.now();
+  const creator = `ap+ranking-ai-${stamp}@example.com`;
+  const { workspaceId, creatorUserId } = await approvedWorkspace(creator, `Ranking AI ${stamp}`);
+  const jobId = await jobWith(creatorUserId, workspaceId, 'Senior AI Engineer', PEOPLE, stamp);
+  await signIn(page, { email: creator });
+  await page.goto(`/app/jobs/${jobId}/candidates`);
+  await expect(ranking(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 });
+  const ai = page.getByRole('button', { name: 'Calibrate with AI' });
+  await hydrated(ai);
+  await ai.click();
+  const preview = page.getByRole('region', { name: 'Views drafted by AI' });
+  await expect(preview).toBeVisible({ timeout: 30_000 });
+  await preview.getByRole('button', { name: 'Discard' }).click();
+  await expect(preview).toHaveCount(0);
+  await expect(ai).toBeVisible();
+});
+
 test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank, one edited; whole failure', async ({
   page,
 }) => {

@@ -18,11 +18,13 @@ export function useDraftController(
     draftViews: drafting.draftViews,
     confirmViews: recording.confirmViews,
   },
+  /** The people the page can show a card for: a draft for anyone else is dropped, never confirmed unseen. */
+  canShow: (candidateId: string) => boolean = () => true,
 ): DraftView {
   const router = useRouter();
   const [status, setStatus] = useState<DraftView['status']>('idle');
   const [cards, setCards] = useState<DraftCard[]>([]);
-  // Ranking has no calibration until the person asks: drafting starts it and gives its id (`calibrationId` is then '').
+  // Ranking has no calibration until the person asks: asking starts it and the draft gives its id (`calibrationId` is then '').
   const [started, setStarted] = useState('');
   // A ref, not state: two clicks in one tick both see the state from before (as PreviewConfirm guards Confirm).
   const asking = useRef(false);
@@ -41,7 +43,7 @@ export function useDraftController(
       asking.current = false;
       if (outcome.status === 'failed') return setStatus('failed');
       setStarted(outcome.calibrationId);
-      setCards(draftCards(outcome.drafts));
+      setCards(draftCards(outcome.drafts).filter((card) => canShow(card.candidateId)));
       setStatus('open');
     },
     onDiscard() {

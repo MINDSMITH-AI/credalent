@@ -74,7 +74,13 @@ export function Ranking({
     data.jobTitle ? t('pack.defaultName', { job: data.jobTitle }) : '',
     clearSelection,
   );
-  const draft = useDraftController(data.jobId, '', () => undefined);
+  const draft = useDraftController(
+    data.jobId,
+    '',
+    () => undefined,
+    undefined,
+    (id) => liveRows(data.rows).some((row) => row.personId === id && row.score),
+  );
   const retry = useCvRetryController(scoredAtOf(data.rows));
   const removal = useRemoveFromJobController();
   const firstPass = useRunFirstPassController();

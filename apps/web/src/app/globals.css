@@ -57,6 +57,11 @@ main#content:focus-visible {
 :root {
   --sticky-offset: 0px;
 }
+@media (height >= 50rem) {
+  :root {
+    --sticky-offset: var(--job-header, 0px);
+  }
+}
 @media (width >= 64rem) {
   :root {
     --sticky-offset: var(--shell-top, 0px);

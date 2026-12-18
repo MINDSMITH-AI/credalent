@@ -181,7 +181,10 @@ export function AppShell({
     if (typeof ResizeObserver === 'undefined') return;
     const watch = new ResizeObserver(publish);
     watch.observe(bar);
-    return () => watch.disconnect();
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty('--shell-top');
+    };
   }, []);
   // The opened menu takes focus, so keyboard users land in it rather than behind it.
   useEffect(() => {
