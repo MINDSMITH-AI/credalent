@@ -66,13 +66,22 @@ export const jobBase = (href: string) => href.replace(/\/(rubric|candidates)$/, 
 export async function addJobWithApprovedRubric(page: Page, title: string) {
   await page.goto('/app/jobs/new');
   await expect(page.getByRole('heading', { level: 1, name: 'Add a job' })).toBeVisible();
+  // AIV-P1-670: Add a job opens on the description alone; the first draft reads its details and opens the job card.
+  const draft = page.getByRole('button', { name: 'Draft competencies' });
+  // A click before hydration does nothing, so fill and click again until the card shows; the wait is the model's.
+  await expect(async () => {
+    if (!(await page.getByLabel('Job type').isVisible())) {
+      await page.getByLabel('Job description').fill(DESCRIPTION);
+      if (await draft.isEnabled()) await draft.click();
+    }
+    await expect(page.getByLabel('Job type')).toBeVisible({ timeout: 30_000 });
+  }).toPass({ timeout: 120_000 });
   await expect(async () => {
     await page.getByLabel('Job type').selectOption({ label: 'AI and LLM engineering' });
     await page.getByLabel('Job title').fill(title);
     await expect(page.getByLabel('Job type')).not.toHaveValue('', { timeout: 500 });
   }).toPass();
-  await page.getByLabel('Job description').fill(DESCRIPTION);
-  await page.getByRole('button', { name: 'Draft competencies' }).click();
+  await draft.click();
   // The model answers here, so the wait is the AI call's.
   await expect(page.getByText('Weights total 100%')).toBeVisible({ timeout: 120_000 });
   await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
