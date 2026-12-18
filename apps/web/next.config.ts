@@ -38,7 +38,8 @@ const config: NextConfig = {
   // The distro patches Node modules at runtime and reads files next to itself; bundled, it never starts (AIV-P0-018).
   serverExternalPackages: ['@azure/monitor-opentelemetry'],
   // `forbidden()` and app/forbidden.tsx: a refused request context renders a 403 page (AIV-P0-010).
-  experimental: { authInterrupts: true },
+  // `serverActions.bodySizeLimit`: a job description file (5 MB, AIV-P1-670) is posted to a server action, whose default is 1 MB.
+  experimental: { authInterrupts: true, serverActions: { bodySizeLimit: '6mb' } },
   // The container image runs the standalone server; trace from the repo root so workspace packages are included.
   output: 'standalone',
   outputFileTracingRoot: join(import.meta.dirname, '..', '..'),

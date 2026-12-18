@@ -13,6 +13,8 @@ const draft: KeptDraft = {
     clientId: '',
     location: '',
     hiringOwnerUserId: '',
+    workMode: '',
+    notes: '',
     seniorityTrack: 'individual',
     seniorityLevel: 'senior',
   },

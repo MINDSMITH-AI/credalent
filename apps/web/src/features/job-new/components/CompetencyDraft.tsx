@@ -35,6 +35,7 @@ import {
   type DataTableColumn,
 } from '@credalent/ui';
 import { Check, Pencil, Plus, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
+import { SkillTags } from './SkillTags.tsx';
 import {
   RUBRIC_MAX,
   isSuggestion,
@@ -44,6 +45,7 @@ import {
   type DraftRow,
   type RedraftChange,
   type RowErrors,
+  type SkillTag,
 } from '../domain/draft.ts';
 
 type RowHandlers = {
@@ -112,6 +114,16 @@ type CompetencyDraftProps = RowHandlers & {
   emptyRubric: boolean;
   onAdd: () => void;
   onUseStarters: () => void;
+  /** The skill tags under each competency, with adding and removing one (AIV-P1-670). */
+  skills: {
+    forRow: (rowId: string) => SkillTag[];
+    onAdd: (rowId: string, name: string) => void;
+    onRemove: (rowId: string, name: string) => void;
+    /** Names outside the catalogue filed for the operator's review (AIV-P1-558). */
+    forReview: number;
+  };
+  /** The catalogue's skill names "Add a skill" suggests. */
+  skillNames: readonly string[];
 };
 
 type Row = DraftRow & {
@@ -121,6 +133,10 @@ type Row = DraftRow & {
   refused: boolean;
   /** The name of the pack the row came from; null for any other row. */
   packLabel: string | null;
+  tags: SkillTag[];
+  skillNames: readonly string[];
+  onAddSkill: (name: string) => void;
+  onRemoveSkill: (name: string) => void;
 };
 
 const LEVELS = [1, 2, 3, 4, 5] as const;
@@ -162,6 +178,10 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
       error: props.errors[row.id],
       refused: row.id === props.refusedId,
       packLabel: packLabel(row.pack?.key),
+      tags: props.skills.forRow(row.id),
+      skillNames: props.skillNames,
+      onAddSkill: (name: string) => props.skills.onAdd(row.id, name),
+      onRemoveSkill: (name: string) => props.skills.onRemove(row.id, name),
     }));
   const suggested = rows.filter((row) => row.origin === 'suggested_by_aivera');
   // A competency kept from another industry's kit (AIV-P1-482) is listed with the recruiter's own.
@@ -177,6 +197,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
     // The help before drafting sits above "Draft competencies" (AIV-P1-382), in the form.
     idle: null,
     invalid: null,
+    needsJobType: null,
     empty: t('empty'),
     drafted: drafted && !result.competencies.some((c) => c.origin === 'from_description') ? t('none') : null,
     failed: t('failed'),
@@ -318,6 +339,9 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
           getRowId={(row) => row.id}
           emptyMessage={t('noRows')}
         />
+      )}
+      {props.skills.forReview > 0 && (
+        <p className="text-body text-text">{t('skills.review', { count: props.skills.forReview })}</p>
       )}
       {drafted && (
         <h3 className="mt-3 text-body font-bold text-text">{t('suggestions', { count: suggested.length })}</h3>
@@ -589,6 +613,13 @@ function CompetencyCell({ row }: { row: Row }) {
             : t('evidenceExpected', { evidence: row.evidenceExpected })}
         </span>
       )}
+      <SkillTags
+        competency={row.name || t('newCompetency')}
+        tags={row.tags}
+        options={row.skillNames}
+        onAdd={row.onAddSkill}
+        onRemove={row.onRemoveSkill}
+      />
       {/* A suggestion's reasoning, and the lines it rests on, only behind "Why suggested?" (AIV-P1-165). */}
       {row.why === null ? (
         excerpts

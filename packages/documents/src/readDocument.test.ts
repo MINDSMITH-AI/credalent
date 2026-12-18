@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { docx, paragraph, pdf } from './fixtures.ts';
+import { docx, oversizedDocx, paragraph, pdf } from './fixtures.ts';
 import { DocumentUnreadable, readDocument } from './readDocument.ts';
 
 const synthetic = 'Senior AI Engineer, Meridian Digital, Dubai, on-site';
+
+const reason = (bytes: Uint8Array) => readDocument(bytes).catch((e: DocumentUnreadable) => e.reason);
 
 describe('the shared document reader (AIV-P3-010, AIV-P1-670)', () => {
   it('reads the text of a PDF and of a DOCX', async () => {
@@ -14,6 +16,12 @@ describe('the shared document reader (AIV-P3-010, AIV-P1-670)', () => {
     await expect(readDocument(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]))).rejects.toThrow(
       DocumentUnreadable,
     );
+  });
+
+  it('names why in a fixed code: unsupported, too large when unzipped, corrupt', async () => {
+    expect(await reason(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]))).toBe('unsupported');
+    expect(await reason(new TextEncoder().encode('%PDF-1.4 not a pdf'))).toBe('corrupt');
+    expect(await reason(oversizedDocx())).toBe('too_large');
   });
 
   it('cuts at 100,000 characters and says so', async () => {

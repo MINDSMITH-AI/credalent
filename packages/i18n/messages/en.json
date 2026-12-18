@@ -1336,10 +1336,9 @@
     "steps": "Steps",
     "stepDone": "done",
     "theJob": "The job",
-    "step1": "Job",
-    "step2": "Competencies",
-    "step3": "Approve scoring guide",
-    "step4": "Publish",
+    "step1": "Paste",
+    "step2": "Review",
+    "step3": "Open",
     "jobType": "Job type",
     "jobTypeHint": "The job type sets which kinds of work count as evidence.",
     "jobTypeCoverage": "During the pilot, Credalent covers {count, plural, one {this # job type} other {these # job types}}. For another kind of job, its starter competencies and evidence will not fit.",
@@ -1405,19 +1404,47 @@
       "prompt": "Ask Credalent, or let your agent do it",
       "draft": "Draft this job from a description"
     },
-    "pageDescription": "Describe the job, then agree what it needs before anyone is assessed."
+    "pageDescription": "Paste the job description. Credalent does the rest.",
+    "pasteTitle": "Paste the job description",
+    "extractHelp": "Credalent reads the title, company, location and work mode for you. You can change them on the next screen.",
+    "paste": {
+      "drop": "Or drop a PDF or Word file here",
+      "choose": "Choose a PDF or Word file",
+      "reading": "Reading the file…",
+      "addNotes": "Add your notes",
+      "notes": "Your notes",
+      "notesOptional": "Optional",
+      "notesHint": "Call notes, a transcript or client emails. They are kept with the job; they are never shown to candidates.",
+      "workMode": "Work mode",
+      "workModeNotStated": "Not stated",
+      "workModes": {
+        "on_site": "On-site",
+        "hybrid": "Hybrid",
+        "remote": "Remote"
+      }
+    },
+    "file": {
+      "noText": "We could not read text in this file. Paste the description instead.",
+      "unreadable": "We could not open this file. Paste the description instead.",
+      "tooLong": "This file is too long. Paste the description instead.",
+      "tooLarge": "This file is too large. Paste the description instead.",
+      "unsupported": "Only PDF and Word (.docx) files can be read. Paste the description instead.",
+      "detailsUnavailable": "We could not read the details. Fill them in on the next screen."
+    }
   },
   "jobDraft": {
     "heading": "Competencies and weights",
     "skills": {
-      "heading": "Skills the description states",
-      "note": "Tick the skills this job requires. Each is saved as desirable at Proficient (3 of 5) under the competency named, and you set the level, mandatory or desirable and weight on the scoring guide.",
-      "row": "{name}, under {competency}",
-      "private": "Private to this workspace",
+      "listLabel": "Skills for {competency}",
+      "addSkill": "Add a skill",
+      "addTo": "Add a skill to {competency}",
+      "addLabel": "Skill to add to {competency}",
+      "add": "Add",
+      "cancel": "Cancel",
+      "remove": "Remove {name}",
+      "forReview": "for review",
       "review": "{count, plural, one {# suggestion needs platform review} other {# suggestions need platform review}}"
     },
-    "before": "Choose Draft competencies to draft them from the description for {title}.",
-    "beforeUntitled": "Choose Draft competencies to draft them from this job’s description.",
     "fromDescription": "From your job description · {count, plural, one {# competency} other {# competencies}}",
     "caption": "Drafted competencies",
     "columns": {
@@ -1818,27 +1845,9 @@
     "city": "{city} time"
   },
   "jobsList": {
-    "action": {
-      "all": "All {count}",
-      "needs": "Needs your action {count}",
-      "things": "{things, plural, one {# thing} other {# things}} to do across {jobs, plural, one {# job} other {# jobs}}"
-    },
     "add": "Add a job",
-    "import": "Add CVs",
     "caption": "Jobs",
     "filterLabel": "Filter jobs",
-    "filters": {
-      "active": "Active",
-      "drafts": "Drafts",
-      "closed": "Closed"
-    },
-    "columns": {
-      "hiringOwner": "Hiring owner",
-      "stage": "Stage",
-      "assessed": "Assessed",
-      "nextAction": "Next action",
-      "rubric": "Scoring guide"
-    },
     "stage": {
       "defining_rubric": "Writing the scoring guide",
       "collecting_evidence": "Collecting evidence",
@@ -1852,50 +1861,56 @@
       "draft": "Draft, needs approval",
       "returned": "Returned, needs changes"
     },
-    "nextAction": {
-      "approve_rubric": "Approve the scoring guide",
-      "rubric_approval_pending": "Scoring guide approval pending",
-      "decide_shortlist": "Decide on the Round 2 shortlist",
-      "chase_evidence": "Chase {count, plural, one {# evidence request} other {# evidence requests}}"
-    },
     "observed": "Observed",
     "notYetAvailable": "Not yet available",
-    "noHiringOwner": "Not assigned",
-    "empty": "Add a job and Credalent drafts the competencies from its title.",
-    "emptyFiltered": "No jobs match this tab.",
     "loading": "Loading jobs…",
     "error": "We could not load your jobs. Try again.",
     "retry": "Try again",
-    "clientFilter": "Client",
-    "allClients": "All clients",
-    "ourTeam": "Our team",
-    "topScore": "Highest {score}",
-    "pipeline": {
-      "applied": "Applied",
-      "evidence": "Evidence",
-      "interview": "Interview",
-      "decision": "Decision"
-    },
-    "pace": {
-      "rubricFirst": "Scoring guide not approved",
-      "needsYou": "Needs your action",
-      "justOpened": "Just opened",
-      "onPace": "Nothing waiting on you"
-    },
-    "backedByEvidence": "backed by evidence",
-    "backedLabel": "{percent}% of the {assessed, plural, one {# assessed person has} other {# assessed people have}} a competency backed by evidence ({backed, number} of {assessed, number})",
-    "agent": {
-      "prompt": "Ask Credalent, or let your agent do it",
-      "furthest": "Which job is furthest behind?"
-    },
-    "emptyTitle": "No jobs yet",
-    "emptyFilteredTitle": "No jobs here",
     "errorLead": "Jobs did not load.",
-    "intro": "Each card shows where candidates are and how much is backed by evidence.",
-    "introCount": "{count, plural, one {# active job} other {# active jobs}}. Each card shows where candidates are and how much is backed by evidence.",
-    "notYetAvailableStage": "Not yet available",
-    "percentSign": "%",
-    "reopen": "Reopen job"
+    "intro": "Each job ranks its candidates on evidence of real work.",
+    "filters": {
+      "active": "Open",
+      "drafts": "Drafts",
+      "closed": "Closed"
+    },
+    "status": {
+      "open": "Open",
+      "draft": "Draft",
+      "closed": "Closed"
+    },
+    "workMode": {
+      "on_site": "On-site",
+      "hybrid": "Hybrid",
+      "remote": "Remote"
+    },
+    "detailsLabel": "Client, location and work mode",
+    "funnel": {
+      "cvs": "CVs added",
+      "assessed": "Assessed",
+      "shortlisted": "Shortlisted"
+    },
+    "summary": {
+      "draft": "Competencies drafted, not saved yet.",
+      "noCvs": "No CVs yet.",
+      "notAssessed": "{count, plural, one {# CV added, not assessed yet.} other {# CVs added, not assessed yet.}}",
+      "top": "Top candidate scores {score}.",
+      "closed": "Closed."
+    },
+    "action": {
+      "finish": "Finish job",
+      "addCvs": "Add CVs",
+      "shortlist": "See shortlist"
+    },
+    "empty": {
+      "active": "No open jobs. Add a job to start.",
+      "drafts": "No drafts. Jobs you have not finished show here.",
+      "closed": "No closed jobs yet."
+    },
+    "emptyTitle": {
+      "active": "No open jobs",
+      "drafts": "No drafts",
+      "closed": "No closed jobs"
+    }
   },
   "ops": {
     "title": "Credalent operations",

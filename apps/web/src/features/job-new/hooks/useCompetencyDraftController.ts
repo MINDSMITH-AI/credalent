@@ -1,5 +1,5 @@
 import { useState, useTransition } from 'react';
-import type { CatalogueContent } from '@credalent/jobs';
+import { nameKey, type CatalogueContent } from '@credalent/jobs';
 import { saveFailure } from '@/features/shell/domain/saveFailure.ts';
 import {
   balanced,
@@ -15,6 +15,7 @@ import {
   redraftChange,
   rubricJson,
   skillsJson,
+  tagsFor,
   starterCompetencies,
   visibleRows,
   weightsTotal,
@@ -24,8 +25,11 @@ import {
   type DraftResult,
   type DraftRow,
   type RedraftChange,
+  type SkillOption,
+  type SkillTag,
 } from '../domain/draft.ts';
 import { draftCompetencies } from '../services/draftCompetencies.ts';
+import { fileSkillForReview } from '../services/fileSkill.ts';
 import { duplicateRubric } from '../services/duplicateRubric.ts';
 import { startFromTemplate } from '../services/startFromTemplate.ts';
 
@@ -39,7 +43,12 @@ const offered = (c: DraftCompetency): DraftRow => ({ ...withId(c), removed: isSu
  * "Save job and rubric" posts them (AIV-P1-010). Nothing is saved here: the rows live in the page until that save, and
  * stay when it fails. `catalogue` is the published version the page read; pack rows record its version.
  */
-export function useCompetencyDraftController(catalogue: CatalogueContent) {
+export function useCompetencyDraftController(
+  catalogue: CatalogueContent,
+  skillOptions: readonly SkillOption[] = [],
+  /** Told each draft's answer, for what it read from the description (AIV-P1-670). */
+  onResult?: (result: DraftResult) => void,
+) {
   const [result, setResult] = useState<DraftResult>({ status: 'idle' });
   const [allRows, setAllRows] = useState<DraftRow[]>([]);
   // The rows whose weight the recruiter typed, latest last: they stay as typed while the others rebalance.
@@ -56,8 +65,8 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
     setAllRows((current) => balanced(next(current), held));
   };
   const [industry, setIndustry] = useState<string | null>(null);
-  // The suggested skills the recruiter ticked, by key (AIV-P1-560); a new draft starts them all unticked.
-  const [tickedSkills, setTickedSkills] = useState<ReadonlySet<string>>(() => new Set());
+  // The skills under each competency (AIV-P1-560, AIV-P1-670): the description's, then the recruiter's additions and removals.
+  const [tags, setTags] = useState<SkillTag[]>([]);
   // A competency named as a regional hint the recruiter tried to make mandatory, until the next accepted change.
   const [refusedId, setRefusedId] = useState<string | null>(null);
   const rows = visibleRows(allRows, industry);
@@ -92,13 +101,15 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
         next = { status: saveFailure(error) };
       }
       setResult(next);
+      onResult?.(next);
       setIndustryUndo(null);
       if (next.status === 'drafted') {
         const key = next.industry?.key ?? null;
         const suggested = key ? packCompetencies(catalogue, key, next.jobType).map(offered) : [];
         setTyped([]);
-        setTickedSkills(new Set());
-        setRows(() => withPack(next.competencies.map(offered), suggested), []);
+        const fresh = withPack(next.competencies.map(offered), suggested);
+        setTags(tagsFor(fresh, next.skills ?? []));
+        setRows(() => fresh, []);
         setRedraftNotice(
           replacing.length
             ? redraftChange(
@@ -180,20 +191,28 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
     /** The kept competencies as the save posts them. */
     rubric: rubricJson(rows),
     /**
-     * The skills the description states (AIV-P1-560), each ticked or not, as the save posts the ticked ones.
-     * shortcut: not kept through a refresh (the kept draft holds competencies only), so a refresh drops the suggestions;
-     * add them to the kept draft's schema when recruiters reload mid-draft.
+     * The skill tags under each competency, as the save posts them (AIV-P1-670). A skill sits under one competency only.
+     * shortcut: not kept through a refresh (the kept draft holds competencies only), so a refresh drops the tags; add
+     * them to the kept draft's schema when recruiters reload mid-draft.
      */
     skills: {
-      list: (drafted?.skills ?? []).map((s) => ({ ...s, ticked: tickedSkills.has(s.key) })),
+      forRow: (rowId: string) => tags.filter((tag) => tag.rowId === rowId),
+      json: skillsJson(
+        tags,
+        rows.filter((row) => !row.removed),
+      ),
       forReview: drafted?.skillsForReview ?? 0,
-      json: skillsJson((drafted?.skills ?? []).filter((s) => tickedSkills.has(s.key))),
-      onToggle: (key: string) =>
-        setTickedSkills((now) => {
-          const next = new Set(now);
-          if (!next.delete(key)) next.add(key);
-          return next;
-        }),
+      onRemove: (rowId: string, name: string) =>
+        setTags((now) => now.filter((tag) => !(tag.rowId === rowId && tag.name === name))),
+      /** A name the catalogue has becomes its skill; any other is filed for the operator's review and shown as a tag. */
+      onAdd: (rowId: string, entered: string) => {
+        const name = entered.trim();
+        if (!name || tags.some((tag) => nameKey(tag.name) === nameKey(name))) return;
+        const known = skillOptions.find((skill) => skill.names.some((n) => nameKey(n) === nameKey(name)));
+        if (known) return setTags((now) => [...now, { rowId, key: known.key, source: 'platform', name: known.name }]);
+        setTags((now) => [...now, { rowId, key: null, source: 'platform', name }]);
+        void fileSkillForReview(name).catch(() => undefined);
+      },
     },
     /**
      * A new draft replaces the rows; a failed one keeps what the recruiter already has. With rows on the page it asks

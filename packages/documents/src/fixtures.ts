@@ -44,3 +44,6 @@ export function docx(body: string, header?: string): Uint8Array {
     ...(header ? { 'word/header1.xml': strToU8(`<?xml version="1.0"?><w:hdr>${header}</w:hdr>`) } : {}),
   });
 }
+
+/** A DOCX whose word/document.xml inflates past the 5 MB cap. */
+export const oversizedDocx = (): Uint8Array => zipSync({ 'word/document.xml': new Uint8Array(6 * 1024 * 1024) });

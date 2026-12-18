@@ -8,6 +8,7 @@ import type {
   DomainDetecting,
   JobsContract,
   SkillProposing,
+  SkillReview,
   WorkspaceLibrary,
 } from '@credalent/jobs';
 import {
@@ -52,6 +53,10 @@ let proposing: SkillProposing | undefined;
 /** "Propose skills from a job description" (AIV-P1-558): what it finds waits in the operators' review queue. */
 export const getSkillProposing = (): SkillProposing =>
   (proposing ??= createSkillProposing(getAi(), createSkillReview(getDb(), createAudit(getDb()))));
+
+let review: SkillReview | undefined;
+/** The skills review queue (AIV-P1-558): a recruiter's typed skill name is filed here (AIV-P1-670). */
+export const getSkillReview = (): SkillReview => (review ??= createSkillReview(getDb(), createAudit(getDb())));
 
 let catalogue: CatalogueReads | undefined;
 /** The catalogue (ADR-013): everything outside /ops reads only its latest published version. */

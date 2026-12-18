@@ -4,10 +4,12 @@ import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
 import { forbidden, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
+import { getFiles } from '@/server/files';
 import { getCatalogue, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { nameKey } from '@credalent/jobs';
 import { parseRubric, parseSkills } from '../domain/draft.ts';
+import { kindOf, MAX_JOB_FILE_BYTES } from '../domain/jobFile.ts';
 import { formValues, parseNewJobForm, type NewJobState } from '../domain/jobNew.ts';
 import { newJobOptions } from './newJobOptions.ts';
 
@@ -37,7 +39,16 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
   // The page's id for this save (AIV-P1-481): a double submit or a retry returns the job it already created.
   const requestId = z.uuid().safeParse(form.get('requestId'));
   const kept = parseSkills(form.get('skills'));
-  if (!competencies || !requestId.success || !kept) return failed;
+  // The PDF or Word file the description was read from, posted again with the save (AIV-P1-670): stored only here, with the job.
+  const upload = form.get('sourceFile');
+  const file = upload instanceof File && upload.size > 0 ? upload : null;
+  if (file && file.size > MAX_JOB_FILE_BYTES) return failed;
+  const storage = file ? getFiles() : null;
+  if (!competencies || !requestId.success || !kept || (file && !storage)) return failed;
+  const bytes = file ? new Uint8Array(await file.arrayBuffer()) : null;
+  const kind = bytes && kindOf(bytes);
+  // SAFETY: the kind is the file's own bytes, never the name or type the browser sent; anything else is refused unsaved.
+  if (bytes && !kind) return failed;
   // The skills the recruiter ticked (AIV-P1-560), each under its competency, or the first when she renamed or removed it.
   const first = competencies[0]?.name ?? '';
   const skills = kept.map((s) => ({
@@ -61,6 +72,19 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
         competencies,
         skills,
         requestId: requestId.data,
+        ...(file &&
+          storage &&
+          kind &&
+          bytes && {
+            // Stored in this transaction, only when a new job is made; the audit entry names the file's id alone.
+            sourceFile: () =>
+              storage.files.storeUpload(ctx, {
+                purpose: 'job_description',
+                fileName: `job-description.${kind.extension}`,
+                contentType: kind.contentType,
+                data: Buffer.from(bytes),
+              }),
+          }),
       });
     });
   } catch (error) {

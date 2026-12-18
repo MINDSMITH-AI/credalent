@@ -32,6 +32,12 @@ export type DocumentExtraction = {
 /** Not a PDF or Word file we can read, or one too large to read safely. Says nothing about the content. */
 export class DocumentUnreadable extends Error {
   override name = 'DocumentUnreadable';
+  /** Why, as a fixed code: `unsupported` is not PDF or Word, `too_large` a zip that inflates past the cap, else `corrupt`. */
+  readonly reason: 'unsupported' | 'too_large' | 'corrupt';
+  constructor(reason: DocumentUnreadable['reason'] = 'corrupt') {
+    super(`Document unreadable: ${reason}`);
+    this.reason = reason;
+  }
 }
 
 // These caps bound an ordinary large file's cost; the CV check's cvThread.ts bounds a hostile one's time and memory.
@@ -157,7 +163,7 @@ function readDocx(bytes: Uint8Array): DocumentExtraction {
     filter: (file) => {
       if (!DOCX_PARTS.test(file.name)) return false;
       unzipped += file.originalSize;
-      if (unzipped > MAX_UNZIPPED_BYTES) throw new DocumentUnreadable();
+      if (unzipped > MAX_UNZIPPED_BYTES) throw new DocumentUnreadable('too_large');
       return true;
     },
   });
@@ -208,8 +214,10 @@ export async function readDocument(bytes: Uint8Array): Promise<DocumentExtractio
   try {
     if (head.includes('%PDF-')) return bounded(await readPdf(bytes));
     if (head.startsWith('PK\x03\x04')) return bounded(readDocx(bytes));
-  } catch {
-    // A parser's message can quote the file: nothing of it leaves here.
+  } catch (error) {
+    // A parser's message can quote the file: nothing of it leaves here, only our own fixed reason.
+    if (error instanceof DocumentUnreadable && error.reason === 'too_large') throw error;
+    throw new DocumentUnreadable();
   }
-  throw new DocumentUnreadable();
+  throw new DocumentUnreadable('unsupported');
 }

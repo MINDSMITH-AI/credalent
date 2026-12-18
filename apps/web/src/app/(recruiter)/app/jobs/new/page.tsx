@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { offeredJobTypes, SENIORITY_LEVELS, SENIORITY_TRACKS } from '@credalent/jobs';
+import { isOffered, offeredJobTypes, SENIORITY_LEVELS, SENIORITY_TRACKS } from '@credalent/jobs';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { defaultJobType, jobTypeOptions } from '@/features/job-new/domain/jobNew.ts';
@@ -26,7 +26,8 @@ export default async function NewJobPage() {
   await requireScreen('jobs');
   const { hiringOwners, clients, hiringFocus, earlierJobs, templates, draftScope } = result.value;
   // The published version only (ADR-013 point 15). A failed read throws to ./error.tsx: never a list from code.
-  const { version, families, jobTypes, regions, packs } = await getCatalogue().getPublishedCatalogue();
+  const published = await getCatalogue().getPublishedCatalogue();
+  const { version, families, jobTypes, regions, packs } = published;
   // The entries only, not who published them: this goes to the browser.
   const catalogue = { version, families, jobTypes, regions, packs };
   const t = await getTranslations(defaultLocale, defaultTimeZone);
@@ -57,11 +58,17 @@ export default async function NewJobPage() {
         earlierJobs={earlierJobs}
         templates={templates}
         draftScope={draftScope}
+        // The skills "Add a skill" suggests: the published catalogue's offered ones, by name and the other names they are known by.
+        skillOptions={published.skills.filter(isOffered).map((skill) => ({
+          key: skill.key,
+          name: skill.name,
+          names: [skill.name, ...skill.aliases.map((a) => a.alias)],
+        }))}
         labels={{
           steps: t('jobNew.steps'),
           stepDone: t('jobNew.stepDone'),
           theJob: t('jobNew.theJob'),
-          stepList: [t('jobNew.step1'), t('jobNew.step2'), t('jobNew.step3'), t('jobNew.step4')],
+          stepList: [t('jobNew.step1'), t('jobNew.step2'), t('jobNew.step3')],
           jobType: t('jobNew.jobType'),
           jobTypeHint: t('jobNew.jobTypeHint'),
           // The published catalogue's own count: an operator can add job types (ADR-013).
@@ -73,6 +80,23 @@ export default async function NewJobPage() {
           seniorityLevel: t('jobNew.seniorityLevel'),
           chooseLevel: t('jobNew.chooseLevel'),
           evidence: t('jobNew.evidence'),
+          pasteTitle: t('jobNew.pasteTitle'),
+          paste: {
+            drop: t('jobNew.paste.drop'),
+            choose: t('jobNew.paste.choose'),
+            reading: t('jobNew.paste.reading'),
+            addNotes: t('jobNew.paste.addNotes'),
+            notes: t('jobNew.paste.notes'),
+            notesOptional: t('jobNew.paste.notesOptional'),
+            notesHint: t('jobNew.paste.notesHint'),
+            workMode: t('jobNew.paste.workMode'),
+            workModeNotStated: t('jobNew.paste.workModeNotStated'),
+            workModes: {
+              on_site: t('jobNew.paste.workModes.on_site'),
+              hybrid: t('jobNew.paste.workModes.hybrid'),
+              remote: t('jobNew.paste.workModes.remote'),
+            },
+          },
           title: t('jobNew.jobTitle'),
           description: t('jobNew.description'),
           descriptionHint: t('jobNew.descriptionHint'),

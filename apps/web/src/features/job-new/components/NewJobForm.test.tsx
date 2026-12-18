@@ -25,7 +25,8 @@ const labels = {
   seniorityLevel: 'Seniority',
   chooseLevel: 'Choose a level',
   steps: 'Steps',
-  stepList: ['1. Describe', '2. Draft', '3. Review', '4. Approve'],
+  stepList: ['Paste', 'Review', 'Open'],
+  paste: { workModes: {} },
   submit: 'Draft competencies',
   cancel: 'Discard',
   close: 'Close',
@@ -57,6 +58,12 @@ const show = (over: Partial<ComponentProps<typeof NewJobForm>> = {}) =>
         onSaving={() => true}
         rubric=""
         skills=""
+        extract
+        detailsNeeded
+        detailsNotice={null}
+        onFile={vi.fn()}
+        fileMessage={null}
+        reading={false}
         drafting={false}
         drafted={false}
         detailsOpen={false}
@@ -93,7 +100,7 @@ const show = (over: Partial<ComponentProps<typeof NewJobForm>> = {}) =>
   );
 
 describe('Feature: Add a job is plain (AIV-P1-382)', () => {
-  it.each(['1. Describe', '2. Draft', '3. Review', '4. Approve'])('Scenario Outline: step %s is named', (name) => {
+  it.each(['Paste', 'Review', 'Open'])('Scenario Outline: step %s is named', (name) => {
     show();
     expect(screen.getByText(name)).toBeTruthy();
   });

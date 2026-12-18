@@ -17,6 +17,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace }
 vi.mock('../services/draftCompetencies.ts', () => ({ draftCompetencies: (f: FormData) => draftCompetencies(f) }));
 vi.mock('../services/addJob.ts', () => ({ addJob: (...a: unknown[]) => addJob(...a) }));
 vi.mock('../services/duplicateRubric.ts', () => ({ duplicateRubric: (id: string) => duplicateRubric(id) }));
+const fileSkillForReview = vi.fn<(name: string) => Promise<void>>();
+vi.mock('../services/fileSkill.ts', () => ({ fileSkillForReview: (n: string) => fileSkillForReview(n) }));
 const clearDraft = vi.fn();
 vi.mock('../services/draftStorage.ts', () => ({ clearDraft: (scope: string) => clearDraft(scope) }));
 
@@ -188,5 +190,82 @@ describe('Feature: Add a job never loses my work or saves twice (AIV-P1-481)', (
     // Emptied again, it is re-checked.
     act(() => result.current.onTitleChange(' '));
     expect(result.current.fieldErrors()).toEqual({ title: true });
+  });
+});
+
+describe('Feature: Skills shown as tags on each competency (AIV-P1-670)', () => {
+  const skillOptions = [
+    { key: 'prompting', name: 'Prompting', names: ['Prompting', 'Prompt engineering'] },
+    { key: 'genai', name: 'GenAI', names: ['GenAI'] },
+  ];
+  const withSkills = async () => {
+    draftCompetencies.mockResolvedValueOnce({
+      ...drafted(GUIDE),
+      skills: [
+        { key: 'genai', source: 'platform', name: 'GenAI', competency: 'Own product outcomes' },
+        { key: 'llms', source: 'platform', name: 'LLMs', competency: 'own product outcomes' },
+      ],
+    } as DraftResult);
+    const view = renderHook(() => useCompetencyDraftController(CATALOGUE_V1, skillOptions));
+    await act(async () => view.result.current.onDraft(document.createElement('form')));
+    return view;
+  };
+  const posted = (view: Awaited<ReturnType<typeof withSkills>>) =>
+    JSON.parse(view.result.current.skills.json) as { key: string; competency: string }[];
+
+  it('Scenario: the drafted skills sit under their competency, once, and are what the save posts', async () => {
+    const { result } = await withSkills();
+    const id = byName(result.current.rows, 'Own product outcomes');
+    expect(result.current.skills.forRow(id).map((t) => t.name)).toEqual(['GenAI', 'LLMs']);
+    expect(posted({ result } as never).map((t) => [t.key, t.competency])).toEqual([
+      ['genai', 'Own product outcomes'],
+      ['llms', 'Own product outcomes'],
+    ]);
+  });
+
+  it('Scenario: Add a skill from the catalogue (by an alias too), and the weights do not move', async () => {
+    const view = await withSkills();
+    const { result } = view;
+    const id = byName(result.current.rows, 'Lead discovery');
+    act(() => result.current.skills.onAdd(id, ' prompt engineering '));
+    expect(result.current.skills.forRow(id)).toEqual([
+      { rowId: id, key: 'prompting', source: 'platform', name: 'Prompting' },
+    ]);
+    expect(weights(result.current.rows)).toEqual(GUIDE);
+    expect(fileSkillForReview).not.toHaveBeenCalled();
+  });
+
+  it('Scenario: Add a skill the catalogue does not have: a tag, filed for review, not posted as a requirement', async () => {
+    fileSkillForReview.mockResolvedValue(undefined);
+    const view = await withSkills();
+    const { result } = view;
+    const id = byName(result.current.rows, 'Lead discovery');
+    act(() => result.current.skills.onAdd(id, 'Card dispute flows'));
+    expect(result.current.skills.forRow(id)).toMatchObject([{ key: null, name: 'Card dispute flows' }]);
+    expect(fileSkillForReview).toHaveBeenCalledWith('Card dispute flows');
+    expect(posted(view).map((t) => t.key)).toEqual(['genai', 'llms']);
+  });
+
+  it('Scenario: Remove a skill tag; a skill is never twice on the job', async () => {
+    const view = await withSkills();
+    const { result } = view;
+    const id = byName(result.current.rows, 'Own product outcomes');
+    act(() => result.current.skills.onRemove(id, 'LLMs'));
+    expect(result.current.skills.forRow(id).map((t) => t.name)).toEqual(['GenAI']);
+    act(() => result.current.skills.onAdd(byName(result.current.rows, 'Lead discovery'), 'genai'));
+    expect(posted(view).map((t) => t.key)).toEqual(['genai']);
+  });
+
+  it('Scenario: A new competency takes skills too, and follows its renames; a removed one posts none', async () => {
+    const view = await withSkills();
+    const { result } = view;
+    act(() => result.current.onAdd());
+    const id = result.current.editingId ?? '';
+    act(() => result.current.onChange(id, { name: 'Writes clear product specs', weightPercent: 10 }));
+    act(() => result.current.skills.onAdd(id, 'Prompting'));
+    act(() => result.current.onChange(id, { name: 'Writes product specs' }));
+    expect(posted(view).find((t) => t.key === 'prompting')?.competency).toBe('Writes product specs');
+    act(() => result.current.onRemove(id));
+    expect(posted(view).map((t) => t.key)).not.toContain('prompting');
   });
 });
