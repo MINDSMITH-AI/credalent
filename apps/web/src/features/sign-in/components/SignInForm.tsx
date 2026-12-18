@@ -2,7 +2,8 @@
 // email field comes first (AIV-P1-531): the action sends an address with an account to the tenant and one without to
 // /signup. The primary button reads "Continue with email" and goes to the tenant's page, where the email and password are typed;
 // "Keep me signed in" stays, since it sets the session length (auth.ts); no environment pill, language switch or footer
-// links (Arabic and the legal pages are not shipped).
+// links (Arabic and the legal pages are not shipped). Deviation: when Settings asks for a second factor (`stepUp`) Google is
+// the first, primary button and email the secondary one, because Google proves a second factor and a password may not.
 import { Button, Checkbox, Field, Input, Link as TextLink, Note } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { CANDIDATE_HOME } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
