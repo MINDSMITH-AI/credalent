@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarPlus } from 'lucide-react';
+import { CalendarPlus, ListChecks, UserMinus } from 'lucide-react';
 import tokens from '@credalent/tokens/tokens.json' with { type: 'json' };
 import {
   Button,
@@ -22,6 +22,7 @@ import {
   Textarea,
   Toast,
   ToastProvider,
+  Menu,
   Popover,
   Tooltip,
 } from '@credalent/ui';
@@ -226,6 +227,23 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
             <Popover label={sample.overlays.popoverLabel} trigger={<Button>{sample.overlays.popover}</Button>}>
               <p>{sample.overlays.popoverText}</p>
             </Popover>
+            <Menu
+              trigger={<Button>{sample.overlays.menu}</Button>}
+              items={[
+                {
+                  id: 'show',
+                  label: sample.overlays.menuShow,
+                  icon: <ListChecks className="size-4" />,
+                  onSelect: () => {},
+                },
+                {
+                  id: 'remove',
+                  label: sample.overlays.menuRemove,
+                  icon: <UserMinus className="size-4" />,
+                  onSelect: () => {},
+                },
+              ]}
+            />
             <Button onClick={() => onToastOpenChange(true)}>{sample.overlays.showToast}</Button>
           </div>
           <Toast

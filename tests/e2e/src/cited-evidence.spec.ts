@@ -39,7 +39,7 @@ test('Scenario: Meets need agrees with the bars: Arjun meets the need on 1 of 6'
   // AIV-P1-332: "Show competencies" is in his row's "More actions" menu.
   await expect(async () => {
     await table.getByRole('button', { name: 'More actions for Arjun Menon' }).click({ timeout: 1000 });
-    await table.getByRole('button', { name: 'Show Arjun Menon’s competencies' }).click({ timeout: 1000 });
+    await table.getByRole('menuitem', { name: 'Show Arjun Menon’s competencies' }).click({ timeout: 1000 });
   }).toPass();
   const row = table.getByRole('row').filter({ has: page.getByRole('link', { name: 'Arjun Menon', exact: true }) });
   await expect(row).toContainText('1 of 6');

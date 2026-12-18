@@ -6,7 +6,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { policyLinks } from '@/features/marketing-home/domain/links.ts';
 import { accountLink, footerLinks, headerLinks, isCurrent, myApplicationsLink, signInLink } from '../domain/links.ts';
-import { AccountMenu, type AccountMenuProps } from './AccountMenu.tsx';
+import { AccountMenu } from './AccountMenu.tsx';
 
 // Deviation from the artboards: no Plans or Portfolio links until those pages exist (AIV-P1-095).
 // Deviation from the artboards: signed in, My applications is a text link and an Account menu holds My applications and
@@ -19,8 +19,6 @@ export type CandidateShellProps = {
   pathname: string;
   /** Ends only the candidate session and lands on the candidate sign-in page. */
   signOutAction: () => Promise<void>;
-  /** State of the signed-in account menu (from the controller). */
-  accountMenu: AccountMenuProps['menu'];
   /**
    * The copyright line, worded on the server: the same in both renders, and formatting a first message in the browser
    * loads its locale data, a third of this shell's hydration time (AIV-P5-006).
@@ -36,7 +34,6 @@ export function CandidateShell({
   signedIn,
   pathname,
   signOutAction,
-  accountMenu,
   copyright,
   themeControl,
   children,
@@ -44,7 +41,7 @@ export function CandidateShell({
   const t = useTranslations('candidate.shell');
   const footer = useTranslations('publicShell.footer');
   const home = pathname === '/candidates';
-  const container = home ? column : 'mx-auto w-full max-w-page px-4 md:px-9';
+  const container = home ? column : 'mx-auto w-full max-w-page px-4 md:px-6';
   const current = (href: string) => (isCurrent(pathname, href) ? 'page' : undefined);
   const links = signedIn ? [...headerLinks, myApplicationsLink] : headerLinks;
   return (
@@ -100,7 +97,7 @@ export function CandidateShell({
         )}
         {/* Secondary, not primary: the page below owns the one primary action (DESIGN.md). */}
         {signedIn ? (
-          <AccountMenu menu={accountMenu} signOutAction={signOutAction} />
+          <AccountMenu signOutAction={signOutAction} />
         ) : (
           <Link
             href={accountLink.href}

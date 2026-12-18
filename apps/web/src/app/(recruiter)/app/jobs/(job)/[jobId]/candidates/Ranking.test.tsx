@@ -1424,9 +1424,25 @@ describe('Scenario: Add one person to a pack from the ranking row', () => {
   it('opens "Preview: add 1 candidate to a decision pack" and changes nothing until confirmed', async () => {
     packable();
     await userEvent.click(screen.getByRole('button', { name: 'More actions for Sara Al Qahtani' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add Sara Al Qahtani to a decision pack' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Add Sara Al Qahtani to a decision pack' }));
     expect(within(preview()).getByRole('heading').textContent).toBe('Preview: add 1 candidate to a decision pack');
     expect(fake.pack).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: dropped Menu's onCloseAutoFocus and trigger focus (AIV-P1-672) -> this test failed (focus left the preview)
+  it('by keyboard: focus moves into the preview and stays; Cancel returns it to "More actions" (AIV-P1-168)', async () => {
+    packable();
+    const menu = screen.getByRole('button', { name: 'More actions for Sara Al Qahtani' });
+    menu.focus();
+    await userEvent.keyboard('{Enter}');
+    screen.getByRole('menuitem', { name: 'Add Sara Al Qahtani to a decision pack' }).focus();
+    await userEvent.keyboard('{Enter}');
+    // Radix returns focus a tick after the menu closes: wait it out before checking focus is still in the preview.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(preview().contains(document.activeElement)).toBe(true);
+    within(preview()).getByRole('button', { name: 'Cancel' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(document.activeElement).toBe(menu);
   });
 });
 
@@ -1509,14 +1525,14 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
     showRanking(rows);
     // AIV-P1-332: in each row's "More actions" menu; only the row the server gave the action offers it.
     await userEvent.click(screen.getByRole('button', { name: 'More actions for Arjun Menon' }));
-    expect(screen.queryByRole('button', { name: 'Re-assess Arjun Menon’s evidence' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Re-assess Arjun Menon’s evidence' })).toBeNull();
     const menu = screen.getByRole('button', { name: 'More actions for Sara Al Qahtani' });
     // AIV-P1-332 "Re-assess lives in a row menu": the menu's tooltip names it.
     menu.focus();
     expect((await screen.findByRole('tooltip')).textContent).toContain('Re-assess');
     await userEvent.click(menu);
     expect(menu.getAttribute('aria-expanded')).toBe('true');
-    await userEvent.click(screen.getByRole('button', { name: 'Re-assess Sara Al Qahtani’s evidence' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Re-assess Sara Al Qahtani’s evidence' }));
     expect(fake.retry).toHaveBeenCalledWith(reassess);
     // The choice closes the menu and returns focus to its button.
     expect(menu.getAttribute('aria-expanded')).toBe('false');
@@ -1526,7 +1542,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
 
     fake.retry.mockResolvedValueOnce({ ok: true });
     await userEvent.keyboard('{Enter}');
-    screen.getByRole('button', { name: 'Re-assess Sara Al Qahtani’s evidence' }).focus();
+    screen.getByRole('menuitem', { name: 'Re-assess Sara Al Qahtani’s evidence' }).focus();
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByText(/^Assessing the evidence again/)).toBeTruthy();
     // The score stays where it was until the new assessment lands.
@@ -1543,7 +1559,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
       fake.retry.mockResolvedValueOnce({ ok: true });
       const view = showRanking([before]);
       await user.click(screen.getByRole('button', { name: 'More actions for Sara Al Qahtani' }));
-      await user.click(screen.getByRole('button', { name: 'Re-assess Sara Al Qahtani’s evidence' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Re-assess Sara Al Qahtani’s evidence' }));
       expect(await screen.findByText(/^Assessing the evidence again/)).toBeTruthy();
       fake.refresh.mockClear();
       act(() => vi.advanceTimersByTime(5000));
@@ -1585,7 +1601,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
       fake.retry.mockResolvedValueOnce({ ok: true });
       showRanking([row]);
       await user.click(screen.getByRole('button', { name: 'More actions for Sara Al Qahtani' }));
-      await user.click(screen.getByRole('button', { name: 'Re-assess Sara Al Qahtani’s evidence' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Re-assess Sara Al Qahtani’s evidence' }));
       expect(await screen.findByText(/^Assessing the evidence again/)).toBeTruthy();
       act(() => vi.advanceTimersByTime(REASSESS_WAIT_MS));
       expect(screen.queryByText(/^Assessing the evidence again/)).toBeNull();
@@ -1948,7 +1964,7 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     const menu = within(table()).getByRole('button', { name: 'More actions for Daniel Novak' });
     menu.focus();
     await userEvent.keyboard('{Enter}');
-    within(table()).getByRole('button', { name: 'Show Daniel Novak’s competencies' }).focus();
+    within(table()).getByRole('menuitem', { name: 'Show Daniel Novak’s competencies' }).focus();
     await userEvent.keyboard('{Enter}');
     // One open at a time.
     expect(priya.getAttribute('aria-expanded')).toBe('false');
@@ -2032,14 +2048,14 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
     expect(fake.choose).not.toHaveBeenCalled();
   });
 
-  // SAFETY: mutation check: removed RowMenu's onBlur close -> this test failed (the menu stayed open after Tab)
+  // The menu's own Tab rule is proven in packages/ui/src/Menu.test.tsx (AIV-P1-672).
   it('Tab past the open menu closes it', async () => {
     showRanking(nine.slice(0, 2));
     await userEvent.click(within(table()).getByRole('button', { name: 'More actions for Sara Al Qahtani' }));
-    expect(screen.getByRole('button', { name: 'Show Sara Al Qahtani’s competencies' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Show Sara Al Qahtani’s competencies' })).toBeTruthy();
     await userEvent.tab();
     await userEvent.tab();
-    expect(screen.queryByRole('button', { name: 'Show Sara Al Qahtani’s competencies' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Show Sara Al Qahtani’s competencies' })).toBeNull();
   });
 
   it('the row menu is a named button with a tooltip; Escape closes it and returns focus', async () => {
@@ -2049,10 +2065,10 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
     expect(await screen.findByRole('tooltip')).toBeTruthy();
     expect(screen.getByRole('tooltip').textContent).toContain('Show competencies');
     await userEvent.keyboard('{Enter}');
-    expect(screen.getByRole('button', { name: 'Show Sara Al Qahtani’s competencies' })).toBeTruthy();
-    screen.getByRole('button', { name: 'Show Sara Al Qahtani’s competencies' }).focus();
+    expect(screen.getByRole('menuitem', { name: 'Show Sara Al Qahtani’s competencies' })).toBeTruthy();
+    screen.getByRole('menuitem', { name: 'Show Sara Al Qahtani’s competencies' }).focus();
     await userEvent.keyboard('{Escape}');
-    expect(screen.queryByRole('button', { name: 'Show Sara Al Qahtani’s competencies' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Show Sara Al Qahtani’s competencies' })).toBeNull();
     expect(document.activeElement).toBe(menu);
   });
 });

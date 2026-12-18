@@ -1,8 +1,8 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, IconButton } from '@credalent/ui';
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { IconButton, Menu, type MenuItem } from '@credalent/ui';
+import { FolderPlus, ListChecks, RefreshCw, UserMinus } from 'lucide-react';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
 
@@ -10,8 +10,8 @@ import { labelName, type CandidateRow } from '../domain/ranking.ts';
 // AIV-P1-477 deviation: nor "Add to decision pack", which opens the bulk bar's own preview for the one row.
 /**
  * "More actions" (AIV-P1-332, as AIV-P1-319 did for interviews): the shared IconButton, its tooltip naming what it holds,
- * opens "Show competencies" (the row's details) and, for admins and recruiters, "Re-assess", in the row itself, so the
- * table's scroll box never clips them. Escape or a choice closes it and returns focus to the button.
+ * opens "Show competencies" (the side panel) and, for admins and recruiters, "Re-assess". The shared Menu opens over the
+ * table, so the row never grows and the table's scroll box never clips it (AIV-P1-672).
  */
 export function RowMenu({
   row,
@@ -30,114 +30,85 @@ export function RowMenu({
 }) {
   const t = useTranslations('ranking');
   const tRemove = useTranslations('removeFromJob');
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const id = useId();
   const name = labelName(row, t('unnamed'), t('nameNotRead'));
   const target = row.reassess;
   const problem = target && retry?.problemFor(target);
-  // Nothing to hold: no score to show competencies for, and no re-assess for this member.
-  const empty = !row.score && !(target && retry) && !onRemove && !onAddToPack;
-  const close = () => {
-    setOpen(false);
-    button.current?.focus();
-  };
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !open) return;
-    event.stopPropagation();
-    close();
-  };
-  if (empty) return null;
+  const icon = 'size-4';
+  const items: MenuItem[] = [
+    ...(row.score
+      ? [
+          {
+            id: 'show',
+            label: t('rowMenu.show'),
+            name: t('rowMenu.showFor', { name }),
+            icon: <ListChecks className={icon} />,
+            onSelect: onShow,
+          },
+        ]
+      : []),
+    // Re-runs the evidence mapping while the job runs; the score changes only if the new mapping moves it.
+    ...(target && retry
+      ? [
+          {
+            id: 'reassess',
+            label: t('reassess'),
+            name: t('reassessFor', { name }),
+            icon: <RefreshCw className={icon} />,
+            disabled: retry.pending,
+            onSelect: () => retry.onRetry(target),
+          },
+        ]
+      : []),
+    // SAFETY: only opens the preview; nothing changes until a person confirms (AGENTS.md 1.5).
+    ...(onAddToPack
+      ? [
+          {
+            id: 'pack',
+            label: t('rowMenu.addToPack'),
+            name: t('rowMenu.addToPackFor', { name }),
+            icon: <FolderPlus className={icon} />,
+            onSelect: onAddToPack,
+          },
+        ]
+      : []),
+    // SAFETY: only opens the preview; nothing changes until a person confirms with a reason (AGENTS.md 1.5).
+    ...(onRemove
+      ? [
+          {
+            id: 'remove',
+            label: tRemove('action'),
+            name: tRemove('actionFor', { name }),
+            icon: <UserMinus className={icon} />,
+            onSelect: onRemove,
+          },
+        ]
+      : []),
+  ];
+  // Nothing to hold: no score to show competencies for, and no other action for this member.
+  if (items.length === 0) return null;
   return (
-    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape bubbles up from the menu's buttons
-    <div
-      className="flex flex-col items-end gap-1"
-      onKeyDown={onKeyDown}
-      // Focus leaving the menu (Tab past it, a click elsewhere) closes it, as a menu does.
-      onBlur={(event) => {
-        if (open && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-      }}
-    >
-      <IconButton
-        ref={button}
-        variant="ghost"
-        label={t('rowMenu.tooltip', {
-          reassess: String(Boolean(target && retry)),
-          pack: String(Boolean(onAddToPack)),
-          remove: String(Boolean(onRemove)),
-        })}
-        aria-label={t('rowMenu.label', { name })}
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen(!open)}
-        icon={
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="size-4">
-            <circle cx="5" cy="12" r="1.75" />
-            <circle cx="12" cy="12" r="1.75" />
-            <circle cx="19" cy="12" r="1.75" />
-          </svg>
+    <div className="flex flex-col items-end gap-1">
+      <Menu
+        trigger={
+          <IconButton
+            variant="ghost"
+            label={t('rowMenu.tooltip', {
+              reassess: String(Boolean(target && retry)),
+              pack: String(Boolean(onAddToPack)),
+              remove: String(Boolean(onRemove)),
+            })}
+            aria-label={t('rowMenu.label', { name })}
+            icon={
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="size-4">
+                <circle cx="5" cy="12" r="1.75" />
+                <circle cx="12" cy="12" r="1.75" />
+                <circle cx="19" cy="12" r="1.75" />
+              </svg>
+            }
+          />
         }
+        items={items}
       />
-      {open && (
-        <Card id={id} tone="menu" className="min-w-44" contentClassName="flex flex-col items-stretch gap-1">
-          {row.score && (
-            <Button
-              size="compact"
-              variant="ghost"
-              aria-label={t('rowMenu.showFor', { name })}
-              onClick={() => {
-                onShow();
-                close();
-              }}
-            >
-              {t('rowMenu.show')}
-            </Button>
-          )}
-          {/* Re-runs the evidence mapping while the job runs; the score changes only if the new mapping moves it. */}
-          {target && retry && (
-            <Button
-              size="compact"
-              variant="ghost"
-              disabled={retry.pending}
-              aria-label={t('reassessFor', { name })}
-              onClick={() => {
-                retry.onRetry(target);
-                close();
-              }}
-            >
-              {t('reassess')}
-            </Button>
-          )}
-          {/* SAFETY: only opens the preview; nothing changes until a person confirms (AGENTS.md 1.5). */}
-          {onAddToPack && (
-            <Button
-              size="compact"
-              variant="ghost"
-              aria-label={t('rowMenu.addToPackFor', { name })}
-              onClick={() => {
-                setOpen(false);
-                onAddToPack();
-              }}
-            >
-              {t('rowMenu.addToPack')}
-            </Button>
-          )}
-          {/* SAFETY: only opens the preview; nothing changes until a person confirms with a reason (AGENTS.md 1.5). */}
-          {onRemove && (
-            <Button
-              size="compact"
-              variant="ghost"
-              aria-label={tRemove('actionFor', { name })}
-              onClick={() => {
-                onRemove();
-                close();
-              }}
-            >
-              {tRemove('action')}
-            </Button>
-          )}
-        </Card>
-      )}
       {problem && <output className="text-meta text-text-2">{t(`reassessProblem.${problem}`)}</output>}
       {target && retry?.queuedFor(target) && <output className="text-meta text-text-2">{t('reassessQueued')}</output>}
     </div>

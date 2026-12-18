@@ -274,13 +274,13 @@ test('Scenario: "Re-assess" on a scored row, by keyboard, queues a new assessmen
     await expect(async () => {
       await menu.focus();
       await page.keyboard.press('Enter');
-      await expect(row(page, name).getByRole('button', { name: `Re-assess ${name}’s evidence` })).toBeVisible({
+      await expect(row(page, name).getByRole('menuitem', { name: `Re-assess ${name}’s evidence` })).toBeVisible({
         timeout: 1000,
       });
     }).toPass();
     if (name === 'Daniel Novak') await page.keyboard.press('Escape');
   }
-  await row(page, 'Sara Al Qahtani').getByRole('button', { name: 'Re-assess Sara Al Qahtani’s evidence' }).focus();
+  await row(page, 'Sara Al Qahtani').getByRole('menuitem', { name: 'Re-assess Sara Al Qahtani’s evidence' }).focus();
   await page.keyboard.press('Enter');
   await expect(row(page, 'Sara Al Qahtani').getByText(/^Assessing the evidence again/)).toBeVisible();
   // Her score stays until a new assessment lands; no worker runs here.

@@ -64,7 +64,7 @@ test('Scenario: Creating a free account after the tenant sign-up, then signing o
 
   // Candidate sign-out ends only the candidate session.
   // Retried until React has hydrated and the menu opens.
-  const signOut = page.getByRole('banner').getByRole('button', { name: 'Sign out' });
+  const signOut = page.getByRole('banner').getByRole('menuitem', { name: 'Sign out' });
   await expect(async () => {
     await page.getByRole('banner').getByRole('button', { name: 'Account' }).click();
     await expect(signOut).toBeVisible({ timeout: 1000 });
@@ -126,7 +126,7 @@ test("Scenario: A recruiter's email becomes the same login on the candidate site
   await expect(page.getByRole('main')).not.toContainText('Nadia Freelance');
   await expect(page.locator('body')).not.toContainText(/Nadia Freelance|workspace/i);
   // Retried until React has hydrated and the menu opens.
-  const signOut = page.getByRole('banner').getByRole('button', { name: 'Sign out' });
+  const signOut = page.getByRole('banner').getByRole('menuitem', { name: 'Sign out' });
   await expect(async () => {
     await page.getByRole('banner').getByRole('button', { name: 'Account' }).click();
     await expect(signOut).toBeVisible({ timeout: 1000 });

@@ -49,9 +49,9 @@ test('Scenario: Google through the tenant sends no email_verified and is not tru
     const account = banner.getByRole('button', { name: 'Account' });
     await hydrated(account);
     await account.click();
-    await expect(banner.getByRole('button', { name: 'Sign out' })).toBeVisible();
-    // The header's link and the menu's item.
-    await expect(banner.getByRole('link', { name: 'My applications' })).toHaveCount(2);
+    await expect(banner.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
+    // The header's link and the menu's item (AIV-P1-672: a menu item, over the page).
+    await expect(banner.getByRole('menuitem', { name: 'My applications' })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: 'Create free account' })).toHaveCount(0);
     expect(await cookie(context, CANDIDATE_COOKIE)).toMatchObject({
       httpOnly: true,

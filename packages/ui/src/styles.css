@@ -169,7 +169,7 @@
    (credalent-blue/surfaces.md "Mobile"); tracking-tight is in em, so it tightens with it. */
 @theme {
   /* The one page width (PageContainer, AIV-P1-530). */
-  --container-page: 1360px;
+  --container-page: 1600px;
   --text-title: 34px;
   --text-title--line-height: 1.2;
   --text-title--font-weight: 700;
