@@ -60,31 +60,34 @@ test('Scenarios: read the link, hide the job from candidates and show it again, 
     const icon = page.getByRole('button', { name: 'Apply link and visibility' });
     await hydrated(icon);
 
+    const visitor = await candidate.newPage();
     // Scenario: The icon opens the popover with the link, dates and toggle; no Publish anywhere.
     await icon.focus();
     await page.keyboard.press('Enter');
     const link = page.getByLabel('Link for candidates');
     await expect(link).toHaveValue(/\/jobs\/senior-ai-engineer-[^/]+\/apply$/);
     const apply = await link.inputValue();
+    // Another workspace lists a job of the same title (seed.ts), so the list is read by this job's own address.
+    const slug = new URL(apply).pathname.split('/')[2] ?? '';
+    const onList = visitor.locator(`a[href*="/jobs/${slug}"]`);
     await expect(page.getByRole('switch', { name: 'Hide from candidates' })).not.toBeChecked();
     await expect(page.getByRole('button', { name: /publish/i })).toHaveCount(0);
     await expectAccessible(page);
 
     // Scenario: Hiding takes the job off /jobs; its link still opens. Showing lists it again.
-    const visitor = await candidate.newPage();
     await visitor.goto('/jobs');
-    await expect(visitor.getByText('Senior AI Engineer').first()).toBeVisible();
+    await expect(onList.first()).toBeVisible();
     await page.getByRole('switch', { name: 'Hide from candidates' }).check();
     await expect(page.getByRole('switch', { name: 'Hide from candidates' })).toBeChecked();
     await expect(async () => {
       await visitor.goto('/jobs');
-      await expect(visitor.getByText('Senior AI Engineer')).toHaveCount(0);
+      await expect(onList).toHaveCount(0);
     }).toPass();
     expect((await visitor.goto(apply))?.status()).toBe(200);
     await page.getByRole('switch', { name: 'Hide from candidates' }).uncheck();
     await expect(async () => {
       await visitor.goto('/jobs');
-      await expect(visitor.getByText('Senior AI Engineer').first()).toBeVisible();
+      await expect(onList.first()).toBeVisible();
     }).toPass();
 
     // Scenario: Setting the close day shows it on the header, in the workspace time zone.
