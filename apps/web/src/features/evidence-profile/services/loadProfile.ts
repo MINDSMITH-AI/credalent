@@ -22,6 +22,7 @@ import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { cvView, IN_PROGRESS, type CvView } from '../domain/cvStatus.ts';
 import { duplicateNotes, type DuplicateNote } from '../domain/duplicates.ts';
 import { evidenceCards, sourceNotes, type SourceNoteView } from '../domain/evidenceCards.ts';
+import { filesReadOf } from '../domain/filesRead.ts';
 import { isReferable, referenceHref } from '../domain/references.ts';
 import { needRows } from '../domain/needs.ts';
 import type { Fit, ProfileData } from '../domain/profile.ts';
@@ -155,12 +156,17 @@ export async function loadProfile(
     const workLinks = await getEvidence().listWorkLinks(ctx, candidateId, job);
     const addedLinks = await addedLinksOf(ctx, applicant.applicationId, workLinks, seesFiles);
     const references = await getEvidence().listReferences(ctx, candidateId, job);
-    const githubChecks = (await getEvidence().listAuthorshipChecks(ctx, job, [candidateId])).filter(
-      (c) => c.provenAt || c.loginCapped || c.proofDiffers,
-    );
+    const checks = await getEvidence().listAuthorshipChecks(ctx, job, [candidateId]);
+    const githubChecks = checks
+      .filter((c) => c.provenAt || c.loginCapped || c.proofDiffers)
+      .map(({ codeSelection: _paths, ...c }) => c);
+    // Not authorised itself: `getJob` and `listRanking` above authorised this job for the member (as loadRanking does).
+    const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, job);
+    const filesRead = filesReadOf(checks, new Map(rubric?.competencies.map((c) => [c.id, c.name] as const)));
     const base = {
       ...(references.length && { references }),
       ...(githubChecks.length && { githubChecks }),
+      ...(filesRead.length && { filesRead }),
       jobId: job,
       jobTitle: found.title,
       client: await clientName(ctx, found.clientId),
@@ -209,8 +215,6 @@ export async function loadProfile(
     // The ranking row is the latest result on the approved version; a result on another version names no claims and
     // cites no evidence here.
     const results = latest?.rubricVersionId === ranking.rubricVersionId ? latest.competencies : [];
-    // Not authorised itself: `getJob` and `listRanking` above authorised this job for the member (as loadRanking does).
-    const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, job);
     const names = new Map(
       rubric?.id === ranking.rubricVersionId ? rubric.competencies.map((c) => [c.id, c.name] as const) : [],
     );

@@ -1,0 +1,1 @@
+ALTER TABLE "evidence"."repository_read" ADD COLUMN "code_selection" jsonb;

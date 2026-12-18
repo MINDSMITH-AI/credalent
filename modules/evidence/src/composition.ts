@@ -32,6 +32,7 @@ import { eq, sql } from 'drizzle-orm';
 import { budgetResetAt } from './domain/budget.ts';
 import { servedBy } from './domain/mapping.ts';
 import { followUpPolicy } from './domain/request.ts';
+import { askedSkills } from './domain/code-selection.ts';
 import { isTestingRubric } from './domain/skill-signals/classify.ts';
 import { cvParseUseCases, parseCv, parseOutcome, type CvPorts, type ParsePorts } from './application/cvParse.ts';
 import type { WorkspacesContract } from '@credalent/workspaces';
@@ -726,16 +727,27 @@ const permanent = (error: unknown): error is Error =>
   error instanceof UncitedOutput ||
   error instanceof SourceTooLong;
 
-/** Whether any job the candidate applied to has an approved rubric with a testing competency (AIV-P1-186). */
-const testingRubricOf =
-  (config: { approvedRubric: ApprovedRubricPort; jobsForCandidate: ApplicationsPort['jobsForCandidate'] }) =>
-  async (tx: Tx, workspaceId: string, candidateId: string) => {
-    for (const jobId of await config.jobsForCandidate(tx, workspaceId, candidateId)) {
-      const rubric = await config.approvedRubric(tx, workspaceId, jobId);
-      if (rubric && isTestingRubric(rubric.competencies)) return true;
-    }
-    return false;
-  };
+/** What the jobs a candidate applied to ask a read for (AIV-P1-186, AIV-P1-193), from their approved rubrics. */
+type RubricReads = {
+  approvedRubric: ApprovedRubricPort;
+  /** The jobs module's `rubricGuides`: a competency whose guide has code anchors gets its own files chosen. */
+  rubricGuides: NonNullable<MappingPorts['rubricGuides']>;
+  jobsForCandidate: ApplicationsPort['jobsForCandidate'];
+};
+
+const rubricsOf = (config: RubricReads) => async (tx: Tx, workspaceId: string, candidateId: string) => {
+  let testing = false;
+  const anchored = new Map<string, { competencyId: string; skills: string[] }>();
+  for (const jobId of await config.jobsForCandidate(tx, workspaceId, candidateId)) {
+    const rubric = await config.approvedRubric(tx, workspaceId, jobId);
+    if (!rubric) continue;
+    testing ||= isTestingRubric(rubric.competencies);
+    const guides = await config.rubricGuides(tx, workspaceId, jobId);
+    for (const asked of askedSkills(rubric.competencies.filter((c) => guides.get(c.id)?.anchors)))
+      anchored.set(asked.competencyId, asked);
+  }
+  return { testing, anchored: [...anchored.values()] };
+};
 
 /**
  * The worker job `evidence.repository.read` on the evidence queue. When GitHub's rate limit is spent, the same request
@@ -743,13 +755,9 @@ const testingRubricOf =
  * written the source simply stays pending; when only the skill-signal file reads were cut short, the read is stored
  * with that coverage gap and the retry reads those files again. No error reaches the recruiter.
  */
-export function createRepositoryReadHandler(config: {
-  github: GitHubConfig;
-  scheduler: Scheduler;
-  approvedRubric: ApprovedRubricPort;
-  jobsForCandidate: ApplicationsPort['jobsForCandidate'];
-  now?: () => Date;
-}): Handler<{ candidateId: string; sourceId: string; githubProven?: true | undefined }> {
+export function createRepositoryReadHandler(
+  config: RubricReads & { github: GitHubConfig; scheduler: Scheduler; now?: () => Date },
+): Handler<{ candidateId: string; sourceId: string; githubProven?: true | undefined }> {
   const now = config.now ?? (() => new Date());
   const github = createGitHub({ now, ...config.github });
   return {
@@ -766,7 +774,7 @@ export function createRepositoryReadHandler(config: {
             newId: uuidv7,
             now,
             github,
-            testingRubric: testingRubricOf(config),
+            rubricsOf: rubricsOf(config),
           },
           steps,
           envelope.workspaceId,
@@ -794,13 +802,9 @@ export function createRepositoryReadHandler(config: {
  * repository sources and grades them against the job's approved rubric version, which `approvedRubric` reads (the jobs
  * module's `createApprovedRubricReads`). A rate limit writes nothing and reschedules the request, as the read does.
  */
-export function createRepositoryRefreshHandler(config: {
-  github: GitHubConfig;
-  scheduler: Scheduler;
-  approvedRubric: ApprovedRubricPort;
-  jobsForCandidate: ApplicationsPort['jobsForCandidate'];
-  now?: () => Date;
-}): Handler<{ candidateId: string; jobId: string }> {
+export function createRepositoryRefreshHandler(
+  config: RubricReads & { github: GitHubConfig; scheduler: Scheduler; now?: () => Date },
+): Handler<{ candidateId: string; jobId: string }> {
   const now = config.now ?? (() => new Date());
   const github = createGitHub({ now, ...config.github });
   const ports = {
@@ -810,7 +814,7 @@ export function createRepositoryRefreshHandler(config: {
     now,
     github,
     approvedRubric: config.approvedRubric,
-    testingRubric: testingRubricOf(config),
+    rubricsOf: rubricsOf(config),
   };
   return {
     event: RepositoryRefreshRequestedV1,

@@ -50,14 +50,16 @@ import {
   fileSignals,
   type GradeReason,
   isIgnoredPath,
+  codeCredits,
   pathSignals,
   selectFiles,
-  selectTestFiles,
+  selectTestPlan,
   SKILL_SIGNALS_VERSION,
   type SkillGrade,
   type SkillSignal,
   targetSkills,
 } from '../domain/skill-signals/classify.ts';
+import { AUTHORSHIP_COMMITS, ownFiles, selectCode, type CodeSelection } from '../domain/code-selection.ts';
 import { LINK_LABEL, MAX_LINK_LENGTH } from '../domain/link.ts';
 import { queueCvParse, type CvPorts } from './cvParse.ts';
 import type { Ports } from './evidence.ts';
@@ -145,6 +147,8 @@ export type RepositoryRead = {
   coverageGap: CoverageGap | null;
   /** The classifier version that found the stored signals (AIV-P1-182). */
   skillSignalsVersion: number;
+  /** The candidate's own files chosen to read, at which commit (AIV-P1-193); null until read, or with nothing to choose for. */
+  codeSelection: CodeSelection | null;
 };
 
 /** A source's stored grade for one target skill of one rubric version (AIV-P1-072). */
@@ -291,6 +295,8 @@ export type AuthorshipCheckView = {
   provenAt?: Date;
   loginCapped?: boolean;
   proofDiffers?: boolean;
+  /** The files read for competencies with code anchors (AIV-P1-193): paths of the candidate's repository, never content. */
+  codeSelection?: CodeSelection;
 };
 
 const CHECK_METHOD = 'Commit history';
@@ -364,6 +370,7 @@ export async function queueRepositoryRead(
     filesInspected: null,
     coverageGap: null,
     skillSignalsVersion: SKILL_SIGNALS_VERSION,
+    codeSelection: null,
   });
   if (existing) return { sourceId: existing, queued: false };
   await ports.publishReadRequested(tx, source);
@@ -516,6 +523,7 @@ export function repositoryReadUseCases(ports: RepositoryPorts) {
           ...(account && { provenAt: account.provenAt }),
           ...(read.via === 'cv_profile' && own.length && !account ? { proofDiffers: true } : {}),
           ...(heldByLoginCap({ ...read, authorship }, own) && { loginCapped: true }),
+          ...(read.status === 'read' && read.codeSelection && { codeSelection: read.codeSelection }),
           candidateId: read.candidateId,
           sourceId: read.sourceId,
           repository: source.label,
@@ -545,10 +553,16 @@ export function repositoryReadUseCases(ports: RepositoryPorts) {
   };
 }
 
+/**
+ * What the approved rubrics of the jobs a candidate applied to ask a read for: whether one has a testing competency, so
+ * its test plan is read (AIV-P1-186), and the competencies with code anchors, with the skills each asks for, whose own
+ * files are chosen (AIV-P1-193).
+ */
+export type RubricAsks = { testing: boolean; anchored: { competencyId: string; skills: string[] }[] };
+
 type WorkerPorts = Pick<RepositoryPorts, 'readStoreFor' | 'publishRecorded' | 'newId' | 'now'> & {
   github: GitHubPort;
-  /** Whether a job the candidate applied to has an approved rubric with a testing competency (AIV-P1-186). */
-  testingRubric(tx: Tx, workspaceId: string, candidateId: string): Promise<boolean>;
+  rubricsOf(tx: Tx, workspaceId: string, candidateId: string): Promise<RubricAsks>;
 };
 
 /** The approved rubric version of a job and its competencies, read in the worker's transaction (jobs module). */
@@ -707,7 +721,7 @@ async function readSource(
 /** What a read needs from the database before it calls GitHub (AIV-P1-422). */
 type Inputs = {
   login: string | null;
-  testing: boolean;
+  rubrics: RubricAsks;
   knownPulls: Awaited<ReturnType<RepositoryReadStore['knownPullRequests']>>;
 };
 
@@ -716,7 +730,7 @@ async function readInputs(ports: WorkerPorts, tx: Tx, { read }: Found): Promise<
   const login = loginToMeasure(read, await store.proofs(read.workspaceId, [read.candidateId]));
   return {
     login,
-    testing: await ports.testingRubric(tx, read.workspaceId, read.candidateId),
+    rubrics: await ports.rubricsOf(tx, read.workspaceId, read.candidateId),
     // Pull requests are found by their author's login: with none supplied or proven there is nothing to search by.
     knownPulls: login ? await store.knownPullRequests(read.workspaceId, read.candidateId) : new Set<string>(),
   };
@@ -734,8 +748,8 @@ async function fetchSource(
   const meta = known !== undefined ? known : repo && (await github.repository(repo.owner, repo.name));
   // A fork or an inaccessible repository is never measured; the candidate's work counts there only through pull
   // requests merged upstream, which are read whatever this repository turns out to be.
-  // shortcut: decided when the read runs, so a read before the rubric is approved fetches no test files; re-read on
-  // RubricApproved.v1 if pilot recruiters approve rubrics after applications arrive.
+  // shortcut: decided when the read runs, so a read before the rubric is approved fetches no test plan or own files;
+  // re-read on RubricApproved.v1 if pilot recruiters approve rubrics after applications arrive.
   const measured =
     repo && meta && !meta.private && !meta.fork
       ? await measure(
@@ -743,7 +757,7 @@ async function fetchSource(
           repo,
           meta,
           commitIdentityOf({ ...read, githubLogin: inputs.login }, repo.owner),
-          inputs.testing,
+          inputs.rubrics,
         )
       : null;
   const { login } = inputs;
@@ -773,7 +787,7 @@ async function storeSource(
   const finished = await store.finish(
     {
       ...read,
-      ...(measured?.read ?? { filesInspected: null, coverageGap: 'unreadable' }),
+      ...(measured?.read ?? { filesInspected: null, coverageGap: 'unreadable', codeSelection: null }),
       ...(measured && gone && { loginMatched: false }),
       status,
       skillSignalsVersion: SKILL_SIGNALS_VERSION,
@@ -805,10 +819,11 @@ async function storeSource(
       strength: itemStrength(measured.authorship),
       limit: matched ? AUTHORSHIP_LIMIT : `${NO_LOGIN_LIMIT} ${AUTHORSHIP_LIMIT}`,
     };
-    // AIV-P1-186: each test plan or spec file read is an excerpt of this source, cited by its path, mapped with it.
+    // AIV-P1-186, AIV-P1-193: the test plan and each of the candidate's own files read are excerpts of this source,
+    // cited by path, mapped with it; never whole.
     // shortcut: text aimed at the AI is cut out but not kept as an "Unusual content" note for a person, as link and
     // document reads keep it; store the notes once the repository source shows notes on the profile.
-    const files = measured.testFiles.flatMap(({ path, text }) => {
+    const files = measured.files.flatMap(({ path, text }) => {
       const excerpt = testFileExcerpt(text, detectUnusualContent(text));
       return excerpt === null
         ? []
@@ -883,12 +898,23 @@ async function storeSource(
     );
   }
   // After the last write, so a read that fails before it logs nothing.
-  // shortcut: an oversized test plan or spec, and a rate limit that cut the test files short, are recorded in the log
-  // only, never shown to a person or retried; store them per file once the profile lists a repository's unread files.
-  if (measured?.testsOversized)
+  // shortcut: an oversized test plan, and a rate limit that cut the file reads short, are recorded in the log only,
+  // never shown to a person or retried (the own files it cut short count as skipped); retry them if pilot reads hit it.
+  if (measured?.planOversized)
     log.info({ 'evidence.source_id': sourceId, code: 'oversized_file' }, 'repository read: test file too large');
-  if (measured?.testsRateLimited)
+  if (measured?.filesRateLimited)
     log.info({ 'evidence.source_id': sourceId, code: 'rate_limited' }, 'repository read: test files cut short');
+  const chosen = measured?.read.codeSelection?.competencies;
+  // The source id and counts only, never a path (AGENTS.md 1.2).
+  if (chosen)
+    log.info(
+      {
+        'evidence.source_id': sourceId,
+        'credalent.evidence.files_read': new Set(chosen.flatMap((c) => c.read)).size,
+        'credalent.evidence.files_skipped': chosen.reduce((n, c) => n + c.skipped, 0),
+      },
+      'repository read: own files chosen',
+    );
   return { retryAt: measured?.retryAt ?? null };
 }
 
@@ -918,71 +944,64 @@ async function rereadFiles(
 
 /**
  * Skill signals from the listing and the bounded set of files `selectFiles` picks (AIV-P1-072). File contents stay in
- * memory and are dropped here; only signals (and a testing competency's test files) are returned. A rate limit during
- * the signal-file reads ends them and is recorded as the coverage gap, with when to try again; one during the test-file
- * reads ends those and is only flagged (`testsRateLimited`).
+ * memory and are dropped here; only signals are returned. A rate limit ends the reads and is recorded as the coverage
+ * gap, with when to try again.
  */
 async function readSkillSignals(
   github: GitHubPort,
   repo: { owner: string; name: string },
   ref: string,
   tree: Awaited<ReturnType<GitHubPort['tree']>>,
-  testing = false,
 ): Promise<{
   signals: SkillSignal[];
   coverage: { filesInspected: number; coverageGap: CoverageGap | null };
   retryAt: Date | null;
-  testFiles: { path: string; text: string }[];
-  testsOversized: number;
-  testsRateLimited: boolean;
 }> {
   const { selected, capped, oversized } = selectFiles(tree.entries);
   const signals = pathSignals(tree.entries.map((e) => e.path));
   const gaps = new Set<CoverageGap>();
   let retryAt: Date | null = null;
-  const read = async (path: string) => {
-    if (retryAt) return null;
+  for (const path of selected) {
     try {
       const text = await github.fileText(repo.owner, repo.name, path, ref);
       if (text === null) gaps.add('unreadable');
-      return text;
+      else signals.push(...fileSignals(path, text));
     } catch (error) {
       if (!(error instanceof GitHubRateLimited)) throw error;
       gaps.add('rate_limited');
       retryAt = error.resetAt;
-      return null;
+      break;
     }
-  };
-  for (const path of selected) {
-    const text = await read(path);
-    if (text !== null) signals.push(...fileSignals(path, text));
   }
   if (tree.truncated) gaps.add('truncated_listing');
   if (capped) gaps.add('file_cap');
   if (oversized.length) gaps.add('oversized_file');
-  // The coverage and retry come from the signal files alone: a test plan or spec grades nothing, so reading one (or
-  // failing to) never turns a skill into "Could not check".
-  const coverage = {
-    filesInspected: tree.entries.filter((e) => !isIgnoredPath(e.path)).length,
-    coverageGap: COVERAGE_GAPS.find((gap) => gaps.has(gap)) ?? null,
-  };
-  // Gaps the test-file reads below add come after the coverage is built, so they do not count.
-  const signalsRetryAt = retryAt;
-  // AIV-P1-186: for a testing competency, the test plan and a sample of the only runner's specs, kept as excerpts.
-  const tests = testing ? selectTestFiles(tree.entries, signals) : { selected: [], oversized: [] };
-  const testFiles: { path: string; text: string }[] = [];
-  for (const path of tests.selected) {
-    const text = await read(path);
-    if (text !== null) testFiles.push({ path, text });
-  }
   return {
-    testFiles,
-    testsOversized: tests.oversized.length,
-    testsRateLimited: retryAt !== signalsRetryAt,
     signals,
-    coverage,
-    retryAt: signalsRetryAt,
+    coverage: {
+      filesInspected: tree.entries.filter((e) => !isIgnoredPath(e.path)).length,
+      coverageGap: COVERAGE_GAPS.find((gap) => gaps.has(gap)) ?? null,
+    },
+    retryAt,
   };
+}
+
+/**
+ * The texts of the test plan and the candidate's own files (AIV-P1-186, AIV-P1-193), kept as excerpts. A rate limit
+ * ends them and is only flagged: they grade nothing, so they never turn a skill into "Could not check".
+ */
+async function readFiles(github: GitHubPort, repo: { owner: string; name: string }, ref: string, paths: string[]) {
+  const files: { path: string; text: string }[] = [];
+  for (const path of paths) {
+    try {
+      const text = await github.fileText(repo.owner, repo.name, path, ref);
+      if (text !== null) files.push({ path, text });
+    } catch (error) {
+      if (!(error instanceof GitHubRateLimited)) throw error;
+      return { files, rateLimited: true };
+    }
+  }
+  return { files, rateLimited: false };
 }
 
 async function measure(
@@ -990,25 +1009,61 @@ async function measure(
   repo: { owner: string; name: string },
   meta: GitHubRepository,
   who: CommitIdentity,
-  testing: boolean,
+  rubrics: RubricAsks,
 ) {
   const [languages, tree, { commits, truncated }] = await Promise.all([
     github.languages(repo.owner, repo.name),
     github.tree(repo.owner, repo.name, meta.defaultBranch),
     github.commits(repo.owner, repo.name, COMMIT_LIST_CAP),
   ]);
+  // One call per commit, shared by the generated-files check and the authorship of each file.
+  const changed = new Map<string, string[]>();
+  const pathsOf = async (sha: string) => {
+    const known = changed.get(sha);
+    if (known) return known;
+    const paths = await github.changedPaths(repo.owner, repo.name, sha);
+    changed.set(sha, paths);
+    return paths;
+  };
   const authored = commits.filter((c) => isAuthoredBy(c, who));
   const checked = authored.slice(0, GENERATED_CHECK_CAP);
   let generatedOnly = 0;
   const loginCommits = new Set(authored.filter((c) => who.login && c.authorLogin?.toLowerCase() === who.login));
   let direct = 0;
   for (const commit of checked) {
-    if (isGeneratedOnly(await github.changedPaths(repo.owner, repo.name, commit.sha))) {
+    if (isGeneratedOnly(await pathsOf(commit.sha))) {
       generatedOnly++;
       loginCommits.delete(commit);
     } else if (loginCommits.has(commit)) direct++;
   }
-  const scan = await readSkillSignals(github, repo, meta.defaultBranch, tree, testing);
+  // Files are read at the head commit (AIV-P1-193), so the choice and its line numbers hold for that commit.
+  const head = commits[0]?.sha;
+  const ref = head ?? meta.defaultBranch;
+  const scan = await readSkillSignals(github, repo, ref, tree);
+  let selection: CodeSelection | null = null;
+  if (head && rubrics.anchored.length) {
+    const touched: { mine: boolean; paths: string[] }[] = [];
+    for (const commit of commits.slice(0, AUTHORSHIP_COMMITS))
+      touched.push({ mine: isAuthoredBy(commit, who), paths: await pathsOf(commit.sha) });
+    const credits = codeCredits(
+      tree.entries.map((e) => e.path),
+      scan.signals,
+    );
+    selection = selectCode(head, tree.entries, credits, ownFiles(touched), rubrics.anchored);
+  }
+  const plan = rubrics.testing ? selectTestPlan(tree.entries) : { selected: [], oversized: [] };
+  const wanted = [...new Set([...plan.selected, ...(selection?.competencies.flatMap((c) => c.read) ?? [])])];
+  // A rate limit on the signal files leaves the rest unread, as before (AIV-P1-186).
+  const read = scan.retryAt ? { files: [], rateLimited: false } : await readFiles(github, repo, ref, wanted);
+  const got = new Set(read.files.map((f) => f.path));
+  // Only a file whose text came back counts as read; one gone or cut short by a rate limit counts as skipped.
+  const codeSelection = selection && {
+    ...selection,
+    competencies: selection.competencies.map((c) => {
+      const kept = c.read.filter((path) => got.has(path));
+      return { ...c, read: kept, skipped: c.skipped + c.read.length - kept.length };
+    }),
+  };
   const authorship = {
     totalCommits: commits.length,
     authoredCommits: authored.length,
@@ -1020,9 +1075,9 @@ async function measure(
     authorship,
     signals: scan.signals,
     retryAt: scan.retryAt,
-    testFiles: scan.testFiles,
-    testsOversized: scan.testsOversized,
-    testsRateLimited: scan.testsRateLimited,
+    files: read.files,
+    planOversized: plan.oversized.length,
+    filesRateLimited: read.rateLimited,
     read: {
       ...detectTestsAndCi(tree.entries.map((e) => e.path)),
       // Never let email-only matches turn a small contribution into clear authorship.
@@ -1031,6 +1086,7 @@ async function measure(
         classifyAuthorship({ ...authorship, authoredCommits: loginCommits.size, generatedOnlyCommits: 0 }) ===
           classifyAuthorship(authorship),
       ...scan.coverage,
+      codeSelection,
       totalCommits: authorship.totalCommits,
       authoredCommits: authorship.authoredCommits,
       generatedOnlyCommits: generatedOnly,

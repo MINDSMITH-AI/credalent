@@ -1205,6 +1205,7 @@ describe("Feature: The candidate's own repositories never corroborate each other
       scheduler: { schedule: async () => '1', cancel: async () => undefined },
       now: () => NOW,
       approvedRubric: async () => null,
+      rubricGuides: async () => new Map(),
       jobsForCandidate: async () => [],
     }) as Handler<unknown>;
     // Only once Testcontainers is up: msw patches Node's HTTP stack, which its Docker API calls go through.

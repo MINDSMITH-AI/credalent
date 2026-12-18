@@ -73,6 +73,10 @@ const ALLOWED = [
   // A GitHub profile expansion's end (AIV-P1-112): the repositories queued and the outcome word, never a name or a login.
   'credalent.evidence.profile_queued',
   'credalent.evidence.profile_outcome',
+  // How many of the candidate's own files one repository read chose, and how many the caps skipped (AIV-P1-193): counts,
+  // never a path.
+  'credalent.evidence.files_read',
+  'credalent.evidence.files_skipped',
   // Evidence mapping counts per run (AIV-P1-027): numbers only, so guard failures show in telemetry.
   'credalent.evidence.links',
   'credalent.evidence.gaps',
