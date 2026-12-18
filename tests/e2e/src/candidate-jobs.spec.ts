@@ -66,7 +66,9 @@ test('searching by title, and a search with no results', async ({ page }) => {
   await page.getByRole('searchbox', { name: 'Search jobs' }).fill('QA');
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page).toHaveURL(/q=QA/);
-  await expect(titles(page).filter({ hasText: 'QA Automation Engineer' }).first()).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'QA Automation Engineer', exact: true }).first(),
+  ).toBeVisible();
   await expect(titles(page).filter({ hasText: 'Senior AI Engineer' })).toHaveCount(0);
 
   await page.goto('/jobs?q=Pastry+chef');

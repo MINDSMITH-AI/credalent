@@ -440,12 +440,6 @@ export function jobsUseCases({
     return job;
   }
 
-  /**
-   * Writes the published job's public listing from its approved rubric (AIV-P3-002).
-   * shortcut: a job published before AIV-P3-002 has no listing until it is published again or its next rubric version
-   * is approved (no publish screen existed, so none is expected); a migration cannot backfill, as FORCE RLS hides
-   * every workspace's jobs from the migrator.
-   */
   /** Whether text candidates would read on this job's listing names its client (AGENTS.md 1.9); false for a team's job. */
   async function namesItsClient(ctx: WorkspaceContext, job: Job, versionId: string, descriptor: string) {
     const name = job.clientId ? await clientName(ctx, resourceOf(job)) : null;
@@ -455,6 +449,12 @@ export function jobsUseCases({
     return autoListDescriptor(open, { workspaceName: descriptor, today: '', clientName: name, shown }).namesClient;
   }
 
+  /**
+   * Writes the published job's public listing from its approved rubric (AIV-P3-002).
+   * shortcut: a job published before AIV-P3-002 has no listing until it is published again or its next rubric version
+   * is approved (no publish screen existed, so none is expected); a migration cannot backfill, as FORCE RLS hides
+   * every workspace's jobs from the migrator.
+   */
   const writePublicJob = async (
     ctx: WorkspaceContext,
     job: Job,

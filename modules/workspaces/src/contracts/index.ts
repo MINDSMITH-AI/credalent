@@ -214,7 +214,10 @@ export interface WorkspacesContract {
   setWorkspaceType(ctx: WorkspaceContext, type: WorkspaceType): Promise<void>;
   /** Admins and recruiters; archived clients included. */
   listClients(ctx: WorkspaceContext): Promise<Client[]>;
-  /** The client's name of a job the caller can see (`job.view` on it, so a job-scoped role needs its grant), or null. */
+  /**
+   * The client's name of a job the caller can see (`job.view` on it, so a job-scoped role needs its grant), or null.
+   * `job` must be the caller's own loaded job record (id and client from the database), never request input.
+   */
   clientName(ctx: WorkspaceContext, job: JobResource): Promise<string | null>;
   /** Admins and recruiters of an agency. Throws `not_agency`, `client_name` or `client_exists` (any letter case). */
   addClient(ctx: WorkspaceContext, name: string): Promise<Client>;

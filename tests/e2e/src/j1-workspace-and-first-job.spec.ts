@@ -125,7 +125,8 @@ test('J1: sign up, add a job, approve its scoring guide, and the job is on the c
   await expect(row).toContainText('Approved');
 
   // No publish step (AIV-P1-668): approving the guide put the job on the candidate site under the workspace's name.
-  await page.goto('/jobs?q=Senior+AI+Engineer');
+  // shortcut: the job stays listed (no Unpublish since AIV-P1-668); the publish shard has its own database, so reset a reused local one by hand.
+  await page.goto(`/jobs?q=${encodeURIComponent(title)}`);
   await expect(page.getByRole('listitem').filter({ hasText: company })).toContainText(title);
   // Its public link opens, under the workspace's name.
   await page.getByRole('listitem').filter({ hasText: company }).getByRole('link', { name: title, exact: true }).click();

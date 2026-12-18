@@ -134,7 +134,7 @@ afterAll(async () => {
 
 describe('Feature: Public read model of published jobs', () => {
   it('Scenario: Publishing a job creates its public listing', async () => {
-    expect(await listed()).not.toContain('Paused QA Engineer');
+    expect(await listed()).toEqual([]);
     await as((ctx) =>
       jobs.publishJob(ctx, sae, { publicDescriptor: 'A BNPL fintech', contract: 'permanent', workPattern: 'hybrid' }),
     );
@@ -632,13 +632,14 @@ describe('Every open job is listed automatically (AIV-P1-668)', () => {
     expect(payload).not.toContain(CLIENT.toLowerCase());
     expect(payload).not.toContain(clientId);
     expect(job?.description).toBeNull();
-    // The page's data and GET /api/public/jobs/[slug] answer with the same strict contract: no client, id, description or weight.
+    // GET /api/public/jobs/[slug] answers with the strict contract, and the page renders the same read model: no client, id, description or weight.
     const found = await publicJobs.findPublicJob(job?.slug ?? '');
     const route = JSON.stringify(found && found.job ? toPublicJobJson(found.job) : null).toLowerCase();
     expect(route).toContain('client qa engineer');
     expect(route).not.toContain(CLIENT.toLowerCase());
     expect(route).not.toContain(clientId);
     expect(route).not.toContain('weight');
+    expect(JSON.stringify(found && found.job).toLowerCase()).not.toContain(CLIENT.toLowerCase());
     expect(found && found.job?.description).toBeNull();
   });
 
@@ -743,9 +744,12 @@ describe('Every open job is listed automatically (AIV-P1-668)', () => {
     await approveWith(auto, id);
     const slug = (await slugRow(id))?.public_slug ?? '';
     await as(({ tx }) => auto.pausePublicListings(tx, demo, true));
-    expect(await listed()).not.toContain('Paused QA Engineer');
-    expect(await publicJobs.findPublicJob(slug)).toEqual({ open: false });
-    await as(({ tx }) => auto.pausePublicListings(tx, demo, false));
+    try {
+      expect(await listed()).not.toContain('Paused QA Engineer');
+      expect(await publicJobs.findPublicJob(slug)).toEqual({ open: false });
+    } finally {
+      await as(({ tx }) => auto.pausePublicListings(tx, demo, false));
+    }
     expect(await listed()).toContain('Paused QA Engineer');
   });
 
