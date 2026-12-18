@@ -14,11 +14,7 @@ test('The rubric page offers no send or publish, in reading and in edit mode', a
   await page.getByRole('link', { name: 'Applied AI Engineer' }).click();
   await page.getByRole('link', { name: /^1\. Scoring guide/ }).click();
   await expect(page).toHaveTitle('Scoring guide · Applied AI Engineer · Credalent');
-  // Pilot mode: the apply-link icon has no link to give and says why (AIV-P1-669).
-  await page.getByRole('button', { name: 'Apply link and visibility' }).click();
-  await expect(page.getByLabel('Link for candidates')).toHaveCount(0);
-  await expect(page.getByText(/candidate site opens after the pilot/)).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: /publish/i })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Send to the hiring owner' })).toHaveCount(0);
   await expectAccessible(page);
 

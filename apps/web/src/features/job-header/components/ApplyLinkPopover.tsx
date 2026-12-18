@@ -34,7 +34,7 @@ export function ApplyLinkPopover({
   const t = useTranslations('jobHeader.applyLink');
   const tDays = useTranslations('applicationDates');
   const ids = useId();
-  const daysError = view.daysFailed && `${ids}-days`;
+  const daysError = `${ids}-days`;
   return (
     <Popover
       label={t('title')}
@@ -64,17 +64,17 @@ export function ApplyLinkPopover({
       )}
       {!closed && (
         <>
-          <p className="text-meta text-text-2">{t(`listing.${listing}`)}</p>
+          {url && <p className="text-meta text-text-2">{t(`listing.${listing}`)}</p>}
           <div className="flex flex-col gap-3">
             <ApplicationDaysFields
               openOn={view.days.applicationsOpenOn}
               closeOn={view.days.applicationsCloseOn}
               onChange={view.onDay}
               invalid={view.daysFailed === 'daysOrder'}
-              {...(daysError && { errorId: daysError })}
+              errorId={daysError}
             />
             {view.daysFailed && (
-              <Problem id={daysError || ''}>
+              <Problem id={daysError}>
                 {view.daysFailed === 'daysOrder' ? tDays('orderError') : t('daysFailed')}
               </Problem>
             )}

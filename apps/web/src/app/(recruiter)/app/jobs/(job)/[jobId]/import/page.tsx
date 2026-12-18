@@ -24,9 +24,8 @@ export default async function ImportPage({ params }: PageProps<'/app/jobs/[jobId
   const view = await loadAddCvs(loaded.header.job.id);
   if (!view) return null;
   const { header } = loaded;
-  // Links only while published, and never while pilot mode closes the candidate site (AIV-P2-094).
-  const links =
-    header.job.published && !pilotMode() ? applicationLinks(env().AUTH_URL, header.publicSlug ?? null) : null;
+  // The job's own links, from creation; never while pilot mode closes the candidate site (AIV-P2-094).
+  const links = pilotMode() ? null : applicationLinks(env().AUTH_URL, header.job.publicSlug);
   return (
     <ImportClient
       view={view}

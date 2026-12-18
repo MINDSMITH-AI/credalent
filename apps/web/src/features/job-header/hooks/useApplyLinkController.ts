@@ -33,7 +33,8 @@ export function useApplyLinkController(
   const [hidden, setHidden] = useState<boolean | null>(null);
   const [hiddenFailed, setHiddenFailed] = useState(false);
   // A ref, not state: two clicks in one tick both see the state from before.
-  const busy = useRef(false);
+  const busyDays = useRef(false);
+  const busyHide = useRef(false);
 
   return {
     days,
@@ -41,8 +42,8 @@ export function useApplyLinkController(
     savingDays,
     daysFailed,
     async onSaveDays() {
-      if (busy.current) return;
-      busy.current = true;
+      if (busyDays.current) return;
+      busyDays.current = true;
       setSavingDays(true);
       setDaysFailed(null);
       try {
@@ -52,7 +53,7 @@ export function useApplyLinkController(
       } catch (error) {
         setDaysFailed(saveFailure(error) === 'saveForbidden' ? 'saveForbidden' : 'failed');
       } finally {
-        busy.current = false;
+        busyDays.current = false;
         setSavingDays(false);
       }
     },
@@ -60,8 +61,8 @@ export function useApplyLinkController(
     hidden: hidden ?? hiddenNow,
     hiddenFailed,
     async onHiddenChange(next) {
-      if (busy.current) return;
-      busy.current = true;
+      if (busyHide.current) return;
+      busyHide.current = true;
       setHiddenFailed(false);
       setHidden(next);
       try {
@@ -72,7 +73,7 @@ export function useApplyLinkController(
         setHidden(hiddenNow);
         setHiddenFailed(true);
       } finally {
-        busy.current = false;
+        busyHide.current = false;
       }
     },
     copied: state && state.ok,

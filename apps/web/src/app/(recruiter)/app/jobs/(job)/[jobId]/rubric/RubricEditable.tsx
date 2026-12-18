@@ -23,7 +23,7 @@ type Props = {
   canEdit: boolean;
   approver: ReturnType<typeof approvesAs>;
   link: { versionId: string; revision: number } | null;
-  /** Sending is on here (OUTBOUND); off in the pilot, where no send or publish button shows (AIV-P1-165). */
+  /** Sending is on here (OUTBOUND); off in the pilot, where no send button shows (AIV-P1-165). */
   outbound: boolean;
   /** Add a job just saved this job and moved here (AIV-P1-481). */
   saved: boolean;
@@ -32,8 +32,8 @@ type Props = {
 /**
  * The rubric with edit mode for admins and recruiters (AIV-P1-013), and the approval panel (AIV-P1-014): an admin or
  * recruiter approves the open version, a draft directly (ADR-014); the job's hiring owner reads and decides the version
- * sent to them. Admins and recruiters also publish the job on the candidate site (AIV-P1-015). Where sending is off,
- * nothing here sends or publishes: the recruiter approves alone (AIV-P1-165).
+ * sent to them. Where sending is off,
+ * nothing here sends: the recruiter approves alone (AIV-P1-165).
  */
 export function RubricEditable({
   jobId,

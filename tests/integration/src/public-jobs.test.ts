@@ -481,6 +481,16 @@ describe('Feature: Application open and close dates on a job', () => {
     expect(await days()).toEqual({ applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2027-01-15' });
   });
 
+  // SAFETY: mutation check: authorised 'job.view' instead of 'job.publish' in hideJob and showJob -> this test failed
+  it('Scenario: Only people who may publish hide or show a job: an interviewer is refused (AIV-P1-669)', async () => {
+    await expect(
+      workspaces.withWorkspace({ userId: RAMI }, meridian, (ctx) => dated.hideJob(ctx, sre)),
+    ).rejects.toThrow(ForbiddenError);
+    await expect(
+      workspaces.withWorkspace({ userId: RAMI }, meridian, (ctx) => dated.showJob(ctx, sre)),
+    ).rejects.toThrow(ForbiddenError);
+  });
+
   // SAFETY: mutation check: disabled row-level security on jobs.job -> this test failed (the other workspace set the day)
   it('another workspace cannot set them, even with the repository filter removed', async () => {
     // ALEX, admin of another workspace: his job scope reaches every job there, so only the tenant policy stands between.
