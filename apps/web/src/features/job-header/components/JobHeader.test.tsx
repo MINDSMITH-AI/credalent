@@ -103,7 +103,7 @@ describe('JobHeader: application days (AIV-P3-017)', () => {
 });
 
 describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
-  it('QA Automation Engineer: seven numbered steps in order, each with a state word, Evidence Now, Ranking viewed', () => {
+  it('QA Automation Engineer: six numbered steps in order, each with a state word, Evidence Now, Ranking viewed', () => {
     show(null);
     const links = steps();
     expect(links.map((l) => l.textContent)).toEqual([
@@ -111,14 +111,13 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
       '2. Add CVs · 11 Done',
       '3. Evidence · 10 assessed Now',
       '4. Ranking · 10 ranked In progress',
-      '5. Calibrate Optional',
-      '6. Interviews Not started',
-      '7. Decision Not started',
+      '5. Interviews Not started',
+      '6. Decision Not started',
     ]);
     // A done step draws a tick; the others a dot or an empty ring, never the icon alone.
-    expect(links.map((l) => l.querySelectorAll('svg').length)).toEqual([1, 1, 0, 0, 0, 0, 0]);
+    expect(links.map((l) => l.querySelectorAll('svg').length)).toEqual([1, 1, 0, 0, 0, 0]);
     expect(links.map((l) => l.getAttribute('href'))).toEqual(
-      ['rubric', 'import', 'evidence', 'candidates', 'calibrate', 'interviews', 'pack'].map((p) => `/app/jobs/j1/${p}`),
+      ['rubric', 'import', 'evidence', 'candidates', 'interviews', 'pack'].map((p) => `/app/jobs/j1/${p}`),
     );
     expect(links.filter((l) => l.getAttribute('aria-current') === 'page')).toEqual([links[3]]);
     // The scoring guide's state is the header's chip, not a line in the step bar.
@@ -126,9 +125,9 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
     expect(screen.getByText('Approved')).toBeTruthy();
   });
 
-  it('AIV-P2-071: Calibrate reads "4 of 6 agreed" once the member recorded a view', () => {
+  it('Calibrate is not a step: "Calibrate with AI" is on Ranking (owner, 19 Dec 2026)', () => {
     show(null, { calibration: { agreed: 4, of: 6 } });
-    expect(steps()[4]?.textContent).toBe('5. Calibrate 4 of 6 agreed');
+    expect(steps().some((l) => /Calibrate/.test(l.textContent ?? ''))).toBe(false);
   });
 
   it("one name per step: the breadcrumb and the heading say the current step's name", () => {
@@ -193,21 +192,20 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
       '2. Add CVs · 11 Done',
       '3. Evidence · 10 assessed Done',
       '4. Ranking · 10 ranked In progress',
-      '5. Calibrate Optional',
-      '6. Interviews · Round 1 Now',
-      '7. Decision Not started',
+      '5. Interviews · Round 1 Now',
+      '6. Decision Not started',
     ]);
     expect(document.body.textContent).not.toMatch(/Current/);
   });
 
   it('AIV-P1-279: Interviews reads "Interviews · Round 1"; its only scorecard in, Round 1 is done and Decision is Now', () => {
     show(null, { backed: 10, round: { n: 1, name: null, submitted: 1, done: true } });
-    expect(steps()[5]?.textContent).toBe('6. Interviews · Round 1 Done');
-    expect(steps()[6]?.textContent).toBe('7. Decision Now');
+    expect(steps()[4]?.textContent).toBe('5. Interviews · Round 1 Done');
+    expect(steps()[5]?.textContent).toBe('6. Decision Now');
   });
 
   // AIV-P1-479 "Tabs that need approval are locked, with a reason".
-  it('a draft scoring guide: Evidence, Ranking, Calibrate and Decision are Locked with the reason; Add CVs and Interviews are open', () => {
+  it('a draft scoring guide: Evidence, Ranking and Decision are Locked with the reason; Add CVs and Interviews are open', () => {
     const draft = header('Senior Product Designer', null, version(1, 'draft'));
     show(null, { h: draft, imported: 0, assessed: 0, current: 'rubric' });
     expect(steps().map((l) => l.textContent)).toEqual([
@@ -215,11 +213,10 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
       '2. Add CVs Open before approval',
       '3. Evidence Locked',
       '4. Ranking Locked',
-      '5. Calibrate Locked',
-      '6. Interviews Open before approval',
-      '7. Decision Locked',
+      '5. Interviews Open before approval',
+      '6. Decision Locked',
     ]);
-    expect(steps().filter((l) => l.title === 'Starts once the scoring guide is approved.')).toHaveLength(4);
+    expect(steps().filter((l) => l.title === 'Starts once the scoring guide is approved.')).toHaveLength(3);
     // Each locked tab draws a lock icon, never the word alone.
     expect(steps()[2]?.querySelector('[data-state="locked"] svg')).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Stages of this job' }).textContent).not.toMatch(/version/i);
@@ -336,14 +333,14 @@ describe('JobHeader: a closed job (AIV-P1-478)', () => {
   });
 });
 
-// AIV-P1-530: seven equal steps. SAFETY: mutation check: grid back to flex -> this test failed
-describe('The step bar has seven equal columns', () => {
-  it('lays the seven steps on equal grid tracks, the current one outlined in cobalt', () => {
+// AIV-P1-530: six equal steps. SAFETY: mutation check: grid back to flex -> this test failed
+describe('The step bar has six equal columns', () => {
+  it('lays the six steps on equal grid tracks, the current one outlined in cobalt', () => {
     show(null);
     const list = within(screen.getByRole('navigation', { name: 'Stages of this job' })).getByRole('list');
     expect(list.className).toContain('grid-flow-col');
     expect(list.className).toContain('auto-cols-[minmax(8rem,1fr)]');
-    expect(list.children).toHaveLength(7);
+    expect(list.children).toHaveLength(6);
     expect(steps()[3]?.className).toContain('border-action');
     expect(steps().filter((step) => step.className.includes('border-action'))).toHaveLength(1);
   });

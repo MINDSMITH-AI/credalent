@@ -25,6 +25,7 @@ const setup = () => renderHook(() => useDraftController(JOB, CAL, onConfirmed, {
 const opened = async () => {
   draftViews.mockResolvedValue({
     status: 'drafted',
+    calibrationId: 'cal',
     drafts: [
       { candidateId: SARA, draft: draft('agree', null) },
       { candidateId: RANA, draft: null },
@@ -95,5 +96,36 @@ describe('useDraftController', () => {
     act(() => result.current.onChoose(RANA, 'lower'));
     expect(result.current.cards[1]).toMatchObject({ view: 'lower', text: '' });
     expect(result.current.confirmable).toBe(false);
+  });
+
+  it('on Ranking (no calibration yet) "Confirm all" stores against the id the draft started', async () => {
+    draftViews.mockResolvedValue({
+      status: 'drafted',
+      calibrationId: 'started',
+      drafts: [{ candidateId: SARA, draft: draft('agree', null) }],
+    });
+    confirmViews.mockResolvedValue({ ok: true });
+    const { result } = renderHook(() => useDraftController(JOB, '', onConfirmed, { draftViews, confirmViews }));
+    await act(async () => result.current.onDraft());
+    await act(async () => result.current.onConfirm());
+    expect(confirmViews).toHaveBeenCalledWith([
+      expect.objectContaining({ calibrationId: 'started', candidateId: SARA }),
+    ]);
+  });
+
+  it('drops a draft for someone the page cannot show: it is never confirmed unseen', async () => {
+    draftViews.mockResolvedValue({
+      status: 'drafted',
+      calibrationId: 'cal',
+      drafts: [
+        { candidateId: SARA, draft: draft('agree', null) },
+        { candidateId: RANA, draft: draft('agree', null) },
+      ],
+    });
+    const { result } = renderHook(() =>
+      useDraftController(JOB, CAL, onConfirmed, { draftViews, confirmViews }, (id) => id === SARA),
+    );
+    await act(async () => result.current.onDraft());
+    expect(result.current.cards.map((c) => c.candidateId)).toEqual([SARA]);
   });
 });

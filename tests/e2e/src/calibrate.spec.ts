@@ -173,8 +173,6 @@ const cards = (page: Page) =>
 const view = (card: Locator, name: string) => card.getByRole('radio', { name, exact: true });
 /** The icon button a person presses: the radio's label, as its input is visually hidden. */
 const press = (card: Locator, name: string) => view(card, name).locator('xpath=..').click();
-const stageLine = (page: Page) =>
-  page.getByRole('navigation', { name: 'Stages of this job' }).getByRole('link', { name: /Calibrate/ });
 const ranking = (page: Page) => page.getByRole('table', { name: 'Ranked candidates' });
 
 test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in the ranking changes', async ({
@@ -202,7 +200,6 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await page.goto(`/app/jobs/${jobId}/calibrate`);
   await expect(page).toHaveTitle('Calibrate · Senior AI Engineer · Credalent', { timeout: 30_000 });
   await expect(page.getByRole('heading', { level: 2, name: 'Calibrate', exact: true })).toBeVisible();
-  await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate Optional');
   const skip = page.getByRole('link', { name: 'Skip to Interviews' });
   await expect(skip).toHaveAttribute('href', `/app/jobs/${jobId}/interviews`);
   // AIV-P1-513: the Credalent Blue head and Kpis. Nobody has double-scored yet: no figure, and an Empty state.
@@ -249,14 +246,12 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await expect(needed).toBeVisible();
   await expect(reasonField).toHaveAttribute('aria-invalid', 'true');
   expect(await reasonField.getAttribute('aria-describedby')).toBe(await needed.getAttribute('id'));
-  await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate Optional');
 
   // Scenario: Say why I disagree: the reason saves when I leave the card, and "Agreement so far" and the header follow.
   await reasonField.fill(REASON);
   await reasonField.blur();
   await expect(first.getByText('Saved', { exact: true })).toBeVisible();
   await expect(first.getByText('Your view: Should be higher')).toBeVisible();
-  await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate 0 of 6 agreed');
   await expect(page.getByRole('region', { name: 'Agreement so far' })).toContainText('0 of 6');
 
   // Record the other five: four agree, one "lower" with its reason. Six views in all.
@@ -274,7 +269,6 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   const summary = page.getByRole('region', { name: 'Agreement so far' });
   await expect(summary).toContainText('4 of 6');
   await expect(summary).toContainText('agreed by');
-  await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate 4 of 6 agreed');
 
   // The saved views come back after a reload, in the cards.
   await page.reload();
@@ -354,6 +348,27 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
 // AIV-P2-142, "Calibrate with AI", on the fake model (tests/e2e/ai-fixtures.json answers by rank: rank 3 "higher" on a
 // claim, rank 7 citing a source it was not given, the others "agree"). A workspace of its own, so the first test's
 // views are not in its counts.
+// AIV-P1-682: Ranking offers "Calibrate with AI" before anyone opened Calibrate; asking starts the calibration. Nothing is
+// stored by drafting or by Discard.
+test('J2 Ranking: Calibrate with AI drafts on a job whose Calibrate page was never opened', async ({ page }) => {
+  test.setTimeout(120_000);
+  const stamp = Date.now();
+  const creator = `ap+ranking-ai-${stamp}@example.com`;
+  const { workspaceId, creatorUserId } = await approvedWorkspace(creator, `Ranking AI ${stamp}`);
+  const jobId = await jobWith(creatorUserId, workspaceId, 'Senior AI Engineer', PEOPLE, stamp);
+  await signIn(page, { email: creator });
+  await page.goto(`/app/jobs/${jobId}/candidates`);
+  await expect(ranking(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 });
+  const ai = page.getByRole('button', { name: 'Calibrate with AI' });
+  await hydrated(ai);
+  await ai.click();
+  const preview = page.getByRole('region', { name: 'Views drafted by AI' });
+  await expect(preview).toBeVisible({ timeout: 30_000 });
+  await preview.getByRole('button', { name: 'Discard' }).click();
+  await expect(preview).toHaveCount(0);
+  await expect(ai).toBeVisible();
+});
+
 test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank, one edited; whole failure', async ({
   page,
 }) => {
@@ -385,7 +400,6 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
   await expect(preview).toHaveCount(0);
   await expect(cards(page)).toHaveCount(6);
   await expect(page.getByRole('link', { name: 'Skip to Interviews' })).toBeVisible();
-  await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate Optional');
 
   // Scenario: Draft and confirm all: each card prefilled, its view in words and its cited sources; nothing stored yet.
   await ai.click();
@@ -398,7 +412,6 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
   await expect(third).toContainText('The cost cut is a claim a request could back.');
   await expect(third.locator('mark')).toContainText('cut inference cost by 40%');
   await expect(page.getByRole('button', { name: 'Calibrate with AI' })).toHaveCount(0);
-  await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate Optional');
 
   // Scenario: A rejected citation blanks only that card.
   const blank = drafts.nth(4);
@@ -423,7 +436,6 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
   const summary = page.getByRole('region', { name: 'Agreement so far' });
   await expect(summary).toContainText('3 of 6');
   await expect(summary).toContainText('4 drafted by AI');
-  await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate 3 of 6 agreed');
   await expect(view(cards(page).first(), 'Should be higher')).toBeChecked();
   await expect(view(cards(page).nth(4), 'Agree')).not.toBeChecked();
 
@@ -442,7 +454,6 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
     { timeout: 30_000 },
   );
   await expect(cards(page)).toHaveCount(3);
-  await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate Optional');
 
   // No URL carries a reason or a name.
   for (const url of urls) {

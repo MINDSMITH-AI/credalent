@@ -32,6 +32,7 @@ import {
   type StageGroup,
   type StatusTab,
 } from '../domain/people.ts';
+import { Pager } from './Pager.tsx';
 
 // AIV-P1-516: Candidates (all jobs), ported from R-People (docs/01-design/artboards/R-People.dc.html). Deviations,
 // each for a rule, for data Credalent does not hold or for a later ticket:
@@ -54,6 +55,7 @@ import {
 // - a person's other jobs open under the "In N jobs" chip in their row (a native disclosure), as before;
 // - the Agent strip's suggested question asks Ask Credalent and is drawn only when the member may ask (`onAsk`); no MCP
 //   tool name is drawn until the tool it names is confirmed;
+// - a pager under the table, 20 people a page (owner, 19 Dec 2026), which no artboard draws;
 // - the "In a live process / All people" switch (AIV-P2-139) is the page's, above this table.
 
 export type PeopleView =
@@ -67,7 +69,12 @@ export type PeopleView =
       stage: StageGroup | null;
       /** The job's people before the tab and stage narrow them: the tab counts and the pipeline count these. */
       ofJob: PersonRow[];
+      /** The shown page of the tab's and stage's people. */
       rows: PersonRow[];
+      total: number;
+      page: number;
+      pages: number;
+      onPage: (page: number) => void;
       onTabChange: (tab: string) => void;
       onJobChange: (job: string) => void;
     };
@@ -167,7 +174,18 @@ export function People({
         {...(view.status === 'error' && {
           error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
         })}
+        {...(ready && ready.pages > 1 && { footer: <PeopleFooter view={ready} /> })}
       />
+    </div>
+  );
+}
+
+function PeopleFooter({ view }: { view: Extract<PeopleView, { status: 'ready' }> }) {
+  const t = useTranslations('people.all');
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <span>{t('total', { count: view.total })}</span>
+      <Pager page={view.page} pages={view.pages} onPage={view.onPage} />
     </div>
   );
 }

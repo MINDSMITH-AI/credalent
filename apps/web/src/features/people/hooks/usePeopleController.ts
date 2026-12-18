@@ -1,6 +1,8 @@
 import { useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 import {
   ALL_JOBS,
+  LIVE_PAGE_SIZE,
   onStage,
   onStatusTab,
   parseStage,
@@ -9,6 +11,7 @@ import {
   peopleOnTab,
   type PeopleData,
 } from '../domain/people.ts';
+import { pageCount } from '../domain/allPeople.ts';
 import { replaceParamInUrl } from '../services/tabUrl.ts';
 
 /** Candidates (all jobs): the status tab, the job and the pipeline stage from the URL, and the rows they show. */
@@ -18,6 +21,12 @@ export function usePeopleController(data: PeopleData) {
   const tab = parseStatusTab(params.get('tab'));
   const stage = parseStage(params.get('stage'));
   const ofJob = peopleOnTab(data, job);
+  const all = onStage(onStatusTab(ofJob, tab), stage);
+  // The page belongs to the filters it was chosen under: changing one starts again at the first page.
+  const filters = `${job}|${tab}|${stage}`;
+  const [chosen, setChosen] = useState({ filters, page: 0 });
+  const pages = pageCount(all.length, LIVE_PAGE_SIZE);
+  const page = Math.min(chosen.filters === filters ? chosen.page : 0, pages - 1);
   return {
     status: 'ready' as const,
     data,
@@ -25,7 +34,11 @@ export function usePeopleController(data: PeopleData) {
     tab,
     stage,
     ofJob,
-    rows: onStage(onStatusTab(ofJob, tab), stage),
+    rows: all.slice(page * LIVE_PAGE_SIZE, (page + 1) * LIVE_PAGE_SIZE),
+    total: all.length,
+    page,
+    pages,
+    onPage: (next: number) => setChosen({ filters, page: next }),
     onTabChange: (next: string) => replaceParamInUrl('tab', next, 'all'),
     onJobChange: (next: string) => replaceParamInUrl('job', next, ALL_JOBS),
   };

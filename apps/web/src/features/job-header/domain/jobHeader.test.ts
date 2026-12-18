@@ -37,7 +37,7 @@ const steps = (h: JobHeader, assessed = 0, imported = 0) =>
 const doneSteps = (v: ReturnType<typeof view>) => v.stages.filter((s) => s.state === 'done').map((s) => s.page);
 
 describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
-  it('Senior AI Engineer, version 2 approved, 212 imported and 64 assessed: six steps in order with their counts', () => {
+  it('Senior AI Engineer, version 2 approved, 212 imported and 64 assessed: the steps in order with their counts (Calibrate is off the bar)', () => {
     const v = jobHeaderView(
       header({ approved: version(2, 'approved'), latest: version(2, 'approved') }),
       'Head of Engineering',
@@ -55,7 +55,6 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
       ['evidence', 64, 'done'],
       // Ranking is a view: its count is the people ranked, and it is Now, never Done.
       ['candidates', 64, 'current'],
-      ['calibrate', 0, 'notStarted'],
       ['interviews', 0, 'notStarted'],
       ['pack', 0, 'notStarted'],
     ]);
@@ -77,7 +76,6 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
       import: imported,
       evidence: assessed,
       candidates: assessed,
-      calibrate: 0,
       interviews: 0,
       pack: 0,
     });
@@ -92,7 +90,7 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
   it('a draft rubric: the scoring guide is Now, Add CVs and Interviews are open, the rest locked', () => {
     const v = view(header({ latest: version(1, 'draft') }));
     expect(v.rubric).toEqual({ approved: false, latest: 'draft' });
-    expect(v.stages.map((s) => s.state)).toEqual(['current', 'open', 'locked', 'locked', 'locked', 'open', 'locked']);
+    expect(v.stages.map((s) => s.state)).toEqual(['current', 'open', 'locked', 'locked', 'open', 'locked']);
   });
 
   it('people assessed before the scoring guide lost its approval are not counted, nor tick anything', () => {
@@ -104,7 +102,7 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
     const v = view(header({ approved: version(1, 'approved') }), {
       round: { n: 1, name: 'Round 1', submitted: 1, done: true },
     });
-    expect(v.stages[5]).toEqual({
+    expect(v.stages[4]).toEqual({
       page: 'interviews',
       count: 1,
       state: 'done',

@@ -97,7 +97,7 @@ export function toAllPeopleRows(
 }
 
 /** The number of pages for a total, at least one. */
-export const pageCount = (total: number) => Math.max(1, Math.ceil(total / PAGE_SIZE));
+export const pageCount = (total: number, size = PAGE_SIZE) => Math.max(1, Math.ceil(total / size));
 
 /** What the all-people list shows and can do: from `useAllPeopleController`. */
 export type AllPeopleView = {

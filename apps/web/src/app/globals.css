@@ -45,6 +45,37 @@
   }
 }
 
+/* The page frame takes focus on navigation (tabIndex -1, so skip links and route changes land on it); it is not a control,
+   so it draws no ring: the 3 px box round the whole page read as a stray selection (owner, 19 Dec 2026). */
+main#content:focus-visible {
+  outline: none;
+}
+
+/* What a page's own sticky panels and a focused or linked element must clear: the sticky top bar from 1024 px, and on a
+   job the sticky title and step bar too, on screens tall enough for it (AppShell publishes --shell-top, JobHeader
+   --job-header; WCAG 2.2 Focus Not Obscured). */
+:root {
+  --sticky-offset: 0px;
+}
+@media (height >= 50rem) {
+  :root {
+    --sticky-offset: var(--job-header, 0px);
+  }
+}
+@media (width >= 64rem) {
+  :root {
+    --sticky-offset: var(--shell-top, 0px);
+  }
+}
+@media (width >= 64rem) and (height >= 50rem) {
+  :root {
+    --sticky-offset: calc(var(--shell-top, 0px) + var(--job-header, 0px));
+  }
+}
+html {
+  scroll-padding-top: calc(var(--sticky-offset) + 1rem);
+}
+
 /* AIV-P1-479: a row that scrolls sideways (the job's stage tabs) shows a shadow on the edge that has more beyond it, so
    no label looks cut off. Plain CSS: the page colour covers the shadow once the row is scrolled to that edge. */
 .scroll-cue {

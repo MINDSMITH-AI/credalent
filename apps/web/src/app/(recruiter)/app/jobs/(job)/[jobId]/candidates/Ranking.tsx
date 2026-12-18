@@ -5,6 +5,9 @@ import { useTranslations } from '@credalent/i18n/react';
 import { useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { useAskAssistant } from '@/features/assistant';
+import type { CalibrateCard } from '@/features/calibrate/domain/calibrate.ts';
+import { CalibrateWithAi } from '@/features/calibrate/components/CalibrateWithAi.tsx';
+import { useDraftController } from '@/features/calibrate/hooks/useDraftController.ts';
 import { useCvRetryController } from '@/features/evidence-profile';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
@@ -22,11 +25,39 @@ import { useRankingController } from '@/features/ranking/hooks/useRankingControl
 import { dropInviteFromUrl } from '@/features/ranking/services/selectionUrl.ts';
 import { RemoveFromJob, useRemoveFromJobController } from '@/features/remove-from-job';
 
+/** The preview's cards are the people the draft asked about, as the ranking lists them. */
+const drafted = (rows: RankingData['rows'], cards: { candidateId: string }[]): CalibrateCard[] =>
+  cards.flatMap(({ candidateId }) => {
+    const row = rows.find((r) => r.personId === candidateId);
+    return row?.score
+      ? [
+          {
+            candidateId,
+            rank: row.score.rank,
+            name: row.name,
+            backedScore: row.score.backedScore,
+            reason: null,
+            view: null,
+            text: '',
+            others: [],
+          },
+        ]
+      : [];
+  });
+
+// Deviation from R-Ranking (owner, 19 Dec 2026): a secondary "Calibrate with AI" above the table, since Calibrate left the
+// step bar; the artboard draws none.
 export function Ranking({
   canSendEvidence,
   followUpPolicy,
+  canCalibrate = false,
   ...data
-}: RankingData & { canSendEvidence: boolean; followUpPolicy: FollowUpPolicy }) {
+}: RankingData & {
+  canSendEvidence: boolean;
+  followUpPolicy: FollowUpPolicy;
+  /** This member may draft calibration views with AI here: the button is drawn. */
+  canCalibrate?: boolean;
+}) {
   const t = useTranslations('ranking');
   const view = useRankingController(data);
   // Null for members who may not ask: the head then draws no assistant strip.
@@ -42,6 +73,13 @@ export function Ranking({
     t('pack.defaultReason'),
     data.jobTitle ? t('pack.defaultName', { job: data.jobTitle }) : '',
     clearSelection,
+  );
+  const draft = useDraftController(
+    data.jobId,
+    '',
+    () => undefined,
+    undefined,
+    (id) => liveRows(data.rows).some((row) => row.personId === id && row.score),
   );
   const retry = useCvRetryController(scoredAtOf(data.rows));
   const removal = useRemoveFromJobController();
@@ -114,6 +152,7 @@ export function Ranking({
           onAsk={ask ?? undefined}
         />
       )}
+      {canCalibrate && <CalibrateWithAi six={drafted(live, draft.cards)} draft={draft} />}
       {data.canRemove && <RemoveFromJob view={removal} />}
       <RankingTable
         view={view}

@@ -31,6 +31,9 @@ export type PersonRow = {
   liveJobs: number;
 };
 
+/** Rows per page of "In a live process": the list is paged, never one long scroll (owner, 19 Dec 2026). */
+export const LIVE_PAGE_SIZE = 20;
+
 /** A job tab: its live people, never zero. */
 export type JobTab = { id: string; title: string; count: number };
 

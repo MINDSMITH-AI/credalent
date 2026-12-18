@@ -13,6 +13,7 @@
 // "Credalent website" link, no search box and no "Synthetic demo data" chip in the bar; Approvals is an extra item.
 // Deviation (AIV-P1-462): the sidebar's top padding is 12 px from 1024 px, not the artboard's 16 px, so its logo row
 // shares the 64 px top bar's centre line (the operator console's sidebar too).
+// Deviation (owner, 19 Dec 2026): Interviews follows Jobs, where the artboards put Candidates first.
 // Section counts only where a contract supplies a real one (AGENTS.md 1.7, AIV-P1-094): Inbox (AIV-P1-021), Interviews
 // (AIV-P2-002).
 import { useTranslations } from '@credalent/i18n/react';
@@ -170,6 +171,21 @@ export function AppShell({
   const listRef = useRef<HTMLUListElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
+  // The bar's height, for a page's own sticky header to sit under it (JobHeader's `--shell-top`).
+  useEffect(() => {
+    const bar = headerRef.current;
+    if (!bar) return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty('--shell-top', `${bar.offsetHeight}px`);
+    publish();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(publish);
+    watch.observe(bar);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty('--shell-top');
+    };
+  }, []);
   // The opened menu takes focus, so keyboard users land in it rather than behind it.
   useEffect(() => {
     if (navOpen) listRef.current?.querySelector('a')?.focus();
@@ -223,12 +239,14 @@ export function AppShell({
   const foot = sidebar.filter((screen) => 'foot' in screen);
   const sections = sidebar.filter((screen) => !('foot' in screen));
   return (
-    // Under 1024px the grid falls away: header, then the opened menu, then the page stack in one column.
+    // Under 1024px: header, then the opened menu, then the page stack in one column.
+    // From 1024 px the top bar sticks and the sidebar is fixed, so only the page moves (owner, 19 Dec 2026); the window
+    // still scrolls, so Back restores the position. Below it the page scrolls as a whole, with the menu under the bar.
     // Printed, only the page is: no top bar or sidebar (AIV-P1-165).
-    <div className="min-h-screen lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] print:block">
+    <div className="min-h-screen print:block">
       <header
         ref={headerRef}
-        className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-[clamp(1rem,3vw,2rem)] py-1 md:py-2.5 lg:col-start-2 print:hidden"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-[clamp(1rem,3vw,2rem)] py-1 md:py-2.5 lg:sticky lg:top-0 lg:z-30 lg:ms-60 print:hidden"
       >
         <Button
           variant="ghost"
@@ -335,17 +353,11 @@ export function AppShell({
       </header>
       {/* AIV-P2-029: a floating window and its corner icon (owner, 18 Dec 2026), outside the header so a phone's closed menu does not hide it. */}
       {assistant}
-      {/* The sidebar's panel down the whole page (AIV-P1-292): the sticky nav fills the viewport, this fills the column
-          below it on a page longer than the screen, so the page background never shows under the sidebar. */}
-      <div
-        aria-hidden="true"
-        className="hidden border-e border-border bg-surface lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block print:hidden"
-      />
       <nav
         ref={navRef}
         id={navId}
         aria-label={operator?.navLabel ?? t('nav.label')}
-        className={`${navOpen ? 'flex' : 'hidden'} flex-col gap-5 border-b border-border bg-surface px-3 py-4 lg:pt-3 lg:sticky lg:top-0 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:flex lg:h-screen lg:overflow-y-auto lg:border-e lg:border-b-0 print:hidden`}
+        className={`${navOpen ? 'flex' : 'hidden'} flex-col gap-5 border-b border-border bg-surface px-3 py-4 lg:pt-3 lg:fixed lg:inset-y-0 lg:start-0 lg:z-30 lg:flex lg:w-60 lg:overflow-y-auto lg:border-e lg:border-b-0 print:hidden`}
       >
         <Link
           href={operator?.home ?? '/app'}
@@ -479,11 +491,13 @@ export function AppShell({
           </form>
         </div>
       </nav>
-      <PageContainer as="main" id="content" data-page-shell tabIndex={-1} className="lg:col-start-2">
-        {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
-        {member?.workspace.status === 'suspended' && <Note className="max-w-none">{t('paused')}</Note>}
-        {children}
-      </PageContainer>
+      <div className="lg:ms-60 print:ms-0">
+        <PageContainer as="main" id="content" data-page-shell tabIndex={-1}>
+          {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
+          {member?.workspace.status === 'suspended' && <Note className="max-w-none">{t('paused')}</Note>}
+          {children}
+        </PageContainer>
+      </div>
     </div>
   );
 }
