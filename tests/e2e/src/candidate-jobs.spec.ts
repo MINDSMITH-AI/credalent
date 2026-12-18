@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible } from './gallery.ts';
 
 // AIV-P3-004, journey J5 step 3: the public jobs list over the five synthetic jobs published by seed.ts, signed out.
+// Every approved guide of the other specs is listed too (AIV-P1-668), so no count here is absolute and a seeded job is
+// found by searching for its title: the first page holds only 20 jobs.
 const functions = (page: Page) => page.getByRole('radiogroup', { name: 'Filter jobs by function' });
 const locations = (page: Page) => page.getByRole('radiogroup', { name: 'Filter jobs by location' });
 const titles = (page: Page) => page.getByRole('listitem').getByRole('heading', { level: 2 });
@@ -15,16 +17,19 @@ test('the list shows every published job with counts, and a card says what the j
       .getByRole('main')
       .getByText('Posted by recruiters who hire on evidence. Every listing shows what the job needs.'),
   ).toBeVisible();
-  for (const name of ['All 5', 'Engineering 3', 'Product 1', 'Sales 1'])
+  for (const name of [/^All \d+$/, /^Engineering \d+$/, /^Product \d+$/, /^Sales \d+$/])
     await expect(functions(page).getByRole('radio', { name })).toBeAttached();
-  for (const name of ['All 5', 'Dubai 5']) await expect(locations(page).getByRole('radio', { name })).toBeAttached();
+  for (const name of [/^All \d+$/, /^Dubai \d+$/])
+    await expect(locations(page).getByRole('radio', { name })).toBeAttached();
 
+  await page.goto('/jobs?q=Senior+AI+Engineer');
   const ai = page.getByRole('listitem').filter({ hasText: 'Senior AI Engineer' });
   await expect(ai).toContainText('A BNPL fintech · DIFC, Dubai · AED 35,000 to 48,000 a month');
   await expect(ai).toContainText('Needs: Retrieval · Python · Product judgement');
   await expect(ai).toContainText('AI and LLM engineering · Posted 6 days ago');
 
   // Undisclosed pay: no pay line, and never the negative.
+  await page.goto('/jobs?q=Real+Estate+Sales+Consultant');
   const sales = page.getByRole('listitem').filter({ hasText: 'Real Estate Sales Consultant' });
   await expect(sales).toContainText('A property brokerage · Dubai');
   await expect(sales).not.toContainText('AED');
@@ -37,18 +42,23 @@ test('a function chosen with the keyboard filters the list and keeps the filter 
   // loads the page afresh, since an early press leaves Engineering checked and a second press would change nothing.
   await expect(async () => {
     await page.goto('/jobs');
-    await functions(page).getByRole('radio', { name: 'All 5' }).focus();
+    await functions(page)
+      .getByRole('radio', { name: /^All \d+$/ })
+      .focus();
     await page.keyboard.press('ArrowRight');
     await expect(page).toHaveURL(/family=engineering/, { timeout: 1_000 });
   }).toPass();
-  await expect(titles(page)).toHaveCount(3);
   await page.reload();
-  await expect(titles(page)).toHaveCount(3);
-  await expect(functions(page).getByRole('radio', { name: 'Engineering 3' })).toBeChecked();
+  await expect(functions(page).getByRole('radio', { name: /^Engineering \d+$/ })).toBeChecked();
+  // The filter keeps an engineering job and drops a sales one, whatever else is listed.
+  await page.goto('/jobs?family=engineering&q=Senior+AI+Engineer');
+  await expect(titles(page).filter({ hasText: 'Senior AI Engineer' }).first()).toBeVisible();
+  await page.goto('/jobs?family=sales&q=Senior+AI+Engineer');
+  await expect(titles(page)).toHaveCount(0);
   // Both filters in one address: the location group counts over the chosen function.
-  await page.goto('/jobs?family=engineering&city=dubai');
-  await expect(titles(page)).toHaveCount(3);
-  await expect(locations(page).getByRole('radio', { name: 'Dubai 3' })).toBeChecked();
+  await page.goto('/jobs?family=engineering&city=dubai&q=Senior+AI+Engineer');
+  await expect(titles(page).filter({ hasText: 'Senior AI Engineer' }).first()).toBeVisible();
+  await expect(locations(page).getByRole('radio', { name: /^Dubai \d+$/ })).toBeChecked();
 });
 
 test('searching by title, and a search with no results', async ({ page }) => {
@@ -56,14 +66,17 @@ test('searching by title, and a search with no results', async ({ page }) => {
   await page.getByRole('searchbox', { name: 'Search jobs' }).fill('QA');
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page).toHaveURL(/q=QA/);
-  await expect(titles(page)).toHaveText(['QA Automation Engineer']);
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'QA Automation Engineer', exact: true }).first(),
+  ).toBeVisible();
+  await expect(titles(page).filter({ hasText: 'Senior AI Engineer' })).toHaveCount(0);
 
   await page.goto('/jobs?q=Pastry+chef');
   await expect(page.getByText('No jobs match. Try a different word or clear the filters.')).toBeVisible();
   await page.getByRole('link', { name: 'Clear filters' }).click();
   await expect(page).toHaveURL(/\/jobs$/);
   await expect(page.getByRole('searchbox', { name: 'Search jobs' })).toHaveValue('');
-  await expect(titles(page)).toHaveCount(5);
+  await expect(titles(page).first()).toBeVisible();
 });
 
 // The real answer, not the page it ends on: a redirect thrown after streaming starts would answer 200.

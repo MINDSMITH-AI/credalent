@@ -206,6 +206,9 @@ export const ACTIONS = [
   'library.template_deleted',
   'library.policy_changed',
   'rubric.skills_upgraded',
+  // AIV-P1-668: a recruiter hides a job from the candidate site, or shows it again.
+  'job.hidden',
+  'job.shown',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

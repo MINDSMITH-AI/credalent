@@ -16,7 +16,7 @@ import { catalogueLive } from './application/catalogue-live.ts';
 import { catalogueEval, runDraftEval, type EvalKeys, type EvalOutcome } from './application/catalogue-eval.ts';
 import { domainDetection } from './application/detect-domain.ts';
 import { competencyDrafting } from './application/draft-competencies.ts';
-import { autoList, jobsUseCases, type Ports } from './application/jobs.ts';
+import { autoList, jobsUseCases, slugOf, type Ports } from './application/jobs.ts';
 import { libraryUseCases } from './application/library.ts';
 import { listingModeration } from './application/moderation.ts';
 import { skillProposing } from './application/propose-skills.ts';
@@ -86,7 +86,7 @@ const publishListingChange: Ports['publishListingChange'] = (ctx, { listed, jobI
  * `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one.
  */
 export function createJobs(
-  workspaces: Pick<WorkspacesContract, 'authorize' | 'listClients' | 'getWorkspace' | 'setJobOwner'>,
+  workspaces: Pick<WorkspacesContract, 'authorize' | 'listClients' | 'clientName' | 'getWorkspace' | 'setJobOwner'>,
   audit: Pick<AuditContract, 'record'>,
   now: () => Date = () => new Date(),
   // On where the app may send (OUTBOUND): approving a rubric then lists the job on the candidate site (autoList).
@@ -98,6 +98,7 @@ export function createJobs(
     storeFor: jobStore,
     authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
     listClients: (ctx) => workspaces.listClients(ctx),
+    clientName: (ctx, job) => workspaces.clientName(ctx, job),
     setJobOwner: (ctx, input) => workspaces.setJobOwner(ctx, input),
     publishedCatalogue: (ctx, version) => readPublishedCatalogue(ctx.tx, version),
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
@@ -379,14 +380,17 @@ export async function readJobDomainAsSystem(tx: Tx, workspaceId: string, jobId: 
 export const readJobHiringOwnerAsSystem = jobHiringOwner;
 
 /**
- * The owner's one-off listing of jobs approved before auto-listing (owner, 17 Dec 2026): in each given workspace's own
- * scoped transaction with the job scope lifted, every job `autoList` takes (not closed, never published, no client,
- * an approved rubric) is listed, audited as the system. Idempotent: a listed job is published, so a rerun skips it.
- * Returns how many jobs were listed.
+ * The one-off listing of jobs from before every open job was listed (owner, 18 Dec 2026, AIV-P1-668): in each given
+ * workspace's own scoped transaction with the job scope lifted, every job gets its public slug; a job a recruiter had
+ * unpublished is set hidden (their decision stands, AGENTS.md 1.5); every not closed job with an approved guide is listed
+ * as `autoList` allows (a hidden one unlisted). Audited as the system with `via: backfill`. Idempotent. `clientsOf` reads
+ * the workspace's clients (the workspaces composition), whose names must not appear on a listing. Returns how many jobs
+ * were listed.
  */
 export function createListingBackfill(
   db: Db,
   audit: Pick<AuditContract, 'record'>,
+  clientsOf: (tx: Tx, workspaceId: string) => Promise<readonly { id: string; name: string }[]>,
   now: () => Date = () => new Date(),
 ) {
   return async (workspaces: readonly { id: string; name: string }[]): Promise<number> => {
@@ -396,13 +400,37 @@ export function createListingBackfill(
         await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
         const store = jobStore(tx);
         const ctx = { tx, workspaceId };
+        const clients = await clientsOf(tx, workspaceId);
+        const record = (entry: NewEntry) => audit.record({ tx, workspaceId, actor: { type: 'system' } }, entry);
+        const ports = { storeFor: jobStore, newId: () => uuidv7(), publishListingChange };
         let count = 0;
-        for (const job of await store.listJobs(workspaceId)) {
+        for (const listedJob of await store.listJobs(workspaceId)) {
+          let job = { ...listedJob, publicSlug: await slugOf(ports, ctx, listedJob) };
+          // Published once, off now, not closed: a recruiter's Unpublish (or a moderator's Remove).
+          // shortcut: also matches a job published, closed and reopened before AIV-P1-668 (reopen did not relist then); the
+          // person can show it again from the job header, upgrade if the audit log must tell the two apart.
+          if (job.publishedAt && !job.published && job.stage !== 'closed' && !job.hiddenFromCandidates) {
+            await store.setHidden(workspaceId, job.id, true);
+            job = { ...job, hiddenFromCandidates: true };
+            await record({
+              action: 'job.hidden',
+              subject: { type: 'job', id: job.id },
+              before: { hidden: false },
+              after: { hidden: true, via: 'backfill' },
+            });
+          }
           const approved = await store.approvedVersion(workspaceId, job.id);
           if (!approved) continue;
-          const record = (entry: NewEntry) => audit.record({ tx, workspaceId, actor: { type: 'system' } }, entry);
-          const ports = { storeFor: jobStore, newId: () => uuidv7(), publishListingChange };
-          if (await autoList(ports, ctx, job, approved.id, name, now(), record)) count++;
+          const clientName = clients.find((c) => c.id === job.clientId)?.name ?? null;
+          const outcome = await autoList(
+            ports,
+            ctx,
+            job,
+            approved.id,
+            { workspaceName: name, clientName, at: now(), via: 'backfill' },
+            record,
+          );
+          if (outcome === 'listed') count++;
         }
         return count;
       });

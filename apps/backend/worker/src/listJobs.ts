@@ -1,4 +1,4 @@
-// The one-off listing of jobs approved before auto-listing (owner, 17 Dec 2026): `pnpm --filter worker list-approved-jobs`,
+// The one-off listing of jobs from before every open job was listed (owner, 18 Dec 2026, AIV-P1-668): `pnpm --filter worker list-approved-jobs`,
 // run by the owner once after the deploy that ships it, only where the web app sends (OUTBOUND on: dev and test, never
 // the pilot); in Azure as a worker-image job like the re-read (docs/runbooks/pilot-environment.md). Connects as
 // DATABASE_URL (the app role, under row-level security). Rerunning lists nothing twice.
@@ -6,7 +6,7 @@ import { createAudit } from '@credalent/audit/composition';
 import { createDb } from '@credalent/db';
 import { createListingBackfill } from '@credalent/jobs/composition';
 import { log } from '@credalent/observability';
-import { createWorkspaceDirectory } from '@credalent/workspaces/composition';
+import { clientsAsSystem, createWorkspaceDirectory } from '@credalent/workspaces/composition';
 import { z } from 'zod';
 import { systemConsumer } from './serviceBus.ts';
 
@@ -20,7 +20,7 @@ if (env.OUTBOUND !== 'on') {
 }
 const db = createDb(env.DATABASE_URL, { max: 1 });
 const directory = createWorkspaceDirectory(db);
-const backfill = createListingBackfill(db, createAudit(db));
+const backfill = createListingBackfill(db, createAudit(db), clientsAsSystem);
 
 const listApproved = systemConsumer(
   'every active workspace in its own transaction, under its RLS; lists only jobs autoList takes',

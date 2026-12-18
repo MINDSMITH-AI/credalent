@@ -49,7 +49,11 @@ export function listingModeration(p: ModerationPorts): ListingModeration {
         // (an edit that adds a fee must never be cleared by a "No problem" given to a photo request).
         const [now] = flagged(await p.undecided(tx, workspaceId, jobId));
         if (!job?.published || !now || !sameFlags(now.flags, seen)) throw new JobError('not_in_queue');
-        if (decided.decision === 'removed') await unlist(p, { tx, workspaceId }, job, p.now());
+        if (decided.decision === 'removed') {
+          await unlist(p, { tx, workspaceId }, job, p.now());
+          // Hidden too, so the automatic listing never puts a removed job back (AIV-P1-668).
+          await p.storeFor(tx).setHidden(workspaceId, jobId, true);
+        }
         await p.setModeration(tx, workspaceId, jobId, decided.decision);
         await alongside?.(tx);
         const entry = {

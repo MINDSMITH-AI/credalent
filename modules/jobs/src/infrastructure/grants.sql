@@ -12,7 +12,7 @@ BEGIN
     GRANT USAGE ON SCHEMA jobs TO aivera_public;
     GRANT SELECT (slug, title, job_type, descriptor, location, pay_min_minor, pay_max_minor, pay_currency, description,
       contract, work_pattern,
-      competencies, posted_at, open, paused, applications_open_on, applications_close_on, moderation, workspace_id)
+      competencies, posted_at, open, paused, listed, applications_open_on, applications_close_on, moderation, workspace_id)
       ON jobs.public_job TO aivera_public;
   END IF;
 END $$;

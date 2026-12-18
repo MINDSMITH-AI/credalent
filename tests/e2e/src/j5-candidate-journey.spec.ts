@@ -110,7 +110,7 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
 
   await test.step("the client's own job names only its descriptor, on its page and in its public answer", async () => {
     const jobPage = page.url();
-    await page.goto('/jobs');
+    await page.goto(`/jobs?q=${encodeURIComponent(OTHER_JOB)}`);
     await page.getByRole('link', { name: OTHER_JOB, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: OTHER_JOB })).toBeVisible();
     await checkPublic(page);
@@ -177,7 +177,7 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
   });
 
   await test.step('a second application is withdrawn', async () => {
-    await page.goto('/jobs');
+    await page.goto(`/jobs?q=${encodeURIComponent(OTHER_JOB)}`);
     await page.getByRole('link', { name: OTHER_JOB, exact: true }).click();
     await page.getByRole('link', { name: 'Apply' }).click();
     await send(page, OTHER_JOB);

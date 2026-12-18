@@ -24,12 +24,22 @@ const columns = {
   applicationsOpenOn: publicJob.applicationsOpenOn,
   applicationsCloseOn: publicJob.applicationsCloseOn,
   moderation: publicJob.moderation,
+  listed: publicJob.listed,
 };
 
 type Row = { [K in keyof typeof columns]: (typeof publicJob.$inferSelect)[K] };
 
-const toPublicJob = ({ payMinMinor, payMaxMinor, payCurrency, competencies, moderation, ...row }: Row): PublicJob => ({
+const toPublicJob = ({
+  payMinMinor,
+  payMaxMinor,
+  payCurrency,
+  competencies,
+  moderation,
+  listed,
+  ...row
+}: Row): PublicJob => ({
   ...row,
+  ...(!listed && { unlisted: true }),
   ...(moderation === 'no_problem' && { searchCleared: true }),
   competencies: candidateCompetencies(competencies),
   payBand:
@@ -47,7 +57,7 @@ export const listOpen = async (tx: Tx, at: Date): Promise<PublicJob[]> =>
     await tx
       .select(columns)
       .from(publicJob)
-      .where(and(eq(publicJob.open, true), eq(publicJob.paused, false)))
+      .where(and(eq(publicJob.open, true), eq(publicJob.paused, false), eq(publicJob.listed, true)))
       .orderBy(desc(publicJob.postedAt), publicJob.slug)
   )
     .filter((row) => applicationsState(row, APPLICATIONS_TIME_ZONE, at) === 'open')

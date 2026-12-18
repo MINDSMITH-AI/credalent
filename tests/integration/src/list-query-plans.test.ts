@@ -32,7 +32,6 @@ vi.mock('../../../apps/web/src/server/env.ts', () => ({
     PILOT_MODE: 'off',
     APP_ENV: 'local',
     OUTBOUND: 'on',
-    AUTO_LIST_JOBS: 'off',
     AUTH_URL: 'https://credalent.example',
     // Storage is configured, so My desk reads its files; nothing here calls it.
     AZURE_STORAGE_BLOB_URL: 'http://127.0.0.1:10000/devstoreaccount1',

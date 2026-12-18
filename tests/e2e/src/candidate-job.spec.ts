@@ -5,7 +5,8 @@ import { expectAccessible } from './gallery.ts';
 // AIV-P1-373: each lists only competencies of its family. AIV-P1-374: the evidence lines speak to the candidate, About
 // the role, the Apply card, the company kept hidden by the descriptor, and the keyboard path.
 const open = async (page: Page, title: string) => {
-  await page.goto('/jobs');
+  // Searched by title: auto-listed jobs of other specs push the seeded ones off the first page of the list.
+  await page.goto(`/jobs?q=${encodeURIComponent(title)}`);
   await page.getByRole('link', { name: title, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 };

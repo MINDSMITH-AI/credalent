@@ -15,6 +15,8 @@ export type PublicJob = Omit<PublicListing, 'descriptor'> & {
    * it from search engines. Never leaves in `toPublicJobJson`.
    */
   searchCleared?: true;
+  /** A recruiter hid the job (AIV-P1-668): it is not on the list or the sitemap, its page is `noindex`, its link works. */
+  unlisted?: true;
 };
 
 /**
@@ -78,5 +80,5 @@ export const candidateCompetencies = (
     candidateEvidence: candidateEvidence ?? null,
   }));
 
-export const toPublicJobJson = ({ searchCleared: _cleared, ...job }: PublicJob): PublicJobJson =>
+export const toPublicJobJson = ({ searchCleared: _cleared, unlisted: _unlisted, ...job }: PublicJob): PublicJobJson =>
   publicJobJson.parse({ ...job, postedAt: job.postedAt.toISOString() });

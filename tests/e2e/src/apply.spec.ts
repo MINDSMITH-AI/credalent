@@ -28,7 +28,7 @@ const formHeading = (page: Page, title: string) => page.getByRole('heading', { l
 
 /** The job from the list, and Apply on it: the form when signed in, candidate sign-in when not. */
 const chooseApply = async (page: Page, title: string) => {
-  await page.goto('/jobs');
+  await page.goto(`/jobs?q=${encodeURIComponent(title)}`);
   await page.getByRole('link', { name: title, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await page.getByRole('link', { name: 'Apply' }).click();
@@ -124,7 +124,7 @@ test('AIV-P3-018 Scenario: A LinkedIn-tagged link keeps its source through sign-
 }) => {
   const email = newAddress('amal.nasser');
   const name = `Amal Nasser ${email.replace(/\D/g, '')}`;
-  await page.goto('/jobs');
+  await page.goto('/jobs?q=Senior+AI+Engineer');
   await page.getByRole('link', { name: 'Senior AI Engineer', exact: true }).click();
   const href = await page.getByRole('link', { name: 'Apply' }).getAttribute('href');
   // The tag rides in the page's own address through sign-up, so it belongs to this job's form only.

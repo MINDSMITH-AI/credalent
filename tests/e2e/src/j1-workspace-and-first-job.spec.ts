@@ -43,7 +43,11 @@ async function addHiringOwner(creatorEmail: string, ownerEmail: string) {
   }
 }
 
-test('J1: sign up, add a job, approve its scoring guide, publish it', async ({ browser, page, baseURL }) => {
+test('J1: sign up, add a job, approve its scoring guide, and the job is on the candidate site', async ({
+  browser,
+  page,
+  baseURL,
+}) => {
   // Four people-steps: well over the 30 s default on a CI runner.
   test.setTimeout(180_000);
   const base = baseURL ?? '';
@@ -120,19 +124,12 @@ test('J1: sign up, add a job, approve its scoring guide, publish it', async ({ b
   await r.goto('/app/jobs');
   await expect(row).toContainText('Approved');
 
-  // Publish after the preview.
-  await r.goto(rubricUrl);
-  await hydrated(r.getByRole('button', { name: 'Publish this job' }));
-  await r.getByRole('button', { name: 'Publish this job' }).click();
-  await expect(r.getByRole('region', { name: 'Preview: what candidates will see' })).toBeVisible();
-  await r.getByLabel('How candidates see the employer').fill('An AI product studio');
-  await r.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(r.getByRole('status').filter({ hasText: 'Live on' })).toBeVisible();
-  await expect(r.getByText('Published', { exact: true })).toBeVisible();
-
-  // shortcut: a failure before Unpublish leaves the job listed in a reused local database; reset it by hand then, or unpublish in a finally when the publish project shares a database.
-  // Taken off again, so the candidate site lists nothing this run added.
-  await r.getByRole('button', { name: 'Unpublish' }).click();
-  await expect(r.getByRole('button', { name: 'Publish this job' })).toBeVisible();
+  // No publish step (AIV-P1-668): approving the guide put the job on the candidate site under the workspace's name.
+  // shortcut: the job stays listed (no Unpublish since AIV-P1-668); the publish shard has its own database, so reset a reused local one by hand.
+  await page.goto(`/jobs?q=${encodeURIComponent(title)}`);
+  await expect(page.getByRole('listitem').filter({ hasText: company })).toContainText(title);
+  // Its public link opens, under the workspace's name.
+  await page.getByRole('listitem').filter({ hasText: company }).getByRole('link', { name: title, exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await recruiter.context.close();
 });

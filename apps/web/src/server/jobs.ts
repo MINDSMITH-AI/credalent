@@ -21,17 +21,14 @@ import {
 } from '@credalent/jobs/composition';
 import { getAi } from './ai';
 import { getDb } from './db';
-import { env } from './env';
 import { outboundOn } from './notifications';
 import { getWorkspaces } from './workspace';
 
 let jobs: JobsContract | undefined;
 /** The app's one jobs module instance; every call takes the request context from `inActiveWorkspace`. */
-// Where sending is on, approving a rubric lists the job on the candidate site (owner, 17 Dec 2026); the pilot never.
+// Where sending is on, approving a rubric lists the job on the candidate site (owner, 18 Dec 2026); the pilot never.
 export const getJobs = (): JobsContract =>
-  (jobs ??= createJobs(getWorkspaces(), createAudit(getDb()), undefined, {
-    autoListing: outboundOn() && env().AUTO_LIST_JOBS === 'on',
-  }));
+  (jobs ??= createJobs(getWorkspaces(), createAudit(getDb()), undefined, { autoListing: outboundOn() }));
 
 let library: WorkspaceLibrary | undefined;
 /** The workspace library (AIV-P1-559); every call takes the request context from `inActiveWorkspace` or `workspaceAction`. */

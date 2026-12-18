@@ -106,9 +106,6 @@ const webEnvSchema = z
     // AIV-P1-165: whether anything leaves the app (an email, an invitation, a public job listing). Off unless set to on,
     // so the pilot sends nothing; the send tickets (P2) turn it on.
     OUTBOUND: z.enum(['on', 'off']).default('off'),
-    // AIV-P1-571: approving a rubric lists the job on the candidate site where OUTBOUND is on; `off` only for the e2e
-    // server, whose candidate-site specs count the seed's fixed listings.
-    AUTO_LIST_JOBS: z.enum(['on', 'off']).default('on'),
     // AIV-P5-014: Credalent's own team inbox, where the website's "Tell us the role you need" goes. Unset (or OUTBOUND
     // off), the button is hidden and nothing is sent.
     // shortcut: not in infra/modules/web.bicep yet, so an Azure environment shows no button; add it as a parameter there

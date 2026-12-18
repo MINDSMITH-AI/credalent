@@ -101,7 +101,7 @@ const heldFromSearch = (job: PublicJob): boolean => listingAsksToPay(job) && job
  * The one decision behind the page's `noindex` and its JobPosting data.
  */
 export const offeredToSearch = (job: PublicJob, now: Date): boolean =>
-  applicationsState(job, APPLICATIONS_TIME_ZONE, now) === 'open' && !heldFromSearch(job);
+  applicationsState(job, APPLICATIONS_TIME_ZONE, now) === 'open' && !job.unlisted && !heldFromSearch(job);
 
 /**
  * The jobs a sitemap may list: none while the pilot runs (the candidate site is closed), and never one held by the

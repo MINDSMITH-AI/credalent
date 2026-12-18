@@ -661,6 +661,12 @@ const settings = (tx: WorkspaceContext['tx']) =>
     )
     .then((rows) => rows[0]);
 
+const nameOf = (userId: string, workspaceId: string, jobId: string, clientId: string) =>
+  as(userId, workspaceId, (ctx) => workspaces.clientName(ctx, { jobId, clientId })).then(
+    (name) => name,
+    (error: unknown) => (error instanceof ForbiddenError ? '403' : `threw ${String(error)}`),
+  );
+
 describe('AIV-P0-906: workspace type, agency clients and job-scoped access', () => {
   const FAISAL = user(9061);
   const LINA = user(9062);
@@ -792,6 +798,23 @@ describe('AIV-P0-906: workspace type, agency clients and job-scoped access', () 
     it('Lina, granted J1 only, gets 403 on J4 of the same client', async () => {
       expect(await outcome(LINA, J1)).toBe('allowed');
       expect(await outcome(LINA, J4)).toBe('403');
+    });
+  });
+
+  describe('Scenario: clientName gives the client of a job the caller can see, nothing else (AIV-P1-668)', () => {
+    // SAFETY: mutation check: dropped the authorize call from clientName -> Lina's and Faisal's 403 lines failed
+    it('a recruiter, a granted hiring owner and the granted interviewer read it; a job outside their grant is 403', async () => {
+      expect(await nameOf(OMAR, gulf, J2, falcon.id)).toBe('Falcon Pay');
+      expect(await nameOf(FAISAL, gulf, J1, dune.id)).toBe('Dune Logistics');
+      expect(await nameOf(LINA, gulf, J1, dune.id)).toBe('Dune Logistics');
+      expect(await nameOf(FAISAL, gulf, J2, falcon.id)).toBe('403');
+      expect(await nameOf(LINA, gulf, J4, dune.id)).toBe('403');
+    });
+
+    it("another workspace's client id returns nothing, and a job with no client returns null", async () => {
+      const other = (await newWorkspace('Oasis Talent')).id;
+      expect(await nameOf(ALEX, other, J1, dune.id)).toBeNull();
+      expect(await as(ALEX, gulf, (ctx) => workspaces.clientName(ctx, { jobId: J1, clientId: null }))).toBeNull();
     });
   });
 

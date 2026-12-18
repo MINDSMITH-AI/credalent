@@ -730,6 +730,9 @@ describe('Feature: Publish a job on the candidate site', () => {
       as(LINA, gulf, (ctx) => jobs.publishJob(ctx, j1, { publicDescriptor: 'A logistics platform' })),
     ).rejects.toThrow(ForbiddenError);
     await expect(as(LINA, gulf, (ctx) => jobs.unpublishJob(ctx, j1))).rejects.toThrow(ForbiddenError);
+    // SAFETY: mutation check: dropped the job.publish check from hideJob -> this line failed
+    await expect(as(LINA, gulf, (ctx) => jobs.hideJob(ctx, j1))).rejects.toThrow(ForbiddenError);
+    await expect(as(LINA, gulf, (ctx) => jobs.showJob(ctx, j1))).rejects.toThrow(ForbiddenError);
     await expect(as(HEAD, demo, (ctx) => jobs.getPublicListing(ctx, sae()))).rejects.toThrow(ForbiddenError);
   });
 

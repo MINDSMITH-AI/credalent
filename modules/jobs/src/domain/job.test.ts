@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  autoListDescriptor,
+  type PublicListing,
   approvesAs,
   assertTransition,
   assertValidCompetencies,
@@ -368,6 +370,8 @@ describe('toPublicListing (AIV-P1-015)', () => {
     stage: 'collecting_evidence',
     stageBeforeClose: null,
     published: true,
+    publicSlug: null,
+    hiddenFromCandidates: false,
     publicDescriptor: 'A BNPL fintech',
     publishedAt: new Date('2026-11-12T09:00:00.000Z'),
     contract: 'permanent',
@@ -537,5 +541,51 @@ describe('validApplicationDays (AIV-P3-017)', () => {
       expect(() => validApplicationDays({ applicationsOpenOn: day, applicationsCloseOn: null }), day).toThrow(
         expect.objectContaining({ code: 'application_day' }),
       );
+  });
+});
+
+describe('autoListDescriptor (AIV-P1-668)', () => {
+  const shown: PublicListing = {
+    title: 'Staff Backend Engineer',
+    jobType: 'qa_test_automation',
+    descriptor: null,
+    location: 'Dubai',
+    payBand: null,
+    description: null,
+    contract: null,
+    workPattern: null,
+    applicationsOpenOn: null,
+    applicationsCloseOn: null,
+    competencies: [{ name: 'Reliability', candidateEvidence: 'Ran Dune Logistics services', levelNeeded: 3 }],
+  };
+  const open = { stage: 'defining_rubric', applicationsCloseOn: null } as const;
+  const o = { workspaceName: ' Gulf Talent Partners ', today: '2026-12-18', clientName: null as string | null, shown };
+
+  it('lists an open job under the trimmed workspace name, cut at 80 characters', () => {
+    expect(autoListDescriptor(open, o).descriptor).toBe('Gulf Talent Partners');
+    expect(autoListDescriptor(open, { ...o, workspaceName: 'x'.repeat(90) }).descriptor).toBe('x'.repeat(80));
+  });
+
+  // SAFETY: mutation check: dropped the close-day check from autoListDescriptor -> the 'past its close day' case failed
+  it.each([
+    ['closed', { ...open, stage: 'closed' as const }, o],
+    ['past its close day', { ...open, applicationsCloseOn: '2026-12-01' }, o],
+    ['no workspace name', open, { ...o, workspaceName: '  ' }],
+  ])('does not list a job that is %s', (_, job, opts) => {
+    expect(autoListDescriptor(job, opts)).toEqual({ descriptor: null, namesClient: false });
+  });
+
+  // SAFETY: mutation check: dropped the client-name test from autoListDescriptor -> this test failed
+  it.each([
+    ['the workspace name', { workspaceName: 'Dune Logistics Recruiting' }],
+    ['a competency text, in another case', { clientName: ' DUNE LOGISTICS ' }],
+    ['the title', { shown: { ...shown, title: 'Dune Logistics lead' }, clientName: 'dune logistics' }],
+  ])('does not list a client job when %s names the client', (_, change) => {
+    const opts = { ...o, clientName: 'Dune Logistics', ...change };
+    expect(autoListDescriptor(open, opts)).toEqual({ descriptor: null, namesClient: true });
+  });
+
+  it('lists a client job whose shown text does not name the client', () => {
+    expect(autoListDescriptor(open, { ...o, clientName: 'Oasis Freight' }).descriptor).toBe('Gulf Talent Partners');
   });
 });

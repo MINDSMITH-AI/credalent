@@ -31,6 +31,7 @@ import {
   listDirectory,
   listOwnMemberships,
   readAccess,
+  readClients,
   readCreator,
   readSettings,
   readStatus,
@@ -178,6 +179,9 @@ export const recruitsAsSystem = async (tx: Tx, workspaceId: string, userId: stri
   const { role } = await readAccess(tx, workspaceId, userId);
   return role !== null && !JOB_SCOPED_ROLES.includes(role);
 };
+
+/** The workspace's clients as the system reads them in its scoped transaction: the listing backfill's name guard (AIV-P1-668). */
+export const clientsAsSystem = readClients;
 
 /** The operator console's reads (ADR-012 point 6): the directory, then each workspace in its own scoped transaction. */
 export function createWorkspaceDirectory(db: Db): WorkspaceDirectory {
