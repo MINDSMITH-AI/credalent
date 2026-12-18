@@ -275,6 +275,42 @@ export function filesUseCases(p: Ports) {
       return unused.length;
     },
 
+    /**
+     * A file the server already holds the bytes of (a job description saved with its job, AIV-P1-670), stored as an upload
+     * would be: a pending file in quarantine, then Defender's scan, or settled at once where scanning is off (dev only).
+     * The row is written in `ctx.tx`, so it commits or rolls back with the caller's own writes. `file.upload`.
+     * shortcut: a rollback after the blob is written leaves a blob with no row, as `discardUploads` does; sweep
+     * quarantine and the final container for blobs with no row if storage shows it matters.
+     */
+    async storeUpload(ctx: WorkspaceContext, input: Omit<UploadRequest, 'size'> & { data: Buffer }): Promise<string> {
+      await p.authorize(ctx, 'file.upload');
+      const { data, ...request } = input;
+      const refused = checkUpload({ ...request, size: data.length });
+      if (refused) throw new FileError(refused);
+      const owner = { workspaceId: ctx.workspaceId };
+      const id = p.newId();
+      const blobPath = `${QUARANTINE}/${blobName(owner, id)}`;
+      const file: FileRecord = {
+        id,
+        workspaceId: ctx.workspaceId,
+        candidateAccountId: null,
+        purpose: request.purpose,
+        contentType: request.contentType,
+        fileName: request.fileName,
+        sizeBytes: data.length,
+        sha256: null,
+        status: 'pending',
+        blobPath,
+        uploadedBy: ctx.userId,
+        createdAt: p.now(),
+      };
+      await p.storeFor(ctx.tx).insert(file);
+      await p.blobs.write(blobPath, data, request.contentType);
+      // shortcut: malware scanning off in dev (synthetic data, owner decision 20 Nov 2026); the pilot sets MALWARE_SCANNING=on.
+      if (!p.malwareScanning) await settle(ctx.tx, owner, file, 'clean');
+      return id;
+    },
+
     async fileNames(ctx: WorkspaceContext, fileIds: string[]): Promise<Map<string, string>> {
       await p.authorize(ctx, 'file.upload');
       return p.storeFor(ctx.tx).names({ workspaceId: ctx.workspaceId }, fileIds);

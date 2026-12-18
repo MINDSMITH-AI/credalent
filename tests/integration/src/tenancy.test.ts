@@ -475,6 +475,10 @@ async function seed(
         },
       ],
     });
+    // The file a job's description was read from (jobs.job_source_file, AIV-P1-670), so the leak check has a row to miss.
+    await ctx.tx.execute(
+      sql`insert into jobs.job_source_file (job_id, workspace_id, file_id, created_at) values (${job.id}, ${workspaceId}, gen_random_uuid(), now())`,
+    );
     // Approved, so the cross-workspace getApprovedRubric check has a real rubric to miss.
     await jobs.submitRubric(ctx, rubric.id);
     await jobs.approveRubric(ctx, rubric.id, 'Synthetic: approved for the test.');

@@ -39,7 +39,7 @@ export const file = files
       // Must list exactly PURPOSES and FILE_STATUSES (domain/files.ts); changing them needs a new migration.
       check(
         'file_purpose_check',
-        sql`${t.purpose} in ('cv', 'evidence', 'portal', 'candidate_sheet', 'workspace_logo')`,
+        sql`${t.purpose} in ('cv', 'evidence', 'portal', 'candidate_sheet', 'workspace_logo', 'job_description')`,
       ),
       check('file_status_check', sql`${t.status} in ('pending', 'clean', 'infected', 'rejected')`),
       check('file_size_check', sql`${t.sizeBytes} > 0`),

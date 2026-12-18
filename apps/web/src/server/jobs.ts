@@ -4,6 +4,7 @@ import type {
   ApprovedRubricReads,
   CatalogueReads,
   CompetencyDrafting,
+  DetailsExtracting,
   DomainDetecting,
   JobsContract,
   SkillProposing,
@@ -13,6 +14,7 @@ import {
   createApprovedRubricReads,
   createCatalogueReads,
   createCompetencyDrafting,
+  createDetailsExtraction,
   createDomainDetection,
   createJobs,
   createLibrary,
@@ -37,6 +39,10 @@ export const getLibrary = (): WorkspaceLibrary => (library ??= createLibrary(get
 let drafting: CompetencyDrafting | undefined;
 /** "Draft competencies" (AIV-P1-008) on the app's AI client. */
 export const getCompetencyDrafting = (): CompetencyDrafting => (drafting ??= createCompetencyDrafting(getAi()));
+
+let extraction: DetailsExtracting | undefined;
+/** "Read the job's details" (AIV-P1-670) on the app's AI client. */
+export const getDetailsExtraction = (): DetailsExtracting => (extraction ??= createDetailsExtraction(getAi()));
 
 let detection: DomainDetecting | undefined;
 /** "Detect the job's industry" (AIV-P1-063) on the app's AI client. */

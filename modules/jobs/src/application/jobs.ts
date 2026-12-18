@@ -93,6 +93,8 @@ export type ApprovedRubricNames = {
 export type JobStore = SkillStore & {
   /** `createRequestId`: the Add a job page's id for this save (AIV-P1-481); null for any other job. */
   insertJob(job: Job, createRequestId?: string): Promise<void>;
+  /** Links the file a new job's description was read from (AIV-P1-670); one per job. */
+  attachSourceFile(workspaceId: string, jobId: string, fileId: string, at: Date): Promise<void>;
   /** The job a save with this request id created, once that save committed; null when none did. */
   jobForRequest(workspaceId: string, requestId: string): Promise<Job | null>;
   getJob(workspaceId: string, jobId: string, opts?: { lock: boolean | 'share' }): Promise<Job | null>;
@@ -220,7 +222,12 @@ export type Ports = {
 
 /** What the new-job form knows. Its server action validates the shape with zod (AGENTS.md 3.7). */
 export type CreateJobInput = Pick<Job, 'title' | 'jobType' | 'description' | 'synthetic'> &
-  Partial<Pick<Job, 'team' | 'clientId' | 'location' | 'hiringOwnerUserId' | 'payBand' | 'seniority'>>;
+  Partial<
+    Pick<
+      Job,
+      'team' | 'clientId' | 'location' | 'hiringOwnerUserId' | 'payBand' | 'seniority' | 'workPattern' | 'notes'
+    >
+  >;
 
 /** The assistant ("Claude") and MCP tool a change came through (AIV-P1-230, ADR-021 point 5), for its audit entry. */
 export type Connector = { client: string; tool: string };
@@ -234,6 +241,11 @@ export type CreateJobWithDraftRubricInput = CreateJobInput & {
   requestId?: string;
   /** Skills the recruiter kept from the draft's suggestions (AIV-P1-560); each sits under a competency of the rubric. */
   skills?: SkillRequirement[];
+  /**
+   * Stores the PDF or Word file the description was read from and returns its id (AIV-P1-670). Called once, in this
+   * transaction, only when a new job is made: a refused save or a retried one stores nothing.
+   */
+  sourceFile?: () => Promise<string>;
 };
 
 /**
@@ -571,7 +583,7 @@ export function jobsUseCases({
       publicDescriptor: null,
       publishedAt: null,
       contract: null,
-      workPattern: null,
+      workPattern: input.workPattern ?? null,
       payBand,
       synthetic: input.synthetic,
       createdBy: ctx.userId,
@@ -585,6 +597,7 @@ export function jobsUseCases({
       // Its public address from the day it exists (AIV-P1-668); no listing, so no page, until a guide is approved.
       publicSlug: slugFor(title, newId().slice(-12)),
       hiddenFromCandidates: false,
+      notes: input.notes?.trim() || null,
     };
     await storeFor(ctx.tx).insertJob(job, requestId);
     return job;
@@ -657,6 +670,8 @@ export function jobsUseCases({
       await store.insertVersion(rubricVersion, competencies);
       if (skills.length > 0) await store.replaceSkills(ctx.workspaceId, rubricVersion.id, skills);
       await grantOwner(ctx, job);
+      const sourceFileId = await input.sourceFile?.();
+      if (sourceFileId) await store.attachSourceFile(ctx.workspaceId, job.id, sourceFileId, job.createdAt);
       await audit(ctx, {
         action: 'job.created',
         subject: { type: 'job', id: job.id },
@@ -667,6 +682,13 @@ export function jobsUseCases({
           rubricStatus: rubricVersion.status,
         },
       });
+      // The last statement before commit (AGENTS.md 3.6): the file's id only, never its name or content.
+      if (sourceFileId)
+        await audit(ctx, {
+          action: 'job.source_file_attached',
+          subject: { type: 'job', id: job.id },
+          after: { fileId: sourceFileId },
+        });
       return { job, rubricVersion };
     },
 

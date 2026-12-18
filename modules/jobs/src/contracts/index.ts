@@ -5,6 +5,7 @@ import type { Action, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { CatalogueVersionDetail, CatalogueVersionSummary } from '../application/catalogue-history.ts';
 import type { DetectDomainInput, DomainDetection } from '../application/detect-domain.ts';
+import type { ExtractedDetails } from '../application/extract-details.ts';
 import type { DefinitionTarget, DefinitionView, Library, TemplateDraftCompetency } from '../application/library.ts';
 import type {
   DefinitionInput,
@@ -279,6 +280,7 @@ export type {
   SuggestedCompetency,
 } from '../application/draft-competencies.ts';
 export type { DetectDomainInput, DomainDetection } from '../application/detect-domain.ts';
+export type { ExtractedDetails, ExtractedField } from '../application/extract-details.ts';
 export { HISTORY_PAGE_SIZE, SEED_ACTOR } from '../application/catalogue-history.ts';
 export type { CatalogueVersionDetail, CatalogueVersionSummary } from '../application/catalogue-history.ts';
 export { evalAllowsPublish, evalRequestSchema } from '../domain/catalogue-eval.ts';
@@ -586,6 +588,18 @@ export interface DomainDetecting {
    * `BudgetExceeded` or `AiUnavailable`.
    */
   detectDomain(workspaceId: string, input: DetectDomainInput, catalogue: CatalogueVersion): Promise<DomainDetection>;
+}
+
+/**
+ * "Read the job's details" (AIV-P1-670): the title, company, location and work mode a job description states. Saves nothing
+ * and reads nothing from the database; the same rules for `workspaceId` as `CompetencyDrafting`.
+ */
+export interface DetailsExtracting {
+  /**
+   * Each fact the description states with its quote, or null when it does not (never guessed). Throws `@credalent/ai`'s
+   * `BudgetExceeded`, `AiUnavailable`, or (an answer rejected twice) `SchemaMismatch`, `UncitedOutput` or `InvalidCitation`.
+   */
+  extractDetails(workspaceId: string, description: string): Promise<ExtractedDetails>;
 }
 
 /**

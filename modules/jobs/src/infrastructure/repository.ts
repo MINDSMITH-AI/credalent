@@ -9,7 +9,16 @@ import type { Competency, Job, RubricStatus } from '../domain/job.ts';
 import type { Seniority } from '../domain/seniority.ts';
 import { readPublishedCatalogue } from './catalogue.ts';
 import type { SkillRequirement, SkillSnapshot, StoredSkillRequirement } from '../domain/rubric-skills.ts';
-import { competency, job, jobInScope, publicJob, rubricSkill, rubricVersion, workspaceLibrary } from './schema.ts';
+import {
+  competency,
+  job,
+  jobInScope,
+  jobSourceFile,
+  publicJob,
+  rubricSkill,
+  rubricVersion,
+  workspaceLibrary,
+} from './schema.ts';
 
 const toJob = ({
   payMinMinor,
@@ -83,6 +92,9 @@ export function jobStore(tx: Tx): JobStore {
         payMaxMinor: payBand?.maxMinor ?? null,
         payCurrency: payBand?.currency ?? null,
       });
+    },
+    async attachSourceFile(workspaceId, jobId, fileId, createdAt) {
+      await tx.insert(jobSourceFile).values({ workspaceId, jobId, fileId, createdAt });
     },
     async getJob(workspaceId, jobId, opts) {
       const query = tx

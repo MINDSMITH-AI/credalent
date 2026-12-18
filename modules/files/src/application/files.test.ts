@@ -185,3 +185,35 @@ describe("Scenario: Deletion on request (AIV-P1-042): the portal's uploads", () 
     expect(order).toEqual([`blob ${row().blobPath}`, `record ${F}`]);
   });
 });
+
+describe('AIV-P1-670: a file the server holds the bytes of is stored as an upload would be', () => {
+  const jd = {
+    purpose: 'job_description',
+    fileName: 'jd.pdf',
+    contentType: 'application/pdf',
+    data: pdf.data,
+  } as const;
+
+  it('writes a pending file to quarantine, and settles it only where scanning is off', async () => {
+    const on = setup(true, pdf);
+    await expect(on.useCases.storeUpload(ctx, jd)).resolves.toBe(F);
+    expect(on.authorize).toHaveBeenCalledWith(ctx, 'file.upload');
+    expect(on.store.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ purpose: 'job_description', status: 'pending' }),
+    );
+    expect(on.blobs.write).toHaveBeenCalledWith(`uploads-quarantine/w/${W}/${F}`, pdf.data, 'application/pdf');
+    expect(on.store.settle).not.toHaveBeenCalled();
+    const off = setup(false, pdf);
+    await off.useCases.storeUpload(ctx, jd);
+    expect(off.store.settle).toHaveBeenCalledWith({ workspaceId: W }, F, expect.objectContaining({ status: 'clean' }));
+  });
+
+  it('refuses a file outside the purpose limits before writing anything', async () => {
+    const { useCases, blobs, store } = setup(true, pdf);
+    await expect(useCases.storeUpload(ctx, { ...jd, fileName: 'jd.png', contentType: 'image/png' })).rejects.toEqual(
+      new FileError('limits.jobDescription'),
+    );
+    expect(store.insert).not.toHaveBeenCalled();
+    expect(blobs.write).not.toHaveBeenCalled();
+  });
+});

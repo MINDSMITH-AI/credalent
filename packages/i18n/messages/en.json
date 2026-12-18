@@ -4778,7 +4778,8 @@
       "cv": "PDF or Word, up to 10 MB.",
       "evidence": "PDF, image or document, up to 20 MB.",
       "sheet": "Use a CSV or Excel file up to 2 MB.",
-      "logo": "Use a PNG or SVG file up to 1 MB."
+      "logo": "Use a PNG or SVG file up to 1 MB.",
+      "jobDescription": "PDF or Word, up to 5 MB."
     },
     "uploading": "Uploading… {percent}%",
     "empty": "This file is empty.",

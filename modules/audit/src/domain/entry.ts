@@ -209,6 +209,8 @@ export const ACTIONS = [
   // AIV-P1-668: a recruiter hides a job from the candidate site, or shows it again.
   'job.hidden',
   'job.shown',
+  // AIV-P1-670: the PDF or Word file a new job's description was read from is kept with the job.
+  'job.source_file_attached',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
