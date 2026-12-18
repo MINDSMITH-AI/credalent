@@ -203,7 +203,7 @@ test("Feature: Moderation queue: decide by keyboard, Remove never deletes, and #
       .getByRole('textbox', { name: 'Message to the owner (required)' })
       .fill('Please take out the photo request.');
     await remove.getByRole('button', { name: `Review decision for ${warehouse}` }).click();
-    await expect(remove.getByRole('alert')).toHaveText('Reason (required, shown to the owner)');
+    await expect(remove.getByText('Write why, in a sentence the owner can read.')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await remove
       .getByRole('textbox', { name: 'Reason (required, shown to the owner)' })
