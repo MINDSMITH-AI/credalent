@@ -137,7 +137,7 @@ const row = (page: Page, name: string) =>
 
 async function removeDaniel(page: Page, reason: string) {
   await row(page, 'Daniel Novak').getByRole('button', { name: 'More actions for Daniel Novak' }).click();
-  await page.getByRole('button', { name: 'Remove from job: Daniel Novak' }).click();
+  await page.getByRole('menuitem', { name: 'Remove from job: Daniel Novak' }).click();
   await expect(preview(page).getByRole('heading')).toHaveText(`Remove 1 person from ${JOB}?`);
   await preview(page).getByRole('radio', { name: reason }).check();
   await preview(page).getByRole('button', { name: 'Remove from job' }).click();
@@ -151,7 +151,7 @@ test('Scenario: Remove one application from the ranking after a preview, by keyb
   await expect(page.getByText('3 assessed for this job, highest first')).toBeVisible();
   await table.getByRole('button', { name: 'More actions for Daniel Novak' }).focus();
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Remove from job: Daniel Novak' }).focus();
+  await page.getByRole('menuitem', { name: 'Remove from job: Daniel Novak' }).focus();
   await page.keyboard.press('Enter');
   await expect(preview(page).getByRole('heading')).toHaveText(`Remove 1 person from ${JOB}?`);
   await expect(preview(page)).toContainText(

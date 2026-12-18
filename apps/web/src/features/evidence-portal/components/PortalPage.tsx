@@ -116,7 +116,7 @@ export function PortalFrame({
     <>
       <header className={branding?.brandColor ? 'bg-agency text-on-agency' : 'border-b border-border bg-surface'}>
         {branding && !branding.brandColor && <BrandStrip accent={branding.accent} />}
-        <div className="px-4 md:px-9">
+        <div className="px-4 md:px-6">
           {branding ? (
             <div className={`${column} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3.5`}>
               <span className="flex items-center gap-3">

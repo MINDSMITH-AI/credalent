@@ -234,7 +234,7 @@ function Footer({ page, choices, alertId }: { page: Page; choices: ClientChoices
   const tr = useTranslations();
   const count = page.members.length;
   return (
-    <div className="sticky bottom-0 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-4 py-3.5 shadow-pop md:px-9 print:hidden">
+    <div className="sticky bottom-0 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-4 py-3.5 shadow-pop md:px-6 print:hidden">
       <b className="font-mono" aria-live="polite">
         {t('reviewed', { reviewed: choices.decided, count })}
       </b>

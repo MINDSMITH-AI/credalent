@@ -44,7 +44,7 @@ export function CandidateShell({
   const t = useTranslations('candidate.shell');
   const footer = useTranslations('publicShell.footer');
   const home = pathname === '/candidates';
-  const container = home ? column : 'mx-auto w-full max-w-page px-4 md:px-9';
+  const container = home ? column : 'mx-auto w-full max-w-page px-4 md:px-6';
   const current = (href: string) => (isCurrent(pathname, href) ? 'page' : undefined);
   const links = signedIn ? [...headerLinks, myApplicationsLink] : headerLinks;
   return (

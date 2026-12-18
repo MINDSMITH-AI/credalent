@@ -30,6 +30,8 @@ export { Tooltip } from './Tooltip.tsx';
 export type { TooltipProps } from './Tooltip.tsx';
 export { Popover } from './Popover.tsx';
 export type { PopoverProps } from './Popover.tsx';
+export { Menu } from './Menu.tsx';
+export type { MenuItem, MenuProps } from './Menu.tsx';
 
 export { EvidenceHighlight } from './EvidenceHighlight.tsx';
 export { SourceLine } from './EvidenceHighlight.tsx';
