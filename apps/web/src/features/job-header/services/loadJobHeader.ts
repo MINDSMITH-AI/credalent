@@ -5,7 +5,6 @@ import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
 import { getJobs } from '@/server/jobs';
-import { outboundOn } from '@/server/notifications';
 import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { calibrationProgress } from '../domain/jobHeader.ts';
 import { loadJobFacts } from './jobFacts.ts';
@@ -95,7 +94,6 @@ export async function loadJobHeader(id: string) {
       ? { invitationId: invited.id, name: invited.name ?? invited.email, copyAgain: invited.channel === 'link' }
       : null,
     // Inviting emails the link where sending is on; off, the inviter copies it (AIV-P1-205).
-    outbound: outboundOn(),
     // Adding candidates is `candidate.create`: admins and recruiters; the action checks it again (AIV-P1-019).
     canImport: !jobScoped,
   };

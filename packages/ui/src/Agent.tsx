@@ -47,6 +47,7 @@ export type AgentProps = {
  * It never applies anything: a suggestion that changes data goes through the shared PreviewConfirm (AGENTS.md 1.5).
  * Hidden, it leaves a button in the page header's `data-agent-reopen` slot (in place on a page with no header).
  */
+// Deviations from the AgentBar (owner, 18 Dec 2026): a smaller strip (py-2, a 28 px icon, 12 px prompt) and an icon-only reopen button.
 // Deviation from the AgentBar: its prompts are 44 px targets, not 32 px pills (AGENTS.md section 4 touch targets).
 export function Agent({ prompt, suggestions, onSelect, actions, confirmNote, className }: AgentProps) {
   const preference = useContext(Preference);
