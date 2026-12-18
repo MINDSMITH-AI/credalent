@@ -4,7 +4,6 @@ import { useTranslations } from '@credalent/i18n/react';
 import {
   ArchiveIcon,
   BulkActionBar,
-  Button,
   buttonClassName,
   Chip,
   IconButton,
@@ -25,6 +24,7 @@ import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import type { AllPeopleRow, AllPeopleView, Place } from '../domain/allPeople.ts';
 import type { ArchiveMode, ArchiveView } from '../domain/archive.ts';
 import { ArchiveDialog } from './ArchiveDialog.tsx';
+import { Pager } from './Pager.tsx';
 
 // AIV-P2-139: Candidates, "All people". It has no artboard; it keeps the People artboard's table and header
 // (docs/01-design/artboards/People.dc.html). Deviations, each for a rule or a later ticket:
@@ -186,15 +186,7 @@ function Footer({ view }: { view: AllPeopleView }) {
     <div className="flex flex-wrap items-center gap-3">
       <ValueBasis basis="observed" label={t('observed')} />
       <span>{t('total', { count: view.data.total })}</span>
-      <nav aria-label={t('pageLabel')} className="ms-auto flex flex-wrap items-center gap-2">
-        <Button variant="secondary" disabled={view.page === 0} onClick={() => view.onPage(view.page - 1)}>
-          {t('previous')}
-        </Button>
-        <span aria-live="polite">{t('range', { page: view.page + 1, pages: view.pages })}</span>
-        <Button variant="secondary" disabled={view.page + 1 >= view.pages} onClick={() => view.onPage(view.page + 1)}>
-          {t('next')}
-        </Button>
-      </nav>
+      <Pager page={view.page} pages={view.pages} onPage={view.onPage} />
     </div>
   );
 }

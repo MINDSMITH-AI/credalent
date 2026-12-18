@@ -32,6 +32,7 @@ import {
   type StageGroup,
   type StatusTab,
 } from '../domain/people.ts';
+import { Pager } from './Pager.tsx';
 
 // AIV-P1-516: Candidates (all jobs), ported from R-People (docs/01-design/artboards/R-People.dc.html). Deviations,
 // each for a rule, for data Credalent does not hold or for a later ticket:
@@ -67,7 +68,12 @@ export type PeopleView =
       stage: StageGroup | null;
       /** The job's people before the tab and stage narrow them: the tab counts and the pipeline count these. */
       ofJob: PersonRow[];
+      /** The shown page of the tab's and stage's people. */
       rows: PersonRow[];
+      total: number;
+      page: number;
+      pages: number;
+      onPage: (page: number) => void;
       onTabChange: (tab: string) => void;
       onJobChange: (job: string) => void;
     };
@@ -167,7 +173,18 @@ export function People({
         {...(view.status === 'error' && {
           error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
         })}
+        {...(ready && ready.pages > 1 && { footer: <PeopleFooter view={ready} /> })}
       />
+    </div>
+  );
+}
+
+function PeopleFooter({ view }: { view: Extract<PeopleView, { status: 'ready' }> }) {
+  const t = useTranslations('people.all');
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <span>{t('total', { count: view.total })}</span>
+      <Pager page={view.page} pages={view.pages} onPage={view.onPage} />
     </div>
   );
 }

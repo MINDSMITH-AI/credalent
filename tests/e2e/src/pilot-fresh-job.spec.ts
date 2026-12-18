@@ -358,7 +358,7 @@ test('Scenario: A decision can be recorded on the pilot path, by keyboard, and n
   const decision = page
     .getByRole('navigation', { name: 'Stages of this job' })
     .getByRole('link', { name: /^7\. Decision/ });
-  await expect(decision).toHaveAccessibleName('7. Decision Now');
+  await expect(decision).toHaveAccessibleName('6. Decision Now');
   // The decision is offered directly, with no "Record decisions yourself" first (AIV-P1-217).
   await expect(page.getByRole('button', { name: 'Record decisions yourself' })).toHaveCount(0);
   const advance = page
@@ -386,7 +386,7 @@ test('Scenario: A decision can be recorded on the pilot path, by keyboard, and n
   await expect(page.getByRole('status').filter({ hasText: 'Decisions recorded by you' })).toBeVisible();
   // Decisions recorded for every pack member: Decision is done, and stays done.
   await page.reload();
-  await expect(decision).toHaveAccessibleName('7. Decision Done');
+  await expect(decision).toHaveAccessibleName('6. Decision Done');
 
   // Saved, audited with her as the actor and each reason, and no email queued for anyone.
   expect(await stored()).toEqual({

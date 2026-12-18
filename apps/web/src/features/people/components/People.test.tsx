@@ -58,6 +58,10 @@ const view = (people: PeopleData, over: Partial<ReadyView> = {}): PeopleView => 
   stage: null,
   ofJob: people.people,
   rows: people.people,
+  total: people.people.length,
+  page: 0,
+  pages: 1,
+  onPage: vi.fn(),
   onTabChange: vi.fn(),
   onJobChange: vi.fn(),
   ...over,
@@ -190,5 +194,20 @@ describe('People', () => {
     show(ready());
     await userEvent.click(screen.getByRole('button', { name: 'Who has been waiting longest?' }));
     expect(asked).toHaveBeenCalledWith('Who has been waiting longest?');
+  });
+
+  it('owner 19 Dec 2026: a long list is paged; the pager shows the page and asks for the next', async () => {
+    const onPage = vi.fn();
+    show(view(data, { pages: 3, total: 41, onPage }));
+    expect(screen.getByText('Page 1 of 3')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(onPage).toHaveBeenCalledWith(1);
+  });
+
+  it('draws no pager for a single page', () => {
+    show(ready());
+    expect(screen.queryByRole('navigation', { name: 'Pages of people' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
   });
 });

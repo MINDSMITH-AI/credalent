@@ -117,7 +117,9 @@ export function JobHeader({
   const marked = onDescription ? null : current;
   const heading = onDescription ? t('jobHeader.descriptionPage') : current && t(`jobHeader.stages.${current}`);
   return (
-    <div className="flex flex-col gap-6">
+    // The title and step bar stay under the top bar while the page scrolls (owner, 19 Dec 2026), on screens tall enough to
+    // leave room for the page under them; the page-coloured background hides what scrolls beneath.
+    <div className="flex flex-col gap-6 [@media(min-height:50rem)]:sticky [@media(min-height:50rem)]:top-0 lg:[@media(min-height:50rem)]:top-[var(--shell-top,0px)] [@media(min-height:50rem)]:z-20 [@media(min-height:50rem)]:bg-bg [@media(min-height:50rem)]:pb-3">
       <PageHeader
         breadcrumb={
           <nav aria-label={t('jobHeader.breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-text-2">

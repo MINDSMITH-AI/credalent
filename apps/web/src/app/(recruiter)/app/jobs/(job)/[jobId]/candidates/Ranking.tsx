@@ -5,6 +5,9 @@ import { useTranslations } from '@credalent/i18n/react';
 import { useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { useAskAssistant } from '@/features/assistant';
+import { CalibrateWithAi } from '@/features/calibrate/components/CalibrateWithAi.tsx';
+import type { CalibrateData } from '@/features/calibrate/domain/calibrate.ts';
+import { useDraftController } from '@/features/calibrate/hooks/useDraftController.ts';
 import { useCvRetryController } from '@/features/evidence-profile';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
@@ -25,8 +28,14 @@ import { RemoveFromJob, useRemoveFromJobController } from '@/features/remove-fro
 export function Ranking({
   canSendEvidence,
   followUpPolicy,
+  calibration,
   ...data
-}: RankingData & { canSendEvidence: boolean; followUpPolicy: FollowUpPolicy }) {
+}: RankingData & {
+  canSendEvidence: boolean;
+  followUpPolicy: FollowUpPolicy;
+  /** The job's calibration when this member may draft views with AI; null: no button. */
+  calibration?: Extract<CalibrateData, { status: 'ready' }> | null;
+}) {
   const t = useTranslations('ranking');
   const view = useRankingController(data);
   // Null for members who may not ask: the head then draws no assistant strip.
@@ -43,6 +52,7 @@ export function Ranking({
     data.jobTitle ? t('pack.defaultName', { job: data.jobTitle }) : '',
     clearSelection,
   );
+  const draft = useDraftController(data.jobId, calibration?.calibrationId ?? '', () => undefined);
   const retry = useCvRetryController(scoredAtOf(data.rows));
   const removal = useRemoveFromJobController();
   const firstPass = useRunFirstPassController();
@@ -114,6 +124,7 @@ export function Ranking({
           onAsk={ask ?? undefined}
         />
       )}
+      {calibration && <CalibrateWithAi six={calibration.cards} draft={draft} />}
       {data.canRemove && <RemoveFromJob view={removal} />}
       <RankingTable
         view={view}

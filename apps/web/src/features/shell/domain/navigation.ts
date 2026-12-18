@@ -26,11 +26,11 @@ export const navigation = [
   { id: 'desk', path: '/app', capability: 'member', flag: null },
   { id: 'inbox', path: '/app/inbox', capability: 'recruiter', flag: null },
   { id: 'jobs', path: '/app/jobs', capability: 'member', flag: null },
+  // AIV-P2-002: Interviews follows Jobs (owner, 19 Dec 2026); every role; the interviews contract lists only granted jobs and, to an interviewer, their own.
+  { id: 'interviews', path: '/app/interviews', capability: 'member', flag: null },
   { id: 'candidates', path: '/app/candidates', capability: 'recruiter', flag: null },
   // AIV-P1-330: hidden (nav item, Inbox button, 404) until that ticket removes the flag; the page itself is built (AIV-P1-516).
   { id: 'pool', path: '/app/pool', capability: 'recruiter', flag: 'pool' },
-  // AIV-P2-002: every role; the interviews contract lists only granted jobs and, to an interviewer, their own.
-  { id: 'interviews', path: '/app/interviews', capability: 'member', flag: null },
   { id: 'packs', path: '/app/packs', capability: 'recruiter', flag: null },
   { id: 'value', path: '/app/value', capability: 'recruiter', flag: null },
   // AIV-P1-052: every recruiter reads; only an admin saves.
