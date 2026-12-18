@@ -64,9 +64,7 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
               className="flex flex-col items-center gap-0.5 rounded-control bg-surface-subtle px-1 py-2"
             >
               <dd className="order-first text-card font-bold tabular-nums text-text">
-                {figures ? (
-                  figures[i]
-                ) : (
+                {figures?.[i] ?? (
                   <>
                     <span aria-hidden="true">{'–'}</span>
                     <span className="sr-only">{t('notYetAvailable')}</span>
@@ -78,6 +76,10 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
           ))}
         </dl>
         {figures && <ValueBasis basis="observed" label={t('observed')} />}
+        {/* The one "Evidence found" figure of the Value dashboard, for a screen reader and the value-agrees spec. */}
+        {figures && row.assessed > 0 && (
+          <p className="sr-only">{t('evidenceFound', { backed: row.backed, assessed: row.assessed })}</p>
+        )}
       </div>
       <p className="min-h-5.5 text-body text-text-2">
         <Summary row={row} />

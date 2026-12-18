@@ -33,7 +33,9 @@ const row = (page: Page, title: string) => page.getByRole('article').filter({ ha
 /** `draft`: the job's scoring guide is not approved, so its card is under Drafts. */
 async function openFromJobs(page: Page, title: string, addCvsButton = true, draft = false) {
   await page.goto(draft ? '/app/jobs?filter=drafts' : '/app/jobs');
-  if (addCvsButton) await row(page, title).getByRole('link', { name: 'Add CVs' }).click();
+  // The card has one action: "Add CVs" only while the job has none, so a job that already has CVs is entered by its title.
+  const addCvs = row(page, title).getByRole('link', { name: 'Add CVs' });
+  if (addCvsButton && (await addCvs.count()) > 0) await addCvs.click();
   else {
     // Add CVs is the job's Candidates stage when the row's next action is another: "Approve the scoring guide"
     // (AIV-P1-165), or My desk's action, such as Senior AI Engineer's "Request evidence from 3" (AIV-P1-321).

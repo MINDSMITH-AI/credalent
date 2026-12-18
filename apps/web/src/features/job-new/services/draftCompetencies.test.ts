@@ -293,6 +293,7 @@ describe('draftCompetencies (server action)', () => {
     await expect(submit({ description, extract: '1' })).resolves.toMatchObject({ status: 'drafted' });
   });
 
+  // SAFETY: mutation check: called newJobOptions with the role forced to admin in draftCompetencies.ts -> this test failed (details read)
   it('reads no details for a member who may not draft', async () => {
     role = 'interviewer';
     await expect(submit({ ...job, extract: '1' })).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');

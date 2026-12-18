@@ -158,14 +158,14 @@ export function suggestSkills(
   });
 }
 
+/** A catalogue skill the "Add a skill" box takes: its key, name and the other names it is known by. */
+export type SkillOption = { key: string; name: string; names: readonly string[] };
+
 /**
  * A skill shown as a tag under a competency (AIV-P1-670). `key` is a catalogue or library skill, which the save keeps under
  * the competency; null is a name the recruiter typed that the catalogue lacks, filed for the operator's review (AIV-P1-558)
  * and shown as a tag only until then (a skill with no key cannot be a requirement).
  */
-/** A catalogue skill the "Add a skill" box takes: its key, name and the other names it is known by. */
-export type SkillOption = { key: string; name: string; names: readonly string[] };
-
 export type SkillTag = { rowId: string; key: string | null; source: SuggestedSkill['source']; name: string };
 
 /** The skills the description states, as tags under the rows their competency names. */

@@ -11,6 +11,7 @@ const labels = {
   label: 'Job description',
   drop: 'Or drop a PDF or Word file here',
   choose: 'Choose a PDF or Word file',
+  limits: 'PDF or Word, up to 5 MB.',
   reading: 'Reading the file…',
 };
 const show = (over: Partial<Parameters<typeof JobDescriptionBox>[0]> = {}) => {
@@ -70,14 +71,21 @@ describe('Scenario: The file chooser works from the keyboard', () => {
     show();
     expect(document.querySelector('input[type=file]')?.getAttribute('tabindex')).toBe('-1');
   });
+
+  it('the button is described by the limits line', () => {
+    show();
+    const hint = screen.getByText(labels.limits);
+    expect(screen.getByRole('button', { name: labels.choose }).getAttribute('aria-describedby')).toContain(hint.id);
+  });
 });
 
 describe('Scenario Outline: A file Credalent cannot read leaves the box as it was', () => {
-  it('shows the one plain message as an alert, tied to the box, and changes nothing in it', () => {
+  it('shows the one plain message with an icon, and changes nothing in the box', () => {
     show({ message: 'We could not open this file. Paste the description instead.' });
-    expect(screen.getByRole('alert').textContent).toBe('We could not open this file. Paste the description instead.');
+    const line = screen.getByRole('alert');
+    expect(line.textContent).toBe('We could not open this file. Paste the description instead.');
+    expect(line.querySelector('svg')).toBeTruthy();
     expect((screen.getByLabelText('Job description') as HTMLTextAreaElement).value).toBe('Draft in progress');
-    expect(screen.getByLabelText('Job description').getAttribute('aria-describedby')).toContain('jd-message');
   });
 
   it('while reading, the chooser is off and the line says so', () => {

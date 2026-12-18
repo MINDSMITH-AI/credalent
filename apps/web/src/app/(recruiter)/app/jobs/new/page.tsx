@@ -83,6 +83,7 @@ export default async function NewJobPage() {
           paste: {
             drop: t('jobNew.paste.drop'),
             choose: t('jobNew.paste.choose'),
+            limits: t('jobNew.paste.limits'),
             reading: t('jobNew.paste.reading'),
             addNotes: t('jobNew.paste.addNotes'),
             notes: t('jobNew.paste.notes'),

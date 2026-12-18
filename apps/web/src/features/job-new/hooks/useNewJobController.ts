@@ -5,7 +5,7 @@ import { useActionState, useRef, useState, useTransition } from 'react';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { saveFailure } from '@/features/shell/domain/saveFailure.ts';
 import type { DetailsRead, DraftResult } from '../domain/draft.ts';
-import type { ReadFileResult } from '../domain/jobFile.ts';
+import { stillFromFile, type ReadFileResult } from '../domain/jobFile.ts';
 import {
   DESCRIPTION_ID,
   FORM_ID,
@@ -33,7 +33,8 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
   // Made on the first save, not on render, so the server and browser renders agree.
   // shortcut: kept in the page only, so a retry after a reload is a new id; keep it in the kept draft if that matters.
   const requestId = useRef<string | null>(null);
-  const sourceFile = useRef<File | null>(null);
+  // The file and the text it filled the box with; the file is saved only while the box still holds that text.
+  const sourceFile = useRef<{ file: File; text: string } | null>(null);
   const [initial] = useState(() => initialNewJobState(defaultJobType));
   const [state, action, pending] = useActionState(
     async (previous: NewJobState, form: FormData): Promise<NewJobState> => {
@@ -42,7 +43,7 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
       requestId.current ??= crypto.randomUUID();
       form.set('requestId', requestId.current);
       // The file the description was read from goes with the save, and is stored only when the job is (AIV-P1-670).
-      if (sourceFile.current) form.set('sourceFile', sourceFile.current);
+      if (sourceFile.current) form.set('sourceFile', sourceFile.current.file);
       let next: NewJobState;
       try {
         next = await addJob(previous, form);
@@ -93,7 +94,7 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
         const box = document.getElementById(DESCRIPTION_ID) as HTMLTextAreaElement | null;
         if (!box) return;
         box.value = result.text;
-        sourceFile.current = file;
+        sourceFile.current = { file, text: result.text };
         // The form's own input handler keeps the draft and the values, as for typing.
         box.dispatchEvent(new Event('input', { bubbles: true }));
         box.focus();
@@ -159,8 +160,8 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
     onInput: (form: HTMLFormElement) => {
       setDirty(true);
       const next = formValues(new FormData(form));
-      // An emptied description no longer comes from the file that filled it: that file is not saved with the job.
-      if (!next.description.trim()) sourceFile.current = null;
+      // An emptied or edited description no longer comes from the file that filled it: that file is not saved with the job.
+      if (sourceFile.current && !stillFromFile(next.description, sourceFile.current.text)) sourceFile.current = null;
       setValues(next);
     },
     /** The kept draft's job fields, after a refresh. */

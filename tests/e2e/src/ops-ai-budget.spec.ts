@@ -39,16 +39,18 @@ async function openWorkspace(page: Page, name: string) {
 test('Scenario: Use is shown as observed', async ({ page }) => {
   const row = await openWorkspace(page, 'Demo Hiring Co');
   await expect(table(page).getByRole('columnheader').nth(5)).toHaveText('AI tokens todayObserved');
-  await expect(row.getByRole('cell').nth(5)).toHaveText('1,500');
+  // Seeded at 1,500; other specs of the shard draft in Demo and add their own use, so the list and the detail agree on one figure.
+  const used = (await row.getByRole('cell').nth(5).innerText()).trim();
+  expect(Number(used.replaceAll(',', ''))).toBeGreaterThanOrEqual(1_500);
   await row.getByRole('link').click();
 
   await expect(page.getByRole('heading', { level: 2, name: 'AI token use' })).toBeVisible();
-  await expect(fact(page, 'AI tokens today')).toHaveText('1,500 of 2,000,000Observed');
+  await expect(fact(page, 'AI tokens today')).toHaveText(`${used} of 2,000,000Observed`);
   await expect(fact(page, 'Daily AI budget')).toHaveText('2,000,000 (platform default)');
   const days = page.getByRole('table', { name: 'AI tokens, last 7 UTC days' }).getByRole('row');
   await expect(days).toHaveCount(8);
   const today = new Date().toISOString().slice(0, 10);
-  await expect(days.nth(1).getByRole('cell')).toHaveText([today, '1,500']);
+  await expect(days.nth(1).getByRole('cell')).toHaveText([today, used]);
   await expect(days.first().getByRole('columnheader')).toHaveText(['Day (UTC)', 'TokensObserved']);
 });
 

@@ -39,6 +39,7 @@ const config: NextConfig = {
   serverExternalPackages: ['@azure/monitor-opentelemetry'],
   // `forbidden()` and app/forbidden.tsx: a refused request context renders a 403 page (AIV-P0-010).
   // `serverActions.bodySizeLimit`: a job description file (5 MB, AIV-P1-670) is posted to a server action, whose default is 1 MB.
+  // shortcut: the 6 MB limit applies to every server action in the app, not only Add a job; move the upload to a route handler with its own limit when another action must keep the 1 MB cap.
   experimental: { authInterrupts: true, serverActions: { bodySizeLimit: '6mb' } },
   // The container image runs the standalone server; trace from the repo root so workspace packages are included.
   output: 'standalone',

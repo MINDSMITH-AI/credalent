@@ -127,7 +127,7 @@ describe('Feature: Add a job never loses my work (AIV-P1-481)', () => {
   it('Scenario: A refresh restores the draft: the notice offers Start again', () => {
     const onStartAgain = vi.fn();
     show({ restored: true, onStartAgain });
-    expect(screen.getByRole('status').textContent).toContain('We restored what you typed.');
+    expect(screen.getByText('We restored what you typed.', { exact: false }).closest('output')).toBeTruthy();
     screen.getByRole('button', { name: 'Start again' }).click();
     expect(onStartAgain).toHaveBeenCalledOnce();
   });

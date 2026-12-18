@@ -75,6 +75,7 @@ type NewJobLabels = {
   paste: {
     drop: string;
     choose: string;
+    limits: string;
     reading: string;
     addNotes: string;
     notes: string;

@@ -28,11 +28,8 @@ export default async function JobsPage() {
     const ids = jobs.map((job) => job.id);
     // The job header's facts, in the same transaction, so a row's counts are the header's (AIV-P1-283).
     const facts = await loadJobFacts(ctx, ids);
-    // The shortlist is the people in the job's decision packs (AIV-P1-268); an interviewer may not read packs (`pack.view`).
-    const packs =
-      ctx.role === 'interviewer'
-        ? new Map<string, { candidateIds: string[] }[]>()
-        : await getDecisions().listPacksForJobs(ctx, ids);
+    // The shortlist is the people in the job's decision packs (AIV-P1-268); an interviewer may not read packs (`pack.view`): null, so no figure.
+    const packs = ctx.role === 'interviewer' ? null : await getDecisions().listPacksForJobs(ctx, ids);
     return {
       jobs,
       facts,
@@ -59,11 +56,11 @@ export default async function JobsPage() {
     const read = facts.get(job.id);
     if (!read) return [];
     const card = desk?.jobs?.find((each) => each.jobId === job.id);
-    const shortlisted = new Set((packs.get(job.id) ?? []).flatMap((pack) => pack.candidateIds)).size;
+    const shortlisted = packs && new Set((packs.get(job.id) ?? []).flatMap((pack) => pack.candidateIds)).size;
     return [
       toJobRow(
         { ...job, title: titles.get(job.id) ?? job.title },
-        { imported: read.imported, assessed: read.assessed, shortlisted },
+        { imported: read.imported, assessed: read.assessed, backed: read.backed, shortlisted },
         clientName.get(job.clientId ?? '') ?? null,
         card?.best,
       ),

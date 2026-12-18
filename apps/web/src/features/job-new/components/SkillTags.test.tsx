@@ -13,7 +13,7 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-// AIV-P1-670 Feature: Skills shown as tags on each competency. Synthetic cast: the Saffra job of the artboard.
+// AIV-P1-670 Feature: Skills shown as tags on each competency. Synthetic cast: the Meridian Digital job of the artboard.
 const competency = 'Ships AI features to customers';
 const tags = [
   { rowId: 'r1', key: 'genai', source: 'platform', name: 'GenAI' },

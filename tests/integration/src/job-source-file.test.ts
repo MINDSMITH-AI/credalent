@@ -7,6 +7,7 @@ import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import type { Competency, JobsContract } from '@credalent/jobs';
+import { createFiles, type BlobStore } from '@credalent/files/composition';
 import { createJobs } from '@credalent/jobs/composition';
 import { ForbiddenError, type Role, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
@@ -36,6 +37,18 @@ let workspaces: WorkspacesContract;
 let jobs: JobsContract;
 let meridian: string;
 let other: string;
+let files: ReturnType<typeof createFiles>;
+const stored = new Map<string, Buffer>();
+const blobs: BlobStore = {
+  uploadUrl: async (path) => `https://blob.credalent.example/${path}`,
+  readUrl: async (path) => `https://blob.credalent.example/${path}`,
+  read: async (path) => {
+    const data = stored.get(path);
+    return data ? { size: data.length, contentType: 'application/pdf', data } : null;
+  },
+  write: async (path, data) => void stored.set(path, data),
+  delete: async (path) => void stored.delete(path),
+};
 
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
@@ -70,6 +83,13 @@ const newJob = (requestId: string, sourceFile?: () => Promise<string>) => ({
   requestId,
   ...(sourceFile && { sourceFile }),
 });
+const storePdf = (ctx: WorkspaceContext) =>
+  files.storeUpload(ctx, {
+    purpose: 'job_description',
+    fileName: 'job-description.pdf',
+    contentType: 'application/pdf',
+    data: Buffer.from('%PDF-1.4 synthetic'),
+  });
 const req = (n: number) => `0190d4a2-0000-7000-8000-00000000b00${n}`;
 const sourceRows = (workspaceId: string, userId = ALEX) =>
   as(userId, workspaceId, async ({ tx }) => [
@@ -87,6 +107,7 @@ beforeAll(async () => {
   audit = createAudit(app, () => NOW);
   workspaces = createWorkspaces(app, audit);
   jobs = createJobs(workspaces, audit, () => NOW);
+  files = createFiles({ db: app, workspaces, audit, blobs, malwareScanning: false, now: () => NOW });
   const create = async (name: string, creatorUserId: string) =>
     (await workspaces.createWorkspace({ name, company: name, hiringFocus: 'AI', synthetic: true, creatorUserId })).id;
   meridian = await create('Meridian Talent', ALEX);
@@ -156,6 +177,35 @@ describe('AIV-P1-670: the source file is kept with the job', () => {
       )),
     ]);
     expect(forged).toEqual([]);
+  });
+
+  // SAFETY: mutation check: stored the file in its own transaction instead of the job's (a separate withWorkspace) -> the rolled-back job left its files.file row and this test failed
+  it("the file's own row commits with the job and rolls back with it", async () => {
+    const fileRows = (workspaceId: string) =>
+      as(ALEX, workspaceId, async ({ tx }) => (await tx.execute(sql`select id from files.file`)).length);
+    const before = await fileRows(meridian);
+    const { job } = await as(ALEX, meridian, (ctx) =>
+      jobs.createJobWithDraftRubric(
+        ctx,
+        newJob(req(5), () => storePdf(ctx)),
+      ),
+    );
+    expect(await fileRows(meridian)).toBe(before + 1);
+    const [linked] = await sourceRows(meridian).then((rows) => rows.filter((r) => r.job_id === job.id));
+    expect(linked?.file_id).toBeTruthy();
+    // The file is stored, then the save fails after it: the file row goes with the job.
+    await expect(
+      as(ALEX, meridian, (ctx) =>
+        jobs.createJobWithDraftRubric(
+          ctx,
+          newJob(req(6), async () => {
+            await storePdf(ctx);
+            throw new Error('the save failed after the file was stored');
+          }),
+        ),
+      ),
+    ).rejects.toThrow();
+    expect(await fileRows(meridian)).toBe(before + 1);
   });
 
   it('forces row-level security on the table', async () => {

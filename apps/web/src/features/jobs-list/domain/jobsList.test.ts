@@ -22,6 +22,7 @@ const row = (title: string, more: Partial<JobRow>): JobRow => ({
   rubric: { approved: true, latest: 'approved' },
   imported: 0,
   assessed: 0,
+  backed: 0,
   shortlisted: 0,
   client: null,
   workMode: null,
@@ -105,7 +106,7 @@ describe('AIV-P1-670: the card', () => {
       stage: 'collecting_evidence',
       workPattern: 'hybrid',
     };
-    const made = toJobRow(job as never, { imported: 1, assessed: 0, shortlisted: 0 }, 'Meridian Digital');
+    const made = toJobRow(job as never, { imported: 1, assessed: 0, backed: 0, shortlisted: 0 }, 'Meridian Digital');
     expect(made).toMatchObject({ workMode: 'hybrid', client: 'Meridian Digital', location: 'Dubai' });
   });
 });

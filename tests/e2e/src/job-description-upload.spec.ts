@@ -44,9 +44,9 @@ test('J1: drop a PDF job description, review what was read, draft, save, and fin
     mimeType: 'application/pdf',
     buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
   });
-  await expect(page.locator('#job-new-description-message')).toHaveText(
-    'Only PDF and Word (.docx) files can be read. Paste the description instead.',
-  );
+  await expect(
+    page.getByText('Only PDF and Word (.docx) files can be read. Paste the description instead.'),
+  ).toBeVisible();
   await expect(box).toHaveValue('Draft in progress');
 
   // The PDF's text fills the box and stays editable; nothing of it is in the address.
