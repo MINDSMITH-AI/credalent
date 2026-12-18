@@ -54,12 +54,16 @@ it('Scenario: Nothing eligible is a gap, not a low level', async () => {
             sourceId: 's2',
             repository: 'cart-service',
             commit: 'e4f5a6b',
-            competencies: [{ competencyId: 'c1', name: 'Test automation design', read: [], eligible: 0 }],
+            competencies: [
+              { competencyId: 'c1', name: 'Test automation design', read: [], eligible: 0 },
+              { competencyId: 'c2', name: 'API testing', read: [], eligible: 3 },
+            ],
           },
         ]}
       />
     </IntlProvider>,
   );
   expect(screen.getByText('No test files of the candidate’s own were found in this repository.')).toBeTruthy();
-  expect(screen.queryByText(/Files read:/)).toBeNull();
+  // Eligible files the caps left unread: the line, with no empty disclosure.
+  expect(screen.getByText('Files read: 0 of 3 eligible, at commit e4f5a6b').closest('details')).toBeNull();
 });

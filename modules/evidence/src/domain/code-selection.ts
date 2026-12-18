@@ -4,7 +4,7 @@ import { canonicalize, MAX_FILE_BYTES, type SkillSignal, targetSkills } from './
 // AIV-P1-193: which of the candidate's own files are read, by one deterministic rule, so the same repository at the same
 // commit always yields the same files and two candidates are never read differently by chance.
 
-export const FILES_PER_COMPETENCY = 4;
+const FILES_PER_COMPETENCY = 4;
 export const FILES_PER_REPOSITORY = 12;
 export const BYTES_PER_REPOSITORY = 256 * 1024;
 // shortcut: who wrote a file is judged from the newest 100 commits' changed paths only (one GitHub call each), so a
@@ -37,7 +37,7 @@ export function ownFiles(commits: readonly { mine: boolean; paths: readonly stri
 const seed = (commitSha: string, path: string) => createHash('sha256').update(`${commitSha}:${path}`).digest('hex');
 
 /**
- * The files to read at `commitSha`, per competency in the order given: of the files `credits` gives a skill the
+ * The files to read at `commitSha` for one job's competencies, in the order given: of the files `credits` gives a skill the
  * competency asks for and the candidate wrote (`own`), the first 4 by sha256(commit + ":" + path), within 12 files and
  * 256 KB per repository. A file over 64 KB is skipped, never truncated; one already read for an earlier competency
  * counts again at no cost. A file of unknown size counts as 64 KB.

@@ -36,6 +36,7 @@ const commitSchema = z.object({
   sha: z.string().min(1),
   author: login.nullable(),
   commit: z.object({ author: z.object({ email: z.string() }).nullable(), message: z.string() }),
+  parents: z.array(z.object({ sha: z.string() })).default([]),
 });
 const searchSchema = z.object({
   items: z.array(z.object({ number: z.number().int().positive(), repository_url: z.url() })),
@@ -164,6 +165,7 @@ export function createGitHub(config: GitHubConfig): GitHubPort {
         authorLogin: c.author?.login ?? null,
         authorEmail: c.commit.author?.email ?? null,
         message: c.commit.message,
+        ...(c.parents.length > 1 && { merge: true as const }),
       }));
       return { commits, truncated };
     },

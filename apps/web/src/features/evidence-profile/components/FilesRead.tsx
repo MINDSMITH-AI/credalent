@@ -20,6 +20,8 @@ export function FilesRead({ repositories }: { repositories: FilesReadView[] }) {
                   competency once another job type's anchors are signed off. */}
               {c.eligible === 0 ? (
                 <p>{t('none')}</p>
+              ) : c.read.length === 0 ? (
+                <p>{t('summary', { read: 0, eligible: c.eligible, commit: r.commit })}</p>
               ) : (
                 <details>
                   <summary className="min-h-11 cursor-pointer">

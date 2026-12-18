@@ -555,10 +555,10 @@ export function repositoryReadUseCases(ports: RepositoryPorts) {
 
 /**
  * What the approved rubrics of the jobs a candidate applied to ask a read for: whether one has a testing competency, so
- * its test plan is read (AIV-P1-186), and the competencies with code anchors, with the skills each asks for, whose own
- * files are chosen (AIV-P1-193).
+ * its test plan is read (AIV-P1-186), and per job the competencies with code anchors, with the skills each asks for,
+ * whose own files are chosen (AIV-P1-193). Per job, so one job's choice never depends on the candidate's other jobs.
  */
-export type RubricAsks = { testing: boolean; anchored: { competencyId: string; skills: string[] }[] };
+type RubricAsks = { testing: boolean; anchored: { competencyId: string; skills: string[] }[][] };
 
 type WorkerPorts = Pick<RepositoryPorts, 'readStoreFor' | 'publishRecorded' | 'newId' | 'now'> & {
   github: GitHubPort;
@@ -823,6 +823,8 @@ async function storeSource(
     // cited by path, mapped with it; never whole.
     // shortcut: text aimed at the AI is cut out but not kept as an "Unusual content" note for a person, as link and
     // document reads keep it; store the notes once the repository source shows notes on the profile.
+    // shortcut: every file read carries TEST_FILE_LIMIT ("…not that the tests run or pass"), right while only QA
+    // competencies have code anchors; word a limit per kind of file when another job type's anchors are signed off.
     const files = measured.files.flatMap(({ path, text }) => {
       const excerpt = testFileExcerpt(text, detectUnusualContent(text));
       return excerpt === null
@@ -910,7 +912,8 @@ async function storeSource(
     log.info(
       {
         'evidence.source_id': sourceId,
-        'credalent.evidence.files_read': new Set(chosen.flatMap((c) => c.read)).size,
+        // Both per competency, so a file read or skipped for two competencies counts twice in each.
+        'credalent.evidence.files_read': chosen.reduce((n, c) => n + c.read.length, 0),
         'credalent.evidence.files_skipped': chosen.reduce((n, c) => n + c.skipped, 0),
       },
       'repository read: own files chosen',
@@ -931,8 +934,9 @@ async function rereadFiles(
   const meta = repo && (await ports.github.repository(repo.owner, repo.name));
   if (!repo || !meta || meta.private || meta.fork) return { retryAt: null };
   const tree = await ports.github.tree(repo.owner, repo.name, meta.defaultBranch);
-  // shortcut: the retry reads only the signal files, so test files the rate limit cut short (AIV-P1-186) wait for the
-  // next stale re-read; read them here too if pilot reads hit the limit.
+  // shortcut: the retry reads only the signal files, so the test plan and the candidate's own files (AIV-P1-186,
+  // AIV-P1-193: no choice is stored after such a limit) wait for the next stale re-read; read them here too if pilot
+  // reads hit the limit.
   const scan = await readSkillSignals(ports.github, repo, meta.defaultBranch, tree);
   await (scan.retryAt ? steps.read : steps.write)((tx) =>
     ports
@@ -1041,15 +1045,21 @@ async function measure(
   const ref = head ?? meta.defaultBranch;
   const scan = await readSkillSignals(github, repo, ref, tree);
   let selection: CodeSelection | null = null;
-  if (head && rubrics.anchored.length) {
+  // Not after a rate limit on the signal files: nothing more is read, and a choice with every file skipped would say
+  // "0 of N" until the next stale re-read.
+  if (head && rubrics.anchored.length && !scan.retryAt) {
     const touched: { mine: boolean; paths: string[] }[] = [];
-    for (const commit of commits.slice(0, AUTHORSHIP_COMMITS))
+    // A merge commit lists the merged branch's changes, so whoever merged would count as writing them.
+    for (const commit of commits.slice(0, AUTHORSHIP_COMMITS).filter((c) => !c.merge))
       touched.push({ mine: isAuthoredBy(commit, who), paths: await pathsOf(commit.sha) });
     const credits = codeCredits(
       tree.entries.map((e) => e.path),
       scan.signals,
     );
-    selection = selectCode(head, tree.entries, credits, ownFiles(touched), rubrics.anchored);
+    const own = ownFiles(touched);
+    // The caps hold per job, so each job's choice is the same whatever else the candidate applied to.
+    const chosen = rubrics.anchored.map((asked) => selectCode(head, tree.entries, credits, own, asked));
+    selection = { commitSha: head, competencies: chosen.flatMap((c) => c.competencies) };
   }
   const plan = rubrics.testing ? selectTestPlan(tree.entries) : { selected: [], oversized: [] };
   const wanted = [...new Set([...plan.selected, ...(selection?.competencies.flatMap((c) => c.read) ?? [])])];

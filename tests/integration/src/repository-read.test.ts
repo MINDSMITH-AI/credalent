@@ -66,7 +66,15 @@ const en = JSON.parse(
 
 // --- Recorded GitHub fixtures -------------------------------------------------------------------------------------
 
-type FixtureCommit = { sha: string; login: string | null; email: string; message: string; files: string[] };
+type FixtureCommit = {
+  sha: string;
+  login: string | null;
+  email: string;
+  message: string;
+  files: string[];
+  /** A merge commit: two parents (AIV-P1-193). */
+  merge?: boolean;
+};
 type FixtureRepo = {
   fork?: boolean;
   commits: FixtureCommit[];
@@ -119,7 +127,7 @@ const ghCommit = (c: FixtureCommit) => ({
     message: c.message,
   },
   author: c.login ? { login: c.login, id: 1, type: 'User' } : null,
-  parents: [],
+  parents: c.merge ? [{ sha: 'p1' }, { sha: 'p2' }] : [],
 });
 
 const rateLimited = () =>
@@ -1829,6 +1837,8 @@ describe('Feature: Deterministic choice of the candidate files to read (AIV-P1-1
           login: HESSA,
           files: [...SPECS, 'examples/demo.spec.ts', 'node_modules/x/test/a.spec.js'],
         }),
+        // A teammate merged her branch: the merge lists her specs, and is never counted as writing them.
+        ...commits(1, { ...TEAMMATE, merge: true, files: SPECS }),
         ...commits(2, { login: HESSA, files: ['tests/legacy/cart.spec.ts'] }),
         ...commits(3, { ...TEAMMATE, files: ['tests/legacy/cart.spec.ts', 'playwright.config.ts'] }),
       ],
@@ -1865,6 +1875,7 @@ describe('Feature: Deterministic choice of the candidate files to read (AIV-P1-1
   });
 
   // SAFETY: mutation check: `files_read` logged as the chosen paths instead of their count -> this test failed
+  // SAFETY: mutation check: merge commits counted in each file's authorship (the `!c.merge` filter removed) -> this test failed
   it('Scenarios: The same repository yields the same files, Files not her own work are never chosen, Paths stay out of logs', async () => {
     appliedTo = [qa.id];
     checkout();
@@ -1890,7 +1901,8 @@ describe('Feature: Deterministic choice of the candidate files to read (AIV-P1-1
       for (const spy of logged) spy.mockRestore();
     }
 
-    // Idempotent: a refresh with nothing pushed reads nothing and writes nothing new.
+    // A refresh with nothing pushed re-reads nothing and writes nothing new. A stale re-read at the same commit (below)
+    // records the same choice; like every re-read (AIV-P1-072) it appends the read's items again.
     const items = async () =>
       (await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, hessa.id, JOB))).length;
     const before = await items();

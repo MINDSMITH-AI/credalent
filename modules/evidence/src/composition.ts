@@ -737,16 +737,16 @@ type RubricReads = {
 
 const rubricsOf = (config: RubricReads) => async (tx: Tx, workspaceId: string, candidateId: string) => {
   let testing = false;
-  const anchored = new Map<string, { competencyId: string; skills: string[] }>();
+  const anchored: { competencyId: string; skills: string[] }[][] = [];
   for (const jobId of await config.jobsForCandidate(tx, workspaceId, candidateId)) {
     const rubric = await config.approvedRubric(tx, workspaceId, jobId);
     if (!rubric) continue;
     testing ||= isTestingRubric(rubric.competencies);
     const guides = await config.rubricGuides(tx, workspaceId, jobId);
-    for (const asked of askedSkills(rubric.competencies.filter((c) => guides.get(c.id)?.anchors)))
-      anchored.set(asked.competencyId, asked);
+    const asked = askedSkills(rubric.competencies.filter((c) => guides.get(c.id)?.anchors));
+    if (asked.length) anchored.push(asked);
   }
-  return { testing, anchored: [...anchored.values()] };
+  return { testing, anchored };
 };
 
 /**
