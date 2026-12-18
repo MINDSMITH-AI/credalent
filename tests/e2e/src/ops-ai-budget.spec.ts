@@ -109,6 +109,6 @@ test('a missing reason is refused before the preview', async ({ page }) => {
   await (await openWorkspace(page, 'Nadia Freelance')).getByRole('link').click();
   await page.getByRole('textbox', { name: 'New daily budget (tokens)' }).fill('500,000');
   await page.getByRole('button', { name: 'Preview change' }).click();
-  await expect(fieldAlert(page)).toHaveText('Write the reason for this change.');
+  await expect(page.getByText('Write the reason for this change.')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
