@@ -31,6 +31,7 @@ export default async function SignInPage({ searchParams }: PageProps<'/sign-in'>
       next={forSettings ? safeSettingsNext(next) : safeNext(next)}
       error={errorKey && t(forSettings ? 'signIn.errors.settingsMfaRequired' : `signIn.errors.${errorKey}`)}
       google={googleConfigured()}
+      stepUp={forSettings}
       candidateNotice={candidate ? { text: t('signIn.candidateNotice'), link: t('signIn.goToMyApplications') } : null}
       labels={{
         wordmark: t('shell.wordmark'),
@@ -43,7 +44,7 @@ export default async function SignInPage({ searchParams }: PageProps<'/sign-in'>
         lead: t('signIn.lead'),
         email: t('signIn.email'),
         passwordNote: t('signIn.passwordNote'),
-        errorLead: t('signIn.errorLead'),
+        errorLead: t(forSettings ? 'signIn.settingsErrorLead' : 'signIn.errorLead'),
         remember: t('signIn.remember'),
         signIn: t('signIn.continue'),
         google: t('signIn.google'),
