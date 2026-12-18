@@ -37,6 +37,8 @@ export const generateTasks = {
   'jobs.draftCompetencies': { deployment: 'gpt-main', timeoutMs: 60_000, maxOutputTokens: 4_000, temperature: 0 },
   // A short answer: one domain and at most three regions, each with a quote.
   'jobs.detectDomain': { deployment: 'gpt-main', timeoutMs: 30_000, maxOutputTokens: 600, temperature: 0 },
+  // Four short cited facts from one description (AIV-P1-670).
+  'jobs.extractDetails': { deployment: 'gpt-main', timeoutMs: 20_000, maxOutputTokens: 500, temperature: 0 },
   // Up to 12 cited skills from one description, a short quote each (AIV-P1-558).
   'jobs.proposeSkills': { deployment: 'gpt-main', timeoutMs: 30_000, maxOutputTokens: 1_500, temperature: 0 },
   // Up to 40 cited links and 3 checks for one candidate's sources (AIV-P1-027).

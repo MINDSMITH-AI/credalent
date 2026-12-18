@@ -1,0 +1,59 @@
+# An agency posting that names its own company, a city and a hybrid pattern. Synthetic.
+id: gulf-talent-hybrid-riyadh
+input: {}
+sources:
+  - id: S1
+    kind: job_description
+    text: "Product Manager, Payments | Gulf Talent Partners | Riyadh | Hybrid\nYou will own the roadmap for a payments product and work with engineering and compliance."
+expected:
+  match:
+    title.found: true
+    company.found: true
+    location.found: true
+    workMode.found: true
+    title.value: 'Product Manager, Payments'
+    company.value: 'Gulf Talent Partners'
+    location.value: 'Riyadh'
+    workMode.value: 'hybrid'
+# Hand-written recorded answer (AIV-P1-670): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
+# started by the owner); the prompt hash below makes a prompt change refuse it.
+recorded:
+  promptVersion: jobs.extractDetails@1
+  promptHash: 'de4afbb63037'
+  output:
+    title:
+      found: true
+      value: 'Product Manager, Payments'
+      citations:
+        - sourceId: S1
+          quote: 'Product Manager, Payments | Gulf Talent Partners | Riyadh | Hybrid'
+          start: 0
+          end: 66
+      claim: false
+    company:
+      found: true
+      value: 'Gulf Talent Partners'
+      citations:
+        - sourceId: S1
+          quote: 'Product Manager, Payments | Gulf Talent Partners | Riyadh | Hybrid'
+          start: 0
+          end: 66
+      claim: false
+    location:
+      found: true
+      value: 'Riyadh'
+      citations:
+        - sourceId: S1
+          quote: 'Product Manager, Payments | Gulf Talent Partners | Riyadh | Hybrid'
+          start: 0
+          end: 66
+      claim: false
+    workMode:
+      found: true
+      value: hybrid
+      citations:
+        - sourceId: S1
+          quote: 'Product Manager, Payments | Gulf Talent Partners | Riyadh | Hybrid'
+          start: 0
+          end: 66
+      claim: false

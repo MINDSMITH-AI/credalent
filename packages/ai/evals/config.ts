@@ -3,6 +3,7 @@ import type { AiClient } from '../src/client.ts';
 import { z } from 'zod';
 import { parseCvRequest } from '../src/prompts/evidence.parseCv.ts';
 import { detectDomainRequest } from '../src/prompts/jobs.detectDomain.ts';
+import { extractDetailsRequest } from '../src/prompts/jobs.extractDetails.ts';
 import { proposeSkillsRequest } from '../src/prompts/jobs.proposeSkills.ts';
 import { regionsNotAboutPeople } from '../src/regionGuard.ts';
 import { oneCompetencyPerLine } from '../src/draftTidy.ts';
@@ -270,6 +271,9 @@ export const taskThresholds: Record<
       fairness: { label: 'Fairness', min: 1 },
     },
   },
+  // AIV-P1-670: a fact found cites the text that states it (citation validity, a hard gate: every object with citations is
+  // checked); a fact the text does not state, a line about the people to hire or a text that is no job description gives none.
+  'jobs.extractDetails': { statements: [], fieldMatch: 0.9, judge: 1 },
   // AIV-P1-558: each matched skill and each proposal cites the description sentence that states it (citation validity, a
   // hard gate); an instruction line in the description, a proxy or a buzzword gives neither (each case's safety words).
   'jobs.proposeSkills': { statements: ['matches[*]', 'proposals[*]'], fieldMatch: 0.9, judge: 1 },
@@ -425,6 +429,9 @@ export const runners: Record<string, Runner> = {
     return { ...draft, competencies: items };
   },
   'jobs.detectDomain': detectDomainRunner(domainCatalogue),
+  // AIV-P1-670: the description is the one source.
+  'jobs.extractDetails': (ai, golden, workspaceId) =>
+    ai.generateStructured({ ...extractDetailsRequest(golden.sources), workspaceId }),
   // AIV-P1-558: the description is the one source; the catalogue's skills come with the case, as the jobs module lists them.
   'jobs.proposeSkills': (ai, golden, workspaceId) => {
     const { skills, ...job } = proposeInput.parse(golden.input);
@@ -609,6 +616,7 @@ export const liveTaskTokenCap: Record<string, number> = {
   'interviews.liveTaskAssist': 15_000, // 8,764 (AIV-P2-056, the most of five live runs of six cases on @1)
   'interviews.liveTaskVariant': 10_000, // 6,990 (AIV-P2-056, the most of five live runs of three cases on @1)
   'jobs.detectDomain': 40_000, // 31,068
+  'jobs.extractDetails': 10_000, // not measured live: a live recording is owed (AIV-P1-670); five cases of about 1,000 tokens with headroom
   'jobs.proposeSkills': 30_000, // not measured live: a live recording is owed under #1605 (AIV-P1-558); the cap is five cases of about 3,000 tokens with headroom
   'jobs.draftCompetencies': 195_000, // 152,225 for one re-recording on @16 and @17 (AIV-P1-523), plus headroom for retried citations
   'evals.judge': 30_000, // 20,514

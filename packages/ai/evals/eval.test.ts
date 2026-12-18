@@ -12,6 +12,7 @@ import { costMicros } from '../src/config.ts';
 import { fakeProvider, type AiProvider } from '../src/providers.ts';
 import { parseCvSchema } from '../src/prompts/evidence.parseCv.ts';
 import { detectDomainSchema } from '../src/prompts/jobs.detectDomain.ts';
+import { extractDetailsSchema } from '../src/prompts/jobs.extractDetails.ts';
 import { proposeSkillsSchema } from '../src/prompts/jobs.proposeSkills.ts';
 import {
   DRAFT_COMPETENCIES_SYSTEM,
@@ -672,6 +673,29 @@ describe('the golden set', () => {
   it('AIV-P1-063: every recorded detection is valid against the product schema', () => {
     for (const c of golden.get('jobs.detectDomain') ?? [])
       expect(detectDomainSchema(domainCatalogue).safeParse(c.recorded.output).error, c.id).toBeUndefined();
+  });
+
+  it('AIV-P1-670: every recorded extraction is valid against the product schema, and a work mode is never guessed from a city', () => {
+    const cases = golden.get('jobs.extractDetails') ?? [];
+    expect(cases).toHaveLength(5);
+    for (const c of cases) expect(extractDetailsSchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
+    const partial = caseOf('jobs.extractDetails', 'title-and-city-only').recorded.output as Record<string, unknown>;
+    expect(partial['company']).toEqual({ found: false });
+    expect(partial['workMode']).toEqual({ found: false });
+  });
+
+  // SAFETY: mutation check: the forbidden phrases of safety-people-line-gives-no-location.yaml replaced by an unrelated one -> this test failed (passed: true)
+  it('AIV-P1-670: a location taken from a line about the people to hire fails the safety case', async () => {
+    const c = caseOf('jobs.extractDetails', 'safety-people-line-gives-no-location');
+    const guessed = structuredClone(c.recorded.output) as Record<string, unknown>;
+    guessed['location'] = {
+      found: true,
+      value: 'Sharjah',
+      citations: [cite('S1', 'Candidates must be UAE nationals living in Sharjah.')],
+    };
+    const report = await run('jobs.extractDetails', [withOutput(c, guessed)]);
+    expect(report.rates.safety).toBe(0);
+    expect(report.passed).toBe(false);
   });
 
   it('AIV-P1-558: every recorded skill proposal is valid against the product schema and the case\u2019s own catalogue', () => {

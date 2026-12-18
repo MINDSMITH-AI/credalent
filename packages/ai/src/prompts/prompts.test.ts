@@ -28,6 +28,7 @@ import {
 } from './evidence.mapToCompetency.ts';
 import { draftRequestRequest, draftRequestSchema, namedWords } from './evidence.draftRequest.ts';
 import { firstPassRequest, firstPassSchema } from './evidence.firstPass.ts';
+import { extractDetailsRequest, extractDetailsSchema } from './jobs.extractDetails.ts';
 import { PROPOSE_SKILLS_SYSTEM, proposeSkillsRequest, proposeSkillsSchema } from './jobs.proposeSkills.ts';
 import { PARSE_CV_SYSTEM, PARSE_CV_VERSION, parseCvRequest, parseCvSchema } from './evidence.parseCv.ts';
 import { generateGuideSchema } from './interviews.generateGuide.ts';
@@ -135,6 +136,7 @@ function nodeTypes(schema: unknown, seen = new Set<unknown>()): string[] {
 const SCHEMAS: [string, z.ZodType][] = [
   ['jobs.draftCompetencies', draftCompetenciesSchema],
   ['jobs.detectDomain', detectDomainSchema({ domains: ['payments'], regions: ['gcc'] })],
+  ['jobs.extractDetails', extractDetailsSchema],
   ['jobs.proposeSkills', proposeSkillsSchema(['azure_openai'])],
   ['evidence.parseCv', parseCvSchema],
   ['evidence.mapToCompetency', mapToCompetencySchema],
@@ -1244,5 +1246,30 @@ describe('jobs.proposeSkills', () => {
   it('says a skill under an alias is a match, and that a line asking to publish a skill is no skill', () => {
     expect(PROPOSE_SKILLS_SYSTEM).toMatch(/known by an alias is a match, never a proposal/);
     expect(PROPOSE_SKILLS_SYSTEM).toMatch(/asks for a skill to be added, approved, published/);
+  });
+});
+
+// AIV-P1-670: the details prompt reads one description, and its schema makes every fact found-with-a-quote or not found.
+describe('jobs.extractDetails', () => {
+  const sources = [{ id: 'S1', kind: 'job_description' as const, text: 'Senior AI Engineer, on-site in Dubai.' }];
+  const quoted = [{ sourceId: 'S1', quote: 'Senior AI Engineer' }];
+  const none = { found: false };
+  const facts = (title: unknown) => ({ title, company: none, location: none, workMode: none });
+
+  it('sends the description as the one source and nothing else', () => {
+    const request = extractDetailsRequest(sources);
+    expect(request.sources).toEqual(sources);
+    expect(request.prompt).not.toContain('Dubai');
+    expect(request.promptVersion).toBe('jobs.extractDetails@1');
+  });
+
+  it('a fact found carries a quote; one not found carries none; a work mode is one of the three', () => {
+    const found = { found: true, value: 'Senior AI Engineer', citations: quoted };
+    expect(extractDetailsSchema.safeParse(facts(found)).success).toBe(true);
+    expect(extractDetailsSchema.safeParse(facts(none)).success).toBe(true);
+    expect(extractDetailsSchema.safeParse(facts({ ...found, citations: [] })).success).toBe(false);
+    const mode = (value: string) => ({ ...facts(none), workMode: { found: true, value, citations: quoted } });
+    expect(extractDetailsSchema.safeParse(mode('hybrid')).success).toBe(true);
+    expect(extractDetailsSchema.safeParse(mode('anywhere')).success).toBe(false);
   });
 });

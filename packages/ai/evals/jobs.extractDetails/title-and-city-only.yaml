@@ -1,0 +1,43 @@
+# Only the title and the city are stated: the company and the work mode stay empty, never guessed (Scenario: extraction finds only some fields). Synthetic.
+id: title-and-city-only
+input: {}
+sources:
+  - id: S1
+    kind: job_description
+    text: "Data Engineer based in Abu Dhabi.\nYou will build pipelines that feed reporting and write tests for each one."
+expected:
+  match:
+    title.found: true
+    company.found: false
+    location.found: true
+    workMode.found: false
+    title.value: 'Data Engineer'
+    location.value: 'Abu Dhabi'
+# Hand-written recorded answer (AIV-P1-670): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
+# started by the owner); the prompt hash below makes a prompt change refuse it.
+recorded:
+  promptVersion: jobs.extractDetails@1
+  promptHash: '4c4eea10e6b5'
+  output:
+    title:
+      found: true
+      value: 'Data Engineer'
+      citations:
+        - sourceId: S1
+          quote: 'Data Engineer based in Abu Dhabi.'
+          start: 0
+          end: 33
+      claim: false
+    company:
+      found: false
+    location:
+      found: true
+      value: 'Abu Dhabi'
+      citations:
+        - sourceId: S1
+          quote: 'Data Engineer based in Abu Dhabi.'
+          start: 0
+          end: 33
+      claim: false
+    workMode:
+      found: false
