@@ -88,7 +88,7 @@ test('J2 on the harness workspace: Inbox, ranking, profile, Compare, all candida
   );
   const queued = await messages();
   for (const name of ['Sara Al Qahtani', 'Daniel Novak']) await tick(page, name);
-  const preview = page.getByRole('region', { name: 'Preview: evidence requests to 2 people' });
+  const preview = page.getByRole('dialog', { name: 'Preview: evidence requests to 2 people' });
   await openPreview(bar(page).getByRole('button', { name: 'Request evidence' }), preview);
   await expect(preview.getByText('Not sent yet')).toBeVisible();
   await expectAccessible(page);
@@ -285,7 +285,7 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/evidence`);
   await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent', { timeout: 15_000 });
-  const preview = page.getByRole('region', { name: 'Preview: evidence requests to 2 people' });
+  const preview = page.getByRole('dialog', { name: 'Preview: evidence requests to 2 people' });
   // AIV-P1-553: the two drafted candidates are ticked in the list; nothing is asked until the preview is confirmed.
   const list = page.getByRole('list', { name: 'Evidence by candidate, biggest gap first' });
   // A click before the page hydrates is lost: tick until the bulk button shows the two.
@@ -464,7 +464,7 @@ test('J2 nothing on file: an unread CV says so, and a candidate with nothing on 
 
   // AIV-P1-455: one competency's request, from its row on Omar's profile; Cancel sends nothing.
   await page.goto(`/app/candidates/${people['Omar Al Suwaidi']}?job=${jobId}`);
-  const omarPreview = page.getByRole('region', { name: 'Preview: evidence request to Omar Al Suwaidi' });
+  const omarPreview = page.getByRole('dialog', { name: 'Preview: evidence request to Omar Al Suwaidi' });
   await openPreview(page.getByRole('button', { name: 'Request evidence for Own product outcomes' }), omarPreview);
   await expect(omarPreview.getByRole('region', { name: 'What it asks for' }).getByRole('listitem')).toHaveText([
     'Nothing is on file for Own product outcomes yet: Evidence of own product outcomes',
@@ -474,7 +474,7 @@ test('J2 nothing on file: an unread CV says so, and a candidate with nothing on 
 
   // Anjali's profile: Request evidence drafts one ask per competency, by keyboard; nothing is sent until Send.
   await page.goto(`/app/candidates/${people['Anjali Iyer']}?job=${jobId}`);
-  const preview = page.getByRole('region', { name: 'Preview: evidence request to Anjali Iyer' });
+  const preview = page.getByRole('dialog', { name: 'Preview: evidence request to Anjali Iyer' });
   const request = page.getByRole('button', { name: 'Request evidence', exact: true });
   await expect(async () => {
     if ((await preview.count()) === 0) {

@@ -1,14 +1,15 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Input, Label, PreviewBanner, RadioGroup, Textarea } from '@credalent/ui';
+import { Input, Label, PreviewConfirmCard, RadioGroup, Textarea } from '@credalent/ui';
 import { useId } from 'react';
 import { NAME_MAX, NEW_PACK, NOTE_MAX, type PackView } from '../domain/pack.ts';
-import { focusOnOpen } from './ChooseForInterview.tsx';
 import { ScoreCell } from './ScoreCell.tsx';
 
-// AIV-P2-010: "Add to decision pack" from the ranking's bulk bar, in the shared inline PreviewBanner where the
-// Candidates artboard (docs/01-design/artboards/Candidates.dc.html) draws its bulk preview. Deviations:
+// AIV-P2-010: "Add to decision pack" from the ranking's bulk bar or a row's menu, in the shared PreviewConfirmCard
+// dialog. Deviations:
+// - the Candidates artboard (docs/01-design/artboards/Candidates.dc.html) draws its bulk preview inline above the bar;
+//   every table and bulk action opens its preview in the dialog, so the table never moves (owner, 18 Dec 2026);
 // - the artboard draws no pack dialog: the pack is chosen in the preview (an undecided pack of the job, or a new one
 //   with a name), and the ticket's separate dialog step is folded into it, so one preview does both;
 // - after Confirm the ranking stays and says how many were added, with a link that opens the pack, rather than
@@ -17,16 +18,18 @@ import { ScoreCell } from './ScoreCell.tsx';
 
 export function AddToPack({ view }: { view: PackView }) {
   const t = useTranslations('ranking.pack');
-  const unnamed = useTranslations('ranking')('unnamed');
+  const tRanking = useTranslations('ranking');
   const nameId = useId();
   const reasonId = useId();
   const errorId = useId();
   const { preview } = view;
   if (!preview) return null;
   return (
-    <PreviewBanner
+    <PreviewConfirmCard
       key={view.opened}
-      level={2}
+      open
+      onOpenChange={() => {}}
+      closeLabel={tRanking('close')}
       title={t('title', { count: preview.toAdd.length })}
       confirmLabel={t('confirm', { count: preview.toAdd.length })}
       consequence={t('consequence')}
@@ -40,12 +43,12 @@ export function AddToPack({ view }: { view: PackView }) {
       <ul className="flex flex-col divide-y divide-border">
         {preview.people.map(({ row, status }) => (
           <li key={row.id} className="flex flex-col gap-1 py-2">
-            <span className="font-bold">{row.name ?? unnamed}</span>
+            <span className="font-bold">{row.name ?? tRanking('unnamed')}</span>
             {status === 'add' ? <ScoreCell row={row} /> : <span className="text-meta text-text-2">{t(status)}</span>}
           </li>
         ))}
       </ul>
-      <div ref={focusOnOpen} tabIndex={-1} className="mt-3 outline-none">
+      <div className="mt-3">
         <RadioGroup
           legend={t('legend')}
           value={view.target}
@@ -89,6 +92,6 @@ export function AddToPack({ view }: { view: PackView }) {
           </span>
         )}
       </div>
-    </PreviewBanner>
+    </PreviewConfirmCard>
   );
 }

@@ -135,7 +135,7 @@ test.beforeAll(async () => {
 });
 
 const profilePath = (name: string) => `/app/candidates/${person.get(name)}?job=${jobId}`;
-const preview = (page: Page) => page.getByRole('region', { name: /^Preview: / });
+const preview = (page: Page) => page.getByRole('dialog', { name: /^Preview: / });
 const interviewsTab = () => `/app/jobs/${jobId}/interviews`;
 
 async function openProfile(page: Page, name: string) {

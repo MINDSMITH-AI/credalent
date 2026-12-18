@@ -4,19 +4,20 @@ import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import {
   Button,
   buttonClassName,
-  Card as UiCard,
   Checkbox,
+  Dialog,
+  DialogFooter,
   Input,
   Kpi,
   Label,
   Note,
-  PreviewBanner,
+  PreviewConfirmCard,
   StatusBadge,
   SuccessBanner,
   Textarea,
 } from '@credalent/ui';
 import Link from 'next/link';
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import {
   firstNameOf,
   MESSAGE_MAX,
@@ -28,7 +29,8 @@ import {
 } from '../domain/request.ts';
 
 // AIV-P1-512 (Credalent Blue, docs/01-design/artboards/R-EvidenceRequest.dc.html): the preview is the shared
-// PreviewBanner and it stays inline on the five pages that open it, so the artboard's page is not drawn as one. Not
+// PreviewConfirmCard dialog on the five pages that open it (every table and row action opens a dialog, owner,
+// 18 Dec 2026), so the artboard's page is not drawn as one. Not
 // ported, with reasons: the page head and "Ask Credalent" strip (the host page has its own head and assistant); the
 // "What the candidate gets" and "Open requests" cards (no request counts are loaded here; AGENTS.md 1.7 forbids
 // inventing them); the per-person avatar row with an expandable quoted ask
@@ -41,8 +43,8 @@ import {
 // asks these requests name) and "if all answer" (projection, always "Not yet available": no score or projection is
 // loaded here, and a reply counts zero until it is inspected and backs the claim, AGENTS.md 1.6); the artboard draws
 // 7 to 4 open claims. The bulk note reads "Nothing is sent until you confirm." alone.
-// AIV-P1-038: the evidence request preview, the shared inline PreviewBanner where the Candidate artboard
-// (docs/01-design/artboards/Candidate.dc.html) draws it under the profile's header; with several people it is the
+// AIV-P1-038: the evidence request preview, in the shared PreviewConfirmCard dialog where the Candidate artboard
+// (docs/01-design/artboards/Candidate.dc.html) draws it inline under the profile's header; with several people it is the
 // Candidates and Evidence artboards' bulk preview. Deviations:
 // - "Reason, recorded in the audit log" (AIV-P1-517), the request's audit note, which no artboard draws; Send waits for it;
 // - where sending is off (OUTBOUND, AIV-P1-165), or for one candidate with no email on file (AIV-P1-286), the confirm
@@ -81,9 +83,6 @@ import {
 // - AIV-P1-455, AIV-P1-466: a competency ask lists as "Nothing is on file for {competency} yet: {evidence expected}",
 //   after the claims; the message asks for it in the rubric's words, unquoted, so a draft of asks alone needs no rewrite.
 
-/** Stable, so it runs once per opening (the card is keyed on `opened`): focus moves into the preview. */
-const focusOnOpen = (element: HTMLElement | null) => element?.focus();
-
 export function EvidenceRequestPreview({ view }: { view: RequestPreviewView }) {
   const t = useTranslations('evidenceRequests');
   const { status, people } = view;
@@ -95,6 +94,11 @@ export function EvidenceRequestPreview({ view }: { view: RequestPreviewView }) {
         {status === 'sent' &&
           (one ? t('sentOne', { name: one.name ?? t('unnamed') }) : t('sentMany', { count: people.length }))}
       </SuccessBanner>
+      {/* Drafting is announced, never drawn above the table (AIV-P1-681); mounted empty, so the text is announced. Not a
+          dialog: one closing as the card opens would leave the card nothing to return focus to. */}
+      <p aria-live="polite" className="sr-only">
+        {status === 'drafting' && t('drafting')}
+      </p>
       {status === 'ready' ? (
         <Card view={view} />
       ) : status === 'linked' ? (
@@ -102,14 +106,28 @@ export function EvidenceRequestPreview({ view }: { view: RequestPreviewView }) {
       ) : status === 'linkSent' ? (
         // shortcut: a link request's status shows only when "Request evidence" is opened again: the profile has no
         // request-status line for any request yet; add one with the profile's request history (AIV-P1-021).
-        <div className="flex flex-col items-start gap-2">
-          <StatusBadge status="informational" label={t('link.status')} />
-          <p className="text-body text-text-2">{t('link.followUpYourself')}</p>
-          <Button onClick={view.onReissuePreview}>{t('link.newLink')}</Button>
-        </div>
+        <Dialog
+          open
+          onOpenChange={(open) => !open && view.onCancel()}
+          title={t('link.title', { name: one?.name ?? t('unnamed') })}
+          closeLabel={t('link.close')}
+        >
+          <div className="flex flex-col items-start gap-2">
+            <StatusBadge status="informational" label={t('link.status')} />
+            <p className="text-body text-text-2">{t('link.followUpYourself')}</p>
+          </div>
+          <DialogFooter>
+            <Button onClick={view.onReissuePreview}>{t('link.newLink')}</Button>
+            <Button variant="ghost" onClick={view.onCancel}>
+              {t('link.close')}
+            </Button>
+          </DialogFooter>
+        </Dialog>
       ) : status === 'reissue' ? (
-        <PreviewBanner
-          level={2}
+        <PreviewConfirmCard
+          open
+          onOpenChange={() => {}}
+          closeLabel={t('link.close')}
           title={t('link.reissueTitle', { name: one?.name ?? t('unnamed') })}
           consequence={t('link.reissueConsequence')}
           confirmLabel={t('link.newLink')}
@@ -121,10 +139,15 @@ export function EvidenceRequestPreview({ view }: { view: RequestPreviewView }) {
         />
       ) : (
         status !== 'idle' &&
-        status !== 'sent' && (
-          <output className="block text-body text-text-2">
-            {t(status === 'drafting' ? 'drafting' : status === 'failed' ? 'openFailed' : status)}
-          </output>
+        status !== 'sent' &&
+        status !== 'drafting' && (
+          // In a dialog too, so nothing is drawn above the table (AIV-P1-681).
+          <Dialog open onOpenChange={(open) => !open && view.onCancel()} title={t('open')} closeLabel={t('link.close')}>
+            <p className="text-body text-text">{t(status === 'failed' ? 'openFailed' : status)}</p>
+            <DialogFooter>
+              <Button onClick={view.onCancel}>{t('link.close')}</Button>
+            </DialogFooter>
+          </Dialog>
         )
       )}
     </>
@@ -141,9 +164,11 @@ function Card({ view }: { view: RequestPreviewView }) {
   const unedited = people.some((person) => sendsTemplateUnedited(person.message, person.templateAsk));
   const reminders = { days: view.policy.afterDays, max: view.policy.maxCount };
   return (
-    <PreviewBanner
+    <PreviewConfirmCard
       key={view.opened}
-      level={2}
+      open
+      onOpenChange={() => {}}
+      closeLabel={t('link.close')}
       title={one ? t('titleOne', { name: nameOf(one) }) : t('titleMany', { count: people.length })}
       consequence={
         one
@@ -183,14 +208,13 @@ function Card({ view }: { view: RequestPreviewView }) {
       <StatusBadge status="informational" label={t('notSent')} />
       <OpenClaims people={people} />
       <ul className="mt-3 flex flex-col gap-4">
-        {people.map((person, i) => (
+        {people.map((person) => (
           <Message
             key={person.requestId}
             person={person}
             label={
               one ? t(person.source === 'model' ? 'drafted' : 'template') : t('messageTo', { name: nameOf(person) })
             }
-            first={i === 0}
             view={view}
           />
         ))}
@@ -243,7 +267,7 @@ function Card({ view }: { view: RequestPreviewView }) {
       <output className="mt-2 block text-meta text-text-2">
         {view.saved !== null && t(view.saved ? 'saved' : 'saveFailed')}
       </output>
-    </PreviewBanner>
+    </PreviewConfirmCard>
   );
 }
 
@@ -273,17 +297,7 @@ function OpenClaims({ people }: { people: PreviewPerson[] }) {
   );
 }
 
-function Message({
-  person,
-  label,
-  first,
-  view,
-}: {
-  person: PreviewPerson;
-  label: string;
-  first: boolean;
-  view: RequestPreviewView;
-}) {
+function Message({ person, label, view }: { person: PreviewPerson; label: string; view: RequestPreviewView }) {
   const t = useTranslations('evidenceRequests');
   const id = useId();
   const noteId = useId();
@@ -298,7 +312,6 @@ function Message({
         </span>
       )}
       <Textarea
-        ref={first ? focusOnOpen : undefined}
         id={id}
         rows={6}
         maxLength={MESSAGE_MAX}
@@ -369,38 +382,50 @@ function LinkPanel({ view }: { view: RequestPreviewView }) {
   const t = useTranslations('evidenceRequests');
   const linkId = useId();
   const messageId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  // shortcut: opened by the Confirm its own mount replaces, so on close focus falls to the page, not to "Request
+  // evidence"; pass the page's opener as onCloseAutoFocus if keyboard users report it.
   const name = view.people[0]?.name ?? t('unnamed');
   if (!view.link) return null;
   return (
-    <UiCard as="section" aria-labelledby={`${linkId}-title`} contentClassName="flex flex-col gap-3">
-      <h2 id={`${linkId}-title`} className="text-h3">
-        {t('link.title', { name })}
-      </h2>
-      <StatusBadge status="informational" label={t('link.status')} />
-      {view.link.reason && <p className="text-body font-bold">{t(`link.why.${view.link.reason}`)}</p>}
-      <p className="text-body">{t('link.once', { name })}</p>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={linkId}>{t('link.linkLabel')}</Label>
-        <div className="flex gap-2">
-          <Input ref={focusOnOpen} id={linkId} readOnly value={view.link.url} className="flex-1" />
-          <Button aria-label={t('link.copyLink')} onClick={() => view.onCopy('link')}>
+    <Dialog
+      open
+      onOpenChange={(open) => !open && view.onCancel()}
+      title={t('link.title', { name })}
+      closeLabel={t('link.close')}
+      // The link is shown once: focus lands on it, ready to copy.
+      onOpenAutoFocus={(event) => {
+        event.preventDefault();
+        input.current?.focus();
+      }}
+    >
+      <div className="flex flex-col gap-3">
+        <StatusBadge status="informational" label={t('link.status')} />
+        {view.link.reason && <p className="text-body font-bold">{t(`link.why.${view.link.reason}`)}</p>}
+        <p className="text-body">{t('link.once', { name })}</p>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={linkId}>{t('link.linkLabel')}</Label>
+          <div className="flex gap-2">
+            <Input ref={input} id={linkId} readOnly value={view.link.url} className="flex-1" />
+            <Button aria-label={t('link.copyLink')} onClick={() => view.onCopy('link')}>
+              {t('link.copy')}
+            </Button>
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={messageId}>{t('link.messageLabel')}</Label>
+          <Textarea id={messageId} readOnly rows={6} value={view.link.message} />
+          <Button className="self-start" aria-label={t('link.copyMessage')} onClick={() => view.onCopy('message')}>
             {t('link.copy')}
           </Button>
         </div>
+        <p className="text-meta text-text-2">{t('link.followUpYourself')}</p>
+        {/* Mounted empty with the panel: a status region that mounts with its text in it is often not announced. */}
+        <output className="block text-meta text-text-2">{view.copied && t(`link.copied.${view.copied}`)}</output>
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={messageId}>{t('link.messageLabel')}</Label>
-        <Textarea id={messageId} readOnly rows={6} value={view.link.message} />
-        <Button className="self-start" aria-label={t('link.copyMessage')} onClick={() => view.onCopy('message')}>
-          {t('link.copy')}
-        </Button>
-      </div>
-      <p className="text-meta text-text-2">{t('link.followUpYourself')}</p>
-      {/* Mounted empty with the panel: a status region that mounts with its text in it is often not announced. */}
-      <output className="block text-meta text-text-2">{view.copied && t(`link.copied.${view.copied}`)}</output>
-      <Button className="self-start" onClick={view.onCancel}>
-        {t('link.close')}
-      </Button>
-    </UiCard>
+      <DialogFooter>
+        <Button onClick={view.onCancel}>{t('link.close')}</Button>
+      </DialogFooter>
+    </Dialog>
   );
 }

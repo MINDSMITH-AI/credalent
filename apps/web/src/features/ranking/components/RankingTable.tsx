@@ -15,12 +15,12 @@
 // - 6 rows a page with Previous and Next under the table, as the approved ranking reference draws it (1–6 of 22, 1 / 4); the selection keeps rows on every
 //   page: "Select all N shown" ticks the page, "Select all N matching" every row the filters match, and the bar says how
 //   many selected are not on this page; "Clear selection" empties it;
-// - selection and the bulk bar (AIV-P1-036) use the shared DataTable and BulkActionBar: the bar is its own region above
-//   the table, shown only while rows are selected; a row's box is named "Select <name>"; only admins and recruiters
+// - selection and the bulk bar (AIV-P1-036) use the shared DataTable and BulkActionBar: the bar floats over the foot of the
+//   window while rows are selected, so the table never moves (owner, 18 Dec 2026); a row's box is named "Select <name>"; only admins and recruiters
 //   select (the server decides); Compare takes 2 to 10 (AIV-P1-047), Request evidence up to 10 (MAX_REQUEST), each
 //   reading its reason when disabled; "Invite to interview" (AIV-P1-114), "Add to decision pack" (AIV-P2-010), "Request
-//   evidence" (AIV-P1-038/039) and "Message" (AIV-P2-074) open their previews or pages: nothing changes until a person
-//   confirms (AGENTS.md 1.5);
+//   evidence" (AIV-P1-038/039) and "Message" (AIV-P2-074) open their previews (in a dialog) or pages: nothing changes
+//   until a person confirms (AGENTS.md 1.5);
 // - secondary row actions ("Show competencies", "Re-assess", "Add to decision pack", "Remove from job") are in the row's
 //   "More actions" menu (AIV-P1-332, AIV-P1-465, AIV-P1-477); a removed row's next step is "Restore to job";
 // - candidates whose backed score is 0 are grouped under "Claims only · tied" band headings and read "Tied #4–6" (or
@@ -344,9 +344,6 @@ export function RankingTable({
       )}
       {pack && <AddToPack view={pack} />}
       {request?.preview}
-      {selection && ready && (
-        <Bulk ready={ready} selection={selection} choose={choose} pack={pack} request={request} open={openPreview} />
-      )}
       {ready && ready.assessing > 0 && (
         <output className="flex flex-wrap items-center gap-2 text-body text-text">
           <StatusBadge status="informational" label={t('assessing', { count: ready.assessing })} />
@@ -433,6 +430,10 @@ export function RankingTable({
           error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
         })}
       />
+      {/* After the table: it sticks to the foot of the window, so ticking a row never moves the table. */}
+      {selection && ready && (
+        <Bulk ready={ready} selection={selection} choose={choose} pack={pack} request={request} open={openPreview} />
+      )}
       {ready && ready.notAssessed.length > 0 && (
         <NotAssessed
           rows={ready.notAssessed}

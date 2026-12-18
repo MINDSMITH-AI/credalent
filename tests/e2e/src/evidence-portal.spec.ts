@@ -256,7 +256,7 @@ test('Scenario: See what she will see (AIV-P1-038): the portal in preview mode w
     .getByRole('link', { name: 'Sara Al Qahtani', exact: true })
     .click();
   await page.getByRole('button', { name: 'Request evidence', exact: true }).click();
-  const preview = page.getByRole('region', { name: 'Preview: evidence request to Sara Al Qahtani' });
+  const preview = page.getByRole('dialog', { name: 'Preview: evidence request to Sara Al Qahtani' });
   await expect(preview).toBeVisible();
   await preview.getByRole('link', { name: 'See what Sara will see' }).focus();
   await page.keyboard.press('Enter');

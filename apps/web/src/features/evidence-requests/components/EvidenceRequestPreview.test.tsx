@@ -128,17 +128,19 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     show(view([person('Sara Al Qahtani', 'Hi Sara,')]));
     const link = screen.getByRole('link', { name: 'See what Sara will see' });
     expect(link.getAttribute('href')).toBe('/app/jobs/job-sae/requests/r-Sara Al Qahtani/preview');
-    const order = [...document.querySelectorAll('button, a')].map((e) => e.textContent);
+    // The dialog's own × close button has no text, so it is not part of the order.
+    const order = [...document.querySelectorAll('button, a')].map((e) => e.textContent).filter(Boolean);
     expect(order).toEqual(['Send request', 'See what Sara will see', 'Cancel']);
   });
 
   it('Scenario: Sara’s preview: not sent yet, her drafted message editable, and a link to copy where sending is off', async () => {
     const v = view([person('Sara Al Qahtani', 'Hi Sara,')], { canSend: false });
     show(v);
-    const card = screen.getByRole('region', { name: 'Preview: evidence request to Sara Al Qahtani' });
+    const card = screen.getByRole('dialog', { name: 'Preview: evidence request to Sara Al Qahtani' });
     expect(within(card).getByText('Not sent yet')).toBeTruthy();
     const field = within(card).getByRole('textbox', { name: 'Message, drafted by Credalent' });
-    expect(document.activeElement).toBe(field);
+    // First focus in a dialog is Cancel, not the field.
+    expect(document.activeElement).toBe(within(card).getByRole('button', { name: 'Cancel' }));
     expect(card.textContent).toContain(
       'Covers the 2 competencies that rest on claims. The candidate sees only this message.',
     );
@@ -160,7 +162,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     const { rerender } = show(view([person('Sara Al Qahtani', 'Hi Sara,')]));
     const note =
       'Nothing changes until you confirm, and nothing is sent. A reminder after 2 days, at most twice. Two minutes for the candidate. Declining costs nothing.';
-    expect(screen.getByRole('region', { name: 'Preview: evidence request to Sara Al Qahtani' }).textContent).toContain(
+    expect(screen.getByRole('dialog', { name: 'Preview: evidence request to Sara Al Qahtani' }).textContent).toContain(
       note,
     );
     rerender(
@@ -168,7 +170,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
         <EvidenceRequestPreview view={view([person('Sara Al Qahtani', 'Hi Sara,')], { followUp: false })} />
       </IntlProvider>,
     );
-    expect(screen.getByRole('region', { name: 'Preview: evidence request to Sara Al Qahtani' }).textContent).toContain(
+    expect(screen.getByRole('dialog', { name: 'Preview: evidence request to Sara Al Qahtani' }).textContent).toContain(
       'Nothing changes until you confirm, and nothing is sent. No automatic reminders.',
     );
     rerender(
@@ -177,7 +179,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
       </IntlProvider>,
     );
     // The bulk note says only the first sentence: the reminders are in its consequence line.
-    expect(screen.getByRole('region', { name: 'Preview: evidence requests to 2 people' }).textContent).toContain(
+    expect(screen.getByRole('dialog', { name: 'Preview: evidence requests to 2 people' }).textContent).toContain(
       'Nothing changes until you confirm. Nothing is sent before then.',
     );
   });
@@ -185,7 +187,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
   // SAFETY: mutation check: rendered the projection Kpi with a number (open claims minus one) -> this test failed
   it('Scenario: the Kpis state their basis: open claims now are Observed, "if they answer" is Not yet available (AGENTS.md 1.6, 1.7)', () => {
     show(view([person('Youssef Aziz', 'Hi,'), person('Paolo Garcia', 'Hi,')]));
-    const region = screen.getByRole('region', { name: 'Preview: evidence requests to 2 people' });
+    const region = screen.getByRole('dialog', { name: 'Preview: evidence requests to 2 people' });
     const now = within(region).getByText('Open claims now').parentElement;
     expect(now?.textContent).toContain('4');
     expect(now?.textContent).toContain('Observed');
@@ -201,7 +203,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
         person('Paolo Garcia', 'Hi Paolo, … the migration to event sourcing you led …'),
       ]),
     );
-    const card = screen.getByRole('region', { name: 'Preview: evidence requests to 2 people' });
+    const card = screen.getByRole('dialog', { name: 'Preview: evidence requests to 2 people' });
     expect(card.textContent).toContain(
       'Youssef Aziz and Paolo Garcia each get a message naming only their own gaps, with a two-minute upload page. Reminders after 2 days, at most twice. Replies go to you.',
     );
@@ -217,7 +219,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
   it('Scenario: Reminder copy follows the workspace settings (AIV-P1-107): after 3 days, at most once', () => {
     const people = ['Priya Nair', 'Omar Al Suwaidi', 'Maria Santos'].map((name) => person(name, `Hi ${name},`));
     show(view(people, { policy: { afterDays: 3, maxCount: 1 } }));
-    const card = screen.getByRole('region', { name: 'Preview: evidence requests to 3 people' });
+    const card = screen.getByRole('dialog', { name: 'Preview: evidence requests to 3 people' });
     expect(card.textContent).toContain(
       'Priya Nair, Omar Al Suwaidi, and Maria Santos each get a message naming only their own gaps, with a two-minute upload page. Reminders after 3 days, at most once. Replies go to you.',
     );
@@ -231,13 +233,13 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
   it('says "No automatic reminders" when follow-up is unticked, and offers no checkbox when the workspace never follows up', () => {
     const people = ['Priya Nair', 'Omar Al Suwaidi'].map((name) => person(name, `Hi ${name},`));
     const { rerender } = show(view(people, { followUp: false }));
-    expect(screen.getByRole('region').textContent).toContain('No automatic reminders. Replies go to you.');
+    expect(screen.getByRole('dialog').textContent).toContain('No automatic reminders. Replies go to you.');
     rerender(
       <IntlProvider {...intl}>
         <EvidenceRequestPreview view={view(people, { policy: { afterDays: 2, maxCount: 0 } })} />
       </IntlProvider>,
     );
-    expect(screen.getByRole('region').textContent).toContain('No automatic reminders.');
+    expect(screen.getByRole('dialog').textContent).toContain('No automatic reminders.');
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
@@ -249,15 +251,30 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     expect(screen.queryByText('Message, drafted by Credalent')).toBeNull();
   });
 
+  it('drafting is announced, never drawn above the table, and the opener keeps focus', () => {
+    show(view([], { status: 'drafting' }));
+    const status = screen.getByText('Drafting the message…');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    expect(status.className).toBe('sr-only');
+    // Mounted empty with the preview, so the drafting text is announced when it arrives.
+    cleanup();
+    show(view([], { status: 'idle' }));
+    expect(document.querySelector('[aria-live="polite"].sr-only')?.textContent).toBe('');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it.each([
-    ['drafting', 'Drafting the message…'],
     ['nothing', 'Nothing rests on a claim for this job, so there is nothing to request.'],
     ['alreadySent', 'An evidence request to this candidate is already on its way for this job.'],
     ['failed', 'The request could not be drafted.'],
-  ] as const)('the %s state says so, with no preview', (status, text) => {
-    show(view([], { status }));
-    expect(screen.getByText(text).tagName).toBe('OUTPUT');
-    expect(screen.queryByRole('region')).toBeNull();
+  ] as const)('the %s state says so in a dialog, never above the table, with no preview', async (status, text) => {
+    const onCancel = vi.fn();
+    show(view([], { status, onCancel }));
+    const dialog = screen.getByRole('dialog', { name: 'Request evidence' });
+    expect(within(dialog).getByText(text)).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: /^Preview/ })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledOnce();
   });
 });
 
@@ -289,7 +306,7 @@ describe('Feature: Send evidence requests after the preview', () => {
     expect(screen.getByRole('status').textContent).toBe(
       'Evidence request sent to Sara Al Qahtani. Their assessment updates when they reply. Nothing else changed.',
     );
-    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('Scenario: Send in bulk: "Send 3 requests", then "3 evidence requests sent."', () => {
@@ -356,7 +373,7 @@ describe('Feature: Send an evidence request yourself when Credalent’s email is
   it('Scenario: The preview offers to copy a link instead of a disabled send', async () => {
     const v = view([sara], { canSend: false });
     show(v);
-    const card = screen.getByRole('region', { name: 'Preview: evidence request to Sara Al Qahtani' });
+    const card = screen.getByRole('dialog', { name: 'Preview: evidence request to Sara Al Qahtani' });
     const confirm = within(card).getByRole<HTMLButtonElement>('button', { name: 'Create request and copy link' });
     expect(confirm.disabled).toBe(false);
     expect(card.textContent).toContain('Credalent does not email it');
@@ -385,7 +402,7 @@ describe('Feature: Send an evidence request yourself when Credalent’s email is
     const link = { url: 'http://localhost/r/tok_abc', message: 'Hi Sara, could you share the cost dashboard?' };
     const v = view([sara], { canSend: false, status: 'linked', link });
     const { rerender } = show(v);
-    const panel = screen.getByRole('region', { name: 'Evidence request to Sara Al Qahtani' });
+    const panel = screen.getByRole('dialog', { name: 'Evidence request to Sara Al Qahtani' });
     expect(panel.textContent).toContain('Sent by you (link copied)');
     expect(panel.textContent).toContain(
       'Shown once. Send it to Sara Al Qahtani yourself. Credalent has not emailed it.',
@@ -409,7 +426,10 @@ describe('Feature: Send an evidence request yourself when Credalent’s email is
       </IntlProvider>,
     );
     expect(screen.getByText('Message copied.').tagName).toBe('OUTPUT');
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    // Two ways out: the footer's Close (with text) and the dialog's × (no text).
+    await userEvent.click(
+      screen.getAllByRole('button', { name: 'Close' }).find((b) => b.textContent === 'Close') as HTMLElement,
+    );
     expect(v.onCancel).toHaveBeenCalledOnce();
   });
 
@@ -419,7 +439,7 @@ describe('Feature: Send an evidence request yourself when Credalent’s email is
   ] as const)('Scenario: A copied link says why (%s, AIV-P1-286)', (reason, why) => {
     const link = { url: 'http://localhost/r/tok_abc', message: 'Hi Sara, could you share the cost dashboard?', reason };
     show(view([sara], { canSend: reason === 'noEmail', status: 'linked', link }));
-    const panel = screen.getByRole('region', { name: 'Evidence request to Sara Al Qahtani' });
+    const panel = screen.getByRole('dialog', { name: 'Evidence request to Sara Al Qahtani' });
     expect(within(panel).getByText(why)).toBeTruthy();
     expect(within(panel).getByRole<HTMLInputElement>('textbox', { name: 'Link to the upload page' }).value).toBe(
       link.url,
@@ -439,7 +459,7 @@ describe('Feature: Send an evidence request yourself when Credalent’s email is
         <EvidenceRequestPreview view={{ ...v, status: 'reissue' }} />
       </IntlProvider>,
     );
-    const card = screen.getByRole('region', { name: 'Preview: a new upload-page link for Sara Al Qahtani' });
+    const card = screen.getByRole('dialog', { name: 'Preview: a new upload-page link for Sara Al Qahtani' });
     expect(card.textContent).toContain('The link you have now stops working at once.');
     await userEvent.click(within(card).getByRole('button', { name: 'Make a new link' }));
     expect(v.onReissue).toHaveBeenCalledOnce();

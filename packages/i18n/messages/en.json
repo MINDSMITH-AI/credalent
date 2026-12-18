@@ -1831,7 +1831,8 @@
     "loading": "Loading your inbox…",
     "error": "We could not load your inbox. Try again.",
     "retry": "Try again",
-    "requestFor": "Request evidence from {name}"
+    "requestFor": "Request evidence from {name}",
+    "close": "Close"
   },
   "tableCards": {
     "sortLabel": "Sort by",
@@ -5910,7 +5911,8 @@
       "requestNeeded": "{total, plural, one {Request evidence from # who needs it} other {Request evidence from # who need it}}",
       "requestFirstNeeded": "Request evidence from the first {asked} of {total} who need it"
     },
-    "toolbar": "Search and filter candidates"
+    "toolbar": "Search and filter candidates",
+    "close": "Close"
   },
   "evidenceProfile": {
     "simple": {
@@ -8297,7 +8299,8 @@
     "restoring": "Restoring…",
     "restored": "{name} is back on {job}.",
     "restoredCount": "{count, plural, one {# person is} other {# people are}} back on {job}.",
-    "unnamed": "Name not read yet"
+    "unnamed": "Name not read yet",
+    "close": "Close"
   },
   "pool": {
     "description": "People you have assessed before.",

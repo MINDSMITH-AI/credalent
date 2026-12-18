@@ -15,7 +15,7 @@ import { expect, test } from './csp.ts';
 // answers the prompt that starts "Draft the asks of an evidence request" with a phrase for each, in either order.
 // Nothing is sent: the draft stays a draft, with no event and no email queued.
 const AP = 'ap@example.com';
-const preview = (page: Page) => page.getByRole('region', { name: 'Preview: evidence request to Sara Al Qahtani' });
+const preview = (page: Page) => page.getByRole('dialog', { name: 'Preview: evidence request to Sara Al Qahtani' });
 
 /** Opens Sara's profile from Senior AI Engineer's ranking by keyboard; returns her candidate and job ids. */
 async function openSara(page: Page) {
@@ -42,7 +42,8 @@ async function openPreview(page: Page) {
   await expect(card).toBeVisible();
   await expect(card.getByText('Not sent yet')).toBeVisible();
   const message = card.getByRole('textbox', { name: 'Message, drafted by Credalent' });
-  await expect(message).toBeFocused();
+  // A dialog: focus lands on Cancel, never on Send.
+  await expect(card.getByRole('button', { name: 'Cancel' })).toBeFocused();
   // Her two claims only, in the request's order, and the line the ticket asks for.
   await expect(message).toHaveValue(
     /^Hi Sara,\n\nTo complete your assessment for Senior AI Engineer, could you share anything that shows \(1\) the (?:Gulf Arabic evaluation set you described and \(2\) the merchant help assistant you shipped|merchant help assistant you shipped and \(2\) the Gulf Arabic evaluation set you described), for example a dashboard export, a document, or a short write-up\?\n\nA link or file is fine\. Please remove anything confidential to your employer\.$/,

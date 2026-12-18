@@ -1,7 +1,8 @@
 'use client';
 // The review table's bulk bar and selection scope (AIV-P1-036; split out of RankingTable.tsx in the ranking redesign,
 // deviations listed there): the selection keeps rows on every page, the bar says how many selected are not on this
-// page, "Select all N matching" ticks every row the filters match and "Clear selection" empties it.
+// page, "Select all N matching" ticks every row the filters match and "Clear selection" empties it. Both sit in the
+// floating bar, so ticking a row never moves the table (owner, 18 Dec 2026).
 
 import { useTranslations } from '@credalent/i18n/react';
 import { BulkActionBar, Button } from '@credalent/ui';
@@ -41,68 +42,63 @@ export function Bulk({
     preview: (ids: readonly string[]) => ({ action: preview, ids }),
   });
   return (
-    <div className="flex flex-col gap-2">
-      <BulkActionBar<BulkPreview>
-        label={t('bulk.label')}
-        selectedIds={selection.selectedIds}
-        selectedLabel={t('bulk.selected', { count })}
-        hiddenLabel={selection.notShown > 0 ? t('bulk.notShown', { count: selection.notShown }) : undefined}
-        actions={[
-          ...(choose ? [action('chooseForInterview', t('bulk.choose'), 'choose')] : []),
-          ...(pack ? [action('addToPack', t('bulk.pack'), 'pack')] : []),
-          ...(request
-            ? [
-                action(
-                  'requestEvidence',
-                  count > MAX_REQUEST ? t('bulk.requestTooMany', { max: MAX_REQUEST }) : t('bulk.request'),
-                  'request',
-                  count > MAX_REQUEST,
-                ),
-              ]
-            : []),
-          ...(selection.onMessage
-            ? [
-                action(
-                  'message',
-                  count > MAX_MESSAGE ? t('bulk.messageTooMany', { max: MAX_MESSAGE }) : t('bulk.message'),
-                  'message',
-                  count > MAX_MESSAGE,
-                ),
-              ]
-            : []),
-          ...(selection.compare
-            ? [
-                action(
-                  'compare',
-                  t(`bulk.compare.${selection.compare}`, { min: MIN_COMPARE, max: MAX_COMPARE }),
-                  'compare',
-                  selection.compare !== 'ready',
-                ),
-              ]
-            : []),
-        ]}
-        // Compare and Message change nothing: each opens its page with the selected candidates, where Message's own
-        // confirm card stands before anything is sent (AGENTS.md 1.5). The others open their previews.
-        onPreview={({ action: chosen, ids }) =>
-          chosen === 'compare'
-            ? selection.onCompare()
-            : chosen === 'message'
-              ? selection.onMessage?.()
-              : open(chosen, ids)
-        }
-      />
-      {count > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          {matched < ready.matching.length && (
-            <Button variant="ghost" onClick={selection.onSelectMatching}>
-              {t('bulk.selectMatching', { count: ready.matching.length })}
-            </Button>
-          )}
-          <Button variant="ghost" onClick={() => selection.onSelectedIdsChange([])}>
-            {t('bulk.clear')}
-          </Button>
-        </div>
+    <BulkActionBar<BulkPreview>
+      label={t('bulk.label')}
+      selectedIds={selection.selectedIds}
+      selectedLabel={t('bulk.selected', { count })}
+      hiddenLabel={selection.notShown > 0 ? t('bulk.notShown', { count: selection.notShown }) : undefined}
+      actions={[
+        ...(choose ? [action('chooseForInterview', t('bulk.choose'), 'choose')] : []),
+        ...(pack ? [action('addToPack', t('bulk.pack'), 'pack')] : []),
+        ...(request
+          ? [
+              action(
+                'requestEvidence',
+                count > MAX_REQUEST ? t('bulk.requestTooMany', { max: MAX_REQUEST }) : t('bulk.request'),
+                'request',
+                count > MAX_REQUEST,
+              ),
+            ]
+          : []),
+        ...(selection.onMessage
+          ? [
+              action(
+                'message',
+                count > MAX_MESSAGE ? t('bulk.messageTooMany', { max: MAX_MESSAGE }) : t('bulk.message'),
+                'message',
+                count > MAX_MESSAGE,
+              ),
+            ]
+          : []),
+        ...(selection.compare
+          ? [
+              action(
+                'compare',
+                t(`bulk.compare.${selection.compare}`, { min: MIN_COMPARE, max: MAX_COMPARE }),
+                'compare',
+                selection.compare !== 'ready',
+              ),
+            ]
+          : []),
+      ]}
+      // Compare and Message change nothing: each opens its page with the selected candidates, where Message's own
+      // confirm card stands before anything is sent (AGENTS.md 1.5). The others open their previews.
+      onPreview={({ action: chosen, ids }) =>
+        chosen === 'compare'
+          ? selection.onCompare()
+          : chosen === 'message'
+            ? selection.onMessage?.()
+            : open(chosen, ids)
+      }
+    >
+      {matched < ready.matching.length && (
+        <Button variant="ghost" onClick={selection.onSelectMatching}>
+          {t('bulk.selectMatching', { count: ready.matching.length })}
+        </Button>
       )}
-    </div>
+      <Button variant="ghost" onClick={() => selection.onSelectedIdsChange([])}>
+        {t('bulk.clear')}
+      </Button>
+    </BulkActionBar>
   );
 }

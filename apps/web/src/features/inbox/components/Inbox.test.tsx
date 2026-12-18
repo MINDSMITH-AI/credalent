@@ -370,7 +370,7 @@ describe('Inbox bulk actions', () => {
     ).toBeTruthy();
     expect(screen.getByText('Tarek Mansour', { selector: 'li' })).toBeTruthy();
     // SAFETY: mutation check: removed the preview's `consequence` -> this assertion failed
-    const region = screen.getByRole('region', {
+    const region = screen.getByRole('dialog', {
       name: 'Assess 2 people fully for their best-fit job. Nothing is sent to them.',
     });
     expect(within(region).getByText('Nothing changes until you confirm.')).toBeTruthy();
@@ -431,7 +431,7 @@ describe('Inbox first pass', () => {
       throw new Error('failed');
     });
     show(<Inbox view={ready()} firstPass={firstPass({ preview: people, opened: 1, onConfirm })} />);
-    const preview = screen.getByRole('region', { name: 'Run the first pass on 2 people' });
+    const preview = screen.getByRole('dialog', { name: 'Run the first pass on 2 people' });
     // SAFETY: mutation check: removed the preview's `consequence` in InboxFirstPass -> this assertion failed
     expect(within(preview).getByText('Nothing changes until you confirm.')).toBeTruthy();
     expect(

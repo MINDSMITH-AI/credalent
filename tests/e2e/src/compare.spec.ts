@@ -107,7 +107,7 @@ test('Scenario: Sending opens the shortlist preview and sends nothing', async ({
     if (request.method() !== 'GET') sent.push(request.url());
   });
   await page.getByRole('button', { name: 'Add these to a shortlist' }).click();
-  const preview = page.getByRole('region', { name: /^Preview: / });
+  const preview = page.getByRole('dialog', { name: /^Preview: / });
   await expect(preview.getByRole('heading')).toHaveText('Preview: add 3 candidates to a decision pack');
   await preview.getByRole('button', { name: 'Cancel' }).click();
   await expect(preview).toBeHidden();

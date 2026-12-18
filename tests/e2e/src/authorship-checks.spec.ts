@@ -101,7 +101,7 @@ test('Scenario: A private or deleted repository offers an action, which opens th
   ).toHaveCount(1);
   const before = await sentRequests();
   // By keyboard; a key press before the page hydrates is lost, so Enter is pressed until the preview opens.
-  const preview = page.getByRole('region', { name: /^Preview: evidence request/ });
+  const preview = page.getByRole('dialog', { name: /^Preview: evidence request/ });
   await expect(async () => {
     await ask.focus();
     await expect(ask).toBeFocused({ timeout: 500 });

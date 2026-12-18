@@ -140,7 +140,7 @@ test('Scenario: Needs evidence: Paolo Garcia, 0 of 3, "Request evidence"', async
   await expect(paolo.getByRole('img', { name: '0 backed, 3 claim, 0 unknown' })).toBeVisible();
   await expect(paolo).toContainText('CV only. Every must-have rests on a claim.');
   // AIV-P1-466: the row's "Request evidence" opens the request preview here, without leaving the Inbox; Cancel sends nothing.
-  const preview = page.getByRole('region', { name: 'Preview: evidence request to Paolo Garcia' });
+  const preview = page.getByRole('dialog', { name: 'Preview: evidence request to Paolo Garcia' });
   await expect(async () => {
     if ((await preview.count()) === 0)
       await paolo.getByRole('button', { name: 'Request evidence from Paolo Garcia' }).click({ timeout: 1000 });
@@ -196,7 +196,7 @@ test('Scenario: Inbox offers the first pass: preview by keyboard, Cancel changes
   // The one primary action while anyone waits for a first pass; "Add CVs" steps down to secondary.
   const run = page.getByRole('button', { name: 'Run first pass on 24' });
   await expect(run).toBeVisible();
-  const preview = page.getByRole('region', { name: 'Run the first pass on 24 people' });
+  const preview = page.getByRole('dialog', { name: 'Run the first pass on 24 people' });
   await expect(async () => {
     await run.focus();
     if ((await preview.count()) === 0) await page.keyboard.press('Enter');
@@ -213,7 +213,7 @@ test('Scenario: Inbox offers the first pass: preview by keyboard, Cancel changes
 test('Scenario: Inbox offers the first pass: confirm queues it, and the queued leave the button', async ({ page }) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox');
-  const preview = page.getByRole('region', { name: 'Run the first pass on 24 people' });
+  const preview = page.getByRole('dialog', { name: 'Run the first pass on 24 people' });
   await expect(async () => {
     if ((await preview.count()) === 0) await page.getByRole('button', { name: 'Run first pass on 24' }).click();
     await expect(preview).toBeVisible({ timeout: 2000 });
@@ -253,7 +253,7 @@ test.describe('Inbox bulk actions', () => {
     await page.goto('/app/inbox');
     const bar = page.getByRole('region', { name: 'Bulk actions' });
     await expect(bar).toHaveCount(0);
-    const preview = (title: RegExp) => page.locator('section', { has: page.getByRole('heading', { name: title }) });
+    const preview = (title: RegExp) => page.getByRole('dialog', { name: title });
 
     // Cancel changes nothing, and the selection stays.
     await page.getByRole('checkbox', { name: 'Select Fatima Al Hammadi' }).check();

@@ -119,7 +119,7 @@ test.beforeAll(async () => {
   }
 });
 
-const preview = (page: Page) => page.getByRole('region', { name: /^Remove \d+ (person|people) from / });
+const preview = (page: Page) => page.getByRole('dialog', { name: /^Remove \d+ (person|people) from / });
 
 async function openRanking(page: Page) {
   await signIn(page, { email: creator, name: 'Ayesha Perera' });

@@ -145,7 +145,7 @@ test('Scenario: The ask is previewed, and nothing is sent until the person sends
   await expect(page.getByRole('heading', { level: 1, name: MARIA })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Request evidence', exact: true }).focus();
   await page.keyboard.press('Enter');
-  const preview = page.getByRole('region', { name: `Preview: evidence request to ${MARIA}` });
+  const preview = page.getByRole('dialog', { name: `Preview: evidence request to ${MARIA}` });
   await expect(preview.getByRole('listitem').filter({ hasText: 'Prove your GitHub account' })).toBeVisible({
     timeout: 30_000,
   });

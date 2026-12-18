@@ -20,11 +20,9 @@ import { approvedWorkspace } from './workspaces.ts';
 // AIV-P1-165 (section 9, causes found 1): the bulk bar's "Invite to interview" and "Add to decision pack" on a ranking
 // of 30, scrolled as a pilot recruiter scrolls it. This spec has a workspace of its own: Ayesha Perera (admin) and a
 // Senior AI Engineer job with an approved scoring guide and no hiring owner; Maria Santos and Priya Nair assessed at 55, and 28
-// synthetic applicants assessed lower (the ranking holds the assessed only, AIV-P1-322). The bar sits above the table, so a person who ticked rows near the bottom
-// scrolls back up until it shows at the top of the window, and the preview opens above it, out of view: these tests
-// click it there with the mouse, as a person does, not with Playwright's click, which first centres the button. Before
-// the fix, pressing an action again while its preview was open updated the card out of view and left focus on the
-// button: nothing visible happened (the outline's second open failed).
+// synthetic applicants assessed lower (the ranking holds the assessed only, AIV-P1-322). The bar sits after the table and sticks to the foot of the window, and
+// the preview opens in a dialog over the page (owner, 18 Dec 2026), so both are in view however far the ranking is
+// scrolled.
 // Serial: the decision pack the first test builds is the second's "existing pack".
 test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -133,7 +131,7 @@ test.beforeAll(async () => {
 
 const table = (page: Page) => page.getByRole('table', { name: 'Ranked candidates' });
 const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
-const preview = (page: Page) => page.getByRole('region', { name: /^Preview: / });
+const preview = (page: Page) => page.getByRole('dialog', { name: /^Preview: / });
 const box = (page: Page, name: string) => table(page).getByRole('checkbox', { name: `Select ${name}` });
 const tick = (page: Page, name: string) => tickBox(box(page, name));
 
@@ -168,11 +166,16 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: 2 people chosen for interview');
   for (const name of ASSESSED)
     await expect(preview(page).getByRole('listitem').filter({ hasText: name })).toHaveCount(1);
-  await expect(preview(page).getByRole('textbox', { name: 'Reason' })).toBeFocused();
+  await expect(preview(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
   await expectAccessible(page);
-  // Nothing has changed yet (AGENTS.md 1.5).
-  await expect(table(page).getByRole('row').filter({ hasText: 'Maria Santos' })).not.toContainText('Round 1');
-  await page.keyboard.press('Tab');
+  // Nothing has changed yet (AGENTS.md 1.5); the open dialog hides the page from the accessibility tree.
+  await expect(
+    page
+      .getByRole('table', { name: 'Ranked candidates', includeHidden: true })
+      .getByRole('row', { includeHidden: true })
+      .filter({ hasText: 'Maria Santos' }),
+  ).not.toContainText('Round 1');
+  await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Enter');
   await expect(
     page.getByText('2 people chosen for interview. They are on the Interviews page, not scheduled yet.'),

@@ -10,7 +10,7 @@ import { expectAccessible } from './gallery.ts';
 // so the template stands in, quoting the claim as recorded, and cannot be sent until it is rewritten. Sara's request
 // stays a draft for evidence-request-preview.spec.ts. The email is queued (OUTBOUND on); nothing is delivered here.
 const DANIEL = 'Daniel Novak';
-const preview = (page: Page) => page.getByRole('region', { name: `Preview: evidence request to ${DANIEL}` });
+const preview = (page: Page) => page.getByRole('dialog', { name: `Preview: evidence request to ${DANIEL}` });
 
 /** Daniel's request as the database holds it, his stage and scores, and what the send queued. */
 const state = (candidateId: string, jobId: string) =>
@@ -64,7 +64,8 @@ test('Scenario: Send one request: the template is rewritten, follow-up turned of
 
   await page.getByRole('button', { name: 'Request evidence', exact: true }).focus();
   await page.keyboard.press('Enter');
-  await expect(preview(page).getByRole('textbox', { name: 'Message' })).toBeFocused();
+  await expect(preview(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expect(preview(page).getByRole('textbox', { name: 'Message' })).toBeVisible();
   // SAFETY: mutation check: dropped `|| unedited` from confirmDisabled in EvidenceRequestPreview.tsx -> this test failed
   await expect(preview(page).getByRole('button', { name: 'Send request' })).toBeDisabled();
   await expect(preview(page)).toContainText('it cannot be sent as it stands');
@@ -73,6 +74,7 @@ test('Scenario: Send one request: the template is rewritten, follow-up turned of
 
   // Rewritten in the recruiter's words, the follow-up unticked, and Send pressed twice, all by keyboard.
   const message = 'Hi Daniel,\n\nCould you share the evaluation report behind the answer accuracy figure?';
+  await preview(page).getByRole('textbox', { name: 'Message' }).focus();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type(message);
   const followUp = preview(page).getByRole('checkbox', { name: 'Follow up automatically after 2 days, at most twice' });
