@@ -110,9 +110,14 @@ export const job = jobs
       seniorityLevel: text('seniority_level'),
       // The workspace library revision the job was created under (AIV-P1-559); null when the workspace had no library.
       libraryRevision: integer('library_revision'),
+      // The job's public address, allocated when it is created (AIV-P1-668); null for jobs made before it, until the backfill.
+      publicSlug: text('public_slug'),
+      // A recruiter hid the job from the candidate site (AIV-P1-668); its link still takes applications.
+      hiddenFromCandidates: boolean('hidden_from_candidates').notNull().default(false),
     },
     (t) => [
       unique('job_workspace_id_key').on(t.workspaceId, t.id),
+      unique('job_public_slug_key').on(t.publicSlug),
       uniqueIndex('job_create_request_idx').on(t.workspaceId, t.createRequestId),
       index('job_workspace_created_idx').on(t.workspaceId, t.createdAt, t.id),
       check('job_title_check', sql`btrim(${t.title}) <> ''`),
@@ -343,6 +348,9 @@ export const publicJob = jobs
       open: boolean().notNull(),
       // The workspace is suspended (AIV-P2-037): hidden from the candidate site until it is reactivated, `open` kept.
       paused: boolean().notNull().default(false),
+      // False while a recruiter hides the job (AIV-P1-668): off /jobs, the list API and the sitemap, `open` kept, so its
+      // link still takes applications until the close day.
+      listed: boolean().notNull().default(true),
       // The job's application days (AIV-P3-017), copied on every listing write; `applicationsState` decides from them.
       applicationsOpenOn: date('applications_open_on', { mode: 'string' }),
       applicationsCloseOn: date('applications_close_on', { mode: 'string' }),

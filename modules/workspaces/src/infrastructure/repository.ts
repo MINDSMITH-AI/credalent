@@ -72,6 +72,10 @@ const nameTaken = (error: unknown): never => {
 /** A PostgreSQL array literal of uuids read back from the database, for `current_setting(...)::uuid[]`. */
 const uuidArray = (ids: (string | null)[]) => `{${ids.filter((id) => id !== null).join(',')}}`;
 
+/** Every client of the workspace, archived too, in its scoped transaction. */
+export const readClients = (tx: Tx, workspaceId: string) =>
+  tx.select(clientColumns).from(client).where(eq(client.workspaceId, workspaceId));
+
 /**
  * The workspaces store over a workspace-scoped transaction. The `workspace_id` filter here is the first layer;
  * row-level security on the transaction's `app.workspace_id` is the second (ADR-005).

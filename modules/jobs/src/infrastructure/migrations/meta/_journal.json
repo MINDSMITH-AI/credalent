@@ -309,6 +309,13 @@
       "when": 1797491875348,
       "tag": "0043_forget_catalogue_retired",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797594789531,
+      "tag": "0044_job_public_slug_hidden",
+      "breakpoints": true
     }
   ]
 }

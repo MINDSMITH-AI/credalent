@@ -214,6 +214,8 @@ export interface WorkspacesContract {
   setWorkspaceType(ctx: WorkspaceContext, type: WorkspaceType): Promise<void>;
   /** Admins and recruiters; archived clients included. */
   listClients(ctx: WorkspaceContext): Promise<Client[]>;
+  /** The name of one of the workspace's clients, or null; no role check, so the caller authorises the job first. */
+  clientName(ctx: WorkspaceContext, clientId: string): Promise<string | null>;
   /** Admins and recruiters of an agency. Throws `not_agency`, `client_name` or `client_exists` (any letter case). */
   addClient(ctx: WorkspaceContext, name: string): Promise<Client>;
   /** Admins and recruiters. Throws `client_not_found`, `client_name` or `client_exists`. */

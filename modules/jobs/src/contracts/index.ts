@@ -540,6 +540,14 @@ export interface JobsContract {
    */
   unpublishJob(ctx: WorkspaceContext, jobId: string): Promise<void>;
   /**
+   * Hides the job from the candidate site (AIV-P1-668): off /jobs, the list API and the sitemap in the same transaction;
+   * its link and application days stay, so the page (noindex) and apply form still open. `job.publish`. Audited
+   * `job.hidden`; hiding twice writes nothing.
+   */
+  hideJob(ctx: WorkspaceContext, jobId: string): Promise<void>;
+  /** Shows a hidden job again, listed at once when it is open and approved. `job.publish`. Audited `job.shown`. */
+  showJob(ctx: WorkspaceContext, jobId: string): Promise<void>;
+  /**
    * Deletes every job of the workspace with its rubrics and listings, for the demo seed's reset (AIV-P1-065); the
    * workspaces purge follows in the same `ctx.tx` and its `workspace.purged` audit entry covers these deletes too.
    * Admins. Throws `JobError('not_synthetic')`, deleting nothing, unless the workspace and every job in it is synthetic.

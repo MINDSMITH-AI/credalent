@@ -79,6 +79,10 @@ export type Job = {
   seniority: Seniority | null;
   /** The workspace library revision the job was created under (AIV-P1-559); null when there was none (or before it). */
   libraryRevision?: number | null;
+  /** The public address from creation (AIV-P1-668); null for a job made before it, until the backfill. */
+  publicSlug: string | null;
+  /** A recruiter hid the job from the candidate site (AIV-P1-668); it is never listed while true. */
+  hiddenFromCandidates: boolean;
 };
 
 export type Competency = {
@@ -505,6 +509,32 @@ export const toPublicListing = (job: Job, competencies: readonly Competency[]): 
     levelNeeded,
   })),
 });
+
+/**
+ * The employer the candidate site shows for a job listed automatically (AIV-P1-668), or null when it is not listed: the
+ * job is closed, past its close day (a hidden job is still written, unlisted, so its link works), the workspace has no name, or any text candidates would read names the
+ * client of a client's job (AGENTS.md 1.9). A client's job shows the agency's name, never the client's.
+ * shortcut: catches the client's literal name only, ignoring case (not "FalconPay" or an Arabic form); upgrade when
+ * clients get aliases or Arabic names.
+ */
+export function autoListDescriptor(
+  job: Pick<Job, 'stage' | 'applicationsCloseOn'>,
+  o: { workspaceName: string; today: string; clientName: string | null; shown: PublicListing },
+): { descriptor: string | null; namesClient: boolean } {
+  const descriptor = o.workspaceName.trim().slice(0, PUBLIC_DESCRIPTOR_MAX).trim();
+  if (job.stage === 'closed' || !descriptor) return { descriptor: null, namesClient: false };
+  if (job.applicationsCloseOn !== null && job.applicationsCloseOn < o.today)
+    return { descriptor: null, namesClient: false };
+  const client = o.clientName?.trim().toLowerCase();
+  const text = [
+    o.shown.title,
+    o.shown.location,
+    descriptor,
+    ...o.shown.competencies.flatMap((c) => [c.name, c.candidateEvidence]),
+  ];
+  if (client && text.some((t) => t?.toLowerCase().includes(client))) return { descriptor: null, namesClient: true };
+  return { descriptor, namesClient: false };
+}
 
 /** Throws unless the descriptor is 1 to 80 characters after trimming; returns it trimmed. */
 export function validPublicDescriptor(value: string): string {

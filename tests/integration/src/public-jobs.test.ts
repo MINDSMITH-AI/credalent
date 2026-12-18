@@ -15,7 +15,7 @@ import {
 } from '@credalent/jobs';
 import { createJobs, createListingBackfill, createPublicJobs } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
-import { createWorkspaces } from '@credalent/workspaces/composition';
+import { clientsAsSystem, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -233,7 +233,7 @@ describe('Feature: Public read model of published jobs', () => {
     const reach = await admin.execute<{ what: string }>(sql`
       with public_columns(name) as (values ('slug'), ('title'), ('job_type'), ('descriptor'), ('location'),
         ('pay_min_minor'), ('pay_max_minor'), ('pay_currency'), ('description'), ('contract'), ('work_pattern'),
-        ('competencies'), ('posted_at'), ('open'), ('paused'), ('applications_open_on'), ('applications_close_on'),
+        ('competencies'), ('posted_at'), ('open'), ('paused'), ('listed'), ('applications_open_on'), ('applications_close_on'),
         ('moderation'), ('workspace_id'))
       select 'table ' || n.nspname || '.' || c.relname as what
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -552,95 +552,223 @@ describe('Feature: SEO for public jobs, the sitemap', () => {
   });
 });
 
-/** Saves and approves a rubric through `use`: auto-listing on or off (AIV-P1-571). */
-async function approveWith(use: JobsContract, jobId: string) {
-  const version = await as((ctx) =>
-    use.saveRubric(ctx, jobId, { successStatement: 'Ships.', competencies: rubricOf(SAE_RUBRIC) }),
-  );
+/** Saves and approves a rubric through `use`: auto-listing on or off (AIV-P1-668). */
+async function approveWith(use: JobsContract, jobId: string, competencies = rubricOf(SAE_RUBRIC)) {
+  const version = await as((ctx) => use.saveRubric(ctx, jobId, { successStatement: 'Ships.', competencies }));
   await as((ctx) => use.approveRubric(ctx, version.id, 'Synthetic: approved for the test.'));
 }
 
-// AIV-P1-571 (owner, 17 Dec 2026): approving a rubric lists the job on the candidate site where sending is on, and the
-// owner's one-off backfill lists jobs approved before; a client's, closed or unpublished job stays off.
-describe('Auto-listing approved jobs (AIV-P1-571)', () => {
+const slugRow = async (id: string) =>
+  (
+    await admin.execute<{ public_slug: string | null; hidden: boolean }>(
+      sql`select public_slug, hidden_from_candidates as hidden from jobs.job where id = ${id}`,
+    )
+  )[0];
+const audited = async (id: string, action: string) =>
+  await admin.execute<{ after: Record<string, unknown> }>(
+    sql`select after from audit.entry where action = ${action} and subject_id = ${id} order by seq`,
+  );
+const events = async (id: string) =>
+  [
+    ...(await admin.execute<{ type: string }>(
+      sql`select type from jobs.outbox where payload->>'jobId' = ${id} and type like 'Job%' order by id`,
+    )),
+  ].map((r) => r.type);
+const find = async (title: string) => (await publicJobs.listPublicJobs()).find((j) => j.title === title);
+
+// AIV-P1-668 (owner, 18 Dec 2026): every open job with an approved guide is on the candidate site where sending is on,
+// a client's too under the agency's name, never the client's; a recruiter can hide one; a backfill lists the earlier jobs.
+describe('Every open job is listed automatically (AIV-P1-668)', () => {
   let auto: JobsContract;
+  const CLIENT = 'Synthetic Client Co';
+  let clientId: string;
   const make = (title: string, more = {}) =>
     as((ctx) =>
       auto.createJob(ctx, {
         title,
         jobType: 'qa_test_automation',
-        description: `${title}, synthetic.`,
+        description: `${title}, synthetic. For ${CLIENT}.`,
         synthetic: true,
         ...more,
       }),
     );
-  beforeAll(() => {
+  beforeAll(async () => {
     auto = createJobs(
       workspaces,
       createAudit(app, () => NOW),
       () => NOW,
       { autoListing: true },
     );
+    await as((ctx) => workspaces.setWorkspaceType(ctx, 'agency'));
+    clientId = (await as((ctx) => workspaces.addClient(ctx, CLIENT))).id;
+  });
+
+  it('Scenario: A new job has its slug at once, and no page until its guide is approved', async () => {
+    const id = (await make('Slug At Creation QA Engineer')).id;
+    const row = await slugRow(id);
+    expect(row?.public_slug).toMatch(/^slug-at-creation-qa-engineer-[0-9a-f]{12}$/);
+    expect(await publicJobs.findPublicJob(row?.public_slug ?? '')).toBeNull();
+    expect(await listed()).not.toContain('Slug At Creation QA Engineer');
   });
 
   // SAFETY: mutation check: removed the autoList call in approveRubric -> this test failed
-  it('Scenario: Approving a rubric lists the job under the workspace name, audited as auto', async () => {
+  it('Scenario: Approving lists a non-client job under the workspace name, audited as auto', async () => {
     const id = (await make('Auto Listed QA Engineer')).id;
     await approveWith(auto, id);
-    const job = (await publicJobs.listPublicJobs()).find((j) => j.title === 'Auto Listed QA Engineer');
+    const job = await find('Auto Listed QA Engineer');
     expect(job?.descriptor).toBe('Demo Hiring Co');
-    const [entry] = await as(({ tx }) =>
-      tx.execute<{ after: { via?: string } }>(
-        sql`select after from audit.entry where action = 'job.published' and subject_id = ${id}`,
-      ),
-    );
-    expect(entry?.after.via).toBe('auto');
+    expect(job?.slug).toBe((await slugRow(id))?.public_slug);
+    expect((await audited(id, 'job.published'))[0]?.after.via).toBe('auto');
+    expect(await events(id)).toEqual(['JobPublished.v1']);
   });
 
-  // SAFETY: mutation check: dropped `job.clientId ||` from autoList -> this test failed
-  it("Scenario: A client's job, or any job where sending is off, is not listed", async () => {
-    await as((ctx) => workspaces.setWorkspaceType(ctx, 'agency'));
-    const client = await as((ctx) => workspaces.addClient(ctx, 'Synthetic Client Co'));
-    await approveWith(auto, (await make('Client QA Engineer', { clientId: client.id })).id);
+  // SAFETY: mutation check: returned the description for a client's job in toPublicListing -> this test failed
+  it("Scenario: A client's job is listed under the agency name and its payload never names the client", async () => {
+    const id = (await make('Client QA Engineer', { clientId })).id;
+    await approveWith(auto, id);
+    const job = await find('Client QA Engineer');
+    expect(job?.descriptor).toBe('Demo Hiring Co');
+    const payload = JSON.stringify(toPublicJobJson(job as NonNullable<typeof job>)).toLowerCase();
+    expect(payload).not.toContain(CLIENT.toLowerCase());
+    expect(payload).not.toContain(clientId);
+    expect(job?.description).toBeNull();
+  });
+
+  // SAFETY: mutation check: dropped the client-name test from autoListDescriptor -> this test failed
+  it('Scenario: A client job whose shown text names the client is not listed, and the approval says so', async () => {
+    const id = (await make(`Role for ${CLIENT.toUpperCase()}`, { clientId })).id;
+    await approveWith(auto, id);
+    expect(await listed()).not.toContain(`Role for ${CLIENT.toUpperCase()}`);
+    const [entry] = await admin.execute<{ after: { listing?: string } }>(
+      sql`select after from audit.entry where action = 'rubric.approved' and after->>'jobId' = ${id}`,
+    );
+    expect(entry?.after.listing).toBe('not_listed_names_client');
+  });
+
+  // SAFETY: mutation check: removed the `autoListing` check in relist -> this test failed
+  it('Scenario: Where sending is off (the pilot) nothing is listed', async () => {
     await approveWith(jobs, (await make('Pilot QA Engineer')).id);
-    expect(await listed()).not.toContain('Client QA Engineer');
     expect(await listed()).not.toContain('Pilot QA Engineer');
   });
 
-  // SAFETY: mutation check: dropped `job.stage === 'closed' ||` from autoList -> this test failed
-  it('Scenario: A closed job is not listed by the backfill, and a long workspace name is cut to 80 characters', async () => {
-    const closed = (await make('Closed QA Engineer')).id;
-    await approveWith(jobs, closed);
-    await as((ctx) => auto.closeJob(ctx, closed, 'Synthetic: role filled.'));
-    const open = (await make('Long Name QA Engineer')).id;
-    await approveWith(jobs, open);
-    await createListingBackfill(
-      app,
-      createAudit(app, () => NOW),
-      () => NOW,
-    )([{ id: demo, name: 'x'.repeat(90) }]);
-    expect(await listed()).not.toContain('Closed QA Engineer');
-    expect((await publicJobs.listPublicJobs()).find((j) => j.title === 'Long Name QA Engineer')?.descriptor).toBe(
-      'x'.repeat(80),
+  it('Scenario: A job past its close day, or closed, is not listed; reopening lists it again', async () => {
+    const past = (await make('Past Close Day QA Engineer')).id;
+    await as((ctx) =>
+      auto.updateJobDetails(ctx, past, {
+        title: 'Past Close Day QA Engineer',
+        description: 'Synthetic.',
+        location: null,
+        applicationsCloseOn: '2026-11-01',
+      }),
     );
+    await approveWith(auto, past);
+    expect(await listed()).not.toContain('Past Close Day QA Engineer');
+
+    const id = (await make('Reopened QA Engineer')).id;
+    await approveWith(auto, id);
+    await as((ctx) => auto.closeJob(ctx, id, 'Synthetic: role filled.'));
+    expect(await listed()).not.toContain('Reopened QA Engineer');
+    await as((ctx) => auto.reopenJob(ctx, id, 'Synthetic: role is back.'));
+    expect(await listed()).toContain('Reopened QA Engineer');
   });
 
-  // SAFETY: mutation check: dropped `job.publishedAt ||` from autoList -> this test failed
-  it('Scenario: The backfill lists approved jobs once and leaves an unpublished one off', async () => {
-    const later = (await make('Backfilled QA Engineer')).id;
-    await approveWith(jobs, later);
+  // SAFETY: mutation check: dropped the listed filter from listOpen -> this test failed
+  it('Scenario: Hiding takes the job off the list and the sitemap but keeps its link; showing lists it again', async () => {
+    const id = (await make('Hidden QA Engineer')).id;
+    await approveWith(auto, id);
+    const slug = (await slugRow(id))?.public_slug ?? '';
+    await as((ctx) => auto.hideJob(ctx, id));
+    expect(await listed()).not.toContain('Hidden QA Engineer');
+    expect(indexableJobs(await publicJobs.listPublicJobs(), false).map((j) => j.slug)).not.toContain(slug);
+    // The link still opens, as an unlisted job (the page says noindex).
+    const found = await publicJobs.findPublicJob(slug);
+    expect(found).toMatchObject({ open: true, job: { unlisted: true } });
+    expect(await events(id)).toEqual(['JobPublished.v1', 'JobUnpublished.v1']);
+    expect(await audited(id, 'job.hidden')).toHaveLength(1);
+    await as((ctx) => auto.hideJob(ctx, id));
+    expect(await audited(id, 'job.hidden')).toHaveLength(1);
+    await as((ctx) => auto.showJob(ctx, id));
+    expect(await listed()).toContain('Hidden QA Engineer');
+    expect(await audited(id, 'job.shown')).toHaveLength(1);
+  });
+
+  it('Scenario: A job hidden before its guide is approved is written unlisted, its link working', async () => {
+    const id = (await make('Hidden First QA Engineer')).id;
+    await as((ctx) => auto.hideJob(ctx, id));
+    await approveWith(auto, id);
+    expect(await listed()).not.toContain('Hidden First QA Engineer');
+    expect(await publicJobs.findPublicJob((await slugRow(id))?.public_slug ?? '')).toMatchObject({ open: true });
+  });
+
+  // SAFETY: mutation check: dropped the unpublished-job rule from the backfill -> this test failed
+  it('Scenario: The backfill gives slugs, lists once, hides what a recruiter unpublished and spares other workspaces', async () => {
+    const old = (await make('Backfilled QA Engineer')).id;
+    await approveWith(jobs, old);
+    await as(({ tx }) => tx.execute(sql`update jobs.job set public_slug = null where id = ${old}`));
     const off = (await make('Unpublished QA Engineer')).id;
     await approveWith(auto, off);
     await as((ctx) => auto.unpublishJob(ctx, off));
+    // A hide made through unpublishJob is not a backfill decision: put the old state back (unpublished, not hidden).
+    await as(({ tx }) => tx.execute(sql`update jobs.job set hidden_from_candidates = false where id = ${off}`));
+    const closed = (await make('Closed Backfill QA Engineer')).id;
+    await approveWith(jobs, closed);
+    await as((ctx) => auto.closeJob(ctx, closed, 'Synthetic: role filled.'));
+
+    const other = (
+      await workspaces.createWorkspace({
+        name: 'Oasis Talent',
+        company: 'Oasis Talent',
+        hiringFocus: 'QA',
+        synthetic: true,
+        creatorUserId: ALEX,
+      })
+    ).id;
+    const oasis = await workspaces.withWorkspace({ userId: ALEX }, other, async (ctx) => {
+      const job = await jobs.createJob(ctx, {
+        title: 'Oasis QA Engineer',
+        jobType: 'qa_test_automation',
+        description: 'Synthetic.',
+        synthetic: true,
+      });
+      return job.id;
+    });
+    const before = await slugRow(oasis);
+
     const backfill = createListingBackfill(
       app,
       createAudit(app, () => NOW),
+      (tx, workspaceId) => clientsAsSystem(tx, workspaceId),
       () => NOW,
     );
     const workspace = [{ id: demo, name: 'Demo Hiring Co' }];
     expect(await backfill(workspace)).toBeGreaterThanOrEqual(1);
+    expect((await slugRow(old))?.public_slug).toBeTruthy();
     expect(await listed()).toContain('Backfilled QA Engineer');
+    expect(await audited(old, 'job.published')).toHaveLength(1);
+    expect((await audited(old, 'job.published'))[0]?.after.via).toBe('backfill');
     expect(await listed()).not.toContain('Unpublished QA Engineer');
+    expect((await slugRow(off))?.hidden).toBe(true);
+    expect((await audited(off, 'job.hidden'))[0]?.after.via).toBe('backfill');
+    expect(await listed()).not.toContain('Closed Backfill QA Engineer');
     expect(await backfill(workspace)).toBe(0);
+    expect(await audited(off, 'job.hidden')).toHaveLength(1);
+    expect(await audited(old, 'job.published')).toHaveLength(1);
+    // The other workspace's job is untouched, and row-level security hides its slug from this workspace.
+    expect(await slugRow(oasis)).toEqual(before);
+    const seen = await as(({ tx }) => tx.execute(sql`select public_slug from jobs.job where id = ${oasis}`));
+    expect(seen).toHaveLength(0);
+  });
+
+  it('Scenario: A long workspace name is cut to 80 characters', async () => {
+    const id = (await make('Long Name QA Engineer')).id;
+    await approveWith(jobs, id);
+    const backfill = createListingBackfill(
+      app,
+      createAudit(app, () => NOW),
+      (tx, workspaceId) => clientsAsSystem(tx, workspaceId),
+      () => NOW,
+    );
+    await backfill([{ id: demo, name: 'x'.repeat(90) }]);
+    expect((await find('Long Name QA Engineer'))?.descriptor).toBe('x'.repeat(80));
   });
 });

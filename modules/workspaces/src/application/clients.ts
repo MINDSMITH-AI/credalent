@@ -55,6 +55,11 @@ export function clientsUseCases<Tx>({ storeFor, newId, authorize }: ClientsPorts
       });
     },
 
+    /** A client's name, for a job's own checks (AIV-P1-668); the caller has authorised the job. Null: not this workspace's. */
+    async clientName(ctx: WorkspaceContext<Tx>, clientId: string): Promise<string | null> {
+      return (await storeFor(ctx.tx).findClient(ctx.workspaceId, clientId))?.name ?? null;
+    },
+
     async listClients(ctx: WorkspaceContext<Tx>): Promise<Client[]> {
       await authorize(ctx, 'client.manage');
       return storeFor(ctx.tx).listClients(ctx.workspaceId);

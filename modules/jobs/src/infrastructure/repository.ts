@@ -355,7 +355,25 @@ export function jobStore(tx: Tx): JobStore {
         .set(publication)
         .where(and(jobWhere(workspaceId), eq(job.id, jobId)));
     },
-    async upsertPublicJob({ jobId, workspaceId, slug, listing, postedAt }) {
+    async setHidden(workspaceId, jobId, hidden) {
+      await tx
+        .update(job)
+        .set({ hiddenFromCandidates: hidden })
+        .where(and(jobWhere(workspaceId), eq(job.id, jobId)));
+    },
+    async setPublicSlug(workspaceId, jobId, slug) {
+      await tx
+        .update(job)
+        .set({ publicSlug: slug })
+        .where(and(jobWhere(workspaceId), eq(job.id, jobId)));
+    },
+    async setPublicJobListed(workspaceId, jobId, listed) {
+      await tx
+        .update(publicJob)
+        .set({ listed })
+        .where(and(eq(publicJob.workspaceId, workspaceId), eq(publicJob.jobId, jobId)));
+    },
+    async upsertPublicJob({ jobId, workspaceId, slug, listing, postedAt, listed }) {
       const values = {
         title: listing.title,
         jobType: listing.jobType,
@@ -372,6 +390,7 @@ export function jobStore(tx: Tx): JobStore {
         applicationsCloseOn: listing.applicationsCloseOn,
         postedAt,
         open: true,
+        listed,
         // A changed listing waits for a person again (#530).
         moderation: null,
       };
