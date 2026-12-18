@@ -74,14 +74,16 @@ describe('Scenario: The file chooser works from the keyboard', () => {
 
   it('the button is described by the limits line', () => {
     show();
-    expect(screen.getByText(labels.limits)).toBeTruthy();
+    const hint = screen.getByText(labels.limits);
+    expect(screen.getByRole('button', { name: labels.choose }).getAttribute('aria-describedby')).toContain(hint.id);
   });
 });
 
 describe('Scenario Outline: A file Credalent cannot read leaves the box as it was', () => {
   it('shows the one plain message with an icon, and changes nothing in the box', () => {
     show({ message: 'We could not open this file. Paste the description instead.' });
-    const line = screen.getByText('We could not open this file. Paste the description instead.');
+    const line = screen.getByRole('alert');
+    expect(line.textContent).toBe('We could not open this file. Paste the description instead.');
     expect(line.querySelector('svg')).toBeTruthy();
     expect((screen.getByLabelText('Job description') as HTMLTextAreaElement).value).toBe('Draft in progress');
   });

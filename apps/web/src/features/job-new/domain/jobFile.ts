@@ -21,3 +21,8 @@ export function fileKind(bytes: Uint8Array): keyof typeof CONTENT_TYPE_OF | null
   if (at(0x25, 0x50, 0x44, 0x46, 0x2d)) return 'pdf';
   return at(0x50, 0x4b, 0x03, 0x04) ? 'docx' : null;
 }
+
+const same = (text: string) => text.replace(/\r\n?/g, '\n').trim();
+
+/** Whether the description still holds the text the file filled it with (as the browser's textarea keeps it); only then is the file saved. */
+export const stillFromFile = (description: string, fileText: string) => same(description) === same(fileText);

@@ -64,6 +64,7 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
       if (!offered(options.hiringOwners, input.hiringOwnerUserId)) return null;
       // Only after `job.create` is checked above: the kind comes from the file's own first bytes, never the name or type the
       // browser sent, and a file that is neither PDF nor Word is refused unsaved.
+      // shortcut: the save trusts the browser's read, so a forged post of a corrupt PDF or any zip is stored as one; run readDocument here if that matters.
       const bytes = file ? new Uint8Array(await file.arrayBuffer()) : null;
       const kind = bytes && fileKind(bytes);
       if (bytes && !kind) return 'refused';

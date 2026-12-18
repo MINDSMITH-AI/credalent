@@ -47,6 +47,7 @@ describe('FilePicker', () => {
     const error = screen.getByText('We cannot use this file. Try a different file.');
     expect(error.className).toContain('text-err-text');
     expect(screen.getByRole('button').getAttribute('aria-describedby')).toContain(error.id);
+    expect(error.getAttribute('role')).toBe('alert');
   });
 
   it('with dropText, takes the first dropped file; a drop does nothing while disabled (AIV-P1-376)', () => {

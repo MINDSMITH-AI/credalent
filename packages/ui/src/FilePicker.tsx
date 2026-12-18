@@ -129,7 +129,7 @@ export function FilePicker({
       {/* <output> carries the status role, so the line is announced politely. */}
       <output className="block text-meta text-text-2 empty:hidden">{status}</output>
       {error && (
-        <p id={`${id}-error`} className="flex items-center gap-1.5 text-meta text-err-text">
+        <p id={`${id}-error`} role="alert" className="flex items-center gap-1.5 text-meta text-err-text">
           <svg
             aria-hidden="true"
             viewBox="0 0 16 16"

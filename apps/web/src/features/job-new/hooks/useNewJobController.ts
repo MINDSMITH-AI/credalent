@@ -5,7 +5,7 @@ import { useActionState, useRef, useState, useTransition } from 'react';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { saveFailure } from '@/features/shell/domain/saveFailure.ts';
 import type { DetailsRead, DraftResult } from '../domain/draft.ts';
-import type { ReadFileResult } from '../domain/jobFile.ts';
+import { stillFromFile, type ReadFileResult } from '../domain/jobFile.ts';
 import {
   DESCRIPTION_ID,
   FORM_ID,
@@ -19,9 +19,6 @@ import {
 import { addJob } from '../services/addJob.ts';
 import { clearDraft } from '../services/draftStorage.ts';
 import { readJobDescription } from '../services/readJobDescription.ts';
-
-/** A description compared as the browser's textarea holds it: line ends as \n, trimmed. */
-const same = (text: string) => text.replace(/\r\n?/g, '\n').trim();
 
 /**
  * Add a job: the posted "Save job and rubric" action and its last result, the chosen job type (it drives the description
@@ -97,7 +94,7 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
         const box = document.getElementById(DESCRIPTION_ID) as HTMLTextAreaElement | null;
         if (!box) return;
         box.value = result.text;
-        sourceFile.current = { file, text: same(result.text) };
+        sourceFile.current = { file, text: result.text };
         // The form's own input handler keeps the draft and the values, as for typing.
         box.dispatchEvent(new Event('input', { bubbles: true }));
         box.focus();
@@ -164,7 +161,7 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
       setDirty(true);
       const next = formValues(new FormData(form));
       // An emptied or edited description no longer comes from the file that filled it: that file is not saved with the job.
-      if (sourceFile.current && same(next.description) !== sourceFile.current.text) sourceFile.current = null;
+      if (sourceFile.current && !stillFromFile(next.description, sourceFile.current.text)) sourceFile.current = null;
       setValues(next);
     },
     /** The kept draft's job fields, after a refresh. */
