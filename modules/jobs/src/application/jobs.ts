@@ -323,11 +323,6 @@ export async function unlist(
 }
 
 /**
- * Writes the job's public listing from a rubric version, in the same transaction (AIV-P3-002). The slug's tail is the
- * last 48 random bits of a fresh UUIDv7 (its head is a timestamp): unique across every workspace's same-titled jobs in
- * practice, and says nothing about the job's id. Ignored when the job already has a listing.
- */
-/**
  * The job's own public slug (AIV-P1-668), set at creation; a job made before that keeps the slug of its old listing, or
  * gets one now, and stores it.
  */
@@ -343,6 +338,11 @@ export async function slugOf(
   return slug;
 }
 
+/**
+ * Writes the job's public listing from a rubric version, in the same transaction (AIV-P3-002). The slug's tail is the
+ * last 48 random bits of a fresh UUIDv7 (its head is a timestamp): unique across every workspace's same-titled jobs in
+ * practice, and says nothing about the job's id. The slug is the job's own (`slugOf`); the listing is unlisted while the job is hidden.
+ */
 export async function writeListing(
   { storeFor, newId }: Pick<Ports, 'storeFor' | 'newId'>,
   ctx: Pick<WorkspaceContext, 'tx' | 'workspaceId'>,
@@ -377,7 +377,9 @@ export async function autoList(
   o: { workspaceName: string; clientName: string | null; at: Date; via?: string },
   audit: (entry: NewEntry) => Promise<void>,
 ): Promise<'listed' | 'names_client' | 'skipped'> {
-  if (job.published) return 'skipped';
+  // A hidden job that was listed before (unpublished, removed by moderation, closed) keeps its link shut: only a job
+  // hidden before its first approval is written, unlisted.
+  if (job.published || (job.hiddenFromCandidates && job.publishedAt)) return 'skipped';
   const store = ports.storeFor(ctx.tx);
   const { descriptor, namesClient } = autoListDescriptor(job, {
     workspaceName: o.workspaceName,
@@ -398,7 +400,12 @@ export async function autoList(
     action: 'job.published',
     subject: { type: 'job', id: job.id },
     before: { published: false },
-    after: { published: true, publicDescriptor: descriptor, via: o.via ?? 'auto' },
+    after: {
+      published: true,
+      publicDescriptor: descriptor,
+      via: o.via ?? 'auto',
+      ...(job.hiddenFromCandidates && { listed: false }),
+    },
   });
   return 'listed';
 }
@@ -439,8 +446,31 @@ export function jobsUseCases({
    * is approved (no publish screen existed, so none is expected); a migration cannot backfill, as FORCE RLS hides
    * every workspace's jobs from the migrator.
    */
-  const writePublicJob = (ctx: WorkspaceContext, job: Job, versionId: string, descriptor: string, postedAt: Date) =>
-    writeListing({ storeFor, newId }, ctx, job, versionId, descriptor, postedAt);
+  const writePublicJob = async (
+    ctx: WorkspaceContext,
+    job: Job,
+    versionId: string,
+    descriptor: string,
+    postedAt: Date,
+  ) => {
+    // A rewrite (an edit, a new guide version) is checked again: text that now names the client hides the job (AGENTS.md 1.9).
+    const name = job.clientId && !job.hiddenFromCandidates ? await clientName(ctx, job.clientId) : null;
+    if (name) {
+      const shown = toPublicListing(job, await storeFor(ctx.tx).competencies(ctx.workspaceId, versionId));
+      const open = { stage: 'defining_rubric', applicationsCloseOn: null } as const;
+      if (autoListDescriptor(open, { workspaceName: descriptor, today: '', clientName: name, shown }).namesClient) {
+        await storeFor(ctx.tx).setHidden(ctx.workspaceId, job.id, true);
+        job = { ...job, hiddenFromCandidates: true };
+        await audit(ctx, {
+          action: 'job.hidden',
+          subject: { type: 'job', id: job.id },
+          before: { hidden: false },
+          after: { hidden: true, via: 'client_name' },
+        });
+      }
+    }
+    await writeListing({ storeFor, newId }, ctx, job, versionId, descriptor, postedAt);
+  };
 
   /** Lists the job if the rules allow (`autoList`), under the workspace's name; a no-op where sending is off (the pilot). */
   async function relist(ctx: WorkspaceContext, job: Job, versionId: string, at: Date) {
@@ -1354,9 +1384,16 @@ export function jobsUseCases({
     /** Takes the job off the candidate site. Applications already received stay where they are. Audited. */
     async unpublishJob(ctx: WorkspaceContext, jobId: string): Promise<void> {
       const job = await visibleJob(ctx, jobId, 'job.publish', true);
-      if (job.published) await takeDown(ctx, job);
-      // Stays off until a person shows it: the automatic listing must not undo it (AIV-P1-668).
+      // Hidden first, so the audit entry is the last write; it stays off until a person shows it (AIV-P1-668).
       await storeFor(ctx.tx).setHidden(ctx.workspaceId, job.id, true);
+      if (job.published) return takeDown(ctx, job);
+      if (!job.hiddenFromCandidates)
+        await audit(ctx, {
+          action: 'job.hidden',
+          subject: { type: 'job', id: job.id },
+          before: { hidden: false },
+          after: { hidden: true },
+        });
     },
 
     /**

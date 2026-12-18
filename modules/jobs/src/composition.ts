@@ -407,6 +407,8 @@ export function createListingBackfill(
         for (const listedJob of await store.listJobs(workspaceId)) {
           let job = { ...listedJob, publicSlug: await slugOf(ports, ctx, listedJob) };
           // Published once, off now, not closed: a recruiter's Unpublish (or a moderator's Remove).
+          // shortcut: also matches a job published, closed and reopened before AIV-P1-668 (reopen did not relist then); the
+          // person can show it again from the job header, upgrade if the audit log must tell the two apart.
           if (job.publishedAt && !job.published && job.stage !== 'closed' && !job.hiddenFromCandidates) {
             await store.setHidden(workspaceId, job.id, true);
             job = { ...job, hiddenFromCandidates: true };

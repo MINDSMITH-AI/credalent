@@ -645,6 +645,22 @@ describe('Every open job is listed automatically (AIV-P1-668)', () => {
     expect(entry?.after.listing).toBe('not_listed_names_client');
   });
 
+  // SAFETY: mutation check: dropped the client-name check from writePublicJob -> this test failed
+  it('Scenario: Editing a listed client job so its title names the client hides it', async () => {
+    const id = (await make('Edited Client QA Engineer', { clientId })).id;
+    await approveWith(auto, id);
+    expect(await listed()).toContain('Edited Client QA Engineer');
+    await as((ctx) =>
+      auto.updateJobDetails(ctx, id, {
+        title: `Edited Client QA Engineer at ${CLIENT}`,
+        description: 'Synthetic.',
+        location: null,
+      }),
+    );
+    expect((await publicJobs.listPublicJobs()).map((j) => j.title).join('|')).not.toContain(CLIENT);
+    expect((await audited(id, 'job.hidden'))[0]?.after.via).toBe('client_name');
+  });
+
   // SAFETY: mutation check: removed the `autoListing` check in relist -> this test failed
   it('Scenario: Where sending is off (the pilot) nothing is listed', async () => {
     await approveWith(jobs, (await make('Pilot QA Engineer')).id);
@@ -747,6 +763,8 @@ describe('Every open job is listed automatically (AIV-P1-668)', () => {
     expect(await audited(old, 'job.published')).toHaveLength(1);
     expect((await audited(old, 'job.published'))[0]?.after.via).toBe('backfill');
     expect(await listed()).not.toContain('Unpublished QA Engineer');
+    // The person's earlier decision stands: the link stays shut, not reopened by the backfill.
+    expect(await publicJobs.findPublicJob((await slugRow(off))?.public_slug ?? '')).toEqual({ open: false });
     expect((await slugRow(off))?.hidden).toBe(true);
     expect((await audited(off, 'job.hidden'))[0]?.after.via).toBe('backfill');
     expect(await listed()).not.toContain('Closed Backfill QA Engineer');
