@@ -5,16 +5,13 @@ import type { approvesAs } from '@credalent/jobs';
 import { JobSaved } from '@/features/job-new/components/JobSaved.tsx';
 import { useJobSavedNotice } from '@/features/job-new/hooks/useJobSavedNotice.ts';
 import { Agent } from '@credalent/ui';
-import { useCopyLink } from '@/features/application-links';
 import { useAskAssistant } from '@/features/assistant';
 import { Rubric } from '@/features/rubric/components/Rubric.tsx';
 import { RubricDecision, RubricDecisionActions } from '@/features/rubric/components/RubricDecision.tsx';
-import { RubricPublish } from '@/features/rubric/components/RubricPublish.tsx';
-import { approverView, decisionPanel, type PublicationView, type RubricView } from '@/features/rubric/domain/rubric.ts';
+import { approverView, decisionPanel, type RubricView } from '@/features/rubric/domain/rubric.ts';
 import { useRubricDecisionController } from '@/features/rubric/hooks/useRubricDecisionController.ts';
 import { useRubricEditController } from '@/features/rubric/hooks/useRubricEditController.ts';
 import { useSkillUpgradeController } from '@/features/rubric/hooks/useSkillUpgradeController.ts';
-import { useRubricPublishController } from '@/features/rubric/hooks/useRubricPublishController.ts';
 
 type Props = {
   jobId: string;
@@ -26,8 +23,7 @@ type Props = {
   canEdit: boolean;
   approver: ReturnType<typeof approvesAs>;
   link: { versionId: string; revision: number } | null;
-  publication: PublicationView;
-  /** Sending is on here (OUTBOUND); off in the pilot, where no send or publish button shows (AIV-P1-165). */
+  /** Sending is on here (OUTBOUND); off in the pilot, where no send button shows (AIV-P1-165). */
   outbound: boolean;
   /** Add a job just saved this job and moved here (AIV-P1-481). */
   saved: boolean;
@@ -36,8 +32,8 @@ type Props = {
 /**
  * The rubric with edit mode for admins and recruiters (AIV-P1-013), and the approval panel (AIV-P1-014): an admin or
  * recruiter approves the open version, a draft directly (ADR-014); the job's hiring owner reads and decides the version
- * sent to them. Admins and recruiters also publish the job on the candidate site (AIV-P1-015). Where sending is off,
- * nothing here sends or publishes: the recruiter approves alone (AIV-P1-165).
+ * sent to them. Where sending is off,
+ * nothing here sends: the recruiter approves alone (AIV-P1-165).
  */
 export function RubricEditable({
   jobId,
@@ -48,7 +44,6 @@ export function RubricEditable({
   canEdit,
   approver,
   link,
-  publication,
   outbound,
   saved,
 }: Props) {
@@ -69,11 +64,6 @@ export function RubricEditable({
     review,
     review && jobTitle ? t('defaultReason', { version: review.version, job: jobTitle }) : '',
   );
-  const copyLink = useCopyLink();
-  const publish = useRubricPublishController(jobId, publication.descriptor, {
-    applicationsOpenOn: publication.applicationsOpenOn,
-    applicationsCloseOn: publication.applicationsCloseOn,
-  });
   const view = approverView(rubric, link);
   return (
     <>
@@ -113,15 +103,6 @@ export function RubricEditable({
                 canReturn={canReturn}
                 withOwner={withOwner}
               />
-            )}
-          </>
-        }
-        asideEnd={
-          <>
-            {/* job.publish allows the same roles as rubric.edit; the jobs module checks it again. It steps aside while
-              editing too, so the view keeps one primary button. Where sending is off it shows only to unpublish. */}
-            {(outbound || publication.published) && canEdit && !editor.editing && (
-              <RubricPublish publication={publication} publish={publish} copyLink={copyLink} />
             )}
           </>
         }

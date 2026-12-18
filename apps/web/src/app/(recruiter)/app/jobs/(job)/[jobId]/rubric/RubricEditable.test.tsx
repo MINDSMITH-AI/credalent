@@ -14,7 +14,6 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }), uns
 vi.mock('@/features/rubric/services/saveRubricDraft.ts', () => ({ saveRubricDraft: vi.fn() }));
 vi.mock('@/features/rubric/services/decideRubric.ts', () => ({ decideRubric: vi.fn() }));
 vi.mock('@/features/rubric/services/sendRubricForApproval.ts', () => ({ sendRubricForApproval: vi.fn() }));
-vi.mock('@/features/rubric/services/publishListing.ts', () => ({ publishListing: vi.fn() }));
 
 afterEach(cleanup);
 
@@ -66,17 +65,6 @@ const show = () =>
         link={null}
         outbound={false}
         saved={false}
-        publication={{
-          published: false,
-          approved: false,
-          slug: null,
-          links: null,
-          descriptor: null,
-          competencies: 0,
-          applicationsOpenOn: '',
-          applicationsCloseOn: '',
-          applications: null,
-        }}
       />
     </IntlProvider>,
   );

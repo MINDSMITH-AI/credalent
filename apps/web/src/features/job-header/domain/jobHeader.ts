@@ -204,6 +204,8 @@ export type JobHeaderView = {
   applications: ReturnType<typeof applicationsNotice>;
   /** Listed on Credalent jobs: the edit form says candidates see a change. */
   published: boolean;
+  /** A recruiter hid it from the Jobs page (AIV-P1-668); its link still works. */
+  hidden: boolean;
   hiringOwner: string | null;
   /** The agency client the job is for; null in-house, and for a reader who may not list clients (AIV-P1-165). */
   client: string | null;
@@ -259,6 +261,7 @@ export function jobHeaderView(
     seniority: job.seniority,
     applications: applicationsNotice(job, now),
     published: job.published,
+    hidden: job.hiddenFromCandidates,
     hiringOwner,
     client,
     assessed: f.assessed,

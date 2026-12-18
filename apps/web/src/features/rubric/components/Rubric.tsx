@@ -13,7 +13,7 @@
 // - "Does not count" is the same list for every competency: no competency stores its own yet.
 // - The assistant strip suggests "Compare with our last scoring guide for a similar job", not a QA-specific question.
 // - Kept from before, not drawn: edit mode (a table, below 640 px a stack of cards, AIV-P1-013, AIV-P1-357), "What
-//   success means", Publish, scoring definitions and the approval history in a side column, the decision panel.
+//   success means", scoring definitions and the approval history in a side column, the decision panel.
 // - A competency with code anchors shows "What each level looks like in code" in its details (AIV-P1-190), and one
 //   suggested by Credalent says so under its name; the artboard draws neither.
 // - Required skills (AIV-P1-560), which the artboard does not draw: each is listed in its competency's details with its
@@ -55,12 +55,9 @@ type Props = {
   /** The assistant strip (the shared Agent), for members who can ask; absent for everyone else. */
   agent?: ReactNode;
   /**
-   * Panels first in the side column: the hiring owner's approval panel (AIV-P1-014) and, for admins and recruiters,
-   * Publish (AIV-P1-015); absent for everyone else.
+   * Panels first in the side column: the hiring owner's approval panel (AIV-P1-014); absent for everyone else.
    */
   aside?: ReactNode;
-  /** Panels after "What success means" (Publish). */
-  asideEnd?: ReactNode;
 };
 
 /**
@@ -79,7 +76,6 @@ export function Rubric({
   actions,
   agent,
   aside,
-  asideEnd,
   skillUpgrade = null,
 }: Props) {
   const t = useTranslations('rubric');
@@ -221,7 +217,6 @@ export function Rubric({
                 <p className="text-text-2">{rubric.shown?.successStatement || t('successEmpty')}</p>
               )}
             </Card>
-            {asideEnd}
             <Card title={t('scoring')} level={2}>
               {/* Collapsed until asked for (AIV-P1-165); the summary takes focus and opens with Enter or Space. */}
               <details>

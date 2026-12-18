@@ -31,12 +31,8 @@ export default async function JobLayout({ children, params }: LayoutProps<'/app/
             new Date(),
           )}
           canImport={loaded.canImport}
-          // Only while published, and never while pilot mode closes the candidate site (AIV-P2-094).
-          applyLinks={
-            loaded.header.job.published && !pilotMode()
-              ? applicationLinks(env().AUTH_URL, loaded.header.publicSlug ?? null)
-              : null
-          }
+          // The job's own link exists from creation; never while pilot mode closes the candidate site (AIV-P2-094).
+          applyLinks={pilotMode() ? null : applicationLinks(env().AUTH_URL, loaded.header.job.publicSlug)}
           hired={loaded.hired}
           invitedOwner={loaded.invitedOwner}
           outbound={loaded.outbound}

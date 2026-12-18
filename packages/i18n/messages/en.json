@@ -3651,6 +3651,30 @@
       "consequence": "The job returns to the stage it was closed from.",
       "pending": "Reopening…"
     },
+    "applyLink": {
+      "open": "Apply link and visibility",
+      "title": "Apply link",
+      "link": "Link for candidates",
+      "copy": "Copy apply link",
+      "copied": "Copied",
+      "copyFailed": "Could not copy, select the link and copy it",
+      "closed": "Closed",
+      "pilot": "The candidate site opens after the pilot, so this job has no apply link yet.",
+      "listing": {
+        "listed": "This job is on the Jobs page.",
+        "hidden": "This job is hidden from the Jobs page.",
+        "needsGuide": "Candidates can apply once the scoring guide is approved.",
+        "namesClient": "This job is not on the Jobs page because its text names the client. Take the client’s name out of the title, location or competencies to list it.",
+        "notListed": "This job is not on the Jobs page."
+      },
+      "saveDays": "Save dates",
+      "savingDays": "Saving…",
+      "daysFailed": "We could not save the dates. Your entries are still here. Try again.",
+      "hide": "Hide from candidates",
+      "hideNote": "A hidden job is not on the Jobs page. Anyone with the link can still apply until the closing date.",
+      "hideNamesClient": "This job cannot be shown: its text now names the client. Take the client’s name out of the title, location or competencies, then show it.",
+      "hideFailed": "We could not change that. The switch shows what is saved."
+    },
     "details": {
       "open": "Edit job details",
       "title": "Edit job details",
@@ -3938,8 +3962,6 @@
     }
   },
   "applicationLinks": {
-    "copyApply": "Copy apply link",
-    "publishFirst": "Publish to get an apply link",
     "title": "Application links",
     "direct": "Direct link",
     "linkedin": "LinkedIn link",
@@ -4113,30 +4135,6 @@
       "newer": "A newer version is waiting for you",
       "newerBody": "The link you opened was for an earlier copy of this scoring guide. Review version {version} below instead. Nothing from the earlier copy was approved.",
       "problemLead": "Not done."
-    },
-    "publish": {
-      "title": "Publish on Credalent jobs",
-      "notPublished": "Not published. Only candidates you add can apply. Publishing lists this job on the candidate site so anyone can apply directly.",
-      "publish": "Publish this job",
-      "needsApproval": "Publish after the scoring guide is approved.",
-      "previewTitle": "Preview: what candidates will see",
-      "shown": "Shown: title, location, pay band, {count, plural, =1 {the one competency and the level it needs} =2 {the two competencies and the level each needs} =3 {the three competencies and the level each needs} =4 {the four competencies and the level each needs} =5 {the five competencies and the level each needs} =6 {the six competencies and the level each needs} =7 {the seven competencies and the level each needs} =8 {the eight competencies and the level each needs} =9 {the nine competencies and the level each needs} =10 {the ten competencies and the level each needs} other {the # competencies and the level each needs}}.",
-      "shownDescription": "Also shown: the job description, as “About the job” (not on a client’s job, where it may name the client), and the contract and work pattern when stated.",
-      "hidden": "Hidden: weights, the client’s name, other candidates and all scores.",
-      "inbox": "Applications arrive in your Inbox.",
-      "descriptorLabel": "How candidates see the employer",
-      "descriptorHint": "For example, “A BNPL fintech”. Never the client’s name, up to {max} characters.",
-      "confirm": "Publish",
-      "publishing": "Publishing…",
-      "cancel": "Cancel",
-      "published": "Published",
-      "separator": " · ",
-      "live": "Live on the candidate site. New applications arrive in your Inbox.",
-      "view": "View public listing",
-      "unpublish": "Unpublish",
-      "unpublished": "Unpublished. The listing is off the candidate site. Applications already received stay in your Inbox.",
-      "descriptorError": "Describe the employer for candidates, without its name, in up to {max} characters.",
-      "failed": "That did not go through."
     },
     "tagline": "The scoring guide every candidate is scored against.",
     "needs": "What the job needs",
