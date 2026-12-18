@@ -3672,6 +3672,7 @@
       "daysFailed": "We could not save the dates. Your entries are still here. Try again.",
       "hide": "Hide from candidates",
       "hideNote": "A hidden job is not on the Jobs page. Anyone with the link can still apply until the closing date.",
+      "hideNamesClient": "This job cannot be shown: its text now names the client. Take the client’s name out of the title, location or competencies, then show it.",
       "hideFailed": "We could not change that. The switch shows what is saved."
     },
     "details": {

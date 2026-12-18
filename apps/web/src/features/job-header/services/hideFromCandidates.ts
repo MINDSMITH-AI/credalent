@@ -25,6 +25,7 @@ export async function setHiddenFromCandidates(input: unknown): Promise<HideResul
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof JobError && error.code === 'not_found') notFound();
+    if (error instanceof JobError && error.code === 'names_client') return { ok: false, error: 'namesClient' };
     log.error(
       { area: 'job-header', 'error.type': error instanceof Error ? error.name : 'unknown' },
       'job hide or show failed',

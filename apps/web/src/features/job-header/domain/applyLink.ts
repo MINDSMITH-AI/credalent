@@ -3,7 +3,7 @@ import { z } from 'zod';
 /** Hiding or showing a job on the candidate site (AIV-P1-669); the server action validates it with the same schema. */
 export const hideSchema = z.object({ jobId: z.uuid(), hidden: z.boolean() });
 
-export type HideResult = { ok: true } | { ok: false; error: 'invalid' | 'failed' };
+export type HideResult = { ok: true } | { ok: false; error: 'invalid' | 'failed' | 'namesClient' };
 
 /** Where the job stands on the Jobs page, for the one line the popover says about it. */
 export type Listing = 'listed' | 'hidden' | 'needsGuide' | 'namesClient' | 'notListed';
@@ -36,7 +36,8 @@ export type ApplyLinkView = {
   hidden: boolean;
   /** The switch is flipped at once and returns to the stored state when the server refuses. */
   onHiddenChange: (hidden: boolean) => Promise<void>;
-  hiddenFailed: boolean;
+  /** The switch was refused: `namesClient` when showing a client's job whose text now names the client. */
+  hiddenFailed: 'failed' | 'namesClient' | null;
   copied: boolean | null;
   onCopy: () => Promise<void>;
 };

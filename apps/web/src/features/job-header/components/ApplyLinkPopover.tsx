@@ -99,7 +99,9 @@ export function ApplyLinkPopover({
             <p id={`${ids}-hide`} className="text-meta text-text-2">
               {t('hideNote')}
             </p>
-            {view.hiddenFailed && <Problem>{t('hideFailed')}</Problem>}
+            {view.hiddenFailed && (
+              <Problem>{view.hiddenFailed === 'namesClient' ? t('hideNamesClient') : t('hideFailed')}</Problem>
+            )}
           </div>
         </>
       )}

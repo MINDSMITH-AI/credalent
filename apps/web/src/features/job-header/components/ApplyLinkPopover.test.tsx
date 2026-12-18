@@ -24,7 +24,7 @@ const view: ApplyLinkView = {
   daysFailed: null,
   hidden: false,
   onHiddenChange: vi.fn(async () => {}),
-  hiddenFailed: false,
+  hiddenFailed: null,
   copied: null,
   onCopy: vi.fn(async () => {}),
 };
@@ -102,8 +102,13 @@ describe('Scenario: Setting the dates, hiding, and the failures', () => {
   });
 
   it('a refused switch says so', async () => {
-    await open({ hiddenFailed: true });
+    await open({ hiddenFailed: 'failed' });
     expect(screen.getByRole('alert').textContent).toContain('We could not change that');
+  });
+
+  it('a client job that now names its client cannot be shown, and says so', async () => {
+    await open({ hiddenFailed: 'namesClient' });
+    expect(screen.getByRole('alert').textContent).toContain('names the client');
   });
 });
 

@@ -1,3 +1,4 @@
+import { JobError } from '@credalent/jobs';
 import { ForbiddenError } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setHiddenFromCandidates } from './hideFromCandidates.ts';
@@ -31,6 +32,13 @@ describe('Scenario: Hiding a job for a confidential search', () => {
   it('rejects input that is not a job id and a boolean', async () => {
     expect(await setHiddenFromCandidates({ jobId: 'x', hidden: 'yes' })).toEqual({ ok: false, error: 'invalid' });
     expect(jobs.hideJob).not.toHaveBeenCalled();
+  });
+});
+
+describe('Scenario: A client job that names its client cannot be shown', () => {
+  it('answers namesClient, not a failure', async () => {
+    jobs.showJob.mockRejectedValueOnce(new JobError('names_client'));
+    expect(await setHiddenFromCandidates({ jobId: JOB, hidden: false })).toEqual({ ok: false, error: 'namesClient' });
   });
 });
 

@@ -31,7 +31,7 @@ export function useApplyLinkController(
   const [savingDays, setSavingDays] = useState(false);
   const [daysFailed, setDaysFailed] = useState<ApplyLinkView['daysFailed']>(null);
   const [hidden, setHidden] = useState<boolean | null>(null);
-  const [hiddenFailed, setHiddenFailed] = useState(false);
+  const [hiddenFailed, setHiddenFailed] = useState<ApplyLinkView['hiddenFailed']>(null);
   // A ref, not state: two clicks in one tick both see the state from before.
   const busyDays = useRef(false);
   const busyHide = useRef(false);
@@ -63,15 +63,18 @@ export function useApplyLinkController(
     async onHiddenChange(next) {
       if (busyHide.current) return;
       busyHide.current = true;
-      setHiddenFailed(false);
+      setHiddenFailed(null);
       setHidden(next);
       try {
         const result = await services.setHiddenFromCandidates({ jobId, hidden: next });
-        if (!result.ok) throw new Error(result.error);
+        if (!result.ok) {
+          setHidden(hiddenNow);
+          return setHiddenFailed(result.error === 'namesClient' ? 'namesClient' : 'failed');
+        }
         router.refresh();
       } catch {
         setHidden(hiddenNow);
-        setHiddenFailed(true);
+        setHiddenFailed('failed');
       } finally {
         busyHide.current = false;
       }

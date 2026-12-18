@@ -41,9 +41,8 @@ async function asTariq(work: (jobs: JobsContract, ctx: WorkspaceContext, job: Jo
 /** Lists Senior AI Engineer shown, or takes it off, so a retry starts where this one did. */
 const setListed = (listed: boolean) =>
   asTariq((jobs, ctx, job) =>
-    listed
-      ? jobs.publishJob(ctx, job.id, { publicDescriptor: 'An AI product studio' })
-      : jobs.unpublishJob(ctx, job.id),
+    // Hiding first makes showing list a job that is approved but not yet listed (the seed approves without listing).
+    jobs.hideJob(ctx, job.id).then(() => (listed ? jobs.showJob(ctx, job.id) : undefined)),
   );
 
 test('Scenarios: read the link, hide the job from candidates and show it again, set the close day', async ({

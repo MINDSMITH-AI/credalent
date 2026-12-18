@@ -83,6 +83,14 @@ describe('Scenario: Hiding a job for a confidential search', () => {
     const result = make(false);
     await act(() => result.current.onHiddenChange(true));
     expect(result.current.hidden).toBe(false);
-    expect(result.current.hiddenFailed).toBe(true);
+    expect(result.current.hiddenFailed).toBe('failed');
+  });
+
+  it('says so when showing a client job whose text now names the client', async () => {
+    setHiddenFromCandidates.mockResolvedValue({ ok: false, error: 'namesClient' });
+    const result = make(true);
+    await act(() => result.current.onHiddenChange(false));
+    expect(result.current.hidden).toBe(true);
+    expect(result.current.hiddenFailed).toBe('namesClient');
   });
 });
