@@ -1,7 +1,9 @@
 name: pr
 # Required checks on main: "web" and "secrets" (ADR-007). Never weaken a step to get green (AGENTS.md 2.7).
 on:
+  # ready_for_review: a draft skips the heavy jobs ("changes"), so marking it ready runs them.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -15,19 +17,24 @@ env:
 
 concurrency:
   group: pr-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  # Only pull requests are cancelled: every main commit gets a full run (AIV-P1-093), so release can trust it.
-  # A main commit has its own group, because a shared one drops a pending run.
+  # Only pull requests are cancelled: every main commit gets its own run (AIV-P1-093), so release can trust it. A main
+  # commit has its own group, because a shared one drops a pending run. It skips the browser suites, which a pull
+  # request already ran and release runs in full (e2e.yml).
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Decides whether the heavy jobs (e2e shards, integration, tenancy, images) run. Pushes to main and every workflow or
-  # code change run everything; a pull request that touches only docs, Markdown or infra/ skips them. Plain git diff, no
-  # third-party action. A skipped heavy job counts as success in "web" and "e2e" only when this says "false".
+  # Decides which heavy jobs run. A pull request that is a draft, or touches only docs, Markdown or infra/, skips them
+  # (integration, web-vitals, images, the e2e smoke job); every other pull request and every push to main runs the rest.
+  # "specs" are the Playwright spec files the pull request changed, run on top of the smoke list (e2e.yml). "ai" is
+  # whether the AI service or the AI package changed. Plain git diff, no third-party action. A skipped heavy job counts as
+  # success in "web" and "e2e" only when this says so.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       app: ${{ steps.diff.outputs.app }}
+      ai: ${{ steps.diff.outputs.ai }}
+      specs: ${{ steps.diff.outputs.specs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,17 +43,23 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
+          DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           # Only a pull request has a base: a push to main runs everything, and diffing an empty base fails the job.
           # Its own statement: a failed diff (an unreachable base) fails the job, so "web" and "e2e" go red, never green.
           app=true
+          ai=true
+          specs=
           if [ "$EVENT" = pull_request ]; then
             files=$(git diff --name-only --no-renames "$BASE" HEAD)
-            if ! printf '%s\n' "$files" | grep -qvE '^(docs/|infra/)|\.md$'; then
+            if [ "$DRAFT" = true ] || ! printf '%s\n' "$files" | grep -qvE '^(docs/|infra/)|\.md$'; then
               app=false
             fi
+            printf '%s\n' "$files" | grep -qE '^(apps/backend/ai-service/|packages/ai/|\.github/workflows/pr\.yml)' || ai=false
+            # Deleted specs are not listed: only a file that still exists can run.
+            specs=$(git diff --name-only --no-renames --diff-filter=d "$BASE" HEAD -- 'tests/e2e/src/*.spec.ts' | sed 's|^tests/e2e/||' | tr '\n' ' ')
           fi
-          echo "app=$app" >> "$GITHUB_OUTPUT"
+          { echo "app=$app"; echo "ai=$ai"; echo "specs=$specs"; } >> "$GITHUB_OUTPUT"
 
   # The required check "web" (ruleset "Required CI on main"): green only when lint, typecheck, unit, infra and
   # integration and web-vitals all succeeded; a failed, cancelled or skipped one fails it (AIV-P0-936). Integration may be skipped only
@@ -59,10 +72,13 @@ jobs:
     env:
       APP: ${{ needs.changes.outputs.app }}
       INTEGRATION: ${{ needs.integration.result }}
+      EVENT: ${{ github.event_name }}
     steps:
+      # On a push to main only web-vitals is skipped (it ran on the pull request); lint, typecheck, unit and infra
+      # have no condition, so a skip there cannot happen.
       - run: |
           for r in ${{ join(needs.*.result, ' ') }}; do
-            test "$r" = success || { test "$r" = skipped && test "$APP" = false && test "$INTEGRATION" = skipped; } || exit 1
+            test "$r" = success || { test "$r" = skipped && { { test "$APP" = false && test "$INTEGRATION" = skipped; } || test "$EVENT" = push; }; } || exit 1
           done
 
   # The former single "checks" job, split in four so each part starts at once and a lint error fails in seconds. "web" requires
@@ -150,6 +166,8 @@ jobs:
   # Its contract drift check is a test on each side: tests/test_contract.py here, packages/ai service.test.ts in "unit".
   # Make "ai-service" a required check (owner setting, ruleset "Required CI on main") so a red run blocks a merge.
   ai-service:
+    needs: changes
+    if: needs.changes.outputs.ai == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -166,122 +184,32 @@ jobs:
       - run: uv run mypy
       - run: uv run pytest
 
-  # Playwright on the @credalent/ui gallery: axe and visual snapshots in light and dark (AIV-P0-025), in sixteen parallel
-  # jobs (AIV-P0-929). Each has its own database, so "publish" runs without waiting for "gallery" (playwright.config.ts).
-  # Fourteen gallery shards, balanced by measured duration (AIV-P1-300; twenty by test count in AIV-P1-299, ten before in
-  # AIV-P5-030). A shard's fixed cost is about a minute (containers, install, server start) and the account allows 20
-  # concurrent jobs, so fewer, evenly loaded shards beat many uneven ones when several runs overlap: shard-timings.json
-  # puts about 5.4 minutes of tests in each. Refresh the file from the e2e-timings artifacts when the slowest shard passes
-  # 8 minutes. The 30-minute timeout stays (AIV-P5-030, owner 30 Nov 2026): the repository is private and runners are slower.
-  # Waits for the cheap checks: a run that fails lint, typecheck or unit, or is cancelled by a newer push first, spends
-  # no shard minutes (Actions minutes, owner 11 Dec 2026). A skipped shard still fails the required "e2e" check below.
-  e2e-shard:
+  # Playwright (e2e.yml): on a pull request, the smoke list (tests/e2e/smoke.txt) plus the spec files the pull request
+  # changed, in one job. The full suite runs twice a week, on the label "full-e2e" and before a release (e2e-full.yml,
+  # release.yml), so a push no longer pays for sixteen shards (Actions minutes, owner 18 Dec 2026). Waits for the cheap
+  # checks: a run that fails lint, typecheck or unit, or is cancelled by a newer push first, spends no e2e minutes.
+  # A skipped job still fails the required "e2e" check below, except for a draft or docs-only pull request or a push to main.
+  e2e-smoke:
     needs: [changes, lint, typecheck, unit]
-    if: needs.changes.outputs.app == 'true'
-    name: e2e-shard (${{ matrix.name }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: gallery-1, shard: 1 }
-          - { name: gallery-2, shard: 2 }
-          - { name: gallery-3, shard: 3 }
-          - { name: gallery-4, shard: 4 }
-          - { name: gallery-5, shard: 5 }
-          - { name: gallery-6, shard: 6 }
-          - { name: gallery-7, shard: 7 }
-          - { name: gallery-8, shard: 8 }
-          - { name: gallery-9, shard: 9 }
-          - { name: gallery-10, shard: 10 }
-          - { name: gallery-11, shard: 11 }
-          - { name: gallery-12, shard: 12 }
-          - { name: gallery-13, shard: 13 }
-          - { name: gallery-14, shard: 14 }
-          - {
-              name: publish-unconfigured,
-              args: --project=publish --project=catalogue-publish --project=unconfigured --no-deps,
-            }
-          # AIV-P2-094: the closed candidate site and the recruiter journey on the PILOT_MODE=on app, on its own database.
-          - { name: pilot-mode, args: --project=pilot-mode }
-    # The Playwright image: it ships Chromium and its system deps. Pinned by digest; keep the tag equal to
-    # @playwright/test in tests/e2e/package.json.
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
-      options: --ipc=host
-    # Sign-in writes identity.user (AIV-P0-009), so the dev server needs a migrated database.
-    services:
-      postgres:
-        image: mirror.gcr.io/pgvector/pgvector:pg17
-        env:
-          POSTGRES_USER: aivera
-          POSTGRES_PASSWORD: local_dev_only
-          POSTGRES_DB: aivera
-        options: --health-cmd "pg_isready -U aivera -d aivera" --health-interval 2s --health-timeout 3s --health-retries 30
-      # AIV-P1-214: Blob storage for the main app's uploads (tests/e2e/azurite.ts makes its containers). Same tag as
-      # docker-compose.yml; its API version must be the one @azure/storage-blob sends.
-      azurite:
-        image: mcr.microsoft.com/azure-storage/azurite:3.38.0
-    env:
-      E2E_DATABASE_URL: postgres://aivera_app:local_dev_only@postgres:5432/aivera
-      E2E_AZURE_STORAGE_BLOB_URL: http://azurite:10000/devstoreaccount1
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      # No build scripts: the image has no git for the lefthook hook install, and next dev needs no native builds.
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      # The local-only roles (packages/db/sql/roles.sql), then every module's migrations, as in local development.
-      - name: database
-        working-directory: packages/db
-        run: |
-          node --input-type=module -e "import postgres from 'postgres'; import { readFileSync } from 'node:fs'; const sql = postgres(process.env.ADMIN_URL); await sql.unsafe(readFileSync('sql/roles.sql', 'utf8')); await sql.end();"
-          node src/cli.ts migrate
-        env:
-          ADMIN_URL: postgres://aivera:local_dev_only@postgres:5432/aivera
-          DATABASE_MIGRATOR_URL: postgres://aivera_migrator:local_dev_only@postgres:5432/aivera
-      - name: e2e
-        run: |
-          if [ -n "${{ matrix.shard }}" ]; then
-            files=$(node tests/e2e/shard.mjs ${{ matrix.shard }} 14)
-            test -n "$files"
-            pnpm e2e --project=gallery $files
-          else
-            pnpm e2e ${{ matrix.args }}
-          fi
-      # AIV-P1-092: the built app under the production content security policy, once, in the lightest shard.
-      - run: pnpm --filter @credalent/tests-e2e e2e:production
-        if: matrix.name == 'publish-unconfigured'
-      # Per-test durations, to refresh tests/e2e/shard-timings.json (AIV-P1-300).
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: e2e-timings-${{ matrix.name }}
-          path: tests/e2e/timings/report.json
-          retention-days: 7
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: playwright-report-${{ matrix.name }}
-          path: tests/e2e/playwright-report/
-          retention-days: 14
+    if: needs.changes.outputs.app == 'true' && github.event_name == 'pull_request'
+    uses: ./.github/workflows/e2e.yml
+    with:
+      mode: smoke
+      specs: ${{ needs.changes.outputs.specs }}
 
-  # The required check "e2e" (ruleset "Required CI on main"): green only when every shard succeeded; a failed, cancelled
-  # or skipped shard fails it, except when "changes" says the pull request touched no code.
+  # The required check "e2e" (ruleset "Required CI on main"): green only when the smoke job succeeded; a failed, cancelled
+  # or skipped one fails it, except when "changes" says the pull request needs none, or on a push to main.
   e2e:
-    needs: [changes, e2e-shard]
+    needs: [changes, e2e-smoke]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       APP: ${{ needs.changes.outputs.app }}
-      SHARDS: ${{ needs.e2e-shard.result }}
+      SMOKE: ${{ needs.e2e-smoke.result }}
+      EVENT: ${{ github.event_name }}
     steps:
-      - run: test "$SHARDS" = success || { test "$SHARDS" = skipped && test "$APP" = false; }
+      - run: test "$SMOKE" = success || { test "$SMOKE" = skipped && { test "$APP" = false || test "$EVENT" = push; }; }
 
   # The integration tests on PostgreSQL (Testcontainers on the runner's Docker), on a runner of their own so they do not
   # share its cores with the unit tests in "unit" (AIV-P0-936). Required through "web".
@@ -306,7 +234,7 @@ jobs:
   # Required through "web", skipped on the same pull requests as "integration".
   web-vitals:
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.app == 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -348,13 +276,14 @@ jobs:
           AUTH_ENTRA_CANDIDATE_CLIENT_SECRET: e2e-only
           AUTH_URL: http://localhost:3210
           PILOT_MODE: 'off'
+      # Failures only: reports from every run held about 37 GB of artifact storage (Actions cost, owner 18 Dec 2026).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: failure()
         with:
           name: lighthouse-reports
           include-hidden-files: true
           path: .lighthouseci/
-          retention-days: 7
+          retention-days: 3
 
   # The cross-workspace leak suite on its own, so a tenancy failure is named in the checks list (AIV-P0-012). It also
   # runs inside "integration"; make "tenancy" a required check (owner setting).
@@ -372,10 +301,10 @@ jobs:
       - run: pnpm exec vitest run src/tenancy.test.ts
         working-directory: tests/integration
 
-  # The deploy images build on every pull request, without pushing (AIV-P0-006).
+  # The deploy images build on every pull request, without pushing (AIV-P0-006); release builds them for main.
   images:
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.app == 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
