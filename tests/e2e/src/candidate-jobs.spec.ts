@@ -23,7 +23,8 @@ test('the list shows every published job with counts, and a card says what the j
     await expect(locations(page).getByRole('radio', { name })).toBeAttached();
 
   await page.goto('/jobs?q=Senior+AI+Engineer');
-  const ai = page.getByRole('listitem').filter({ hasText: 'Senior AI Engineer' });
+  // seed.ts's listing, not another spec's approved job of the same title (AIV-P1-668).
+  const ai = page.getByRole('listitem').filter({ hasText: 'Senior AI Engineer' }).filter({ hasText: 'A BNPL fintech' });
   await expect(ai).toContainText('A BNPL fintech · DIFC, Dubai · AED 35,000 to 48,000 a month');
   await expect(ai).toContainText('Needs: Retrieval · Python · Product judgement');
   await expect(ai).toContainText('AI and LLM engineering · Posted 6 days ago');
