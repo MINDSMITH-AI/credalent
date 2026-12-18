@@ -35,6 +35,8 @@ export type FilePickerProps = {
   error?: string | null;
   /** Makes the control a drop zone and says so, e.g. "Drag your CV here, or". Only the first dropped file is used unless `multiple`. */
   dropText?: string;
+  /** With `dropText`: one slim row (icon, words, button, limits) instead of the tall centred zone, for a form where the file is secondary. */
+  compact?: boolean;
   /** The chosen file, shown with a Remove button; `size`, `removeText` ("Remove") and `removeLabel` ("Remove cv.pdf") are already worded. */
   selected?: { name: string; size: string; removeText: string; removeLabel: string; onRemove: () => void } | null;
 };
@@ -52,6 +54,7 @@ export function FilePicker({
   status,
   error,
   dropText,
+  compact,
   selected,
 }: FilePickerProps) {
   const input = useRef<HTMLInputElement>(null);
@@ -81,11 +84,11 @@ export function FilePicker({
       className={
         dropText
           ? // .cr-drop: centred column, 32 px padding, 1.5 px dashed field border, card radius.
-            `flex flex-col items-center gap-2 rounded-card border-drop border-dashed p-8 text-center ${over ? 'border-text bg-surface-subtle' : 'border-field-border bg-surface'}`
+            `flex flex-col items-center gap-2 rounded-card border-drop border-dashed text-center ${compact ? 'px-4 py-3' : 'p-8'} ${over ? 'border-text bg-surface-subtle' : 'border-field-border bg-surface'}`
           : 'flex flex-col gap-2'
       }
     >
-      <div className={cx('flex flex-wrap items-center gap-3', dropText && 'justify-center')}>
+      <div className={cx('flex flex-wrap items-center gap-x-3 gap-y-1', dropText && 'justify-center')}>
         {dropText && <span className="text-body text-text">{dropText}</span>}
         <Button
           ref={buttonRef}

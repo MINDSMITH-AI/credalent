@@ -22,6 +22,13 @@ describe('FilePicker', () => {
     expect(input.multiple).toBe(false);
   });
 
+  it('compact keeps the drop zone and its button in one slim row', () => {
+    const { container } = render(<FilePicker {...props} dropText="Or drop a file here" compact onSelect={vi.fn()} />);
+    expect(screen.getByText('Or drop a file here')).toBeTruthy();
+    expect(container.firstElementChild?.className).toContain('py-3');
+    expect(container.firstElementChild?.className).not.toContain('p-8');
+  });
+
   it('with multiple, hands over every file of one pick in order (AIV-P1-165)', async () => {
     const onSelect = vi.fn();
     const { container } = render(<FilePicker {...props} multiple onSelect={onSelect} />);
