@@ -20,6 +20,7 @@ const config: NextConfig = {
     '@credalent/tokens',
     '@credalent/i18n',
     '@credalent/db',
+    '@credalent/documents',
     '@credalent/identity',
     '@credalent/jobs',
     '@credalent/candidates',

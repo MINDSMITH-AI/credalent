@@ -2,7 +2,7 @@
 // memory, and the app keeps answering.
 import { Worker } from 'node:worker_threads';
 import type { CvCheckResult, CvJob } from '../domain/cv-check/types.ts';
-import { CvUnreadable } from './cvReaders.ts';
+import { DocumentUnreadable as CvUnreadable } from '@credalent/documents';
 
 const TIMEOUT_MS = 10_000;
 // resourceLimits caps the JavaScript heap only; decompressed streams are ArrayBuffers outside it, so both are watched.

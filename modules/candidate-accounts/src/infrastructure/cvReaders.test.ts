@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { checkCvFile } from '../composition.ts';
 import type { CvCheckResult, CheckId } from '../contracts/index.ts';
 import { contactLines, docx, experienceLines, oneColumnCv, paragraph, pdf, twoColumnCv } from './cvFixtures.ts';
-import { CvUnreadable } from './cvReaders.ts';
+import { DocumentUnreadable as CvUnreadable } from '@credalent/documents';
 
 const status = (result: CvCheckResult, id: CheckId) => result.checks.find((c) => c.id === id)?.status;
 const failing = (result: CvCheckResult) => result.rows.filter((r) => r.fix).map((r) => [r.id, r.fix?.id]);
