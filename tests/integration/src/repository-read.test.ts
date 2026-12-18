@@ -1975,7 +1975,7 @@ describe('Feature: Deterministic choice of the candidate files to read (AIV-P1-1
         .toSorted((a, b) => (a.key < b.key ? -1 : 1))
         .slice(0, 4)
         .map((x) => x.p);
-    const { sourceId } = await read(await person('Noura Al Suwaidi'), login, login, 'suites');
+    const { sourceId } = await read(await person('Noura Al Ketbi'), login, login, 'suites');
     expect(await selectionOf(sourceId)).toEqual({
       commitSha: head,
       competencies: [
