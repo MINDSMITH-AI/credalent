@@ -1,6 +1,6 @@
 'use client';
 
-import { Label } from '@credalent/ui';
+import { FieldError, Label } from '@credalent/ui';
 import type { ReactNode } from 'react';
 
 /** One labelled field with its hint and its refusal, wired for assistive technology. */
@@ -28,9 +28,9 @@ export function FieldRow({
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-meta font-bold text-err-text">
-          {error}
-        </p>
+        <div role="alert">
+          <FieldError id={`${id}-error`}>{error}</FieldError>
+        </div>
       )}
     </div>
   );
