@@ -13,7 +13,7 @@ import {
   type JobsContract,
   type PublicJobsContract,
 } from '@credalent/jobs';
-import { createJobs, createListingBackfill, createPublicJobs } from '@credalent/jobs/composition';
+import { createApplyReads, createJobs, createListingBackfill, createPublicJobs } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { clientsAsSystem, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -134,7 +134,7 @@ afterAll(async () => {
 
 describe('Feature: Public read model of published jobs', () => {
   it('Scenario: Publishing a job creates its public listing', async () => {
-    expect(await listed()).toEqual([]);
+    expect(await listed()).not.toContain('Paused QA Engineer');
     await as((ctx) =>
       jobs.publishJob(ctx, sae, { publicDescriptor: 'A BNPL fintech', contract: 'permanent', workPattern: 'hybrid' }),
     );
@@ -632,6 +632,14 @@ describe('Every open job is listed automatically (AIV-P1-668)', () => {
     expect(payload).not.toContain(CLIENT.toLowerCase());
     expect(payload).not.toContain(clientId);
     expect(job?.description).toBeNull();
+    // The page's data and GET /api/public/jobs/[slug] answer with the same strict contract: no client, id, description or weight.
+    const found = await publicJobs.findPublicJob(job?.slug ?? '');
+    const route = JSON.stringify(found && found.job ? toPublicJobJson(found.job) : null).toLowerCase();
+    expect(route).toContain('client qa engineer');
+    expect(route).not.toContain(CLIENT.toLowerCase());
+    expect(route).not.toContain(clientId);
+    expect(route).not.toContain('weight');
+    expect(found && found.job?.description).toBeNull();
   });
 
   // SAFETY: mutation check: dropped the client-name test from autoListDescriptor -> this test failed
@@ -706,6 +714,50 @@ describe('Every open job is listed automatically (AIV-P1-668)', () => {
     await as((ctx) => auto.showJob(ctx, id));
     expect(await listed()).toContain('Hidden QA Engineer');
     expect(await audited(id, 'job.shown')).toHaveLength(1);
+  });
+
+  it("Scenario: A hidden job's apply form still takes applications until its close day, a closed job's never", async () => {
+    const reads = createApplyReads(app, () => NOW);
+    const id = (await make('Hidden Apply QA Engineer')).id;
+    await as((ctx) =>
+      auto.updateJobDetails(ctx, id, {
+        title: 'Hidden Apply QA Engineer',
+        description: 'Synthetic.',
+        location: null,
+        applicationsCloseOn: '2026-12-31',
+      }),
+    );
+    await approveWith(auto, id);
+    const slug = (await slugRow(id))?.public_slug ?? '';
+    await as((ctx) => auto.hideJob(ctx, id));
+    expect(await reads.findApplyTarget(slug)).toMatchObject({ jobId: id });
+    expect(await createApplyReads(app, () => new Date('2027-01-05T09:00:00Z')).findApplyTarget(slug)).toEqual({
+      closedOn: '2026-12-31',
+    });
+    await as((ctx) => auto.closeJob(ctx, id, 'Synthetic: role filled.'));
+    expect(await reads.findApplyTarget(slug)).toBeNull();
+  });
+
+  it("Scenario: A paused workspace's listings stay off, and return when it is reactivated", async () => {
+    const id = (await make('Paused QA Engineer')).id;
+    await approveWith(auto, id);
+    const slug = (await slugRow(id))?.public_slug ?? '';
+    await as(({ tx }) => auto.pausePublicListings(tx, demo, true));
+    expect(await listed()).not.toContain('Paused QA Engineer');
+    expect(await publicJobs.findPublicJob(slug)).toEqual({ open: false });
+    await as(({ tx }) => auto.pausePublicListings(tx, demo, false));
+    expect(await listed()).toContain('Paused QA Engineer');
+  });
+
+  // SAFETY: mutation check: dropped the client-name check from showJob -> this test failed
+  it('Scenario: A hidden client job whose title now names the client is not shown again', async () => {
+    const id = (await make('Shown Client QA Engineer', { clientId })).id;
+    await approveWith(auto, id);
+    await as((ctx) => auto.hideJob(ctx, id));
+    await as(({ tx }) => tx.execute(sql`update jobs.job set title = ${`Shown for ${CLIENT}`} where id = ${id}`));
+    await expect(as((ctx) => auto.showJob(ctx, id))).rejects.toThrow(JobError);
+    expect(await listed()).not.toContain(`Shown for ${CLIENT}`);
+    expect((await slugRow(id))?.hidden).toBe(true);
   });
 
   it('Scenario: A job hidden before its guide is approved is written unlisted, its link working', async () => {

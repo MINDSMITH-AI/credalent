@@ -1,4 +1,4 @@
-import { JOB_SCOPED_ROLES, ownerGrantChange, type Action } from '../domain/permissions.ts';
+import { JOB_SCOPED_ROLES, ownerGrantChange, type Action, type JobResource } from '../domain/permissions.ts';
 import { WorkspaceError, type Client, type JobGrant, type WorkspaceType } from '../domain/workspace.ts';
 import type { WorkspaceContext } from './context.ts';
 import type { WorkspaceStore } from './workspaces.ts';
@@ -24,7 +24,7 @@ export type SetJobOwnerInput = {
 export type ClientsPorts<Tx> = {
   storeFor(tx: Tx): WorkspaceStore;
   newId(): string;
-  authorize(ctx: WorkspaceContext<Tx>, action: Action): Promise<void>;
+  authorize(ctx: WorkspaceContext<Tx>, action: Action, resource?: JobResource): Promise<void>;
 };
 
 const target = (g: JobGrant) => ({ grantId: g.id, jobId: g.jobId, clientId: g.clientId });
@@ -55,9 +55,14 @@ export function clientsUseCases<Tx>({ storeFor, newId, authorize }: ClientsPorts
       });
     },
 
-    /** A client's name, for a job's own checks (AIV-P1-668); the caller has authorised the job. Null: not this workspace's. */
-    async clientName(ctx: WorkspaceContext<Tx>, clientId: string): Promise<string | null> {
-      return (await storeFor(ctx.tx).findClient(ctx.workspaceId, clientId))?.name ?? null;
+    /**
+     * The name of the client of a job the caller can see (AIV-P1-668): `job.view` on that job, so a job-scoped role needs
+     * its grant, and an id of another workspace finds nothing under row-level security. For the listing's client-name guard.
+     */
+    async clientName(ctx: WorkspaceContext<Tx>, job: JobResource): Promise<string | null> {
+      if (!job.clientId) return null;
+      await authorize(ctx, 'job.view', job);
+      return (await storeFor(ctx.tx).findClient(ctx.workspaceId, job.clientId))?.name ?? null;
     },
 
     async listClients(ctx: WorkspaceContext<Tx>): Promise<Client[]> {

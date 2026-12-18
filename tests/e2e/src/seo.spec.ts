@@ -6,9 +6,9 @@ import { signIn } from './auth.ts';
 const SEEDED = ['Senior AI Engineer'] as const;
 
 const jobHrefs = async (page: import('@playwright/test').Page) => {
-  await page.goto('/jobs');
   const hrefs: Record<string, string> = {};
   for (const title of SEEDED) {
+    await page.goto(`/jobs?q=${encodeURIComponent(title)}`);
     hrefs[title] = (await page.getByRole('link', { name: title, exact: true }).first().getAttribute('href')) ?? '';
   }
   return hrefs;

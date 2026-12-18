@@ -107,7 +107,7 @@ async function moderationEmails({ workspaceId }: Made, jobId: string) {
 }
 
 const jobHref = async (page: Page, title: string) => {
-  await page.goto('/jobs');
+  await page.goto(`/jobs?q=${encodeURIComponent(title)}`);
   return (await page.getByRole('link', { name: title, exact: true }).first().getAttribute('href')) ?? '';
 };
 const card = (page: Page, name: string) => page.getByRole('region', { name });

@@ -98,7 +98,7 @@ export function createJobs(
     storeFor: jobStore,
     authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
     listClients: (ctx) => workspaces.listClients(ctx),
-    clientName: (ctx, clientId) => workspaces.clientName(ctx, clientId),
+    clientName: (ctx, job) => workspaces.clientName(ctx, job),
     setJobOwner: (ctx, input) => workspaces.setJobOwner(ctx, input),
     publishedCatalogue: (ctx, version) => readPublishedCatalogue(ctx.tx, version),
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,

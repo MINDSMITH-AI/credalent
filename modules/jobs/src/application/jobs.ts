@@ -182,8 +182,8 @@ export type Ports = {
   authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
   /** The workspaces contract's `listClients`, to check a job's client belongs to the workspace. */
   listClients(ctx: WorkspaceContext): Promise<Client[]>;
-  /** The workspaces contract's `clientName`: no role check, for the listing's client-name guard (AIV-P1-668). */
-  clientName(ctx: WorkspaceContext, clientId: string): Promise<string | null>;
+  /** The workspaces contract's `clientName`: the client of a job the caller sees, for the listing's guard (AIV-P1-668). */
+  clientName(ctx: WorkspaceContext, job: JobResource): Promise<string | null>;
   /**
    * The workspaces contract's `setJobOwner` (AIV-P1-056): the hiring owner gets the job's grant, the previous one loses
    * it. Refuses an owner who is not an active hiring owner.
@@ -446,6 +446,15 @@ export function jobsUseCases({
    * is approved (no publish screen existed, so none is expected); a migration cannot backfill, as FORCE RLS hides
    * every workspace's jobs from the migrator.
    */
+  /** Whether text candidates would read on this job's listing names its client (AGENTS.md 1.9); false for a team's job. */
+  async function namesItsClient(ctx: WorkspaceContext, job: Job, versionId: string, descriptor: string) {
+    const name = job.clientId ? await clientName(ctx, resourceOf(job)) : null;
+    if (!name) return false;
+    const shown = toPublicListing(job, await storeFor(ctx.tx).competencies(ctx.workspaceId, versionId));
+    const open = { stage: 'defining_rubric', applicationsCloseOn: null } as const;
+    return autoListDescriptor(open, { workspaceName: descriptor, today: '', clientName: name, shown }).namesClient;
+  }
+
   const writePublicJob = async (
     ctx: WorkspaceContext,
     job: Job,
@@ -453,21 +462,16 @@ export function jobsUseCases({
     descriptor: string,
     postedAt: Date,
   ) => {
-    // A rewrite (an edit, a new guide version) is checked again: text that now names the client hides the job (AGENTS.md 1.9).
-    const name = job.clientId && !job.hiddenFromCandidates ? await clientName(ctx, job.clientId) : null;
-    if (name) {
-      const shown = toPublicListing(job, await storeFor(ctx.tx).competencies(ctx.workspaceId, versionId));
-      const open = { stage: 'defining_rubric', applicationsCloseOn: null } as const;
-      if (autoListDescriptor(open, { workspaceName: descriptor, today: '', clientName: name, shown }).namesClient) {
-        await storeFor(ctx.tx).setHidden(ctx.workspaceId, job.id, true);
-        job = { ...job, hiddenFromCandidates: true };
-        await audit(ctx, {
-          action: 'job.hidden',
-          subject: { type: 'job', id: job.id },
-          before: { hidden: false },
-          after: { hidden: true, via: 'client_name' },
-        });
-      }
+    // A rewrite (an edit, a new guide version) is checked again: text that now names the client hides the job.
+    if (!job.hiddenFromCandidates && (await namesItsClient(ctx, job, versionId, descriptor))) {
+      await storeFor(ctx.tx).setHidden(ctx.workspaceId, job.id, true);
+      job = { ...job, hiddenFromCandidates: true };
+      await audit(ctx, {
+        action: 'job.hidden',
+        subject: { type: 'job', id: job.id },
+        before: { hidden: false },
+        after: { hidden: true, via: 'client_name' },
+      });
     }
     await writeListing({ storeFor, newId }, ctx, job, versionId, descriptor, postedAt);
   };
@@ -482,7 +486,7 @@ export function jobsUseCases({
       versionId,
       {
         workspaceName: (await workspaceName(ctx)) ?? '',
-        clientName: job.clientId ? await clientName(ctx, job.clientId) : null,
+        clientName: job.clientId ? await clientName(ctx, resourceOf(job)) : null,
         at,
       },
       (e) => audit(ctx, e),
@@ -1422,13 +1426,16 @@ export function jobsUseCases({
       const job = await visibleJob(ctx, jobId, 'job.publish', true);
       if (!job.hiddenFromCandidates) return;
       const store = storeFor(ctx.tx);
+      const approved = await store.approvedVersion(ctx.workspaceId, job.id);
+      // A client's job whose text now names the client stays hidden (AGENTS.md 1.9).
+      if (approved && (await namesItsClient(ctx, job, approved.id, job.publicDescriptor ?? '')))
+        throw new JobError('names_client');
       await store.setHidden(ctx.workspaceId, job.id, false);
       if (job.published) {
         await store.setPublicJobListed(ctx.workspaceId, job.id, true);
         await publishListingChange(ctx, { listed: true, jobId: job.id, occurredAt: now() });
-      } else {
-        const approved = await store.approvedVersion(ctx.workspaceId, job.id);
-        if (approved) await relist(ctx, { ...job, hiddenFromCandidates: false }, approved.id, now());
+      } else if (approved) {
+        await relist(ctx, { ...job, hiddenFromCandidates: false }, approved.id, now());
       }
       await audit(ctx, {
         action: 'job.shown',

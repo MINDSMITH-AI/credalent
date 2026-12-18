@@ -151,6 +151,7 @@ const MESSAGES = {
   stage_needs_rubric: 'Approve the rubric before moving the job on.',
   not_synthetic: 'Only a synthetic workspace holding only synthetic jobs can be purged.',
   public_descriptor: 'Describe the employer for candidates, without its name, in up to 80 characters.',
+  names_client: "The job's title, place or competencies name its client. Change them before candidates can see it.",
   reason: 'Say why, in up to 500 characters.',
   deadline: 'A deadline is a real calendar day with what is due on it: a shortlist or a decision.',
   application_day: 'An application day is a real calendar day.',
