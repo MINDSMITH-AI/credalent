@@ -62,7 +62,7 @@ export function AssistantPanel({ view }: { view: AssistantView }) {
           aria-label={t('open')}
           title={t('open')}
           data-assistant-launcher=""
-          className="fixed bottom-4 end-4 z-40 border-ai-border text-ai-text shadow-pop"
+          className="fixed bottom-4 end-4 z-40 shadow-pop"
         >
           {sparkle}
         </Button>
