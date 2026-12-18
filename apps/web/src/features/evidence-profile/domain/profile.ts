@@ -6,6 +6,7 @@ import type { Glance } from '@/features/ranking/domain/glance.ts';
 import type { CvFacts } from './cvFacts.ts';
 import type { CvView } from './cvStatus.ts';
 import type { EvidenceCard, SourceNoteView } from './evidenceCards.ts';
+import type { FilesRead } from './filesRead.ts';
 import type { NeedRow } from './needs.ts';
 import type { AddedLink, CvLink } from './workLinks.ts';
 
@@ -74,6 +75,8 @@ export type ProfileData = {
   references?: ReferenceView[];
   referenceHref?: string;
   githubChecks?: Pick<AuthorshipCheckView, 'sourceId' | 'repository' | 'provenAt' | 'loginCapped' | 'proofDiffers'>[];
+  /** The candidate's own files read per repository, for the job's competencies with code anchors (AIV-P1-193). */
+  filesRead?: FilesRead[];
   /** "Against what the job needs" (AIV-P1-044), in the cards' order; empty with no result on the approved version. */
   needs: NeedRow[];
   /** "Unusual content in this source" notes on the candidate's sources; admins and recruiters only. */

@@ -7144,6 +7144,11 @@
     "request": "Request evidence",
     "requestLabel": "Request evidence of GitHub account ownership"
   },
+  "filesRead": {
+    "title": "Files read",
+    "summary": "Files read: {read} of {eligible} eligible, at commit {commit}",
+    "none": "No test files of the candidate’s own were found in this repository."
+  },
   "authorshipChecks": {
     "title": "Authorship checks",
     "caption": "Authorship checks, one line per repository read",

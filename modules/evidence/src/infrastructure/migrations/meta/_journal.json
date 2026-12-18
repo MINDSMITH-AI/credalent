@@ -414,6 +414,13 @@
       "when": 1797506192086,
       "tag": "0058_force_proof_reference_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797571609788,
+      "tag": "0059_striped_professor_monster",
+      "breakpoints": true
     }
   ]
 }

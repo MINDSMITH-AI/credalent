@@ -32,7 +32,14 @@ export const commitIdentityOf = (
 });
 
 /** One commit on the default branch as the reader sees it. The message is read for trailers only, never stored. */
-export type Commit = { sha: string; authorLogin: string | null; authorEmail: string | null; message: string };
+export type Commit = {
+  sha: string;
+  authorLogin: string | null;
+  authorEmail: string | null;
+  message: string;
+  /** Set on a merge commit (two or more parents): its changed paths are another branch's work (AIV-P1-193). */
+  merge?: true;
+};
 
 /** How a repository read came about: from a GitHub profile the CV links (AIV-P1-112). Null: a link to the repository. */
 export const REPOSITORY_VIAS = ['cv_profile'] as const;

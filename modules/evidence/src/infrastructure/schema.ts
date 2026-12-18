@@ -20,6 +20,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { CodeSelection } from '../domain/code-selection.ts';
 import { CV_PARSE_STATUSES, NOTE_REASONS } from '../domain/cv.ts';
 import { DOCUMENT_READ_STATUSES } from '../domain/document.ts';
 import { LINK_FAILURES, LINK_READ_STATUSES, LINK_VIAS } from '../domain/link.ts';
@@ -328,6 +329,9 @@ export const repositoryRead = evidence
       // The GitHub reader app could not get a token (AIV-P1-259): a pending read waiting on Credalent's access, not on
       // the candidate's repository. Cleared when the read finishes.
       readerAppUnavailable: boolean('reader_app_unavailable').notNull().default(false),
+      // The candidate's own files chosen to read (AIV-P1-193): the commit and, per competency, the paths read and how
+      // many eligible ones the caps skipped. Paths of their repository, never file contents; null until read.
+      codeSelection: jsonb('code_selection').$type<CodeSelection>(),
     },
     (t) => [
       primaryKey({ name: 'repository_read_pkey', columns: [t.workspaceId, t.sourceId] }),

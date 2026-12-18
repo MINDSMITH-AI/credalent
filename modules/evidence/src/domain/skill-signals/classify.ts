@@ -179,7 +179,6 @@ export function selectFiles(
 /** A test plan or strategy document by its conventional names (AIV-P1-186). */
 const TEST_PLAN = /^(?:docs\/test-(?:plan|strategy)\.md|test_plan\.md|testing\.md)$/i;
 export const isTestPlan = (path: string) => TEST_PLAN.test(path);
-const MAX_SPEC_SAMPLE = 3;
 
 /** Whether a rubric has a testing competency: one whose named or implied skills include a test tool (AIV-P1-186). */
 // shortcut: a rubric whose only testing competency names or implies no tool ("Test strategy and risk assessment" alone)
@@ -188,36 +187,36 @@ export const isTestingRubric = (competencies: readonly { id: string; name: strin
   targetSkills(competencies).some((t) => TEST_TOOLS.has(canonicalize(t.skill)));
 
 /**
- * The files read for a testing competency (AIV-P1-186): the shallowest test plan, and up to three spec files of the
- * repository's only runner (none when `signals` show a second), shallowest first. Never a file under an example,
- * fixture or similar folder; an oversized file is reported, not read.
+ * The test plan read for a testing competency (AIV-P1-186): the shallowest by its conventional names; an oversized one
+ * is reported, not read. The candidate's spec files are chosen by `selectCode` (AIV-P1-193).
  */
-export function selectTestFiles(
-  listing: readonly { path: string; size?: number | undefined }[],
-  signals: readonly SkillSignal[],
-): { selected: string[]; oversized: string[] } {
-  const runners = runnersOf(signals);
+export function selectTestPlan(listing: readonly { path: string; size?: number | undefined }[]): {
+  selected: string[];
+  oversized: string[];
+} {
   const oversized: string[] = [];
   const fits = (entry: { path: string; size?: number | undefined }) => {
     if (entry.size === undefined || entry.size <= MAX_FILE_BYTES) return true;
     oversized.push(entry.path);
     return false;
   };
-  const shown = listing
-    .filter(
-      ({ path }) =>
-        !isIgnoredPath(path) &&
-        !segments(path)
-          .slice(0, -1)
-          .some((d) => WEAK_DIRS.test(d) && !TEST_DIRS.test(d)),
-    )
-    .toSorted((a, b) => byDepth(a.path, b.path));
-  const plan = shown.filter((e) => isTestPlan(e.path)).find(fits);
-  const specs: string[] = [];
-  if (runners.size === 1)
-    for (const e of shown)
-      if (specs.length < MAX_SPEC_SAMPLE && SPEC_FILE.test(basename(e.path)) && fits(e)) specs.push(e.path);
-  return { selected: [...(plan ? [plan.path] : []), ...specs], oversized };
+  const plan = listing
+    .filter((e) => isTestPlan(e.path))
+    .toSorted((a, b) => byDepth(a.path, b.path))
+    .find(fits);
+  return { selected: plan ? [plan.path] : [], oversized };
+}
+
+/**
+ * Every file the listing's names credit to a skill at code level (AIV-P1-193), one signal per file and skill: what
+ * `pathSignals` finds with no per-skill cap, less a spec's runner credit while `signals` show a second runner (as
+ * `classifySkill` drops it). Ignored paths have no credit, and example and fixture folders only declaration-level.
+ */
+export function codeCredits(paths: readonly string[], signals: readonly SkillSignal[]): SkillSignal[] {
+  const runners = runnersOf(signals);
+  return pathSignals(paths, Number.POSITIVE_INFINITY).filter(
+    (s) => s.weight === 'code' && !(runners.size > 1 && isSpecCredit(s)),
+  );
 }
 
 // --- Signals --------------------------------------------------------------------------------------------------------

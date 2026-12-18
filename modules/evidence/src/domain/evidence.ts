@@ -145,6 +145,8 @@ export const PERSONAL_DATA_FIELDS = [
   'limit',
   'githubLogin',
   'emails',
+  // The paths of a candidate's repository chosen to read (AIV-P1-193).
+  'codeSelection',
   'repository',
   'mergedBy',
   // Repository file paths and what was found in them (AIV-P1-072).
