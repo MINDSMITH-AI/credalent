@@ -43,9 +43,29 @@ type SignInFormProps = {
    * applications; the recruiter sign-in below stays offered. Null otherwise.
    */
   candidateNotice: { text: string; link: string } | null;
+  /** Settings asked for a second factor: Google proves one, a password alone may not, so Google is the primary button. */
+  stepUp?: boolean;
 };
 
-export function SignInForm({ action, next, error, labels: l, google, candidateNotice }: SignInFormProps) {
+export function SignInForm({ action, next, error, labels: l, google, candidateNotice, stepUp }: SignInFormProps) {
+  const googleFirst = Boolean(stepUp && google);
+  const emailButton = (
+    <Button type="submit" name="method" value="password" variant={googleFirst ? 'secondary' : 'primary'} size="large">
+      {l.signIn}
+    </Button>
+  );
+  const googleButton = google && (
+    <Button
+      type="submit"
+      name="method"
+      value="google"
+      formNoValidate
+      variant={googleFirst ? 'primary' : 'secondary'}
+      size={googleFirst ? 'large' : 'standard'}
+    >
+      {l.google}
+    </Button>
+  );
   return (
     <AuthPage
       wordmark={l.wordmark}
@@ -73,14 +93,8 @@ export function SignInForm({ action, next, error, labels: l, google, candidateNo
           {(control) => <Input {...control} name="email" type="email" autoComplete="email" required />}
         </Field>
         <Checkbox name="remember" label={l.remember} className="min-h-11" />
-        <Button type="submit" name="method" value="password" variant="primary" size="large">
-          {l.signIn}
-        </Button>
-        {google && (
-          <Button type="submit" name="method" value="google" formNoValidate>
-            {l.google}
-          </Button>
-        )}
+        {googleFirst ? googleButton : emailButton}
+        {googleFirst ? emailButton : googleButton}
         <Note>{l.passwordNote}</Note>
       </form>
       <p className="text-meta text-text-3">

@@ -58,4 +58,22 @@ describe('SignInForm (AIV-P1-531)', () => {
     });
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toHaveProperty('formNoValidate', true);
   });
+
+  it('makes Google the primary, first button when Settings asks for a second factor', () => {
+    render(
+      <SignInForm
+        action={async () => undefined}
+        next="/app/settings"
+        error="Settings needs a second factor."
+        labels={{ ...labels, errorLead: 'One more step.' }}
+        google
+        stepUp
+        candidateNotice={null}
+      />,
+    );
+    const names = screen.getAllByRole('button').map((b) => b.getAttribute('value'));
+    expect(names.slice(0, 2)).toEqual(['google', 'password']);
+    expect(screen.getByText('One more step.')).toBeTruthy();
+    expect(screen.queryByText('Not signed in.')).toBeNull();
+  });
 });
