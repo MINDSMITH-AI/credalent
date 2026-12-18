@@ -35,7 +35,7 @@ export type FilePickerProps = {
   error?: string | null;
   /** Makes the control a drop zone and says so, e.g. "Drag your CV here, or". Only the first dropped file is used unless `multiple`. */
   dropText?: string;
-  /** With `dropText`: one slim row (icon, words, button, limits) instead of the tall centred zone, for a form where the file is secondary. */
+  /** With `dropText`: one slim row (words, button, limits) instead of the tall centred zone, for a form where the file is secondary. */
   compact?: boolean;
   /** The chosen file, shown with a Remove button; `size`, `removeText` ("Remove") and `removeLabel` ("Remove cv.pdf") are already worded. */
   selected?: { name: string; size: string; removeText: string; removeLabel: string; onRemove: () => void } | null;
