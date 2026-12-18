@@ -1,7 +1,6 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button } from '@credalent/ui';
 import type { ApplicationLinksView } from '@/features/application-links';
 import { AddApplicantsDialog, useAddApplicantsController } from '@/features/add-applicants';
 import { ApplyLinkPopover } from '@/features/job-header/components/ApplyLinkPopover.tsx';
@@ -16,7 +15,6 @@ import { useChangeOwnerController } from '@/features/job-header/hooks/useChangeO
 import { useCloseJobController } from '@/features/job-header/hooks/useCloseJobController.ts';
 import { useEditDetailsController } from '@/features/job-header/hooks/useEditDetailsController.ts';
 import { useCurrentJobPage, useOnDescriptionPage } from '@/features/job-header/hooks/useCurrentJobPage.ts';
-import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members';
 
 /** `hired`: a hire is recorded on the job, which the close confirm's default reason says (AIV-P1-290). */
 export function JobHeaderNav({
@@ -25,7 +23,6 @@ export function JobHeaderNav({
   applyLinks,
   hired,
   invitedOwner,
-  outbound,
 }: {
   view: JobHeaderView;
   canImport: boolean;
@@ -33,10 +30,8 @@ export function JobHeaderNav({
   applyLinks: ApplicationLinksView | null;
   hired: boolean;
   invitedOwner: InvitedOwner | null;
-  outbound: boolean;
 }) {
   const t = useTranslations('jobHeader');
-  const tInvite = useTranslations('members.owner');
   const job = view.title;
   const ownerChange = view.ownerChange ?? { currentUserId: null, options: [] };
   // Each confirm's reason starts from an editable default naming the action (AIV-P1-290); the person still confirms.
@@ -45,11 +40,8 @@ export function JobHeaderNav({
     ownerChange,
     t(view.hiringOwner === null ? 'owner.defaultReasonAssign' : 'owner.defaultReason', { job }),
   );
-  const invite = useInviteOwnerController(view.jobId, tInvite('defaultReason'));
-  // A job with a hiring owner changes it with "Change hiring owner" (admins, AIV-P1-097) instead.
   // A closed job takes nothing new (AIV-P1-478): no CVs, no invitations, no edits until it is reopened.
   const open = !view.closed;
-  const inviting = canImport && open && view.hiringOwner === null;
   const addCvs = useAddApplicantsController(view.jobId);
   const close = useCloseJobController(
     view.jobId,
@@ -108,24 +100,7 @@ export function JobHeaderNav({
         )
       }
       addCvs={canImport && open && <AddApplicantsDialog {...addCvs} jobTitle={view.title} trigger={<AddCvsButton />} />}
-      ownerAction={
-        inviting ? (
-          <span className="inline-flex flex-wrap items-baseline gap-2">
-            {changeOwner}
-            {/* Admins and recruiters invite a hiring owner for a job with none (`job.invite`, AIV-P1-280). */}
-            <InviteOwnerDialog
-              view={invite}
-              jobTitle={view.title}
-              outbound={outbound}
-              copyAgainId={invitedOwner?.copyAgain ? invitedOwner.invitationId : null}
-              trigger={<Button variant="secondary">{t('owner.inviteNew')}</Button>}
-            />
-          </span>
-        ) : (
-          // As before AIV-P1-280: a job with an owner keeps the header's layout.
-          changeOwner
-        )
-      }
+      ownerAction={changeOwner}
     />
   );
 }

@@ -3644,8 +3644,7 @@
       "failed": "That did not go through.",
       "empty": "No hiring owners yet. Invite one in",
       "membersLink": "Settings > Members",
-      "done": "Hiring owner changed.",
-      "inviteNew": "Invite someone new"
+      "done": "Hiring owner changed."
     },
     "closed": "Closed",
     "close": {
