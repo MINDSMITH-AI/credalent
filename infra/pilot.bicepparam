@@ -8,6 +8,7 @@ param env = 'pilot'
 param location = 'uaenorth'
 // Defender scans every upload: real candidate files (apps/web refuses to start with it off where APP_ENV is pilot).
 param malwareScanning = true
+param adminSecondFactor = true
 // Recruiters and operators only until the pilot gate (AIV-P2-094): the candidate site stays closed.
 param pilotMode = true
 // Nothing leaves the app (no email, invitation or public listing) until the owner decides (1 Dec 2026; AIV-P1-212).

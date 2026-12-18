@@ -19,6 +19,8 @@ Without this, operators cannot open `/ops`, and admins cannot open settings or t
    - Turn it on.
 4. **Check what the ID token says.** Sign in once on dev with the second factor. Then, in the tenant: **Sign-in logs**, open that sign-in, **Authentication details** (it lists the password and the email code), and **Additional details**, where the token's `amr` shows. If `amr` lists `mfa`, nothing more is needed. If it does not, note the `acr` value the sign-in shows after the second factor, and pass it at the next apply as the Bicep parameter `entraMfaAcr` (it sets `AUTH_ENTRA_MFA_ACR`; it is not a secret). Record the value in [recruiter sign-in](recruiter-sign-in.md).
 
+**Dev and test waive an admin's second factor (owner, 18 Dec 2026).** `ADMIN_SECOND_FACTOR=off` (Bicep `adminSecondFactor`, false by default; `pilot.bicepparam` sets true) lets a workspace admin open Settings and take admin-only actions without a second factor. The app refuses to start with it off in `pilot` or `prod`, and `/ops` keeps its own second factor. To switch it on dev now, without a full infra apply: `az containerapp update -g rg-credalent-nonprod -n ca-credalent-web-dev --set-env-vars ADMIN_SECOND_FACTOR=off`.
+
 ## 2. Sign-out returns to the app (AIV-P1-399)
 
 Add the post-logout address to the recruiter app registration, for each environment:
@@ -88,6 +90,6 @@ Run them on dev, then test, with synthetic accounts only:
 ## Rollback
 
 - **The app does not start after the apply:** a referenced secret is missing (`delete-link-keys`, or `candidate-auth-secret` with candidate sign-in set). Write it (step 3) and restart the revision.
-- **Operators or admins are locked out:** the token proves no second factor. Check the Conditional Access policy covers them, then `amr` and `acr` (step 1.4). Do not turn the check off in code; for an emergency, roll back to the previous image (`az containerapp update -g <group> -n ca-credalent-web-<env> --image <previous image by digest>`). The migrations are expand-only, so the previous image runs on the new schema.
+- **Operators or admins are locked out:** the token proves no second factor. Check the Conditional Access policy covers them, then `amr` and `acr` (step 1.4). Do not turn the check off in code (dev and test have the `ADMIN_SECOND_FACTOR=off` switch above; never the pilot); for an emergency, roll back to the previous image (`az containerapp update -g <group> -n ca-credalent-web-<env> --image <previous image by digest>`). The migrations are expand-only, so the previous image runs on the new schema.
 - **Everyone is signed out at once:** the session check reads the database on every request and fails closed. Check PostgreSQL first.
 - **Connectors lost their write tools:** grants made before this change are read only. Reconnect in ChatGPT or Claude and choose "Read, and prepare changes".

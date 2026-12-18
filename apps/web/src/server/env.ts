@@ -126,6 +126,9 @@ const webEnvSchema = z
     // shortcut: malware scanning off in dev (synthetic data, owner decision 20 Nov 2026); the pilot sets MALWARE_SCANNING=on
     AZURE_STORAGE_BLOB_URL: z.url({ protocol: /^https?$/ }).optional(),
     MALWARE_SCANNING: z.enum(['on', 'off']).default('on'),
+    // AIV-P1-396: `off` lifts the second-factor requirement for a workspace admin's Settings and admin-only actions (owner,
+    // 18 Dec 2026: dev and test have no tenant MFA for recruiters); the operator console keeps its own. Pilot and prod refuse it.
+    ADMIN_SECOND_FACTOR: z.enum(['on', 'off']).default('on'),
     // AIV-P1-214: Azurite in the end-to-end tests, signed with its development account (server/files.ts). Local only.
     AZURE_STORAGE_EMULATOR: z.enum(['on', 'off']).default('off'),
   })
@@ -134,6 +137,10 @@ const webEnvSchema = z
   // SAFETY: an upload is never marked clean without Defender's scan where real candidate files live.
   .refine((e) => e.MALWARE_SCANNING === 'on' || ['local', 'dev', 'test'].includes(e.APP_ENV), {
     path: ['MALWARE_SCANNING'],
+  })
+  // SAFETY: an admin's second factor is never waived where real candidate data lives and the pilot's people sign in.
+  .refine((e) => e.ADMIN_SECOND_FACTOR === 'on' || ['local', 'dev', 'test'].includes(e.APP_ENV), {
+    path: ['ADMIN_SECOND_FACTOR'],
   })
   // SAFETY: storage is never signed with a shared key, nor reached over http, outside a developer's machine and CI.
   .refine((e) => e.AZURE_STORAGE_EMULATOR === 'off' || e.APP_ENV === 'local', { path: ['AZURE_STORAGE_EMULATOR'] })

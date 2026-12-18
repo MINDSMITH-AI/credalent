@@ -52,6 +52,13 @@ test('gpt-main and gpt-judge pin one content-filter policy for every environment
 test('the pilot turns off synthetic-only behaviour and turns on scanning and backups', () => {
   assert.match(pilot, /^param env = 'pilot'$/m);
   assert.match(pilot, /^param malwareScanning = true$/m);
+  // AIV-P1-396: the pilot keeps an admin's second factor; main.bicep's non-prod default is false.
+  // SAFETY: mutation check: removed `param adminSecondFactor = true` from pilot.bicepparam -> this test failed
+  assert.match(pilot, /^param adminSecondFactor = true$/m);
+  assert.match(
+    read('modules/web.bicep'),
+    /\{ name: 'ADMIN_SECOND_FACTOR', value: adminSecondFactor \? 'on' : 'off' \}/,
+  );
   // AIV-P2-094: only recruiters and operators until the pilot gate; the web container reads it.
   assert.match(pilot, /^param pilotMode = true$/m);
   assert.match(read('modules/web.bicep'), /\{ name: 'PILOT_MODE', value: pilotMode \? 'on' : 'off' \}/);

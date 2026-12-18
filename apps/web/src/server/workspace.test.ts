@@ -30,6 +30,8 @@ const proof = vi.fn(async () => ({
   google: false,
 }));
 vi.mock('./auth', () => ({ getSessionUserId: () => session(), getIdentity: () => ({}), sessionProof: () => proof() }));
+const config = vi.hoisted(() => ({ ADMIN_SECOND_FACTOR: 'on' }));
+vi.mock('./env', () => ({ env: () => config }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
 vi.mock('./jobs', () => ({ getJobs: () => ({}) }));
 const revalidated = vi.hoisted(() => vi.fn());
@@ -89,6 +91,32 @@ describe('the second factor in the workspace context', () => {
     proof.mockResolvedValueOnce({ operator: false, mfaAt, google: false });
     await viewCandidate({ candidateId: 'C1' });
     expect(fake.withWorkspace).toHaveBeenCalledWith({ userId: 'u1', secondFactor }, W1, expect.any(Function));
+  });
+
+  // SAFETY: mutation check: dropped the ADMIN_SECOND_FACTOR=off test from proofFresh -> the first expectation failed; made
+  // it ignore `on` (always waived) -> the second failed
+  it('ADMIN_SECOND_FACTOR=off waives the proof; on still needs it', async () => {
+    const unproven = { operator: false, mfaAt: null, google: false };
+    try {
+      config.ADMIN_SECOND_FACTOR = 'off';
+      proof.mockResolvedValueOnce(unproven);
+      await viewCandidate({ candidateId: 'C1' });
+      expect(fake.withWorkspace).toHaveBeenLastCalledWith(
+        { userId: 'u1', secondFactor: true },
+        W1,
+        expect.any(Function),
+      );
+      config.ADMIN_SECOND_FACTOR = 'on';
+      proof.mockResolvedValueOnce(unproven);
+      await viewCandidate({ candidateId: 'C1' });
+      expect(fake.withWorkspace).toHaveBeenLastCalledWith(
+        { userId: 'u1', secondFactor: false },
+        W1,
+        expect.any(Function),
+      );
+    } finally {
+      config.ADMIN_SECOND_FACTOR = 'on';
+    }
   });
 
   // AIV-P1-480 "A deep link comes back to its section": the redirect carries the page the action was posted from.

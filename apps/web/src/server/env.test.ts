@@ -19,6 +19,7 @@ describe('parseWebEnv', () => {
     expect(parseWebEnv(valid)).toEqual({
       ...valid,
       MALWARE_SCANNING: 'on',
+      ADMIN_SECOND_FACTOR: 'on',
       AZURE_STORAGE_EMULATOR: 'off',
       OAUTH_TEST_CLIENT: 'off',
       OUTBOUND: 'off',
@@ -345,5 +346,19 @@ describe('session secret lists', () => {
   it('refuses a short entry, naming the variable and never the value', () => {
     expect(shortEntry).toThrow(/AUTH_SECRET/);
     expect(shortEntry).not.toThrow(/nnnn|short/);
+  });
+});
+
+describe('parseWebEnv admin second factor (AIV-P1-396)', () => {
+  // SAFETY: mutation check: removed the ADMIN_SECOND_FACTOR refine -> this test failed (pilot and prod started with it off)
+  it.each(['pilot', 'prod'])('%s refuses to start with ADMIN_SECOND_FACTOR=off', (APP_ENV) => {
+    expect(() => parseWebEnv({ ...valid, APP_ENV, ADMIN_SECOND_FACTOR: 'off' })).toThrow(
+      'missing or invalid: ADMIN_SECOND_FACTOR',
+    );
+  });
+
+  it.each(['local', 'dev', 'test'])('%s may turn it off; unset, it is on', (APP_ENV) => {
+    expect(parseWebEnv({ ...valid, APP_ENV, ADMIN_SECOND_FACTOR: 'off' }).ADMIN_SECOND_FACTOR).toBe('off');
+    expect(parseWebEnv({ ...valid, APP_ENV }).ADMIN_SECOND_FACTOR).toBe('on');
   });
 });
