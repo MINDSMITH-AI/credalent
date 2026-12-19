@@ -52,7 +52,7 @@ export function CatalogueEval({ eval: model }: { eval: CatalogueEvalViewModel })
             )}
             {view.tasks.map(({ task, metrics }) => (
               <section key={task} className="flex flex-col gap-2">
-                <h3 className="text-body font-bold text-text">{t(`tasks.${task}`)}</h3>
+                <h3 className="text-card text-text">{t(`tasks.${task}`)}</h3>
                 <dl className="flex flex-col gap-1">
                   {metrics.map(({ key, percent }) => (
                     <div key={key} className="flex flex-wrap items-center gap-2">
@@ -68,7 +68,7 @@ export function CatalogueEval({ eval: model }: { eval: CatalogueEvalViewModel })
             ))}
             {view.failedCases.length > 0 && (
               <div className="flex flex-col gap-1">
-                <h3 className="text-body font-bold text-text">{t('failedCases')}</h3>
+                <h3 className="text-card text-text">{t('failedCases')}</h3>
                 <ul className="flex flex-wrap gap-2">
                   {view.failedCases.map((id) => (
                     <li key={id} className="font-mono text-meta text-text-2">

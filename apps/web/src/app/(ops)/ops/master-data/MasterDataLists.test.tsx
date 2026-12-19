@@ -111,7 +111,7 @@ describe('a list (AIV-P1-683)', () => {
   it('shows up to ten rows and says which; one page needs no page buttons', () => {
     show(<JobTypes view={viewModel()} />);
     expect(screen.getAllByRole('row').slice(1)).toHaveLength(10);
-    expect(screen.getByRole('status').textContent).toBe('Showing 1–10 of 10 job types');
+    expect(screen.getByText('1–10 of 10')).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull();
   });
 
@@ -126,15 +126,15 @@ describe('a list (AIV-P1-683)', () => {
     };
     show(<JobTypes view={viewModel()} from={many} />);
     const pages = screen.getByRole('navigation', { name: 'Pages' });
-    expect(within(pages).getByRole('button', { name: 'Page 1' }).getAttribute('aria-current')).toBe('page');
+    expect(within(pages).getByText('Page 1 of 3')).toBeTruthy();
     expect(within(pages).getByRole('button', { name: 'Previous page' }).hasAttribute('disabled')).toBe(true);
-    within(pages).getByRole('button', { name: 'Page 3' }).focus();
-    await userEvent.keyboard('{Enter}');
-    expect(screen.getByRole('status').textContent).toBe('Showing 21–23 of 23 job types');
+    await userEvent.click(within(pages).getByRole('button', { name: 'Next page' }));
+    await userEvent.click(within(pages).getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('21–23 of 23')).toBeTruthy();
     expect(within(pages).getByRole('button', { name: 'Next page' }).hasAttribute('disabled')).toBe(true);
     // A new search starts again at page 1.
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'Type 1');
-    expect(screen.getByRole('status').textContent).toBe('Showing 1–10 of 11 job types');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search job types…' }), 'Type 1');
+    expect(screen.getByText('1–10 of 11')).toBeTruthy();
   });
 
   it('filters by status, and says when nothing matches', async () => {
@@ -151,7 +151,7 @@ describe('a list (AIV-P1-683)', () => {
     expect(screen.getByRole('option', { name: 'Inactive (deprecated or archived)' })).toBeTruthy();
     expect(rowOf('Technical writing and support')).toBeTruthy();
     expect(screen.queryByRole('row', { name: /^Sales/ })).toBeNull();
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'nothing like this');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search job types…' }), 'nothing like this');
     expect(screen.getByText('No job types match.')).toBeTruthy();
   });
 

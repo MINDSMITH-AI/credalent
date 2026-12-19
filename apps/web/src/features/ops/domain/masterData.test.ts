@@ -1,7 +1,7 @@
 import type { CatalogueEditorView } from '@credalent/jobs';
 import { describe, expect, it } from 'vitest';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
-import { hubCounts, LIST_START, listPage, pageNumbers, tablesModel } from './masterData.ts';
+import { hubCounts, LIST_START, listPage, tablesModel } from './masterData.ts';
 
 const published = {
   ...CATALOGUE_V1,
@@ -77,14 +77,5 @@ describe('a list page (AIV-P1-683)', () => {
       from: 0,
       to: 0,
     });
-  });
-
-  it('shows every page up to seven, then the ends and the current page’s neighbours with gaps', () => {
-    expect(pageNumbers(1, 1)).toEqual([1]);
-    expect(pageNumbers(3, 7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    expect(pageNumbers(1, 12)).toEqual([1, 2, null, 12]);
-    expect(pageNumbers(6, 12)).toEqual([1, null, 5, 6, 7, null, 12]);
-    expect(pageNumbers(12, 12)).toEqual([1, null, 11, 12]);
-    expect(pageNumbers(3, 12)).toEqual([1, 2, 3, 4, null, 12]);
   });
 });

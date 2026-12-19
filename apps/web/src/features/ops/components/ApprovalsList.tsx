@@ -12,9 +12,9 @@ type ColumnId = keyof Messages['ops']['approvals']['columns'];
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: ColumnId })[] = [
   { id: 'workspace', cell: (row) => row.name },
-  { id: 'type', cell: (row) => <TypeCell row={row} /> },
-  { id: 'created', cell: (row) => <CreatedCell row={row} /> },
-  { id: 'waiting', numeric: true, cell: (row) => <WaitingCell row={row} /> },
+  { id: 'type', nowrap: true, cell: (row) => <TypeCell row={row} /> },
+  { id: 'created', nowrap: true, cell: (row) => <CreatedCell row={row} /> },
+  { id: 'waiting', numeric: true, nowrap: true, cell: (row) => <WaitingCell row={row} /> },
   { id: 'creator', cell: (row) => <CreatorCell row={row} /> },
   { id: 'decision', actions: true, cell: (row) => <div className="flex justify-end gap-1">{row.decide}</div> },
 ];
@@ -26,6 +26,7 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: ColumnId })[] = [
  */
 export function ApprovalsList({ rows, failed }: { rows: Row[]; failed?: { onRetry: () => void } }) {
   const t = useTranslations('ops.approvals');
+  const tc = useTranslations('tableCards');
   const timeZone = useTimeZone();
   const columns = cells.map((column) => ({
     ...column,
@@ -36,6 +37,13 @@ export function ApprovalsList({ rows, failed }: { rows: Row[]; failed?: { onRetr
       caption={t('caption')}
       columns={columns}
       rows={rows}
+      stackBelow={{
+        title: 'workspace',
+        action: 'decision',
+        sortLabel: tc('sortLabel'),
+        ascendingLabel: tc('ascending'),
+        descendingLabel: tc('descending'),
+      }}
       getRowId={(row) => row.id}
       emptyMessage={t('empty')}
       {...(failed && { error: { message: t('error'), retryLabel: t('retry'), onRetry: failed.onRetry } })}

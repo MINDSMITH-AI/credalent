@@ -26,7 +26,7 @@ export function AiBudgetForm({ overridden, view }: { overridden: boolean; view: 
   }, [error]);
 
   return (
-    <section aria-labelledby={`${BUDGET_INPUT}-title`} className="mt-6 flex max-w-xl flex-col gap-3">
+    <section aria-labelledby={`${BUDGET_INPUT}-title`} className="flex max-w-xl flex-col gap-3">
       <h3 id={`${BUDGET_INPUT}-title`} className="text-card text-text">
         {t('change')}
       </h3>

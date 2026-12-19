@@ -2,6 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
+  Breadcrumb,
   buttonClassName,
   Button,
   Card,
@@ -29,7 +30,6 @@ import {
 import { FieldRow } from './FieldRow.tsx';
 import { PlanFeatureFields } from './PlanFeatureFields.tsx';
 
-const SEPARATOR = '/';
 const masterLink = (chunks: ReactNode) => (
   <Link href="/ops/billing/features" className="font-bold underline">
     {chunks}
@@ -106,15 +106,16 @@ export function PlanForm(view: PlanFormView) {
   const header = (
     <PageHeader
       breadcrumb={
-        <nav aria-label={t('breadcrumb.label')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
-          <span>{t('breadcrumb.billing')}</span>
-          <span aria-hidden="true">{SEPARATOR}</span>
-          <Link href="/ops/billing/plans" className="underline">
-            {t('title')}
-          </Link>
-          <span aria-hidden="true">{SEPARATOR}</span>
-          <span aria-current="page">{t('new.title')}</span>
-        </nav>
+        <Breadcrumb
+          label={t('breadcrumb.label')}
+          items={[
+            <span key="1">{t('breadcrumb.billing')}</span>,
+            <Link key="2" href="/ops/billing/plans">
+              {t('title')}
+            </Link>,
+            <span key="3">{t('new.title')}</span>,
+          ]}
+        />
       }
       title={t('new.title')}
       description={t('new.description')}
@@ -323,7 +324,7 @@ export function PlanForm(view: PlanFormView) {
             aria-label={t('new.previewTitle')}
             className="flex flex-col gap-3 rounded-control border border-text p-4"
           >
-            <h2 className="text-body font-bold text-text">{t('new.previewTitle')}</h2>
+            <h2 className="font-display text-section text-text">{t('new.previewTitle')}</h2>
             <Card className="max-w-80" contentClassName="flex flex-col gap-2">
               <span className="text-section font-bold text-text">{plan.name}</span>
               <span className="text-meta text-text-2">{plan.description}</span>

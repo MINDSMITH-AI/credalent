@@ -1,9 +1,8 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { buttonClassName, Card, Chip, FormFooter, PageHeader } from '@credalent/ui';
+import { Breadcrumb, buttonClassName, Card, Chip, FormFooter, PageHeader } from '@credalent/ui';
 import {
-  ArrowLeft,
   Briefcase,
   ChevronRight,
   ClipboardCheck,
@@ -73,11 +72,9 @@ const TINTS: Record<HubCard, string> = {
   evaluations: 'bg-data-violet/15 text-data-violet',
 };
 
-const crumb = 'underline underline-offset-2 hover:text-text';
-
 /**
  * The one breadcrumb of every master data page, lists and editors alike: Operations / Master data / `trail` / the page.
- * Links are underlined, as the editor mockups draw them; the page itself is text, not a link to itself.
+ * The page itself is text, not a link to itself.
  */
 export function MasterDataBreadcrumb({
   trail = [],
@@ -87,23 +84,21 @@ export function MasterDataBreadcrumb({
   current: string;
 }) {
   const t = useTranslations('ops');
-  const crumbs = [{ href: '/ops', label: t('nav.label') }, ...trail];
+  const tb = useTranslations('breadcrumb');
   return (
-    <nav aria-label={t('workspaces.detail.breadcrumb')}>
-      <ol className="flex flex-wrap items-center gap-2 text-body text-text-2">
-        {crumbs.map((c) => (
-          <li key={c.href} className="flex items-center gap-2">
-            <Link href={c.href as Route} className={crumb}>
-              {c.label}
-            </Link>
-            <span aria-hidden="true">{'/'}</span>
-          </li>
-        ))}
-        <li aria-current="page" className="font-bold text-text">
+    <Breadcrumb
+      label={tb('label')}
+      items={[
+        ...[{ href: '/ops', label: t('nav.label') }, ...trail].map((c) => (
+          <Link key={c.href} href={c.href as Route}>
+            {c.label}
+          </Link>
+        )),
+        <span key="current" className="font-bold text-text">
           {current}
-        </li>
-      </ol>
-    </nav>
+        </span>,
+      ]}
+    />
   );
 }
 
@@ -119,7 +114,7 @@ export function VersionHistoryLink() {
 }
 
 /**
- * A master data page's header: breadcrumb (Operations / Master data / …), a back link, the title with its icon and one
+ * A master data page's header: breadcrumb (Operations / Master data / …), the title with its icon and one
  * line under it, and its secondary links. `trail` is what sits between Master data and the page itself.
  */
 export function MasterDataHeader({
@@ -128,33 +123,22 @@ export function MasterDataHeader({
   subtitle,
   actions,
   trail = [],
-  back = { href: '/ops/master-data', label: undefined },
 }: {
   page: FramePage;
   title: string;
   subtitle: ReactNode;
   actions?: ReactNode;
   trail?: { href: string; label: string }[];
-  back?: { href: string; label: string | undefined };
 }) {
   const t = useTranslations('ops');
   const Icon = MASTER_DATA_ICONS[page];
   return (
     <PageHeader
       breadcrumb={
-        <div className="flex flex-col gap-3">
-          <MasterDataBreadcrumb
-            trail={[{ href: '/ops/master-data', label: t('catalogue.title') }, ...trail]}
-            current={title}
-          />
-          <Link
-            href={back.href as Route}
-            className="inline-flex min-h-11 items-center gap-1.5 self-start font-bold text-action-text underline-offset-2 hover:underline"
-          >
-            <ArrowLeft aria-hidden="true" className="size-4" />
-            {back.label ?? t('catalogue.title')}
-          </Link>
-        </div>
+        <MasterDataBreadcrumb
+          trail={[{ href: '/ops/master-data', label: t('catalogue.title') }, ...trail]}
+          current={title}
+        />
       }
       title={
         <span className="flex items-center gap-3">
@@ -241,7 +225,6 @@ export function MasterListFrame({
             page="kit"
             title={pack.label}
             trail={[kits]}
-            back={kits}
             subtitle={
               <span className="flex flex-wrap items-center gap-3">
                 <EntryStatusBadge status={pack.status} />
@@ -341,7 +324,7 @@ export function MasterDataHub({ counts, pendingSkills }: { counts: HubCounts; pe
                 >
                   <Icon className="size-8" strokeWidth={1.75} />
                 </span>
-                <div className="flex min-w-0 flex-col gap-1.5">
+                <div className="flex min-w-0 flex-col gap-2">
                   <h2 className="font-display text-section text-text">
                     {/* The stretched link: its ::after covers the card, so the whole card opens the list. */}
                     <Link

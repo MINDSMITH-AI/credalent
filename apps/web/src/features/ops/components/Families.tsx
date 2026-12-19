@@ -30,7 +30,7 @@ const familyColumns = (
     numeric: true,
     cell: (row) => <span className="tabular-nums">{row.roles.length}</span>,
   },
-  { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
+  { id: 'key', header: t('editor.fields.key'), nowrap: true, cell: (row) => keyText(row.key) },
   ...statusAndActions<FamilyRow>(t, (row) => (
     <ListRowActions
       name={row.label}

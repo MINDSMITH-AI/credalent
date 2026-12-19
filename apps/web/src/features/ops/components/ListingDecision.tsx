@@ -43,7 +43,7 @@ export function ListingDecision({
           <span className="inline-flex h-6 items-center rounded-control border border-border bg-surface-subtle px-2 text-meta font-normal text-text-2">
             {t('jobListing')}
           </span>
-          <h2 id={headingId} className="min-w-0 flex-1 text-card text-text">
+          <h2 id={headingId} className="min-w-0 flex-1 font-display text-section text-text">
             {name}
           </h2>
         </div>

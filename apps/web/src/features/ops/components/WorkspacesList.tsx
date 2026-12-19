@@ -2,8 +2,7 @@
 
 import type { Messages } from '@credalent/i18n';
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, DataTable, IconButton, Input, Label, ValueBasis, type DataTableColumn } from '@credalent/ui';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Button, DataTable, Pager, Toolbar, ToolbarSearch, ValueBasis, type DataTableColumn } from '@credalent/ui';
 import Link from 'next/link';
 import {
   shortId,
@@ -21,12 +20,12 @@ type ColumnId = keyof Messages['ops']['workspaces']['columns'];
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const cells: (Omit<DataTableColumn<WorkspaceRow>, 'header' | 'basis'> & { id: ColumnId; observed?: true })[] = [
   { id: 'workspace', cell: (row) => <NameCell row={row} /> },
-  { id: 'type', cell: (row) => <TypeCell row={row} /> },
-  { id: 'created', cell: (row) => <CreatedCell row={row} /> },
-  { id: 'members', numeric: true, cell: (row) => <Count value={row.activeMembers} /> },
-  { id: 'jobs', numeric: true, cell: (row) => <Count value={row.jobs} /> },
-  { id: 'aiToday', numeric: true, observed: true, cell: (row) => <AiTodayCell row={row} /> },
-  { id: 'status', cell: (row) => <WorkspaceStatus status={row.status} /> },
+  { id: 'type', nowrap: true, cell: (row) => <TypeCell row={row} /> },
+  { id: 'created', nowrap: true, cell: (row) => <CreatedCell row={row} /> },
+  { id: 'members', numeric: true, nowrap: true, cell: (row) => <Count value={row.activeMembers} /> },
+  { id: 'jobs', numeric: true, nowrap: true, cell: (row) => <Count value={row.jobs} /> },
+  { id: 'aiToday', numeric: true, nowrap: true, observed: true, cell: (row) => <AiTodayCell row={row} /> },
+  { id: 'status', nowrap: true, cell: (row) => <WorkspaceStatus status={row.status} /> },
 ];
 
 /**
@@ -40,6 +39,7 @@ export function WorkspacesList({ search, table }: WorkspacesListView) {
   const t = useTranslations('ops.workspaces');
   const timeZone = useTimeZone();
   const tc = useTranslations('tableCards');
+  const tp = useTranslations('pager');
   const columns = cells.map(({ observed, ...column }) => ({
     ...column,
     header: t(`columns.${column.id}`, { timeZone: zoneLabel(timeZone) }),
@@ -52,25 +52,27 @@ export function WorkspacesList({ search, table }: WorkspacesListView) {
       {search && (
         <search>
           <form
-            className="flex max-w-xl flex-wrap items-end gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               search.onSearch();
             }}
           >
-            <div className="flex min-w-60 grow flex-col gap-1.5">
-              <Label htmlFor="ops-workspace-search">{t('searchLabel')}</Label>
-              <Input
-                id="ops-workspace-search"
-                type="search"
-                maxLength={100}
-                value={search.query}
-                onChange={(event) => search.onQueryChange(event.target.value)}
-              />
-            </div>
-            <Button type="submit" variant="primary">
-              {t('search')}
-            </Button>
+            <Toolbar
+              label={t('searchLabel')}
+              end={
+                <>
+                  <ToolbarSearch
+                    label={t('searchLabel')}
+                    maxLength={100}
+                    value={search.query}
+                    onChange={(event) => search.onQueryChange(event.target.value)}
+                  />
+                  <Button type="submit" variant="secondary">
+                    {t('search')}
+                  </Button>
+                </>
+              }
+            />
           </form>
         </search>
       )}
@@ -92,7 +94,20 @@ export function WorkspacesList({ search, table }: WorkspacesListView) {
         {...(table.status === 'error' && {
           error: { message: t('error'), retryLabel: t('retry'), onRetry: table.onRetry },
         })}
-        footer={ready && ready.pageCount > 1 && <Pager {...ready} />}
+        footer={
+          ready &&
+          ready.pageCount > 1 && (
+            <Pager
+              page={ready.page - 1}
+              pages={ready.pageCount}
+              onPage={(p) => ready.onPage(p + 1)}
+              label={tp('label')}
+              previousLabel={tp('previous')}
+              nextLabel={tp('next')}
+              status={tp('status', { page: ready.page, pages: ready.pageCount })}
+            />
+          )
+        }
       />
     </div>
   );
@@ -112,30 +127,6 @@ function FilterLine({ status, sort }: WorkspacesFilter) {
   );
 }
 
-function Pager({ page, pageCount, onPage }: { page: number; pageCount: number; onPage: (page: number) => void }) {
-  const t = useTranslations('ops.workspaces');
-  return (
-    <>
-      <span>{t('pages', { page, count: pageCount })}</span>
-      <span className="flex gap-2">
-        {/* Icon buttons, their words in a tooltip and the name (AIV-P1-319). */}
-        <IconButton
-          label={t('previous')}
-          icon={<ChevronLeft aria-hidden="true" className="size-4 rtl:-scale-x-100" />}
-          disabled={page <= 1}
-          onClick={() => onPage(page - 1)}
-        />
-        <IconButton
-          label={t('next')}
-          icon={<ChevronRight aria-hidden="true" className="size-4 rtl:-scale-x-100" />}
-          disabled={page >= pageCount}
-          onClick={() => onPage(page + 1)}
-        />
-      </span>
-    </>
-  );
-}
-
 function NameCell({ row }: { row: WorkspaceRow }) {
   const t = useTranslations('ops.workspaces');
   return (
@@ -150,19 +141,19 @@ function NameCell({ row }: { row: WorkspaceRow }) {
       </Link>
       {row.synthetic && <SyntheticBadge className="ms-2" />}
       {/* Two workspaces can share a name: the short id tells them apart. No creator here: ADR-012 point 6. */}
-      <span className="mt-0.5 block text-meta text-text-2">{t('identity', { id: shortId(row.id) })}</span>
+      <span className="mt-1 block text-meta text-text-2">{t('identity', { id: shortId(row.id) })}</span>
     </>
   );
 }
 
 function TypeCell({ row }: { row: WorkspaceRow }) {
   const t = useTranslations('ops.workspaces.type');
-  return <span className="whitespace-nowrap">{t(row.type)}</span>;
+  return <>{t(row.type)}</>;
 }
 
 function CreatedCell({ row }: { row: WorkspaceRow }) {
   const t = useTranslations('ops.workspaces');
-  return <span className="whitespace-nowrap">{t('createdOn', { value: row.createdAt })}</span>;
+  return <>{t('createdOn', { value: row.createdAt })}</>;
 }
 
 function Count({ value }: { value: number }) {

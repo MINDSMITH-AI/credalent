@@ -32,22 +32,30 @@ const runColumns = (
   {
     id: 'draft',
     header: t('columns.draft'),
+    nowrap: true,
     cell: (row) => (row.version === null ? t('discarded') : t('version', { version: row.version })),
   },
-  { id: 'status', header: t('columns.status'), cell: (row) => <EvalStatusBadge status={row.status} /> },
-  { id: 'tokens', header: t('columns.tokens'), numeric: true, cell: (row) => row.tokens },
+  { id: 'status', header: t('columns.status'), nowrap: true, cell: (row) => <EvalStatusBadge status={row.status} /> },
+  { id: 'tokens', header: t('columns.tokens'), numeric: true, nowrap: true, cell: (row) => row.tokens },
 ];
 
 /** Past eval runs, read-only: they gate publishing, so nobody adds or deletes one by hand. */
 export function EvalRuns({ runs }: { runs: EvalRunRow[] }) {
   const t = useTranslations('ops.catalogue.runs');
+  const tc = useTranslations('tableCards');
   const timeZone = useTimeZone();
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-body font-bold text-text">{t('title')}</h2>
+      <h2 className="font-display text-section text-text">{t('title')}</h2>
       <DataTable
         caption={t('title')}
         columns={runColumns(t, timeZone ?? '')}
+        stackBelow={{
+          title: 'requestedAt',
+          sortLabel: tc('sortLabel'),
+          ascendingLabel: tc('ascending'),
+          descendingLabel: tc('descending'),
+        }}
         rows={runs}
         getRowId={(row) => row.id}
         emptyMessage={t('empty')}

@@ -115,9 +115,10 @@ export function TableFrame({ children, ...props }: CardProps) {
 }
 /** Spread on an editor table: its buttons take the dense size on a fine pointer, as in a DataTable. */
 export const dense = { 'data-dense': true } as const;
-export const th = 'bg-surface-subtle px-4 py-3 text-start text-label whitespace-nowrap text-text';
+export const th =
+  'bg-surface-subtle px-3 py-3.5 text-start text-label font-bold whitespace-nowrap text-text-2 first:ps-6 last:pe-6';
 // No colour here: a cell that needs one (text-2 for an empty table) sets it, without two colours fighting.
-export const td = 'border-t border-border px-4 py-3 align-middle text-body';
+export const td = 'border-t border-border px-3 py-3.5 align-middle text-body first:ps-6 last:pe-6';
 
 /** A column header's ⓘ: the whole explanation is its accessible name, the tooltip shows it on hover, focus and tap. */
 export function InfoTip({ text }: { text: string }) {

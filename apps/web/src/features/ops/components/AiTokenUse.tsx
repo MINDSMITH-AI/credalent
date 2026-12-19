@@ -77,7 +77,7 @@ export function AiTokenUse({ ai, children }: { ai: WorkspaceRow['ai']; children?
 function UsageBar({ used, budget }: { used: number; budget: number }) {
   const share = budget > 0 ? Math.min(1, used / budget) : 0;
   return (
-    <span aria-hidden="true" className="block h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-surface-subtle">
+    <span aria-hidden="true" className="block h-2 w-full max-w-sm overflow-hidden rounded-full bg-surface-subtle">
       <span
         className="block h-full rounded-full bg-data-blue"
         style={{ width: `${Math.max(share * 100, used > 0 ? 1 : 0)}%` }}
