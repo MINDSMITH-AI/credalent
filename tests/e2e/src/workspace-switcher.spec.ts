@@ -14,7 +14,8 @@ import { signIn } from './auth.ts';
 test.describe.configure({ mode: 'serial' });
 
 const switcher = (page: Page, current: string) => page.getByRole('button', { name: `Switch workspace: ${current}` });
-const menu = (page: Page) => page.getByRole('menu', { name: 'Your workspaces' });
+// The shared Menu (AIV-P1-694), named by its button.
+const menu = (page: Page) => page.getByRole('menu', { name: /^Switch workspace: / });
 /** Opens the menu, retried until React has hydrated the button. */
 const openMenu = (page: Page, current: string) =>
   expect(async () => {
@@ -64,14 +65,14 @@ test('Scenario: Switching changes what I see, and The switcher works from the ke
   await page.keyboard.press('Escape');
   await button.focus();
   await page.keyboard.press('Enter');
-  await expect(menu(page).getByRole('menuitemradio', { name: /^Yara Freelance/ })).toBeFocused();
+  await expect(menu(page).getByRole('menuitem', { name: /^Yara Freelance/ })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu(page)).toBeHidden();
   await expect(button).toBeFocused();
 
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowDown');
-  await expect(menu(page).getByRole('menuitemradio', { name: /^Cedar Talent/ })).toBeFocused();
+  await expect(menu(page).getByRole('menuitem', { name: /^Cedar Talent/ })).toBeFocused();
   const since = new Date();
   await page.keyboard.press('Enter');
   await expect(switcher(page, 'Cedar Talent')).toBeVisible();
@@ -89,7 +90,7 @@ test('Scenario: Switching changes what I see, and The switcher works from the ke
   // Back to her own workspace: only its job.
   await openMenu(page, 'Cedar Talent');
   await menu(page)
-    .getByRole('menuitemradio', { name: /^Yara Freelance/ })
+    .getByRole('menuitem', { name: /^Yara Freelance/ })
     .click();
   await expect(switcher(page, 'Yara Freelance')).toBeVisible();
   await page.goto('/app/jobs?filter=drafts');
@@ -113,7 +114,7 @@ test('Scenario: A refused switch shows the 403 page', async ({ page }) => {
     await setCedar('removed');
     const action = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/app'));
     await menu(page)
-      .getByRole('menuitemradio', { name: /^Cedar Talent/ })
+      .getByRole('menuitem', { name: /^Cedar Talent/ })
       .click();
     // The action refused and sent her to the 403 page by a path that names no workspace.
     expect((await action).headers()['x-action-redirect']).toBe('/no-access;push');

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { signIn } from './auth.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
-import { expectAccessible } from './gallery.ts';
+import { chooseFromMenu, expectAccessible, interviewMore } from './gallery.ts';
 import { expectRefused } from './refused.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
@@ -30,7 +30,10 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
     /^Arjun Menon/,
     /^Huda Al Mansoori/,
   ]);
-  await expect(row(page, 'Huda Al Mansoori').getByRole('cell').nth(4)).toHaveText('Scorecard due');
+  // The status words sit in the Status column beside the chip (AIV-P1-694).
+  await expect(row(page, 'Huda Al Mansoori').getByRole('cell').nth(4)).toHaveText(
+    /^Scorecard dueOverdue by \d+ days?$/,
+  );
   await expect(
     row(page, 'Arjun Menon').getByRole('button', { name: 'Start interview with Arjun Menon' }),
   ).toBeVisible();
@@ -38,9 +41,12 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
   // label-content-name-mismatch
   await expectAccessible(page);
   // AIV-P1-220: the link's name starts with the words it shows (WCAG 2.5.3), and it opens his scorecard with the guide.
-  await row(page, 'Arjun Menon')
-    .getByRole('link', { name: 'Guide ready: open the interview guide for Arjun Menon', exact: true })
-    .click();
+  // It is in the row's "More actions" menu (AIV-P1-694).
+  await chooseFromMenu(
+    page,
+    interviewMore(row(page, 'Arjun Menon'), 'Arjun Menon'),
+    'Guide ready: open the interview guide for Arjun Menon',
+  );
   await expect(page).toHaveURL(/\/app\/interviews\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('main')).toContainText('Arjun Menon');
   await expect(page.getByText('No open gaps. Use the structured questions for this round.')).toBeVisible();
@@ -118,19 +124,20 @@ test('Scenario: A refused "Start interview" shows the No access page; allowed, i
     title: 'Senior AI Engineer',
     candidate: 'Arjun Menon',
   });
-  const start = page.getByRole('button', { name: 'Start interview with Arjun Menon' });
+  // Not booked yet, so Schedule is the row's main action and "Start interview" is in its "More actions" menu (AIV-P1-694).
+  const start = () => chooseFromMenu(page, interviewMore(page, 'Arjun Menon'), 'Start interview with Arjun Menon');
   await signIn(page, { email });
   await page.goto('/app/interviews?show=list');
-  await expect(start).toBeVisible();
+  await expect(interviewMore(page, 'Arjun Menon')).toBeVisible();
   await expectRefused(
     page,
     email,
     sql`select status, (select count(*) from interviews.scorecard_drafts where interview_id = ${interviewId}) as drafts
       from interviews.interview where id = ${interviewId}`,
-    () => start.click(),
+    start,
   );
   await page.goto('/app/interviews?show=list');
-  await start.click();
+  await start();
   await expect(page.getByRole('heading', { level: 1, name: 'Round 1 scorecard: Arjun Menon' })).toBeVisible();
   await page.goto('/app/interviews?show=list');
   await expect(row(page, 'Arjun Menon').getByRole('cell').nth(4)).toHaveText('In progress');

@@ -13,6 +13,7 @@ import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
+import { chooseFromMenu, interviewMore } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-281, a step of J3: Ayesha schedules Round 1 for Youssef Aziz with Huda Client, the job's hiring owner, on the
@@ -136,10 +137,12 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
   await expect(rows.first()).toContainText('0 of 2 scorecards in');
   await expect(rows.first()).toContainText('Waiting for Daniel Reyes to accept');
 
-  // "Add interviewer" on the scheduled round, from the keyboard: Rami joins with a reason.
-  const add = rows.first().getByRole('button', { name: 'Add interviewer to the round with Youssef Aziz' });
-  await add.focus();
-  await page.keyboard.press('Enter');
+  // "Add interviewer" on the scheduled round, from the keyboard (its row's "More actions" menu): Rami joins with a reason.
+  await chooseFromMenu(
+    page,
+    interviewMore(rows.first(), 'Youssef Aziz'),
+    'Add interviewer to the round with Youssef Aziz',
+  );
   const addCard = page.getByRole('dialog', { name: 'Add an interviewer to Round 1 with Youssef Aziz' });
   // The list is this job's people; the guest already on the round is not offered again, and a new one can be invited here.
   await expect(addCard.getByRole('option', { name: /Daniel Reyes/ })).toHaveCount(0);
@@ -154,11 +157,12 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
 
   // Scenario: The round completes when every interviewer has submitted, or is marked not taking part.
   // Huda's row reads her title or her account's name; the recruiter's own row reads "You".
-  await page
-    .getByRole('button', {
-      name: new RegExp(`^Not taking part: (Huda Client|${hudaOption}), in the round with Youssef Aziz$`),
-    })
-    .click();
+  const huda = rows.filter({ hasText: new RegExp(`Huda Client|${hudaOption}`) });
+  await chooseFromMenu(
+    page,
+    interviewMore(huda, 'Youssef Aziz'),
+    new RegExp(`^Not taking part: (Huda Client|${hudaOption}), in the round with Youssef Aziz$`),
+  );
   const card = page.getByRole('dialog', { name: /is not taking part in Round 1$/ });
   await expect(card.getByRole('button', { name: 'Confirm' })).toBeDisabled();
   await card.getByLabel('Reason, recorded in the audit log').fill('Travelling that day');

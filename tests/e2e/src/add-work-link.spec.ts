@@ -11,7 +11,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated } from './gallery.ts';
+import { chooseFromMenu, expectAccessible, profileActions } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-469, J2: "Add a work link" on the candidate profile. A workspace of its own: Tarek Mansour (synthetic) applied to
@@ -95,9 +95,8 @@ test.describe.configure({ mode: 'serial' });
 
 test('Scenario Outline: Invalid links are refused with a reason, and nothing is saved', async ({ page }) => {
   await profile(page, recruiter, 'Ayesha Perera');
-  const open = page.getByRole('button', { name: 'Add a work link' });
-  await hydrated(open);
-  await open.click();
+  // "Add a work link" is in the profile's Actions menu (AIV-P1-694).
+  await chooseFromMenu(page, profileActions(page), 'Add a work link');
   const dialog = page.getByRole('dialog', { name: 'Add a work link' });
   for (const link of ['ftp://work.credalent.example', 'not a link']) {
     await dialog.getByLabel('Work link').fill(link);
@@ -112,10 +111,8 @@ test('Scenario: Add a GitHub repository link, by keyboard; then the same link ag
   const logs: string[] = [];
   page.on('console', (message) => logs.push(message.text()));
   await profile(page, recruiter, 'Ayesha Perera');
-  const open = page.getByRole('button', { name: 'Add a work link' });
-  await hydrated(open);
-  await open.focus();
-  await page.keyboard.press('Enter');
+  const open = profileActions(page);
+  await chooseFromMenu(page, open, 'Add a work link');
   const dialog = page.getByRole('dialog', { name: 'Add a work link' });
   // Focus starts inside the dialog, on the link field.
   await expect(dialog.getByLabel('Work link')).toBeFocused();
@@ -128,7 +125,7 @@ test('Scenario: Add a GitHub repository link, by keyboard; then the same link ag
   await expect(dialog.getByRole('button', { name: 'Add link' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
-  // Focus returns to the button that opened the dialog.
+  // Focus returns to the menu button that opened the dialog.
   await expect(open).toBeFocused();
   const link = page.getByRole('article', { name: 'Work link' });
   await expect(link).toContainText(REPO);
@@ -140,7 +137,7 @@ test('Scenario: Add a GitHub repository link, by keyboard; then the same link ag
   expect(page.url()).not.toContain('github');
   expect(logs.join('\n')).not.toContain('platform-sre');
 
-  await open.click();
+  await chooseFromMenu(page, open, 'Add a work link');
   await dialog.getByLabel('Work link').fill(REPO);
   await dialog.getByRole('button', { name: 'Add link' }).click();
   await expect(dialog.getByRole('alert')).toHaveText(`This link is already on ${TAREK}’s evidence.`);
@@ -152,7 +149,9 @@ test('Scenario Outline: Only admins and recruiters on the job may add a link: th
   page,
 }) => {
   await profile(page, owner, 'Hassan Barakat');
-  await expect(page.getByRole('button', { name: 'Add a work link' })).toHaveCount(0);
+  // No "Add a work link" action: the profile's Actions menu holds nothing for her (AIV-P1-694).
+  await expect(profileActions(page)).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Add a work link' })).toHaveCount(0);
   // The link added above is listed, with no URL (AGENTS.md 1.9).
   const link = page.getByRole('article', { name: 'Work link' });
   await expect(link).toContainText(/Linked by Ayesha Perera on/);

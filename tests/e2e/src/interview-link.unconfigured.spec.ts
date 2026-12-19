@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated } from './gallery.ts';
+import { chooseFromMenu, expectAccessible, hydrated, interviewMore } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 // AIV-P1-307, a step of J3 with outbound email off, as on dev and in the pilot (the "unconfigured" app): Ayesha schedules
@@ -101,8 +101,11 @@ test('Scenario: The same preview with "Create link", then the link and the text 
   await expect(page.getByText('Scheduled.')).toBeVisible();
   expect(await links('Daniel Novak')).toEqual([]);
 
-  // From the row: "Create interview link" opens the same preview.
-  await page.getByRole('button', { name: 'Create interview link for Daniel Novak' }).click();
+  // From the row's "More actions" menu (AIV-P1-694): "Create interview link" opens the same preview. The menu is opened
+  // once the list shows the booking (Start interview is the row's main action then): a menu open while the refresh lands
+  // loses the item it had focused.
+  await expect(page.getByRole('button', { name: 'Start interview with Daniel Novak' })).toBeVisible();
+  await chooseFromMenu(page, interviewMore(page, 'Daniel Novak'), 'Create interview link for Daniel Novak');
   const again = page.getByRole('dialog').getByRole('region', { name: 'Preview: invitation to Daniel Novak' });
   const create = again.getByRole('button', { name: 'Create link' });
   await hydrated(create);
@@ -141,7 +144,9 @@ test('Scenario: The same preview with "Create link", then the link and the text 
   await expect(page.getByText('Link created. Send it to the candidate yourself.')).toBeVisible();
   // The row says so, and never "Sent".
   await expect(page.getByText('Link created, not emailed')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Make a new link for Daniel Novak' })).toBeVisible();
+  await interviewMore(page, 'Daniel Novak').click();
+  await expect(page.getByRole('menuitem', { name: 'Make a new link for Daniel Novak' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page.locator('body')).not.toContainText(token);
 
   // The candidate, with no session, from the copied link.
@@ -167,7 +172,7 @@ test('Scenario: A new link replaces the old one, and two quick presses leave one
   expect(await links('Daniel Novak')).toEqual([{ revoked: false }]);
   await signIn(page, { email: creator });
   await page.goto('/app/interviews?show=list');
-  await page.getByRole('button', { name: 'Make a new link for Daniel Novak' }).click();
+  await chooseFromMenu(page, interviewMore(page, 'Daniel Novak'), 'Make a new link for Daniel Novak');
   const create = page
     .getByRole('dialog')
     .getByRole('region', { name: 'Preview: invitation to Daniel Novak' })
@@ -209,7 +214,7 @@ test('Scenario: The link panel is axe clean, and a changed interview is refused'
   expect(await links(name)).toEqual([]);
   // Reload, and make the link from the new time.
   await page.reload();
-  await page.getByRole('button', { name: `Create interview link for ${name}` }).click();
+  await chooseFromMenu(page, interviewMore(page, name), `Create interview link for ${name}`);
   await page
     .getByRole('dialog')
     .getByRole('region', { name: `Preview: invitation to ${name}` })
