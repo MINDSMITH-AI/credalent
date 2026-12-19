@@ -128,9 +128,11 @@ export async function importCvsAndWait(page: Page, jobPath: string, count: numbe
 export async function expectRanked(page: Page, jobPath: string, count: number) {
   await page.goto(`${jobPath}/candidates`);
   const table = page.getByRole('table', { name: 'Ranked candidates' });
-  await expect(table.getByRole('checkbox', { name: /^Select [A-Z]/ })).toHaveCount(count);
+  const boxes = { name: /^Select [A-Z]/ };
+  await expect(table.getByRole('checkbox', boxes)).toHaveCount(count);
   // A match's accessible name states the claim range too (ScoreCell), and a visible "up to N if claims hold" follows it.
-  const rows = table.getByRole('row').filter({ has: page.getByRole('checkbox') });
+  // Candidate rows only: the header row has a checkbox too ("Select all N shown").
+  const rows = table.getByRole('row').filter({ has: page.getByRole('checkbox', boxes) });
   for (const row of await rows.all()) {
     await expect(row.locator('[aria-label*="backed by evidence"]').first()).toBeVisible();
     await expect(row.getByText(/if claims hold/)).toBeVisible();
