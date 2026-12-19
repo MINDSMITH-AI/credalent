@@ -599,7 +599,7 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         if (input.adding && before) throw new CatalogueError('key_taken', { field: 'key' });
         if (!input.adding && !before) throw new CatalogueError('not_found');
         if (isArchived(before)) throw new CatalogueError('entry_retired');
-        assertSkillFits(draft, input);
+        assertSkillFits(draft, input, before?.links);
         assertNotDuplicate(
           draft.skills.map((k) => ({ id: k.key, name: k.name, aliases: k.aliases.map((a) => a.alias) })),
           input.name,
@@ -790,10 +790,10 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         if (entry.entry !== 'pack' && isArchived(pack)) throw new CatalogueError('pack_retired');
         if (entry.entry === 'regionalHint' && draft.regions.some((r) => r.key === entry.region && isArchived(r)))
           throw new CatalogueError('entry_retired');
-        // A job type default must stay offered: remove it from the job types first.
+        // A job type default must stay offered (deprecated is offered): remove it from the job types before archiving.
         if (
           entry.entry === 'platformCompetency' &&
-          to !== 'deprecated' &&
+          to === 'archived' &&
           draft.jobTypes.some((t) => !isArchived(t) && t.defaults.some((d) => d.competency === entry.competency))
         )
           throw new CatalogueError('competency_in_use');

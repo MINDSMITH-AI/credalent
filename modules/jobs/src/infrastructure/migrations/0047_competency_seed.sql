@@ -150,7 +150,13 @@ BEGIN
     ('product_technology_leadership', 'report to the board', 20, 3, 'desirable'),
     ('product_technology_leadership', 'set and track okrs with the business', 20, 3, 'desirable');
 
-  FOR jt IN SELECT key, starter_competencies, evidence FROM "jobs"."catalogue_job_type" WHERE version = v AND state <> 'archived' LOOP
+  -- Each starter once (the first spelling of a name kept), so a repeated starter cannot break the weights.
+  FOR jt IN SELECT t.key, t.evidence, ARRAY(
+      SELECT u.s FROM unnest(t.starter_competencies) WITH ORDINALITY AS u(s, o)
+      WHERE NOT EXISTS (SELECT 1 FROM unnest(t.starter_competencies) WITH ORDINALITY AS e(s, o)
+        WHERE e.o < u.o AND lower(regexp_replace(btrim(e.s), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(u.s), '\s+', ' ', 'g')))
+      ORDER BY u.o) AS starter_competencies
+    FROM "jobs"."catalogue_job_type" t WHERE t.version = v AND t.state <> 'archived' LOOP
     n := cardinality(jt.starter_competencies);
     SELECT count(*) = n AND n = (SELECT count(*) FROM seed_default d0 WHERE d0.job_type = jt.key) INTO covered
       FROM seed_default d, unnest(jt.starter_competencies) AS s
@@ -184,6 +190,12 @@ BEGIN
       ON CONFLICT DO NOTHING;
       idx := idx + 1;
     END LOOP;
+    -- The starters read as the competencies' names from now on, which a save keeps in step (and a rename matches).
+    UPDATE "jobs"."catalogue_job_type" t SET starter_competencies = ARRAY(
+        SELECT c.name FROM "jobs"."catalogue_job_type_competency" d
+        JOIN "jobs"."catalogue_competency" c ON c.version = d.version AND c.key = d.competency_key
+        WHERE d.version = v AND d.job_type_key = jt.key ORDER BY d.position)
+      WHERE t.version = v AND t.key = jt.key;
   END LOOP;
   IF generic > 0 THEN
     RAISE NOTICE 'AIV-P1-683: % starters the seed does not know became competencies with generic level text.', generic;

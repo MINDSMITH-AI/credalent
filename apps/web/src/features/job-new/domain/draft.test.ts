@@ -227,6 +227,36 @@ describe('starterCompetencies', () => {
     // Nothing is approved here: every row is the recruiter's own to edit.
     expect(rows.every((r) => r.origin === 'added_by_recruiter')).toBe(true);
   });
+
+  // SAFETY: mutation check: starterRow took d.type even for a regional hint name -> this test failed (mandatory)
+  it('keeps a default named like a regional hint desirable, never mandatory (ADR-013 point 11)', () => {
+    const hint = CATALOGUE_V1.packs.flatMap((p) => p.hints)[0]?.name ?? '';
+    expect(hint).not.toBe('');
+    const catalogue = {
+      ...CATALOGUE_V1,
+      competencies: [
+        {
+          key: 'hint_named',
+          name: hint,
+          meaning: 'm',
+          evidence: 'e',
+          levels: { 1: 'a', 2: 'b', 3: 'c', 4: 'd', 5: 'e' },
+          indicators: [],
+          negativeIndicators: [],
+          state: 'published' as const,
+        },
+      ],
+      jobTypes: CATALOGUE_V1.jobTypes.map((t) =>
+        t.key === 'sales'
+          ? {
+              ...t,
+              defaults: [{ competency: 'hint_named', weightPercent: 100, levelNeeded: 3, type: 'mandatory' as const }],
+            }
+          : t,
+      ),
+    };
+    expect(starterCompetencies(catalogue, 'sales').map((r) => r.type)).toEqual(['desirable']);
+  });
 });
 
 // Feature: Suggest an industry's competencies in Add a job (AIV-P1-064). Synthetic job text only.

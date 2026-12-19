@@ -662,18 +662,24 @@ export function assertFairSkill({
 
 /**
  * The checks a skill save makes against the draft: the aliases are not repeated, their contexts are offered families,
- * no competency is linked twice, and every link names a competency of the draft (a pack competency, or a starter of a
- * job type) that is not archived.
+ * no competency is linked twice, and every link names a competency of the draft that is not archived: a pack
+ * competency, or with no pack a platform competency or a job type's starter (AIV-P1-683). A link the skill already
+ * had (`kept`) stays valid even if its competency was archived since, so the skill can still be edited.
  */
-export function assertSkillFits(draft: EditorVersion, input: Pick<DraftSkillInput, 'name' | 'aliases' | 'links'>) {
+export function assertSkillFits(
+  draft: EditorVersion,
+  input: Pick<DraftSkillInput, 'name' | 'aliases' | 'links'>,
+  kept: readonly { packKey: string | null; competency: string }[] = [],
+) {
   if (repeatedAlias(input.name, input.aliases)) throw new CatalogueError('alias_taken', { field: 'aliases' });
   const families = new Set(draft.families.filter(isOffered).map((f) => f.key));
   if (input.aliases.some((a) => a.context !== null && !families.has(a.context)))
     throw new CatalogueError('family', { field: 'aliases' });
   if (repeatedLink(input.links)) throw new CatalogueError('link_twice', { field: 'links' });
-  const starters = new Set(
-    draft.jobTypes.filter((t) => !isArchived(t)).flatMap((t) => t.starterCompetencies.map(nameKey)),
-  );
+  const unpacked = new Set([
+    ...draft.jobTypes.filter((t) => !isArchived(t)).flatMap((t) => t.starterCompetencies.map(nameKey)),
+    ...draft.competencies.filter((c) => !isArchived(c)).map((c) => nameKey(c.name)),
+  ]);
   const inPack = (packKey: string, name: string) =>
     draft.packs.some(
       (p) =>
@@ -681,9 +687,12 @@ export function assertSkillFits(draft: EditorVersion, input: Pick<DraftSkillInpu
         !isArchived(p) &&
         p.competencies.some((c) => !isArchived(c) && nameKey(c.name) === nameKey(name)),
     );
+  const wasKept = (l: { packKey: string | null; competency: string }) =>
+    kept.some((k) => k.packKey === l.packKey && nameKey(k.competency) === nameKey(l.competency));
   if (
-    input.links.some((l) =>
-      l.packKey === null ? !starters.has(nameKey(l.competency)) : !inPack(l.packKey, l.competency),
+    input.links.some(
+      (l) =>
+        !wasKept(l) && (l.packKey === null ? !unpacked.has(nameKey(l.competency)) : !inPack(l.packKey, l.competency)),
     )
   )
     throw new CatalogueError('link_target', { field: 'links' });

@@ -358,7 +358,12 @@ export const starterCompetencies = (catalogue: CatalogueContent, jobType: string
   if (type?.defaults.length)
     return type.defaults.map((d) => {
       const competency = catalogue.competencies.find((c) => c.key === d.competency);
-      return starterRow(competency?.name ?? d.competency, competency?.evidence ?? '', d);
+      const name = competency?.name ?? d.competency;
+      // A regional hint is shown through evidence, never required (ADR-013 point 11), whatever the default says.
+      return starterRow(name, competency?.evidence ?? '', {
+        ...d,
+        type: isRegionalHint(catalogue, name) ? 'desirable' : d.type,
+      });
     });
   return (type?.starterCompetencies ?? []).map((name) =>
     starterRow(name, '', { weightPercent: 25, levelNeeded: 3, type: 'mandatory' }),

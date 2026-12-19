@@ -472,13 +472,8 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
         await tx.delete(catalogueSkill).where(skillRow(version, entry.skill));
         return;
       }
-      if (entry.entry === 'platformCompetency') {
-        // Not reached from the editor, which only moves a competency's state; kept so the entry kinds stay complete.
-        await tx
-          .delete(catalogueCompetency)
-          .where(and(eq(catalogueCompetency.version, version), eq(catalogueCompetency.key, entry.competency)));
-        return;
-      }
+      // A platform competency is never removed: it leaves by a state change, and job type defaults reference it.
+      if (entry.entry === 'platformCompetency') throw new Error('a platform competency is archived, never removed');
       if (entry.entry === 'family') {
         await tx.delete(catalogueFamily).where(familyRow(version, entry.family));
         return;

@@ -13,6 +13,7 @@ import {
   type CatalogueReads,
   type DraftJobTypeInput,
   type DraftPlatformCompetencyInput,
+  type DraftSkillInput,
 } from '@credalent/jobs';
 import { createCatalogueEditor, createCatalogueReads, createJobs } from '@credalent/jobs/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
@@ -99,7 +100,7 @@ const saveDefaults = async (key: string, competencies: DraftJobTypeInput['compet
     position,
   });
 };
-const setState = async (competency: string, to: 'archived' | 'deprecated') =>
+const setState = async (competency: string, to: 'archived' | 'deprecated' | 'published') =>
   editor.live.setEntryState(PIA, {
     version: (await published()).version,
     revision: 0,
@@ -108,6 +109,24 @@ const setState = async (competency: string, to: 'archived' | 'deprecated') =>
     to,
     reason: 'No longer asked for by recruiters',
   });
+/** A save of the skill as published, with a new description and `added` links: what the skill editor posts. */
+const resaveSkill = async (key: string, description: string, added: DraftSkillInput['links'] = []) => {
+  const catalogue = await published();
+  const skill = catalogue.skills.find((s) => s.key === key);
+  if (!skill) throw new Error(`the seed has the skill ${key}`);
+  return editor.live.saveDraftSkill(PIA, {
+    version: catalogue.version,
+    revision: 0,
+    adding: false,
+    key,
+    name: skill.name,
+    category: skill.category,
+    description,
+    levels: skill.levels,
+    aliases: skill.aliases.map(({ alias, context }) => ({ alias, context })),
+    links: [...skill.links.map((l) => ({ ...l })), ...added],
+  });
+};
 const required = (competency: string, weightPercent: number) =>
   ({ competency, weightPercent, levelNeeded: 3, type: 'mandatory' }) as const;
 
@@ -252,6 +271,28 @@ describe('Feature: Master data redesign with a competency catalogue', () => {
     });
   });
 
+  // SAFETY: mutation check: dropped the platform competencies from assertSkillFits's no-pack targets -> this test failed (link_target)
+  // SAFETY: mutation check: dropped `!wasKept(l) &&` from assertSkillFits -> this test failed (link_target after the archive)
+  it('a skill linked to a competency no job type has is saved again, and keeps the link once that is archived', async () => {
+    const link = { packKey: null, competency: 'Feature flag rollout', importance: 3, role: 'supporting' };
+    // A competency no job type has and no skill links yet, linked from the skill's side.
+    await saveCompetency({
+      key: 'chaos_experiments',
+      name: 'Chaos experiments',
+      meaning: 'Injects controlled failures to prove a system recovers.',
+      evidence: 'Experiment plans, game day reports',
+      skills: [],
+    });
+    const chaos = { packKey: null, competency: 'Chaos experiments', importance: 2, role: 'supporting' } as const;
+    expect(await outcome(resaveSkill('prometheus', 'Collects and queries metrics from services.', [chaos]))).toBe('ok');
+    expect(await outcome(setState('feature_flag_rollout', 'archived'))).toBe('ok');
+    expect(await outcome(resaveSkill('prometheus', 'Collects, stores and queries metrics.'))).toBe('ok');
+    const prometheus = (await published()).skills.find((s) => s.key === 'prometheus');
+    expect(prometheus).toMatchObject({ description: 'Collects, stores and queries metrics.' });
+    expect(prometheus?.links).toContainEqual(link);
+    expect(prometheus?.links).toContainEqual(chaos);
+  });
+
   it('Scenario: Renaming a competency carries its links', async () => {
     const before = await published();
     const sre = (v: typeof before) => v.jobTypes.find((t) => t.key === 'devops_sre');
@@ -287,7 +328,13 @@ describe('Feature: Master data redesign with a competency catalogue', () => {
   it.each<[string, Parameters<typeof saveCompetency>[0], string]>([
     ['another competency has the name', { key: 'alerting_design', name: 'Observability' }, 'name_taken'],
     ['a rename takes another competency’s name', { key: 'incident_response', name: ' observability ' }, 'name_taken'],
+    // SAFETY: mutation check: removed assertFairCompetency from saveDraftPlatformCompetency -> this case and the next failed (ok)
     ['it names an employer', { key: 'contoso_work', name: 'Worked at Contoso' }, 'fairness_employer'],
+    [
+      'its meaning asks where someone is from',
+      { key: 'regional_hiring', name: 'Regional hiring', meaning: 'Must be a UAE national.' },
+      'fairness_origin',
+    ],
     [
       'it links a skill that is not in the catalogue',
       {
@@ -362,6 +409,7 @@ describe('Feature: Master data redesign with a competency catalogue', () => {
   });
 
   // SAFETY: mutation check: removed the competency_in_use throw from setEntryState -> this test failed (ok)
+  // SAFETY: mutation check: refused every move but `to !== 'deprecated'` (deprecated back to published) -> this test failed (competency_in_use)
   it('Scenario: Archiving a competency still in use is refused', async () => {
     const before = await published();
     expect(await outcome(setState('observability', 'archived'))).toBe('competency_in_use');
@@ -370,6 +418,11 @@ describe('Feature: Master data redesign with a competency catalogue', () => {
     expect(await outcome(setState('observability', 'deprecated'))).toBe('ok');
     const state = async () => (await published()).competencies.find((c) => c.key === 'observability')?.state;
     expect(await state()).toBe('deprecated');
+    // Back to published while in use; archiving it is still refused.
+    expect(await outcome(setState('observability', 'published'))).toBe('ok');
+    expect(await state()).toBe('published');
+    expect(await outcome(setState('observability', 'archived'))).toBe('competency_in_use');
+    expect(await outcome(setState('observability', 'deprecated'))).toBe('ok');
     // Removed from the job type first, then archived.
     await saveDefaults('devops_sre', [
       required('infrastructure_as_code', 40),
