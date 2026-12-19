@@ -9,7 +9,7 @@
 // - No search box, "Synthetic demo data" chip or assistant panel: the console frame has none (AIV-P1-335).
 import type { Messages } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
-import { FilterTabs, SuccessBanner } from '@credalent/ui';
+import { Card, Empty, FilterTabs, SuccessBanner } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { MODERATION_FILTERS, NOT_YET_AVAILABLE, type ModerationFilter, type QueueItem } from '../domain/moderation.ts';
 
@@ -41,10 +41,15 @@ export function ModerationQueue({ items, filter, onFilterChange, done, renderIte
       />
       <SuccessBanner>{done && t('done')}</SuccessBanner>
       {unavailable ? (
-        <p className="text-body text-text-2">{t(filter === 'portfolio' ? 'portfolioLater' : 'reportsLater')}</p>
+        <Card flush>
+          <Empty level={2} title={t(filter === 'portfolio' ? 'portfolioLater' : 'reportsLater')} />
+        </Card>
       ) : items.length === 0 ? (
-        <p className="text-body text-text-2">{t('empty')}</p>
+        <Card flush>
+          <Empty level={2} title={t('empty')} />
+        </Card>
       ) : (
+        // shortcut: the whole queue is listed, as the read returns it; page it (shared Pager, 50) when a queue outgrows a screen.
         <ul className="flex flex-col gap-4">
           {items.map((item) => (
             <li key={item.jobId}>{renderItem(item)}</li>

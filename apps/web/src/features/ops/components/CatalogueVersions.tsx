@@ -3,8 +3,7 @@
 import type { Messages } from '@credalent/i18n';
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { SEED_ACTOR } from '@credalent/jobs';
-import { buttonClassName, DataTable, StatusBadge, type DataTableColumn, type StatusBadgeStatus } from '@credalent/ui';
-import type { Route } from 'next';
+import { DataTable, Pager, StatusBadge, type DataTableColumn, type StatusBadgeStatus } from '@credalent/ui';
 import Link from 'next/link';
 import { versionHref, versionsHref, type VersionRow } from '../domain/catalogueHistory.ts';
 
@@ -23,12 +22,12 @@ const BADGES: Record<NonNullable<VersionRow['evalStatus']>, StatusBadgeStatus> =
 };
 
 const cells: (Omit<DataTableColumn<VersionRow>, 'header'> & { id: ColumnId })[] = [
-  { id: 'version', cell: (row) => <VersionCell row={row} /> },
-  { id: 'publishedAt', cell: (row) => <PublishedAt row={row} /> },
-  { id: 'publishedBy', cell: (row) => <Publisher row={row} /> },
+  { id: 'version', nowrap: true, cell: (row) => <VersionCell row={row} /> },
+  { id: 'publishedAt', nowrap: true, cell: (row) => <PublishedAt row={row} /> },
+  { id: 'publishedBy', nowrap: true, cell: (row) => <Publisher row={row} /> },
   { id: 'reason', cell: (row) => row.reason },
   { id: 'changes', cell: (row) => <Changes row={row} /> },
-  { id: 'eval', cell: (row) => <EvalBadge row={row} /> },
+  { id: 'eval', nowrap: true, cell: (row) => <EvalBadge row={row} /> },
 ];
 
 export function CatalogueVersions({ rows, page, pageCount }: { rows: VersionRow[]; page: number; pageCount: number }) {
@@ -38,31 +37,32 @@ export function CatalogueVersions({ rows, page, pageCount }: { rows: VersionRow[
     ...column,
     header: t(`columns.${column.id}`, { timeZone: zoneLabel(timeZone) }),
   }));
-  const pager = buttonClassName('secondary', 'compact');
+  const tc = useTranslations('tableCards');
+  const tp = useTranslations('pager');
   return (
     <DataTable
       caption={t('caption')}
       columns={columns}
+      stackBelow={{
+        title: 'version',
+        sortLabel: tc('sortLabel'),
+        ascendingLabel: tc('ascending'),
+        descendingLabel: tc('descending'),
+      }}
       rows={rows}
       getRowId={(row) => String(row.version)}
       emptyMessage={t('empty')}
       footer={
         pageCount > 1 && (
-          <>
-            <span>{t('pages', { page, count: pageCount })}</span>
-            <span className="flex gap-2">
-              {page > 1 && (
-                <Link href={versionsHref(page - 1) as Route} className={pager}>
-                  {t('previous')}
-                </Link>
-              )}
-              {page < pageCount && (
-                <Link href={versionsHref(page + 1) as Route} className={pager}>
-                  {t('next')}
-                </Link>
-              )}
-            </span>
-          </>
+          <Pager
+            page={page - 1}
+            pages={pageCount}
+            hrefFor={(to) => versionsHref(to + 1)}
+            label={tp('label')}
+            previousLabel={tp('previous')}
+            nextLabel={tp('next')}
+            status={tp('status', { page, pages: pageCount })}
+          />
         )
       }
     />

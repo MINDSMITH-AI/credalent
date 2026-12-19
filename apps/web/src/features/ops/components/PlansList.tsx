@@ -2,6 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
+  Breadcrumb,
   Chip,
   DataTable,
   FilterTabs,
@@ -18,8 +19,6 @@ import { PlanMatrix } from './PlanMatrix.tsx';
 
 export type PlanRow = Plan & { action: ReactNode };
 type Translate = ReturnType<typeof useTranslations<'ops.plans'>>;
-
-const SEPARATOR = '/';
 
 // Draft is the artboard's warning chip, On sale its ok chip, Private its neutral chip: each with an icon and the word.
 const status = (t: Translate, plan: Plan) => {
@@ -47,6 +46,7 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
   {
     id: 'price',
     header: t('columns.price'),
+    nowrap: true,
     cell: (row) => {
       const { amount, rest } = text.price(row);
       return (
@@ -62,10 +62,11 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
     id: 'subscribers',
     header: t('columns.subscribers'),
     numeric: true,
+    nowrap: true,
     basis: { kind: 'not-available', label: t('notAvailable') },
     cell: () => <NotAvailable label={t('notAvailable')} />,
   },
-  { id: 'status', header: t('columns.status'), cell: (row) => status(t, row) },
+  { id: 'status', header: t('columns.status'), nowrap: true, cell: (row) => status(t, row) },
   {
     id: 'actions',
     header: t('columns.actions'),
@@ -118,17 +119,17 @@ export function PlansList({
   notice: string | null;
 }) {
   const t = useTranslations('ops.plans');
+  const tc = useTranslations('tableCards');
   const shown = rows.filter((row) => row.audience === audience);
   const count = (a: PlanAudience) => rows.filter((row) => row.audience === a).length;
   return (
     <>
       <PageHeader
         breadcrumb={
-          <nav aria-label={t('breadcrumb.label')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
-            <span>{t('breadcrumb.billing')}</span>
-            <span aria-hidden="true">{SEPARATOR}</span>
-            <span aria-current="page">{t('title')}</span>
-          </nav>
+          <Breadcrumb
+            label={t('breadcrumb.label')}
+            items={[<span key="1">{t('breadcrumb.billing')}</span>, <span key="2">{t('title')}</span>]}
+          />
         }
         title={t('title')}
         description={t('description')}
@@ -146,11 +147,18 @@ export function PlansList({
           ]}
         />
         <section className="flex flex-col gap-3">
-          <h2 className="text-card text-text">{t(`sections.${audience}.title`)}</h2>
+          <h2 className="font-display text-section text-text">{t(`sections.${audience}.title`)}</h2>
           <p className="text-body text-text-2">{t(`sections.${audience}.note`)}</p>
           <DataTable
             caption={t(`sections.${audience}.title`)}
             columns={columns(t, text)}
+            stackBelow={{
+              title: 'plan',
+              action: 'actions',
+              sortLabel: tc('sortLabel'),
+              ascendingLabel: tc('ascending'),
+              descendingLabel: tc('descending'),
+            }}
             rows={shown}
             getRowId={(row) => row.id}
             emptyMessage={t('empty')}

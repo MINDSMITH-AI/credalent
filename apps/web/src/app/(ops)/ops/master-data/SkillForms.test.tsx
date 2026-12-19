@@ -113,7 +113,7 @@ describe('Scenario: The Skills library lists each skill (AIV-P1-558, AIV-P1-683)
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Category' }), 'method');
     expect(screen.getByText('No skills match.')).toBeTruthy();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Category' }), '');
-    expect(screen.getByRole('status').textContent).toBe('Showing 1–2 of 2 skills');
+    expect(screen.getByText('1–2 of 2')).toBeTruthy();
   });
 });
 

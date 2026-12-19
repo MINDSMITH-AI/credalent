@@ -52,8 +52,14 @@ export function JobTypesList({ draft, view, list }: Props<JobTypeRow>) {
   const columns: DataTableColumn<JobTypeRow>[] = [
     { id: 'name', header: t('columns.jobType'), cell: (row) => strong(row.label) },
     { id: 'family', header: t('list.columns.family'), cell: (row) => family(row.family) },
-    { id: 'competencies', header: t('columns.competencies'), numeric: true, cell: (row) => count(row.defaults.length) },
-    { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
+    {
+      id: 'competencies',
+      header: t('columns.competencies'),
+      numeric: true,
+      nowrap: true,
+      cell: (row) => count(row.defaults.length),
+    },
+    { id: 'key', header: t('editor.fields.key'), nowrap: true, cell: (row) => keyText(row.key) },
     ...statusAndActions<JobTypeRow>(t, (row) => (
       <ListRowActions
         name={row.label}
@@ -84,8 +90,14 @@ export function CompetenciesList({ view, list }: Omit<Props<PlatformCompetencyRo
       header: t('list.columns.usedBy'),
       cell: (row) => t('list.jobTypeCount', { count: row.jobTypes.length }),
     },
-    { id: 'skills', header: t('list.columns.skills'), numeric: true, cell: (row) => count(row.skills.length) },
-    { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
+    {
+      id: 'skills',
+      header: t('list.columns.skills'),
+      numeric: true,
+      nowrap: true,
+      cell: (row) => count(row.skills.length),
+    },
+    { id: 'key', header: t('editor.fields.key'), nowrap: true, cell: (row) => keyText(row.key) },
     ...statusAndActions<PlatformCompetencyRow>(t, (row) => (
       <ListRowActions
         name={row.name}
@@ -113,7 +125,7 @@ export function SkillsList({ view, list }: Omit<Props<SkillRow>, 'draft'>) {
   const columns: DataTableColumn<SkillRow>[] = [
     { id: 'name', header: t('skills.columns.skill'), cell: (row) => strong(row.name) },
     { id: 'category', header: t('skills.columns.category'), cell: (row) => category(row.category) },
-    { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
+    { id: 'key', header: t('editor.fields.key'), nowrap: true, cell: (row) => keyText(row.key) },
     ...statusAndActions<SkillRow>(t, (row) => (
       <ListRowActions
         name={row.name}
@@ -159,7 +171,7 @@ export function PacksList({ view, list }: Omit<Props<PackRow>, 'draft'>) {
       numeric: true,
       cell: (row) => count(live(row.competencies)),
     },
-    { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
+    { id: 'key', header: t('editor.fields.key'), nowrap: true, cell: (row) => keyText(row.key) },
     ...statusAndActions<PackRow>(t, (row) => (
       <ListRowActions
         name={row.label}
@@ -233,7 +245,7 @@ export function RegionsList({ draft, view, list }: Props<RegionRow>) {
   const t = useTranslations('ops.catalogue');
   const columns: DataTableColumn<RegionRow>[] = [
     { id: 'name', header: t('columns.region'), cell: (row) => strong(row.label) },
-    { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
+    { id: 'key', header: t('editor.fields.key'), nowrap: true, cell: (row) => keyText(row.key) },
     ...statusAndActions<RegionRow>(t, (row) => (
       <ListRowActions
         name={row.label}
@@ -258,6 +270,7 @@ export function RegionsList({ draft, view, list }: Props<RegionRow>) {
 }
 
 function HintsTable({ draft, view, t }: { draft: DraftModel; view: EditorViewModel; t: T }) {
+  const tc = useTranslations('tableCards');
   const columns: DataTableColumn<HintRow>[] = [
     { id: 'name', header: t('columns.hint'), cell: (row) => strong(row.name) },
     { id: 'pack', header: t('columns.pack'), cell: (row) => row.packLabel },
@@ -285,6 +298,13 @@ function HintsTable({ draft, view, t }: { draft: DraftModel; view: EditorViewMod
       <DataTable
         caption={t('editor.regionalHints')}
         columns={columns}
+        stackBelow={{
+          title: 'name',
+          action: 'actions',
+          sortLabel: tc('sortLabel'),
+          ascendingLabel: tc('ascending'),
+          descendingLabel: tc('descending'),
+        }}
         rows={draft.hintEntries}
         getRowId={(row) => `${row.packKey}:${row.region}:${row.position}`}
         emptyMessage={t('empty')}

@@ -174,9 +174,9 @@ describe('Scenario Outline: Filters narrow the list', () => {
         .value,
     ).toBe(PIA);
     expect([...form.querySelectorAll('[name]')].map((el) => el.getAttribute('name'))).toEqual([
+      'target',
       'action',
       'actor',
-      'target',
       'from',
       'to',
     ]);
@@ -200,6 +200,17 @@ describe('Scenario: Pagination', () => {
     cleanup();
     show({ table: ready([suspended]) });
     expect(screen.queryByRole('link', { name: 'Next page' })).toBeNull();
+  });
+
+  it('after the first page, Next is disabled on the last page and Previous goes back to the first', () => {
+    show({
+      filters: { params: { action: 'workspace.suspended', cursor: suspended.id }, operators: [] },
+      table: ready([suspended]),
+    });
+    expect(screen.getByRole('link', { name: 'Previous page' }).getAttribute('href')).toBe(
+      '/ops/audit?action=workspace.suspended',
+    );
+    expect(screen.getByRole('button', { name: 'Next page' }).hasAttribute('disabled')).toBe(true);
   });
 });
 

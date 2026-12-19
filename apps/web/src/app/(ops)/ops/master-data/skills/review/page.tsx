@@ -29,7 +29,6 @@ export default async function SkillReviewPage() {
         title={t('ops.catalogue.review.title')}
         subtitle={t('ops.catalogue.list.subtitles.review')}
         trail={[skills]}
-        back={skills}
       />
       <SkillReviewClient draft={draft} rows={proposalRows(proposals)} />
     </>
