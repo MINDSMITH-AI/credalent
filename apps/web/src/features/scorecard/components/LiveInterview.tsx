@@ -28,7 +28,7 @@
 //   page must not say the interview exists.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Accordion, Agent, Breadcrumb, Button, buttonClassName, Card, Note, PageHeader } from '@credalent/ui';
+import { Accordion, Agent, Breadcrumb, Button, buttonClassName, Card, Note, PageHeader, Panel } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useEffect, useRef, type ReactNode } from 'react';
@@ -165,20 +165,9 @@ export function LiveInterview({
         <div className="grid items-start gap-5 min-[1100px]:grid-cols-[minmax(0,1.76fr)_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-5">
             {/* The shared Panel's headline is the 34 px page title; here it is the section's own heading (AIV-P1-694). */}
-            <Card as="section" tone="panel" aria-labelledby="live-title">
-              <div className="flex flex-col items-start gap-3 p-3">
-                <p className="text-eyebrow uppercase text-brand-mint">{t('scorecard.live.eyebrow', { round })}</p>
-                <h2 id="live-title" className="font-display text-section text-on-panel">
-                  {name}
-                </h2>
-                {shown && (
-                  <p className="max-w-prose text-body text-on-panel-2">
-                    {t('scorecard.live.question', { n: at + 1, of: own.length, name: shown.name })}
-                  </p>
-                )}
-                {end}
-              </div>
-            </Card>
+            <Panel section eyebrow={t('scorecard.live.eyebrow', { round })} title={name} action={end}>
+              {shown && t('scorecard.live.question', { n: at + 1, of: own.length, name: shown.name })}
+            </Panel>
             {shown && <Competency competency={shown} view={view} withEvidence={false} />}
             {own.length > 1 && (
               <Card flush as="section" aria-label={t('scorecard.live.others')}>

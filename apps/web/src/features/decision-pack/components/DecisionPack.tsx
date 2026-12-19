@@ -37,7 +37,7 @@
 // plain words, "N of 100"), not the artboard's terms.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Accordion, Agent, Button, Card, Skeleton, ValueBasis, buttonClassName } from '@credalent/ui';
+import { Accordion, Agent, Button, Card, Empty, Skeleton, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { BrandingView } from '@/features/branding';
@@ -254,10 +254,9 @@ function Pack({
       )}
       {share && <LinkedOnce view={share.view} />}
       {pack.members.length === 0 ? (
-        <div className="flex flex-col items-start gap-3">
-          <p className="text-body text-text">{t('decisionPack.empty')}</p>
-          {ranking(t('decisionPack.toRanking'), 'primary')}
-        </div>
+        <Card flush>
+          <Empty level={2} title={t('decisionPack.empty')} action={ranking(t('decisionPack.toRanking'), 'primary')} />
+        </Card>
       ) : (
         <Card as="section" aria-labelledby="pack-candidates" flush>
           <div className="flex flex-col gap-1 px-6 pt-4 pb-3">

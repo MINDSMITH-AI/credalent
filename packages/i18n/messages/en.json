@@ -1356,7 +1356,6 @@
   },
   "jobNew": {
     "title": "Add a job",
-    "breadcrumb": "Breadcrumb",
     "steps": "Steps",
     "stepDone": "done",
     "theJob": "The job",

@@ -184,14 +184,14 @@ describe('Feature: Catalogue version history', () => {
     await expect(editor.listVersions(1.5)).rejects.toThrow(ZodError);
   });
 
-  it('pages by 20, newest first, and counts each version against the one before across a page break', async () => {
-    // Versions 7 to 26, headers only (the publish flow is tested above and in catalogue-publish.test.ts).
-    for (let v = 7; v <= 26; v++)
+  it('pages by 50 (a console page, AIV-P1-694), newest first, and counts each version against the one before across a page break', async () => {
+    // Versions 7 to 56, headers only (the publish flow is tested above and in catalogue-publish.test.ts).
+    for (let v = 7; v <= 56; v++)
       await admin.execute(sql`insert into jobs.catalogue_version (version, status, created_by, created_at, published_by,
         published_at, reason) values (${v}, 'published', ${PIA}, now(), ${PIA}, now(), ${`Synthetic version ${v}`})`);
     const first = await editor.listVersions(1);
-    expect(first.total).toBe(26);
-    expect(first.rows.map((r) => r.version)).toEqual(Array.from({ length: 20 }, (_, i) => 26 - i));
+    expect(first.total).toBe(56);
+    expect(first.rows.map((r) => r.version)).toEqual(Array.from({ length: 50 }, (_, i) => 56 - i));
     const second = await editor.listVersions(2);
     expect(second.rows.map((r) => r.version)).toEqual([6, 5, 4, 3, 2, 1]);
     expect(second.rows[0]?.counts).toEqual({ added: 1, edited: 1, retired: 1 });

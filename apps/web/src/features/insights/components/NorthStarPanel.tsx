@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card } from '@credalent/ui';
+import { Panel } from '@credalent/ui';
 import { figure, hiresOf, type MetricReading } from '../domain/value.ts';
 
 // AIV-P1-516: the North star band of R-Impact (docs/01-design/artboards/R-Impact.dc.html). Deviations:
@@ -18,18 +18,10 @@ export function NorthStarPanel({ reading }: { reading: MetricReading }) {
   const observed = figure('interviews_per_completed_hire', reading.actual);
   const small = 'note' in reading.actual && reading.actual.note === 'small_sample';
   return (
-    // The shared Panel's headline is the 34 px page title; here it is the section's own heading (AIV-P1-694).
-    <Card as="section" tone="panel" aria-labelledby="north-star-headline">
-      <div className="flex flex-col items-start gap-3 p-3">
-        <h2 id="north-star-headline" className="font-display text-section text-on-panel">
-          {t('headline', { value: observed ?? tBasis('not_yet_available') })}
-        </h2>
-        <p className="max-w-prose text-body text-on-panel-2">
-          {observed === null
-            ? t('noHire')
-            : `${t('hires', { count: hiresOf(reading), small: String(small) })}. ${tBasis('observed')}.`}
-        </p>
-      </div>
-    </Card>
+    <Panel section title={t('headline', { value: observed ?? tBasis('not_yet_available') })}>
+      {observed === null
+        ? t('noHire')
+        : `${t('hires', { count: hiresOf(reading), small: String(small) })}. ${tBasis('observed')}.`}
+    </Panel>
   );
 }
