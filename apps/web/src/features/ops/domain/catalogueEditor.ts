@@ -13,8 +13,12 @@ import {
   draftJobTypeSchema,
   draftPackSchema,
   draftSkillSchema,
+  draftPlatformCompetencySchema,
+  isArchived,
   isNewInDraft,
   isOffered,
+  nameKey,
+  platformCompetencyStatus,
   jobTypeStatus,
   packStatus,
   hintStatus,
@@ -31,10 +35,19 @@ import {
   type EntryState,
   type EntryStateInput,
   type EntryStatus,
+  type JobTypeDefault,
+  type PlatformCompetency,
 } from '@credalent/jobs';
 import type { ZodError } from 'zod';
 
-export { draftCompetencySchema, draftJobTypeSchema, draftPackSchema, draftSkillSchema, entryStateSchema };
+export {
+  draftCompetencySchema,
+  draftJobTypeSchema,
+  draftPackSchema,
+  draftPlatformCompetencySchema,
+  draftSkillSchema,
+  entryStateSchema,
+};
 export type { EntryStatus } from '@credalent/jobs';
 
 export type CompetencyRow = Pick<
@@ -65,9 +78,23 @@ export type JobTypeRow = {
   label: string;
   evidence: string;
   starters: string[];
+  /** Its default competencies with weight, level and type (AIV-P1-683). */
+  defaults: JobTypeDefault[];
+  /** Its family's key, or null when it has none yet. */
+  family: string | null;
   status: EntryStatus;
   /** Competencies and regional hints that apply to this job type. */
   dependents: number;
+};
+
+/**
+ * A platform competency as the Competencies list and its form show it (AIV-P1-683): the job types that take it as a
+ * default and the skills linked to it (by its name, with no pack).
+ */
+export type PlatformCompetencyRow = Omit<PlatformCompetency, 'state'> & {
+  status: EntryStatus;
+  jobTypes: { key: string; label: string }[];
+  skills: { skill: string; name: string; importance: number; role: 'fundamental' | 'supporting' }[];
 };
 
 /** A skill as the Skills list and its form show it (AIV-P1-558), with its aliases and its links to competencies. */
@@ -100,6 +127,10 @@ export type DraftModel = {
   hintEntries: HintRow[];
   /** Every skill of the draft, archived ones too (AIV-P1-558). */
   skillEntries: SkillRow[];
+  /** Every platform competency of the draft, archived ones too (AIV-P1-683). */
+  competencyEntries: PlatformCompetencyRow[];
+  /** Every family of the draft that is offered, for the job type form (AIV-P1-556). */
+  families: { key: string; label: string }[];
   /** The families an alias may name as its context: published or deprecated. */
   familyOptions: { key: string; label: string }[];
   /** What the draft changes against the published version: the publish preview's diff (AIV-P2-049). */
@@ -127,6 +158,8 @@ export function draftModel(
       label: t.label.en,
       evidence: t.evidence.en,
       starters: [...t.starterCompetencies],
+      defaults: [...t.defaults],
+      family: t.family,
       status: jobTypeStatus(published, t),
       dependents: dependents(draft, { kind: 'jobType', key: t.key }),
     })),
@@ -172,6 +205,22 @@ export function draftModel(
       const { state: _state, ...rest } = k;
       return { ...rest, status: skillStatus(published, k) };
     }),
+    competencyEntries: draft.competencies.map((full) => {
+      const { state: _state, ...c } = full;
+      return {
+        ...c,
+        status: platformCompetencyStatus(published, full),
+        jobTypes: draft.jobTypes
+          .filter((t) => !isArchived(t) && t.defaults.some((d) => d.competency === c.key))
+          .map((t) => ({ key: t.key, label: t.label.en })),
+        skills: draft.skills.flatMap((k) =>
+          k.links
+            .filter((l) => l.packKey === null && nameKey(l.competency) === nameKey(c.name))
+            .map((l) => ({ skill: k.key, name: k.name, importance: l.importance, role: l.role })),
+        ),
+      };
+    }),
+    families: draft.families.filter(isOffered).map((f) => ({ key: f.key, label: f.label.en })),
     familyOptions: draft.families.filter(isOffered).map((f) => ({ key: f.key, label: f.label.en })),
     changes: catalogueDiff(published, draft),
     usage,
@@ -234,6 +283,8 @@ export const FIELDS: readonly string[] = [
   'appliesTo',
   'core',
   'starters',
+  'competencies',
+  'skills',
   'position',
   'reason',
   'to',

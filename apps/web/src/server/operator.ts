@@ -29,6 +29,7 @@ import type {
   DraftFamilyInput,
   DraftRoleFamilyInput,
   DraftSkillInput,
+  DraftPlatformCompetencyInput,
   AddSkillAliasInput,
   RejectProposalInput,
   SkillProposal,
@@ -504,6 +505,12 @@ export async function saveCatalogueRoleFamily(input: DraftRoleFamilyInput): Prom
 export async function saveCatalogueSkill(input: DraftSkillInput): Promise<void> {
   const { userId } = await platformOperator();
   await catalogueEditor().live.saveDraftSkill(userId, input);
+}
+
+/** Adds or edits a platform competency with its linked skills (AIV-P1-683). Throws `CatalogueError`. */
+export async function saveCataloguePlatformCompetency(input: DraftPlatformCompetencyInput): Promise<void> {
+  const { userId } = await platformOperator();
+  await catalogueEditor().live.saveDraftPlatformCompetency(userId, input);
 }
 
 /** Merges a queue proposal into a skill as an alias (AIV-P1-558). Throws `CatalogueError`. */

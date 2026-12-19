@@ -2277,7 +2277,10 @@
           "fairness_region": "A region is a market whose rules a candidate can show competence in, never where someone lives or is from.",
           "alias_taken": "An alias repeats another alias of this skill, or the skill’s own name.",
           "link_twice": "A skill links to a competency once. Remove the repeated link.",
-          "link_target": "Link to a competency master data holds that is not archived."
+          "link_target": "Link to a competency master data holds that is not archived.",
+          "weights_total": "Weights must total 100%.",
+          "competency_in_use": "A job type uses this competency. Remove it from the job type first.",
+          "name_taken": "Another competency has this name."
         },
         "eval": {
           "title": "AI eval",
@@ -2324,9 +2327,10 @@
             "jobTypes": "Job types",
             "regions": "Regions",
             "packs": "Kits",
-            "competencies": "Competencies",
+            "competencies": "Kit competencies",
             "hints": "Regional hints",
-            "skills": "Skills"
+            "skills": "Skills",
+            "platformCompetencies": "Competencies"
           },
           "fields": {
             "label": "label",
@@ -2351,7 +2355,8 @@
             "category": "category",
             "description": "description",
             "aliases": "aliases",
-            "links": "competency links"
+            "links": "competency links",
+            "defaults": "Default competencies"
           }
         },
         "version": "Version {version, number}",

@@ -27,9 +27,9 @@ export default async function NewJobPage() {
   const { hiringOwners, clients, hiringFocus, earlierJobs, templates, draftScope } = result.value;
   // The published version only (ADR-013 point 15). A failed read throws to ./error.tsx: never a list from code.
   const published = await getCatalogue().getPublishedCatalogue();
-  const { version, families, jobTypes, regions, packs } = published;
+  const { version, families, jobTypes, regions, packs, competencies } = published;
   // The entries only, not who published them: this goes to the browser.
-  const catalogue = { version, families, jobTypes, regions, packs };
+  const catalogue = { version, families, jobTypes, regions, packs, competencies };
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
     <>

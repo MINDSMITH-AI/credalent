@@ -11,6 +11,8 @@ import {
   catalogueRegionalHint,
   catalogueSkill,
   catalogueSkillAlias,
+  catalogueCompetency,
+  catalogueJobTypeCompetency,
   catalogueSkillLink,
   catalogueVersion,
 } from './schema.ts';
@@ -104,6 +106,16 @@ export async function readCatalogueVersion(tx: Tx, where: SQL): Promise<Catalogu
     .from(catalogueSkill)
     .where(eq(catalogueSkill.version, version))
     .orderBy(catalogueSkill.position);
+  const platformCompetencies = await tx
+    .select()
+    .from(catalogueCompetency)
+    .where(eq(catalogueCompetency.version, version))
+    .orderBy(catalogueCompetency.position);
+  const defaults = await tx
+    .select()
+    .from(catalogueJobTypeCompetency)
+    .where(eq(catalogueJobTypeCompetency.version, version))
+    .orderBy(catalogueJobTypeCompetency.position);
   const aliases = await tx.select().from(catalogueSkillAlias).where(eq(catalogueSkillAlias.version, version));
   const links = await tx.select().from(catalogueSkillLink).where(eq(catalogueSkillLink.version, version));
   return {
@@ -121,9 +133,27 @@ export async function readCatalogueVersion(tx: Tx, where: SQL): Promise<Catalogu
       label,
       evidence,
       starterCompetencies,
+      defaults: defaults
+        .filter((d) => d.jobTypeKey === key)
+        .map(({ competencyKey, weightPercent, levelNeeded, type }) => ({
+          competency: competencyKey,
+          weightPercent,
+          levelNeeded,
+          type,
+        })),
       codeAnchors,
       state,
       family,
+    })),
+    competencies: platformCompetencies.map((c) => ({
+      key: c.key,
+      name: c.name,
+      meaning: c.meaning,
+      evidence: c.evidence,
+      levels: { 1: c.level1, 2: c.level2, 3: c.level3, 4: c.level4, 5: c.level5 },
+      indicators: c.indicators,
+      negativeIndicators: c.negativeIndicators,
+      state: c.state,
     })),
     regions: regions.map(({ key, label, state }) => ({ key, label, state })),
     skills: skills.map((k) => ({

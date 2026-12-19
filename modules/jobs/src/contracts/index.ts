@@ -41,6 +41,7 @@ import type {
   DraftRegionInput,
   DraftRoleFamilyInput,
   DraftSkillInput,
+  DraftPlatformCompetencyInput,
   AddSkillAliasInput,
   EntryStateInput,
   PublishDraftInput,
@@ -99,13 +100,16 @@ export type {
   CompetencyCodeAnchors,
   CompetencyGuide,
   EntryState,
+  JobTypeDefault,
   Labels,
   LevelDescriptions,
   PackForJobType,
+  PlatformCompetency,
 } from '../domain/catalogue.ts';
 export {
   assertFairSkill,
   CatalogueError,
+  MAX_DEFAULTS,
   competencyStatus,
   discardDraftSchema,
   draftCompetencySchema,
@@ -116,8 +120,10 @@ export {
   draftRegionSchema,
   draftRoleFamilySchema,
   draftSkillSchema,
+  draftPlatformCompetencySchema,
   addSkillAliasSchema,
   skillStatus,
+  platformCompetencyStatus,
   familyStatus,
   hintStatus,
   isHintNewInDraft,
@@ -217,6 +223,7 @@ export type {
   DraftRegionInput,
   DraftRoleFamilyInput,
   DraftSkillInput,
+  DraftPlatformCompetencyInput,
   AddSkillAliasInput,
   EditorCompetency,
   EditorHint,
@@ -639,10 +646,11 @@ export interface CatalogueEditor {
    */
   saveDraftCompetency(operatorId: string, input: DraftCompetencyInput): Promise<void>;
   /**
-   * Adds (`adding`) or edits a job type: English label, evidence text, exactly four starters, and its place in the Add a
-   * job list. Refused: a key any version holds (`key_taken`, retired keys included), a starter naming an employer or
-   * where someone is from (`fairness_employer`, `fairness_origin`), a retired job type (`entry_retired`).
-   * `catalogue.entry_added` / `catalogue.entry_edited` (AIV-P2-047).
+   * Adds (`adding`) or edits a job type: English label, evidence text, its default competencies (platform competencies
+   * by key with weight, level and type; their names become its starters) and its place in the Add a job list. Refused:
+   * a key any version holds (`key_taken`, retired keys included), weights not totalling 100 (`weights_total`), a
+   * competency named twice (`link_twice`) or not offered (`link_target`), a retired job type (`entry_retired`).
+   * `catalogue.entry_added` / `catalogue.entry_edited` (AIV-P2-047, AIV-P1-683).
    */
   saveDraftJobType(operatorId: string, input: DraftJobTypeInput): Promise<void>;
   /**
@@ -676,6 +684,13 @@ export interface CatalogueEditor {
    * `catalogue.entry_added` / `catalogue.entry_edited`, then `skill_proposal.approved`.
    */
   saveDraftSkill(operatorId: string, input: DraftSkillInput): Promise<void>;
+  /**
+   * Adds (`adding`) or edits a platform competency with its linked skills (AIV-P1-683). Refused: a key the draft holds
+   * (`key_taken`), a name another platform competency has (`name_taken`), an archived one (`entry_retired`), a skill
+   * linked twice or not in the catalogue (`link_twice`, `link_target`), a name reading like a kit competency without a
+   * `duplicateReason` (`duplicate`), and the fairness rules. A rename carries its job types and skill links along.
+   */
+  saveDraftPlatformCompetency(operatorId: string, input: DraftPlatformCompetencyInput): Promise<void>;
   /**
    * Merges a pending review-queue proposal into a skill: its name becomes an alias (AIV-P1-558). `not_found` for an
    * unknown skill or a proposal no longer pending; `alias_taken` when the skill already reads that way.
@@ -723,6 +738,7 @@ export interface CatalogueEditor {
     | 'saveDraftFamily'
     | 'saveDraftRoleFamily'
     | 'saveDraftSkill'
+    | 'saveDraftPlatformCompetency'
     | 'addSkillAlias'
     | 'setEntryState'
   >;

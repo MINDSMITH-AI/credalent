@@ -1,11 +1,20 @@
 import type { NewPlatformEntry } from '@credalent/audit';
-import { canMoveEntry, isArchived, isOffered, type EntryState } from '../domain/catalogue.ts';
+import {
+  canMoveEntry,
+  isArchived,
+  isOffered,
+  nameKey,
+  type CodeAnchors,
+  type EntryState,
+} from '../domain/catalogue.ts';
 import {
   assertCompetencyFits,
   assertFairCompetency,
   assertFairHint,
   assertFairRegion,
-  assertFairStarters,
+  defaultNames,
+  draftPlatformCompetencySchema,
+  type DraftPlatformCompetencyInput,
   CatalogueError,
   draftCompetencySchema,
   draftFamilySchema,
@@ -74,11 +83,27 @@ export type DraftStore = {
   ): Promise<boolean>;
   /** Whether any catalogue version, the draft included, holds this job type key. */
   jobTypeKeyUsed(key: string): Promise<boolean>;
-  /** Inserts (`adding`) or updates the job type's English texts and starters, then orders the job types as `order`. */
+  /**
+   * Inserts (`adding`) or updates the job type's English texts, default competencies (with their names as starters)
+   * and code anchors, then orders the job types as `order`.
+   */
   putJobType(
     version: number,
-    input: Pick<DraftJobTypeInput, 'adding' | 'key' | 'label' | 'evidence' | 'starters'>,
+    input: Pick<DraftJobTypeInput, 'adding' | 'key' | 'label' | 'evidence' | 'competencies'> & {
+      starters: readonly string[];
+      codeAnchors: Readonly<Record<string, CodeAnchors>>;
+    },
     order: readonly string[],
+  ): Promise<void>;
+  /**
+   * Inserts or updates the platform competency and replaces its skill links with `skills`. On a rename
+   * (`previousName` differs) its job types' starters and code anchors and the links naming it move to the new name.
+   */
+  putPlatformCompetency(
+    version: number,
+    input: Omit<DraftPlatformCompetencyInput, 'revision' | 'version' | 'draft' | 'duplicateReason' | 'reason'> & {
+      previousName: string | null;
+    },
   ): Promise<void>;
   /** Sets the entry's lifecycle state. */
   setState(version: number, entry: DraftEntry, state: EntryState): Promise<void>;
@@ -95,7 +120,8 @@ export type DraftEntry =
   | { entry: 'jobType'; jobTypeKey: string }
   | { entry: 'region'; region: string }
   | { entry: 'family'; family: string }
-  | { entry: 'skill'; skill: string };
+  | { entry: 'skill'; skill: string }
+  | { entry: 'platformCompetency'; competency: string };
 
 export type CatalogueEditorPorts = {
   inTransaction<T>(work: (store: DraftStore) => Promise<T>): Promise<T>;
@@ -145,6 +171,7 @@ const findEntry = (draft: CatalogueDraft, entry: DraftEntry): { state: EntryStat
   if (entry.entry === 'region') return draft.regions.find((r) => r.key === entry.region);
   if (entry.entry === 'family') return draft.families.find((f) => f.key === entry.family);
   if (entry.entry === 'skill') return draft.skills.find((k) => k.key === entry.skill);
+  if (entry.entry === 'platformCompetency') return draft.competencies.find((c) => c.key === entry.competency);
   const pack = draft.packs.find((p) => p.key === entry.packKey);
   if (entry.entry === 'pack') return pack;
   if (entry.entry === 'competency') return pack?.competencies.find((c) => c.position === entry.position);
@@ -412,10 +439,11 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
      */
     saveDraftJobType: async (operatorId: string, raw: DraftJobTypeInput): Promise<void> => {
       const input = draftJobTypeSchema.parse(raw);
-      assertFairStarters(input.starters);
       return inTransaction(async (store) => {
         const { draft, version, next } = await begin(store, input);
         const before = draft.jobTypes.find((t) => t.key === input.key);
+        // Fairness was checked when each competency was saved; the names are copied, never typed here.
+        const starters = defaultNames(draft, input.competencies);
         if (input.adding) {
           // Every version, not only the draft: a key any version still holds is never reused, retired ones included.
           if (await store.jobTypeKeyUsed(input.key)) throw new CatalogueError('key_taken', { field: 'key' });
@@ -432,7 +460,17 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
           'label',
         );
         await store.touch(version, operatorId, now());
-        await store.putJobType(version, input, placeJobType(draft.jobTypes, input.key, input.position));
+        // Code anchors follow a starter by name: one no default keeps would fail the publish check (validCodeAnchors).
+        const codeAnchors = Object.fromEntries(
+          Object.entries(before?.codeAnchors ?? {}).filter(([name]) =>
+            starters.some((n) => nameKey(n) === nameKey(name)),
+          ),
+        );
+        await store.putJobType(
+          version,
+          { ...input, starters, codeAnchors },
+          placeJobType(draft.jobTypes, input.key, input.position),
+        );
         if (input.family !== undefined) await store.setRoleFamily(version, input.key, input.family);
         const state = savedState(input.adding, before, input.draft);
         if (state) await store.setState(version, { entry: 'jobType', jobTypeKey: input.key }, state);
@@ -448,6 +486,57 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
               ...movedToPublished(state),
             },
             input.duplicateReason,
+          ),
+        );
+      });
+    },
+
+    /**
+     * Adds or edits a platform competency with the skills linked to it, after the fairness check (ADR-013 point 11).
+     * Its name is unique among platform competencies (`name_taken`): job types and skill links name it. A rename
+     * carries its job types' defaults, code anchors and skill links with it, in the same version.
+     */
+    saveDraftPlatformCompetency: async (operatorId: string, raw: DraftPlatformCompetencyInput): Promise<void> => {
+      const parsed = draftPlatformCompetencySchema.parse(raw);
+      const { revision: _r, version: _v, draft: asDraft, duplicateReason, reason: _reason, ...input } = parsed;
+      assertFairCompetency(input);
+      return inTransaction(async (store) => {
+        const { draft, version, next } = await begin(store, parsed);
+        const before = draft.competencies.find((c) => c.key === input.key);
+        if (input.adding && before) throw new CatalogueError('key_taken', { field: 'key' });
+        if (!input.adding && !before) throw new CatalogueError('not_found');
+        if (isArchived(before)) throw new CatalogueError('entry_retired');
+        if (draft.competencies.some((c) => c.key !== input.key && nameKey(c.name) === nameKey(input.name)))
+          throw new CatalogueError('name_taken', { field: 'name' });
+        if (new Set(input.skills.map((l) => l.skill)).size !== input.skills.length)
+          throw new CatalogueError('link_twice', { field: 'skills' });
+        if (input.skills.some((l) => !draft.skills.some((k) => k.key === l.skill && !isArchived(k))))
+          throw new CatalogueError('link_target', { field: 'skills' });
+        // A pack competency or a skill of that name is a near duplicate worth a reason; another platform one is not allowed.
+        assertNotDuplicate(
+          draft.packs.flatMap((p) => p.competencies.map((c) => ({ id: `${p.key}:${c.position}`, name: c.name }))),
+          input.name,
+          null,
+          input.adding || before?.name !== input.name,
+          duplicateReason,
+          'name',
+        );
+        await store.touch(version, operatorId, now());
+        await store.putPlatformCompetency(version, { ...input, previousName: before?.name ?? null });
+        const state = savedState(input.adding, before, asDraft);
+        if (state) await store.setState(version, { entry: 'platformCompetency', competency: input.key }, state);
+        await store.recordPlatform(
+          audit(
+            operatorId,
+            input.adding ? 'catalogue.entry_added' : 'catalogue.entry_edited',
+            {
+              catalogueVersion: version,
+              revision: next,
+              entry: 'platformCompetency',
+              competency: input.key,
+              ...movedToPublished(state),
+            },
+            duplicateReason,
           ),
         );
       });
@@ -701,6 +790,13 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         if (entry.entry !== 'pack' && isArchived(pack)) throw new CatalogueError('pack_retired');
         if (entry.entry === 'regionalHint' && draft.regions.some((r) => r.key === entry.region && isArchived(r)))
           throw new CatalogueError('entry_retired');
+        // A job type default must stay offered: remove it from the job types first.
+        if (
+          entry.entry === 'platformCompetency' &&
+          to !== 'deprecated' &&
+          draft.jobTypes.some((t) => !isArchived(t) && t.defaults.some((d) => d.competency === entry.competency))
+        )
+          throw new CatalogueError('competency_in_use');
         await store.touch(version, operatorId, now());
         await store.setState(version, entry, to);
         await store.recordPlatform({
