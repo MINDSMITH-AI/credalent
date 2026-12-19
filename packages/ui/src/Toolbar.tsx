@@ -36,7 +36,7 @@ export type ToolbarSelectProps = {
 export function ToolbarSelect({ label, value, options, onValueChange }: ToolbarSelectProps) {
   const id = useId();
   return (
-    <span className="relative inline-flex h-11 max-w-full items-center gap-1.5 rounded-control border border-field-border bg-surface ps-3 max-md:w-full">
+    <span className="relative inline-flex h-11 max-w-full items-center gap-1.5 rounded-control border border-field-border bg-surface ps-3 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus max-md:w-full">
       <span className="flex shrink-0 text-text-2">
         <Label htmlFor={id} className="font-normal text-text-2">
           {label}
@@ -47,7 +47,7 @@ export function ToolbarSelect({ label, value, options, onValueChange }: ToolbarS
         id={id}
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
-        className="-my-px h-11 min-w-0 flex-1 cursor-pointer appearance-none truncate rounded-control bg-transparent pe-9 text-body font-bold text-text"
+        className="-my-px h-11 min-w-0 flex-1 cursor-pointer appearance-none truncate rounded-control bg-transparent pe-9 text-body font-bold text-text focus-visible:outline-none"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -72,7 +72,7 @@ export function ToolbarSelect({ label, value, options, onValueChange }: ToolbarS
 /** A search box that takes a toolbar's width: 256 px, full on a phone; its label is its name. */
 export function ToolbarSearch({ label, ...props }: ComponentProps<'input'> & { label: string }) {
   return (
-    <span className="w-64 max-md:w-full">
+    <span className="block w-64 max-md:w-full">
       <Input type="search" aria-label={label} placeholder={label} {...props} />
     </span>
   );

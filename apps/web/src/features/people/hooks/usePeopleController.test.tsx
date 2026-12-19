@@ -32,17 +32,17 @@ const rows = (n: number) =>
 const data = (n: number) => toPeople([{ id: 'j1', title: 'Senior AI Engineer', rows: rows(n) }]);
 
 describe('usePeopleController paging', () => {
-  it('shows 20 of 41 on page 1 of 3 and moves on', () => {
+  it('shows 10 of 21 on page 1 of 3 and moves on', () => {
     query = '';
-    const { result } = renderHook(() => usePeopleController(data(41)));
-    expect([result.current.rows.length, result.current.pages, result.current.total]).toEqual([20, 3, 41]);
+    const { result } = renderHook(() => usePeopleController(data(21)));
+    expect([result.current.rows.length, result.current.pages, result.current.total]).toEqual([10, 3, 21]);
     act(() => result.current.onPage(2));
     expect([result.current.rows.length, result.current.page]).toEqual([1, 2]);
   });
 
   it('goes back to the first page when a filter changes', () => {
     query = '';
-    const { result, rerender } = renderHook(() => usePeopleController(data(41)));
+    const { result, rerender } = renderHook(() => usePeopleController(data(21)));
     act(() => result.current.onPage(2));
     query = 'tab=ready';
     rerender();
@@ -51,10 +51,10 @@ describe('usePeopleController paging', () => {
 
   it('clamps a page the list no longer reaches', () => {
     query = '';
-    let n = 41;
+    let n = 21;
     const { result, rerender } = renderHook(() => usePeopleController(data(n)));
     act(() => result.current.onPage(2));
-    n = 25;
+    n = 15;
     rerender();
     expect(result.current.page).toBe(1);
   });

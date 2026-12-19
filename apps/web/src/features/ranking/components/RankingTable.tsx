@@ -4,8 +4,8 @@
 // Cells: RankingCells.tsx; next step: NextActionCell.tsx (the row menu: RowMenu.tsx); toolbar: RankingToolbar.tsx; details: CandidateDetails.tsx.
 // Deviations, each for a rule or a later ticket:
 // - one list: the artboard's ranked list and the full table were the same people twice; the table holds both, and a
-//   row's "Show competencies" (in its menu) opens what the ranked list's row did (competency bars, best at, open
-//   profile, invite);
+//   arrow in a row's # cell (AIV-P1-692) opens what the ranked list's row did (cited reason, competencies as tags
+//   with their points, open profile, invite, duplicates);
 // - the toolbar (suggestion buckets, search, stage, missing evidence, Columns, Export CSV) sits above the table;
 // - every row is one line (AIV-P1-685, #1692, owner 19 Dec 2026): the table opens on #, candidate (avatar, name), score
 //   (the shared ScoreWithUncertainty: "68 of 100", solid backed, hatched claim and "up to 84 if claims hold"),
@@ -14,10 +14,10 @@
 //   evidence" and "Last scored" are in the Columns menu (AIV-P1-165 §9, AIV-P1-263). The artboard draws the strongest
 //   cited words in the row: they and the cited reason are the first lines of the row's details, one menu choice away,
 //   so every score keeps its citation reachable (AGENTS.md 1.6). The row's next step is the first item of its menu.
-//   Still taller than one line, each for a reason: a duplicate's merge buttons, a removal's line, an unread CV's file
-//   name and a re-assess status;
+//   A duplicate is a chip beside the name and its Merge and Undo are in the details (AIV-P1-692); still taller than
+//   one line, each for a reason: a removal's line, an unread CV's file name and a re-assess status;
 // - a candidate not assessed has a dash and "Not yet scored", never 0 or an empty bar; 0 of 100 is drawn as a score;
-// - 6 rows a page with Previous and Next under the table, as the approved ranking reference draws it (1–6 of 22, 1 / 4); the selection keeps rows on every
+// - 10 rows a page (AIV-P1-692) with Previous and Next under the table; the selection keeps rows on every
 //   page: "Select all N shown" ticks the page, "Select all N matching" every row the filters match, and the bar says how
 //   many selected are not on this page; "Clear selection" empties it;
 // - selection and the bulk bar (AIV-P1-036) use the shared DataTable and BulkActionBar: the bar floats over the foot of the
@@ -26,16 +26,16 @@
 //   reading its reason when disabled; "Choose for interview" (AIV-P1-114), "Add to decision pack" (AIV-P2-010), "Request
 //   evidence" (AIV-P1-038/039) and "Message" (AIV-P2-074) open their previews (in a dialog) or pages: nothing changes
 //   until a person confirms (AGENTS.md 1.5);
-// - secondary row actions ("Show competencies", "Re-assess", "Add to decision pack", "Remove from job") are in the row's
+// - secondary row actions ("Re-assess", "Add to decision pack", "Remove from job") are in the row's
 //   "More actions" menu (AIV-P1-332, AIV-P1-465, AIV-P1-477); a removed row's next step is "Restore to job";
-// - candidates whose backed score is 0 are grouped under "Claims only · tied" band headings and read "Tied #4–6" (or
-//   "Claims only" alone), in application order (AIV-P1-244, AIV-P1-277); under another sort the headings are not drawn;
+// - candidates whose backed score is 0 show no rank number and no band heading; inside one tied band they read by
+//   name, A to Z (AIV-P1-692, replacing the application order of AIV-P1-244 and AIV-P1-277);
 // - Score, Candidate, Up to and Stage headers sort with aria-sort; filters and sort are query parameters, the search
 //   text is not (AIV-P1-496, AGENTS.md 1.2); below 768 px each row is a card (DataTable `stackBelow`, AIV-P1-357);
 // - candidates not yet assessed are named under the table, each saying where its CV is, with "Try again" where a
 //   person can act (AIV-P1-165 §7, AIV-P1-134, AIV-P1-322); nobody drops out (AGENTS.md 1.5); a CV read and not assessed
 //   offers "Run first pass", with the shared preview (AIV-P1-496; no artboard draws it);
-// - admins and recruiters see a row's duplicates under the name (AIV-P1-018; deviations in DuplicateActions.tsx);
+// - admins and recruiters see a row's duplicates as a chip, its actions in the details (AIV-P1-018; deviations in DuplicateActions.tsx);
 // - AIV-P2-140: an archived person's name carries the shared Archived chip.
 
 import type { Stage } from '@credalent/intake';
@@ -45,6 +45,7 @@ import {
   Card,
   DataTable,
   Note,
+  Pager,
   StatusBadge,
   SuccessBanner,
   type DataTableColumn,
@@ -130,8 +131,6 @@ export type RankingTableView =
       /** The column the rows are ordered by (AIV-P1-496). */
       sort: RankingSort;
       onSortChange: (sort: RankingSort) => void;
-      /** False under another sort: the claims-only band headings belong to the assessment's order. */
-      grouped: boolean;
       counts: Record<Suggestion, number>;
       panelId: string | null;
       onPanelChange: (personId: string | null) => void;
@@ -172,14 +171,22 @@ const scored = (render: (score: CandidateScore) => ReactNode) => (row: Candidate
 // Module-level cell renderers (stable across renders); the component adds the translated headers and the handlers.
 const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[] = [
   // A removed row holds no position (AIV-P1-465).
-  { id: 'rank', cell: (row) => (row.score && !row.removal ? <RankCell score={row.score} /> : null) },
+  { id: 'rank', cell: () => null },
   { id: 'candidate', sortable: true, cell: (row) => <NameCell row={row} /> },
   { id: 'score', numeric: true, sortable: true, cell: (row) => <ScoreCell row={row} /> },
   // The ceiling if every open claim holds, on its own column to sort by (AIV-P1-496); the score cell keeps its words.
   { id: 'upTo', numeric: true, sortable: true, cell: scored((s) => s.upperBound) },
   { id: 'meetsNeed', cell: scored((s) => <MeetsNeedCell score={s} />) },
   { id: 'gap', cell: (row) => <GapCell row={row} /> },
-  { id: 'stage', sortable: true, cell: (row) => <StageLine row={row} /> },
+  {
+    id: 'stage',
+    sortable: true,
+    cell: (row) => (
+      <span className="line-clamp-2 min-w-28 max-w-36">
+        <StageLine row={row} />
+      </span>
+    ),
+  },
   { id: 'verified', cell: scored((s) => <VerifiedCell score={s} />) },
   {
     id: 'suggestion',
@@ -195,16 +202,25 @@ const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[
 
 // Cells with the job, the handlers and the previews, built outside render's component definitions.
 type RowAct = ((row: CandidateRow) => void) | undefined;
+const rankCell =
+  (openId: string | null, onToggle: (personId: string | null) => void, duplicates?: DuplicatesView) =>
+  (row: CandidateRow) => (
+    <RankCell
+      row={row}
+      open={openId === row.personId}
+      {...((row.score || (duplicates && row.duplicates)) && {
+        onToggle: () => onToggle(openId === row.personId ? null : row.personId),
+      })}
+    />
+  );
 const nameCell = (jobId: string, duplicates?: DuplicatesView) => (row: CandidateRow) => (
-  <NameCell row={row} jobId={jobId} duplicates={duplicates} />
+  <NameCell row={row} jobId={jobId} duplicates={duplicates} compact />
 );
 const scoreCell = (retry: CvRetryView | undefined) => (row: CandidateRow) => <ScoreCell row={row} retry={retry} />;
 const actionsCell =
   (
     jobId: string,
     retry: CvRetryView | undefined,
-    onShow: (personId: string | null) => void,
-    panelId: string | null,
     onInvite: RowAct,
     onRequest: RowAct,
     remove?: RemoveRowView,
@@ -215,8 +231,6 @@ const actionsCell =
       row={row}
       jobId={jobId}
       retry={retry}
-      onShow={() => onShow(panelId === row.personId ? null : row.personId)}
-      detailsOpen={panelId === row.personId}
       onInvite={onInvite && (() => onInvite(row))}
       onRequest={onRequest && (() => onRequest(row))}
       onRestore={remove && (() => remove.onRestore(row))}
@@ -277,7 +291,7 @@ export function RankingTable({
   // No menu column when no row has a menu: no step, nothing scored to show and no re-assess for this member.
   const anyMenu = rows.some(
     (row) =>
-      row.score !== null ||
+      (pack && row.score !== null) ||
       nextAction(row) !== null ||
       (remove && row.removal) ||
       (row.reassess !== undefined && retry !== undefined) ||
@@ -288,14 +302,13 @@ export function RankingTable({
     .filter((column) => column.id !== 'actions' || anyMenu)
     .map((column) => ({
       ...column,
+      ...(column.id === 'rank' && ready && { cell: rankCell(ready.panelId, ready.onPanelChange, duplicates) }),
       ...(column.id === 'candidate' && ready && { cell: nameCell(ready.jobId, duplicates) }),
       ...(column.id === 'actions' &&
         ready && {
           cell: actionsCell(
             ready.jobId,
             retry,
-            ready.onPanelChange,
-            ready.panelId,
             choose && ((row) => openPreview('choose', [row.id])),
             request && ((row) => openPreview('request', [row.id])),
             remove,
@@ -304,8 +317,6 @@ export function RankingTable({
         }),
       // A row assessed with nothing found says so with its "Re-assess" (AIV-P1-468).
       ...(column.id === 'score' && { cell: scoreCell(retry) }),
-      // The name must not wrap letter by letter beside a wide score bar (AIV-P1-551).
-      ...(column.id === 'candidate' && { width: '16rem' }),
       ...(column.id === 'gap' && { width: '12rem' }),
       // The ceiling is a figure read from the assessment: its basis is stated once, in the header (AGENTS.md 1.7).
       ...(column.id === 'upTo' && { basis: { kind: 'observed' as const, label: t('observed') }, width: '8rem' }),
@@ -360,6 +371,7 @@ export function RankingTable({
         renderDetails={(row) =>
           ready && details?.openId === row.personId ? (
             <CandidateDetails
+              duplicates={duplicates}
               row={row}
               jobId={ready.jobId}
               name={rowName(row, t('unnamed'), t('nameNotRead'))}
@@ -385,17 +397,6 @@ export function RankingTable({
             if (column) ready.onSortChange({ column, direction });
           },
         })}
-        // Claims-only rows share a tied band of the "up to" score (AIV-P1-244): a row-group header in ink names it.
-        group={{
-          key: (row) => (ready?.grouped && row.score?.band ? `${row.score.band.from}` : null),
-          // "Tied" only heads a band of two or more: a band of one person is not tied to anyone.
-          heading: (row) =>
-            t(
-              (ready?.matching ?? rows).filter((r) => r.score?.band?.from === row.score?.band?.from).length > 1
-                ? 'bands.heading'
-                : 'bands.single',
-            ),
-        }}
         {...(selection && {
           selection: {
             selectedIds: selection.selectedIds,
@@ -458,31 +459,26 @@ export function RankingTable({
 function Footer({ view }: { view: Ready }) {
   const t = useTranslations('ranking');
   const shown = view.matching.length;
-  if (view.pages <= 1) return <span>{t('footer', { shown, assessed: view.assessed })}</span>;
   return (
-    <>
-      <span>
-        {t('pages.footer', {
-          from: view.from + 1,
-          to: view.from + view.rows.length,
-          shown,
-          assessed: view.assessed,
-        })}
-      </span>
-      <nav aria-label={t('pages.label')} className="flex items-center gap-2">
-        <Button variant="secondary" disabled={view.page === 0} onClick={() => view.onPageChange(view.page - 1)}>
-          {t('pages.previous')}
-        </Button>
-        <output className="tabular-nums">{t('pages.status', { page: view.page + 1, pages: view.pages })}</output>
-        <Button
-          variant="secondary"
-          disabled={view.page >= view.pages - 1}
-          onClick={() => view.onPageChange(view.page + 1)}
-        >
-          {t('pages.next')}
-        </Button>
-      </nav>
-    </>
+    <Pager
+      page={view.page}
+      pages={view.pages}
+      onPage={view.onPageChange}
+      summary={
+        view.pages <= 1
+          ? t('footer', { shown, assessed: view.assessed })
+          : t('pages.footer', {
+              from: view.from + 1,
+              to: view.from + view.rows.length,
+              shown,
+              assessed: view.assessed,
+            })
+      }
+      label={t('pages.label')}
+      previousLabel={t('pages.previous')}
+      nextLabel={t('pages.next')}
+      status={t('pages.status', { page: view.page + 1, pages: view.pages })}
+    />
   );
 }
 

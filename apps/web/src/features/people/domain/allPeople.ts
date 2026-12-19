@@ -5,7 +5,7 @@ import { z } from 'zod';
 // AIV-P2-139: everyone in the workspace, one row per person, whatever their stage. No score and no rank: a score
 // belongs to one job's scoring guide (AGENTS.md 1.5).
 
-export const PAGE_SIZE = 50;
+export const PAGE_SIZE = 10;
 
 /** The search action's input: the text stays in the request body, never the URL (AGENTS.md 1.2). */
 export const searchPeopleSchema = z.strictObject({

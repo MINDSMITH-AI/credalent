@@ -61,7 +61,7 @@ const STATUS_KEY = {
 
 /** Pages that draw their own step heading, so the header draws none (AIV-P1-453). */
 // 'candidates' is the Ranking page, which asks its own question as a heading (AIV-P1-530).
-const OWN_HEADING: readonly JobPage[] = ['import', 'candidates', 'calibrate', 'pack'];
+const OWN_HEADING: readonly JobPage[] = ['import', 'candidates', 'calibrate', 'pack', 'evidence'];
 const ADD_CVS_PAGES: readonly JobPage[] = JOB_PAGES.filter((page) => page !== 'import');
 
 /**
@@ -178,6 +178,7 @@ export function JobHeader({
             <StatusBadge
               status={view.rubric.approved ? 'supported' : 'needsValidation'}
               label={t(`jobsList.rubric.${rubricLabel(view.rubric)}`)}
+              className="min-h-11"
             />
             {current && ADD_CVS_PAGES.includes(current) && addCvs}
             {jobActions}

@@ -151,13 +151,11 @@ const show = (view: RankingTableView) =>
   );
 const table = () => screen.getByRole('table', { name: 'Ranked candidates' });
 // AIV-P1-322: the applicants not assessed yet, named under the table.
-// The row's "More actions" menu: its first item is the next step (AIV-P1-685), "Show competencies" opens the details.
+// The row's "More actions" menu (first item the next step, AIV-P1-685); its arrow opens the details (AIV-P1-692).
 const openMenu = (name: string) =>
   userEvent.click(within(table()).getByRole('button', { name: `More actions for ${name}` }));
-const showDetails = async (name: string) => {
-  await openMenu(name);
-  await userEvent.click(screen.getByRole('menuitem', { name: `Show ${name}’s competencies` }));
-};
+const showDetails = (name: string) =>
+  userEvent.click(within(table()).getByRole('button', { name: `Details for ${name}` }));
 const notAssessed = () => screen.getByRole('list', { name: 'Not assessed yet' });
 const NO_BACKING =
   'An unverified CV claim counts zero toward the score backed by evidence, so nobody leads yet, and a larger claim does not mean a stronger candidate. Request evidence to tell them apart.';
@@ -232,12 +230,12 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
   // SAFETY: mutation check: dropped the NotAssessed list from RankingTable -> this test failed (Huda Rahman not on the page)
   it('lists all 8 assessed, one number for each count, and names the one not assessed yet, with no link to the Inbox', async () => {
     showRanking(nine, false, ['compare']);
-    // Six a page: the eight assessed are on two pages.
-    expect(bodyRows()).toHaveLength(6);
+    // Ten a page: the eight assessed are on one.
+    expect(bodyRows()).toHaveLength(8);
     expect(screen.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'All 8' })).toBeTruthy();
-    expect(within(table()).getByRole('checkbox', { name: 'Select all 6 shown' })).toBeTruthy();
-    expect(screen.getByText('Showing 1–6 of 8 · 8 assessed')).toBeTruthy();
+    expect(within(table()).getByRole('checkbox', { name: 'Select all 8 shown' })).toBeTruthy();
+    expect(screen.getByText('Showing 8 of 8')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
     expect(screen.getByRole('heading', { name: /^1 not assessed yet/ })).toBeTruthy();
     // AIV-P1-496: "Run first pass" went to the Inbox, an unrelated page.
@@ -245,8 +243,6 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
     // One line says it, not one "Not yet available" in every column (AIV-P1-165 §9).
     expect(notAssessed().textContent).toBe('HRHuda RahmanNot yet scored—Not yet available');
     expect(within(table()).queryByText('Huda Rahman')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(bodyRows()).toHaveLength(2);
     expect(within(table()).queryByText('Huda Rahman')).toBeNull();
   });
 
@@ -531,7 +527,7 @@ describe('Scenario: When every evidence score is 0, one plain banner says so (AI
     showRanking([scoredRow(1, 'Daniel Novak', 0, 78, [])]);
     expect(
       screen.getByText(
-        'Grouped by the “up to” score, which rests on claims, in bands of 10 points, then by who applied first. Every candidate stays in the list.',
+        'Grouped by the “up to” score, which rests on claims, in bands of 10 points, then by name, A to Z. Every candidate stays in the list.',
       ),
     ).toBeTruthy();
   });
@@ -561,8 +557,8 @@ describe('One line of explanation, the detail behind "How this is ordered" (AIV-
     expect(screen.getByRole('heading', { level: 2, name: /^Not verified/ })).toBeTruthy();
     // Moved, not cut (AGENTS.md 1.5, 1.7): the order, the band rule with its own marker, and the scores' basis.
     expect([...disclosure().querySelectorAll('p')].map((p) => p.textContent)).toEqual([
-      'Grouped by the “up to” score, which rests on claims, in bands of 10 points, then by who applied first. Every candidate stays in the list.',
-      'Observed Candidates with only claims are grouped in bands of 10 points of the “up to” score: that is how far the score moved when the same CV was read again (measured 4 December 2026). Within a band, candidates are listed in the order they applied.',
+      'Grouped by the “up to” score, which rests on claims, in bands of 10 points, then by name, A to Z. Every candidate stays in the list.',
+      'Observed Candidates with only claims are grouped in bands of 10 points of the “up to” score: that is how far the score moved when the same CV was read again (measured 4 December 2026). Within a band, candidates are listed by name, A to Z.',
       BASIS,
     ]);
     await userEvent.click(screen.getByText('How this is ordered'));
@@ -595,31 +591,17 @@ describe('Claims-only candidates in tied bands of the "up to" score (AIV-P1-244)
     scoredRow(5, 'Lukas Schmidt', 0, 12, []),
   ];
 
-  it('heads each band with one row-group header, gives its rows the band’s #, and keeps each score', () => {
+  it('draws no band heading or number on claims-only rows, orders a band by name, and keeps each score', () => {
     showRanking(banded);
     const bodies = within(table()).getAllByRole('rowgroup').slice(1);
-    expect(bodies.map((body) => within(body).queryByRole('rowheader')?.textContent ?? null)).toEqual([
-      null,
-      'Claims only · tied',
-      'Claims only',
-    ]);
-    expect(
-      within(bodies[1] as HTMLElement)
-        .getByRole('rowheader')
-        .getAttribute('scope'),
-    ).toBe('rowgroup');
-    const names = ['Hessa Al Mazrouei', 'Kristine Dela Cruz', 'Noura Al Ketbi', 'Imran Qureshi', 'Lukas Schmidt'];
+    expect(bodies.map((body) => within(body).queryByRole('rowheader')?.textContent ?? null)).toEqual([null]);
+    // Inside the shared band the rows read by name, A to Z (AIV-P1-692).
+    const names = ['Hessa Al Mazrouei', 'Imran Qureshi', 'Kristine Dela Cruz', 'Noura Al Ketbi', 'Lukas Schmidt'];
     const people = bodyRows();
     expect(people.map((row) => names.find((name) => row.textContent?.includes(name)))).toEqual(names);
-    // A shared band reads "Tied #2–4", never one rank; each row shows its exact "up to" (AIV-P1-488 supersedes AIV-P1-277's band).
-    expect(people.map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual([
-      '1',
-      'Tied #2–4',
-      'Tied #2–4',
-      'Tied #2–4',
-      'Claims only',
-    ]);
-    expect(people[1]?.textContent).toContain('up to 47 if claims hold');
+    // Only a backed row has a number; a claim never reads as a place (AGENTS.md 1.6).
+    expect(people.map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual(['1', '', '', '', '']);
+    expect(people[2]?.textContent).toContain('up to 47 if claims hold');
     expect(people[1]?.textContent).not.toMatch(/up to \d+–\d+/);
     expect(people[0]?.textContent).toContain('up to 85 if claims hold');
   });
@@ -628,7 +610,7 @@ describe('Claims-only candidates in tied bands of the "up to" score (AIV-P1-244)
     showRanking(banded);
     const rule = screen.getByText(/^Candidates with only claims are grouped in bands of 10 points/);
     expect(rule.textContent).toBe(
-      'Observed Candidates with only claims are grouped in bands of 10 points of the “up to” score: that is how far the score moved when the same CV was read again (measured 4 December 2026). Within a band, candidates are listed in the order they applied.',
+      'Observed Candidates with only claims are grouped in bands of 10 points of the “up to” score: that is how far the score moved when the same CV was read again (measured 4 December 2026). Within a band, candidates are listed by name, A to Z.',
     );
   });
 
@@ -1058,7 +1040,7 @@ describe('Scenario: Request evidence previews first (AIV-P1-036)', () => {
   it('past ten selected, "Request evidence" is disabled with its reason', async () => {
     // Eighteen rows: the cast twice, each copy its own application and person.
     requestable(true, [...nine, ...nine.map((row) => ({ ...row, id: `${row.id}b`, personId: `${row.personId}b` }))]);
-    await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all 6 shown' }));
+    await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all 10 shown' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select all 16 matching' }));
     const button = within(bar()).getByRole<HTMLButtonElement>('button', {
       name: 'Request evidence from up to 10 at a time',
@@ -1493,7 +1475,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
     for (const item of lines) expect(item.lastElementChild?.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
     // AIV-P1-172 "An unread CV does not show its file name as the person’s name": the file name is the secondary line.
     const [first] = screen.getAllByRole('link', { name: 'Name not read yet' });
-    expect(first?.nextElementSibling?.textContent).toBe('cv-a.pdf');
+    expect(first?.parentElement?.nextElementSibling?.textContent).toBe('cv-a.pdf');
     expect(screen.queryByRole('link', { name: 'cv-a.pdf' })).toBeNull();
     // The file name is on the page only, never in an address.
     for (const link of screen.getAllByRole('link')) expect(link.getAttribute('href')).not.toMatch(/cv-[a-f]\.pdf/);
@@ -1546,8 +1528,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
     fake.retry.mockResolvedValueOnce({ ok: false, error: 'refused' });
     showRanking(rows);
     // AIV-P1-332: in each row's "More actions" menu; only the row the server gave the action offers it.
-    await userEvent.click(screen.getByRole('button', { name: 'More actions for Arjun Menon' }));
-    expect(screen.queryByRole('menuitem', { name: 'Re-assess Arjun Menon’s evidence' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More actions for Arjun Menon' })).toBeNull();
     const menu = screen.getByRole('button', { name: 'More actions for Sara Al Qahtani' });
     // AIV-P1-332 "Re-assess lives in a row menu": the menu's tooltip names it.
     menu.focus();
@@ -1694,14 +1675,15 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
     showRanking(tiedBands());
     expect(screen.getByText(NO_BACKING)).toBeTruthy();
     const cells = bodyRows().map((row) => within(row).getAllByRole('cell')[0]?.textContent);
-    expect(cells).toEqual(['Tied #1–2', 'Tied #1–2', 'Tied #3–4', 'Tied #3–4']);
-    // Sneha (up to 27) and Hessa (23) share a band: each row still shows its exact figure (AIV-P1-488).
-    expect(bodyRows()[0]?.textContent).toContain('up to 27 if claims hold');
+    // SAFETY: mutation check: RankCell drew the rank on a band row -> this test failed
+    expect(cells).toEqual(['', '', '', '']);
+    // Hessa (up to 23) and Sneha (27) share a band, so Hessa reads first; each shows its exact figure (AIV-P1-488).
+    expect(bodyRows()[0]?.textContent).toContain('up to 23 if claims hold');
     expect(bodyRows()[0]?.textContent).not.toMatch(/up to \d+–\d+/);
     // The summary names no leader.
     expect(screen.getByRole('heading', { level: 2, name: /No candidate has an evidence-backed lead$/ })).toBeTruthy();
     expect(screen.queryByText(/leads on backed evidence/)).toBeNull();
-    expect(ringOf(0)).toContain('up to 27 if claims hold');
+    expect(ringOf(0)).toContain('up to 23 if claims hold');
   });
 
   it('Scenario: While nobody is backed, "Request evidence" asks them all and opens a preview that sends nothing', async () => {
@@ -1714,8 +1696,7 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
     expect(fake.sendRequests).not.toHaveBeenCalled();
   });
 
-  // SAFETY: mutation check: RankCell showed score.rank for a band of one -> this test failed ('1').
-  it('a claims-only candidate alone in the top band reads "Claims only", never "#1" alone; no "Compare top 3"', () => {
+  it('a claims-only candidate alone in the top band has no number either; no "Compare top 3"', () => {
     const alone = scoredRow(5, 'Youssef Aziz', 0, 38, []);
     render(
       <IntlProvider {...intl}>
@@ -1729,13 +1710,7 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
         />
       </IntlProvider>,
     );
-    expect(bodyRows().map((row) => within(row).getAllByRole('cell')[1]?.textContent)).toEqual([
-      'Claims only',
-      'Tied #2–3',
-      'Tied #2–3',
-      'Tied #4–5',
-      'Tied #4–5',
-    ]);
+    expect(bodyRows().map((row) => within(row).getAllByRole('cell')[1]?.textContent)).toEqual(['', '', '', '', '']);
     expect(rankedRows()[0]?.textContent).not.toContain('#1');
     expect(screen.queryByRole('link', { name: 'Compare top 3' })).toBeNull();
   });
@@ -1817,15 +1792,9 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
   it('Scenario: One backed candidate leads as the top pick, and the others stay listed in their bands', () => {
     const youssef = scoredRow(9, 'Youssef Aziz', 31, 40, []);
     showRanking([{ ...youssef, score: youssef.score && { ...youssef.score, rank: 1 } }, ...tiedBands(2)]);
-    expect(rankedNames()).toEqual(['Youssef Aziz', 'Sneha Iyer', 'Hessa Al Mazrouei', 'Lukas Schmidt', 'Paolo Garcia']);
+    expect(rankedNames()).toEqual(['Youssef Aziz', 'Hessa Al Mazrouei', 'Sneha Iyer', 'Lukas Schmidt', 'Paolo Garcia']);
     expect(screen.getByRole('heading', { level: 2, name: 'Youssef Aziz leads on backed evidence' })).toBeTruthy();
-    expect(bodyRows().map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual([
-      '1',
-      'Tied #2–3',
-      'Tied #2–3',
-      'Tied #4–5',
-      'Tied #4–5',
-    ]);
+    expect(bodyRows().map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual(['1', '', '', '', '']);
     expect(screen.queryByText(NO_BACKING)).toBeNull();
   });
 });
@@ -1970,32 +1939,24 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     expect(bodyRows()).toHaveLength(6);
   });
 
-  it('Scenario: A row’s detail opens by keyboard, and "Show competencies" in the table opens it too', async () => {
+  it('Scenario: A row’s details open from its arrow by keyboard', async () => {
     showRanking(qa);
-    // AIV-P1-685: the row's details open from its menu only, by keyboard too.
-    const priyaMenu = within(table()).getByRole('button', { name: 'More actions for Priya Nair' });
+    // The row's arrow opens its details, by keyboard too.
+    const priyaMenu = within(table()).getByRole('button', { name: 'Details for Priya Nair' });
     priyaMenu.focus();
     await userEvent.keyboard('{Enter}');
-    within(table()).getByRole('menuitem', { name: 'Show Priya Nair’s competencies' }).focus();
-    await userEvent.keyboard('{Enter}');
     const summary = priyaMenu.closest('tr');
-    const panel = screen.getByText('Best at Automated test suites').closest('td');
+    const panel = screen.getByRole('link', { name: 'Open profile, Priya Nair' }).closest('td');
     expect(panel?.parentElement).toBe(summary?.nextElementSibling);
     expect(panel?.colSpan).toBe(summary?.cells.length);
-    // AIV-P1-332: "Show competencies" is in the row's "More actions" menu, opened and chosen by keyboard.
-    const menu = within(table()).getByRole('button', { name: 'More actions for Daniel Novak' });
+    const menu = within(table()).getByRole('button', { name: 'Details for Daniel Novak' });
     menu.focus();
-    await userEvent.keyboard('{Enter}');
-    within(table()).getByRole('menuitem', { name: 'Show Daniel Novak’s competencies' }).focus();
     await userEvent.keyboard('{Enter}');
     // One open at a time.
     expect(summary?.nextElementSibling).not.toBe(panel?.parentElement);
     const daniel = rankedRows()[1] as HTMLElement;
-    expect(
-      within(daniel.nextElementSibling as HTMLElement).getByRole('img', {
-        name: 'API and SQL: 2 backed, need Proficient (3 of 5)',
-      }),
-    ).toBeTruthy();
+    const tags = within(daniel.nextElementSibling as HTMLElement).getByRole('list', { name: 'Competencies' });
+    expect(tags.textContent).toMatch(/API and SQL \d+ of \d+ backed/);
     // No candidate name in any link the page builds (AGENTS.md 1.2).
     for (const link of screen.getAllByRole('link')) expect(link.getAttribute('href')).not.toMatch(/Priya|Daniel/);
   });
@@ -2032,18 +1993,19 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
     cleanup();
     const [sara] = nine;
     showRanking([{ ...(sara as CandidateRow), stage: 'not_advanced' }]);
-    await openMenu('Sara Al Qahtani');
-    expect(screen.queryByRole('menuitem', { name: /^Request evidence/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More actions for Sara Al Qahtani' })).toBeNull();
   });
 
-  // AIV-P1-685: the row has no "Details" toggle any more, so the menu item must also close what it opened.
-  it('opens a row’s details from the menu and closes them from the same item', async () => {
+  // AIV-P1-692: the arrow opens the details and closes them again, and the menu offers no second way.
+  it('opens and closes a row’s details from its arrow, which says whether it is open', async () => {
     showRanking([scoredRow(1, 'Maria Santos', 20, 40, [])]);
+    const arrow = within(table()).getByRole('button', { name: 'Details for Maria Santos' });
+    expect(arrow.getAttribute('aria-expanded')).toBe('false');
     await showDetails('Maria Santos');
-    await openMenu('Maria Santos');
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Hide Maria Santos’s competencies' }));
-    await openMenu('Maria Santos');
-    expect(screen.getByRole('menuitem', { name: 'Show Maria Santos’s competencies' })).toBeTruthy();
+    expect(arrow.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('link', { name: 'Open profile, Maria Santos' })).toBeTruthy();
+    await showDetails('Maria Santos');
+    expect(screen.queryByRole('link', { name: 'Open profile, Maria Santos' })).toBeNull();
   });
 
   // AIV-P1-325 with AIV-P1-322 and AIV-P1-332: assessed, but no evidence to score.
@@ -2060,14 +2022,13 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
     };
     requestable(true, [...nine.slice(0, 8), tarek, ...nine.slice(8)]);
     expect(screen.getByRole('heading', { name: '9 assessed for this job, highest first' })).toBeTruthy();
-    expect(screen.getByText('Showing 1–6 of 9 · 9 assessed')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Showing 9 of 9')).toBeTruthy();
     const row = bodyRows().find((r) => r.textContent?.includes('Tarek Mansour')) as HTMLElement;
     expect(row.textContent).toContain('Not yet scored');
-    // AIV-P1-685: the step is in the row's menu, which holds no "Show competencies" (nothing is scored).
+    // AIV-P1-685: the step is in the row's menu, and there is no arrow (nothing is scored).
     expect(notAssessed().textContent).not.toContain('Tarek Mansour');
     await userEvent.click(within(row).getByRole('button', { name: 'More actions for Tarek Mansour' }));
-    expect(screen.queryByRole('menuitem', { name: /^Show / })).toBeNull();
+    expect(within(row).queryByRole('button', { name: /^Details for / })).toBeNull();
     await userEvent.click(screen.getByRole('menuitem', { name: 'Request evidence, Tarek Mansour' }));
     expect(await screen.findByRole('dialog', { name: 'Preview: evidence request to Tarek Mansour' })).toBeTruthy();
     expect(fake.sendRequests).not.toHaveBeenCalled();
@@ -2090,25 +2051,23 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
 
   // The menu's own Tab rule is proven in packages/ui/src/Menu.test.tsx (AIV-P1-672).
   it('Tab past the open menu closes it', async () => {
-    showRanking(nine.slice(0, 2));
+    requestable(true, nine.slice(0, 2));
     await userEvent.click(within(table()).getByRole('button', { name: 'More actions for Sara Al Qahtani' }));
-    expect(screen.getByRole('menuitem', { name: 'Show Sara Al Qahtani’s competencies' })).toBeTruthy();
+    expect(screen.getAllByRole('menuitem').length).toBeGreaterThan(0);
     await userEvent.tab();
     await userEvent.tab();
-    expect(screen.queryByRole('menuitem', { name: 'Show Sara Al Qahtani’s competencies' })).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('the row menu is a named button with a tooltip; Escape closes it and returns focus', async () => {
-    showRanking(nine);
+    requestable(true, nine);
     const menu = within(table()).getByRole('button', { name: 'More actions for Sara Al Qahtani' });
     menu.focus();
     expect(await screen.findByRole('tooltip')).toBeTruthy();
-    expect(screen.getByRole('tooltip').textContent).toContain('Show competencies');
     await userEvent.keyboard('{Enter}');
-    expect(screen.getByRole('menuitem', { name: 'Show Sara Al Qahtani’s competencies' })).toBeTruthy();
-    screen.getByRole('menuitem', { name: 'Show Sara Al Qahtani’s competencies' }).focus();
+    screen.getAllByRole('menuitem')[0]?.focus();
     await userEvent.keyboard('{Escape}');
-    expect(screen.queryByRole('menuitem', { name: 'Show Sara Al Qahtani’s competencies' })).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(menu);
   });
 });
@@ -2175,8 +2134,8 @@ describe('Feature: The ranking keeps my filters and sorts by column (AIV-P1-496)
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search candidates' }), 'zzz');
     expect(screen.getAllByText('No candidates match these filters.')).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(bodyRows()).toHaveLength(6);
-    expect(screen.getByText('Showing 1–6 of 8 · 8 assessed')).toBeTruthy();
+    expect(bodyRows()).toHaveLength(8);
+    expect(screen.getByText('Showing 8 of 8')).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search candidates' }).value).toBe('');
   });
 
@@ -2220,10 +2179,7 @@ describe('Feature: One candidate review table (ranking redesign)', () => {
     showRanking(nine);
     expect(screen.getAllByRole('table')).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: 'Sara Al Qahtani' })).toHaveLength(1);
-    expect(screen.queryByRole('link', { name: 'Youssef Aziz' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getAllByRole('link', { name: 'Youssef Aziz' })).toHaveLength(1);
-    expect(screen.queryByRole('link', { name: 'Sara Al Qahtani' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Ranked candidates' })).toBeNull();
   });
 
@@ -2273,20 +2229,20 @@ describe('Feature: One candidate review table (ranking redesign)', () => {
 
   it('Scenario: the selection keeps rows on other pages, says so, selects every match and clears', async () => {
     requestable(true, thirty);
-    expect(bodyRows()).toHaveLength(6);
-    expect(screen.getByText('Showing 1–6 of 30 · 30 assessed')).toBeTruthy();
+    expect(bodyRows()).toHaveLength(10);
+    expect(screen.getByText('Showing 1–10 of 30 · 30 assessed')).toBeTruthy();
     await pick('Candidate 1');
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(screen.getByText('Page 2 of 5')).toBeTruthy();
-    expect(bodyRows()).toHaveLength(6);
-    await pick('Candidate 7');
+    expect(screen.getByText('Page 2 of 3')).toBeTruthy();
+    expect(bodyRows()).toHaveLength(10);
+    await pick('Candidate 11');
     expect(within(bar()).getByRole('status').textContent).toBe('2 selected · 1 not shown in the table');
     // Both sit in the bar, which comes after the table and sticks to the foot of the window, so ticking a row never
     // moves the table (AIV-P1-681).
     // SAFETY: mutation check: rendered <Bulk> before the DataTable in RankingTable.tsx -> this test failed
     expect(table().compareDocumentPosition(bar()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(within(bar()).getByRole('button', { name: 'Select all 30 matching' }));
-    expect(within(bar()).getByRole('status').textContent).toBe('30 selected · 24 not shown in the table');
+    expect(within(bar()).getByRole('status').textContent).toBe('30 selected · 20 not shown in the table');
     await userEvent.click(within(bar()).getByRole('button', { name: 'Clear selection' }));
     expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
     expect(new URLSearchParams(window.location.search).has('selected')).toBe(false);
@@ -2297,8 +2253,8 @@ describe('Feature: One candidate review table (ranking redesign)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search candidates' }), 'Candidate 2');
     // "Candidate 2" and "Candidate 20"–"Candidate 29": eleven, two pages, from the first.
-    expect(bodyRows()).toHaveLength(6);
-    expect(screen.getByText('Showing 1–6 of 11 · 30 assessed')).toBeTruthy();
+    expect(bodyRows()).toHaveLength(10);
+    expect(screen.getByText('Showing 1–10 of 11 · 30 assessed')).toBeTruthy();
     expect(screen.getByText('Page 1 of 2')).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Previous page' }).disabled).toBe(true);
   });
@@ -2309,21 +2265,21 @@ describe('Feature: One candidate review table (ranking redesign)', () => {
     requestable(true, thirty);
     await pick('Candidate 2');
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    await pick('Candidate 8');
+    await pick('Candidate 12');
     await userEvent.click(screen.getByRole('button', { name: 'Request evidence from the 2 selected candidates' }));
     const first = await screen.findByRole('dialog', { name: 'Preview: evidence requests to 2 people' });
-    expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(['p2', 'p8']);
+    expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(['p2', 'p12']);
     fake.openRequest.mockClear();
     await userEvent.click(within(first).getByRole('button', { name: 'Cancel' }));
     await userEvent.click(within(bar()).getByRole('button', { name: 'Request evidence' }));
     await screen.findByRole('dialog', { name: 'Preview: evidence requests to 2 people' });
-    expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(['p2', 'p8']);
+    expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(['p2', 'p12']);
     expect(fake.sendRequests).not.toHaveBeenCalled();
   });
 
   it('Scenario: past ten selected, the summary request is disabled with its reason', async () => {
     requestable(true, thirty);
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all 6 shown' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all 10 shown' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select all 30 matching' }));
     // The summary's and the bulk bar's, both disabled with the reason as their words.
     const buttons = screen.getAllByRole<HTMLButtonElement>('button', {
@@ -2333,7 +2289,7 @@ describe('Feature: One candidate review table (ranking redesign)', () => {
     for (const button of buttons) expect(button.disabled).toBe(true);
   });
 
-  it('Scenario: the details row opens under the name from its menu, one at a time', async () => {
+  it('Scenario: the details row opens from the row’s arrow, one at a time', async () => {
     showRanking(nine);
     await showDetails('Sara Al Qahtani');
     const panel = bodyRows()[0]?.nextElementSibling as HTMLElement;
@@ -2425,5 +2381,54 @@ describe('Scenario: A recorded decision shows as the candidate’s stage (AIV-P1
     // The stage chart's table has a row for her too: the ranking's own row is the one that names a stage.
     const rows = screen.getAllByRole('row', { name: new RegExp(held.name as string) });
     expect(rows.some((row) => row.textContent.includes('Round 2 shortlist'))).toBe(true);
+  });
+});
+
+const scoredSkill = (name: string, weightPercent: number, proven: number, claimed: number) => ({
+  name,
+  weightPercent,
+  levelNeeded: 3,
+  proven,
+  claimed,
+});
+
+// AIV-P1-692: a scored row stays one line; its duplicate and its competencies are behind the arrow.
+describe('Feature: Uniform rows with details (AIV-P1-692)', () => {
+  const base = scoredRow(1, 'Omar Haddad', 10, 40, []);
+  const row: CandidateRow = {
+    ...base,
+    score: base.score && {
+      ...base.score,
+      skills: [scoredSkill('Python', 10, 3, 3), scoredSkill('Retrieval', 30, 0, 3)],
+    },
+    duplicates: { personId: 'p1', mergedCount: 1, undo: { id: 'm1', name: 'Omar H.' }, possible: [] } as never,
+  };
+
+  // SAFETY: mutation check: points taken from the claimed level -> this test failed ("30 of 30" on a claim)
+  it('shows a chip in the closed row, and tags and Undo merge in the details; a claim is 0 of its weight', async () => {
+    showRanking([row]);
+    const closed = bodyRows()[0] as HTMLElement;
+    expect(within(closed).getByText('1 merged')).toBeTruthy();
+    expect(within(closed).queryByRole('button', { name: 'Undo merge' })).toBeNull();
+    await showDetails('Omar Haddad');
+    const details = closed.nextElementSibling as HTMLElement;
+    const tags = within(details).getByRole('list', { name: 'Competencies' });
+    expect(
+      within(tags)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Python 10 of 10 backed', 'Retrieval 0 of 30 claimed in CV']);
+    expect(within(details).getByRole('button', { name: 'Undo merge' })).toBeTruthy();
+  });
+
+  it('a possible duplicate on a scored row is a chip; "Merge?" in the details previews and merges nothing', async () => {
+    showRanking([{ ...base, personId: OMAR_2, name: 'Omar Alsuwaidi', duplicates: possibleOmar }]);
+    const closed = bodyRows()[0] as HTMLElement;
+    expect(within(closed).getByText('Possible duplicate')).toBeTruthy();
+    expect(within(closed).queryByRole('button', { name: 'Merge?' })).toBeNull();
+    await showDetails('Omar Alsuwaidi');
+    await userEvent.click(screen.getByRole('button', { name: 'Merge?' }));
+    expect(await screen.findByRole('dialog', { name: /^Preview: / })).toBeTruthy();
+    expect(fake.merge).not.toHaveBeenCalled();
   });
 });

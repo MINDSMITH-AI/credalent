@@ -15,7 +15,7 @@ describe('useAllPeopleController', () => {
     const searchPeople = vi.fn(async (_input: { query: string; page: number; archived: boolean }) => page(148));
     const services = { searchPeople };
     const { result } = renderHook(() => useAllPeopleController(services));
-    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', pages: 3 }));
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', pages: 15 }));
     expect(searchPeople).toHaveBeenLastCalledWith({ query: '', page: 0, archived: false });
 
     act(() => result.current.onPage(2));

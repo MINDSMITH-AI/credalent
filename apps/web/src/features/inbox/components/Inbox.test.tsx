@@ -89,7 +89,10 @@ const ready = (overrides: Partial<Extract<InboxView, { status: 'ready' }>> = {})
   rows,
   total: rows.length,
   onViewChange: vi.fn(),
-  onShowMore: vi.fn(),
+  page: 0,
+  pages: 1,
+  from: 0,
+  onPageChange: vi.fn(),
   ...overrides,
 });
 // A person's row is the list item whose name heads it (the bulk preview's own list is outside the list region).
@@ -218,17 +221,39 @@ describe('Inbox', () => {
     expect(within(rowOf('Lukas Schmidt')).queryByRole('link', { name: 'Request evidence' })).toBeNull();
   });
 
-  it('Scenario: the count, and Show more while rows are left', async () => {
-    const onShowMore = vi.fn();
-    show(<Inbox view={ready({ rows: rows.slice(0, 2), onShowMore })} />);
-    expect(screen.getByText('Showing 2 of 5')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(onShowMore).toHaveBeenCalled();
+  it('AIV-P1-692: a page of rows with its range, and a pager in place of Show more', async () => {
+    const onPageChange = vi.fn();
+    show(<Inbox view={ready({ rows: rows.slice(0, 2), pages: 3, onPageChange })} />);
+    expect(screen.getByText('1–2 of 5')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(onPageChange).toHaveBeenCalledWith(1);
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
   });
 
-  it('has no Show more when every row is shown', () => {
-    show(<Inbox view={ready()} />);
-    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+  it('AIV-P1-692: select all ticks this page only, keeps the others and the bar says how many are elsewhere', async () => {
+    const onSelectedIdsChange = vi.fn();
+    const [first, second, third] = rows;
+    if (!first || !second || !third) throw new Error('three rows are needed');
+    show(
+      <Inbox
+        view={ready({ rows: [first, second], pages: 3 })}
+        bulk={{
+          selectedIds: [third.personId],
+          onSelectedIdsChange,
+          tooMany: () => false,
+          onPreview: vi.fn(),
+          preview: null,
+          opened: 0,
+          onConfirm: vi.fn(),
+          onCancel: vi.fn(),
+          done: null,
+          clearSelection: vi.fn(),
+        }}
+      />,
+    );
+    expect(screen.getByText('1 selected · 1 not on this page')).toBeTruthy();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all 2 shown' }));
+    expect(onSelectedIdsChange).toHaveBeenCalledWith([third.personId, first.personId, second.personId]);
   });
 
   it('AIV-P1-022: flags several jobs and an earlier submission, each a chip with an icon and its words', () => {

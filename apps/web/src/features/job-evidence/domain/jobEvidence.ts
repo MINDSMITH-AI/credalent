@@ -223,7 +223,7 @@ export const inFilter = (row: EvidenceRow, filter: EvidenceFilter) => filter ===
 export type EvidenceSort = 'gap' | 'name';
 export const SORTS: readonly EvidenceSort[] = ['gap', 'name'];
 /** Rows per page of the table. */
-export const PAGE_SIZE = 6;
+export const PAGE_SIZE = 10;
 
 /**
  * The rows a filter, a search and an order leave, from rows already in `byBiggestGap` order. The search matches the

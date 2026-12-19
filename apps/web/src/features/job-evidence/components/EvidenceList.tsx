@@ -4,8 +4,7 @@
 // candidate, Space ticks it; the row button chooses it (and, below tablet width, opens its detail screen).
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Avatar, Button, Card, Checkbox, Skeleton, ToolbarSearch, ToolbarSelect } from '@credalent/ui';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Avatar, Button, Card, Checkbox, Pager, Skeleton, ToolbarSearch, ToolbarSelect } from '@credalent/ui';
 import type { KeyboardEvent } from 'react';
 import { PAGE_SIZE, selectable, SORTS, type EvidenceMatrixView, type ScoredRow } from '../domain/jobEvidence.ts';
 import { CoverageBar } from './CoverageBar.tsx';
@@ -43,7 +42,8 @@ export function EvidenceList({ view }: { view: ListView }) {
     <div className="flex flex-col gap-3 lg:sticky lg:top-[calc(var(--sticky-offset)+1rem)] lg:self-start">
       <Card flush contentClassName="flex flex-col">
         <div className="flex flex-col gap-3 border-b border-border p-4">
-          <div className="flex items-center justify-between gap-3">
+          {/* One column, every control full width, so nothing spills out of the narrow panel (AIV-P1-692). */}
+          <div className="grid grid-cols-1 gap-3 *:w-full">
             <h3 className="font-display text-card text-text">{t('table.heading')}</h3>
             {ready && (
               <ToolbarSelect
@@ -53,14 +53,14 @@ export function EvidenceList({ view }: { view: ListView }) {
                 onValueChange={(value) => ready.onSort(SORTS.find((s) => s === value) ?? 'gap')}
               />
             )}
+            {ready && (
+              <ToolbarSearch
+                label={t('table.search')}
+                value={ready.query}
+                onChange={(e) => ready.onQuery(e.target.value)}
+              />
+            )}
           </div>
-          {ready && (
-            <ToolbarSearch
-              label={t('table.search')}
-              value={ready.query}
-              onChange={(e) => ready.onQuery(e.target.value)}
-            />
-          )}
           {ready && asks && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Checkbox
@@ -82,7 +82,7 @@ export function EvidenceList({ view }: { view: ListView }) {
         </div>
         {body}
       </Card>
-      {ready && ready.total > 0 && <Pager ready={ready} />}
+      {ready && ready.total > 0 && <Footer ready={ready} />}
     </div>
   );
 }
@@ -164,44 +164,23 @@ function Item({ row, ready }: { row: ScoredRow; ready: EvidenceMatrixView }) {
   );
 }
 
-function Pager({ ready }: { ready: EvidenceMatrixView }) {
+function Footer({ ready }: { ready: EvidenceMatrixView }) {
   const t = useTranslations('jobEvidence');
   const from = ready.page * PAGE_SIZE + 1;
   return (
-    <nav
-      aria-label={t('table.pages')}
-      className="flex flex-wrap items-center justify-between gap-3 text-meta text-text-2"
-    >
-      <span aria-live="polite">
-        {t('table.range', {
-          from: Math.min(from, ready.total),
-          to: Math.min(from + ready.rows.length - 1, ready.total),
-          total: ready.total,
-        })}
-        {ready.pages > 1 && ` · ${t('table.page', { page: ready.page + 1, pages: ready.pages })}`}
-      </span>
-      {ready.pages > 1 && (
-        <span className="flex items-center gap-1">
-          <Button
-            size="iconOnly"
-            variant="ghost"
-            aria-label={t('table.previous')}
-            disabled={ready.page === 0}
-            onClick={() => ready.onPage(ready.page - 1)}
-          >
-            <ChevronLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
-          </Button>
-          <Button
-            size="iconOnly"
-            variant="ghost"
-            aria-label={t('table.nextPage')}
-            disabled={ready.page >= ready.pages - 1}
-            onClick={() => ready.onPage(ready.page + 1)}
-          >
-            <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
-          </Button>
-        </span>
-      )}
-    </nav>
+    <Pager
+      page={ready.page}
+      pages={ready.pages}
+      onPage={ready.onPage}
+      summary={t('table.range', {
+        from: Math.min(from, ready.total),
+        to: Math.min(from + ready.rows.length - 1, ready.total),
+        total: ready.total,
+      })}
+      label={t('table.pages')}
+      previousLabel={t('table.previous')}
+      nextLabel={t('table.nextPage')}
+      status={t('table.page', { page: ready.page + 1, pages: ready.pages })}
+    />
   );
 }

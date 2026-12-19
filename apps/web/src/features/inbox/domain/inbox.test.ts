@@ -139,7 +139,7 @@ describe('Scenario: Strongest first, nobody rejected', () => {
     expect(names('everyone').indexOf('Mark Reyes')).toBeLessThan(names('everyone').indexOf('Anna Schmidt'));
   });
 
-  it('pages 25 at a time', () => expect(PAGE_SIZE).toBe(25));
+  it('pages 10 at a time', () => expect(PAGE_SIZE).toBe(10));
 });
 
 describe('Scenario: Empty inbox', () => {

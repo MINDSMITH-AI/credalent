@@ -7,8 +7,8 @@ import type { NewApplication, Source } from '@credalent/intake';
 export const VIEWS = ['worth', 'needsEvidence', 'needsLook', 'severalJobs', 'submitted', 'everyone'] as const;
 export type View = (typeof VIEWS)[number];
 
-/** "Show more" adds this many rows. */
-export const PAGE_SIZE = 25;
+/** Rows a page of the Inbox. */
+export const PAGE_SIZE = 10;
 
 /** A first pass as a row shows it, or why there is none yet. */
 export type RowFirstPass =

@@ -78,6 +78,6 @@ describe('toAllPeopleRows', () => {
   });
 
   it('counts pages, at least one', () => {
-    expect([0, 50, 51, 148].map((total) => pageCount(total))).toEqual([1, 1, 2, 3]);
+    expect([0, 10, 11, 28].map((total) => pageCount(total))).toEqual([1, 1, 2, 3]);
   });
 });

@@ -14,7 +14,6 @@ import {
   PeopleIcon,
   ProvenanceTag,
   StatusBadge,
-  type MixProps,
   Avatar,
 } from '@credalent/ui';
 import type { Route } from 'next';
@@ -30,15 +29,12 @@ export function InboxRowItem({
   selected,
   onSelect,
   onRequest,
-  keyLabels,
 }: {
   row: InboxRow;
   /** Null: no bulk bar, so no checkbox. */
   selected: boolean | null;
   onSelect: (selected: boolean) => void;
   onRequest: ((row: InboxRow) => void) | undefined;
-  /** Only the first Mix of the page carries the legend. */
-  keyLabels?: MixProps['keyLabels'];
 }) {
   const t = useTranslations('inbox');
   const ts = useTranslations('addApplicants.sources');
@@ -61,15 +57,15 @@ export function InboxRowItem({
       title={name}
       meta={
         <>
-          <span>
+          <span className="block truncate">
             {t('metaLine', {
               sources: row.sources.map((source) => ts(source)).join(t('listSeparator')),
               job: row.jobTitle,
               jobs: row.applicationIds.length,
             })}
           </span>
-          <span className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2">
-            <Bar row={row} keyLabels={keyLabels} />
+          <span className="mt-2 flex min-h-7 flex-wrap items-center gap-x-6 gap-y-2">
+            <Bar row={row} />
             <Flags row={row} />
           </span>
         </>
@@ -81,7 +77,7 @@ export function InboxRowItem({
   );
 }
 
-function Bar({ row, keyLabels }: { row: InboxRow; keyLabels: MixProps['keyLabels'] | undefined }) {
+function Bar({ row }: { row: InboxRow }) {
   const t = useTranslations('inbox');
   const { firstPass } = row;
   if (firstPass.status !== 'done') return <Chip>{t(`firstPass.${firstPass.status}`)}</Chip>;
@@ -94,7 +90,6 @@ function Bar({ row, keyLabels }: { row: InboxRow; keyLabels: MixProps['keyLabels
         claim={claim}
         unknown={unknown}
         label={t('mix.label', { backed, claim, unknown })}
-        keyLabels={keyLabels}
         unavailableLabel={t('mix.unavailable')}
       />
     </span>

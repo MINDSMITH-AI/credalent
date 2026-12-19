@@ -66,9 +66,9 @@ test('Scenario: The list and panel for Senior AI Engineer', async ({ page }) => 
   await signIn(page, { email: AP });
   await openEvidence(page);
   await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent');
-  // Every candidate is listed, six a page: lower-ranked ones are never hidden (AGENTS.md 1.5).
-  const range = page.getByText(/^1–6 of \d+ · 1 \/ \d+$/);
-  expect(Number(/of (\d+) ·/.exec((await range.textContent()) ?? '')?.[1])).toBeGreaterThanOrEqual(8);
+  // Every candidate is listed, ten a page: lower-ranked ones are never hidden (AGENTS.md 1.5).
+  const range = page.getByText(/^1–\d+ of \d+$/);
+  expect(Number(/of (\d+)$/.exec((await range.textContent()) ?? '')?.[1])).toBeGreaterThanOrEqual(8);
   await expect(page.getByRole('combobox', { name: 'Sort' })).toContainText('Biggest evidence gap first');
   await page.getByRole('searchbox', { name: 'Search candidates' }).fill('Omar');
   await row(page, 'Omar Al Suwaidi')

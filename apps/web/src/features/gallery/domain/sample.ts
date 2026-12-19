@@ -137,6 +137,14 @@ export const sample = {
     search: 'Search by name',
     selectLabel: 'Client',
     options: [{ value: '', label: 'All clients' }],
+    pager: {
+      title: 'Pager under a list',
+      summary: '1–10 of 23',
+      status: 'Page',
+      label: 'Pages of jobs',
+      previousLabel: 'Previous',
+      nextLabel: 'Next',
+    },
   },
   // AIV-P1-358: five filter tabs that scroll on a phone, and a header's Actions menu with one primary.
   phone: {

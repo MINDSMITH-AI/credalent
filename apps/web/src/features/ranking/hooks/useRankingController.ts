@@ -21,7 +21,7 @@ import { compareHref } from '@/features/compare/domain/compare.ts';
 import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { compareState, parseSelected } from '../domain/selection.ts';
 import { assessedRows, suggestionCounts } from '../domain/simple.ts';
-import { isDefaultSort, listParams, parseListState, sortRows, type RankingSort } from '../domain/listState.ts';
+import { listParams, parseListState, sortRows, type RankingSort } from '../domain/listState.ts';
 import { pageCount, pageOf } from '../domain/review.ts';
 import { replaceListInUrl, replaceSelectedInUrl, revealRankedRow } from '../services/selectionUrl.ts';
 
@@ -131,8 +131,6 @@ export function useRankingController({
     /** "Clear filters" on the empty result; the sort stays. */
     onClearFilters: () => setListState({ filters: NO_FILTERS, sort }),
     sort,
-    /** Claims-only bands are tied rows of the assessment's order; another order would scatter them. */
-    grouped: isDefaultSort(sort),
     onSortChange: (next: RankingSort) => setListState({ filters, sort: next }),
     stages: [...stageOptions(assessed), ...(removed.length > 0 ? (['removed'] as const) : [])],
     // Every competency of the approved rubric, not only those someone misses (AIV-P1-278).

@@ -10,7 +10,8 @@
 //   "No evidence yet" for someone assessed with nothing to score: a gap to close, never a verdict (AGENTS.md 1.6).
 
 import { useTranslations } from '@credalent/i18n/react';
-import { ArchiveIcon, Avatar, IconChip, LevelMeter, ReviewBadge } from '@credalent/ui';
+import { ArchiveIcon, Avatar, Button, Chip, IconChip, LevelMeter, ReviewBadge } from '@credalent/ui';
+import { ChevronRight } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
@@ -30,33 +31,47 @@ export function NameCell({
   row,
   jobId,
   duplicates,
+  compact,
 }: {
   row: CandidateRow;
   jobId?: string;
   duplicates?: DuplicatesView | undefined;
+  /** In the table: a duplicate is a chip beside the name, its actions are in the row's details (AIV-P1-692). */
+  compact?: boolean;
 }) {
   const t = useTranslations('ranking');
   // An unread CV's file name is not a person's name (AIV-P1-172): it is the secondary line, on the page only.
   const name = rowName(row, t('unnamed'), t('nameNotRead'));
   return (
     <>
-      {jobId ? (
-        // profileHref builds the path from opaque ids, which typed routes cannot check.
-        <Link
-          href={profileHref(row.personId, jobId) as Route}
-          className="inline-flex items-center gap-3 font-bold text-text underline-offset-2 hover:underline"
-        >
-          <CandidateAvatar row={row} />
-          {name}
-        </Link>
-      ) : (
-        <span className="font-bold">{name}</span>
-      )}
-      {/* AIV-P2-140: an archived person keeps their rank and score; the icon and the word say so. */}
-      {row.archived && <IconChip icon={<ArchiveIcon />} label={t('archived')} className="ms-2" />}
+      {/* In the table the name and any chip share one line, so a flag never makes a taller row (AIV-P1-692). */}
+      <span className={compact ? 'flex items-center gap-2 whitespace-nowrap' : 'contents'}>
+        {jobId ? (
+          // profileHref builds the path from opaque ids, which typed routes cannot check.
+          <Link
+            href={profileHref(row.personId, jobId) as Route}
+            className="inline-flex items-center gap-3 font-bold whitespace-nowrap text-text underline-offset-2 hover:underline"
+          >
+            <CandidateAvatar row={row} />
+            {name}
+          </Link>
+        ) : (
+          <span className="font-bold">{name}</span>
+        )}
+        {/* AIV-P2-140: an archived person keeps their rank and score; the icon and the word say so. */}
+        {row.archived && <IconChip icon={<ArchiveIcon />} label={t('archived')} className="ms-2" />}
+        {compact && row.duplicates && duplicates && (
+          <>
+            {row.duplicates.mergedCount > 0 && (
+              <Chip>{t('duplicates.chip', { count: row.duplicates.mergedCount })}</Chip>
+            )}
+            {row.duplicates.possible.length > 0 && <Chip tone="warn">{t('duplicates.flag')}</Chip>}
+          </>
+        )}
+      </span>
       {row.fileName && <span className="block text-meta text-text-2">{row.fileName}</span>}
       {row.removal && <RemovedLine removal={row.removal} />}
-      {row.duplicates && duplicates && (
+      {!compact && row.duplicates && duplicates && (
         <DuplicateActions rowId={row.id} duplicates={row.duplicates} view={duplicates} />
       )}
     </>
@@ -72,10 +87,27 @@ export function RankWords({ score }: { score: Pick<CandidateScore, 'rank' | 'tie
   return score.tiedTo ? t('tied', { from: score.rank, to: score.tiedTo }) : score.band ? t('claimsOnly') : score.rank;
 }
 
-export function RankCell({ score }: { score: CandidateScore }) {
+/** The arrow that opens the row's details, then the rank; a claims-only or removed row has no number (AIV-P1-692). */
+export function RankCell({ row, open, onToggle }: { row: CandidateRow; open: boolean; onToggle?: () => void }) {
+  const t = useTranslations('ranking');
+  const { score } = row;
   return (
-    <span className="whitespace-nowrap text-text-2 tabular-nums">
-      <RankWords score={score} />
+    <span className="inline-flex items-center gap-2 whitespace-nowrap text-text-2 tabular-nums">
+      {onToggle && (
+        <Button
+          variant="ghost"
+          size="iconOnly"
+          aria-expanded={open}
+          aria-label={t('details.toggle', { name: rowName(row, t('unnamed'), t('nameNotRead')) })}
+          onClick={onToggle}
+        >
+          <ChevronRight
+            aria-hidden="true"
+            className={`size-4.5 transition-transform duration-motion ease-case motion-reduce:transition-none ${open ? 'rotate-90' : 'rtl:rotate-180'}`}
+          />
+        </Button>
+      )}
+      {score && !score.band && !row.removal && <RankWords score={score} />}
     </span>
   );
 }
@@ -120,7 +152,14 @@ export function GapCell({ row }: { row: CandidateRow }) {
   const t = useTranslations('ranking');
   if (!row.score) return row.noEvidence ? <span className="text-text-2">{t('gapNoEvidence')}</span> : null;
   const name = gap(row.score.skills);
-  return name ? <span>{name}</span> : <span className="text-meta text-text-2">{t('noneMissing')}</span>;
+  return name ? (
+    // One line (AIV-P1-692); the row's details list every competency in full.
+    <span className="line-clamp-2 min-w-24 max-w-32" title={name}>
+      {name}
+    </span>
+  ) : (
+    <span className="text-meta text-text-2">{t('noneMissing')}</span>
+  );
 }
 
 export function ConfidenceCell({ score }: { score: CandidateScore }) {

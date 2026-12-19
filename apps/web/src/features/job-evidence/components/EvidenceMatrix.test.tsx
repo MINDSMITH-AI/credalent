@@ -400,13 +400,14 @@ describe('EvidenceMatrix', () => {
     expect(onToggle).toHaveBeenCalled();
   });
 
-  it('pages 6 at a time and says where it is: "1–6 of 22 · 1 / 4"', async () => {
+  it('says which rows the page holds and which page it is, with Previous and Next', async () => {
     const onPage = vi.fn();
     show(view({ total: 22, pages: 4, onPage }));
-    expect(screen.getByText('1–4 of 22 · 1 / 4')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('1–4 of 22')).toBeTruthy();
+    expect(screen.getByText('Page 1 of 4')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(onPage).toHaveBeenCalledWith(1);
-    expect((screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Previous' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('searches and sorts through the callbacks it is given, and says so when nobody matches', async () => {

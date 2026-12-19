@@ -34,16 +34,18 @@ test('Scenario: No evidence means no match: "Not yet scored", after every scored
 
 test('Scenario: Meets need agrees with the bars: Arjun meets the need on 1 of 6', async ({ page }) => {
   const table = await openRanking(page);
-  // On the Ranking: his row's evidence coverage counts 1 of 6, and exactly one of its bars (Python, 5 against 3) is at
-  // the need, in the row's details.
-  // AIV-P1-332: "Show competencies" is in his row's "More actions" menu.
+  // On the Ranking: his row's evidence coverage counts 1 of 6; its details, opened from the row's arrow, tag each
+  // competency with its points out of 100 (AIV-P1-692).
   await expect(async () => {
-    await table.getByRole('button', { name: 'More actions for Arjun Menon' }).click({ timeout: 1000 });
-    await table.getByRole('menuitem', { name: 'Show Arjun Menon’s competencies' }).click({ timeout: 1000 });
+    const arrow = table.getByRole('button', { name: 'Details for Arjun Menon' });
+    if ((await arrow.getAttribute('aria-expanded')) !== 'true') await arrow.click({ timeout: 1000 });
+    await expect(arrow).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
   }).toPass();
   const row = table.getByRole('row').filter({ has: page.getByRole('link', { name: 'Arjun Menon', exact: true }) });
   await expect(row).toContainText('1 of 6');
-  await expect(table.getByRole('list', { name: 'Competencies' })).toContainText('Python service engineering5 / 3');
+  await expect(table.getByRole('list', { name: 'Competencies' })).toContainText(
+    /Python service engineering \d+ of \d+ backed/,
+  );
   await table.getByRole('link', { name: 'Arjun Menon', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Arjun Menon' })).toBeVisible({ timeout: 30_000 });
   await expect(

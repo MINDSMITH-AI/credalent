@@ -142,9 +142,9 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
     page.getByText('Ranked by the score backed by evidence: only inspected work counts. A claim counts 0.'),
   ).toBeVisible();
   // AP, an admin, may choose people for interview (AIV-P1-114), so each row has a selection box. AIV-P1-322: the table
-  // holds every assessed candidate, 8 of the 9 applicants, and each count says 8; six a page (AIV-P1-551).
+  // holds every assessed candidate, 8 of the 9 applicants, and each count says 8; ten a page (AIV-P1-692).
   await expect(table.getByRole('columnheader')).toHaveText([
-    'Select all 6 shown',
+    'Select all 8 shown',
     '#',
     'Candidate',
     'Score',
@@ -154,7 +154,7 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
     'Actions',
   ]);
   const rows = bodyRows(table);
-  await expect(rows).toHaveCount(6);
+  await expect(rows).toHaveCount(8);
   // AIV-P1-018: Sara's second record merged into hers automatically (seed.ts); AP, an admin, may undo it.
   // AIV-P1-685: every row is one line: the table opens on the score, evidence coverage, the main gap and the stage; the
   // cited reason and words are at the top of the row's details (ranking-compare-trust.spec.ts reads them word for
@@ -168,8 +168,7 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   ]);
   await expect(rows.nth(0)).toHaveText(
     new RegExp(
-      String.raw`^Select Sara Al Qahtani1SQSara Al Qahtani1 duplicate mergedUndo merge` +
-        `${scoreText(sara).cell}.*\\d of \\d.*$`,
+      String.raw`^Select Sara Al Qahtani1SQSara Al Qahtani1 merged` + `${scoreText(sara).cell}.*\\d of \\d.*$`,
     ),
   );
   await expect(rows.nth(1)).toHaveText(
@@ -178,7 +177,7 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   await expect(rows.nth(2)).toHaveText(
     new RegExp(String.raw`^Select Huda Al Mansoori3HMHuda Al Mansoori.*` + scoreText(huda).cell),
   );
-  await expect(page.getByText('Showing 1–6 of 8 · 8 assessed')).toBeVisible();
+  await expect(page.getByText('Showing 8 of 8')).toBeVisible();
   // AIV-P1-325: Tarek has no evidence: no score, after every scored person, still in the table (AIV-P1-322). Six a
   // page puts him past page 1, so he is found by name.
   await page.getByRole('searchbox', { name: 'Search candidates' }).fill('Tarek');
@@ -203,16 +202,22 @@ test('Scenario: Exact duplicates merge automatically: the row shows "1 duplicate
   await signIn(page, { email: AP });
   const table = await openCandidates(page);
   const sara = bodyRows(table).nth(0);
-  await expect(sara.getByText('1 duplicate merged')).toBeVisible();
+  await expect(sara.getByText('1 merged')).toBeVisible();
   // Nine applicants still: the merged record's application joined Sara's, it did not add a row.
-  await expect(page.getByText('Showing 1–6 of 8 · 8 assessed')).toBeVisible();
+  await expect(page.getByText('Showing 8 of 8')).toBeVisible();
   await expect(page.getByRole('heading', { name: /^1 not assessed yet/ })).toBeVisible();
-  await sara.getByRole('button', { name: 'Undo merge' }).click();
+  // AIV-P1-692: "Undo merge" is in the row's details, opened from its arrow.
+  const arrow = table.getByRole('button', { name: 'Details for Sara Al Qahtani' });
+  await expect(async () => {
+    if ((await arrow.getAttribute('aria-expanded')) !== 'true') await arrow.click({ timeout: 1000 });
+    await expect(arrow).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
+  }).toPass();
+  await table.getByRole('button', { name: 'Undo merge' }).click();
   const card = page.getByRole('dialog', { name: 'Preview: undo the merge of Sara Al Qahtani' });
   await expect(card.getByRole('button', { name: 'Undo merge' })).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(card).toBeHidden();
-  await expect(sara.getByText('1 duplicate merged')).toBeVisible();
+  await expect(sara.getByText('1 merged')).toBeVisible();
 });
 
 // AIV-P1-322 "A filtered view says what is hidden": the footer counts the shown of the assessed; the other counts stay.
@@ -220,8 +225,8 @@ test('Scenario: Every assessed candidate is in the table, and a filter says what
   await signIn(page, { email: AP });
   const table = await openCandidates(page);
   const rows = bodyRows(table);
-  await expect(rows).toHaveCount(6);
-  await expect(page.getByText('Showing 1–6 of 8 · 8 assessed')).toBeVisible();
+  await expect(rows).toHaveCount(8);
+  await expect(page.getByText('Showing 8 of 8')).toBeVisible();
   await expect(rows.nth(3)).toHaveText(
     new RegExp(
       String.raw`^Select Maria Santos4MSMaria Santos` +
@@ -233,11 +238,11 @@ test('Scenario: Every assessed candidate is in the table, and a filter says what
   const needsEvidence = page.getByRole('radio', { name: /^Needs evidence/ });
   await hydrated(needsEvidence);
   await page.getByRole('radiogroup', { name: 'Show by suggestion' }).locator('label', { has: needsEvidence }).click();
-  await expect(rows).toHaveCount(6);
-  await expect(page.getByText('Showing 1–6 of 7 · 8 assessed')).toBeVisible();
+  await expect(rows).toHaveCount(7);
+  await expect(page.getByText('Showing 7 of 8')).toBeVisible();
   await expect(page.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'All 8' })).toBeVisible();
-  await expect(table.getByRole('checkbox', { name: 'Select all 6 shown' })).toBeVisible();
+  await expect(table.getByRole('checkbox', { name: 'Select all 7 shown' })).toBeVisible();
 });
 
 test('Scenario: Job without an approved scoring guide, and no applicants', async ({ page }) => {

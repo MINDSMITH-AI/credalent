@@ -34,8 +34,8 @@ test('Scenario: the summary and everyone highest first in one table, with no ver
     table.getByRole('img', { name: `${sara.backed} of 100 backed by evidence · up to ${sara.upTo} if claims hold` }),
   ).toBeVisible();
   // Lower-ranked candidates stay listed: all 8 assessed, those needing evidence included (AGENTS.md 1.5), six a page.
-  await expect(rows).toHaveCount(6);
-  await expect(page.getByText('Showing 1–6 of 8 · 8 assessed')).toBeVisible();
+  await expect(rows).toHaveCount(8);
+  await expect(page.getByText('Showing 8 of 8')).toBeVisible();
   // One list: each name is one link on the page.
   await expect(page.getByRole('link', { name: 'Sara Al Qahtani', exact: true })).toHaveCount(1);
   await expect(page.getByRole('main')).not.toContainText(/\d%\s?match|% best/);
@@ -46,8 +46,8 @@ test('Scenario: a bucket narrows the list, keeps each rank, and "All" brings eve
   await signIn(page, { email: AP });
   const table = await openResults(page);
   const rows = table.getByRole('row').filter({ has: page.getByRole('cell') });
-  const everyone = page.getByText('Showing 1–6 of 8 · 8 assessed');
-  await expect(rows).toHaveCount(6);
+  const everyone = page.getByText('Showing 8 of 8');
+  await expect(rows).toHaveCount(8);
   await expect(everyone).toBeVisible();
   // One Tab stop; the arrow keys move and select (All, Interview, Verify first, …), wrapping at the ends.
   await page.getByRole('radio', { name: /^All/ }).focus();
@@ -70,19 +70,21 @@ test('Scenario: a bucket narrows the list, keeps each rank, and "All" brings eve
   await expect(rows.nth(0)).toContainText('Arjun Menon');
   await expect(rows.nth(0).getByRole('cell').filter({ hasText: /^2$/ })).toHaveCount(1);
   await page.keyboard.press('ArrowRight');
-  await expect(rows).toHaveCount(6);
+  await expect(rows).toHaveCount(8);
   await expect(everyone).toBeVisible();
 });
 
 test('Scenario: a row’s details open by keyboard, and no URL carries a name', async ({ page }) => {
   await signIn(page, { email: AP });
   const ranked = await openResults(page);
-  // AIV-P1-685: the details open from the row's "More actions" menu, by keyboard.
-  const more = ranked.getByRole('button', { name: 'More actions for Sara Al Qahtani' });
+  // AIV-P1-692: the details open from the row's arrow, by keyboard.
+  const arrow = ranked.getByRole('button', { name: 'Details for Sara Al Qahtani' });
   await expect(async () => {
-    await more.focus();
-    await page.keyboard.press('Enter');
-    await ranked.getByRole('menuitem', { name: 'Show Sara Al Qahtani’s competencies' }).click({ timeout: 1000 });
+    if ((await arrow.getAttribute('aria-expanded')) !== 'true') {
+      await arrow.focus();
+      await page.keyboard.press('Enter');
+    }
+    await expect(arrow).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
   }).toPass();
   await expect(ranked.getByRole('list', { name: 'Competencies' })).toBeVisible();
   await expect(ranked.getByRole('link', { name: 'Open profile, Sara Al Qahtani' })).toBeVisible();
@@ -95,8 +97,9 @@ test('Scenario: "Choose for interview" changes nothing until a person confirms',
   await signIn(page, { email: AP });
   const ranked = await openResults(page);
   await expect(async () => {
-    await ranked.getByRole('button', { name: 'More actions for Huda Al Mansoori' }).click({ timeout: 1000 });
-    await ranked.getByRole('menuitem', { name: 'Show Huda Al Mansoori’s competencies' }).click({ timeout: 1000 });
+    const arrow = ranked.getByRole('button', { name: 'Details for Huda Al Mansoori' });
+    if ((await arrow.getAttribute('aria-expanded')) !== 'true') await arrow.click({ timeout: 1000 });
+    await expect(arrow).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
   }).toPass();
   await ranked.getByRole('button', { name: 'Choose for interview, Huda Al Mansoori' }).click();
   const note = page.getByRole('dialog', { name: /^Preview: / });

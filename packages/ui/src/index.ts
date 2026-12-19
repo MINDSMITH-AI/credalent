@@ -165,6 +165,8 @@ export { Steps } from './Steps.tsx';
 export type { StepsProps } from './Steps.tsx';
 export { Chain } from './Chain.tsx';
 export type { ChainNode, ChainProps } from './Chain.tsx';
+export { Pager } from './Pager.tsx';
+export type { PagerProps } from './Pager.tsx';
 export { Panel } from './Panel.tsx';
 export type { PanelProps } from './Panel.tsx';
 export { Link } from './Link.tsx';

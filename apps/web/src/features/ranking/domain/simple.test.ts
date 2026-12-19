@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { CandidateRow, Skill } from './ranking.ts';
 import {
   backedShare,
-  bestAt,
   gap,
   matchPercent,
   needingEvidence,
@@ -181,14 +180,10 @@ describe('strengths, gap and best at', () => {
     ]);
   });
 
-  it('names the first gap and the skill proven highest', () => {
+  it('names the first gap', () => {
     // CI test runs (proven 2, need 4) is the heaviest below the need; Automated test suites (4 of 4, heavier) is not.
     expect(gap(skills)).toBe('CI test runs');
     // SAFETY: mutation check: gap counted skills at the need (proven <= need) -> this test failed.
     expect(gap([skill('Automated test suites', 14, 4, 4, 5)])).toBeNull();
-    expect(bestAt(skills)).toBe('Test frameworks');
-    expect(bestAt([skill('Programming', 10, 4, 0, 3)])).toBeNull();
-    // SAFETY: mutation check: dropped the `proven >= levelNeeded` filter from `bestAt` -> this test failed ('Cost and reliability').
-    expect(bestAt([skill('Cost and reliability', 10, 3, 1)])).toBeNull();
   });
 });

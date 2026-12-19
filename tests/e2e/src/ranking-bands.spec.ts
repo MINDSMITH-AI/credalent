@@ -63,14 +63,14 @@ const ORDER = [
   'Hessa Al Mazrouei',
   'Hala Saleh',
   'Maria Santos',
+  'Imran Qureshi',
   'Kristine Dela Cruz',
   'Noura Al Ketbi',
-  'Imran Qureshi',
   'Lukas Schmidt',
   'Paolo Garcia',
 ];
 const RULE =
-  'Candidates with only claims are grouped in bands of 10 points of the “up to” score: that is how far the score moved when the same CV was read again (measured 4 December 2026). Within a band, candidates are listed in the order they applied.';
+  'Candidates with only claims are grouped in bands of 10 points of the “up to” score: that is how far the score moved when the same CV was read again (measured 4 December 2026). Within a band, candidates are listed by name, A to Z.';
 
 /** A line of a CV as CV parsing stores it: a claim with nothing to inspect. */
 const cvLine = (excerpt: string, limit: string) => ({
@@ -262,13 +262,6 @@ test.beforeAll(async () => {
 const table = (page: Page) => page.getByRole('table', { name: 'Ranked candidates' });
 const boxes = (page: Page) => table(page).getByRole('checkbox', { name: /^Select [A-Z]/ });
 const row = (page: Page, name: string) => table(page).getByRole('row').filter({ hasText: name });
-// Every band heads "Claims only" ("· tied" when it holds two or more people, AIV-P1-488), so a band is found by its first member.
-const band = (page: Page, firstMember: string) =>
-  table(page)
-    .getByRole('rowgroup')
-    .filter({ has: page.getByRole('rowheader', { name: /^Claims only/ }) })
-    .filter({ has: page.getByRole('checkbox', { name: `Select ${firstMember}` }) });
-
 /** The candidates a set of row checkboxes names, in the displayed order. */
 const named = (checkboxes: Locator) =>
   checkboxes.evaluateAll((els) =>
@@ -279,14 +272,10 @@ async function openRanking(page: Page, signedIn = false) {
   if (!signedIn) await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/candidates`);
   await expect(page).toHaveTitle('Ranking · QA Automation Engineer · Credalent', { timeout: 15_000 });
-  // AIV-P1-322: every assessed candidate is in the table, all eight, six a page (AIV-P1-551).
-  await expect(boxes(page)).toHaveCount(6);
-  await expect(page.getByText('Showing 1–6 of 8 · 8 assessed')).toBeVisible();
+  // AIV-P1-322: every assessed candidate is in the table, all eight, ten a page (AIV-P1-692).
+  await expect(boxes(page)).toHaveCount(8);
+  await expect(page.getByText('Showing 8 of 8')).toBeVisible();
 }
-const PAGE_1 = ORDER.slice(0, 6);
-const PAGE_2 = ORDER.slice(6);
-const nextPage = (page: Page) => page.getByRole('button', { name: 'Next page' }).click();
-
 /** Audit entries, outbox emails and application stages of the workspace: what a ranking read must not change. */
 async function writes() {
   const db = createDb(databaseUrl, { max: 1 });
@@ -303,35 +292,25 @@ async function writes() {
   }
 }
 
-test('Scenarios: Claims-only candidates are grouped in bands of 10, in application order, below every backed candidate', async ({
+test('Scenarios: Claims-only candidates are banded below every backed candidate, by name within a band', async ({
   page,
 }) => {
   await openRanking(page);
-  expect(await named(band(page, 'Kristine Dela Cruz').getByRole('checkbox'))).toEqual([
-    'Kristine Dela Cruz',
-    'Noura Al Ketbi',
-    'Imran Qureshi',
-  ]);
-  // Every assessed candidate shows (AIV-P1-322); no band header sits above the backed candidates.
-  expect(await named(boxes(page))).toEqual(PAGE_1);
-  await expect(table(page).getByRole('rowgroup').nth(1).getByRole('rowheader')).toHaveCount(0);
-  // The # column: a shared band reads its first and last positions; one alone in its band reads "Claims only" (AIV-P1-277).
+  // Every assessed candidate shows (AIV-P1-322), with no band header; inside a band the names read A to Z (AIV-P1-692).
+  expect(await named(boxes(page))).toEqual(ORDER);
+  await expect(table(page).getByRole('rowheader')).toHaveCount(0);
+  // Only a backed row has a number: a claim never reads as a place (AGENTS.md 1.6).
   for (const [name, rank] of [
     ['Hessa Al Mazrouei', '1'],
     ['Maria Santos', '3'],
-    ['Kristine Dela Cruz', 'Tied #4–6'],
-    ['Noura Al Ketbi', 'Tied #4–6'],
-    ['Imran Qureshi', 'Tied #4–6'],
+    ['Imran Qureshi', ''],
+    ['Kristine Dela Cruz', ''],
+    ['Lukas Schmidt', ''],
   ] as const)
     await expect(row(page, name).getByRole('cell').nth(1)).toHaveText(rank);
   // Each row keeps its backed score, a claim counts 0 (AGENTS.md 1.6), and its exact "up to" (AIV-P1-488; the band only orders rows).
   await expect(row(page, 'Kristine Dela Cruz')).toContainText('0 of 100up to 45 if claims hold');
   await expect(row(page, 'Kristine Dela Cruz')).not.toContainText(/up to \d+–\d+/);
-  // The rest are on page 2, in order.
-  await nextPage(page);
-  expect(await named(boxes(page))).toEqual(PAGE_2);
-  expect(await named(band(page, 'Lukas Schmidt').getByRole('checkbox'))).toEqual(['Lukas Schmidt']);
-  await expect(row(page, 'Lukas Schmidt').getByRole('cell').nth(1)).toHaveText('Claims only');
 });
 
 // AIV-P1-255: one line of explanation above the table; the detail is behind "How this is ordered".
@@ -385,12 +364,7 @@ test('Scenario: Nobody is hidden, rejected or advanced by the bands', async ({ p
   await signIn(page, { email: creator });
   const before = await writes();
   await openRanking(page, true);
-  expect(await named(boxes(page))).toEqual(PAGE_1);
-  await nextPage(page);
-  expect(await named(boxes(page))).toEqual(PAGE_2);
-  expect(await named(band(page, 'Paolo Garcia').getByRole('checkbox'))).toEqual(['Paolo Garcia']);
-  await expect(row(page, 'Paolo Garcia').getByRole('cell').nth(1)).toHaveText('Claims only');
-  await expect(page.getByText('Showing 7–8 of 8 · 8 assessed')).toBeVisible();
+  expect(await named(boxes(page))).toEqual(ORDER);
   // The address carries no band, score or name.
   expect(new URL(page.url()).pathname).toBe(`/app/jobs/${jobId}/candidates`);
   expect(new URL(page.url()).search).toBe('');
@@ -441,26 +415,23 @@ async function openKristine(page: Page) {
     await expect(page.getByText(/Strongest on paper/)).toHaveCount(0);
     // Never a verdict, never colour alone, never the highlighter, and never the error or amber status.
     const statuses = table(page).getByText(/^(Interview|Verify first|Maybe|Needs evidence)$/);
-    // All eight assessed are in the table (AIV-P1-322), each with its suggestion: six on page 1, two on page 2.
-    for (const count of [6, 2]) {
-      await expect(statuses).toHaveCount(count);
-      for (const status of await statuses.all()) {
-        expect(await status.textContent()).not.toMatch(VERDICT);
-        await expect(status.locator('svg[aria-hidden="true"]')).toHaveCount(1);
-      }
+    // All eight assessed are in the table (AIV-P1-322), each with its suggestion.
+    await expect(statuses).toHaveCount(8);
+    for (const status of await statuses.all()) {
+      expect(await status.textContent()).not.toMatch(VERDICT);
+      await expect(status.locator('svg[aria-hidden="true"]')).toHaveCount(1);
       // AIV-P1-518: the highlight marks a row's cited words, never a status.
-      for (const status of await statuses.all()) await expect(status.locator('mark')).toHaveCount(0);
-      if (count === 6) await nextPage(page);
+      await expect(status.locator('mark')).toHaveCount(0);
     }
     await expect(row(page, 'Lukas Schmidt').getByText(MORE, { exact: true })).toBeVisible();
-    expect(await named(boxes(page))).toEqual(PAGE_2);
-    await page.getByRole('button', { name: 'Previous page' }).click();
-    // The reason line (AIV-P1-685: at the top of the row's details, opened from its menu) drops its repeated lead,
+    expect(await named(boxes(page))).toEqual(ORDER);
+    // The reason line (AIV-P1-685: at the top of the row's details, opened from its arrow) drops its repeated lead,
     // still calls it a claim, and still links to the cited item.
     const kristineRow = row(page, 'Kristine Dela Cruz');
     await expect(async () => {
-      await kristineRow.getByRole('button', { name: 'More actions for Kristine Dela Cruz' }).click({ timeout: 1000 });
-      await page.getByRole('menuitem', { name: 'Show Kristine Dela Cruz’s competencies' }).click({ timeout: 1000 });
+      const arrow = kristineRow.getByRole('button', { name: 'Details for Kristine Dela Cruz' });
+      if ((await arrow.getAttribute('aria-expanded')) !== 'true') await arrow.click({ timeout: 1000 });
+      await expect(arrow).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
     }).toPass();
     await expect(table(page)).toContainText(
       'Largest claim: Testing competency 1, claimed at Expert (5 of 5). A claim counts 0.',
@@ -471,7 +442,7 @@ async function openKristine(page: Page) {
       /#evidence-[0-9a-f-]{36}$/,
     );
     // Everyone is still listed in the same order, and reading the ranking wrote nothing.
-    expect(await named(boxes(page))).toEqual(PAGE_1);
+    expect(await named(boxes(page))).toEqual(ORDER);
     await expectAccessible(page);
     const status = kristineRow.getByText(MORE, { exact: true });
     await expect(status).toBeVisible();

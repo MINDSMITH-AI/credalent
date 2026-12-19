@@ -63,7 +63,9 @@ export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {
 }
 
 /** The bar while people are selected, after the list: it sticks to the foot of the window, so the list never moves. */
-export function InboxBulkBar({ bulk }: { bulk: InboxBulkView }) {
+export function InboxBulkBar({ bulk, shown }: { bulk: InboxBulkView; shown: readonly string[] }) {
+  // Ticks last across pages (AIV-P1-692): say how many of them are not on screen before anyone acts on them.
+  const hidden = bulk.selectedIds.filter((id) => !shown.includes(id)).length;
   const t = useTranslations('inbox.bulk');
   const tRemove = useTranslations('removeFromJob');
   const { onRemove } = bulk;
@@ -71,7 +73,11 @@ export function InboxBulkBar({ bulk }: { bulk: InboxBulkView }) {
     <BulkActionBar<{ to: Move | 'remove'; ids: readonly string[] }>
       label={t('label')}
       selectedIds={bulk.selectedIds}
-      selectedLabel={t('selected', { count: bulk.selectedIds.length })}
+      selectedLabel={
+        hidden > 0
+          ? t('selectedAcross', { count: bulk.selectedIds.length, hidden })
+          : t('selected', { count: bulk.selectedIds.length })
+      }
       actions={[
         ...MOVES.map((to) => ({
           id: to,

@@ -37,8 +37,8 @@ describe('useEvidenceMatrixController', () => {
   it('pages through the filtered rows and goes back to page one on a new filter or search', () => {
     const { result } = setup();
     expect(result.current.rows).toHaveLength(PAGE_SIZE);
-    expect(result.current.pages).toBe(6);
-    act(() => result.current.onPage(5));
+    expect(result.current.pages).toBe(4);
+    act(() => result.current.onPage(3));
     expect(result.current.rows).toHaveLength(3);
     act(() => result.current.onFilter('waiting'));
     expect(result.current.page).toBe(0);
@@ -137,6 +137,6 @@ describe('useEvidenceMatrixController', () => {
     const { result } = setup(vi.fn(async () => ({ status: 'ready' as const, cards: [] })));
     act(() => result.current.onActive('p03'));
     act(() => result.current.onPage(1));
-    expect(result.current.active?.personId).toBe('p06');
+    expect(result.current.active?.personId).toBe('p10');
   });
 });
