@@ -181,6 +181,8 @@ type NewJobFormProps = {
   onTitleChange: (title: string) => void;
   /** Step 2, between the job fields and Save. */
   draftSection: ReactNode;
+  /** "Your description" once drafted (AIV-P1-697, artboard 3.2c): what the draft took out of it, under the job card. */
+  descriptionMap?: ReactNode;
   jobType: string;
   onJobTypeChange: (jobType: string) => void;
   /** The chosen seniority track, '' for "not set" (AIV-P1-556); its levels are the only ones offered. */
@@ -557,6 +559,7 @@ export function NewJobForm(props: NewJobFormProps) {
               </Button>
             </div>
           </form>
+          {props.drafted && props.descriptionMap}
         </Card>
         <div className="flex flex-col gap-4">
           {props.draftSection}

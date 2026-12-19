@@ -12,6 +12,8 @@ export type EvidenceHighlightProps = {
   markLabel: string;
   /** Where the cited words come from ("checkout-suite · CI logs"), drawn in mono under the text. No source, no highlight: plain text. */
   source: ReactNode;
+  /** Drawn just before each cited span, by its `sourceId`: e.g. the number of the competency it backs, as a link (AIV-P1-697). */
+  leads?: Readonly<Record<string, ReactNode>>;
 };
 
 const sourceClass = 'block font-mono text-meta font-normal text-text-2';
@@ -19,7 +21,7 @@ const sourceClass = 'block font-mono text-meta font-normal text-text-2';
 const splitsPair = (text: string, i: number) => /[\uDC00-\uDFFF]/.test(text[i] ?? '');
 
 /** The highlighter (--hl) marks cited evidence and nothing else, so this takes offsets, never styling. */
-export function EvidenceHighlight({ text, citations, markLabel, source }: EvidenceHighlightProps) {
+export function EvidenceHighlight({ text, citations, markLabel, source, leads }: EvidenceHighlightProps) {
   const sorted = citations.toSorted((a, b) => a.start - b.start);
   const valid = sorted.every(
     (c, i) =>
@@ -49,6 +51,7 @@ export function EvidenceHighlight({ text, citations, markLabel, source }: Eviden
   for (const c of sorted) {
     parts.push(
       text.slice(at, c.start),
+      leads?.[c.sourceId] && <span key={`lead-${c.start}`}>{leads[c.sourceId]}</span>,
       // ARIA 1.3 prohibits naming a mark with aria-label, so the label is visually hidden text inside it.
       // shortcut: the hidden label is included when the text is copied; move it to CSS generated content if users mind
       // The ink underline keeps cited text identifiable without colour (WCAG 1.4.1).

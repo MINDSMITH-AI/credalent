@@ -7,6 +7,7 @@ import {
   blankCompetency,
   catalogueChoices,
   changeRow,
+  descriptionMarks,
   isSuggestion,
   morePackCompetencies,
   packCompetencies,
@@ -91,6 +92,8 @@ export function useCompetencyDraftController(
   const [redraftNotice, setRedraftNotice] = useState<RedraftChange | null>(null);
   // "Add industry skills" or "Not this industry" is open: the industries to choose from show.
   const [industriesOpen, setIndustriesOpen] = useState(false);
+  // The description the shown draft was read from (AIV-P1-697): the left column marks what became each competency in it.
+  const [draftedText, setDraftedText] = useState('');
   const runDraft = (data: FormData, replacing: readonly DraftRow[] = []) =>
     startDrafting(async () => {
       let next: DraftResult;
@@ -104,6 +107,8 @@ export function useCompetencyDraftController(
       onResult?.(next);
       setIndustryUndo(null);
       if (next.status === 'drafted') {
+        const posted = data.get('description');
+        setDraftedText(typeof posted === 'string' ? posted.trim() : '');
         const key = next.industry?.key ?? null;
         const suggested = key ? packCompetencies(catalogue, key, next.jobType).map(offered) : [];
         setTyped([]);
@@ -190,6 +195,8 @@ export function useCompetencyDraftController(
     },
     /** The kept competencies as the save posts them. */
     rubric: rubricJson(rows),
+    /** The drafted description with each kept competency's number and the span it cites (AIV-P1-697); empty text when none. */
+    description: { text: drafted ? draftedText : '', ...descriptionMarks(draftedText, rows) },
     /**
      * The skill tags under each competency, as the save posts them (AIV-P1-670): each competency's group, a skill under every
      * competency it serves, and the suggestions to pick (AIV-P1-696).

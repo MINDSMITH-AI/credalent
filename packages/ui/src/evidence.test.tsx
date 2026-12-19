@@ -302,3 +302,32 @@ describe('Scenario: A highlight always carries its source (AIV-P1-520)', () => {
     expect(element).toBeTruthy();
   });
 });
+
+const leads = { a: <a href="#a">1</a>, b: <a href="#b">2</a> };
+
+describe('Scenario: Each highlight can lead with what it backs (AIV-P1-697)', () => {
+  it('draws the lead just before its mark, for each citation, and none when the highlight falls back to plain text', () => {
+    const body = 'You ship assistants. You run evals.';
+    const citations = [
+      { start: 0, end: 20, sourceId: 'a' },
+      { start: 21, end: 35, sourceId: 'b' },
+    ];
+    const { container } = render(
+      <EvidenceHighlight
+        text={body}
+        citations={citations}
+        markLabel="cited"
+        source="Your job description"
+        leads={leads}
+      />,
+    );
+    const links = [...container.querySelectorAll('a')];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['#a', '#b']);
+    for (const link of links) expect(link.parentElement?.nextElementSibling?.tagName).toBe('MARK');
+    cleanup();
+    const plain = render(
+      <EvidenceHighlight text={body} citations={citations} markLabel="cited" source="" leads={leads} />,
+    );
+    expect(plain.container.querySelector('a')).toBeNull();
+  });
+});

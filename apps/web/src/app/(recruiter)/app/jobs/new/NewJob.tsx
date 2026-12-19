@@ -5,6 +5,7 @@ import type { CatalogueContent } from '@credalent/jobs';
 import { PageLayout } from '@credalent/ui';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { CompetencyDraft } from '@/features/job-new/components/CompetencyDraft.tsx';
+import { DescriptionMap } from '@/features/job-new/components/DescriptionMap.tsx';
 import { NewJobForm } from '@/features/job-new/components/NewJobForm.tsx';
 import { useCompetencyDraftController } from '@/features/job-new/hooks/useCompetencyDraftController.ts';
 import { useNewJobController } from '@/features/job-new/hooks/useNewJobController.ts';
@@ -59,6 +60,7 @@ function AddJob({
     onCancelRedraft,
     kept,
     restore,
+    description,
     ...draft
   } = useCompetencyDraftController(catalogue, skillOptions, job.onDraftResult);
   const unsaved = useUnsavedJobController({
@@ -108,10 +110,22 @@ function AddJob({
         leaving={unsaved.leaving}
         onStay={unsaved.onStay}
         onLeave={unsaved.onLeave}
+        descriptionMap={
+          result.status === 'drafted' && (
+            <DescriptionMap
+              text={description.text}
+              citations={description.citations}
+              numbers={description.numbers}
+              names={Object.fromEntries(draft.rows.map((row) => [row.id, row.name]))}
+              leftOut={result}
+            />
+          )
+        }
         draftSection={
           <>
             <CompetencyDraft
               {...draft}
+              description={description}
               result={result}
               earlierJobs={earlierJobs}
               templates={templates}
