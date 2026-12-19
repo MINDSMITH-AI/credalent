@@ -616,6 +616,16 @@ describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
   });
 });
 
+describe('Scenario: Recommendation panel stays in view (AIV-P1-690)', () => {
+  it('its column is sticky beside the competencies from 1100 px and scrolls inside itself', () => {
+    show();
+    const column = screen.getByRole('radiogroup', { name: 'Next-stage recommendation' }).closest('.flex.min-w-0');
+    expect(column?.className.split(' ')).toEqual(
+      expect.arrayContaining(['min-[1100px]:sticky', 'min-[1100px]:overflow-y-auto']),
+    );
+  });
+});
+
 describe('Scenario: Recommendation is not a decision', () => {
   it('a recommendation is one field of the draft', async () => {
     const user = userEvent.setup();

@@ -375,7 +375,7 @@ export function Scorecard({
             )}
           </div>
           {/* The score and the recommendation stay in view beside a long list of competencies (AIV-P1-690). */}
-          <div className="flex min-w-0 flex-col gap-5 min-[1100px]:sticky min-[1100px]:top-[calc(var(--sticky-offset)+1rem)] min-[1100px]:max-h-[calc(100dvh-var(--sticky-offset)-2rem)] min-[1100px]:overflow-y-auto">
+          <div className="flex min-w-0 flex-col gap-5 min-[1100px]:sticky min-[1100px]:top-[calc(var(--sticky-offset)+1rem)] min-[1100px]:max-h-[calc(100dvh-var(--sticky-offset)-2rem)] min-[1100px]:overflow-y-auto min-[1100px]:px-1">
             {effect}
             <Card>
               <section aria-labelledby="recommendation-title" className="flex flex-col gap-3">
