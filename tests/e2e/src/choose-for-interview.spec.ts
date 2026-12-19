@@ -180,7 +180,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
       .getByRole('table', { name: 'Ranked candidates', includeHidden: true })
       .getByRole('row', { includeHidden: true })
       .filter({ hasText: 'Daniel Novak' }),
-  ).not.toContainText('Chosen for interview');
+  ).not.toContainText(/Chosen for interview|Round 1/);
 
   await page.keyboard.press('Shift+Tab');
   await expect(preview(page).getByRole('button', { name: 'Choose 2 for interview' })).toBeFocused();
@@ -192,7 +192,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
     const row = table.getByRole('row').filter({ hasText: name });
     // AIV-P2-007, AIV-P1-685: the row shows their stage, and where to schedule their round is first in its menu.
     // The refreshed ranking can land after the default 5 s on a slow runner (the confirm's response re-renders the page).
-    await expect(row).toContainText('Chosen for interview', { timeout: 20_000 });
+    await expect(row).toContainText(/Chosen for interview|Round 1/, { timeout: 20_000 });
     await row.getByRole('button', { name: `More actions for ${name}` }).click();
     await expect(page.getByRole('menuitem').first()).toHaveAttribute('href', '/app/interviews');
     await expect(page.getByRole('menuitem', { name: `Schedule Round 1, ${name}` })).toBeVisible();
@@ -207,7 +207,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   for (const name of ['Omar Al Suwaidi', 'Maria Santos'])
     await expect(
       page.getByRole('list', { name: 'Not assessed yet' }).getByRole('listitem').filter({ hasText: name }),
-    ).not.toContainText('Chosen for interview');
+    ).not.toContainText(/Chosen for interview|Round 1/);
 
   await page.goto('/app/interviews?show=list');
   const interviews = page.getByRole('table', { name: 'Interviews' });

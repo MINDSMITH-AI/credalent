@@ -235,7 +235,7 @@ for (const action of ['Invite to interview', 'Add to decision pack']) {
       const row = table(page).getByRole('row').filter({ hasText: name });
       // Still their own next step, unchanged: a confirmed choice or pack would replace it.
       await expectNextStep(row, name, /^Request evidence/);
-      await expect(row).not.toContainText('Chosen for interview');
+      await expect(row).not.toContainText(/Chosen for interview|Round 1/);
     }
   });
 }

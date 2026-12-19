@@ -440,7 +440,10 @@ test('J2 nothing on file: an unread CV says so, and a candidate with nothing on 
   const anjaliRow = table(page).getByRole('row').filter({ hasText: 'Anjali Iyer' });
   await expect(anjaliRow).toContainText('We read this CV but found nothing that speaks to this job’s competencies.');
   await expect(anjaliRow.getByRole('button', { name: 'Re-assess Anjali Iyer' })).toBeVisible();
-  await expect(anjaliRow.getByRole('button', { name: /Request evidence/ })).toBeVisible();
+  // AIV-P1-685: the next step is in the row's "More actions" menu.
+  await anjaliRow.getByRole('button', { name: 'More actions for Anjali Iyer' }).click();
+  await expect(page.getByRole('menuitem', { name: /^Request evidence/ })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // The job does not claim every CV was read.
   await page.goto(`/app/jobs/${jobId}/evidence`);
