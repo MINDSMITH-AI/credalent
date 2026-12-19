@@ -16,7 +16,7 @@ import { LEVELS, type RecordFormView } from '../domain/catalogueForm.ts';
  * docs/01-design/artboards/master-data/edit-*.png: cards with a title and one line, tables with a header row, a key
  * locked once saved, the full-width reason and the footer bar fixed to the bottom of the window. Deviations:
  * - The reason is one plain field under the cards on every editor (the job type mockup draws it in a "Publish changes"
- *   card, the other two as a plain field: one style for all). It is optional: a version without one gets the default.
+ *   card, the other two as a plain field: one style for all). Publishing needs it, as the mockups mark it.
  * - A published or deprecated entry cannot keep a pending draft beside the live version (every save is live, ADR-013
  *   amendment AIV-P2-136), so its bar offers Cancel and "Publish version" only.
  */
@@ -305,7 +305,6 @@ export function RecordForm({
   entry,
   onArchive,
   publishOnly,
-  reasonRequired = false,
   children,
 }: {
   form: RecordFormView<{ reason: string }>;
@@ -313,8 +312,6 @@ export function RecordForm({
   onArchive?: (() => void) | undefined;
   /** No draft button: approving a proposed skill publishes it (nothing proposed is offered before). */
   publishOnly?: boolean | undefined;
-  /** Publishing needs the reason (a skill, as before AIV-P1-683); elsewhere it is optional. */
-  reasonRequired?: boolean | undefined;
   children: ReactNode;
 }) {
   const t = useTranslations('ops.catalogue.editor');
@@ -338,11 +335,7 @@ export function RecordForm({
   return (
     <form ref={form.formRef} noValidate onSubmit={submit} className="flex flex-1 flex-col gap-6">
       {children}
-      <Field
-        label={t('fields.reason')}
-        help={t(reasonRequired ? 'fields.reasonRequiredHint' : 'fields.reasonHint')}
-        error={error('reason')}
-      >
+      <Field label={t('fields.reason')} help={t('fields.reasonHint')} error={error('reason')}>
         {(control) => (
           <Textarea
             {...control}

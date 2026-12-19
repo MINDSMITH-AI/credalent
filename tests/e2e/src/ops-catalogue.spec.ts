@@ -144,6 +144,7 @@ test('Scenario Outline: Fairness is enforced on save', async ({ page }) => {
   await page.getByLabel('Description').fill('Has worked at a large accounting firm.');
   await page.getByLabel('Evidence expected').fill('Employment history');
   for (const word of LEVEL_WORDS) await page.getByRole('textbox', { name: word }).fill(`${word} looks like this.`);
+  await page.getByLabel('Reason for this version').fill('A competency for audit work');
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page.getByText('A competency is something evidence can show, never an employer.')).toBeVisible();
   await expect(page.getByLabel('Name')).toHaveAttribute('aria-invalid', 'true');

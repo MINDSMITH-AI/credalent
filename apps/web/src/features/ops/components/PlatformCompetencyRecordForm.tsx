@@ -40,7 +40,6 @@ import {
  * - "Link skill" is a secondary button that moves focus to the search; the footer's "Publish version" is the one primary.
  * - "Role" reads "Core or supporting" and "Competency rubric" reads "Scoring guide" (house copy rules ban "role" and
  *   "rubric"); it is a select in the row, so it can change without a dialog.
- * - The reason is optional, as on every editor (the mockup marks it required).
  */
 
 /** Add a platform competency, or edit it and the skills linked to it; its key is fixed once saved. */

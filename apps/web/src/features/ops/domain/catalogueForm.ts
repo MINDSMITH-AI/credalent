@@ -23,7 +23,7 @@ import {
   type PlatformCompetencyRow,
 } from './catalogueEditor.ts';
 
-/** "Save draft" keeps the entry a draft; "Publish version" makes it live. Either takes the version's reason if given. */
+/** "Save draft" keeps the entry a draft; "Publish version" makes it live and needs a reason. */
 export type SaveMode = 'draft' | 'publish';
 
 /** The competency levels the form asks for: a fixed grid, so another level is one more number here (and in the schema). */
@@ -45,7 +45,11 @@ export function problemsOf(error: ZodError | undefined): Problems {
   return found;
 }
 
-/** A reason as the schemas take it: absent when empty, so an empty box is never an invalid reason (it is optional). */
+/** Publishing needs the reason; saving a draft takes one if given. */
+const withReason = (problems: Problems, reason: string, mode: SaveMode): Problems =>
+  mode === 'publish' && !reason.trim() ? { ...problems, reason: true } : problems;
+
+/** A reason as the schemas take it: absent when empty, so an empty box is never an invalid reason. */
 export const reasonOrUndefined = (reason: string | undefined) => reason?.trim() || undefined;
 
 /**
@@ -105,7 +109,8 @@ export const checkPack = (
   entry: EntryState | null,
   v: PackValues,
   mode: SaveMode,
-) => problemsOf(draftPackSchema.safeParse(packSave(draft, previousKey, entry, v, mode)).error);
+) =>
+  withReason(problemsOf(draftPackSchema.safeParse(packSave(draft, previousKey, entry, v, mode)).error), v.reason, mode);
 
 // --- Job type ----------------------------------------------------------------------------------------------------------
 
@@ -195,7 +200,11 @@ export const checkJobType = (
   v: JobTypeValues,
   mode: SaveMode,
 ): Problems => {
-  const problems = problemsOf(draftJobTypeSchema.safeParse(jobTypeSave(draft, adding, entry, v, mode)).error);
+  const problems = withReason(
+    problemsOf(draftJobTypeSchema.safeParse(jobTypeSave(draft, adding, entry, v, mode)).error),
+    v.reason,
+    mode,
+  );
   // The server refuses a total other than 100 too (`weights_total`); the form says so before sending.
   return v.competencies.length > 0 && weightTotal(v.competencies) !== 100 ? { ...problems, weights: true } : problems;
 };
@@ -272,7 +281,12 @@ export const checkPlatformCompetency = (
   entry: EntryState | null,
   v: PlatformCompetencyValues,
   mode: SaveMode,
-) => problemsOf(draftPlatformCompetencySchema.safeParse(platformCompetencySave(draft, row, entry, v, mode)).error);
+) =>
+  withReason(
+    problemsOf(draftPlatformCompetencySchema.safeParse(platformCompetencySave(draft, row, entry, v, mode)).error),
+    v.reason,
+    mode,
+  );
 
 // --- Competency --------------------------------------------------------------------------------------------------------
 
@@ -343,7 +357,11 @@ export const checkCompetency = (
   v: CompetencyValues,
   mode: SaveMode,
 ) => ({
-  ...problemsOf(draftCompetencySchema.safeParse(competencySave(draft, at, entry, v, mode)).error),
+  ...withReason(
+    problemsOf(draftCompetencySchema.safeParse(competencySave(draft, at, entry, v, mode)).error),
+    v.reason,
+    mode,
+  ),
   // Evidence may reach the schema empty so the server can name it; the form asks for it up front.
   ...(v.evidence.trim() ? {} : { evidence: true as const }),
 });

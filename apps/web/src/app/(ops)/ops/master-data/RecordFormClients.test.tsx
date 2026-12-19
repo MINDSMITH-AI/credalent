@@ -206,8 +206,9 @@ describe('Scenario: Errors say how to fix them', () => {
     expect(message?.textContent).toBe('Add a name for this competency.');
     expect(message?.querySelector('svg')).toBeTruthy();
     expect(saveCompetency).not.toHaveBeenCalled();
-    // The reason is optional: publishing does not ask for it.
-    expect(screen.getByLabelText('Reason for this version').getAttribute('aria-invalid')).toBeNull();
+    // The reason's help line is replaced by its error too, once publishing asked for it.
+    expect(screen.getByLabelText('Reason for this version').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.queryByText('At least 10 characters. Required to publish a version.')).toBeNull();
   });
 
   it('an error shows on blur, keeps what was typed and clears when the field is edited', async () => {
@@ -359,11 +360,13 @@ describe('Scenario: Save draft', () => {
     expect(push).toHaveBeenCalledExactlyOnceWith(BACK);
   });
 
-  it('"Publish version" sends the reason as the version reason; the primary reads "Publishing…" while it saves', async () => {
+  it('"Publish version" needs the reason and sends it as the version reason; the primary reads "Publishing…" while it saves', async () => {
     const saving = Promise.withResolvers<CatalogueSaveResult>();
     saveCompetency.mockReturnValue(saving.promise);
     editCompetency('draft');
     await userEvent.type(screen.getByRole('textbox', { name: 'What it means' }), ' more');
+    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    expect(saveCompetency).not.toHaveBeenCalled();
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
     await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
     const busy = await screen.findByRole('button', { name: 'Publishing…' });
@@ -476,6 +479,7 @@ describe('Scenario: A job type takes default competencies whose weights total 10
     await userEvent.click(within(edit).getByRole('radio', { name: 'Required' }));
     await userEvent.click(within(edit).getByRole('button', { name: 'Done' }));
     expect(within(table).getAllByText('100%')).toHaveLength(1);
+    await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
     await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
     await waitFor(() => expect(saveJobType).toHaveBeenCalledOnce());
     expect(saveJobType.mock.calls[0]?.[0]).toMatchObject({
@@ -513,6 +517,7 @@ describe('Scenario: A competency is defined once, with its levels and linked ski
     expect(screen.queryByRole('button', { name: 'Link Pandas' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Link Python' }));
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Core or supporting for Python' }), 'Core');
+    await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
     await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
     await waitFor(() => expect(savePlatform).toHaveBeenCalledOnce());
     expect(savePlatform.mock.calls[0]?.[0]).toMatchObject({

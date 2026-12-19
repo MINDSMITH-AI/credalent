@@ -106,6 +106,7 @@ describe('the job type form (AIV-P1-683)', () => {
     key: 'security_engineering',
     label: 'Security',
     evidence: 'Threat models',
+    reason: 'Added for security jobs',
     competencies: [
       { competency: 'system_design', weightPercent: 60, levelNeeded: 3, type: 'mandatory' as const },
       { competency: 'ai_engineering', weightPercent: 40, levelNeeded: 4, type: 'desirable' as const },
@@ -193,7 +194,12 @@ describe('the competency form (AIV-P1-683)', () => {
   });
 
   it('names an empty level row and needs the evidence', () => {
-    const values = { ...platformCompetencyValuesFor(live), levels: { ...LEVELS5, 2: '' }, evidence: '' };
+    const values = {
+      ...platformCompetencyValuesFor(live),
+      levels: { ...LEVELS5, 2: '' },
+      evidence: '',
+      reason: 'Clearer levels after review',
+    };
     expect(checkPlatformCompetency(draft, live, 'published', values, 'publish')).toEqual({
       evidence: true,
       'levels.2': true,
@@ -209,11 +215,12 @@ describe('Scenario: Errors say how to fix them', () => {
     expect(checkCompetency(draft, at, null, { ...filled, name: '' }, 'publish')).toEqual({ name: true });
   });
 
-  it('the reason is optional; one that is given has at least 10 characters', () => {
+  // SAFETY: mutation check: removed withReason from checkCompetency -> this test failed
+  it('publishing needs the reason; saving a draft does not', () => {
     const noReason = { ...filled, reason: '' };
-    expect(checkCompetency(draft, at, null, noReason, 'publish')).toEqual({});
+    expect(checkCompetency(draft, at, null, noReason, 'publish')).toEqual({ reason: true });
     expect(checkCompetency(draft, at, null, noReason, 'draft')).toEqual({});
-    expect(checkCompetency(draft, at, null, { ...noReason, reason: 'short' }, 'publish')).toEqual({ reason: true });
+    expect(checkCompetency(draft, at, null, { ...noReason, reason: 'short' }, 'draft')).toEqual({ reason: true });
   });
 
   it('names the level row that is empty, and asks for the evidence the schema lets through', () => {

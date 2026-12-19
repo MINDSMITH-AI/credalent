@@ -28,7 +28,6 @@ import {
  * - An alias's job family (which tells two skills' same alias apart) is kept as it is and not shown; a new alias has none.
  * - Linked competencies are read-only here: links are managed on the competency's page, and a save sends them back as
  *   they are. A link to a kit competency shows its name like the others.
- * - The reason is required to publish a skill, as before (the mockup marks it required too); a draft takes one if given.
  * - A proposal from the review queue shows what the assistant saw above the cards (not in the mockup).
  */
 
@@ -61,7 +60,6 @@ export function SkillRecordForm({
         form={form}
         entry={entry}
         publishOnly={seed !== undefined}
-        reasonRequired
         onArchive={
           row && (() => archive.onChangeState({ entry: 'skill', skill: row.key }, row.name, row.status, 'archived'))
         }

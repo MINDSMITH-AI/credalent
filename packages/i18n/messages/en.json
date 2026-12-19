@@ -2209,7 +2209,7 @@
           "duplicateReasonHint": "At least 10 characters. Enter a reason, then save again to go on.",
           "desirable": "Desirable",
           "reason": "Reason for this version",
-          "reasonHint": "Optional. It goes in the audit log. Existing jobs keep their approved scoring guide.",
+          "reasonHint": "At least 10 characters. Required to publish a version.",
           "indicators": "Indicators",
           "indicatorsHint": "What a reviewer sees in work at the level this competency needs.",
           "negativeIndicators": "Negative indicators",
@@ -2225,8 +2225,7 @@
           "description": "Description",
           "evidenceExpected": "Evidence expected",
           "weight": "Weight (%)",
-          "level": "Level",
-          "reasonRequiredHint": "At least 10 characters. Required to publish a version."
+          "level": "Level"
         },
         "appliesTo": "Applies to {jobTypes}",
         "evidenceIs": "Evidence that counts: {evidence}",

@@ -256,6 +256,7 @@ test('Scenario: An operator creates a competency and a job type that takes it', 
   const table = page.getByRole('table', { name: 'Default competencies' });
   await expect(table.getByRole('link', { name: competency })).toBeVisible();
   await expect(table.locator('tfoot')).toContainText('100%');
+  await page.getByLabel('Reason for this version').fill('A job type for claims work');
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/job-types$/);
   await expect(await find(page, `Claims engineering ${id}`)).toContainText('Live');
