@@ -221,8 +221,11 @@ describe('Feature: Job families, roles and seniority (AIV-P1-556)', () => {
     fireEvent.change(screen.getByLabelText(/Seniority track/), { target: { value: 'management' } });
     expect(onTrack).toHaveBeenCalledWith('management');
     unmount();
-    show({ seniority, seniorityTrack: 'management', errors: { seniority: true } });
+    show({ seniority, seniorityTrack: 'management', errors: { seniority: true }, drafted: true });
     expect(screen.getByLabelText('Seniority').getAttribute('aria-invalid')).toBe('true');
+    // AIV-P1-689: the first field to fix takes the focus, not the summary at the top.
+    // SAFETY: mutation check: removed `ref={focusFirstInvalid}` -> this test failed
+    expect(document.activeElement?.getAttribute('aria-invalid')).toBe('true');
   });
 });
 
