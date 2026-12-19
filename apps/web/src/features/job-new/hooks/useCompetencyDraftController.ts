@@ -196,7 +196,7 @@ export function useCompetencyDraftController(
     /** The kept competencies as the save posts them. */
     rubric: rubricJson(rows),
     /** The drafted description with each kept competency's number and the span it cites (AIV-P1-697); empty text when none. */
-    description: { text: drafted ? draftedText : '', ...descriptionMarks(draftedText, rows) },
+    description: { text: drafted ? draftedText : '', ...descriptionMarks(drafted ? draftedText : '', rows) },
     /**
      * The skill tags under each competency, as the save posts them (AIV-P1-670): each competency's group, a skill under every
      * competency it serves, and the suggestions to pick (AIV-P1-696).
@@ -344,9 +344,10 @@ export function useCompetencyDraftController(
       },
       copiedFrom: result.status === 'copied' ? result.from : null,
     } satisfies Omit<KeptDraft, 'values'>,
-    /** The kept draft's rows, after a refresh. */
-    restore: (kept: Omit<KeptDraft, 'values'>) => {
+    /** The kept draft's rows, after a refresh, and the description it was drafted from (AIV-P1-697). */
+    restore: (kept: KeptDraft) => {
       setAllRows(kept.rows);
+      setDraftedText(kept.values.description.trim());
       setTyped(kept.typed);
       setIndustry(kept.industry);
       setResult(

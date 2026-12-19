@@ -111,15 +111,14 @@ function AddJob({
         onStay={unsaved.onStay}
         onLeave={unsaved.onLeave}
         descriptionMap={
-          result.status === 'drafted' && (
-            <DescriptionMap
-              text={description.text}
-              citations={description.citations}
-              numbers={description.numbers}
-              names={Object.fromEntries(draft.rows.map((row) => [row.id, row.name]))}
-              leftOut={result}
-            />
-          )
+          <DescriptionMap
+            loading={draft.drafting}
+            text={description.text}
+            citations={description.citations}
+            numbers={description.numbers}
+            names={Object.fromEntries(draft.rows.map((row) => [row.id, row.name]))}
+            leftOut={result.status === 'drafted' ? result : null}
+          />
         }
         draftSection={
           <>

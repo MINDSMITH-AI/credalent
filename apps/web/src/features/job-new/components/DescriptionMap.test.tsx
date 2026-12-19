@@ -29,10 +29,11 @@ const drafted = (
   industry: null,
   ...over,
 });
-const show = (result: Extract<DraftResult, { status: 'drafted' }>, shown = text) =>
+const show = (result: Extract<DraftResult, { status: 'drafted' }> | null, shown = text, loading = false) =>
   render(
     <IntlProvider {...intl}>
       <DescriptionMap
+        loading={loading}
         text={shown}
         citations={[
           { start: 0, end: 29, sourceId: 'a' },
@@ -62,9 +63,29 @@ describe('Scenario: Each line that became a competency is highlighted with its n
     expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
   });
 
-  it('draws nothing when there is no description to show', () => {
-    const { container } = show(drafted({}), '');
-    expect(container.textContent).toBe('');
+  it('draws nothing before a draft, and nothing when there is neither text nor a line left out', () => {
+    expect(show(null).container.textContent).toBe('');
+    cleanup();
+    expect(show(drafted({}), '').container.textContent).toBe('');
+  });
+
+  it('while drafting, says the description is being read and shows no earlier draft', () => {
+    const { container } = show(drafted({}), text, true);
+    expect(screen.getByRole('status').textContent).toBe('Reading your description.');
+    expect(container.querySelector('section')?.getAttribute('aria-busy')).toBe('true');
+    expect(container.querySelector('mark')).toBeNull();
+  });
+});
+
+describe('Scenario: A line left out is struck through, and why is said under the text', () => {
+  it('strikes the left-out line where the description holds it, and keeps the reasons after a refresh with no text', () => {
+    const notes = drafted({ guardNotes: [{ kind: 'left_out', line: '5+ years experience.', reason: 'years' }] });
+    const { container } = show(notes);
+    expect([...container.querySelectorAll('s')].map((s) => s.textContent)).toEqual(['5+ years experience.']);
+    expect(screen.getByText('Left out: “5+ years experience.” It asks for years, not work.')).toBeTruthy();
+    cleanup();
+    show(notes, '');
+    expect(screen.getByText('Left out: “5+ years experience.” It asks for years, not work.')).toBeTruthy();
   });
 });
 

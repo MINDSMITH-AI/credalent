@@ -553,6 +553,7 @@ const markRow = (id: string, quote: string, extra: Partial<DraftRow> = {}): Draf
   }) as DraftRow;
 
 describe('descriptionMarks numbers each kept competency and marks the line it came from', () => {
+  // SAFETY: mutation check: dropped `start < 0 ||` from descriptionMarks -> this test failed (an unmapped line was marked)
   it('numbers only kept description rows, marks each cited span once, and skips a span it cannot find', () => {
     const marks = descriptionMarks(mapText, [
       markRow('a', 'You ship assistants.'),
@@ -563,6 +564,8 @@ describe('descriptionMarks numbers each kept competency and marks the line it ca
       markRow('d', 'Not in the text.'),
     ]);
     expect(marks.numbers).toEqual({ a: 1, b: 2, c: 3, d: 4 });
+    // A line the description does not hold is numbered but never marked, even when it is the only one.
+    expect(descriptionMarks(mapText, [markRow('d', 'Not in the text.')]).citations).toEqual([]);
     expect(marks.citations).toEqual([
       { start: 0, end: 20, sourceId: 'a' },
       { start: mapText.indexOf('You run evals.'), end: mapText.indexOf('You run evals.') + 14, sourceId: 'b' },

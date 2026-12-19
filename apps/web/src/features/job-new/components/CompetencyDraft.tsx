@@ -586,7 +586,8 @@ function CompetencyCell({ row }: { row: Row }) {
   const nameError = row.error?.name && <FieldError id={`${row.id}-name-error`}>{t('nameRequired')}</FieldError>;
   if (row.editing)
     return (
-      <div className="flex min-w-60 flex-col gap-2">
+      // The target of its number's link in "Your description" while it is edited, too (AIV-P1-697).
+      <div id={`competency-${row.id}`} tabIndex={-1} className="flex min-w-60 flex-col gap-2">
         <Input
           {...label(t('fields.name'))}
           ref={row.error?.weight && !row.error.name ? undefined : focusOnMount}

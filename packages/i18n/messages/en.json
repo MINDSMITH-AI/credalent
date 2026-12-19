@@ -1495,7 +1495,8 @@
       "heading": "Your description",
       "hint": "Highlighted lines became competencies. The number shows which one; select it to go there.",
       "goTo": "Go to competency {number}, {name}",
-      "leftOut": "Left out, and why"
+      "leftOut": "Left out, and why",
+      "loading": "Reading your description."
     },
     "citedFrom": "From your description:",
     "markLabel": "cited from your description",

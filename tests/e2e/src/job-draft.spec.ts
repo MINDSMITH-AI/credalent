@@ -56,8 +56,9 @@ test('Scenario: Drafting the Senior AI Engineer description, cited, from the key
     await expect(map.getByRole('link', { name: `Go to competency ${i + 1}, ${name}` })).toBeVisible();
     await expect(map.locator('mark').filter({ hasText: quote })).toHaveText(`cited from your description ${quote}`);
   }
-  // A number takes the recruiter to its competency.
-  await map.getByRole('link', { name: `Go to competency 2, ${rows[1][0]}` }).click();
+  // A number takes the recruiter to its competency, from the keyboard.
+  await map.getByRole('link', { name: `Go to competency 2, ${rows[1][0]}` }).focus();
+  await page.keyboard.press('Enter');
   await expect(rowOf(page, rows[1][0]).locator('[id^="competency-"]')).toBeFocused();
   await expectAccessible(page);
 

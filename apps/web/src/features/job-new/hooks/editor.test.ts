@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
-import type { DraftCompetency, DraftResult } from '../domain/draft.ts';
+import type { DraftCompetency, DraftResult, DraftRow } from '../domain/draft.ts';
 import { initialNewJobState } from '../domain/jobNew.ts';
 import { useCompetencyDraftController } from './useCompetencyDraftController.ts';
 import { useNewJobController } from './useNewJobController.ts';
@@ -294,5 +294,48 @@ describe('Feature: Skills shown as tags on each competency (AIV-P1-670)', () => 
     expect(posted(view).find((t) => t.key === 'prompting')?.competencies).toEqual(['Writes product specs']);
     act(() => result.current.onRemove(id));
     expect(posted(view).map((t) => t.key)).not.toContain('prompting');
+  });
+});
+
+// AIV-P1-697: after a refresh, "Your description" comes back with the kept draft, its numbers and its left-out lines.
+describe('Feature: Your description survives a refresh', () => {
+  it('restores the drafted description with each kept competency numbered and its line marked', () => {
+    const description = 'You lead discovery with merchants. 5+ years experience.';
+    const quote = 'You lead discovery with merchants.';
+    const { result } = renderHook(() => useCompetencyDraftController(CATALOGUE_V1));
+    const row: DraftRow = {
+      id: 'r1',
+      removed: false,
+      name: 'Lead discovery',
+      evidenceExpected: 'Discovery notes',
+      weightPercent: 100,
+      levelNeeded: 3,
+      type: 'mandatory',
+      origin: 'from_description',
+      why: null,
+      excerpts: [{ text: quote, start: 0, end: quote.length }],
+      pack: null,
+    };
+    act(() =>
+      result.current.restore({
+        values: { description: ` ${description} ` } as never,
+        rows: [row],
+        typed: [],
+        industry: null,
+        drafted: {
+          jobType: 'product_management',
+          industry: null,
+          leftOutNonSkill: true,
+          leftOutLine: null,
+          guardNotes: [{ kind: 'left_out', line: '5+ years experience.', reason: 'years' }],
+        },
+        copiedFrom: null,
+      }),
+    );
+    expect(result.current.description).toEqual({
+      text: description,
+      numbers: { r1: 1 },
+      citations: [{ start: 0, end: quote.length, sourceId: 'r1' }],
+    });
   });
 });

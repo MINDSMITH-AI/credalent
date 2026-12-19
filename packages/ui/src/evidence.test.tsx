@@ -323,11 +323,32 @@ describe('Scenario: Each highlight can lead with what it backs (AIV-P1-697)', ()
     );
     const links = [...container.querySelectorAll('a')];
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['#a', '#b']);
-    for (const link of links) expect(link.parentElement?.nextElementSibling?.tagName).toBe('MARK');
+    for (const link of links) expect(link.nextElementSibling?.tagName).toBe('MARK');
     cleanup();
     const plain = render(
       <EvidenceHighlight text={body} citations={citations} markLabel="cited" source="" leads={leads} />,
     );
     expect(plain.container.querySelector('a')).toBeNull();
+  });
+});
+
+describe('Scenario: A span can be drawn struck through, never over cited words (AIV-P1-697)', () => {
+  it('strikes the span given, keeps the text whole, and leaves one overlapping a citation plain', () => {
+    const body = 'You ship assistants. 5+ years experience.';
+    const { container } = render(
+      <EvidenceHighlight
+        text={body}
+        citations={[{ start: 0, end: 20, sourceId: 'a' }]}
+        markLabel="cited"
+        source="Your job description"
+        struck={[
+          { start: 21, end: 41 },
+          { start: 5, end: 12 },
+        ]}
+      />,
+    );
+    expect([...container.querySelectorAll('s')].map((s) => s.textContent)).toEqual(['5+ years experience.']);
+    expect(container.querySelector('mark')?.textContent).toBe('cited You ship assistants.');
+    expect(container.textContent).toBe(`cited ${body}Your job description`);
   });
 });
