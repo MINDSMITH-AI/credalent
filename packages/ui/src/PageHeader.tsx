@@ -21,9 +21,10 @@ export function PageHeader({ breadcrumb, title, description, actions, as: Title 
     <div className="flex flex-col gap-2">
       {breadcrumb}
       <div
-        className={`flex flex-col gap-3 md:flex-row ${actionsTop ? 'md:items-start' : 'md:items-center'} md:justify-between md:gap-4`}
+        className={`flex flex-col gap-3 md:flex-row md:flex-wrap ${actionsTop ? 'md:items-start' : 'md:items-center'} md:justify-between md:gap-4`}
       >
-        <div className="flex min-w-0 flex-col gap-1">
+        {/* Actions that would squeeze the title under 20rem go to their own line (a candidate's four, at 820 px). */}
+        <div className="flex min-w-0 flex-col gap-1 md:flex-1 md:basis-80">
           <Title className="font-display text-title tracking-tight">{title}</Title>
           {/* Full width, not a reading measure: a Jobs intro stays on one line (AIV-P1-525). */}
           {description && <div className="text-meta text-text-3">{description}</div>}

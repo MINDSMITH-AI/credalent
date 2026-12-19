@@ -42,7 +42,11 @@ export function Track({
       {mark !== undefined && (
         <span
           data-part="need"
-          className="score-solid absolute -top-1.25 h-5 w-0.75 -translate-x-1/2 rounded-xs ring-2 ring-surface rtl:translate-x-1/2"
+          // In "Against what the job needs" the need is ink, so it is not mistaken for the cobalt claim hatch (AIV-P1-690).
+          className={cx(
+            'absolute -top-1.25 h-5 w-0.75 -translate-x-1/2 rounded-xs ring-2 ring-surface rtl:translate-x-1/2',
+            covered ? 'score-need' : 'score-solid',
+          )}
           style={{ insetInlineStart: `${mark}%` }}
         />
       )}

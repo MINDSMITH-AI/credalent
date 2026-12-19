@@ -78,9 +78,17 @@ describe('Feature: Against what the job needs', () => {
       expect(within(section).getByText(legend, { exact: true })).toBeTruthy();
     expect(
       within(section).getByText(
-        'Green is covered by evidence, stripes are a claim, and cobalt marks the level the job needs. The two gaps would close if their claims hold.',
+        'Green is covered by evidence, stripes are a claim, and the solid line marks the level the job needs. The two gaps would close if their claims hold.',
       ),
     ).toBeTruthy();
+  });
+
+  it('AIV-P1-690: the legend stands under the chart, before the list of what was not inspected', () => {
+    show(SARA);
+    const chart = screen.getByRole('group', { name: /^Radar of 6 competencies/ });
+    const legend = screen.getByText('What the job needs', { exact: true }).closest('ul');
+    expect(chart.closest('div')?.nextElementSibling).toBe(legend);
+    expect(document.querySelector('[data-part="need"]')?.getAttribute('class')).toContain('stroke-text');
   });
 
   it('Scenario: Screen reader text: every bar and the radar have a text equivalent that names the competency', async () => {

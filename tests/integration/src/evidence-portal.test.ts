@@ -250,7 +250,8 @@ describe('Feature: Candidate evidence upload portal', () => {
           ask: false,
           link: false,
         },
-      ].toSorted((a, b) => a.competencyId.localeCompare(b.competencyId)),
+        // The heavier competency first, not the stored order (AIV-P1-689).
+      ].toReversed(),
       answers: [],
       answered: false,
       confirmLogin: false,

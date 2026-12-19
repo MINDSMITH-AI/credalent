@@ -54,6 +54,7 @@ export function useEvidenceRequestController(
   onOpen: (candidates: Candidate[], job?: { jobId: string; jobTitle: string }) => Promise<void>;
 } {
   const t = useTranslations('evidenceRequests.message');
+  const defaultReason = useTranslations('evidenceRequests')('defaultReason');
   const format = useFormatter();
   const [status, setStatus] = useState<RequestPreviewView['status']>('idle');
   const [people, setPeople] = useState<RequestPreviewView['people']>([]);
@@ -133,6 +134,8 @@ export function useEvidenceRequestController(
       setSaved(null);
       setFollowUp(true);
       setSendError(null);
+      // Filled in like the other previews' reasons, so Send is never off for a field below the fold (AIV-P1-689).
+      setAuditReason(defaultReason);
       setLink(null);
       setNoEmail(false);
       setRefusedName(null);

@@ -150,7 +150,7 @@ describe('Scenario: The top 3 compared, with computed stars and recommendation l
     const lines = screen.getByRole('region', { name: 'What the figures say' });
     expect(lines.textContent).toContain('Priya Nair is the safest pick');
     expect(lines.textContent).toContain(
-      '7 points ahead on score, and 72% of it is verified. Strongest on 1 of 4 competencies.',
+      '7 points ahead on score, and 72% of it is confirmed by a second source. Strongest on 1 of 4 competencies.',
     );
     expect(lines.textContent).toContain('Pick Daniel Novak if Risk-based testing matters most');
     expect(lines.textContent).toContain('Stronger than Priya Nair there. Same suggestion: interview.');
@@ -166,10 +166,12 @@ describe('Scenario: The top 3 compared, with computed stars and recommendation l
       'Hessa Al Mazrouei',
     ]);
     expect(cards[1]?.textContent).toContain('Strongest on Risk-based testing');
-    expect(cards.map((c) => c.textContent?.match(/Strongest on \d competency\d+% verified/)?.[0])).toEqual([
-      'Strongest on 1 competency72% verified',
-      'Strongest on 1 competency56% verified',
-      'Strongest on 1 competency52% verified',
+    expect(
+      cards.map((c) => c.textContent?.match(/Strongest on \d competency\d+% confirmed by a second source/)?.[0]),
+    ).toEqual([
+      'Strongest on 1 competency72% confirmed by a second source',
+      'Strongest on 1 competency56% confirmed by a second source',
+      'Strongest on 1 competency52% confirmed by a second source',
     ]);
     expect(screen.getAllByText(/: needs evidence$/).length).toBeGreaterThan(0);
   });
@@ -229,7 +231,7 @@ describe('Scenario: Two to ten candidates', () => {
     );
     expect(cells('Risk-based testing')[1]?.textContent).toBe('Not yet available');
     const card = within(screen.getByRole('region', { name: 'What the figures say' })).getAllByRole('article')[1];
-    expect(card?.textContent).toBe('Unnamed applicantStrongest on 0 competenciesVerified share not yet available');
+    expect(card?.textContent).toBe('Unnamed applicantStrongest on 0 competenciesSecond-source share not yet available');
   });
 
   it('scrolls the candidate columns while the skill column stays in view', () => {

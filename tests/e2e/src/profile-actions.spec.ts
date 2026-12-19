@@ -202,10 +202,10 @@ test.describe.configure({ mode: 'serial' });
       await signIn(page, { email: creator });
       await openProfile(page, 'Daniel Novak');
 
-      // One primary action, "Invite to interview", beside "Add to shortlist"; Previous and Next follow the ranking order:
+      // One primary action, "Choose for interview", beside "Add to shortlist"; Previous and Next follow the ranking order:
       // Maria Santo, Daniel Novak, Priya Nair.
       const summary = page.getByRole('region', { name: 'At a glance' });
-      await expect(summary.getByRole('button', { name: 'Invite to interview' })).toBeVisible();
+      await expect(summary.getByRole('button', { name: 'Choose for interview' })).toBeVisible();
       await expect(summary.getByRole('button', { name: 'Add to shortlist' })).toBeVisible();
       await expect(page.locator('main button.bg-action')).toHaveCount(1);
       await expect(page.getByRole('link', { name: 'Previous candidate' })).toHaveAttribute(
@@ -251,7 +251,7 @@ test('Scenario: "Start interview" from the profile opens the scorecard', async (
   await signIn(page, { email: creator });
   await openProfile(page, 'Priya Nair');
   await expect(async () => {
-    await page.getByRole('button', { name: 'Invite to interview' }).click({ timeout: 1000 });
+    await page.getByRole('button', { name: 'Choose for interview' }).click({ timeout: 1000 });
     await expect(preview(page)).toBeVisible({ timeout: 1000 });
   }).toPass();
   // SAFETY: mutation check: router.refresh() put back in useChooseController's onConfirm -> this test failed

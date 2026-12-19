@@ -221,6 +221,10 @@ const id = (field: string) => `job-new-${field}`;
 // Stable, so focus moves to the summary once, when the first draft arrives: "Draft competencies" is disabled while it
 // drafts, which drops the focus it had.
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
+// A refused save remounts the form: the first field to fix takes focus and scrolls into view (AIV-P1-689). The form's ref
+// runs after its children's, so it wins over the summary's `focusOnMount`.
+const focusFirstInvalid = (form: HTMLFormElement | null) =>
+  form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
 
 /** Notes the recruiter may add to the description (AIV-P1-670): kept in the draft and saved with the job. */
 function Notes({ labels, defaultValue }: { labels: NewJobLabels['paste']; defaultValue: string }) {
@@ -305,6 +309,7 @@ export function NewJobForm(props: NewJobFormProps) {
           <form
             id={id('form')}
             key={JSON.stringify(state)}
+            ref={focusFirstInvalid}
             action={props.action}
             // Draft is the form's first submit button, so Enter in a field drafts; only Save posts the action.
             onSubmit={(e) => {

@@ -93,6 +93,8 @@ vi.mock('@/server/notifications', () => ({
       : null,
   senderFor: async () => ({ name: 'Alex Recruiter', shortName: 'Alex', email: 'alex@example.com', workspace: 'Demo' }),
 }));
+const revalidatePath = vi.hoisted(() => vi.fn());
+vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('next/navigation', () => ({
   forbidden: () => {
     throw new Error('NEXT_HTTP_ERROR_FALLBACK;403');
@@ -286,6 +288,8 @@ describe('sendEvidenceRequests', () => {
         deleteUrl: expect.stringMatching(/^https:\/\/credalent\.example\/l\/delete\//),
       },
     });
+    // AIV-P1-689: the page behind the preview is read again, so it shows the request waiting.
+    expect(revalidatePath).toHaveBeenCalledWith('/app', 'layout');
   });
 
   it('Scenario: Send in bulk: each request sent in one module call, with its own message, email and link', async () => {

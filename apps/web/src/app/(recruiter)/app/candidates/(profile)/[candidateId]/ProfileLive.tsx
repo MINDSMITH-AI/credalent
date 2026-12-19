@@ -51,7 +51,7 @@ const nothing = () => {};
 
 /**
  * The profile with its CV's "Try again" (AIV-P1-134), refreshing itself while the CV is read or assessed, so it shows
- * the name and scores once scoring finishes, without a reload (AIV-P1-165 §7, §11). "Invite to interview" and "Add to
+ * the name and scores once scoring finishes, without a reload (AIV-P1-165 §7, §11). "Choose for interview" and "Add to
  * shortlist" (AIV-P1-264) open the ranking's own previews of "Choose for interview" and "Add to decision pack" for this
  * one candidate: nothing changes until a person confirms (AGENTS.md 1.5). "Request evidence" opens the request's preview (AIV-P1-038); only its Send sends (AIV-P1-039), or, with sending off, creates it for the recruiter to send by a copied link (AIV-P1-204).
  */

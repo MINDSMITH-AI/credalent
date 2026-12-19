@@ -746,3 +746,17 @@ it('a column width is set on its header, which never wraps', () => {
   // The table marks itself dense: the one place a compact button is 36px.
   expect(screen.getByRole('table').hasAttribute('data-dense')).toBe(true);
 });
+
+// AIV-P1-690: a row that does nothing when clicked draws no hover ground, which read as a selection.
+it('rows draw no hover highlight', () => {
+  render(
+    <DataTable
+      caption="Competencies"
+      columns={[{ id: 'name', header: 'Name', cell: (row: { id: string }) => row.id }]}
+      rows={[{ id: 'Retrieval' }]}
+      getRowId={(row) => row.id}
+      emptyMessage="None"
+    />,
+  );
+  expect(screen.getAllByRole('row')[1]?.className).not.toContain('hover:');
+});

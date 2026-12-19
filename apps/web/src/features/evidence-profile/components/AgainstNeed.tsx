@@ -20,8 +20,8 @@ import {
 // need-versus-proven bar per competency, and back. The choice is not remembered: every visit starts on the radar.
 // Deviations, each for a rule, the data or the shared components:
 // - one view at a time with a switch (owner, 14 Dec 2026), where the artboard draws the two side by side;
-// - covered by evidence is light green with an outline and the job need a cobalt line (owner, DESIGN.md), where
-//   backed is cobalt everywhere else; a claim is the hatch with a dashed edge, never green, and counts 0;
+// - covered by evidence is light green with an outline and the job need an ink line (owner, DESIGN.md), where
+//   backed is cobalt everywhere else and the claim hatch is cobalt; the legend stands under the chart (AIV-P1-690); a claim is the hatch with a dashed edge, never green, and counts 0;
 // - the radar view lists the competencies nothing was inspected for under the chart, with their "Request evidence",
 //   so that action is not hidden behind the switch;
 // - a bar's text equivalent is "Cost and reliability: proven 1, claimed 4, job needs 2" (the ticket's Gherkin);
@@ -33,6 +33,26 @@ import {
 // - AIV-P1-455: such a row carries "Request evidence" for that competency; it opens a preview and sends nothing.
 
 const swatch = 'h-2.5 w-4.5 rounded-xs';
+
+function Legend() {
+  const t = useTranslations('againstNeed');
+  return (
+    <ul className="flex flex-wrap gap-x-5 gap-y-2 text-meta text-text-2">
+      <li className="inline-flex items-center gap-2">
+        <span aria-hidden="true" className={`score-covered ${swatch}`} />
+        {t('legendProven')}
+      </li>
+      <li className="inline-flex items-center gap-2">
+        <span aria-hidden="true" className="w-4.5 border-t-3 border-text" />
+        {t('legendNeeded')}
+      </li>
+      <li className="inline-flex items-center gap-2">
+        <span aria-hidden="true" className={`score-hatch ${swatch}`} />
+        {t('legendClaimed')}
+      </li>
+    </ul>
+  );
+}
 
 function Radar({ rows }: { rows: readonly NeedRow[] }) {
   const t = useTranslations('againstNeed');
@@ -65,10 +85,10 @@ function Radar({ rows }: { rows: readonly NeedRow[] }) {
     const side = Math.round(x - box.cx);
     return { row, x, lines, first, anchor: Math.abs(side) < 4 ? 'middle' : side > 0 ? 'start' : 'end' } as const;
   });
-  // The box grows to hold the tallest and widest labels, so no name is ever clipped. The width of a line is
-  // estimated from its characters, generously.
-  const top = Math.min(0, ...labels.map((l) => l.first - box.leading));
-  const bottom = Math.max(box.height, ...labels.map((l) => l.first + l.lines.length * box.leading));
+  // The box ends at the labels, so the legend stands right under the chart (AIV-P1-690), and grows to hold the widest
+  // one, so no name is ever clipped. The width of a line is estimated from its characters, generously.
+  const top = Math.min(box.cy - box.r, ...labels.map((l) => l.first - box.leading));
+  const bottom = Math.max(box.cy + box.r, ...labels.map((l) => l.first + l.lines.length * box.leading));
   const widest = (l: (typeof labels)[number]) => Math.max(...l.lines.map((line) => line.length)) * box.font * 0.58;
   const left = Math.min(0, ...labels.map((l) => (l.anchor === 'end' ? l.x - widest(l) : 0)));
   const right = Math.max(box.width, ...labels.map((l) => (l.anchor === 'start' ? l.x + widest(l) : 0)));
@@ -137,13 +157,11 @@ function Radar({ rows }: { rows: readonly NeedRow[] }) {
           fill="none"
           strokeWidth="2.5"
           strokeLinejoin="round"
-          className="stroke-score-fill"
+          className="stroke-text"
         />
         {rows.map((row, i) => {
           const [x, y] = point(i, (row.needed / box.levels) * box.r);
-          return (
-            <rect key={row.competencyId} x={x - 3.5} y={y - 3.5} width="7" height="7" className="fill-score-fill" />
-          );
+          return <rect key={row.competencyId} x={x - 3.5} y={y - 3.5} width="7" height="7" className="fill-text" />;
         })}
         {rows.map((row, i) => {
           if (row.claimed <= row.proven) return null;
@@ -236,6 +254,7 @@ export function AgainstNeed({
         {radar ? (
           <>
             <Radar rows={rows} />
+            <Legend />
             {unseen.length > 0 && (
               <ul className="flex flex-col">
                 {unseen.map((row) => (
@@ -291,22 +310,9 @@ export function AgainstNeed({
                 </li>
               ))}
             </ul>
+            <Legend />
           </div>
         )}
-        <ul className="flex flex-wrap gap-x-5 gap-y-2 text-meta text-text-2">
-          <li className="inline-flex items-center gap-2">
-            <span aria-hidden="true" className={`score-covered ${swatch}`} />
-            {t('againstNeed.legendProven')}
-          </li>
-          <li className="inline-flex items-center gap-2">
-            <span aria-hidden="true" className="w-4.5 border-t-3 border-score-fill" />
-            {t('againstNeed.legendNeeded')}
-          </li>
-          <li className="inline-flex items-center gap-2">
-            <span aria-hidden="true" className={`score-hatch ${swatch}`} />
-            {t('againstNeed.legendClaimed')}
-          </li>
-        </ul>
         <p className="border-t border-border pt-3 text-meta text-text-2">
           {t('againstNeed.footnote')}
           {closing > 0 &&

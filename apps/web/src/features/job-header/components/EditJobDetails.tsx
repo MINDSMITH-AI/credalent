@@ -53,6 +53,8 @@ export function EditJobDetails({
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
+          // The one required field: a refused save shows it, not the foot of a scrolled dialog (AIV-P1-689).
+          if (!view.values.title.trim()) event.currentTarget.querySelector('input')?.focus();
           void view.onSave();
         }}
       >

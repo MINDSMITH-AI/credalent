@@ -21,7 +21,7 @@ test('Scenario Outline: Every bulk preview on the ranking says "Nothing changes 
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(7); // six a page and Select all
   for (const name of ['Sara Al Qahtani', 'Daniel Novak']) await tick(table, name);
-  for (const action of ['Invite to interview', 'Add to decision pack', 'Request evidence']) {
+  for (const action of ['Choose for interview', 'Add to decision pack', 'Request evidence']) {
     await bar(page).getByRole('button', { name: action }).click();
     const card = page.getByRole('dialog', { name: /^Preview: / });
     // One request-able person reads "...confirm, and nothing is sent.", several "...confirm. Nothing is sent...".

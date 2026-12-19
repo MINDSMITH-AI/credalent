@@ -8,6 +8,7 @@ import {
   canMove,
   DEFAULT_FOLLOW_UP,
   claimGroups,
+  inAskOrder,
   competencyAsk,
   competencyAsks,
   linkItem,
@@ -604,14 +605,18 @@ export function requestUseCases(ports: RequestPorts) {
           return { request: found, sources: [], ask: null };
         const mapping = await mappingStoreFor(ctx.tx).newest(ctx.workspaceId, found.candidateId, found.jobId);
         // One source per claim sentence (AIV-P1-172): a claim on two competencies is asked once.
-        const read = claimGroups(claimed).flatMap(({ itemId, claim, competencyIds }) => {
-          const shows = competencyIds.flatMap(
-            (id) => mapping?.changes.find((c) => c.competencyId === id && c.text)?.text ?? [],
-          );
-          return itemId === null
-            ? []
-            : [{ itemId, text: [claim, ...shows.map((text) => `Evidence that would show it: ${text}`)].join('\n') }];
-        });
+        // Heaviest competency first, as every list of the request shows them (AIV-P1-689).
+        const rubric = await approvedRubric?.(ctx.tx, ctx.workspaceId, found.jobId);
+        const read = claimGroups(inAskOrder(claimed, rubric?.competencies ?? [])).flatMap(
+          ({ itemId, claim, competencyIds }) => {
+            const shows = competencyIds.flatMap(
+              (id) => mapping?.changes.find((c) => c.competencyId === id && c.text)?.text ?? [],
+            );
+            return itemId === null
+              ? []
+              : [{ itemId, text: [claim, ...shows.map((text) => `Evidence that would show it: ${text}`)].join('\n') }];
+          },
+        );
         return { request: found, sources: read, ask: await draftAsks(ctx, found.candidateId) };
       });
       if (!ask) return { request, drafted: null };

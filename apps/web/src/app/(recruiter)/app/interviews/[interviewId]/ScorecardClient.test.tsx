@@ -588,13 +588,13 @@ describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
     const user = userEvent.setup();
     await ready(user);
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
-    const preview = screen.getByRole('region', { name: 'Preview: submit this scorecard' });
+    const preview = screen.getByRole('dialog', { name: 'Preview: submit this scorecard' });
     expect(within(preview).getByText('From 55 to 67 of 100 backed by evidence.')).toBeTruthy();
     expect(within(preview).getByRole('link', { name: 'Source: this scorecard' })).toBeTruthy();
     // SAFETY: mutation check: sent from onSubmit, before the confirm -> this expectation failed
     expect(fake.submit).not.toHaveBeenCalled();
     await user.click(within(preview).getByRole('button', { name: 'Keep editing' }));
-    expect(screen.queryByRole('region', { name: 'Preview: submit this scorecard' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Preview: submit this scorecard' })).toBeNull();
     expect(fake.submit).not.toHaveBeenCalled();
   });
 
@@ -603,19 +603,26 @@ describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
     await ready(user);
     const submit = screen.getByRole('button', { name: 'Submit scorecard' });
     await user.click(submit);
-    const preview = screen.getByRole('region', { name: 'Preview: submit this scorecard' });
+    const preview = screen.getByRole('dialog', { name: 'Preview: submit this scorecard' });
     expect((submit as HTMLButtonElement).disabled).toBe(false);
     await user.click(within(preview).getByRole('button', { name: 'Keep editing' }));
     expect(document.activeElement).toBe(submit);
     await user.click(submit);
-    // Escape cancels from inside the card, as the keyboard user reaches it by Tab.
-    await user.tab();
-    expect(
-      document.activeElement?.closest('section')?.contains(screen.getByRole('button', { name: 'Confirm and submit' })),
-    ).toBe(true);
+    // Focus starts inside the dialog, never on Confirm; Escape cancels from there.
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('region', { name: 'Preview: submit this scorecard' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Preview: submit this scorecard' })).toBeNull();
     expect(document.activeElement).toBe(submit);
+  });
+});
+
+describe('Scenario: Recommendation panel stays in view (AIV-P1-690)', () => {
+  it('its column is sticky beside the competencies from 1100 px and scrolls inside itself', () => {
+    show();
+    const column = screen.getByRole('radiogroup', { name: 'Next-stage recommendation' }).closest('.flex.min-w-0');
+    expect(column?.className.split(' ')).toEqual(
+      expect.arrayContaining(['min-[1100px]:sticky', 'min-[1100px]:overflow-y-auto']),
+    );
   });
 });
 

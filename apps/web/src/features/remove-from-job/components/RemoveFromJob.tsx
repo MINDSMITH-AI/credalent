@@ -168,6 +168,6 @@ export function ProfileRemoval({
       </Button>
     );
   return row.stage === 'interview' || row.stage === 'round2_shortlist' ? (
-    <span className="text-meta text-text-2">{t('refused')}</span>
+    <span className="text-meta text-text-2">{t(row.stage === 'interview' ? 'refused' : 'refusedShortlisted')}</span>
   ) : null;
 }

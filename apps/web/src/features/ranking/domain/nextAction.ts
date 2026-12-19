@@ -17,7 +17,7 @@ export type NextAction =
   | { kind: 'recordDecision'; round: number; roundName: string | null }
   /** Assessed, the evidence thin or little of it verified: "Request evidence" (a gap to close, never a rejection). */
   | { kind: 'requestEvidence' }
-  /** Assessed, strong enough to meet: "Invite to interview". */
+  /** Assessed, strong enough to meet: "Choose for interview". */
   | { kind: 'invite' };
 
 /**

@@ -17,7 +17,7 @@ import { expect, test } from './csp.ts';
 import { expectAccessible, expectNextStep, tickBox } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P1-165 (section 9, causes found 1): the bulk bar's "Invite to interview" and "Add to decision pack" on a ranking
+// AIV-P1-165 (section 9, causes found 1): the bulk bar's "Choose for interview" and "Add to decision pack" on a ranking
 // of 30, scrolled as a pilot recruiter scrolls it. This spec has a workspace of its own: Ayesha Perera (admin) and a
 // Senior AI Engineer job with an approved scoring guide and no hiring owner; Maria Santos and Priya Nair assessed at 55, and 28
 // synthetic applicants assessed lower (the ranking holds the assessed only, AIV-P1-322). The bar sits after the table and sticks to the foot of the window, and
@@ -161,7 +161,7 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
     await page.keyboard.press('Space');
     await expect(box(page, name)).toBeChecked();
   }
-  await bar(page).getByRole('button', { name: 'Invite to interview' }).focus();
+  await bar(page).getByRole('button', { name: 'Choose for interview' }).focus();
   await page.keyboard.press('Enter');
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: 2 people chosen for interview');
   for (const name of ASSESSED)
@@ -215,8 +215,8 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
 });
 
 // SAFETY: mutation check: useChooseController's onPreview also called chooseForInterview (applied on open) -> the
-// "Invite to interview" outline failed (a ticked row on the scrolled page showed "Chosen for interview" after the reload; re-run on the 6-row page, 15 Dec 2026)
-for (const action of ['Invite to interview', 'Add to decision pack']) {
+// "Choose for interview" outline failed (a ticked row on the scrolled page showed "Chosen for interview" after the reload; re-run on the 6-row page, 15 Dec 2026)
+for (const action of ['Choose for interview', 'Add to decision pack']) {
   test(`Scenario Outline: The preview card is visible and focused on a scrolled ranking (${action})`, async ({
     page,
   }) => {

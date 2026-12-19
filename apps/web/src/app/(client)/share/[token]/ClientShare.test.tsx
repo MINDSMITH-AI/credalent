@@ -177,7 +177,7 @@ describe('Feature: The client’s shortlist as an agency-branded report (AIV-P1-
     await review('Priya Nair');
     expect(screen.getByRole('button', { name: 'Close Priya Nair' }).getAttribute('aria-expanded')).toBe('true');
     const priya = details('Priya Nair');
-    expect(priya.textContent).toContain('72% verified · 7 of 11 competencies at your level');
+    expect(priya.textContent).toContain('72% confirmed by a second source · 7 of 11 competencies at your level');
     expect(within(priya).getByText('authored 212 of 240 commits').closest('mark')).toBeTruthy();
     expect(priya.textContent).toContain('Source: payments-qa');
     expect(priya.textContent).toContain('How did you pick the flaky tests to fix first?');

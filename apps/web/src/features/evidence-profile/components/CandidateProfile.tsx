@@ -89,7 +89,7 @@ import { ScoreTimeline } from './ScoreTimeline.tsx';
 //   candidate alone is nothing to compare;
 // - no "Request evidence" button, preview card or "sent" note: the drafted preview is AIV-P1-038 (#102) and sending is
 //   AIV-P1-039 (#103); no preview is faked here;
-// - the one primary button is the summary's "Invite to interview", beside "Add to shortlist" (AIV-P1-264): each opens
+// - the one primary button is the summary's "Choose for interview", beside "Add to shortlist" (AIV-P1-264): each opens
 //   the ranking's own preview (`banner`), and nothing changes until a person confirms;
 // - "Previous candidate" and "Next candidate", in the ranking's order, "Start interview" or "Open scorecard" for a
 //   candidate with an open interview, "Correct name" and the "On this page" links, none of which the artboard draws

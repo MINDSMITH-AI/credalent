@@ -28,7 +28,7 @@ export async function inDemo<T>(fn: Parameters<typeof withWorkspace<T>>[2]) {
 /**
  * A seeded candidate's latest stored result on Demo's Senior AI Engineer, as assess() computed it in seed.ts
  * (AIV-P1-073): specs read a score from here, never type one. `verifiedPercent` is the independently corroborated
- * share as Simple mode shows it ("N% verified"), null when not yet available (ranking simple.ts `verifiedPercent`).
+ * share as Simple mode shows it ("N% confirmed by a second source"), null when not yet available (ranking simple.ts `verifiedPercent`).
  */
 export async function seededScore(name: string) {
   const [row] = await inDemo(async (tx) => {

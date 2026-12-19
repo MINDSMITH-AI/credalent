@@ -16,7 +16,7 @@ export type RankedRow = {
 };
 
 /**
- * What the summary offers (AIV-P1-264, board S.4): "Invite to interview" (the choose preview) until the candidate is
+ * What the summary offers (AIV-P1-264, board S.4): "Choose for interview" (the choose preview) until the candidate is
  * chosen or decided on, and "Add to shortlist" (the add-to-pack preview) for an assessed candidate in no pack and not
  * decided on. Each only for a member who may take it; nothing for a candidate the ranking does not list.
  */
@@ -58,7 +58,7 @@ export function interviewAction(row: Pick<RankedRow, 'interview'> | undefined) {
 
 /** What the profile's header offers, as the page hands it to the browser. */
 export type ProfileActions = {
-  /** "Invite to interview", the one primary button, which opens the choose preview; null when not offered. */
+  /** "Choose for interview", the one primary button, which opens the choose preview; null when not offered. */
   invite: (() => void) | null;
   /** "Add to shortlist", which opens the add-to-pack preview; null when not offered. */
   shortlist: (() => void) | null;

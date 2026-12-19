@@ -5,7 +5,7 @@
 //   shared Ring with value and upTo, the three figures the shared Kpi each with its basis, "Top pick" a shared Chip;
 //   the artboard's "Up to N / if the claims hold" is the shared Stat beside the ring;
 // - the ring and the "Top pick" word are not the highlighter: its exception list is frozen (AIV-P1-384, DESIGN.md);
-// - "Request evidence", "Invite to interview" and "Add to shortlist" sit under the band, not inside it: the shared
+// - "Request evidence", "Choose for interview" and "Add to shortlist" sit under the band, not inside it: the shared
 //   buttons are drawn for a surface, and the board's "Plan Round 2" is the interview's own action in the header;
 // - the board's fourth figure repeats the score the ring shows, so the tiles are the rank, the skills at the need and the
 //   share checked against real work (not yet available when no score rests on checked work);
@@ -86,7 +86,7 @@ export function GlanceSummary({
   rows: CandidateRow[];
   name: string;
   cvFacts: Facts | null;
-  /** "Invite to interview", "Add to shortlist" and "Request evidence", as the page offers them. */
+  /** "Choose for interview", "Add to shortlist" and "Request evidence", as the page offers them. */
   actions: ReactNode;
   /** A request sent and still waiting for the candidate (AIV-P1-466), ISO: the summary says so instead of asking again. */
   requestedAt?: string | null | undefined;
@@ -101,6 +101,8 @@ export function GlanceSummary({
       firstName: firstNameOf(name) ?? name,
     });
   const score = row?.score ?? null;
+  // A recorded decision is the headline: no suggestion to act on, and no "waiting" line (AIV-P1-689).
+  const decided = row?.stage === 'round2_shortlist' || row?.stage === 'not_advanced' ? row.stage : null;
   const percent = score && verifiedPercent(score);
   const top = score !== null && topPick(rows) === row?.personId;
   // `rows` are the job's people still on it: the ranking page's count, assessed or not (AIV-P1-488).
@@ -158,9 +160,11 @@ export function GlanceSummary({
               <ReviewBadge review={suggestion(score)} label={t(`ranking.suggestion.${suggestion(score)}`)} />
             </p>
             <p className="font-display text-title font-bold">
-              {waiting && ASKS_FOR_EVIDENCE.includes(suggestionLine(score, top))
-                ? waiting
-                : t(`evidenceProfile.simple.line.${suggestionLine(score, top)}`, { name })}
+              {decided
+                ? t(`evidenceProfile.simple.decided.${decided}`, { name })
+                : waiting && ASKS_FOR_EVIDENCE.includes(suggestionLine(score, top))
+                  ? waiting
+                  : t(`evidenceProfile.simple.line.${suggestionLine(score, top)}`, { name })}
             </p>
             {/* The ring already names the caption to assistive technology. */}
             <p aria-hidden="true" className="text-body text-on-panel-2">
@@ -168,7 +172,7 @@ export function GlanceSummary({
             </p>
           </div>
           {/* Three equal tiles, so the figures line up (AIV-P1-530). */}
-          <div className="grid flex-[1_1_420px] grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-2.5">
+          <div className="grid flex-[1_1_40rem] grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-2.5">
             {figures.map(([label, value, detail]) => (
               <div key={label} className="flex *:flex-1">
                 <Kpi
@@ -249,7 +253,7 @@ export function GlanceWhy({ skills }: { skills: readonly Skill[] }) {
   );
 }
 
-/** "Invite to interview" (the one primary button), "Add to shortlist" and "Request evidence": each opens a preview. */
+/** "Choose for interview" (the one primary button), "Add to shortlist" and "Request evidence": each opens a preview. */
 export function GlanceActions({
   invite,
   shortlist,
