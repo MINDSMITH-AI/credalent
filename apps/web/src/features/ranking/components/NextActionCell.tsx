@@ -1,8 +1,6 @@
 'use client';
-// AIV-P1-465 deviation: no artboard draws Restore to job here; placed as the ticket says until the canvas does.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
@@ -18,88 +16,57 @@ export type RemoveRowView = {
   pending: boolean;
 };
 
-// One look for every next step, whether it opens a page or a preview (AIV-P1-530).
 const NEXT_ACTION =
   'inline-flex min-h-11 cursor-pointer items-center font-bold whitespace-nowrap text-action-text underline underline-offset-2';
 
-/**
- * The row's next step (AIV-P1-332), from the shared `nextAction`: the ranking and Candidates show the same one. Invite
- * and Request evidence are buttons that open their previews where the page holds them (`onInvite`, `onRequest`), links
- * to where they are done with `links` (Candidates), and words alone for a member who may not take them.
- */
-export function NextActionCell({
-  row,
-  jobId,
-  onInvite,
-  onRequest,
-  links = false,
-}: {
-  row: CandidateRow;
-  jobId: string;
-  onInvite?: (() => void) | undefined;
-  onRequest?: (() => void) | undefined;
-  links?: boolean;
-}) {
+/** A row's next step as words and where it goes; `handler` marks the two that open a preview where the page holds one. */
+export type NextStep = { label: string; name: string; href: string; handler: 'invite' | 'request' | null };
+
+/** The row's next step (AIV-P1-332), from the shared `nextAction`: the row menu and Candidates read the same one. */
+export function useNextStep(row: CandidateRow, jobId: string): NextStep | null {
   const t = useTranslations('ranking');
   const next = nextAction(row);
   if (!next) return null;
   const name = labelName(row, t('unnamed'), t('nameNotRead'));
   const round = (n: number, roundName: string | null) => roundName ?? t('roundNumber', { n });
-  // Each href is built from opaque ids, which typed routes cannot check.
-  const link = (href: string, label: string) => (
-    <Link href={href as Route} aria-label={t('next.for', { action: label, name })} className={NEXT_ACTION}>
-      {label}
-    </Link>
-  );
-  // SAFETY: a state change only opens its preview; nothing changes until a person confirms (AGENTS.md 1.5).
-  const act = (label: string, onClick: (() => void) | undefined, href: string) =>
-    onClick ? (
-      <button
-        type="button"
-        aria-label={t('next.for', { action: label, name })}
-        onClick={onClick}
-        className={NEXT_ACTION}
-      >
-        {label}
-      </button>
-    ) : links ? (
-      link(href, label)
-    ) : (
-      <span>{label}</span>
-    );
+  const step = (label: string, href: string, handler: NextStep['handler'] = null): NextStep => ({
+    label,
+    name: t('next.for', { action: label, name }),
+    href,
+    handler,
+  });
   switch (next.kind) {
     case 'openPack':
-      return link(jobPageHref(jobId, 'pack'), t('next.openPack'));
+      return step(t('next.openPack'), jobPageHref(jobId, 'pack'));
     case 'openScorecard':
-      return link(scorecardHref(next.interviewId), t('openScorecard'));
+      return step(t('openScorecard'), scorecardHref(next.interviewId));
     case 'schedule':
-      return link('/app/interviews', t('scheduleRound', { round: round(next.round, next.roundName) }));
+      return step(t('scheduleRound', { round: round(next.round, next.roundName) }), '/app/interviews');
     case 'openRound':
-      return link(scorecardHref(next.interviewId), t('next.openRound', { round: round(next.round, next.roundName) }));
+      return step(t('next.openRound', { round: round(next.round, next.roundName) }), scorecardHref(next.interviewId));
     case 'recordDecision':
-      return link(jobPageHref(jobId, 'pack'), t('next.recordDecision', { round: round(next.round, next.roundName) }));
+      return step(t('next.recordDecision', { round: round(next.round, next.roundName) }), jobPageHref(jobId, 'pack'));
     case 'invite':
       // The ranking's ?invite= opens the choose preview for this application (AIV-P1-266).
-      return act(t('next.invite'), onInvite, `${jobPageHref(jobId, 'candidates')}?invite=${row.id}`);
+      return step(t('next.invite'), `${jobPageHref(jobId, 'candidates')}?invite=${row.id}`, 'invite');
     case 'requestEvidence':
       // The profile holds "Request evidence" with its preview (AIV-P1-264).
-      return act(t('next.requestEvidence'), onRequest, profileHref(row.personId, jobId));
+      return step(t('next.requestEvidence'), profileHref(row.personId, jobId), 'request');
   }
 }
 
-/** "Restore to job" on a removed row (AIV-P1-465): it returns to the stage it was removed from. */
-export function RestoreButton({ row, remove }: { row: CandidateRow; remove: RemoveRowView }) {
-  const t = useTranslations('removeFromJob');
-  const tr = useTranslations('ranking');
+/**
+ * The next step on Candidates: a link to where it is done, or words alone. The ranking holds it in the row menu
+ * (RowMenu), so its rows stay one height.
+ */
+export function NextActionCell({ row, jobId }: { row: CandidateRow; jobId: string }) {
+  const step = useNextStep(row, jobId);
+  // Each href is built from opaque ids, which typed routes cannot check.
   return (
-    <Button
-      size="compact"
-      variant="secondary"
-      disabled={remove.pending}
-      aria-label={t('restoreFor', { name: labelName(row, tr('unnamed'), tr('nameNotRead')) })}
-      onClick={() => remove.onRestore(row)}
-    >
-      {remove.pending ? t('restoring') : t('restore')}
-    </Button>
+    step && (
+      <Link href={step.href as Route} aria-label={step.name} className={NEXT_ACTION}>
+        {step.label}
+      </Link>
+    )
   );
 }

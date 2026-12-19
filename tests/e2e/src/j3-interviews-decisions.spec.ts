@@ -311,7 +311,6 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   const ranking = page.getByRole('table', { name: 'Ranked candidates' });
   await expect(ranking.getByRole('checkbox', { name: 'Select all 3 shown' })).toBeVisible();
   await expect(row(page, 'Daniel Novak')).toContainText('75');
-  await expect(row(page, 'Daniel Novak')).toContainText('Round 1 complete');
   await expectAccessible(page);
 
   // His profile: the scorecard source and the interviewer's finding, each with its own words (AIV-P1-472, AIV-P1-473).

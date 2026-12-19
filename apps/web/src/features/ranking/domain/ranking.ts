@@ -393,16 +393,15 @@ export const HIDEABLE_COLUMNS = [
   'confidence',
   'missing',
   'lastScored',
-  'nextAction',
 ] as const;
 export type HideableColumn = (typeof HIDEABLE_COLUMNS)[number];
 /**
  * Hidden until asked for: the review table opens on the score (backed and "up to" in one cell), evidence coverage, the
- * main gap and the next action (ranking redesign, 15 Dec 2026). The rest stay one tick away in Columns.
+ * main gap and the stage (ranking redesign, 15 Dec 2026; AIV-P1-685: the stage has its own column so every row is one
+ * line, and the next step is in the row menu). The rest stay one tick away in Columns.
  */
 export const HIDDEN_BY_DEFAULT: readonly HideableColumn[] = [
   'upTo',
-  'stage',
   'verified',
   'suggestion',
   'confidence',

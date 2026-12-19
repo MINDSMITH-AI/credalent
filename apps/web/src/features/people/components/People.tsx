@@ -85,7 +85,7 @@ const cells: (Omit<DataTableColumn<PersonRow>, 'header'> & { id: keyof Messages[
   { id: 'job', cell: (row) => <JobCell row={row} /> },
   { id: 'score', cell: (row) => <ScoreCell row={row.job.row} /> },
   { id: 'stage', cell: (row) => <StageLine row={row.job.row} /> },
-  { id: 'nextStep', cell: (row) => <NextActionCell row={row.job.row} jobId={row.job.jobId} links /> },
+  { id: 'nextStep', cell: (row) => <NextActionCell row={row.job.row} jobId={row.job.jobId} /> },
   { id: 'open', cell: (row) => <OpenCell row={row} />, actions: true },
 ];
 

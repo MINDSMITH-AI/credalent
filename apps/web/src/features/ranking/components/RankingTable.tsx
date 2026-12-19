@@ -1,16 +1,21 @@
 'use client';
 // AIV-P1-034, ranking redesign (owner-approved, 15 Dec 2026): the one candidate review table. It replaces R-Ranking
 // 5.1's ranked list and the table that repeated it below (docs/01-design/artboards/R-Ranking.dc.html, Candidates.dc.html).
-// Cells: RankingCells.tsx; next step: NextActionCell.tsx; toolbar: RankingToolbar.tsx; details: CandidateDetails.tsx.
+// Cells: RankingCells.tsx; next step: NextActionCell.tsx (the row menu: RowMenu.tsx); toolbar: RankingToolbar.tsx; details: CandidateDetails.tsx.
 // Deviations, each for a rule or a later ticket:
 // - one list: the artboard's ranked list and the full table were the same people twice; the table holds both, and a
-//   row's "Details" opens what the ranked list's row did (competency bars, best at, open profile, invite);
+//   row's "Show competencies" (in its menu) opens what the ranked list's row did (competency bars, best at, open
+//   profile, invite);
 // - the toolbar (suggestion buckets, search, stage, missing evidence, Columns, Export CSV) sits above the table;
-// - the table opens on #, candidate (avatar, name, stage line), the strongest cited words or the cited reason line under the score, score (the shared
-//   ScoreWithUncertainty: "68 of 100", solid backed, hatched claim and "up to 84 if claims hold"), evidence coverage
-//   (headed "At the needed level", "4 of 6": the copy rules ban the words "evidence coverage", AIV-P1-165 §15), main
-//   evidence gap and next action; "Up to", stage, verified, suggestion, "Weight on Strong
-//   evidence", "Missing critical evidence" and "Last scored" are in the Columns menu (AIV-P1-165 §9, AIV-P1-263);
+// - every row is one line (AIV-P1-685, #1692, owner 19 Dec 2026): the table opens on #, candidate (avatar, name), score
+//   (the shared ScoreWithUncertainty: "68 of 100", solid backed, hatched claim and "up to 84 if claims hold"),
+//   evidence coverage (headed "At the needed level", "4 of 6": the copy rules ban the words "evidence coverage",
+//   AIV-P1-165 §15), main gap and stage; "Up to", verified, suggestion, "Weight on Strong evidence", "Missing critical
+//   evidence" and "Last scored" are in the Columns menu (AIV-P1-165 §9, AIV-P1-263). The artboard draws the strongest
+//   cited words in the row: they and the cited reason are the first lines of the row's details, one menu choice away,
+//   so every score keeps its citation reachable (AGENTS.md 1.6). The row's next step is the first item of its menu.
+//   Still taller than one line, each for a reason: a duplicate's merge buttons, a removal's line, an unread CV's file
+//   name and a re-assess status;
 // - a candidate not assessed has a dash and "Not yet scored", never 0 or an empty bar; 0 of 100 is drawn as a score;
 // - 6 rows a page with Previous and Next under the table, as the approved ranking reference draws it (1–6 of 22, 1 / 4); the selection keeps rows on every
 //   page: "Select all N shown" ticks the page, "Select all N matching" every row the filters match, and the bar says how
@@ -73,7 +78,7 @@ import type { Suggestion } from '../domain/simple.ts';
 import { AddToPack } from './AddToPack.tsx';
 import { CandidateDetails, type DetailsView } from './CandidateDetails.tsx';
 import { ChooseForInterview } from './ChooseForInterview.tsx';
-import { NextActionCell, RestoreButton, type RemoveRowView } from './NextActionCell.tsx';
+import { type RemoveRowView } from './NextActionCell.tsx';
 import {
   ConfidenceCell,
   GapCell,
@@ -83,13 +88,13 @@ import {
   NeedsEvidenceBadge,
   RankCell,
   ScoredCell,
-  StageText,
   SuggestionBadge,
   VerifiedCell,
 } from './RankingCells.tsx';
 import { Bulk } from './RankingBulk.tsx';
 import { ExportLink, RankingToolbar } from './RankingToolbar.tsx';
 import { RowMenu } from './RowMenu.tsx';
+import { StageLine } from './StageLine.tsx';
 import { ScoreCell } from './ScoreCell.tsx';
 
 export type RankingTableView =
@@ -174,7 +179,7 @@ const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[
   { id: 'upTo', numeric: true, sortable: true, cell: scored((s) => s.upperBound) },
   { id: 'meetsNeed', cell: scored((s) => <MeetsNeedCell score={s} />) },
   { id: 'gap', cell: (row) => <GapCell row={row} /> },
-  { id: 'stage', sortable: true, cell: (row) => <StageText stage={row.stage} /> },
+  { id: 'stage', sortable: true, cell: (row) => <StageLine row={row} /> },
   { id: 'verified', cell: scored((s) => <VerifiedCell score={s} />) },
   {
     id: 'suggestion',
@@ -185,36 +190,37 @@ const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[
   { id: 'missing', cell: scored((s) => <MissingCell score={s} />) },
   // shortcut: "Last scored" is the latest assessment; rename it "Last review" and add scorecards with AIV-P2-006 (#120).
   { id: 'lastScored', cell: scored((s) => <ScoredCell score={s} />) },
-  { id: 'nextAction', cell: () => null },
   { id: 'actions', actions: true, cell: () => null },
 ];
 
 // Cells with the job, the handlers and the previews, built outside render's component definitions.
 type RowAct = ((row: CandidateRow) => void) | undefined;
-const nameCell = (jobId: string, duplicates?: DuplicatesView, details?: DetailsView) => (row: CandidateRow) => (
-  <NameCell row={row} jobId={jobId} duplicates={duplicates} details={details} />
+const nameCell = (jobId: string, duplicates?: DuplicatesView) => (row: CandidateRow) => (
+  <NameCell row={row} jobId={jobId} duplicates={duplicates} />
 );
-const scoreCell = (retry: CvRetryView | undefined, jobId: string | undefined) => (row: CandidateRow) => (
-  <ScoreCell row={row} retry={retry} jobId={jobId} />
-);
-const nextCell = (jobId: string, onInvite: RowAct, onRequest: RowAct, remove?: RemoveRowView) => (row: CandidateRow) =>
-  row.removal && remove ? (
-    <RestoreButton row={row} remove={remove} />
-  ) : (
-    <NextActionCell
-      row={row}
-      jobId={jobId}
-      onInvite={onInvite && (() => onInvite(row))}
-      onRequest={onRequest && (() => onRequest(row))}
-    />
-  );
+const scoreCell = (retry: CvRetryView | undefined) => (row: CandidateRow) => <ScoreCell row={row} retry={retry} />;
 const actionsCell =
-  (retry: CvRetryView | undefined, onShow: (personId: string) => void, remove?: RemoveRowView, onAddToPack?: RowAct) =>
+  (
+    jobId: string,
+    retry: CvRetryView | undefined,
+    onShow: (personId: string | null) => void,
+    panelId: string | null,
+    onInvite: RowAct,
+    onRequest: RowAct,
+    remove?: RemoveRowView,
+    onAddToPack?: RowAct,
+  ) =>
   (row: CandidateRow) => (
     <RowMenu
       row={row}
+      jobId={jobId}
       retry={retry}
-      onShow={() => onShow(row.personId)}
+      onShow={() => onShow(panelId === row.personId ? null : row.personId)}
+      detailsOpen={panelId === row.personId}
+      onInvite={onInvite && (() => onInvite(row))}
+      onRequest={onRequest && (() => onRequest(row))}
+      onRestore={remove && (() => remove.onRestore(row))}
+      restoring={remove?.pending}
       onRemove={remove && removable(row) ? () => remove.onRemove(row) : undefined}
       // A pack holds assessed people only (AIV-P2-010), so an unscored row is not offered it.
       onAddToPack={onAddToPack && row.score && !row.removal ? () => onAddToPack(row) : undefined}
@@ -265,38 +271,39 @@ export function RankingTable({
   const details: DetailsView | undefined = ready
     ? {
         openId: ready.panelId,
-        onOpenChange: ready.onPanelChange,
         onInvite: choose && ((row) => openPreview('choose', [row.id])),
       }
     : undefined;
-  // No row with a step: the column is not drawn (AIV-P1-332).
-  const anyNext = rows.some((row) => nextAction(row) !== null || (remove && row.removal));
-  // Nor the menu column when no row has a menu: nothing scored to show and no re-assess for this member.
+  // No menu column when no row has a menu: no step, nothing scored to show and no re-assess for this member.
   const anyMenu = rows.some(
-    (row) => row.score !== null || (row.reassess !== undefined && retry !== undefined) || (remove && removable(row)),
+    (row) =>
+      row.score !== null ||
+      nextAction(row) !== null ||
+      (remove && row.removal) ||
+      (row.reassess !== undefined && retry !== undefined) ||
+      (remove && removable(row)),
   );
   const columns = cells
     .filter((column) => !(ready && isHideable(column.id) && ready.hidden.includes(column.id)))
-    .filter((column) => column.id !== 'nextAction' || anyNext)
     .filter((column) => column.id !== 'actions' || anyMenu)
     .map((column) => ({
       ...column,
-      ...(column.id === 'candidate' && ready && { cell: nameCell(ready.jobId, duplicates, details) }),
-      ...(column.id === 'nextAction' &&
+      ...(column.id === 'candidate' && ready && { cell: nameCell(ready.jobId, duplicates) }),
+      ...(column.id === 'actions' &&
         ready && {
-          cell: nextCell(
+          cell: actionsCell(
             ready.jobId,
+            retry,
+            ready.onPanelChange,
+            ready.panelId,
             choose && ((row) => openPreview('choose', [row.id])),
             request && ((row) => openPreview('request', [row.id])),
             remove,
+            pack && ((row) => openPreview('pack', [row.id])),
           ),
         }),
-      ...(column.id === 'actions' &&
-        ready && {
-          cell: actionsCell(retry, ready.onPanelChange, remove, pack && ((row) => openPreview('pack', [row.id]))),
-        }),
       // A row assessed with nothing found says so with its "Re-assess" (AIV-P1-468).
-      ...(column.id === 'score' && { cell: scoreCell(retry, ready?.jobId) }),
+      ...(column.id === 'score' && { cell: scoreCell(retry) }),
       // The name must not wrap letter by letter beside a wide score bar (AIV-P1-551).
       ...(column.id === 'candidate' && { width: '16rem' }),
       ...(column.id === 'gap' && { width: '12rem' }),
@@ -364,7 +371,7 @@ export function RankingTable({
         columns={columns}
         stackBelow={{
           title: 'candidate',
-          action: 'nextAction',
+          action: 'actions',
           sortLabel: tc('sortLabel'),
           ascendingLabel: tc('ascending'),
           descendingLabel: tc('descending'),

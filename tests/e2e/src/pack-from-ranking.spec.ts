@@ -18,7 +18,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expand, expectAccessible, hydrated, tickBox } from './gallery.ts';
+import { expand, expectAccessible, expectNextStep, hydrated, tickBox } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-010, a step of J3: the recruiter builds a decision pack from the ranking, after a preview, and opens it. This
@@ -378,13 +378,13 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   // The rows say so once the server refresh after Confirm has arrived.
   for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori'])
     // AIV-P1-332: their next step is the pack, where the decision is recorded.
-    await expect(row(page, name)).toContainText('Open decision pack');
+    await expectNextStep(row(page, name), name, /^Open decision pack/);
   // AIV-P1-149 Scenario: A confirmed bulk action clears the selection for good, the refresh included.
   await expect(table.getByRole('checkbox', { checked: true })).toHaveCount(0);
   await expect(bar(page)).toHaveCount(0);
   await expect(page).toHaveURL((url) => !url.searchParams.has('selected'));
   // Candidates outside the pack stay visible, unchanged: Daniel at 55, Maria not yet scored, named under the table.
-  await expect(row(page, 'Daniel Novak')).not.toContainText('Open decision pack');
+  await expectNextStep(row(page, 'Daniel Novak'), 'Daniel Novak', /^Open decision pack/, false);
   await expect(
     row(page, 'Daniel Novak').getByRole('img', { name: /^55 of 100 backed by evidence · up to \d+ if claims hold$/ }),
   ).toBeVisible();

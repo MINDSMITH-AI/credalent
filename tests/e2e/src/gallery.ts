@@ -168,3 +168,21 @@ export async function pickJobTypeAndTitle(page: Page, title: string, label = 'AI
     await expect(type).not.toHaveValue('', { timeout: 500 });
   }).toPass();
 }
+
+/**
+ * A ranking row's next step is the first item of its "More actions" menu (AIV-P1-685): opens the menu, checks the
+ * first item's name against `step` (or, with `present` false, that it is not that step), and closes it again.
+ */
+export async function expectNextStep(row: Locator, name: string, step: RegExp, present = true) {
+  const page = row.page();
+  const first = page.getByRole('menuitem').first();
+  // A press before the page hydrates is lost, so it is repeated until the menu is open.
+  await expect(async () => {
+    await row.getByRole('button', { name: `More actions for ${name}` }).click({ timeout: 1000 });
+    await expect(first).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  if (present) await expect(first).toHaveAccessibleName(step);
+  else await expect(first).not.toHaveAccessibleName(step);
+  await page.keyboard.press('Escape');
+  await expect(first).toBeHidden();
+}

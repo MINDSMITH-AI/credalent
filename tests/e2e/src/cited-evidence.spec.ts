@@ -43,10 +43,7 @@ test('Scenario: Meets need agrees with the bars: Arjun meets the need on 1 of 6'
   }).toPass();
   const row = table.getByRole('row').filter({ has: page.getByRole('link', { name: 'Arjun Menon', exact: true }) });
   await expect(row).toContainText('1 of 6');
-  const toggle = row.getByRole('button', { name: 'Details, Arjun Menon' });
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  const panel = table.locator(`[id="${await toggle.getAttribute('aria-controls')}"]`);
-  await expect(panel.getByRole('list', { name: 'Competencies' })).toContainText('Python service engineering5 / 3');
+  await expect(table.getByRole('list', { name: 'Competencies' })).toContainText('Python service engineering5 / 3');
   await table.getByRole('link', { name: 'Arjun Menon', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Arjun Menon' })).toBeVisible({ timeout: 30_000 });
   await expect(

@@ -420,8 +420,13 @@ test(`Scenarios: Retrieval and evaluation, A claim counts zero, Only cited text 
 test(`Scenario: A link to a cited item opens its competency, from the ranking's reason line`, async ({ page }) => {
   await signIn(page, { email: AP });
   await openRanking(page);
-  const row = page.getByRole('table', { name: 'Ranked candidates' }).getByRole('row').filter({ hasText: 'Sara' });
-  await row.getByRole('link', { name: 'LLM systems in production' }).focus();
+  const ranked = page.getByRole('table', { name: 'Ranked candidates' });
+  // AIV-P1-685: the reason line is at the top of the row's details, opened from its "More actions" menu.
+  await expect(async () => {
+    await ranked.getByRole('button', { name: 'More actions for Sara Al Qahtani' }).click({ timeout: 1000 });
+    await ranked.getByRole('menuitem', { name: 'Show Sara Al Qahtani’s competencies' }).click({ timeout: 1000 });
+  }).toPass();
+  await ranked.getByRole('link', { name: 'LLM systems in production' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible({ timeout: 15_000 });
   await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]{36}\?job=[0-9a-f-]{36}#evidence-[0-9a-f-]{36}$/);

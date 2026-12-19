@@ -2,27 +2,46 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { IconButton, Menu, type MenuItem } from '@credalent/ui';
-import { FolderPlus, ListChecks, RefreshCw, UserMinus } from 'lucide-react';
+import { ArrowRight, FolderPlus, ListChecks, RefreshCw, RotateCcw, UserMinus } from 'lucide-react';
+import type { Route } from 'next';
+import Link from 'next/link';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
+import { useNextStep } from './NextActionCell.tsx';
 
 // AIV-P1-465 deviation: no artboard draws Remove from job or Restore to job here; placed as the ticket says until the canvas does.
 // AIV-P1-477 deviation: nor "Add to decision pack", which opens the bulk bar's own preview for the one row.
 /**
  * "More actions" (AIV-P1-332, as AIV-P1-319 did for interviews): the shared IconButton, its tooltip naming what it holds,
- * opens "Show competencies" (the side panel) and, for admins and recruiters, "Re-assess". The shared Menu opens over the
- * table, so the row never grows and the table's scroll box never clips it (AIV-P1-672).
+ * opens the row's next step (AIV-P1-685: no loose button in the row, so every row is one height), "Show competencies"
+ * (the side panel) and, for admins and recruiters, "Re-assess". The shared Menu opens over the table, so the row never
+ * grows and the table's scroll box never clips it (AIV-P1-672).
  */
 export function RowMenu({
   row,
+  jobId,
   retry,
   onShow,
+  detailsOpen,
+  onInvite,
+  onRequest,
+  onRestore,
+  restoring,
   onRemove,
   onAddToPack,
 }: {
   row: CandidateRow;
+  jobId: string;
   retry?: CvRetryView | undefined;
+  /** Opens the row's details, or closes them when `detailsOpen`. */
   onShow: () => void;
+  detailsOpen?: boolean | undefined;
+  /** The next step's previews (AIV-P1-266, AIV-P1-264); absent for a member who may not take them. */
+  onInvite?: (() => void) | undefined;
+  onRequest?: (() => void) | undefined;
+  /** "Restore to job" on a removed row (AIV-P1-465): puts it back at once, as an undo; the page says so after. */
+  onRestore?: (() => void) | undefined;
+  restoring?: boolean | undefined;
   /** "Remove from job" (AIV-P1-465): opens its preview; given only for a removable row to an admin or recruiter. */
   onRemove?: (() => void) | undefined;
   /** "Add to decision pack" (AIV-P1-477): opens the bulk bar's preview for this one row; for members who may add. */
@@ -34,13 +53,43 @@ export function RowMenu({
   const target = row.reassess;
   const problem = target && retry?.problemFor(target);
   const icon = 'size-4';
+  const step = useNextStep(row, jobId);
+  const stepAction = step?.handler === 'invite' ? onInvite : step?.handler === 'request' ? onRequest : undefined;
   const items: MenuItem[] = [
+    // SAFETY: invite and request only open their previews (AGENTS.md 1.5); Restore undoes a removal (AIV-P1-465).
+    ...(row.removal
+      ? onRestore
+        ? [
+            {
+              id: 'restore',
+              label: tRemove(restoring ? 'restoring' : 'restore'),
+              name: tRemove('restoreFor', { name }),
+              icon: <RotateCcw className={icon} />,
+              disabled: restoring,
+              onSelect: onRestore,
+            },
+          ]
+        : []
+      : step && (stepAction || !step.handler)
+        ? [
+            {
+              id: 'next',
+              label: step.label,
+              name: step.name,
+              icon: <ArrowRight className={icon} />,
+              // Each href is built from opaque ids, which typed routes cannot check.
+              ...(stepAction
+                ? { onSelect: stepAction }
+                : { link: <Link href={step.href as Route} aria-label={step.name} /> }),
+            } as MenuItem,
+          ]
+        : []),
     ...(row.score
       ? [
           {
             id: 'show',
-            label: t('rowMenu.show'),
-            name: t('rowMenu.showFor', { name }),
+            label: t(detailsOpen ? 'rowMenu.hide' : 'rowMenu.show'),
+            name: t(detailsOpen ? 'rowMenu.hideFor' : 'rowMenu.showFor', { name }),
             icon: <ListChecks className={icon} />,
             onSelect: onShow,
           },

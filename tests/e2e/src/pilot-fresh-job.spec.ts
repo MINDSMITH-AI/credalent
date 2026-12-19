@@ -204,7 +204,9 @@ test('Scenario: The done summary counts the suggestions and decides nothing; "Se
   // Nobody's stage changed: all three are still new applications.
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   for (const name of ['Priya Nair', 'Daniel Novak', 'Maria Santos'])
-    await expect(table.getByRole('row').filter({ hasText: name })).toContainText(`${name}New`);
+    await expect(
+      table.getByRole('row').filter({ hasText: name }).getByRole('cell', { name: 'New', exact: true }),
+    ).toBeVisible();
 });
 
 // SAFETY: mutation check: filtered rows with evidence score 0 out of useRankingController's matching rows -> this test

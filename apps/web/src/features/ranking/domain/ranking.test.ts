@@ -335,13 +335,13 @@ describe('the row reason', () => {
 });
 
 describe('the default columns and "Compare top 3"', () => {
-  // Ranking redesign (15 Dec 2026): the review table opens on the score, evidence coverage, the main gap and next action.
-  it('opens on score, evidence coverage, main gap and next action', () => {
+  // Ranking redesign (15 Dec 2026); AIV-P1-685: the stage is a column and the next step is in the row menu.
+  it('opens on score, stage, evidence coverage and main gap', () => {
     expect(HIDEABLE_COLUMNS.filter((column) => !HIDDEN_BY_DEFAULT.includes(column))).toEqual([
       'score',
+      'stage',
       'meetsNeed',
       'gap',
-      'nextAction',
     ]);
   });
 
