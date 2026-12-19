@@ -1,7 +1,7 @@
 import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { fieldClass } from './Field.tsx';
 
-// What Select and LazySelect share, with no Radix in it: LazySelect must not pull the Select code in until it is used.
+// What Select and ToolbarSelect share: reading `<option>` children and the trigger's look.
 
 export type SelectOption = { value: string; label: string; disabled: boolean; group?: string | undefined };
 

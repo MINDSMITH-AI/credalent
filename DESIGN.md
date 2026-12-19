@@ -163,7 +163,7 @@ One rule for every form in the recruiter app and the operator console. Build wit
 - Help text sits directly under the control, 13 px `--text-3`, linked with `aria-describedby`.
 - An error replaces the help line under the control: alert icon, then a message that says how to fix it, in bold `--err-text`. The control has `aria-invalid="true"` and `aria-describedby` pointing at the message. Never colour alone.
 - Validate on blur and on submit, never on each keystroke. Keep what was typed. After a failed submit, focus moves to the first invalid field.
-- Controls are 44 px with the `--field-border` edge. Width matches the input: names and titles fill the column, a number, date or code is 128 to 192 px, a select is at least 12 characters wide. A select (`Select`, `ToolbarSelect`) opens its list below the field, never over it, and flips above only when there is no room below (AIV-P1-696). Textareas are full width, 3 rows or more, and resize vertically only.
+- Controls are 44 px with the `--field-border` edge. Width matches the input: names and titles fill the column, a number, date or code is 128 to 192 px, a select is at least 12 characters wide. A select (`Select`, `ToolbarSelect`) opens its list below the field, never over it, and flips above only when there is no room below (AIV-P1-696); the one exception is the public footer's theme switch (script budget), a native select that opens below only in Chrome 135+. Textareas are full width, 3 rows or more, and resize vertically only.
 - A value fixed after saving (a key) is a read-only field with the help "Fixed once saved", not a disabled one.
 
 **Sections.**

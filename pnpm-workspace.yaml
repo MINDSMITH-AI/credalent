@@ -19,7 +19,7 @@ allowBuilds:
   # msw's postinstall copies its browser service worker; the Node tests (msw/node) do not need it.
   msw: false
 overrides:
-  # One copy of Radix's focus and dismiss stacks, the older one the Dialog, Popover and Menu ship with (AIV-P1-696). shortcut: pinned, remove once the lock follows.
+  # shortcut: Popover, Menu and Select run on the older focus and dismiss stacks that Dialog and Tooltip ship, so one stack pauses another (Select by keyboard in a Dialog); remove when Dialog, Tooltip and Toast move to a release that depends on focus-scope 1.3.4 and dismissable-layer 1.2.4 (AIV-P1-696).
   '@radix-ui/react-focus-scope': 1.3.2
   '@radix-ui/react-dismissable-layer': 1.2.2
   # Vitest pulls Vite transitively; pnpm will not move its lock entry on its own. shortcut: pinned, remove once the lock follows latest.

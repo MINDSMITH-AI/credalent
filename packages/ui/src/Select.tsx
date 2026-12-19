@@ -86,8 +86,6 @@ export function SelectList({ options }: { options: readonly SelectOption[] }) {
 
 export type SelectProps = Omit<ComponentProps<'select'>, 'multiple' | 'size'> & {
   children: ReactNode;
-  /** Open its list on first render (LazySelect opens the select it has just loaded). */
-  defaultOpen?: boolean;
 };
 
 /**
@@ -110,7 +108,6 @@ export function Select({
   onChange,
   onBlur,
   ref,
-  defaultOpen,
   ...rest
 }: SelectProps) {
   const options = readOptions(children);
@@ -154,7 +151,6 @@ export function Select({
         value={shown}
         onValueChange={choose}
         disabled={disabled}
-        defaultOpen={defaultOpen}
         onOpenChange={(next) => (opened.current = next)}
       >
         <SelectPrimitive.Trigger

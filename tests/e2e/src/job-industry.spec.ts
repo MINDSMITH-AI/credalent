@@ -82,7 +82,7 @@ test("Scenario: The pack's core competencies are suggested, and I decide what st
   await expect(page.getByRole('alert').filter({ hasText: 'Regional knowledge' })).toHaveText(
     'Regional knowledge is shown through evidence, so it can only be desirable.',
   );
-  await expect(type).toHaveValue('desirable');
+  await expect(type).toHaveText('Desirable');
   await page.getByRole('button', { name: 'Done' }).click();
 
   await page.getByRole('button', { name: 'Save job and scoring guide' }).focus();

@@ -1,5 +1,5 @@
 import { Label } from '@credalent/ui';
-// Not Select: the public pages are on a script budget that Radix Select would break (AIV-P1-696).
+// shortcut: not Select; the public pages' script budget cannot carry Radix Select, so this opens below in Chrome 135+ only and keeps the platform popup elsewhere; use Select when the budget allows or Safari and Firefox support base-select (AIV-P1-696).
 import { NativeSelect } from '@credalent/ui/native-select';
 import { useId } from 'react';
 import { themeChoices, type ThemeChoice } from '../domain/shell.ts';
