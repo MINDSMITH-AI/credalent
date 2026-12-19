@@ -6271,6 +6271,7 @@
     "notes": {
       "title": "Notes",
       "label": "Add a note for this job",
+      "pages": "Pages of the notes",
       "add": "Add note",
       "tooLong": "A note can be up to 2,000 characters.",
       "failed": "That did not go through.",

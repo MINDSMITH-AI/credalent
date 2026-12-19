@@ -7,7 +7,8 @@ import { NAME_MAX, NAME_REASON_MAX, type NameView } from '../domain/name.ts';
 
 // AIV-P1-165 §8: "Correct name" after the job line under the candidate's name. The Candidate artboard
 // (docs/01-design/artboards/Candidate.dc.html) draws no such control: a name read wrongly from a CV is the ticket's
-// finding. The shared Dialog with the shared fields, a secondary trigger, and Save as the dialog's one primary button.
+// finding. The shared Dialog with the shared fields, opened from the header's "More actions" menu (AIV-P1-694), and Save
+// as the dialog's one primary button.
 
 export function CorrectName({ view }: { view: NameView }) {
   const t = useTranslations('candidateProfile.name');
@@ -19,7 +20,6 @@ export function CorrectName({ view }: { view: NameView }) {
       title={t('title')}
       closeLabel={t('close')}
       closeDisabled={view.pending}
-      trigger={<Button size="compact">{t('open')}</Button>}
     >
       <form
         className="flex flex-col gap-4"

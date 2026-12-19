@@ -185,7 +185,7 @@ function Radar({ rows }: { rows: readonly NeedRow[] }) {
             aria-label={row.name}
             // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the axis label is reachable so its full name is announced (AIV-P1-172)
             tabIndex={0}
-            className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            className="rounded-sm"
           >
             <title>{row.name}</title>
             {/* Logical anchors would flip with the page's direction; the chart's geometry does not. */}

@@ -11,7 +11,16 @@ import type { AddWorkLinkView } from '../domain/addLink.ts';
 // "Archive", which also act on the candidate's record, opening the shared Dialog with the shared fields; Add is the
 // dialog's one primary button. The server decides who sees it (admins and recruiters) and checks it again.
 
-export function AddWorkLink({ view, name }: { view: AddWorkLinkView; name: string }) {
+/** `triggerless`: opened by the caller's own action (the candidate header's "More actions" menu, AIV-P1-694). */
+export function AddWorkLink({
+  view,
+  name,
+  triggerless = false,
+}: {
+  view: AddWorkLinkView;
+  name: string;
+  triggerless?: boolean;
+}) {
   const t = useTranslations('evidence.addLink');
   const id = useId();
   return (
@@ -21,7 +30,7 @@ export function AddWorkLink({ view, name }: { view: AddWorkLinkView; name: strin
       title={t('title')}
       closeLabel={t('close')}
       closeDisabled={view.pending}
-      trigger={<Button size="compact">{t('open')}</Button>}
+      {...(!triggerless && { trigger: <Button size="compact">{t('open')}</Button> })}
     >
       <form
         className="flex flex-col gap-4"

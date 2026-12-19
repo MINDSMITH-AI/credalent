@@ -2,7 +2,7 @@
 
 import type { Strength } from '@credalent/evidence';
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, Chip } from '@credalent/ui';
+import { Card, CheckIcon, Chip } from '@credalent/ui';
 import { useEffect, useRef, useState } from 'react';
 import type { HistoryView } from '../domain/history.ts';
 import { icon } from './icon.tsx';
@@ -27,7 +27,7 @@ import { AboveRange } from './ScoreHistory.tsx';
 // - AIV-P1-472: an interview step that lifted the backed score above the earlier "up to" says why (AboveRange), which
 //   the board does not draw.
 
-const check = icon(<path d="m5 12.5 4.5 4.5L19 7.5" />);
+const check = <CheckIcon className="size-3.5 shrink-0" />;
 const info = icon(
   <>
     <circle cx="12" cy="12" r="9" />
@@ -189,7 +189,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
             </ol>
           </div>
         </div>
-        <div className="flex flex-col gap-2 rounded-card bg-surface-subtle p-4">
+        <Card tone="inset" contentClassName="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
             <b className="text-card text-text">
               {tTime('stepTitle', { title: title(current), date: tTime('on', { at: new Date(current.at) }) })}
@@ -243,7 +243,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
                 ? tTime('sourceCv')
                 : tTime('sourceEvidence')}
           </span>
-        </div>
+        </Card>
       </section>
     </Card>
   );
