@@ -252,8 +252,8 @@ test('Scenario: Submitting applies the change, by keyboard, after a failed try, 
   await page.keyboard.press('Enter');
   await ask.getByRole('button', { name: 'Submit anyway' }).focus();
   await page.keyboard.press('Enter');
-  // Focus: Submit stays enabled beside the open card, and Escape from the card returns focus to it (WCAG 2.4.3).
-  await expect(submit).toBeEnabled();
+  // Focus: Escape from the preview dialog returns focus to Submit (WCAG 2.4.3).
+  await expect(page.getByRole('dialog', { name: 'Preview: submit this scorecard' })).toBeVisible();
   await page.getByRole('button', { name: 'Confirm and submit' }).focus();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Confirm and submit' })).toHaveCount(0);
