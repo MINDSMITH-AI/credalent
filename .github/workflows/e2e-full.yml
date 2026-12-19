@@ -1,7 +1,7 @@
 name: e2e-full
 # The whole Playwright suite (e2e.yml, mode full), off the per-push path (Actions minutes, owner 18 Dec 2026): Monday and
 # Thursday at 03:00 UTC, by hand, and on a pull request when someone adds the label "full-e2e" (one run per label added).
-# release.yml runs it too, before building images. A red scheduled run opens or updates one issue "Full e2e failed"; the
+# release.yml runs it too, beside its deploys, and requires it before promotion. A red scheduled run opens or updates one issue "Full e2e failed"; the
 # next green run closes it.
 on:
   schedule:
