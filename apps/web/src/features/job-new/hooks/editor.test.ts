@@ -211,15 +211,15 @@ describe('Feature: Skills shown as tags on each competency (AIV-P1-670)', () => 
     return view;
   };
   const posted = (view: Awaited<ReturnType<typeof withSkills>>) =>
-    JSON.parse(view.result.current.skills.json) as { key: string; competency: string }[];
+    JSON.parse(view.result.current.skills.json) as { key: string; competencies: string[] }[];
 
   it('Scenario: the drafted skills sit under their competency, once, and are what the save posts', async () => {
     const { result } = await withSkills();
     const id = byName(result.current.rows, 'Own product outcomes');
     expect(result.current.skills.forRow(id).map((t) => t.name)).toEqual(['GenAI', 'LLMs']);
-    expect(posted({ result } as never).map((t) => [t.key, t.competency])).toEqual([
-      ['genai', 'Own product outcomes'],
-      ['llms', 'Own product outcomes'],
+    expect(posted({ result } as never).map((t) => [t.key, t.competencies])).toEqual([
+      ['genai', ['Own product outcomes']],
+      ['llms', ['Own product outcomes']],
     ]);
   });
 
@@ -246,14 +246,41 @@ describe('Feature: Skills shown as tags on each competency (AIV-P1-670)', () => 
     expect(posted(view).map((t) => t.key)).toEqual(['genai', 'llms']);
   });
 
-  it('Scenario: Remove a skill tag; a skill is never twice on the job', async () => {
+  // AIV-P1-696: a skill may sit under several competencies, and the save posts it once with all of them.
+  it('Scenario: Remove a skill tag; a skill under two competencies is posted once', async () => {
     const view = await withSkills();
     const { result } = view;
     const id = byName(result.current.rows, 'Own product outcomes');
     act(() => result.current.skills.onRemove(id, 'LLMs'));
     expect(result.current.skills.forRow(id).map((t) => t.name)).toEqual(['GenAI']);
     act(() => result.current.skills.onAdd(byName(result.current.rows, 'Lead discovery'), 'genai'));
-    expect(posted(view).map((t) => t.key)).toEqual(['genai']);
+    act(() => result.current.skills.onAdd(id, 'GenAI'));
+    expect(posted(view)).toEqual([
+      { key: 'genai', source: 'platform', competencies: ['Own product outcomes', 'Lead discovery'] },
+    ]);
+  });
+
+  it('Scenario: Pick a suggested skill; until then it is offered, never saved (AIV-P1-696)', async () => {
+    fileSkillForReview.mockResolvedValue(undefined);
+    draftCompetencies.mockResolvedValueOnce({
+      ...drafted(GUIDE),
+      skills: [
+        { key: 'prompting', source: 'platform', name: 'Prompting', competency: 'Lead discovery', suggested: true },
+        { key: null, source: 'platform', name: 'Interview synthesis', competency: 'Lead discovery', suggested: true },
+      ],
+    } as DraftResult);
+    const view = renderHook(() => useCompetencyDraftController(CATALOGUE_V1, skillOptions));
+    await act(async () => view.result.current.onDraft(document.createElement('form')));
+    const { result } = view;
+    const id = byName(result.current.rows, 'Lead discovery');
+    expect(result.current.skills.forRow(id).every((t) => t.suggested)).toBe(true);
+    expect(posted(view)).toEqual([]);
+    act(() => result.current.skills.onPick(id, 'Prompting'));
+    expect(posted(view)).toEqual([{ key: 'prompting', source: 'platform', competencies: ['Lead discovery'] }]);
+    expect(fileSkillForReview).not.toHaveBeenCalled();
+    act(() => result.current.skills.onPick(id, 'Interview synthesis'));
+    expect(fileSkillForReview).toHaveBeenCalledWith('Interview synthesis');
+    expect(result.current.skills.forRow(id).some((t) => t.suggested)).toBe(false);
   });
 
   it('Scenario: A new competency takes skills too, and follows its renames; a removed one posts none', async () => {
@@ -264,7 +291,7 @@ describe('Feature: Skills shown as tags on each competency (AIV-P1-670)', () => 
     act(() => result.current.onChange(id, { name: 'Writes clear product specs', weightPercent: 10 }));
     act(() => result.current.skills.onAdd(id, 'Prompting'));
     act(() => result.current.onChange(id, { name: 'Writes product specs' }));
-    expect(posted(view).find((t) => t.key === 'prompting')?.competency).toBe('Writes product specs');
+    expect(posted(view).find((t) => t.key === 'prompting')?.competencies).toEqual(['Writes product specs']);
     act(() => result.current.onRemove(id));
     expect(posted(view).map((t) => t.key)).not.toContain('prompting');
   });

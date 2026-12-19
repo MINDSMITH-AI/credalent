@@ -55,7 +55,7 @@ const show = (result: DraftResult, over: Partial<ComponentProps<typeof Competenc
         total={0}
         totalRefused={false}
         balancing={null}
-        skills={{ forRow: () => [], onAdd: vi.fn(), onRemove: vi.fn(), forReview: 0 }}
+        skills={{ forRow: () => [], onAdd: vi.fn(), onRemove: vi.fn(), onPick: vi.fn(), forReview: 0 }}
         skillNames={[]}
         onBalance={vi.fn()}
         onConfirmBalance={vi.fn()}

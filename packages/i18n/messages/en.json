@@ -1468,7 +1468,12 @@
       "remove": "Remove {name}",
       "forReview": "not in the catalogue",
       "from": "From the description: “{quote}”",
-      "failed": "Could not detect skills. Add them by hand or try again.",
+      "none": "No skills yet. Add one.",
+      "noneSuggested": "No skills yet. Pick a suggestion or add one.",
+      "suggested": "Suggested:",
+      "suggestedLabel": "Suggested skills for {competency}",
+      "pick": "Add {name} to {competency}",
+      "failed": "Skills could not be found. Add them by hand or try again.",
       "review": "{count, plural, one {# suggestion needs platform review} other {# suggestions need platform review}}"
     },
     "fromDescription": "From your job description · {count, plural, one {# competency} other {# competencies}}",

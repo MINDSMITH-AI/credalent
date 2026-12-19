@@ -1,38 +1,62 @@
 import {
   ContentFiltered,
   InvalidCitation,
+  isProxyLine,
   proposeSkillsRequest,
   SchemaMismatch,
   UncitedOutput,
   type AiClient,
+  type ListedCompetency,
   type Source,
 } from '@credalent/ai';
-import { isOffered } from '../domain/catalogue.ts';
+import { isOffered, nameKey } from '../domain/catalogue.ts';
 import type { CatalogueSkill } from '../domain/skills.ts';
 import type { SkillReview } from '../contracts/index.ts';
 
-// "Propose skills from a job description" (AIV-P1-558, ADR-006, ADR-013 amendment): runs beside "Draft competencies" under
-// the same citation contract. What it finds is filed in the operator's review queue, never in the catalogue: nothing a
+// "Propose skills from a job description" (AIV-P1-558, ADR-006, ADR-013 amendment): runs after "Draft competencies", on its
+// competencies (AIV-P1-696), under the same citation contract. What it finds is filed in the operator's review queue, never in the catalogue: nothing a
 // description says, an injected line included, can make a skill. The queue holds the proposed name and the description
 // sentence it rests on, with no workspace, job or person (modules/jobs/README.md).
 
-export type ProposeSkillsInput = { jobType: string; title: string; description: string };
+export type ProposeSkillsInput = {
+  jobType: string;
+  title: string;
+  description: string;
+  /** The drafted competencies, in order: each gets its group of skills (AIV-P1-696). */
+  competencies: readonly ListedCompetency[];
+};
 
 /** A skill the description may be matched to: a catalogue key, its name and the other names it is known by. */
 export type ListedLibrarySkill = { key: string; name: string; aliases: readonly string[] };
 
-/** What one description gave: the keys of catalogue skills it states, and how many new names were filed for review. */
+/**
+ * One skill of a competency's group (AIV-P1-696): a library key (null for a name the library lacks), its name and every
+ * competency it serves. A stated skill carries the description sentence that names it; a suggested one has no quote and is
+ * only a pick for the recruiter, never kept unless they pick it.
+ */
+export type FoundSkill = {
+  key: string | null;
+  name: string;
+  competencies: readonly string[];
+  quote?: string;
+  suggested?: true;
+};
+
+/** What one description gave: each competency's skills, and how many stated names were filed for review. */
 export type SkillsFound = {
-  matched: readonly string[];
+  skills: readonly FoundSkill[];
   proposed: number;
-  /** The description sentence each matched key rests on, and the names filed for review with theirs (AIV-P1-688). */
-  quotes: Readonly<Record<string, string>>;
-  proposals: readonly { name: string; quote: string }[];
   /** The answer was refused or rejected, so nothing was detected: not the same as none found. */
   failed?: true;
 };
 
-const NOTHING: SkillsFound = { matched: [], proposed: 0, quotes: {}, proposals: [] };
+const NOTHING: SkillsFound = { skills: [], proposed: 0 };
+
+/**
+ * The sentence a skill rests on: its first citation that is not a years, degree, school or employer line (AIV-P1-696), so a
+ * left-out line never shows as a skill's source; none when every citation is one.
+ */
+const quoteOf = (citations: readonly { quote: string }[]) => citations.find((c) => !isProxyLine(c.quote))?.quote ?? '';
 
 export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review: Pick<SkillReview, 'proposeSkills'>) {
   return {
@@ -58,9 +82,14 @@ export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review:
         catalogue.skills
           .filter(isOffered)
           .map((s) => ({ key: s.key, name: s.name, aliases: s.aliases.map((a) => a.alias) }));
+      // Nothing drafted is nothing to give skills to.
+      if (!input.competencies.length) return NOTHING;
+      const nameOf = (n: number) => input.competencies[n - 1]?.name ?? '';
+      const byName = (name: string) =>
+        listed.find((s) => [s.name, ...s.aliases].some((n) => nameKey(n) === nameKey(name)));
       try {
         const answer = await ai.generateStructured({
-          ...proposeSkillsRequest(input, listed, sources),
+          ...proposeSkillsRequest(input, listed, sources, input.competencies),
           catalogueVersion: catalogue.version,
           workspaceId,
         });
@@ -69,15 +98,38 @@ export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review:
             name: p.name,
             categoryGuess: p.category,
             // The sentence the proposal rests on, checked to be in the description: the queue's excerpt.
-            excerpt: p.citations[0]?.quote ?? '',
+            excerpt: quoteOf(p.citations),
           })),
         );
-        return {
-          matched: answer.matches.map((m) => m.skill),
-          proposed,
-          quotes: Object.fromEntries(answer.matches.map((m) => [m.skill, m.citations[0]?.quote ?? ''])),
-          proposals: answer.proposals.map((p) => ({ name: p.name, quote: p.citations[0]?.quote ?? '' })),
-        };
+        const stated: FoundSkill[] = [
+          ...answer.matches.map((m) => ({
+            key: m.skill,
+            name: listed.find((s) => s.key === m.skill)?.name ?? m.skill,
+            competencies: m.competencies.map(nameOf),
+            quote: quoteOf(m.citations),
+          })),
+          ...answer.proposals.map((p) => ({
+            key: null,
+            name: p.name,
+            competencies: p.competencies.map(nameOf),
+            quote: quoteOf(p.citations),
+          })),
+        ];
+        // A suggestion the library knows by any of its names is that skill; one already in its competency's group adds
+        // nothing, and a proxy (years, a degree, a school, an employer) is never offered.
+        const found: FoundSkill[] = [...stated];
+        for (const s of answer.suggestions) {
+          const known = byName(s.skill);
+          const name = known?.name ?? s.skill;
+          const competency = nameOf(s.competency);
+          const already = found.some(
+            (f) =>
+              f.competencies.includes(competency) && (known ? f.key === known.key : nameKey(f.name) === nameKey(name)),
+          );
+          if (!already && !isProxyLine(name))
+            found.push({ key: known?.key ?? null, name, competencies: [competency], suggested: true });
+        }
+        return { skills: found, proposed };
       } catch (error) {
         if (
           error instanceof ContentFiltered ||

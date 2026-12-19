@@ -191,7 +191,8 @@ export function useCompetencyDraftController(
     /** The kept competencies as the save posts them. */
     rubric: rubricJson(rows),
     /**
-     * The skill tags under each competency, as the save posts them (AIV-P1-670). A skill sits under one competency only.
+     * The skill tags under each competency, as the save posts them (AIV-P1-670): each competency's group, a skill under every
+     * competency it serves, and the suggestions to pick (AIV-P1-696).
      * shortcut: not kept through a refresh (the kept draft holds competencies only), so a refresh drops the tags; add
      * them to the kept draft's schema when recruiters reload mid-draft.
      */
@@ -207,11 +208,22 @@ export function useCompetencyDraftController(
       /** A name the catalogue has becomes its skill; any other is filed for the operator's review and shown as a tag. */
       onAdd: (rowId: string, entered: string) => {
         const name = entered.trim();
-        if (!name || tags.some((tag) => nameKey(tag.name) === nameKey(name))) return;
+        if (!name || tags.some((tag) => tag.rowId === rowId && !tag.suggested && nameKey(tag.name) === nameKey(name)))
+          return;
+        // The same name offered as a suggestion here is that pick.
+        setTags((now) => now.filter((tag) => !(tag.rowId === rowId && nameKey(tag.name) === nameKey(name))));
         const known = skillOptions.find((skill) => skill.names.some((n) => nameKey(n) === nameKey(name)));
         if (known) return setTags((now) => [...now, { rowId, key: known.key, source: 'platform', name: known.name }]);
         setTags((now) => [...now, { rowId, key: null, source: 'platform', name }]);
         void fileSkillForReview(name).catch(() => undefined);
+      },
+      /** A suggested skill the recruiter picks joins the competency's group (AIV-P1-696); one the catalogue lacks is filed for review. */
+      onPick: (rowId: string, name: string) => {
+        const picked = tags.find((tag) => tag.rowId === rowId && tag.suggested && tag.name === name);
+        if (!picked) return;
+        const { suggested: _offered, ...kept } = picked;
+        setTags((now) => now.map((tag) => (tag === picked ? kept : tag)));
+        if (picked.key === null) void fileSkillForReview(name).catch(() => undefined);
       },
     },
     /**

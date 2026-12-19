@@ -4,6 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { SkillTag } from '../domain/draft.ts';
 import { SkillTags } from './SkillTags.tsx';
 
 afterEach(cleanup);
@@ -20,21 +21,23 @@ const tags = [
   { rowId: 'r1', key: 'llms', source: 'platform', name: 'LLMs' },
   { rowId: 'r1', key: null, source: 'platform', name: 'Card dispute flows' },
 ] as const;
-const show = () => {
+const show = (shown: readonly SkillTag[] = tags) => {
   const onAdd = vi.fn();
   const onRemove = vi.fn();
+  const onPick = vi.fn();
   render(
     <IntlProvider {...intl}>
       <SkillTags
         competency={competency}
-        tags={tags}
+        tags={shown}
         options={['Prompting', 'GenAI']}
         onAdd={onAdd}
         onRemove={onRemove}
+        onPick={onPick}
       />
     </IntlProvider>,
   );
-  return { onAdd, onRemove };
+  return { onAdd, onRemove, onPick };
 };
 
 describe('Scenario: Drafted skills appear as tags under their competency', () => {
@@ -68,5 +71,35 @@ describe('Scenario: Add a skill from the catalogue, or one it does not have', ()
     expect(onAdd).toHaveBeenCalledWith('Prompting');
     // The box closes once it is added.
     expect(screen.queryByRole('combobox')).toBeNull();
+  });
+});
+
+// AIV-P1-696 Feature: each competency has its group of skills, with suggestions to pick.
+describe('Scenario: Suggested skills wait for the recruiter to pick them', () => {
+  const suggested = {
+    rowId: 'r1',
+    key: null,
+    source: 'platform',
+    name: 'Conversation design',
+    suggested: true,
+  } as const;
+
+  it('shows a suggestion as a button apart from the kept skills, and picking it says which one', async () => {
+    const { onPick } = show([...tags, suggested]);
+    expect(screen.getByRole('list', { name: `Skills for ${competency}` }).textContent).not.toContain(
+      'Conversation design',
+    );
+    const pick = screen.getByRole('button', { name: `Add Conversation design to ${competency}` });
+    await userEvent.click(pick);
+    expect(onPick).toHaveBeenCalledWith('Conversation design');
+  });
+
+  it('says a competency has no skill yet, pointing to suggestions only when there are some', () => {
+    show([suggested]);
+    expect(screen.getByText('No skills yet. Pick a suggestion or add one.')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: `Skills for ${competency}` })).toBeNull();
+    cleanup();
+    show([]);
+    expect(screen.getByText('No skills yet. Add one.')).toBeTruthy();
   });
 });

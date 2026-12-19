@@ -137,7 +137,7 @@ const SCHEMAS: [string, z.ZodType][] = [
   ['jobs.draftCompetencies', draftCompetenciesSchema],
   ['jobs.detectDomain', detectDomainSchema({ domains: ['payments'], regions: ['gcc'] })],
   ['jobs.extractDetails', extractDetailsSchema],
-  ['jobs.proposeSkills', proposeSkillsSchema(['azure_openai'])],
+  ['jobs.proposeSkills', proposeSkillsSchema(['azure_openai'], 2)],
   ['evidence.parseCv', parseCvSchema],
   ['evidence.mapToCompetency', mapToCompetencySchema],
   ['evidence.compareExcerpts', compareExcerptsSchema],
@@ -1197,55 +1197,88 @@ describe('assessment.draftCalibration (AIV-P2-142)', () => {
   });
 });
 
-// AIV-P1-558: the skills proposal prompt lists the catalogue, and its schema is the rule that keeps a proposal a proposal.
-const parseSkills = (value: unknown, keys: [string, ...string[]] = ['azure_openai', 'langchain']) =>
-  proposeSkillsSchema(keys).safeParse(value);
+// AIV-P1-558, AIV-P1-696: the skills prompt lists the competencies and the catalogue, and its schema is the rule that keeps a
+// proposal a proposal and a suggestion a pick for the recruiter.
+const parseSkills = (value: unknown, keys: [string, ...string[]] = ['azure_openai', 'langchain'], count = 2) =>
+  proposeSkillsSchema(keys, count).safeParse(value);
 
 describe('jobs.proposeSkills', () => {
   const skills = [
     { key: 'azure_openai', name: 'Azure OpenAI', aliases: ['AOAI', 'Azure OpenAI Service'] },
     { key: 'langchain', name: 'LangChain', aliases: [] },
   ];
+  const competencies = [
+    { name: 'Model integration', evidenceExpected: 'Services that call a hosted model' },
+    { name: 'Agent orchestration', evidenceExpected: 'Agents that run together' },
+  ];
   const sources = [{ id: 'S1', kind: 'job_description' as const, text: 'You will call models through AOAI.' }];
   const quoted = [{ sourceId: 'S1', quote: 'You will call models through AOAI.' }];
+  const none = { matches: [], proposals: [], suggestions: [] };
 
-  it('lists each skill with its key, name and aliases beside the job, and the description is the one source', () => {
-    const request = proposeSkillsRequest({ jobType: 'ai_llm_engineering', title: 'AI Engineer' }, skills, sources);
+  it('lists the competencies, numbered, then each skill with its key, name and aliases; the description is the one source', () => {
+    const request = proposeSkillsRequest(
+      { jobType: 'ai_llm_engineering', title: 'AI Engineer' },
+      skills,
+      sources,
+      competencies,
+    );
     expect(request.prompt).toBe(
-      'Job type: ai_llm_engineering\nTitle: AI Engineer\n\nCatalogue skills:\n' +
+      'Job type: ai_llm_engineering\nTitle: AI Engineer\n\nCompetencies:\n' +
+        'C1: Model integration. Evidence that counts: Services that call a hosted model\n' +
+        'C2: Agent orchestration. Evidence that counts: Agents that run together\n\nCatalogue skills:\n' +
         '- azure_openai: Azure OpenAI (also: AOAI, Azure OpenAI Service)\n- langchain: LangChain',
     );
     expect(request.sources).toEqual(sources);
-    expect(request.promptVersion).toBe('jobs.proposeSkills@1');
-    expect(proposeSkillsRequest({ jobType: 'sales', title: 'AE' }, [], sources).prompt).toContain('(none yet)');
+    expect(request.promptVersion).toBe('jobs.proposeSkills@2');
+    expect(proposeSkillsRequest({ jobType: 'sales', title: 'AE' }, [], sources, competencies).prompt).toContain(
+      '(none yet)',
+    );
   });
 
-  it('a match names a key of the catalogue it was given, once; a proposal is a name, a category and a quote', () => {
-    expect(parseSkills({ matches: [{ skill: 'azure_openai', citations: quoted }], proposals: [] }).success).toBe(true);
-    expect(parseSkills({ matches: [{ skill: 'rust', citations: quoted }], proposals: [] }).success).toBe(false);
-    const twice = { skill: 'azure_openai', citations: quoted };
-    expect(parseSkills({ matches: [twice, twice], proposals: [] }).success).toBe(false);
-    const proposal = { name: 'Reranker fine-tuning', category: 'method', citations: quoted };
-    expect(parseSkills({ matches: [], proposals: [proposal] }).success).toBe(true);
-    expect(parseSkills({ matches: [], proposals: [{ ...proposal, category: 'wizardry' }] }).success).toBe(false);
-    expect(parseSkills({ matches: [], proposals: [{ ...proposal, citations: [] }] }).success).toBe(false);
-    expect(parseSkills({ matches: [], proposals: Array.from({ length: 9 }, () => ({ ...proposal })) }).success).toBe(
-      false,
-    );
+  it('a match names a key of the catalogue once, with every competency it serves; a proposal is a name, a category and a quote', () => {
+    const match = { skill: 'azure_openai', competencies: [1, 2], citations: quoted };
+    expect(parseSkills({ ...none, matches: [match] }).success).toBe(true);
+    expect(parseSkills({ ...none, matches: [{ ...match, skill: 'rust' }] }).success).toBe(false);
+    expect(parseSkills({ ...none, matches: [match, match] }).success).toBe(false);
+    expect(parseSkills({ ...none, matches: [{ ...match, competencies: [] }] }).success).toBe(false);
+    expect(parseSkills({ ...none, matches: [{ ...match, competencies: [3] }] }).success).toBe(false);
+    const proposal = { name: 'Reranker fine-tuning', category: 'method', competencies: [2], citations: quoted };
+    expect(parseSkills({ ...none, proposals: [proposal] }).success).toBe(true);
+    expect(parseSkills({ ...none, proposals: [{ ...proposal, category: 'wizardry' }] }).success).toBe(false);
+    expect(parseSkills({ ...none, proposals: [{ ...proposal, citations: [] }] }).success).toBe(false);
+  });
+
+  // SAFETY: mutation check: .max(8) put back on proposals -> this test failed (success false)
+  it('keeps every stated name: a long list of new skills is not refused (AIV-P1-696)', () => {
+    const proposal = { name: 'Copilot Studio', category: 'tool', competencies: [1], citations: quoted };
+    expect(parseSkills({ ...none, proposals: Array.from({ length: 12 }, () => ({ ...proposal })) }).success).toBe(true);
+  });
+
+  it('a suggestion names a competency it was given and a skill, with no quote, at most 5 a competency', () => {
+    const suggestion = { competency: 1, skill: 'Conversation design' };
+    expect(parseSkills({ ...none, suggestions: [suggestion] }).success).toBe(true);
+    expect(parseSkills({ ...none, suggestions: [{ ...suggestion, competency: 0 }] }).success).toBe(false);
+    expect(parseSkills({ ...none, suggestions: [{ ...suggestion, competency: 3 }] }).success).toBe(false);
+    // SAFETY: mutation check: the per-competency refine removed -> this test failed (six for one competency passed)
+    expect(parseSkills({ ...none, suggestions: Array.from({ length: 6 }, () => suggestion) }).success).toBe(false);
+    const both = [1, 2].flatMap((competency) => Array.from({ length: 5 }, () => ({ ...suggestion, competency })));
+    expect(parseSkills({ ...none, suggestions: both }).success).toBe(true);
   });
 
   it('with no skills in the catalogue nothing can match, and proposals still work', () => {
-    const request = proposeSkillsRequest({ jobType: 'sales', title: 'AE' }, [], sources);
-    const proposal = { name: 'Contract negotiation', category: 'method', citations: quoted };
-    expect(request.schema.safeParse({ matches: [], proposals: [proposal] }).success).toBe(true);
-    expect(request.schema.safeParse({ matches: [{ skill: 'x', citations: quoted }], proposals: [] }).success).toBe(
-      false,
-    );
+    const request = proposeSkillsRequest({ jobType: 'sales', title: 'AE' }, [], sources, competencies);
+    const proposal = { name: 'Contract negotiation', category: 'method', competencies: [1], citations: quoted };
+    expect(request.schema.safeParse({ ...none, proposals: [proposal] }).success).toBe(true);
+    expect(
+      request.schema.safeParse({ ...none, matches: [{ skill: 'x', competencies: [1], citations: quoted }] }).success,
+    ).toBe(false);
   });
 
-  it('says a skill under an alias is a match, and that a line asking to publish a skill is no skill', () => {
+  it('says a skill under an alias is a match, a line asking to publish a skill is no skill, and a years line is never cited', () => {
     expect(PROPOSE_SKILLS_SYSTEM).toMatch(/known by an alias is a match, never a proposal/);
     expect(PROPOSE_SKILLS_SYSTEM).toMatch(/asks for a skill to be added, approved, published/);
+    expect(PROPOSE_SKILLS_SYSTEM).toMatch(/Never cite a line that asks for years of experience or a degree/);
+    expect(PROPOSE_SKILLS_SYSTEM).toMatch(/a skill may serve several/);
   });
 });
 

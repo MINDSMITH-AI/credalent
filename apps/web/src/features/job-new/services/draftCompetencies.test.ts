@@ -69,7 +69,7 @@ beforeEach(() => {
   role = 'recruiter';
   hiringFocus = '';
   detect.mockResolvedValue({ domain: 'none', citations: [], regions: [] });
-  proposeSkills.mockResolvedValue({ matched: [], proposed: 0 });
+  proposeSkills.mockResolvedValue({ skills: [], proposed: 0 });
   getLibrary.mockResolvedValue({
     skills: [
       { key: 'rag_evaluation', name: 'RAG evaluation', origin: 'platform', definition: { aliases: ['RAG evals'] } },
@@ -143,39 +143,72 @@ describe('draftCompetencies (server action)', () => {
     expect(createJob).not.toHaveBeenCalled();
   });
 
-  // AIV-P1-560 Scenario: The draft only proposes catalogue skills.
-  it("matches the description against the workspace's own library and suggests the skills it states", async () => {
-    proposeSkills.mockResolvedValue({ matched: ['acme_ranking', 'not_in_library'], proposed: 1 });
+  // AIV-P1-560 Scenario: The draft only proposes catalogue skills; AIV-P1-696: for each drafted competency.
+  it("matches the description against the workspace's own library and gives each competency its skills", async () => {
+    const under = ['Retrieval and evaluation'];
+    proposeSkills.mockResolvedValue({
+      skills: [
+        { key: 'acme_ranking', name: 'Acme ranking', competencies: under, quote: description },
+        { key: 'not_in_library', name: 'Gone', competencies: under, quote: description },
+        { key: null, name: 'Ranking metrics', competencies: ['Product judgement'], suggested: true },
+      ],
+      proposed: 1,
+    });
     const result = await submit(job);
     expect(proposeSkills).toHaveBeenCalledWith(
       'w1',
-      { jobType: 'ai_llm_engineering', title: 'Senior AI Engineer', description },
+      {
+        jobType: 'ai_llm_engineering',
+        title: 'Senior AI Engineer',
+        description,
+        // The drafted competencies and the suggestions, in the order the page shows them.
+        competencies: [
+          { name: 'Retrieval and evaluation', evidenceExpected: expect.any(String) },
+          { name: 'Product judgement', evidenceExpected: expect.any(String) },
+        ],
+      },
       expect.objectContaining({ version: 1 }),
       [
         { key: 'rag_evaluation', name: 'RAG evaluation', source: 'platform', aliases: ['RAG evals'] },
         { key: 'acme_ranking', name: 'Acme ranking', source: 'workspace', aliases: [] },
       ],
     );
-    // A private skill matches and sits under the first drafted competency; a key outside the library is dropped; the
-    // one name outside the catalogue is counted for the recruiter's "needs platform review" line.
+    // A private skill matches under its competency; a key outside the library is dropped; a suggestion waits to be
+    // picked; the one name outside the catalogue is counted for the recruiter's "needs platform review" line.
     expect(result).toMatchObject({
       skills: [
-        { key: 'acme_ranking', source: 'workspace', name: 'Acme ranking', competency: 'Retrieval and evaluation' },
+        {
+          key: 'acme_ranking',
+          source: 'workspace',
+          name: 'Acme ranking',
+          competency: 'Retrieval and evaluation',
+          quote: description,
+        },
+        { key: null, name: 'Ranking metrics', competency: 'Product judgement', suggested: true },
       ],
       skillsForReview: 1,
     });
   });
 
-  it('waits for the skill search no longer than the grace after the draft, then returns without suggestions', async () => {
+  it('waits for a slow skill search and keeps what it found (AIV-P1-696)', async () => {
     vi.useFakeTimers();
     try {
-      proposeSkills.mockReturnValue(new Promise(() => undefined));
+      const found = { key: 'acme_ranking', name: 'Acme ranking', competencies: ['Retrieval and evaluation'] };
+      proposeSkills.mockImplementation(
+        () => new Promise((resolve) => setTimeout(() => resolve({ skills: [found], proposed: 0 }), 6000)),
+      );
       const result = submit(job);
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(await result).toMatchObject({ status: 'drafted', skills: [], skillsForReview: 0 });
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(await result).toMatchObject({ skills: [{ key: 'acme_ranking', competency: 'Retrieval and evaluation' }] });
+      expect(await result).not.toHaveProperty('skillsUnavailable');
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('asks for skills only once the competencies are drafted', async () => {
+    await submit(job);
+    expect(draft.mock.invocationCallOrder[0]).toBeLessThan(proposeSkills.mock.invocationCallOrder[0] ?? 0);
   });
 
   it('a proposal that fails, an outage or a bug, never fails the draft', async () => {
@@ -188,9 +221,9 @@ describe('draftCompetencies (server action)', () => {
   });
 
   it('says detection failed when the answer was refused or rejected, not only when it threw (AIV-P1-688)', async () => {
-    proposeSkills.mockResolvedValue({ matched: [], proposed: 0, failed: true });
+    proposeSkills.mockResolvedValue({ skills: [], proposed: 0, failed: true });
     expect(await submit(job)).toMatchObject({ status: 'drafted', skillsUnavailable: true });
-    proposeSkills.mockResolvedValue({ matched: [], proposed: 0 });
+    proposeSkills.mockResolvedValue({ skills: [], proposed: 0 });
     expect(await submit(job)).not.toHaveProperty('skillsUnavailable');
   });
 

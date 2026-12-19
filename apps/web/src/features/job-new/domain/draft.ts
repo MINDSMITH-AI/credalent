@@ -56,6 +56,8 @@ export type SuggestedSkill = {
   name: string;
   competency: string;
   quote?: string;
+  /** Not in the description: offered to pick (AIV-P1-696), saved only once the recruiter picks it. */
+  suggested?: true;
 };
 
 /**
@@ -150,60 +152,33 @@ export const toDraftCompetency = (
   pack: null,
 });
 
-const WORDS = /[\p{L}\p{N}]{4,}/gu;
-const wordsOf = (text: string) => new Set(text.toLowerCase().match(WORDS) ?? []);
-
 /**
- * The skills the description states, each under the drafted competency it belongs with (AIV-P1-688): the one its catalogue
- * link names, else the one citing the sentence that states the skill, the most shared words deciding between several (and
- * when none cites it), else the first. A key the library does not hold is dropped, as is everything with nothing drafted.
+ * Each competency's group of skills (AIV-P1-696), one tag per competency a skill serves, as the skill search placed them:
+ * the description's stated skills and the suggestions to pick. A key the library does not hold is dropped, so a suggested or
+ * stated name keeps the name alone, marked for review.
  */
-export function suggestSkills(
-  found: {
-    matched: readonly string[];
-    quotes?: Readonly<Record<string, string>>;
-    proposals?: readonly { name: string; quote: string }[];
-  },
-  library: readonly {
-    key: string;
+export function placeSkills(
+  found: readonly {
+    key: string | null;
     name: string;
-    source: SuggestedSkill['source'];
-    aliases?: readonly string[];
+    competencies: readonly string[];
+    quote?: string;
+    suggested?: true;
   }[],
-  linked: (key: string) => readonly string[],
-  description: string,
-  competencies: readonly {
-    name: string;
-    evidenceExpected?: string;
-    citations?: readonly { start: number; end: number }[];
-  }[],
+  library: readonly { key: string; name: string; source: SuggestedSkill['source'] }[],
 ): SuggestedSkill[] {
-  if (!competencies.length) return [];
-  const under = (names: readonly string[], quote: string, links: readonly string[]) => {
-    const start = quote ? description.indexOf(quote) : -1;
-    const skill = wordsOf(names.join(' '));
-    const score = (c: (typeof competencies)[number]) =>
-      (links.some((l) => nameKey(l) === nameKey(c.name)) ? 1000 : 0) +
-      (start >= 0 && c.citations?.some((s) => s.start < start + quote.length && s.end > start) ? 100 : 0) +
-      [...wordsOf(`${c.name} ${c.evidenceExpected ?? ''}`)].filter((w) => skill.has(w)).length;
-    // Stable, so the first competency wins a tie.
-    return competencies.toSorted((a, b) => score(b) - score(a))[0]?.name ?? '';
-  };
-  const matched = [...new Set(found.matched)].flatMap((key): SuggestedSkill[] => {
-    const skill = library.find((s) => s.key === key);
-    if (!skill) return [];
-    const quote = found.quotes?.[key] ?? '';
-    const competency = under([skill.name, ...(skill.aliases ?? [])], quote, linked(key));
-    return [{ key, source: skill.source, name: skill.name, competency, ...(quote && { quote }) }];
+  return found.flatMap(({ key, name, competencies, quote, suggested }) => {
+    const skill = key === null ? undefined : library.find((s) => s.key === key);
+    if (key !== null && !skill) return [];
+    return competencies.map((competency): SuggestedSkill => ({
+      key: skill?.key ?? null,
+      source: skill?.source ?? 'platform',
+      name: skill?.name ?? name,
+      competency,
+      ...(quote && { quote }),
+      ...(suggested && { suggested }),
+    }));
   });
-  const unknown = (found.proposals ?? []).map(({ name, quote }): SuggestedSkill => ({
-    key: null,
-    source: 'platform',
-    name,
-    competency: under([name], quote, []),
-    ...(quote && { quote }),
-  }));
-  return [...matched, ...unknown];
 }
 
 /** A catalogue skill the "Add a skill" box takes: its key, name and the other names it is known by. */
@@ -221,6 +196,8 @@ export type SkillTag = {
   name: string;
   /** The description's words it was detected from (AGENTS.md 1.6); absent for one the recruiter added. */
   quote?: string;
+  /** Offered, not picked (AIV-P1-696): shown as a pick, never saved. */
+  suggested?: true;
 };
 
 /** The skills the description states, as tags under the rows their competency names. */
@@ -231,19 +208,27 @@ export function tagsFor(rows: readonly { id: string; name: string }[], skills: r
   });
 }
 
-/** The tags as the save posts them: the key, where it comes from and the competency it sits under now. Tags with no key or no kept competency are left out. */
-export const skillsJson = (tags: readonly SkillTag[], rows: readonly { id: string; name: string }[]) =>
-  JSON.stringify(
-    tags.flatMap(({ rowId, key, source }) => {
-      const row = rows.find((r) => r.id === rowId);
-      return key && row ? [{ key, source, competency: row.name }] : [];
-    }),
-  );
+/**
+ * The tags as the save posts them (AIV-P1-696): each skill once, with where it comes from and every kept competency it sits
+ * under now. Tags with no key, no kept competency, or only suggested are left out.
+ */
+export const skillsJson = (tags: readonly SkillTag[], rows: readonly { id: string; name: string }[]) => {
+  const posted = new Map<string, { key: string; source: SkillTag['source']; competencies: string[] }>();
+  for (const { rowId, key, source, suggested } of tags) {
+    const row = rows.find((r) => r.id === rowId);
+    if (!key || !row || suggested) continue;
+    const id = `${source}:${key}`;
+    const skill = posted.get(id) ?? { key, source, competencies: [] };
+    if (!skill.competencies.includes(row.name)) skill.competencies.push(row.name);
+    posted.set(id, skill);
+  }
+  return JSON.stringify([...posted.values()]);
+};
 
 const postedSkill = z.object({
   key: z.string().regex(CATALOGUE_KEY),
   source: z.enum(['platform', 'workspace']),
-  competency: z.string().max(120),
+  competencies: z.array(z.string().max(120)).min(1).max(20),
 });
 /** The posted `skills` field (AGENTS.md 3.7); an empty list when absent, null when it is not valid. */
 export function parseSkills(value: FormDataEntryValue | null): z.infer<typeof postedSkill>[] | null {

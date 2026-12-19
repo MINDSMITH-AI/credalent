@@ -47,7 +47,7 @@ export {
   proposeSkillsRequest,
   proposeSkillsSchema,
 } from './prompts/jobs.proposeSkills.ts';
-export type { ListedSkill } from './prompts/jobs.proposeSkills.ts';
+export type { ListedCompetency, ListedSkill } from './prompts/jobs.proposeSkills.ts';
 export {
   EXTRACT_LEVELS,
   EXTRACT_PERIODS,
@@ -131,6 +131,6 @@ export {
   assistantAnswerSchema,
 } from './prompts/assistant.answer.ts';
 export { aiServiceFromEnv, fakeService, type AiService } from './service.ts';
-export { draftWithoutProxies, type GuardNote } from './proxyGuard.ts';
+export { draftWithoutProxies, isProxyLine, type GuardNote } from './proxyGuard.ts';
 export { britishSpelling, oneCompetencyPerLine } from './draftTidy.ts';
 export { regionsNotAboutPeople } from './regionGuard.ts';

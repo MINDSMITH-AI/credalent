@@ -11,7 +11,9 @@ const DESCRIPTION =
   'You will ship and run LLM assistants and retrieval systems that real merchants use every day. You will build ' +
   'the eval sets and retrieval metrics that decide what we ship. You will write production Python services, with ' +
   'tests, and deploy them yourself. You keep latency, cost per request and incidents in check. ' +
-  'The assistant answers merchants in Arabic and English.';
+  'The assistant answers merchants in Arabic and English. ' +
+  // AIV-P1-696: only this journey's description gets a skills answer (ai-fixtures.json), so other drafts stay skill-free.
+  'You will share the on-call rota with the platform team.';
 
 async function draft(page: Page, title: string) {
   await signIn(page, { email: 'mira@example.com' });
@@ -49,6 +51,16 @@ test('Scenario: Save with weights totalling 100, after editing a level and type,
   await page.getByLabel('Level the job needs, Cost and reliability').selectOption({ label: 'Proficient (3 of 5)' });
   await page.getByLabel('Type, Cost and reliability').selectOption({ label: 'Mandatory' });
   await page.getByRole('button', { name: 'Done' }).click();
+  // AIV-P1-696 Scenario: each competency has its group of skills; a suggested one is offered and saved only once picked.
+  await expect(page.getByRole('list', { name: 'Skills for LLM systems in production' })).toContainText(
+    'Retrieval-augmented generation',
+  );
+  await page
+    .getByRole('button', { name: 'Add Tracing and observability for AI services to Python service engineering' })
+    .click();
+  await expect(page.getByRole('list', { name: 'Skills for Python service engineering' })).toContainText(
+    'Tracing and observability for AI services',
+  );
   await save(page).focus();
   await page.keyboard.press('Enter');
   // AIV-P1-481: the save moves to the saved job's scoring guide, which says "Job saved" once.
@@ -60,6 +72,9 @@ test('Scenario: Save with weights totalling 100, after editing a level and type,
   await expect(page).toHaveTitle(`Scoring guide · ${title} · Credalent`);
   // Scenario: A role belongs to a family: the job shows "Family · Role" and its seniority.
   await expect(page.getByText('AI and LLM engineering · Seniority: Senior (Individual contributor)')).toBeVisible();
+  // AIV-P1-696: the picked skill was saved under its competency.
+  await page.getByRole('button', { name: 'Show details for Python service engineering' }).click();
+  await expect(page.getByText('Tracing and observability for AI services')).toBeVisible();
   // The notice adds no button: approving stays the view's one primary (AIV-P1-165).
   await expect(primaryButtons(page)).toHaveText(['Approve scoring guide']);
   await expectAccessible(page);
