@@ -69,7 +69,7 @@ export function Families({
       )}
 
       <form noValidate className="flex max-w-[800px] flex-col gap-5" onSubmit={submit(view.onMove)}>
-        <h2 className="text-h3">{t('move.title')}</h2>
+        <h2 className="font-display text-section text-text">{t('move.title')}</h2>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label={t('move.role')}>
             {(control) => (

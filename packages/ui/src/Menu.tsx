@@ -69,7 +69,9 @@ export function Menu({ trigger, items }: MenuProps) {
           // Radix closes it in the capture phase; stopped here, Escape closes only this menu, not a menu around it.
           if (event.key === 'Escape') event.stopPropagation();
         }}
-        className="z-50 flex min-w-48 flex-col gap-0.5 rounded-card border border-border bg-surface-raised p-1 shadow-pop"
+        // Never taller than the room Radix measures beside the trigger: a long menu scrolls inside (AIV-P1-694).
+        style={{ maxHeight: 'var(--radix-dropdown-menu-content-available-height)' }}
+        className="z-50 flex min-w-48 flex-col gap-0.5 overflow-y-auto rounded-card border border-border bg-surface-raised p-1 shadow-pop"
       >
         {items.map(({ id, label: words, name, icon, disabled, onSelect, link }) => {
           const body = (

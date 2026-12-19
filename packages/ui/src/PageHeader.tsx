@@ -13,10 +13,13 @@ export type PageHeaderProps = {
   as?: 'h1' | 'h2';
   /** Pin the actions to the title's top, so they stay put when the line under it wraps (job pages, AIV-P1-337). */
   actionsTop?: boolean;
+  /** A step of a record that already has the page's H1 (a job tab): an H2 at the section size, never a second title. */
+  step?: boolean;
 };
 
 /** The header every page starts with (AIV-P1-338): back link, H1, one line, actions. `PageContainer` spaces it. */
-export function PageHeader({ breadcrumb, title, description, actions, as: Title = 'h1', actionsTop }: PageHeaderProps) {
+export function PageHeader({ breadcrumb, title, description, actions, as = 'h1', actionsTop, step }: PageHeaderProps) {
+  const Title = step ? 'h2' : as;
   return (
     <div className="flex flex-col gap-2">
       {breadcrumb}
@@ -25,7 +28,7 @@ export function PageHeader({ breadcrumb, title, description, actions, as: Title 
       >
         {/* Actions that would squeeze the title under 20rem go to their own line (a candidate's four, at 820 px). */}
         <div className="flex min-w-0 flex-col gap-1 md:flex-1 md:basis-80">
-          <Title className="font-display text-title tracking-tight">{title}</Title>
+          <Title className={step ? 'font-display text-section' : 'font-display text-title'}>{title}</Title>
           {/* Full width, not a reading measure: a Jobs intro stays on one line (AIV-P1-525). */}
           {description && <div className="text-meta text-text-3">{description}</div>}
         </div>

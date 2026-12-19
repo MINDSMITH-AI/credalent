@@ -70,7 +70,7 @@ function clearPinnedRows({ currentTarget: panel, target }: FocusEvent<HTMLElemen
 }
 
 // Radix traps focus, restores it to the trigger, closes on Escape, labels the dialog by its title and stops the page
-// behind from scrolling. A pass-through frame inset 16 px from the viewport centres the panel (under 640 px it is a bottom sheet: full width, pinned to the bottom, top corners rounded); max-h-full caps it to the
+// behind from scrolling. A pass-through frame inset 16 px from the viewport centres the panel (under 640 px it is a bottom sheet: full width, pinned to the bottom, top corners rounded, the frame still 16 px below the top so a tall sheet scrolls); max-h-full caps it to the
 // frame, so tall content scrolls inside the panel at 390 px and at 200% zoom. The title, the close button and a
 // DialogFooter are sticky inside that one scroller, so the arrow keys scroll it from any of them.
 export function Dialog({
@@ -100,7 +100,7 @@ export function Dialog({
             'pointer-events-none fixed z-50 flex',
             side
               ? 'inset-0 justify-end'
-              : 'inset-4 items-center justify-center max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:items-end',
+              : 'inset-4 items-center justify-center max-sm:inset-x-0 max-sm:bottom-0 max-sm:items-end',
           )}
         >
           <DialogPrimitive.Content

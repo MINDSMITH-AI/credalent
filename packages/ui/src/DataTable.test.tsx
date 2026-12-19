@@ -760,3 +760,24 @@ it('rows draw no hover highlight', () => {
   );
   expect(screen.getAllByRole('row')[1]?.className).not.toContain('hover:');
 });
+
+describe('Scenario: a nowrap column keeps its cells on one line (AIV-P1-694)', () => {
+  it('sets whitespace-nowrap on the header and cells of a nowrap column only', () => {
+    const cols: DataTableColumn<Application>[] = [
+      { id: 'name', header: 'Candidate', cell: (r) => r.name },
+      { id: 'backed', header: 'Backed', cell: (r) => r.backed, nowrap: true },
+    ];
+    render(
+      <DataTable
+        caption="Applications"
+        columns={cols}
+        rows={inbox.slice(0, 1)}
+        getRowId={(r) => r.id}
+        emptyMessage="None"
+      />,
+    );
+    expect(screen.getByRole('columnheader', { name: 'Backed' }).className).toContain('whitespace-nowrap');
+    expect(screen.getByRole('cell', { name: '52' }).className).toContain('whitespace-nowrap');
+    expect(screen.getByRole('cell', { name: 'Fatima Al Hammadi' }).className).not.toContain('whitespace-nowrap');
+  });
+});

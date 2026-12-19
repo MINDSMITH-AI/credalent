@@ -24,6 +24,8 @@ export type DataTableColumn<Row> = {
   width?: string;
   /** The row actions column (`RowActions`): last, as narrow as its icons, its header read but not drawn. */
   actions?: boolean;
+  /** Keep each cell on one line: dates, times, numbers, short statuses. A long value scrolls with the table. */
+  nowrap?: boolean;
 };
 
 export type SortDirection = 'ascending' | 'descending';
@@ -237,6 +239,7 @@ export function DataTable<Row>({
                   cellBase,
                   column.numeric ? 'tabular-nums' : undefined,
                   column.actions ? 'text-end' : 'text-start',
+                  (column.nowrap || column.actions) && 'whitespace-nowrap',
                 )}
               >
                 {column.cell(row)}
@@ -324,7 +327,7 @@ export function DataTable<Row>({
             <caption className="sr-only">{caption}</caption>
             {/* shortcut: the header sticks inside the table's own scroll box only, so it stays in view only when the caller
               gives the table a max height; upgrade to a page-level sticky header when a screen needs it without one. */}
-            <thead className="sticky top-0 z-10 bg-surface-subtle text-meta font-bold text-text-2">
+            <thead className="sticky top-0 z-10 bg-surface-subtle text-label font-bold text-text-2">
               <tr>
                 {showSelect && (
                   <th scope="col" className={cx(cellBase, 'w-12 py-0')}>
@@ -355,7 +358,7 @@ export function DataTable<Row>({
                         cellBase,
                         'text-start',
                         column.actions && 'w-px',
-                        column.width && 'whitespace-nowrap',
+                        (column.width || column.nowrap) && 'whitespace-nowrap',
                         sortable && 'py-0',
                       )}
                     >
@@ -408,7 +411,7 @@ export function DataTable<Row>({
         </div>
       )}
       {footer && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-meta text-text-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-meta text-text-2">
           {/* Rich text arrives as an array of nodes; one span keeps it one sentence, not flex items. */}
           {Array.isArray(footer) ? <span>{footer}</span> : footer}
         </div>

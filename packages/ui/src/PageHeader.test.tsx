@@ -20,4 +20,11 @@ describe('PageHeader', () => {
     const css = readFileSync(join(__dirname, 'styles.css'), 'utf8');
     expect(css).toMatch(/&:where\(:not\(:has\(button, a, input, select\)\)\)/);
   });
+
+  it('draws a step heading as an H2 at the section size, never a second title', () => {
+    render(<PageHeader step title="Compare candidates" />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Compare candidates' }).className).toBe(
+      'font-display text-section',
+    );
+  });
 });

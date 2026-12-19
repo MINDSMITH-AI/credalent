@@ -8852,5 +8852,15 @@
         "warn": "List each section newest first, and check that no job ends before it starts."
       }
     }
+  },
+  "pager": {
+    "label": "Pages",
+    "previous": "Previous page",
+    "next": "Next page",
+    "status": "Page {page} of {pages}",
+    "summary": "{from}–{to} of {total}"
+  },
+  "breadcrumb": {
+    "label": "Breadcrumb"
   }
 }

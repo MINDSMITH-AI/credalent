@@ -170,3 +170,7 @@ export type { PagerProps } from './Pager.tsx';
 export { Panel } from './Panel.tsx';
 export type { PanelProps } from './Panel.tsx';
 export { Link } from './Link.tsx';
+
+// AIV-P1-694: the trail above a page title
+export { Breadcrumb } from './Breadcrumb.tsx';
+export type { BreadcrumbProps } from './Breadcrumb.tsx';

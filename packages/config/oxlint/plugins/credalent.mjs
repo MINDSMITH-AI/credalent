@@ -44,6 +44,8 @@ const STYLE = [
   ['size', new RegExp(`${START}text-(?:xs|sm|base|lg|xl|[2-9]xl)(?![\\w-])`)],
   // 44 px (h-11) everywhere, 52 (Button size="large") on public pages. 36 px is Button size="compact" only.
   ['height', new RegExp(`${START}(?:min-)?h-(?:9|10|12)(?![\\w./-])`)],
+  // text-h1..h6 is no token: Tailwind drops it and the heading renders at body size (AIV-P1-694).
+  ['token', new RegExp(`${START}text-h[1-6](?![\\w-])`)],
 ];
 // On a control itself, any other height is off too: 32, 56, an arbitrary one or a `size-` under 44.
 const CONTROLS = new Set(['button', 'input', 'select', 'summary', 'a', 'Button', 'Input', 'Select', 'Link']);
@@ -64,6 +66,7 @@ const uiScale = {
       weight: 'Use font-bold or font-normal: Inter ships two weights (DESIGN.md).',
       size: 'Use the type scale (text-meta, text-body, text-card ...), not a Tailwind size (DESIGN.md).',
       height: 'Controls are 44 px (h-11); 36 px only in a dense table, through Button size="compact" (DESIGN.md).',
+      token: 'text-h1 to text-h6 are not tokens: use text-title, text-section or text-card (DESIGN.md).',
       large: 'The 52 px large button is for the website and sign-in pages only (DESIGN.md).',
     },
   },

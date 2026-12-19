@@ -21,7 +21,7 @@ export function InterviewLinkPanel({ view }: { view: ScheduleView }) {
   const name = created.name ?? t('unnamed');
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-3 rounded-md border border-border p-4">
-      <h3 id={`${id}-title`} className="text-h3">
+      <h3 id={`${id}-title`} className="text-card text-text">
         {t('link.panelTitle', { name })}
       </h3>
       <StatusBadge status="informational" label={row('status')} />

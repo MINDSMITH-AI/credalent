@@ -23,4 +23,10 @@ describe('Pager', () => {
     expect(screen.queryByRole('navigation')).toBeNull();
     expect(screen.getByText('1–4 of 4')).toBeTruthy();
   });
+
+  it('links each step for a server-paged list and disables the end step', () => {
+    render(<Pager {...words} page={0} pages={3} hrefFor={(p) => `?page=${p + 1}`} status="Page 1 of 3" />);
+    expect(screen.getByRole('link', { name: 'Next' }).getAttribute('href')).toBe('?page=2');
+    expect((screen.getByRole('button', { name: 'Previous' }) as HTMLButtonElement).disabled).toBe(true);
+  });
 });

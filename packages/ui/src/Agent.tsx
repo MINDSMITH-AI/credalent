@@ -90,6 +90,7 @@ export function Agent({ prompt, suggestions, onSelect, actions, confirmNote, cla
     <div
       className={cx(
         'relative flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-ai-border bg-ai-bg py-2 ps-3 pe-2 text-ai-text',
+        preference !== null && 'max-md:pe-13',
         className,
       )}
     >
@@ -99,7 +100,7 @@ export function Agent({ prompt, suggestions, onSelect, actions, confirmNote, cla
       >
         <SparkleIcon className="size-4" />
       </span>
-      <div className={cx('min-w-0 flex-1 basis-60', preference !== null && 'max-md:pe-11')}>
+      <div className="min-w-0 flex-1 basis-60">
         <p className="text-meta font-bold">{prompt}</p>
         {(confirmNote || actions) && (
           <div className="text-meta">

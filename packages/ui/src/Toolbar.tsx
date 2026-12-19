@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, type ComponentProps, type ReactNode } from 'react';
+import { cx } from './cx.ts';
 import { Input, Label } from './Field.tsx';
 
 export type ToolbarProps = {
@@ -69,11 +70,22 @@ export function ToolbarSelect({ label, value, options, onValueChange }: ToolbarS
   );
 }
 
-/** A search box that takes a toolbar's width: 256 px, full on a phone; its label is its name. */
-export function ToolbarSearch({ label, ...props }: ComponentProps<'input'> & { label: string }) {
+/** The one search box of every list (AIV-P1-694): a magnifier, 256 px, full on a phone; its label is its name. */
+export function ToolbarSearch({ label, className, ...props }: ComponentProps<'input'> & { label: string }) {
   return (
-    <span className="block w-64 max-md:w-full">
-      <Input type="search" aria-label={label} placeholder={label} {...props} />
+    <span className="relative block w-64 max-md:w-full">
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 16 16"
+        className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-text-2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      >
+        <circle cx="7" cy="7" r="4.5" />
+        <path d="m10.5 10.5 3 3" />
+      </svg>
+      <Input type="search" aria-label={label} placeholder={label} className={cx('ps-10', className)} {...props} />
     </span>
   );
 }
