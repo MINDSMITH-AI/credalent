@@ -181,8 +181,9 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
         'The message the candidate will read:',
         'Hi Sara,',
         '',
-        'To complete your assessment for Senior AI Engineer, could you share anything that shows (1) the evaluation ' +
-          'harness you described, for example a design note or a repository?',
+        'To complete your assessment for Senior AI Engineer, could you share anything that shows the following?',
+        '(1) the evaluation harness you described',
+        'For example a design note or a repository.',
         '',
         'A link or file is fine. Please remove anything confidential to your employer.',
         'Follow up automatically after 2 days, at most twice',

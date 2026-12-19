@@ -183,7 +183,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
     await userEvent.click(screen.getByText('Columns'));
     for (const name of [
       'Up to',
-      'Verified',
+      'Second source',
       'Suggestion',
       'Weight on Strong evidence',
       'Missing critical evidence',
@@ -202,7 +202,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
       'At the needed level',
       'Main evidence gap',
       'Candidate stage',
-      'Verified',
+      'Second source',
       'Suggestion',
       'Weight on Strong evidence',
       'Missing critical evidence',
@@ -401,7 +401,7 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
     await userEvent.click(button);
     const menu = button.closest('details');
     expect(menu?.open).toBe(true);
-    screen.getByRole('checkbox', { name: 'Verified' }).focus();
+    screen.getByRole('checkbox', { name: 'Second source' }).focus();
     await userEvent.keyboard('{Escape}');
     expect(menu?.open).toBe(false);
     expect(document.activeElement).toBe(button);
@@ -1020,10 +1020,11 @@ describe('Scenario: Request evidence previews first (AIV-P1-036)', () => {
     expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId).toSorted()).toEqual(['p1', 'p2', 'p3']);
     expect(fake.sendRequests).not.toHaveBeenCalled();
     // AIV-P1-517: the reason, each request's audit note.
-    await userEvent.type(
-      within(card).getByRole('textbox', { name: 'Reason, recorded in the audit log' }),
-      'Missing backlog evidence',
-    );
+    const reason = within(card).getByRole('textbox', { name: 'Reason, recorded in the audit log' });
+    // AIV-P1-689: filled in already, so Send is never off for a field below the fold; the person may replace it.
+    expect(reason).toHaveProperty('value', 'More evidence is needed to assess the open claims.');
+    await userEvent.clear(reason);
+    await userEvent.type(reason, 'Missing backlog evidence');
     await userEvent.click(within(card).getByRole('button', { name: 'Send 3 requests' }));
     expect(fake.sendRequests).toHaveBeenCalledExactlyOnceWith({
       requests: ['r-p1', 'r-p2', 'r-p3'].map((requestId) => expect.objectContaining({ requestId })),
@@ -1110,7 +1111,7 @@ describe('Scenario: Preview, then confirm (AIV-P1-114)', () => {
     await pick('Arjun Menon');
     // Compare is not offered: its flag is off.
     expect(within(bar()).queryByRole('button', { name: /compare/i })).toBeNull();
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Invite to interview' }));
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Choose for interview' }));
     expect(within(preview()).getByRole('heading').textContent).toBe('Preview: 2 people chosen for interview');
     const text = preview().textContent;
     expect(
@@ -1186,7 +1187,7 @@ describe('Scenario: Someone already chosen is not chosen twice (AIV-P1-114)', ()
     expect(sara?.textContent).toContain('Chosen for interview');
     await pick('Sara Al Qahtani');
     await pick('Arjun Menon');
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Invite to interview' }));
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Choose for interview' }));
     expect(within(preview()).getByRole('heading').textContent).toBe('Preview: 1 person chosen for interview');
     expect(preview().textContent).toContain('Sara Al QahtaniAlready chosen for interview');
     expect(within(preview()).getByRole('button', { name: 'Choose 1 for interview' })).toBeTruthy();
@@ -1202,7 +1203,7 @@ describe('Scenario: Someone already chosen is not chosen twice (AIV-P1-114)', ()
     await pick('Sara Al Qahtani');
     await pick('Arjun Menon');
     await pick('Daniel Novak');
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Invite to interview' }));
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Choose for interview' }));
     expect(within(preview()).getByRole('heading').textContent).toBe('Preview: 1 person chosen for interview');
     expect(preview().textContent).toContain(
       'Sara Al QahtaniOn the Round 2 shortlist by the hiring owner’s decision, so not chosen again',
@@ -1218,7 +1219,7 @@ describe('Scenario: Cancel changes nothing (AIV-P1-114)', () => {
   it('closes the preview and sends nothing', async () => {
     choosable();
     await pick('Daniel Novak');
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Invite to interview' }));
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Choose for interview' }));
     expect(preview().textContent).toContain('No evidence gap to investigate');
     await userEvent.click(within(preview()).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog', { name: /^Preview: / })).toBeNull();
@@ -1234,7 +1235,7 @@ describe('Someone not assessed yet (AIV-P1-114)', () => {
     // Not in the table (AIV-P1-322): a selection from the URL can still hold them.
     replaceState(null, '', `/?selected=${huda.id}`);
     choosable([huda]);
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Invite to interview' }));
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Choose for interview' }));
     expect(preview().textContent).toContain('Huda RahmanNot yet scored');
     expect(preview().textContent).not.toContain('No evidence gap');
     expect(preview().textContent).not.toContain('To investigate');
@@ -1246,7 +1247,7 @@ describe('Scenario: An application from another job is refused (AIV-P1-114)', ()
     fake.choose.mockResolvedValue({ ok: false, error: 'notOnJob' });
     choosable();
     await pick('Sara Al Qahtani');
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Invite to interview' }));
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Choose for interview' }));
     await userEvent.click(within(preview()).getByRole('button', { name: 'Choose 1 for interview' }));
     expect(within(preview()).getByRole('alert').textContent).toContain(
       'This candidate has not applied to this job. Nothing was changed.',
@@ -1398,11 +1399,11 @@ describe('One preview at a time (AIV-P2-010)', () => {
   it('opening one bulk preview closes the other, so only one Confirm shows', async () => {
     packable(nine, [], ['chooseForInterview', 'addToPack']);
     await pick('Sara Al Qahtani');
-    pressBehindDialog('Invite to interview');
+    pressBehindDialog('Choose for interview');
     pressBehindDialog('Add to decision pack');
     expect(screen.getAllByRole('dialog', { name: /^Preview: / })).toHaveLength(1);
     expect(preview().textContent).toContain('decision pack');
-    pressBehindDialog('Invite to interview');
+    pressBehindDialog('Choose for interview');
     expect(screen.getAllByRole('dialog', { name: /^Preview: / })).toHaveLength(1);
     expect(preview().textContent).toContain('chosen for interview');
   });
@@ -1411,7 +1412,7 @@ describe('One preview at a time (AIV-P2-010)', () => {
 describe('Scenario: The preview dialog takes focus (AIV-P1-165)', () => {
   // The old "pressed again brings the card back into view" cannot happen: the open dialog covers the page. Closing and
   // returning focus to the opener is the outline below.
-  for (const action of ['Invite to interview', 'Add to decision pack'])
+  for (const action of ['Choose for interview', 'Add to decision pack'])
     it(`"${action}" opens a dialog with focus on its Cancel button`, async () => {
       packable(nine, [], ['chooseForInterview', 'addToPack']);
       await pick('Sara Al Qahtani');
@@ -1423,7 +1424,7 @@ describe('Scenario: The preview dialog takes focus (AIV-P1-165)', () => {
 
 describe('Scenario Outline: Cancelling a bulk preview returns focus to its opener (AIV-P1-168)', () => {
   for (const [action, key] of [
-    ['Invite to interview', '{Escape}'],
+    ['Choose for interview', '{Escape}'],
     ['Add to decision pack', 'Cancel'],
   ] as const)
     it(`"${action}" cancelled with ${key}`, async () => {
@@ -1753,7 +1754,7 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
   it('the choose preview states a claims-only row’s exact "up to", never a range', async () => {
     choosable(tiedBands());
     await pick('Sneha Iyer');
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Invite to interview' }));
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Choose for interview' }));
     expect(preview().textContent).toContain('up to 27 if claims hold');
     expect(preview().textContent).not.toMatch(/up to \d+–\d+/);
   });
@@ -1948,7 +1949,7 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     const request = screen.getByRole('button', { name: 'Request evidence from 1 who needs it' });
     expect(request.className).toContain('bg-action');
     await openMenu('Priya Nair');
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Invite to interview, Priya Nair' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Choose for interview, Priya Nair' }));
     await screen.findByRole('dialog', { name: /^Preview: / });
     expect(request.className).not.toContain('bg-action');
     expect(screen.getByRole('link', { name: 'Compare top 3', hidden: true }).className).not.toContain('bg-action');
@@ -1999,10 +2000,10 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     for (const link of screen.getAllByRole('link')) expect(link.getAttribute('href')).not.toMatch(/Priya|Daniel/);
   });
 
-  it('Scenario: "Invite to interview" changes nothing until a person confirms', async () => {
+  it('Scenario: "Choose for interview" changes nothing until a person confirms', async () => {
     showRanking(qa, false, ['chooseForInterview']);
     await openMenu('Priya Nair');
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Invite to interview, Priya Nair' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Choose for interview, Priya Nair' }));
     expect((await screen.findByRole('dialog', { name: /^Preview: / })).textContent).toContain(
       'Nothing changes until you confirm.',
     );
@@ -2073,7 +2074,7 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
   });
 
   // SAFETY: mutation check: nextCell given no onInvite (the step read as words, opening nothing) -> this test failed
-  it('Scenario: A state change is previewed: "Invite to interview" for Priya opens the preview, nothing is sent', async () => {
+  it('Scenario: A state change is previewed: "Choose for interview" for Priya opens the preview, nothing is sent', async () => {
     const priya = scoredRow(1, 'Priya Nair', 82, 92, []);
     showRanking(
       [{ ...priya, score: { ...(priya.score as NonNullable<CandidateRow['score']>), verifiedScore: 59 } }],
@@ -2081,7 +2082,7 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
       ['chooseForInterview'],
     );
     await openMenu('Priya Nair');
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Invite to interview, Priya Nair' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Choose for interview, Priya Nair' }));
     expect(await screen.findByRole('dialog', { name: /^Preview: / })).toBeTruthy();
     expect(screen.getByRole('dialog', { name: /^Preview: / }).textContent).toContain('Priya Nair');
     expect(fake.choose).not.toHaveBeenCalled();
@@ -2393,7 +2394,7 @@ describe('Scenario: The first-pass preview shares the view with the other previe
   });
 
   // SAFETY: mutation check: dropped `firstPass.onCancel()` from the choose preview's opener -> this test failed
-  it('opening "Invite to interview" closes the first-pass preview', async () => {
+  it('opening "Choose for interview" closes the first-pass preview', async () => {
     fake.choose.mockResolvedValue({ ok: true, chosen: 1 });
     renderWithFirstPass();
     await userEvent.click(screen.getByRole('button', { name: /^Run first pass for / }));
@@ -2402,11 +2403,27 @@ describe('Scenario: The first-pass preview shares the view with the other previe
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select Sara Al Qahtani', hidden: true }));
     fireEvent.click(
       within(barBehindDialog()).getByRole('button', {
-        name: 'Invite to interview',
+        name: 'Choose for interview',
         hidden: true,
       }),
     );
     expect(firstPassPreview()).toBeNull();
     expect(preview()).toBeTruthy();
+  });
+});
+
+describe('Scenario: A recorded decision shows as the candidate’s stage (AIV-P1-689)', () => {
+  // SAFETY: mutation check: StageLine read the interview whenever there is one -> this test failed
+  it('reads "Round 2 shortlist" after Advance, not "Round 1 complete"', () => {
+    const [first, ...rest] = nine;
+    const held: CandidateRow = {
+      ...(first as CandidateRow),
+      stage: 'round2_shortlist',
+      interview: { id: 'i1', round: 1, roundName: null, status: 'completed', scheduledAt: null, today: false },
+    };
+    showRanking([held, ...rest]);
+    // The stage chart's table has a row for her too: the ranking's own row is the one that names a stage.
+    const rows = screen.getAllByRole('row', { name: new RegExp(held.name as string) });
+    expect(rows.some((row) => row.textContent.includes('Round 2 shortlist'))).toBe(true);
   });
 });

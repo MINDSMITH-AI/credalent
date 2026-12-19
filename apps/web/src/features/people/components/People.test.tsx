@@ -147,7 +147,7 @@ describe('People', () => {
     [
       'ranked, strong enough to meet',
       { score: { ...score(80), verifiedScore: 60 } },
-      'Invite to interview',
+      'Choose for interview',
       '/app/jobs/j-ai/candidates?invite=a1',
     ],
     ['ranked, thin evidence', {}, 'Request evidence', '/app/candidates/p-sara?job=j-ai'],

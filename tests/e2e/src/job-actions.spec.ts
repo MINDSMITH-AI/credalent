@@ -80,7 +80,7 @@ test('Scenario: Close a job with a reason, find it under Closed, and reopen it',
   for (const tab of ['candidates', 'import', 'rubric']) {
     await page.goto(`/app/jobs/${jobId}/${tab}`);
     await expect(page.getByText('This job is closed. Reopen it to make changes.')).toBeVisible();
-    for (const name of ['Add CVs', 'Edit job details', 'Request evidence', 'Invite to interview'])
+    for (const name of ['Add CVs', 'Edit job details', 'Request evidence', 'Choose for interview'])
       await expect(page.getByRole('button', { name })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Reopen job' })).toBeVisible();
   }

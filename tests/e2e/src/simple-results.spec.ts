@@ -91,14 +91,14 @@ test('Scenario: a row’s details open by keyboard, and no URL carries a name', 
     expect(href ?? '').not.toMatch(/Sara|Arjun|Menon|Qahtani/);
 });
 
-test('Scenario: "Invite to interview" changes nothing until a person confirms', async ({ page }) => {
+test('Scenario: "Choose for interview" changes nothing until a person confirms', async ({ page }) => {
   await signIn(page, { email: AP });
   const ranked = await openResults(page);
   await expect(async () => {
     await ranked.getByRole('button', { name: 'More actions for Huda Al Mansoori' }).click({ timeout: 1000 });
     await ranked.getByRole('menuitem', { name: 'Show Huda Al Mansoori’s competencies' }).click({ timeout: 1000 });
   }).toPass();
-  await ranked.getByRole('button', { name: 'Invite to interview, Huda Al Mansoori' }).click();
+  await ranked.getByRole('button', { name: 'Choose for interview, Huda Al Mansoori' }).click();
   const note = page.getByRole('dialog', { name: /^Preview: / });
   await expect(note).toBeVisible();
   await expect(note).toContainText('Nothing changes until you confirm.');

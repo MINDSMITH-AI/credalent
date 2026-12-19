@@ -266,7 +266,7 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   await expect(page.getByRole('heading', { level: 1, name: 'Priya Nair' })).toBeVisible();
   const summary = page.getByRole('region', { name: 'At a glance' });
   await expect(summary.locator('button.bg-action')).toHaveText(['Request evidence']);
-  await expect(summary.getByRole('button', { name: 'Invite to interview' })).not.toHaveClass(/bg-action/);
+  await expect(summary.getByRole('button', { name: 'Choose for interview' })).not.toHaveClass(/bg-action/);
   await expect(page.locator('main button.bg-action')).toHaveCount(1);
   // Opening the preview stores a private, unsent draft (AIV-P1-038); Cancel sends nothing.
   await summary.getByRole('button', { name: 'Request evidence' }).focus();

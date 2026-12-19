@@ -263,7 +263,7 @@ export function composeMessage(
   const ask = draft.drafted
     ? t('ask', {
         jobTitle,
-        asks: list(numbered(draft.drafted.phrases), 'conjunction'),
+        asks: numbered(draft.drafted.phrases).join('\n'),
         examples: list(draft.drafted.examples, 'disjunction'),
       })
     : (templateAsk(t, jobTitle, draft.claims) ??

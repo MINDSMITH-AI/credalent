@@ -57,7 +57,7 @@ describe('useEvidenceRequestController', () => {
     expect(result.current.status).toBe('ready');
     const [sara] = result.current.people;
     expect(sara?.source).toBe('model');
-    expect(sara?.message).toMatch(/^Hi Sara,\n\n.*\(1\) the cost-per-request reduction, for example/);
+    expect(sara?.message).toMatch(/^Hi Sara,\n\n[\s\S]*\(1\) the cost-per-request reduction\nFor example/);
     await act(() => result.current.onMessageBlur('r1'));
     expect(save).not.toHaveBeenCalled();
     act(() => result.current.onMessageChange('r1', '  '));
@@ -106,7 +106,7 @@ describe('useEvidenceRequestController', () => {
     expect(send).toHaveBeenCalledWith({
       requests: ['r-sara', 'r-arjun', 'r-huda'].map((requestId) => expect.objectContaining({ requestId })),
       followUp: true,
-      reason: '',
+      reason: 'More evidence is needed to assess the open claims.',
     });
 
     const none = setup(async () => ({ status: 'nothing' }));
@@ -177,7 +177,7 @@ describe('useEvidenceRequestController', () => {
     expect(listed.send).toHaveBeenCalledWith({
       requests: [expect.objectContaining({ requestId: 'r1', withoutListedProfile: true })],
       followUp: true,
-      reason: '',
+      reason: 'More evidence is needed to assess the open claims.',
     });
     const refused = setup(
       async () => ready(),

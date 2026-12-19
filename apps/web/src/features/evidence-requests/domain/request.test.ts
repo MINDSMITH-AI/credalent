@@ -39,7 +39,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     expect(composeMessage(text, list, sara, draft())).toBe(
       [
         'Hi Sara,',
-        'To complete your assessment for Senior AI Engineer, could you share anything that shows (1) the Gulf Arabic evaluation set you described and (2) the cost-per-request reduction, for example a dashboard export, a document, or a short write-up?',
+        'To complete your assessment for Senior AI Engineer, could you share anything that shows the following?\n(1) the Gulf Arabic evaluation set you described\n(2) the cost-per-request reduction\nFor example a dashboard export, a document, or a short write-up.',
         'A link or file is fine. Please remove anything confidential to your employer.',
       ].join('\n\n'),
     );

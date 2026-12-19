@@ -205,7 +205,7 @@ test('Scenario: Nothing is shared until she sends from the preview; then the lin
   await expect(dialog.getByText('Recommended', { exact: true })).toHaveCount(1);
   for (const [name] of PEOPLE.slice(0, 3)) await expect(dialog).toContainText(name);
   await rows.first().click();
-  await expect(dialog).toContainText('% verified');
+  await expect(dialog).toContainText('% confirmed by a second source');
   await expect(dialog).not.toContainText('Fatima');
   expect(await stored()).toMatchObject({ links: 0, emails: 0, shared: 0 });
   await page.keyboard.press('Escape');
@@ -402,7 +402,7 @@ test('Scenario: The client page shows the note, the cards and what the numbers m
     .getByRole('region')
     .filter({ has: page.getByRole('radiogroup') })
     .first();
-  await expect(first).toContainText('% verified');
+  await expect(first).toContainText('% confirmed by a second source');
   await expect(first).toContainText(/\d+ of 1 competenc(y|ies) at your level/);
   await expect(page.getByText(/What a CV says without evidence counts zero\./)).toBeVisible();
   await expect(page.getByText('People decide, nobody is rejected automatically.', { exact: false })).toBeVisible();

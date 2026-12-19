@@ -74,12 +74,10 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
   const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
   const names = new Map(rubric?.competencies.map((c) => [c.id, c.name] as const));
   // One per claim sentence, and one per competency ask (AIV-P1-466), each named in Credalent's words below.
-  const groups = claimGroups(request.items).filter((g) => g.sourceId === null);
+  const ordered = inAskOrder(request.items, rubric?.competencies ?? []);
+  const groups = claimGroups(ordered).filter((g) => g.sourceId === null);
   // Claims quoted, competency asks named from the approved rubric, as the app's preview reads them (AIV-P1-466).
-  const { claims, asks, links } = requestItems(
-    inAskOrder(request.items, rubric?.competencies ?? []),
-    rubric?.competencies ?? [],
-  );
+  const { claims, asks, links } = requestItems(ordered, rubric?.competencies ?? []);
   const listedProfile = request.listedProfile !== null;
   const confirmLogin = !!request.loginSourceId;
   const text: MessageText = (key, values) => t(`evidenceRequests.message.${key}`, values);

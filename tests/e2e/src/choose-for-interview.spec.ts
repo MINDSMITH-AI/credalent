@@ -153,8 +153,8 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
     await expect(box).toBeChecked();
   }
   // A key pressed before the page hydrates is lost (the same page, a heavier table: AIV-P1-551).
-  await hydrated(bar(page).getByRole('button', { name: 'Invite to interview' }));
-  await bar(page).getByRole('button', { name: 'Invite to interview' }).focus();
+  await hydrated(bar(page).getByRole('button', { name: 'Choose for interview' }));
+  await bar(page).getByRole('button', { name: 'Choose for interview' }).focus();
   await page.keyboard.press('Enter');
 
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: 2 people chosen for interview');
@@ -167,7 +167,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   }
   await expect(preview(page)).toContainText('Round 1');
   await expect(preview(page)).not.toContainText('structured screen');
-  // AIV-P1-281 Scenario: Invite to interview lists the panel: no fixed "Interviewer: You".
+  // AIV-P1-281 Scenario: Choose for interview lists the panel: no fixed "Interviewer: You".
   await expect(preview(page)).not.toContainText('Interviewer: You');
   await expect(preview(page)).toContainText('Add more interviewers when you schedule');
   // The preview is a dialog: focus lands on Cancel, never on Confirm; the reason is prefilled.

@@ -5,6 +5,7 @@ import { EvidenceError, inAskOrder, portalPath, REISSUABLE, type RequestSend } f
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
+import { revalidatePath } from 'next/cache';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { getEvidence } from '@/server/evidence';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
@@ -80,10 +81,9 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
     const { request, drafted } = await evidence.draftRequestMessage(workspaceSteps(), requestId);
     // The asks' names and order (AIV-P1-455), from the approved rubric: read only now the evidence module has authorised
     // the job.
-    const rubric = request.items.some((i) => i.itemId === null)
-      ? ((await inActiveWorkspace((ctx) => getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId)))
-          ?.value?.competencies ?? [])
-      : [];
+    const rubric =
+      (await inActiveWorkspace((ctx) => getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId)))?.value
+        ?.competencies ?? [];
     const { claims, asks, links } = requestItems(inAskOrder(request.items, rubric), rubric);
     const listedProfile = request.listedProfile !== null;
     const confirmLogin = !!request.loginSourceId;
@@ -163,9 +163,12 @@ const send = workspaceAction(
       if (!job || !person) throw new Refused({ status: 'failed' });
       // SAFETY: the template quotes each claim as recorded (recruiter wording, maybe interview notes): never sent as it stands.
       // Claims only: a competency ask is the rubric's words, stated plainly (AIV-P1-455), as the preview built it.
-      const { claims } = requestItems(request.items, []);
-      if (sendsTemplateUnedited(message, templateAsk(text, job.title, claims)))
-        throw new Refused({ status: 'unedited' });
+      const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, request.jobId);
+      // Both orders: a draft saved before claims were ordered by weight (AIV-P1-689) holds the stored one.
+      const unedited = [request.items, inAskOrder(request.items, rubric?.competencies ?? [])].some((items) =>
+        sendsTemplateUnedited(message, templateAsk(text, job.title, requestItems(items, []).claims)),
+      );
+      if (unedited) throw new Refused({ status: 'unedited' });
       if (!email) {
         sends.push({ requestId, message, followUp, reason: note, withoutListedProfile, channel: 'link' });
         continue;
@@ -215,7 +218,10 @@ const send = workspaceAction(
  */
 export async function sendEvidenceRequests(input: SendInput): Promise<SendOutcome> {
   try {
-    return await send(input);
+    const outcome = await send(input);
+    // The page behind the preview shows the request waiting at once (AIV-P1-689).
+    revalidatePath('/app', 'layout');
+    return outcome;
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof Refused) return error.result;
