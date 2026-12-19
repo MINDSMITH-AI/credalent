@@ -6,6 +6,9 @@ import type { DirectUpload } from '@/features/files/domain/files.ts';
 
 // The candidate upload portal (AIV-P1-041), at /r/[token]. Pure.
 
+/** The one title style of every portal page (upload, pick a time, join, live task, delete my data). */
+export const portalTitle = 'font-display text-hero font-bold text-balance';
+
 /** The longest note per item (AIV-P1-286): the evidence module's NOTE_MAX, which this client code cannot import. */
 export const NOTE_MAX = 2000;
 

@@ -48,16 +48,16 @@ export function RootError({
 }
 
 function Frame({ full, wordmark, children }: { full: boolean; wordmark: string; children: ReactNode }) {
-  if (!full) return <div className="flex max-w-md flex-col gap-4 py-10">{children}</div>;
+  if (!full) return <div className="flex max-w-md flex-col gap-4">{children}</div>;
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="px-[clamp(20px,4vw,40px)] py-5">
+      <header className="px-4 py-5 md:px-6">
         <Logo wordmark={wordmark} />
       </header>
       <main
         id="content"
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-4 px-6"
+        className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-4 px-4 md:px-6"
       >
         {children}
       </main>

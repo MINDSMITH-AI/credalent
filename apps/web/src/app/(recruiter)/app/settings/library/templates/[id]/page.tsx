@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { PageLayout } from '@credalent/ui';
+import { Breadcrumb, PageLayout } from '@credalent/ui';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -29,11 +29,15 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
   return (
     <PageLayout
       breadcrumb={
-        <nav aria-label={t('workspaceLibrary.breadcrumb')} className="text-meta text-text-2">
-          <Link href={LIBRARY_HREF as Route} className="underline underline-offset-2 hover:text-text">
-            {t('workspaceLibrary.pageTitle')}
-          </Link>
-        </nav>
+        <Breadcrumb
+          label={t('breadcrumb.label')}
+          items={[
+            <Link key="up" href={LIBRARY_HREF as Route}>
+              {t('workspaceLibrary.pageTitle')}
+            </Link>,
+            opened.template?.name ?? t('workspaceLibrary.template.newTitle'),
+          ]}
+        />
       }
       title={opened.template?.name ?? t('workspaceLibrary.template.newTitle')}
       description={t('workspaceLibrary.template.pageDescription')}

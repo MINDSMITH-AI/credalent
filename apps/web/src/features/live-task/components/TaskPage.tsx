@@ -25,8 +25,8 @@ import { Button, Input, Label, RadioGroup, SegmentedControl, Textarea, Card } fr
 import { useId } from 'react';
 import { ANSWER_FORMATS, ANSWER_MAX, DISCLOSURE_MAX } from '@credalent/interviews';
 import { clock, PROMPT_MAX, type AnswerFormat, type TaskPageModel } from '../domain/liveTask.ts';
+import { portalTitle } from '@/features/evidence-portal/domain/portal.ts';
 
-const headingClass = 'font-display text-hero font-bold text-balance';
 const lead = 'max-w-[62ch] text-lead leading-6 text-text-2';
 
 /** A task link that is not open, however it closed, or too many tries: nothing of the job, the task or anyone. */
@@ -34,7 +34,7 @@ export function TaskClosed({ reason }: { reason: 'gone' | 'limited' | 'sent' | '
   const t = useTranslations('liveTaskPage');
   return (
     <>
-      <h1 className={headingClass}>{t(reason === 'sent' || reason === 'timeUp' ? 'sentTitle' : 'pageTitle')}</h1>
+      <h1 className={portalTitle}>{t(reason === 'sent' || reason === 'timeUp' ? 'sentTitle' : 'pageTitle')}</h1>
       {/* A status region: an answer sent by the clock is announced. */}
       <output className={`block ${lead}`}>{t(reason)}</output>
     </>
@@ -52,7 +52,7 @@ export function TaskPage({ model, heading: Heading = 'h1' }: { model: TaskPageMo
   return (
     <>
       <div className="flex flex-col gap-2.5">
-        <Heading className={headingClass}>{page.title}</Heading>
+        <Heading className={portalTitle}>{page.title}</Heading>
         <p className={lead}>{t('lead', { jobTitle: page.jobTitle })}</p>
       </div>
       <Card contentClassName="flex flex-col gap-4">

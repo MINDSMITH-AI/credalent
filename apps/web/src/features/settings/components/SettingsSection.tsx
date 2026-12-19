@@ -6,7 +6,7 @@ type Props = {
   id: SettingsSectionId;
   title: string;
   lead?: ReactNode;
-  /** The section's primary button beside its title ("Invite member"). */
+  /** The section's action beside its title ("Invite member"), secondary: one primary per view. */
   action?: ReactNode;
   /** Cards that follow the section's own card ("What each role can do"). */
   after?: ReactNode;

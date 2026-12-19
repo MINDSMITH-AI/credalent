@@ -10,7 +10,7 @@ export function RoleGuide() {
   const t = useTranslations('members');
   return (
     <Card>
-      <h2 className="pb-3 font-display text-section text-text">{t('roleGuide.title')}</h2>
+      <h2 className="pb-4 font-display text-section text-text">{t('roleGuide.title')}</h2>
       <dl>
         {ROLES.map((role) => (
           <div key={role} className="flex flex-wrap gap-x-5 gap-y-1 border-t border-border py-3">

@@ -1,8 +1,7 @@
-import { Card, Logo, Panel, Ring } from '@credalent/ui';
+import { Avatar, Card, Logo, Panel, Ring } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { initials } from '@/features/shell/domain/shell.ts';
 
 // AIV-P1-516: the sign-in and sign-up pages (R-SignIn, R-SignUp: docs/01-design/artboards/R-SignIn.dc.html) on the
 // shared Panel, Logo and Ring. Also the candidate sign-in, the consent page and the no-workspace page, which pass
@@ -58,12 +57,7 @@ function Proof({ name, role, backed, upTo, ringLabel, unit, upToLine, unavailabl
     // data-theme light: a white card on the ink panel in either theme, as the artboard draws it.
     <Card data-theme="light" contentClassName="flex flex-col gap-3 text-text" className="w-full max-w-85 shadow-float">
       <div className="flex items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="grid size-10 flex-none place-items-center rounded-full bg-brand-subtle text-label text-brand-text"
-        >
-          {initials(name)}
-        </span>
+        <Avatar name={name} />
         <span className="min-w-0 flex-1">
           <b className="block text-label text-text">{name}</b>
           <span className="text-meta text-text-3">{role}</span>

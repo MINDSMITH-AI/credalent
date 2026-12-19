@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { PageLayout } from '@credalent/ui';
+import { Breadcrumb, PageLayout } from '@credalent/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -24,11 +24,15 @@ export default async function LibraryPage() {
   return (
     <PageLayout
       breadcrumb={
-        <nav aria-label={t('workspaceLibrary.breadcrumb')} className="text-meta text-text-2">
-          <Link href="/app/settings" className="underline underline-offset-2 hover:text-text">
-            {t('shell.nav.settings')}
-          </Link>
-        </nav>
+        <Breadcrumb
+          label={t('breadcrumb.label')}
+          items={[
+            <Link key="up" href="/app/settings">
+              {t('shell.nav.settings')}
+            </Link>,
+            t('workspaceLibrary.pageTitle'),
+          ]}
+        />
       }
       title={t('workspaceLibrary.pageTitle')}
       description={t('workspaceLibrary.pageDescription')}

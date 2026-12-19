@@ -51,7 +51,7 @@ export function SignUpForm({ startHref, signInHref, google, labels: l }: Props) 
       {google && (
         <form action={google.action}>
           <input type="hidden" name="next" value={google.next} />
-          <Button type="submit" name="method" value="google" className="w-full">
+          <Button type="submit" name="method" value="google" size="large" className="w-full">
             {l.google}
           </Button>
         </form>

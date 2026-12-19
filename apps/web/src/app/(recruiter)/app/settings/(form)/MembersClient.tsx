@@ -57,7 +57,7 @@ function ManageMembers({
       action={
         <Dialog
           trigger={
-            <Button id={INVITE_BUTTON_ID} variant="primary">
+            <Button id={INVITE_BUTTON_ID} variant="secondary">
               {t('invite.title')}
             </Button>
           }
@@ -65,17 +65,15 @@ function ManageMembers({
           closeLabel={t('actions.close')}
         >
           {/* Outbound email off (OUTBOUND, AIV-P1-165): the form makes a link the admin sends themselves (AIV-P1-205). */}
-          <div className="pb-4">
-            <InviteForm
-              jobs={jobs}
-              clients={clients}
-              {...invite}
-              outbound={outbound}
-              link={
-                invited?.path ? panel({ email: invited.email, expiresAt: invited.expiresAt, path: invited.path }) : null
-              }
-            />
-          </div>
+          <InviteForm
+            jobs={jobs}
+            clients={clients}
+            {...invite}
+            outbound={outbound}
+            link={
+              invited?.path ? panel({ email: invited.email, expiresAt: invited.expiresAt, path: invited.path }) : null
+            }
+          />
         </Dialog>
       }
     >

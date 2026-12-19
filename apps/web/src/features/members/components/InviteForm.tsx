@@ -1,6 +1,6 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { ROLES, type Role } from '@credalent/workspaces';
-import { Button, Input, Label, Select } from '@credalent/ui';
+import { Button, DialogClose, DialogFooter, Input, Label, Select } from '@credalent/ui';
 import type { InviteState, Option } from '../domain/members.ts';
 import { InviteLinkPanel, type InviteLinkPanelProps } from './InviteLinkPanel.tsx';
 import { JobPicker } from './JobPicker.tsx';
@@ -36,7 +36,7 @@ export function InviteForm(props: InviteFormProps) {
       </output>
       {link && <InviteLinkPanel {...link} />}
       {/* Keyed on the result, so a refused submit shows what was typed and a sent one clears the form. */}
-      <form key={JSON.stringify(state)} action={action} className="flex max-w-lg flex-col gap-3">
+      <form key={JSON.stringify(state)} action={action} className="flex flex-col gap-3">
         <Label htmlFor="invite-email">{t('invite.email')}</Label>
         <Input
           id="invite-email"
@@ -103,11 +103,14 @@ export function InviteForm(props: InviteFormProps) {
             {t(`invite.errors.${state.error}`)}
           </p>
         )}
-        <div>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button>{t('actions.cancel')}</Button>
+          </DialogClose>
           <Button type="submit" variant="primary" disabled={pending}>
             {t(outbound ? 'invite.submit' : 'invite.submitLink')}
           </Button>
-        </div>
+        </DialogFooter>
       </form>
     </div>
   );

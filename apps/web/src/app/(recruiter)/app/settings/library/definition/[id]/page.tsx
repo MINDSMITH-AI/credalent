@@ -1,6 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { DEFINITION_KINDS, type DefinitionKind } from '@credalent/jobs';
-import { PageLayout } from '@credalent/ui';
+import { Breadcrumb, PageLayout } from '@credalent/ui';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -57,11 +57,15 @@ export default async function DefinitionPage({
   return (
     <PageLayout
       breadcrumb={
-        <nav aria-label={t('workspaceLibrary.breadcrumb')} className="text-meta text-text-2">
-          <Link href={LIBRARY_HREF as Route} className="underline underline-offset-2 hover:text-text">
-            {t('workspaceLibrary.pageTitle')}
-          </Link>
-        </nav>
+        <Breadcrumb
+          label={t('breadcrumb.label')}
+          items={[
+            <Link key="up" href={LIBRARY_HREF as Route}>
+              {t('workspaceLibrary.pageTitle')}
+            </Link>,
+            form.title || t(`workspaceLibrary.form.newTitle.${kind}`),
+          ]}
+        />
       }
       title={form.title || t(`workspaceLibrary.form.newTitle.${kind}`)}
       description={t(`workspaceLibrary.form.pageDescription.${form.identity.mode}`)}
