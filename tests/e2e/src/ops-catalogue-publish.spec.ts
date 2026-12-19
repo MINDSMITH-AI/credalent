@@ -158,11 +158,12 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
     .fill('You will build the internal tools our studio team uses to plan their week.');
   await page.getByRole('button', { name: 'Draft competencies' }).click();
   await page.getByText('Add industry competencies').click();
-  const packs = page.getByRole('list', { name: 'Industries' }).getByRole('button');
-  await expect(packs.filter({ hasText: `${added} and insurtech` })).toHaveCount(1);
+  // The industries are one radio group (AIV-P1-694).
+  const packs = page.getByRole('radiogroup', { name: 'Industries' });
+  await expect(packs.getByRole('radio', { name: `${added} and insurtech` })).toHaveCount(1);
 
   // AIV-P1-555: the archived competency is no longer offered, the deprecated one still is, with its warning.
-  await page.getByRole('list', { name: 'Industries' }).getByRole('button', { name: 'Payments and fintech' }).click();
+  await packs.getByRole('radio', { name: 'Payments and fintech' }).check();
   await expect(page.getByText(IDEMPOTENT)).toBeVisible();
   await expect(page.getByText('Deprecated: choose its replacement')).toBeVisible();
   await expect(page.getByText(LEDGER)).toHaveCount(0);

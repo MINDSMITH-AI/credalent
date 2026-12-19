@@ -12,6 +12,8 @@ export type MenuItem = {
   /** One decorative icon, `aria-hidden` (a lucide icon at `size-4`): every item has one, so items read at a glance. */
   icon: ReactNode;
   disabled?: boolean | undefined;
+  /** Archive, Remove, Revoke: in the error colour, as Button's `destructive` (AIV-P1-694). */
+  destructive?: boolean | undefined;
 } & (
   | {
       /** Runs on a press, Enter or Space; the menu then closes and focus returns to the trigger. */
@@ -32,10 +34,11 @@ export type MenuProps = {
 };
 
 const itemClass =
-  'flex min-h-11 w-full cursor-pointer select-none items-center gap-2 rounded-control px-2.5 text-start text-body text-text-2 ' +
-  'transition-colors duration-motion ease-case motion-reduce:transition-none ' +
-  'data-highlighted:bg-surface-subtle data-highlighted:text-text ' +
+  'flex min-h-11 w-full cursor-pointer select-none items-center gap-2 rounded-control px-2.5 text-start text-body ' +
+  'transition-colors duration-motion ease-case motion-reduce:transition-none data-highlighted:bg-surface-subtle ' +
   'data-disabled:cursor-not-allowed data-disabled:opacity-50';
+// One colour class each: two on one element would be decided by stylesheet order, not by this list.
+const itemColour = { plain: 'text-text-2 data-highlighted:text-text', destructive: 'text-err-text' };
 
 /**
  * A menu of actions that opens over the page beside its trigger, never inside the layout, so opening it moves nothing
@@ -69,9 +72,11 @@ export function Menu({ trigger, items }: MenuProps) {
           // Radix closes it in the capture phase; stopped here, Escape closes only this menu, not a menu around it.
           if (event.key === 'Escape') event.stopPropagation();
         }}
-        className="z-50 flex min-w-48 flex-col gap-0.5 rounded-card border border-border bg-surface-raised p-1 shadow-pop"
+        // Never taller than the room Radix measures beside the trigger: a long menu scrolls inside (AIV-P1-694).
+        style={{ maxHeight: 'var(--radix-dropdown-menu-content-available-height)' }}
+        className="z-50 flex min-w-48 flex-col gap-0.5 overflow-y-auto rounded-card border border-border bg-surface-raised p-1 shadow-pop"
       >
-        {items.map(({ id, label: words, name, icon, disabled, onSelect, link }) => {
+        {items.map(({ id, label: words, name, icon, disabled, destructive, onSelect, link }) => {
           const body = (
             <>
               <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center">
@@ -94,7 +99,7 @@ export function Menu({ trigger, items }: MenuProps) {
                 })
               }
               asChild={Boolean(link)}
-              className={itemClass}
+              className={`${itemClass} ${itemColour[destructive ? 'destructive' : 'plain']}`}
             >
               {link ? cloneElement(link, undefined, body) : body}
             </MenuPrimitive.Item>

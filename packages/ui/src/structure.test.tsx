@@ -119,6 +119,11 @@ describe('Credalent Blue structure', () => {
     expect(screen.getByText('For recruiters').className).toContain('text-brand-mint');
   });
 
+  it('Panel inside a product page draws its headline as a 20 px section heading (AIV-P1-694)', () => {
+    render(<Panel section title="Priya Nair" />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Priya Nair' }).className).toContain('text-section');
+  });
+
   it('Link is an anchor with its href; SourceLine renders text', () => {
     render(
       <>

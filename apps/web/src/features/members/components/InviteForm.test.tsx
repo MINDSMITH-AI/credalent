@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
+import { Dialog } from '@credalent/ui';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -21,18 +22,21 @@ const workspaceRole = { role: 'hiring_owner' } as const;
 const renderForm = (outbound: boolean, link: Parameters<typeof InviteForm>[0]['link'] = null) =>
   render(
     <IntlProvider {...intl}>
-      <InviteForm
-        action={vi.fn()}
-        state={initialInviteState}
-        pending={false}
-        {...workspaceRole}
-        onRoleChange={vi.fn()}
-        showPicker={false}
-        jobs={[]}
-        clients={null}
-        outbound={outbound}
-        link={link}
-      />
+      {/* The form lives in its dialog: its Cancel is the dialog's close. */}
+      <Dialog open title="Invite member" closeLabel="Close">
+        <InviteForm
+          action={vi.fn()}
+          state={initialInviteState}
+          pending={false}
+          {...workspaceRole}
+          onRoleChange={vi.fn()}
+          showPicker={false}
+          jobs={[]}
+          clients={null}
+          outbound={outbound}
+          link={link}
+        />
+      </Dialog>
     </IntlProvider>,
   );
 

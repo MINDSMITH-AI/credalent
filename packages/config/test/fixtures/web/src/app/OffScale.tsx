@@ -9,6 +9,8 @@ export const OffScale = () => (
     <button type="button" className="h-8" />
     <button type="button" className="min-h-[38px]" />
     <p className="pointer-fine:h-9" />
+    <h3 className="text-h3" />
+    <p className="md:text-subhead" />
     <p className="text-meta font-bold h-11 h-8 max-w-[72ch]" />
   </>
 );

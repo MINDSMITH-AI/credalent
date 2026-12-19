@@ -1,13 +1,23 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, DataTable, IconButton, Input, Menu, RowActions, Select, type DataTableColumn } from '@credalent/ui';
-import { ArrowRightLeft, Check, ChevronLeft, ChevronRight, Copy, Ellipsis, Pencil, Search } from 'lucide-react';
+import {
+  DataTable,
+  IconButton,
+  Menu,
+  Pager,
+  RowActions,
+  Toolbar,
+  ToolbarSearch,
+  ToolbarSelect,
+  type DataTableColumn,
+} from '@credalent/ui';
+import { ArrowRightLeft, Check, Copy, Ellipsis, Pencil } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { EditorViewModel, EntryStatus } from '../domain/catalogueEditor.ts';
-import { pageNumbers, STATUS_FILTERS, type MasterListModel } from '../domain/masterData.ts';
+import { STATUS_FILTERS, type MasterListModel } from '../domain/masterData.ts';
 import { EntryStatusBadge } from './CatalogueEditor.tsx';
 
 /*
@@ -16,7 +26,8 @@ import { EntryStatusBadge } from './CatalogueEditor.tsx';
  * Deviations from the mockup:
  * - "Code" is "Key" (one name per thing, the catalogue's own key); Active/Inactive are the lifecycle words (Live, Draft,
  *   Deprecated, Archived) with their icons, and the status filter offers the same four.
- * - Rows are a little taller and page buttons 44 px: controls keep the 44 px target (36 px inside the table, DESIGN.md).
+ * - Search and filters are the shared Toolbar (label inside each select), the pages the shared Pager (Previous, "Page N
+ *   of M", Next) and, below 768 px, each row a card (stackBelow), as every list; 50 a page, paged in the browser.
  * - Add <thing> is the one primary, in the footer bar fixed to the window's bottom (owner, 19 Dec 2026), not in the header.
  * - The pencil is the shared RowActions and the ⋯ menu the shared Menu (Change state…, Copy key); nothing is deleted
  *   (an entry leaves by its state).
@@ -29,18 +40,18 @@ export type MasterListKind =
 export const keyText = (value: string) => <span className="font-mono text-meta text-text-2">{value}</span>;
 export const strong = (value: ReactNode) => <span className="text-body font-bold text-text">{value}</span>;
 
-/** The status column, then the row's actions under a drawn "Actions" header (skills-list.png); an archived row has none. */
+/** The status column, then the row's actions (header read, not drawn); an archived row has none. */
 export const statusAndActions = <Row extends { status: EntryStatus }>(
   t: ReturnType<typeof useTranslations<'ops.catalogue'>>,
   actions: ((row: Row) => ReactNode) | undefined,
 ): DataTableColumn<Row>[] => [
-  { id: 'status', header: t('columns.status'), cell: (row) => <EntryStatusBadge status={row.status} /> },
+  { id: 'status', header: t('columns.status'), nowrap: true, cell: (row) => <EntryStatusBadge status={row.status} /> },
   ...(actions
     ? [
         {
           id: 'actions',
           header: t('columns.actions'),
-          width: '1%',
+          actions: true,
           cell: (row: Row) => row.status !== 'archived' && actions(row),
         },
       ]
@@ -129,124 +140,74 @@ export function MasterList<Row>({
   filter?: { label: string; all: string; options: { value: string; label: string }[] } | undefined;
 }) {
   const t = useTranslations('ops.catalogue');
+  const tc = useTranslations('tableCards');
+  const tp = useTranslations('pager');
   const noun = (count: number) => t(`list.nouns.${kind}`, { count });
   return (
-    <DataTable
-      caption={caption}
-      columns={columns}
-      rows={list.rows}
-      getRowId={getRowId}
-      // An empty list says so; a filter that finds nothing says it matched nothing.
-      emptyMessage={t(list.query.trim() || list.status || list.extra ? 'list.noMatch' : 'list.empty', {
-        noun: noun(2),
-      })}
-      toolbar={
-        <>
-          <span className="relative w-full max-w-sm">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-text-2"
-            />
-            <Input
-              type="search"
-              aria-label={t('list.searchLabel')}
-              placeholder={t(`list.search.${kind}`)}
+    <div className="flex flex-col gap-4">
+      <Toolbar
+        label={t('list.filters')}
+        end={
+          <>
+            <ToolbarSearch
+              label={t(`list.search.${kind}`)}
               value={list.query}
               onChange={(e) => list.onFilter({ query: e.target.value })}
-              className="ps-10"
             />
-          </span>
-          <span className="w-48">
-            <Select
-              aria-label={t('list.status')}
+            <ToolbarSelect
+              label={t('list.status')}
               value={list.status}
-              onChange={(e) => list.onFilter({ status: STATUS_FILTERS.find((s) => s === e.target.value) ?? '' })}
-            >
-              <option value="">{t('list.allStatuses')}</option>
-              {STATUS_FILTERS.map((s) => (
-                <option key={s} value={s}>
-                  {s === 'inactive' ? t('list.inactive') : t(`editor.status.${s === 'published' ? 'live' : s}`)}
-                </option>
-              ))}
-            </Select>
-          </span>
-          {filter && (
-            <span className="w-52">
-              <Select
-                aria-label={filter.label}
+              onValueChange={(value) => list.onFilter({ status: STATUS_FILTERS.find((s) => s === value) ?? '' })}
+              options={[
+                { value: '', label: t('list.allStatuses') },
+                ...STATUS_FILTERS.map((s) => ({
+                  value: s,
+                  label: s === 'inactive' ? t('list.inactive') : t(`editor.status.${s === 'published' ? 'live' : s}`),
+                })),
+              ]}
+            />
+            {filter && (
+              <ToolbarSelect
+                label={filter.label}
                 value={list.extra}
-                onChange={(e) => list.onFilter({ extra: e.target.value })}
-              >
-                <option value="">{filter.all}</option>
-                {filter.options.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </Select>
-            </span>
-          )}
-        </>
-      }
-      footer={
-        list.total > 0 && (
-          <>
-            <output className="ps-3 text-body text-text-2">
-              {t('list.showing', { from: list.from, to: list.to, total: list.total, noun: noun(list.total) })}
-            </output>
-            {list.pageCount > 1 && <Pages list={list} />}
-          </>
-        )
-      }
-    />
-  );
-}
-
-function Pages({ list }: { list: Pick<MasterListModel<unknown>, 'page' | 'pageCount' | 'onPage'> }) {
-  const t = useTranslations('ops.catalogue.list');
-  const { page, pageCount, onPage } = list;
-  return (
-    <nav aria-label={t('pages')}>
-      <ul className="flex items-center gap-1">
-        <li>
-          <IconButton
-            variant="ghost"
-            label={t('previous')}
-            icon={<ChevronLeft aria-hidden="true" className="size-4" />}
-            disabled={page <= 1}
-            onClick={() => onPage(page - 1)}
-          />
-        </li>
-        {pageNumbers(page, pageCount).map((n, i) => (
-          <li key={n ?? `gap-${i}`}>
-            {n === null ? (
-              <span aria-hidden="true" className="inline-grid size-11 place-items-center text-text-2">
-                <Ellipsis className="size-4" />
-              </span>
-            ) : (
-              <Button
-                variant="ghost"
-                size="iconOnly"
-                aria-label={t('page', { page: n })}
-                aria-current={n === page ? 'page' : undefined}
-                className="tabular-nums aria-[current=page]:border-action aria-[current=page]:bg-action aria-[current=page]:text-on-action"
-                onClick={() => onPage(n)}
-              >
-                {n}
-              </Button>
+                onValueChange={(value) => list.onFilter({ extra: value })}
+                options={[{ value: '', label: filter.all }, ...filter.options]}
+              />
             )}
-          </li>
-        ))}
-        <li>
-          <IconButton
-            variant="ghost"
-            label={t('next')}
-            icon={<ChevronRight aria-hidden="true" className="size-4" />}
-            disabled={page >= pageCount}
-            onClick={() => onPage(page + 1)}
-          />
-        </li>
-      </ul>
-    </nav>
+          </>
+        }
+      />
+      <DataTable
+        caption={caption}
+        columns={columns}
+        rows={list.rows}
+        getRowId={getRowId}
+        // An empty list says so; a filter that finds nothing says it matched nothing.
+        emptyMessage={t(list.query.trim() || list.status || list.extra ? 'list.noMatch' : 'list.empty', {
+          noun: noun(2),
+        })}
+        stackBelow={{
+          title: columns[0]?.id ?? 'name',
+          action: 'actions',
+          sortLabel: tc('sortLabel'),
+          ascendingLabel: tc('ascending'),
+          descendingLabel: tc('descending'),
+        }}
+        footer={
+          list.total > 0 && (
+            <Pager
+              page={list.page - 1}
+              pages={list.pageCount}
+              onPage={(p) => list.onPage(p + 1)}
+              summary={tp('summary', { from: list.from, to: list.to, total: list.total })}
+              label={tp('label')}
+              previousLabel={tp('previous')}
+              nextLabel={tp('next')}
+              status={tp('status', { page: list.page, pages: list.pageCount })}
+            />
+          )
+        }
+      />
+    </div>
   );
 }

@@ -10,7 +10,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated } from './gallery.ts';
+import { chooseFromMenu, expectAccessible, hydrated, profileActions } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-140, J4: Archive and restore on Candidates, "All people", and on the profile. A workspace of its own: Hala
@@ -63,12 +63,12 @@ test.beforeAll(async () => {
 const personRow = (page: Page, name: string) =>
   page.getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) });
 
-/** The Active / Archived filter, by keyboard: a native radio, chosen with Space. */
+/** The Active / Archived filter: the toolbar's native select (AIV-P1-694), focused first as a keyboard user reaches it. */
 async function show(page: Page, filter: 'Active' | 'Archived') {
-  const radio = page.getByRole('radio', { name: filter });
-  await radio.focus();
-  await page.keyboard.press('Space');
-  await expect(radio).toBeChecked();
+  const select = page.getByRole('combobox', { name: 'People' });
+  await select.focus();
+  await select.selectOption({ label: filter });
+  await expect(select).toHaveValue(filter.toLowerCase());
 }
 
 async function allPeople(page: Page) {
@@ -150,7 +150,7 @@ test('Scenario: Not while a process is running: archiving Sara from her profile 
   await allPeople(page);
   await personRow(page, SARA).getByRole('link', { name: SARA }).click();
   await expect(page.getByRole('heading', { level: 1, name: SARA })).toBeVisible();
-  await page.getByRole('button', { name: 'Archive', exact: true }).click();
+  await chooseFromMenu(page, profileActions(page), 'Archive');
   const dialog = page.getByRole('dialog', { name: 'Nobody here can be archived now' });
   await expect(dialog).toContainText(`${SARA} is in a live process on Senior AI Engineer. Record the decision first.`);
   await expect(dialog.getByRole('button', { name: 'Archive', exact: true })).toBeDisabled();

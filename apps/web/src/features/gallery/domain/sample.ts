@@ -145,6 +145,13 @@ export const sample = {
       previousLabel: 'Previous',
       nextLabel: 'Next',
     },
+    breadcrumb: {
+      title: 'Breadcrumb and step heading',
+      label: 'Breadcrumb',
+      jobs: 'Jobs',
+      job: 'Senior AI Engineer',
+      step: 'Compare candidates',
+    },
   },
   // AIV-P1-358: five filter tabs that scroll on a phone, and a header's Actions menu with one primary.
   phone: {

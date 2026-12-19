@@ -309,9 +309,11 @@ describe('Feature: Thin evidence (AIV-P2-027)', () => {
       'Senior Product Manager, Payments',
     ]);
     expect(screen.getAllByRole('listitem')).toHaveLength(11);
-    await userEvent.click(screen.getByRole('button', { name: 'Show all 12' }));
-    expect(screen.getAllByRole('listitem')).toHaveLength(13);
-    expect(screen.queryByRole('button', { name: 'Show all 12' })).toBeNull();
+    // Ten a page with the shared Pager (AIV-P1-694), not a "Show all".
+    expect(screen.getByText('1–10 of 12')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('11–12 of 12')).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('Scenario: Nothing thin', () => {
@@ -372,12 +374,14 @@ describe('Value charts use the score and data colours', () => {
     expect(all.filter((c) => c.includes('h-4') && c.includes('bg-text') && !c.includes('w-0.5'))).toEqual([]);
   });
 
-  it('draws backed segments of thin evidence in the score colour', () => {
+  // AIV-P1-694: the shared LevelMeter (neutral ink) draws the count, with its words beside it.
+  it('draws the backed count of thin evidence as the shared LevelMeter', () => {
     const { container } = show(
       <ThinEvidence rows={[thin('Arabic NLP', 'Senior AI Engineer', 15, 2)]} drafts={new Map()} />,
     );
-    const segments = [...container.querySelectorAll('i')];
-    expect(segments.filter((s) => s.className.includes('bg-score-fill'))).toHaveLength(2);
-    expect(segments.some((s) => /(?:^| )bg-text(?![-\w/])/.test(s.className))).toBe(false);
+    expect(screen.getByText('2 of 10 backed')).toBeTruthy();
+    const segments = [...container.querySelectorAll('span[aria-hidden="true"] > span')];
+    expect(segments).toHaveLength(10);
+    expect(segments.filter((s) => /(?:^| )bg-text(?![-\w/])/.test(s.className))).toHaveLength(2);
   });
 });

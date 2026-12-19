@@ -19,7 +19,7 @@ export function ApprovalMode(view: ApprovalModeView) {
     <Card as="section" aria-labelledby={titleId} contentClassName="flex flex-wrap items-center gap-x-6 gap-y-3">
       <div className="flex min-w-0 grow flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h2 id={titleId} className="text-card text-text">
+          <h2 id={titleId} className="font-display text-section text-text">
             {t('title')}
           </h2>
           <StatusBadge

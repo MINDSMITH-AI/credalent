@@ -18,7 +18,7 @@ export function NorthStarPanel({ reading }: { reading: MetricReading }) {
   const observed = figure('interviews_per_completed_hire', reading.actual);
   const small = 'note' in reading.actual && reading.actual.note === 'small_sample';
   return (
-    <Panel title={t('headline', { value: observed ?? tBasis('not_yet_available') })}>
+    <Panel section title={t('headline', { value: observed ?? tBasis('not_yet_available') })}>
       {observed === null
         ? t('noHire')
         : `${t('hires', { count: hiresOf(reading), small: String(small) })}. ${tBasis('observed')}.`}

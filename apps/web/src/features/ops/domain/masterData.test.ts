@@ -1,7 +1,7 @@
 import type { CatalogueEditorView } from '@credalent/jobs';
 import { describe, expect, it } from 'vitest';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
-import { hubCounts, LIST_START, listPage, pageNumbers, tablesModel } from './masterData.ts';
+import { hubCounts, LIST_START, listPage, tablesModel } from './masterData.ts';
 
 const published = {
   ...CATALOGUE_V1,
@@ -45,13 +45,18 @@ describe('a list page (AIV-P1-683)', () => {
   }));
   const text = (r: (typeof rows)[number]) => r.name;
 
-  it('shows ten rows a page and says which', () => {
-    expect(listPage(rows, LIST_START, text)).toMatchObject({ total: 23, page: 1, pageCount: 3, from: 1, to: 10 });
-    const last = listPage(rows, { ...LIST_START, page: 3 }, text);
-    expect(last.rows.map((r) => r.name)).toEqual(['Skill 21', 'Skill 22', 'Skill 23']);
-    expect(last).toMatchObject({ from: 21, to: 23 });
+  it('shows fifty rows a page, the console page (AIV-P1-694), and says which', () => {
+    const many = Array.from({ length: 103 }, (_, i) => ({
+      name: `Skill ${i + 1}`,
+      category: 'method',
+      status: 'live' as const,
+    }));
+    expect(listPage(many, LIST_START, text)).toMatchObject({ total: 103, page: 1, pageCount: 3, from: 1, to: 50 });
+    const last = listPage(many, { ...LIST_START, page: 3 }, text);
+    expect(last.rows.map((r) => r.name)).toEqual(['Skill 101', 'Skill 102', 'Skill 103']);
+    expect(last).toMatchObject({ from: 101, to: 103 });
     // A page past the last (after a filter shrank the list) shows the last one.
-    expect(listPage(rows, { ...LIST_START, page: 9 }, text).page).toBe(3);
+    expect(listPage(many, { ...LIST_START, page: 9 }, text).page).toBe(3);
   });
 
   it('searches without case, and filters by state and by the list’s own filter', () => {
@@ -77,14 +82,5 @@ describe('a list page (AIV-P1-683)', () => {
       from: 0,
       to: 0,
     });
-  });
-
-  it('shows every page up to seven, then the ends and the current page’s neighbours with gaps', () => {
-    expect(pageNumbers(1, 1)).toEqual([1]);
-    expect(pageNumbers(3, 7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    expect(pageNumbers(1, 12)).toEqual([1, 2, null, 12]);
-    expect(pageNumbers(6, 12)).toEqual([1, null, 5, 6, 7, null, 12]);
-    expect(pageNumbers(12, 12)).toEqual([1, null, 11, 12]);
-    expect(pageNumbers(3, 12)).toEqual([1, 2, 3, 4, null, 12]);
   });
 });

@@ -72,23 +72,24 @@ export function Scorers({ data }: { data: Ready }) {
         ) : (
           <div className="overflow-x-auto">
             <table aria-labelledby="calibrate-differ" className="w-full min-w-190 border-collapse text-start text-body">
-              <thead>
-                <tr className="text-meta text-text-2">
-                  <th scope="col" className="px-5 py-2.5 text-start font-bold">
+              {/* The header is the DataTable's (bg-surface-subtle, label type), as this table's columns are the scorers'. */}
+              <thead className="bg-surface-subtle text-label font-bold text-text-2">
+                <tr>
+                  <th scope="col" className="px-3 py-3.5 text-start first:ps-6 last:pe-6">
                     {t('scorers.candidate')}
                   </th>
-                  <th scope="col" className="px-3 py-2.5 text-start font-bold">
+                  <th scope="col" className="px-3 py-3.5 text-start first:ps-6 last:pe-6">
                     {t('scorers.you')}
                   </th>
                   {data.others.map((o) => (
-                    <th key={o.userId} scope="col" className="px-3 py-2.5 text-start font-bold">
+                    <th key={o.userId} scope="col" className="px-3 py-3.5 text-start first:ps-6 last:pe-6">
                       {o.name}
                     </th>
                   ))}
-                  <th scope="col" className="px-3 py-2.5 text-start font-bold">
+                  <th scope="col" className="px-3 py-3.5 text-start first:ps-6 last:pe-6">
                     {t('scorers.credalent')}
                   </th>
-                  <th scope="col" className="px-5 py-2.5 text-start font-bold">
+                  <th scope="col" className="px-3 py-3.5 text-start first:ps-6 last:pe-6">
                     {t('scorers.agreement')}
                   </th>
                 </tr>
@@ -98,21 +99,21 @@ export function Scorers({ data }: { data: Ready }) {
                   const state = agreementOf(card);
                   return (
                     <tr key={card.candidateId} className="border-t border-border">
-                      <th scope="row" className="px-5 py-3 text-start font-bold text-text">
+                      <th scope="row" className="px-3 py-3.5 text-start font-bold text-text first:ps-6">
                         {card.name ?? t('unnamed')}
                       </th>
                       {[
                         { id: 'you', v: card.view },
                         ...data.others.map((o, i) => ({ id: o.userId, v: card.others[i] ?? null })),
                       ].map(({ id, v }) => (
-                        <td key={id} className="px-3 py-3 text-text">
+                        <td key={id} className="px-3 py-3.5 text-text">
                           {v ? view(v) : <span className="text-text-2">{t('scorers.noView')}</span>}
                         </td>
                       ))}
-                      <td className="px-3 py-3">
+                      <td className="px-3 py-3.5">
                         <Score compact score={{ backed: card.backedScore, upTo: card.backedScore }} />
                       </td>
-                      <td className="px-5 py-3">
+                      <td className="px-3 py-3.5 pe-6">
                         {state === 'agree' || state === 'discuss' ? (
                           // Status colour with its icon and word (DESIGN.md).
                           <StatusBadge

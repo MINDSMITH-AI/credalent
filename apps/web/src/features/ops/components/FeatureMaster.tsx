@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, DataTable, PageHeader, Kpi, type DataTableColumn } from '@credalent/ui';
+import { Breadcrumb, Card, DataTable, PageHeader, Kpi, type DataTableColumn } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { featureTiles, type Feature } from '../domain/featureMaster.ts';
 
@@ -14,7 +14,6 @@ const STEPS = ['master', 'plans', 'subscriptions', 'entitlements', 'app'] as con
 type Translate = ReturnType<typeof useTranslations<'ops.features'>>;
 
 const DASH = '–';
-const SEPARATOR = '/';
 const notYet = (t: Translate) => (
   <>
     <span aria-hidden="true">{DASH}</span>
@@ -46,18 +45,20 @@ const featureColumns = (t: Translate): DataTableColumn<FeatureMasterRow>[] => [
   {
     id: 'type',
     header: t('columns.type'),
+    nowrap: true,
     cell: (row) => <span className="text-meta text-text-2">{t(`types.${row.type}`)}</span>,
   },
   ...PLAN_COLUMNS.map((plan) => ({
     id: plan,
     header: t(`columns.${plan}`),
+    nowrap: true,
     cell: () => <span className="block text-center">{notYet(t)}</span>,
   })),
   {
     id: 'routes',
     header: t('columns.routes'),
     cell: (row) => (
-      <ul className="flex flex-wrap items-center gap-1.5">
+      <ul className="flex flex-wrap items-center gap-2">
         {row.routes.slice(0, SHOWN_ROUTES).map((route) => (
           <li
             key={route}
@@ -75,12 +76,12 @@ const featureColumns = (t: Translate): DataTableColumn<FeatureMasterRow>[] => [
       </ul>
     ),
   },
-  { id: 'workspaces', header: t('columns.workspaces'), numeric: true, cell: () => notYet(t) },
+  { id: 'workspaces', header: t('columns.workspaces'), numeric: true, nowrap: true, cell: () => notYet(t) },
   {
     id: 'actions',
     header: t('columns.actions'),
     actions: true,
-    cell: (row) => <span className="flex justify-end gap-1.5">{row.edit}</span>,
+    cell: (row) => <span className="flex justify-end gap-2">{row.edit}</span>,
   },
 ];
 
@@ -106,17 +107,17 @@ const featureColumns = (t: Translate): DataTableColumn<FeatureMasterRow>[] => [
  */
 export function FeatureMaster({ rows, add }: { rows: FeatureMasterRow[]; add: ReactNode }) {
   const t = useTranslations('ops.features');
+  const tc = useTranslations('tableCards');
   const tiles = featureTiles(rows);
   const basis = { basis: 'observed', basisLabel: t('basis'), notAvailableLabel: t('notAvailable') } as const;
   return (
     <>
       <PageHeader
         breadcrumb={
-          <nav aria-label={t('breadcrumb.label')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
-            <span>{t('breadcrumb.billing')}</span>
-            <span aria-hidden="true">{SEPARATOR}</span>
-            <span aria-current="page">{t('title')}</span>
-          </nav>
+          <Breadcrumb
+            label={t('breadcrumb.label')}
+            items={[<span key="1">{t('breadcrumb.billing')}</span>, <span key="2">{t('title')}</span>]}
+          />
         }
         title={t('title')}
         description={t('description')}
@@ -124,7 +125,7 @@ export function FeatureMaster({ rows, add }: { rows: FeatureMasterRow[]; add: Re
       />
       <div className="flex flex-col gap-4">
         <Card as="section" aria-labelledby="features-flow" contentClassName="flex flex-col gap-3">
-          <h2 id="features-flow" className="text-card text-text">
+          <h2 id="features-flow" className="font-display text-section text-text">
             {t('flow.title')}
           </h2>
           <ol className="grid list-none gap-3 p-0 xl:grid-cols-5 xl:gap-0">
@@ -160,12 +161,19 @@ export function FeatureMaster({ rows, add }: { rows: FeatureMasterRow[]; add: Re
           <Kpi label={t('tiles.routes')} value={String(tiles.routes)} detail={t('tiles.routesDetail')} {...basis} />
         </div>
         <section aria-labelledby="features-table" className="flex flex-col gap-3">
-          <h2 id="features-table" className="text-card text-text">
+          <h2 id="features-table" className="font-display text-section text-text">
             {t('caption')}
           </h2>
           <DataTable
             caption={t('caption')}
             columns={featureColumns(t)}
+            stackBelow={{
+              title: 'feature',
+              action: 'actions',
+              sortLabel: tc('sortLabel'),
+              ascendingLabel: tc('ascending'),
+              descendingLabel: tc('descending'),
+            }}
             rows={rows}
             getRowId={(row) => row.key}
             group={{ key: (row) => row.group, heading: groupHeading(t) }}

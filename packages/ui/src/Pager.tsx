@@ -1,10 +1,16 @@
-import { Button } from './Button.tsx';
+import type { ReactElement, ReactNode } from 'react';
+import { Button, buttonClassName } from './Button.tsx';
 
 export type PagerProps = {
   /** The page shown, from 0. */
   page: number;
   pages: number;
-  onPage: (page: number) => void;
+  /** A list paged in the browser. */
+  onPage?: (page: number) => void;
+  /** A list paged by the server: each step is a link to its URL (`?page=2`), from 0. */
+  hrefFor?: (page: number) => string;
+  /** The app's link for `hrefFor` (`(href, props) => <Link href={href} {...props} />`), so a step navigates client-side. */
+  renderLink?: (href: string, props: { className: string; children: ReactNode }) => ReactElement;
   /** Which rows these are, from i18n: "11–20 of 23". */
   summary?: string | undefined;
   /** Names the navigation, e.g. "Pages of the ranking". */
@@ -15,20 +21,42 @@ export type PagerProps = {
   status: string;
 };
 
-/** The one pager under every list (AIV-P1-692): which rows, then Previous, "Page N of M" and Next. No pager for one page. */
-export function Pager({ page, pages, onPage, summary, label, previousLabel, nextLabel, status }: PagerProps) {
+/**
+ * The one pager under every list (AIV-P1-692, AIV-P1-694), in the DataTable's `footer`: which rows, then Previous,
+ * "Page N of M" and Next. No pager for one page. An end step is disabled, never hidden.
+ */
+export function Pager({
+  page,
+  pages,
+  onPage,
+  hrefFor,
+  renderLink = (href, { className, children }) => (
+    <a href={href} className={className}>
+      {children}
+    </a>
+  ),
+  summary,
+  label,
+  previousLabel,
+  nextLabel,
+  status,
+}: PagerProps) {
+  const step = (to: number, words: string, off: boolean) =>
+    hrefFor && !off ? (
+      renderLink(hrefFor(to), { className: buttonClassName('secondary'), children: words })
+    ) : (
+      <Button variant="secondary" disabled={off} onClick={() => onPage?.(to)}>
+        {words}
+      </Button>
+    );
   return (
     <div className="flex w-full flex-wrap items-center justify-between gap-2 text-meta text-text-2">
       <span aria-live="polite">{summary}</span>
       {pages > 1 && (
         <nav aria-label={label} className="ms-auto flex flex-wrap items-center gap-2">
-          <Button variant="secondary" disabled={page === 0} onClick={() => onPage(page - 1)}>
-            {previousLabel}
-          </Button>
+          {step(page - 1, previousLabel, page === 0)}
           <output className="tabular-nums">{status}</output>
-          <Button variant="secondary" disabled={page >= pages - 1} onClick={() => onPage(page + 1)}>
-            {nextLabel}
-          </Button>
+          {step(page + 1, nextLabel, page >= pages - 1)}
         </nav>
       )}
     </div>

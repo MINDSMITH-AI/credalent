@@ -62,7 +62,7 @@ export function SignInForm({ action, next, error, labels: l, google, candidateNo
       value="google"
       formNoValidate
       variant={googleFirst ? 'primary' : 'secondary'}
-      size={googleFirst ? 'large' : 'standard'}
+      size="large"
     >
       {l.google}
     </Button>

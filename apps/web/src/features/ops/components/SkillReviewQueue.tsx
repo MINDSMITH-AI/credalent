@@ -1,7 +1,18 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Card, Chip, Dialog, DialogFooter, Field, Select, Textarea } from '@credalent/ui';
+import {
+  Button,
+  buttonClassName,
+  Card,
+  Chip,
+  Dialog,
+  DialogFooter,
+  Empty,
+  Field,
+  Select,
+  Textarea,
+} from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { FormEvent } from 'react';
@@ -96,7 +107,12 @@ export function SkillReviewQueue({ view }: { view: ReviewView }) {
   const tc = useTranslations('ops.catalogue.skills.form.categories');
   return (
     <div className="flex flex-col gap-4">
-      {view.rows.length === 0 && <p className="text-body text-text">{t('empty')}</p>}
+      {view.rows.length === 0 && (
+        <Card flush>
+          <Empty level={2} title={t('empty')} />
+        </Card>
+      )}
+      {/* shortcut: every pending proposal is listed; page it (shared Pager, 50) when the queue outgrows a screen. */}
       <ul className="flex flex-col gap-4">
         {view.rows.map((row) => (
           <li key={row.id}>

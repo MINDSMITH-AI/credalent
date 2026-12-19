@@ -186,3 +186,34 @@ export async function expectNextStep(row: Locator, name: string, step: RegExp, p
   await page.keyboard.press('Escape');
   await expect(first).toBeHidden();
 }
+
+/**
+ * Chooses an item of a shared Menu by keyboard (AIV-P1-694): Enter on the trigger opens it on the first item, ArrowDown
+ * walks to the item, Enter chooses it.
+ */
+export async function chooseFromMenu(page: Page, trigger: Locator, item: string | RegExp) {
+  await hydrated(trigger);
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu');
+  const choice = menu.getByRole('menuitem', { name: item, exact: typeof item === 'string' });
+  await expect(choice).toBeVisible();
+  // Radix moves focus a moment after the menu opens and after each arrow key (a timeout), so each step waits for it:
+  // a key pressed before then is lost, or lands on the item after.
+  await expect.poll(() => menu.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  const focused = () => page.evaluate(() => document.activeElement?.textContent ?? '');
+  for (let i = 0; i < 10 && !(await choice.evaluate((el) => el === document.activeElement)); i++) {
+    const from = await focused();
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(focused).not.toBe(from);
+  }
+  await expect(choice).toBeFocused();
+  await page.keyboard.press('Enter');
+}
+
+/** The candidate profile's "Actions" menu (AIV-P1-694): Compare, Correct name, Archive or Restore, Add a work link. */
+export const profileActions = (page: Page) => page.getByRole('button', { name: 'Actions', exact: true });
+
+/** An Interviews row's "More actions" menu button (AIV-P1-694): every action but the row's main one. */
+export const interviewMore = (scope: Page | Locator, name: string) =>
+  scope.getByRole('button', { name: `More actions for the interview with ${name}`, exact: true });

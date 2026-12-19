@@ -324,7 +324,9 @@ test('Scenarios: With no pack yet the Decision tab starts the shortlist, and the
   await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/pack`);
   await expect(page.getByText('Client: Falcon Pay', { exact: false })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: 'Send the shortlist to Falcon Pay' })).toBeVisible();
+  // The tab's step heading is "Decision" (H2); the shortlist's own title sits under it (AIV-P1-694).
+  await expect(page.getByRole('heading', { level: 2, name: 'Decision' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'Send the shortlist to Falcon Pay' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 3, name: 'Who goes in' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Earlier shortlists' })).toHaveCount(0);
 });
@@ -388,7 +390,7 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   await expect(
     row(page, 'Daniel Novak').getByRole('img', { name: /^55 of 100 backed by evidence · up to \d+ if claims hold$/ }),
   ).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Not assessed yet' })).toContainText(
+  await expect(page.getByRole('table', { name: 'Not assessed yet' })).toContainText(
     /Maria Santos.*Not started: no CV was added/,
   );
 

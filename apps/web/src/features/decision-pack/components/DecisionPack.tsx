@@ -37,7 +37,7 @@
 // plain words, "N of 100"), not the artboard's terms.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Accordion, Agent, Button, Card, Skeleton, ValueBasis, buttonClassName } from '@credalent/ui';
+import { Accordion, Agent, Button, Card, Empty, Skeleton, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { BrandingView } from '@/features/branding';
@@ -254,14 +254,13 @@ function Pack({
       )}
       {share && <LinkedOnce view={share.view} />}
       {pack.members.length === 0 ? (
-        <div className="flex flex-col items-start gap-3">
-          <p className="text-body text-text">{t('decisionPack.empty')}</p>
-          {ranking(t('decisionPack.toRanking'), 'primary')}
-        </div>
+        <Card flush>
+          <Empty level={2} title={t('decisionPack.empty')} action={ranking(t('decisionPack.toRanking'), 'primary')} />
+        </Card>
       ) : (
         <Card as="section" aria-labelledby="pack-candidates" flush>
           <div className="flex flex-col gap-1 px-6 pt-4 pb-3">
-            <h3 id="pack-candidates" className="text-section text-text">
+            <h3 id="pack-candidates" className="font-display text-card text-text">
               {t('decisionPack.snapshot.title')}
             </h3>
             <p className="text-meta text-text-2">{t('decisionPack.snapshot.hint')}</p>
@@ -320,7 +319,7 @@ function ScoringGuide({ role }: { role: NonNullable<PackPage['role']> }) {
       meta={t('guide.meta', { count: role.competencies.length, mustHaves: role.mustHaves.length })}
       toggleLabel={t('guide.show')}
     >
-      <h3 className="text-section text-text">{t('role.needs')}</h3>
+      <h3 className="font-display text-card text-text">{t('role.needs')}</h3>
       {role.successStatement && <p className="text-body text-text-2">{role.successStatement}</p>}
       {/* The must-haves and the level each needs (AIV-P1-287), so the box is never empty. */}
       {role.mustHaves.length ? (
@@ -332,7 +331,7 @@ function ScoringGuide({ role }: { role: NonNullable<PackPage['role']> }) {
       ) : (
         <p className="text-body text-text-2">{t('role.noMustHaves')}</p>
       )}
-      <h3 className="text-section text-text">{t('role.weights')}</h3>
+      <h3 className="font-display text-card text-text">{t('role.weights')}</h3>
       <p className="text-meta text-text-2 tabular-nums">
         {role.competencies.map((c) => t('role.weight', { name: c.name, weight: c.weightPercent })).join(' · ')}
       </p>

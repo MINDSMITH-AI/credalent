@@ -35,9 +35,13 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
   const action = actionOf(row, canImport);
   const chips = [row.client ?? row.team, row.location, row.workMode && t(`workMode.${row.workMode}`)].filter(Boolean);
   return (
-    <Card as="article" contentClassName="flex flex-col gap-4">
+    <Card
+      as="article"
+      className="row-span-5 grid grid-rows-subgrid"
+      contentClassName="row-span-5 grid grid-rows-subgrid gap-y-4"
+    >
       <div className="flex items-start gap-3">
-        <h2 className="min-w-0 flex-1 text-card text-text">
+        <h2 className="min-w-0 flex-1 font-display text-section text-text">
           {/* jobHref builds the path from the job id, which typed routes cannot check. */}
           <Link href={jobHref(row) as Route} className="underline-offset-2 hover:underline">
             {row.title}
@@ -47,17 +51,16 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
           {t(`status.${status}`)}
         </Chip>
       </div>
-      {chips.length > 0 && (
-        <ul className="flex flex-wrap gap-2" aria-label={t('detailsLabel')}>
-          {chips.map((chip, i) => (
-            <li key={`${i}-${chip}`}>
-              <Chip>{chip}</Chip>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex flex-col gap-1.5">
-        <dl className="grid grid-cols-3 gap-1.5">
+      {/* Always one element, so the card keeps its five rows with no tags. */}
+      <ul className="flex flex-wrap content-start gap-2" aria-label={chips.length > 0 ? t('detailsLabel') : undefined}>
+        {chips.map((chip, i) => (
+          <li key={`${i}-${chip}`}>
+            <Chip>{chip}</Chip>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-col gap-2">
+        <dl className="grid grid-cols-3 gap-2">
           {FIGURES.map((figure, i) => (
             <div
               key={figure}
@@ -84,7 +87,7 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
       <p className="min-h-5.5 text-body text-text-2">
         <Summary row={row} />
       </p>
-      <div className="flex justify-end">
+      <div className="flex items-end justify-end">
         <Link
           href={
             (action === 'finish'

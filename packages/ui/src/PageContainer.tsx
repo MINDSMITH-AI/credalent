@@ -16,7 +16,10 @@ export function PageContainer({ as = 'div', className, ...props }: PageContainer
   const Tag = as as 'main';
   return (
     <Tag
-      className={cx('mx-auto flex w-full min-w-0 max-w-page flex-col gap-6 px-4 pt-8 pb-12 md:px-6', className)}
+      className={cx(
+        'mx-auto flex w-full min-w-0 max-w-page flex-col gap-6 px-4 pt-8 pb-24 md:px-6 md:pb-12',
+        className,
+      )}
       {...props}
     />
   );

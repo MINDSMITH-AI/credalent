@@ -42,7 +42,6 @@ import type { Stage } from '@credalent/intake';
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Button,
-  Card,
   DataTable,
   Note,
   Pager,
@@ -173,13 +172,14 @@ const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[
   // A removed row holds no position (AIV-P1-465).
   { id: 'rank', cell: () => null },
   { id: 'candidate', sortable: true, cell: (row) => <NameCell row={row} /> },
-  { id: 'score', numeric: true, sortable: true, cell: (row) => <ScoreCell row={row} /> },
+  { id: 'score', numeric: true, nowrap: true, sortable: true, cell: (row) => <ScoreCell row={row} /> },
   // The ceiling if every open claim holds, on its own column to sort by (AIV-P1-496); the score cell keeps its words.
-  { id: 'upTo', numeric: true, sortable: true, cell: scored((s) => s.upperBound) },
+  { id: 'upTo', numeric: true, nowrap: true, sortable: true, cell: scored((s) => s.upperBound) },
   { id: 'meetsNeed', cell: scored((s) => <MeetsNeedCell score={s} />) },
   { id: 'gap', cell: (row) => <GapCell row={row} /> },
   {
     id: 'stage',
+    // Not nowrap: the stage line clamps to two lines with an ellipsis, so a long round name is never cut silently.
     sortable: true,
     cell: (row) => (
       <span className="line-clamp-2 min-w-28 max-w-36">
@@ -196,7 +196,7 @@ const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[
   { id: 'confidence', cell: scored((s) => <ConfidenceCell score={s} />) },
   { id: 'missing', cell: scored((s) => <MissingCell score={s} />) },
   // shortcut: "Last scored" is the latest assessment; rename it "Last review" and add scorecards with AIV-P2-006 (#120).
-  { id: 'lastScored', cell: scored((s) => <ScoredCell score={s} />) },
+  { id: 'lastScored', nowrap: true, cell: scored((s) => <ScoredCell score={s} />) },
   { id: 'actions', actions: true, cell: () => null },
 ];
 
@@ -458,6 +458,7 @@ export function RankingTable({
 /** "Showing 8 of 8" on one page; past it, which rows this page holds, with Previous and Next (44 px targets). */
 function Footer({ view }: { view: Ready }) {
   const t = useTranslations('ranking');
+  const tp = useTranslations('pager');
   const shown = view.matching.length;
   return (
     <Pager
@@ -474,13 +475,31 @@ function Footer({ view }: { view: Ready }) {
               assessed: view.assessed,
             })
       }
-      label={t('pages.label')}
-      previousLabel={t('pages.previous')}
-      nextLabel={t('pages.next')}
-      status={t('pages.status', { page: view.page + 1, pages: view.pages })}
+      label={tp('label')}
+      previousLabel={tp('previous')}
+      nextLabel={tp('next')}
+      status={tp('status', { page: view.page + 1, pages: view.pages })}
     />
   );
 }
+
+// Built outside render's component definitions, as the ranking table's cells are.
+const notAssessedColumns = (
+  [candidate, status, actions]: [string, string, string],
+  jobId: string,
+  duplicates: DuplicatesView | undefined,
+  retry: CvRetryView | undefined,
+  firstPass: FirstPassRowView | undefined,
+): DataTableColumn<CandidateRow>[] => [
+  { id: 'candidate', header: candidate, cell: (row) => <NameCell row={row} jobId={jobId} duplicates={duplicates} /> },
+  { id: 'status', header: status, cell: (row) => <ScoreCell row={row} retry={retry} /> },
+  {
+    id: 'actions',
+    header: actions,
+    actions: true,
+    cell: (row) => (row.firstPass && firstPass ? <RunFirstPass row={row} view={firstPass} /> : null),
+  },
+];
 
 /**
  * "1 not assessed yet" (AIV-P1-322): the applicants the ranking does not hold yet, each named with where its CV is and,
@@ -500,22 +519,33 @@ function NotAssessed({
   firstPass?: FirstPassRowView | undefined;
 }) {
   const t = useTranslations('ranking');
+  const tc = useTranslations('tableCards');
+  const columns = notAssessedColumns(
+    [t('columns.candidate'), t('notAssessed.status'), t('columns.actions')],
+    view.jobId,
+    duplicates,
+    retry,
+    firstPass,
+  );
   return (
-    <Card as="section" tone="inset" aria-labelledby="not-assessed" contentClassName="flex flex-col gap-2">
-      <h2 id="not-assessed" className="text-body font-bold text-text">
+    <section aria-labelledby="not-assessed" className="flex flex-col gap-2">
+      <h2 id="not-assessed" className="font-display text-section text-text">
         {t('notAssessed.count', { count: rows.length })}
       </h2>
-      <ul aria-label={t('notAssessed.label')} className="flex flex-col divide-y divide-border">
-        {rows.map((row) => (
-          <li key={row.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 py-2 text-body">
-            <span>
-              <NameCell row={row} jobId={view.jobId} duplicates={duplicates} />
-            </span>
-            <ScoreCell row={row} retry={retry} />
-            {row.firstPass && firstPass && <RunFirstPass row={row} view={firstPass} />}
-          </li>
-        ))}
-      </ul>
-    </Card>
+      <DataTable
+        caption={t('notAssessed.label')}
+        columns={columns}
+        rows={rows}
+        getRowId={(row) => row.id}
+        emptyMessage={null}
+        stackBelow={{
+          title: 'candidate',
+          action: 'actions',
+          sortLabel: tc('sortLabel'),
+          ascendingLabel: tc('ascending'),
+          descendingLabel: tc('descending'),
+        }}
+      />
+    </section>
   );
 }

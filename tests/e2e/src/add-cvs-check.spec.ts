@@ -146,10 +146,10 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/candidates$`));
   // Both people are listed, unnamed until the worker reads their CVs (it does not run in this harness).
-  const notAssessed = page.getByRole('list', { name: 'Not assessed yet' });
+  const notAssessed = page.getByRole('table', { name: 'Not assessed yet' });
   await expect(notAssessed.getByRole('link', { name: 'Unnamed applicant' })).toHaveCount(2);
   // AIV-P1-317: their CVs arrived, so the rows say so (the worker has not stored a CV source) and keep refreshing.
-  const unnamed = notAssessed.getByRole('listitem').filter({ hasText: 'Unnamed applicant' });
+  const unnamed = notAssessed.getByRole('row').filter({ hasText: 'Unnamed applicant' });
   for (const row of await unnamed.all()) {
     await expect(row).toContainText('CV received, reading soon');
     await expect(row).not.toContainText('no CV was added');
@@ -165,7 +165,7 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
     { timeout: 12_000 },
   );
   // The sheet row with no CV link still reads "no CV was added" and is not counted as assessing.
-  await expect(notAssessed.getByRole('listitem').filter({ hasText: 'Rana Malik' })).toContainText(
+  await expect(notAssessed.getByRole('row').filter({ hasText: 'Rana Malik' })).toContainText(
     'Not started: no CV was added',
   );
   // The profile says the same, and its URL carries opaque ids only.
@@ -196,7 +196,7 @@ test("Scenario: An earlier person's CV warns but does not block (J2 Playwright s
   await dialog.getByRole('button', { name: 'Add 1 CV' }).click();
   await expect(dialog.getByText(/^1 person added to Senior AI Engineer\./)).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('list', { name: 'Not assessed yet' }).getByRole('link')).toHaveText([/Tarek Mansour$/]);
+  await expect(page.getByRole('table', { name: 'Not assessed yet' }).getByRole('link')).toHaveText([/Tarek Mansour$/]);
 });
 
 test('Scenario Outline: The J2 step is keyboard operable and accessible', async ({ page }) => {

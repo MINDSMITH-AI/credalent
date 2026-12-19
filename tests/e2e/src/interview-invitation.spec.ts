@@ -13,7 +13,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated } from './gallery.ts';
+import { chooseFromMenu, expectAccessible, hydrated, interviewMore } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-090, a step of J3: schedule, preview the candidate's invitation, "Send invitation", "Sent"; then her signed
@@ -238,10 +238,8 @@ test('Scenario: Reschedule: the new time, audited with the old one, and no email
   const calendarFiles = await queued('interview-scheduled');
   const row = page.getByRole('row', { name: /Arjun Menon/ });
   await expect(row).toContainText(from);
-  const open = page.getByRole('button', { name: 'Reschedule Arjun Menon' });
-  await hydrated(open);
-  await open.focus();
-  await page.keyboard.press('Enter');
+  // Reschedule is in the row's "More actions" menu (AIV-P1-694), chosen by keyboard.
+  await chooseFromMenu(page, interviewMore(row, 'Arjun Menon'), 'Reschedule Arjun Menon');
   const dialog = page.getByRole('dialog', { name: 'Reschedule Round 1' });
   await expect(dialog.getByLabel('Time (Gulf time)')).toHaveValue(from);
   await dialog.getByLabel('Time (Gulf time)').fill(to);

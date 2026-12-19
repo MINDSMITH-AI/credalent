@@ -14,8 +14,9 @@ import {
   RadioGroup,
   Select,
   Textarea,
+  ToolbarSearch,
 } from '@credalent/ui';
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
@@ -197,9 +198,10 @@ export function JobTypeRecordForm({
             <TableFrame
               // Publish moves focus here when the table is what blocks the save (no invalid input to focus).
               tabIndex={-1}
+              // `focus:`, not `focus-visible:`: focus arrives by script after a mouse press, which :focus-visible skips.
+              className="outline-offset-2 focus:outline-3 focus:outline-focus"
               data-invalid={form.shown.weights || form.shown.competencies || tableError ? true : undefined}
               aria-describedby={tableError || (rows.length > 0 && total !== 100) ? 'defaults-error' : undefined}
-              className="outline-offset-2 focus:outline-3 focus:outline-focus"
             >
               <table className="w-full text-text" {...dense}>
                 <caption className="sr-only">{t('cards.defaults.title')}</caption>
@@ -218,8 +220,8 @@ export function JobTypeRecordForm({
                     <th scope="col" className={th}>
                       {t('table.requirement')}
                     </th>
-                    <th scope="col" className={`${th} text-end`}>
-                      {t('table.actions')}
+                    <th scope="col" className={`${th} w-px`}>
+                      <span className="sr-only">{t('table.actions')}</span>
                     </th>
                   </tr>
                 </thead>
@@ -248,7 +250,7 @@ export function JobTypeRecordForm({
                         <td className={td}>
                           <Chip tone={d.type === 'mandatory' ? 'ink' : 'neutral'}>{t(`requirement.${d.type}`)}</Chip>
                         </td>
-                        <td className={`${td} py-1.5`}>
+                        <td className={`${td} py-2`}>
                           <span className="flex justify-end gap-1">
                             <IconButton
                               label={t('defaults.edit', { name })}
@@ -308,20 +310,11 @@ export function JobTypeRecordForm({
         closeLabel={t('close')}
       >
         <div className="flex flex-col gap-4">
-          <span className="relative block">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-text-2"
-            />
-            <Input
-              type="search"
-              aria-label={t('defaults.search')}
-              placeholder={t('defaults.search')}
-              className="ps-9"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </span>
+          <ToolbarSearch
+            label={t('defaults.search')}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
           {offered.length === 0 ? (
             <p className="text-body text-text-2">{t('defaults.noMatch')}</p>
           ) : (

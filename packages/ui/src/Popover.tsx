@@ -25,8 +25,11 @@ export function Popover({ trigger, label, children }: PopoverProps) {
         side="bottom"
         align="end"
         sideOffset={6}
+        collisionPadding={8}
         aria-label={label}
-        className="z-50 flex w-80 max-w-full flex-col gap-4 rounded-card border border-border bg-surface-raised p-4 text-body text-text shadow-pop"
+        // Never taller than the room beside the trigger: the Apply link panel scrolls inside at 390 px (AIV-P1-694).
+        style={{ maxHeight: 'var(--radix-popover-content-available-height)' }}
+        className="z-50 flex w-80 max-w-full flex-col gap-4 overflow-y-auto rounded-card border border-border bg-surface-raised p-4 text-body text-text shadow-pop"
       >
         {children}
       </PopoverPrimitive.Content>

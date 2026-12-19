@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { WorkspaceTags } from '@/features/ops/components/WorkspaceBadges.tsx';
 import { WorkspaceDetail } from '@/features/ops/components/WorkspaceDetail.tsx';
 import { nextChange } from '@/features/ops/domain/workspaces.ts';
-import { PageHeader } from '@credalent/ui';
+import { Breadcrumb, PageHeader } from '@credalent/ui';
 import { getAudit, getWorkspaceFacts, listOperatorActions, platformOperator } from '@/server/operator';
 import { AiBudgetClient } from './AiBudgetClient.tsx';
 import { StatusChangeClient } from '../../StatusChangeClient.tsx';
@@ -40,11 +40,15 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
     <>
       <PageHeader
         breadcrumb={
-          <nav aria-label={t('ops.workspaces.detail.breadcrumb')} className="text-meta text-text-2">
-            <Link href="/ops/workspaces" className="underline underline-offset-2 hover:text-text">
-              {t('ops.workspaces.title')}
-            </Link>
-          </nav>
+          <Breadcrumb
+            label={t('ops.workspaces.detail.breadcrumb')}
+            items={[
+              <Link key="1" href="/ops/workspaces">
+                {t('ops.workspaces.title')}
+              </Link>,
+              workspace.name,
+            ]}
+          />
         }
         title={workspace.name}
         description={<WorkspaceTags workspace={workspace} />}

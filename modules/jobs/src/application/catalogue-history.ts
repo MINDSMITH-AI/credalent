@@ -10,7 +10,7 @@ import type { EvalRunStatus } from '../domain/catalogue-eval.ts';
 export const SEED_ACTOR = 'system:seed';
 
 /** Versions per page of the history. */
-export const HISTORY_PAGE_SIZE = 20;
+export const HISTORY_PAGE_SIZE = 50;
 
 /** One published version in the list. `counts` is null for the first version, which has nothing before it. */
 export type CatalogueVersionSummary = {

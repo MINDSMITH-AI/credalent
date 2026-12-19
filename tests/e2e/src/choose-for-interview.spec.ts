@@ -206,7 +206,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   // Everyone else stays on the page, unchanged: not assessed yet, named under the table (AIV-P1-322).
   for (const name of ['Omar Al Suwaidi', 'Maria Santos'])
     await expect(
-      page.getByRole('list', { name: 'Not assessed yet' }).getByRole('listitem').filter({ hasText: name }),
+      page.getByRole('table', { name: 'Not assessed yet' }).getByRole('row').filter({ hasText: name }),
     ).not.toContainText(/Chosen for interview|Round 1/);
 
   await page.goto('/app/interviews?show=list');
@@ -270,5 +270,5 @@ test('Scenario: The choose preview for a person not assessed yet needs a reason,
   await preview(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(preview(page)).toHaveCount(0);
   await expect(table).not.toContainText('Omar Al Suwaidi');
-  await expect(page.getByRole('list', { name: 'Not assessed yet' })).not.toContainText('Chosen for interview');
+  await expect(page.getByRole('table', { name: 'Not assessed yet' })).not.toContainText('Chosen for interview');
 });

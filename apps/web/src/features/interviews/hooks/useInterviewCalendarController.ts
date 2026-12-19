@@ -85,7 +85,6 @@ export function useInterviewCalendarController(
     timeZone,
     now,
     ready: narrow !== null && clock.live,
-    narrow: narrow === true,
     show,
     date,
     grid,

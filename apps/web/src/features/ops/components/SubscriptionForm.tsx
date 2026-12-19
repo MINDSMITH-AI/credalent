@@ -3,6 +3,7 @@
 import { formatMoney, defaultLocale } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
 import {
+  Breadcrumb,
   Button,
   buttonClassName,
   Card,
@@ -13,6 +14,7 @@ import {
   SegmentedControl,
   Select,
   SuccessBanner,
+  ToolbarSearch,
 } from '@credalent/ui';
 import Link from 'next/link';
 import { useId } from 'react';
@@ -26,7 +28,6 @@ import {
 import { shortId } from '../domain/workspaces.ts';
 import { FieldRow } from './FieldRow.tsx';
 
-const SEPARATOR = '/';
 // shortcut: English only, as the other money on screen (decision pack, job cards); use the viewer's locale when Arabic ships.
 const money = (m: { amountMinor: number; currency: 'AED' }) => formatMoney(m, defaultLocale);
 const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -93,11 +94,10 @@ export function SubscriptionForm(view: SubscriptionFormView) {
   const header = (
     <PageHeader
       breadcrumb={
-        <nav aria-label={t('breadcrumb.label')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
-          <span>{t('breadcrumb.billing')}</span>
-          <span aria-hidden="true">{SEPARATOR}</span>
-          <span aria-current="page">{t('title')}</span>
-        </nav>
+        <Breadcrumb
+          label={t('breadcrumb.label')}
+          items={[<span key="1">{t('breadcrumb.billing')}</span>, <span key="2">{t('title')}</span>]}
+        />
       }
       title={t('title')}
       description={t('description')}
@@ -153,11 +153,10 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                   >
                     {(d) => (
                       <div className="flex gap-2">
-                        <Input
+                        <ToolbarSearch
                           id={id('workspace')}
-                          type="search"
+                          label={t('form.workspace')}
                           value={view.search.query}
-                          placeholder={t('form.searchLabel')}
                           onChange={(e) => view.search.onQueryChange(e.target.value)}
                           onKeyDown={(e) => {
                             // Enter searches; it must not preview the form.
@@ -360,7 +359,7 @@ export function SubscriptionForm(view: SubscriptionFormView) {
             <div className="flex flex-col gap-3">
               {invoice && (
                 <>
-                  <h3 id={`${base}-invoice`} className="text-meta font-bold text-text-2">
+                  <h3 id={`${base}-invoice`} className="text-card text-text">
                     {t('invoice.title')}
                   </h3>
                   <dl aria-labelledby={`${base}-invoice`} className="flex max-w-96 flex-col gap-1.5">

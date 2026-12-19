@@ -18,3 +18,6 @@ export function toPool(jobs: { id: string; title: string; applications: Applicat
     }
   return [...seen.values()];
 }
+
+/** People a page of the talent pool shows. */
+export const POOL_PAGE = 10;

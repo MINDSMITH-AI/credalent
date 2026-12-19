@@ -66,7 +66,7 @@ export function SkillRecordForm({
       >
         {seed && (
           <Card as="aside" contentClassName="flex flex-col gap-1">
-            <h2 className="text-body font-bold text-text">{ts('proposal.title')}</h2>
+            <h2 className="font-display text-section text-text">{ts('proposal.title')}</h2>
             <p className="text-meta text-text-2">{ts('proposal.lead')}</p>
             {seed.excerpt && <blockquote className="text-body text-text">{seed.excerpt}</blockquote>}
           </Card>

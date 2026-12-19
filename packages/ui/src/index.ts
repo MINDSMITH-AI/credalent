@@ -154,8 +154,10 @@ export { RowActions } from './RowActions.tsx';
 export type { RowAction } from './RowActions.tsx';
 export { PageLayout } from './PageLayout.tsx';
 export type { PageLayoutProps } from './PageLayout.tsx';
-export { Toolbar, ToolbarSearch, ToolbarSelect } from './Toolbar.tsx';
-export type { ToolbarProps, ToolbarSelectProps } from './Toolbar.tsx';
+export { Toolbar, ToolbarSearch } from './Toolbar.tsx';
+export { ToolbarSelect } from './ToolbarSelect.tsx';
+export type { ToolbarProps } from './Toolbar.tsx';
+export type { ToolbarSelectProps } from './ToolbarSelect.tsx';
 export { TaskList, TaskRow } from './TaskRow.tsx';
 export type { Task, TaskListProps, TaskRowProps } from './TaskRow.tsx';
 export type { AgentPreference, AgentProps, AgentSuggestion } from './Agent.tsx';
@@ -170,3 +172,7 @@ export type { PagerProps } from './Pager.tsx';
 export { Panel } from './Panel.tsx';
 export type { PanelProps } from './Panel.tsx';
 export { Link } from './Link.tsx';
+
+// AIV-P1-694: the trail above a page title
+export { Breadcrumb } from './Breadcrumb.tsx';
+export type { BreadcrumbProps } from './Breadcrumb.tsx';

@@ -107,9 +107,9 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
       {reason !== 'noGuide' && (
         <>
           <div className="flex flex-col gap-1">
-            <h2 className="font-display text-title tracking-tight text-text">
+            <h3 className="font-display text-card text-text">
               {page.client ? t('title', { client: page.client }) : t('titleNoClient')}
-            </h2>
+            </h3>
             <p className="text-body text-text-2">{tPack('youDecide')}</p>
           </div>
           {view.undo === 'undone' && (
@@ -137,7 +137,7 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
                       </Step>
                     </>
                   )}
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-3">
                     <ConfirmSend page={page} view={view} name={name} chosen={chosen} />
                     <Button className={WRAP_ON_PHONE} onClick={() => view.onPreview(true)}>
                       {preview}
@@ -160,15 +160,15 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
               )}
               {page.earlier.length > 0 && (
                 <section aria-labelledby="earlier-shortlists" className="flex flex-col gap-2 pt-2">
-                  <h2 id="earlier-shortlists" className="text-section text-text">
+                  <h3 id="earlier-shortlists" className="font-display text-card text-text">
                     {t('earlier')}
-                  </h2>
+                  </h3>
                   <PackList jobId={page.jobId} packs={page.earlier} />
                 </section>
               )}
             </div>
             <aside
-              className="flex flex-col gap-2.5 lg:sticky lg:top-[calc(var(--sticky-offset)+1rem)]"
+              className="flex flex-col gap-3 lg:sticky lg:top-[calc(var(--sticky-offset)+1rem)]"
               aria-labelledby="client-sees"
             >
               <span id="client-sees" className="text-meta font-bold text-text-2">
@@ -276,8 +276,8 @@ function DecisionState({ page, reason }: { page: SendPage; reason: ReturnType<ty
   const tRecord = useTranslations('decisionPack.record');
   const { decision } = page;
   return (
-    <section aria-labelledby="decision-state" className="flex flex-col items-start gap-2.5">
-      <h2 id="decision-state" className="font-display text-title tracking-tight text-text">
+    <section aria-labelledby="decision-state" className="flex flex-col items-start gap-3">
+      <h2 id="decision-state" className="font-display text-section text-text">
         {t('decisionTitle')}
       </h2>
       <p className="text-body text-text">
@@ -330,7 +330,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
         {n}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <h3 id={id} className="font-display text-section font-bold text-text">
+        <h3 id={id} className="font-display text-card text-text">
           {title}
         </h3>
         {children}
@@ -360,7 +360,7 @@ function Candidates({ rows, view, jobId }: { rows: ShortlistRow[]; view: SendVie
         {listed.map((r) => (
           <Card as="li" tone="inset" key={r.candidateId}>
             <Checkbox
-              className="w-full gap-3.5 max-sm:gap-2"
+              className="w-full gap-4 max-sm:gap-2"
               checked={view.ticked.has(r.candidateId)}
               onChange={(event) => view.onTick(r.candidateId, event.target.checked)}
               label={
@@ -438,14 +438,14 @@ function Recipients({ page, view, name }: { page: SendPage; view: SendView; name
         const errors = view.errors[i] ?? {};
         if (row.owner)
           return (
-            <div key={row.key} className="flex flex-wrap items-center gap-3.5 rounded-card bg-surface-subtle p-3.5">
+            <Card key={row.key} tone="inset" contentClassName="flex flex-wrap items-center gap-4">
               <Avatar name={row.name} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="font-bold text-text">{row.name}</span>
                 <span className="text-meta break-all text-text-2">{row.email}</span>
               </span>
               <Chip>{t('fromJob')}</Chip>
-            </div>
+            </Card>
           );
         const legend = tShare('person', { n: i + 1 });
         return (

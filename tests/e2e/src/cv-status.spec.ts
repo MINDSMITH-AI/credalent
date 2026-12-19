@@ -173,8 +173,8 @@ const REFUSED_MAPPING =
 const table = (page: Page) => page.getByRole('table', { name: 'Ranked candidates' });
 const row = (page: Page, name: string) => table(page).getByRole('row').filter({ hasText: name });
 // AIV-P1-322: the applicants not assessed yet are named under the table, each with where its CV is.
-const waiting = (page: Page) => page.getByRole('list', { name: 'Not assessed yet' });
-const item = (page: Page, text: string) => waiting(page).getByRole('listitem').filter({ hasText: text });
+const waiting = (page: Page) => page.getByRole('table', { name: 'Not assessed yet' });
+const item = (page: Page, text: string) => waiting(page).getByRole('row').filter({ hasText: text });
 
 async function openRanking(page: Page) {
   await signIn(page, { email: creator });
@@ -183,7 +183,7 @@ async function openRanking(page: Page) {
   // Every applicant is on the page: the assessed in the table, the rest named under it. Not "Reading the CV…": later
   // tests of this serial file have scored that CV, so no line says it any more.
   await expect(async () => {
-    const all = (await table(page).getByRole('row').count()) - 1 + (await waiting(page).getByRole('listitem').count());
+    const all = (await table(page).getByRole('row').count()) - 1 + (await waiting(page).locator('tbody tr').count());
     expect(all).toBe(8);
   }).toPass();
 }

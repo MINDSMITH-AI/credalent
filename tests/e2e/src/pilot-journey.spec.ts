@@ -14,7 +14,14 @@ import { databaseUrl } from '../playwright.config.ts';
 import { t } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { describeJob, expectAccessible, hydrated, pickJobTypeAndTitle } from './gallery.ts';
+import {
+  chooseFromMenu,
+  describeJob,
+  expectAccessible,
+  hydrated,
+  interviewMore,
+  pickJobTypeAndTitle,
+} from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-165 Definition of done: one pilot recruiter runs the whole path, axe clean at the ranking:
@@ -202,7 +209,7 @@ test('The whole pilot path, with axe clean, and nothing is sent', async ({ page 
   // each with its own status; nobody is rejected.
   await page.reload();
   await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(ASSESSED.length + 1);
-  const notAssessed = page.getByRole('list', { name: t('ranking.notAssessed.label') }).getByRole('listitem');
+  const notAssessed = page.getByRole('table', { name: t('ranking.notAssessed.label') }).getByRole('row');
   await expect(notAssessed.filter({ hasText: t('evidence.cvStatus.pending') })).toHaveCount(1);
   await expect(notAssessed.filter({ hasText: t('evidence.cvStatus.failed') })).toHaveCount(1);
   for (const name of ASSESSED) await expect(row(page, name)).toBeVisible();
@@ -250,14 +257,14 @@ test('The whole pilot path, with axe clean, and nothing is sent', async ({ page 
   await page.goto('/app/interviews?show=list');
   const interviews = page.getByRole('table', { name: t('interviews.caption') });
   await expect(interviews.getByRole('row').filter({ hasText: ASSESSED[0] })).toBeVisible();
-  await press(interviews.getByRole('button', { name: t('interviews.startFor', { name: ASSESSED[0] }) }), () =>
-    expect(
-      page.getByRole('heading', {
-        level: 1,
-        name: t('scorecard.title', { name: ASSESSED[0], round: t('interviews.roundNumber', { n: 1 }) }),
-      }),
-    ).toBeVisible({ timeout: 2000 }),
-  );
+  // Not booked yet, so Schedule is the row's main action and Start interview is in its "More actions" menu (AIV-P1-694).
+  await chooseFromMenu(page, interviewMore(interviews, ASSESSED[0]), t('interviews.startFor', { name: ASSESSED[0] }));
+  await expect(
+    page.getByRole('heading', {
+      level: 1,
+      name: t('scorecard.title', { name: ASSESSED[0], round: t('interviews.roundNumber', { n: 1 }) }),
+    }),
+  ).toBeVisible();
   const clearly = page.getByRole('radio', { name: t('scorecard.ratings.clearly_shown') }).first();
   await hydrated(clearly);
   await expect(async () => {

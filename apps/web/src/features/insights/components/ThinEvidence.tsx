@@ -1,4 +1,4 @@
-import { Button, Card } from '@credalent/ui';
+import { Card, CardHead, LevelMeter, Pager } from '@credalent/ui';
 import { useTranslations } from '@credalent/i18n/react';
 import { useState, type ReactNode } from 'react';
 import { groupByJob, THIN_PER_JOB, thinGroupId, thinKey, type ThinRow } from '../domain/value.ts';
@@ -8,40 +8,29 @@ import { groupByJob, THIN_PER_JOB, thinGroupId, thinKey, type ThinRow } from '..
 // - "Request evidence" opens the shared evidence request preview here, for the top-ranked candidates the
 //   competency's real work does not back yet ("Not sent yet": nothing is sent until the recruiter confirms), where the
 //   artboard links to a candidate's page (a competency backed for everyone ranked is not thin: nobody to ask);
-// - AIV-P1-491: the rows sit under their job's title (open jobs only), {THIN_PER_JOB} each with "Show all", and a
+// - AIV-P1-491: the rows sit under their job's title (open jobs only), {THIN_PER_JOB} a page with the shared Pager, and a
 //   summary line ("50 thin competencies across 3 jobs") links to the first job;
 // - with nothing thin it says so; with the metrics unreadable it says that instead of listing nothing.
-
-function Segments({ backed, of }: { backed: number; of: number }) {
-  return (
-    <span aria-hidden="true" className="flex gap-0.5">
-      {Array.from({ length: of }, (_, i) => (
-        <i
-          key={i}
-          className={i < backed ? 'block h-3 w-2 rounded-xs bg-score-fill' : 'block h-3 w-2 rounded-xs bg-score-track'}
-        />
-      ))}
-    </span>
-  );
-}
 
 type Drafts = ReadonlyMap<string, ReactNode>;
 
 function ThinGroup({ group, drafts }: { group: ReturnType<typeof groupByJob>[number]; drafts: Drafts }) {
   const t = useTranslations('value.thin');
-  const [all, setAll] = useState(false);
-  const shown = all ? group.rows : group.rows.slice(0, THIN_PER_JOB);
+  const tp = useTranslations('pager');
+  const [page, setPage] = useState(0);
+  const pages = Math.ceil(group.rows.length / THIN_PER_JOB);
+  const shown = group.rows.slice(page * THIN_PER_JOB, (page + 1) * THIN_PER_JOB);
   const titleId = `${thinGroupId(group.jobId)}-title`;
   return (
     <section id={thinGroupId(group.jobId)} aria-labelledby={titleId} className="scroll-mt-4 border-t border-border">
-      <h3 id={titleId} className="px-5 pt-4 text-body font-bold text-text">
+      <h3 id={titleId} className="px-6 pt-4 text-card text-text">
         {group.jobTitle}
       </h3>
       <ul>
         {shown.map((row) => (
           <li
             key={thinKey(row)}
-            className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-border px-5 py-4 first:border-t-0"
+            className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-border px-6 py-4 first:border-t-0"
           >
             <div className="min-w-0 flex-[1_1_180px]">
               <div className="font-bold">{row.name}</div>
@@ -49,19 +38,27 @@ function ThinGroup({ group, drafts }: { group: ReturnType<typeof groupByJob>[num
                 {t('detail', { job: row.jobTitle, weight: row.weightPercent })}
               </div>
             </div>
-            <div className="flex items-center gap-2.5">
-              <Segments backed={row.backed} of={row.of} />
-              <span className="font-normal tabular-nums">{t('backed', { backed: row.backed, of: row.of })}</span>
-            </div>
+            <LevelMeter level={row.backed} of={row.of} label={t('backed', { backed: row.backed, of: row.of })} />
             {drafts.get(thinKey(row))}
           </li>
         ))}
       </ul>
-      {group.rows.length > THIN_PER_JOB && (
-        <div className="px-5 pb-4">
-          <Button size="compact" aria-expanded={all} onClick={() => setAll(!all)}>
-            {all ? t('showFewer') : t('showAll', { count: group.rows.length })}
-          </Button>
+      {pages > 1 && (
+        <div className="flex px-6 pb-4">
+          <Pager
+            page={page}
+            pages={pages}
+            onPage={setPage}
+            summary={tp('summary', {
+              from: page * THIN_PER_JOB + 1,
+              to: Math.min(group.rows.length, (page + 1) * THIN_PER_JOB),
+              total: group.rows.length,
+            })}
+            label={t('pages', { job: group.jobTitle })}
+            previousLabel={tp('previous')}
+            nextLabel={tp('next')}
+            status={tp('status', { page: page + 1, pages })}
+          />
         </div>
       )}
     </section>
@@ -91,20 +88,16 @@ export function ThinEvidence({
       aria-labelledby="thin-title"
       className="min-w-0 scroll-mt-4 lg:col-span-7"
     >
-      <div className="flex flex-col gap-0.5 px-5 pt-5 pb-3.5">
-        <h2 id="thin-title" className="font-display text-section text-text">
-          {t('title')}
-        </h2>
-      </div>
+      <CardHead id="thin-title" level={2} title={t('title')} className="pb-4" />
       {rows === null ? (
-        <p role="alert" className="max-w-none border-t border-border px-5 py-4 text-body text-text-2">
+        <p role="alert" className="max-w-none border-t border-border px-6 py-4 text-body text-text-2">
           {tMetrics('error')}
         </p>
       ) : rows.length === 0 ? (
-        <p className="max-w-none border-t border-border px-5 py-4 text-body text-text-2">{t('none')}</p>
+        <p className="max-w-none border-t border-border px-6 py-4 text-body text-text-2">{t('none')}</p>
       ) : (
         <>
-          <p className="max-w-none px-5 pb-3.5 text-body text-text-2">
+          <p className="max-w-none px-6 pb-4 text-body text-text-2">
             <a href={`#${thinGroupId(groups[0]?.jobId ?? '')}`} className="font-bold text-action-text hover:underline">
               {t('summary', { count: rows.length, jobs: groups.length })}
             </a>

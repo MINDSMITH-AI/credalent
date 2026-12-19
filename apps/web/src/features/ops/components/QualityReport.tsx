@@ -37,7 +37,7 @@ export function QualityReport({ view }: { view: QualityView }) {
   return (
     <div className="flex flex-col gap-8">
       <section aria-labelledby="quality-tiles" className="flex flex-col gap-3">
-        <h2 id="quality-tiles" className="text-card text-text">
+        <h2 id="quality-tiles" className="font-display text-section text-text">
           {t('tiles')}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -109,21 +109,24 @@ type VersionColumn = keyof Messages['ops']['quality']['versions']['columns'];
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const versionCells: (Omit<DataTableColumn<VersionRow>, 'header' | 'basis'> & { id: VersionColumn; observed?: true })[] =
   [
-    { id: 'version', cell: (row) => <VersionCell row={row} /> },
-    { id: 'deployment', cell: (row) => <DeploymentCell row={row} /> },
-    { id: 'count', numeric: true, cell: (row) => (row.total === null ? <TooFew /> : row.total) },
+    { id: 'version', nowrap: true, cell: (row) => <VersionCell row={row} /> },
+    { id: 'deployment', nowrap: true, cell: (row) => <DeploymentCell row={row} /> },
+    { id: 'count', numeric: true, nowrap: true, cell: (row) => (row.total === null ? <TooFew /> : row.total) },
     {
       id: 'helpful',
+      nowrap: true,
       observed: true,
       cell: (row) => (row.total === null ? <Withheld /> : <RateCell rate={row.helpful} />),
     },
     {
       id: 'notHelpful',
+      nowrap: true,
       observed: true,
       cell: (row) => (row.total === null ? <Withheld /> : <RateCell rate={row.notHelpful} />),
     },
     {
       id: 'corrected',
+      nowrap: true,
       observed: true,
       cell: (row) => (row.total === null ? <Withheld /> : <RateCell rate={row.corrected} />),
     },
@@ -133,6 +136,7 @@ const versionCells: (Omit<DataTableColumn<VersionRow>, 'header' | 'basis'> & { i
 function Versions({ rows }: { rows: VersionRow[] }) {
   const t = useTranslations('ops.quality.versions');
   const tq = useTranslations('ops.quality');
+  const tc = useTranslations('tableCards');
   return (
     <DataTable
       caption={t('caption')}
@@ -141,6 +145,12 @@ function Versions({ rows }: { rows: VersionRow[] }) {
         header: t(`columns.${column.id}`),
         ...(observed && { basis: { kind: 'observed' as const, label: tq('observed') } }),
       }))}
+      stackBelow={{
+        title: 'version',
+        sortLabel: tc('sortLabel'),
+        ascendingLabel: tc('ascending'),
+        descendingLabel: tc('descending'),
+      }}
       rows={rows}
       getRowId={(row) => row.key}
       emptyMessage={t('empty')}
@@ -158,15 +168,16 @@ const workspaceCells: (Omit<DataTableColumn<WorkspaceRow>, 'header' | 'basis'> &
   observed?: true;
 })[] = [
   { id: 'workspace', cell: (row) => row.name },
-  { id: 'signals', numeric: true, cell: (row) => (row.few ? <TooFew /> : row.signals) },
-  { id: 'helpful', observed: true, cell: (row) => figure(row, (r) => r.helpful) },
-  { id: 'corrected', observed: true, cell: (row) => figure(row, (r) => r.corrected) },
-  { id: 'confirming', observed: true, cell: (row) => figure(row, (r) => r.confirming) },
+  { id: 'signals', numeric: true, nowrap: true, cell: (row) => (row.few ? <TooFew /> : row.signals) },
+  { id: 'helpful', observed: true, nowrap: true, cell: (row) => figure(row, (r) => r.helpful) },
+  { id: 'corrected', observed: true, nowrap: true, cell: (row) => figure(row, (r) => r.corrected) },
+  { id: 'confirming', observed: true, nowrap: true, cell: (row) => figure(row, (r) => r.confirming) },
 ];
 
 function Workspaces({ rows }: { rows: WorkspaceRow[] }) {
   const t = useTranslations('ops.quality.workspaces');
   const tq = useTranslations('ops.quality');
+  const tc = useTranslations('tableCards');
   return (
     <DataTable
       caption={t('caption')}
@@ -175,6 +186,12 @@ function Workspaces({ rows }: { rows: WorkspaceRow[] }) {
         header: t(`columns.${column.id}`),
         ...(observed && { basis: { kind: 'observed' as const, label: tq('observed') } }),
       }))}
+      stackBelow={{
+        title: 'workspace',
+        sortLabel: tc('sortLabel'),
+        ascendingLabel: tc('ascending'),
+        descendingLabel: tc('descending'),
+      }}
       rows={rows}
       getRowId={(row) => row.id}
       emptyMessage={t('empty')}

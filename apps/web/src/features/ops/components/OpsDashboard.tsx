@@ -29,7 +29,7 @@ export function OpsDashboard({ statuses, oldestWaitingDays, ai, catalogue }: Das
   );
   return (
     <section aria-labelledby="ops-tiles" className="flex flex-col gap-3">
-      <h2 id="ops-tiles" className="text-card text-text">
+      <h2 id="ops-tiles" className="font-display text-section text-text">
         {t('home.tiles')}
       </h2>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

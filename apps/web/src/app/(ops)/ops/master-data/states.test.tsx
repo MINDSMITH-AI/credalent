@@ -21,7 +21,8 @@ describe('Scenario Outline: Page states', () => {
   it('the catalogue read fails: "We could not load master data. Try again."', async () => {
     const retry = vi.fn();
     show(<CatalogueError error={new Error('x')} retry={retry} />);
-    expect(screen.getByRole('alert').textContent).toBe('We could not load master data. Try again.');
+    expect(screen.getByRole('heading', { level: 1, name: 'Master data' })).toBeTruthy();
+    expect(screen.getByText('Something went wrong on our side')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
   });

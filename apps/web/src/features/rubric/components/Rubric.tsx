@@ -24,7 +24,7 @@
 //   "Optional review before you approve" are said only to the recruiter who edits; the summary stays in edit mode.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, DataTable, Label, Note, StatusBadge, StrengthMeter, Textarea } from '@credalent/ui';
+import { Button, Card, CardHead, DataTable, Label, Note, StatusBadge, StrengthMeter, Textarea } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import {
   STRENGTHS,
@@ -132,18 +132,21 @@ export function Rubric({
       )}
       <div className="flex flex-wrap items-start gap-6">
         <Card as="section" flush className="min-w-0 flex-[8_1_600px]">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-4">
-            <h2 className="text-section">{t('needs')}</h2>
-            <div className="flex flex-wrap items-center gap-3">
-              {shownState && !editing && (
-                <StatusBadge
-                  status={shownState === 'approved' ? 'supported' : 'needsValidation'}
-                  label={t(`state.${shownState}`)}
-                />
-              )}
-              {editor && !editing && rubric?.edit && <Button onClick={editor.onStart}>{t('edit.start')}</Button>}
-            </div>
-          </div>
+          <CardHead
+            level={2}
+            title={t('needs')}
+            action={
+              <div className="flex flex-wrap items-center gap-3">
+                {shownState && !editing && (
+                  <StatusBadge
+                    status={shownState === 'approved' ? 'supported' : 'needsValidation'}
+                    label={t(`state.${shownState}`)}
+                  />
+                )}
+                {editor && !editing && rubric?.edit && <Button onClick={editor.onStart}>{t('edit.start')}</Button>}
+              </div>
+            }
+          />
           {editing ? (
             <DataTable
               caption={t('tableCaption')}

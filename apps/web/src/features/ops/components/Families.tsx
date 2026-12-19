@@ -30,7 +30,7 @@ const familyColumns = (
     numeric: true,
     cell: (row) => <span className="tabular-nums">{row.roles.length}</span>,
   },
-  { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
+  { id: 'key', header: t('editor.fields.key'), nowrap: true, cell: (row) => keyText(row.key) },
   ...statusAndActions<FamilyRow>(t, (row) => (
     <ListRowActions
       name={row.label}
@@ -69,7 +69,7 @@ export function Families({
       )}
 
       <form noValidate className="flex max-w-[800px] flex-col gap-5" onSubmit={submit(view.onMove)}>
-        <h2 className="text-h3">{t('move.title')}</h2>
+        <h2 className="font-display text-section text-text">{t('move.title')}</h2>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label={t('move.role')}>
             {(control) => (

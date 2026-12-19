@@ -3,6 +3,7 @@
 import {
   Agent,
   AgentPreferenceProvider,
+  Breadcrumb,
   Button,
   FilterTabs,
   PageHeader,
@@ -35,6 +36,26 @@ export function PageHeaderSection() {
       </State>
       <State title={h.pager.title}>
         <PagerState />
+      </State>
+      <State title={h.breadcrumb.title}>
+        <div className="flex flex-col gap-6">
+          <PageHeader
+            as="h2"
+            breadcrumb={
+              <Breadcrumb
+                label={h.breadcrumb.label}
+                items={[
+                  <a key="jobs" href="#pageheader">
+                    {h.breadcrumb.jobs}
+                  </a>,
+                  h.breadcrumb.job,
+                ]}
+              />
+            }
+            title={h.breadcrumb.job}
+          />
+          <PageHeader step title={h.breadcrumb.step} />
+        </div>
       </State>
       <State title={h.detail}>
         <PageHeader

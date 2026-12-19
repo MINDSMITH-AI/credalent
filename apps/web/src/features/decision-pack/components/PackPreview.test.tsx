@@ -141,6 +141,9 @@ describe('PackPreview: the client’s report as the hiring owner will see it (AI
     // One heading level below the recruiter's job header: the job is an h2 here, an h1 on the link.
     expect(screen.getByRole('heading', { level: 2, name: 'Senior AI Engineer' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 3, name: '3 candidates for review' })).toBeTruthy();
+    // AIV-P1-694: the candidates are a real table, one header cell per column.
+    const table = screen.getByRole('table', { name: 'Candidates for review' });
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(4);
     expect(document.body.textContent).toContain('Shortlist for Falcon Pay/ 17 November 2026');
     expect(document.body.textContent).toContain('Sara and Arjun are both free next week.');
     expect(document.body.textContent).toContain('Powered by Credalent');

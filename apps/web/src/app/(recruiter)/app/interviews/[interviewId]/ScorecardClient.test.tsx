@@ -214,15 +214,15 @@ describe('Scenario: Scorecard shows what to test', () => {
       ).toEqual(['Not shown', 'Partly shown', 'Clearly shown', 'Strongly shown']);
       expect(within(card(name)).getByLabelText('What you saw or heard')).toBeTruthy();
       for (const number of [1, 2]) {
-        const marks = within(card(name)).getByRole('group', { name: `Question ${number}` });
+        const marks = within(card(name)).getByRole('radiogroup', { name: `Question ${number}` });
         expect(
           within(marks)
-            .getAllByRole('button')
-            .map((b) => [b.textContent, b.getAttribute('aria-pressed')]),
+            .getAllByRole('radio')
+            .map((r) => [r.parentElement?.textContent, (r as HTMLInputElement).checked]),
         ).toEqual([
-          ['Asked and answered', 'false'],
-          ['Not asked', 'false'],
-          ['Not answered', 'false'],
+          ['Asked and answered', false],
+          ['Not asked', false],
+          ['Not answered', false],
         ]);
       }
     }
@@ -271,8 +271,8 @@ describe('Scenario: No AI or overall judgement of the person', () => {
   it('shows no overall score, interview summary, communication, English, confidence, attitude or soft-skill score', () => {
     const { container } = show();
     expect(container.textContent).not.toMatch(/overall|summary|communication|english|confidence|attitude|soft.skill/i);
-    // The only radio groups are one rating per competency and the recommendation.
-    expect(screen.getAllByRole('radiogroup').map((g) => g.getAttribute('aria-label') ?? g.textContent)).toHaveLength(3);
+    // The only radio groups are one rating per competency, the recommendation and each question's mark.
+    expect(screen.getAllByRole('radiogroup').filter((g) => !/^Question \d/.test(g.textContent ?? ''))).toHaveLength(3);
   });
 });
 
@@ -332,7 +332,7 @@ describe('Scenario Outline: A competency that was not tested stays a gap', () =>
     show();
     const cost = card('Cost and reliability');
     await user.click(within(rating('Cost and reliability')).getAllByRole('radio')[0] as HTMLElement);
-    const [first, second] = within(cost).getAllByRole('button', { name: mark });
+    const [first, second] = within(cost).getAllByRole('radio', { name: mark });
     await user.click(first as HTMLElement);
     // One question still open: the rating is still there to give.
     expect((rating('Cost and reliability') as HTMLFieldSetElement).disabled).toBe(false);
@@ -350,22 +350,24 @@ describe('Scenario Outline: A competency that was not tested stays a gap', () =>
     expect((rating('Retrieval and evaluation') as HTMLFieldSetElement).disabled).toBe(false);
   });
 
-  it('the two marks exclude each other, and the same mark again clears it', async () => {
+  // The marks are one radio group (AIV-P1-694): a question has one mark at a time; "Clear mark" takes it back to none.
+  it('the marks exclude each other, and Clear mark takes the question back to no mark', async () => {
     const user = userEvent.setup();
     show();
-    const marks = within(card('Cost and reliability')).getByRole('group', { name: 'Question 1' });
+    const marks = within(card('Cost and reliability')).getByRole('radiogroup', { name: 'Question 1' });
     const pressed = () =>
       within(marks)
-        .getAllByRole('button')
-        .map((b) => b.getAttribute('aria-pressed'));
-    await user.click(within(marks).getByRole('button', { name: 'Not asked' }));
-    expect(pressed()).toEqual(['false', 'true', 'false']);
-    await user.click(within(marks).getByRole('button', { name: 'Not answered' }));
-    expect(pressed()).toEqual(['false', 'false', 'true']);
-    await user.click(within(marks).getByRole('button', { name: 'Asked and answered' }));
-    expect(pressed()).toEqual(['true', 'false', 'false']);
-    await user.click(within(marks).getByRole('button', { name: 'Asked and answered' }));
-    expect(pressed()).toEqual(['false', 'false', 'false']);
+        .getAllByRole('radio')
+        .map((r) => (r as HTMLInputElement).checked);
+    await user.click(within(marks).getByRole('radio', { name: 'Not asked' }));
+    expect(pressed()).toEqual([false, true, false]);
+    await user.click(within(marks).getByRole('radio', { name: 'Not answered' }));
+    expect(pressed()).toEqual([false, false, true]);
+    await user.click(within(marks).getByRole('radio', { name: 'Asked and answered' }));
+    expect(pressed()).toEqual([true, false, false]);
+    await user.click(within(card('Cost and reliability')).getByRole('button', { name: 'Clear mark: Question 1' }));
+    expect(pressed()).toEqual([false, false, false]);
+    expect(within(card('Cost and reliability')).queryByRole('button', { name: 'Clear mark: Question 1' })).toBeNull();
   });
 
   it('a competency with no suggested question can still be marked as not tested', async () => {
@@ -378,8 +380,8 @@ describe('Scenario Outline: A competency that was not tested stays a gap', () =>
     expect(
       within(card2).getByRole('link', { name: 'Suggest questions on the candidate profile' }).getAttribute('href'),
     ).toBe('/app/candidates/p-daniel?job=j-ai');
-    const own = within(card2).getByRole('group', { name: 'Your own questions on this competency' });
-    await user.click(within(own).getByRole('button', { name: 'Not asked' }));
+    const own = within(card2).getByRole('radiogroup', { name: 'Your own questions on this competency' });
+    await user.click(within(own).getByRole('radio', { name: 'Not asked' }));
     expect(within(card2).getByText('Not assessed in this round · stays a gap')).toBeTruthy();
   });
 });
@@ -651,7 +653,7 @@ describe('a member who may not change the scorecard', () => {
     expect(screen.queryByRole('button', { name: 'Save and close' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Submit scorecard' })).toBeNull();
     for (const group of screen.getAllByRole('radiogroup')) expect((group as HTMLFieldSetElement).disabled).toBe(true);
-    for (const button of screen.getAllByRole('button')) expect((button as HTMLButtonElement).disabled).toBe(true);
+    for (const button of screen.queryAllByRole('button')) expect((button as HTMLButtonElement).disabled).toBe(true);
     for (const note of screen.getAllByLabelText('What you saw or heard'))
       expect((note as HTMLTextAreaElement).disabled).toBe(true);
   });
@@ -906,7 +908,7 @@ describe('Scenario Outline: Rating previews the change', () => {
     show();
     await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
     await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
-    for (const button of within(card('Retrieval and evaluation')).getAllByRole('button', { name: 'Not asked' }))
+    for (const button of within(card('Retrieval and evaluation')).getAllByRole('radio', { name: 'Not asked' }))
       await user.click(button);
     expect(within(effectCard()).getByText(EMPTY)).toBeTruthy();
     expect(within(effectCard()).queryByText('From 55 to 67 of 100 backed by evidence.')).toBeNull();
@@ -948,7 +950,7 @@ async function ready(user: ReturnType<typeof userEvent.setup>, note = NOTE) {
   show();
   await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
   if (note) await user.type(within(card('Retrieval and evaluation')).getByLabelText('What you saw or heard'), note);
-  for (const button of within(card('Cost and reliability')).getAllByRole('button', { name: 'Not asked' }))
+  for (const button of within(card('Cost and reliability')).getAllByRole('radio', { name: 'Not asked' }))
     await user.click(button);
   await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
 }
@@ -985,7 +987,7 @@ describe('Scenario: Submitting applies the change', () => {
     const user = userEvent.setup();
     show();
     for (const name of ['Retrieval and evaluation', 'Cost and reliability'])
-      for (const button of within(card(name)).getAllByRole('button', { name: 'Not asked' })) await user.click(button);
+      for (const button of within(card(name)).getAllByRole('radio', { name: 'Not asked' })) await user.click(button);
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText('Scorecard submitted. Daniel Novak’s assessment is unchanged.')).toBeTruthy();

@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { PROFICIENCY_LEVELS } from '@credalent/jobs';
-import { Card, Chip } from '@credalent/ui';
+import { Card, Chip, DataTable, type DataTableColumn } from '@credalent/ui';
 import type { CatalogueView } from '../domain/catalogue.ts';
 
 type PackJobType = CatalogueView['domainPacks']['packs'][number]['jobTypes'][number];
@@ -59,11 +59,39 @@ function CatalogueEntry({ entry }: { entry: Entry }) {
   );
 }
 
+type JobTypeEntry = CatalogueView['jobTypes']['entries'][number];
+
+// Module-level, so the cell renderers are stable across renders.
+const jobTypeColumns = (t: ReturnType<typeof useTranslations<'ops.catalogue'>>): DataTableColumn<JobTypeEntry>[] => [
+  {
+    id: 'jobType',
+    header: t('columns.jobType'),
+    cell: (entry) => <span className="font-bold text-text">{entry.label}</span>,
+  },
+  { id: 'evidence', header: t('evidence'), cell: (entry) => entry.evidence },
+  {
+    id: 'starters',
+    header: t('columns.starters'),
+    cell: (entry) => (
+      <ul>
+        {entry.starterCompetencies.map((name) => (
+          <li key={name}>
+            {name}
+            {!entry.anchored.includes(name) && (
+              <span className="text-meta text-text-3">{` · ${t('noCodeAnchors')}`}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    ),
+  },
+];
+
 function EntryGroup({ title, entries }: { title: string; entries: readonly Entry[] }) {
   if (!entries.length) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-meta font-bold text-text-2">{title}</h3>
+      <h3 className="text-card text-text">{title}</h3>
       <ul className="flex flex-col gap-3">
         {entries.map((entry) => (
           <CatalogueEntry key={entry.name} entry={entry} />
@@ -80,49 +108,28 @@ function EntryGroup({ title, entries }: { title: string; entries: readonly Entry
  */
 export function Catalogue({ view }: { view: CatalogueView }) {
   const t = useTranslations();
+  const tc = useTranslations('tableCards');
+  const tj = useTranslations('ops.catalogue');
   return (
     <div className="flex flex-col gap-6">
-      <Card title={t('ops.catalogue.jobTypes', { version: view.jobTypes.version })} level={2}>
-        <div className="overflow-x-auto">
-          <table className="w-full text-start text-body">
-            <thead className="text-meta text-text-2">
-              <tr>
-                <th scope="col" className="py-2 pe-4 text-start font-bold">
-                  {t('ops.catalogue.columns.jobType')}
-                </th>
-                <th scope="col" className="py-2 pe-4 text-start font-bold">
-                  {t('ops.catalogue.evidence')}
-                </th>
-                <th scope="col" className="py-2 text-start font-bold">
-                  {t('ops.catalogue.columns.starters')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {view.jobTypes.entries.map((entry) => (
-                <tr key={entry.key} className="border-t border-border align-top">
-                  <th scope="row" className="py-2 pe-4 text-start font-bold text-text">
-                    {entry.label}
-                  </th>
-                  <td className="py-2 pe-4 text-text-2">{entry.evidence}</td>
-                  <td className="py-2 text-text">
-                    <ul>
-                      {entry.starterCompetencies.map((name) => (
-                        <li key={name}>
-                          {name}
-                          {!entry.anchored.includes(name) && (
-                            <span className="text-meta text-text-3">{` · ${t('ops.catalogue.noCodeAnchors')}`}</span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      <section className="flex flex-col gap-4">
+        <h2 className="font-display text-section text-text">
+          {t('ops.catalogue.jobTypes', { version: view.jobTypes.version })}
+        </h2>
+        <DataTable
+          caption={t('ops.catalogue.jobTypes', { version: view.jobTypes.version })}
+          columns={jobTypeColumns(tj)}
+          stackBelow={{
+            title: 'jobType',
+            sortLabel: tc('sortLabel'),
+            ascendingLabel: tc('ascending'),
+            descendingLabel: tc('descending'),
+          }}
+          rows={[...view.jobTypes.entries]}
+          getRowId={(entry) => entry.key}
+          emptyMessage={t('ops.catalogue.empty')}
+        />
+      </section>
 
       <Card title={t('ops.catalogue.domainPacks', { version: view.domainPacks.version })} level={2}>
         <ul className="flex flex-col gap-1">

@@ -108,6 +108,14 @@
   padding-inline: 0;
   font-size: 16px;
 }
+/* The ring goes round the whole field, not the input inside it. */
+.mk-search:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.mk-search input:focus-visible {
+  outline: none;
+}
 .mk-search svg {
   flex: none;
 }

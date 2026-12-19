@@ -173,6 +173,7 @@
   --text-title: 34px;
   --text-title--line-height: 1.2;
   --text-title--font-weight: 700;
+  --text-title--letter-spacing: var(--tracking-tight);
   /* The design system's .display-2 (the ink panel's headline) and the SignIn/SignUp artboards' 40 px page title. */
   --text-display-2: 56px;
   --text-display-2--line-height: 1.1;

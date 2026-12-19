@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { buttonClassName } from '@credalent/ui';
+import { buttonClassName, PageHeader } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 
@@ -10,10 +10,9 @@ import Link from 'next/link';
 export function SettingsLocked({ signInHref }: { signInHref: string }) {
   const t = useTranslations('shell.settingsLock');
   return (
-    <section className="flex max-w-xl flex-col gap-3">
-      <h1 className="font-display text-title tracking-tight text-text">{t('title')}</h1>
-      <p className="text-body text-text-2">{t('body')}</p>
-      <div className="flex flex-wrap items-center gap-3 pt-1">
+    <section className="flex max-w-xl flex-col gap-4">
+      <PageHeader title={t('title')} description={t('body')} />
+      <div className="flex flex-wrap items-center gap-3">
         <Link href={signInHref as Route} className={buttonClassName('primary')}>
           {t('signIn')}
         </Link>

@@ -2,8 +2,8 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { IMPORTANCE_LEVELS, LINK_ROLES } from '@credalent/jobs';
-import { Button, Card, Field, FieldError, IconButton, Input, Select, Textarea } from '@credalent/ui';
-import { Plus, Search, Users, X } from 'lucide-react';
+import { Button, Card, Field, FieldError, IconButton, Input, Select, Textarea, ToolbarSearch } from '@credalent/ui';
+import { Plus, Users, X } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
@@ -160,21 +160,12 @@ export function PlatformCompetencyRecordForm({
               }
             >
               <div className="flex flex-col gap-2">
-                <span className="relative block">
-                  <Search
-                    aria-hidden="true"
-                    className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-text-2"
-                  />
-                  <Input
-                    ref={searchRef}
-                    type="search"
-                    aria-label={t('linkedSkills.search')}
-                    placeholder={t('linkedSkills.search')}
-                    className="ps-9"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
-                </span>
+                <ToolbarSearch
+                  label={t('linkedSkills.search')}
+                  ref={searchRef}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
                 {query.trim() &&
                   (matches.length === 0 ? (
                     <p className="text-meta text-text-2">{t('linkedSkills.noMatch')}</p>
@@ -217,8 +208,8 @@ export function PlatformCompetencyRecordForm({
                         {t('table.importance')}
                         <InfoTip text={t('table.importanceTip')} />
                       </th>
-                      <th scope="col" className={`${th} text-end`}>
-                        {t('table.actions')}
+                      <th scope="col" className={`${th} w-px`}>
+                        <span className="sr-only">{t('table.actions')}</span>
                       </th>
                     </tr>
                   </thead>
@@ -235,7 +226,7 @@ export function PlatformCompetencyRecordForm({
                       return (
                         <tr key={link.skill}>
                           <td className={`${td} font-bold`}>{name}</td>
-                          <td className={`${td} py-1.5`}>
+                          <td className={`${td} py-2`}>
                             <Select
                               aria-label={t('linkedSkills.roleOf', { name })}
                               className="min-w-36"
@@ -253,7 +244,7 @@ export function PlatformCompetencyRecordForm({
                               ))}
                             </Select>
                           </td>
-                          <td className={`${td} py-1.5`}>
+                          <td className={`${td} py-2`}>
                             <Select
                               aria-label={t('linkedSkills.importanceOf', { name })}
                               className="min-w-20"
@@ -267,7 +258,7 @@ export function PlatformCompetencyRecordForm({
                               ))}
                             </Select>
                           </td>
-                          <td className={`${td} py-1.5`}>
+                          <td className={`${td} py-2`}>
                             <span className="flex justify-end">
                               <IconButton
                                 label={t('fields.remove', { value: name })}
@@ -297,7 +288,7 @@ export function PlatformCompetencyRecordForm({
                   <Users className="size-5" />
                 </span>
                 <div className="flex flex-col gap-1">
-                  <h2 className="font-display text-card text-text">
+                  <h2 className="font-display text-section text-text">
                     {t('cards.usedBy.title', { count: row.jobTypes.length })}
                   </h2>
                   {row.jobTypes.length === 0 ? (

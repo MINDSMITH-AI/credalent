@@ -68,8 +68,8 @@ export function hubCounts(
 }
 export type HubCounts = ReturnType<typeof hubCounts>;
 
-/** Rows a list page shows at once. */
-export const PAGE_SIZE = 10;
+/** Rows a list page shows at once: 50, the console's page (DESIGN.md, AIV-P1-694). */
+export const PAGE_SIZE = 50;
 /** A list page's search, status filter, list-specific filter (Skills: category; '' is all) and page. */
 export type ListState = { query: string; status: StatusFilter | ''; extra: string; page: number };
 export const LIST_START: ListState = { query: '', status: '', extra: '', page: 1 };
@@ -119,11 +119,3 @@ export type MasterListModel<Row> = ListPage<Row> &
     onFilter: (patch: Partial<Omit<ListState, 'page'>>) => void;
     onPage: (page: number) => void;
   };
-
-/** The page buttons: every page up to 7, else the first, the last and the current one's neighbours, null for a gap. */
-export function pageNumbers(page: number, pageCount: number): (number | null)[] {
-  const all = Array.from({ length: pageCount }, (_, i) => i + 1);
-  if (pageCount <= 7) return all;
-  const kept = all.filter((n) => n === 1 || n === pageCount || Math.abs(n - page) <= 1);
-  return kept.flatMap((n, i) => (i > 0 && n - (kept[i - 1] ?? n) > 1 ? [null, n] : [n]));
-}

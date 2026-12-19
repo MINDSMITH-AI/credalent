@@ -1,10 +1,10 @@
 'use client';
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, Card, Dialog, DialogFooter, IconButton, Label, Textarea } from '@credalent/ui';
+import { Button, Card, Dialog, DialogFooter, Empty, IconButton, Label, Pager, Textarea } from '@credalent/ui';
 import { Trash2 } from 'lucide-react';
 import { useId } from 'react';
-import type { NotesView } from '../domain/notes.ts';
+import { NOTES_PAGE, type NotesView } from '../domain/notes.ts';
 
 // AIV-P1-208: "Notes" on the candidate evidence profile. The Candidate artboard (docs/01-design/artboards/Candidate.dc.html)
 // draws no notes panel; this ticket adds it. Deviations, each for this ticket or a rule:
@@ -17,11 +17,14 @@ import type { NotesView } from '../domain/notes.ts';
 export function NotesPanel({ view }: { view: NotesView }) {
   const t = useTranslations('candidateProfile.notes');
   const tHistory = useTranslations('candidateProfile.history');
+  const tp = useTranslations('pager');
   const timeZone = useTimeZone();
   const id = useId();
+  const pages = Math.max(1, Math.ceil(view.notes.length / NOTES_PAGE));
+  const page = Math.min(view.page, pages - 1);
   return (
     <Card>
-      <section aria-labelledby="notes" className="flex flex-col gap-3.5">
+      <section aria-labelledby="notes" className="flex flex-col gap-4">
         <h2 id="notes" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
           {t('title')}
         </h2>
@@ -61,52 +64,70 @@ export function NotesPanel({ view }: { view: NotesView }) {
           </div>
         </form>
         {view.notes.length === 0 ? (
-          <p className="text-body text-text-2">{t('empty')}</p>
+          <Empty level={3} title={t('empty')} />
         ) : (
-          <ol aria-label={t('listLabel')} className="flex flex-col">
-            {view.notes.map((note) => (
-              <li
-                key={note.id}
-                className="flex flex-col gap-1 border-border not-first:mt-3 not-first:border-t not-first:pt-3"
-              >
-                <span id={`${id}-${note.id}`} className="text-body font-bold text-text">
-                  {note.authorName ?? t('byUnknown')}{' '}
-                  <span className="font-normal text-text-2 tabular-nums">
-                    {tHistory('atTime', { at: new Date(note.at), timeZone: zoneLabel(timeZone) })}
+          <>
+            <ol aria-label={t('listLabel')} className="flex flex-col">
+              {view.notes.slice(page * NOTES_PAGE, (page + 1) * NOTES_PAGE).map((note) => (
+                <li
+                  key={note.id}
+                  className="flex flex-col gap-1 border-border not-first:mt-3 not-first:border-t not-first:pt-3"
+                >
+                  <span id={`${id}-${note.id}`} className="text-body font-bold text-text">
+                    {note.authorName ?? t('byUnknown')}{' '}
+                    <span className="font-normal text-text-2 tabular-nums">
+                      {tHistory('atTime', { at: new Date(note.at), timeZone: zoneLabel(timeZone) })}
+                    </span>
                   </span>
-                </span>
-                <p className="text-body whitespace-pre-wrap text-text">{note.body}</p>
-                {note.mine && (
-                  <div>
-                    <Dialog
-                      open={view.confirming === note.id}
-                      onOpenChange={(open) => view.onConfirmChange(open ? note.id : null)}
-                      title={t('deleteTitle')}
-                      description={t('deleteBody')}
-                      closeLabel={t('close')}
-                      closeDisabled={view.pending}
-                      trigger={
-                        <IconButton
-                          label={t('delete')}
-                          aria-describedby={`${id}-${note.id}`}
-                          icon={<Trash2 aria-hidden="true" className="size-4" />}
-                        />
-                      }
-                    >
-                      <DialogFooter>
-                        <Button type="button" onClick={() => view.onConfirmChange(null)} disabled={view.pending}>
-                          {t('cancel')}
-                        </Button>
-                        <Button type="button" variant="primary" onClick={view.onDelete} disabled={view.pending}>
-                          {t('confirmDelete')}
-                        </Button>
-                      </DialogFooter>
-                    </Dialog>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ol>
+                  <p className="text-body whitespace-pre-wrap text-text">{note.body}</p>
+                  {note.mine && (
+                    <div>
+                      <Dialog
+                        open={view.confirming === note.id}
+                        onOpenChange={(open) => view.onConfirmChange(open ? note.id : null)}
+                        title={t('deleteTitle')}
+                        description={t('deleteBody')}
+                        closeLabel={t('close')}
+                        closeDisabled={view.pending}
+                        trigger={
+                          <IconButton
+                            label={t('delete')}
+                            aria-describedby={`${id}-${note.id}`}
+                            icon={<Trash2 aria-hidden="true" className="size-4" />}
+                          />
+                        }
+                      >
+                        <DialogFooter>
+                          <Button type="button" onClick={() => view.onConfirmChange(null)} disabled={view.pending}>
+                            {t('cancel')}
+                          </Button>
+                          <Button type="button" variant="primary" onClick={view.onDelete} disabled={view.pending}>
+                            {t('confirmDelete')}
+                          </Button>
+                        </DialogFooter>
+                      </Dialog>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ol>
+            {view.notes.length > NOTES_PAGE && (
+              <Pager
+                page={page}
+                pages={pages}
+                onPage={view.onPage}
+                summary={tp('summary', {
+                  from: page * NOTES_PAGE + 1,
+                  to: Math.min(view.notes.length, (page + 1) * NOTES_PAGE),
+                  total: view.notes.length,
+                })}
+                label={t('pages')}
+                previousLabel={tp('previous')}
+                nextLabel={tp('next')}
+                status={tp('status', { page: page + 1, pages })}
+              />
+            )}
+          </>
         )}
       </section>
     </Card>

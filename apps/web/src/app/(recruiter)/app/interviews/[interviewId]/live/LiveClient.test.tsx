@@ -139,7 +139,7 @@ describe('Scenario: The live page lays out the scorecard for the call', () => {
     // The next question is a row; its card opens under it.
     await userEvent.click(screen.getByRole('button', { name: 'Show the question on Cost and reliability' }));
     const card = screen.getByRole('region', { name: /^Cost and reliability/ });
-    await userEvent.click(within(card).getByRole('button', { name: 'Not asked' }));
+    await userEvent.click(within(card).getByRole('radio', { name: 'Not asked' }));
     expect(screen.getByText('1 of 2 questions marked')).toBeTruthy();
     expect(screen.getByText('0 of 2 competencies rated')).toBeTruthy();
     expect(within(card).getByText('Not assessed in this round · stays a gap')).toBeTruthy();

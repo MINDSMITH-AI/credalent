@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { clientBrand, type ClientBrand } from '@/features/decision-pack/domain/client.ts';
 import type { ClientView } from '@/features/decision-pack/domain/pack.ts';
+import { shareMessages } from '../../shareMessages.ts';
 import { ClientShare } from './ClientShare.tsx';
 
 // AIV-P1-269, AIV-P1-551: the client's shortlist, the agency-branded report, with its controller; the send is faked.
@@ -121,7 +122,15 @@ const show = (
   brand = NO_BRAND,
 ) =>
   render(
-    <IntlProvider {...intl}>
+    // The layout's strings only, as the browser gets them: a namespace missing there fails here.
+    // mutation check: removed 'tableCards' from SHARE_NAMESPACES -> 24 tests failed (MISSING_MESSAGE)
+    <IntlProvider
+      {...intl}
+      messages={shareMessages(intl.messages)}
+      onError={(error) => {
+        throw error;
+      }}
+    >
       <ClientShare
         token={TOKEN}
         view={value}

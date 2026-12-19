@@ -2,7 +2,7 @@
 
 import type { DuplicateResolution } from '@credalent/evidence';
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Dialog, DialogFooter, RadioGroup } from '@credalent/ui';
+import { Button, CheckIcon, Dialog, DialogFooter, RadioGroup } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { MouseEvent } from 'react';
@@ -22,8 +22,6 @@ const copyIcon = icon(
     <path d="M5 15V6a2 2 0 0 1 2-2h9" />
   </>,
 );
-// A status travels with an icon and its words (DESIGN.md).
-const checkIcon = icon(<path d="m5 12 5 5 9-10" />);
 
 export function DuplicateNotes({
   notes,
@@ -62,7 +60,8 @@ export function DuplicateNotes({
             </span>
             {note.resolution && (
               <span className="inline-flex items-center gap-1 text-meta text-text-2">
-                {checkIcon}
+                {/* A status travels with an icon and its words (DESIGN.md). */}
+                <CheckIcon />
                 {t('resolved', { reason: t(`resolution.${note.resolution}`) })}
               </span>
             )}

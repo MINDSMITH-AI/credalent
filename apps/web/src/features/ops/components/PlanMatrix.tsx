@@ -25,16 +25,23 @@ const columnsOf = (t: Translate, plans: Plan[]): DataTableColumn<Feature>[] => [
  */
 export function PlanMatrix({ plans, features }: { plans: Plan[]; features: Feature[] }) {
   const t = useTranslations('ops.plans');
+  const tc = useTranslations('tableCards');
   if (plans.length === 0 || features.length === 0) return null;
   return (
     // Not a named landmark: when the table scrolls, DataTable names its scroll box after the caption, the same text as this
     // heading, and two landmarks with one name fail axe (landmark-unique).
     <section className="flex flex-col gap-3">
-      <h2 className="text-card text-text">{t('matrix.title')}</h2>
+      <h2 className="font-display text-section text-text">{t('matrix.title')}</h2>
       <p className="text-body text-text-2">{t('matrix.note')}</p>
       <DataTable
         caption={t('matrix.title')}
         columns={columnsOf(t, plans)}
+        stackBelow={{
+          title: 'feature',
+          sortLabel: tc('sortLabel'),
+          ascendingLabel: tc('ascending'),
+          descendingLabel: tc('descending'),
+        }}
         rows={features}
         getRowId={(feature) => feature.key}
         emptyMessage={t('empty')}

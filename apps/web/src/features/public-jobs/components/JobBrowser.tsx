@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Card, LevelMeter } from '@credalent/ui';
+import { Button, buttonClassName, Card, LevelMeter, SegmentedControl } from '@credalent/ui';
 import { Bookmark, BriefcaseBusiness } from 'lucide-react';
 import Link from 'next/link';
 import type { JobCardData } from '../domain/jobs-list.ts';
@@ -29,23 +29,23 @@ export function JobBrowser({
   const count = visible.filter((j) => saved.includes(j.slug)).length;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant={onlySaved ? 'ghost' : 'secondary'}
-          aria-pressed={!onlySaved}
-          onClick={() => onFilterSaved(false)}
-        >
-          {t('candidate.jobs.browse')}
-        </Button>
-        <Button
-          variant={onlySaved ? 'secondary' : 'ghost'}
-          aria-pressed={onlySaved}
-          onClick={() => onFilterSaved(true)}
-        >
-          <Bookmark size={16} aria-hidden />
-          {t('candidate.jobs.saved', { count })}
-        </Button>
-      </div>
+      <SegmentedControl
+        legend={<span className="sr-only">{t('candidate.jobs.show')}</span>}
+        value={onlySaved ? 'saved' : 'all'}
+        onValueChange={(value) => onFilterSaved(value === 'saved')}
+        options={[
+          { value: 'all', label: t('candidate.jobs.browse') },
+          {
+            value: 'saved',
+            label: (
+              <>
+                <Bookmark size={16} aria-hidden />
+                {t('candidate.jobs.saved', { count })}
+              </>
+            ),
+          },
+        ]}
+      />
       {!selected ? (
         <output>{t('candidate.jobs.nothingSaved')}</output>
       ) : (
@@ -90,7 +90,7 @@ export function JobBrowser({
                 <BriefcaseBusiness aria-hidden size={18} />
                 {[selected.descriptor, selected.location].filter(Boolean).join(' · ')}
               </p>
-              <h2 className="text-title">{selected.title}</h2>
+              <h2 className="font-display text-section">{selected.title}</h2>
               {selected.pay && <p className="font-bold">{selected.pay}</p>}
               <Link className={buttonClassName('secondary')} href={`/jobs/${selected.slug}`}>
                 {t('candidate.jobs.viewJob')}
@@ -98,7 +98,7 @@ export function JobBrowser({
               {selected.preview?.description && (
                 <p className="line-clamp-4 text-text-2">{selected.preview.description}</p>
               )}
-              <h3 className="text-section">{t('candidate.job.needsTitle')}</h3>
+              <h3 className="font-display text-card">{t('candidate.job.needsTitle')}</h3>
               {selected.preview?.competencies.map((skill, i) => (
                 <details key={i} className="border-t border-border">
                   <summary className="min-h-11 cursor-pointer py-3 font-bold">{skill.name}</summary>

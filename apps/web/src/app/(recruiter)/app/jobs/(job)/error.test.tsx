@@ -12,7 +12,7 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-// AIV-P1-100 "Loading and error": a failed header read shows the message and a retry, and no counts.
+// AIV-P1-100 "Loading and error": a failed header read shows the shared failed-load state and a retry, and no counts.
 describe('JobError', () => {
   it('says the job could not load, retries on the button, and shows no counts', () => {
     const retry = vi.fn();
@@ -21,7 +21,8 @@ describe('JobError', () => {
         <JobError error={new Error('x')} retry={retry} />
       </IntlProvider>,
     );
-    expect(screen.getByRole('alert').textContent).toBe('We could not load this job. Try again.Try again');
+    expect(screen.getByRole('heading', { level: 1, name: 'Job' })).toBeDefined();
+    expect(screen.getByText('Something went wrong on our side')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
     expect(screen.queryByRole('navigation', { name: 'Stages of this job' })).toBeNull();

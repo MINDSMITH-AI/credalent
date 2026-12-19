@@ -150,7 +150,7 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
     'Score',
     'At the needed level',
     'Main evidence gap',
-    'Candidate stage',
+    'Stage',
     'Actions',
   ]);
   const rows = bodyRows(table);
@@ -188,9 +188,9 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   await expect(tarek).not.toContainText('%');
   // AIV-P1-322: Youssef, not assessed, is named under the table, never dropped (AGENTS.md 1.5).
   await expect(page.getByRole('heading', { name: /^1 not assessed yet/ })).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Not assessed yet' })).toHaveText(
+  await expect(bodyRows(page.getByRole('table', { name: 'Not assessed yet' }))).toHaveText([
     /^YAYoussef AzizNot started: no CV was added/,
-  );
+  ]);
   // AIV-P1-496: the Inbox's "Run first pass" is not this candidate's; no link.
   await expect(page.getByRole('link', { name: 'Run first pass' })).toHaveCount(0);
   await expectAccessible(page);

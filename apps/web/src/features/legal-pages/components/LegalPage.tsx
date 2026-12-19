@@ -4,8 +4,11 @@
 import { buttonClassName, Logo, PublicFooter, PublicHeader } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { column, navLink } from '@/features/marketing-home/domain/layout.ts';
+import { navLink } from '@/features/marketing-home/domain/layout.ts';
 import type { ReactNode } from 'react';
+
+// The page frame's width and gutter, as PageContainer's (AIV-P1-694).
+const frame = 'mx-auto w-full max-w-page px-4 md:px-6';
 
 export type LegalPageProps = {
   labels: {
@@ -29,7 +32,7 @@ export function LegalPage({ labels, nav, title, updated, sections, themeControl 
   return (
     <div className="flex min-h-screen flex-col bg-bg text-text">
       <PublicHeader
-        columnClassName={column}
+        columnClassName={frame}
         logo={
           <Link href="/" aria-label={labels.home} className="inline-flex min-h-11 items-center rounded-control">
             <Logo wordmark={labels.wordmark} />
@@ -45,13 +48,13 @@ export function LegalPage({ labels, nav, title, updated, sections, themeControl 
           </Link>
         ))}
       </PublicHeader>
-      <main id="content" tabIndex={-1} className={`${column} flex-1 py-[clamp(32px,6vw,72px)]`}>
-        <article className="mx-auto max-w-180">
+      <main id="content" tabIndex={-1} className={`${frame} flex-1 pt-8 pb-12`}>
+        <article className="max-w-180">
           <h1 className="font-display text-legal font-bold text-balance">{title}</h1>
           <p className="mt-3 text-meta text-text-2">{updated}</p>
           {sections.map((s) => (
             <section key={s.key} className="mt-8 border-t border-border-strong pt-7" aria-labelledby={`legal-${s.key}`}>
-              <h2 id={`legal-${s.key}`} className="font-display text-title tracking-tight">
+              <h2 id={`legal-${s.key}`} className="font-display text-section">
                 {s.title}
               </h2>
               <p className="mt-3 text-lead leading-relaxed text-text-2">{s.body}</p>
@@ -66,7 +69,7 @@ export function LegalPage({ labels, nav, title, updated, sections, themeControl 
       </main>
       <PublicFooter
         wordmark={labels.wordmark}
-        columnClassName={column}
+        columnClassName={frame}
         navLabel={labels.footerNav}
         links={nav.map((n) => ({ label: n.label, href: n.href }))}
         copyright={labels.copyright}

@@ -103,10 +103,13 @@ test('an interviewer cannot open Candidates: not found, and no link in the sideb
 test('Scenario: All people: everyone once, where they are, no score, kept on reload', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/candidates');
-  const show = page.getByRole('combobox', { name: 'Show' });
-  await expect(show).toHaveValue('live');
-  await hydrated(show);
-  await show.selectOption('all');
+  // The view switch is one segmented control (AIV-P1-694): native radios, chosen by keyboard.
+  const show = page.getByRole('radiogroup', { name: 'Show' });
+  await expect(show.getByRole('radio', { name: 'In a live process' })).toBeChecked();
+  const all = show.getByRole('radio', { name: 'All people' });
+  await hydrated(all);
+  await all.focus();
+  await page.keyboard.press('Space');
   await expect(page).toHaveURL(/\/app\/candidates\?view=all$/);
 
   const sara = personRow(page, 'Sara Al Qahtani');
@@ -116,11 +119,12 @@ test('Scenario: All people: everyone once, where they are, no score, kept on rel
   await expect(personRow(page, 'Youssef Aziz')).toHaveCount(1);
   await expect(personRow(page, 'Youssef Aziz')).toContainText('In the Inbox');
   await expect(page.getByText(/backed by evidence|up to \d+ if claims hold/)).toHaveCount(0);
-  await expect(page.getByText(/^\d+ people?$/)).toBeVisible();
+  // The count is the shared pager's summary, with its basis (AIV-P1-694).
+  await expect(page.getByText(/^1–\d+ of \d+$/)).toBeVisible();
   await expect(page.getByText('Observed', { exact: true })).toBeVisible();
 
   await page.reload();
-  await expect(show).toHaveValue('all');
+  await expect(all).toBeChecked();
   await expect(personRow(page, 'Sara Al Qahtani')).toHaveCount(1);
 });
 

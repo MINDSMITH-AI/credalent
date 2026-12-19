@@ -31,24 +31,29 @@
 // The Score bar is the level bar (0 to 5, the same bar at 8 px for competency levels), not the artboard's 0 to 100: no
 // per-competency percentage is stored. A Chain says "Verified" only for an item a second source confirms (AGENTS.md 1.6).
 // Deviation (AIV-P2-140): no artboard draws Archive; the header carries the shared Archived chip (icon and word) and an
-// Archive or Restore button beside "Correct name", opening the shared preview-confirm card.
+// Archive (destructive) or Restore item in the header's Actions menu (AIV-P1-694), opening the shared preview-confirm card.
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
-  ActionsMenu,
   Agent,
   ArchiveIcon,
+  Breadcrumb,
   Button,
   buttonClassName,
   Card,
   Chip,
+  Empty,
   EvidenceHighlight,
+  IconButton,
+  Menu,
+  type MenuItem,
   PageHeader,
   ScoreWithUncertainty,
   StatusBadge,
   SuccessBanner,
   ValueBasis,
 } from '@credalent/ui';
+import { Archive, ArchiveRestore, Ellipsis, Link2, Pencil, TriangleAlert } from 'lucide-react';
 import type { Route } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
@@ -69,7 +74,7 @@ import { AgainstNeed } from './AgainstNeed.tsx';
 import { CorrectName } from './CorrectName.tsx';
 import { CvStatusLine } from './CvStatusLine.tsx';
 import { EvidenceCards } from './EvidenceCards.tsx';
-import { CompareLink, GlanceActions, GlanceSummary, GlanceWhy } from './Glance.tsx';
+import { compareItem, GlanceActions, GlanceSummary, GlanceWhy } from './Glance.tsx';
 import { ListedProfiles } from './ListedProfiles.tsx';
 import { ScoreTimeline } from './ScoreTimeline.tsx';
 
@@ -185,8 +190,8 @@ export function CandidateProfile({
   rename?: NameView | undefined;
   /** "Archive" or "Restore" (AIV-P2-140), opening its preview; for admins and recruiters, decided on the server. */
   onArchive?: (() => void) | undefined;
-  /** "Add a work link" (AIV-P1-469), from the feature that owns it; for admins and recruiters, decided on the server. */
-  addLink?: ReactNode;
+  /** "Add a work link" (AIV-P1-469), from the feature that owns it: its menu action and its dialog (no trigger of its own); for admins and recruiters, decided on the server. */
+  addLink?: { onOpen: () => void; dialog: ReactNode } | false | undefined;
   /** Opens the assistant drawer with a question (the shell's `useAskAssistant`, read in the page); null: no strip is drawn. */
   ask?: ((question: string) => void) | null | undefined;
   /** "Resolve" on an "Also submitted by another applicant" note (AIV-P1-133); the server shows notes only to those who may. */
@@ -217,24 +222,24 @@ export function CandidateProfile({
     return (
       <>
         <PageHeader
-          breadcrumb={
-            <nav aria-label={t('jobHeader.breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
-              <Link href={'/app/candidates'} className="underline underline-offset-2 hover:text-text">
-                {t('shell.nav.candidates')}
-              </Link>
-            </nav>
-          }
+          breadcrumb={<Breadcrumb label={t('breadcrumb.label')} items={[t('shell.nav.candidates')]} />}
           title={t('candidateProfile.title')}
         />
         {view.status === 'loading' ? (
           <Card loading loadingLabel={t('candidateProfile.loading')} />
         ) : (
-          <div role="alert" className="flex flex-wrap items-center gap-3 text-body text-text">
-            {t('candidateProfile.error')}
-            <Button size="compact" onClick={view.onRetry}>
-              {t('access.retry')}
-            </Button>
-          </div>
+          <Card flush>
+            <Empty
+              level={2}
+              title={t('errors.title')}
+              error={{
+                icon: <TriangleAlert aria-hidden="true" className="size-5" />,
+                retryLabel: t('errors.retry'),
+                onRetry: view.onRetry,
+                lost: t('errors.nothingLost'),
+              }}
+            />
+          </Card>
         )}
       </>
     );
@@ -247,46 +252,82 @@ export function CandidateProfile({
     <>
       <PageHeader
         breadcrumb={
-          <nav aria-label={t('jobHeader.breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
-            {linkCandidates ? (
-              <Link href="/app/candidates" className="underline underline-offset-2 hover:text-text">
-                {t('shell.nav.candidates')}
-              </Link>
-            ) : (
-              <span>{t('shell.nav.candidates')}</span>
-            )}
-            <span aria-hidden="true">{'/'}</span>
-            <span aria-current="page">{name}</span>
-            <span aria-hidden="true">{'·'}</span>
-            {/* jobPageHref builds the path from the job id, which typed routes cannot check. */}
-            <Link
-              href={jobPageHref(view.jobId, 'candidates') as Route}
-              className="underline underline-offset-2 hover:text-text"
-            >
-              {t('candidateProfile.backToRanking', { job: view.jobTitle })}
-            </Link>
-          </nav>
+          <Breadcrumb
+            label={t('breadcrumb.label')}
+            items={[
+              linkCandidates ? (
+                <Link key="candidates" href="/app/candidates">
+                  {t('shell.nav.candidates')}
+                </Link>
+              ) : (
+                t('shell.nav.candidates')
+              ),
+              // jobPageHref builds the path from the job id, which typed routes cannot check.
+              <Link key="ranking" href={jobPageHref(view.jobId, 'candidates') as Route}>
+                {t('candidateProfile.backToRanking', { job: view.jobTitle })}
+              </Link>,
+              name,
+            ]}
+          />
         }
         title={name}
         description={
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span>
               {[view.jobTitle, view.client].flatMap((part) => (part ? [`${part} · `] : []))}
               <StageLine row={view} />
             </span>
-            {rename && <CorrectName view={rename} />}
             {/* AIV-P2-140: the profile still opens for an archived person; the icon and the word say so. */}
             {view.archived && <Chip icon={<ArchiveIcon />}>{t('candidateProfile.archived')}</Chip>}
-            {onArchive && (
-              <Button size="compact" aria-haspopup="dialog" onClick={onArchive}>
-                {t(view.archived ? 'people.archive.restore' : 'people.archive.archive')}
-              </Button>
-            )}
-            {addLink}
           </div>
         }
-        actions={<HeaderActions actions={actions} compare={score ? glance : null} jobId={view.jobId} />}
+        actions={
+          <HeaderActions
+            actions={actions}
+            compare={score ? glance : null}
+            jobId={view.jobId}
+            more={[
+              ...(rename
+                ? [
+                    {
+                      id: 'name',
+                      label: t('candidateProfile.name.open'),
+                      icon: <Pencil aria-hidden="true" className="size-4" />,
+                      onSelect: () => rename.onOpenChange(true),
+                    },
+                  ]
+                : []),
+              ...(onArchive
+                ? [
+                    {
+                      id: 'archive',
+                      label: t(view.archived ? 'people.archive.restore' : 'people.archive.archive'),
+                      icon: view.archived ? (
+                        <ArchiveRestore aria-hidden="true" className="size-4" />
+                      ) : (
+                        <Archive aria-hidden="true" className="size-4" />
+                      ),
+                      destructive: !view.archived,
+                      onSelect: onArchive,
+                    },
+                  ]
+                : []),
+              ...(addLink
+                ? [
+                    {
+                      id: 'link',
+                      label: t('evidence.addLink.open'),
+                      icon: <Link2 aria-hidden="true" className="size-4" />,
+                      onSelect: addLink.onOpen,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        }
       />
+      {rename && <CorrectName view={rename} />}
+      {addLink && addLink.dialog}
       <div className="flex flex-col gap-6 [&>output:empty]:absolute">
         {ask && (
           <Agent
@@ -374,7 +415,7 @@ export function CandidateProfile({
           </div>
         </div>
         <section aria-labelledby="detail" className="flex flex-col gap-6 border-t border-border pt-6">
-          <h2 id="detail" tabIndex={-1} className="scroll-mt-6 font-display text-title text-text">
+          <h2 id="detail" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
             {t('evidenceProfile.simple.detail')}
           </h2>
           <Card>
@@ -456,44 +497,55 @@ function Neighbour({ href, label }: { href: string | null; label: string }) {
 }
 
 /**
- * The header's actions: the interview (or, with none, Compare) and Previous / Next in the ranking's order. Under 768 px
- * only that one stays visible and the rest sit behind "Actions" (AIV-P1-358); the same controls, the same checks.
+ * The header's actions (AIV-P1-694): the interview as the one primary (or, with none, nothing), Previous / Next in the
+ * ranking's order, and "More actions" for Compare and the actions on the candidate's record. A header holds actions only.
  */
 function HeaderActions({
   actions,
   compare,
   jobId,
+  more,
 }: {
   actions: ProfileActions | undefined;
   compare: GlanceData | null;
   jobId: string;
+  more: readonly (Extract<MenuItem, { onSelect: () => void }> & { id: string })[];
 }) {
   const t = useTranslations();
+  const ts = useTranslations('evidenceProfile.simple');
   const interview = actions?.interview;
-  const compareLink = compare && (
-    <CompareLink rows={compare.rows} personId={compare.row?.personId ?? ''} jobId={jobId} />
-  );
-  const primary =
-    interview?.kind === 'start' ? (
-      <Button disabled={interview.pending} onClick={interview.onStart}>
-        {t('interviews.start')}
-      </Button>
-    ) : interview?.kind === 'open' ? (
-      // interview.href is built from opaque ids, which typed routes cannot check.
-      <Link href={interview.href as Route} className={buttonClassName('secondary')}>
-        {t('interviews.openScorecard')}
-      </Link>
-    ) : null;
+  const compareTo = compareItem(ts, compare?.rows ?? [], compare?.row?.personId ?? '', jobId);
+  const items: MenuItem[] = [...(compareTo ? [compareTo] : []), ...more];
   return (
-    <ActionsMenu label={t('candidateProfile.actions')} primary={primary}>
-      {compareLink}
+    <div className="flex flex-wrap items-center gap-2 md:justify-end">
+      {interview?.kind === 'start' ? (
+        <Button disabled={interview.pending} onClick={interview.onStart}>
+          {t('interviews.start')}
+        </Button>
+      ) : interview?.kind === 'open' ? (
+        // interview.href is built from opaque ids, which typed routes cannot check.
+        <Link href={interview.href as Route} className={buttonClassName('secondary')}>
+          {t('interviews.openScorecard')}
+        </Link>
+      ) : null}
       {actions && (
         <>
           <Neighbour href={actions.previous} label={t('candidateProfile.previous')} />
           <Neighbour href={actions.next} label={t('candidateProfile.next')} />
         </>
       )}
-    </ActionsMenu>
+      {items.length > 0 && (
+        <Menu
+          trigger={
+            <IconButton
+              label={t('candidateProfile.actions')}
+              icon={<Ellipsis aria-hidden="true" className="size-4" />}
+            />
+          }
+          items={items}
+        />
+      )}
+    </div>
   );
 }
 

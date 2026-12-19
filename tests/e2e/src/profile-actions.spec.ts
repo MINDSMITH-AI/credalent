@@ -14,7 +14,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, openCard } from './gallery.ts';
+import { chooseFromMenu, expectAccessible, openCard, profileActions } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 import { auditNote } from './demo.ts';
 
@@ -317,12 +317,9 @@ test('Scenario: The recruiter can correct a name, audited, by keyboard', async (
   await signIn(page, { email: creator });
   await openProfile(page, 'Maria Santo');
   const dialog = page.getByRole('dialog', { name: 'Correct the candidate’s name' });
-  const open = page.getByRole('button', { name: 'Correct name' });
-  await expect(async () => {
-    await open.focus();
-    await page.keyboard.press('Enter');
-    await expect(dialog).toBeVisible({ timeout: 1000 });
-  }).toPass();
+  // "Correct name" is in the profile's Actions menu (AIV-P1-694).
+  await chooseFromMenu(page, profileActions(page), 'Correct name');
+  await expect(dialog).toBeVisible();
   await dialog.getByLabel('Name', { exact: true }).fill('Maria Santos');
   await page.keyboard.press('Tab');
   await expect(dialog.getByLabel('Reason, recorded in the audit log (do not write the name here)')).toBeFocused();

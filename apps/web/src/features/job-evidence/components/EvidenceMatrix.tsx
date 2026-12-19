@@ -15,7 +15,7 @@
 // - Below tablet width the list is the whole screen and a chosen candidate opens as its own screen with a back arrow.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, ValueBasis, buttonClassName } from '@credalent/ui';
+import { Button, Card, FilterTabs, Toolbar, ValueBasis, buttonClassName } from '@credalent/ui';
 import { TriangleAlert } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -117,55 +117,53 @@ function Summary({ ready }: { ready: EvidenceMatrixView }) {
   );
 }
 
-/** One toggle chip per request state, with its count; the warning chip opens the authorship checks. */
+/** One filter tab per request state, with its count; the warning button opens the authorship checks. */
 function Chips({ ready, authorship }: { ready: EvidenceMatrixView; authorship: EvidenceMatrixProps['authorship'] }) {
   const t = useTranslations('jobEvidence');
   const unread = ready.read.unread;
   const checks = authorship?.sourceChecks ?? 0;
   if (!ready.requests && !(authorship && unread + checks > 0)) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      {ready.requests && (
-        <fieldset aria-label={t('summary.cardsLabel')} className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
-          {GROUPS.map((group) => {
-            const pressed = ready.filter === group;
-            const warn = group === 'undelivered' && ready.counts.undelivered > 0;
-            return (
-              <button
-                key={group}
-                type="button"
-                aria-pressed={pressed}
-                onClick={() => ready.onFilter(pressed ? 'all' : group)}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-label font-bold transition-colors duration-motion ease-case motion-reduce:transition-none ${
-                  warn
-                    ? 'border-warn-border bg-warn-bg text-warn-text'
-                    : 'border-border bg-surface text-text hover:bg-surface-subtle'
-                } ${pressed ? 'inset-ring-2 inset-ring-action' : ''}`}
-              >
-                {STATUS[group].icon}
-                {t(`status.${group}`)}
-                <span className="tabular-nums">{t('count', { value: ready.counts[group] })}</span>
-              </button>
-            );
-          })}
-        </fieldset>
-      )}
-      {authorship && unread + checks > 0 && (
-        <button
-          type="button"
-          aria-expanded={authorship.open}
-          onClick={authorship.onToggle}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-warn-border bg-warn-bg px-3.5 text-label font-bold text-warn-text"
-        >
-          <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
-          {t('summary.checks', {
-            unread,
-            checks,
-            kind: unread > 0 && checks > 0 ? 'both' : unread > 0 ? 'cv' : 'checks',
-          })}
-        </button>
-      )}
-    </div>
+    <Toolbar
+      label={t('summary.cardsLabel')}
+      start={
+        ready.requests && (
+          // One tab per request state with its count; the icon and word say the state, never colour alone.
+          <FilterTabs
+            bare
+            label={t('summary.cardsLabel')}
+            value={ready.filter}
+            onValueChange={(value) => ready.onFilter(GROUPS.find((group) => group === value) ?? 'all')}
+            tabs={[
+              { value: 'all', label: t('status.all'), count: ready.counts.all },
+              ...GROUPS.map((group) => ({
+                value: group,
+                label: (
+                  <span className="inline-flex items-center gap-2">
+                    {STATUS[group].icon}
+                    {t(`status.${group}`)}
+                  </span>
+                ),
+                count: ready.counts[group],
+              })),
+            ]}
+          />
+        )
+      }
+      end={
+        authorship &&
+        unread + checks > 0 && (
+          <Button variant="secondary" aria-expanded={authorship.open} onClick={authorship.onToggle}>
+            <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+            {t('summary.checks', {
+              unread,
+              checks,
+              kind: unread > 0 && checks > 0 ? 'both' : unread > 0 ? 'cv' : 'checks',
+            })}
+          </Button>
+        )
+      }
+    />
   );
 }
 

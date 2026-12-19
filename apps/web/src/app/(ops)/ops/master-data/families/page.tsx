@@ -25,7 +25,6 @@ export default async function FamiliesPage() {
         title={t('ops.catalogue.lists.names.families')}
         subtitle={t('ops.catalogue.list.subtitles.families')}
         trail={[jobTypes]}
-        back={jobTypes}
       />
       <FamiliesClient families={familiesModel(view.published)} draft={tablesModel(view)} />
     </>

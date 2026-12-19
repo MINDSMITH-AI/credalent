@@ -5,7 +5,8 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { JobsList, JobsListFailed, JobsListLoading, type JobsListProps } from './components/JobsList.tsx';
+import { JobsList, type JobsListProps } from './components/JobsList.tsx';
+import { JobsListFailed, JobsListLoading } from './components/JobsListStates.tsx';
 
 import { useBrowseController } from './hooks/useBrowseController.ts';
 
@@ -152,7 +153,7 @@ it('previews another listing and limits the current page to bookmarked jobs', as
   await userEvent.click(screen.getByRole('button', { name: 'Preview QA Automation Engineer' }));
   expect(screen.getByText('Test delivery software.')).toBeDefined();
   await userEvent.click(screen.getByRole('button', { name: 'Save QA Automation Engineer' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Saved here (1)' }));
+  await userEvent.click(screen.getByRole('radio', { name: 'Saved here (1)' }));
   expect(screen.getAllByRole('listitem')).toHaveLength(1);
   await userEvent.click(screen.getByRole('button', { name: 'Unsave QA Automation Engineer' }));
   expect(screen.getByText(/Bookmark a job/)).toBeDefined();

@@ -17,7 +17,7 @@
 // Section counts only where a contract supplies a real one (AGENTS.md 1.7, AIV-P1-094): Inbox (AIV-P1-021), Interviews
 // (AIV-P2-002).
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Logo, Note, PageContainer } from '@credalent/ui';
+import { Avatar, Button, Chip, IconButton, Logo, Note, PageContainer } from '@credalent/ui';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
@@ -58,9 +58,6 @@ export type AppShellProps = {
   clients?: readonly { id: string; name: string }[] | null;
   /** The member's workspaces for the top bar's switcher (AIV-P1-055); null with one: only its name shows. */
   workspaces: readonly SwitcherOption[] | null;
-  switcherOpen: boolean;
-  onToggleSwitcher: () => void;
-  onCloseSwitcher: () => void;
   onSwitchWorkspace: (workspaceId: string) => void;
   activeId: ScreenId | undefined;
   navOpen: boolean;
@@ -78,12 +75,9 @@ export type AppShellProps = {
 };
 
 const navLink =
-  'flex h-11 items-center gap-2.5 rounded-control px-2.5 font-normal text-text-2 pointer-coarse:min-h-11 ' +
+  'flex h-11 items-center gap-3 rounded-control px-3 font-normal text-text-2 pointer-coarse:min-h-11 ' +
   'transition-colors duration-motion ease-case motion-reduce:transition-none hover:bg-surface-subtle hover:text-text ' +
   'aria-[current=page]:bg-action aria-[current=page]:font-bold aria-[current=page]:text-on-action';
-
-const avatar =
-  'grid size-11 place-items-center rounded-full border border-border bg-surface-subtle text-meta font-bold text-text-2';
 
 const icon = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, 'aria-hidden': true };
 
@@ -150,9 +144,6 @@ export function AppShell({
   clients,
   workspaces,
   operator,
-  switcherOpen,
-  onToggleSwitcher,
-  onCloseSwitcher,
   onSwitchWorkspace,
   activeId,
   navOpen,
@@ -246,7 +237,7 @@ export function AppShell({
     <div className="min-h-screen print:block">
       <header
         ref={headerRef}
-        className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-[clamp(1rem,3vw,2rem)] py-1 md:py-2.5 lg:sticky lg:top-0 lg:z-30 lg:ms-60 print:hidden"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-4 md:px-6 py-1 md:py-2.5 lg:sticky lg:top-0 lg:z-30 lg:ms-60 print:hidden"
       >
         <Button
           variant="ghost"
@@ -292,41 +283,38 @@ export function AppShell({
             className={`${navOpen ? 'flex' : 'hidden md:flex'} flex-wrap items-center gap-2 md:flex-nowrap max-md:order-last max-md:basis-full max-md:pb-2`}
           >
             {member && (
-              <WorkspaceSwitcher
-                name={member.workspace.name}
-                options={workspaces}
-                open={switcherOpen}
-                onToggle={onToggleSwitcher}
-                onClose={onCloseSwitcher}
-                onSwitch={onSwitchWorkspace}
-              />
+              <WorkspaceSwitcher name={member.workspace.name} options={workspaces} onSwitch={onSwitchWorkspace} />
             )}
             {member?.workspace.synthetic && (
-              <span className="inline-flex h-7 items-center gap-1.5 rounded-tag border border-info-border bg-info-bg px-2 text-meta font-bold text-info-text">
-                <svg {...icon} className="size-4">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 11v5M12 8h.01" />
-                </svg>
+              <Chip
+                tone="info"
+                icon={
+                  <svg {...icon}>
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 11v5M12 8h.01" />
+                  </svg>
+                }
+              >
                 {t('synthetic')}
-              </span>
+              </Chip>
             )}
-            <Button
+            <IconButton
               variant="ghost"
-              size="iconOnly"
-              aria-label={theme === 'dark' ? t('theme.toLight') : t('theme.toDark')}
+              label={theme === 'dark' ? t('theme.toLight') : t('theme.toDark')}
               onClick={onToggleTheme}
-            >
-              <svg {...icon} className="size-5">
-                {theme === 'dark' ? (
-                  <>
-                    <circle cx="12" cy="12" r="4" />
-                    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-                  </>
-                ) : (
-                  <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
-                )}
-              </svg>
-            </Button>
+              icon={
+                <svg {...icon} className="size-5">
+                  {theme === 'dark' ? (
+                    <>
+                      <circle cx="12" cy="12" r="4" />
+                      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                    </>
+                  ) : (
+                    <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+                  )}
+                </svg>
+              }
+            />
           </div>
           {/* AIV-P1-228: the avatar opens the member's account page and shows initials only. The operator has no
               account page: the avatar only says who is acting. */}
@@ -336,15 +324,13 @@ export function AppShell({
               aria-current={activeId === 'account' ? 'page' : undefined}
               className={`flex items-center gap-2 text-meta font-bold text-text-2 hover:text-text ${search ? '' : 'max-md:ms-auto'}`}
             >
-              <span aria-hidden="true" className={avatar}>
-                {member.initials}
-              </span>
+              <Avatar name={member.name} className="pointer-coarse:size-11" />
               <span className="sr-only">{t('account', { name: member.name })}</span>
             </Link>
           ) : (
             operator && (
-              <span className={`${avatar} max-md:ms-auto`}>
-                <span aria-hidden="true">{operator.who.initials}</span>
+              <span className="max-md:ms-auto">
+                <Avatar name={operator.who.name} />
                 <span className="sr-only">{t('account', { name: operator.who.name })}</span>
               </span>
             )
@@ -362,7 +348,7 @@ export function AppShell({
         <Link
           href={operator?.home ?? '/app'}
           onClick={onCloseNav}
-          className={`flex items-center gap-2.5 px-2.5 font-display text-section text-text ${operator ? 'min-h-11' : 'h-11'}`}
+          className={`flex items-center gap-3 px-3 font-display text-section text-text ${operator ? 'min-h-11' : 'h-11'}`}
         >
           {operator ? (
             <Logo wordmark={t('wordmark')} suffix={operator.title} stacked />
@@ -379,7 +365,7 @@ export function AppShell({
             </>
           )}
         </Link>
-        <ul ref={listRef} className="flex flex-col gap-0.5">
+        <ul ref={listRef} className="flex flex-col gap-1">
           {operator?.items.map(({ id, href, label, icon: itemIcon }) => (
             <li key={id}>
               <Link
@@ -428,12 +414,12 @@ export function AppShell({
           ))}
         </ul>
         {clients && (
-          <div className="flex flex-col gap-0.5">
+          <div className="flex flex-col gap-1">
             {/* oxlint-disable-next-line next/no-html-link-for-pages -- a plain anchor fires hashchange on Settings itself, which opens the area that holds Clients; Link's hash navigation fires no event */}
             <a href="/app/settings#clients" onClick={onCloseNav} className={navLink}>
               {t('nav.clients')}
             </a>
-            <ul className="flex flex-col gap-0.5 ps-3">
+            <ul className="flex flex-col gap-1 ps-3">
               {clients.map(({ id, name }) => (
                 <li key={id}>
                   {/* The client's opaque id, never its name, goes in the URL. */}
@@ -448,8 +434,8 @@ export function AppShell({
         <div className="mt-auto border-t border-border pt-3">
           {operator && (
             <div className="mb-3 flex flex-col gap-3">
-              <p className="px-2.5 text-meta text-text-2">{operator.notice}</p>
-              <p className="flex min-w-0 flex-col rounded-control bg-surface-subtle p-2.5">
+              <p className="px-3 text-meta text-text-2">{operator.notice}</p>
+              <p className="flex min-w-0 flex-col rounded-control bg-surface-subtle p-3">
                 <span className="truncate text-body font-bold text-text">{operator.who.name}</span>
                 <span className="truncate text-meta text-text-2" title={operator.who.email}>
                   {operator.who.email}

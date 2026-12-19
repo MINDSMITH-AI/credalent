@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { scoreText, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
@@ -29,17 +29,27 @@ const rating = (page: Page, name: string) =>
   page.getByRole('radiogroup', { name: new RegExp(`^Your assessment ?: ${name}$`) });
 // Playwright does not read a disabled fieldset with role="radiogroup" as disabled, so the state is checked on a radio.
 const ratingRadio = (page: Page, name: string) => rating(page, name).getByRole('radio', { name: 'Not shown' });
-const notAsked = (page: Page, number: number) =>
-  card(page, 'Cost and reliability')
-    .getByRole('group', { name: `Question ${number}` })
-    .getByRole('button', { name: 'Not asked' });
+// A question's marks are one radio group (AIV-P1-694); "Clear mark" beside it is the way back to no mark.
+const question = (page: Page, number: number) =>
+  card(page, 'Cost and reliability').getByRole('radiogroup', { name: `Question ${number}` });
+const notAsked = (page: Page, number: number) => question(page, number).getByRole('radio', { name: 'Not asked' });
 
-/** Presses a mark by keyboard to the wanted state: a retry, or a local database an earlier run left, may hold it already. */
-async function setMark(page: Page, button: Locator, pressed: boolean) {
-  if ((await button.getAttribute('aria-pressed')) === String(pressed)) return;
-  await button.focus();
-  await page.keyboard.press('Space');
-  await expect(button).toHaveAttribute('aria-pressed', String(pressed));
+/** Marks a question "Not asked", or clears it, by keyboard: a retry, or a local database an earlier run left, may hold it already. */
+async function setNotAsked(page: Page, number: number, on: boolean) {
+  const radio = notAsked(page, number);
+  if ((await radio.isChecked()) === on) return;
+  if (on) {
+    await radio.focus();
+    await page.keyboard.press('Space');
+  } else {
+    await card(page, 'Cost and reliability')
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('radiogroup', { name: `Question ${number}` }) })
+      .getByRole('button', { name: 'Clear mark' })
+      .focus();
+    await page.keyboard.press('Enter');
+  }
+  await expect(radio).toBeChecked({ checked: on });
 }
 
 // The second test saves the draft the later ones read.
@@ -64,8 +74,11 @@ test('Scenario: Scorecard shows what to test', async ({ page }) => {
   await expect(cost.locator('mark')).toHaveText(
     'cited evidence rolled back the index change and restored search within the hour',
   );
-  // No overall or AI judgement of the person: the only choices are a rating per competency and the recommendation.
-  await expect(page.getByRole('radiogroup')).toHaveCount(3);
+  // No overall or AI judgement of the person: the only choices are a rating per competency and the recommendation;
+  // the other radio groups mark whether each question was asked (AIV-P1-694).
+  await expect(page.getByRole('radiogroup', { name: /^(Your assessment|Next-stage recommendation)/ })).toHaveCount(3);
+  await expect(page.getByRole('radiogroup', { name: /^Question \d+$/ })).toHaveCount(4);
+  await expect(page.getByRole('radiogroup')).toHaveCount(7);
   // The "Meeting summary" panel (AIV-P1-115) is the interviewer's own pasted text, allowed on this page by the owner's
   // decision of 24 Nov 2026: only the word "summary" is allowed in it, and nowhere else on the page.
   const summaryPanel = page.getByRole('region', { name: 'Meeting summary' });
@@ -101,10 +114,10 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
 
   // Mark both questions of "Cost and reliability" as not asked. An earlier run (a retry, or a local database) saved both
   // marks in "Demo": open the second again first, so the first mark alone leaves the rating enabled.
-  await setMark(page, notAsked(page, 2), false);
-  await setMark(page, notAsked(page, 1), true);
+  await setNotAsked(page, 2, false);
+  await setNotAsked(page, 1, true);
   await expect(ratingRadio(page, 'Cost and reliability')).toBeEnabled();
-  await setMark(page, notAsked(page, 2), true);
+  await setNotAsked(page, 2, true);
   await expect(ratingRadio(page, 'Cost and reliability')).toBeDisabled();
   await expect(card(page, 'Cost and reliability').getByText('Not assessed in this round · stays a gap')).toBeVisible();
 
@@ -124,8 +137,8 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
   await openScorecard(page);
   await expect(rating(page, 'Retrieval and evaluation').getByRole('radio', { name: 'Clearly shown' })).toBeChecked();
   await expect(card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard')).toHaveValue(NOTE);
-  await expect(notAsked(page, 1)).toHaveAttribute('aria-pressed', 'true');
-  await expect(notAsked(page, 2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(notAsked(page, 1)).toBeChecked();
+  await expect(notAsked(page, 2)).toBeChecked();
   await expect(ratingRadio(page, 'Cost and reliability')).toBeDisabled();
   await expect(card(page, 'Cost and reliability').getByText('Not assessed in this round · stays a gap')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Recommend for the Round 2 shortlist' })).toBeChecked();

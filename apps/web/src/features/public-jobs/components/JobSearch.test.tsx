@@ -20,10 +20,9 @@ const show = (props: Parameters<typeof JobSearch>[0] = {}) =>
   );
 
 describe('JobSearch (AIV-P1-377)', () => {
-  it('has a visible label, a GET form to /jobs and one Search button', () => {
+  it('names its box, posts a GET form to /jobs and has one secondary Search button', () => {
     show();
     const box = screen.getByRole('searchbox', { name: 'Search jobs' });
-    expect(document.querySelector('label')?.className).not.toContain('sr-only');
     expect(box.closest('form')?.getAttribute('action')).toBe('/jobs');
     expect(box.getAttribute('name')).toBe('q');
     expect(screen.getByRole('button', { name: 'Search' })).toBeDefined();

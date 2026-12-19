@@ -11,7 +11,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { chooseFromMenu, expectAccessible, interviewMore } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-196, a step of J3: the live interview page. A workspace of its own, so the drafts these tests save touch no
@@ -152,7 +152,8 @@ test('Scenario: A Teams link added on the Interviews row opens the call from the
   const TEAMS = 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_synthetic%40thread.v2/0';
   await signIn(page, { email: creator });
   await page.goto('/app/interviews?show=list');
-  await page.getByRole('button', { name: /^(Add|Change) meeting link for Daniel Novak$/ }).click();
+  // The meeting link is in the row's "More actions" menu (AIV-P1-694).
+  await chooseFromMenu(page, interviewMore(page, 'Daniel Novak'), /^(Add|Change) meeting link for Daniel Novak$/);
   const dialog = page.getByRole('dialog', { name: 'Meeting link' });
   const field = dialog.getByLabel('Meeting link');
   // Another host is refused in the browser, and the message never repeats the link.
@@ -167,7 +168,9 @@ test('Scenario: A Teams link added on the Interviews row opens the call from the
   await page.keyboard.type(TEAMS);
   await page.keyboard.press('Enter');
   await expect(page.getByText('Meeting link saved.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Change meeting link for Daniel Novak' })).toBeVisible();
+  await interviewMore(page, 'Daniel Novak').click();
+  await expect(page.getByRole('menuitem', { name: 'Change meeting link for Daniel Novak' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   await page.goto(`/app/interviews/${interviewId}/live`);
   const join = page.getByRole('link', { name: /^Open meeting in Teams/ });

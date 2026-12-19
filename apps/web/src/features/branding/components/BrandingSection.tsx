@@ -21,6 +21,7 @@ import {
   BrandTile,
   Button,
   Card,
+  CheckIcon,
   FilePicker,
   Input,
   Label,
@@ -73,7 +74,11 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
           if (canEdit && !busy) void view.onSave();
         }}
       >
-        {!canEdit && <p className="mb-3 max-w-none rounded-card bg-surface-subtle p-3 text-body">{t('readOnly')}</p>}
+        {!canEdit && (
+          <Card tone="inset" className="mb-4 bg-surface-subtle">
+            <p className="text-body">{t('readOnly')}</p>
+          </Card>
+        )}
 
         <div className={row}>
           <div className={titleCol}>
@@ -197,8 +202,11 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
                     aria-label={t('brand.preset', { n: index + 1 })}
                     aria-pressed={view.brandColor === colour}
                     onClick={() => view.onBrandColor(colour)}
-                    className="size-11 cursor-pointer rounded-control border border-border-strong aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-action bg-agency"
-                  />
+                    className="grid size-11 cursor-pointer place-items-center rounded-control border border-border-strong bg-agency text-on-agency aria-pressed:border-4 aria-pressed:border-text"
+                  >
+                    {/* Selected: a thick ink border and a check, never the focus ring's outline. */}
+                    {view.brandColor === colour && <CheckIcon />}
+                  </button>
                 </BrandScope>
               ))}
               <input
@@ -286,7 +294,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
               </p>
             )}
             <div>
-              <Button type="submit" variant="primary" disabled={busy || view.status === 'saving'}>
+              <Button type="submit" variant="secondary" disabled={busy || view.status === 'saving'}>
                 {view.status === 'saving' ? t('saving') : t('save')}
               </Button>
             </div>

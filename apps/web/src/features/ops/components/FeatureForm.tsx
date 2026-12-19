@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Input, Select, Textarea } from '@credalent/ui';
+import { Card, Input, Select, Textarea } from '@credalent/ui';
 import { FileText, Plus } from 'lucide-react';
 import { useId } from 'react';
 import {
@@ -131,8 +131,8 @@ export function FeatureForm(view: FeatureFormView) {
             />
           )}
         </FieldRow>
-        <section aria-label={t('form.preview')} className="rounded-control border border-border bg-surface-subtle p-3">
-          <h3 className="text-meta font-bold text-text-2">{t('form.preview')}</h3>
+        <Card as="section" tone="inset" aria-label={t('form.preview')}>
+          <h2 className="font-display text-section text-text">{t('form.preview')}</h2>
           <p className="text-body font-bold text-text">{label || empty}</p>
           <p className="font-mono text-meta text-text-2">{values.key || empty}</p>
           <p className="text-meta text-text-2">
@@ -141,7 +141,7 @@ export function FeatureForm(view: FeatureFormView) {
               .join(' · ')}
           </p>
           <p className="font-mono text-meta text-text-2">{routesOf(values.routes).join(', ')}</p>
-        </section>
+        </Card>
       </div>
     </ReasonedChange>
   );

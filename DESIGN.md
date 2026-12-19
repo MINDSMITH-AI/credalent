@@ -26,7 +26,7 @@ Numbers use `font-variant-numeric: tabular-nums`. Inter ships two weights only, 
 
 ## Spacing, radius, controls
 
-- Spacing scale (px): 4 · 8 · 12 · 16 · 20 · 24 · 32 · 36 · 48 (`space-5` between cards, `space-6` inside a card, `space-6` the page gutter from 768 px, `space-4` below it; owner, 18 Dec 2026).
+- Spacing scale (px): 4 · 8 · 12 · 16 · 20 · 24 · 32 · 36 · 48 (`space-5` between cards in a grid, `space-6` between a page's blocks (`PageContainer`, `PageLayout`) and inside a card, `space-6` the page gutter from 768 px, `space-4` below it; owner, 18 Dec 2026).
 - Radius: 7 tags · 10 controls · 17 cards · 20 dialogs (`rounded-dialog`) · full for avatars and score bars. Chips are pills.
 - Controls: 44 standard and touch (default); compact 36 only in dense tables with a fine pointer (`Button size="compact"` is 44 anywhere else: it shrinks only inside a `data-dense` table). A segmented control is 44: 38 px options in a 3 px track. Large buttons 52 (`size="large"`) on the website and the sign-in pages; their form fields are 44. The primary button carries `shadow-action`.
 - Focus: 3 px ring in `--focus`, offset 2 px, on every control.
@@ -135,10 +135,10 @@ Text selection uses the highlight. The marketing site's, the candidate home's an
 ## Screen layout
 
 - Recruiter app: left sidebar (My desk, Inbox, Jobs, Interviews, Candidates, Talent pool, Decision packs, Value dashboard; counts as badges), top bar with search, "Synthetic demo data" label and the account menu; "Ask Credalent" is a round icon at the bottom corner that opens the assistant as a floating chat window over the page (owner, 18 Dec 2026). The top bar and sidebar stay put and, on a job, the title and step bar stay under the top bar while the page scrolls (owner, 19 Dec 2026).
-- Job pages share one step bar: six steps (Calibrate left the bar on 19 Dec 2026; "Calibrate with AI" is on Ranking), their names and states as [screens.md](docs/01-design/screens.md) lists them (AIV-P1-255, AIV-P1-330, AIV-P1-337). Each step's state is in its accessible name.
+- Job pages share one step bar: six steps (Calibrate left the bar on 19 Dec 2026; "Calibrate with AI" is on Ranking), their names and states as [screens.md](docs/01-design/screens.md) lists them (AIV-P1-255, AIV-P1-330, AIV-P1-337). Each step's state is in its accessible name. A step card is two fixed lines, the name and count truncated on the first and the state on the second, so every card is one height; it is navigation (links), not the `Steps` progress component (AIV-P1-694).
 - Pages sit in one frame, `PageContainer`: up to 1600 px wide (`--container-page`), centred, with a 24 px gutter on each side from 768 px and 16 px below it; 32 px top, 48 px bottom (owner, 18 Dec 2026: narrower gutters, more room for tables). No page sets its own width or padding. Every paragraph in the page is capped at 72ch by one base-layer rule in `globals.css` (a `max-w` class on it still wins), and forms and the ranking chart keep their own width limits, start-aligned. Wide tables scroll inside their box at phone width.
 
-**Page system (AIV-P1-530).** A recruiter page is `PageLayout` (or `PageHeader`), then the `Agent` bar, then a `Toolbar`, then content, one 24 px gap apart; no page builds its own header or filter row. In the `Toolbar`, the left says which records (`FilterTabs bare`), the right holds search (`ToolbarSearch`), selects (`ToolbarSelect`, the label inside) and the view switch, in that order.
+**Page system (AIV-P1-530).** A recruiter page is `PageLayout` (or `PageHeader`), then the `Agent` bar, then a `Toolbar`, then content, one 24 px gap apart; no page builds its own header or filter row. In the `Toolbar`, the left says which records (`FilterTabs bare`), the right holds search (`ToolbarSearch`, with its magnifier), selects (`ToolbarSelect`, the label inside) and the view switch, in that order. A filter's submit button, where a server list needs one, is secondary. One page has one H1: a breadcrumb above it is `Breadcrumb`, and a job tab's own heading under the job's H1 is `PageHeader step` (an H2 at 20 px, never a second 34 px title). A list longer than a page ends with the shared `Pager` in the `DataTable` footer: 10 rows a page in the recruiter app, 50 in the console; an end step is disabled, never hidden (AIV-P1-694).
 
 ## Forms (owner, 16 Dec 2026)
 

@@ -181,7 +181,7 @@ async function openDetails(page: Page, name: string) {
     await expect(arrow).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
   }).toPass();
 }
-const waiting = (page: Page) => page.getByRole('list', { name: 'Not assessed yet' });
+const waiting = (page: Page) => page.getByRole('table', { name: 'Not assessed yet' });
 
 /** Opens the comparison of the three highest ranked: Sara, Arjun and Maria. */
 async function compareTop(page: Page) {
@@ -198,10 +198,10 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one lin
   // Everyone stays on the page (AGENTS.md 1.5): the three assessed in the table, Maria's band (20 wide on this
   // 2-competency guide) adding its header row (AIV-P1-244), and the four others under it.
   await expect(table(page).getByRole('row')).toHaveCount(4);
-  await expect(waiting(page).getByRole('listitem')).toHaveCount(4);
+  await expect(waiting(page).locator('tbody tr')).toHaveCount(4);
   await expect(table(page).getByText(/^Claims only/)).toHaveCount(0);
   // Not scored yet: named under the table with where the CV is, and no "Not yet available" pill (AIV-P1-322).
-  const item = (name: string) => waiting(page).getByRole('listitem').filter({ hasText: name });
+  const item = (name: string) => waiting(page).getByRole('row').filter({ hasText: name });
   // Each name follows its avatar's initials (first and last word).
   await expect(item('Priya Nair')).toHaveText('PNPriya NairAssessing the evidence…Run first pass');
   await expect(item('Synthetic applicant 07')).toHaveText('S0Synthetic applicant 07Reading the CV…');

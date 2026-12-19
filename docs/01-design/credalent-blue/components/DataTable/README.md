@@ -4,7 +4,7 @@ Tables list comparable records: candidates, jobs, invoices, audit entries.
 
 Markup: a `cr-table` inside a `cr-card`. You provide columns (at most seven on desktop), rows, the default sort, and one row action.
 
-- Header cells are `surface-subtle`, 13px bold; body rows are 14px with a hairline between them. No zebra stripes, no vertical rules.
+- Header cells are `surface-subtle`, 14px bold (`text-label`, DESIGN.md); body rows are 13px (`text-meta`) with a hairline between them. A date, time, number or short status column is `nowrap`; row actions are one icon button plus the `Menu`. No zebra stripes, no vertical rules.
 - Numbers align to the start with tabular figures and always carry a unit ("72 / 100"). Scores show the bar beside the number.
 - The first column identifies the record (avatar and name, bold). The last column holds one link.
 - Sortable headers carry `aria-sort` and the sort icon. Filters live above the table as tabs or chips.

@@ -4,7 +4,10 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { CandidateRow, Skill } from '@/features/ranking/domain/ranking.ts';
-import { CompareLink, GlanceActions, GlanceSummary, GlanceWhy } from './Glance.tsx';
+import { Menu } from '@credalent/ui';
+import userEvent from '@testing-library/user-event';
+import { useTranslations } from '@credalent/i18n/react';
+import { compareItem, GlanceActions, GlanceSummary, GlanceWhy } from './Glance.tsx';
 
 // Candidate profile redesign (board 5.2c) on AIV-P1-264: board S.4's "QA Automation Engineer" with its 21 assessed applicants (board S.3), as the component sees
 // them. Synthetic cast only (docs/00-product/personas.md; the board's one name outside it is renamed, as in S.3).
@@ -198,16 +201,23 @@ describe('Scenario Outline: Empty, loading, error and not-allowed states', () =>
   });
 });
 
+function CompareMenu({ rows: shown, personId }: { rows: CandidateRow[]; personId: string }) {
+  const item = compareItem(useTranslations('evidenceProfile.simple'), shown, personId, 'j-1');
+  return item && <Menu trigger={<button type="button">More</button>} items={[item]} />;
+}
+
 describe('"Compare with #2 and #3"', () => {
-  it('opens the compare page with the candidate and the next two, by opaque ids', () => {
-    show(<CompareLink rows={rows} personId="p-1" jobId="j-1" />);
-    const link = screen.getByRole('link', { name: 'Compare with #2 and #3' });
+  it('opens the compare page with the candidate and the next two, by opaque ids', async () => {
+    show(<CompareMenu rows={rows} personId="p-1" />);
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    const link = screen.getByRole('menuitem', { name: 'Compare with #2 and #3' });
     expect(link.getAttribute('href')).toBe('/app/jobs/j-1/compare?ids=p-1,p-2,p-3');
   });
 
-  it('with one other assessed candidate, compares with that one', () => {
-    show(<CompareLink rows={rows.slice(0, 2)} personId="p-2" jobId="j-1" />);
-    screen.getByRole('link', { name: 'Compare with #1' });
+  it('with one other assessed candidate, compares with that one', async () => {
+    show(<CompareMenu rows={rows.slice(0, 2)} personId="p-2" />);
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    screen.getByRole('menuitem', { name: 'Compare with #1' });
   });
 });
 

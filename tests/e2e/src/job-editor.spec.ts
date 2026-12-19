@@ -71,11 +71,11 @@ test('Scenario: Switching industry keeps what I added', async ({ page }) => {
   await page.getByRole('button', { name: 'Add Authorisation and conversion rates' }).click();
 
   await page.getByText('Not this industry').click();
-  await page.getByRole('button', { name: 'Banking and Islamic finance' }).click();
+  await page.getByRole('radio', { name: 'Banking and Islamic finance' }).check();
   await expect(drafted(page)).toContainText('Authorisation and conversion rates');
   await expect(page.getByRole('status').filter({ hasText: 'Kept' })).toContainText('Kept 1 competency you added.');
 
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('button', { name: 'Payments and fintech' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('radio', { name: 'Payments and fintech' })).toBeChecked();
   await expect(page.getByText('Kept 1 competency you added.')).toHaveCount(0);
 });

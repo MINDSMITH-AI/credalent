@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { useAskAssistant } from '@/features/assistant';
 import type { CalibrateCard } from '@/features/calibrate/domain/calibrate.ts';
-import { CalibrateWithAi } from '@/features/calibrate/components/CalibrateWithAi.tsx';
+import { CalibrateButton, CalibrateWithAi } from '@/features/calibrate/components/CalibrateWithAi.tsx';
 import { useDraftController } from '@/features/calibrate/hooks/useDraftController.ts';
 import { useCvRetryController } from '@/features/evidence-profile';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
@@ -134,7 +134,7 @@ export function Ranking({
   return (
     <div className="flex min-w-0 flex-col gap-6 self-stretch">
       {/* The job header draws no heading here (AIV-P1-530), so without the summary the page still asks its question. */}
-      {data.awaitingRubric && <h2 className="text-title text-text">{t('board.title')}</h2>}
+      {data.awaitingRubric && <h2 className="font-display text-section text-text">{t('board.title')}</h2>}
       {!data.awaitingRubric && (
         <RankingSummary
           rows={live}
@@ -150,6 +150,7 @@ export function Ranking({
             !firstPassOpen
           }
           onAsk={ask ?? undefined}
+          calibrate={canCalibrate && <CalibrateButton draft={draft} />}
         />
       )}
       {canCalibrate && <CalibrateWithAi six={drafted(live, draft.cards)} draft={draft} />}

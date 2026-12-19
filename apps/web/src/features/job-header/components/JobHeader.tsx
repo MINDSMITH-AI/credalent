@@ -1,5 +1,15 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { IconButton, Note, PageHeader, StatusBadge, type ButtonProps, UploadIcon } from '@credalent/ui';
+import {
+  Breadcrumb,
+  Button,
+  CheckIcon,
+  IconButton,
+  Note,
+  PageHeader,
+  StatusBadge,
+  type ButtonProps,
+  UploadIcon,
+} from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
@@ -40,15 +50,6 @@ const lock = (
   </svg>
 );
 
-const check = (
-  <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-    <path d="m3.5 8.5 3 3 6-7" />
-  </svg>
-);
-
-// "Add CVs" in the header's actions (AIV-P1-101, AIV-P1-165): the Rubric artboard's "Import candidates" and the
-// Candidates artboard's "Add candidates", one name for the action. It opens the Add CVs dialog over the job page. It
-// stays on every step of the job but Add CVs itself, which is the same action as a page (AIV-P1-278).
 /** The word beside each state's icon (AIV-P1-479): status never rests on the icon or colour alone. */
 const STATUS_KEY = {
   done: 'jobHeader.done',
@@ -103,8 +104,7 @@ export function JobHeader({
   addCvs?: ReactNode;
   /**
    * The job's own actions ("Close job", AIV-P1-206), secondary buttons beside "Add CVs", for admins and recruiters only;
-   * the actions check it again. Deviation: the artboards draw no job menu, and @credalent/ui has none, so they are
-   * plain buttons.
+   * the actions check it again. Deviation: the artboards draw no job menu, so they are plain icon buttons.
    */
   jobActions?: ReactNode;
 }) {
@@ -139,47 +139,49 @@ export function JobHeader({
     >
       <PageHeader
         breadcrumb={
-          <nav aria-label={t('jobHeader.breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
-            <Link href="/app/jobs" className="underline underline-offset-2 hover:text-text">
-              {t('shell.nav.jobs')}
-            </Link>
-            <span aria-hidden="true">{'/'}</span>
-            <Link
-              href={jobPageHref(view.jobId, 'rubric') as Route}
-              className="underline underline-offset-2 hover:text-text"
-            >
-              {view.title}
-            </Link>
-            {heading && (
-              <>
-                <span aria-hidden="true">{'/'}</span>
-                <span aria-current="page">{heading}</span>
-              </>
-            )}
-          </nav>
+          <Breadcrumb
+            label={t('breadcrumb.label')}
+            items={[
+              <Link key="jobs" href="/app/jobs">
+                {t('shell.nav.jobs')}
+              </Link>,
+              heading ? (
+                <Link key="job" href={jobPageHref(view.jobId, 'rubric') as Route}>
+                  {view.title}
+                </Link>
+              ) : (
+                view.title
+              ),
+              ...(heading ? [heading] : []),
+            ]}
+          />
         }
         title={view.title}
         actionsTop
         description={
-          <div className="flex flex-wrap items-baseline gap-x-1">
-            {meta.map((part, index) => (
-              <Fragment key={index}>
-                {index > 0 && ' · '}
-                <span>{part}</span>
-              </Fragment>
-            ))}
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-baseline gap-x-1">
+              {meta.map((part, index) => (
+                <Fragment key={index}>
+                  {index > 0 && ' · '}
+                  <span>{part}</span>
+                </Fragment>
+              ))}
+            </div>
+            {/* Where the job stands is a line of state, never beside the buttons (AIV-P1-694). */}
+            <div className="flex flex-wrap items-center gap-2">
+              {view.closed && <StatusBadge status="informational" label={t('jobHeader.closed')} />}
+              {/* Every open listed job: the days stop public applications, nothing else (AIV-P3-017). */}
+              {view.published && !view.hidden && view.applications && <ApplicationsBadge notice={view.applications} />}
+              <StatusBadge
+                status={view.rubric.approved ? 'supported' : 'needsValidation'}
+                label={t(`jobsList.rubric.${rubricLabel(view.rubric)}`)}
+              />
+            </div>
           </div>
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {view.closed && <StatusBadge status="informational" label={t('jobHeader.closed')} />}
-            {/* Every open listed job: the days stop public applications, nothing else (AIV-P3-017). */}
-            {view.published && !view.hidden && view.applications && <ApplicationsBadge notice={view.applications} />}
-            <StatusBadge
-              status={view.rubric.approved ? 'supported' : 'needsValidation'}
-              label={t(`jobsList.rubric.${rubricLabel(view.rubric)}`)}
-              className="min-h-11"
-            />
             {current && ADD_CVS_PAGES.includes(current) && addCvs}
             {jobActions}
           </div>
@@ -195,7 +197,7 @@ export function JobHeader({
         {/* Deviation (AIV-P1-255, owner's word, 4 Dec 2026): each step is a short line, not the artboards' card with a status line. */}
         {/* Every step is numbered and says Done, Now, Not started, Locked or Open in words beside its icon (AIV-P1-337); the bar
             scrolls sideways on one row, so a phone never wraps it. */}
-        <ol className="scroll-cue grid auto-cols-[minmax(8rem,1fr)] grid-flow-col gap-1.5 overflow-x-auto pb-1">
+        <ol className="scroll-cue grid auto-cols-[minmax(8rem,1fr)] grid-flow-col gap-2 overflow-x-auto pb-1">
           {view.stages.map(({ page, count, state, round }, index) => {
             const isCurrent = page === marked;
             const done = state === 'done';
@@ -205,35 +207,38 @@ export function JobHeader({
               ? (round.name ?? t('interviews.roundNumber', { n: round.n }))
               : count > 0 && hasCount(page) && t(`jobHeader.detail.${page}`, { count });
             return (
-              <li key={page} className="flex min-h-14">
+              <li key={page} className="flex h-14">
                 <Link
                   href={jobPageHref(view.jobId, page) as Route}
                   aria-current={isCurrent ? 'page' : undefined}
                   // The reason, once, as the tooltip; the page says it too (AIV-P1-479).
                   title={locked ? t('jobHeader.lockedReason') : undefined}
                   ref={isCurrent ? showInBar : undefined}
-                  className={`flex w-full items-center gap-2 rounded-control border-2 px-2.5 py-1 text-meta text-text transition-colors duration-motion ease-case motion-reduce:transition-none hover:border-text-3 ${isCurrent ? 'border-action bg-brand-subtle' : 'border-border bg-surface'}`}
+                  className={`flex w-full items-center gap-2 rounded-control border-2 px-2 py-1 text-meta text-text transition-colors duration-motion ease-case motion-reduce:transition-none hover:border-text-3 ${isCurrent ? 'border-action bg-brand-subtle' : 'border-border bg-surface'}`}
                 >
                   <span
                     aria-hidden="true"
                     data-state={state}
                     className={`grid size-5 flex-none place-items-center rounded-full ${done || state === 'current' ? 'bg-action text-on-action' : 'border-2 border-border-strong'}`}
                   >
-                    {done
-                      ? check
-                      : locked
-                        ? lock
-                        : state === 'current' && <span className="size-2 rounded-full bg-on-action" />}
+                    {done ? (
+                      <CheckIcon className="size-3.5" />
+                    ) : locked ? (
+                      lock
+                    ) : (
+                      state === 'current' && <span className="size-2 rounded-full bg-on-action" />
+                    )}
                   </span>
-                  <span className="flex flex-col">
-                    <span className={isCurrent ? 'font-bold' : 'font-normal'}>
+                  {/* Two fixed lines at every width: name and count (cut short, never wrapped), then the state word. */}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className={`truncate ${isCurrent ? 'font-bold' : 'font-normal'}`}>
                       {t('jobHeader.numbered', {
                         n: index + 1,
                         label: detail ? t('jobHeader.withDetail', { name, detail }) : name,
                       })}
                     </span>
                     {/* The state in words, so it never rests on the icon or colour alone. */}{' '}
-                    <span className="text-text-2">
+                    <span className="truncate text-text-2">
                       {page === 'calibrate' && state !== 'locked'
                         ? view.calibration
                           ? t('jobHeader.calibrate.agreed', view.calibration)
@@ -252,13 +257,9 @@ export function JobHeader({
         <div className="flex flex-wrap items-baseline gap-x-4">
           <h2 className="font-display text-section text-text">{heading}</h2>
           {onDescription && onEditDescription && (
-            <button
-              type="button"
-              onClick={onEditDescription}
-              className="cursor-pointer text-body font-bold text-text underline underline-offset-2"
-            >
+            <Button variant="ghost" onClick={onEditDescription}>
               {t('jobHeader.descriptionEdit')}
-            </button>
+            </Button>
           )}
         </div>
       )}
