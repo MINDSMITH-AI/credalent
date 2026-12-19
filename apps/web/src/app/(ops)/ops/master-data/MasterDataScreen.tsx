@@ -1,11 +1,29 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { buttonClassName, PageHeader } from '@credalent/ui';
-import { History } from 'lucide-react';
+import { buttonClassName } from '@credalent/ui';
+import { ListChecks, Network, Pencil } from 'lucide-react';
+import type { Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { MasterDataTabs } from '@/features/ops/components/CatalogueEditor.tsx';
+import type { ReactNode } from 'react';
+import { EntryStatusBadge } from '@/features/ops/components/CatalogueEditor.tsx';
+import {
+  AddLink,
+  MasterDataFooter,
+  MasterDataHeader,
+  MasterDataHub,
+} from '@/features/ops/components/MasterDataFrame.tsx';
 import { evalView } from '@/features/ops/domain/catalogueEval.ts';
-import { masterDataHref, tablesModel, type MasterDataSection } from '@/features/ops/domain/masterData.ts';
+import {
+  competencyNewHref,
+  hubCounts,
+  masterDataHref,
+  packEditHref,
+  platformCompetencyNewHref,
+  skillNewHref,
+  skillReviewHref,
+  tablesModel,
+  type MasterDataSection,
+} from '@/features/ops/domain/masterData.ts';
 import {
   catalogueDraftEval,
   catalogueEditorView,
@@ -16,58 +34,96 @@ import {
 } from '@/server/operator';
 import { MasterDataClient } from './MasterDataClient.tsx';
 
-// Every master data page (ADR-013): the same reads and header, then its section. Loading and error: loading.tsx and
-// error.tsx in this folder.
+// Every master data page (ADR-013, AIV-P1-683): the hub, or a list in the shared frame with its Add in the footer bar.
+// Loading and error: loading.tsx and error.tsx in this folder.
 export async function MasterDataScreen({ section }: { section: MasterDataSection }) {
   await platformOperator();
+  const { name } = section;
   const [t, view, draftEval, usage, runs, proposals] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),
     catalogueEditorView(),
-    catalogueDraftEval(),
-    // A failed usage read leaves the editor working; the column then shows no counts rather than a wrong zero.
-    catalogueUsage().catch(() => undefined),
-    section.name === 'evaluations' || section.name === 'overview' ? catalogueEvalRuns() : undefined,
-    section.name === 'skills' ? pendingSkillProposals() : undefined,
+    name === 'evaluations' ? catalogueDraftEval() : undefined,
+    // For "Used by N jobs" in Change state. A failed read leaves the page working; the dialog then shows no count.
+    name === 'overview' ? undefined : catalogueUsage().catch(() => undefined),
+    name === 'evaluations' || name === 'overview' ? catalogueEvalRuns() : undefined,
+    name === 'skills' || name === 'overview' ? pendingSkillProposals() : undefined,
   ]);
   const model = tablesModel(view, usage);
-  const pack = section.name === 'pack' ? model.packs.find((p) => p.key === section.key) : undefined;
-  if (section.name === 'pack' && !pack) notFound();
-  const list = section.name === 'pack' ? 'industry-packs' : section.name === 'overview' ? undefined : section.name;
+  const pending = proposals?.length ?? 0;
+  if (name === 'overview')
+    return <MasterDataHub counts={hubCounts(model, runs?.length ?? 0)} pendingSkills={pending} />;
+
+  const pack = name === 'pack' ? model.packs.find((p) => p.key === section.key) : undefined;
+  if (name === 'pack' && !pack) notFound();
+  const list = name === 'pack' ? 'kit' : name;
+  const kits = { href: masterDataHref('industry-packs'), label: t('ops.catalogue.lists.names.industry-packs') };
+  const open = pack?.status !== 'archived';
+  const adds = {
+    'job-types': `${masterDataHref('job-types')}/new`,
+    competencies: platformCompetencyNewHref,
+    skills: skillNewHref,
+    'industry-packs': `${masterDataHref('industry-packs')}/new`,
+    kit: pack && open ? competencyNewHref(pack.key) : undefined,
+  };
+  const addKey = list in adds ? (list as keyof typeof adds) : undefined;
+  const add = addKey && adds[addKey];
+  const secondary: Partial<Record<typeof list, ReactNode>> = {
+    'job-types': (
+      <Link href={masterDataHref('families') as Route} className={buttonClassName('secondary')}>
+        <Network aria-hidden="true" className="size-4" />
+        {t('ops.catalogue.lists.names.families')}
+      </Link>
+    ),
+    skills: pending > 0 && (
+      <Link href={skillReviewHref as Route} className={buttonClassName('secondary')}>
+        <ListChecks aria-hidden="true" className="size-4" />
+        {t('ops.catalogue.list.review', { count: pending })}
+      </Link>
+    ),
+    kit: pack && open && (
+      <Link href={packEditHref(pack.key) as Route} className={buttonClassName('secondary')}>
+        <Pencil aria-hidden="true" className="size-4" />
+        {t('ops.catalogue.editor.editPack')}
+      </Link>
+    ),
+  };
   return (
     <>
-      <PageHeader
-        {...(pack && {
-          breadcrumb: (
-            <nav aria-label={t('ops.workspaces.detail.breadcrumb')} className="text-meta text-text-2">
-              <Link href="/ops/master-data" className="underline underline-offset-2 hover:text-text">
-                {t('ops.catalogue.title')}
-              </Link>
-              {' / '}
-              <Link href={masterDataHref('industry-packs')} className="underline underline-offset-2 hover:text-text">
-                {t('ops.catalogue.lists.names.industry-packs')}
-              </Link>
-            </nav>
-          ),
-        })}
-        title={pack?.label ?? t('ops.catalogue.title')}
-        actions={
-          <Link href="/ops/master-data/versions" className={buttonClassName('secondary')}>
-            <History aria-hidden="true" className="size-4" />
-            {t('ops.catalogue.historyLink')}
-          </Link>
-        }
-      />
-      <div className="flex flex-col gap-6">
-        {/* The landing's table lists the same three lists, so only a list's own pages show the tabs (D-24). */}
-        {list && <MasterDataTabs current={list} />}
-        <MasterDataClient
-          section={section}
-          draft={model}
-          evalView={evalView(draftEval) ?? { status: 'not_run' }}
-          runs={runs}
-          pendingSkills={proposals?.length}
+      {name === 'pack' ? (
+        pack && (
+          <MasterDataHeader
+            page="kit"
+            title={pack.label}
+            trail={[kits]}
+            back={kits}
+            subtitle={
+              <span className="flex flex-wrap items-center gap-3">
+                <EntryStatusBadge status={pack.status} />
+                {t('ops.catalogue.list.subtitles.kit')}
+              </span>
+            }
+            actions={secondary[list]}
+          />
+        )
+      ) : (
+        <MasterDataHeader
+          page={name}
+          title={t(`ops.catalogue.lists.names.${name}`)}
+          subtitle={t(`ops.catalogue.list.subtitles.${name}`)}
+          actions={secondary[list]}
         />
-      </div>
+      )}
+      <MasterDataClient
+        section={section}
+        draft={model}
+        evalView={evalView(draftEval ?? null) ?? { status: 'not_run' }}
+        runs={runs}
+      />
+      {addKey && add && (
+        <MasterDataFooter>
+          <AddLink href={add} label={t(`ops.catalogue.list.add.${addKey}`)} />
+        </MasterDataFooter>
+      )}
     </>
   );
 }

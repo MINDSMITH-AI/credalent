@@ -8,6 +8,8 @@ export type PopoverProps = {
   trigger: ReactElement;
   /** The popover's accessible name. */
   label: string;
+  /** A short list of actions (a row's ⋯ menu): narrow, tight padding. */
+  menu?: boolean;
   children: ReactNode;
 };
 
@@ -16,7 +18,7 @@ export type PopoverProps = {
  * trigger, Tab moves through its controls and out of it closes it. Not for a decision that needs a confirm: use Dialog.
  */
 // shortcut: opens below, end-aligned, with physical sides that do not flip in RTL; add side/align props when a second use needs them
-export function Popover({ trigger, label, children }: PopoverProps) {
+export function Popover({ trigger, label, menu = false, children }: PopoverProps) {
   return (
     <PopoverPrimitive.Root>
       <PopoverPrimitive.Trigger asChild>{trigger}</PopoverPrimitive.Trigger>
@@ -26,7 +28,7 @@ export function Popover({ trigger, label, children }: PopoverProps) {
         align="end"
         sideOffset={6}
         aria-label={label}
-        className="z-50 flex w-80 max-w-full flex-col gap-4 rounded-card border border-border bg-surface-raised p-4 text-body text-text shadow-pop"
+        className={`z-50 flex max-w-full flex-col rounded-card border border-border bg-surface-raised text-body text-text shadow-pop ${menu ? 'w-56 gap-1 p-1' : 'w-80 gap-4 p-4'}`}
       >
         {children}
       </PopoverPrimitive.Content>

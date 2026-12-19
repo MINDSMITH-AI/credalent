@@ -3,7 +3,8 @@ import type { Metadata } from 'next';
 import { masterDataHref } from '@/features/ops/domain/masterData.ts';
 import { proposalRows } from '@/features/ops/domain/skillReview.ts';
 import { pendingSkillProposals, platformOperator } from '@/server/operator';
-import { RecordPage, recordModel } from '../../RecordPage.tsx';
+import { MasterDataHeader } from '@/features/ops/components/MasterDataFrame.tsx';
+import { recordModel } from '../../RecordPage.tsx';
 import { SkillReviewClient } from './SkillReviewClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -20,12 +21,17 @@ export default async function SkillReviewPage() {
     recordModel(),
     pendingSkillProposals(),
   ]);
+  const skills = { href: masterDataHref('skills'), label: t('ops.catalogue.lists.names.skills') };
   return (
-    <RecordPage
-      title={t('ops.catalogue.review.title')}
-      back={[{ href: masterDataHref('skills'), label: t('ops.catalogue.lists.names.skills') }]}
-    >
+    <>
+      <MasterDataHeader
+        page="review"
+        title={t('ops.catalogue.review.title')}
+        subtitle={t('ops.catalogue.list.subtitles.review')}
+        trail={[skills]}
+        back={skills}
+      />
       <SkillReviewClient draft={draft} rows={proposalRows(proposals)} />
-    </RecordPage>
+    </>
   );
 }

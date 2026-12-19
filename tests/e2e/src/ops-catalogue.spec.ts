@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mainOrigin } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
 
-// AIV-P5-015, AIV-P2-135, AIV-P2-136 (ADR-012, ADR-013): master data at /ops/master-data, one table page per list.
+// AIV-P5-015, AIV-P2-135, AIV-P2-136 (ADR-012, ADR-013): master data at /ops/master-data, a hub of cards and one list
+// page per list (AIV-P1-683: search, status, ten rows a page, Add in the footer bar).
 // A save is live at once and permanent, and other specs read these lists, so nothing here saves anything that is
 // accepted: the saves are in ops-catalogue-publish.spec.ts, on its own database. playwright.config.ts makes Pia
 // Platform an operator. Synthetic people and catalogue text only (docs/00-product/personas.md).
@@ -30,32 +32,57 @@ async function openMasterData(page: Page, path = '') {
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
 }
 
-test('Scenario: Every master data list is listed, each with its own table', async ({ page }) => {
+test('Scenario: Every master data list is a card on the hub, each opening its own list', async ({ page }) => {
   await openMasterData(page);
   await expect(
     page.getByRole('navigation', { name: 'Operations' }).getByRole('link', { name: 'Master data' }),
   ).toBeVisible();
-  const lists = page.getByRole('table', { name: 'Master data' });
-  for (const [name, count] of [
-    // AIV-P1-483: the e2e setup publishes the three leadership job types (tools/seed/src/job-types.ts).
-    ['Job types', '13'],
-    ['Industry kits', '8'],
-  ] as const)
-    await expect(lists.getByRole('row').filter({ hasText: name })).toContainText(count);
-  await lists.getByRole('link', { name: 'Job types' }).click();
-  const jobTypes = page.getByRole('table', { name: 'Job types' }).locator('tbody tr');
-  await expect(jobTypes).toHaveCount(13);
-  await expect(jobTypes.filter({ hasText: 'Software engineering' })).toContainText(
-    'Repositories, shipped products, code reviews',
+  const cards = page.getByRole('main').getByRole('listitem');
+  // AIV-P1-483: the e2e setup publishes the three leadership job types (tools/seed/src/job-types.ts).
+  await expect(cards.filter({ has: page.getByRole('link', { name: 'Job types' }) })).toContainText('13 entries');
+  await expect(cards.filter({ has: page.getByRole('link', { name: 'Industry kits' }) })).toContainText(
+    /8 kits · \d+ competencies/,
   );
-  await page
-    .getByRole('navigation', { name: 'Master data lists' })
-    .getByRole('link', { name: 'Industry kits' })
-    .click();
+  // Keyboard path: the whole card is one link, named by its title.
+  await page.getByRole('link', { name: 'Job types', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/ops\/master-data\/job-types$/);
+  const jobTypes = page.getByRole('table', { name: 'Job types' }).locator('tbody tr');
+  await expect(jobTypes).toHaveCount(10);
+  await expect(page.getByText('Showing 1–10 of 13 job types')).toBeVisible();
+  await page.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name: 'Page 2' }).click();
+  await expect(jobTypes).toHaveCount(3);
+  await expect(page.getByText('Showing 11–13 of 13 job types')).toBeVisible();
+  // A search starts again at page 1.
+  await page.getByRole('searchbox', { name: 'Search' }).fill('software');
+  await expect(entry(page, 'Software engineering')).toContainText('software_engineering');
+  await expect(page.getByRole('link', { name: 'Add job type' })).toHaveAttribute(
+    'href',
+    '/ops/master-data/job-types/new',
+  );
+  await page.getByRole('link', { name: 'Master data', exact: true }).last().click();
+  await page.getByRole('link', { name: 'Industry kits', exact: true }).click();
   const packs = page.getByRole('table', { name: 'Industry kits' }).locator('tbody tr');
   await expect(packs).toHaveCount(8);
   for (const [i, name] of PACKS.entries()) await expect(packs.nth(i)).toContainText(name);
   await expectAccessible(page);
+});
+
+test('Scenario: The hub and a list read in light and dark', async ({ page, context }) => {
+  for (const theme of ['light', 'dark']) {
+    await context.addCookies([{ name: 'theme', value: theme, url: mainOrigin }]);
+    await openMasterData(page);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expectAccessible(page);
+    await page.goto('/ops/master-data/skills');
+    await expect(page.getByRole('heading', { level: 1, name: 'Skills' })).toBeVisible();
+    // Keyboard path: search, then the status filter, by Tab.
+    await page.getByRole('searchbox', { name: 'Search' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('combobox', { name: 'Status' })).toBeFocused();
+    await expect(page.getByRole('link', { name: 'Add skill' })).toBeVisible();
+    await expectAccessible(page);
+  }
 });
 
 // SAFETY: mutation check: removed `await platformOperator()` from the /ops layout and the master data page -> this test failed (200)
@@ -82,7 +109,7 @@ test('Scenario: Non-operators are refused', async ({ page }) => {
 
 test('Scenario Outline: Fairness is enforced on save', async ({ page }) => {
   await openMasterData(page, '/job-types');
-  await page.getByRole('link', { name: 'Add a job type' }).click();
+  await page.getByRole('link', { name: 'Add job type' }).click();
   await page.getByLabel('Key').fill('cloud_security');
   await page.getByLabel('English label').fill('Cloud security');
   await page.getByLabel('Evidence that counts').fill('Cloud security reviews and fixed misconfigurations');

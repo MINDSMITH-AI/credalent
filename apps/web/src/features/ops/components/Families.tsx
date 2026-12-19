@@ -1,27 +1,17 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import {
-  Button,
-  DataTable,
-  Dialog,
-  DialogFooter,
-  Field,
-  IconButton,
-  Input,
-  Select,
-  type DataTableColumn,
-} from '@credalent/ui';
-import { ArrowRightLeft, Pencil } from 'lucide-react';
+import { Button, Dialog, DialogFooter, Field, Input, Select, type DataTableColumn } from '@credalent/ui';
 import type { FormEvent } from 'react';
 import type { EditorViewModel } from '../domain/catalogueEditor.ts';
 import type { FamiliesView, FamilyRow } from '../domain/families.ts';
-import { EntryStatusBadge } from './CatalogueEditor.tsx';
+import type { MasterListModel } from '../domain/masterData.ts';
 import { RefusalText } from './CatalogueFormParts.tsx';
+import { keyText, ListRowActions, MasterList, statusAndActions, strong } from './MasterList.tsx';
 
-// Job families and their roles (AIV-P1-556). New files beside the master data forms, which AIV-P1-568 rebuilds.
-// Deviations: no artboard draws this page yet (ArchIntelligence board 8 names it only); the family form is two short
-// fields, so a dialog by the Forms rule.
+// Job families and their job types (AIV-P1-556), in the master data list layout (skills-list.png, AIV-P1-683).
+// Deviations: the mockup draws Skills, not this page; the family form is two short fields, so a dialog by the Forms
+// rule, and Move a job type stays a short form under the list.
 
 const submit = (save: () => unknown) => (event: FormEvent) => {
   event.preventDefault();
@@ -29,57 +19,50 @@ const submit = (save: () => unknown) => (event: FormEvent) => {
 };
 
 const familyColumns = (
-  t: ReturnType<typeof useTranslations<'ops.catalogue.families'>>,
+  t: ReturnType<typeof useTranslations<'ops.catalogue'>>,
   view: FamiliesView,
   editor: EditorViewModel,
 ): DataTableColumn<FamilyRow>[] => [
-  { id: 'family', header: t('columns.family'), cell: (row) => <span className="font-bold">{row.label}</span> },
-  { id: 'status', header: t('columns.status'), cell: (row) => <EntryStatusBadge status={row.status} /> },
+  { id: 'family', header: t('families.columns.family'), cell: (row) => strong(row.label) },
   {
     id: 'roles',
-    header: t('columns.roles'),
-    cell: (row) =>
-      row.roles.length ? row.roles.map((r) => r.label).join(', ') : <span className="text-text-2">{t('noRoles')}</span>,
+    header: t('families.columns.roles'),
+    numeric: true,
+    cell: (row) => <span className="tabular-nums">{row.roles.length}</span>,
   },
-  {
-    id: 'actions',
-    header: t('columns.actions'),
-    cell: (row) => (
-      <div className="flex justify-end gap-1">
-        <IconButton
-          label={t('renameNamed', { name: row.label })}
-          icon={<Pencil aria-hidden="true" className="size-4" />}
-          onClick={() => view.onRename(row.key, row.label)}
-        />
-        <IconButton
-          label={t('stateNamed', { name: row.label })}
-          icon={<ArrowRightLeft aria-hidden="true" className="size-4" />}
-          onClick={() => editor.onChangeState({ entry: 'family', family: row.key }, row.label, row.status)}
-        />
-      </div>
-    ),
-  },
+  { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
+  ...statusAndActions<FamilyRow>(t, (row) => (
+    <ListRowActions
+      name={row.label}
+      entryKey={row.key}
+      edit={{ onClick: () => view.onRename(row.key, row.label) }}
+      onState={() => editor.onChangeState({ entry: 'family', family: row.key }, row.label, row.status)}
+      view={editor}
+    />
+  )),
 ];
 
 /** The families, each with its roles, "Add a family", and "Move role" to place a role in a family. */
-export function Families({ view, editor }: { view: FamiliesView; editor: EditorViewModel }) {
+export function Families({
+  view,
+  editor,
+  list,
+}: {
+  view: FamiliesView;
+  editor: EditorViewModel;
+  list: MasterListModel<FamilyRow>;
+}) {
   const t = useTranslations('ops.catalogue.families');
+  const tc = useTranslations('ops.catalogue');
   const { model } = view;
-  const columns = familyColumns(t, view, editor);
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-body text-text-2">{t('intro')}</p>
-        <Button variant="primary" onClick={view.onAdd}>
-          {t('add')}
-        </Button>
-      </div>
-      <DataTable
+      <MasterList
+        kind="families"
         caption={t('caption')}
-        columns={columns}
-        rows={model.families}
+        columns={familyColumns(tc, view, editor)}
+        list={list}
         getRowId={(row) => row.key}
-        emptyMessage={t('empty')}
       />
       {model.unplaced.length > 0 && (
         <p className="text-body">{t('unplaced', { roles: model.unplaced.map((r) => r.label).join(', ') })}</p>

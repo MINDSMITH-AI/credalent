@@ -29,6 +29,16 @@ const propose = async (name: string, excerpt: string) => {
 
 const row = (page: Page, name: string) =>
   page.locator('main tbody tr').filter({ has: page.locator('td:first-child').getByText(name, { exact: true }) });
+/** A list shows ten rows a page (AIV-P1-683): search for the row first. */
+const find = async (page: Page, text: string) => {
+  await page.getByRole('searchbox', { name: 'Search' }).fill(text);
+  return row(page, text);
+};
+/** Change state… sits in the row's ⋯ menu (AIV-P1-683). */
+const changeState = async (page: Page, name: string) => {
+  await page.getByRole('button', { name: `More actions for ${name}` }).click();
+  await page.getByRole('button', { name: 'Change state…' }).click();
+};
 
 /** Ends the running eval run as the worker would (no worker runs in e2e; it is tested in tests/integration). */
 const finish = async () => {
@@ -50,13 +60,13 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   const id = Date.now().toString(36);
   const added = `Insurance ${id}`;
   await page.goto('/ops/master-data/industry-packs');
-  await page.getByRole('link', { name: 'Add a kit' }).click();
+  await page.getByRole('link', { name: 'Add industry kit' }).click();
   await page.getByLabel('Key').fill(`insurance_${id}`);
   await page.getByLabel('English label').fill(added);
   await page.getByLabel('Reason for this version').fill('A new kit for insurance jobs');
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs$/);
-  await expect(row(page, added)).toContainText('Live');
+  await expect(await find(page, added)).toContainText('Live');
 
   // AIV-P1-568: a record is a page form: its key is fixed once saved, and Publish version needs its reason.
   await page.getByRole('link', { name: `Edit ${added}` }).click();
@@ -65,10 +75,11 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await page.getByLabel('Reason for this version').fill('The kit covers insurtech too');
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs$/);
-  await expect(row(page, `${added} and insurtech`)).toBeVisible();
+  await expect(await find(page, `${added} and insurtech`)).toBeVisible();
 
   // AIV-P1-568, one journey step: edit a competency, see "Unsaved changes", be asked before leaving, then publish.
   await page.goto('/ops/master-data/industry-packs/payments_fintech');
+  await find(page, IDEMPOTENT);
   await page.getByRole('link', { name: `Edit ${IDEMPOTENT}` }).click();
   const meaning = page.getByLabel('What it means');
   await meaning.fill(`${await meaning.inputValue()} (${id})`);
@@ -84,10 +95,10 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
 
   // AIV-P1-555: a definition moves through its lifecycle with a reason. Deprecated stays offered, with a warning.
   await page.goto('/ops/master-data/industry-packs/payments_fintech');
-  await expect(row(page, IDEMPOTENT)).toBeVisible();
+  await expect(await find(page, IDEMPOTENT)).toBeVisible();
   // Only the first attempt finds it published.
   if (!(await row(page, IDEMPOTENT).textContent())?.includes('Deprecated')) {
-    await page.getByRole('button', { name: `Change state of ${IDEMPOTENT}` }).click();
+    await changeState(page, IDEMPOTENT);
     const state = page.getByRole('dialog', { name: `Change state of ${IDEMPOTENT}` });
     // The open dialog is the new state of the page: axe on it.
     await expectAccessible(page);
@@ -97,12 +108,11 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
     await expect(state).toBeHidden();
   }
   await expect(row(page, IDEMPOTENT)).toContainText('Deprecated');
-  await expect(page.getByRole('columnheader', { name: /Used by/ })).toContainText('Observed');
   await expectAccessible(page);
 
   // Archiving is soft and a state change (AIV-P1-568): Archive on the record asks for its reason in the state dialog;
   // the row stays, marked "Archived", with no actions.
-  await expect(row(page, LEDGER)).toBeVisible();
+  await expect(await find(page, LEDGER)).toBeVisible();
   const edit = row(page, LEDGER).getByRole('link', { name: `Edit ${LEDGER}` });
   // Only the first attempt finds it live.
   if (await edit.count()) {
@@ -113,7 +123,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
     await archive.getByRole('button', { name: 'Change state' }).click();
     await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs\/payments_fintech$/);
   }
-  await expect(row(page, LEDGER)).toContainText('Archived');
+  await expect(await find(page, LEDGER)).toContainText('Archived');
   await expect(row(page, LEDGER).getByRole('button')).toHaveCount(0);
   await expect(row(page, LEDGER).getByRole('link')).toHaveCount(0);
 
@@ -169,8 +179,8 @@ test('Scenario: An operator approves a proposed skill and sees it in the library
 
   // Not in the library yet, and the queue holds it with its excerpt.
   await page.goto('/ops/master-data/skills');
-  await expect(row(page, name)).toHaveCount(0);
-  await page.getByRole('link', { name: /Review queue \(\d+ waiting\)/ }).click();
+  await expect(await find(page, name)).toHaveCount(0);
+  await page.getByRole('link', { name: /Review proposed \(\d+\)/ }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/skills\/review$/);
   const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name }) });
   await expect(card).toContainText('You will fine-tune rerankers on our own relevance data.');
@@ -197,7 +207,8 @@ test('Scenario: An operator approves a proposed skill and sees it in the library
   await expect(page).toHaveURL(/\/ops\/master-data\/skills\/review$/);
   await expect(page.getByRole('heading', { name })).toHaveCount(0);
   await page.goto('/ops/master-data/skills');
+  // The search finds it by its alias too.
+  await page.getByRole('searchbox', { name: 'Search' }).fill(`Reranker tuning ${id}`);
   await expect(row(page, name)).toContainText('Live');
-  await expect(row(page, name)).toContainText(`Reranker tuning ${id}`);
   await expectAccessible(page);
 });

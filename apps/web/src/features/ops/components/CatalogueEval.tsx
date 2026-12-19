@@ -29,7 +29,7 @@ export function EvalStatusBadge({ status }: Pick<EvalView, 'status'>) {
 export function CatalogueEval({ eval: model }: { eval: CatalogueEvalViewModel }) {
   const t = useTranslations('ops.catalogue.editor.eval');
   const timeZone = useTimeZone();
-  const { view, pending, error, onRun } = model;
+  const { view, error } = model;
   return (
     <Card title={t('title')} level={2}>
       <div className="flex flex-col gap-4">
@@ -80,12 +80,6 @@ export function CatalogueEval({ eval: model }: { eval: CatalogueEvalViewModel })
             )}
           </>
         )}
-        <div>
-          <Button title={t('run')} onClick={() => void onRun()} disabled={pending || view.status === 'running'}>
-            <Play aria-hidden="true" className="size-4" />
-            {pending ? t('requesting') : t('run')}
-          </Button>
-        </div>
         {error && (
           <p role="alert" className="text-body font-bold text-err-text">
             <RefusalText error={error} />
@@ -93,5 +87,16 @@ export function CatalogueEval({ eval: model }: { eval: CatalogueEvalViewModel })
         )}
       </div>
     </Card>
+  );
+}
+
+/** "Run the eval": the evaluations page's one primary, in its footer bar (AIV-P1-683). */
+export function RunEvalButton({ eval: { view, pending, onRun } }: { eval: CatalogueEvalViewModel }) {
+  const t = useTranslations('ops.catalogue.editor.eval');
+  return (
+    <Button variant="primary" onClick={() => void onRun()} disabled={pending || view.status === 'running'}>
+      <Play aria-hidden="true" className="size-4" />
+      {pending ? t('requesting') : t('run')}
+    </Button>
   );
 }

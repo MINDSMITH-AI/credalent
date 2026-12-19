@@ -96,7 +96,6 @@ export function SkillReviewQueue({ view }: { view: ReviewView }) {
   const tc = useTranslations('ops.catalogue.skills.form.categories');
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-body text-text-2">{t('intro')}</p>
       {view.rows.length === 0 && <p className="text-body text-text">{t('empty')}</p>}
       <ul className="flex flex-col gap-4">
         {view.rows.map((row) => (

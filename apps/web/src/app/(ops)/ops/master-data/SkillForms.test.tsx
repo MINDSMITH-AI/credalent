@@ -8,11 +8,12 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
 import { SkillReviewQueue } from '@/features/ops/components/SkillReviewQueue.tsx';
-import { SkillsTable } from '@/features/ops/components/Skills.tsx';
+import { SkillsList } from '@/features/ops/components/MasterDataLists.tsx';
 import type { CatalogueSaveResult, DraftModel, SkillRow } from '@/features/ops/domain/catalogueEditor.ts';
 import { tablesModel } from '@/features/ops/domain/masterData.ts';
 import { proposalRows } from '@/features/ops/domain/skillReview.ts';
 import { useCatalogueEditorController } from '@/features/ops/hooks/useCatalogueEditorController.ts';
+import { useMasterListController } from '@/features/ops/hooks/useMasterListController.ts';
 import { useSkillReviewController } from '@/features/ops/hooks/useSkillReviewController.ts';
 import { SkillFormClient } from './RecordFormClients.tsx';
 
@@ -81,40 +82,38 @@ const draft: DraftModel = {
   usage: null,
 };
 
-function List({ pending = 0 }: { pending?: number }) {
-  return <SkillsTable draft={draft} view={useCatalogueEditorController(draft)} pending={pending} />;
+function List() {
+  const list = useMasterListController(
+    draft.skillEntries,
+    (r) => `${r.name} ${r.key}`,
+    (r) => r.category,
+  );
+  return <SkillsList view={useCatalogueEditorController(draft)} list={list} />;
 }
 function Queue({ rows }: { rows: ReturnType<typeof proposalRows> }) {
   return <SkillReviewQueue view={useSkillReviewController(rows, draft)} />;
 }
 
-describe('Scenario: The Skills library lists each skill with its aliases and links', () => {
-  it('shows name, key, category, aliases and the number of linked competencies; usage is not yet available', () => {
-    show(<List pending={2} />);
+describe('Scenario: The Skills library lists each skill (AIV-P1-558, AIV-P1-683)', () => {
+  it('shows name, category, key and status, with Edit and the ⋯ menu', () => {
+    show(<List />);
     const row = screen.getByRole('row', { name: /Vector search/ });
     const cells = within(row)
       .getAllByRole('cell')
       .map((c) => c.textContent);
-    expect(cells.slice(0, 5)).toEqual([
-      'Vector searchFinding items by the closeness of their embeddings.',
-      'vector_search',
-      'Technical',
-      'ANN search',
-      '2',
-    ]);
-    expect(within(row).getByText('Not yet available')).toBeTruthy();
-    expect(within(row).getByRole('button', { name: 'Change state of Vector search' })).toBeTruthy();
+    expect(cells.slice(0, 4)).toEqual(['Vector search', 'Technical', 'vector_search', 'Live']);
+    expect(within(row).getByRole('button', { name: 'More actions for Vector search' })).toBeTruthy();
     expect(within(row).getByRole('link', { name: 'Edit Vector search' }).getAttribute('href')).toBe(
       '/ops/master-data/skills/vector_search/edit',
     );
   });
 
-  it('links to Add a skill and to the review queue with its count', () => {
-    show(<List pending={2} />);
-    expect(screen.getByRole('link', { name: 'Add a skill' }).getAttribute('href')).toBe('/ops/master-data/skills/new');
-    expect(screen.getByRole('link', { name: 'Review queue (2 waiting)' }).getAttribute('href')).toBe(
-      '/ops/master-data/skills/review',
-    );
+  it('filters by category, and says when nothing matches', async () => {
+    show(<List />);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Category' }), 'method');
+    expect(screen.getByText('No skills match.')).toBeTruthy();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Category' }), '');
+    expect(screen.getByRole('status').textContent).toBe('Showing 1–2 of 2 skills');
   });
 });
 

@@ -1,9 +1,8 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { PageHeader } from '@credalent/ui';
 import type { Metadata } from 'next';
-import { MasterDataTabs } from '@/features/ops/components/CatalogueEditor.tsx';
+import { MasterDataHeader } from '@/features/ops/components/MasterDataFrame.tsx';
 import { familiesModel } from '@/features/ops/domain/families.ts';
-import { tablesModel } from '@/features/ops/domain/masterData.ts';
+import { masterDataHref, tablesModel } from '@/features/ops/domain/masterData.ts';
 import { catalogueEditorView, platformOperator } from '@/server/operator';
 import { FamiliesClient } from './FamiliesClient.tsx';
 
@@ -13,17 +12,22 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('ops.catalogue.lists.names.families') };
 }
 
-// Job families and their roles (AIV-P1-556), on the live version. Loading and error: the master data folder's.
+// Job families and their job types (AIV-P1-556), on the live version, reached from Job types. Loading and error: the
+// master data folder's.
 export default async function FamiliesPage() {
   await platformOperator();
   const [t, view] = await Promise.all([getTranslations(defaultLocale, defaultTimeZone), catalogueEditorView()]);
+  const jobTypes = { href: masterDataHref('job-types'), label: t('ops.catalogue.lists.names.job-types') };
   return (
     <>
-      <PageHeader title={t('ops.catalogue.title')} />
-      <div className="flex flex-col gap-6">
-        <MasterDataTabs current="families" />
-        <FamiliesClient families={familiesModel(view.published)} draft={tablesModel(view)} />
-      </div>
+      <MasterDataHeader
+        page="families"
+        title={t('ops.catalogue.lists.names.families')}
+        subtitle={t('ops.catalogue.list.subtitles.families')}
+        trail={[jobTypes]}
+        back={jobTypes}
+      />
+      <FamiliesClient families={familiesModel(view.published)} draft={tablesModel(view)} />
     </>
   );
 }

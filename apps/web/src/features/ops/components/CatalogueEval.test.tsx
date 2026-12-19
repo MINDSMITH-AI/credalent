@@ -5,7 +5,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { CatalogueEvalViewModel, EvalView } from '../domain/catalogueEval.ts';
-import { CatalogueEval } from './CatalogueEval.tsx';
+import { CatalogueEval, RunEvalButton } from './CatalogueEval.tsx';
 
 // AIV-P2-048: the draft's eval panel in each state. Synthetic golden case ids only.
 afterEach(cleanup);
@@ -21,6 +21,7 @@ const show = (view: EvalView, patch: Partial<CatalogueEvalViewModel> = {}) => {
   render(
     <IntlProvider {...intl}>
       <CatalogueEval eval={model} />
+      <RunEvalButton eval={model} />
     </IntlProvider>,
   );
   return model;

@@ -2101,13 +2101,8 @@
         "pack": "Industry kit",
         "competency": "Competency",
         "competencies": "Competencies",
-        "levels": "Level guide",
-        "list": "Master data",
-        "entries": "Entries",
-        "subItems": "Sub-items",
         "region": "Region",
-        "hint": "Regional hint",
-        "hints": "Regional hints"
+        "hint": "Regional hint"
       },
       "evidence": "Evidence that counts",
       "domainPacks": "Industry kits · version {version, number}",
@@ -2170,12 +2165,7 @@
         "addCompetency": "Add a competency",
         "editCompetency": "Edit competency",
         "edit": "Edit",
-        "keyLabel": "Key",
-        "copyKey": "Copy key {key}",
-        "keyCopied": "Key {key} copied",
         "editNamed": "Edit {name}",
-        "addCompetencyTo": "Add a competency to {name}",
-        "noCompetencies": "No competencies yet.",
         "status": {
           "live": "Live",
           "changed": "Changed in draft",
@@ -2235,7 +2225,6 @@
           "remove": "Remove {value}"
         },
         "appliesTo": "Applies to {jobTypes}",
-        "coreFor": "Default suggestion for {jobTypes}",
         "evidenceIs": "Evidence that counts: {evidence}",
         "startersAre": "Starter competencies: {starters}",
         "cancel": "Cancel",
@@ -2422,41 +2411,28 @@
         }
       },
       "usage": {
-        "header": "Used by",
-        "observed": "Observed",
         "notAvailable": "Not yet available",
-        "counts": "{workspaces, number} {workspaces, plural, one {workspace} other {workspaces}} · {jobs, number} {jobs, plural, one {job} other {jobs}}",
-        "dependents": "{count, number} {count, plural, one {definition rests} other {definitions rest}} on it"
+        "counts": "{workspaces, number} {workspaces, plural, one {workspace} other {workspaces}} · {jobs, number} {jobs, plural, one {job} other {jobs}}"
       },
       "empty": "Nothing here yet.",
       "lists": {
-        "label": "Master data lists",
         "names": {
           "job-types": "Job types",
+          "competencies": "Competencies",
           "families": "Job families",
           "industry-packs": "Industry kits",
           "evaluations": "Evaluations",
           "regions": "Regions",
           "skills": "Skills"
-        },
-        "subItems": "{competencies, plural, one {# competency} other {# competencies}}",
-        "none": "— Not recorded"
+        }
       },
       "families": {
-        "intro": "Each job type belongs to one family. On Add a job, recruiters choose a job type grouped under its family.",
-        "add": "Add a family",
         "caption": "Job families and their job types",
         "columns": {
           "family": "Family",
-          "status": "Status",
-          "roles": "Job types",
-          "actions": "Actions"
+          "roles": "Job types"
         },
-        "noRoles": "No job types yet",
-        "empty": "No families yet. Add the first one.",
         "unplaced": "Not in a family yet: {roles}. Move each into a family below.",
-        "renameNamed": "Rename {name}",
-        "stateNamed": "Change state of {name}",
         "saving": "Saving…",
         "move": {
           "title": "Move a job type to a family",
@@ -2497,17 +2473,11 @@
         "empty": "No eval run yet."
       },
       "skills": {
-        "intro": "Skills the catalogue knows, with the other names candidates use for them and the competencies each one supports. A skill proposed from a job description waits in the review queue until an operator approves it.",
         "add": "Add a skill",
         "edit": "Edit skill",
-        "empty": "No skills yet. Add the first one.",
-        "none": "None",
-        "reviewLink": "{count, plural, =0 {Review queue} one {Review queue (# waiting)} other {Review queue (# waiting)}}",
         "columns": {
           "skill": "Skill",
-          "category": "Category",
-          "aliases": "Aliases",
-          "links": "Competencies linked"
+          "category": "Category"
         },
         "form": {
           "categories": {
@@ -2566,7 +2536,6 @@
       },
       "review": {
         "title": "Skills review queue",
-        "intro": "Skills the assistant proposed from job descriptions. Nothing here is a skill, or can be chosen on a job, until you approve it.",
         "empty": "No proposed skills are waiting.",
         "excerpt": "From the job description",
         "nearest": "Nearest skills",
@@ -2597,6 +2566,86 @@
           "title": "Reject {name}",
           "save": "Reject"
         }
+      },
+      "hub": {
+        "subtitle": "Manage platform-wide reference data and configurations.",
+        "manage": "Manage",
+        "entries": "{count, plural, one {# entry} other {# entries}}",
+        "kits": "{kits, plural, one {# kit} other {# kits}} · {competencies, plural, one {# competency} other {# competencies}}",
+        "toReview": "{count, number} to review",
+        "cards": {
+          "job-types": "The job types recruiters choose when they add a job.",
+          "competencies": "The competencies each job type is scored on.",
+          "skills": "Skills, their aliases and the competencies they support.",
+          "industry-packs": "Industry competencies recruiters can add to a job.",
+          "regions": "Regions and the hints that apply in each.",
+          "evaluations": "Eval runs that check the live version."
+        }
+      },
+      "list": {
+        "subtitles": {
+          "job-types": "The job types recruiters choose when they add a job.",
+          "competencies": "The competencies each job type is scored on.",
+          "families": "Groups of job types on Add a job.",
+          "industry-packs": "Industry competencies recruiters can add to a job.",
+          "skills": "Manage the platform skill catalogue.",
+          "regions": "Regions and the hints that apply in each.",
+          "evaluations": "Check the live version against the eval set.",
+          "versions": "Every published version, newest first.",
+          "review": "Skills proposed from job descriptions, waiting for your decision.",
+          "kit": "Competencies in this kit."
+        },
+        "search": {
+          "job-types": "Search job types…",
+          "competencies": "Search competencies…",
+          "families": "Search families…",
+          "industry-packs": "Search industry kits…",
+          "skills": "Search skills…",
+          "regions": "Search regions…",
+          "kit": "Search competencies…"
+        },
+        "searchLabel": "Search",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "category": "Category",
+        "allCategories": "All categories",
+        "showing": "Showing {from, number}–{to, number} of {total, number} {noun}",
+        "nouns": {
+          "job-types": "{count, plural, one {job type} other {job types}}",
+          "competencies": "{count, plural, one {competency} other {competencies}}",
+          "families": "{count, plural, one {family} other {families}}",
+          "industry-packs": "{count, plural, one {industry kit} other {industry kits}}",
+          "skills": "{count, plural, one {skill} other {skills}}",
+          "regions": "{count, plural, one {region} other {regions}}",
+          "kit": "{count, plural, one {competency} other {competencies}}"
+        },
+        "noMatch": "No {noun} match.",
+        "pages": "Pages",
+        "previous": "Previous page",
+        "next": "Next page",
+        "page": "Page {page, number}",
+        "more": "More actions for {name}",
+        "changeState": "Change state…",
+        "copyKey": "Copy key",
+        "copied": "Key copied",
+        "add": {
+          "job-types": "Add job type",
+          "competencies": "Add competency",
+          "skills": "Add skill",
+          "industry-packs": "Add industry kit",
+          "families": "Add family",
+          "kit": "Add competency"
+        },
+        "review": "Review proposed ({count, number})",
+        "columns": {
+          "family": "Family",
+          "usedBy": "Used by",
+          "skills": "Skills",
+          "appliesTo": "Applies to",
+          "jobTypes": "Job types"
+        },
+        "jobTypeCount": "{count, plural, one {# job type} other {# job types}}",
+        "noFamily": "No family"
       }
     },
     "approvals": {

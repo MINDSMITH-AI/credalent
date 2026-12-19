@@ -161,9 +161,11 @@ The operator console, drawn for the first time in the canvas (it had only `opera
 | [`AModeration.dc.html`](artboards/AModeration.dc.html)     | Moderation                          | J0      | `/ops/moderation`                                     |
 | [`APrivacy.dc.html`](artboards/APrivacy.dc.html)           | Privacy requests                    | J0      | `/ops/privacy`                                        |
 | [`ALibrary.dc.html`](artboards/ALibrary.dc.html)           | Master data (competency library)    | J0      | `/ops/master-data` (built, AIV-P2-044 to 049, P2-135) |
+| [`hub.png`](artboards/master-data/hub.png) (owner mockup)  | Master data hub (AIV-P1-683)        | J0      | `/ops/master-data`                                    |
+| [`skills-list.png`](artboards/master-data/skills-list.png) | Every master data list (AIV-P1-683) | J0      | `/ops/master-data/competencies`                       |
 | [`AJobTypeNew.dc.html`](artboards/AJobTypeNew.dc.html)     | Add a job type                      | J0      | `/ops/master-data/job-types/new`                      |
 | No artboard yet                                            | Job families (AIV-P1-556)           | J0      | `/ops/master-data/families`                           |
-| No artboard yet                                            | Skills library (AIV-P1-558)         | J0      | `/ops/master-data/skills`                             |
+| [`skills-list.png`](artboards/master-data/skills-list.png) | Skills library (AIV-P1-558)         | J0      | `/ops/master-data/skills`                             |
 | No artboard yet                                            | Add a skill (AIV-P1-558)            | J0      | `/ops/master-data/skills/new`                         |
 | No artboard yet                                            | Skill and its links (AIV-P1-558)    | J0      | `/ops/master-data/skills/[key]/edit`                  |
 | No artboard yet                                            | Skills review queue (AIV-P1-558)    | J0      | `/ops/master-data/skills/review`                      |
