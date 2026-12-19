@@ -17,10 +17,13 @@ async function signUp(page: Page, fullName: string, email = newAddress('my.appli
   await expect(page).toHaveURL(/\/candidates\/me$/);
 }
 
-/** Sends the apply form, with the name and email the account filled in. */
-async function apply(page: Page, title: string) {
+/**
+ * Sends the apply form, with the name and email the account filled in. `from`: the employer line of the listing, where
+ * another spec's workspace publishes a job of the same title (job-actions.spec.ts's "Senior AI Engineer").
+ */
+async function apply(page: Page, title: string, from = '') {
   await page.goto(`/jobs?q=${encodeURIComponent(title)}`);
-  await page.getByRole('link', { name: title, exact: true }).click();
+  await page.getByRole('article').filter({ hasText: from }).getByRole('link', { name: title, exact: true }).click();
   await page.getByRole('link', { name: 'Apply' }).click();
   await expect(page.getByRole('heading', { level: 1, name: `Apply for ${title}` })).toBeVisible();
   await page.getByRole('checkbox', { name: /^I agree that the hiring team/ }).check();
@@ -37,7 +40,7 @@ test('Scenario: No applications yet, then the two I applied to, each with its st
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Browse jobs' })).toHaveAttribute('href', '/jobs');
 
-  await apply(page, 'Senior AI Engineer');
+  await apply(page, 'Senior AI Engineer', 'A BNPL fintech');
   await apply(page, 'Senior Software Engineer, Banking');
   await page.getByRole('link', { name: 'Go to My applications' }).click();
   await expect(page.getByText('Huda, you have 2 applications in progress.')).toBeVisible();
@@ -71,6 +74,8 @@ test('Scenario: No applications yet, then the two I applied to, each with its st
   await expectAccessible(page);
   await deletion.getByRole('button', { name: 'Cancel' }).click();
   await expect(deletion).toBeHidden();
+  // The dialog hands focus back to its button as it closes; moving focus before that loses it to the button.
+  await expect(page.getByRole('button', { name: 'Delete my account and data' })).toBeFocused();
 
   // The keyboard path: the row's link opens the job.
   await page.getByRole('link', { name: 'View job: Senior AI Engineer' }).focus();
