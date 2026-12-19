@@ -7,7 +7,7 @@ const kB = 1024;
 // bundle is cut, then drop this table.
 // Ratcheted (AIV-P1-694): the jobs list's loading and error states left JobsList.tsx, so the list ships once, not three
 // times; measured 216 kB on each, the ceiling about 1 kB above for build-to-build variance.
-const scriptBudgetKb = { '/': 285, '/candidates': 218, '/jobs': 217 };
+const scriptBudgetKb = { '/': 285, '/candidates': 217, '/jobs': 217 };
 // shortcut: /jobs is measured with an empty jobs table (its empty state); publish a synthetic job before the run once a
 // seed for public jobs exists, so the job cards are measured too.
 const origin = 'http://localhost:3210';

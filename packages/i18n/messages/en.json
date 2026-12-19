@@ -7021,7 +7021,8 @@
     "claimToTest": "Claim to test",
     "unassessed": "Unassessed",
     "yourCall": "You record the outcome. Submitting is logged.",
-    "clearMark": "Clear mark"
+    "clearMark": "Clear mark",
+    "clearMarkFor": "Clear mark: {question}"
   },
   "interviewSummary": {
     "excerptSource": "Interview transcript",

@@ -21,9 +21,10 @@ async function signUp(page: Page, fullName: string, email = newAddress('my.appli
  * Sends the apply form, with the name and email the account filled in. `from`: the employer line of the listing, where
  * another spec's workspace publishes a job of the same title (job-actions.spec.ts's "Senior AI Engineer").
  */
-async function apply(page: Page, title: string, from = '') {
+async function apply(page: Page, title: string, from?: string) {
   await page.goto(`/jobs?q=${encodeURIComponent(title)}`);
-  await page.getByRole('article').filter({ hasText: from }).getByRole('link', { name: title, exact: true }).click();
+  const listings = page.getByRole('article');
+  await (from ? listings.filter({ hasText: from }) : listings).getByRole('link', { name: title, exact: true }).click();
   await page.getByRole('link', { name: 'Apply' }).click();
   await expect(page.getByRole('heading', { level: 1, name: `Apply for ${title}` })).toBeVisible();
   await page.getByRole('checkbox', { name: /^I agree that the hiring team/ }).check();

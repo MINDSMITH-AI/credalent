@@ -63,7 +63,7 @@ test.beforeAll(async () => {
 const personRow = (page: Page, name: string) =>
   page.getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) });
 
-/** The Active / Archived filter, by keyboard: the toolbar's native select (AIV-P1-694). */
+/** The Active / Archived filter: the toolbar's native select (AIV-P1-694), focused first as a keyboard user reaches it. */
 async function show(page: Page, filter: 'Active' | 'Archived') {
   const select = page.getByRole('combobox', { name: 'People' });
   await select.focus();

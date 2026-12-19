@@ -365,9 +365,9 @@ describe('Scenario Outline: A competency that was not tested stays a gap', () =>
     expect(pressed()).toEqual([false, false, true]);
     await user.click(within(marks).getByRole('radio', { name: 'Asked and answered' }));
     expect(pressed()).toEqual([true, false, false]);
-    await user.click(within(card('Cost and reliability')).getByRole('button', { name: 'Clear mark' }));
+    await user.click(within(card('Cost and reliability')).getByRole('button', { name: 'Clear mark: Question 1' }));
     expect(pressed()).toEqual([false, false, false]);
-    expect(within(card('Cost and reliability')).queryByRole('button', { name: 'Clear mark' })).toBeNull();
+    expect(within(card('Cost and reliability')).queryByRole('button', { name: 'Clear mark: Question 1' })).toBeNull();
   });
 
   it('a competency with no suggested question can still be marked as not tested', async () => {

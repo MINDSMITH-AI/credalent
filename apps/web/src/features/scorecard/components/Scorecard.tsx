@@ -734,6 +734,11 @@ export function Competency({
                     <Button
                       variant="ghost"
                       className="self-start"
+                      aria-label={t('scorecard.clearMarkFor', {
+                        question: question.text
+                          ? t('scorecard.question', { number: i + 1 })
+                          : t('scorecard.ownQuestions'),
+                      })}
                       onClick={() => question.mark && view.onMark(id, i, question.mark)}
                     >
                       {t('scorecard.clearMark')}

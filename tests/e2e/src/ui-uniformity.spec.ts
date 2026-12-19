@@ -21,7 +21,11 @@ const TABS = [
   'interviews',
   'message',
   'pack',
+  'import/sheet',
+  'calibrate',
 ];
+// shortcut: the two pack pages (packs/[packId], its preview) are not walked here: AP's seed has no pack; they draw
+// the same JobHeader as every tab above. Add them when the seed makes a pack.
 
 let job = '';
 let request = '';
@@ -54,8 +58,9 @@ const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentEl
 test('Scenario: Job header is the same on every tab: badges beside the words, 44 px targets, equal step cards', async ({
   page,
 }) => {
-  test.setTimeout(TABS.length * 15_000);
-  for (const tab of TABS) {
+  const tabs = [...TABS, `requests/${request}/preview`];
+  test.setTimeout(tabs.length * 15_000);
+  for (const tab of tabs) {
     await page.goto(tab ? `${job}/${tab}` : job);
     // The actions row (Add CVs on the step pages but Add CVs itself, then the job's own actions; none on Message): the
     // innermost block holding both ends of it.
@@ -71,6 +76,10 @@ test('Scenario: Job header is the same on every tab: badges beside the words, 44
     expect(
       (await page.getByRole('button', { name: 'Change hiring owner' }).boundingBox())?.height,
     ).toBeGreaterThanOrEqual(44);
+    if (tab === 'description')
+      expect(
+        (await page.getByRole('button', { name: 'Edit', exact: true }).boundingBox())?.height,
+      ).toBeGreaterThanOrEqual(44);
     const heights = await page
       .getByRole('navigation', { name: 'Stages of this job' })
       .locator('ol > li > a')
@@ -79,7 +88,7 @@ test('Scenario: Job header is the same on every tab: badges beside the words, 44
   }
 });
 
-test('Scenario: One H1 per page, and step headings are smaller than it', async ({ page }) => {
+test('Scenario: One H1 per page; a step heading is 20 px and every H2 is larger than an H3', async ({ page }) => {
   for (const path of [
     `${job}/candidates`,
     `${job}/compare`,
@@ -89,10 +98,15 @@ test('Scenario: One H1 per page, and step headings are smaller than it', async (
   ]) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-    const [h1, ...h2s] = await page
-      .locator('main h1, main h2')
-      .evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
-    for (const size of h2s) expect(size, path).toBeLessThan(h1 ?? 0);
+    const sizes = (selector: string) =>
+      page.locator(selector).evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
+    const [h1 = 0] = await sizes('main h1');
+    const h2s = await sizes('main h2');
+    const h3s = await sizes('main h3');
+    // The step's own heading, the first H2 under the job's H1, is text-section (DESIGN.md).
+    expect(h2s[0], path).toBe(20);
+    for (const size of h2s) expect(size, path).toBeLessThan(h1);
+    for (const size of h3s) expect(size, path).toBeLessThan(Math.min(...h2s));
   }
 });
 
@@ -115,6 +129,16 @@ test.describe('at 390 px', () => {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       expect(await noSidewaysScroll(page), path).toBeLessThanOrEqual(1);
+    }
+    // Below 768 px a stacked DataTable is cards, not a table.
+    for (const [path, caption] of [
+      [`${job}/candidates`, 'Ranked candidates'],
+      ['/app/candidates', 'Candidates in a live process'],
+      ['/app/interviews?show=list', 'Interviews'],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.getByRole('table', { name: caption }), path).toHaveCount(0);
     }
   });
 

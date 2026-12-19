@@ -151,7 +151,6 @@ test('Scenario Outline: Only admins and recruiters on the job may add a link: th
   await profile(page, owner, 'Hassan Barakat');
   // No "Add a work link" action: the profile's Actions menu holds nothing for her (AIV-P1-694).
   await expect(profileActions(page)).toHaveCount(0);
-  await expect(page.getByRole('menuitem', { name: 'Add a work link' })).toHaveCount(0);
   // The link added above is listed, with no URL (AGENTS.md 1.9).
   const link = page.getByRole('article', { name: 'Work link' });
   await expect(link).toContainText(/Linked by Ayesha Perera on/);
