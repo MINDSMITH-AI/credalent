@@ -82,14 +82,20 @@ test('Scenario: Three compared, one row per competency, with computed stars and 
   // A card per candidate: one strength and one gap in words, competencies won and the verified share.
   const cards = lines(page).getByRole('article');
   await expect(cards).toHaveCount(3);
-  await expect(cards.nth(0)).toContainText(`Strongest on 3 competencies${sara.verifiedPercent}% verified`);
-  await expect(cards.nth(1)).toContainText(`Strongest on 1 competency${arjun.verifiedPercent}% verified`);
-  await expect(cards.nth(2)).toContainText(`Strongest on 1 competency${huda.verifiedPercent}% verified`);
+  await expect(cards.nth(0)).toContainText(
+    `Strongest on 3 competencies${sara.verifiedPercent}% confirmed by a second source`,
+  );
+  await expect(cards.nth(1)).toContainText(
+    `Strongest on 1 competency${arjun.verifiedPercent}% confirmed by a second source`,
+  );
+  await expect(cards.nth(2)).toContainText(
+    `Strongest on 1 competency${huda.verifiedPercent}% confirmed by a second source`,
+  );
   await expect(cards.nth(2)).toContainText('Strongest on Arabic and bilingual NLP');
   // Sara alone is suggested Interview and strictly ahead: the safest pick; the other two ★ holders get a line each.
   await expect(lines(page)).toContainText('Sara Al Qahtani is the safest pick');
   await expect(lines(page)).toContainText(
-    `${sara.backed - arjun.backed} points ahead on score, and ${sara.verifiedPercent}% of it is verified. Strongest on 3 of 6 competencies.`,
+    `${sara.backed - arjun.backed} points ahead on score, and ${sara.verifiedPercent}% of it is confirmed by a second source. Strongest on 3 of 6 competencies.`,
   );
   await expect(lines(page)).toContainText('Pick Arjun Menon if Python service engineering matters most');
   await expect(lines(page)).toContainText('Pick Huda Al Mansoori if Arabic and bilingual NLP matters most');

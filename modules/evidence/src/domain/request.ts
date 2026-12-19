@@ -146,25 +146,50 @@ export function competencyAsks(
  */
 export type ListedProfileItem = { expansionId: string; login: string };
 
+// What may follow a role line that still names only a job held: "to Present" and month names, then punctuation, years
+// and "at <Employer>". Anything else may be work, so it is asked about (AIV-P1-689).
+const DATE_WORDS =
+  /\b(?:to|until|present|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/gi;
+// shortcut: "at Employer Built X" with no full stop reads as an employer's name, so it is not asked about; take the
+// employer from the CV reading if pilot drafts miss work this way.
+const ONLY_WHEN_AND_WHERE = /^[\s\p{P}\p{S}\p{N}]*(?:at(?:\s+[\p{Lu}&][\p{L}\p{M}'&-]*)+)?[\s\p{P}\p{S}\p{N}]*$/u;
+
 /**
  * The candidate's open claims for one job: one per competency, from items that rest on a claim, oldest first. Items
  * linked to another job, or that are not claims, never appear, so a request names only this candidate's own claims.
  * A CV role line is skipped (AIV-P1-173): it names a job held, not work to show, and would take its competency's place
- * from the work claims below it. A competency only a role line rests on gets no line (its claimed range stays).
+ * from the work claims below it. So is an item the mapping quoted as exactly such a line, or as that line followed
+ * only by dates, punctuation, "at <Employer>" or "to Present" (AIV-P1-689); a longer or shorter quote is asked about. A competency only those rest on gets no line (its claimed range stays).
  */
 // shortcut: a role line whose contradiction was resolved shows its resolution limit (repository `shownAs`), so it is
 // asked for again (evidence.draftRequest@4 gives it an ask); compare the stored limit if that case shows up in the pilot.
 export function openClaims(
   jobId: string,
   items: readonly (Pick<EvidenceItem, 'id' | 'excerpt' | 'provenance' | 'limit'> & {
+    dateExcerpt?: string | null;
     source: { kind: SourceKind };
     competencies: readonly { jobId: string; competencyId: string }[];
   })[],
 ): OpenClaim[] {
+  const roles = items.filter((i) => i.limit === CV_ROLE_LIMIT);
+  // shortcut: a job title the CV reading never listed as a role, or an employer written without "at", is still asked
+  // about; widen if pilot drafts show one.
+  const employment = (excerpt: string) =>
+    roles.some((role) => {
+      if (excerpt.trim() === role.excerpt.trim()) return true;
+      if (!excerpt.startsWith(role.excerpt)) return false;
+      const after = excerpt.slice(role.excerpt.length).replace(role.dateExcerpt || role.excerpt, ' ');
+      return ONLY_WHEN_AND_WHERE.test(after.replace(DATE_WORDS, ' '));
+    });
   const byCompetency = new Map<string, OpenClaim>();
   for (const item of items)
     // SAFETY: an interviewer's Not shown is their finding, never a claim to quote back to the candidate (AIV-P1-473).
-    if (OPEN_CLAIM.includes(item.provenance) && item.limit !== CV_ROLE_LIMIT && !isInterviewFinding(item))
+    if (
+      OPEN_CLAIM.includes(item.provenance) &&
+      item.limit !== CV_ROLE_LIMIT &&
+      !employment(item.excerpt) &&
+      !isInterviewFinding(item)
+    )
       for (const link of item.competencies)
         if (link.jobId === jobId && !byCompetency.has(link.competencyId))
           byCompetency.set(link.competencyId, {
@@ -176,9 +201,9 @@ export function openClaims(
 }
 
 /**
- * A request's items in the order a reader sees them (AIV-P1-466): the claims as stored, then the competency asks,
- * mandatory first, then heaviest, then in the rubric's order; an ask off the rubric (a re-approval since) comes last,
- * then the link items (AIV-P1-500).
+ * A request's items in the order a reader sees them (AIV-P1-466): the claims, then the competency asks, each mandatory
+ * first, then heaviest, then in the rubric's order (claims too, AIV-P1-689); one off the rubric (a re-approval since)
+ * comes last of its kind, then the link items (AIV-P1-500).
  * The store returns items by competency id, which says nothing to the recruiter or the candidate.
  */
 export function inAskOrder<T extends Pick<OpenClaim, 'competencyId' | 'itemId' | 'sourceId'>>(
@@ -197,11 +222,10 @@ export function inAskOrder<T extends Pick<OpenClaim, 'competencyId' | 'itemId' |
     const at = order.findIndex((c) => c.id === id);
     return at === -1 ? order.length : at;
   };
+  const byWeight = (kind: T[]) => kind.toSorted((a, b) => rank(a.competencyId) - rank(b.competencyId));
   return [
-    ...items.filter((i) => i.itemId !== null),
-    ...items
-      .filter((i) => i.itemId === null && !i.sourceId)
-      .toSorted((a, b) => rank(a.competencyId) - rank(b.competencyId)),
+    ...byWeight(items.filter((i) => i.itemId !== null)),
+    ...byWeight(items.filter((i) => i.itemId === null && !i.sourceId)),
     ...items.filter((i) => i.sourceId),
   ];
 }
@@ -226,12 +250,13 @@ export function claimGroups(items: readonly OpenClaim[]): ClaimGroup[] {
 }
 
 /**
- * The portal's answers with each one given against a group's first competency copied to the group's other
- * competencies, so every stored item of the claim carries the candidate's one answer. Other answers pass unchanged
- * (`answersFor` then refuses any that name something else, or twice).
+ * The portal's answers with each one given against one of a group's competencies copied to the group's others, so every
+ * stored item of the claim carries the candidate's one answer. Any of them, not the first stored: the page lists a
+ * claim under its heaviest competency (AIV-P1-689). Other answers pass unchanged (`answersFor` then refuses any that
+ * name something else, or twice).
  */
 export const spreadAnswers = (items: readonly OpenClaim[], answers: readonly PortalAnswer[]): PortalAnswer[] => {
-  const groups = new Map(claimGroups(items).map((g) => [g.competencyIds[0], g.competencyIds]));
+  const groups = new Map(claimGroups(items).flatMap((g) => g.competencyIds.map((id) => [id, g.competencyIds])));
   return answers.flatMap((a) =>
     (groups.get(a.competencyId) ?? [a.competencyId]).map((id) => ({ ...a, competencyId: id })),
   );

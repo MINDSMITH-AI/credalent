@@ -98,7 +98,7 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
   };
   const reason = page.guide
     ? view.ticked.size === 0 && !view.showSent
-      ? sendReason(true, page.rows, page.interviewed)
+      ? sendReason(true, page.rows, page.interviewed, page.inPack)
       : null
     : 'noGuide';
   return (
@@ -298,7 +298,7 @@ function DecisionState({ page, reason }: { page: SendPage; reason: ReturnType<ty
         ))}
       {reason && (
         <output className="block max-w-[72ch] text-body text-text">
-          {reason === 'interviewed' ? t('interviewed', { count: page.interviewed }) : t(reason)}{' '}
+          {reason === 'interviewed' || reason === 'inPack' ? t(reason, { count: page[reason] }) : t(reason)}{' '}
           {reason === 'interviewed' && (
             // The ranking opens filtered to "Chosen for interview"; its "Add to decision pack" adds them.
             <Link

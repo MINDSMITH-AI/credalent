@@ -39,12 +39,12 @@ export async function shortlistIn(
   rows: ShortlistRow[];
   applicants: number;
   notAssessed: number;
-  interviewed: number;
+  interviewed: ReadonlySet<string>;
   unscored: UnscoredRow[];
 }> {
   const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
   // At "Chosen for interview" or later (AIV-P1-477), scored or not: the Decision panel counts them.
-  const interviewed = new Set(applicants.filter((a) => chosenOrDecided(a.stage)).map((a) => a.personId)).size;
+  const interviewed = new Set(applicants.filter((a) => chosenOrDecided(a.stage)).map((a) => a.personId));
   const ranking = await getAssessment().listRanking(ctx, jobId);
   const people = new Set(applicants.map((a) => a.personId)).size;
   if (ranking.status !== 'ranked')
@@ -138,6 +138,7 @@ export async function loadSendShortlist(jobId: string): Promise<SendPage | 'notF
         target?.decided && pack && decidedAt
           ? { state: 'recorded', packId: pack.id, by: by?.displayName ?? null, at: decidedAt }
           : { state: 'none', packId: pack?.id ?? null, mayDecide: pack?.mayDecide ?? false };
+      const packed = new Set(packs.flatMap((p) => p.candidateIds));
       return {
         jobId,
         job: header.job.title,
@@ -145,7 +146,9 @@ export async function loadSendShortlist(jobId: string): Promise<SendPage | 'notF
         location: header.job.location,
         applicants,
         notAssessed,
-        interviewed,
+        // Split by whether a pack holds them already, so the page never asks to add them again (AIV-P1-689).
+        interviewed: [...interviewed].filter((id) => !packed.has(id)).length,
+        inPack: [...interviewed].filter((id) => packed.has(id)).length,
         unscored,
         rows,
         guide,

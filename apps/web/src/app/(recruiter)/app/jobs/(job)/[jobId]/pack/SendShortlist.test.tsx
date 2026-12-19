@@ -63,6 +63,7 @@ const page = (over: Partial<SendPage> = {}): SendPage => ({
   applicants: 21,
   notAssessed: 0,
   interviewed: 0,
+  inPack: 0,
   rows: ROWS,
   unscored: [],
   guide: true,
@@ -150,7 +151,13 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     expect(dialog.textContent).toContain(note);
     // AIV-P1-551: the client's report; "Review" opens a person's details.
     await userEvent.click(within(dialog).getByRole('button', { name: 'Review Priya Nair' }));
-    for (const text of ['Priya Nair', '82 of 100', '72% verified', 'Daniel Novak', 'Hessa Al Mazrouei'])
+    for (const text of [
+      'Priya Nair',
+      '82 of 100',
+      '72% confirmed by a second source',
+      'Daniel Novak',
+      'Hessa Al Mazrouei',
+    ])
       expect(dialog.textContent).toContain(text);
     expect(dialog.textContent).not.toContain('Fatima');
     expect(fake.send).not.toHaveBeenCalled();
@@ -450,6 +457,12 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
   });
 
   // AIV-P1-477: Karim's Round 1 is done: the panel says so and links to the ranking.
+  it('AIV-P1-689: interviewed and already in a pack reads "1 in a decision pack", never "add them"', () => {
+    show(page({ rows: [person(5, 'Omar Haddad', 40, 20, 'moreEvidence')], inPack: 1 }));
+    expect(screen.getByText(/1 in a decision pack\./)).toBeTruthy();
+    expect(screen.queryByText(/add them to a decision pack/)).toBeNull();
+  });
+
   it('Scenario: The Decision panel counts interviewed people', () => {
     show(page({ rows: [person(5, 'Omar Haddad', 40, 20, 'moreEvidence')], interviewed: 1 }));
     expect(screen.getByText(/1 interviewed: add them to a decision pack\./)).toBeTruthy();

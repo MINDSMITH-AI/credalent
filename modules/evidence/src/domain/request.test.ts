@@ -354,7 +354,7 @@ const claimOf = (competencyId: string) => ({ competencyId, itemId: `i-${competen
 // AIV-P1-466: the store returns items by competency id; the preview and the upload page show them as the rubric orders.
 describe('inAskOrder', () => {
   // SAFETY: mutation check: returned the items as stored (no sort) -> this test failed
-  it('keeps the claims first, as stored, then the asks mandatory first, heaviest, in rubric order; an unknown ask last', () => {
+  it('keeps the claims first, then the asks, mandatory first, heaviest, in rubric order; unknown ones as stored, last', () => {
     const rubric = [
       { id: 'c-a', type: 'desirable', weightPercent: 30 },
       { id: 'c-b', type: 'mandatory', weightPercent: 20 },
@@ -397,5 +397,65 @@ describe('linkItem (AIV-P1-500)', () => {
     expect(answersFor(items, [{ ...given, competencyId: 'c-other' }])).toBeNull();
     expect(answeredAll(items, [])).toBe(false);
     expect(answeredAll(items, [given])).toBe(true);
+  });
+});
+
+/** A CV role line, as the CV reading records one. */
+const cv = (id: string, excerpt: string) => ({
+  ...item(id, 'claim', 'c-role'),
+  excerpt,
+  limit: 'Role listed on the CV; a job held, not work to inspect.',
+});
+
+describe('AIV-P1-689: a readable request, ordered by weight, with no employment history', () => {
+  // SAFETY: mutation check: left the claims as stored in inAskOrder -> this test failed
+  it('lists the claims heaviest competency first', () => {
+    const rubric = [
+      { id: 'c-light', type: 'mandatory', weightPercent: 10 },
+      { id: 'c-heavy', type: 'mandatory', weightPercent: 40 },
+    ];
+    const items = ['c-light', 'c-heavy'].map((competencyId) => ({ competencyId, itemId: `i-${competencyId}` }));
+    expect(inAskOrder(items, rubric).map((i) => i.competencyId)).toEqual(['c-heavy', 'c-light']);
+  });
+
+  // SAFETY: mutation check: dropped `!employment(item.excerpt)` from openClaims -> this test failed
+  it('asks for no repository to prove a job held: a quote of a role line, with or without its employer, is skipped', () => {
+    const title = 'Senior QA Engineer';
+    const role = {
+      ...item('role', 'claim', 'c-tests'),
+      excerpt: title,
+      dateExcerpt: '2019 to 2023',
+      limit: 'Role listed on the CV; a job held, not work to inspect.',
+    };
+    const quote = (id: string, competency: string, excerpt: string) => ({ ...item(id, 'claim', competency), excerpt });
+    const held = [
+      title,
+      `${title} at Example Labs`,
+      `${title} at Example Labs, Jan 2019 to Present`,
+      `${title}, 2019 to 2023`,
+      `${title} | 2019 - 2023`,
+    ];
+    expect(
+      openClaims(JOB, [role, ...held.map((excerpt, i) => quote(`held-${i}`, `c-${i}`, excerpt))]).map((c) => c.claim),
+    ).toEqual([]);
+  });
+
+  it('errs towards asking: work after a title, or a word the title merely contains, is still asked about', () => {
+    const work = [
+      'Senior Engineer: Migrated 200 Services to Kubernetes',
+      'Senior Engineer - Built Kafka Pipelines',
+      'QA Lead, Automated Checkout Regression',
+      'QA Lead at Example Labs built the release gate',
+      'QA Lead at Example Labs. Built Kafka Pipelines.',
+      'Java',
+      'Payments',
+    ];
+    const claims = openClaims(JOB, [
+      ...['Senior Engineer', 'QA Lead', 'JavaScript Developer', 'Senior Engineer, Payments Platform'].map((r, i) =>
+        cv(`role-${i}`, r),
+      ),
+      ...work.map((excerpt, i) => ({ ...item(`w${i}`, 'claim', `c-${i}`), excerpt })),
+    ]);
+    expect(claims.map((c) => c.claim)).toEqual(work);
   });
 });

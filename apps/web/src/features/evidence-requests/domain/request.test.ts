@@ -39,7 +39,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     expect(composeMessage(text, list, sara, draft())).toBe(
       [
         'Hi Sara,',
-        'To complete your assessment for Senior AI Engineer, could you share anything that shows (1) the Gulf Arabic evaluation set you described and (2) the cost-per-request reduction, for example a dashboard export, a document, or a short write-up?',
+        'To complete your assessment for Senior AI Engineer, could you share anything that shows the following?\n(1) the Gulf Arabic evaluation set you described\n(2) the cost-per-request reduction\nFor example a dashboard export, a document, or a short write-up.',
         'A link or file is fine. Please remove anything confidential to your employer.',
       ].join('\n\n'),
     );
@@ -159,5 +159,16 @@ describe('Prove your GitHub account (AIV-P1-187)', () => {
   it('alone, the message asks only for sign-in, never for a repository', () => {
     const only = composeMessage(text, list, sara, draft({ confirmLogin: true, claims: [], drafted: null }));
     expect(only).toBe(['Hi Sara,', ask].join('\n\n'));
+  });
+});
+
+describe('sendsTemplateUnedited (AIV-P1-689)', () => {
+  // SAFETY: mutation check: compared the whole ask block with `includes` -> this test failed (raw recorded sent)
+  it('knows the unedited template whatever order the claims are in', () => {
+    const recorded = ['Cut cost by 40%.', 'Built the evaluation set.'];
+    const message = `Hi,\n\n${templateAsk(text, 'Senior AI Engineer', recorded)}\n\nThanks.`;
+    expect(sendsTemplateUnedited(message, templateAsk(text, 'Senior AI Engineer', recorded.toReversed()))).toBe(true);
+    const edited = message.replace('Cut cost by 40%.', 'the cost work');
+    expect(sendsTemplateUnedited(edited, templateAsk(text, 'Senior AI Engineer', recorded))).toBe(false);
   });
 });

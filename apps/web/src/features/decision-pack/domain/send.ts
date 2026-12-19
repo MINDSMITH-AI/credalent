@@ -75,14 +75,20 @@ export const defaultTicks = (rows: readonly ShortlistRow[]) =>
 
 /**
  * Why there is nothing ticked to send yet: no approved scoring guide; people already interviewed (`interviewed`, at
- * "Chosen for interview" or later) to add to a decision pack (AIV-P1-477); or no one at Interview. Null when there is.
+ * "Chosen for interview" or later) to add to a decision pack (AIV-P1-477), or with those already in one (`inPack`,
+ * AIV-P1-689); or no one at Interview. Null when there is.
  */
 export const sendReason = (
   guide: boolean,
   rows: readonly ShortlistRow[],
   interviewed = 0,
-): 'noGuide' | 'interviewed' | 'noInterview' | null =>
-  !guide ? 'noGuide' : defaultTicks(rows).length > 0 ? null : interviewed > 0 ? 'interviewed' : 'noInterview';
+  inPack = 0,
+): 'noGuide' | 'interviewed' | 'inPack' | 'noInterview' | null => {
+  if (!guide) return 'noGuide';
+  if (defaultTicks(rows).length > 0) return null;
+  if (interviewed > 0) return 'interviewed';
+  return inPack > 0 ? 'inPack' : 'noInterview';
+};
 
 /**
  * Where the job's decision stands. `recorded`: the newest decided pack, who recorded it and when. `none`: the newest
@@ -235,8 +241,9 @@ export type SendPage = {
   applicants: number;
   /** On the job with no result yet: "3 not assessed yet" on the client's page (AIV-P1-471). */
   notAssessed: number;
-  /** People on the job at "Chosen for interview" or later (AIV-P1-477). */
+  /** People at "Chosen for interview" or later still to add to a decision pack (AIV-P1-477), and those in one. */
   interviewed: number;
+  inPack: number;
   rows: ShortlistRow[];
   /** Not scored yet, in rank order: listed in "Who goes in" with why, never ticked (AIV-P1-477). */
   unscored: UnscoredRow[];

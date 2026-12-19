@@ -23,7 +23,7 @@
 // - selection and the bulk bar (AIV-P1-036) use the shared DataTable and BulkActionBar: the bar floats over the foot of the
 //   window while rows are selected, so the table never moves (owner, 18 Dec 2026); a row's box is named "Select <name>"; only admins and recruiters
 //   select (the server decides); Compare takes 2 to 10 (AIV-P1-047), Request evidence up to 10 (MAX_REQUEST), each
-//   reading its reason when disabled; "Invite to interview" (AIV-P1-114), "Add to decision pack" (AIV-P2-010), "Request
+//   reading its reason when disabled; "Choose for interview" (AIV-P1-114), "Add to decision pack" (AIV-P2-010), "Request
 //   evidence" (AIV-P1-038/039) and "Message" (AIV-P2-074) open their previews (in a dialog) or pages: nothing changes
 //   until a person confirms (AGENTS.md 1.5);
 // - secondary row actions ("Show competencies", "Re-assess", "Add to decision pack", "Remove from job") are in the row's

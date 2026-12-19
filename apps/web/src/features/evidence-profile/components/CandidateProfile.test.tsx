@@ -227,10 +227,10 @@ describe('CandidateProfile: the status line on the Fit card', () => {
 });
 
 describe('Scenario: One primary action and next / previous (AIV-P1-165 §11, AIV-P1-264)', () => {
-  it('the one primary button is "Invite to interview", beside "Add to shortlist"; each opens its preview', async () => {
+  it('the one primary button is "Choose for interview", beside "Add to shortlist"; each opens its preview', async () => {
     const view = actions({ shortlist: vi.fn(), interview: { kind: 'start', pending: false, onStart: vi.fn() } });
     show(ready(scored), false, undefined, { actions: view });
-    const invite = screen.getByRole('button', { name: 'Invite to interview' });
+    const invite = screen.getByRole('button', { name: 'Choose for interview' });
     expect(invite.className).toContain('bg-action');
     const shortlist = screen.getByRole('button', { name: 'Add to shortlist' });
     // "Add to shortlist" and "Start interview" are secondary: one primary button per view (DESIGN.md).
@@ -260,10 +260,10 @@ describe('Scenario: One primary action and next / previous (AIV-P1-165 §11, AIV
   });
 
   // AIV-P1-278 "The profile’s primary action follows the backed score".
-  // SAFETY: mutation check: GlanceActions ignored nothingBacked -> this test failed (Invite to interview was primary).
+  // SAFETY: mutation check: GlanceActions ignored nothingBacked -> this test failed (Choose for interview was primary).
   it.each([
-    [true, 'Request evidence', 'Invite to interview'],
-    [false, 'Invite to interview', 'Request evidence'],
+    [true, 'Request evidence', 'Choose for interview'],
+    [false, 'Choose for interview', 'Request evidence'],
   ])('nothing backed %s: the primary button is "%s", "%s" secondary', async (nothingBacked, primary, secondary) => {
     const request = vi.fn();
     const invite = vi.fn();
@@ -285,7 +285,7 @@ describe('Scenario: One primary action and next / previous (AIV-P1-165 §11, AIV
 
   it('a member with no action to take sees neither button', () => {
     show(ready(scored), false, undefined, { actions: actions({ invite: null }) });
-    expect(screen.queryByRole('button', { name: /Invite to interview|Add to shortlist/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Choose for interview|Add to shortlist/ })).toBeNull();
   });
 });
 

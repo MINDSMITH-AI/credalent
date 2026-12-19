@@ -23,6 +23,7 @@ import {
   type CandidateRow,
   quoteOf,
   QUOTE_MAX,
+  stageLineIsStage,
 } from './ranking.ts';
 import { suggestionCounts } from './simple.ts';
 
@@ -438,5 +439,27 @@ describe('quoteOf (AIV-P1-518)', () => {
   it('cuts a long excerpt on a whole character', () => {
     const long = quoteOf(reason, { ...excerpt, text: '𝔸'.repeat(QUOTE_MAX + 5) });
     expect(long?.text).toBe(`${'𝔸'.repeat(QUOTE_MAX)}…`);
+  });
+});
+
+describe('stageLineIsStage (AIV-P1-689)', () => {
+  const afterRound1 = {
+    id: 'i1',
+    round: 1,
+    roundName: null,
+    status: 'completed',
+    scheduledAt: null,
+    today: false,
+  } as const;
+  it.each([
+    ['interview', afterRound1, false],
+    ['round2_shortlist', afterRound1, true],
+    ['round2_shortlist', { ...afterRound1, round: 2 }, false],
+    ['round2_shortlist', { ...afterRound1, round: 2, status: 'scheduled' }, false],
+    ['not_advanced', afterRound1, true],
+    ['withdrawn', afterRound1, true],
+    ['removed', afterRound1, true],
+  ] as const)('%s with %o reads the stage: %s', (stage, interview, expected) => {
+    expect(stageLineIsStage({ stage, interview })).toBe(expected);
   });
 });

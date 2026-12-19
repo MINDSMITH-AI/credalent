@@ -194,6 +194,17 @@ export function roundLabelKey({ status, scheduledAt, today }: Pick<RowInterview,
   return status === 'scheduled' ? 'to_schedule' : status;
 }
 
+/**
+ * Whether the row reads its stage rather than its interview (AIV-P1-689): there is none, the person is off the job or not
+ * advanced, or a recorded decision put them on the Round 2 shortlist after Round 1 was held.
+ */
+export const stageLineIsStage = ({ stage, interview }: Pick<CandidateRow, 'stage' | 'interview'>) =>
+  !interview ||
+  stage === 'not_advanced' ||
+  stage === 'withdrawn' ||
+  stage === 'removed' ||
+  (stage === 'round2_shortlist' && interview.status === 'completed' && interview.round === 1);
+
 /** An undecided decision pack of the job, for "Add to decision pack" (AIV-P2-010); its members by person id. */
 export type PackChoice = { id: string; name: string; candidateIds: string[] };
 

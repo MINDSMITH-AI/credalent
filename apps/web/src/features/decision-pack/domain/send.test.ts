@@ -174,6 +174,8 @@ describe('sendReason', () => {
   it('Scenario: The Decision panel counts interviewed people', () => {
     expect(sendReason(true, [at('verifyFirst')], 1)).toBe('interviewed');
     expect(sendReason(true, [], 0)).toBe('noInterview');
+    // AIV-P1-689: interviewed people already in a pack are never asked to be added again.
+    expect(sendReason(true, [], 0, 1)).toBe('inPack');
     expect(sendReason(true, [at('interview')], 1)).toBeNull();
   });
 });

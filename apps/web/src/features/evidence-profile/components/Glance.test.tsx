@@ -80,7 +80,7 @@ const BOARD: [string, number][] = [
   ['Youssef Aziz', 30],
   ['Karim Nasser', 28],
 ];
-// 59 of 82 is 72% verified.
+// 59 of 82 is 72% confirmed by a second source.
 const rows = BOARD.map(([name, match], i) => row(name, i + 1, match, i === 0 ? 59 : 20));
 const priya = rows[0] as CandidateRow & { score: NonNullable<CandidateRow['score']> };
 
@@ -90,7 +90,7 @@ const PRONOUNS = /\b(she|her|hers|he|him|his)\b/i;
 const unassessed = (n: number): CandidateRow => ({ ...row(`Applicant ${n}`, n, 0, 0), score: null });
 
 describe('Scenario: The summary, reasons and proof of the top pick', () => {
-  it('reads "82 of 100", "Top pick", "#1 of 21", "Interview" and the top pick line, then "72% checked against real work" and "7/11 skills at the need"', () => {
+  it('reads "82 of 100", "Top pick", "#1 of 21", "Interview" and the top pick line, then "72% confirmed by a second source" and "7/11 skills at the need"', () => {
     show(<GlanceSummary row={priya} rows={rows} name="Priya Nair" cvFacts={null} actions={null} />);
     const summary = within(screen.getByRole('region', { name: 'At a glance' }));
     // One notation (AIV-P1-328): the backed score with its claim range, never "82%" (AGENTS.md 1.6).
@@ -105,11 +105,11 @@ describe('Scenario: The summary, reasons and proof of the top pick', () => {
     expect(screen.getByRole('region', { name: 'At a glance' }).querySelectorAll('.bg-hl, .text-hl')).toHaveLength(0);
     summary.getByText('#1 of 21');
     summary.getByText('Interview');
-    summary.getByText('Interview Priya Nair. Strongest match, and most of it is verified.');
+    summary.getByText('Interview Priya Nair. Strongest match, and most of it is confirmed by a second source.');
     summary.getByText('72%');
     // Each figure is a Kpi: its label, then the figure with its "Observed" basis.
     const kpi = (label: string) => summary.getByText(label).parentElement as HTMLElement;
-    expect(kpi('checked against real work').textContent).toBe('checked against real work72%Observed');
+    expect(kpi('confirmed by a second source').textContent).toBe('confirmed by a second source72%Observed');
     expect(kpi('skills at the need').textContent).toContain('7/11');
     expect(kpi('for this job').textContent).toContain('#1 of 21');
     // The Stat beside the ring: the claim range, never the backed score (the ring and caption carry the 82).
@@ -194,7 +194,7 @@ describe('Scenario Outline: Empty, loading, error and not-allowed states', () =>
     summary.getByText('Needs evidence');
     summary.getByText('Too little is inspected to tell yet. Request evidence from Priya Nair.');
     // The Kpi: its label, then "Not yet available" in place of a figure.
-    expect(summary.getByText('checked against real work').parentElement?.textContent).toContain('Not yet available');
+    expect(summary.getByText('confirmed by a second source').parentElement?.textContent).toContain('Not yet available');
   });
 });
 
@@ -230,5 +230,25 @@ describe('Scenario: The profile shows a request is waiting', () => {
     summary.getByText('Evidence requested 12 Dec. Waiting for Fatima.');
     expect(summary.queryByText(/Request evidence from Fatima/)).toBeNull();
     expect(summary.getByRole('button', { name: 'Request evidence' }).className).not.toContain('text-on-action');
+  });
+});
+
+describe('Scenario: A recorded decision is the headline (AIV-P1-689)', () => {
+  // SAFETY: mutation check: ignored `decided` in the summary line -> this test failed ("Evidence requested" stayed)
+  it('says the person is on the Round 2 shortlist, not that a request is waited on', () => {
+    const advanced: CandidateRow = { ...row('Fatima Al Hammadi', 21, 0, null), stage: 'round2_shortlist' };
+    show(
+      <GlanceSummary
+        row={advanced}
+        rows={[...rows.slice(1), advanced]}
+        name="Fatima Al Hammadi"
+        cvFacts={null}
+        requestedAt="2026-12-12T06:00:00.000Z"
+        actions={null}
+      />,
+    );
+    const summary = within(screen.getByRole('region', { name: 'At a glance' }));
+    summary.getByText('Fatima Al Hammadi is on the Round 2 shortlist, by a recorded decision.');
+    expect(summary.queryByText(/Waiting for Fatima|Request evidence from/)).toBeNull();
   });
 });

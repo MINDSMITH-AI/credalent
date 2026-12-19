@@ -46,7 +46,7 @@ async function openPreview(page: Page) {
   await expect(card.getByRole('button', { name: 'Cancel' })).toBeFocused();
   // Her two claims only, in the request's order, and the line the ticket asks for.
   await expect(message).toHaveValue(
-    /^Hi Sara,\n\nTo complete your assessment for Senior AI Engineer, could you share anything that shows \(1\) the (?:Gulf Arabic evaluation set you described and \(2\) the merchant help assistant you shipped|merchant help assistant you shipped and \(2\) the Gulf Arabic evaluation set you described), for example a dashboard export, a document, or a short write-up\?\n\nA link or file is fine\. Please remove anything confidential to your employer\.$/,
+    /^Hi Sara,\n\nTo complete your assessment for Senior AI Engineer, could you share anything that shows the following\?\n\(1\) the (?:Gulf Arabic evaluation set you described\n\(2\) the merchant help assistant you shipped|merchant help assistant you shipped\n\(2\) the Gulf Arabic evaluation set you described)\nFor example a dashboard export, a document, or a short write-up\.\n\nA link or file is fine\. Please remove anything confidential to your employer\.$/,
   );
   // Sending is on here (OUTBOUND). Sara's own record holds no email, but her address arrived on a second record merged
   // into hers (seed.ts), so the request is emailed (AIV-P1-296); only a press sends (evidence-request-send.spec.ts).

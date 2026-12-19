@@ -93,4 +93,13 @@ describe('Edit job details (AIV-P1-207)', () => {
     fireEvent.change(screen.getByLabelText(/Seniority track/), { target: { value: '' } });
     expect(onChange).toHaveBeenCalledWith('seniorityTrack', '');
   });
+
+  // SAFETY: mutation check: removed the focus from the form's submit -> this test failed
+  it('AIV-P1-689: a save with no title puts the focus on the title', () => {
+    show(false, { values: { ...view.values, title: ' ' } });
+    // As at the foot of a scrolled dialog: the focus is elsewhere when the save is pressed.
+    (screen.getAllByRole('textbox').at(-1) as HTMLElement).focus();
+    fireEvent.submit(screen.getByRole('textbox', { name: 'Job title' }).closest('form') as HTMLFormElement);
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Job title' }));
+  });
 });

@@ -97,7 +97,7 @@ export function CandidateDetails({
         >
           {t('ranking.board.openProfile')}
         </Link>
-        {/* Only where the row's own next step is not already "Invite to interview": one control per action. */}
+        {/* Only where the row's own next step is not already "Choose for interview": one control per action. */}
         {onInvite && !row.removal && nextAction(row)?.kind !== 'invite' && (
           <Button
             variant="secondary"
