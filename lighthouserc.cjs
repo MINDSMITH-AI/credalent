@@ -5,7 +5,9 @@ const kB = 1024;
 // shortcut: the ticket's budget is 150 kB gzip of JavaScript per route, but the pages ship about 220 to 280 kB. These
 // ceilings sit just above the measured size so the check blocks a regression now; ratchet each one down to 150 as the
 // bundle is cut, then drop this table.
-const scriptBudgetKb = { '/': 285, '/candidates': 249, '/jobs': 223 };
+// Ratcheted (AIV-P1-694): the jobs list's loading and error states left JobsList.tsx, so the list ships once, not three
+// times; measured 216 kB on each, the ceiling about 1 kB above for build-to-build variance.
+const scriptBudgetKb = { '/': 285, '/candidates': 218, '/jobs': 217 };
 // shortcut: /jobs is measured with an empty jobs table (its empty state); publish a synthetic job before the run once a
 // seed for public jobs exists, so the job cards are measured too.
 const origin = 'http://localhost:3210';

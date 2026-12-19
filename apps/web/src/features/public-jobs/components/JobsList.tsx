@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Card, FilterTabs, PageHeader, Pager } from '@credalent/ui';
+import { buttonClassName, Card, FilterTabs, PageHeader, Pager } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { jobsHref, type City, type Family, type JobCardData, type Option } from '../domain/jobs-list.ts';
@@ -92,30 +92,5 @@ export function JobsList({
         status={t('pager.status', { page, pages: pageCount })}
       />
     </>
-  );
-}
-
-/** The list while the server reads the jobs (loading.tsx). */
-export function JobsListLoading() {
-  const t = useTranslations('candidate.jobs');
-  return (
-    <>
-      <PageHeader title={t('title')} description={t('intro')} />
-      <Card loading loadingLabel={t('loading')} />
-    </>
-  );
-}
-
-/** The jobs could not be read (error.tsx): the frame stays, with a way to try again. */
-export function JobsListFailed({ onRetry }: { onRetry: () => void }) {
-  const t = useTranslations('candidate.jobs');
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <PageHeader title={t('title')} />
-      <p role="alert" className="text-text-2">
-        {t('failed')}
-      </p>
-      <Button onClick={onRetry}>{t('retry')}</Button>
-    </div>
   );
 }

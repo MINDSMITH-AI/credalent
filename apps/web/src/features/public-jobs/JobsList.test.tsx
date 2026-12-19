@@ -5,7 +5,8 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { JobsList, JobsListFailed, JobsListLoading, type JobsListProps } from './components/JobsList.tsx';
+import { JobsList, type JobsListProps } from './components/JobsList.tsx';
+import { JobsListFailed, JobsListLoading } from './components/JobsListStates.tsx';
 
 import { useBrowseController } from './hooks/useBrowseController.ts';
 
