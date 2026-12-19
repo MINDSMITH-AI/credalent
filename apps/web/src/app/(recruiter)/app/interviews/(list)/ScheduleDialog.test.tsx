@@ -294,6 +294,14 @@ const save = async (dialog: HTMLElement) => {
 };
 
 // AIV-P1-310: the same dialog on an interview that has a time.
+// A booked row's actions after the first are in its "More actions" menu (AIV-P1-694).
+const openMenu = () =>
+  userEvent.click(screen.getByRole('button', { name: 'More actions for the interview with Daniel Novak' }));
+const choose = async (name: string) => {
+  await openMenu();
+  await userEvent.click(screen.getByRole('menuitem', { name }));
+};
+
 describe('Reschedule', () => {
   const booked: InterviewRow = {
     ...daniel,
@@ -305,7 +313,7 @@ describe('Reschedule', () => {
   };
   const open = async (move: (input: unknown) => Promise<ScheduleResult>, send?: Send) => {
     show(move, send, booked);
-    await userEvent.click(screen.getByRole('button', { name: 'Reschedule Daniel Novak' }));
+    await choose('Reschedule Daniel Novak');
     return screen.getByRole('dialog', { name: 'Reschedule Round 1' });
   };
 
@@ -381,7 +389,7 @@ describe('Reschedule', () => {
 
   it('is not offered once the interview has started', () => {
     show(async () => ({ ok: true }), undefined, { ...booked, status: 'in_progress' });
-    expect(screen.queryByRole('button', { name: 'Reschedule Daniel Novak' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Reschedule Daniel Novak' })).toBeNull();
   });
 });
 
@@ -470,7 +478,7 @@ describe('Schedule dialog: copy the interview link when email is off (AIV-P1-307
   it('Scenario: "Create interview link" on a booked row opens the same preview, and "Make a new link" once one exists', async () => {
     const makeLink = vi.fn<MakeLink>(async () => ({ ok: true, url: URL, text: TEXT }));
     show(async () => ({ ok: true }), undefined, booked, { makeLink });
-    await userEvent.click(screen.getByRole('button', { name: 'Create interview link for Daniel Novak' }));
+    await choose('Create interview link for Daniel Novak');
     const card = within(screen.getByRole('dialog')).getByRole('region', {
       name: 'Preview: invitation to Daniel Novak',
     });
@@ -482,7 +490,8 @@ describe('Schedule dialog: copy the interview link when email is off (AIV-P1-307
     cleanup();
     show(async () => ({ ok: true }), undefined, { ...booked, linkOpen: true });
     expect(screen.getByText('Link created, not emailed')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Make a new link for Daniel Novak' })).toBeTruthy();
+    await openMenu();
+    expect(screen.getByRole('menuitem', { name: 'Make a new link for Daniel Novak' })).toBeTruthy();
   });
 
   // SAFETY: mutation check: ignored canCopy (offered "Create link" with no email key or origin) -> this test failed

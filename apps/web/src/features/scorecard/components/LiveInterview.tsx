@@ -28,7 +28,7 @@
 //   page must not say the interview exists.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Accordion, Agent, Button, buttonClassName, Card, Note, PageHeader, Panel } from '@credalent/ui';
+import { Accordion, Agent, Breadcrumb, Button, buttonClassName, Card, Note, PageHeader } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useEffect, useRef, type ReactNode } from 'react';
@@ -99,17 +99,18 @@ export function LiveInterview({
     <>
       <PageHeader
         breadcrumb={
-          <nav aria-label={t('jobHeader.breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
-            <Link href={'/app/interviews' as Route} className="underline underline-offset-2 hover:text-text">
-              {t('shell.nav.interviews')}
-            </Link>
-            <span aria-hidden="true">{'/'}</span>
-            <Link href={scorecard} className="underline underline-offset-2 hover:text-text">
-              {t('scorecard.crumb', { name, round })}
-            </Link>
-            <span aria-hidden="true">{'/'}</span>
-            <span aria-current="page">{t('scorecard.live.crumb')}</span>
-          </nav>
+          <Breadcrumb
+            label={t('breadcrumb.label')}
+            items={[
+              <Link key="interviews" href={'/app/interviews' as Route}>
+                {t('shell.nav.interviews')}
+              </Link>,
+              <Link key="scorecard" href={scorecard}>
+                {t('scorecard.crumb', { name, round })}
+              </Link>,
+              t('scorecard.live.crumb'),
+            ]}
+          />
         }
         title={t('scorecard.live.pageTitle')}
         description={t('scorecard.live.lead')}
@@ -163,14 +164,21 @@ export function LiveInterview({
         )}
         <div className="grid items-start gap-5 min-[1100px]:grid-cols-[minmax(0,1.76fr)_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-5">
-            <Panel eyebrow={t('scorecard.live.eyebrow', { round })} title={name} action={end}>
-              {shown &&
-                t('scorecard.live.question', {
-                  n: at + 1,
-                  of: own.length,
-                  name: shown.name,
-                })}
-            </Panel>
+            {/* The shared Panel's headline is the 34 px page title; here it is the section's own heading (AIV-P1-694). */}
+            <Card as="section" tone="panel" aria-labelledby="live-title">
+              <div className="flex flex-col items-start gap-3 p-3">
+                <p className="text-eyebrow uppercase text-brand-mint">{t('scorecard.live.eyebrow', { round })}</p>
+                <h2 id="live-title" className="font-display text-section text-on-panel">
+                  {name}
+                </h2>
+                {shown && (
+                  <p className="max-w-prose text-body text-on-panel-2">
+                    {t('scorecard.live.question', { n: at + 1, of: own.length, name: shown.name })}
+                  </p>
+                )}
+                {end}
+              </div>
+            </Card>
             {shown && <Competency competency={shown} view={view} withEvidence={false} />}
             {own.length > 1 && (
               <Card flush as="section" aria-label={t('scorecard.live.others')}>
@@ -210,14 +218,14 @@ export function LiveInterview({
             {effect}
             {shown && (
               <Card as="section" aria-labelledby="evidence-so-far" contentClassName="flex flex-col gap-3">
-                <h2 id="evidence-so-far" className="text-card">
+                <h2 id="evidence-so-far" className="font-display text-section">
                   {t('scorecard.live.evidence')}
                 </h2>
                 <CompetencyEvidence competency={shown} />
               </Card>
             )}
             <Card as="section" aria-labelledby="coverage-title" contentClassName="flex flex-col gap-1">
-              <h2 id="coverage-title" className="text-card">
+              <h2 id="coverage-title" className="font-display text-section">
                 {t('scorecard.live.coverageTitle')}
               </h2>
               <p className="font-bold text-text tabular-nums">
