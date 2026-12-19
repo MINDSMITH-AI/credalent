@@ -6,6 +6,7 @@ import {
   Button,
   FilterTabs,
   PageHeader,
+  Pager,
   Toolbar,
   ToolbarSearch,
   ToolbarSelect,
@@ -32,6 +33,9 @@ export function PageHeaderSection() {
           actions={<Button variant="primary">{h.action}</Button>}
         />
       </State>
+      <State title={h.pager.title}>
+        <PagerState />
+      </State>
       <State title={h.detail}>
         <PageHeader
           as="h2"
@@ -45,6 +49,15 @@ export function PageHeaderSection() {
         />
       </State>
     </Section>
+  );
+}
+
+function PagerState() {
+  const [page, setPage] = useState(0);
+  const { summary, status, label, previousLabel, nextLabel } = h.pager;
+  const words = { label, previousLabel, nextLabel };
+  return (
+    <Pager {...words} page={page} pages={3} onPage={setPage} summary={summary} status={`${status} ${page + 1} / 3`} />
   );
 }
 

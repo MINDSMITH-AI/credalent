@@ -8,7 +8,7 @@ export const VIEWS = ['worth', 'needsEvidence', 'needsLook', 'severalJobs', 'sub
 export type View = (typeof VIEWS)[number];
 
 /** "Show more" adds this many rows. */
-export const PAGE_SIZE = 25;
+export const PAGE_SIZE = 10;
 
 /** A first pass as a row shows it, or why there is none yet. */
 export type RowFirstPass =

@@ -78,6 +78,10 @@ export function sortRows(rows: CandidateRow[], { column, direction }: RankingSor
           ? row.score?.upperBound
           : row.score?.rank;
   return rows.toSorted((a, b) => {
+    // Claims-only rows in one band are tied and show no rank number: by name, A to Z (AIV-P1-692).
+    const band = a.score?.band?.from;
+    if (column === 'score' && band !== undefined && band === b.score?.band?.from)
+      return (a.name ?? a.fileName ?? '').localeCompare(b.name ?? b.fileName ?? '');
     const [x, y] = [key(a), key(b)];
     if (x === undefined || y === undefined) return x === y ? 0 : x === undefined ? 1 : -1;
     return sign * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y)));

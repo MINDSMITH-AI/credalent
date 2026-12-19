@@ -77,7 +77,7 @@ describe('searchPeople', () => {
   it('reads a page, its applications and the jobs once, and folds them into rows', async () => {
     const page = await searchPeople({ query: 'sara', page: 1, archived: false });
     expect(fake.authorize).toHaveBeenCalledWith(ctx(), 'candidate.view', undefined);
-    expect(fake.search).toHaveBeenCalledWith(ctx(), { query: 'sara', offset: 50, limit: 50, archived: false });
+    expect(fake.search).toHaveBeenCalledWith(ctx(), { query: 'sara', offset: 10, limit: 10, archived: false });
     expect(fake.applications).toHaveBeenCalledWith(ctx(), ['p-1', 'p-2']);
     expect(page.total).toBe(52);
     expect(page.rows[0]).toMatchObject({
@@ -118,7 +118,7 @@ describe('searchPeople', () => {
     });
     fake.getUser.mockResolvedValue({ displayName: 'Ayesha Perera', email: 'ayesha.perera@example.com' });
     const page = await searchPeople({ query: '', page: 0, archived: true });
-    expect(fake.search).toHaveBeenCalledWith(ctx(), { query: '', offset: 0, limit: 50, archived: true });
+    expect(fake.search).toHaveBeenCalledWith(ctx(), { query: '', offset: 0, limit: 10, archived: true });
     expect(page.rows[0]?.archived).toEqual({ at, by: 'Ayesha Perera', reason: 'Moved abroad' });
   });
 

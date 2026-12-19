@@ -1839,7 +1839,7 @@
       "request_work_sample": "Request work sample",
       "check_before_acting": "Check before acting"
     },
-    "footer": "Showing {shown} of {total}",
+    "footer": "{from}–{to} of {total}",
     "firstPassRun": {
       "run": "Run first pass on {count}",
       "preview": "Run the first pass on {count, plural, one {# person} other {# people}}",
@@ -1854,14 +1854,19 @@
       "openCandidates": "Open Candidates",
       "refused": "Someone’s application changed since the preview, so nothing ran. Open the preview again."
     },
-    "showMore": "Show more",
     "empty": "Nothing new.",
     "emptyView": "Nobody in this view.",
     "loading": "Loading your inbox…",
     "error": "We could not load your inbox. Try again.",
     "retry": "Try again",
     "requestFor": "Request evidence from {name}",
-    "close": "Close"
+    "close": "Close",
+    "pages": {
+      "label": "Pages of the inbox",
+      "previous": "Previous",
+      "next": "Next",
+      "status": "Page {page} of {pages}"
+    }
   },
   "tableCards": {
     "sortLabel": "Sort by",
@@ -5713,19 +5718,18 @@
       "done": {
         "merged": "Merged. Both records are now one candidate.",
         "undone": "Merge undone. Both people are separate again."
-      }
+      },
+      "flag": "Possible duplicate"
     },
     "howOrdered": "How this is ordered",
     "tied": "Tied #{from}–{to}",
     "claimsOnly": "Claims only",
     "allZero": {
       "tag": "Not verified",
-      "order": "Grouped by the “up to” score, which rests on claims, in bands of {width} points, then by who applied first. Every candidate stays in the list."
+      "order": "Grouped by the “up to” score, which rests on claims, in bands of {width} points, then by name, A to Z. Every candidate stays in the list."
     },
     "bands": {
-      "heading": "Claims only · tied",
-      "single": "Claims only",
-      "rule": "Candidates with only claims are grouped in bands of {width} points of the “up to” score: that is how far the score moved when the same CV was read again (measured {date, date, fullDate}). Within a band, candidates are listed in the order they applied."
+      "rule": "Candidates with only claims are grouped in bands of {width} points of the “up to” score: that is how far the score moved when the same CV was read again (measured {date, date, fullDate}). Within a band, candidates are listed by name, A to Z."
     },
     "caption": "Ranked candidates",
     "basis": "Scores and needed levels met are counted from inspected work.",
@@ -5905,7 +5909,15 @@
       "requestSelectedFor": "Request evidence from the {count, plural, one {# selected candidate} other {# selected candidates}}"
     },
     "details": {
-      "skills": "Competencies"
+      "skills": "Competencies",
+      "toggle": "Details for {name}",
+      "points": "Competencies · points out of 100",
+      "of": "{points} of {weight}",
+      "basis": {
+        "backed": "backed",
+        "claimed": "claimed in CV",
+        "nothing": "nothing yet"
+      }
     },
     "gapNoEvidence": "No evidence yet",
     "stageCompare": {
@@ -7169,9 +7181,9 @@
       "selected": "{count, plural, =0 {None selected} other {# selected}}",
       "clear": "Clear selection",
       "range": "{from, number}–{to, number} of {total, number}",
-      "page": "{page, number} / {pages, number}",
-      "previous": "Previous page",
-      "nextPage": "Next page",
+      "page": "Page {page, number} of {pages, number}",
+      "previous": "Previous",
+      "nextPage": "Next",
       "pages": "Pages",
       "noMatch": "No candidate matches this filter or search."
     },

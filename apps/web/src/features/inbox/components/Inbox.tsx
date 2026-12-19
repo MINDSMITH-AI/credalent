@@ -35,6 +35,8 @@ import {
   Empty,
   FilterTabs,
   Label,
+  Pager,
+  ScoreKey,
   Select,
   Toolbar,
 } from '@credalent/ui';
@@ -60,7 +62,11 @@ export type InboxView =
       rows: InboxRow[];
       total: number;
       onViewChange: (view: string) => void;
-      onShowMore: () => void;
+      /** The page shown (from 0), how many there are, and where it starts among `total`. */
+      page: number;
+      pages: number;
+      from: number;
+      onPageChange: (page: number) => void;
     };
 
 /** New applications, one row per person, strongest first pass first. Nobody is rejected or hidden (AGENTS.md 1.5). */
@@ -93,8 +99,6 @@ export function Inbox({
   const ts = useTranslations('addApplicants.sources');
   const ready = view.status === 'ready' ? view : null;
   const selected = bulk?.selectedIds ?? [];
-  // The legend shows once, under the first bar that is drawn.
-  const firstDone = ready?.rows.findIndex((row) => row.firstPass.status === 'done') ?? -1;
   return (
     <div className="flex flex-col gap-6">
       {onAsk && ready && (
@@ -181,15 +185,24 @@ export function Inbox({
               {bulk && (
                 <Checkbox
                   label={t('bulk.selectAll', { count: ready.rows.length })}
-                  checked={selected.length === ready.rows.length}
-                  onChange={(event) =>
-                    bulk.onSelectedIdsChange(event.currentTarget.checked ? ready.rows.map((r) => r.personId) : [])
-                  }
+                  checked={ready.rows.every((r) => selected.includes(r.personId))}
+                  onChange={(event) => {
+                    // This page only: ticks on other pages stay.
+                    const here = ready.rows.map((r) => r.personId);
+                    const others = selected.filter((id) => !here.includes(id));
+                    bulk.onSelectedIdsChange(event.currentTarget.checked ? [...others, ...here] : others);
+                  }}
                 />
               )}
             </div>
+            {/* The legend once, in the header, so every row is one height (AIV-P1-692). */}
+            {ready.rows.some((row) => row.firstPass.status === 'done') && (
+              <div className="px-6 pb-3">
+                <ScoreKey labels={{ backed: t('mix.backed'), claim: t('mix.claim'), unknown: t('mix.unknown') }} />
+              </div>
+            )}
             <ul>
-              {ready.rows.map((row, i) => (
+              {ready.rows.map((row) => (
                 <li key={row.personId}>
                   <InboxRowItem
                     row={row}
@@ -200,18 +213,21 @@ export function Inbox({
                       )
                     }
                     onRequest={request?.onOpen}
-                    keyLabels={
-                      i === firstDone
-                        ? { backed: t('mix.backed'), claim: t('mix.claim'), unknown: t('mix.unknown') }
-                        : undefined
-                    }
                   />
                 </li>
               ))}
             </ul>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-6 py-3 text-meta text-text-2">
-              <span>{t('footer', { shown: ready.rows.length, total: ready.total })}</span>
-              {ready.rows.length < ready.total && <Button onClick={ready.onShowMore}>{t('showMore')}</Button>}
+            <div className="border-t border-border px-6 py-3">
+              <Pager
+                page={ready.page}
+                pages={ready.pages}
+                onPage={ready.onPageChange}
+                summary={t('footer', { from: ready.from + 1, to: ready.from + ready.rows.length, total: ready.total })}
+                label={t('pages.label')}
+                previousLabel={t('pages.previous')}
+                nextLabel={t('pages.next')}
+                status={t('pages.status', { page: ready.page + 1, pages: ready.pages })}
+              />
             </div>
           </>
         ) : null}

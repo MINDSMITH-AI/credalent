@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { IconButton, Menu, type MenuItem } from '@credalent/ui';
-import { ArrowRight, FolderPlus, ListChecks, RefreshCw, RotateCcw, UserMinus } from 'lucide-react';
+import { ArrowRight, FolderPlus, RefreshCw, RotateCcw, UserMinus } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
@@ -13,16 +13,14 @@ import { useNextStep } from './NextActionCell.tsx';
 // AIV-P1-477 deviation: nor "Add to decision pack", which opens the bulk bar's own preview for the one row.
 /**
  * "More actions" (AIV-P1-332, as AIV-P1-319 did for interviews): the shared IconButton, its tooltip naming what it holds,
- * opens the row's next step (AIV-P1-685: no loose button in the row, so every row is one height), "Show competencies"
- * (the side panel) and, for admins and recruiters, "Re-assess". The shared Menu opens over the table, so the row never
+ * opens the row's next step (AIV-P1-685: no loose button in the row, so every row is one height) and, for admins and recruiters,
+ * "Re-assess" (the details open from the row's arrow, AIV-P1-692). The shared Menu opens over the table, so the row never
  * grows and the table's scroll box never clips it (AIV-P1-672).
  */
 export function RowMenu({
   row,
   jobId,
   retry,
-  onShow,
-  detailsOpen,
   onInvite,
   onRequest,
   onRestore,
@@ -33,9 +31,6 @@ export function RowMenu({
   row: CandidateRow;
   jobId: string;
   retry?: CvRetryView | undefined;
-  /** Opens the row's details, or closes them when `detailsOpen`. */
-  onShow: () => void;
-  detailsOpen?: boolean | undefined;
   /** The next step's previews (AIV-P1-266, AIV-P1-264); absent for a member who may not take them. */
   onInvite?: (() => void) | undefined;
   onRequest?: (() => void) | undefined;
@@ -84,17 +79,6 @@ export function RowMenu({
             } as MenuItem,
           ]
         : []),
-    ...(row.score
-      ? [
-          {
-            id: 'show',
-            label: t(detailsOpen ? 'rowMenu.hide' : 'rowMenu.show'),
-            name: t(detailsOpen ? 'rowMenu.hideFor' : 'rowMenu.showFor', { name }),
-            icon: <ListChecks className={icon} />,
-            onSelect: onShow,
-          },
-        ]
-      : []),
     // Re-runs the evidence mapping while the job runs; the score changes only if the new mapping moves it.
     ...(target && retry
       ? [
