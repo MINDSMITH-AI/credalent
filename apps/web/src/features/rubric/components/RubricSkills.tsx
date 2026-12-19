@@ -2,6 +2,7 @@ import { nameKey, type Competency, type SkillChange } from '@credalent/jobs';
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Button,
+  Card,
   Checkbox,
   Chip,
   Field,
@@ -191,12 +192,19 @@ export function SkillsEditor({ editor }: { editor: RubricEditorView }) {
       </div>
       {skills.length === 0 && <p className="text-body text-text-2">{t('none')}</p>}
       {skills.map((s, index) => (
-        <fieldset key={s.skillKey} className="flex flex-col gap-4 rounded-md border border-border p-4">
-          <legend className="flex flex-wrap items-center gap-2 px-1 font-bold">
-            {s.name}
-            {s.source === 'workspace' && <Chip>{t('private')}</Chip>}
-          </legend>
-          <div className="grid gap-5 md:grid-cols-3">
+        <Card
+          as="fieldset"
+          tone="inset"
+          key={s.skillKey}
+          legend={
+            <span className="inline-flex flex-wrap items-center gap-2">
+              {s.name}
+              {s.source === 'workspace' && <Chip>{t('private')}</Chip>}
+            </span>
+          }
+          contentClassName="flex flex-col gap-4"
+        >
+          <div className="grid gap-4 md:grid-cols-3">
             <Field label={t('level')}>
               {(props) => (
                 <Select
@@ -276,7 +284,7 @@ export function SkillsEditor({ editor }: { editor: RubricEditorView }) {
               onClick={() => editor.onSkillRemove?.(index)}
             />
           </div>
-        </fieldset>
+        </Card>
       ))}
       {skills.some((s) => s.weightPercent !== null) && (
         <p className="text-meta font-bold text-text">{t('weightsTotal', { total })}</p>

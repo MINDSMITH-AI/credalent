@@ -3878,8 +3878,7 @@
     "descriptionEdit": "Edit",
     "comparePage": "Compare",
     "messagePage": "Message candidates",
-    "error": "We could not load this job. Try again.",
-    "retry": "Try again",
+    "job": "Job",
     "closedBanner": "This job is closed. Reopen it to make changes."
   },
   "calibrate": {
@@ -5781,7 +5780,7 @@
       "candidate": "Candidate",
       "score": "Score",
       "upTo": "Up to",
-      "stage": "Candidate stage",
+      "stage": "Stage",
       "verified": "Second source",
       "suggestion": "Suggestion",
       "meetsNeed": "At the needed level",
@@ -5884,11 +5883,7 @@
     "assessing": "Assessing {count, plural, one {# CV} other {# CVs}}",
     "footer": "Showing {shown} of {assessed}",
     "pages": {
-      "label": "Pages",
-      "footer": "Showing {from}–{to} of {shown} · {assessed} assessed",
-      "status": "Page {page} of {pages}",
-      "previous": "Previous page",
-      "next": "Next page"
+      "footer": "Showing {from}–{to} of {shown} · {assessed} assessed"
     },
     "summary": {
       "headline": {
@@ -6010,7 +6005,9 @@
     },
     "notAssessed": {
       "count": "{count, number} not assessed yet",
-      "label": "Not assessed yet"
+      "label": "Not assessed yet",
+      "status": "Where the CV is",
+      "actions": "Actions"
     },
     "next": {
       "openPack": "Open decision pack",
@@ -7161,6 +7158,7 @@
       "checks": "{kind, select, both {{unread, plural, one {# unreadable CV} other {# unreadable CVs}} · {checks, plural, one {# source check} other {# source checks}}} cv {{unread, plural, one {# unreadable CV} other {# unreadable CVs}}} other {{checks, plural, one {# source check} other {# source checks}}}}"
     },
     "status": {
+      "all": "All",
       "notAsked": "Not asked yet",
       "undelivered": "Not delivered",
       "waiting": "Waiting for reply",
@@ -7177,11 +7175,7 @@
       "selectScope": "{count, plural, =0 {No filtered candidate is waiting for a first request} one {Select the # filtered candidate not yet asked, across pages} other {Select the # filtered candidates not yet asked, across pages}}",
       "selected": "{count, plural, =0 {None selected} other {# selected}}",
       "clear": "Clear selection",
-      "range": "{from, number}–{to, number} of {total, number}",
-      "page": "Page {page, number} of {pages, number}",
-      "previous": "Previous",
-      "nextPage": "Next",
-      "pages": "Pages",
+      "toolbar": "Search and sort candidates",
       "noMatch": "No candidate matches this filter or search."
     },
     "action": {
@@ -7870,6 +7864,7 @@
       "noteLabel": "Recruiter’s assessment",
       "noteBy": "{name} · Recruitment partner / Recruiter’s assessment",
       "count": "{count, plural, one {# candidate} other {# candidates}} for review",
+      "tableLabel": "Candidates for review",
       "atCreation": "· At pack creation",
       "legend": {
         "backed": "Solid: backed by work",
@@ -8379,7 +8374,6 @@
     "copyFailed": "Could not copy. Try again.",
     "nothing": "There is no one to message yet. Record the decisions on a decision pack, or select people on the ranking.",
     "loading": "Loading the message…",
-    "loadFailed": "We could not load Message candidates. Try again.",
     "editBranding": "Edit branding",
     "drafted": "{job} · Drafted from your decisions. Nothing is sent until you press Send.",
     "agent": {

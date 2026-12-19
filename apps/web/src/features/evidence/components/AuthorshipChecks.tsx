@@ -18,11 +18,11 @@
 //   how many live walkthroughs are still to ask for. Each read names its kind (attributable, unclear, unavailable,
 //   fork, being checked) and, where it applies, "Live walkthrough required"; a note says unavailable or unclear work is
 //   a gap, never a sign of dishonesty. The reference's single "Preview walkthrough request" is each read's own action.
-// - Rows are the job's ranked candidates in ranking order, all shown: nothing here changes a stage, rank or visibility,
-//   and a fork or inaccessible repository counts zero (AGENTS.md 1.5, 1.6).
+// - Rows are the job's ranked candidates in ranking order, all reachable: nothing here changes a stage, rank or visibility,
+//   and a fork or inaccessible repository counts zero (AGENTS.md 1.5, 1.6); candidates are paged 10 a page (AIV-P1-694).
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Chip, type ChipTone } from '@credalent/ui';
+import { Button, Card, Chip, Pager, type ChipTone } from '@credalent/ui';
 import { CheckCheck, CircleHelp, GitFork, Hourglass, Mic, Minus, Users } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import {
@@ -34,6 +34,8 @@ import {
   sentRequest,
   type AuthorshipRow,
 } from '../domain/authorshipChecks.ts';
+
+const PAGE_SIZE = 10;
 
 type AuthorshipChecksProps = {
   view: { status: 'loading' } | { status: 'error'; onRetry: () => void } | { status: 'ready'; rows: AuthorshipRow[] };
@@ -62,10 +64,15 @@ const OUTCOMES: Record<AuthorshipRow['check']['outcome'], { tone: ChipTone; icon
 export function AuthorshipChecks({ view, onAskLive, open: controlled, onOpenChange }: AuthorshipChecksProps) {
   const t = useTranslations('authorshipChecks');
   const [own, setOwn] = useState(false);
+  const [page, setPage] = useState(0);
+  const tp = useTranslations('pager');
   const open = controlled ?? own;
   const setOpen = onOpenChange ?? setOwn;
   const body = useId();
   const rows = view.status === 'ready' ? view.rows : [];
+  const groups = authorshipGroups(rows);
+  const pages = Math.max(1, Math.ceil(groups.length / PAGE_SIZE));
+  const at = Math.min(page, pages - 1);
   return (
     <section aria-labelledby="authorship-checks">
       <Card
@@ -98,7 +105,7 @@ export function AuthorshipChecks({ view, onAskLive, open: controlled, onOpenChan
               <div id={body} hidden={!open} className="mt-3">
                 <p className="max-w-[72ch] text-meta text-text-2">{t('note')}</p>
                 <ul aria-label={t('caption')}>
-                  {authorshipGroups(rows).map((group) => (
+                  {groups.slice(at * PAGE_SIZE, (at + 1) * PAGE_SIZE).map((group) => (
                     <li key={group.candidateId} className="flex flex-col gap-2 border-t border-border py-3">
                       <span>
                         <span className="font-bold">{group.name ?? t('unnamed')}</span>
@@ -112,6 +119,20 @@ export function AuthorshipChecks({ view, onAskLive, open: controlled, onOpenChan
                     </li>
                   ))}
                 </ul>
+                <Pager
+                  page={at}
+                  pages={pages}
+                  onPage={setPage}
+                  summary={tp('summary', {
+                    from: at * PAGE_SIZE + 1,
+                    to: Math.min((at + 1) * PAGE_SIZE, groups.length),
+                    total: groups.length,
+                  })}
+                  label={tp('label')}
+                  previousLabel={tp('previous')}
+                  nextLabel={tp('next')}
+                  status={tp('status', { page: at + 1, pages })}
+                />
               </div>
             </>
           ))}
@@ -140,7 +161,7 @@ function AuthorshipLine({ row, onAskLive }: { row: AuthorshipRow; onAskLive: Aut
     });
   })();
   return (
-    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 ps-4">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 ps-4">
       <span className="min-w-0 flex-[1_1_200px]">
         <span className="font-bold">{row.repository}</span>
         <span className="block text-meta text-text-2">{t(`category.${category(row)}`)}</span>

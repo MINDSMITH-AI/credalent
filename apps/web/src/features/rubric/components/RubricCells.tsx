@@ -77,7 +77,7 @@ function WeightCell({ row }: { row: Row }) {
   const t = useTranslations('rubric');
   const { editor } = row;
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-2">
       <Input
         type="number"
         inputMode="numeric"
@@ -85,7 +85,7 @@ function WeightCell({ row }: { row: Row }) {
         max={100}
         aria-label={t('edit.weight', { name: label(row, t('edit.unnamed')) })}
         value={row.weightPercent || ''}
-        className="w-19 text-end tabular-nums"
+        className="w-32 text-end tabular-nums"
         onChange={(e) => editor.onChange(row.index, { weightPercent: Math.trunc(Number(e.target.value)) || 0 })}
       />
       <span aria-hidden="true" className="text-text-2">
@@ -103,7 +103,7 @@ function LevelCell({ row }: { row: Row }) {
     <Select
       aria-label={t('edit.level', { name: label(row, t('edit.unnamed')) })}
       value={row.levelNeeded}
-      className="min-w-28"
+      className="min-w-32"
       onChange={(e) => editor.onChange(row.index, { levelNeeded: Number(e.target.value) })}
     >
       {LEVELS.map((level) => (
