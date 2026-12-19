@@ -262,8 +262,10 @@ test('Scenario: See what she will see (AIV-P1-038): the portal in preview mode w
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/app\/jobs\/[0-9a-f-]{36}\/requests\/[0-9a-f-]{36}\/preview$/);
   const requestId = page.url().split('/').at(-2) ?? '';
+  // In the app the job title is the one H1, so the portal's own title is an H2 here (AIV-P1-694).
+  await expect(page.getByRole('heading', { level: 1, name: 'Senior AI Engineer' })).toBeVisible();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Sara, show us the work behind two things you told us' }),
+    page.getByRole('heading', { level: 2, name: 'Sara, show us the work behind two things you told us' }),
   ).toBeVisible();
   await expect(
     page.getByRole('region').filter({ has: page.getByRole('textbox', { name: 'Link to the work' }) }),

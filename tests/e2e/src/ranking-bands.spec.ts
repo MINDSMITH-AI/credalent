@@ -406,7 +406,7 @@ async function openKristine(page: Page) {
     const before = await writes();
     await openRanking(page, true);
     // The suggestion is one tick away in Columns since the ranking redesign (15 Dec 2026).
-    await page.locator('summary', { hasText: 'Columns' }).click();
+    await page.getByRole('button', { name: 'Columns', exact: true }).click();
     await page.getByRole('checkbox', { name: 'Suggestion' }).check();
     await page.keyboard.press('Escape');
     // Kristine, Noura and Imran share the highest claims-only band: each needs more evidence, none is "strongest".

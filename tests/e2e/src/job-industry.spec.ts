@@ -94,18 +94,15 @@ test('Scenario: Wrong industry', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'For a Payments and fintech job · 4 suggestions' })).toBeVisible();
 
   await page.getByText('Not this industry').click();
-  await page.getByRole('button', { name: 'E-commerce and marketplaces' }).click();
-  await expect(page.getByRole('button', { name: 'E-commerce and marketplaces' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await page.getByRole('radio', { name: 'E-commerce and marketplaces' }).check();
+  await expect(page.getByRole('radio', { name: 'E-commerce and marketplaces' })).toBeChecked();
   await expect(page.getByText('You chose E-commerce and marketplaces for this job.')).toBeVisible();
   const ecommerce = packTable(page, 'E-commerce and marketplaces');
   await expect(ecommerce).toContainText('Catalogue and search relevance');
   await expect(ecommerce).toContainText('Cash on delivery reconciliation');
   await expect(page.getByText('Idempotent payment APIs and retries')).toHaveCount(0);
   await expect(page.getByRole('table', { name: /Regional suggestions/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'No industry' }).click();
+  await page.getByRole('radio', { name: 'No industry' }).check();
   await expect(page.getByRole('heading', { name: /^For an? .* job/ })).toHaveCount(0);
   await expect(page.getByText('Catalogue and search relevance')).toHaveCount(0);
   await expect(page.getByRole('table', { name: 'Drafted competencies' })).toContainText(
@@ -117,7 +114,7 @@ test('Scenario: Wrong industry', async ({ page }) => {
   );
   // AIV-P1-289: added, then hidden by a pack again, it leaves the scoring guide, so the weights shown still total 100.
   await page.getByRole('button', { name: 'Add Banking and payments domain' }).click();
-  await page.getByRole('button', { name: 'Payments and fintech' }).click();
+  await page.getByRole('radio', { name: 'Payments and fintech' }).check();
   await expect(page.getByText('Banking and payments domain')).toHaveCount(0);
   await expect(page.getByText('Weights total 100%')).toBeVisible();
 });
@@ -129,9 +126,10 @@ test('Scenario: No clear domain, and nothing changes until I save', async ({ pag
   await expect(page.getByText(/Credalent read this as/)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /^For an? .* job/ })).toHaveCount(0);
 
-  const packs = page.getByRole('list', { name: 'Industries' }).getByRole('button');
+  // The industries are one radio group (AIV-P1-694).
+  const packs = page.getByRole('radiogroup', { name: 'Industries' });
   await page.getByRole('button', { name: 'Add industry competencies' }).click();
-  await packs.filter({ hasText: 'Healthcare' }).click();
+  await packs.getByRole('radio', { name: 'Healthcare' }).check();
   await expect(page.getByRole('heading', { name: /^For a Healthcare job · \d suggestions?$/ })).toBeVisible();
 
   // Scenario: Nothing changes until I save.

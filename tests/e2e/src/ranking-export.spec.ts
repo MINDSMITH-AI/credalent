@@ -24,10 +24,10 @@ test('Scenario: The export lists every candidate the ranking shows, without cont
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   // Every assessed candidate is a table row, six a page, counted by the heading; the ones not assessed yet are named in
-  // the list under it. The file holds both.
+  // the table under it. The file holds both.
   await expect(table.getByRole('row').nth(1)).toBeVisible();
   const heading = await page.getByRole('heading', { name: /^\d+ assessed for this job/ }).textContent();
-  const unassessed = page.getByRole('list', { name: 'Not assessed yet' }).getByRole('listitem');
+  const unassessed = page.getByRole('table', { name: 'Not assessed yet' }).locator('tbody tr');
   const total = Number(heading?.match(/^\d+/)?.[0]) + (await unassessed.count());
   expect(total).toBeGreaterThan(0);
 

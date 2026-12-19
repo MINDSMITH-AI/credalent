@@ -65,7 +65,7 @@ test('Scenario: Back from a profile keeps the filter and the search, and the sea
 test('Scenario: Columns are sortable with aria-sort, by keyboard', async ({ page }) => {
   const table = await openRanking(page);
   // "Up to" is one tick away in Columns since the ranking redesign: the Score cell states it in words.
-  await page.locator('summary', { hasText: 'Columns' }).click();
+  await page.getByRole('button', { name: 'Columns', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Up to' }).check();
   await page.keyboard.press('Escape');
   const upTo = table.getByRole('button', { name: 'Up to' });

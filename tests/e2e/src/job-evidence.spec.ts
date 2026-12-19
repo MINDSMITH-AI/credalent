@@ -67,7 +67,8 @@ test('Scenario: The list and panel for Senior AI Engineer', async ({ page }) => 
   await openEvidence(page);
   await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent');
   // Every candidate is listed, ten a page: lower-ranked ones are never hidden (AGENTS.md 1.5).
-  const range = page.getByText(/^1–\d+ of \d+$/);
+  // The visible one: the collapsed authorship checks hold a pager of their own (AIV-P1-694).
+  const range = page.getByText(/^1–\d+ of \d+$/).filter({ visible: true });
   expect(Number(/of (\d+)$/.exec((await range.textContent()) ?? '')?.[1])).toBeGreaterThanOrEqual(8);
   await expect(page.getByRole('combobox', { name: 'Sort' })).toContainText('Biggest evidence gap first');
   await page.getByRole('searchbox', { name: 'Search candidates' }).fill('Omar');

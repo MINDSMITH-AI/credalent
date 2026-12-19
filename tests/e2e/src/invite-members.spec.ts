@@ -308,6 +308,9 @@ test('Members works from the keyboard: "Invite member" opens the form, Tab reach
   await form.getByLabel('Role', { exact: true }).selectOption({ label: 'Recruiter' });
   await page.keyboard.press('Tab');
   await expect(form.getByLabel('Job title')).toBeFocused();
+  // The dialog footer puts Cancel before the primary (AIV-P1-694).
+  await page.keyboard.press('Tab');
+  await expect(form.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(form.getByRole('button', { name: 'Send invitation' })).toBeFocused();
   await page.keyboard.press('Enter');

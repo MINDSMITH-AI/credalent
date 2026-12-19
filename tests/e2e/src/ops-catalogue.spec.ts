@@ -5,7 +5,7 @@ import { signIn } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
 
 // AIV-P5-015, AIV-P2-135, AIV-P2-136 (ADR-012, ADR-013): master data at /ops/master-data, a hub of cards and one list
-// page per list (AIV-P1-683: search, status, ten rows a page, Add in the footer bar).
+// page per list (AIV-P1-683: search, status, Add in the footer bar; AIV-P1-694: the shared Toolbar and Pager, 50 rows a page).
 // A save is live at once and permanent, and other specs read these lists, so nothing here saves anything that is
 // accepted: the saves are in ops-catalogue-publish.spec.ts, on its own database. playwright.config.ts makes Pia
 // Platform an operator. Synthetic people and catalogue text only (docs/00-product/personas.md).
@@ -48,14 +48,12 @@ test('Scenario: Every master data list is a card on the hub, each opening its ow
   await page.getByRole('link', { name: 'Job types', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/ops\/master-data\/job-types$/);
+  // All 13 fit on one page of 50, so no pages show (the Skills scenario pages).
   const jobTypes = page.getByRole('table', { name: 'Job types' }).locator('tbody tr');
-  await expect(jobTypes).toHaveCount(10);
-  await expect(page.getByText('Showing 1–10 of 13 job types')).toBeVisible();
-  await page.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name: 'Page 2' }).click();
-  await expect(jobTypes).toHaveCount(3);
-  await expect(page.getByText('Showing 11–13 of 13 job types')).toBeVisible();
-  // A search starts again at page 1.
-  await page.getByRole('searchbox', { name: 'Search' }).fill('software');
+  await expect(jobTypes).toHaveCount(13);
+  await expect(page.getByText('1–13 of 13', { exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Pages' })).toHaveCount(0);
+  await page.getByRole('searchbox', { name: 'Search job types…' }).fill('software');
   await expect(entry(page, 'Software engineering')).toContainText('software_engineering');
   await expect(page.getByRole('link', { name: 'Add job type' })).toHaveAttribute(
     'href',
@@ -81,8 +79,19 @@ test('Scenario: The Skills card opens Skills, whose search finds a skill', async
   if (!count) throw new Error('The Skills card shows no count');
   await page.mouse.click(count.x + count.width / 2, count.y + count.height / 2);
   await expect(page).toHaveURL(/\/ops\/master-data\/skills$/);
-  await expect(page.getByText(/^Showing 1–10 of \d+ skills$/)).toBeVisible();
-  await page.getByRole('searchbox', { name: 'Search' }).fill('pyth');
+  // 50 a page, with the shared pager: Previous page, "Page N of M", Next page.
+  const skills = page.getByRole('table', { name: 'Skills' }).locator('tbody tr');
+  await expect(skills).toHaveCount(50);
+  const total = Number(/of (\d+)$/.exec((await page.getByText(/^1–50 of \d+$/).textContent()) ?? '')?.[1]);
+  expect(total).toBeGreaterThan(50);
+  const pages = page.getByRole('navigation', { name: 'Pages' });
+  await expect(pages.getByRole('button', { name: 'Previous page' })).toBeDisabled();
+  await pages.getByRole('button', { name: 'Next page' }).click();
+  await expect(pages.getByText(`Page 2 of ${Math.ceil(total / 50)}`)).toBeVisible();
+  await expect(page.getByText(`51–${Math.min(100, total)} of ${total}`, { exact: true })).toBeVisible();
+  // A search starts again at page 1.
+  await page.getByRole('searchbox', { name: 'Search skills…' }).fill('pyth');
+  await expect(page.getByText(/^1–\d+ of \d+$/)).toBeVisible();
   await expect(entry(page, 'Python')).toBeVisible();
 });
 

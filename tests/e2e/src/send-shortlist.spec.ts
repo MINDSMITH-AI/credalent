@@ -161,7 +161,8 @@ async function stored() {
 async function openSend(page: Page) {
   await signIn(page, { email: recruiter });
   await page.goto(`/app/jobs/${jobId}/pack`);
-  const heading = page.getByRole('heading', { level: 2, name: 'Send the shortlist to Falcon Pay' });
+  // Under the Decision tab's H2 (AIV-P1-694).
+  const heading = page.getByRole('heading', { level: 3, name: 'Send the shortlist to Falcon Pay' });
   await expect(heading).toBeVisible();
   // A note typed before React hydrates is wiped by hydration, so the preview would show none.
   await hydrated(heading);
