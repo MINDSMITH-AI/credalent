@@ -22,6 +22,7 @@ export function RowMenu({
   jobId,
   retry,
   onShow,
+  detailsOpen,
   onInvite,
   onRequest,
   onRestore,
@@ -32,11 +33,13 @@ export function RowMenu({
   row: CandidateRow;
   jobId: string;
   retry?: CvRetryView | undefined;
+  /** Opens the row's details, or closes them when `detailsOpen`. */
   onShow: () => void;
+  detailsOpen?: boolean | undefined;
   /** The next step's previews (AIV-P1-266, AIV-P1-264); absent for a member who may not take them. */
   onInvite?: (() => void) | undefined;
   onRequest?: (() => void) | undefined;
-  /** "Restore to job" on a removed row (AIV-P1-465): opens its preview. */
+  /** "Restore to job" on a removed row (AIV-P1-465): puts it back at once, as an undo; the page says so after. */
   onRestore?: (() => void) | undefined;
   restoring?: boolean | undefined;
   /** "Remove from job" (AIV-P1-465): opens its preview; given only for a removable row to an admin or recruiter. */
@@ -53,13 +56,13 @@ export function RowMenu({
   const step = useNextStep(row, jobId);
   const stepAction = step?.handler === 'invite' ? onInvite : step?.handler === 'request' ? onRequest : undefined;
   const items: MenuItem[] = [
-    // SAFETY: a state change only opens its preview; nothing changes until a person confirms (AGENTS.md 1.5).
+    // SAFETY: invite and request only open their previews (AGENTS.md 1.5); Restore undoes a removal (AIV-P1-465).
     ...(row.removal
       ? onRestore
         ? [
             {
               id: 'restore',
-              label: tRemove('restore'),
+              label: tRemove(restoring ? 'restoring' : 'restore'),
               name: tRemove('restoreFor', { name }),
               icon: <RotateCcw className={icon} />,
               disabled: restoring,
@@ -85,8 +88,8 @@ export function RowMenu({
       ? [
           {
             id: 'show',
-            label: t('rowMenu.show'),
-            name: t('rowMenu.showFor', { name }),
+            label: t(detailsOpen ? 'rowMenu.hide' : 'rowMenu.show'),
+            name: t(detailsOpen ? 'rowMenu.hideFor' : 'rowMenu.showFor', { name }),
             icon: <ListChecks className={icon} />,
             onSelect: onShow,
           },

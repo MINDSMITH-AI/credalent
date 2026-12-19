@@ -2035,6 +2035,16 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
     expect(screen.queryByRole('menuitem', { name: /^Request evidence/ })).toBeNull();
   });
 
+  // AIV-P1-685: the row has no "Details" toggle any more, so the menu item must also close what it opened.
+  it('opens a row’s details from the menu and closes them from the same item', async () => {
+    showRanking([scoredRow(1, 'Maria Santos', 20, 40, [])]);
+    await showDetails('Maria Santos');
+    await openMenu('Maria Santos');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Hide Maria Santos’s competencies' }));
+    await openMenu('Maria Santos');
+    expect(screen.getByRole('menuitem', { name: 'Show Maria Santos’s competencies' })).toBeTruthy();
+  });
+
   // AIV-P1-325 with AIV-P1-322 and AIV-P1-332: assessed, but no evidence to score.
   // SAFETY: mutation check: assessedRows counted only scored rows -> this test failed ("8 assessed", Tarek under the table)
   it('someone assessed with no evidence is in the table and the one count, has no menu, and asks for evidence first', async () => {

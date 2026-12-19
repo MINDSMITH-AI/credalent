@@ -150,7 +150,7 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
     'Score',
     'At the needed level',
     'Main evidence gap',
-    'Stage',
+    'Candidate stage',
     'Actions',
   ]);
   const rows = bodyRows(table);

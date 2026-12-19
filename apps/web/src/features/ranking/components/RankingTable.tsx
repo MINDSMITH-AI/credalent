@@ -1,16 +1,21 @@
 'use client';
 // AIV-P1-034, ranking redesign (owner-approved, 15 Dec 2026): the one candidate review table. It replaces R-Ranking
 // 5.1's ranked list and the table that repeated it below (docs/01-design/artboards/R-Ranking.dc.html, Candidates.dc.html).
-// Cells: RankingCells.tsx; next step: NextActionCell.tsx; toolbar: RankingToolbar.tsx; details: CandidateDetails.tsx.
+// Cells: RankingCells.tsx; next step: NextActionCell.tsx (the row menu: RowMenu.tsx); toolbar: RankingToolbar.tsx; details: CandidateDetails.tsx.
 // Deviations, each for a rule or a later ticket:
 // - one list: the artboard's ranked list and the full table were the same people twice; the table holds both, and a
-//   row's "Details" opens what the ranked list's row did (competency bars, best at, open profile, invite);
+//   row's "Show competencies" (in its menu) opens what the ranked list's row did (competency bars, best at, open
+//   profile, invite);
 // - the toolbar (suggestion buckets, search, stage, missing evidence, Columns, Export CSV) sits above the table;
-// - the table opens on #, candidate (avatar, name, stage line), the strongest cited words or the cited reason line under the score, score (the shared
-//   ScoreWithUncertainty: "68 of 100", solid backed, hatched claim and "up to 84 if claims hold"), evidence coverage
-//   (headed "At the needed level", "4 of 6": the copy rules ban the words "evidence coverage", AIV-P1-165 §15), main
-//   evidence gap and next action; "Up to", stage, verified, suggestion, "Weight on Strong
-//   evidence", "Missing critical evidence" and "Last scored" are in the Columns menu (AIV-P1-165 §9, AIV-P1-263);
+// - every row is one line (AIV-P1-685, #1692, owner 19 Dec 2026): the table opens on #, candidate (avatar, name), score
+//   (the shared ScoreWithUncertainty: "68 of 100", solid backed, hatched claim and "up to 84 if claims hold"),
+//   evidence coverage (headed "At the needed level", "4 of 6": the copy rules ban the words "evidence coverage",
+//   AIV-P1-165 §15), main gap and stage; "Up to", verified, suggestion, "Weight on Strong evidence", "Missing critical
+//   evidence" and "Last scored" are in the Columns menu (AIV-P1-165 §9, AIV-P1-263). The artboard draws the strongest
+//   cited words in the row: they and the cited reason are the first lines of the row's details, one menu choice away,
+//   so every score keeps its citation reachable (AGENTS.md 1.6). The row's next step is the first item of its menu.
+//   Still taller than one line, each for a reason: a duplicate's merge buttons, a removal's line, an unread CV's file
+//   name and a re-assess status;
 // - a candidate not assessed has a dash and "Not yet scored", never 0 or an empty bar; 0 of 100 is drawn as a score;
 // - 6 rows a page with Previous and Next under the table, as the approved ranking reference draws it (1–6 of 22, 1 / 4); the selection keeps rows on every
 //   page: "Select all N shown" ticks the page, "Select all N matching" every row the filters match, and the bar says how
@@ -198,7 +203,8 @@ const actionsCell =
   (
     jobId: string,
     retry: CvRetryView | undefined,
-    onShow: (personId: string) => void,
+    onShow: (personId: string | null) => void,
+    panelId: string | null,
     onInvite: RowAct,
     onRequest: RowAct,
     remove?: RemoveRowView,
@@ -209,7 +215,8 @@ const actionsCell =
       row={row}
       jobId={jobId}
       retry={retry}
-      onShow={() => onShow(row.personId)}
+      onShow={() => onShow(panelId === row.personId ? null : row.personId)}
+      detailsOpen={panelId === row.personId}
       onInvite={onInvite && (() => onInvite(row))}
       onRequest={onRequest && (() => onRequest(row))}
       onRestore={remove && (() => remove.onRestore(row))}
@@ -264,7 +271,6 @@ export function RankingTable({
   const details: DetailsView | undefined = ready
     ? {
         openId: ready.panelId,
-        onOpenChange: ready.onPanelChange,
         onInvite: choose && ((row) => openPreview('choose', [row.id])),
       }
     : undefined;
@@ -289,6 +295,7 @@ export function RankingTable({
             ready.jobId,
             retry,
             ready.onPanelChange,
+            ready.panelId,
             choose && ((row) => openPreview('choose', [row.id])),
             request && ((row) => openPreview('request', [row.id])),
             remove,

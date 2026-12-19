@@ -23,7 +23,6 @@ import { ReasonLine } from './ReasonLine.tsx';
 /** Which row's details are open (one at a time) and what they may offer. */
 export type DetailsView = {
   openId: string | null;
-  onOpenChange: (personId: string | null) => void;
   /** Opens the choose-for-interview preview for one row; absent when this member may not choose. */
   onInvite?: ((row: CandidateRow) => void) | undefined;
 };
