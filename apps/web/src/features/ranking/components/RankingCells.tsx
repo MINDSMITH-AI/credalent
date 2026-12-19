@@ -10,7 +10,7 @@
 //   "No evidence yet" for someone assessed with nothing to score: a gap to close, never a verdict (AGENTS.md 1.6).
 
 import { useTranslations } from '@credalent/i18n/react';
-import { ArchiveIcon, Avatar, Chip, IconChip, LevelMeter, ReviewBadge } from '@credalent/ui';
+import { ArchiveIcon, Avatar, Button, Chip, IconChip, LevelMeter, ReviewBadge } from '@credalent/ui';
 import { ChevronRight } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -44,34 +44,36 @@ export function NameCell({
   const name = rowName(row, t('unnamed'), t('nameNotRead'));
   return (
     <>
-      {jobId ? (
-        // profileHref builds the path from opaque ids, which typed routes cannot check.
-        <Link
-          href={profileHref(row.personId, jobId) as Route}
-          className="inline-flex items-center gap-3 font-bold whitespace-nowrap text-text underline-offset-2 hover:underline"
-        >
-          <CandidateAvatar row={row} />
-          {name}
-        </Link>
-      ) : (
-        <span className="font-bold">{name}</span>
-      )}
-      {/* AIV-P2-140: an archived person keeps their rank and score; the icon and the word say so. */}
-      {row.archived && <IconChip icon={<ArchiveIcon />} label={t('archived')} className="ms-2" />}
-      {row.fileName && <span className="block text-meta text-text-2">{row.fileName}</span>}
-      {row.removal && <RemovedLine removal={row.removal} />}
-      {row.duplicates &&
-        duplicates &&
-        (compact ? (
-          <span className="ms-2 inline-flex gap-2 align-middle whitespace-nowrap">
+      {/* In the table the name and any chip share one line, so a flag never makes a taller row (AIV-P1-692). */}
+      <span className={compact ? 'flex items-center gap-2 whitespace-nowrap' : 'contents'}>
+        {jobId ? (
+          // profileHref builds the path from opaque ids, which typed routes cannot check.
+          <Link
+            href={profileHref(row.personId, jobId) as Route}
+            className="inline-flex items-center gap-3 font-bold whitespace-nowrap text-text underline-offset-2 hover:underline"
+          >
+            <CandidateAvatar row={row} />
+            {name}
+          </Link>
+        ) : (
+          <span className="font-bold">{name}</span>
+        )}
+        {/* AIV-P2-140: an archived person keeps their rank and score; the icon and the word say so. */}
+        {row.archived && <IconChip icon={<ArchiveIcon />} label={t('archived')} className="ms-2" />}
+        {compact && row.duplicates && duplicates && (
+          <>
             {row.duplicates.mergedCount > 0 && (
-              <Chip>{t('duplicates.merged', { count: row.duplicates.mergedCount })}</Chip>
+              <Chip>{t('duplicates.chip', { count: row.duplicates.mergedCount })}</Chip>
             )}
             {row.duplicates.possible.length > 0 && <Chip tone="warn">{t('duplicates.flag')}</Chip>}
-          </span>
-        ) : (
-          <DuplicateActions rowId={row.id} duplicates={row.duplicates} view={duplicates} />
-        ))}
+          </>
+        )}
+      </span>
+      {row.fileName && <span className="block text-meta text-text-2">{row.fileName}</span>}
+      {row.removal && <RemovedLine removal={row.removal} />}
+      {!compact && row.duplicates && duplicates && (
+        <DuplicateActions rowId={row.id} duplicates={row.duplicates} view={duplicates} />
+      )}
     </>
   );
 }
@@ -92,18 +94,19 @@ export function RankCell({ row, open, onToggle }: { row: CandidateRow; open: boo
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap text-text-2 tabular-nums">
       {onToggle && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="compact"
           aria-expanded={open}
           aria-label={t('details.toggle', { name: rowName(row, t('unnamed'), t('nameNotRead')) })}
           onClick={onToggle}
-          className="grid size-11 flex-none cursor-pointer place-items-center rounded-control hover:bg-surface-subtle hover:text-text"
+          className="w-9 flex-none px-0"
         >
           <ChevronRight
             aria-hidden="true"
             className={`size-4.5 transition-transform duration-motion ease-case motion-reduce:transition-none ${open ? 'rotate-90' : 'rtl:rotate-180'}`}
           />
-        </button>
+        </Button>
       )}
       {score && !score.band && !row.removal && <RankWords score={score} />}
     </span>
@@ -152,7 +155,7 @@ export function GapCell({ row }: { row: CandidateRow }) {
   const name = gap(row.score.skills);
   return name ? (
     // One line (AIV-P1-692); the row's details list every competency in full.
-    <span className="block max-w-48 truncate" title={name}>
+    <span className="line-clamp-2 min-w-28 max-w-32" title={name}>
       {name}
     </span>
   ) : (

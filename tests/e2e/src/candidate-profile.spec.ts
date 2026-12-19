@@ -423,8 +423,9 @@ test(`Scenario: A link to a cited item opens its competency, from the ranking's 
   const ranked = page.getByRole('table', { name: 'Ranked candidates' });
   // AIV-P1-685: the reason line is at the top of the row's details, opened from its "More actions" menu.
   await expect(async () => {
-    await ranked.getByRole('button', { name: 'More actions for Sara Al Qahtani' }).click({ timeout: 1000 });
-    await ranked.getByRole('menuitem', { name: 'Show Sara Al Qahtani’s competencies' }).click({ timeout: 1000 });
+    const arrow = ranked.getByRole('button', { name: 'Details for Sara Al Qahtani' });
+    if ((await arrow.getAttribute('aria-expanded')) !== 'true') await arrow.click({ timeout: 1000 });
+    await expect(arrow).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
   }).toPass();
   await ranked.getByRole('link', { name: 'LLM systems in production' }).focus();
   await page.keyboard.press('Enter');

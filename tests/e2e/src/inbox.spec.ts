@@ -107,7 +107,7 @@ test('Scenario: Same CV to five roles', async ({ page }) => {
   await expect(await openRow(page, 'Tarek Mansour')).not.toContainText('The same CV');
 });
 
-test('Scenario: Strongest first, nobody rejected: Show more loads the next 25', async ({ page }) => {
+test('Scenario: Strongest first, nobody rejected: ten a page', async ({ page }) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox?view=needsEvidence');
   // Kept in the URL; back to Everyone by keyboard: one Tab stop, the arrow keys choose.
@@ -118,14 +118,14 @@ test('Scenario: Strongest first, nobody rejected: Show more loads the next 25', 
   await expect(views(page).getByRole('radio', { name: 'Everyone 31' })).toBeChecked();
   await expect(page).toHaveURL(/\/app\/inbox$/);
 
-  await expect(names(page)).toHaveCount(25);
+  await expect(names(page)).toHaveCount(10);
   await expect(names(page).first()).toHaveText(/Fatima Al Hammadi|Tarek Mansour/);
   await expect(names(page).nth(5)).toHaveText('Paolo Garcia');
-  await expect(page.getByText('Showing 25 of 31')).toBeVisible();
-  await page.getByRole('button', { name: 'Show more' }).click();
-  await expect(names(page)).toHaveCount(31);
-  await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
-  await expect(page.getByText('Showing 31 of 31')).toBeVisible();
+  await expect(page.getByText('1–10 of 31')).toBeVisible();
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click();
+  await expect(names(page)).toHaveCount(1);
+  await expect(page.getByText('31–31 of 31')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
 });
 
 test('Scenario: Needs evidence: Paolo Garcia, 0 of 3, "Request evidence"', async ({ page }) => {
@@ -172,10 +172,13 @@ test("Scenario: Another workspace's applicants never show", async ({ page }) => 
   await page.goto('/app/inbox');
   // Everyone counts Inbox Co's 31 alone, and none of Demo's people is listed.
   await expect(views(page).getByRole('radio', { name: 'Everyone 31' })).toBeVisible();
-  await page.getByRole('button', { name: 'Show more' }).click();
-  await expect(names(page)).toHaveCount(31);
-  for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Daniel Novak'])
-    await expect(personRow(page, name), name).toHaveCount(0);
+  // Every page of them, so none of Demo's people hides on a later one.
+  for (let i = 0; i < 4; i++) {
+    await expect(page.getByText(`Page ${i + 1} of 4`)).toBeVisible();
+    for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Daniel Novak'])
+      await expect(personRow(page, name), name).toHaveCount(0);
+    if (i < 3) await page.getByRole('button', { name: 'Next' }).click();
+  }
 });
 
 // SAFETY: mutation check: changed the inbox entry's capability to member -> this test failed (the Inbox opened)

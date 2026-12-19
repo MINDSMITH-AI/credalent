@@ -173,11 +173,12 @@ async function openRanking(page: Page) {
   // AIV-P1-322: the table holds the three assessed; the four not assessed yet are named under it.
   await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(4);
 }
-/** Opens a row's details from its "More actions" menu (AIV-P1-685); a press before the page hydrates is lost. */
+/** Opens a row's details from its arrow (AIV-P1-692); a press before the page hydrates is lost. */
 async function openDetails(page: Page, name: string) {
   await expect(async () => {
-    await page.getByRole('button', { name: `More actions for ${name}` }).click({ timeout: 1000 });
-    await page.getByRole('menuitem', { name: `Show ${name}’s competencies` }).click({ timeout: 1000 });
+    const arrow = page.getByRole('button', { name: `Details for ${name}` });
+    if ((await arrow.getAttribute('aria-expanded')) !== 'true') await arrow.click({ timeout: 1000 });
+    await expect(arrow).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
   }).toPass();
 }
 const waiting = (page: Page) => page.getByRole('list', { name: 'Not assessed yet' });
@@ -196,9 +197,9 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one lin
   await expectAccessible(page);
   // Everyone stays on the page (AGENTS.md 1.5): the three assessed in the table, Maria's band (20 wide on this
   // 2-competency guide) adding its header row (AIV-P1-244), and the four others under it.
-  await expect(table(page).getByRole('row')).toHaveCount(5);
+  await expect(table(page).getByRole('row')).toHaveCount(4);
   await expect(waiting(page).getByRole('listitem')).toHaveCount(4);
-  await expect(table(page).getByRole('rowheader', { name: /^Claims only/ })).toBeVisible();
+  await expect(table(page).getByText(/^Claims only/)).toHaveCount(0);
   // Not scored yet: named under the table with where the CV is, and no "Not yet available" pill (AIV-P1-322).
   const item = (name: string) => waiting(page).getByRole('listitem').filter({ hasText: name });
   // Each name follows its avatar's initials (first and last word).

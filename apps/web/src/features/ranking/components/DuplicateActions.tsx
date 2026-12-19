@@ -16,7 +16,7 @@ import {
 // AIV-P1-018: duplicate applicants on the ranked table's candidate cell, from the Inbox artboard's flag chip
 // (docs/01-design/artboards/Inbox.dc.html) and the shared preview-confirm card. Deviations:
 // - the Inbox is AIV-P1-021 (#85), not built yet, so "2 duplicates merged" and "Possible duplicate of …. Merge?" sit
-//   under the name on the job's ranking row instead of in an Inbox "Flags" column;
+//   on the job's ranking page, in the row's details (AIV-P1-692) or its not-assessed entry, instead of in an Inbox "Flags" column;
 // - the artboard draws no merge preview, prompt or undo: they use the shared PreviewConfirmCard (AGENTS.md 1.5) with a
 //   required reason, as the job header's "Change hiring owner" does;
 // - "Undo merge" undoes the row's newest merge still inside the workspace's undo window, admins only; listing every

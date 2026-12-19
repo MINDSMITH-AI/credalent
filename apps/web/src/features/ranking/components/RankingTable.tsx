@@ -35,7 +35,7 @@
 // - candidates not yet assessed are named under the table, each saying where its CV is, with "Try again" where a
 //   person can act (AIV-P1-165 §7, AIV-P1-134, AIV-P1-322); nobody drops out (AGENTS.md 1.5); a CV read and not assessed
 //   offers "Run first pass", with the shared preview (AIV-P1-496; no artboard draws it);
-// - admins and recruiters see a row's duplicates under the name (AIV-P1-018; deviations in DuplicateActions.tsx);
+// - admins and recruiters see a row's duplicates as a chip, its actions in the details (AIV-P1-018; deviations in DuplicateActions.tsx);
 // - AIV-P2-140: an archived person's name carries the shared Archived chip.
 
 import type { Stage } from '@credalent/intake';
@@ -182,7 +182,7 @@ const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[
     id: 'stage',
     sortable: true,
     cell: (row) => (
-      <span className="whitespace-nowrap">
+      <span className="line-clamp-2 min-w-28 max-w-36">
         <StageLine row={row} />
       </span>
     ),

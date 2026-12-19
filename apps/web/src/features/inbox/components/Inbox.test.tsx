@@ -230,6 +230,32 @@ describe('Inbox', () => {
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
   });
 
+  it('AIV-P1-692: select all ticks this page only, keeps the others and the bar says how many are elsewhere', async () => {
+    const onSelectedIdsChange = vi.fn();
+    const [first, second, third] = rows;
+    if (!first || !second || !third) throw new Error('three rows are needed');
+    show(
+      <Inbox
+        view={ready({ rows: [first, second], pages: 3 })}
+        bulk={{
+          selectedIds: [third.personId],
+          onSelectedIdsChange,
+          tooMany: () => false,
+          onPreview: vi.fn(),
+          preview: null,
+          opened: 0,
+          onConfirm: vi.fn(),
+          onCancel: vi.fn(),
+          done: null,
+          clearSelection: vi.fn(),
+        }}
+      />,
+    );
+    expect(screen.getByText('1 selected · 1 not on this page')).toBeTruthy();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all 2 shown' }));
+    expect(onSelectedIdsChange).toHaveBeenCalledWith([third.personId, first.personId, second.personId]);
+  });
+
   it('AIV-P1-022: flags several jobs and an earlier submission, each a chip with an icon and its words', () => {
     const tarek = {
       ...row('p-tarek', 'Tarek Mansour', done(3, null)),

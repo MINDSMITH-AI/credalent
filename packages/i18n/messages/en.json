@@ -1814,7 +1814,8 @@
         "some": "{done} of {total} done.",
         "withdrawn": "{name} withdrew the application.",
         "moved": "{name} had already left the Inbox."
-      }
+      },
+      "selectedAcross": "{count} selected · {hidden} not on this page"
     },
     "flags": {
       "severalJobs": "Applied to {count} jobs",
@@ -5719,7 +5720,8 @@
         "merged": "Merged. Both records are now one candidate.",
         "undone": "Merge undone. Both people are separate again."
       },
-      "flag": "Possible duplicate"
+      "flag": "Possible duplicate",
+      "chip": "{count} merged"
     },
     "howOrdered": "How this is ordered",
     "tied": "Tied #{from}–{to}",
@@ -5808,10 +5810,8 @@
       "everyone": "{count, number} assessed for this job, highest first",
       "filterLabel": "Show by suggestion",
       "filterAll": "All",
-      "bestAt": "Best at {skill}",
       "verifiedCell": "{percent}% confirmed by a second source",
       "panel": {
-        "barText": "{proven} / {needed}",
         "bar": "{name}: {proven} backed, need {needed}",
         "barClaimed": "{name}: {proven} backed, up to {claimed} from the CV, need {needed}"
       }
@@ -6021,11 +6021,7 @@
     },
     "rowMenu": {
       "label": "More actions for {name}",
-      "tooltip": "{reassess, select, true {More actions: Show competencies, Re-assess} other {More actions: Show competencies}}{pack, select, true {, Add to decision pack} other {}}{remove, select, true {, Remove from job} other {}}",
-      "show": "Show competencies",
-      "showFor": "Show {name}’s competencies",
-      "hide": "Hide competencies",
-      "hideFor": "Hide {name}’s competencies",
+      "tooltip": "More actions: next step{reassess, select, true {, Re-assess} other {}}{pack, select, true {, Add to decision pack} other {}}{remove, select, true {, Remove from job} other {}}",
       "addToPack": "Add to decision pack",
       "addToPackFor": "Add {name} to a decision pack"
     },

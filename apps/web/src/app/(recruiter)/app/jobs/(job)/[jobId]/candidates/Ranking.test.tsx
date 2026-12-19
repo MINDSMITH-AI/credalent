@@ -1475,7 +1475,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
     for (const item of lines) expect(item.lastElementChild?.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
     // AIV-P1-172 "An unread CV does not show its file name as the person’s name": the file name is the secondary line.
     const [first] = screen.getAllByRole('link', { name: 'Name not read yet' });
-    expect(first?.nextElementSibling?.textContent).toBe('cv-a.pdf');
+    expect(first?.parentElement?.nextElementSibling?.textContent).toBe('cv-a.pdf');
     expect(screen.queryByRole('link', { name: 'cv-a.pdf' })).toBeNull();
     // The file name is on the page only, never in an address.
     for (const link of screen.getAllByRole('link')) expect(link.getAttribute('href')).not.toMatch(/cv-[a-f]\.pdf/);
@@ -2408,7 +2408,7 @@ describe('Feature: Uniform rows with details (AIV-P1-692)', () => {
   it('shows a chip in the closed row, and tags and Undo merge in the details; a claim is 0 of its weight', async () => {
     showRanking([row]);
     const closed = bodyRows()[0] as HTMLElement;
-    expect(within(closed).getByText('1 duplicate merged')).toBeTruthy();
+    expect(within(closed).getByText('1 merged')).toBeTruthy();
     expect(within(closed).queryByRole('button', { name: 'Undo merge' })).toBeNull();
     await showDetails('Omar Haddad');
     const details = closed.nextElementSibling as HTMLElement;
@@ -2419,5 +2419,16 @@ describe('Feature: Uniform rows with details (AIV-P1-692)', () => {
         .map((li) => li.textContent),
     ).toEqual(['Python 10 of 10 backed', 'Retrieval 0 of 30 claimed in CV']);
     expect(within(details).getByRole('button', { name: 'Undo merge' })).toBeTruthy();
+  });
+
+  it('a possible duplicate on a scored row is a chip; "Merge?" in the details previews and merges nothing', async () => {
+    showRanking([{ ...base, personId: OMAR_2, name: 'Omar Alsuwaidi', duplicates: possibleOmar }]);
+    const closed = bodyRows()[0] as HTMLElement;
+    expect(within(closed).getByText('Possible duplicate')).toBeTruthy();
+    expect(within(closed).queryByRole('button', { name: 'Merge?' })).toBeNull();
+    await showDetails('Omar Alsuwaidi');
+    await userEvent.click(screen.getByRole('button', { name: 'Merge?' }));
+    expect(await screen.findByRole('dialog', { name: /^Preview: / })).toBeTruthy();
+    expect(fake.merge).not.toHaveBeenCalled();
   });
 });

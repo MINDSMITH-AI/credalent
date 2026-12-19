@@ -72,7 +72,7 @@ test('J2 on the harness workspace: Inbox, ranking, profile, Compare, all candida
   // Ranking: Sara first, at her stored backed score and claim range (AIV-P1-073: read, never typed).
   const score = await seededScore('Sara Al Qahtani');
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(7); // six a page and Select all
+  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(9); // eight rows and Select all
   const first = table(page).getByRole('row').nth(1);
   await expect(first).toContainText('Sara Al Qahtani');
   await expect(first).toContainText(String(score.backed));

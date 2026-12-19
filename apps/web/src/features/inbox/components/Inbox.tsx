@@ -232,7 +232,7 @@ export function Inbox({
           </>
         ) : null}
       </Card>
-      {bulk && <InboxBulkBar bulk={bulk} />}
+      {bulk && <InboxBulkBar bulk={bulk} shown={ready?.rows.map((row) => row.personId) ?? []} />}
     </div>
   );
 }

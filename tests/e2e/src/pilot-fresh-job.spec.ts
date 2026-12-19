@@ -225,7 +225,7 @@ test('Scenario: When every evidence score is 0, one plain banner says so, and ev
   const line = page.getByText(BANNER, { exact: true }).locator('..');
   await expect(line.locator(':scope > :not(details)').filter({ hasText: /^Observed$/ })).toBeVisible();
   const order = page.getByText(
-    'Grouped by the “up to” score, which rests on claims, in bands of 20 points, then by who applied first. Every candidate stays in the list.',
+    'Grouped by the “up to” score, which rests on claims, in bands of 20 points, then by name, A to Z. Every candidate stays in the list.',
   );
   const rule = page.locator('p').filter({ hasText: 'Candidates with only claims are grouped in bands of 20 points' });
   const basis = page.getByText('Scores and needed levels met are counted from inspected work.');
@@ -238,10 +238,10 @@ test('Scenario: When every evidence score is 0, one plain banner says so, and ev
   await expect(rule).toContainText('Observed');
   // The basis sentence is there once: no line under the filters.
   await expect(basis).toHaveCount(1);
-  // Every candidate listed, none disabled: Priya and Daniel (both up to 100) share the band 80–100, in the order they
-  // applied, then Maria (67).
+  // Every candidate listed, none disabled: Priya and Daniel (both up to 100) share the band 80–100, by name A to Z
+  // (AIV-P1-692), then Maria (67).
   const rows = table.getByRole('checkbox', { name: /^Select [A-Z]/ });
-  for (const [i, name] of ['Priya Nair', 'Daniel Novak', 'Maria Santos'].entries()) {
+  for (const [i, name] of ['Daniel Novak', 'Priya Nair', 'Maria Santos'].entries()) {
     await expect(rows.nth(i)).toHaveAccessibleName(`Select ${name}`);
     await expect(rows.nth(i)).toBeEnabled();
   }
@@ -321,16 +321,16 @@ async function requestStatuses() {
 
 // AIV-P1-277: CV-only candidates told apart honestly. Priya and Daniel (both up to 100) share the band 80–100, Maria
 // (67) is alone in 60–79 on this one-competency guide (bands of 20).
-// AIV-P1-488: "up to" is the exact figure here; the band is only the rank cell's "Tied #a–b".
+// AIV-P1-488: "up to" is the exact figure here; a claims-only row has no rank number (AIV-P1-692).
 test('Scenarios: Tied bands and no top pick; "Request evidence" previews and sends nothing', async ({ page }) => {
   const before = await stored();
   const table = await openRanking(page);
   await expect(page.getByText(BANNER, { exact: true })).toBeVisible();
   const row = (name: string) => table.getByRole('row').filter({ hasText: name });
   for (const [name, rank, range] of [
-    ['Priya Nair', 'Tied #1–2', '100'],
-    ['Daniel Novak', 'Tied #1–2', '100'],
-    ['Maria Santos', 'Claims only', '67'],
+    ['Priya Nair', '', '100'],
+    ['Daniel Novak', '', '100'],
+    ['Maria Santos', '', '67'],
   ] as const) {
     await expect(row(name).getByRole('cell').nth(1)).toHaveText(rank);
     await expect(row(name)).toContainText(`0 of 100up to ${range} if claims hold`);

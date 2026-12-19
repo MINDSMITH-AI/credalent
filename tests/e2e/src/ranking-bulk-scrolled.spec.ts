@@ -135,13 +135,13 @@ const preview = (page: Page) => page.getByRole('dialog', { name: /^Preview: / })
 const box = (page: Page, name: string) => table(page).getByRole('checkbox', { name: `Select ${name}` });
 const tick = (page: Page, name: string) => tickBox(box(page, name));
 
-/** The ranking's first page: 6 of the 30 rows, the assessed ones first (AIV-P1-322, AIV-P1-551 pages at 6). */
+/** The ranking's first page: 10 of the 30 rows, the assessed ones first (AIV-P1-322, AIV-P1-692). */
 async function openRanking(page: Page) {
   await signIn(page, { email: creator });
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 15_000 });
-  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(7); // 6 rows and the header's "Select all"
+  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(11); // 10 rows and the header's "Select all"
 }
 
 /** Scrolls down to `name`'s row and ticks it, as a person does. */
@@ -152,7 +152,7 @@ async function scrollAndTick(page: Page, name: string) {
 
 test('Scenario: Bulk actions open their preview and work for an admin recruiter', async ({ page }) => {
   await openRanking(page);
-  await table(page).getByRole('checkbox', { name: 'Select all 6 shown' }).focus();
+  await table(page).getByRole('checkbox', { name: 'Select all 10 shown' }).focus();
   for (const name of ASSESSED) {
     await expect(async () => {
       await page.keyboard.press('Tab');
@@ -230,7 +230,7 @@ for (const action of ['Choose for interview', 'Add to decision pack']) {
     await expect(preview(page).getByRole('heading')).toBeVisible();
     // Nothing changed without a confirm (AGENTS.md 1.5): the server's ranking, reloaded, shows no choice and no pack.
     await page.reload();
-    await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(7);
+    await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(11);
     for (const name of [ROW_6, ROW_5]) {
       const row = table(page).getByRole('row').filter({ hasText: name });
       // Still their own next step, unchanged: a confirmed choice or pack would replace it.
