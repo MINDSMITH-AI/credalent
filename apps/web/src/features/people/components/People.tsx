@@ -10,7 +10,7 @@ import {
   FilterTabs,
   PeopleIcon,
   RowActions,
-  Pipeline,
+  Pager,
   type DataTableColumn,
   Toolbar,
   ToolbarSelect,
@@ -24,6 +24,7 @@ import { NextActionCell, ScoreCell, StageLine } from '@/features/ranking';
 import { nextAction } from '@/features/ranking/domain/nextAction.ts';
 import {
   ALL_JOBS,
+  LIVE_PAGE_SIZE,
   onStatusTab,
   stageGroup,
   STAGES,
@@ -32,7 +33,6 @@ import {
   type StageGroup,
   type StatusTab,
 } from '../domain/people.ts';
-import { Pager } from './Pager.tsx';
 
 // AIV-P1-516: Candidates (all jobs), ported from R-People (docs/01-design/artboards/R-People.dc.html). Deviations,
 // each for a rule, for data Credalent does not hold or for a later ticket:
@@ -55,7 +55,8 @@ import { Pager } from './Pager.tsx';
 // - a person's other jobs open under the "In N jobs" chip in their row (a native disclosure), as before;
 // - the Agent strip's suggested question asks Ask Credalent and is drawn only when the member may ask (`onAsk`); no MCP
 //   tool name is drawn until the tool it names is confirmed;
-// - a pager under the table, 20 people a page (owner, 19 Dec 2026), which no artboard draws;
+// - a pager under the table, 10 people a page (AIV-P1-694), which no artboard draws;
+// - the pipeline is a wrapping grid of the stages, not the shared Pipeline's one scrolling row, which cut "Hired" at 200% zoom;
 // - the "In a live process / All people" switch (AIV-P2-139) is the page's, above this table.
 
 export type PeopleView =
@@ -83,7 +84,7 @@ export type PeopleView =
 const cells: (Omit<DataTableColumn<PersonRow>, 'header'> & { id: keyof Messages['people']['columns'] })[] = [
   { id: 'person', cell: (row) => <PersonCell row={row} /> },
   { id: 'job', cell: (row) => <JobCell row={row} /> },
-  { id: 'score', cell: (row) => <ScoreCell row={row.job.row} /> },
+  { id: 'score', cell: (row) => <ScoreCell row={row.job.row} />, nowrap: true },
   { id: 'stage', cell: (row) => <StageLine row={row.job.row} /> },
   { id: 'nextStep', cell: (row) => <NextActionCell row={row.job.row} jobId={row.job.jobId} /> },
   { id: 'open', cell: (row) => <OpenCell row={row} />, actions: true },
@@ -101,6 +102,7 @@ export function People({
   show?: ReactNode;
 }) {
   const t = useTranslations('people');
+  const tc = useTranslations('tableCards');
   const ready = view.status === 'ready' ? view : null;
   // No row with a step: the column is not drawn (AIV-P1-332).
   const anyNext = ready?.rows.some((row) => nextAction(row.job.row) !== null) ?? false;
@@ -137,7 +139,6 @@ export function People({
         }
         end={
           <>
-            {show}
             {ready && people > 0 && (
               <ToolbarSelect
                 label={t('jobFilter')}
@@ -152,6 +153,7 @@ export function People({
                 ]}
               />
             )}
+            {show}
           </>
         }
       />
@@ -159,6 +161,13 @@ export function People({
       <DataTable
         caption={t('caption')}
         columns={columns}
+        stackBelow={{
+          title: 'person',
+          action: 'open',
+          sortLabel: tc('sortLabel'),
+          ascendingLabel: tc('ascending'),
+          descendingLabel: tc('descending'),
+        }}
         rows={ready?.rows ?? []}
         getRowId={(row) => row.personId}
         emptyMessage={
@@ -182,11 +191,22 @@ export function People({
 
 function PeopleFooter({ view }: { view: Extract<PeopleView, { status: 'ready' }> }) {
   const t = useTranslations('people.all');
+  const tp = useTranslations('pager');
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <span>{t('total', { count: view.total })}</span>
-      <Pager page={view.page} pages={view.pages} onPage={view.onPage} />
-    </div>
+    <Pager
+      page={view.page}
+      pages={view.pages}
+      onPage={view.onPage}
+      summary={tp('summary', {
+        from: view.page * LIVE_PAGE_SIZE + 1,
+        to: Math.min(view.total, (view.page + 1) * LIVE_PAGE_SIZE),
+        total: view.total,
+      })}
+      label={t('pageLabel')}
+      previousLabel={tp('previous')}
+      nextLabel={tp('next')}
+      status={tp('status', { page: view.page + 1, pages: view.pages })}
+    />
   );
 }
 
@@ -200,18 +220,31 @@ function PeoplePipeline({ view }: { view: Extract<PeopleView, { status: 'ready' 
   if (view.tab !== 'all') keep.set('tab', view.tab);
   const kept = keep.size > 0 ? `&${keep}` : '';
   const current = view.stage ? STAGES.indexOf(view.stage) : undefined;
+  const stages = [
+    ...STAGES.map((stage) => ({
+      label: t(stage),
+      count: String(count(view.ofJob, stage)),
+      href: `/app/candidates?stage=${stage}${kept}`,
+    })),
+    { label: t('hired'), count: '—', href: '/app/packs' },
+  ];
   return (
-    <Pipeline
-      current={current}
-      stages={[
-        ...STAGES.map((stage) => ({
-          label: t(stage),
-          count: String(count(view.ofJob, stage)),
-          href: `/app/candidates?stage=${stage}${kept}`,
-        })),
-        { label: t('hired'), count: '—', href: '/app/packs' },
-      ]}
-    />
+    <ol className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
+      {stages.map((stage, i) => (
+        <li key={stage.href} className="flex">
+          <Link
+            href={stage.href as Route}
+            aria-current={i === current ? 'step' : undefined}
+            className={`flex min-w-0 flex-1 flex-col gap-1 rounded-control px-4 py-3 no-underline ${i === current ? 'bg-brand-subtle text-brand-text' : 'bg-surface-subtle text-text-2'}`}
+          >
+            <b className={`font-bold tracking-tight tabular-nums text-section ${i === current ? '' : 'text-text'}`}>
+              {stage.count}
+            </b>
+            <span className="text-meta">{stage.label}</span>
+          </Link>
+        </li>
+      ))}
+    </ol>
   );
 }
 
