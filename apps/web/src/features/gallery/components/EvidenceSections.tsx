@@ -18,7 +18,13 @@ import {
   NotAvailable,
 } from '@credalent/ui';
 import type { ComponentProps } from 'react';
-import { citations, evidenceText, sample } from '../domain/sample.ts';
+import { citations, evidenceText, sample, struckSpan } from '../domain/sample.ts';
+
+const badge = 'me-1 inline-grid size-5 place-items-center rounded-full bg-action text-meta font-bold text-on-action';
+const NUMBERED = {
+  'src-1': <span className={badge}>{1}</span>,
+  'src-2': <span className={badge}>{2}</span>,
+};
 import { Section, State } from './Section.tsx';
 
 const s = sample.sections;
@@ -233,6 +239,17 @@ export function EvidenceSections() {
             citations={citations}
             markLabel={sample.markLabel}
             source={sample.evidenceSource}
+          />
+        </p>
+        {/* AIV-P1-697: each cited span led by a number, and a span struck through (as "Your description" on Add a job). */}
+        <p className="max-w-prose text-body text-text">
+          <EvidenceHighlight
+            text={evidenceText}
+            citations={citations}
+            markLabel={sample.markLabel}
+            source={sample.evidenceSource}
+            leads={NUMBERED}
+            struck={[struckSpan]}
           />
         </p>
       </Section>
