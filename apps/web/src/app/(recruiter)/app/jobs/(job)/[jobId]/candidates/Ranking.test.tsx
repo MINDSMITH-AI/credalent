@@ -156,7 +156,10 @@ const openMenu = (name: string) =>
   userEvent.click(within(table()).getByRole('button', { name: `More actions for ${name}` }));
 const showDetails = (name: string) =>
   userEvent.click(within(table()).getByRole('button', { name: `Details for ${name}` }));
-const notAssessed = () => screen.getByRole('list', { name: 'Not assessed yet' });
+const notAssessed = () =>
+  screen.getByRole('table', { name: 'Not assessed yet' }).querySelector('tbody') as HTMLTableSectionElement;
+// A not-assessed row's status cell (AIV-P1-694: its own table): the name, where the CV is, then the actions.
+const statusOf = (row: HTMLElement) => (row as HTMLTableRowElement).cells[1];
 const NO_BACKING =
   'An unverified CV claim counts zero toward the score backed by evidence, so nobody leads yet, and a larger claim does not mean a stronger candidate. Request evidence to tell them apart.';
 // A claims-only band’s header row (AIV-P1-244) has no cells: it is not a candidate’s row.
@@ -175,7 +178,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
       within(table())
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['#', 'Candidate', 'Score', 'At the needed level', 'Main evidence gap', 'Candidate stage', 'Actions']);
+    ).toEqual(['#', 'Candidate', 'Score', 'At the needed level', 'Main evidence gap', 'Stage', 'Actions']);
     expect(bodyRows()[0]?.textContent).toBe('1SQSara Al Qahtani68 of 100up to 84 if claims hold4 of 6NoneNew');
     // AIV-P1-165 §9: the other columns are one click away, in the Columns menu.
     await userEvent.click(screen.getByText('Columns'));
@@ -199,7 +202,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
       'Up toObserved',
       'At the needed level',
       'Main evidence gap',
-      'Candidate stage',
+      'Stage',
       'Second source',
       'Suggestion',
       'Weight on Strong evidence',
@@ -357,7 +360,7 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
 
   it('Scenario: Before scoring, one line: an unscored applicant says where its CV is and nothing else', () => {
     showRanking(six);
-    const lines = within(notAssessed()).getAllByRole('listitem');
+    const lines = within(notAssessed()).getAllByRole('row');
     expect(lines[4]?.textContent).toBe('Name not read yetcv-f.pdfAssessing the evidence…');
     for (const line of lines) expect(line.textContent).not.toContain('Not yet available');
   });
@@ -395,11 +398,10 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
     showRanking(nine);
     const button = screen.getByText('Columns');
     await userEvent.click(button);
-    const menu = button.closest('details');
-    expect(menu?.open).toBe(true);
+    expect(screen.getByRole('checkbox', { name: 'Second source' })).toBeTruthy();
     screen.getByRole('checkbox', { name: 'Second source' }).focus();
     await userEvent.keyboard('{Escape}');
-    expect(menu?.open).toBe(false);
+    expect(screen.queryByRole('checkbox', { name: 'Second source' })).toBeNull();
     expect(document.activeElement).toBe(button);
   });
 });
@@ -473,10 +475,10 @@ describe('Scenario: Filter by missing evidence', () => {
   it('the Columns menu hides a column and shows it again', async () => {
     showRanking(nine);
     await userEvent.click(screen.getByText('Columns'));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Candidate stage' }));
-    expect(within(table()).queryByRole('columnheader', { name: 'Candidate stage' })).toBeNull();
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Candidate stage' }));
-    expect(within(table()).getByRole('columnheader', { name: 'Candidate stage' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Stage' }));
+    expect(within(table()).queryByRole('columnheader', { name: 'Stage' })).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Stage' }));
+    expect(within(table()).getByRole('columnheader', { name: 'Stage' })).toBeTruthy();
   });
 });
 
@@ -1463,8 +1465,8 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
   it('each row says its own status with an icon and a word, and "Name not read yet" over the file name', () => {
     showRanking(six);
     expect(bodyRows()[0]?.textContent).toMatch(/up to 84/);
-    const lines = within(notAssessed()).getAllByRole('listitem');
-    expect(lines.map((item) => item.lastElementChild?.textContent)).toEqual([
+    const lines = within(notAssessed()).getAllByRole('row');
+    expect(lines.map((item) => statusOf(item)?.textContent)).toEqual([
       'Reading the CV…',
       'This CV could not be read.',
       'We could not read this CV. Try again.',
@@ -1472,7 +1474,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
       'Assessing the evidence…',
     ]);
     // An icon beside every word: colour never says it alone.
-    for (const item of lines) expect(item.lastElementChild?.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    for (const item of lines) expect(statusOf(item)?.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
     // AIV-P1-172 "An unread CV does not show its file name as the person’s name": the file name is the secondary line.
     const [first] = screen.getAllByRole('link', { name: 'Name not read yet' });
     expect(first?.parentElement?.nextElementSibling?.textContent).toBe('cv-a.pdf');
@@ -1485,7 +1487,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
 
   it('a CV the content filter refused says a person should read it, with an icon and no "Try again" (AIV-P1-136)', () => {
     showRanking([unscored(7, { state: 'refused', retry: null }, 'cv-g.pdf')]);
-    const cell = within(notAssessed()).getByRole('listitem').lastElementChild;
+    const cell = statusOf(within(notAssessed()).getByRole('row'));
     expect(cell?.textContent).toBe(
       'Not read automatically: the AI declined to read this CV. Open the CV and review it yourself.',
     );
@@ -1495,7 +1497,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
 
   it('an assessment the content filter refused says so plainly, with an icon and no "Try again" (AIV-P1-167)', () => {
     showRanking([unscored(8, { state: 'notAssessedRefused', retry: null }, 'cv-h.pdf')]);
-    const cell = within(notAssessed()).getByRole('listitem').lastElementChild;
+    const cell = statusOf(within(notAssessed()).getByRole('row'));
     expect(cell?.textContent).toBe(
       'Not assessed automatically: the AI declined to read this candidate’s evidence. Open the evidence and review it yourself.',
     );
@@ -2177,7 +2179,7 @@ describe('The ranking lines up', () => {
 describe('Feature: One candidate review table (ranking redesign)', () => {
   it('Scenario: Each candidate is listed once: one table, no second ranked list', async () => {
     showRanking(nine);
-    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(screen.getAllByRole('table', { name: 'Ranked candidates' })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: 'Sara Al Qahtani' })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: 'Youssef Aziz' })).toHaveLength(1);
     expect(screen.queryByRole('region', { name: 'Ranked candidates' })).toBeNull();

@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { CalibrateCard } from '../domain/calibrate.ts';
 import type { DraftView } from '../domain/draft.ts';
-import { CalibrateWithAi } from './CalibrateWithAi.tsx';
+import { CalibrateButton, CalibrateWithAi } from './CalibrateWithAi.tsx';
 
 // Owner, 19 Dec 2026: "Calibrate with AI" lives on Ranking. Synthetic cast only.
 afterEach(cleanup);
@@ -44,6 +44,7 @@ const drafts = (over: Partial<DraftView> = {}): DraftView => ({
 const show = (draft: DraftView) =>
   render(
     <IntlProvider {...intl}>
+      <CalibrateButton draft={draft} />
       <CalibrateWithAi six={six} draft={draft} />
     </IntlProvider>,
   );

@@ -94,7 +94,7 @@ export function Compare({
   if (view.status === 'error')
     return (
       <>
-        <PageHeader as="h2" title={title} />
+        <PageHeader step title={title} />
         <div role="alert" className="flex flex-wrap items-center gap-3 text-body text-text">
           {t('compare.error')}
           <Button size="compact" onClick={view.onRetry}>
@@ -113,7 +113,7 @@ export function Compare({
   if (view.status !== 'ready')
     return (
       <>
-        <PageHeader as="h2" title={title} />
+        <PageHeader step title={title} />
         <div className="flex flex-col gap-6">
           <p className="text-body text-text">{t('compare.tooFew', { min: MIN_COMPARE, max: MAX_COMPARE })}</p>
           <div>{changeSelection('primary')}</div>
@@ -126,7 +126,7 @@ export function Compare({
   return (
     <>
       <PageHeader
-        as="h2"
+        step
         title={title}
         description={
           <>
@@ -177,8 +177,11 @@ export function Compare({
           <div className="-mx-6 overflow-x-auto print:overflow-visible">
             <table aria-label={t('compare.simple.tableLabel')} className="w-full border-collapse text-start text-body">
               <thead>
-                <tr>
-                  <th scope="col" className="sticky start-0 z-10 min-w-45 bg-surface px-4 pb-4 text-start align-bottom">
+                <tr className="bg-surface-subtle text-label text-text-2">
+                  <th
+                    scope="col"
+                    className="sticky start-0 z-10 min-w-45 bg-surface-subtle px-4 py-3 text-start align-bottom"
+                  >
                     <span className="sr-only">{t('compare.simple.skill')}</span>
                     <span className="font-normal">
                       <ScoreKey
@@ -192,11 +195,7 @@ export function Compare({
                     </span>
                   </th>
                   {candidates.map((c) => (
-                    <th
-                      key={c.id}
-                      scope="col"
-                      className="min-w-64 px-3.5 pb-4 text-center align-top font-normal last:pe-4"
-                    >
+                    <th key={c.id} scope="col" className="min-w-64 px-4 py-3 text-center align-top last:pe-4">
                       <Head
                         row={c}
                         name={nameOf(c)}
@@ -212,7 +211,7 @@ export function Compare({
                   <tr key={row.competencyId}>
                     <th
                       scope="row"
-                      className="sticky start-0 z-10 border-t border-border bg-surface px-4 py-2.5 text-start align-middle font-bold text-text"
+                      className="sticky start-0 z-10 border-t border-border bg-surface px-4 py-3 text-start align-middle font-bold text-text"
                     >
                       {row.name}
                       <span className="block text-meta font-normal text-text-2 tabular-nums">
@@ -223,7 +222,7 @@ export function Compare({
                       </span>
                     </th>
                     {candidates.map((c) => (
-                      <td key={c.id} className="border-t border-border px-3.5 py-2.5 align-middle last:pe-4">
+                      <td key={c.id} className="border-t border-border px-4 py-3 align-middle last:pe-4">
                         <Level row={c} skill={row} strongest={lines.strongest.get(row.name) === c.personId} />
                       </td>
                     ))}
@@ -447,7 +446,7 @@ function Level({ row, skill, strongest }: { row: CandidateRow; skill: CompareRow
           aria-label={t('compare.simple.strongest')}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the ★ is a stop so a keyboard user hears who leads (AIV-P1-265)
           tabIndex={0}
-          className="grid size-6 shrink-0 place-items-center rounded-control border border-text bg-hl text-meta font-bold text-hl-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="grid size-6 shrink-0 place-items-center rounded-control border border-text bg-hl text-meta font-bold text-hl-text"
         >
           <span aria-hidden="true">{'★'}</span>
         </span>
