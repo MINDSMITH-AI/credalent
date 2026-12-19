@@ -6,15 +6,14 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Input, Label, SuccessBanner } from '@credalent/ui';
 import type { DeleteDataModel } from '../domain/deleteData.ts';
-
-const heading = 'font-display text-hero font-bold text-balance';
+import { portalTitle } from '@/features/evidence-portal/domain/portal.ts';
 
 /** A link that is malformed or changed: nothing is recorded, and nothing says whose it was. */
 export function DeleteLinkInvalid() {
   const t = useTranslations('deleteData');
   return (
     <>
-      <h1 className={heading}>{t('title')}</h1>
+      <h1 className={portalTitle}>{t('title')}</h1>
       <p role="alert" className="max-w-[62ch] text-lead leading-6 text-text-2">
         {t('invalid')}
       </p>
@@ -31,7 +30,7 @@ export function DeleteDataPage({ model }: { model: DeleteDataModel }) {
     !done && model.opened === 'sent' && !['locked', 'codeExpired', 'invalid'].includes(model.result ?? '');
   return (
     <>
-      <h1 className={heading}>{t('title')}</h1>
+      <h1 className={portalTitle}>{t('title')}</h1>
       <p className="max-w-[62ch] text-lead leading-6 text-text-2">{t('body')}</p>
       <SuccessBanner>{done && t(model.result === 'recorded' ? 'recorded' : 'already')}</SuccessBanner>
       {alert && !done && (

@@ -26,7 +26,7 @@ import { ACCENT_TEXT, type BrandingView } from '@/features/branding/domain/brand
 import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import { initials } from '@/features/shell/domain/shell.ts';
 import type { PortalView as Page } from '@credalent/evidence';
-import { NOTE_MAX, type ItemState, type PortalModel, type SentModel } from '../domain/portal.ts';
+import { NOTE_MAX, portalTitle, type ItemState, type PortalModel, type SentModel } from '../domain/portal.ts';
 
 // AIV-P1-041, AIV-P1-512: the candidate upload page, ported from the Credalent Blue artboard
 // (docs/01-design/artboards/R-Portal.dc.html). The workspace's accent sets the primary button and links through
@@ -103,7 +103,6 @@ export function PortalFrame({
   children: ReactNode;
 }) {
   const t = useTranslations();
-  const main = preview ? 'div' : 'main';
   if (account)
     return (
       <div className="mx-auto flex w-full max-w-170 flex-col gap-6">
@@ -118,7 +117,7 @@ export function PortalFrame({
         {branding && !branding.brandColor && <BrandStrip accent={branding.accent} />}
         <div className="px-4 md:px-6">
           {branding ? (
-            <div className={`${column} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3.5`}>
+            <div className={`${column} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4`}>
               <span className="flex items-center gap-3">
                 <BrandTile
                   label={t('branding.logo.alt', { name: branding.name })}
@@ -149,7 +148,7 @@ export function PortalFrame({
               </span>
             </div>
           ) : (
-            <div className={`${column} flex items-center justify-between gap-4 py-3.5`}>
+            <div className={`${column} flex items-center justify-between gap-4 py-4`}>
               {/* In the preview the logo is not a link: the recruiter stays on their page. */}
               {preview ? (
                 mark
@@ -163,9 +162,14 @@ export function PortalFrame({
           )}
         </div>
       </header>
-      <PageContainer as={main} id="content" tabIndex={-1}>
-        <div className={`${column} flex flex-col gap-6`}>{children}</div>
-      </PageContainer>
+      {/* In the recruiter's preview the shell's own main and gutter already frame it: no second main#content. */}
+      {preview ? (
+        <div className={`${column} flex flex-col gap-6 py-6`}>{children}</div>
+      ) : (
+        <PageContainer as="main" id="content" tabIndex={-1}>
+          <div className={`${column} flex flex-col gap-6`}>{children}</div>
+        </PageContainer>
+      )}
     </>
   );
   return (
@@ -188,7 +192,7 @@ export function PortalGone({ message }: { message: string }) {
   const t = useTranslations('portal');
   return (
     <PortalFrame>
-      <h1 className="font-display text-hero font-bold text-balance">{t('pageTitle')}</h1>
+      <h1 className={portalTitle}>{t('pageTitle')}</h1>
       <p className="max-w-[62ch] text-lead leading-6 text-text-2">{message}</p>
     </PortalFrame>
   );
@@ -210,6 +214,8 @@ export function PortalPage({
   const t = useTranslations('portal');
   const firstName = firstNameOf(page.candidateName) ?? '';
   const named = firstName ? 'yes' : 'no';
+  // The recruiter's preview sits under the job's own H1 (AIV-P1-694).
+  const Heading = model.preview ? 'h2' : 'h1';
   const sent = model.phase === 'sent' || model.phase === 'linkCode' || model.phase === 'linkRefused';
   return (
     <PortalFrame
@@ -219,8 +225,8 @@ export function PortalPage({
       branding={branding}
     >
       {model.preview && <Note>{t('previewNote', { named, firstName })}</Note>}
-      <div className="flex flex-col gap-2.5">
-        <h1 className="font-display text-hero font-bold text-balance">
+      <div className="flex flex-col gap-3">
+        <Heading className={portalTitle}>
           {t('heading', {
             named,
             firstName,
@@ -228,7 +234,7 @@ export function PortalPage({
             // Only competency asks (AIV-P1-466): nothing here is something she told us.
             told: page.items.every((item) => item.ask || item.link) ? 'no' : 'yes',
           })}
-        </h1>
+        </Heading>
         <p className="max-w-[62ch] text-lead leading-6 text-text-2">{t('lead', { jobTitle: page.jobTitle })}</p>
       </div>
       {!sent && (
@@ -277,8 +283,8 @@ export function PortalSent({ page, model, branding }: { page: Page; model: SentM
   const problem = phase === 'failed' || phase === 'limited' || phase === 'gone';
   return (
     <PortalFrame header={t('header', { jobTitle: page.jobTitle })} branding={branding}>
-      <div className="flex flex-col gap-2.5">
-        <h1 className="font-display text-hero font-bold text-balance">{t('sentHeading')}</h1>
+      <div className="flex flex-col gap-3">
+        <h1 className={portalTitle}>{t('sentHeading')}</h1>
         <p className="max-w-[62ch] text-lead leading-6 text-text-2">{t('sentLead', { jobTitle: page.jobTitle })}</p>
       </div>
       {!deleted && (

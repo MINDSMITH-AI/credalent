@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Card, FilterTabs, PageHeader } from '@credalent/ui';
+import { Button, buttonClassName, Card, FilterTabs, PageHeader, Pager } from '@credalent/ui';
 import Link from 'next/link';
 import { jobsHref, type City, type Family, type JobCardData, type Option } from '../domain/jobs-list.ts';
 import { JobSearch } from './JobSearch.tsx';
@@ -25,8 +25,6 @@ export type JobsListProps = {
   pending?: boolean;
   onFilterChange: (key: 'family' | 'city', value: string) => void;
 };
-
-const link = 'font-bold text-text underline-offset-4 hover:underline';
 
 export function JobsList({
   q,
@@ -82,21 +80,15 @@ export function JobsList({
       ) : (
         <JobBrowser {...browse} pending={pending} />
       )}
-      {pageCount > 1 && (
-        <nav aria-label={t('candidate.jobs.pages')} className="flex flex-wrap items-center gap-4">
-          {page > 1 && (
-            <Link href={jobsHref({ q, family, city, page: page - 1 })} className={link}>
-              {t('candidate.jobs.previous')}
-            </Link>
-          )}
-          <span className="text-meta text-text-2">{t('candidate.jobs.pageOf', { page, pageCount })}</span>
-          {page < pageCount && (
-            <Link href={jobsHref({ q, family, city, page: page + 1 })} className={link}>
-              {t('candidate.jobs.next')}
-            </Link>
-          )}
-        </nav>
-      )}
+      <Pager
+        page={page - 1}
+        pages={pageCount}
+        hrefFor={(to) => jobsHref({ q, family, city, page: to + 1 })}
+        label={t('pager.label')}
+        previousLabel={t('pager.previous')}
+        nextLabel={t('pager.next')}
+        status={t('pager.status', { page, pages: pageCount })}
+      />
     </>
   );
 }

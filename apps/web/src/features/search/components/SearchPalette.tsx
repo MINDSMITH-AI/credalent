@@ -37,8 +37,8 @@ const icon = (
 );
 
 const result =
-  'flex min-h-11 items-center rounded-control px-3 py-1.5 font-bold text-text pointer-coarse:min-h-11 ' +
-  'hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+  'flex min-h-11 items-center rounded-control px-3 py-2 font-bold text-text pointer-coarse:min-h-11 ' +
+  'hover:bg-surface-subtle';
 
 /** Text with the given spans marked by the highlighter. */
 const marked = (
@@ -90,7 +90,7 @@ export function SearchPalette({ view }: { view: SearchView }) {
       trigger={
         <button
           type="button"
-          className="flex h-11 w-full min-w-0 items-center gap-2 max-md:w-11 max-md:justify-center max-md:px-0 pointer-coarse:max-md:w-11 rounded-control border border-border-strong bg-surface px-3 text-start text-body text-text-2 pointer-coarse:h-11 hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="flex h-11 w-full min-w-0 items-center gap-2 max-md:w-11 max-md:justify-center max-md:px-0 pointer-coarse:max-md:w-11 rounded-control border border-field-border bg-surface px-3 text-start text-body text-text-2 pointer-coarse:h-11"
           aria-keyshortcuts="/ Meta+K Control+K"
         >
           {icon}

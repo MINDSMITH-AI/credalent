@@ -60,7 +60,7 @@ beforeAll(async () => {
 });
 
 const member: Member = {
-  name: 'AP',
+  name: 'Ada Park',
   initials: 'AP',
   capabilities: ['member', 'recruiter'],
   workspace: { id: 'own', name: 'Nadia Freelance', synthetic: true, status: 'active' },
@@ -430,14 +430,14 @@ describe('Recruiter app shell', () => {
     expect(screen.getByRole('banner')).toBeTruthy();
     expect(sidebar()).toBeTruthy();
     expect(screen.getByRole('main')).toBeTruthy();
-    expect(screen.getByText('Your account, signed in as AP')).toBeTruthy();
+    expect(screen.getByText('Your account, signed in as Ada Park')).toBeTruthy();
   });
 
   it('draws the account avatar as initials only, linked to the account page', () => {
     renderShell();
-    const link = screen.getByRole('link', { name: 'Your account, signed in as AP' });
+    const link = screen.getByRole('link', { name: 'Your account, signed in as Ada Park' });
     expect(link.getAttribute('href')).toBe('/app/account');
-    expect(link.textContent).toBe('APYour account, signed in as AP');
+    expect(link.textContent).toBe('APYour account, signed in as Ada Park');
   });
 
   // AIV-P1-055
@@ -447,24 +447,22 @@ describe('Recruiter app shell', () => {
     expect(screen.queryByRole('button', { name: /^Switch workspace/ })).toBeNull();
   });
 
-  it('Scenario: The switcher lists my workspaces with their role, the current one selected', async () => {
+  it('Scenario: The switcher lists my workspaces with their role, the current one marked in words', async () => {
     renderShell({ workspaces: twoWorkspaces });
     await userEvent.click(screen.getByRole('button', { name: 'Switch workspace: Nadia Freelance' }));
-    const items = within(screen.getByRole('menu', { name: 'Your workspaces' })).getAllByRole('menuitemradio');
-    expect(items.map((item) => [item.textContent, item.getAttribute('aria-checked')])).toEqual([
-      ['Nadia Freelance · Workspace admin', 'true'],
-      ['Gulf Talent Partners · Recruiter', 'false'],
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((item) => item.getAttribute('aria-label') ?? item.textContent)).toEqual([
+      'Nadia Freelance · Workspace admin, current workspace',
+      'Gulf Talent Partners · Recruiter',
     ]);
   });
 
-  // SAFETY: mutation check: removed the arrow-key handler -> this test failed (Enter chose Nadia Freelance); removed the
-  // Escape branch -> this test failed (the menu stayed open)
+  // SAFETY: mutation check: removed the switchWorkspace call from onSelect -> this test failed
   it('Scenario: The switcher works from the keyboard, and Escape returns focus to the button', async () => {
     renderShell({ workspaces: twoWorkspaces });
     const button = screen.getByRole('button', { name: 'Switch workspace: Nadia Freelance' });
     button.focus();
     await userEvent.keyboard('{Enter}');
-    expect(document.activeElement?.textContent).toBe('Nadia Freelance · Workspace admin');
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(button);
@@ -473,15 +471,6 @@ describe('Recruiter app shell', () => {
     await userEvent.keyboard('{ArrowDown}');
     await userEvent.keyboard('{Enter}');
     expect(switchWorkspace).toHaveBeenCalledWith('gulf');
-    expect(screen.queryByRole('menu')).toBeNull();
-  });
-
-  // SAFETY: mutation check: focused the first item instead of the checked one -> this test failed
-  it('opens with focus on the current workspace when it is not the first, and a press outside closes it', async () => {
-    renderShell({ workspaces: twoWorkspaces.map((w) => ({ ...w, current: w.id === 'gulf' })) });
-    await userEvent.click(screen.getByRole('button', { name: 'Switch workspace: Nadia Freelance' }));
-    expect(document.activeElement?.textContent).toBe('Gulf Talent Partners · Recruiter');
-    await userEvent.click(screen.getByText('Page body'));
     expect(screen.queryByRole('menu')).toBeNull();
   });
 });

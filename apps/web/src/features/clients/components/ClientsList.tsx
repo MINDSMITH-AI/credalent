@@ -104,7 +104,7 @@ export function ClientsList({ view }: { view: ClientsView }) {
             aria-invalid={fieldError ? true : undefined}
             aria-describedby={fieldError ? 'client-name-error' : undefined}
           />
-          <Button type="submit" variant="primary" disabled={view.pending}>
+          <Button type="submit" variant="secondary" disabled={view.pending}>
             {t('add')}
           </Button>
         </div>

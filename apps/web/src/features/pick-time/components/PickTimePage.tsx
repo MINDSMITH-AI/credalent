@@ -8,8 +8,8 @@ import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, Card, Note, RadioGroup, SuccessBanner } from '@credalent/ui';
 import { useId } from 'react';
 import type { PickModel } from '../domain/pickTime.ts';
+import { portalTitle } from '@/features/evidence-portal/domain/portal.ts';
 
-const heading = 'font-display text-hero font-bold text-balance';
 const lead = 'max-w-[62ch] text-lead leading-6 text-text-2';
 
 /** A link that is not open, or too many tries: no name of anyone or of the job. */
@@ -17,7 +17,7 @@ export function PickClosed({ reason }: { reason: 'gone' | 'limited' }) {
   const t = useTranslations('pickTime');
   return (
     <>
-      <h1 className={heading}>{t('pageTitle')}</h1>
+      <h1 className={portalTitle}>{t('pageTitle')}</h1>
       <p className={lead}>{t(reason)}</p>
     </>
   );
@@ -35,7 +35,7 @@ export function PickTimePage({ model }: { model: PickModel }) {
   return (
     <>
       <div className="flex flex-col gap-2.5">
-        <h1 className={heading}>{t('heading')}</h1>
+        <h1 className={portalTitle}>{t('heading')}</h1>
         <p className={lead}>
           {t('lead', {
             round: page.roundName ?? t('roundNumber', { n: page.round }),

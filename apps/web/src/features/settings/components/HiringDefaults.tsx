@@ -118,7 +118,7 @@ export function HiringDefaults({ view, canEdit }: { view: SettingsView; canEdit:
       <Locked name="noRejection" />
       <Locked name="humanDecision" />
       <FoldedTimings title={t('links.title')} keys={LINK_KEYS} view={view} canEdit={canEdit} />
-      {canEdit && <SaveArea view={view} label={t('save')} variant="primary" />}
+      {canEdit && <SaveArea view={view} label={t('save')} variant="secondary" />}
     </form>
   );
 }

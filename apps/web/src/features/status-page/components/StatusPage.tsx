@@ -44,18 +44,18 @@ export async function StatusPage({ code, title, body, children, inShell }: Statu
   if (inShell) return <div className="flex max-w-md flex-col gap-4">{message}</div>;
   return (
     <div className="flex min-h-screen flex-col bg-bg text-text">
-      <header className="border-b border-border bg-surface px-[clamp(20px,4vw,40px)] py-5">
+      <header className="border-b border-border bg-surface px-4 py-5 md:px-6">
         <Logo wordmark={t('shell.wordmark')} />
       </header>
       <main
         id="content"
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-4 px-6 py-10"
+        className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-4 px-4 py-8 md:px-6"
       >
         {message}
       </main>
       <PublicFooter
-        columnClassName="px-[clamp(20px,4vw,40px)]"
+        columnClassName="mx-auto w-full max-w-page px-4 md:px-6"
         copyright={t('publicShell.footer.copyright', { year: new Date().getUTCFullYear() })}
         residency={t('publicShell.footer.residency')}
         navLabel={t('publicShell.footer.label')}

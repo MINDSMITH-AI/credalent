@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Input, Label, Select, PageHeader } from '@credalent/ui';
+import { Button, Card, CheckIcon, Input, Label, Select, PageHeader } from '@credalent/ui';
 import Link from 'next/link';
 import { signInHref } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { signUpHref, type SignUpState, type SignUpStep } from '../domain/signup.ts';
@@ -38,17 +38,8 @@ export function CandidateSignUp(props: CandidateSignUpProps) {
       <Card title={t('perks.title')} level={2} className="min-w-0 flex-[1_1_320px]">
         <ul className="flex flex-col gap-3">
           {PERKS.map((key) => (
-            <li key={key} className="flex items-start gap-2.5">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2.4}
-                aria-hidden
-                className="mt-0.5 size-4 flex-none text-brand-text"
-              >
-                <path d="m5 12.5 4.5 4.5L19 7.5" />
-              </svg>
+            <li key={key} className="flex items-start gap-3">
+              <CheckIcon className="mt-1 size-4 flex-none text-brand-text" />
               <span>{t(`perks.${key}`)}</span>
             </li>
           ))}

@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { loadRoundPlan } from '@/features/round-plan/services/loadRoundPlan.ts';
-import { PageLayout } from '@credalent/ui';
+import { Breadcrumb, PageLayout } from '@credalent/ui';
 import { settingsLocked } from '@/server/workspace';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { RoundPlanClient } from './RoundPlanClient.tsx';
@@ -24,11 +24,15 @@ export default async function RoundsSettingsPage() {
   return (
     <PageLayout
       breadcrumb={
-        <nav aria-label={t('roundPlan.breadcrumb')} className="text-meta text-text-2">
-          <Link href="/app/settings" className="underline underline-offset-2 hover:text-text">
-            {t('shell.nav.settings')}
-          </Link>
-        </nav>
+        <Breadcrumb
+          label={t('breadcrumb.label')}
+          items={[
+            <Link key="up" href="/app/settings">
+              {t('shell.nav.settings')}
+            </Link>,
+            t('roundPlan.pageTitle'),
+          ]}
+        />
       }
       title={t('roundPlan.pageTitle')}
       description={t('roundPlan.pageDescription')}

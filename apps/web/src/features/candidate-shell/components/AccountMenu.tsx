@@ -20,8 +20,7 @@ export type AccountMenuProps = {
 };
 
 const item =
-  'flex min-h-11 w-full items-center gap-2 rounded-control px-3 text-start font-normal text-text hover:bg-surface-subtle ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus';
+  'flex min-h-11 w-full items-center gap-2 rounded-control px-3 text-start font-normal text-text hover:bg-surface-subtle';
 
 /**
  * The signed-in candidate's account menu: My applications and Sign out, each with an icon, over the page at every
@@ -47,7 +46,7 @@ export function AccountMenu({ menu: { open, id, root, button, toggle, close }, s
         <Card
           id={id}
           tone="menu"
-          className="absolute end-0 top-full z-20 mt-1 min-w-52 max-lg:start-0 max-lg:end-auto"
+          className="absolute end-0 top-full z-20 mt-1 max-h-[70dvh] min-w-52 overflow-y-auto max-lg:start-0 max-lg:end-auto"
           contentClassName="flex flex-col"
         >
           <Link href={myApplicationsLink.href} className={item} onClick={close}>

@@ -356,10 +356,7 @@
       "noneOpenAction": "Create a free account to be ready",
       "failed": "We could not load jobs. Try again.",
       "retry": "Try again",
-      "pages": "Pages",
-      "previous": "Previous page",
-      "next": "Next page",
-      "pageOf": "Page {page} of {pageCount}",
+      "show": "Show",
       "loading": "Loading jobs…",
       "find": "Find jobs"
     },
@@ -903,7 +900,7 @@
     "paused": "This workspace is paused by Credalent. You can read everything. New work is paused.",
     "workspaceSwitcher": {
       "open": "Switch workspace: {name}",
-      "label": "Your workspaces",
+      "current": "{name} · {role}, current workspace",
       "option": "{name} · {role}"
     }
   },
@@ -3462,8 +3459,6 @@
     "title": "Settings",
     "readOnly": "Only an admin can change these settings",
     "loading": "Loading settings…",
-    "error": "We could not load the settings. Try again.",
-    "retry": "Try again",
     "saving": "Saving settings…",
     "saved": "Settings saved. New links, invitations and sessions use them. Existing ones keep their expiry.",
     "failed": "Settings were not saved. Try again.",
@@ -3679,9 +3674,7 @@
     "close": "Close",
     "failed": "{app} could not be disconnected.",
     "disconnected": "{app} is disconnected.",
-    "loading": "Loading connected apps…",
-    "loadFailed": "We could not load your connected apps. Try again.",
-    "retry": "Try again"
+    "loading": "Loading connected apps…"
   },
   "account": {
     "description": "Your profile and the apps connected to it.",
@@ -6838,7 +6831,6 @@
   },
   "roundPlan": {
     "pageDescription": "The interview rounds every job starts with.",
-    "breadcrumb": "Settings",
     "pageTitle": "Interview rounds",
     "title": "Interview rounds",
     "summary": "{count, plural, one {# round} other {# rounds}}: {names}",
@@ -8471,7 +8463,6 @@
   "workspaceLibrary": {
     "pageTitle": "Workspace library",
     "pageDescription": "Your own skills, competencies, job templates and evidence policy, on top of the platform catalogue.",
-    "breadcrumb": "Breadcrumb",
     "basis": "Platform catalogue version {catalogue}. Library revision {revision, plural, =0 {not yet saved} other {#}}. A job keeps the revision it was started under.",
     "readOnly": "Only an admin can change the library. You can read it and start jobs from its templates.",
     "close": {

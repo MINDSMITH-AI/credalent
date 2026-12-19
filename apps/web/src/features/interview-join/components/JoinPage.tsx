@@ -8,8 +8,8 @@ import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { buttonClassName, Card, Checkbox, Note } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import { GUIDELINE_LINES, type JoinModel } from '../domain/joinInterview.ts';
+import { portalTitle } from '@/features/evidence-portal/domain/portal.ts';
 
-const heading = 'font-display text-hero font-bold text-balance';
 const lead = 'max-w-[62ch] text-lead leading-6 text-text-2';
 
 /**
@@ -20,7 +20,7 @@ export function JoinClosed({ reason }: { reason: 'gone' | 'limited' }) {
   const t = useTranslations();
   return (
     <>
-      <h1 className={heading}>{t(reason === 'gone' ? 'access.linkTitle' : 'interviewJoin.pageTitle')}</h1>
+      <h1 className={portalTitle}>{t(reason === 'gone' ? 'access.linkTitle' : 'interviewJoin.pageTitle')}</h1>
       <p className={lead}>{t(reason === 'gone' ? 'access.linkBody' : 'interviewJoin.limited')}</p>
     </>
   );
@@ -40,7 +40,7 @@ export function JoinPage({ model, consent }: { model: JoinModel; consent?: React
   return (
     <>
       <div className="flex flex-col gap-2.5">
-        <h1 className={heading}>{t('heading')}</h1>
+        <h1 className={portalTitle}>{t('heading')}</h1>
         <p className={lead}>
           {t('lead', {
             round: page.roundName
