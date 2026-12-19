@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { signIn, signInOperator } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
 import { PIA } from './workspaces.ts';
+import { choose } from './choose.ts';
 
 // AIV-P5-039: the operator console's feature master at /ops/billing/features (artboard 5.1). Each run adds its own
 // stamped synthetic feature, so a reused local database works and the seeded list's
@@ -31,8 +32,8 @@ test('J0: the operator adds a feature after a preview, renames it, by keyboard, 
   const dialog = page.getByRole('dialog', { name: 'Add this feature?' });
   await dialog.getByLabel('Label').fill('Interview transcripts');
   await dialog.getByLabel('Key').fill(key);
-  await dialog.getByLabel('Group').selectOption('interviews');
-  await dialog.getByLabel('Type').selectOption('on_off');
+  await choose(dialog.getByLabel('Group'), 'interviews');
+  await choose(dialog.getByLabel('Type'), 'on_off');
   await dialog.getByLabel('Routes it guards').fill('/interviews/:id');
   await expect(dialog.getByRole('region', { name: 'Preview' })).toContainText(key);
   await expect(row(page, key)).toHaveCount(0); // nothing saved yet
@@ -65,7 +66,7 @@ test('Scenario Outline: Invalid features are refused, with nothing saved', async
     await page.getByRole('button', { name: 'Add a feature' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add this feature?' });
     await dialog.getByLabel('Label').fill('Synthetic feature');
-    await dialog.getByLabel('Group').selectOption('core');
+    await choose(dialog.getByLabel('Group'), 'core');
     await dialog.getByLabel('Routes it guards').fill('/x');
     await dialog.getByLabel('Reason').fill('Checking the refusal');
     return dialog;
@@ -73,14 +74,14 @@ test('Scenario Outline: Invalid features are refused, with nothing saved', async
 
   let dialog = await open();
   await dialog.getByLabel('Key').fill('core.members');
-  await dialog.getByLabel('Type').selectOption('limit');
+  await choose(dialog.getByLabel('Type'), 'limit');
   await dialog.getByRole('button', { name: 'Confirm' }).click();
   await expect(dialog.getByText('This key is already in the master.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
 
   dialog = await open();
   await dialog.getByLabel('Key').fill('Core Seats');
-  await dialog.getByLabel('Type').selectOption('limit');
+  await choose(dialog.getByLabel('Type'), 'limit');
   await dialog.getByRole('button', { name: 'Confirm' }).click();
   await expect(dialog.getByText('Use lower case words joined by a dot.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Cancel' }).click();

@@ -3,6 +3,7 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { fitLine, seededRank } from './demo.ts';
 import { expectAccessible } from './gallery.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-126, a step of J2: a recruiter marks AI output on the candidate evidence profile helpful, not helpful, or
 // corrected with a reason code, and nothing about the candidate changes. AP's workspace "Demo" (seed.ts): Sara Al
@@ -42,7 +43,7 @@ test('Scenario: Mark a suggested question as not helpful, by keyboard', async ({
   const reason = feedback.getByLabel('Reason');
   await expect(reason).toBeFocused();
   await expectAccessible(page);
-  await reason.selectOption({ label: 'Not relevant to the job' });
+  await choose(reason, { label: 'Not relevant to the job' });
   await page.keyboard.press('Tab');
   await expect(feedback.getByRole('button', { name: 'Record' })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -57,7 +58,7 @@ test('Scenario: Correct the explanation and mark the rank line, and nothing else
   const fit = await fitLine(SARA, await seededRank(1));
   const why = page.getByRole('group', { name: 'Feedback on this explanation' });
   await why.getByRole('button', { name: 'Correct…' }).click();
-  await why.getByLabel('Reason').selectOption({ label: 'Claim treated as evidence' });
+  await choose(why.getByLabel('Reason'), { label: 'Claim treated as evidence' });
   await why.getByRole('button', { name: 'Record' }).click();
   await expect(why.getByRole('status')).toHaveText(THANKS);
 
@@ -66,7 +67,7 @@ test('Scenario: Correct the explanation and mark the rank line, and nothing else
   await expect(rank.getByRole('status')).toHaveText(THANKS);
   // Changing my mind: one more verdict on the same line, with its reason.
   await rank.getByRole('button', { name: 'Not helpful' }).click();
-  await rank.getByLabel('Reason').selectOption({ label: 'Evidence undervalued' });
+  await choose(rank.getByLabel('Reason'), { label: 'Evidence undervalued' });
   await rank.getByRole('button', { name: 'Record' }).click();
   await expect(rank.getByRole('status')).toHaveText(THANKS);
 

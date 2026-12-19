@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { choose } from '../src/choose.ts';
 
 // AIV-P1-123: the steps the test stage and the nightly journey share, driven by role and label as the local specs do
 // (rubric-recruiter-approves.spec.ts, import.spec.ts). Every CV is synthetic: the persona names (docs/00-product/personas.md)
@@ -77,7 +78,7 @@ export async function addJobWithApprovedRubric(page: Page, title: string) {
     await expect(page.getByLabel('Job type')).toBeVisible({ timeout: 30_000 });
   }).toPass({ timeout: 120_000 });
   await expect(async () => {
-    await page.getByLabel('Job type').selectOption({ label: 'AI and LLM engineering' });
+    await choose(page.getByLabel('Job type'), { label: 'AI and LLM engineering' });
     await page.getByLabel('Job title').fill(title);
     await expect(page.getByLabel('Job type')).not.toHaveValue('', { timeout: 500 });
   }).toPass();

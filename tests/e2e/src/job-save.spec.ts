@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { describeJob, expectAccessible, hydrated, primaryButtons } from './gallery.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-010 J1 step 5, Add a job step 3: save the job with rubric version 1 as a draft. The fake model answers from
 // tests/e2e/ai-fixtures.json (the eval set's senior-ai-engineer case: 4 drafted competencies totalling 100%, and 2
@@ -20,10 +21,10 @@ async function draft(page: Page, title: string) {
   await page.goto('/app/jobs/new');
   await hydrated(page.getByLabel('Job type'));
   await describeJob(page);
-  await page.getByLabel('Job type').selectOption({ label: 'AI and LLM engineering' });
+  await choose(page.getByLabel('Job type'), { label: 'AI and LLM engineering' });
   // AIV-P1-556: the draft proposes each level for this seniority; nothing is saved until the recruiter saves.
-  await page.getByLabel('Seniority track').selectOption({ label: 'Individual contributor' });
-  await page.getByLabel('Seniority', { exact: true }).selectOption({ label: 'Senior' });
+  await choose(page.getByLabel('Seniority track'), { label: 'Individual contributor' });
+  await choose(page.getByLabel('Seniority', { exact: true }), { label: 'Senior' });
   await page.getByLabel('Job title').fill(title);
   await page.getByLabel('Job description').fill(DESCRIPTION);
   await page.getByRole('button', { name: 'Draft competencies' }).click();
@@ -48,8 +49,8 @@ test('Scenario: Save with weights totalling 100, after editing a level and type,
   await expect(page.getByText(/Level the job needs/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Edit Cost and reliability' }).focus();
   await page.keyboard.press('Enter');
-  await page.getByLabel('Level the job needs, Cost and reliability').selectOption({ label: 'Proficient (3 of 5)' });
-  await page.getByLabel('Type, Cost and reliability').selectOption({ label: 'Mandatory' });
+  await choose(page.getByLabel('Level the job needs, Cost and reliability'), { label: 'Proficient (3 of 5)' });
+  await choose(page.getByLabel('Type, Cost and reliability'), { label: 'Mandatory' });
   await page.getByRole('button', { name: 'Done' }).click();
   // AIV-P1-696 Scenario: each competency has its group of skills; a suggested one is offered and saved only once picked.
   await expect(page.getByRole('list', { name: 'Skills for LLM systems in production' })).toContainText(

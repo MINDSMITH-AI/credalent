@@ -4,6 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { nativeSelect } from '@credalent/ui/testing';
 import type { TemplateFormView, TemplateValues } from '../domain/templateForm.ts';
 import { TemplateForm } from './TemplateForm.tsx';
 
@@ -56,14 +57,19 @@ const show = (form = view()) =>
 describe('The job template form', () => {
   it('shows each competency as a row with its entry, level in words, type and weight', () => {
     show();
-    expect(screen.getByRole('combobox', { name: 'Competency 1' })).toHaveProperty(
+    expect(nativeSelect(screen.getByRole('combobox', { name: 'Competency 1' }))).toHaveProperty(
       'value',
       'platform|ai_llm|rag design',
     );
-    expect(screen.getByRole('combobox', { name: 'Level needed for competency 1' })).toHaveProperty('value', '4');
-    expect(screen.getByRole('option', { name: 'Advanced (4 of 5)' })).toBeTruthy();
+    expect(nativeSelect(screen.getByRole('combobox', { name: 'Level needed for competency 1' }))).toHaveProperty(
+      'value',
+      '4',
+    );
+    expect(screen.getAllByRole('option', { name: 'Advanced (4 of 5)', hidden: true }).length).toBeGreaterThan(0);
     expect(screen.getByRole('textbox', { name: 'Weight of competency 1 in percent' })).toHaveProperty('value', '20');
-    expect(screen.getByRole('option', { name: 'Northwind review (Private to this workspace)' })).toBeTruthy();
+    expect(
+      screen.getAllByRole('option', { name: 'Northwind review (Private to this workspace)', hidden: true }).length,
+    ).toBeGreaterThan(0);
   });
 
   it('adds and removes rows through the shared repeating group, and says what to fix', async () => {

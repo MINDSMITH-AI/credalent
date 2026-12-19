@@ -18,6 +18,7 @@ import { expect, test } from './csp.ts';
 import { expand, expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 import { auditNote } from './demo.ts';
+import { nativeOf } from './choose.ts';
 
 // AIV-P2-012 and AIV-P1-217, the J3 step "record decisions": a recruiter (not an admin) records a decision for each of
 // the three people in "Round 2 shortlist: Senior AI Engineer", by keyboard, after a preview. Its own workspace, so nothing
@@ -284,7 +285,7 @@ test('Scenarios: The recruiter saves a note and records what she knows about one
   await page.keyboard.press('Tab');
   await page.keyboard.type('45000');
   await page.keyboard.press('Tab');
-  await expect(dialog.getByRole('combobox', { name: 'Currency' })).toHaveValue('AED');
+  await expect(nativeOf(dialog.getByRole('combobox', { name: 'Currency' }))).toHaveValue('AED');
   await page.keyboard.press('Tab');
   await page.keyboard.type('Dubai');
   await page.keyboard.press('Tab');

@@ -6,6 +6,7 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-003, J1 step: Tariq, admin of the agency "Harbour Talent" (clients Falcon Pay and Dune Logistics, one job
 // each), invites people on Members; Faisal opens the invitation seed.ts sent him to all of Dune Logistics' jobs.
@@ -35,7 +36,7 @@ const invite = async (page: Page, email: string, role: string) => {
     await expect(inviteDialog(page)).toBeVisible({ timeout: 1000 });
   }).toPass();
   await inviteDialog(page).getByLabel('Email').fill(email);
-  await inviteDialog(page).getByLabel('Role', { exact: true }).selectOption({ label: role });
+  await choose(inviteDialog(page).getByLabel('Role', { exact: true }), { label: role });
 };
 const send = (page: Page) => inviteDialog(page).getByRole('button', { name: 'Send invitation' }).click();
 /** Closes the invite dialog, so the table behind it is in reach again. */
@@ -89,7 +90,7 @@ test('Scenario: A hiring owner or interviewer needs at least one job', async ({ 
 test('Scenario: The last admin cannot be removed', async ({ page }) => {
   await openMembers(page);
   const own = await changeRole(page, 'tariq.agency@example.com');
-  await own.getByLabel(/^Role for /).selectOption({ label: 'Recruiter' });
+  await choose(own.getByLabel(/^Role for /), { label: 'Recruiter' });
   await own.getByRole('button', { name: 'Change role' }).click();
   await expect(own.getByText('A workspace needs at least one admin.')).toBeVisible();
   await page.reload();
@@ -171,7 +172,7 @@ refused(
   'A refused role change',
   async (page) => {
     const own = await changeRole(page, 'tariq.agency@example.com');
-    await own.getByLabel(/^Role for /).selectOption({ label: 'Hiring owner' });
+    await choose(own.getByLabel(/^Role for /), { label: 'Hiring owner' });
     await own.getByRole('button', { name: 'Change role' }).click();
   },
   'member.role_changed',
@@ -305,7 +306,7 @@ test('Members works from the keyboard: "Invite member" opens the form, Tab reach
   await expect(form.getByLabel('Name')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(form.getByLabel('Role', { exact: true })).toBeFocused();
-  await form.getByLabel('Role', { exact: true }).selectOption({ label: 'Recruiter' });
+  await choose(form.getByLabel('Role', { exact: true }), { label: 'Recruiter' });
   await page.keyboard.press('Tab');
   await expect(form.getByLabel('Job title')).toBeFocused();
   // The dialog footer puts Cancel before the primary (AIV-P1-694).

@@ -5,6 +5,7 @@ import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
+import { choose } from './choose.ts';
 
 // AIV-P2-054 (ADR-012 point 8): the platform audit log at /ops/audit. Other specs write to the same log in parallel, so
 // each test makes its own workspace (Pia Platform approves it) and filters by its opaque id: only this test's entries.
@@ -81,7 +82,7 @@ test('Feature: Platform audit log viewer: newest first, filters, link to the wor
   await expectAccessible(page);
 
   // Scenario Outline: Filters narrow the list: operator, as her opaque id (Scenario: No personal data in URLs)
-  await page.getByLabel('Operator').selectOption({ label: 'pia.platform' });
+  await choose(page.getByLabel('Operator'), { label: 'pia.platform' });
   await apply(page);
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).getByRole('cell').nth(2)).toHaveText('Approved');
@@ -89,7 +90,7 @@ test('Feature: Platform audit log viewer: newest first, filters, link to the wor
   expect(params(page)['actor']).toMatch(/^[0-9a-f-]{36}$/);
 
   // From and to as UTC days.
-  await page.getByLabel('Operator').selectOption({ label: 'Any operator' });
+  await choose(page.getByLabel('Operator'), { label: 'Any operator' });
   // The day fields read the full-date token ("8 December 2026"); the URL then carries the ISO day (AIV-P1-353).
   const typed = new Intl.DateTimeFormat('en-AE', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(today));
   await expect(page.getByLabel('From (UTC)')).toHaveAttribute('placeholder', /^\d{1,2} [A-Z][a-z]+ \d{4}$/);
@@ -102,7 +103,7 @@ test('Feature: Platform audit log viewer: newest first, filters, link to the wor
   // An action alone: the URL carries only its key.
   await page.getByRole('link', { name: 'Clear filters' }).click();
   await expect(page).toHaveURL('/ops/audit');
-  await page.getByLabel('Action').selectOption({ label: 'Approved' });
+  await choose(page.getByLabel('Action'), { label: 'Approved' });
   await apply(page);
   await expect(page).toHaveURL('/ops/audit?action=workspace.approved');
   await expect(rows(page).first()).toBeVisible();

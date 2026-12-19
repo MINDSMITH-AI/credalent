@@ -3,6 +3,7 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { AP } from './demo.ts';
 import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-496: the ranking keeps its filters and sort in the address, its columns sort with aria-sort, and an empty
 // result says so once. As AP, admin of "Demo" (seed.ts); synthetic cast only.
@@ -21,8 +22,8 @@ const missing = (page: Page) => page.getByRole('combobox', { name: 'Missing evid
 
 test('Scenario: Refresh keeps filters and sort', async ({ page }) => {
   const table = await openRanking(page);
-  await missing(page).selectOption({ index: 1 });
-  const chosen = await missing(page).inputValue();
+  await choose(missing(page), { index: 1 });
+  const chosen = (await missing(page).innerText()).trim();
   await table.getByRole('button', { name: 'Candidate', exact: true }).click();
   await expect(table.getByRole('columnheader', { name: 'Candidate', exact: true })).toHaveAttribute(
     'aria-sort',
@@ -32,7 +33,7 @@ test('Scenario: Refresh keeps filters and sort', async ({ page }) => {
   expect(params.get('missing')).toBe(chosen);
   expect(params.get('sort')).toBe('candidate');
   await page.reload();
-  await expect(missing(page)).toHaveValue(chosen);
+  await expect(missing(page)).toHaveText(chosen);
   await expect(table.getByRole('columnheader', { name: 'Candidate', exact: true })).toHaveAttribute(
     'aria-sort',
     'ascending',
@@ -43,8 +44,8 @@ test('Scenario: Back from a profile keeps the filter and the search, and the sea
   page,
 }) => {
   const table = await openRanking(page);
-  await missing(page).selectOption({ index: 1 });
-  const chosen = await missing(page).inputValue();
+  await choose(missing(page), { index: 1 });
+  const chosen = (await missing(page).innerText()).trim();
   await page.getByRole('searchbox', { name: 'Search candidates' }).fill('a');
   // AGENTS.md 1.2: a name searched for is never in the address or in browser storage.
   expect(page.url()).not.toContain('search');
@@ -57,7 +58,7 @@ test('Scenario: Back from a profile keeps the filter and the search, and the sea
   await expect(page).toHaveURL(/\/app\/candidates\//);
   await page.goBack();
   await expect(table).toBeVisible();
-  await expect(missing(page)).toHaveValue(chosen);
+  await expect(missing(page)).toHaveText(chosen);
   await expect(page.getByRole('searchbox', { name: 'Search candidates' })).toHaveValue('a');
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });

@@ -69,11 +69,12 @@ test('Scenario: One job, by keyboard, kept in the URL', async ({ page }) => {
   await page.goto('/app/candidates');
   const job = page.getByLabel('Job', { exact: true });
   await hydrated(job);
-  await job.selectOption((await job.locator('option', { hasText: 'Senior AI Engineer' }).getAttribute('value')) ?? '');
+  await job.click();
+  await page.getByRole('option', { name: /^Senior AI Engineer \(\d+\)$/ }).click();
   await expect(page).toHaveURL(/\/app\/candidates\?job=[0-9a-f-]+$/);
   await expect(personRow(page, 'Sara Al Qahtani')).toHaveCount(1);
   await page.reload();
-  await expect(job.locator('option:checked')).toHaveText(/^Senior AI Engineer \(\d+\)$/);
+  await expect(job).toHaveText(/^Senior AI Engineer \(\d+\)$/);
 });
 
 // Workspace isolation is the contracts' repository filter and row-level security (ADR-005), each tested there.

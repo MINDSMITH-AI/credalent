@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { describeJob, expectAccessible } from './gallery.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-064 J1, Add a job step 2: the detected industry's pack suggestions, added, edited or removed by the recruiter;
 // they start unticked (AIV-P1-289).
@@ -22,7 +23,7 @@ async function draft(page: Page, title: string, description: string, location: s
   await signIn(page, { email: 'mira@example.com' });
   await page.goto('/app/jobs/new');
   await describeJob(page);
-  await page.getByLabel('Job type').selectOption({ label: 'Software engineering' });
+  await choose(page.getByLabel('Job type'), { label: 'Software engineering' });
   await page.getByLabel('Job title').fill(title);
   await page.getByLabel('Location').fill(location);
   await page.getByLabel('Job description').fill(description);
@@ -74,10 +75,10 @@ test("Scenario: The pack's core competencies are suggested, and I decide what st
   // Scenario: a competency typed with a regional hint's name still cannot be mandatory (AIV-P2-137).
   await page.getByRole('button', { name: 'Add competency' }).click();
   // A new row is Mandatory, which refuses the name outright: Desirable first.
-  await page.getByLabel('Type, New competency').selectOption({ label: 'Desirable' });
+  await choose(page.getByLabel('Type, New competency'), { label: 'Desirable' });
   await page.getByLabel('Competency name, New competency').fill('Aani instant payments');
   const type = page.getByLabel('Type, Aani instant payments');
-  await type.selectOption({ label: 'Mandatory' });
+  await choose(type, { label: 'Mandatory' });
   await expect(page.getByRole('alert').filter({ hasText: 'Regional knowledge' })).toHaveText(
     'Regional knowledge is shown through evidence, so it can only be desirable.',
   );

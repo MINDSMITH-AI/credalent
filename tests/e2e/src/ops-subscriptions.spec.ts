@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { signIn, signInOperator } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, PIA } from './workspaces.ts';
+import { choose } from './choose.ts';
 
 // AIV-P5-028: the operator console's Create a subscription at /ops/billing/new (artboard 2.5). Each run makes its own
 // stamped synthetic workspace and plan, so a reused local database works ; money,
@@ -45,7 +46,7 @@ test('J0: the operator starts a Team subscription for a workspace after a previe
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByRole('list', { name: 'Workspaces that match' }).getByRole('button', { name: workspace }).click();
   await expect(page.getByText(`Chosen: ${workspace}`)).toBeVisible();
-  await page.getByLabel('Plan', { exact: true }).selectOption({ label: `${plan}, up to 10 members` });
+  await choose(page.getByLabel('Plan', { exact: true }), { label: `${plan}, up to 10 members` });
   await expect(page.getByLabel('Members', { exact: true })).toHaveValue('10');
   await expect(page.getByText(`${plan} includes up to 10.`)).toBeVisible();
   await expect(page.getByLabel('Payment')).toContainText('Invoice, due in 30 days');
@@ -76,7 +77,7 @@ test('J0: the operator starts a Team subscription for a workspace after a previe
   await page.getByLabel('Workspace', { exact: true }).fill(workspace);
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByRole('list', { name: 'Workspaces that match' }).getByRole('button', { name: workspace }).click();
-  await page.getByLabel('Plan', { exact: true }).selectOption({ label: `${plan}, up to 10 members` });
+  await choose(page.getByLabel('Plan', { exact: true }), { label: `${plan}, up to 10 members` });
   await page.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(page.getByText('This workspace already has a subscription.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create subscription' })).toHaveCount(0);

@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
+import { choose } from './choose.ts';
 
 // AIV-P3-007, journey J5 step 5: candidate sign-up and sign-in against the mocked tenant (tests/e2e/mock-oidc.ts),
 // which plays the tenant's hosted sign-up page. Synthetic people only; each sign-up uses a new address, so a reused
@@ -41,7 +42,7 @@ test('Scenario: Creating a free account after the tenant sign-up, then signing o
 
   // Scenario: Full name is required.
   await fullName(page).fill('');
-  await workType(page).selectOption({ label: 'AI and LLM engineering' });
+  await choose(workType(page), { label: 'AI and LLM engineering' });
   await page.getByRole('button', { name: 'Create free account' }).click();
   await expect(page.getByText('Enter your full name.')).toBeVisible();
   await expect(page).toHaveURL(/\/candidates\/signup$/);
@@ -51,7 +52,7 @@ test('Scenario: Creating a free account after the tenant sign-up, then signing o
   await page.keyboard.type('Huda Al Mansoori');
   await page.keyboard.press('Tab');
   await expect(workType(page)).toBeFocused();
-  await workType(page).selectOption({ label: 'AI and LLM engineering' });
+  await choose(workType(page), { label: 'AI and LLM engineering' });
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Create free account' })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -93,7 +94,7 @@ test('Scenario: Signing in returns me where I was, for a new candidate who signs
   await throughTenant(page, newAddress('huda.almansoori'), 'Create free account');
   await expect(page).toHaveURL(`/candidates/signup?${next}`);
   await fullName(page).fill('Huda Al Mansoori');
-  await workType(page).selectOption({ label: 'AI and LLM engineering' });
+  await choose(workType(page), { label: 'AI and LLM engineering' });
   await page.getByRole('button', { name: 'Create free account' }).click();
   await expect(page).toHaveURL(apply);
 });

@@ -1,0 +1,31 @@
+import { screen, within } from '@testing-library/react';
+// Both `userEvent.setup()` and the direct `userEvent` API fit.
+type Pointer = { click: (element: Element) => Promise<unknown> };
+type Typist = Pointer & { keyboard: (keys: string) => Promise<unknown> };
+
+/** Component tests: open a `Select` or `ToolbarSelect` and pick the option whose value or text is `option`. */
+export async function chooseOption(user: Pointer, select: HTMLElement, option: string): Promise<void> {
+  await user.click(select);
+  const items = within(await screen.findByRole('listbox')).getAllByRole('option');
+  const item = items.find((o) => o.dataset.value === option || o.textContent?.trim() === option);
+  if (!item) throw new Error(`No option "${option}" in the list`);
+  await user.click(item);
+}
+
+/** The real `<select>` that holds a `Select`'s value and options (hidden from people); for asserting what a form posts. */
+export function nativeSelect(select: HTMLElement): HTMLSelectElement {
+  // The last one: inside a form Radix keeps an unnamed copy of its own before ours.
+  const element = select.parentElement ? [...select.parentElement.querySelectorAll('select')].at(-1) : undefined;
+  if (!element) throw new Error('Not a Select');
+  return element;
+}
+
+/** Open a `Select` or `ToolbarSelect`, read the texts of its options, and close it again. */
+export async function listedOptions(user: Typist, select: HTMLElement): Promise<string[]> {
+  await user.click(select);
+  const texts = within(await screen.findByRole('listbox'))
+    .getAllByRole('option')
+    .map((option) => option.textContent ?? '');
+  await user.keyboard('{Escape}');
+  return texts;
+}

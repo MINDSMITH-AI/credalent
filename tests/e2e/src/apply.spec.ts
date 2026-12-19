@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { completeCandidateSignUp, newAddress, signIn } from './auth.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expectAccessible } from './gallery.ts';
+import { choose } from './choose.ts';
 
 // AIV-P3-008, journey J5 step 6: the apply form at /jobs/[slug]/apply, for the five synthetic jobs published
 // by seed.ts ("Candidate site employers"). A CV uploads to this harness's Azurite and settles clean at once (AIV-P1-214);
@@ -147,7 +148,7 @@ test('AIV-P3-018 Scenario: A LinkedIn-tagged link keeps its source through sign-
   await recruiter.getByRole('button', { name: `Show details for ${name}` }).click();
   await expect(row).toContainText('LinkedIn');
   // The source filter lists LinkedIn once two sources are in the Inbox.
-  await recruiter.getByLabel('Source').selectOption({ label: 'LinkedIn' });
+  await choose(recruiter.getByLabel('Source'), { label: 'LinkedIn' });
   await expect(row).toBeVisible();
   // Keyboard: the filter is a labelled select, reached and changed from the keyboard.
   await recruiter.getByLabel('Source').focus();
@@ -172,7 +173,7 @@ test('Scenario: A failed sign-in keeps the job chosen, and signing in returns to
   // Signed in with no full name or kind of work yet: sign-up first, then the same form.
   await expect(page).toHaveURL(/\/candidates\/signup\?next=%2Fjobs%2Fqa-automation-engineer-[0-9a-f]+%2Fapply$/);
   await page.getByLabel('Full name').fill('Huda Al Mansoori');
-  await page.getByLabel('What kind of work do you do?').selectOption({ label: 'QA and test automation' });
+  await choose(page.getByLabel('What kind of work do you do?'), { label: 'QA and test automation' });
   await page.getByRole('button', { name: 'Create free account' }).click();
   await expect(formHeading(page, 'QA Automation Engineer')).toBeVisible();
 });

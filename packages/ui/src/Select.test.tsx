@@ -1,0 +1,182 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { Dialog } from './Dialog.tsx';
+import { Label } from './Field.tsx';
+import { Select } from './Select.tsx';
+import { chooseOption } from './testing.ts';
+import { ToolbarSelect } from './ToolbarSelect.tsx';
+
+function Stage(props: Partial<React.ComponentProps<typeof Select>>) {
+  return (
+    <Select aria-label="Stage" defaultValue="r1" {...props}>
+      <option value="r1">Round 1</option>
+      <option value="r2">Round 2</option>
+      <option value="r3" disabled>
+        Round 3
+      </option>
+    </Select>
+  );
+}
+
+function Controlled({ locked }: { locked: boolean }) {
+  const [value, setValue] = useState('r1');
+  return <Stage defaultValue={undefined} value={value} onChange={(e) => !locked && setValue(e.target.value)} />;
+}
+
+const dialog = (open: boolean) => (
+  <Dialog open={open} onOpenChange={() => {}} title="Schedule" description="Pick a round" closeLabel="Close">
+    <Stage />
+  </Dialog>
+);
+
+describe('Select', () => {
+  it('opens its list below the button, as wide as the button at least, and flips only when there is no room', async () => {
+    render(<Stage />);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Stage' }));
+    const list = await screen.findByRole('listbox');
+    const content = list.closest('[data-side]');
+    expect(content?.getAttribute('data-side')).toBe('bottom');
+    expect(content?.getAttribute('style')).toContain('min-width: var(--radix-select-trigger-width)');
+    expect(content?.getAttribute('style')).toContain('max-height: var(--radix-select-content-available-height)');
+    expect(
+      within(list)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Round 1', 'Round 2', 'Round 3']);
+  });
+
+  it('shows the chosen option, fires a native change event and keeps the value on the hidden select', async () => {
+    const onChange = vi.fn((event: React.ChangeEvent<HTMLSelectElement>) => event.target.value);
+    const { container } = render(<Stage name="stage" onChange={onChange} />);
+    const button = screen.getByRole('combobox', { name: 'Stage' });
+    expect(button.textContent).toBe('Round 1');
+    await chooseOption(userEvent.setup(), button, 'Round 2');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.results[0]?.value).toBe('r2');
+    await waitFor(() => expect(button.textContent).toBe('Round 2'));
+    expect(container.querySelector('select')?.value).toBe('r2');
+  });
+
+  it('posts its value with the form by name', async () => {
+    const { container } = render(
+      <form>
+        <Stage name="stage" required />
+      </form>,
+    );
+    const form = container.querySelector('form') as HTMLFormElement;
+    await chooseOption(userEvent.setup(), screen.getByRole('combobox', { name: 'Stage' }), 'r2');
+    expect(new FormData(form).get('stage')).toBe('r2');
+    // The other, unnamed copy Radix keeps for forms must not post a second field.
+    expect([...new FormData(form).keys()]).toEqual(['stage']);
+  });
+
+  it('stays as the parent sets it when controlled, and follows the parent', async () => {
+    const { rerender } = render(<Controlled locked />);
+    const button = screen.getByRole('combobox', { name: 'Stage' });
+    await chooseOption(userEvent.setup(), button, 'Round 2');
+    await waitFor(() => expect(button.textContent).toBe('Round 1'));
+    rerender(<Controlled locked={false} />);
+    await chooseOption(userEvent.setup(), button, 'Round 2');
+    await waitFor(() => expect(button.textContent).toBe('Round 2'));
+  });
+
+  it('is chosen by keyboard: arrows open it, typing jumps, Enter chooses, focus returns to the button', async () => {
+    const user = userEvent.setup();
+    render(<Stage />);
+    const button = screen.getByRole('combobox', { name: 'Stage' });
+    await user.tab();
+    expect(document.activeElement).toBe(button);
+    await user.keyboard('{ArrowDown}');
+    expect(await screen.findByRole('listbox')).toBeTruthy();
+    await user.keyboard('Round 2{Enter}');
+    await waitFor(() => expect(button.textContent).toBe('Round 2'));
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('cannot choose a disabled option and is not openable when disabled', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Stage />);
+    await user.click(screen.getByRole('combobox', { name: 'Stage' }));
+    expect(
+      within(await screen.findByRole('listbox'))
+        .getByRole('option', { name: 'Round 3' })
+        .getAttribute('data-disabled'),
+    ).toBe('');
+    await user.keyboard('{Escape}');
+    rerender(<Stage disabled />);
+    await user.click(screen.getByRole('combobox', { name: 'Stage' }));
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('reads options inside fragments and groups, and is named by a label', async () => {
+    render(
+      <>
+        <Label htmlFor="who">Who</Label>
+        <Select id="who" defaultValue="b">
+          <optgroup label="Team">
+            <>
+              <option value="a">Amal</option>
+              <option value="b">Basma</option>
+            </>
+          </optgroup>
+        </Select>
+      </>,
+    );
+    const button = screen.getByRole('combobox', { name: 'Who' });
+    expect(button.textContent).toBe('Basma');
+    await userEvent.click(button);
+    expect(within(await screen.findByRole('listbox')).getByText('Team')).toBeTruthy();
+  });
+
+  it('opens above a Dialog, below its button', async () => {
+    const { rerender } = render(dialog(true));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Stage' }));
+    const list = await screen.findByRole('listbox');
+    expect(list.closest('[data-side]')?.getAttribute('data-side')).toBe('bottom');
+    await userEvent.click(within(list).getByRole('option', { name: 'Round 2' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    rerender(dialog(false)); // Radix restores the page's pointer events on close.
+  });
+
+  it('has no axe violations closed or open', async () => {
+    const { container } = render(
+      <form>
+        <Stage />
+      </form>,
+    );
+    expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Stage' }));
+    await screen.findByRole('listbox');
+    expect(
+      (
+        await axe.run(document.body, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
+      ).violations.map((v) => v.id),
+    ).toEqual([]);
+  });
+});
+
+describe('ToolbarSelect', () => {
+  it('opens below, reports the chosen value and shows its label', async () => {
+    const onValueChange = vi.fn();
+    render(
+      <ToolbarSelect
+        label="Source"
+        value="all"
+        onValueChange={onValueChange}
+        options={[
+          { value: 'all', label: 'All sources' },
+          { value: 'referral', label: 'Referral' },
+        ]}
+      />,
+    );
+    const button = screen.getByRole('combobox', { name: /Source/ });
+    expect(button.textContent).toBe('All sources');
+    await userEvent.click(button);
+    expect((await screen.findByRole('listbox')).closest('[data-side]')?.getAttribute('data-side')).toBe('bottom');
+    await userEvent.click(screen.getByRole('option', { name: 'Referral' }));
+    expect(onValueChange).toHaveBeenCalledWith('referral');
+  });
+});

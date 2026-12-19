@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BulkActionBar, type BulkAction } from './BulkActionBar.tsx';
 import { DataTable, type DataTableColumn, type DataTableSort } from './DataTable.tsx';
 import { FilterTabs } from './FilterTabs.tsx';
+import { chooseOption } from './testing.ts';
 import { NotAvailable } from './ValueBasis.tsx';
 
 // Synthetic cast: docs/00-product/personas.md (Inbox arrivals).
@@ -683,7 +684,7 @@ describe('stackBelow on a phone', () => {
       />,
     );
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'Job (Z to A)');
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Sort by' }), 'Job (Z to A)');
     expect(onSortChange).toHaveBeenCalledWith({ columnId: 'title', direction: 'descending' });
     await user.click(screen.getByRole('checkbox', { name: 'Select Designer' }));
     expect(onSelectedIdsChange).toHaveBeenCalledWith(['j2']);

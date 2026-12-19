@@ -2,6 +2,7 @@
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AuditLogView, AuditRow } from '../domain/audit.ts';
 import { AuditLog } from './AuditLog.tsx';
@@ -104,6 +105,14 @@ describe('Scenario: The log lists entries newest first', () => {
   });
 });
 
+/** The value an option of a filter submits, read from its open list. */
+async function optionValue(field: string, option: string) {
+  await userEvent.click(screen.getByLabelText(field));
+  const value = screen.getByRole('option', { name: option }).dataset.value;
+  await userEvent.keyboard('{Escape}');
+  return value;
+}
+
 describe('Scenario Outline: Filters narrow the list', () => {
   // SAFETY: mutation check: removed the money and rate branches from ChangeCell's `show` -> this test failed (152250 read as a count)
   it('shows a subscription\u2019s total as money in its own currency and its VAT as a percent, with named fields', () => {
@@ -153,7 +162,7 @@ describe('Scenario Outline: Filters narrow the list', () => {
     expect(cells).not.toContain('0190d4a2-0000-7000-8000-0000000000b1');
   });
 
-  it('is a form whose fields carry only an action key, an opaque operator id, a target id and days', () => {
+  it('is a form whose fields carry only an action key, an opaque operator id, a target id and days', async () => {
     show({
       filters: {
         params: { action: 'workspace.suspended', actor: PIA, from: '2026-11-01', to: '2026-11-20' },
@@ -163,16 +172,12 @@ describe('Scenario Outline: Filters narrow the list', () => {
     });
     const form = screen.getByRole('form', { name: 'Filter the audit log' });
     expect(form.getAttribute('action')).toBe('/ops/audit');
-    expect((screen.getByLabelText('Action') as HTMLSelectElement).value).toBe('workspace.suspended');
-    expect(
-      (within(screen.getByLabelText('Action')).getByRole('option', { name: 'Suspended' }) as HTMLSelectElement).value,
-    ).toBe('workspace.suspended');
+    const posted = (name: string) => form.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.value;
+    expect(posted('action')).toBe('workspace.suspended');
+    expect(await optionValue('Action', 'Suspended')).toBe('workspace.suspended');
     // Scenario: No personal data in URLs: the operator option submits her opaque id, never her name or email.
-    expect((screen.getByLabelText('Operator') as HTMLSelectElement).value).toBe(PIA);
-    expect(
-      (within(screen.getByLabelText('Operator')).getByRole('option', { name: 'Pia Platform' }) as HTMLSelectElement)
-        .value,
-    ).toBe(PIA);
+    expect(posted('actor')).toBe(PIA);
+    expect(await optionValue('Operator', 'Pia Platform')).toBe(PIA);
     expect([...form.querySelectorAll('[name]')].map((el) => el.getAttribute('name'))).toEqual([
       'target',
       'action',

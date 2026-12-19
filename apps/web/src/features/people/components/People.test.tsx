@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { listedOptions } from '@credalent/ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { toPeople, type PeopleData } from '../domain/people.ts';
 import { People, type PeopleView } from './People.tsx';
@@ -121,7 +122,8 @@ describe('People', () => {
     expect(
       within(row).getByText('Staff Backend Engineer · New · 46 of 100 backed by evidence · up to 62 if claims hold'),
     ).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'Staff Backend Engineer (1)' })).toBeTruthy();
+    const jobs = screen.getByRole('combobox', { name: /Job/ });
+    expect(await listedOptions(userEvent, jobs)).toContain('Staff Backend Engineer (1)');
   });
 
   // AIV-P1-332 "Next step by stage": a real step as a link, never a "Not yet available" chip.

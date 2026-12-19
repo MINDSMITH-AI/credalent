@@ -8,6 +8,7 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible } from './gallery.ts';
 import { AP, asAp, sendToYoussef, statusOf } from './portalRequest.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-041, a step of J2: the candidate answers an evidence request on the upload portal, with no account. Youssef
 // Aziz has two open claims on Senior AI Engineer in AP's workspace "Demo" (seed.ts); each test sends him a fresh request
@@ -346,7 +347,7 @@ async function candidateAccount(
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Full name').fill(fullName);
-  await page.getByLabel('What kind of work do you do?').selectOption({ label: 'AI and LLM engineering' });
+  await choose(page.getByLabel('What kind of work do you do?'), { label: 'AI and LLM engineering' });
   await page.getByRole('button', { name: 'Create free account' }).click();
   await expect(
     page.getByText(

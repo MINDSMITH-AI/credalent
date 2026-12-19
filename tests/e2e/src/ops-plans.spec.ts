@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signIn, signInOperator } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
 import { PIA } from './workspaces.ts';
+import { choose as chooseOption } from './choose.ts';
 
 // AIV-P5-027: the operator console's Plans and pricing at /ops/billing/plans and Create a plan at
 // /ops/billing/plans/new (artboards 2.4 and 2.6). Each run saves its own stamped synthetic plans, so a reused local
@@ -90,11 +91,11 @@ test('J0: a private workspace plan is saved and listed as Private', async ({ pag
   await page.getByLabel('Plan name').fill(name);
   await page.getByLabel('One-line description').fill('Large employers with their own terms.');
   await page.getByLabel('Price in AED').fill('0');
-  await page.getByLabel('Billing period').selectOption('monthly_and_yearly');
+  await chooseOption(page.getByLabel('Billing period'), 'monthly_and_yearly');
   await page.getByLabel('Yearly price in AED').fill('0');
   await page.getByLabel('Members included').fill('100');
   await page.getByLabel('Live jobs', { exact: true }).fill('100');
-  await page.getByLabel('Visibility').selectOption('private');
+  await chooseOption(page.getByLabel('Visibility'), 'private');
   // Scenario: The Features section reads the master: a number for a quota, Off, On and Add-on for a switch, Off and On only for one that cannot be sold apart
   await expect(page.getByText('Features, from the feature master')).toBeVisible();
   await expect(page.getByLabel('Members', { exact: true })).toHaveCount(0);

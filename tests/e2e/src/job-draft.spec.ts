@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { describeJob, expectAccessible } from './gallery.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-008 J1 step 4, Add a job step 2: Draft competencies. The model is the fake, answering from recorded fixtures
 // (tests/e2e/ai-fixtures.json, the eval set's senior-ai-engineer case) by description text. Mira's "Draft Studio" and
@@ -19,7 +20,7 @@ async function fill(page: Page, title: string, description: string, email = 'mir
   await signIn(page, { email });
   await page.goto('/app/jobs/new');
   await describeJob(page);
-  await page.getByLabel('Job type').selectOption({ label: 'AI and LLM engineering' });
+  await choose(page.getByLabel('Job type'), { label: 'AI and LLM engineering' });
   await page.getByLabel('Job title').fill(title);
   await page.getByLabel('Job description').fill(description);
 }
@@ -66,8 +67,8 @@ test('Scenario: Drafting the Senior AI Engineer description, cited, from the key
   await rowOf(page, 'Cost and reliability').getByRole('button', { name: 'Edit Cost and reliability' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Competency name, Cost and reliability')).toBeFocused();
-  await page.getByLabel('Level the job needs, Cost and reliability').selectOption({ label: 'Proficient (3 of 5)' });
-  await page.getByLabel('Type, Cost and reliability').selectOption({ label: 'Mandatory' });
+  await choose(page.getByLabel('Level the job needs, Cost and reliability'), { label: 'Proficient (3 of 5)' });
+  await choose(page.getByLabel('Type, Cost and reliability'), { label: 'Mandatory' });
   await table(page).getByRole('button', { name: 'Done' }).click();
   await expect(rowOf(page, 'Cost and reliability').getByRole('cell').nth(2)).toHaveText('Proficient (3 of 5)');
   await expect(rowOf(page, 'Cost and reliability').getByRole('cell').nth(3)).toHaveText('Mandatory');
@@ -101,7 +102,7 @@ const LONG = [
 ].join('\n');
 async function draftLong(page: Page, title: string) {
   await fill(page, title, LONG);
-  await page.getByLabel('Job type').selectOption({ label: 'QA and test automation' });
+  await choose(page.getByLabel('Job type'), { label: 'QA and test automation' });
   await draftButton(page).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'From your job description · 10 competencies' })).toBeVisible();

@@ -3,7 +3,8 @@
 import type { ReactNode } from 'react';
 import { Skeleton } from './Skeleton.tsx';
 import { Checkbox } from './Checkbox.tsx';
-import { Label, Select } from './Field.tsx';
+import { Label } from './Field.tsx';
+import { Select } from './Select.tsx';
 import { ValueBasis, type ValueBasisKind } from './ValueBasis.tsx';
 
 /** Stacked-card mode of `DataTable` (AIV-P1-357); see `DataTableProps.stackBelow`. */

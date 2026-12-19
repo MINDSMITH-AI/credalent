@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { chooseOption, listedOptions } from '@credalent/ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { RubricEditorView, SkillsView, SkillUpgradeView } from '../domain/rubric.ts';
 import { CompetencySkills, SkillsEditor, SkillsSummary } from './RubricSkills.tsx';
@@ -164,7 +165,7 @@ describe('The skill editor', () => {
     const e = editor();
     ui(<SkillsEditor editor={e} />);
     const first = screen.getByRole('group', { name: 'Retrieval and reranking' });
-    await userEvent.selectOptions(within(first).getByLabelText('Level the job needs'), '5');
+    await chooseOption(userEvent, within(first).getByLabelText('Level the job needs'), '5');
     expect(e.onSkillChange).toHaveBeenCalledWith(0, { levelNeeded: 5 });
     await userEvent.type(within(first).getByLabelText('Skill weight (optional)'), '5');
     expect(e.onSkillChange).toHaveBeenCalledWith(0, { weightPercent: 5 });
@@ -177,9 +178,11 @@ describe('The skill editor', () => {
   it('adds from the library, marking a private skill', async () => {
     const e = editor();
     ui(<SkillsEditor editor={e} />);
-    await userEvent.selectOptions(screen.getByLabelText('Add a skill'), 'workspace:chunking');
+    expect(await listedOptions(userEvent, screen.getByLabelText('Add a skill'))).toContain(
+      'Chunking (private to this workspace)',
+    );
+    await chooseOption(userEvent, screen.getByLabelText('Add a skill'), 'workspace:chunking');
     expect(e.onSkillAdd).toHaveBeenCalledWith({ key: 'chunking', source: 'workspace', name: 'Chunking' });
-    expect(screen.getByRole('option', { name: 'Chunking (private to this workspace)' })).toBeTruthy();
   });
 
   it('Scenario: Skill weights are separate: shows "Skill weights must total 100" and the total, never a competency weight', () => {

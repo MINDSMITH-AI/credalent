@@ -2,6 +2,7 @@ import { pdf } from '@credalent/documents/fixtures';
 import { expect, test } from './csp.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-670, journey J1 steps 3 and 4 with a job description file: drop a synthetic PDF on Add a job, its text fills the
 // box, Credalent reads the title, company, location and work mode (the fake model, tests/e2e/ai-fixtures.json), the
@@ -74,8 +75,8 @@ test('J1: drop a PDF job description, review what was read, draft, save, and fin
   // The title is made unique so this job is found in the list among the others.
   const title = `Senior AI Engineer ${Date.now()}`;
   await page.getByLabel('Job title').fill(title);
-  await page.getByLabel('Seniority track').selectOption({ label: 'Individual contributor' });
-  await page.getByLabel('Seniority', { exact: true }).selectOption({ label: 'Senior' });
+  await choose(page.getByLabel('Seniority track'), { label: 'Individual contributor' });
+  await choose(page.getByLabel('Seniority', { exact: true }), { label: 'Senior' });
 
   // A skill tag on a competency: added from a typed name (filed for review), then removed from the keyboard.
   const first = 'LLM systems in production';

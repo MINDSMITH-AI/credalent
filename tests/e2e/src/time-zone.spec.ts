@@ -7,6 +7,7 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-353, "A workspace in another zone shows its own": the admin of a Gulf workspace sets the time zone in Settings
 // with a reason; every time then reads in that zone, named ("London time", never "Asia/Dubai" or "UTC"). A recruiter
@@ -64,7 +65,7 @@ test('Scenario: The admin changes it with a reason, audited, and times read in t
   await openSettings(page, admin);
   await hydrated(changeButton(page));
   await changeButton(page).click();
-  await dialog(page).getByLabel('Time zone').selectOption({ label: 'London time' });
+  await choose(dialog(page).getByLabel('Time zone'), { label: 'London time' });
   await dialog(page).getByRole('button', { name: 'Change time zone' }).click();
   await expect(dialog(page).getByRole('alert')).toHaveText('Enter a reason.');
   expect(await audited()).toEqual([]);

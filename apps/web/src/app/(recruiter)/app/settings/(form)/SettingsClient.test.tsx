@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { chooseOption, nativeSelect } from '@credalent/ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { HiringDefaults } from '@/features/settings/components/HiringDefaults.tsx';
 import { SignInTimings } from '@/features/settings/components/SignInTimings.tsx';
@@ -51,13 +52,13 @@ function SignIn(props: Props) {
   );
 }
 
-const reminders = () => screen.getByLabelText<HTMLSelectElement>('Evidence request reminders');
-const feedback = () => screen.getByLabelText<HTMLSelectElement>('Feedback to candidates not taken forward');
+const reminders = () => screen.getByLabelText('Evidence request reminders');
+const feedback = () => screen.getByLabelText('Feedback to candidates not taken forward');
 const shortlist = () => screen.getByLabelText<HTMLInputElement>('Client shortlist link lasts');
 const saveDefaults = () => screen.getByRole('button', { name: 'Save defaults' });
 const timings = (name: string) => screen.getByRole('button', { name });
 const openTimings = (name: string) => userEvent.click(timings(name));
-const selected = (select: HTMLSelectElement) => select.selectedOptions[0]?.textContent;
+const selected = (select: HTMLElement) => select.textContent;
 
 describe('Hiring defaults', () => {
   it('Scenario: the drawn rows, the guardrails with no control, and one primary button', () => {
@@ -79,7 +80,7 @@ describe('Hiring defaults', () => {
   it('Scenario: Reminder presets save the stored timings, and only the defaults', async () => {
     const save = vi.fn(echo);
     render(<Defaults save={save} />);
-    await userEvent.selectOptions(reminders(), 'After 3 days, once');
+    await chooseOption(userEvent, reminders(), 'After 3 days, once');
     await userEvent.click(saveDefaults());
     expect(save).toHaveBeenCalledWith({
       ...pick(DEFAULTS_KEYS),
@@ -93,8 +94,8 @@ describe('Hiring defaults', () => {
   it('Scenario: "Never" sends no reminder and "Decided per job" turns feedback on', async () => {
     const save = vi.fn(echo);
     render(<Defaults save={save} />);
-    await userEvent.selectOptions(reminders(), 'Never');
-    await userEvent.selectOptions(feedback(), 'Decided per job');
+    await chooseOption(userEvent, reminders(), 'Never');
+    await chooseOption(userEvent, feedback(), 'Decided per job');
     await userEvent.click(saveDefaults());
     expect(save).toHaveBeenCalledWith({
       ...pick(DEFAULTS_KEYS),
@@ -105,9 +106,8 @@ describe('Hiring defaults', () => {
 
   it('Scenario: A stored value outside the presets', () => {
     render(<Defaults saved={{ ...DEFAULT_SETTINGS, evidenceFollowUpAfterDays: 4, evidenceFollowUpMax: 2 }} />);
-    const custom = reminders().selectedOptions[0];
-    expect(custom?.textContent).toBe('Custom: after 4 days, at most 2 times');
-    expect(custom?.disabled).toBe(true);
+    expect(selected(reminders())).toBe('Custom: after 4 days, at most 2 times');
+    expect(nativeSelect(reminders()).selectedOptions[0]?.disabled).toBe(true);
   });
 
   // SAFETY: mutation check: parseForm accepted any number (no bounds check) -> this test failed (save was called)
@@ -142,8 +142,8 @@ describe('Hiring defaults', () => {
 
   it('Scenario: Other roles read only', () => {
     render(<Defaults canEdit={false} />);
-    expect(reminders().disabled).toBe(true);
-    expect(feedback().disabled).toBe(true);
+    expect(reminders()).toHaveProperty('disabled', true);
+    expect(feedback()).toHaveProperty('disabled', true);
     expect(shortlist().readOnly).toBe(true);
     expect(screen.queryByRole('button', { name: 'Save defaults' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Edit rounds' })).toBeNull();
@@ -152,7 +152,7 @@ describe('Hiring defaults', () => {
 
   it('Scenario: A failed save keeps the edits', async () => {
     render(<Defaults save={() => Promise.reject(new Error('down'))} />);
-    await userEvent.selectOptions(reminders(), 'After 3 days, once');
+    await chooseOption(userEvent, reminders(), 'After 3 days, once');
     await userEvent.click(saveDefaults());
     expect((await screen.findByRole('alert')).textContent).toBe('Settings were not saved. Try again.');
     expect(selected(reminders())).toBe('After 3 days, once');

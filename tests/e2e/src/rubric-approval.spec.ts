@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { signIn } from './auth.ts';
 import { describeJob, expectAccessible, hydrated, pickJobTypeAndTitle } from './gallery.ts';
 import { expectRefused } from './refused.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-014 J1 step: Tariq (admin of "Approvals Co", seed.ts) adds a job owned by the Head of Engineering and sends
 // its scoring guide for approval; the Head of Engineering approves it; Tariq sees it approved, and done on My desk. Drafting
@@ -37,7 +38,7 @@ async function addJob(page: Page, title: string) {
   await pickJobTypeAndTitle(page, title);
   await page.getByLabel('Job description').fill(DESCRIPTION);
   // The only hiring owner; their name is what the mocked sign-in gave them.
-  await page.getByLabel('Hiring owner').selectOption({ index: 1 });
+  await choose(page.getByLabel('Hiring owner'), { index: 1 });
   await page.getByRole('button', { name: 'Draft competencies' }).click();
   await expect(page.getByText('Weights total 100%')).toBeVisible();
   await page.getByRole('button', { name: 'Save job and scoring guide' }).click();

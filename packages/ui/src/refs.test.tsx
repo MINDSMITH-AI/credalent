@@ -3,7 +3,8 @@ import { createRef, type ChangeEvent, type FocusEvent } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Button } from './Button.tsx';
 import { Checkbox } from './Checkbox.tsx';
-import { Input, Select, Textarea } from './Field.tsx';
+import { Input, Textarea } from './Field.tsx';
+import { Select } from './Select.tsx';
 
 // The shape React Hook Form's register() returns (UseFormRegisterReturn), without adding the dependency here.
 type Registered = {
@@ -26,7 +27,7 @@ describe('controls accept a ref and a React Hook Form register() result', () => 
     const select = createRef<HTMLSelectElement>();
     const button = createRef<HTMLButtonElement>();
     const checkbox = createRef<HTMLInputElement>();
-    render(
+    const { container } = render(
       <>
         <Input ref={input} aria-label="Title" />
         <Textarea ref={textarea} aria-label="Reason" />
@@ -39,7 +40,8 @@ describe('controls accept a ref and a React Hook Form register() result', () => 
     );
     expect(input.current).toBe(screen.getByRole('textbox', { name: 'Title' }));
     expect(textarea.current).toBe(screen.getByRole('textbox', { name: 'Reason' }));
-    expect(select.current).toBe(screen.getByRole('combobox', { name: 'Stage' }));
+    // The ref is the real <select> that holds the value; the button beside it is what people use.
+    expect(select.current).toBe(container.querySelector('select'));
     expect(button.current).toBe(screen.getByRole('button', { name: 'Save' }));
     expect(checkbox.current).toBe(screen.getByRole('checkbox', { name: 'Mandatory' }));
   });

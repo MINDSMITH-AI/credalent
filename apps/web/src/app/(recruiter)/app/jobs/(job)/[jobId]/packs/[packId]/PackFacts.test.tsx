@@ -4,6 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { nativeSelect } from '@credalent/ui/testing';
 import type { PackPage, SaveResult } from '@/features/decision-pack/domain/pack.ts';
 import { useMemberFactsController } from '@/features/decision-pack/hooks/useMemberFactsController.ts';
 import { usePackNoteController } from '@/features/decision-pack/hooks/usePackNoteController.ts';
@@ -107,7 +108,7 @@ describe('MemberFacts', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Edit what you know about Sara Al Qahtani' }));
     expect((screen.getByLabelText('To') as HTMLInputElement).value).toBe('45000');
-    expect((screen.getByLabelText('Currency') as HTMLSelectElement).value).toBe('SAR');
+    expect(nativeSelect(screen.getByLabelText('Currency')).value).toBe('SAR');
     await user.clear(screen.getByLabelText('From'));
     await user.clear(screen.getByLabelText('To'));
     await user.click(screen.getByRole('button', { name: 'Save' }));

@@ -8,6 +8,7 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { describeJob, expectAccessible, hydrated, pickJobTypeAndTitle } from './gallery.ts';
 import { approvalRow, PIA, signUpWorkspace, syntheticUser, WAITING } from './workspaces.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-050, journey J1 as one flow (docs/01-design/journeys.md): sign up, wait for the operator, add the Senior AI
 // Engineer job with its competencies drafted by the fake model (tests/e2e/ai-fixtures.json), keep a suggestion and
@@ -84,7 +85,7 @@ test('J1: sign up, add a job, approve its scoring guide, and the job is on the c
   await describeJob(r);
   await pickJobTypeAndTitle(r, title);
   await r.getByLabel('Job description').fill(DESCRIPTION);
-  await r.getByLabel('Hiring owner').selectOption({ index: 1 });
+  await choose(r.getByLabel('Hiring owner'), { index: 1 });
   await expectAccessible(r);
   await r.getByRole('button', { name: 'Draft competencies' }).click();
   await expect(r.getByText('Weights total 100%')).toBeVisible();

@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { chooseOption } from '@credalent/ui/testing';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   LetPickButton,
@@ -263,7 +264,7 @@ describe('Every answer belongs to the dialog it was asked in', () => {
     show();
     await press('Let Huda pick a time instead');
     await press('Preview');
-    await userEvent.selectOptions(screen.getByLabelText('Interviewer'), '');
+    await chooseOption(userEvent, screen.getByLabelText('Interviewer'), '');
     await act(async () => late.resolve({ status: 'ready', offerId: 'o', linkReason: null, expiresAt: WED }));
     await press('Send times');
     expect(services.sendTimeOffer.mock.calls[0]?.[0].interviewerUserId).toBe(LINA);

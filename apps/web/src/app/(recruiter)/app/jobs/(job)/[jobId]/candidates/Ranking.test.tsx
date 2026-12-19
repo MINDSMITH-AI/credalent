@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { chooseOption, listedOptions } from '@credalent/ui/testing';
 import { useEffect, useReducer } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AskAssistantProvider } from '@/features/assistant';
@@ -409,7 +410,8 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
 describe('Scenario: Filter by missing evidence', () => {
   it('"Retrieval and evaluation" lists Arjun and Huda, and Sara is not listed', async () => {
     showRanking(nine);
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       screen.getByRole('combobox', { name: 'Missing evidence' }),
       'Retrieval and evaluation',
     );
@@ -446,12 +448,8 @@ describe('Scenario: Filter by missing evidence', () => {
       </IntlProvider>,
     );
     const filter = screen.getByRole('combobox', { name: 'Missing evidence' });
-    expect(
-      within(filter)
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual(['Any', ...names]);
-    await userEvent.selectOptions(filter, 'Arabic NLP');
+    expect(await listedOptions(userEvent, filter)).toEqual(['Any', ...names]);
+    await chooseOption(userEvent, filter, 'Arabic NLP');
     expect(bodyRows()).toHaveLength(1);
   });
 
@@ -2080,7 +2078,8 @@ const names = () => rankedNames();
 describe('Feature: The ranking keeps my filters and sorts by column (AIV-P1-496)', () => {
   it('Scenario: Refresh keeps filters and sort: the address holds them and a fresh page reads them', async () => {
     showRanking(nine);
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       screen.getByRole('combobox', { name: 'Missing evidence' }),
       'Retrieval and evaluation',
     );
@@ -2090,9 +2089,7 @@ describe('Feature: The ranking keeps my filters and sorts by column (AIV-P1-496)
     cleanup();
     forgetSearches();
     showRanking(nine);
-    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Missing evidence' }).value).toBe(
-      'Retrieval and evaluation',
-    );
+    expect(screen.getByRole('combobox', { name: 'Missing evidence' }).textContent).toBe('Retrieval and evaluation');
     expect(names()).toEqual(['Arjun Menon', 'Huda Al Mansoori']);
     expect(within(table()).getByRole('columnheader', { name: 'Candidate' }).getAttribute('aria-sort')).toBe(
       'ascending',

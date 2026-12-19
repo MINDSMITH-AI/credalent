@@ -17,6 +17,7 @@ import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated, openCard, tabTo } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
 import { approvedWorkspace } from './workspaces.ts';
+import { nativeOf } from './choose.ts';
 
 // AIV-P1-043, a step of J2: the top of the candidate evidence profile. AP's workspace "Demo" (seed.ts) ranks Sara Al
 // Qahtani first of eight on Senior AI Engineer, at the score assess() stored from her seeded evidence (AIV-P1-073: read
@@ -410,7 +411,11 @@ test(`Scenarios: Retrieval and evaluation, A claim counts zero, Only cited text 
   // AIV-P2-116: the shared ranking fixture must stay unchanged. Exercise the link, mapped choices and exit here.
   await page.getByRole('link', { name: 'Record a reference' }).press('Enter');
   const claimSelect = page.getByRole('combobox', { name: 'Claim 1' });
-  await expect(claimSelect.getByRole('option', { name: /Shipped a merchant help assistant/ }).first()).toBeAttached();
+  await expect(
+    nativeOf(claimSelect)
+      .locator('option', { hasText: /Shipped a merchant help assistant/ })
+      .first(),
+  ).toBeAttached();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Cancel' }).press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: SARA })).toBeVisible();

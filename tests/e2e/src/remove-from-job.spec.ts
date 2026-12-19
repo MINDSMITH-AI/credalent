@@ -15,6 +15,7 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-465, a step of J2: Remove from job, with a reason, after a preview; Undo; Stage: Removed and Restore to job;
 // the Inbox's bulk removal; and the profile of someone chosen for interview, who ends in the pack instead. A workspace
@@ -180,7 +181,7 @@ test('Scenario: Remove one application from the ranking after a preview, by keyb
 test('Scenario: Stage: Removed shows who removed it and why; Restore to job', async ({ page }) => {
   await openRanking(page);
   await removeDaniel(page, 'Wrong CV or duplicate');
-  await page.getByLabel('Stage', { exact: true }).selectOption({ label: 'Removed' });
+  await choose(page.getByLabel('Stage', { exact: true }), { label: 'Removed' });
   const removed = row(page, 'Daniel Novak');
   // No bulk action reaches a removed row: it has no checkbox.
   await expect(page.getByRole('checkbox', { name: 'Select Daniel Novak' })).toHaveCount(0);
@@ -188,7 +189,7 @@ test('Scenario: Stage: Removed shows who removed it and why; Restore to job', as
   await removed.getByRole('button', { name: 'More actions for Daniel Novak' }).click();
   await page.getByRole('menuitem', { name: 'Restore to job: Daniel Novak' }).click();
   await expect(page.getByText(`Daniel Novak is back on ${JOB}.`)).toBeVisible();
-  await page.getByLabel('Stage', { exact: true }).selectOption({ label: 'All' });
+  await choose(page.getByLabel('Stage', { exact: true }), { label: 'All' });
   await expect(row(page, 'Daniel Novak')).toHaveCount(1);
 });
 

@@ -1,5 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
+import { choose, nativeOf } from './choose.ts';
 
 export const themes = ['light', 'dark'] as const;
 
@@ -163,9 +164,9 @@ export async function describeJob(page: Page) {
 export async function pickJobTypeAndTitle(page: Page, title: string, label = 'AI and LLM engineering') {
   const type = page.getByLabel('Job type');
   await expect(async () => {
-    await type.selectOption({ label });
+    await choose(type, { label });
     await page.getByLabel('Job title').fill(title);
-    await expect(type).not.toHaveValue('', { timeout: 500 });
+    await expect(nativeOf(type)).not.toHaveValue('', { timeout: 500 });
   }).toPass();
 }
 

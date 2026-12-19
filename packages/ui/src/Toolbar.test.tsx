@@ -1,7 +1,8 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { chooseOption } from './testing.ts';
 import { PageLayout } from './PageLayout.tsx';
 import { Toolbar, ToolbarSearch } from './Toolbar.tsx';
 import { ToolbarSelect } from './ToolbarSelect.tsx';
@@ -47,8 +48,8 @@ describe('PageLayout with a Toolbar (AIV-P1-530)', () => {
     expect(container.textContent).toMatch(/Two people\..*agent.*Job.*content/);
     expect(screen.getByRole('group', { name: 'Filter candidates' })).toBeTruthy();
     expect(screen.getByRole('searchbox', { name: 'Search by name' })).toBeTruthy();
-    const job = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Job' });
-    await userEvent.selectOptions(job, 'j1');
-    expect(job.value).toBe('j1');
+    const job = screen.getByRole('combobox', { name: 'Job' });
+    await chooseOption(userEvent.setup(), job, 'j1');
+    await waitFor(() => expect(job.textContent).toBe('Senior AI Engineer'));
   });
 });

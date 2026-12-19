@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { chooseOption } from '@credalent/ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AllPeopleRow, AllPeopleView } from '../domain/allPeople.ts';
 import type { ArchiveView } from '../domain/archive.ts';
@@ -192,7 +193,7 @@ describe('AllPeople', () => {
       view({ onArchivedChange, data: { total: 1, rows: [{ ...row('p-3', 'Hala Saleh', []), wasArchivedAt: at }] } }),
     );
     expect(cell('Hala').textContent).toContain('Was archived on 14 November 2026');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'People' }), 'archived');
+    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'People' }), 'archived');
     expect(onArchivedChange).toHaveBeenCalledWith(true);
   });
 });
