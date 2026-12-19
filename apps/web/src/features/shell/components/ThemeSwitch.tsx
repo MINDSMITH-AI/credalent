@@ -1,6 +1,6 @@
 import { Label } from '@credalent/ui';
-// Its own entry, not the barrel: the public pages are on a script budget and the barrel would carry the Select code.
-import { LazySelect } from '@credalent/ui/lazy-select';
+// Not Select: the public pages are on a script budget that Radix Select would break (AIV-P1-696).
+import { NativeSelect } from '@credalent/ui/native-select';
 import { useId } from 'react';
 import { themeChoices, type ThemeChoice } from '../domain/shell.ts';
 
@@ -18,13 +18,13 @@ export function ThemeSwitch({ labels, value, onChoose }: ThemeSwitchProps) {
       <Label htmlFor={id} className="font-normal text-text-2">
         {labels.legend}
       </Label>
-      <LazySelect id={id} value={value} onChange={(e) => onChoose(e.target.value as ThemeChoice)} className="w-32">
+      <NativeSelect id={id} value={value} onChange={(e) => onChoose(e.target.value as ThemeChoice)} className="w-32">
         {themeChoices.map((choice) => (
           <option key={choice} value={choice}>
             {labels[choice]}
           </option>
         ))}
-      </LazySelect>
+      </NativeSelect>
     </div>
   );
 }
