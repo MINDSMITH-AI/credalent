@@ -283,6 +283,14 @@ html:has([data-assistant-launcher]):has([data-bulk-bar]) {
     background: CanvasText;
   }
 }
+/* The need tick against a candidate's coverage: ink, apart from the cobalt claim hatch (AIV-P1-690). */
+@utility score-need {
+  background: var(--text);
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
 @utility score-solid {
   background: var(--score-fill);
   @media (forced-colors: active) {

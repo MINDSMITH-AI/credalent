@@ -283,7 +283,7 @@ export function EvidenceCards({
                         competency: card.name,
                       })}
                       onClick={() => toggle(card.competencyId)}
-                      className="-ms-1 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control px-1 text-start hover:bg-surface-subtle pointer-coarse:min-h-11"
+                      className="-ms-1 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control px-1 text-start hover:underline pointer-coarse:min-h-11"
                     >
                       {chevron(shown)}
                       {card.name}

@@ -336,3 +336,14 @@ describe('NeedVsProvenBar: covered by evidence', () => {
     expect(container.querySelector('.need-columns')?.children).toHaveLength(3);
   });
 });
+
+// AIV-P1-690: against the job's need, the need tick is ink, so it is not mistaken for the cobalt claim hatch.
+const needTick = (covered: boolean) =>
+  render(
+    <NeedVsProvenBar {...needLabels} name="Python" proven={1} claimed={3} needed={2} covered={covered} />,
+  ).container.querySelector('[data-part="need"]')?.className;
+
+it('draws the need in ink on the covered bar and in cobalt elsewhere', () => {
+  expect(needTick(true)).toContain('score-need');
+  expect(needTick(false)).toContain('score-solid');
+});

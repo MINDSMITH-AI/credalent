@@ -837,7 +837,7 @@
     "ofHundred": "{score} of 100"
   },
   "againstNeed": {
-    "footnote": "Green is covered by evidence, stripes are a claim, and cobalt marks the level the job needs.",
+    "footnote": "Green is covered by evidence, stripes are a claim, and the solid line marks the level the job needs.",
     "title": "Against what the job needs",
     "radar": "Radar of {count, plural, one {# competency} other {# competencies}}. {levels}",
     "legendProven": "Covered by evidence",
@@ -6960,6 +6960,7 @@
       "consequence": "Submitting completes the interview.",
       "confirm": "Confirm and submit",
       "pending": "Submitting…",
+      "close": "Close",
       "cancel": "Keep editing",
       "failed": "That did not go through."
     },

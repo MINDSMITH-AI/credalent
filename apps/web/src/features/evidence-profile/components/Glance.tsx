@@ -168,7 +168,7 @@ export function GlanceSummary({
             </p>
           </div>
           {/* Three equal tiles, so the figures line up (AIV-P1-530). */}
-          <div className="grid flex-[1_1_420px] grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-2.5">
+          <div className="grid flex-[1_1_40rem] grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-2.5">
             {figures.map(([label, value, detail]) => (
               <div key={label} className="flex *:flex-1">
                 <Kpi

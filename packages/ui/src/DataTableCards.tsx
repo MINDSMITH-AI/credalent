@@ -150,7 +150,7 @@ export function DataTableCards<Row>({
                 <li
                   key={id}
                   data-card=""
-                  className="relative flex flex-col gap-2 border-b border-border p-3 hover:bg-surface-subtle has-checked:bg-surface-subtle"
+                  className="relative flex flex-col gap-2 border-b border-border p-3 has-checked:bg-surface-subtle"
                 >
                   <div className="flex items-start gap-2">
                     {select && (
