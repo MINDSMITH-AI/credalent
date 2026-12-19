@@ -95,13 +95,13 @@ function Candidate({
           </ul>
         </div>
         {ask && (
-          <div className="flex gap-3 rounded-control bg-surface-subtle p-4">
+          <Card tone="inset" contentClassName="flex gap-3">
             <CircleHelp aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-text-2" />
             <div className="flex flex-col gap-1">
               <b className="text-text">{t('panel.ask', { name: ask.name })}</b>
               <p className="text-body text-text-2">{t('detail.askNext', { name: ask.name })}</p>
             </div>
-          </div>
+          </Card>
         )}
       </div>
       {/* Keyed on the candidate so opened skills close when another is chosen. */}

@@ -19,7 +19,7 @@ export function EmailPreview({ email, to }: { email: EmailPreviewState; to: read
   if (email.status === 'loading') return <output className="block text-body text-text-2">{t('loading')}</output>;
   const { subject, html, text } = email.email;
   return (
-    <section aria-label={t('label')} className="flex flex-col gap-3 rounded-card bg-surface-subtle p-4 text-body">
+    <Card as="section" tone="inset" aria-label={t('label')} contentClassName="flex flex-col gap-3 text-body">
       <span className="flex flex-wrap items-center gap-2">
         <span className="text-meta font-bold text-text-2">{t('label')}</span>
         <Chip>{t('notSent')}</Chip>
@@ -56,6 +56,6 @@ export function EmailPreview({ email, to }: { email: EmailPreviewState; to: read
         <summary className="cursor-pointer text-text">{t('plainText')}</summary>
         <pre className="mt-2 font-mono text-meta whitespace-pre-wrap text-text">{text}</pre>
       </details>
-    </section>
+    </Card>
   );
 }

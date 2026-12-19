@@ -145,17 +145,18 @@ describe('EvidenceMatrix', () => {
     expect(screen.getByText('No one is assessed yet.')).toBeTruthy();
   });
 
-  it('filters by the chips, which are toggle buttons; pressing the pressed chip shows everyone', async () => {
+  it('filters by the tabs, one per request state; "All" shows everyone', async () => {
     const onFilter = vi.fn();
     const { rerender } = show(view({ onFilter }));
-    await userEvent.click(chips().getByRole('button', { name: /Not asked yet/ }));
+    await userEvent.click(chips().getByRole('radio', { name: /Not asked yet/ }));
     expect(onFilter).toHaveBeenLastCalledWith('notAsked');
     rerender(
       <IntlProvider {...intl}>
         <EvidenceMatrix view={view({ onFilter, filter: 'waiting' })} />
       </IntlProvider>,
     );
-    await userEvent.click(chips().getByRole('button', { name: /Waiting for reply/, pressed: true }));
+    expect((chips().getByRole('radio', { name: /Waiting for reply/ }) as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(chips().getByRole('radio', { name: /^All/ }));
     expect(onFilter).toHaveBeenLastCalledWith('all');
   });
 
@@ -405,9 +406,9 @@ describe('EvidenceMatrix', () => {
     show(view({ total: 22, pages: 4, onPage }));
     expect(screen.getByText('1–4 of 22')).toBeTruthy();
     expect(screen.getByText('Page 1 of 4')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(onPage).toHaveBeenCalledWith(1);
-    expect((screen.getByRole('button', { name: 'Previous' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('searches and sorts through the callbacks it is given, and says so when nobody matches', async () => {

@@ -2,6 +2,7 @@
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
+  CardHead,
   Accordion,
   Agent,
   ArrowRightIcon,
@@ -84,7 +85,7 @@ export function MessageCandidates({
   return (
     <>
       <PageHeader
-        as="h2"
+        step
         title={t('title')}
         description={
           <>
@@ -160,43 +161,45 @@ function Groups({ page, view, sender }: { page: MessagePage; view: MessageView; 
       ));
   return (
     <Card as="section" flush aria-labelledby="message-groups">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-6 pb-4">
-        <h2 id="message-groups" className="text-section text-text">
-          {t('groups.title', { messages: groups.length, people: groups.reduce((n, g) => n + g.people.length, 0) })}
-        </h2>
-        {all.canSend && (
-          <PreviewConfirmCard
-            open={all.open}
-            onOpenChange={all.onOpenChange}
-            trigger={<Button variant="secondary">{t('groups.sendAll', { count: all.count })}</Button>}
-            closeLabel={t('confirm.close')}
-            title={t('groups.sendAllTitle', { count: all.count })}
-            consequence={t('groups.sendAllConsequence', { sender, workspace: page.workspace })}
-            confirmLabel={t('groups.sendAllConfirm', { count: all.count })}
-            pendingLabel={t('confirm.pending')}
-            cancelLabel={t('confirm.back')}
-            errorMessage={t(`errors.${all.error ?? 'failed'}`)}
-            onConfirm={all.onSend}
-            onCancel={() => undefined}
-          >
-            <p className="mb-4 text-meta text-text-2">
-              {t('groups.sendAllWhen', { when: t(`when.${view.when}`, { zone }) })}
-            </p>
-            <ul className="flex flex-col gap-4">
-              {all.groups.map((g) => (
-                <li key={g.kind} className="flex flex-col gap-1">
-                  <h3 className="text-card text-text">{t(`groups.${g.kind}`)}</h3>
-                  <p className="text-meta text-text-2">
-                    {t('groups.recipients', { names: g.people.map((p) => p.name ?? t('unnamed')).join(' · ') })}
-                  </p>
-                  <p className="text-meta text-text-2">{g.subject}</p>
-                  <p className="whitespace-pre-line text-body text-text">{t('groups.quote', { text: g.text })}</p>
-                </li>
-              ))}
-            </ul>
-          </PreviewConfirmCard>
-        )}
-      </div>
+      <CardHead
+        level={2}
+        id="message-groups"
+        title={t('groups.title', { messages: groups.length, people: groups.reduce((n, g) => n + g.people.length, 0) })}
+        action={
+          all.canSend && (
+            <PreviewConfirmCard
+              open={all.open}
+              onOpenChange={all.onOpenChange}
+              trigger={<Button variant="secondary">{t('groups.sendAll', { count: all.count })}</Button>}
+              closeLabel={t('confirm.close')}
+              title={t('groups.sendAllTitle', { count: all.count })}
+              consequence={t('groups.sendAllConsequence', { sender, workspace: page.workspace })}
+              confirmLabel={t('groups.sendAllConfirm', { count: all.count })}
+              pendingLabel={t('confirm.pending')}
+              cancelLabel={t('confirm.back')}
+              errorMessage={t(`errors.${all.error ?? 'failed'}`)}
+              onConfirm={all.onSend}
+              onCancel={() => undefined}
+            >
+              <p className="mb-4 text-meta text-text-2">
+                {t('groups.sendAllWhen', { when: t(`when.${view.when}`, { zone }) })}
+              </p>
+              <ul className="flex flex-col gap-4">
+                {all.groups.map((g) => (
+                  <li key={g.kind} className="flex flex-col gap-1">
+                    <h3 className="text-card text-text">{t(`groups.${g.kind}`)}</h3>
+                    <p className="text-meta text-text-2">
+                      {t('groups.recipients', { names: g.people.map((p) => p.name ?? t('unnamed')).join(' · ') })}
+                    </p>
+                    <p className="text-meta text-text-2">{g.subject}</p>
+                    <p className="whitespace-pre-line text-body text-text">{t('groups.quote', { text: g.text })}</p>
+                  </li>
+                ))}
+              </ul>
+            </PreviewConfirmCard>
+          )
+        }
+      />
       {row('advance')}
       {holding.length > 0 && (
         <Accordion
@@ -247,11 +250,11 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
             </output>
           )}
           <Card>
-            <section aria-labelledby="message" className="flex flex-col gap-3.5">
-              <h2 id="message" className="text-section text-text">
+            <section aria-labelledby="message" className="flex flex-col gap-4">
+              <h2 id="message" className="font-display text-section text-text">
                 {t('messageLegend')}
               </h2>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor="message-subject">{t('subject')}</Label>
                 <Input
                   id="message-subject"
@@ -267,7 +270,7 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
                   </p>
                 )}
               </div>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor="message-text">{t('opening')}</Label>
                 <Textarea
                   ref={view.opening}
@@ -282,7 +285,7 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
                   {own ? t('ownHint') : t('decisionHint')}
                 </span>
               </div>
-              <fieldset className="flex flex-wrap items-center gap-1.5">
+              <fieldset className="flex flex-wrap items-center gap-2">
                 <legend className="float-start me-1.5 text-meta text-text-2">{t('fieldsLabel')}</legend>
                 {view.fields.map((field) => (
                   <Button
@@ -298,8 +301,8 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
             </section>
           </Card>
           <Card>
-            <section aria-labelledby="checks" className="flex flex-col gap-3.5">
-              <h2 id="checks" className="text-section text-text">
+            <section aria-labelledby="checks" className="flex flex-col gap-4">
+              <h2 id="checks" className="font-display text-section text-text">
                 {t('checks.title')}
               </h2>
               <ul className="flex flex-col gap-2">

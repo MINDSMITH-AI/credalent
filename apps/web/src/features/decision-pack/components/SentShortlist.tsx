@@ -34,7 +34,7 @@ export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent
   return (
     <Card as="section" tone="ink" aria-labelledby="shortlist-sent" contentClassName="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 id="shortlist-sent" className="font-display text-section font-bold text-text">
+        <h3 id="shortlist-sent" className="font-display text-card text-text">
           {t('sent', { name: sent.client })}
         </h3>
         {view.undoOpen && (
@@ -45,10 +45,10 @@ export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent
       </div>
       <ol aria-label={t('progress')} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {steps.map(([label, value, reached]) => (
-          <li key={label} className="flex flex-col gap-1.5">
+          <li key={label} className="flex flex-col gap-2">
             <span
               aria-hidden="true"
-              className={`h-1.5 rounded-full ${reached ? 'bg-score-fill' : 'bg-surface-subtle'}`}
+              className={`h-1.5 rounded-full ${reached ? 'bg-data-blue' : 'bg-surface-subtle'}`}
             />
             <span className="font-bold text-text">{label}</span>
             <span className="text-meta text-text-2">{value}</span>
@@ -66,9 +66,11 @@ export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent
         </p>
       )}
       {!view.undoOpen && sent.links.length > 0 && (
-        <ul className="flex flex-wrap gap-2">
+        <ul className="flex flex-col gap-2">
           {sent.links.map((l) => (
-            <li key={l.shareId} className="flex flex-wrap gap-2">
+            // The recipient's name is visible, so each pair of buttons says whose link it acts on (AIV-P1-694).
+            <li key={l.shareId} className="flex flex-wrap items-center gap-2">
+              <span className="text-body font-bold text-text">{l.client}</span>
               <PreviewConfirmCard
                 title={t('reissueTitle', { client: l.client })}
                 trigger={
@@ -92,6 +94,7 @@ export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent
               </PreviewConfirmCard>
               <Button
                 size="compact"
+                variant="destructive"
                 disabled={view.revoking === l.shareId}
                 aria-label={tShare('revokeFor', { client: l.client })}
                 onClick={() => view.onRevoke(l.shareId)}
@@ -113,7 +116,7 @@ export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent
             {view.emailed ? t('linkedEmailed') : tShare('linked', { count: view.linked.length })}
           </output>
           {view.linked.map((link, i) => (
-            <div key={link.url} className="flex flex-col gap-1.5">
+            <div key={link.url} className="flex flex-col gap-2">
               <Label htmlFor={`${linkId}-${i}`}>{tShare('copyFor', { client: link.client })}</Label>
               <div className="flex flex-wrap gap-2">
                 <Input

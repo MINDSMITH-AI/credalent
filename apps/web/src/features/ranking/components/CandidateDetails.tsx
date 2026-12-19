@@ -10,7 +10,7 @@
 //   shared choose preview: nothing changes until a person confirms (1.5).
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName } from '@credalent/ui';
+import { Button, Card, Chip, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
@@ -49,9 +49,9 @@ export function CandidateDetails({
     <div id={rankedRowId(row.personId)} className="relative flex flex-col gap-4 text-start">
       {/* AIV-P1-685: the score's cited reason and words, moved here from under the score so every row is one line. */}
       {flagged && row.duplicates && (
-        <div className="self-start rounded-control border border-dashed border-field-border px-3 py-2">
+        <Card tone="inset" className="self-start">
           <DuplicateActions rowId={row.id} duplicates={row.duplicates} view={duplicates} />
-        </div>
+        </Card>
       )}
       {score?.reason && (
         <div>
@@ -71,13 +71,13 @@ export function CandidateDetails({
               const points = Math.round((s.weightPercent * Math.min(s.proven, s.levelNeeded)) / s.levelNeeded);
               const basis = s.proven > 0 ? 'backed' : s.claimed > 0 ? 'claimed' : 'nothing';
               return (
-                <li
-                  key={s.name}
-                  className={`rounded-control border bg-surface px-3 py-1.5 text-meta text-text wrap-anywhere ${basis === 'backed' ? 'border-action' : 'border-dashed border-field-border'}`}
-                >
-                  {s.name}{' '}
-                  <b className="ms-1 tabular-nums">{t('ranking.details.of', { points, weight: s.weightPercent })}</b>{' '}
-                  <span className="text-text-2">{t(`ranking.details.basis.${basis}`)}</span>
+                <li key={s.name}>
+                  {/* Ink outline for backed points; the basis is said in words either way (AGENTS.md 1.6). */}
+                  <Chip tone={basis === 'backed' ? 'ink' : 'neutral'}>
+                    {s.name}{' '}
+                    <b className="tabular-nums">{t('ranking.details.of', { points, weight: s.weightPercent })}</b>{' '}
+                    <span className="text-text-2">{t(`ranking.details.basis.${basis}`)}</span>
+                  </Chip>
                 </li>
               );
             })}

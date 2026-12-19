@@ -166,7 +166,7 @@ export function RecordSection({
     <section aria-labelledby="record-title">
       <Card>
         <div className="flex flex-col gap-3">
-          <h3 id="record-title" className="text-section text-text">
+          <h3 id="record-title" className="font-display text-card text-text">
             {t('title')}
           </h3>
           {pack.mayDecide && (

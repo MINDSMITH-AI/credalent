@@ -54,7 +54,7 @@ export function PackHeader({
     <Card contentClassName="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 id="pack-title" className="text-card text-text">
+          <h2 id="pack-title" className="font-display text-section text-text">
             {t('title', { name: pack.name, job: pack.job })}
           </h2>
           <p className="text-meta text-text-2">
@@ -120,12 +120,12 @@ function BrandChip({ branding, editable }: { branding: BrandingView; editable: b
 function NotePreview({ view, agency }: { view: NoteView; agency: boolean }) {
   const t = useTranslations('decisionPack.header');
   return (
-    <div className="flex flex-col gap-2 rounded-card bg-surface-subtle p-4">
+    <Card tone="inset" contentClassName="flex flex-col gap-2">
       <span className="text-meta font-bold text-text-2">{t('notePreview', { agency: agency ? 'yes' : 'no' })}</span>
       <p className="text-body whitespace-pre-line text-text">{view.note.trim() || t('noteEmpty')}</p>
       <Accordion title={t('editNote')}>
         <PackNote view={view} />
       </Accordion>
-    </div>
+    </Card>
   );
 }

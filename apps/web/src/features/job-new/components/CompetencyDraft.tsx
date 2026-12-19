@@ -30,6 +30,7 @@ import {
   Input,
   Label,
   PreviewConfirmCard,
+  RadioGroup,
   Select,
   Textarea,
   type DataTableColumn,
@@ -163,6 +164,14 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
   const { result, rows, industry } = props;
   const packLabel = (key: string | undefined) => props.packs.find((p) => p.key === key)?.label ?? null;
   const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
+  const tc = useTranslations('tableCards');
+  const stack = {
+    title: 'competency',
+    action: 'actions',
+    sortLabel: tc('sortLabel'),
+    ascendingLabel: tc('ascending'),
+    descendingLabel: tc('descending'),
+  };
   const on = {
     onEdit: props.onEdit,
     onDone: props.onDone,
@@ -335,6 +344,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
         <DataTable
           caption={t('caption')}
           columns={columns}
+          stackBelow={stack}
           rows={toRows(own)}
           getRowId={(row) => row.id}
           emptyMessage={t('noRows')}
@@ -354,6 +364,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
         <DataTable
           caption={t('suggestionsCaption')}
           columns={columns}
+          stackBelow={stack}
           rows={toRows(suggested)}
           getRowId={(row) => row.id}
           emptyMessage={t('noRows')}
@@ -394,7 +405,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
               </Button>
             </output>
           )}
-          {/* A real button (AIV-P1-165). The list stays open after a choice, so focus stays on the pressed industry. */}
+          {/* A real button (AIV-P1-165). The group stays open after a choice, with the chosen industry marked. */}
           <div>
             <Button
               variant="ghost"
@@ -405,27 +416,26 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
             >
               {industry ? t('notThisIndustry') : t('addIndustry')}
             </Button>
-            <ul
-              id="job-draft-industries"
-              hidden={!props.industriesOpen}
-              aria-label={t('industries')}
-              className="mt-2 flex flex-wrap gap-2"
-            >
-              {[...props.packs, null].map((pack) => (
-                <li key={pack?.key ?? 'none'}>
-                  <Button
-                    size="compact"
-                    aria-pressed={(pack?.key ?? null) === industry}
-                    onClick={() => props.onIndustry(pack?.key ?? null)}
-                  >
-                    {pack ? pack.label : t('noIndustry')}
-                  </Button>
-                  {pack?.deprecated && (
-                    <Chip icon={<TriangleAlert aria-hidden="true" className="size-3.5" />}>{t('deprecated')}</Chip>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <div id="job-draft-industries" hidden={!props.industriesOpen} className="mt-2">
+              <RadioGroup
+                legend={t('industries')}
+                value={industry ?? ''}
+                onValueChange={(value) => props.onIndustry(value || null)}
+                options={[...props.packs, null].map((pack) => ({
+                  value: pack?.key ?? '',
+                  label: pack ? (
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      {pack.label}
+                      {pack.deprecated && (
+                        <Chip icon={<TriangleAlert aria-hidden="true" className="size-3.5" />}>{t('deprecated')}</Chip>
+                      )}
+                    </span>
+                  ) : (
+                    t('noIndustry')
+                  ),
+                }))}
+              />
+            </div>
           </div>
           {industryLabel && fromPack.length === 0 && props.more.length === 0 && (
             <p className="text-body text-text-2">{t('packEmpty', { industry: industryLabel })}</p>
@@ -443,6 +453,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
                 <DataTable
                   caption={t('packCaption', { industry: industryLabel })}
                   columns={columns}
+                  stackBelow={stack}
                   rows={toRows(fromPack)}
                   getRowId={(row) => row.id}
                   emptyMessage={t('noRows')}

@@ -17,7 +17,7 @@ import { initials } from '@/features/shell/domain/shell.ts';
 import { PAGE_CHOICES, type ClientBrand, type ClientPage as Page } from '../domain/client.ts';
 import type { ClientChoicesView, ShareDates } from '../domain/pack.ts';
 import { BrandMotif } from './BrandMotif.tsx';
-import { ClientReportRow } from './ClientReportRow.tsx';
+import { ClientReportTable } from './ClientReportTable.tsx';
 
 // AIV-P1-551: the client's shortlist as an agency-branded report, from the owner-approved agency reference ("Client
 // pack", 15 Dec 2026), replacing the Simple mode cards of K-Shortlist 6.4 / board S.7. One component draws the shared
@@ -105,8 +105,8 @@ export function ClientPage({
                 <span className="text-section font-bold tracking-tighter">{page.workspace}</span>
                 <span className="ms-auto text-meta font-bold tracking-widest uppercase">{t('confidential')}</span>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <H1 className="text-masthead tracking-tighter">
+              <div className="flex flex-col gap-2">
+                <H1 className={doc ? 'text-masthead tracking-tighter' : 'font-display text-section'}>
                   {page.location ? ts('jobAt', { job: page.job, location: page.location }) : page.job}
                 </H1>
                 <p className="flex flex-wrap gap-x-2 text-body">
@@ -140,7 +140,10 @@ export function ClientPage({
           )}
           <section aria-labelledby={`${alertId}-count`} className="flex flex-col gap-2">
             <div className="flex flex-wrap items-baseline gap-3">
-              <H2 id={`${alertId}-count`} className="font-display text-title font-bold tracking-tight">
+              <H2
+                id={`${alertId}-count`}
+                className={doc ? 'font-display text-title font-bold tracking-tight' : 'font-display text-card'}
+              >
                 {t('count', { count })}
               </H2>
               <span className="ms-auto flex items-center gap-2 text-meta text-text-2">
@@ -177,30 +180,15 @@ export function ClientPage({
                 </ul>
               </Accordion>
             )}
-            <div
-              aria-hidden="true"
-              className="hidden grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto] gap-x-4.5 pt-2 text-meta font-bold text-text-2 md:grid"
-            >
-              <span>{t('columns.candidate')}</span>
-              <span>{t('columns.score')}</span>
-              <span>{t('columns.evidence')}</span>
-              <span>{t('columns.details')}</span>
-            </div>
-            <ol className="flex flex-col">
-              {page.members.map((m) => (
-                <ClientReportRow
-                  key={m.candidateId}
-                  member={m}
-                  page={page}
-                  choices={choices}
-                  readOnly={readOnly}
-                  answering={answering}
-                  alertId={alertId}
-                />
-              ))}
-            </ol>
+            <ClientReportTable
+              page={page}
+              choices={choices}
+              readOnly={readOnly}
+              answering={answering}
+              alertId={alertId}
+            />
           </section>
-          <section className="flex flex-col gap-2.5 border-t border-border pt-5 text-body text-text-2">
+          <section className="flex flex-col gap-3 border-t border-border pt-5 text-body text-text-2">
             <H2 className="font-display text-section font-bold text-text">{ts('meaning')}</H2>
             <p>
               {ts.rich(page.interviewed ? 'matchWithInterviews' : 'match', {

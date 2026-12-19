@@ -241,13 +241,14 @@ function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }
         ? [{ row: r.row, message: tSheet('problems.cv_unreadable') }]
         : [],
   );
+  const tCards = useTranslations('tableCards');
   const columns: DataTableColumn<Person>[] = [
-    { id: 'row', header: t('row'), cell: (r) => r.row, numeric: true },
+    { id: 'row', header: t('row'), cell: (r) => r.row, numeric: true, nowrap: true },
     { id: 'name', header: t('name'), cell: (r) => r.name },
     { id: 'email', header: t('email'), cell: (r) => r.email },
     { id: 'source', header: t('source'), cell: () => tSheet('spreadsheet') },
     { id: 'flags', header: t('flags'), cell: flagsCell },
-    { id: 'cv', header: t('cv'), cell: (r) => t(`cvState.${r.cv}`) },
+    { id: 'cv', header: t('cv'), cell: (r) => t(`cvState.${r.cv}`), nowrap: true },
   ];
   return (
     <div className="flex flex-col gap-4">
@@ -259,6 +260,12 @@ function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }
             : t('caption', { count: people.length, submitted })
         }
         columns={columns}
+        stackBelow={{
+          title: 'name',
+          sortLabel: tCards('sortLabel'),
+          ascendingLabel: tCards('ascending'),
+          descendingLabel: tCards('descending'),
+        }}
         rows={people}
         getRowId={(r) => String(r.row)}
         emptyMessage={t('nobody')}

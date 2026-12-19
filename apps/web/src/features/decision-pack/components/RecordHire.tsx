@@ -33,7 +33,7 @@ export function HireSection({
     <section aria-labelledby="hire-title">
       <Card>
         <div className="flex flex-col gap-3">
-          <h3 id="hire-title" className="text-section text-text">
+          <h3 id="hire-title" className="font-display text-card text-text">
             {t('title')}
           </h3>
           {advanced.length === 0 ? (

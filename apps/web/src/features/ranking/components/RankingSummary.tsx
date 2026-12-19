@@ -39,6 +39,7 @@ export function RankingSummary({
   skills,
   primary = true,
   onAsk,
+  calibrate,
 }: {
   /** Every applicant still on the job, in rank order. */
   rows: CandidateRow[];
@@ -50,6 +51,8 @@ export function RankingSummary({
   primary?: boolean;
   /** Opens Ask Credalent with the question; absent for members who may not ask, who see no assistant strip. */
   onAsk?: ((question: string) => void) | undefined;
+  /** "Calibrate with AI", a secondary button in this step's actions (AIV-P1-694); absent for members who may not. */
+  calibrate?: ReactNode;
 }) {
   const t = useTranslations('ranking');
   const titles = useTranslations('mcp.titles');
@@ -72,7 +75,7 @@ export function RankingSummary({
     <div className="flex flex-col gap-4">
       <Card as="section" aria-labelledby="ranking-summary" contentClassName="flex flex-col gap-4">
         <PageHeader
-          as="h2"
+          step
           actionsTop
           title={
             <span id="ranking-summary" className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -107,6 +110,7 @@ export function RankingSummary({
           }
           actions={
             <>
+              {calibrate}
               {compareTopHref && (
                 <Link href={compareTopHref} className={buttonClassName(primary && !request ? 'primary' : 'secondary')}>
                   {t('compareTop', { count: TOP })}
@@ -186,7 +190,7 @@ export function RankingSummary({
 
 function Figure({ label, value, children }: { label: string; value: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
+    <div className="flex min-w-0 flex-col gap-1">
       <dt className="text-meta text-text-2">{label}</dt>
       <dd className="text-stat text-text tabular-nums">{value}</dd>
       <dd className="text-meta text-text-3">{children}</dd>

@@ -39,7 +39,7 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
             const key = view.keys[i] ?? String(i);
             const inUse = fixed(i, view.roundsInUse);
             return (
-              <li key={key} className="flex flex-col gap-3 rounded-control border border-border p-3.5">
+              <Card as="li" tone="inset" key={key} contentClassName="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex flex-col">
                     <RoundHeading className="font-bold text-text">{label}</RoundHeading>
@@ -127,7 +127,7 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
                     ))}
                   </fieldset>
                 )}
-              </li>
+              </Card>
             );
           })}
         </ol>
