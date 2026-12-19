@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./initials": "./src/initials.ts",
     "./testing": "./src/testing.ts",
+    "./lazy-select": "./src/LazySelect.tsx",
     "./styles.css": "./src/styles.css"
   },
   "scripts": {

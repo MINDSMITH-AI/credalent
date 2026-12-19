@@ -17,7 +17,6 @@ export { IconChip } from './IconChip.tsx';
 export type { IconChipProps } from './IconChip.tsx';
 export type { IconButtonProps } from './IconButton.tsx';
 export { Field, FieldError, Input, Label, Textarea } from './Field.tsx';
-export { LazySelect } from './LazySelect.tsx';
 export { Select } from './Select.tsx';
 export { FormFooter } from './FormFooter.tsx';
 export type { FormFooterProps } from './FormFooter.tsx';

@@ -1,4 +1,6 @@
-import { Label, LazySelect } from '@credalent/ui';
+import { Label } from '@credalent/ui';
+// Its own entry, not the barrel: the public pages are on a script budget and the barrel would carry the Select code.
+import { LazySelect } from '@credalent/ui/lazy-select';
 import { useId } from 'react';
 import { themeChoices, type ThemeChoice } from '../domain/shell.ts';
 
