@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PageLayout } from './PageLayout.tsx';
-import { Toolbar, ToolbarSearch, ToolbarSelect } from './Toolbar.tsx';
+import { Toolbar, ToolbarSearch } from './Toolbar.tsx';
+import { ToolbarSelect } from './ToolbarSelect.tsx';
 
 afterEach(cleanup);
 
