@@ -6,6 +6,8 @@
 //   times to pick: an invitation needs a booked time, and a booked one's "Send invitation" is in "Selected";
 // - "To schedule" is an info chip with a clock, not the artboard's violet: violet is the assistant's only;
 // - the mono tool name sits once in the assistant strip under the header, not in each row;
+// - the heads are the shared CardHead and a 16 px h3 per group; the rows stay the shared Accordion, whose expanding
+//   "Find a time" panel a DataTable row cannot hold (AIV-P1-694);
 // - the people stay grouped by job, and the interviews held without a booked time keep their own groups (records);
 // - "Free for you and the client" reads "No other interview in Credalent then.": Credalent sees no one's calendar;
 // - beside "Pick another time" stands "Start interview", which the list offers on an interview with no time;
@@ -14,7 +16,7 @@
 // - the score is "49 of 100" with "up to 60 if claims hold" and its bar under the name, not the artboard's ring and
 //   percentage (AIV-P1-328: one notation everywhere).
 import { useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Accordion, Button, buttonClassName, Chip, IconButton } from '@credalent/ui';
+import { Accordion, Button, buttonClassName, CardHead, Chip, IconButton } from '@credalent/ui';
 import { Play } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -38,14 +40,18 @@ export function ToSchedule({ view, schedule }: { view: CalendarView; schedule: S
   const dueIds = new Set(due.map((row) => row.id));
   return (
     <>
-      <div className="flex items-baseline justify-between gap-2 px-6 pt-5 pb-3">
-        <h2 className="text-card">{c('title')}</h2>
-        {waiting.length > 0 && (
-          <span className="text-meta text-text-2 tabular-nums">
-            {c('people', { count: new Set(waiting.map((row) => row.candidateId)).size })}
-          </span>
-        )}
-      </div>
+      <CardHead
+        level={2}
+        title={c('title')}
+        action={
+          waiting.length > 0 && (
+            <span className="text-meta text-text-2 tabular-nums">
+              {c('people', { count: new Set(waiting.map((row) => row.candidateId)).size })}
+            </span>
+          )
+        }
+        className="pb-3"
+      />
       {due.length > 0 && (
         <Group label={c('due')}>
           {due.map((row) => (
@@ -89,7 +95,7 @@ export function ToSchedule({ view, schedule }: { view: CalendarView; schedule: S
 function Group({ label, heading = label, children }: { label: string; heading?: string; children: ReactNode }) {
   return (
     <section aria-label={label}>
-      <h3 className="px-6 pt-3 pb-1.5 text-eyebrow uppercase text-text-3">{heading}</h3>
+      <h3 className="px-6 pt-3 pb-2 text-card text-text">{heading}</h3>
       <ul>{children}</ul>
     </section>
   );
@@ -195,7 +201,7 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
               {times.length > 0 && drawn && ` ${c('alsoDrawn')}`}
             </p>
             {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a named group of buttons, not a form's fieldset */}
-            <div role="group" aria-label={c('times', { name })} className="flex flex-wrap gap-1.5">
+            <div role="group" aria-label={c('times', { name })} className="flex flex-wrap gap-2">
               {times.map(({ start: at, client }) => (
                 <Button
                   key={at}

@@ -1,4 +1,6 @@
 // The InterviewsCal artboard's icons, and one for each state of an interview (AIV-P1-311).
+import { CheckIcon, ClockIcon, PeopleIcon } from '@credalent/ui';
+import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { CalendarLook } from '../domain/calendar.ts';
 
@@ -22,15 +24,7 @@ const glyph = (children: ReactNode) =>
 
 export const PlusIcon = glyph(<path d="M12 5v14M5 12h14" />);
 export const ArrowIcon = glyph(<path d="M19 12H5M11 6l-6 6 6 6" />);
-export const ClockIcon = glyph(
-  <>
-    <circle cx="12" cy="12" r="8.5" />
-    <path d="M12 7.5V12l3 2" />
-  </>,
-);
-export const PeopleIcon = glyph(
-  <path d="M5.8 8a3.2 3.2 0 1 0 6.4 0 3.2 3.2 0 1 0-6.4 0M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.2a3 3 0 0 1 0 5.6M17.5 14.8c2.1.6 3.5 2.4 3.5 5.2" />,
-);
+export { ClockIcon, PeopleIcon };
 export const SearchIcon = glyph(
   <>
     <circle cx="11" cy="11" r="7" />
@@ -48,8 +42,9 @@ export const PenIcon = glyph(<path d="M4 20l1-4.5L16.5 4 20 7.5 8.500 19zM14 6.5
 const MicrophoneIcon = glyph(
   <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />,
 );
-const TickIcon = glyph(<path d="m5 12.500 4.500 4.500L19 7.500" />);
-const CrossIcon = glyph(<path d="M6 6l12 12M18 6 6 18" />);
+const CrossIcon = ({ className = 'size-4' }: { className?: string }) => (
+  <X aria-hidden="true" className={`shrink-0 ${className}`} />
+);
 
 /** Colour never alone (DESIGN.md): every state has its own icon beside its word. */
 export const LOOK_ICONS: Record<CalendarLook, typeof ClockIcon> = {
@@ -58,7 +53,7 @@ export const LOOK_ICONS: Record<CalendarLook, typeof ClockIcon> = {
   upcoming: CalendarIcon,
   in_progress: MicrophoneIcon,
   scorecard_due: PenIcon,
-  completed: TickIcon,
+  completed: CheckIcon,
   cancelled: CrossIcon,
   withdrawn: CrossIcon,
 };

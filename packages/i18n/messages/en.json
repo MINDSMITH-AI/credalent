@@ -6409,6 +6409,10 @@
     },
     "caption": "Interviews",
     "viewsLabel": "Interview views",
+    "toolbar": "Filter and view the interviews",
+    "pages": "Pages of the interviews",
+    "moreActions": "More actions",
+    "moreActionsFor": "More actions for the interview with {name}",
     "views": {
       "ongoing": "Ongoing",
       "completed": "Completed",
