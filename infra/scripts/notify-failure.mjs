@@ -31,13 +31,19 @@ export function notify({ gh, title, outcome, runUrl, failed = [], retried = [] }
     JSON.parse(gh(['issue', 'list', '--state', 'open', '--label', 'ci', '--limit', '200', '--json', 'number,title']))
       .filter((i) => i.title === t)
       .map((i) => i.number)[0];
+  // The ci label was lost when the repository moved (AIV-P1-683): `--force` makes it whether or not it exists, so the
+  // create below never fails on a missing label. Labels are under `issues: write`, which the caller already holds.
+  const create = (t, text) => {
+    gh(['label', 'create', 'ci', '--color', 'BFD4F2', '--description', 'Opened by a failing CI run', '--force']);
+    gh(['issue', 'create', '--title', t, '--label', 'bug,ci', '--body', text]);
+  };
   const body = (list) =>
     `Run: ${runUrl}\n\n${list.length ? list.map((n) => `- ${n}`).join('\n') : 'No spec failed: see the run.'}`;
 
   const existing = open(title);
   if (outcome === 'failure') {
     if (existing) gh(['issue', 'comment', String(existing), '--body', body(failed)]);
-    else gh(['issue', 'create', '--title', title, '--label', 'bug,ci', '--body', body(failed)]);
+    else create(title, body(failed));
   } else if (outcome === 'success' && existing) {
     gh(['issue', 'comment', String(existing), '--body', `Green again: ${runUrl}`]);
     gh(['issue', 'close', String(existing)]);
@@ -47,17 +53,7 @@ export function notify({ gh, title, outcome, runUrl, failed = [], retried = [] }
     const flaky = `Flaky spec: ${name}`;
     const found = open(flaky);
     if (found) gh(['issue', 'comment', String(found), '--body', `Passed only on retry again: ${runUrl}`]);
-    else
-      gh([
-        'issue',
-        'create',
-        '--title',
-        flaky,
-        '--label',
-        'bug,ci',
-        '--body',
-        `Passed only on retry.\n\nRun: ${runUrl}`,
-      ]);
+    else create(flaky, `Passed only on retry.\n\nRun: ${runUrl}`);
   }
 }
 
