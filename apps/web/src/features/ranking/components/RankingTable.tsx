@@ -88,13 +88,13 @@ import {
   NeedsEvidenceBadge,
   RankCell,
   ScoredCell,
-  StageText,
   SuggestionBadge,
   VerifiedCell,
 } from './RankingCells.tsx';
 import { Bulk } from './RankingBulk.tsx';
 import { ExportLink, RankingToolbar } from './RankingToolbar.tsx';
 import { RowMenu } from './RowMenu.tsx';
+import { StageLine } from './StageLine.tsx';
 import { ScoreCell } from './ScoreCell.tsx';
 
 export type RankingTableView =
@@ -179,7 +179,7 @@ const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[
   { id: 'upTo', numeric: true, sortable: true, cell: scored((s) => s.upperBound) },
   { id: 'meetsNeed', cell: scored((s) => <MeetsNeedCell score={s} />) },
   { id: 'gap', cell: (row) => <GapCell row={row} /> },
-  { id: 'stage', sortable: true, cell: (row) => <StageText stage={row.stage} /> },
+  { id: 'stage', sortable: true, cell: (row) => <StageLine row={row} /> },
   { id: 'verified', cell: scored((s) => <VerifiedCell score={s} />) },
   {
     id: 'suggestion',

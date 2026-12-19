@@ -9,7 +9,6 @@
 // - "Main evidence gap" is the heaviest competency proven below the job's need (`gap`), "None" when none is, and
 //   "No evidence yet" for someone assessed with nothing to score: a gap to close, never a verdict (AGENTS.md 1.6).
 
-import type { Stage } from '@credalent/intake';
 import { useTranslations } from '@credalent/i18n/react';
 import { ArchiveIcon, Avatar, IconChip, LevelMeter, ReviewBadge } from '@credalent/ui';
 import type { Route } from 'next';
@@ -21,11 +20,6 @@ import { rowName, type CandidateRow, type CandidateScore } from '../domain/ranki
 import { gap, suggestion, verifiedPercent } from '../domain/simple.ts';
 import { DuplicateActions } from './DuplicateActions.tsx';
 import { NotYet } from './ScoreCell.tsx';
-
-export function StageText({ stage }: { stage: Stage }) {
-  const t = useTranslations('ranking');
-  return t(`stages.${stage}`);
-}
 
 /** The shared Avatar, decorative: the name beside it says who (an unread CV, named by its file, shows the icon). */
 export function CandidateAvatar({ row }: { row: Pick<CandidateRow, 'name' | 'fileName'> }) {

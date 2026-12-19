@@ -110,5 +110,5 @@ test('Scenario: "Invite to interview" changes nothing until a person confirms', 
     .getByRole('table', { name: 'Ranked candidates' })
     .getByRole('row')
     .filter({ hasText: 'Huda Al Mansoori' });
-  await expect(huda).toContainText(/Huda Al Mansoori.*Round 1/);
+  await expect(huda).toContainText(/Round 1/);
 });

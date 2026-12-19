@@ -138,7 +138,7 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
     .getByRole('row')
     .filter({ hasText: 'Daniel Novak' });
   // AIV-P2-007: the line under his name is his round, still under way: the scorecard draft changed nothing.
-  await expect(ranked).toContainText('Daniel NovakRound 1 in progress');
+  await expect(ranked).toContainText('Round 1 in progress');
   const daniel = await seededScore('Daniel Novak');
   await expect(ranked).toContainText(scoreText(daniel).cell);
 });
