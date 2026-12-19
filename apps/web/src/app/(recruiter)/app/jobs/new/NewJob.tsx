@@ -112,7 +112,7 @@ function AddJob({
         onLeave={unsaved.onLeave}
         descriptionMap={
           <DescriptionMap
-            loading={draft.drafting}
+            loading={draft.reading}
             text={description.text}
             citations={description.citations}
             numbers={description.numbers}

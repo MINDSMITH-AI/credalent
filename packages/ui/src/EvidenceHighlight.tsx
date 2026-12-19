@@ -12,6 +12,8 @@ export type EvidenceHighlightProps = {
   markLabel: string;
   /** Where the cited words come from ("checkout-suite · CI logs"), drawn in mono under the text. No source, no highlight: plain text. */
   source: ReactNode;
+  // shortcut: `leads` and `struck` have no example in the gallery (re-recording its screenshot baselines); add one with
+  // AIV-P1-698 (#1721), which changes this view again.
   /** Drawn just before each cited span, by its `sourceId`: e.g. the number of the competency it backs, as a link (AIV-P1-697). */
   leads?: Readonly<Record<string, ReactNode>>;
   /**

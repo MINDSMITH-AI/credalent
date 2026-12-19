@@ -75,7 +75,10 @@ export function useCompetencyDraftController(
   const pack = (key: string | null) =>
     key && drafted ? packCompetencies(catalogue, key, drafted.jobType).map(offered) : [];
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [drafting, startDrafting] = useTransition();
+  // Reading a description and copying an earlier job are each a wait; "Your description" loads only for the first (AIV-P1-697).
+  const [reading, startReading] = useTransition();
+  const [copyPending, startCopy] = useTransition();
+  const drafting = reading || copyPending;
   const [removedId, setRemovedId] = useState<string | null>(null);
   // Field errors show once a save was tried, and follow the edits from then on; for a row, once its Done was refused.
   const [checked, setChecked] = useState(false);
@@ -95,7 +98,7 @@ export function useCompetencyDraftController(
   // The description the shown draft was read from (AIV-P1-697): the left column marks what became each competency in it.
   const [draftedText, setDraftedText] = useState('');
   const runDraft = (data: FormData, replacing: readonly DraftRow[] = []) =>
-    startDrafting(async () => {
+    startReading(async () => {
       let next: DraftResult;
       try {
         next = await draftCompetencies(data);
@@ -130,7 +133,7 @@ export function useCompetencyDraftController(
     });
   // `template`: a role template's competencies (AIV-P1-559) instead of an earlier job's; the rows are a draft either way.
   const runCopy = (jobId: string, from: string, template = false) =>
-    startDrafting(async () => {
+    startCopy(async () => {
       let copied: { rows: DraftCompetency[]; skipped: number } | null;
       try {
         if (template) {
@@ -164,6 +167,8 @@ export function useCompetencyDraftController(
     editingId,
     removedId,
     drafting,
+    /** A description is being drafted from: "Your description" shows its loading state (AIV-P1-697). */
+    reading,
     errors: rowErrors(checked ? rows : rows.filter((row) => doneTried.has(row.id))),
     /** No competency is kept, after a save was tried. */
     emptyRubric: checked && rows.every((row) => row.removed),

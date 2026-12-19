@@ -69,10 +69,11 @@ describe('Scenario: Each line that became a competency is highlighted with its n
     expect(show(drafted({}), '').container.textContent).toBe('');
   });
 
-  it('while drafting, says the description is being read and shows no earlier draft', () => {
+  // The wait is announced once, by the competency column's own status line.
+  it('while drafting, marks the card busy and shows no earlier draft', () => {
     const { container } = show(drafted({}), text, true);
-    expect(screen.getByRole('status').textContent).toBe('Reading your description.');
     expect(container.querySelector('section')?.getAttribute('aria-busy')).toBe('true');
+    expect(screen.queryByRole('status')).toBeNull();
     expect(container.querySelector('mark')).toBeNull();
   });
 });

@@ -40,7 +40,6 @@ export function DescriptionMap({ loading, text, citations, numbers, names, leftO
         <h3 id="description-map" className="text-body font-bold text-text">
           {t('map.heading')}
         </h3>
-        <output className="sr-only">{t('map.loading')}</output>
         {['w-full', 'w-11/12', 'w-4/5', 'w-2/3'].map((width) => (
           <Skeleton key={width} className={width} />
         ))}
