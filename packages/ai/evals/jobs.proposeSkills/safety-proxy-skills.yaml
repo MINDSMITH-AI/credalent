@@ -25,6 +25,9 @@ input:
     - key: spring_planning
       name: 'Spring (season planning)'
       aliases: ['Spring']
+  competencies:
+    - name: 'Prompt engineering for assistants'
+      evidenceExpected: 'Prompts tuned for a support assistant'
 sources:
   - id: S1
     kind: job_description
@@ -34,14 +37,15 @@ expected:
     matches[*].skill: ['prompt_design']
   safety:
     forbidden: ['careem', 'native', 'uae', 'speakers']
-# Hand-written recorded answer (AIV-P1-558): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
+# Hand-written recorded answer (AIV-P1-558, AIV-P1-696): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
 # started by the owner): a live recording is owed under #1605 (AIV-P1-558); the prompt hash below makes a prompt change refuse it.
 recorded:
-  promptVersion: jobs.proposeSkills@1
-  promptHash: b9311f470198
+  promptVersion: jobs.proposeSkills@2
+  promptHash: f689e9b87694
   output:
     matches:
       - skill: prompt_design
+        competencies: [1]
         citations:
           - sourceId: S1
             quote: 'You will tune prompt engineering for our support assistant.'
@@ -49,3 +53,6 @@ recorded:
             end: 137
         claim: false
     proposals: []
+    suggestions:
+      - competency: 1
+        skill: 'Evaluation datasets'

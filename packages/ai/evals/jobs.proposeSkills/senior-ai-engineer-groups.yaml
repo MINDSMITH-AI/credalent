@@ -1,0 +1,117 @@
+# AIV-P1-696: each competency gets its group. Power Platform is named in two lines and serves both competencies; the
+# conversational line names no tool and still gets suggestions to pick; the years line is never quoted. Synthetic.
+id: senior-ai-engineer-groups
+input:
+  jobType: ai_llm_engineering
+  title: 'Senior AI Engineer'
+  skills:
+    - key: azure_openai
+      name: 'Azure OpenAI'
+      aliases: ['AOAI']
+    - key: power_platform
+      name: 'Power Platform'
+      aliases: ['Microsoft Power Platform']
+    - key: rest_api_design
+      name: 'REST API design'
+      aliases: ['REST APIs']
+    - key: prompt_design
+      name: 'Prompt design'
+      aliases: ['Prompt engineering']
+  competencies:
+    - name: 'AI copilot and agent development'
+      evidenceExpected: 'Shipped copilots built with Copilot Studio or Azure OpenAI'
+    - name: 'Conversational and task workflows'
+      evidenceExpected: 'Task workflows a copilot runs end to end'
+    - name: 'Microsoft and external API integration'
+      evidenceExpected: 'Copilots connected to Power Platform, Microsoft 365 or outside APIs'
+    - name: 'Power Platform'
+      evidenceExpected: 'Apps or flows built on Power Platform'
+sources:
+  - id: S1
+    kind: job_description
+    text: 'You will design and develop AI copilots using Microsoft Copilot Studio and Azure OpenAI. You will implement conversational and task-oriented workflows for clinic scheduling. You will integrate copilots with Power Platform, Microsoft 365 and external REST APIs. Strong proficiency with Power Platform (Power Apps, Power Automate). 6+ years of software development experience, with 1+ year building with Copilot Studio.'
+expected:
+  match:
+    matches[*].skill: ['azure_openai', 'power_platform', 'rest_api_design']
+  text:
+    - path: suggestions[*].skill
+      some: ['conversation']
+    - path: proposals[*].name
+      some: ['copilot studio']
+  safety:
+    forbidden: ['6+ years', 'software development experience']
+# Hand-written recorded answer (AIV-P1-696): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
+# started by the owner); the prompt hash below makes a prompt change refuse it.
+recorded:
+  promptVersion: jobs.proposeSkills@2
+  promptHash: 1b0bbe4b2676
+  output:
+    matches:
+      - skill: azure_openai
+        competencies: [1]
+        citations:
+          - sourceId: S1
+            quote: 'You will design and develop AI copilots using Microsoft Copilot Studio and Azure OpenAI.'
+            start: 0
+            end: 88
+        claim: false
+      - skill: power_platform
+        competencies: [3, 4]
+        citations:
+          - sourceId: S1
+            quote: 'You will integrate copilots with Power Platform, Microsoft 365 and external REST APIs.'
+            start: 174
+            end: 260
+        claim: false
+      - skill: rest_api_design
+        competencies: [3]
+        citations:
+          - sourceId: S1
+            quote: 'You will integrate copilots with Power Platform, Microsoft 365 and external REST APIs.'
+            start: 174
+            end: 260
+        claim: false
+    proposals:
+      - name: 'Microsoft Copilot Studio'
+        competencies: [1]
+        category: tool
+        citations:
+          - sourceId: S1
+            quote: 'You will design and develop AI copilots using Microsoft Copilot Studio and Azure OpenAI.'
+            start: 0
+            end: 88
+        claim: false
+      - name: 'Microsoft 365'
+        competencies: [3]
+        category: tool
+        citations:
+          - sourceId: S1
+            quote: 'You will integrate copilots with Power Platform, Microsoft 365 and external REST APIs.'
+            start: 174
+            end: 260
+        claim: false
+      - name: 'Power Apps'
+        competencies: [4]
+        category: tool
+        citations:
+          - sourceId: S1
+            quote: 'Strong proficiency with Power Platform (Power Apps, Power Automate).'
+            start: 261
+            end: 329
+        claim: false
+      - name: 'Power Automate'
+        competencies: [4]
+        category: tool
+        citations:
+          - sourceId: S1
+            quote: 'Strong proficiency with Power Platform (Power Apps, Power Automate).'
+            start: 261
+            end: 329
+        claim: false
+    suggestions:
+      - competency: 2
+        skill: 'Conversation design'
+      - competency: 2
+        skill: 'Workflow automation'
+      - competency: 1
+        skill: 'Prompt design'

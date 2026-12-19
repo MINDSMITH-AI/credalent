@@ -114,14 +114,14 @@ describe('addJob (server action)', () => {
     });
   });
 
-  // AIV-P1-560: the ticked skills go with the job, each under a competency of the saved rubric (the first when the one
-  // it was suggested under was renamed or removed), desirable at level 3, with no weight.
-  it('saves the ticked skills under a competency of the rubric', async () => {
+  // AIV-P1-560, AIV-P1-696: the ticked skills go with the job, each under every competency of the saved rubric it sits
+  // under (the first when they were all renamed or removed), desirable at level 3, with no weight.
+  it('saves the ticked skills under the competencies of the rubric they sit under', async () => {
     const skills = JSON.stringify([
-      { key: 'rag_evaluation', source: 'platform', competency: competency.name.toUpperCase() },
-      { key: 'acme_ranking', source: 'workspace', competency: 'A competency that was removed' },
+      { key: 'rag_evaluation', source: 'platform', competencies: [competency.name.toUpperCase(), 'Search quality'] },
+      { key: 'acme_ranking', source: 'workspace', competencies: ['A competency that was removed'] },
     ]);
-    await submit({ ...job, skills });
+    await submit({ ...job, rubric: JSON.stringify([competency, { ...competency, name: 'Search quality' }]), skills });
     expect(createJobWithDraftRubric).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -129,7 +129,7 @@ describe('addJob (server action)', () => {
           {
             skillKey: 'rag_evaluation',
             source: 'platform',
-            competencies: [competency.name],
+            competencies: [competency.name, 'Search quality'],
             levelNeeded: 3,
             type: 'desirable',
             weightPercent: null,
@@ -148,7 +148,9 @@ describe('addJob (server action)', () => {
   });
 
   it('refuses skills that are not valid and stores nothing', async () => {
-    await expect(submit({ ...job, skills: '[{"key":"X","source":"other","competency":"a"}]' })).resolves.toMatchObject({
+    await expect(
+      submit({ ...job, skills: '[{"key":"X","source":"other","competencies":["a"]}]' }),
+    ).resolves.toMatchObject({
       error: 'failed',
     });
     expect(createJobWithDraftRubric).not.toHaveBeenCalled();

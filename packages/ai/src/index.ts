@@ -47,7 +47,7 @@ export {
   proposeSkillsRequest,
   proposeSkillsSchema,
 } from './prompts/jobs.proposeSkills.ts';
-export type { ListedSkill } from './prompts/jobs.proposeSkills.ts';
+export type { ListedCompetency, ListedSkill } from './prompts/jobs.proposeSkills.ts';
 export {
   EXTRACT_LEVELS,
   EXTRACT_PERIODS,

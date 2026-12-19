@@ -3,7 +3,7 @@
 import { AiUnavailable, BudgetExceeded, SchemaMismatch } from '@credalent/ai';
 import { log } from '@credalent/observability';
 import { forbidden, unstable_rethrow } from 'next/navigation';
-import { senioritySchema } from '@credalent/jobs';
+import { senioritySchema, type SkillsFound } from '@credalent/jobs';
 import {
   getCatalogue,
   getCompetencyDrafting,
@@ -14,7 +14,7 @@ import {
 } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import {
-  suggestSkills,
+  placeSkills,
   toDetectedIndustry,
   toDraftCompetency,
   type DetailsRead,
@@ -29,25 +29,6 @@ import {
   guessJobType,
 } from '../domain/jobNew.ts';
 import { newJobOptions } from './newJobOptions.ts';
-
-/**
- * How long after the competency draft the skill search may still hold the answer back (AIV-P1-560). Both start together,
- * so a search that is as quick as the draft costs nothing; a slower one is waited for at most this long and then left
- * out, so the draft returns at most 5 s later than without it. The search keeps its own 30 s task timeout (`@credalent/ai`).
- */
-const SKILLS_GRACE_MS = 5000;
-
-async function withinGrace<T>(work: Promise<T>): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), SKILLS_GRACE_MS);
-  });
-  try {
-    return await Promise.race([work, late]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /**
  * "Draft competencies" (AIV-P1-008): validates step 1 (AGENTS.md 3.7) and, for an admin or recruiter of the active
@@ -119,20 +100,6 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
         source: s.origin === 'new' ? ('workspace' as const) : ('platform' as const),
         aliases: s.definition.aliases,
       }));
-    // AIV-P1-558, AIV-P1-560: the skills the description states. Best effort: a failure (BudgetExceeded included) is logged
-    // by name and swallowed, and the draft returns without suggestions. Out-of-catalogue names go to the review queue.
-    // shortcut: a skill search outliving the 5 s grace keeps running after the response and still files out-of-catalogue
-    // names to the review queue, but the recruiter does not see "needs platform review"; stream the suggestions if recruiters miss them.
-    const skillsFound = (async () =>
-      getSkillProposing().proposeFromDescription(
-        workspaceId,
-        { jobType, title, description },
-        catalogue,
-        library,
-      ))().catch((error: unknown) => {
-      log.warn({ area: 'job-new', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'skills failed');
-      return null;
-    });
     const [draft, detection] = await Promise.all([
       getCompetencyDrafting().draftCompetencies(
         workspaceId,
@@ -148,18 +115,37 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
           return null;
         }),
     ]);
-    const found = await withinGrace(skillsFound);
-    const linksOf = (key: string) => catalogue.skills.find((s) => s.key === key)?.links.map((l) => l.competency) ?? [];
+    const drafted = [...draft.competencies, ...draft.suggestions];
+    // AIV-P1-558, AIV-P1-696: each drafted competency's group of skills, stated and suggested, read once the competencies
+    // are known, and waited for: nothing found is dropped. Best effort: a failure (BudgetExceeded included) is logged by
+    // name and the draft returns without skills, saying so. Out-of-catalogue names go to the review queue.
+    let found: SkillsFound | null = null;
+    try {
+      found = await getSkillProposing().proposeFromDescription(
+        workspaceId,
+        {
+          jobType,
+          title,
+          description,
+          competencies: drafted.map((c) => ({ name: c.name, evidenceExpected: c.evidenceExpected })),
+        },
+        catalogue,
+        library,
+      );
+    } catch (error) {
+      unstable_rethrow(error);
+      log.warn({ area: 'job-new', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'skills failed');
+    }
     return {
       status: 'drafted',
-      competencies: [...draft.competencies, ...draft.suggestions].map((c) => toDraftCompetency(description, c)),
+      competencies: drafted.map((c) => toDraftCompetency(description, c)),
       leftOutNonSkill: draft.leftOutNonSkill,
       leftOutLine: draft.leftOut,
       guardNotes: draft.notes,
       jobType,
       ...(read && { details: read }),
       ...toDetectedIndustry(description, detection),
-      skills: suggestSkills(found ?? { matched: [] }, library, linksOf, description, draft.competencies),
+      skills: placeSkills(found?.skills ?? [], library),
       skillsForReview: found?.proposed ?? 0,
       ...((!found || found.failed) && { skillsUnavailable: true as const }),
     };

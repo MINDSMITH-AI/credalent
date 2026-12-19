@@ -15,7 +15,7 @@ import {
   rubricJson,
   starterCompetencies,
   skillsJson,
-  suggestSkills,
+  placeSkills,
   tagsFor,
   toDetectedIndustry,
   toDraftCompetency,
@@ -494,40 +494,48 @@ describe('AIV-P1-482: a row passes Done, and Balance the others proposes before 
   });
 });
 
-// AIV-P1-688: each stated skill lands under its own competency, with no button to press.
-describe('suggestSkills places each stated skill (AIV-P1-688)', () => {
-  const text = 'You run Kubernetes clusters. You model data in PostgreSQL. You write Terraform.';
-  const cites = (sentence: string) => ({
-    citations: [{ start: text.indexOf(sentence), end: text.indexOf(sentence) + sentence.length }],
-  });
-  const competencies = [
-    { name: 'Cluster operations', ...cites('You run Kubernetes clusters.') },
-    { name: 'Data modelling', ...cites('You model data in PostgreSQL.') },
-  ];
+// AIV-P1-688, AIV-P1-696: each competency gets its group as the skill search placed it, with no button to press.
+describe('placeSkills gives each competency its group (AIV-P1-696)', () => {
   const library = [
     { key: 'kubernetes', name: 'Kubernetes', source: 'platform' as const },
-    { key: 'postgresql', name: 'PostgreSQL', source: 'platform' as const },
+    { key: 'postgresql', name: 'PostgreSQL', source: 'workspace' as const },
+  ];
+  const found = [
+    {
+      key: 'kubernetes',
+      name: 'Kubernetes',
+      competencies: ['Cluster operations', 'Data platform'],
+      quote: 'You run Kubernetes clusters.',
+    },
+    { key: null, name: 'Terraform', competencies: ['Cluster operations'], quote: 'You write Terraform.' },
+    { key: 'postgresql', name: 'PostgreSQL', competencies: ['Data platform'], suggested: true as const },
+    { key: 'gone', name: 'Gone', competencies: ['Data platform'], quote: 'x' },
+  ];
+  const rows = [
+    { id: 'a', name: 'Cluster operations' },
+    { id: 'b', name: 'Data platform' },
   ];
 
-  it('under the competency citing its sentence, the unknown ones for review and never saved', () => {
-    const found = suggestSkills(
-      {
-        matched: ['postgresql', 'kubernetes'],
-        quotes: { postgresql: 'You model data in PostgreSQL.', kubernetes: 'You run Kubernetes clusters.' },
-        proposals: [{ name: 'Terraform', quote: 'You write Terraform.' }],
-      },
-      library,
-      () => [],
-      text,
-      competencies,
-    );
-    expect(found[0]?.quote).toBe('You model data in PostgreSQL.');
-    expect(found.map((s) => [s.name, s.key, s.competency])).toEqual([
-      ['PostgreSQL', 'postgresql', 'Data modelling'],
-      ['Kubernetes', 'kubernetes', 'Cluster operations'],
-      ['Terraform', null, 'Cluster operations'],
+  it('puts a skill under every competency it serves, keeps a stated name for review, and drops a key the library lacks', () => {
+    expect(placeSkills(found, library).map((s) => [s.name, s.key, s.source, s.competency, !!s.suggested])).toEqual([
+      ['Kubernetes', 'kubernetes', 'platform', 'Cluster operations', false],
+      ['Kubernetes', 'kubernetes', 'platform', 'Data platform', false],
+      ['Terraform', null, 'platform', 'Cluster operations', false],
+      ['PostgreSQL', 'postgresql', 'workspace', 'Data platform', true],
     ]);
-    const rows = competencies.map((c, i) => ({ id: `${i}`, name: c.name }));
-    expect(skillsJson(tagsFor(rows, found), rows)).not.toContain('Terraform');
+  });
+
+  // SAFETY: mutation check: dropped `|| suggested` from skillsJson's skip -> this test failed (an unpicked suggestion was saved)
+  it('saves each kept skill once with all its competencies, never a name for review or an unpicked suggestion', () => {
+    const tags = tagsFor(rows, placeSkills(found, library));
+    expect(JSON.parse(skillsJson(tags, rows))).toEqual([
+      { key: 'kubernetes', source: 'platform', competencies: ['Cluster operations', 'Data platform'] },
+    ]);
+    const picked = tags.map(({ suggested: _offered, ...t }) => t);
+    expect(JSON.parse(skillsJson(picked, rows))).toContainEqual({
+      key: 'postgresql',
+      source: 'workspace',
+      competencies: ['Data platform'],
+    });
   });
 });

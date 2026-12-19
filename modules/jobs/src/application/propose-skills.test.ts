@@ -8,7 +8,11 @@ import { skillProposing } from './propose-skills.ts';
 const workspaceId = '0190d4a2-0000-7000-8000-000000000558';
 const sentence = 'You will fine-tune rerankers on our own relevance data.';
 const description = `${sentence} You will call models through AOAI deployments.`;
-const input = { jobType: 'ai_llm_engineering', title: 'Search Relevance Engineer', description };
+const competencies = [
+  { name: 'Search relevance', evidenceExpected: 'Rankers tuned on real data' },
+  { name: 'Model integration', evidenceExpected: 'Services that call a hosted model' },
+];
+const input = { jobType: 'ai_llm_engineering', title: 'Search Relevance Engineer', description, competencies };
 const LEVELS = { 1: 'a', 2: 'b', 3: 'c', 4: 'd', 5: 'e' };
 const skill = (key: string, name: string, aliases: string[], state: CatalogueSkill['state'] = 'published') => ({
   key,
@@ -30,10 +34,23 @@ const catalogue = {
 };
 const answer = {
   matches: [
-    { skill: 'azure_openai', citations: [{ sourceId: 'S1', quote: 'You will call models through AOAI deployments.' }] },
+    {
+      skill: 'azure_openai',
+      competencies: [2],
+      citations: [{ sourceId: 'S1', quote: 'You will call models through AOAI deployments.' }],
+    },
   ],
-  proposals: [{ name: 'Reranker fine-tuning', category: 'method', citations: [{ sourceId: 'S1', quote: sentence }] }],
+  proposals: [
+    {
+      name: 'Reranker fine-tuning',
+      category: 'method',
+      competencies: [1],
+      citations: [{ sourceId: 'S1', quote: sentence }],
+    },
+  ],
+  suggestions: [],
 };
+const keys = (found: { skills: readonly { key: string | null }[] }) => found.skills.map((f) => f.key);
 
 function setup(completion: unknown, budgetLimit = 1_000_000) {
   const prompts: string[] = [];
@@ -64,8 +81,16 @@ function setup(completion: unknown, budgetLimit = 1_000_000) {
 describe('Scenario: AI proposals wait for an operator', () => {
   it('files a skill the catalogue lacks with the description sentence it rests on, and returns the matches', async () => {
     const { proposing, proposeSkills } = setup(answer);
-    expect(await proposing.proposeFromDescription(workspaceId, input, catalogue)).toMatchObject({
-      matched: ['azure_openai'],
+    expect(await proposing.proposeFromDescription(workspaceId, input, catalogue)).toEqual({
+      skills: [
+        {
+          key: 'azure_openai',
+          name: 'Azure OpenAI',
+          competencies: ['Model integration'],
+          quote: 'You will call models through AOAI deployments.',
+        },
+        { key: null, name: 'Reranker fine-tuning', competencies: ['Search relevance'], quote: sentence },
+      ],
       proposed: 1,
     });
     expect(proposeSkills).toHaveBeenCalledWith([
@@ -78,6 +103,7 @@ describe('Scenario: AI proposals wait for an operator', () => {
     await proposing.proposeFromDescription(workspaceId, input, catalogue);
     const sent = prompts.join('');
     expect(sent).toContain('azure_openai: Azure OpenAI (also: AOAI)');
+    expect(sent).toContain('C1: Search relevance. Evidence that counts: Rankers tuned on real data');
     expect(sent).not.toContain('Hidden skill');
     expect(sent).not.toContain('Gone skill');
     expect(sent).not.toContain(workspaceId);
@@ -93,8 +119,9 @@ describe('Scenario: AI proposals wait for an operator', () => {
     };
     const { proposing, proposeSkills } = setup(invented);
     expect(await proposing.proposeFromDescription(workspaceId, input, catalogue)).toMatchObject({
-      matched: [],
+      skills: [],
       proposed: 0,
+      failed: true,
     });
     expect(proposeSkills).not.toHaveBeenCalled();
   });
@@ -102,8 +129,9 @@ describe('Scenario: AI proposals wait for an operator', () => {
   it('files nothing for a key outside the catalogue it was given', async () => {
     const { proposing, proposeSkills } = setup({ ...answer, matches: [{ ...answer.matches[0], skill: 'rust' }] });
     expect(await proposing.proposeFromDescription(workspaceId, input, catalogue)).toMatchObject({
-      matched: [],
+      skills: [],
       proposed: 0,
+      failed: true,
     });
     expect(proposeSkills).not.toHaveBeenCalled();
   });
@@ -111,13 +139,12 @@ describe('Scenario: AI proposals wait for an operator', () => {
   it("matches against the caller's library when given: a private skill can match, the catalogue's own list is not sent", async () => {
     const own = [{ key: 'acme_ranking', name: 'Acme ranking', aliases: ['ARK'] }];
     const { proposing, prompts } = setup({
-      matches: [{ skill: 'acme_ranking', citations: [{ sourceId: 'S1', quote: sentence }] }],
+      matches: [{ skill: 'acme_ranking', competencies: [1], citations: [{ sourceId: 'S1', quote: sentence }] }],
       proposals: [],
+      suggestions: [],
     });
-    expect(await proposing.proposeFromDescription(workspaceId, input, catalogue, own)).toMatchObject({
-      matched: ['acme_ranking'],
-      proposed: 0,
-    });
+    const found = await proposing.proposeFromDescription(workspaceId, input, catalogue, own);
+    expect(keys(found)).toEqual(['acme_ranking']);
     expect(prompts.join('')).toContain('acme_ranking: Acme ranking (also: ARK)');
     expect(prompts.join('')).not.toContain('azure_openai');
   });
@@ -125,23 +152,68 @@ describe('Scenario: AI proposals wait for an operator', () => {
   it("files nothing for a key outside the library it was given, the catalogue's included", async () => {
     const { proposing, proposeSkills } = setup(answer);
     expect(await proposing.proposeFromDescription(workspaceId, input, catalogue, [])).toMatchObject({
-      matched: [],
+      skills: [],
       proposed: 0,
+      failed: true,
     });
     expect(proposeSkills).not.toHaveBeenCalled();
   });
 
   it('works against a catalogue with no skills yet: only proposals', async () => {
-    const { proposing } = setup({ matches: [], proposals: answer.proposals });
-    expect(await proposing.proposeFromDescription(workspaceId, input, { version: 3, skills: [] })).toMatchObject({
-      matched: [],
-      proposed: 1,
-    });
+    const { proposing } = setup({ matches: [], proposals: answer.proposals, suggestions: [] });
+    const found = await proposing.proposeFromDescription(workspaceId, input, { version: 3, skills: [] });
+    expect(keys(found)).toEqual([null]);
+    expect(found.proposed).toBe(1);
   });
 
   it('lets an outage or a spent budget through, so the caller can say so', async () => {
     const { proposing } = setup(answer, 0);
     await expect(proposing.proposeFromDescription(workspaceId, input, catalogue)).rejects.toThrow(BudgetExceeded);
+  });
+});
+
+describe('Scenario: every competency gets its group of skills (AIV-P1-696)', () => {
+  it('puts one skill under every competency it serves, once', async () => {
+    const { proposing } = setup({ ...answer, matches: [{ ...answer.matches[0], competencies: [1, 2] }] });
+    const found = await proposing.proposeFromDescription(workspaceId, input, catalogue);
+    expect(found.skills.find((f) => f.key === 'azure_openai')?.competencies).toEqual([
+      'Search relevance',
+      'Model integration',
+    ]);
+  });
+
+  it('offers suggestions to pick, the library skill when it knows the name by an alias, and none already stated', async () => {
+    const { proposing } = setup({
+      ...answer,
+      suggestions: [
+        { competency: 1, skill: 'Learning to rank' },
+        { competency: 1, skill: 'AOAI' },
+        { competency: 2, skill: 'AOAI' },
+      ],
+    });
+    const found = await proposing.proposeFromDescription(workspaceId, input, catalogue);
+    expect(found.skills.filter((f) => f.suggested)).toEqual([
+      { key: null, name: 'Learning to rank', competencies: ['Search relevance'], suggested: true },
+      { key: 'azure_openai', name: 'Azure OpenAI', competencies: ['Search relevance'], suggested: true },
+    ]);
+  });
+
+  it('keeps every stated name, more than 8 included', async () => {
+    const proposal = answer.proposals[0];
+    const many = Array.from({ length: 10 }, (_, i) => ({ ...proposal, name: `Skill ${i + 1}` }));
+    const { proposing, proposeSkills } = setup({ ...answer, proposals: many });
+    const found = await proposing.proposeFromDescription(workspaceId, input, catalogue);
+    expect(found.skills.filter((f) => f.key === null)).toHaveLength(10);
+    expect(proposeSkills.mock.calls[0]?.[0]).toHaveLength(10);
+  });
+
+  it('asks nothing when nothing was drafted', async () => {
+    const { proposing, prompts } = setup(answer);
+    expect(await proposing.proposeFromDescription(workspaceId, { ...input, competencies: [] }, catalogue)).toEqual({
+      skills: [],
+      proposed: 0,
+    });
+    expect(prompts).toEqual([]);
   });
 });
 

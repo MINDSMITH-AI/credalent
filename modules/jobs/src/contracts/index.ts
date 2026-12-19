@@ -16,7 +16,7 @@ import type {
   TemplateInput,
 } from '../domain/library.ts';
 import type { RubricSkillView, RubricVersionSkills, SkillUpgradePreview } from '../application/rubric-skills.ts';
-import type { ListedLibrarySkill, ProposeSkillsInput, SkillsFound } from '../application/propose-skills.ts';
+import type { FoundSkill, ListedLibrarySkill, ProposeSkillsInput, SkillsFound } from '../application/propose-skills.ts';
 import type { CompetencyDraft, DraftInput } from '../application/draft-competencies.ts';
 import type {
   ApprovedRubricNames,
@@ -833,8 +833,9 @@ export interface WorkspaceLibrary {
 /**
  * "Propose skills from a job description" (AIV-P1-558): reads the description against the catalogue's offered skills and
  * files each skill it states that the catalogue lacks in the operator's review queue. Never changes the catalogue; the
- * description is the only text sent, and nothing about a workspace, job or person is stored. Returns the keys of the
- * catalogue skills the description states (for AIV-P1-560) and how many names were filed. A rejected answer finds nothing.
+ * description is the only text sent, and nothing about a workspace, job or person is stored. Returns each drafted
+ * competency's group of skills, stated (cited) and suggested (AIV-P1-696), and how many names were filed. A rejected
+ * answer finds nothing.
  */
 export interface SkillProposing {
   proposeFromDescription(
@@ -844,7 +845,7 @@ export interface SkillProposing {
     library?: readonly ListedLibrarySkill[],
   ): Promise<SkillsFound>;
 }
-export type { ListedLibrarySkill, ProposeSkillsInput, SkillsFound };
+export type { FoundSkill, ListedLibrarySkill, ProposeSkillsInput, SkillsFound };
 export type { RubricSkillView, RubricVersionSkills, SkillUpgradePreview };
 export { REQUIREMENT_SOURCES, SKILL_REQUIREMENTS_MAX } from '../domain/rubric-skills.ts';
 export type { RequirementSource, SkillChange, SkillRequirement } from '../domain/rubric-skills.ts';

@@ -45,12 +45,16 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
   if (file && file.size > MAX_JOB_FILE_BYTES) return failed;
   const storage = file ? getFiles() : null;
   if (!competencies || !requestId.success || !kept || (file && !storage)) return failed;
-  // The skills the recruiter kept as tags (AIV-P1-560, AIV-P1-670), each under its competency, or the first when it was renamed or removed.
+  // The skills the recruiter kept as tags (AIV-P1-560, AIV-P1-670), each under every competency it sits under (AIV-P1-696),
+  // or the first when they were all renamed or removed.
   const first = competencies[0]?.name ?? '';
   const skills = kept.map((s) => ({
     skillKey: s.key,
     source: s.source,
-    competencies: [competencies.find((c) => nameKey(c.name) === nameKey(s.competency))?.name ?? first],
+    competencies: (() => {
+      const names = competencies.filter((c) => s.competencies.some((n) => nameKey(n) === nameKey(c.name)));
+      return names.length ? names.map((c) => c.name) : [first];
+    })(),
     // shortcut: every kept skill starts at level 3, desirable, no weight; the recruiter adjusts it on the rubric, let the draft set them if that is a chore.
     levelNeeded: 3,
     type: 'desirable' as const,

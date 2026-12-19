@@ -120,6 +120,7 @@ type CompetencyDraftProps = RowHandlers & {
     forRow: (rowId: string) => SkillTag[];
     onAdd: (rowId: string, name: string) => void;
     onRemove: (rowId: string, name: string) => void;
+    onPick: (rowId: string, name: string) => void;
     /** Names outside the catalogue filed for the operator's review (AIV-P1-558). */
     forReview: number;
   };
@@ -138,6 +139,7 @@ type Row = DraftRow & {
   skillNames: readonly string[];
   onAddSkill: (name: string) => void;
   onRemoveSkill: (name: string) => void;
+  onPickSkill: (name: string) => void;
 };
 
 const LEVELS = [1, 2, 3, 4, 5] as const;
@@ -191,6 +193,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
       skillNames: props.skillNames,
       onAddSkill: (name: string) => props.skills.onAdd(row.id, name),
       onRemoveSkill: (name: string) => props.skills.onRemove(row.id, name),
+      onPickSkill: (name: string) => props.skills.onPick(row.id, name),
     }));
   const suggested = rows.filter((row) => row.origin === 'suggested_by_aivera');
   // A competency kept from another industry's kit (AIV-P1-482) is listed with the recruiter's own.
@@ -633,6 +636,7 @@ function CompetencyCell({ row }: { row: Row }) {
         options={row.skillNames}
         onAdd={row.onAddSkill}
         onRemove={row.onRemoveSkill}
+        onPick={row.onPickSkill}
       />
       {/* A suggestion's reasoning, and the lines it rests on, only behind "Why suggested?" (AIV-P1-165). */}
       {row.why === null ? (

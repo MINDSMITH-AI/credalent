@@ -700,11 +700,12 @@ describe('the golden set', () => {
 
   it('AIV-P1-558: every recorded skill proposal is valid against the product schema and the case\u2019s own catalogue', () => {
     const cases = golden.get('jobs.proposeSkills') ?? [];
-    expect(cases).toHaveLength(5);
+    expect(cases).toHaveLength(6);
     for (const c of cases) {
       const keys = (c.input['skills'] as { key: string }[]).map((s) => s.key);
+      const count = (c.input['competencies'] as unknown[]).length;
       expect(
-        proposeSkillsSchema(keys as [string, ...string[]]).safeParse(c.recorded.output).error,
+        proposeSkillsSchema(keys as [string, ...string[]], count).safeParse(c.recorded.output).error,
         c.id,
       ).toBeUndefined();
     }
