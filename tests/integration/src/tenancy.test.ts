@@ -76,6 +76,9 @@ const GLOBAL_TABLES: Record<string, string> = {
       'skill',
       'skill_alias',
       'skill_link',
+      // AIV-P1-683: platform competencies and job type defaults.
+      'competency',
+      'job_type_competency',
     ].map((t) => [
       `jobs.catalogue_${t}`,
       'The catalogue every workspace is offered (ADR-013 point 2): no workspace or candidate data, no personal data; its actors are opaque operator ids or system:seed.',

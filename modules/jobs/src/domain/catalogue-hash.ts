@@ -21,6 +21,11 @@ const canonical = (value: unknown): unknown =>
  */
 export const contentHash = ({ jobTypes, regions, packs }: Pick<CatalogueVersion, 'jobTypes' | 'regions' | 'packs'>) =>
   createHash('sha256')
-    // A job type's family (AIV-P1-556) is left out: the eval reads no family, so placing a role never stales a run.
-    .update(JSON.stringify(canonical({ jobTypes: jobTypes.map(({ family: _family, ...t }) => t), regions, packs })))
+    // A job type's family (AIV-P1-556) and defaults (AIV-P1-683) are left out: the eval reads neither, so changing one
+    // never stales a run, and an older version hashes as it did.
+    .update(
+      JSON.stringify(
+        canonical({ jobTypes: jobTypes.map(({ family: _family, defaults: _defaults, ...t }) => t), regions, packs }),
+      ),
+    )
     .digest('hex');

@@ -142,8 +142,9 @@ describe('Feature: Anchored code levels for a competency', () => {
       sql`select version from jobs.catalogue_version where status = 'published' order by version desc limit 1`,
     );
     // Version 2 (migration 0029) gave "Test automation design" its anchors; version 3 (0038, AIV-P1-557) kept them and
-    // added the other QA starters'; version 4 (0040, AIV-P1-558) is a copy with the first skills.
-    expect(latest?.version).toBe(4);
+    // added the other QA starters'; version 4 (0040, AIV-P1-558) is a copy with the first skills; version 5 (0047,
+    // AIV-P1-683) a copy with the platform competencies, its job types' defaults and more skills.
+    expect(latest?.version).toBe(5);
     const [anchored] = await admin.execute<{ reason: string }>(
       sql`select reason from jobs.catalogue_version where version = 3`,
     );

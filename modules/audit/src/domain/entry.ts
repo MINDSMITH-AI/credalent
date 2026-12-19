@@ -319,6 +319,8 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   // AIV-P1-558: a skill's key (a skill entry, or the skill a proposal became or joined); `skill` names it in a state change.
   'skillKey',
   'skill',
+  // AIV-P1-683: a platform competency's key (a platformCompetency entry, or one a state change names).
+  'competency',
   // AIV-P2-049: how many entries a published catalogue version adds, edits and retires.
   'added',
   'edited',
