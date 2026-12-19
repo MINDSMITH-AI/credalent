@@ -677,7 +677,7 @@ describe('the golden set', () => {
 
   it('AIV-P1-670: every recorded extraction is valid against the product schema, and a work mode is never guessed from a city', () => {
     const cases = golden.get('jobs.extractDetails') ?? [];
-    expect(cases).toHaveLength(5);
+    expect(cases).toHaveLength(8);
     for (const c of cases) expect(extractDetailsSchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
     const partial = caseOf('jobs.extractDetails', 'title-and-city-only').recorded.output as Record<string, unknown>;
     expect(partial['company']).toEqual({ found: false });

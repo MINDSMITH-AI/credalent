@@ -1330,6 +1330,32 @@
       "director": "Director"
     }
   },
+  "jobFacts": {
+    "legend": "Other details from the description",
+    "private": "For your team. Candidates do not see these fields.",
+    "invalid": "Check these details: numbers in figures, a three-letter currency with any salary, the lower salary first, and each other fact as “Name: value”.",
+    "employmentType": "Employment type",
+    "salaryNotRead": "Could not read the salary from the description.",
+    "salaryMin": "Salary from",
+    "salaryMax": "Salary to",
+    "salaryCurrency": "Currency",
+    "salaryPeriod": "Paid per",
+    "periods": {
+      "none": "Not stated",
+      "hour": "Hour",
+      "day": "Day",
+      "month": "Month",
+      "year": "Year"
+    },
+    "bonus": "Bonus",
+    "openings": "Openings",
+    "startDate": "Start date or notice",
+    "officeDays": "Days a week in the office",
+    "languages": "Languages (separate with commas)",
+    "visa": "Visa or work permit",
+    "interviewRounds": "Interview steps (one per line)",
+    "otherFacts": "Other stated facts (one per line, as Name: value)"
+  },
   "jobNew": {
     "title": "Add a job",
     "breadcrumb": "Breadcrumb",
@@ -1355,6 +1381,7 @@
     "descriptionHint": "Paste what you have, even if it is thin.",
     "placeholderIntro": "What this person must be able to do:",
     "team": "Team",
+    "department": "Department",
     "client": "Team or client",
     "clientOurTeam": "Our team",
     "location": "Location",
@@ -1405,7 +1432,7 @@
       "draft": "Draft this job from a description"
     },
     "pageDescription": "Paste the job description. Credalent does the rest.",
-    "extractHelp": "Credalent reads the title, company, location and work mode for you. You can change them on the next screen.",
+    "extractHelp": "Credalent fills in the job details the description states. You can change them on the next screen.",
     "paste": {
       "drop": "Or drop a PDF or Word file here",
       "choose": "Choose a PDF or Word file",
@@ -1442,7 +1469,9 @@
       "add": "Add",
       "cancel": "Cancel",
       "remove": "Remove {name}",
-      "forReview": "for review",
+      "forReview": "not in the catalogue",
+      "from": "From the description: “{quote}”",
+      "failed": "Could not detect skills. Add them by hand or try again.",
       "review": "{count, plural, one {# suggestion needs platform review} other {# suggestions need platform review}}"
     },
     "fromDescription": "From your job description · {count, plural, one {# competency} other {# competencies}}",

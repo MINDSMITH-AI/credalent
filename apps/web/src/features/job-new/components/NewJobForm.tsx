@@ -42,6 +42,7 @@ import {
   Textarea,
 } from '@credalent/ui';
 import { JobDescriptionBox } from './JobDescriptionBox.tsx';
+import { JobFactsFields } from './JobFactsFields.tsx';
 import { WORK_PATTERNS } from '@credalent/jobs';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -90,6 +91,7 @@ type NewJobLabels = {
   descriptionHint: string;
   placeholderIntro: string;
   team: string;
+  department: string;
   client: string;
   /** The client picker's first option: the job is the agency's own (AIV-P1-056). */
   ourTeam: string;
@@ -144,6 +146,8 @@ type NewJobFormProps = {
   detailsNeeded: boolean;
   /** "We could not read the details. Fill them in on the next screen." when reading them failed; null otherwise. */
   detailsNotice: string | null;
+  /** The description states pay that could not be read in full (AIV-P1-687). */
+  salaryNotRead: boolean;
   /** A dropped or chosen file: its text fills the description (AIV-P1-670). */
   onFile: (file: File) => void;
   /** The plain message for a file that could not be read; null when the last one could. */
@@ -182,6 +186,9 @@ type NewJobFormProps = {
   /** The chosen seniority track, '' for "not set" (AIV-P1-556); its levels are the only ones offered. */
   seniorityTrack: string;
   onSeniorityTrackChange: (track: string) => void;
+  /** The chosen level of that track, '' until chosen; the description may fill both (AIV-P1-687). */
+  seniorityLevel: string;
+  onSeniorityLevelChange: (level: string) => void;
   /** The two tracks with their levels, in ladder order, as the page words them. */
   seniority: readonly (Option & { levels: readonly Option[] })[];
   onInput: (form: HTMLFormElement) => void;
@@ -268,7 +275,8 @@ export function NewJobForm(props: NewJobFormProps) {
   const optional = <span className="ms-1 font-normal text-text-2">{labels.optional}</span>;
   // A field to fix is never hidden: the fields open again with their error.
   const showFields = props.drafted || props.detailsNeeded;
-  const collapsed = props.drafted && !props.detailsOpen && !errors.title && !errors.jobType && !errors.seniority;
+  const collapsed =
+    props.drafted && !props.detailsOpen && !errors.title && !errors.jobType && !errors.seniority && !errors.facts;
   return (
     <>
       <Steps label={labels.steps} steps={labels.stepList} current={props.drafted ? 1 : 0} doneLabel={labels.stepDone} />
@@ -433,11 +441,10 @@ export function NewJobForm(props: NewJobFormProps) {
                 <>
                   <Label htmlFor={id('level')}>{labels.seniorityLevel}</Label>
                   <Select
-                    // A new track starts with no level: a level of the other track is never kept.
-                    key={track.value}
                     id={id('level')}
                     name="seniorityLevel"
-                    defaultValue={track.value === state.values.seniorityTrack ? state.values.seniorityLevel : ''}
+                    value={props.seniorityLevel}
+                    onChange={(e) => props.onSeniorityLevelChange(e.target.value)}
                     aria-required="true"
                     aria-invalid={errors.seniority || undefined}
                     aria-describedby={errors.seniority ? id('level-error') : undefined}
@@ -471,15 +478,13 @@ export function NewJobForm(props: NewJobFormProps) {
                     ))}
                   </Select>
                 </>
-              ) : (
-                <>
-                  <Label htmlFor={id('team')}>
-                    {labels.team}
-                    {optional}
-                  </Label>
-                  <Input id={id('team')} name="team" maxLength={TEXT_MAX} defaultValue={state.values.team} />
-                </>
-              )}
+              ) : null}
+              {/* A department is stated by an agency's client too (AIV-P1-687). */}
+              <Label htmlFor={id('team')}>
+                {props.clients ? labels.department : labels.team}
+                {optional}
+              </Label>
+              <Input id={id('team')} name="team" maxLength={TEXT_MAX} defaultValue={state.values.team} />
 
               <Label htmlFor={id('location')}>
                 {labels.location}
@@ -499,6 +504,8 @@ export function NewJobForm(props: NewJobFormProps) {
                   </option>
                 ))}
               </Select>
+
+              <JobFactsFields values={state.values} invalid={errors.facts} salaryNotRead={props.salaryNotRead} />
 
               {props.hiringOwners.length ? (
                 <>

@@ -1,0 +1,154 @@
+# The owner's description shape (AIV-P1-687): every stated fact is read, none guessed. Synthetic.
+id: data-reliability-engineer-jeddah
+input: {}
+sources:
+  - id: S1
+    kind: job_description
+    text: "Senior Data Reliability Engineer\nDepartment: Data Platform. Location: Jeddah, hybrid, 3 days in office. Full time, permanent. Seniority: Senior. Salary: SAR 32,000 to 38,000 per month plus annual bonus. One opening. Start within 60 days. Languages: English required. Visa: transferable Iqama preferred. Interview process: recruiter screen, live technical task, system design round, final with Head of Data."
+expected:
+  match:
+    company.found: false
+    team.value: 'Data Platform'
+    seniority.value: 'senior'
+    salary.value.min: 32000
+    salary.value.max: 38000
+    salary.value.currency: 'SAR'
+    openings.value: 1
+    officeDays.value: 3
+    visa.found: true
+    interviewRounds.found: true
+# Hand-written recorded answer (AIV-P1-687): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
+# started by the owner); the prompt hash below makes a prompt change refuse it.
+recorded:
+  promptVersion: jobs.extractDetails@2
+  promptHash: '4e7d2a615181'
+  output:
+    title:
+      found: true
+      value: 'Senior Data Reliability Engineer'
+      citations:
+        - sourceId: S1
+          quote: 'Senior Data Reliability Engineer'
+          start: 0
+          end: 32
+      claim: false
+    company:
+      found: false
+    location:
+      found: true
+      value: 'Jeddah'
+      citations:
+        - sourceId: S1
+          quote: 'Location: Jeddah, hybrid, 3 days in office.'
+          start: 60
+          end: 103
+      claim: false
+    workMode:
+      found: true
+      value: hybrid
+      citations:
+        - sourceId: S1
+          quote: 'Location: Jeddah, hybrid, 3 days in office.'
+          start: 60
+          end: 103
+      claim: false
+    team:
+      found: true
+      value: 'Data Platform'
+      citations:
+        - sourceId: S1
+          quote: 'Department: Data Platform.'
+          start: 33
+          end: 59
+      claim: false
+    seniority:
+      found: true
+      value: senior
+      citations:
+        - sourceId: S1
+          quote: 'Seniority: Senior.'
+          start: 126
+          end: 144
+      claim: false
+    salary:
+      found: true
+      value: { min: 32000, max: 38000, currency: 'SAR', period: month }
+      citations:
+        - sourceId: S1
+          quote: 'Salary: SAR 32,000 to 38,000 per month plus annual bonus.'
+          start: 145
+          end: 202
+      claim: false
+    bonus:
+      found: true
+      value: 'Annual bonus'
+      citations:
+        - sourceId: S1
+          quote: 'Salary: SAR 32,000 to 38,000 per month plus annual bonus.'
+          start: 145
+          end: 202
+      claim: false
+    openings:
+      found: true
+      value: 1
+      citations:
+        - sourceId: S1
+          quote: 'One opening.'
+          start: 203
+          end: 215
+      claim: false
+    startDate:
+      found: true
+      value: 'Within 60 days'
+      citations:
+        - sourceId: S1
+          quote: 'Start within 60 days.'
+          start: 216
+          end: 237
+      claim: false
+    employmentType:
+      found: true
+      value: 'Full time, permanent'
+      citations:
+        - sourceId: S1
+          quote: 'Full time, permanent.'
+          start: 104
+          end: 125
+      claim: false
+    officeDays:
+      found: true
+      value: 3
+      citations:
+        - sourceId: S1
+          quote: 'Location: Jeddah, hybrid, 3 days in office.'
+          start: 60
+          end: 103
+      claim: false
+    languages:
+      found: true
+      value: ['English']
+      citations:
+        - sourceId: S1
+          quote: 'Languages: English required.'
+          start: 238
+          end: 266
+      claim: false
+    visa:
+      found: true
+      value: 'Transferable Iqama preferred'
+      citations:
+        - sourceId: S1
+          quote: 'Visa: transferable Iqama preferred.'
+          start: 267
+          end: 302
+      claim: false
+    interviewRounds:
+      found: true
+      value: ['Recruiter screen', 'Live technical task', 'System design round', 'Final with Head of Data']
+      citations:
+        - sourceId: S1
+          quote: 'Interview process: recruiter screen, live technical task, system design round, final with Head of Data.'
+          start: 303
+          end: 406
+      claim: false
+    other: []

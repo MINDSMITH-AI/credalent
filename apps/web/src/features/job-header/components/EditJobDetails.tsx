@@ -6,6 +6,7 @@ import { Pencil } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
+import { JobFactsFields } from '@/features/job-new/index.ts';
 import { DESCRIPTION_MAX, TEXT_MAX } from '@/features/job-new/domain/jobNew.ts';
 import { SENIORITY_LEVELS, SENIORITY_TRACKS, type EditDetailsView } from '../domain/editDetails.ts';
 import { jobPageHref } from '../domain/jobHeader.ts';
@@ -36,6 +37,7 @@ export function EditJobDetails({
   const tDays = useTranslations('applicationDates');
   const tSeniority = useTranslations('seniority');
   const tNew = useTranslations('jobNew');
+  const tFacts = useTranslations('jobFacts');
   const track = SENIORITY_TRACKS.find((value) => value === view.values.seniorityTrack);
   const id = useId();
   return (
@@ -100,6 +102,16 @@ export function EditJobDetails({
             onChange={(event) => view.onChange('location', event.target.value)}
           />
         </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${id}-team`}>{tNew('department')}</Label>
+          <Input
+            id={`${id}-team`}
+            maxLength={TEXT_MAX}
+            value={view.values.team}
+            onChange={(event) => view.onChange('team', event.target.value)}
+          />
+        </div>
+        <JobFactsFields values={view.values} onChange={view.onChange} invalid={view.failed === 'facts'} />
         {/* AIV-P1-556: the seniority, as Add a job sets it; one track's levels only. */}
         <div className="flex flex-wrap gap-3">
           <div className="flex min-w-40 flex-1 flex-col gap-1.5">
@@ -187,7 +199,9 @@ export function EditJobDetails({
                   ? tDays('orderError')
                   : view.failed === 'seniority'
                     ? tNew('errors.seniority')
-                    : t('failed')}
+                    : view.failed === 'facts'
+                      ? tFacts('invalid')
+                      : t('failed')}
             </p>
           )}
           <DialogClose asChild>

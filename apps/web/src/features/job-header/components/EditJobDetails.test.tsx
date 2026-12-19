@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { factsToValues } from '@/features/job-new/domain/jobFacts.ts';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -26,6 +27,8 @@ const view: EditDetailsView = {
     applicationsCloseOn: '',
     seniorityTrack: '',
     seniorityLevel: '',
+    team: '',
+    ...factsToValues(null),
   },
   onChange: vi.fn(),
   titleError: false,

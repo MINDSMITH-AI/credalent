@@ -1,16 +1,36 @@
-import { EXTRACT_WORK_MODES } from '@credalent/ai';
+import { EXTRACT_LEVELS, EXTRACT_PERIODS, EXTRACT_WORK_MODES } from '@credalent/ai';
 import { describe, expect, it, vi } from 'vitest';
 import { WORK_PATTERNS } from '../domain/job.ts';
+import { SALARY_PERIODS } from '../domain/job-facts.ts';
+import { SENIORITY_LEVELS } from '../domain/seniority.ts';
 import { detailsExtraction } from './extract-details.ts';
 
 const description = 'Senior AI Engineer\nMeridian Digital is hiring in Dubai. This is an on-site role.';
 const cite = (quote: string) => [{ sourceId: 'description', quote, start: 0, end: quote.length, claim: false }];
 const missing = { found: false } as const;
-const extract = (answer: unknown) =>
-  detailsExtraction({ generateStructured: vi.fn().mockResolvedValue(answer) } as never).extractDetails(
-    'w1',
-    description,
-  );
+const FIELDS = [
+  'title',
+  'company',
+  'location',
+  'workMode',
+  'team',
+  'seniority',
+  'salary',
+  'bonus',
+  'openings',
+  'startDate',
+  'employmentType',
+  'officeDays',
+  'languages',
+  'visa',
+  'interviewRounds',
+];
+const nothing = { ...Object.fromEntries(FIELDS.map((f) => [f, missing])), other: [] };
+const stated = (value: unknown) => ({ found: true, value, citations: cite('x') });
+const extract = (answer: object) =>
+  detailsExtraction({
+    generateStructured: vi.fn().mockResolvedValue({ ...nothing, ...answer }),
+  } as never).extractDetails('w1', description);
 
 describe('read the job details (AIV-P1-670)', () => {
   it('keeps each stated fact with its quote, and leaves an unstated one empty', async () => {
@@ -48,7 +68,51 @@ describe('read the job details (AIV-P1-670)', () => {
     expect(result.workMode).toBeNull();
   });
 
-  it('asks the model for the same work modes the job stores', () => {
+  it('asks the model for the same work modes, levels and periods the job stores', () => {
     expect([...EXTRACT_WORK_MODES]).toEqual([...WORK_PATTERNS]);
+    expect([...EXTRACT_LEVELS]).toEqual(Object.values(SENIORITY_LEVELS).flat());
+    expect([...EXTRACT_PERIODS]).toEqual([...SALARY_PERIODS]);
+  });
+
+  it('keeps every other stated fact, pay in minor units (AIV-P1-687)', async () => {
+    const result = await extract({
+      team: stated('Data Platform'),
+      seniority: stated('senior'),
+      salary: stated({ min: 32_000, max: 38_000, currency: 'SAR', period: 'month' }),
+      bonus: stated('Annual bonus'),
+      openings: stated(1),
+      startDate: stated('Within 60 days'),
+      employmentType: stated('Full time, permanent'),
+      officeDays: stated(3),
+      languages: stated(['English']),
+      visa: stated('Transferable Iqama preferred'),
+      interviewRounds: stated(['Recruiter screen', 'Live technical task']),
+      other: [{ label: 'On call', value: 'One week in six', citations: cite('x') }],
+    });
+    expect(result.team?.value).toBe('Data Platform');
+    expect(result.seniority?.value).toEqual({ track: 'individual', level: 'senior' });
+    expect(result.facts).toEqual({
+      salary: { minMinor: 3_200_000, maxMinor: 3_800_000, currency: 'SAR', period: 'month' },
+      bonus: 'Annual bonus',
+      openings: 1,
+      startDate: 'Within 60 days',
+      employmentType: 'Full time, permanent',
+      officeDaysPerWeek: 3,
+      languages: ['English'],
+      visa: 'Transferable Iqama preferred',
+      interviewRounds: ['Recruiter screen', 'Live technical task'],
+      other: [{ label: 'On call', value: 'One week in six' }],
+    });
+  });
+
+  it('drops a value out of range and keeps the rest; KWD has three decimals', async () => {
+    const result = await extract({
+      salary: stated({ min: 2000, max: 1000, currency: 'KWD', period: 'month' }),
+      openings: stated(1),
+    });
+    expect(result.facts).toEqual({ openings: 1 });
+    expect(result.salaryUnreadable).toBe(true);
+    const kwd = await extract({ salary: stated({ min: 1, max: 2, currency: 'kwd', period: 'month' }) });
+    expect(kwd.facts.salary).toMatchObject({ minMinor: 1000, maxMinor: 2000, currency: 'KWD' });
   });
 });

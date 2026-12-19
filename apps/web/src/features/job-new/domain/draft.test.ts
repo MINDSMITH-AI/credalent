@@ -14,6 +14,9 @@ import {
   rowErrors,
   rubricJson,
   starterCompetencies,
+  skillsJson,
+  suggestSkills,
+  tagsFor,
   toDetectedIndustry,
   toDraftCompetency,
   visibleRows,
@@ -488,5 +491,43 @@ describe('AIV-P1-482: a row passes Done, and Balance the others proposes before 
     expect(proposal.changes.map((c) => c.name)).not.toContain('Own product outcomes');
     expect(proposal.changes.every((c) => c.from !== c.to)).toBe(true);
     expect(rows.map((r) => r.weightPercent)).toEqual([20, 14, 68]);
+  });
+});
+
+// AIV-P1-688: each stated skill lands under its own competency, with no button to press.
+describe('suggestSkills places each stated skill (AIV-P1-688)', () => {
+  const text = 'You run Kubernetes clusters. You model data in PostgreSQL. You write Terraform.';
+  const cites = (sentence: string) => ({
+    citations: [{ start: text.indexOf(sentence), end: text.indexOf(sentence) + sentence.length }],
+  });
+  const competencies = [
+    { name: 'Cluster operations', ...cites('You run Kubernetes clusters.') },
+    { name: 'Data modelling', ...cites('You model data in PostgreSQL.') },
+  ];
+  const library = [
+    { key: 'kubernetes', name: 'Kubernetes', source: 'platform' as const },
+    { key: 'postgresql', name: 'PostgreSQL', source: 'platform' as const },
+  ];
+
+  it('under the competency citing its sentence, the unknown ones for review and never saved', () => {
+    const found = suggestSkills(
+      {
+        matched: ['postgresql', 'kubernetes'],
+        quotes: { postgresql: 'You model data in PostgreSQL.', kubernetes: 'You run Kubernetes clusters.' },
+        proposals: [{ name: 'Terraform', quote: 'You write Terraform.' }],
+      },
+      library,
+      () => [],
+      text,
+      competencies,
+    );
+    expect(found[0]?.quote).toBe('You model data in PostgreSQL.');
+    expect(found.map((s) => [s.name, s.key, s.competency])).toEqual([
+      ['PostgreSQL', 'postgresql', 'Data modelling'],
+      ['Kubernetes', 'kubernetes', 'Cluster operations'],
+      ['Terraform', null, 'Cluster operations'],
+    ]);
+    const rows = competencies.map((c, i) => ({ id: `${i}`, name: c.name }));
+    expect(skillsJson(tagsFor(rows, found), rows)).not.toContain('Terraform');
   });
 });

@@ -5,6 +5,7 @@ import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
+import { factsFromValues } from '@/features/job-new/domain/jobFacts.ts';
 import { getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { dayOf, deadlineOf, editDetailsSchema, seniorityOf, type EditDetailsResult } from '../domain/editDetails.ts';
@@ -24,8 +25,16 @@ export async function editJobDetails(input: unknown): Promise<EditDetailsResult>
     applicationsCloseOn,
     seniorityTrack,
     seniorityLevel,
-    ...details
+    title,
+    description,
+    location,
+    team,
+    ...factValues
   } = parsed.data;
+  const details = { title, description, location, ...(team !== undefined && { team: team || null }) };
+  // The form posts every field or none: none keeps the job's (AIV-P1-687).
+  const facts = Object.values(factValues).some((v) => v !== undefined) ? factsFromValues(factValues) : undefined;
+  if (facts === 'invalid') return { ok: false, error: 'facts' };
   const nextDeadline = deadlineOf({ deadlineOn, deadlineKind });
   const seniority = seniorityOf(seniorityTrack, seniorityLevel);
   let result;
@@ -36,6 +45,7 @@ export async function editJobDetails(input: unknown): Promise<EditDetailsResult>
         ...(nextDeadline !== undefined && { nextDeadline }),
         // Checked by the jobs module (`JobError('seniority')`): a level of the other track is refused there.
         ...(seniority !== undefined && { seniority: seniority as Seniority | null }),
+        ...(facts !== undefined && { facts }),
         applicationsOpenOn: dayOf(applicationsOpenOn),
         applicationsCloseOn: dayOf(applicationsCloseOn),
       }),

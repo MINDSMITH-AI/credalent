@@ -1,8 +1,11 @@
-import { extractDetailsRequest, type AiClient, type Source } from '@credalent/ai';
+import { extractDetailsRequest, type AiClient, type extractDetailsSchema, type Source } from '@credalent/ai';
+import type { z } from 'zod';
 import { WORK_PATTERNS, type WorkPattern } from '../domain/job.ts';
+import { jobFactsSchema, minorPerMajor, type JobFacts } from '../domain/job-facts.ts';
+import { SENIORITY_LEVELS, SENIORITY_TRACKS, type Seniority } from '../domain/seniority.ts';
 
-// "Read the job's details" (AIV-P1-670, ADR-006): the title, company, location and work mode a pasted or uploaded job
-// description states, each with the quote it rests on. Saves nothing and reads nothing from the database: the recruiter
+// "Read the job's details" (AIV-P1-670, AIV-P1-687, ADR-006): every fact about the job a pasted or uploaded description
+// states, each with the quote it rests on. Saves nothing and reads nothing from the database: the recruiter
 // edits every field before the job is saved.
 
 /** One fact and the unbroken text of the description that states it. */
@@ -13,6 +16,12 @@ export type ExtractedDetails = {
   company: ExtractedField<string> | null;
   location: ExtractedField<string> | null;
   workMode: ExtractedField<WorkPattern> | null;
+  team: ExtractedField<string> | null;
+  seniority: ExtractedField<Seniority> | null;
+  /** The other stated facts that passed their checks (AIV-P1-687); one that does not is dropped, never patched. */
+  facts: JobFacts;
+  /** The description states pay the answer could not give in full (no currency, a range the wrong way round). */
+  salaryUnreadable?: true;
 };
 
 type Answered<T> = { found: false } | { found: true; value: T; citations: { quote: string }[] };
@@ -29,16 +38,62 @@ export function keepCited<T>(answer: Answered<T>, valid: (value: T) => boolean =
 
 const text = (value: string) => value.trim() !== '';
 
+type Answer = z.infer<typeof extractDetailsSchema>;
+
+const trackOf = (level: string) =>
+  SENIORITY_TRACKS.find((track) => (SENIORITY_LEVELS[track] as readonly string[]).includes(level));
+
+const value = <T>(field: Answered<T>) => keepCited(field)?.value;
+
+function factsOf(answer: Answer): JobFacts {
+  const salary = value(answer.salary);
+  const currency = salary?.currency.toUpperCase() ?? '';
+  const per = /^[A-Z]{3}$/.test(currency) ? minorPerMajor(currency) : 0;
+  const stated: Record<keyof JobFacts, unknown> = {
+    employmentType: value(answer.employmentType),
+    salary: salary &&
+      per > 0 && {
+        minMinor: Math.round(salary.min * per),
+        maxMinor: Math.round(salary.max * per),
+        currency,
+        period: salary.period,
+      },
+    bonus: value(answer.bonus),
+    openings: value(answer.openings),
+    startDate: value(answer.startDate),
+    officeDaysPerWeek: value(answer.officeDays),
+    languages: value(answer.languages),
+    visa: value(answer.visa),
+    interviewRounds: value(answer.interviewRounds),
+    other: answer.other.filter((o) => o.citations[0]?.quote).map((o) => ({ label: o.label, value: o.value })),
+  };
+  // Field by field, so one value out of range never loses the rest.
+  return Object.fromEntries(
+    Object.entries(jobFactsSchema.shape).flatMap(([key, schema]) => {
+      const parsed = schema.safeParse(stated[key as keyof JobFacts]);
+      const empty = Array.isArray(parsed.data) && parsed.data.length === 0;
+      return parsed.success && parsed.data !== undefined && !empty ? [[key, parsed.data]] : [];
+    }),
+  ) as JobFacts;
+}
+
 export function detailsExtraction(ai: Pick<AiClient, 'generateStructured'>) {
   return {
     async extractDetails(workspaceId: string, description: string): Promise<ExtractedDetails> {
       const sources: Source[] = [{ id: 'description', kind: 'job_description', text: description }];
       const answer = await ai.generateStructured({ ...extractDetailsRequest(sources), workspaceId });
+      const level = keepCited(answer.seniority);
+      const track = level && trackOf(level.value);
+      const facts = factsOf(answer);
       return {
         title: keepCited(answer.title, text),
         company: keepCited(answer.company, text),
         location: keepCited(answer.location, text),
         workMode: keepCited(answer.workMode, (mode) => (WORK_PATTERNS as readonly string[]).includes(mode)),
+        team: keepCited(answer.team, text),
+        seniority: level && track ? { value: { track, level: level.value } as Seniority, quote: level.quote } : null,
+        facts,
+        ...(keepCited(answer.salary) && !facts.salary && { salaryUnreadable: true as const }),
       };
     },
   };

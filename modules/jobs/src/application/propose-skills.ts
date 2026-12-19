@@ -22,9 +22,15 @@ export type ProposeSkillsInput = { jobType: string; title: string; description: 
 export type ListedLibrarySkill = { key: string; name: string; aliases: readonly string[] };
 
 /** What one description gave: the keys of catalogue skills it states, and how many new names were filed for review. */
-export type SkillsFound = { matched: readonly string[]; proposed: number };
+export type SkillsFound = {
+  matched: readonly string[];
+  proposed: number;
+  /** The description sentence each matched key rests on, and the names filed for review with theirs (AIV-P1-688). */
+  quotes: Readonly<Record<string, string>>;
+  proposals: readonly { name: string; quote: string }[];
+};
 
-const NOTHING: SkillsFound = { matched: [], proposed: 0 };
+const NOTHING: SkillsFound = { matched: [], proposed: 0, quotes: {}, proposals: [] };
 
 export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review: Pick<SkillReview, 'proposeSkills'>) {
   return {
@@ -64,7 +70,12 @@ export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review:
             excerpt: p.citations[0]?.quote ?? '',
           })),
         );
-        return { matched: answer.matches.map((m) => m.skill), proposed };
+        return {
+          matched: answer.matches.map((m) => m.skill),
+          proposed,
+          quotes: Object.fromEntries(answer.matches.map((m) => [m.skill, m.citations[0]?.quote ?? ''])),
+          proposals: answer.proposals.map((p) => ({ name: p.name, quote: p.citations[0]?.quote ?? '' })),
+        };
       } catch (error) {
         if (
           error instanceof ContentFiltered ||

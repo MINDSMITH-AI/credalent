@@ -616,7 +616,7 @@ export const liveTaskTokenCap: Record<string, number> = {
   'interviews.liveTaskAssist': 15_000, // 8,764 (AIV-P2-056, the most of five live runs of six cases on @1)
   'interviews.liveTaskVariant': 10_000, // 6,990 (AIV-P2-056, the most of five live runs of three cases on @1)
   'jobs.detectDomain': 40_000, // 31,068
-  'jobs.extractDetails': 10_000, // not measured live: a live recording is owed (AIV-P1-670); five cases of about 1,000 tokens with headroom
+  'jobs.extractDetails': 30_000, // not measured live: a live recording is owed (AIV-P1-687); eight cases of about 2,500 tokens with headroom
   'jobs.proposeSkills': 30_000, // not measured live: a live recording is owed under #1605 (AIV-P1-558); the cap is five cases of about 3,000 tokens with headroom
   'jobs.draftCompetencies': 195_000, // 152,225 for one re-recording on @16 and @17 (AIV-P1-523), plus headroom for retried citations
   'evals.judge': 30_000, // 20,514

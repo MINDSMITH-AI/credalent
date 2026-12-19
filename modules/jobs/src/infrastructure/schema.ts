@@ -19,6 +19,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+import type { JobFacts } from '../domain/job-facts.ts';
 import {
   COMPETENCY_ORIGINS,
   COMPETENCY_TYPES,
@@ -117,6 +118,8 @@ export const job = jobs
       // The recruiter's own notes on the job (AIV-P1-670): call notes, a transcript or client emails. Never on the
       // candidate site, never read by ranking; null when there are none.
       notes: text(),
+      // What the description states beyond these columns (AIV-P1-687), checked by jobFactsSchema before every write.
+      facts: jsonb().$type<JobFacts>(),
     },
     (t) => [
       unique('job_workspace_id_key').on(t.workspaceId, t.id),

@@ -23,6 +23,8 @@ import {
   validReturnNote,
   type Competency,
   type Job,
+  unnamedLanguages,
+  withoutPayAndVisa,
 } from './job.ts';
 import { CATALOGUE_V1 } from '../infrastructure/catalogue-v1.fixture.ts';
 
@@ -587,5 +589,28 @@ describe('autoListDescriptor (AIV-P1-668)', () => {
 
   it('lists a client job whose shown text does not name the client', () => {
     expect(autoListDescriptor(open, { ...o, clientName: 'Oasis Freight' }).descriptor).toBe('Gulf Talent Partners');
+  });
+});
+
+describe('what code makes sure of (AIV-P1-687, AIV-P1-688)', () => {
+  it('drops a suggested language the description names, and keeps the rest', () => {
+    const suggestions = [
+      { name: 'English language proficiency' },
+      { name: 'Arabic and bilingual NLP' },
+      { name: 'French' },
+    ];
+    expect(unnamedLanguages('English required. Answers in Arabic.', suggestions)).toEqual([
+      { name: 'Arabic and bilingual NLP' },
+      { name: 'French' },
+    ]);
+  });
+
+  it('never publishes a sentence that states pay or a visa', () => {
+    expect(
+      withoutPayAndVisa(
+        'You run our Visa card payment services. Salary: SAR 32,000 to 38,000 per month plus annual bonus. One opening.\n' +
+          'Visa: transferable Iqama preferred.\nYou build the salary transfer service.\nWe pay AED 20k a month.',
+      ),
+    ).toBe('You run our Visa card payment services. One opening.\nYou build the salary transfer service.');
   });
 });

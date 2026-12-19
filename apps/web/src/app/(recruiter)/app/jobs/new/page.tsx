@@ -102,6 +102,7 @@ export default async function NewJobPage() {
           descriptionHint: t('jobNew.descriptionHint'),
           placeholderIntro: t('jobNew.placeholderIntro'),
           team: t('jobNew.team'),
+          department: t('jobNew.department'),
           client: t('jobNew.client'),
           ourTeam: t('jobNew.clientOurTeam'),
           location: t('jobNew.location'),

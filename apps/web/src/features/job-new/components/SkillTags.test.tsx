@@ -38,12 +38,12 @@ const show = () => {
 };
 
 describe('Scenario: Drafted skills appear as tags under their competency', () => {
-  it('lists each tag, and marks one the catalogue lacks as for review', () => {
+  it('lists each tag, and marks one the catalogue lacks', () => {
     show();
     const list = screen.getByRole('list', { name: `Skills for ${competency}` });
     expect(list.textContent).toContain('GenAI');
     expect(list.textContent).toContain('LLMs');
-    expect(screen.getByText('for review')).toBeTruthy();
+    expect(screen.getByText('not in the catalogue')).toBeTruthy();
   });
 });
 

@@ -33,6 +33,7 @@ import {
   validPublicDescriptor,
   autoListDescriptor,
   validDeadline,
+  validFacts,
   validSeniority,
   validReason,
   validApprovalReason,
@@ -225,7 +226,15 @@ export type CreateJobInput = Pick<Job, 'title' | 'jobType' | 'description' | 'sy
   Partial<
     Pick<
       Job,
-      'team' | 'clientId' | 'location' | 'hiringOwnerUserId' | 'payBand' | 'seniority' | 'workPattern' | 'notes'
+      | 'team'
+      | 'clientId'
+      | 'location'
+      | 'hiringOwnerUserId'
+      | 'payBand'
+      | 'seniority'
+      | 'workPattern'
+      | 'notes'
+      | 'facts'
     >
   >;
 
@@ -598,6 +607,7 @@ export function jobsUseCases({
       publicSlug: slugFor(title, newId().slice(-12)),
       hiddenFromCandidates: false,
       notes: input.notes?.trim() || null,
+      facts: validFacts(input.facts),
     };
     await storeFor(ctx.tx).insertJob(job, requestId);
     return job;
@@ -841,6 +851,8 @@ export function jobsUseCases({
         location: input.location?.trim() || null,
         ...(input.nextDeadline !== undefined && { nextDeadline: validDeadline(input.nextDeadline) }),
         ...(input.seniority !== undefined && { seniority: validSeniority(input.seniority) }),
+        ...(input.team !== undefined && { team: input.team?.trim() || null }),
+        ...(input.facts !== undefined && { facts: validFacts(input.facts) }),
         ...days,
       };
       const changed = changedDetails(job, next);

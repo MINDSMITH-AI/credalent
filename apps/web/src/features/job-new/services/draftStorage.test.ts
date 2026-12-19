@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { factsToValues } from '../domain/jobFacts.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { KeptDraft } from '../domain/draft.ts';
 import { clearDraft, readDraft, writeDraft } from './draftStorage.ts';
@@ -17,6 +18,7 @@ const draft: KeptDraft = {
     notes: '',
     seniorityTrack: 'individual',
     seniorityLevel: 'senior',
+    ...factsToValues(null),
   },
   rows: [
     {

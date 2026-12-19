@@ -215,3 +215,34 @@ describe('AIV-P1-670: the source file is kept with the job', () => {
     expect(row?.forced).toBe(true);
   });
 });
+
+describe('AIV-P1-687: the other stated details are kept with the job', () => {
+  const facts = {
+    salary: { minMinor: 3_200_000, maxMinor: 3_800_000, currency: 'SAR', period: 'month' as const },
+    openings: 1,
+    interviewRounds: ['Recruiter screen', 'Final'],
+  };
+
+  it('saves them, keeps them through an unchanged edit, and audits a change by name only', async () => {
+    const { job } = await as(ALEX, meridian, (ctx) =>
+      jobs.createJobWithDraftRubric(ctx, { ...newJob(req(7)), team: 'Data Platform', facts }),
+    );
+    const edit = (changes: object) =>
+      as(ALEX, meridian, (ctx) =>
+        jobs.updateJobDetails(ctx, job.id, {
+          title: job.title,
+          description: job.description,
+          location: job.location,
+          ...changes,
+        }),
+      );
+    const read = () => as(ALEX, meridian, (ctx) => jobs.getJob(ctx, job.id));
+    expect(await read()).toMatchObject({ team: 'Data Platform', facts });
+    await edit({ team: 'Data Platform', facts });
+    expect((await audit.listFor(meridian, { type: 'job', id: job.id })).map((e) => e.action)).toEqual(['job.created']);
+    await edit({ facts: { ...facts, openings: 2 } });
+    expect((await audit.listFor(meridian, { type: 'job', id: job.id })).at(-1)?.after).toEqual({ changed: 'facts' });
+    expect((await read())?.facts?.openings).toBe(2);
+    await expect(edit({ facts: { openings: 0 } })).rejects.toMatchObject({ code: 'facts' });
+  });
+});

@@ -340,6 +340,9 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
           emptyMessage={t('noRows')}
         />
       )}
+      {result.status === 'drafted' && result.skillsUnavailable && (
+        <p className="text-body text-text">{t('skills.failed')}</p>
+      )}
       {props.skills.forReview > 0 && (
         <p className="text-body text-text">{t('skills.review', { count: props.skills.forReview })}</p>
       )}

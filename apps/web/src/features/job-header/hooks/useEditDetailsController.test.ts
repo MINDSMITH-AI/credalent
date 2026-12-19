@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { factsToValues } from '@/features/job-new/domain/jobFacts.ts';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEditDetailsController } from './useEditDetailsController.ts';
@@ -20,6 +21,8 @@ const saved = {
   applicationsCloseOn: '',
   seniorityTrack: '',
   seniorityLevel: '',
+  team: '',
+  ...factsToValues(null),
 };
 const open = () => {
   const hook = renderHook(() => useEditDetailsController(JOB, saved, { editJobDetails }));

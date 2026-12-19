@@ -3,6 +3,7 @@
 import { ForbiddenError } from '@credalent/workspaces';
 import type { ApplicationDays, ApplicationDaysInput } from './applications.ts';
 import { isOffered, isRegionalHint, nameKey, type CatalogueVersion } from './catalogue.ts';
+import { jobFactsSchema, type JobFacts } from './job-facts.ts';
 import { senioritySchema, type Seniority } from './seniority.ts';
 
 /** Must list exactly the `job_stage_check` values (infrastructure/schema.ts); changing it needs a new migration. */
@@ -85,6 +86,8 @@ export type Job = {
   hiddenFromCandidates: boolean;
   /** The recruiter's own notes on the job (AIV-P1-670); never shown to candidates, never read by ranking. Absent or null: none. */
   notes?: string | null;
+  /** What the description states beyond these columns (AIV-P1-687): recruiter-only, never published or ranked. */
+  facts?: JobFacts | null;
 };
 
 export type Competency = {
@@ -161,6 +164,7 @@ const MESSAGES = {
   application_close_past: 'Choose a closing day that is today or later.',
   not_in_queue: 'This listing is no longer waiting for a decision. Reload to see the queue.',
   seniority: 'Choose a seniority level from its own track.',
+  facts: 'Check the job details: a number, currency or length is out of range.',
   skill_unknown: 'That skill is not in the catalogue or this workspace library.',
   skill_duplicate: 'A skill can be required once.',
   skill_competency: 'A skill sits under at least one competency of this scoring guide.',
@@ -311,6 +315,22 @@ export function newSuggestions<T extends { name: string }>(
   return suggestions.filter((s) => !seen.has(nameKey(s.name)) && seen.add(nameKey(s.name)));
 }
 
+// A suggestion that is only about speaking a language: "Arabic and bilingual NLP" is a skill and stays.
+const LANGUAGE_ONLY =
+  /^(?:(?:fluent|professional|business|spoken|written) )?(english|arabic|french|hindi|urdu|german|spanish|mandarin|tagalog|malayalam|tamil)(?: (?:language|communication|proficiency|fluency|skills?|spoken|written|and|verbal))*$/i;
+
+/**
+ * Drops a suggestion for a language the description already names (AIV-P1-688): "Missing from your description" must not
+ * list "English language proficiency" when it says "English required". The model is asked this; code makes sure.
+ */
+export function unnamedLanguages<T extends { name: string }>(description: string, suggestions: T[]): T[] {
+  const words = description.toLowerCase();
+  return suggestions.filter((s) => {
+    const language = LANGUAGE_ONLY.exec(s.name.trim())?.[1]?.toLowerCase();
+    return !language || !words.includes(language);
+  });
+}
+
 const INT4_MAX = 2_147_483_647;
 
 export function assertValidPayBand(band: PayBand | null): void {
@@ -391,7 +411,21 @@ export type JobDetails = Pick<Job, 'title' | 'description' | 'location'> & {
   nextDeadline?: NextDeadline | null;
   /** Left out keeps the job's (AIV-P1-556). */
   seniority?: Seniority | null;
+  /** Each left out keeps the job's (AIV-P1-687). */
+  team?: string | null;
+  facts?: JobFacts | null;
 } & ApplicationDaysInput;
+
+/** The facts as given, or null when it states nothing; throws `JobError('facts')` for a value out of range. */
+export function validFacts(value: unknown): JobFacts | null {
+  if (value === null || value === undefined) return null;
+  const parsed = jobFactsSchema.safeParse(value);
+  if (!parsed.success) throw new JobError('facts');
+  return Object.keys(parsed.data).length ? parsed.data : null;
+}
+
+// jsonb does not keep key order, so both sides are read through the schema, which does.
+const factsKey = (facts: JobFacts | null | undefined) => JSON.stringify(facts ? jobFactsSchema.parse(facts) : null);
 
 const same = (a: NextDeadline | null | undefined, b: NextDeadline | null | undefined) =>
   (a ?? null) === (b ?? null) || (!!a && !!b && a.on === b.on && a.kind === b.kind);
@@ -408,12 +442,16 @@ const seniorityKey = (s: Seniority | null | undefined) => (s ? `${s.track}/${s.l
 
 /** The names of the details that differ, in field order; the audit records these, never the text. */
 export const changedDetails = (job: JobDetails, next: JobDetails) =>
-  (['title', 'description', 'location', 'nextDeadline', 'seniority'] as const).filter((field) =>
-    field === 'nextDeadline'
-      ? next.nextDeadline !== undefined && !same(job.nextDeadline, next.nextDeadline)
-      : field === 'seniority'
-        ? next.seniority !== undefined && seniorityKey(job.seniority) !== seniorityKey(next.seniority)
-        : job[field] !== next[field],
+  (['title', 'description', 'location', 'nextDeadline', 'seniority', 'team', 'facts'] as const).filter((field) =>
+    field === 'team'
+      ? next.team !== undefined && (job.team ?? null) !== next.team
+      : field === 'facts'
+        ? next.facts !== undefined && factsKey(job.facts) !== factsKey(next.facts)
+        : field === 'nextDeadline'
+          ? next.nextDeadline !== undefined && !same(job.nextDeadline, next.nextDeadline)
+          : field === 'seniority'
+            ? next.seniority !== undefined && seniorityKey(job.seniority) !== seniorityKey(next.seniority)
+            : job[field] !== next[field],
   );
 
 /** A real `YYYY-MM-DD` calendar day ("2026-02-30" is not). */
@@ -489,6 +527,33 @@ export type PublicListing = {
   competencies: { name: string; candidateEvidence: string | null; levelNeeded: number }[];
 } & ApplicationDays;
 
+const PAY_OR_VISA = [
+  /^\W*(salary|compensation|pay( range| band)?|package|remuneration|ctc|bonus|visa( status| sponsorship)?|iqama|work permit)\b[^:\n]{0,30}:/i,
+  /\b(salary|compensation|remuneration|ctc)\b.{0,40}(\d|\b(SAR|AED|QAR|KWD|BHD|OMR|USD|EUR|GBP|INR|EGP|PKR)\b)/i,
+  /\b(SAR|AED|QAR|KWD|BHD|OMR|USD|EUR|GBP|INR|EGP|PKR)\s?\d[\d,.]*k?\b.*\b(per|a|each)\s+(month|annum|year|day|hour)\b/i,
+  /\b(iqama|work (permit|visa)|visa (sponsorship|status|transfer)|(transferable|employment|residence) visa|sponsor\w* (a |your |the )?visa|visa (is )?(required|preferred|provided|available|transferable))\b/i,
+];
+
+/**
+ * The description without the sentences that state pay or a visa (AIV-P1-687): candidates never see them.
+ * shortcut: English patterns over sentences; give recruiters a candidate-facing description when one slips through.
+ */
+export const withoutPayAndVisa = (description: string): string => {
+  const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
+  return description
+    .split('\n')
+    .flatMap((text) => {
+      const kept = [...sentences.segment(text)].filter((s) => !PAY_OR_VISA.some((p) => p.test(s.segment.trim())));
+      const out = kept
+        .map((s) => s.segment)
+        .join('')
+        .trimEnd();
+      return text.trim() && !out ? [] : [out];
+    })
+    .join('\n')
+    .trim();
+};
+
 export const toPublicListing = (job: Job, competencies: readonly Competency[]): PublicListing => ({
   title: job.title,
   jobType: job.jobType,
@@ -501,7 +566,7 @@ export const toPublicListing = (job: Job, competencies: readonly Competency[]): 
   },
   // shortcut: a client's job publishes no description, which an agency's often names the client in (AGENTS.md 1.9);
   // publish it once a recruiter can write a candidate-facing description for a client's job.
-  description: job.clientId ? null : job.description.trim() || null,
+  description: job.clientId ? null : withoutPayAndVisa(job.description) || null,
   contract: job.contract,
   workPattern: job.workPattern,
   applicationsOpenOn: job.applicationsOpenOn,

@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { factsToValues } from '../domain/jobFacts.ts';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KeptDraft } from '../domain/draft.ts';
@@ -22,6 +23,7 @@ const values = {
   jobType: 'product_management',
   seniorityTrack: '',
   seniorityLevel: '',
+  ...factsToValues(null),
   title: 'Refresh test',
   description: '',
   team: '',

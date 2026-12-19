@@ -18,6 +18,7 @@ import {
 } from '@credalent/jobs';
 import { z } from 'zod';
 import type { SaveFailure } from '@/features/shell/domain/saveFailure.ts';
+import { FACT_FIELDS, type FactValues } from './jobFacts.ts';
 import type { DetailsValues, NewJobState } from './jobNew.ts';
 
 // Add a job, steps 2 and 3 "Competencies, drafted and suggested" and "Save to the job as its rubric" (AIV-P1-008 to
@@ -48,13 +49,21 @@ export type DraftRow = DraftCompetency & { id: string; removed: boolean };
  * A skill the draft suggests the job requires (AIV-P1-560): a catalogue or library skill the description states, under
  * the drafted competency it belongs with. It starts unticked; the recruiter keeps it, and nothing is approved.
  */
-export type SuggestedSkill = { key: string; source: 'platform' | 'workspace'; name: string; competency: string };
+/** A null key is a stated skill the catalogue lacks: shown under its competency as "for review", not saved. */
+export type SuggestedSkill = {
+  key: string | null;
+  source: 'platform' | 'workspace';
+  name: string;
+  competency: string;
+  quote?: string;
+};
 
 /**
  * What reading the description for the job's title, company, location and work mode gave: the values to prefill, or why not.
  * `unavailable`: the AI failed, timed out or was refused, and the recruiter fills the card in.
  */
-export type DetailsRead = { status: 'read'; values: DetailsValues } | { status: 'unavailable' };
+export type DetailsRead =
+  { status: 'read'; values: DetailsValues; salaryUnreadable?: true } | { status: 'unavailable' };
 
 /** What "Draft competencies" answers. Nothing is saved in any of them. */
 export type DraftResult =
@@ -86,6 +95,8 @@ export type DraftResult =
       skills?: SuggestedSkill[];
       /** How many names outside the catalogue went to the operator's review queue: "1 suggestion needs platform review". */
       skillsForReview?: number;
+      /** The skill search failed or ran out of time: the step says so (AIV-P1-688). */
+      skillsUnavailable?: true;
       /** What reading the description for the job card gave (AIV-P1-670); absent on a redraft, which reads nothing again. */
       details?: DetailsRead;
     }
@@ -139,24 +150,60 @@ export const toDraftCompetency = (
   pack: null,
 });
 
+const WORDS = /[\p{L}\p{N}]{4,}/gu;
+const wordsOf = (text: string) => new Set(text.toLowerCase().match(WORDS) ?? []);
+
 /**
- * The skills the description states, as rows under the drafted competency their catalogue link names (else the first
- * drafted one). A key the library does not hold is dropped; nothing without a competency to sit under is suggested.
+ * The skills the description states, each under the drafted competency it belongs with (AIV-P1-688): the one its catalogue
+ * link names, else the one citing the sentence that states the skill, the most shared words deciding between several (and
+ * when none cites it), else the first. A key the library does not hold is dropped, as is everything with nothing drafted.
  */
 export function suggestSkills(
-  matched: readonly string[],
-  library: readonly { key: string; name: string; source: SuggestedSkill['source'] }[],
+  found: {
+    matched: readonly string[];
+    quotes?: Readonly<Record<string, string>>;
+    proposals?: readonly { name: string; quote: string }[];
+  },
+  library: readonly {
+    key: string;
+    name: string;
+    source: SuggestedSkill['source'];
+    aliases?: readonly string[];
+  }[],
   linked: (key: string) => readonly string[],
-  competencies: readonly { name: string }[],
+  description: string,
+  competencies: readonly {
+    name: string;
+    evidenceExpected?: string;
+    citations?: readonly { start: number; end: number }[];
+  }[],
 ): SuggestedSkill[] {
-  const first = competencies[0]?.name;
-  if (!first) return [];
-  return [...new Set(matched)].flatMap((key) => {
+  if (!competencies.length) return [];
+  const under = (names: readonly string[], quote: string, links: readonly string[]) => {
+    const start = quote ? description.indexOf(quote) : -1;
+    const skill = wordsOf(names.join(' '));
+    const score = (c: (typeof competencies)[number]) =>
+      (links.some((l) => nameKey(l) === nameKey(c.name)) ? 1000 : 0) +
+      (start >= 0 && c.citations?.some((s) => s.start < start + quote.length && s.end > start) ? 100 : 0) +
+      [...wordsOf(`${c.name} ${c.evidenceExpected ?? ''}`)].filter((w) => skill.has(w)).length;
+    // Stable, so the first competency wins a tie.
+    return competencies.toSorted((a, b) => score(b) - score(a))[0]?.name ?? '';
+  };
+  const matched = [...new Set(found.matched)].flatMap((key): SuggestedSkill[] => {
     const skill = library.find((s) => s.key === key);
     if (!skill) return [];
-    const under = competencies.find((c) => linked(key).some((l) => nameKey(l) === nameKey(c.name)));
-    return [{ key, source: skill.source, name: skill.name, competency: under?.name ?? first }];
+    const quote = found.quotes?.[key] ?? '';
+    const competency = under([skill.name, ...(skill.aliases ?? [])], quote, linked(key));
+    return [{ key, source: skill.source, name: skill.name, competency, ...(quote && { quote }) }];
   });
+  const unknown = (found.proposals ?? []).map(({ name, quote }): SuggestedSkill => ({
+    key: null,
+    source: 'platform',
+    name,
+    competency: under([name], quote, []),
+    ...(quote && { quote }),
+  }));
+  return [...matched, ...unknown];
 }
 
 /** A catalogue skill the "Add a skill" box takes: its key, name and the other names it is known by. */
@@ -167,13 +214,20 @@ export type SkillOption = { key: string; name: string; names: readonly string[] 
  * the competency; null is a name the recruiter typed that the catalogue lacks, filed for the operator's review (AIV-P1-558)
  * and shown as a tag only until then (a skill with no key cannot be a requirement).
  */
-export type SkillTag = { rowId: string; key: string | null; source: SuggestedSkill['source']; name: string };
+export type SkillTag = {
+  rowId: string;
+  key: string | null;
+  source: SuggestedSkill['source'];
+  name: string;
+  /** The description's words it was detected from (AGENTS.md 1.6); absent for one the recruiter added. */
+  quote?: string;
+};
 
 /** The skills the description states, as tags under the rows their competency names. */
 export function tagsFor(rows: readonly { id: string; name: string }[], skills: readonly SuggestedSkill[]): SkillTag[] {
-  return skills.flatMap(({ key, source, name, competency }) => {
+  return skills.flatMap(({ competency, ...skill }) => {
     const row = rows.find((r) => nameKey(r.name) === nameKey(competency));
-    return row ? [{ rowId: row.id, key, source, name }] : [];
+    return row ? [{ rowId: row.id, ...skill }] : [];
   });
 }
 
@@ -549,6 +603,8 @@ const draftRow = z.object({
   removed: z.boolean(),
 });
 
+type FactShape = Record<keyof FactValues, z.ZodDefault<z.ZodString>>;
+
 /**
  * Add a job as this tab keeps it through a refresh (AIV-P1-481): the job fields, the rows and what they came from. The
  * workspace's own job text, never candidate data (AGENTS.md 1.2). Read back through this schema; anything else is no draft.
@@ -562,7 +618,9 @@ export const keptDraftSchema = z.object({
     // A draft kept before AIV-P1-670 has no work mode or notes.
     .and(z.object({ workMode: z.string().default(''), notes: z.string().default('') }))
     // A draft kept before AIV-P1-556 has no seniority: not set.
-    .and(z.object({ seniorityTrack: z.string().default(''), seniorityLevel: z.string().default('') })),
+    .and(z.object({ seniorityTrack: z.string().default(''), seniorityLevel: z.string().default('') }))
+    // A draft kept before AIV-P1-687 has none of the job's other details.
+    .and(z.object(Object.fromEntries(FACT_FIELDS.map((f) => [f, z.string().default('')])) as FactShape)),
   rows: z.array(draftRow).max(RUBRIC_MAX * 2),
   typed: z.array(z.string()),
   industry: z.string().nullable(),
