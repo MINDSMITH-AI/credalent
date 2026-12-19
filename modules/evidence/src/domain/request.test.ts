@@ -425,8 +425,10 @@ describe('AIV-P1-689: a readable request, ordered by weight, with no employment 
       role,
       quote('mapped-role', 'c-tests', title),
       quote('with-employer', 'c-lead', `${title}, Example Labs, 2019 to 2023`),
+      // Short, but it says what was done: still asked about.
+      quote('short-work', 'c-ci', `${title}, built the CI pipeline`),
       quote('work', 'c-cost', `As ${title} I cut the nightly test run from four hours to forty minutes`),
     ]);
-    expect(claims.map((c) => c.itemId)).toEqual(['work']);
+    expect(claims.map((c) => c.itemId)).toEqual(['short-work', 'work']);
   });
 });

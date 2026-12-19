@@ -150,8 +150,8 @@ export type ListedProfileItem = { expansionId: string; login: string };
  * The candidate's open claims for one job: one per competency, from items that rest on a claim, oldest first. Items
  * linked to another job, or that are not claims, never appear, so a request names only this candidate's own claims.
  * A CV role line is skipped (AIV-P1-173): it names a job held, not work to show, and would take its competency's place
- * from the work claims below it. So is an item the mapping quoted from such a line, or from it and its dates and a few
- * more words such as the employer (AIV-P1-689). A competency only those rest on gets no line (its claimed range stays).
+ * from the work claims below it. So is an item the mapping quoted from such a line, or from it, its dates and
+ * names such as the employer (AIV-P1-689). A competency only those rest on gets no line (its claimed range stays).
  */
 // shortcut: a role line whose contradiction was resolved shows its resolution limit (repository `shownAs`), so it is
 // asked for again (evidence.draftRequest@4 gives it an ask); compare the stored limit if that case shows up in the pilot.
@@ -170,7 +170,8 @@ export function openClaims(
       if (role.excerpt.includes(excerpt)) return true;
       if (!excerpt.includes(role.excerpt)) return false;
       const rest = excerpt.replace(role.excerpt, ' ').replace(role.dateExcerpt || role.excerpt, ' ');
-      return (rest.match(/\p{L}+/gu)?.length ?? 0) < 5;
+      // What is left of a job held is names: an employer, a place, "at", "to Present". Any other word is work done.
+      return (rest.match(/\p{L}+/gu) ?? []).every((word) => /^(?:\p{Lu}.*|at|to)$/u.test(word));
     });
   const byCompetency = new Map<string, OpenClaim>();
   for (const item of items)
