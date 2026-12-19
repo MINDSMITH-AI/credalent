@@ -5,8 +5,8 @@ import {
   assertFairCompetency,
   assertFairHint,
   assertFairRegion,
-  assertFairStarters,
   CatalogueError,
+  defaultNames,
   competencyStatus,
   draftCompetencySchema,
   draftHintSchema,
@@ -375,8 +375,19 @@ describe('hint status and what can be removed', () => {
   });
 });
 
-// AIV-P2-047: job types in a draft.
-const refused = (starters: string[]) => refusal(() => assertFairStarters(starters));
+// A platform competency for the job type tests (AIV-P1-683).
+const platformCompetency = (key: string, name: string, state: 'published' | 'draft' | 'archived' = 'published') => ({
+  key,
+  name,
+  meaning: 'm',
+  evidence: 'e',
+  levels: { 1: 'a', 2: 'b', 3: 'c', 4: 'd', 5: 'e' },
+  indicators: [],
+  negativeIndicators: [],
+  state,
+});
+
+// AIV-P2-047: job types in a draft; their competencies are catalogue competencies with defaults (AIV-P1-683).
 describe('Feature: Edit job types in a catalogue draft', () => {
   const security = {
     version: 2,
@@ -385,14 +396,34 @@ describe('Feature: Edit job types in a catalogue draft', () => {
     key: 'security_engineering',
     label: 'Security engineering',
     evidence: 'Threat models, security reviews, fixed vulnerabilities',
-    starters: ['Threat modelling', 'Secure code review', 'Incident response', 'Identity and access'],
+    competencies: [
+      { competency: 'threat_modelling', weightPercent: 60, levelNeeded: 4, type: 'mandatory' as const },
+      { competency: 'secure_code_review', weightPercent: 40, levelNeeded: 3, type: 'desirable' as const },
+    ],
     position: 2,
   };
+  const draft = {
+    ...v1,
+    competencies: [
+      platformCompetency('threat_modelling', 'Threat modelling'),
+      platformCompetency('secure_code_review', 'Secure code review'),
+      platformCompetency('fuzzing', 'Fuzzing', 'archived'),
+      platformCompetency('pen_testing', 'Penetration testing', 'draft'),
+    ],
+  };
+  const names = (defaults: typeof security.competencies) => refusal(() => defaultNames(draft, defaults));
 
-  it('Scenario: A job type needs exactly four starters, each filled in', () => {
+  it('Scenario: A job type holds one to ten default competencies, each with a weight, level and type', () => {
     expect(draftJobTypeSchema.safeParse(security).success).toBe(true);
-    for (const starters of [security.starters.slice(0, 3), [...security.starters, 'Fuzzing'], ['a', 'b', 'c', ' ']])
-      expect(draftJobTypeSchema.safeParse({ ...security, starters }).error?.issues[0]?.path[0]).toBe('starters');
+    for (const competencies of [
+      [],
+      Array.from({ length: 11 }, (_, i) => ({ ...security.competencies[0], competency: `c_${i}x` })),
+      [{ ...security.competencies[0], levelNeeded: 6 }],
+      [{ ...security.competencies[0], type: 'required' }],
+    ])
+      expect(draftJobTypeSchema.safeParse({ ...security, competencies }).error?.issues[0]?.path[0]).toBe(
+        'competencies',
+      );
   });
 
   it('Scenario Outline: Keys are checked: format and reserved keys', () => {
@@ -400,15 +431,22 @@ describe('Feature: Edit job types in a catalogue draft', () => {
       expect(draftJobTypeSchema.safeParse({ ...security, key }).error?.issues[0]?.path[0], key).toBe('key');
   });
 
-  it('Scenario: Starter competencies follow the fairness rule', () => {
-    expect(refused([...security.starters.slice(0, 3), 'Ex-Big Four experience'])).toEqual({
-      code: 'fairness_employer',
-      field: 'starters',
+  // SAFETY: mutation check: the weights_total check removed -> "weights that total 95" failed (saved)
+  it('Scenario: Default weights must total 100%, each competency once, each one offered', () => {
+    expect(defaultNames(draft, security.competencies)).toEqual(['Threat modelling', 'Secure code review']);
+    const [a, b] = security.competencies as [(typeof security.competencies)[0], (typeof security.competencies)[0]];
+    expect(names([a, { ...b, weightPercent: 35 }])).toEqual({ code: 'weights_total', field: 'competencies' });
+    expect(
+      names([
+        { ...a, weightPercent: 50 },
+        { ...a, weightPercent: 50 },
+      ]),
+    ).toEqual({
+      code: 'link_twice',
+      field: 'competencies',
     });
-    expect(refused(['Saudi nationals', 'b', 'c', 'd'])).toEqual({ code: 'fairness_origin', field: 'starters' });
-    expect(refused(security.starters)).toBe('saved');
-    // Version 1's starters all pass.
-    for (const t of CATALOGUE_V1.jobTypes) expect(refused([...t.starterCompetencies]), t.key).toBe('saved');
+    for (const key of ['fuzzing', 'pen_testing', 'unknown_one'])
+      expect(names([a, { ...b, competency: key }]), key).toEqual({ code: 'link_target', field: 'competencies' });
   });
 
   it('position ordering: before the offered job type at that place, or last; retired ones keep their place', () => {

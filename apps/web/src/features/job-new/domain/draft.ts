@@ -13,6 +13,7 @@ import {
   type Competency,
   type DomainDetection,
   type DraftedCompetency,
+  type JobTypeDefault,
   type SuggestedCompetency,
 } from '@credalent/jobs';
 import { z } from 'zod';
@@ -331,19 +332,43 @@ export function changeRow<T extends DraftCompetency>(
   return next.type === 'mandatory' && isRegionalHint(catalogue, next.name) ? null : next;
 }
 
-/** The fallback when there is no draft: the job type's four starter competencies, equal weights, for the recruiter to edit. */
-export const starterCompetencies = (catalogue: CatalogueContent, jobType: string): DraftCompetency[] =>
-  (catalogue.jobTypes.find((e) => e.key === jobType)?.starterCompetencies ?? []).map((name) => ({
-    name,
-    evidenceExpected: '',
-    weightPercent: 25,
-    levelNeeded: 3,
-    type: 'mandatory',
-    origin: 'added_by_recruiter',
-    why: null,
-    excerpts: [],
-    pack: null,
-  }));
+/** A starter row: the recruiter's own, with the default's weight, level and type. */
+const starterRow = (
+  name: string,
+  evidenceExpected: string,
+  d: Omit<JobTypeDefault, 'competency'>,
+): DraftCompetency => ({
+  name,
+  evidenceExpected,
+  weightPercent: d.weightPercent,
+  levelNeeded: d.levelNeeded,
+  type: d.type,
+  origin: 'added_by_recruiter',
+  why: null,
+  excerpts: [],
+  pack: null,
+});
+
+/**
+ * The fallback when there is no draft: the job type's default competencies with their weight, level, type and expected
+ * evidence (AIV-P1-683), for the recruiter to edit; a version before defaults gives its four starters at equal weights.
+ */
+export const starterCompetencies = (catalogue: CatalogueContent, jobType: string): DraftCompetency[] => {
+  const type = catalogue.jobTypes.find((e) => e.key === jobType);
+  if (type?.defaults.length)
+    return type.defaults.map((d) => {
+      const competency = catalogue.competencies.find((c) => c.key === d.competency);
+      const name = competency?.name ?? d.competency;
+      // A regional hint is shown through evidence, never required (ADR-013 point 11), whatever the default says.
+      return starterRow(name, competency?.evidence ?? '', {
+        ...d,
+        type: isRegionalHint(catalogue, name) ? 'desirable' : d.type,
+      });
+    });
+  return (type?.starterCompetencies ?? []).map((name) =>
+    starterRow(name, '', { weightPercent: 25, levelNeeded: 3, type: 'mandatory' }),
+  );
+};
 
 /**
  * A competency of an earlier job's rubric as a row of this job's draft (AIV-P1-165), field by field: what it is, never

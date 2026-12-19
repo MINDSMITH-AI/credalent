@@ -9,6 +9,7 @@ const qa = (codeAnchors: Record<string, unknown>) =>
     label: { en: 'QA and test automation' },
     evidence: { en: 'Test suites' },
     starterCompetencies: ['Test automation design', 'Defect finding and reporting', 'CI and release quality', 'Risk'],
+    defaults: [],
     codeAnchors,
     state: 'published',
     family: null,

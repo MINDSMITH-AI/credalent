@@ -1,0 +1,293 @@
+// @vitest-environment jsdom
+import { intlConfig } from '@credalent/i18n';
+import { IntlProvider } from '@credalent/i18n/react';
+import type { EditorVersion } from '@credalent/jobs';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
+import {
+  draftModel,
+  type DraftModel,
+  type EditorViewModel,
+  type EntryStatus,
+} from '@/features/ops/domain/catalogueEditor.ts';
+import { hubCounts } from '@/features/ops/domain/masterData.ts';
+import { useMasterListController } from '@/features/ops/hooks/useMasterListController.ts';
+import { MasterDataHub } from '@/features/ops/components/MasterDataFrame.tsx';
+import {
+  CompetenciesList,
+  JobTypesList,
+  KitCompetenciesList,
+  PacksList,
+  RegionsList,
+} from '@/features/ops/components/MasterDataLists.tsx';
+
+// AIV-P1-683: the master data hub and its lists in the shared list layout (search, status, pages, Edit and the ⋯ menu).
+// Synthetic catalogue text only.
+afterEach(cleanup);
+
+let intl: Awaited<ReturnType<typeof intlConfig>>;
+beforeAll(async () => {
+  intl = await intlConfig('en', 'Asia/Dubai');
+});
+const show = (node: ReactNode) => render(<IntlProvider {...intl}>{node}</IntlProvider>);
+
+const v1: EditorVersion = {
+  ...CATALOGUE_V1,
+  packs: CATALOGUE_V1.packs.map((p) => ({
+    ...p,
+    competencies: p.competencies.map((c, position) => ({ ...c, position })),
+    hints: p.hints.map((h, i) => ({ ...h, position: p.hints.slice(0, i).filter((o) => o.region === h.region).length })),
+  })),
+};
+const payments = v1.packs[0] as EditorVersion['packs'][number];
+const draft = {
+  ...v1,
+  version: 2,
+  status: 'draft' as const,
+  revision: 5,
+  revisedBy: null,
+  revisedAt: new Date('2026-11-21T08:00:00Z'),
+  jobTypes: v1.jobTypes.map((t) => ({
+    ...t,
+    state: t.key === 'technical_writing_support' ? ('archived' as const) : ('published' as const),
+  })),
+  packs: [
+    {
+      ...payments,
+      competencies: payments.competencies.map((c, i) => ({
+        ...c,
+        state: i === 0 ? ('archived' as const) : ('published' as const),
+      })),
+    },
+    ...v1.packs.slice(1),
+  ],
+};
+const model = draftModel({ published: v1, draft }) as DraftModel;
+
+const viewModel = (): EditorViewModel => ({
+  draft: model,
+  stateForm: null,
+  error: null,
+  pending: false,
+  onChangeState: vi.fn(),
+  onStateChange: vi.fn(),
+  onSave: vi.fn(async () => {}),
+  onClose: vi.fn(),
+  onReload: vi.fn(),
+  copiedKey: null,
+  onCopyKey: vi.fn(),
+});
+
+const rowOf = (name: string) => screen.getByRole('row', { name: new RegExp(`^${name}`) });
+/** Opens a row's ⋯ menu. */
+const more = (name: string) => userEvent.click(screen.getByRole('button', { name: `More actions for ${name}` }));
+
+function JobTypes({ view, from = model }: { view: EditorViewModel; from?: DraftModel }) {
+  const list = useMasterListController(from.jobTypeEntries, (r) => `${r.label} ${r.key}`);
+  return <JobTypesList draft={from} view={view} list={list} />;
+}
+
+describe('the hub', () => {
+  it('shows one card per list, each a link named by its title, with its count', () => {
+    show(<MasterDataHub counts={hubCounts(model, 1)} pendingSkills={3} />);
+    const cards = within(screen.getAllByRole('list')[1] as HTMLElement).getAllByRole('listitem');
+    expect(cards).toHaveLength(6);
+    expect(screen.getByRole('link', { name: 'Job types' }).getAttribute('href')).toBe('/ops/master-data/job-types');
+    expect(screen.getByRole('link', { name: 'Competencies' }).getAttribute('href')).toBe(
+      '/ops/master-data/competencies',
+    );
+    // Archived entries are left out of a count.
+    expect(within(cards[0] as HTMLElement).getByText('9 entries')).toBeTruthy();
+    expect(within(cards[3] as HTMLElement).getByText(/^8 kits · \d+ competencies$/)).toBeTruthy();
+    expect(within(cards[5] as HTMLElement).getByText('1 entry')).toBeTruthy();
+    expect(within(cards[2] as HTMLElement).getByText('3 to review')).toBeTruthy();
+  });
+});
+
+describe('a list (AIV-P1-683)', () => {
+  it('shows up to ten rows and says which; one page needs no page buttons', () => {
+    show(<JobTypes view={viewModel()} />);
+    expect(screen.getAllByRole('row').slice(1)).toHaveLength(10);
+    expect(screen.getByRole('status').textContent).toBe('Showing 1–10 of 10 job types');
+    expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull();
+  });
+
+  it('pages a longer list, the current page marked', async () => {
+    const many = {
+      ...model,
+      jobTypeEntries: Array.from({ length: 23 }, (_, i) => ({
+        ...(model.jobTypeEntries[0] as DraftModel['jobTypeEntries'][number]),
+        key: `type_${i + 1}`,
+        label: `Type ${i + 1}`,
+      })),
+    };
+    show(<JobTypes view={viewModel()} from={many} />);
+    const pages = screen.getByRole('navigation', { name: 'Pages' });
+    expect(within(pages).getByRole('button', { name: 'Page 1' }).getAttribute('aria-current')).toBe('page');
+    expect(within(pages).getByRole('button', { name: 'Previous page' }).hasAttribute('disabled')).toBe(true);
+    within(pages).getByRole('button', { name: 'Page 3' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('status').textContent).toBe('Showing 21–23 of 23 job types');
+    expect(within(pages).getByRole('button', { name: 'Next page' }).hasAttribute('disabled')).toBe(true);
+    // A new search starts again at page 1.
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'Type 1');
+    expect(screen.getByRole('status').textContent).toBe('Showing 1–10 of 11 job types');
+  });
+
+  it('filters by status, and says when nothing matches', async () => {
+    show(<JobTypes view={viewModel()} />);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'archived');
+    expect(
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((r) => r.textContent),
+    ).toEqual([expect.stringContaining('Technical writing and support')]);
+    // Inactive is deprecated or archived (the ticket's Gherkin): the archived one here.
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'inactive');
+    expect(screen.getByRole('option', { name: 'Inactive (deprecated or archived)' })).toBeTruthy();
+    expect(rowOf('Technical writing and support')).toBeTruthy();
+    expect(screen.queryByRole('row', { name: /^Sales/ })).toBeNull();
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'nothing like this');
+    expect(screen.getByText('No job types match.')).toBeTruthy();
+  });
+
+  it('an empty list says there is nothing yet, not that nothing matches', () => {
+    show(<JobTypes view={viewModel()} from={{ ...model, jobTypeEntries: [] }} />);
+    expect(screen.getByText('No job types yet.')).toBeTruthy();
+  });
+
+  it('a row has Edit (its page) and a ⋯ menu with Change state and Copy key; an archived row has none', async () => {
+    const view = viewModel();
+    show(<JobTypes view={view} />);
+    expect(screen.getByRole('link', { name: 'Edit Sales' }).getAttribute('href')).toBe(
+      '/ops/master-data/job-types/sales/edit',
+    );
+    await more('Sales');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Change state…' }));
+    expect(view.onChangeState).toHaveBeenCalledWith({ entry: 'jobType', jobTypeKey: 'sales' }, 'Sales', 'live');
+    await more('Software engineering');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Copy key' }));
+    expect(view.onCopyKey).toHaveBeenCalledWith('software_engineering');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'archived');
+    const archived = rowOf('Technical writing and support');
+    expect(within(archived).getByText('Archived')).toBeTruthy();
+    expect(within(archived).queryAllByRole('button')).toEqual([]);
+    expect(within(archived).queryAllByRole('link')).toEqual([]);
+  });
+
+  it('Retire is a state change: there is no Retire or Delete action', () => {
+    show(<JobTypes view={viewModel()} />);
+    expect(screen.queryByRole('button', { name: /Retire|Delete|Remove/ })).toBeNull();
+  });
+});
+
+function Packs({ view }: { view: EditorViewModel }) {
+  return <PacksList view={view} list={useMasterListController(model.packs, (r) => r.label)} />;
+}
+function Kit({ view, pack = model.packs[0] }: { view: EditorViewModel; pack?: DraftModel['packs'][number] }) {
+  if (!pack) throw new Error('no pack');
+  return (
+    <KitCompetenciesList pack={pack} view={view} list={useMasterListController(pack.competencies, (r) => r.name)} />
+  );
+}
+
+describe('industry kits', () => {
+  it('a kit opens its own page and is edited on another', () => {
+    show(<Packs view={viewModel()} />);
+    expect(screen.getByRole('link', { name: 'Telecom' }).getAttribute('href')).toBe(
+      '/ops/master-data/industry-packs/telecom',
+    );
+    expect(screen.getByRole('link', { name: 'Edit Telecom' }).getAttribute('href')).toBe(
+      '/ops/master-data/industry-packs/telecom/edit',
+    );
+  });
+
+  it("a kit's competencies: level needed, how many job types, Edit; an archived one keeps no actions", async () => {
+    const view = viewModel();
+    show(<Kit view={view} />);
+    const first = model.packs[0]?.competencies[1];
+    if (!first) throw new Error('no competency');
+    const row = rowOf(first.name);
+    expect(row.textContent).toContain(`${first.appliesTo.length} job type`);
+    expect(screen.getByRole('link', { name: `Edit ${first.name}` }).getAttribute('href')).toBe(
+      `/ops/master-data/industry-packs/${model.packs[0]?.key}/competencies/1/edit`,
+    );
+    await more(first.name);
+    // A kit's competency has no key to copy.
+    expect(screen.queryByRole('menuitem', { name: 'Copy key' })).toBeNull();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Change state…' }));
+    expect(view.onChangeState).toHaveBeenCalledWith(
+      { entry: 'competency', packKey: model.packs[0]?.key, position: 1 },
+      first.name,
+      'live',
+    );
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'archived');
+    expect(within(rowOf(model.packs[0]?.competencies[0]?.name ?? '')).queryAllByRole('button')).toEqual([]);
+  });
+});
+
+const competency = (key: string, name: string, status: EntryStatus) => ({
+  key,
+  name,
+  meaning: 'm',
+  evidence: 'e',
+  levels: { 1: 'a', 2: 'b', 3: 'c', 4: 'd', 5: 'e' },
+  indicators: [],
+  negativeIndicators: [],
+  status,
+  jobTypes: [{ key: 'software_engineering', label: 'Software engineering' }],
+  skills: [],
+});
+
+describe('competencies and regions', () => {
+  it('a platform competency shows the job types and skills that use it', async () => {
+    const rows = [competency('threat_modelling', 'Threat modelling', 'live')];
+    function Competencies({ view }: { view: EditorViewModel }) {
+      return <CompetenciesList view={view} list={useMasterListController(rows, (r) => r.name)} />;
+    }
+    const view = viewModel();
+    show(<Competencies view={view} />);
+    expect(rowOf('Threat modelling').textContent).toContain('1 job type');
+    expect(screen.getByRole('link', { name: 'Edit Threat modelling' }).getAttribute('href')).toBe(
+      '/ops/master-data/competencies/threat_modelling/edit',
+    );
+    await more('Threat modelling');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Change state…' }));
+    expect(view.onChangeState).toHaveBeenCalledWith(
+      { entry: 'platformCompetency', competency: 'threat_modelling' },
+      'Threat modelling',
+      'live',
+    );
+  });
+
+  it('Change state of a region or a regional hint, and no Edit or Add', async () => {
+    function Regions({ view }: { view: EditorViewModel }) {
+      return (
+        <RegionsList draft={model} view={view} list={useMasterListController(model.regionEntries, (r) => r.label)} />
+      );
+    }
+    const view = viewModel();
+    show(<Regions view={view} />);
+    const region = model.regionEntries[0];
+    const hint = model.hintEntries[0];
+    if (!region || !hint) throw new Error('no region or hint');
+    await more(region.label);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Change state…' }));
+    expect(view.onChangeState).toHaveBeenCalledWith(
+      { entry: 'region', region: region.key },
+      region.label,
+      region.status,
+    );
+    await userEvent.click(screen.getAllByRole('button', { name: `Change state of ${hint.name}` })[0] as HTMLElement);
+    expect(view.onChangeState).toHaveBeenCalledWith(
+      { entry: 'regionalHint', packKey: hint.packKey, region: hint.region, position: hint.position },
+      hint.name,
+      hint.status,
+    );
+    expect(screen.queryByRole('link', { name: /Edit|Add/ })).toBeNull();
+  });
+});

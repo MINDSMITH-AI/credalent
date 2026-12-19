@@ -19,6 +19,10 @@ const pages = {
   'job-types/[key]/edit': () => import('./job-types/[key]/edit/page.tsx'),
   'competencies/new': () => import('./industry-packs/[key]/competencies/new/page.tsx'),
   'competencies/[position]/edit': () => import('./industry-packs/[key]/competencies/[position]/edit/page.tsx'),
+  'platform competencies/new': () => import('./competencies/new/page.tsx'),
+  'platform competencies/[key]/edit': () => import('./competencies/[key]/edit/page.tsx'),
+  'skills/new': () => import('./skills/new/page.tsx'),
+  'skills/[key]/edit': () => import('./skills/[key]/edit/page.tsx'),
 };
 
 describe('Scenario: Only operators reach the forms', () => {
@@ -31,7 +35,7 @@ describe('Scenario: Only operators reach the forms', () => {
   // SAFETY: mutation check: removed `await platformOperator()` from industry-packs/new/page.tsx and from recordModel -> its case failed
   it.each(Object.entries(pages))('%s is refused with 403 before the catalogue is read', async (_name, load) => {
     const page = await load();
-    const props = { params: Promise.resolve(PARAMS) } as never;
+    const props = { params: Promise.resolve(PARAMS), searchParams: Promise.resolve({}) } as never;
     await expect((page.default as (p: never) => Promise<unknown>)(props)).rejects.toThrow('403');
     await expect((page.generateMetadata as () => Promise<unknown>)()).rejects.toThrow('403');
     expect(catalogueEditorView).not.toHaveBeenCalled();

@@ -4,15 +4,23 @@ import { CompetencyRecordForm } from '@/features/ops/components/CompetencyRecord
 import { JobTypeRecordForm } from '@/features/ops/components/JobTypeRecordForm.tsx';
 import { SkillRecordForm } from '@/features/ops/components/SkillRecordForm.tsx';
 import { PackRecordForm } from '@/features/ops/components/PackRecordForm.tsx';
+import { PlatformCompetencyRecordForm } from '@/features/ops/components/PlatformCompetencyRecordForm.tsx';
 import type {
   CompetencyRow,
   DraftModel,
   JobTypeRow,
   PackRow,
+  PlatformCompetencyRow,
   SkillRow,
 } from '@/features/ops/domain/catalogueEditor.ts';
 import type { SkillProposalSeed } from '@/features/ops/domain/skillForm.ts';
-import { useCompetencyForm, useJobTypeForm, usePackForm, useSkillForm } from '@/features/ops/hooks/useRecordForms.ts';
+import {
+  useCompetencyForm,
+  useJobTypeForm,
+  usePackForm,
+  usePlatformCompetencyForm,
+  useSkillForm,
+} from '@/features/ops/hooks/useRecordForms.ts';
 
 // The record form pages' client side (AIV-P1-568): a controller hook wired to its presentational form. Each page passes
 // `key={draft.version}`, so a reload after a stale save opens the form on the latest record.
@@ -35,6 +43,16 @@ export function CompetencyFormClient({
   row?: CompetencyRow | undefined;
 }) {
   return <CompetencyRecordForm draft={draft} packKey={packKey} row={row} {...useCompetencyForm(draft, packKey, row)} />;
+}
+
+export function PlatformCompetencyFormClient({
+  draft,
+  row,
+}: {
+  draft: DraftModel;
+  row?: PlatformCompetencyRow | undefined;
+}) {
+  return <PlatformCompetencyRecordForm draft={draft} row={row} {...usePlatformCompetencyForm(draft, row)} />;
 }
 
 export function SkillFormClient({

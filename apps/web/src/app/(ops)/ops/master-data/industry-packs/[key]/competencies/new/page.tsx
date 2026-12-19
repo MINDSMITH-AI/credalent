@@ -27,7 +27,7 @@ export default async function NewCompetencyPage({
   return (
     <RecordPage
       title={t('ops.catalogue.editor.addCompetency')}
-      back={[
+      trail={[
         { href: masterDataHref('industry-packs'), label: t('ops.catalogue.lists.names.industry-packs') },
         { href: packHref(pack.key), label: pack.label },
       ]}

@@ -28,7 +28,7 @@ export default async function NewSkillPage({ searchParams }: PageProps<'/ops/mas
   return (
     <RecordPage
       title={seed ? t('ops.catalogue.review.approve.title', { name: seed.name }) : t('ops.catalogue.skills.add')}
-      back={[
+      trail={[
         { href: masterDataHref('skills'), label: t('ops.catalogue.lists.names.skills') },
         ...(seed ? [{ href: skillReviewHref, label: t('ops.catalogue.review.title') }] : []),
       ]}

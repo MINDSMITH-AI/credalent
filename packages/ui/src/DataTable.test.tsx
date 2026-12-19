@@ -500,6 +500,24 @@ describe('Scenario: A table wider than its box can be scrolled by keyboard', () 
   });
 });
 
+describe('DataTable toolbar', () => {
+  it('puts the toolbar inside the frame, before the table (AIV-P1-683)', () => {
+    render(
+      <DataTable
+        caption="Skills"
+        columns={columns}
+        rows={inbox}
+        getRowId={(r) => r.id}
+        emptyMessage=""
+        toolbar={<input type="search" aria-label="Search" />}
+      />,
+    );
+    const search = screen.getByRole('searchbox', { name: 'Search' });
+    const table = screen.getByRole('table', { name: 'Skills' });
+    expect(search.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe('DataTable footer', () => {
   const footerProps = {
     caption: 'x',

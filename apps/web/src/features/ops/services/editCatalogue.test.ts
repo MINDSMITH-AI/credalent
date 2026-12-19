@@ -5,6 +5,7 @@ import {
   saveDraftCompetencyAction,
   saveDraftJobTypeAction,
   saveDraftPackAction,
+  savePlatformCompetencyAction,
   setEntryStateAction,
 } from './editCatalogue.ts';
 
@@ -16,6 +17,7 @@ const saveCatalogueCompetency = vi.fn(async (..._args: unknown[]) => {});
 const saveCataloguePack = vi.fn(async (..._args: unknown[]) => {});
 const requestCatalogueEval = vi.fn(async (..._args: unknown[]) => {});
 const saveCatalogueJobType = vi.fn(async (..._args: unknown[]) => {});
+const saveCataloguePlatformCompetency = vi.fn(async (..._args: unknown[]) => {});
 const setCatalogueEntryState = vi.fn(async (..._args: unknown[]) => {});
 const revalidatePath = vi.fn();
 
@@ -25,6 +27,7 @@ vi.mock('@/server/operator', () => ({
   saveCataloguePack: (...args: unknown[]) => saveCataloguePack(...args),
   saveCatalogueCompetency: (...args: unknown[]) => saveCatalogueCompetency(...args),
   saveCatalogueJobType: (...args: unknown[]) => saveCatalogueJobType(...args),
+  saveCataloguePlatformCompetency: (...args: unknown[]) => saveCataloguePlatformCompetency(...args),
   requestCatalogueEval: (...args: unknown[]) => requestCatalogueEval(...args),
   setCatalogueEntryState: (...args: unknown[]) => setCatalogueEntryState(...args),
   operatorName: async (id: string) => (id === THEO ? 'Theo Platform' : null),
@@ -111,6 +114,7 @@ describe('the catalogue draft server actions', () => {
   // SAFETY: mutation check: removed `await platformOperator()` from saveDraftCompetencyAction -> this test failed
   // SAFETY: mutation check: removed `await platformOperator()` from runCatalogueEvalAction -> this test failed
   // SAFETY: mutation check: removed `await platformOperator()` from setEntryStateAction -> this test failed
+  // SAFETY: mutation check: removed `await platformOperator()` from savePlatformCompetencyAction -> this test failed
   it('Scenario: Only operators can edit: a non-operator gets 403 and the draft is unchanged', async () => {
     operator.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
     for (const action of [
@@ -119,6 +123,19 @@ describe('the catalogue draft server actions', () => {
       () => runCatalogueEvalAction({ version: 2, revision: 0 }),
       () => saveDraftJobTypeAction(security),
       () => setEntryStateAction(deprecate),
+      // AIV-P1-683: the competency save, posted directly.
+      () =>
+        savePlatformCompetencyAction({
+          version: 2,
+          revision: 0,
+          adding: true,
+          key: 'threat_modelling',
+          name: 'Threat modelling',
+          meaning: 'Finds what can go wrong in a design.',
+          evidence: 'Threat models with their fixes.',
+          levels: { 1: 'a', 2: 'b', 3: 'c', 4: 'd', 5: 'e' },
+          skills: [],
+        }),
     ])
       await expect(action()).rejects.toThrow('403');
     expect(saveCatalogueCompetency).not.toHaveBeenCalled();
@@ -126,6 +143,7 @@ describe('the catalogue draft server actions', () => {
     expect(requestCatalogueEval).not.toHaveBeenCalled();
     expect(saveCatalogueJobType).not.toHaveBeenCalled();
     expect(setCatalogueEntryState).not.toHaveBeenCalled();
+    expect(saveCataloguePlatformCompetency).not.toHaveBeenCalled();
   });
 });
 
@@ -198,7 +216,10 @@ const security = {
   key: 'security_engineering',
   label: 'Security engineering',
   evidence: 'Threat models, security reviews, fixed vulnerabilities',
-  starters: ['Threat modelling', 'Secure code review', 'Incident response', 'Identity and access'],
+  competencies: [
+    { competency: 'threat_modelling', weightPercent: 60, levelNeeded: 3, type: 'mandatory' },
+    { competency: 'secure_code_review', weightPercent: 40, levelNeeded: 3, type: 'desirable' },
+  ],
   position: 2,
 };
 
@@ -209,17 +230,18 @@ describe('the job type save action', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/ops/master-data', 'layout');
   });
 
-  it('Scenario Outline: Keys are checked; three starters are refused under the starters', async () => {
+  it('Scenario Outline: Keys are checked; no competency, or a weight over 100, is refused under the competencies', async () => {
     expect(await saveDraftJobTypeAction({ ...security, key: 'Security Engineering' })).toEqual({
       ok: false,
       error: 'invalid',
       field: 'key',
     });
-    expect(await saveDraftJobTypeAction({ ...security, starters: security.starters.slice(0, 3) })).toEqual({
-      ok: false,
-      error: 'invalid',
-      field: 'starters',
-    });
+    for (const competencies of [[], [{ ...security.competencies[0], weightPercent: 101 }]])
+      expect(await saveDraftJobTypeAction({ ...security, competencies })).toEqual({
+        ok: false,
+        error: 'invalid',
+        field: 'competencies',
+      });
     expect(saveCatalogueJobType).not.toHaveBeenCalled();
     saveCatalogueJobType.mockRejectedValueOnce(new CatalogueError('key_taken', { field: 'key' }));
     expect(await saveDraftJobTypeAction({ ...security, key: 'software_engineering' })).toEqual({

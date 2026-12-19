@@ -100,14 +100,17 @@ describe('Feature: Leadership roles have job types of their own', () => {
     ]);
   });
 
-  it('Scenario Outline: The new job types are offered, each with its evidence and four starters, in its place', async () => {
-    const offered = offeredJobTypes(await reads.getPublishedCatalogue());
-    for (const { key, label, evidence, starters, after } of LEADERSHIP_JOB_TYPES) {
+  it('Scenario Outline: The new job types are offered, each with its evidence and default competencies, in its place', async () => {
+    const published = await reads.getPublishedCatalogue();
+    const offered = offeredJobTypes(published);
+    for (const { key, label, evidence, competencies, after } of LEADERSHIP_JOB_TYPES) {
       const index = offered.findIndex((t) => t.key === key);
       expect(offered[index]).toMatchObject({
         label: { en: label },
         evidence: { en: evidence },
-        starterCompetencies: starters,
+        // AIV-P1-683: the defaults as saved, and their platform competencies' names as starters.
+        defaults: competencies,
+        starterCompetencies: competencies.map((d) => published.competencies.find((c) => c.key === d.competency)?.name),
       });
       expect(offered[index - 1]?.key).toBe(after);
     }

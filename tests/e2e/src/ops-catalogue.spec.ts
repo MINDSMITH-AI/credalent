@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mainOrigin } from '../playwright.config.ts';
+import { expectAccessibleInBothThemes, expectKeyboardPath } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
 
-// AIV-P5-015, AIV-P2-135, AIV-P2-136 (ADR-012, ADR-013): master data at /ops/master-data, one table page per list.
+// AIV-P5-015, AIV-P2-135, AIV-P2-136 (ADR-012, ADR-013): master data at /ops/master-data, a hub of cards and one list
+// page per list (AIV-P1-683: search, status, ten rows a page, Add in the footer bar).
 // A save is live at once and permanent, and other specs read these lists, so nothing here saves anything that is
 // accepted: the saves are in ops-catalogue-publish.spec.ts, on its own database. playwright.config.ts makes Pia
 // Platform an operator. Synthetic people and catalogue text only (docs/00-product/personas.md).
@@ -30,32 +33,74 @@ async function openMasterData(page: Page, path = '') {
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
 }
 
-test('Scenario: Every master data list is listed, each with its own table', async ({ page }) => {
+test('Scenario: Every master data list is a card on the hub, each opening its own list', async ({ page }) => {
   await openMasterData(page);
   await expect(
     page.getByRole('navigation', { name: 'Operations' }).getByRole('link', { name: 'Master data' }),
   ).toBeVisible();
-  const lists = page.getByRole('table', { name: 'Master data' });
-  for (const [name, count] of [
-    // AIV-P1-483: the e2e setup publishes the three leadership job types (tools/seed/src/job-types.ts).
-    ['Job types', '13'],
-    ['Industry kits', '8'],
-  ] as const)
-    await expect(lists.getByRole('row').filter({ hasText: name })).toContainText(count);
-  await lists.getByRole('link', { name: 'Job types' }).click();
-  const jobTypes = page.getByRole('table', { name: 'Job types' }).locator('tbody tr');
-  await expect(jobTypes).toHaveCount(13);
-  await expect(jobTypes.filter({ hasText: 'Software engineering' })).toContainText(
-    'Repositories, shipped products, code reviews',
+  const cards = page.getByRole('main').getByRole('listitem');
+  // AIV-P1-483: the e2e setup publishes the three leadership job types (tools/seed/src/job-types.ts).
+  await expect(cards.filter({ has: page.getByRole('link', { name: 'Job types' }) })).toContainText('13 entries');
+  await expect(cards.filter({ has: page.getByRole('link', { name: 'Industry kits' }) })).toContainText(
+    /8 kits · \d+ competencies/,
   );
-  await page
-    .getByRole('navigation', { name: 'Master data lists' })
-    .getByRole('link', { name: 'Industry kits' })
-    .click();
+  // Keyboard path: the whole card is one link, named by its title.
+  await page.getByRole('link', { name: 'Job types', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/ops\/master-data\/job-types$/);
+  const jobTypes = page.getByRole('table', { name: 'Job types' }).locator('tbody tr');
+  await expect(jobTypes).toHaveCount(10);
+  await expect(page.getByText('Showing 1–10 of 13 job types')).toBeVisible();
+  await page.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name: 'Page 2' }).click();
+  await expect(jobTypes).toHaveCount(3);
+  await expect(page.getByText('Showing 11–13 of 13 job types')).toBeVisible();
+  // A search starts again at page 1.
+  await page.getByRole('searchbox', { name: 'Search' }).fill('software');
+  await expect(entry(page, 'Software engineering')).toContainText('software_engineering');
+  await expect(page.getByRole('link', { name: 'Add job type' })).toHaveAttribute(
+    'href',
+    '/ops/master-data/job-types/new',
+  );
+  await page.getByRole('link', { name: 'Master data', exact: true }).last().click();
+  await page.getByRole('link', { name: 'Industry kits', exact: true }).click();
   const packs = page.getByRole('table', { name: 'Industry kits' }).locator('tbody tr');
   await expect(packs).toHaveCount(8);
   for (const [i, name] of PACKS.entries()) await expect(packs.nth(i)).toContainText(name);
   await expectAccessible(page);
+});
+
+// AIV-P1-683: the whole hub card is its link, so a click on its count opens the list; the list searches as you type.
+test('Scenario: The Skills card opens Skills, whose search finds a skill', async ({ page }) => {
+  await openMasterData(page);
+  const card = page
+    .getByRole('main')
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('link', { name: 'Skills', exact: true }) });
+  // A real press where the count is: the card's stretched link covers it, so Playwright's own click would refuse.
+  const count = await card.getByText(/^\d+ entries$/).boundingBox();
+  if (!count) throw new Error('The Skills card shows no count');
+  await page.mouse.click(count.x + count.width / 2, count.y + count.height / 2);
+  await expect(page).toHaveURL(/\/ops\/master-data\/skills$/);
+  await expect(page.getByText(/^Showing 1–10 of \d+ skills$/)).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search' }).fill('pyth');
+  await expect(entry(page, 'Python')).toBeVisible();
+});
+
+test('Scenario: The hub and a list read in light and dark', async ({ page, context }) => {
+  for (const theme of ['light', 'dark']) {
+    await context.addCookies([{ name: 'theme', value: theme, url: mainOrigin }]);
+    await openMasterData(page);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expectAccessible(page);
+    await page.goto('/ops/master-data/skills');
+    await expect(page.getByRole('heading', { level: 1, name: 'Skills' })).toBeVisible();
+    // Keyboard path: search, then the status filter, by Tab.
+    await page.getByRole('searchbox', { name: 'Search' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('combobox', { name: 'Status' })).toBeFocused();
+    await expect(page.getByRole('link', { name: 'Add skill' })).toBeVisible();
+    await expectAccessible(page);
+  }
 });
 
 // SAFETY: mutation check: removed `await platformOperator()` from the /ops layout and the master data page -> this test failed (200)
@@ -72,6 +117,8 @@ test('Scenario: Non-operators are refused', async ({ page }) => {
     '/job-types/new',
     '/industry-packs/new',
     '/industry-packs/telecom/competencies/new',
+    '/competencies/new',
+    '/competencies/system_design_in_production/edit',
     '/skills',
     '/skills/new',
     '/skills/review',
@@ -80,23 +127,81 @@ test('Scenario: Non-operators are refused', async ({ page }) => {
   }
 });
 
+const LEVEL_WORDS = [
+  'Foundation (1 of 5)',
+  'Developing (2 of 5)',
+  'Proficient (3 of 5)',
+  'Advanced (4 of 5)',
+  'Expert (5 of 5)',
+];
+
+// AIV-P1-683: a competency is something evidence can show; the competency form refuses an employer under its name.
 test('Scenario Outline: Fairness is enforced on save', async ({ page }) => {
-  await openMasterData(page, '/job-types');
-  await page.getByRole('link', { name: 'Add a job type' }).click();
-  await page.getByLabel('Key').fill('cloud_security');
-  await page.getByLabel('English label').fill('Cloud security');
-  await page.getByLabel('Evidence that counts').fill('Cloud security reviews and fixed misconfigurations');
-  for (const [i, starter] of ['Cloud IAM', 'Network policy', 'Audit logging', 'Ex-Big Four experience'].entries())
-    await page.getByLabel(`Starter competency ${i + 1}`).fill(starter);
-  await page.getByLabel('Reason for this version').fill('A cloud security job type');
+  await openMasterData(page, '/competencies');
+  await page.getByRole('link', { name: 'Add competency' }).click();
+  await page.getByLabel('Name').fill('Ex-Big Four experience');
+  await expect(page.getByLabel('Key')).toHaveValue('ex_big_four_experience');
+  await page.getByLabel('Description').fill('Has worked at a large accounting firm.');
+  await page.getByLabel('Evidence expected').fill('Employment history');
+  for (const word of LEVEL_WORDS) await page.getByRole('textbox', { name: word }).fill(`${word} looks like this.`);
+  await page.getByLabel('Reason for this version').fill('A competency for audit work');
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page.getByText('A competency is something evidence can show, never an employer.')).toBeVisible();
+  await expect(page.getByLabel('Name')).toHaveAttribute('aria-invalid', 'true');
   // Nothing was saved, and leaving after typing asks first (AIV-P1-568).
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page
     .getByRole('dialog', { name: 'Leave without saving?' })
     .getByRole('button', { name: 'Discard changes' })
     .click();
+  await expect(page).toHaveURL(/\/ops\/master-data\/competencies$/);
+  await page.getByRole('searchbox', { name: 'Search' }).fill('Ex-Big Four');
+  await expect(entry(page, 'Ex-Big Four experience')).toHaveCount(0);
+});
+
+// AIV-P1-683: the job type's default competencies must total 100%; the refusal is before anything is sent.
+test('Scenario: Weights that total 95% refuse to publish, and leaving with changes asks first', async ({ page }) => {
+  await openMasterData(page, '/job-types/software_engineering/edit');
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit job type' })).toBeVisible();
+  const table = page.getByRole('table', { name: 'Default competencies' });
+  await expect(table.locator('tfoot')).toContainText('100%');
+  const first = table.locator('tbody tr').first();
+  const name = (await first.getByRole('link').textContent()) ?? '';
+  const weight = Number((await first.locator('td').nth(1).textContent())?.replace('%', ''));
+  await first.getByRole('button', { name: `Edit ${name}` }).click();
+  const edit = page.getByRole('dialog', { name: `Edit ${name}` });
+  await edit.getByRole('spinbutton', { name: 'Weight (%)' }).fill(String(weight - 5));
+  await edit.getByRole('button', { name: 'Done' }).click();
+  await expect(table.locator('tfoot')).toContainText('95%');
+  await expect(page.getByRole('status').filter({ hasText: 'Unsaved changes' })).toBeVisible();
+  await page.getByRole('button', { name: 'Publish version' }).click();
+  await expect(table.getByText('Weights must total 100%.')).toBeVisible();
+  // Focus goes to the table, the thing to fix.
+  await expect(page.locator('[data-invalid]')).toBeFocused();
+  await page.getByRole('link', { name: 'Job types' }).first().click();
+  const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
+  await expect(leave).toBeVisible();
+  await leave.getByRole('button', { name: 'Discard changes' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/job-types$/);
-  await expect(entry(page, 'Cloud security')).toHaveCount(0);
+});
+
+// AIV-P1-683: every editor in the frame of the owner's mockups, by keyboard, axe clean in light and dark.
+test('Scenario Outline: Each editor reads in light and dark and works by keyboard', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page, { email: PIA });
+  for (const [path, title] of [
+    ['/job-types/software_engineering/edit', 'Edit job type'],
+    ['/competencies/system_design_in_production/edit', 'Edit competency'],
+    ['/competencies/new', 'Add a competency'],
+    ['/skills/prompt_design/edit', 'Edit skill'],
+    ['/industry-packs/telecom/edit', 'Edit kit'],
+    ['/industry-packs/telecom/competencies/0/edit', 'Edit competency'],
+  ] as const) {
+    await page.goto(`/ops/master-data${path}`);
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Version history' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Publish version' })).toBeVisible();
+    await expectKeyboardPath(page);
+    await expectAccessibleInBothThemes(page);
+  }
 });

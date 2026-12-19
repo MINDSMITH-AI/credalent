@@ -1,18 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import type { DraftModel, JobTypeRow } from './catalogueEditor.ts';
+import type { DraftModel, JobTypeRow, PlatformCompetencyRow } from './catalogueEditor.ts';
 import {
   checkCompetency,
   checkJobType,
   checkPack,
+  checkPlatformCompetency,
   competencySave,
   isDirty,
   jobTypeSave,
   jobTypeValuesFor,
   newCompetencyValues,
   newJobTypeValues,
+  newDefault,
   newPackValues,
+  newPlatformCompetencyValues,
+  offeredDefaults,
   packSave,
+  platformCompetencySave,
+  platformCompetencyValuesFor,
   toggleJobType,
+  weightTotal,
 } from './catalogueForm.ts';
 
 // AIV-P1-568: what each form checks and sends. Synthetic catalogue text only.
@@ -21,8 +28,23 @@ const row = (key: string): JobTypeRow => ({
   label: key,
   evidence: 'Shipped work',
   starters: ['a', 'b', 'c', 'd'],
+  defaults: [{ competency: 'ai_engineering', weightPercent: 100, levelNeeded: 4, type: 'mandatory' }],
+  family: 'ai_data',
   status: 'live',
   dependents: 0,
+});
+const LEVELS5 = { 1: 'Follows', 2: 'Helps', 3: 'Owns', 4: 'Leads', 5: 'Shapes' };
+const competency = (key: string, status: PlatformCompetencyRow['status']): PlatformCompetencyRow => ({
+  key,
+  name: key.replace('_', ' '),
+  meaning: 'Builds reliable systems.',
+  evidence: 'Shipped systems',
+  levels: LEVELS5,
+  indicators: ['Writes evals'],
+  negativeIndicators: [],
+  status,
+  jobTypes: [],
+  skills: [{ skill: 'python', name: 'Python', importance: 4, role: 'supporting' }],
 });
 const draft: DraftModel = {
   version: 2,
@@ -36,7 +58,14 @@ const draft: DraftModel = {
   regionEntries: [],
   hintEntries: [],
   skillEntries: [],
-  familyOptions: [],
+  competencyEntries: [
+    competency('system_design', 'live'),
+    competency('ai_engineering', 'live'),
+    competency('old_craft', 'archived'),
+    competency('new_idea', 'draft'),
+    competency('legacy_ops', 'deprecated'),
+  ],
+  familyOptions: [{ key: 'ai_data', label: 'AI and data' }],
   changes: [],
   usage: { jobTypes: {}, packs: {}, competencies: {} },
 };
@@ -71,33 +100,110 @@ describe('toggleJobType', () => {
   });
 });
 
-describe('the job type form', () => {
-  it('a new job type goes last; an edited one starts where it is', () => {
-    expect(newJobTypeValues(draft)).toMatchObject({ position: 3, starters: ['', '', '', ''] });
-    expect(jobTypeValuesFor(draft, row('product_design'))).toMatchObject({ position: 2 });
-    expect(
-      jobTypeSave(
-        draft,
-        true,
-        null,
-        { ...newJobTypeValues(draft), key: ' security_engineering ', position: 1 },
-        'publish',
-      ),
-    ).toMatchObject({ version: 2, revision: 3, adding: true, key: 'security_engineering', position: 0 });
+describe('the job type form (AIV-P1-683)', () => {
+  const values = {
+    ...newJobTypeValues(draft),
+    key: 'security_engineering',
+    label: 'Security',
+    evidence: 'Threat models',
+    reason: 'Added for security jobs',
+    competencies: [
+      { competency: 'system_design', weightPercent: 60, levelNeeded: 3, type: 'mandatory' as const },
+      { competency: 'ai_engineering', weightPercent: 40, levelNeeded: 4, type: 'desirable' as const },
+    ],
+  };
+
+  it('a new job type goes last with no defaults; an edited one starts where it is, with its defaults and family', () => {
+    expect(newJobTypeValues(draft)).toMatchObject({ position: 3, competencies: [], family: '' });
+    expect(jobTypeValuesFor(draft, row('product_design'))).toMatchObject({
+      position: 2,
+      family: 'ai_data',
+      competencies: [{ competency: 'ai_engineering', weightPercent: 100 }],
+    });
   });
 
-  it('needs exactly four starters, and says which field to fix', () => {
-    const values = {
-      ...newJobTypeValues(draft),
-      key: 'security_engineering',
-      label: 'Security',
-      evidence: 'x',
-      reason: 'Added it' + '.'.repeat(8),
-    };
-    expect(checkJobType(draft, true, null, { ...values, starters: ['a', 'b', 'c', ''] }, 'publish')).toEqual({
-      starters: true,
+  it('sends the defaults in table order, the position from 0 and an offered family; no family keeps the one it has', () => {
+    const sent = jobTypeSave(draft, true, null, { ...values, key: ' security_engineering ', position: 1 }, 'publish');
+    expect(sent).toMatchObject({ version: 2, revision: 3, adding: true, key: 'security_engineering', position: 0 });
+    expect(sent.competencies.map((c) => c.competency)).toEqual(['system_design', 'ai_engineering']);
+    expect(sent).not.toHaveProperty('family');
+    expect(jobTypeSave(draft, true, null, { ...values, family: 'ai_data' }, 'publish')).toMatchObject({
+      family: 'ai_data',
     });
-    expect(checkJobType(draft, true, null, { ...values, starters: ['a', 'b', 'c', 'd'] }, 'publish')).toEqual({});
+    // A family that is no longer offered is not sent back to be refused.
+    expect(jobTypeSave(draft, false, 'published', { ...values, family: 'retired' }, 'publish')).not.toHaveProperty(
+      'family',
+    );
+  });
+
+  // SAFETY: mutation check: removed the total check from checkJobType -> 'weights that do not total 100 …' failed
+  it('weights that do not total 100 are a problem; 100 is fine; no competency at all is its own problem', () => {
+    const at95 = values.competencies.map((c, i) => (i === 0 ? { ...c, weightPercent: 55 } : c));
+    expect(weightTotal(at95)).toBe(95);
+    expect(checkJobType(draft, true, null, { ...values, competencies: at95 }, 'publish')).toEqual({ weights: true });
+    expect(checkJobType(draft, true, null, values, 'publish')).toEqual({});
+    expect(checkJobType(draft, true, null, { ...values, competencies: [] }, 'draft')).toEqual({ competencies: true });
+  });
+
+  it('the picker offers published and deprecated competencies not in the table, by name; a new row takes what is left', () => {
+    expect(offeredDefaults(draft, [{ competency: 'system_design' }]).map((c) => c.key)).toEqual([
+      'ai_engineering',
+      'legacy_ops',
+    ]);
+    expect(newDefault('legacy_ops', [{ weightPercent: 70 }])).toEqual({
+      competency: 'legacy_ops',
+      weightPercent: 30,
+      levelNeeded: 3,
+      type: 'mandatory',
+    });
+    expect(newDefault('legacy_ops', [{ weightPercent: 100 }]).weightPercent).toBe(1);
+  });
+});
+
+describe('the competency form (AIV-P1-683)', () => {
+  const live = competency('ai_engineering', 'live');
+
+  it('sends its fields, its linked skills and the indicators it had; a new one starts with none', () => {
+    const sent = platformCompetencySave(
+      draft,
+      live,
+      'published',
+      { ...platformCompetencyValuesFor(live), reason: 'Clearer levels after review' },
+      'publish',
+    );
+    expect(sent).toEqual({
+      version: 2,
+      revision: 3,
+      adding: false,
+      key: 'ai_engineering',
+      name: 'ai engineering',
+      meaning: 'Builds reliable systems.',
+      evidence: 'Shipped systems',
+      levels: LEVELS5,
+      skills: [{ skill: 'python', importance: 4, role: 'supporting' }],
+      indicators: ['Writes evals'],
+      negativeIndicators: [],
+      reason: 'Clearer levels after review',
+    });
+    expect(platformCompetencySave(draft, undefined, null, newPlatformCompetencyValues(), 'draft')).toMatchObject({
+      adding: true,
+      draft: true,
+      indicators: [],
+      negativeIndicators: [],
+    });
+  });
+
+  it('names an empty level row and needs the evidence', () => {
+    const values = {
+      ...platformCompetencyValuesFor(live),
+      levels: { ...LEVELS5, 2: '' },
+      evidence: '',
+      reason: 'Clearer levels after review',
+    };
+    expect(checkPlatformCompetency(draft, live, 'published', values, 'publish')).toEqual({
+      evidence: true,
+      'levels.2': true,
+    });
   });
 });
 
@@ -109,6 +215,7 @@ describe('Scenario: Errors say how to fix them', () => {
     expect(checkCompetency(draft, at, null, { ...filled, name: '' }, 'publish')).toEqual({ name: true });
   });
 
+  // SAFETY: mutation check: removed withReason from checkCompetency -> this test failed
   it('publishing needs the reason; saving a draft does not', () => {
     const noReason = { ...filled, reason: '' };
     expect(checkCompetency(draft, at, null, noReason, 'publish')).toEqual({ reason: true });
@@ -126,10 +233,10 @@ describe('Scenario: Errors say how to fix them', () => {
   });
 });
 
-describe('Scenario: Add as draft', () => {
+describe('Scenario: Save draft', () => {
   const pack = { ...newPackValues(), key: 'insurance', label: 'Insurance', reason: 'Starting the kit now' };
 
-  it('an add as draft sends draft: true; a published add sends nothing', () => {
+  it('a new entry saved as a draft sends draft: true; a published add sends nothing', () => {
     expect(packSave(draft, null, null, pack, 'draft')).toMatchObject({ draft: true, reason: 'Starting the kit now' });
     expect(packSave(draft, null, null, pack, 'publish')).not.toHaveProperty('draft');
   });

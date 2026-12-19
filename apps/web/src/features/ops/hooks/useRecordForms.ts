@@ -5,11 +5,13 @@ import {
   type DraftModel,
   type JobTypeRow,
   type PackRow,
+  type PlatformCompetencyRow,
 } from '../domain/catalogueEditor.ts';
 import {
   checkCompetency,
   checkJobType,
   checkPack,
+  checkPlatformCompetency,
   competencySave,
   competencyValuesFor,
   jobTypeSave,
@@ -17,11 +19,15 @@ import {
   newCompetencyValues,
   newJobTypeValues,
   newPackValues,
+  newPlatformCompetencyValues,
   packSave,
   packValuesFor,
+  platformCompetencySave,
+  platformCompetencyValuesFor,
   type CompetencyValues,
   type JobTypeValues,
   type PackValues,
+  type PlatformCompetencyValues,
 } from '../domain/catalogueForm.ts';
 import { masterDataHref, packHref, skillReviewHref } from '../domain/masterData.ts';
 import {
@@ -37,6 +43,7 @@ import {
   saveDraftJobTypeAction,
   saveDraftPackAction,
   saveDraftSkillAction,
+  savePlatformCompetencyAction,
 } from '../services/editCatalogue.ts';
 import { useRecordArchive } from './useCatalogueEditorController.ts';
 import { useCatalogueFormController } from './useCatalogueFormController.ts';
@@ -79,6 +86,19 @@ export function useCompetencyForm(draft: DraftModel, packKey: string, row?: Comp
     backHref: back,
     check: (values, mode) => checkCompetency(draft, at, entry, values, mode),
     send: (values, mode) => saveDraftCompetencyAction(competencySave(draft, at, entry, values, mode)),
+  });
+  return { form, archive: useRecordArchive(draft, back), entry };
+}
+
+/** A platform competency with its linked skills (AIV-P1-683). */
+export function usePlatformCompetencyForm(draft: DraftModel, row?: PlatformCompetencyRow) {
+  const back = masterDataHref('competencies');
+  const entry = row ? stateOfStatus(row.status) : null;
+  const form = useCatalogueFormController<PlatformCompetencyValues>({
+    initial: row ? platformCompetencyValuesFor(row) : newPlatformCompetencyValues(),
+    backHref: back,
+    check: (values, mode) => checkPlatformCompetency(draft, row, entry, values, mode),
+    send: (values, mode) => savePlatformCompetencyAction(platformCompetencySave(draft, row, entry, values, mode)),
   });
   return { form, archive: useRecordArchive(draft, back), entry };
 }

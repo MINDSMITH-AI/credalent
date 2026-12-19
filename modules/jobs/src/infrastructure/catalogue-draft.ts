@@ -15,6 +15,8 @@ import {
   catalogueSkillAlias,
   catalogueSkillLink,
   catalogueVersion,
+  catalogueCompetency,
+  catalogueJobTypeCompetency,
   skillProposal,
 } from './schema.ts';
 import { nameKey } from '../domain/catalogue.ts';
@@ -32,6 +34,8 @@ const COPIED = [
   catalogueSkill,
   catalogueSkillAlias,
   catalogueSkillLink,
+  catalogueCompetency,
+  catalogueJobTypeCompetency,
 ];
 
 // A pack's children: its competencies and regional hints.
@@ -291,7 +295,7 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
       return row !== undefined;
     },
 
-    async putJobType(version, { adding, key, label, evidence, starters }, order) {
+    async putJobType(version, { adding, key, label, evidence, starters, codeAnchors, competencies }, order) {
       if (adding)
         await tx.insert(catalogueJobType).values({
           version,
@@ -301,6 +305,7 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
           label: { en: label },
           evidence: { en: evidence },
           starterCompetencies: [...starters],
+          codeAnchors,
         });
       else
         await tx
@@ -309,8 +314,24 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
             label: setEnglish(catalogueJobType.label, label),
             evidence: setEnglish(catalogueJobType.evidence, evidence),
             starterCompetencies: [...starters],
+            codeAnchors,
           })
           .where(jobType(version, key));
+      // The defaults are the job type's own rows: replaced whole, so the saved form is what is stored.
+      await tx
+        .delete(catalogueJobTypeCompetency)
+        .where(and(eq(catalogueJobTypeCompetency.version, version), eq(catalogueJobTypeCompetency.jobTypeKey, key)));
+      await tx.insert(catalogueJobTypeCompetency).values(
+        competencies.map((d, position) => ({
+          version,
+          jobTypeKey: key,
+          competencyKey: d.competency,
+          position,
+          weightPercent: d.weightPercent,
+          levelNeeded: d.levelNeeded,
+          type: d.type,
+        })),
+      );
       const keys = sql.join(
         order.map((k) => sql`${k}`),
         sql`, `,
@@ -319,6 +340,65 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
         .update(catalogueJobType)
         .set({ position: sql`array_position(array[${keys}]::text[], ${catalogueJobType.key}) - 1` })
         .where(eq(catalogueJobType.version, version));
+    },
+
+    async putPlatformCompetency(version, { adding, key, previousName, levels, skills, ...fields }) {
+      const values = {
+        ...fields,
+        level1: levels[1],
+        level2: levels[2],
+        level3: levels[3],
+        level4: levels[4],
+        level5: levels[5],
+      };
+      const row = and(eq(catalogueCompetency.version, version), eq(catalogueCompetency.key, key));
+      if (adding)
+        await tx.insert(catalogueCompetency).values({
+          ...values,
+          version,
+          key,
+          position: sql`(select coalesce(max(position), -1) + 1 from jobs.catalogue_competency where version = ${version})`,
+        });
+      else await tx.update(catalogueCompetency).set(values).where(row);
+      // Job types and skill links name a platform competency (a link with no pack), so a rename carries them along.
+      const name = fields.name;
+      if (previousName !== null && previousName !== name) {
+        await tx.execute(sql`update jobs.catalogue_job_type
+          set starter_competencies = array_replace(starter_competencies, ${previousName}, ${name}),
+            code_anchors = case when code_anchors ? ${previousName}
+              then (code_anchors - ${previousName}) || jsonb_build_object(${name}::text, code_anchors -> ${previousName})
+              else code_anchors end
+          where version = ${version} and ${previousName} = any(starter_competencies)`);
+        await tx
+          .update(catalogueSkillLink)
+          .set({ competency: name, competencyKey: nameKey(name) })
+          .where(
+            and(
+              eq(catalogueSkillLink.version, version),
+              eq(catalogueSkillLink.packKey, ''),
+              eq(catalogueSkillLink.competencyKey, nameKey(previousName)),
+            ),
+          );
+      }
+      // The links named here replace the competency's links: the saved form is what is stored.
+      const linked = and(
+        eq(catalogueSkillLink.version, version),
+        eq(catalogueSkillLink.packKey, ''),
+        eq(catalogueSkillLink.competencyKey, nameKey(name)),
+      );
+      await tx.delete(catalogueSkillLink).where(linked);
+      if (skills.length)
+        await tx.insert(catalogueSkillLink).values(
+          skills.map((l) => ({
+            version,
+            skillKey: l.skill,
+            packKey: '',
+            competencyKey: nameKey(name),
+            competency: name,
+            importance: l.importance,
+            role: l.role,
+          })),
+        );
     },
 
     async putHint(version, { packKey, region, position, levels, ...fields }) {
@@ -357,6 +437,11 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
       const set = { state };
       if (entry.entry === 'skill') {
         await tx.update(catalogueSkill).set({ state }).where(skillRow(version, entry.skill));
+      } else if (entry.entry === 'platformCompetency') {
+        await tx
+          .update(catalogueCompetency)
+          .set({ state })
+          .where(and(eq(catalogueCompetency.version, version), eq(catalogueCompetency.key, entry.competency)));
       } else if (entry.entry === 'family') {
         await tx.update(catalogueFamily).set({ state }).where(familyRow(version, entry.family));
       } else if (entry.entry === 'regionalHint') {
@@ -387,11 +472,21 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
         await tx.delete(catalogueSkill).where(skillRow(version, entry.skill));
         return;
       }
+      // A platform competency is never removed: it leaves by a state change, and job type defaults reference it.
+      if (entry.entry === 'platformCompetency') throw new Error('a platform competency is archived, never removed');
       if (entry.entry === 'family') {
         await tx.delete(catalogueFamily).where(familyRow(version, entry.family));
         return;
       }
       if (entry.entry === 'jobType') {
+        await tx
+          .delete(catalogueJobTypeCompetency)
+          .where(
+            and(
+              eq(catalogueJobTypeCompetency.version, version),
+              eq(catalogueJobTypeCompetency.jobTypeKey, entry.jobTypeKey),
+            ),
+          );
         await tx.delete(catalogueJobType).where(jobType(version, entry.jobTypeKey));
         return;
       }

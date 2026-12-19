@@ -514,7 +514,8 @@ export const catalogueJobType = jobs.table(
     }),
     check('catalogue_job_type_key_check', isKey(t.key)),
     check('catalogue_job_type_label_check', sql`${hasEnglish(t.label)} and ${hasEnglish(t.evidence)}`),
-    check('catalogue_job_type_starters_check', sql`cardinality(${t.starterCompetencies}) = 4`),
+    // The names of its default competencies (catalogue_job_type_competency), kept beside them for every reader.
+    check('catalogue_job_type_starters_check', sql`cardinality(${t.starterCompetencies}) between 1 and 10`),
     check('catalogue_job_type_state_check', stateCheck(t.state)),
   ],
 );
@@ -725,6 +726,79 @@ export const catalogueSkillLink = jobs.table(
     // Must match IMPORTANCE_LEVELS (domain/skills.ts); changing it needs a new migration.
     check('catalogue_skill_link_importance_check', sql`${t.importance} between 1 and 5`),
     check('catalogue_skill_link_role_check', sql`${t.role} in ('fundamental', 'supporting')`),
+  ],
+);
+
+/**
+ * A platform competency (ADR-013 amendment, owner 19 Dec 2026): one reusable definition that job types take as their
+ * defaults and skills link to. Industry kits keep their own competencies (`catalogue_pack_competency`).
+ */
+export const catalogueCompetency = jobs.table(
+  'catalogue_competency',
+  {
+    version: version(),
+    key: text().notNull(),
+    position: integer().notNull(),
+    name: text().notNull(),
+    meaning: text().notNull(),
+    evidence: text().notNull(),
+    level1: text('level_1').notNull(),
+    level2: text('level_2').notNull(),
+    level3: text('level_3').notNull(),
+    level4: text('level_4').notNull(),
+    level5: text('level_5').notNull(),
+    indicators: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    negativeIndicators: text('negative_indicators')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    state: text({ enum: ENTRY_STATES }).notNull().default('published'),
+  },
+  (t) => [
+    primaryKey({ name: 'catalogue_competency_pkey', columns: [t.version, t.key] }),
+    check('catalogue_competency_key_check', isKey(t.key)),
+    check(
+      'catalogue_competency_text_check',
+      sql`${filled(t.name)} and ${filled(t.meaning)} and ${filled(t.evidence)} and ${filled(t.level1)} and ${filled(t.level2)} and ${filled(t.level3)} and ${filled(t.level4)} and ${filled(t.level5)}`,
+    ),
+    check('catalogue_competency_state_check', stateCheck(t.state)),
+  ],
+);
+
+/**
+ * A job type's default competency: what Add a job pre-fills, with its weight, level needed and type. The recruiter
+ * edits every one and the hiring owner approves the rubric (AGENTS.md 1.5). Weights total 100 per job type: the save
+ * checks it (one row cannot), as the rubric's own trigger does for jobs.
+ */
+export const catalogueJobTypeCompetency = jobs.table(
+  'catalogue_job_type_competency',
+  {
+    version: version(),
+    jobTypeKey: text('job_type_key').notNull(),
+    competencyKey: text('competency_key').notNull(),
+    position: integer().notNull(),
+    weightPercent: integer('weight_percent').notNull(),
+    levelNeeded: integer('level_needed').notNull(),
+    type: text({ enum: ['mandatory', 'desirable'] }).notNull(),
+  },
+  (t) => [
+    primaryKey({ name: 'catalogue_job_type_competency_pkey', columns: [t.version, t.jobTypeKey, t.competencyKey] }),
+    foreignKey({
+      name: 'catalogue_job_type_competency_job_type_fk',
+      columns: [t.version, t.jobTypeKey],
+      foreignColumns: [catalogueJobType.version, catalogueJobType.key],
+    }),
+    foreignKey({
+      name: 'catalogue_job_type_competency_competency_fk',
+      columns: [t.version, t.competencyKey],
+      foreignColumns: [catalogueCompetency.version, catalogueCompetency.key],
+    }),
+    check('catalogue_job_type_competency_weight_check', sql`${t.weightPercent} between 1 and 100`),
+    check('catalogue_job_type_competency_level_check', sql`${t.levelNeeded} between 1 and 5`),
+    check('catalogue_job_type_competency_type_check', sql`${t.type} in ('mandatory', 'desirable')`),
   ],
 );
 

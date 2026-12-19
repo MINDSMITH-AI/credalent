@@ -72,6 +72,8 @@ export type DataTableProps<Row> = {
   /** Announced while loading, e.g. "Loading applications", from i18n. */
   loadingLabel?: string | undefined;
   error?: { message: string; retryLabel: string; onRetry: () => void };
+  /** Above the table, inside its frame: the list's search and filters (master data lists, AIV-P1-683). */
+  toolbar?: ReactNode;
   /** Under the table: "Showing 7 of 64 …" and the caller's "Show more" button. */
   footer?: ReactNode;
   /** For layout; give a max height here to keep the sticky header in view inside the box. */
@@ -109,6 +111,7 @@ export function DataTable<Row>({
   loading = false,
   loadingLabel,
   error,
+  toolbar,
   footer,
   className,
 }: DataTableProps<Row>) {
@@ -275,6 +278,7 @@ export function DataTable<Row>({
     >
       {/* The status stays mounted so a change of its text is announced; the table carries aria-busy. */}
       {loadingLabel && <output className="sr-only">{loading ? loadingLabel : ''}</output>}
+      {toolbar && <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">{toolbar}</div>}
       {stacked ? (
         <DataTableCards
           renderDetails={renderDetails}

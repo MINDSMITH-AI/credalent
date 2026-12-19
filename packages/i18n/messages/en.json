@@ -2101,13 +2101,8 @@
         "pack": "Industry kit",
         "competency": "Competency",
         "competencies": "Competencies",
-        "levels": "Level guide",
-        "list": "Master data",
-        "entries": "Entries",
-        "subItems": "Sub-items",
         "region": "Region",
-        "hint": "Regional hint",
-        "hints": "Regional hints"
+        "hint": "Regional hint"
       },
       "evidence": "Evidence that counts",
       "domainPacks": "Industry kits · version {version, number}",
@@ -2170,12 +2165,7 @@
         "addCompetency": "Add a competency",
         "editCompetency": "Edit competency",
         "edit": "Edit",
-        "keyLabel": "Key",
-        "copyKey": "Copy key {key}",
-        "keyCopied": "Key {key} copied",
         "editNamed": "Edit {name}",
-        "addCompetencyTo": "Add a competency to {name}",
-        "noCompetencies": "No competencies yet.",
         "status": {
           "live": "Live",
           "changed": "Changed in draft",
@@ -2204,12 +2194,9 @@
           "key": "Key",
           "keyHint": "3 to 48 lower-case letters, digits and underscores, starting with a letter. It cannot change once saved.",
           "keyFixed": "Fixed once saved",
-          "label": "English label",
           "name": "Name",
           "meaning": "What it means",
           "evidence": "Evidence that counts",
-          "starters": "Starter competencies",
-          "starter": "Starter competency {n, number}",
           "position": "Position in Add a job",
           "positionHint": "1 is first. Add a job offers {count, plural, one {# job type} other {# job types}} now.",
           "appliesTo": "Applies to job types",
@@ -2223,7 +2210,6 @@
           "desirable": "Desirable",
           "reason": "Reason for this version",
           "reasonHint": "At least 10 characters. Required to publish a version.",
-          "levels": "Levels",
           "indicators": "Indicators",
           "indicatorsHint": "What a reviewer sees in work at the level this competency needs.",
           "negativeIndicators": "Negative indicators",
@@ -2232,12 +2218,17 @@
           "negativeIndicatorRow": "Negative indicator {n, number}",
           "addIndicator": "Add an indicator",
           "addNegativeIndicator": "Add a negative indicator",
-          "remove": "Remove {value}"
+          "remove": "Remove {value}",
+          "family": "Job family",
+          "optional": "(optional)",
+          "noFamily": "None",
+          "description": "Description",
+          "evidenceExpected": "Evidence expected",
+          "weight": "Weight (%)",
+          "level": "Level"
         },
         "appliesTo": "Applies to {jobTypes}",
-        "coreFor": "Default suggestion for {jobTypes}",
         "evidenceIs": "Evidence that counts: {evidence}",
-        "startersAre": "Starter competencies: {starters}",
         "cancel": "Cancel",
         "close": "Close",
         "reload": "Reload",
@@ -2259,9 +2250,9 @@
           "fairness_residency": "A regional hint is market knowledge shown with evidence, never where someone lives or is from.",
           "invalid": {
             "key": "Use lower-case letters, digits and underscores for the key.",
-            "label": "Add an English label.",
+            "label": "Add a name.",
             "other": "Fill in this field.",
-            "starters": "Add exactly four starter competencies."
+            "competencies": "Add 1 to 10 competencies, each weighted 1 to 100."
           },
           "failed": "That did not go through.",
           "entry_retired": "This entry is retired, so it cannot change. Reload to see the latest.",
@@ -2277,7 +2268,11 @@
           "fairness_region": "A region is a market whose rules a candidate can show competence in, never where someone lives or is from.",
           "alias_taken": "An alias repeats another alias of this skill, or the skill’s own name.",
           "link_twice": "A skill links to a competency once. Remove the repeated link.",
-          "link_target": "Link to a competency master data holds that is not archived."
+          "link_target": "Link to a competency master data holds that is not archived.",
+          "weights_total": "Weights must total 100%.",
+          "competency_in_use": "A job type uses this competency. Remove it from the job type first.",
+          "name_taken": "Another competency has this name.",
+          "competencyInUseCount": "Used by {count, plural, one {# job type} other {# job types}}. Remove it from them first."
         },
         "eval": {
           "title": "AI eval",
@@ -2324,9 +2319,10 @@
             "jobTypes": "Job types",
             "regions": "Regions",
             "packs": "Kits",
-            "competencies": "Competencies",
+            "competencies": "Kit competencies",
             "hints": "Regional hints",
-            "skills": "Skills"
+            "skills": "Skills",
+            "platformCompetencies": "Competencies"
           },
           "fields": {
             "label": "label",
@@ -2351,38 +2347,18 @@
             "category": "category",
             "description": "description",
             "aliases": "aliases",
-            "links": "competency links"
+            "links": "competency links",
+            "defaults": "Default competencies"
           }
         },
         "version": "Version {version, number}",
         "unsaved": "Unsaved changes",
         "archive": "Archive",
-        "addAsDraft": "Add as draft",
         "saveDraft": "Save draft",
         "publishing": "Publishing…",
         "publishVersion": "Publish version",
         "regionalHints": "Regional hints",
         "sections": {
-          "pack": {
-            "title": "Industry kit",
-            "lead": "Its name and the key jobs and rubrics know it by."
-          },
-          "jobType": {
-            "title": "Job type",
-            "lead": "Its name and what counts as evidence for it."
-          },
-          "starters": {
-            "title": "Starters and place",
-            "lead": "The four competencies Add a job suggests first, and where it sits in the list."
-          },
-          "competency": {
-            "title": "Competency",
-            "lead": "What it is called."
-          },
-          "content": {
-            "title": "Meaning and levels",
-            "lead": "What it means, what evidence shows it, and what each level looks like."
-          },
           "relations": {
             "title": "Where it applies",
             "lead": "The job types it applies to, and which of them it is a default suggestion for."
@@ -2392,13 +2368,9 @@
             "lead": "Guidance a reviewer reads beside the levels. No indicator changes a score."
           }
         },
-        "publish": {
-          "title": "Publish",
-          "lead": "Why this version exists. It goes in the audit log."
-        },
         "problems": {
           "key": "Use 3 to 48 lower-case letters, digits and underscores, starting with a letter.",
-          "label": "Add an English label.",
+          "label": "Add a name.",
           "name": "Add a name for this competency.",
           "meaning": "Say what this competency means.",
           "evidence": "Say what evidence shows it.",
@@ -2407,51 +2379,128 @@
           "negativeIndicators": "Write each negative indicator in a few words, or remove the empty row.",
           "appliesTo": "Choose at least one job type.",
           "core": "Choose job types this competency applies to.",
-          "starters": "Add exactly four starter competencies.",
           "position": "Enter a whole number from 1.",
           "reason": "Write a reason of at least 10 characters.",
           "category": "Choose a category.",
           "description": "Say what this skill is.",
           "aliases": "Write each alias, or remove the empty row.",
-          "links": "Choose a competency for each link, or remove the empty row."
-        }
-      },
-      "usage": {
-        "header": "Used by",
-        "observed": "Observed",
-        "notAvailable": "Not yet available",
-        "counts": "{workspaces, number} {workspaces, plural, one {workspace} other {workspaces}} · {jobs, number} {jobs, plural, one {job} other {jobs}}",
-        "dependents": "{count, number} {count, plural, one {definition rests} other {definitions rest}} on it"
+          "competencies": "Add at least one competency.",
+          "weights": "Weights must total 100%.",
+          "skills": "Link each skill once, and only skills that are not archived."
+        },
+        "cards": {
+          "roleDetails": {
+            "title": "Job type details",
+            "lead": "Core details that identify this job type."
+          },
+          "defaults": {
+            "title": "Default competencies",
+            "lead": "Choose reusable competencies from the catalogue."
+          },
+          "definition": {
+            "title": "Competency definition",
+            "lead": "What the competency is, what it covers, and how it is evidenced."
+          },
+          "rubric": {
+            "title": "Scoring guide",
+            "lead": "The proficiency levels and the observable behaviour at each level."
+          },
+          "linkedSkills": {
+            "title": "Linked skills",
+            "lead": "Skills from the catalogue that support and evidence this competency."
+          },
+          "usedBy": {
+            "title": "Used by {count, plural, one {# job type} other {# job types}}",
+            "none": "No job type uses this competency yet."
+          },
+          "skillDetails": {
+            "title": "Skill details",
+            "lead": "Core information about this skill."
+          },
+          "proficiency": {
+            "title": "Proficiency levels",
+            "lead": "The 5-level proficiency scale and what each level demonstrates."
+          },
+          "linkedCompetencies": {
+            "title": "Linked competencies",
+            "lead": "Competencies this skill supports.",
+            "manage": "Manage links in Competencies",
+            "none": "No competency links this skill yet."
+          },
+          "kit": {
+            "title": "Industry kit",
+            "lead": "The name and key jobs know this kit by."
+          }
+        },
+        "table": {
+          "competency": "Competency",
+          "weight": "Weight",
+          "level": "Level",
+          "levelTip": "Level 1 Foundation to 5 Expert",
+          "requirement": "Requirement",
+          "actions": "Actions",
+          "total": "Total",
+          "levelName": "Level name",
+          "behaviour": "Observable behaviour",
+          "skill": "Skill",
+          "role": "Core or supporting",
+          "roleTip": "Core: fundamental to the competency. Supporting: helps evidence it.",
+          "importance": "Importance",
+          "importanceTip": "1 low to 5 high",
+          "ability": "Observable ability"
+        },
+        "requirement": {
+          "mandatory": "Required",
+          "desirable": "Desired"
+        },
+        "role": {
+          "fundamental": "Core",
+          "supporting": "Supporting"
+        },
+        "levelName": "{level, select, 1 {Foundation} 2 {Developing} 3 {Proficient} 4 {Advanced} 5 {Expert} other {{level}}}",
+        "percent": "{value, number}%",
+        "defaults": {
+          "add": "Add competency",
+          "pickTitle": "Add a default competency",
+          "search": "Search competencies",
+          "noMatch": "No published competency matches.",
+          "none": "No default competencies yet.",
+          "edit": "Edit {name}",
+          "max": "At most 10 competencies.",
+          "weightRange": "Enter a whole number from 1 to 100.",
+          "apply": "Done"
+        },
+        "linkedSkills": {
+          "link": "Link skill",
+          "search": "Search skills",
+          "noMatch": "No skill matches.",
+          "matches": "Skills you can link",
+          "none": "No skills linked yet.",
+          "add": "Link {name}",
+          "roleOf": "Core or supporting for {name}",
+          "importanceOf": "Importance of {name}"
+        },
+        "errorWord": "Error"
       },
       "empty": "Nothing here yet.",
       "lists": {
-        "label": "Master data lists",
         "names": {
           "job-types": "Job types",
+          "competencies": "Competencies",
           "families": "Job families",
           "industry-packs": "Industry kits",
           "evaluations": "Evaluations",
           "regions": "Regions",
           "skills": "Skills"
-        },
-        "subItems": "{competencies, plural, one {# competency} other {# competencies}}",
-        "none": "— Not recorded"
+        }
       },
       "families": {
-        "intro": "Each job type belongs to one family. On Add a job, recruiters choose a job type grouped under its family.",
-        "add": "Add a family",
         "caption": "Job families and their job types",
         "columns": {
           "family": "Family",
-          "status": "Status",
-          "roles": "Job types",
-          "actions": "Actions"
+          "roles": "Job types"
         },
-        "noRoles": "No job types yet",
-        "empty": "No families yet. Add the first one.",
         "unplaced": "Not in a family yet: {roles}. Move each into a family below.",
-        "renameNamed": "Rename {name}",
-        "stateNamed": "Change state of {name}",
         "saving": "Saving…",
         "move": {
           "title": "Move a job type to a family",
@@ -2492,17 +2541,11 @@
         "empty": "No eval run yet."
       },
       "skills": {
-        "intro": "Skills the catalogue knows, with the other names candidates use for them and the competencies each one supports. A skill proposed from a job description waits in the review queue until an operator approves it.",
         "add": "Add a skill",
         "edit": "Edit skill",
-        "empty": "No skills yet. Add the first one.",
-        "none": "None",
-        "reviewLink": "{count, plural, =0 {Review queue} one {Review queue (# waiting)} other {Review queue (# waiting)}}",
         "columns": {
           "skill": "Skill",
-          "category": "Category",
-          "aliases": "Aliases",
-          "links": "Competencies linked"
+          "category": "Category"
         },
         "form": {
           "categories": {
@@ -2514,54 +2557,22 @@
             "behavioural": "Behavioural",
             "leadership": "Leadership"
           },
-          "roles": {
-            "fundamental": "Fundamental",
-            "supporting": "Supporting"
-          },
           "proposal": {
             "title": "Proposed from a job description",
             "lead": "The assistant proposed this skill from the sentence below. Check it, then give the skill its levels and publish it."
           },
-          "sections": {
-            "skill": {
-              "title": "Skill",
-              "lead": "What it is called and the key the catalogue knows it by."
-            },
-            "content": {
-              "title": "Category, description and levels",
-              "lead": "What kind of skill it is, what it means and what each level looks like."
-            },
-            "relations": {
-              "title": "Aliases and competencies",
-              "lead": "Other names that mean this skill, and the competencies it supports."
-            }
-          },
           "fields": {
             "category": "Category",
             "chooseCategory": "Choose a category",
-            "description": "What it is",
             "aliases": "Aliases",
-            "aliasesHint": "Other names for this skill. An alias another skill also has is ambiguous unless a job family tells them apart.",
-            "addAlias": "Add an alias",
-            "aliasRow": "Alias {n, number}",
-            "contextRow": "Job family of alias {n, number}",
-            "noContext": "Any job family",
-            "links": "Competencies",
-            "linksHint": "The competencies this skill supports, how much it matters to each, and whether it is fundamental or supporting. A skill links to a competency once.",
-            "addLink": "Add a competency",
-            "linkRow": "Competency of link {n, number}",
-            "importanceRow": "Importance of link {n, number}",
-            "roleRow": "Fundamental or supporting, link {n, number}",
-            "removeLink": "Remove link {n, number}",
-            "chooseCompetency": "Choose a competency",
-            "gone": "No longer in master data",
-            "importance": "Importance {level, number} of 5"
+            "aliasesHint": "Other names that mean this skill.",
+            "addAlias": "Add alias",
+            "newAlias": "New alias"
           }
         }
       },
       "review": {
         "title": "Skills review queue",
-        "intro": "Skills the assistant proposed from job descriptions. Nothing here is a skill, or can be chosen on a job, until you approve it.",
         "empty": "No proposed skills are waiting.",
         "excerpt": "From the job description",
         "nearest": "Nearest skills",
@@ -2592,6 +2603,88 @@
           "title": "Reject {name}",
           "save": "Reject"
         }
+      },
+      "hub": {
+        "subtitle": "Manage platform-wide reference data and configurations.",
+        "manage": "Manage",
+        "entries": "{count, plural, one {# entry} other {# entries}}",
+        "kits": "{kits, plural, one {# kit} other {# kits}} · {competencies, plural, one {# competency} other {# competencies}}",
+        "toReview": "{count, number} to review",
+        "cards": {
+          "job-types": "The job types recruiters choose when they add a job.",
+          "competencies": "The competencies each job type is scored on.",
+          "skills": "Skills, their aliases and the competencies they support.",
+          "industry-packs": "Industry competencies recruiters can add to a job.",
+          "regions": "Geographic regions used across the platform.",
+          "evaluations": "Eval runs that check the live version."
+        }
+      },
+      "list": {
+        "subtitles": {
+          "job-types": "The job types recruiters choose when they add a job.",
+          "competencies": "The competencies each job type is scored on.",
+          "families": "Groups of job types on Add a job.",
+          "industry-packs": "Industry competencies recruiters can add to a job.",
+          "skills": "Manage the platform skill catalogue.",
+          "regions": "Geographic regions used across the platform.",
+          "evaluations": "Check the live version against the eval set.",
+          "versions": "Every published version, newest first.",
+          "review": "Skills proposed from job descriptions, waiting for your decision.",
+          "kit": "Competencies in this kit."
+        },
+        "search": {
+          "job-types": "Search job types…",
+          "competencies": "Search competencies…",
+          "families": "Search families…",
+          "industry-packs": "Search industry kits…",
+          "skills": "Search skills…",
+          "regions": "Search regions…",
+          "kit": "Search competencies…"
+        },
+        "searchLabel": "Search",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "category": "Category",
+        "allCategories": "All categories",
+        "showing": "Showing {from, number}–{to, number} of {total, number} {noun}",
+        "nouns": {
+          "job-types": "{count, plural, one {job type} other {job types}}",
+          "competencies": "{count, plural, one {competency} other {competencies}}",
+          "families": "{count, plural, one {family} other {families}}",
+          "industry-packs": "{count, plural, one {industry kit} other {industry kits}}",
+          "skills": "{count, plural, one {skill} other {skills}}",
+          "regions": "{count, plural, one {region} other {regions}}",
+          "kit": "{count, plural, one {competency} other {competencies}}"
+        },
+        "noMatch": "No {noun} match.",
+        "pages": "Pages",
+        "previous": "Previous page",
+        "next": "Next page",
+        "page": "Page {page, number}",
+        "more": "More actions for {name}",
+        "changeState": "Change state…",
+        "copyKey": "Copy key",
+        "copied": "Key copied",
+        "add": {
+          "job-types": "Add job type",
+          "competencies": "Add competency",
+          "skills": "Add skill",
+          "industry-packs": "Add industry kit",
+          "families": "Add family",
+          "kit": "Add competency"
+        },
+        "review": "Review proposed ({count, number})",
+        "columns": {
+          "family": "Family",
+          "usedBy": "Used by",
+          "skills": "Skills",
+          "appliesTo": "Applies to",
+          "jobTypes": "Job types"
+        },
+        "jobTypeCount": "{count, plural, one {# job type} other {# job types}}",
+        "noFamily": "No family",
+        "inactive": "Inactive (deprecated or archived)",
+        "empty": "No {noun} yet."
       }
     },
     "approvals": {

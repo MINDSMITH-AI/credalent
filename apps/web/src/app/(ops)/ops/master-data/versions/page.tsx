@@ -1,10 +1,9 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CatalogueVersions } from '@/features/ops/components/CatalogueVersions.tsx';
+import { MasterDataHeader } from '@/features/ops/components/MasterDataFrame.tsx';
 import { historyPage, historyPageCount } from '@/features/ops/domain/catalogueHistory.ts';
-import { PageHeader } from '@credalent/ui';
 import { listCatalogueVersions, platformOperator } from '@/server/operator';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -27,15 +26,10 @@ export default async function CatalogueVersionsPage({ searchParams }: PageProps<
   if (page > pageCount) notFound();
   return (
     <>
-      <PageHeader
-        breadcrumb={
-          <nav aria-label={t('ops.workspaces.detail.breadcrumb')} className="text-meta text-text-2">
-            <Link href="/ops/master-data" className="underline underline-offset-2 hover:text-text">
-              {t('ops.catalogue.title')}
-            </Link>
-          </nav>
-        }
+      <MasterDataHeader
+        page="versions"
         title={t('ops.catalogue.history.title')}
+        subtitle={t('ops.catalogue.list.subtitles.versions')}
       />
       <CatalogueVersions rows={rows} page={page} pageCount={pageCount} />
     </>

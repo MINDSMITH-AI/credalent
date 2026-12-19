@@ -183,6 +183,80 @@ describe('starterCompetencies', () => {
     expect(starters.reduce((sum, c) => sum + c.weightPercent, 0)).toBe(100);
     expect(starterCompetencies(CATALOGUE_V1, '')).toEqual([]);
   });
+
+  it("is the job type's default competencies with their weight, level, type and expected evidence (AIV-P1-683)", () => {
+    const catalogue = {
+      ...CATALOGUE_V1,
+      competencies: [
+        {
+          key: 'rag',
+          name: 'Retrieval and evaluation',
+          meaning: 'm',
+          evidence: 'Retrieval pipelines with their evaluation results.',
+          levels: { 1: 'a', 2: 'b', 3: 'c', 4: 'd', 5: 'e' },
+          indicators: [],
+          negativeIndicators: [],
+          state: 'published' as const,
+        },
+      ],
+      jobTypes: CATALOGUE_V1.jobTypes.map((t) =>
+        t.key === 'ai_llm_engineering'
+          ? {
+              ...t,
+              defaults: [
+                { competency: 'rag', weightPercent: 70, levelNeeded: 4, type: 'mandatory' as const },
+                { competency: 'gone_key', weightPercent: 30, levelNeeded: 2, type: 'desirable' as const },
+              ],
+            }
+          : t,
+      ),
+    };
+    const rows = starterCompetencies(catalogue, 'ai_llm_engineering');
+    expect(
+      rows.map(({ name, evidenceExpected, weightPercent, levelNeeded, type }) => [
+        name,
+        evidenceExpected,
+        weightPercent,
+        levelNeeded,
+        type,
+      ]),
+    ).toEqual([
+      ['Retrieval and evaluation', 'Retrieval pipelines with their evaluation results.', 70, 4, 'mandatory'],
+      ['gone_key', '', 30, 2, 'desirable'],
+    ]);
+    // Nothing is approved here: every row is the recruiter's own to edit.
+    expect(rows.every((r) => r.origin === 'added_by_recruiter')).toBe(true);
+  });
+
+  // SAFETY: mutation check: starterRow took d.type even for a regional hint name -> this test failed (mandatory)
+  it('keeps a default named like a regional hint desirable, never mandatory (ADR-013 point 11)', () => {
+    const hint = CATALOGUE_V1.packs.flatMap((p) => p.hints)[0]?.name ?? '';
+    expect(hint).not.toBe('');
+    const catalogue = {
+      ...CATALOGUE_V1,
+      competencies: [
+        {
+          key: 'hint_named',
+          name: hint,
+          meaning: 'm',
+          evidence: 'e',
+          levels: { 1: 'a', 2: 'b', 3: 'c', 4: 'd', 5: 'e' },
+          indicators: [],
+          negativeIndicators: [],
+          state: 'published' as const,
+        },
+      ],
+      jobTypes: CATALOGUE_V1.jobTypes.map((t) =>
+        t.key === 'sales'
+          ? {
+              ...t,
+              defaults: [{ competency: 'hint_named', weightPercent: 100, levelNeeded: 3, type: 'mandatory' as const }],
+            }
+          : t,
+      ),
+    };
+    expect(starterCompetencies(catalogue, 'sales').map((r) => r.type)).toEqual(['desirable']);
+  });
 });
 
 // Feature: Suggest an industry's competencies in Add a job (AIV-P1-064). Synthetic job text only.

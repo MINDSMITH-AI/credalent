@@ -10,19 +10,26 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
 import type { CatalogueSaveResult, DraftModel } from '@/features/ops/domain/catalogueEditor.ts';
 import { tablesModel } from '@/features/ops/domain/masterData.ts';
-import { CompetencyFormClient, JobTypeFormClient, PackFormClient } from './RecordFormClients.tsx';
+import {
+  CompetencyFormClient,
+  JobTypeFormClient,
+  PackFormClient,
+  PlatformCompetencyFormClient,
+} from './RecordFormClients.tsx';
 
 // AIV-P1-568: the master-data records as page forms (DESIGN.md Forms). Synthetic catalogue text only.
 const push = vi.fn();
 const saveCompetency = vi.fn<(input: unknown) => Promise<CatalogueSaveResult>>();
 const savePack = vi.fn<(input: unknown) => Promise<CatalogueSaveResult>>();
 const saveJobType = vi.fn<(input: unknown) => Promise<CatalogueSaveResult>>();
+const savePlatform = vi.fn<(input: unknown) => Promise<CatalogueSaveResult>>();
 const setState = vi.fn<(input: unknown) => Promise<CatalogueSaveResult>>();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
 vi.mock('@/features/ops/services/editCatalogue.ts', () => ({
   saveDraftCompetencyAction: (input: unknown) => saveCompetency(input),
   saveDraftPackAction: (input: unknown) => savePack(input),
   saveDraftJobTypeAction: (input: unknown) => saveJobType(input),
+  savePlatformCompetencyAction: (input: unknown) => savePlatform(input),
   setEntryStateAction: (input: unknown) => setState(input),
 }));
 
@@ -31,8 +38,9 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 beforeEach(() => {
-  for (const mock of [push, saveCompetency, savePack, saveJobType, setState]) mock.mockReset();
-  for (const mock of [saveCompetency, savePack, saveJobType, setState]) mock.mockResolvedValue({ ok: true });
+  for (const mock of [push, saveCompetency, savePack, saveJobType, savePlatform, setState]) mock.mockReset();
+  for (const mock of [saveCompetency, savePack, saveJobType, savePlatform, setState])
+    mock.mockResolvedValue({ ok: true });
 });
 afterEach(cleanup);
 const show = (node: ReactNode) => render(<IntlProvider {...intl}>{node}</IntlProvider>);
@@ -65,16 +73,15 @@ const type = (name: string, text: string) => userEvent.type(screen.getByRole('te
 const buttons = () => screen.getAllByRole('button').map((b) => b.textContent);
 
 describe('Scenario Outline: A record is a page form, not a dialog', () => {
-  it('a competency: sections as cards, labels above, the shared Field, no dialog', () => {
+  it('a kit competency: cards in two columns, labels above, the shared Field, the levels as a table, no dialog', () => {
     editCompetency();
     expect(screen.queryByRole('dialog')).toBeNull();
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Competency', 'Meaning and levels', 'Where it applies', 'Indicators', 'Publish']);
-    const form = screen.getByRole('textbox', { name: 'Name' }).closest('form') as HTMLElement;
-    expect(form.className).toContain('max-w-200');
+    expect(headings).toEqual(['Competency definition', 'Where it applies', 'Indicators']);
+    expect(screen.getByRole('table', { name: 'Scoring guide' })).toBeTruthy();
     // The label is a <label for>, so it is always visible; the help line is wired to the control.
     expect(screen.getByLabelText('Reason for this version').getAttribute('aria-describedby')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'Competency' }).closest('section')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Competency definition' }).closest('section')).toBeTruthy();
   });
 
   it('an industry kit and a job type show their key as "Fixed once saved", read-only, not disabled', () => {
@@ -125,12 +132,12 @@ describe('Scenario: The footer bar is fixed and shows unsaved changes', () => {
     expect(screen.getAllByRole('button', { name: 'Publish version' })).toHaveLength(1);
   });
 
-  it('a draft entry also offers "Save draft", before the primary; an add offers "Add as draft"', () => {
+  it('a draft entry and a new one also offer "Save draft", before the primary', () => {
     editCompetency('draft');
     expect(buttons().slice(-3)).toEqual(['Cancel', 'Save draft', 'Publish version']);
     cleanup();
     show(<CompetencyFormClient draft={draft} packKey="telecom" />);
-    expect(buttons().slice(-3)).toEqual(['Cancel', 'Add as draft', 'Publish version']);
+    expect(buttons().slice(-3)).toEqual(['Cancel', 'Save draft', 'Publish version']);
     expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
   });
 
@@ -316,7 +323,7 @@ describe('Scenario: Errors say how to fix them', () => {
     savePack.mockResolvedValue({ ok: false, error: 'duplicate', field: 'label', duplicateOf: 'Telecom' });
     show(<PackFormClient draft={draft} />);
     await userEvent.type(screen.getByLabelText('Key'), 'telecom_two');
-    await userEvent.type(screen.getByLabelText('English label'), 'Telecom ');
+    await userEvent.type(screen.getByLabelText('Name'), 'Telecom ');
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
     await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
     const notice = (await screen.findByText(/Looks like/)).closest('p') as HTMLElement;
@@ -327,17 +334,9 @@ describe('Scenario: Errors say how to fix them', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
     expect(savePack).toHaveBeenLastCalledWith(expect.objectContaining({ duplicateReason: 'A second kit on purpose' }));
   });
-
-  it('a job type needs exactly four starters: the error sits under the starters', async () => {
-    show(<JobTypeFormClient draft={draft} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
-    const group = screen.getByRole('group', { name: 'Starter competencies' });
-    expect(within(group).getByText('Add exactly four starter competencies.')).toBeTruthy();
-    expect(screen.getByLabelText('Starter competency 4').getAttribute('aria-invalid')).toBe('true');
-  });
 });
 
-describe('Scenario: Add as draft', () => {
+describe('Scenario: Save draft', () => {
   it('sends the entry as a draft, with the reason only if one was given, and leaves for the kit', async () => {
     show(<CompetencyFormClient draft={draft} packKey="telecom" />);
     await type('Name', 'Claims processing systems');
@@ -353,7 +352,7 @@ describe('Scenario: Add as draft', () => {
       await type(word, `${word} looks like this`);
     // Applies to is the first group; Default suggestion for repeats the same names.
     await userEvent.click(screen.getAllByRole('checkbox', { name: draft.jobTypes[0]?.label ?? '' })[0] as HTMLElement);
-    await userEvent.click(screen.getByRole('button', { name: 'Add as draft' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(saveCompetency).toHaveBeenCalledOnce());
     const sent = saveCompetency.mock.calls[0]?.[0] as Record<string, unknown>;
     expect(sent).toMatchObject({ draft: true, packKey: 'telecom', position: null, version: draft.version });
@@ -395,5 +394,162 @@ describe('Scenario: Retire is a state change', () => {
       reason: 'Replaced by sales development',
     });
     await waitFor(() => expect(push).toHaveBeenCalledWith('/ops/master-data/job-types'));
+  });
+});
+
+// AIV-P1-683: the job type's default competencies and the competency editor. Synthetic catalogue text only.
+const LEVELS5 = { 1: 'Follows a guide', 2: 'Works with help', 3: 'Works alone', 4: 'Leads others', 5: 'Sets the bar' };
+const platform = (key: string, name: string, status: DraftModel['competencyEntries'][number]['status']) => ({
+  key,
+  name,
+  meaning: `${name} done well.`,
+  evidence: 'Shipped work',
+  levels: LEVELS5,
+  indicators: [],
+  negativeIndicators: [],
+  status,
+  jobTypes: [] as { key: string; label: string }[],
+  skills: [] as DraftModel['competencyEntries'][number]['skills'],
+});
+const withCatalogue: DraftModel = {
+  ...draft,
+  competencyEntries: [
+    { ...platform('system_design', 'System design', 'live'), jobTypes: [{ key: 'sales', label: 'Sales' }] },
+    platform('ai_engineering', 'AI engineering', 'live'),
+    platform('legacy_ops', 'Legacy operations', 'deprecated'),
+    platform('new_idea', 'New idea', 'draft'),
+    platform('old_craft', 'Old craft', 'archived'),
+  ],
+  skillEntries: [
+    { ...vectorSkill('python', 'Python'), status: 'live' },
+    { ...vectorSkill('pandas', 'Pandas'), status: 'archived' },
+  ],
+};
+function vectorSkill(key: string, name: string) {
+  return {
+    key,
+    name,
+    category: 'technical' as const,
+    description: 'x',
+    levels: LEVELS5,
+    aliases: [],
+    links: [],
+  };
+}
+const sales = withCatalogue.jobTypeEntries.find((t) => t.key === 'sales') as DraftModel['jobTypeEntries'][number];
+
+describe('Scenario: A job type takes default competencies whose weights total 100', () => {
+  it('the picker offers published and deprecated competencies only; a pick fills what is left of 100', async () => {
+    show(<JobTypeFormClient draft={withCatalogue} row={{ ...sales, defaults: [] }} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add competency' }));
+    const picker = screen.getByRole('dialog', { name: 'Add a default competency' });
+    expect(
+      within(picker)
+        .getAllByRole('button', { name: /^(?!Close)/ })
+        .map((b) => b.textContent),
+    ).toEqual(['AI engineering', 'Legacy operations', 'System design']);
+    await userEvent.type(within(picker).getByRole('searchbox', { name: 'Search competencies' }), 'system');
+    await userEvent.click(within(picker).getByRole('button', { name: 'System design' }));
+    const table = screen.getByRole('table', { name: 'Default competencies' });
+    expect(within(table).getByRole('link', { name: 'System design' }).getAttribute('href')).toBe(
+      '/ops/master-data/competencies/system_design/edit',
+    );
+    expect(within(table).getAllByText('100%')).toHaveLength(2);
+    expect(within(table).getByText('Required')).toBeTruthy();
+  });
+
+  // SAFETY: mutation check: removed the total check from checkJobType -> this test failed (the save was sent)
+  it('weights of 95% refuse to publish with "Weights must total 100%." and focus the table', async () => {
+    const defaults = [
+      { competency: 'system_design', weightPercent: 60, levelNeeded: 4, type: 'mandatory' as const },
+      { competency: 'ai_engineering', weightPercent: 35, levelNeeded: 3, type: 'desirable' as const },
+    ];
+    show(<JobTypeFormClient draft={withCatalogue} row={{ ...sales, defaults }} />);
+    const table = screen.getByRole('table', { name: 'Default competencies' });
+    expect(within(table).getByText('95%')).toBeTruthy();
+    expect(within(table).getByText('Weights must total 100%.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    expect(saveJobType).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement?.contains(table)).toBe(true));
+    // The pencil opens the row's weight, level and requirement.
+    await userEvent.click(screen.getByRole('button', { name: 'Edit AI engineering' }));
+    const edit = screen.getByRole('dialog', { name: 'Edit AI engineering' });
+    await userEvent.clear(within(edit).getByRole('spinbutton', { name: 'Weight (%)' }));
+    await userEvent.type(within(edit).getByRole('spinbutton', { name: 'Weight (%)' }), '40');
+    await userEvent.click(within(edit).getByRole('radio', { name: 'Required' }));
+    await userEvent.click(within(edit).getByRole('button', { name: 'Done' }));
+    expect(within(table).getAllByText('100%')).toHaveLength(1);
+    await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
+    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await waitFor(() => expect(saveJobType).toHaveBeenCalledOnce());
+    expect(saveJobType.mock.calls[0]?.[0]).toMatchObject({
+      key: 'sales',
+      competencies: [defaults[0], { ...defaults[1], weightPercent: 40, type: 'mandatory' }],
+    });
+  });
+
+  it('remove takes the row out and focus goes to Add competency', async () => {
+    const defaults = [{ competency: 'system_design', weightPercent: 100, levelNeeded: 4, type: 'mandatory' as const }];
+    show(<JobTypeFormClient draft={withCatalogue} row={{ ...sales, defaults }} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove System design' }));
+    expect(screen.getByText('No default competencies yet.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add competency' }));
+  });
+});
+
+describe('Scenario: A competency is defined once, with its levels and linked skills', () => {
+  it('a new competency: its key follows the name, five levels, a linked skill; it is sent whole', async () => {
+    show(<PlatformCompetencyFormClient draft={withCatalogue} />);
+    await type('Name', 'Data engineering');
+    expect((screen.getByLabelText('Key') as HTMLInputElement).value).toBe('data_engineering');
+    await type('Description', 'Moves and shapes data reliably.');
+    await type('Evidence expected', 'Pipelines in production');
+    for (const word of [
+      'Foundation (1 of 5)',
+      'Developing (2 of 5)',
+      'Proficient (3 of 5)',
+      'Advanced (4 of 5)',
+      'Expert (5 of 5)',
+    ])
+      await type(word, `${word} looks like this`);
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search skills' }), 'p');
+    // Archived skills are never offered.
+    expect(screen.queryByRole('button', { name: 'Link Pandas' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Link Python' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Core or supporting for Python' }), 'Core');
+    await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
+    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await waitFor(() => expect(savePlatform).toHaveBeenCalledOnce());
+    expect(savePlatform.mock.calls[0]?.[0]).toMatchObject({
+      adding: true,
+      key: 'data_engineering',
+      name: 'Data engineering',
+      meaning: 'Moves and shapes data reliably.',
+      evidence: 'Pipelines in production',
+      skills: [{ skill: 'python', importance: 3, role: 'fundamental' }],
+      indicators: [],
+    });
+    expect(push).toHaveBeenCalledWith('/ops/master-data/competencies');
+  });
+
+  it('archiving one that job types use is refused, saying how many use it', async () => {
+    setState.mockResolvedValue({ ok: false, error: 'competency_in_use' });
+    const used = withCatalogue.competencyEntries[0] as DraftModel['competencyEntries'][number];
+    show(<PlatformCompetencyFormClient draft={withCatalogue} row={used} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    const dialog = screen.getByRole('dialog', { name: 'Change state of System design' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Reason' }), 'Replaced by a clearer one');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change state' }));
+    expect(await within(dialog).findByText('Used by 1 job type. Remove it from them first.')).toBeTruthy();
+  });
+
+  it('an edit: the key is locked, and the job types that use it are listed as links', () => {
+    const used = withCatalogue.competencyEntries[0] as DraftModel['competencyEntries'][number];
+    show(<PlatformCompetencyFormClient draft={withCatalogue} row={used} />);
+    expect((screen.getByLabelText('Key') as HTMLInputElement).readOnly).toBe(true);
+    expect(screen.getByRole('heading', { name: 'Used by 1 job type' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Sales' }).getAttribute('href')).toBe(
+      '/ops/master-data/job-types/sales/edit',
+    );
   });
 });

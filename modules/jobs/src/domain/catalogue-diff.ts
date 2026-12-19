@@ -3,7 +3,8 @@
 import type { EntryState } from './catalogue.ts';
 import type { EditorCompetency, EditorHint, EditorVersion } from './catalogue-draft.ts';
 
-export type DiffGroup = 'families' | 'skills' | 'jobTypes' | 'regions' | 'packs' | 'competencies' | 'hints';
+export type DiffGroup =
+  'families' | 'skills' | 'platformCompetencies' | 'jobTypes' | 'regions' | 'packs' | 'competencies' | 'hints';
 export type DiffField =
   | 'label'
   | 'family'
@@ -13,6 +14,7 @@ export type DiffField =
   | 'links'
   | 'evidence'
   | 'starters'
+  | 'defaults'
   | 'codeAnchors'
   | 'order'
   | 'name'
@@ -96,6 +98,7 @@ export function catalogueDiff(published: EditorVersion, draft: EditorVersion): C
       family: j.family ?? '',
       evidence: j.evidence.en,
       starters: list(j.starterCompetencies),
+      defaults: list(j.defaults.map((d) => `${d.competency} ${d.weightPercent}% level ${d.levelNeeded} ${d.type}`)),
       // AIV-P1-190: "Test automation design: 1 a; b. 3 c. 5 d." per anchored starter.
       codeAnchors: Object.entries(j.codeAnchors)
         .map(([name, a]) => `${name}: 1 ${a[1].join('; ')}. 3 ${a[3].join('; ')}. 5 ${a[5].join('; ')}.`)
@@ -201,7 +204,39 @@ export function catalogueDiff(published: EditorVersion, draft: EditorVersion): C
     );
   });
 
-  return [...families, ...skills, ...jobTypes, ...order, ...regions, ...packs, ...competencies, ...hints];
+  const platformCompetencies = draft.competencies.flatMap((c) => {
+    const before = published.competencies.find((b) => b.key === c.key);
+    const values = (x: typeof c): Values => ({
+      name: x.name,
+      meaning: x.meaning,
+      evidence: x.evidence,
+      level1: x.levels[1],
+      level2: x.levels[2],
+      level3: x.levels[3],
+      level4: x.levels[4],
+      level5: x.levels[5],
+      indicators: list(x.indicators),
+      negativeIndicators: list(x.negativeIndicators),
+    });
+    return change(
+      'platformCompetencies',
+      c.key,
+      { state: c.state, name: c.name, values: values(c) },
+      before && { state: before.state, name: before.name, values: values(before) },
+    );
+  });
+
+  return [
+    ...families,
+    ...platformCompetencies,
+    ...skills,
+    ...jobTypes,
+    ...order,
+    ...regions,
+    ...packs,
+    ...competencies,
+    ...hints,
+  ];
 }
 
 /** How many entries the diff adds, edits and retires: the `catalogue.published` audit entry's counts. */

@@ -29,6 +29,16 @@ const propose = async (name: string, excerpt: string) => {
 
 const row = (page: Page, name: string) =>
   page.locator('main tbody tr').filter({ has: page.locator('td:first-child').getByText(name, { exact: true }) });
+/** A list shows ten rows a page (AIV-P1-683): search for the row first. */
+const find = async (page: Page, text: string) => {
+  await page.getByRole('searchbox', { name: 'Search' }).fill(text);
+  return row(page, text);
+};
+/** Change state… sits in the row's ⋯ menu (AIV-P1-683). */
+const changeState = async (page: Page, name: string) => {
+  await page.getByRole('button', { name: `More actions for ${name}` }).click();
+  await page.getByRole('menuitem', { name: 'Change state…' }).click();
+};
 
 /** Ends the running eval run as the worker would (no worker runs in e2e; it is tested in tests/integration). */
 const finish = async () => {
@@ -50,25 +60,26 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   const id = Date.now().toString(36);
   const added = `Insurance ${id}`;
   await page.goto('/ops/master-data/industry-packs');
-  await page.getByRole('link', { name: 'Add a kit' }).click();
+  await page.getByRole('link', { name: 'Add industry kit' }).click();
   await page.getByLabel('Key').fill(`insurance_${id}`);
-  await page.getByLabel('English label').fill(added);
+  await page.getByLabel('Name').fill(added);
   await page.getByLabel('Reason for this version').fill('A new kit for insurance jobs');
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs$/);
-  await expect(row(page, added)).toContainText('Live');
+  await expect(await find(page, added)).toContainText('Live');
 
-  // AIV-P1-568: a record is a page form: its key is fixed once saved, and Publish version needs its reason.
+  // AIV-P1-568: a record is a page form: its key is fixed once saved; the reason goes with the version.
   await page.getByRole('link', { name: `Edit ${added}` }).click();
   await expect(page.getByLabel('Key')).toHaveJSProperty('readOnly', true);
-  await page.getByLabel('English label').fill(`${added} and insurtech`);
+  await page.getByLabel('Name').fill(`${added} and insurtech`);
   await page.getByLabel('Reason for this version').fill('The kit covers insurtech too');
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs$/);
-  await expect(row(page, `${added} and insurtech`)).toBeVisible();
+  await expect(await find(page, `${added} and insurtech`)).toBeVisible();
 
   // AIV-P1-568, one journey step: edit a competency, see "Unsaved changes", be asked before leaving, then publish.
   await page.goto('/ops/master-data/industry-packs/payments_fintech');
+  await find(page, IDEMPOTENT);
   await page.getByRole('link', { name: `Edit ${IDEMPOTENT}` }).click();
   const meaning = page.getByLabel('What it means');
   await meaning.fill(`${await meaning.inputValue()} (${id})`);
@@ -84,10 +95,10 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
 
   // AIV-P1-555: a definition moves through its lifecycle with a reason. Deprecated stays offered, with a warning.
   await page.goto('/ops/master-data/industry-packs/payments_fintech');
-  await expect(row(page, IDEMPOTENT)).toBeVisible();
+  await expect(await find(page, IDEMPOTENT)).toBeVisible();
   // Only the first attempt finds it published.
   if (!(await row(page, IDEMPOTENT).textContent())?.includes('Deprecated')) {
-    await page.getByRole('button', { name: `Change state of ${IDEMPOTENT}` }).click();
+    await changeState(page, IDEMPOTENT);
     const state = page.getByRole('dialog', { name: `Change state of ${IDEMPOTENT}` });
     // The open dialog is the new state of the page: axe on it.
     await expectAccessible(page);
@@ -97,12 +108,11 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
     await expect(state).toBeHidden();
   }
   await expect(row(page, IDEMPOTENT)).toContainText('Deprecated');
-  await expect(page.getByRole('columnheader', { name: /Used by/ })).toContainText('Observed');
   await expectAccessible(page);
 
   // Archiving is soft and a state change (AIV-P1-568): Archive on the record asks for its reason in the state dialog;
   // the row stays, marked "Archived", with no actions.
-  await expect(row(page, LEDGER)).toBeVisible();
+  await expect(await find(page, LEDGER)).toBeVisible();
   const edit = row(page, LEDGER).getByRole('link', { name: `Edit ${LEDGER}` });
   // Only the first attempt finds it live.
   if (await edit.count()) {
@@ -113,7 +123,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
     await archive.getByRole('button', { name: 'Change state' }).click();
     await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs\/payments_fintech$/);
   }
-  await expect(row(page, LEDGER)).toContainText('Archived');
+  await expect(await find(page, LEDGER)).toContainText('Archived');
   await expect(row(page, LEDGER).getByRole('button')).toHaveCount(0);
   await expect(row(page, LEDGER).getByRole('link')).toHaveCount(0);
 
@@ -169,8 +179,8 @@ test('Scenario: An operator approves a proposed skill and sees it in the library
 
   // Not in the library yet, and the queue holds it with its excerpt.
   await page.goto('/ops/master-data/skills');
-  await expect(row(page, name)).toHaveCount(0);
-  await page.getByRole('link', { name: /Review queue \(\d+ waiting\)/ }).click();
+  await expect(await find(page, name)).toHaveCount(0);
+  await page.getByRole('link', { name: /Review proposed \(\d+\)/ }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/skills\/review$/);
   const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name }) });
   await expect(card).toContainText('You will fine-tune rerankers on our own relevance data.');
@@ -179,7 +189,7 @@ test('Scenario: An operator approves a proposed skill and sees it in the library
   // Approve opens the Add skill form on the proposal: five levels are needed, so a page, not a dialog.
   await card.getByRole('link', { name: `Approve ${name}` }).click();
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(name);
-  await page.getByRole('textbox', { name: 'What it is' }).fill('Adjusting a reranking model to a document set.');
+  await page.getByRole('textbox', { name: 'Description' }).fill('Adjusting a reranking model to a document set.');
   for (const [level, word] of [
     [1, 'Foundation (1 of 5)'],
     [2, 'Developing (2 of 5)'],
@@ -188,8 +198,9 @@ test('Scenario: An operator approves a proposed skill and sees it in the library
     [5, 'Expert (5 of 5)'],
   ] as const)
     await page.getByRole('textbox', { name: word }).fill(`What level ${level} looks like for this skill.`);
-  await page.getByRole('button', { name: 'Add an alias' }).click();
-  await page.getByRole('textbox', { name: 'Alias 1' }).fill(`Reranker tuning ${id}`);
+  await page.getByRole('button', { name: 'Add alias' }).click();
+  await page.getByRole('textbox', { name: 'New alias' }).fill(`Reranker tuning ${id}`);
+  await page.getByRole('textbox', { name: 'New alias' }).press('Enter');
   await page.getByLabel('Reason for this version').fill('Stated in many search jobs');
   await page.getByRole('button', { name: 'Publish version' }).click();
 
@@ -197,7 +208,61 @@ test('Scenario: An operator approves a proposed skill and sees it in the library
   await expect(page).toHaveURL(/\/ops\/master-data\/skills\/review$/);
   await expect(page.getByRole('heading', { name })).toHaveCount(0);
   await page.goto('/ops/master-data/skills');
+  // The search finds it by its alias too.
+  await page.getByRole('searchbox', { name: 'Search' }).fill(`Reranker tuning ${id}`);
   await expect(row(page, name)).toContainText('Live');
-  await expect(row(page, name)).toContainText(`Reranker tuning ${id}`);
   await expectAccessible(page);
+});
+
+// AIV-P1-683: a competency is defined once with its five levels, then a job type takes it as a default competency with
+// weights that total 100, and both are live at once. Keys of their own per attempt, so a retry meets nothing of the first.
+test('Scenario: An operator creates a competency and a job type that takes it', async ({ page }) => {
+  test.setTimeout(90_000);
+  const id = Date.now().toString(36);
+  const competency = `Claims automation ${id}`;
+  await signInOperator(page, 'pia.platform@example.com');
+
+  await page.goto('/ops/master-data/competencies');
+  await page.getByRole('link', { name: 'Add competency' }).click();
+  await page.getByLabel('Name').fill(competency);
+  await expect(page.getByLabel('Key')).toHaveValue(`claims_automation_${id}`);
+  await page.getByLabel('Description').fill('Automates claim handling end to end.');
+  await page.getByLabel('Evidence expected').fill('Claims workflows in production, their tests and metrics');
+  for (const word of [
+    'Foundation (1 of 5)',
+    'Developing (2 of 5)',
+    'Proficient (3 of 5)',
+    'Advanced (4 of 5)',
+    'Expert (5 of 5)',
+  ])
+    await page.getByRole('textbox', { name: word }).fill(`What ${word} looks like in claims automation.`);
+  await page.getByRole('searchbox', { name: 'Search skills' }).fill('Prompt design');
+  await page.getByRole('button', { name: 'Link Prompt design' }).click();
+  await expect(page.getByRole('table', { name: 'Linked skills' })).toContainText('Prompt design');
+  await page.getByLabel('Reason for this version').fill('A competency for claims jobs');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Publish version' }).click();
+  await expect(page).toHaveURL(/\/ops\/master-data\/competencies$/);
+  await expect(await find(page, competency)).toContainText('Live');
+
+  await page.goto('/ops/master-data/job-types/new');
+  await page.getByLabel('Name').fill(`Claims engineering ${id}`);
+  await expect(page.getByLabel('Key')).toHaveValue(`claims_engineering_${id}`);
+  await page.getByLabel('Evidence that counts').fill('Claims systems shipped and their incident record');
+  await page.getByRole('button', { name: 'Add competency' }).click();
+  const picker = page.getByRole('dialog', { name: 'Add a default competency' });
+  await picker.getByRole('searchbox', { name: 'Search competencies' }).fill(competency);
+  await picker.getByRole('button', { name: competency }).click();
+  const table = page.getByRole('table', { name: 'Default competencies' });
+  await expect(table.getByRole('link', { name: competency })).toBeVisible();
+  await expect(table.locator('tfoot')).toContainText('100%');
+  await page.getByLabel('Reason for this version').fill('A job type for claims work');
+  await page.getByRole('button', { name: 'Publish version' }).click();
+  await expect(page).toHaveURL(/\/ops\/master-data\/job-types$/);
+  await expect(await find(page, `Claims engineering ${id}`)).toContainText('Live');
+
+  // The competency page now names the job type that uses it.
+  await page.goto(`/ops/master-data/competencies/claims_automation_${id}/edit`);
+  await expect(page.getByRole('heading', { name: 'Used by 1 job type' })).toBeVisible();
+  await expect(page.getByRole('link', { name: `Claims engineering ${id}` })).toBeVisible();
 });

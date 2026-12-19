@@ -49,11 +49,22 @@ export type CompetencyCodeAnchors = {
 const statements = z.array(z.string().trim().min(1).max(200)).min(1);
 export const codeAnchorsSchema = z.strictObject({ 1: statements, 3: statements, 5: statements });
 
+/** A job type's default competency: a catalogue competency by key, with what Add a job pre-fills for it. */
+export type JobTypeDefault = {
+  readonly competency: string;
+  readonly weightPercent: number;
+  readonly levelNeeded: number;
+  readonly type: 'mandatory' | 'desirable';
+};
+
 export type CatalogueJobType = {
   readonly key: string;
   readonly label: Labels;
   readonly evidence: Labels;
+  /** Its default competencies' names, in order (the four starters in versions before the competency catalogue). */
   readonly starterCompetencies: readonly string[];
+  /** Its default competencies with weight, level and type; empty in versions before the competency catalogue. */
+  readonly defaults: readonly JobTypeDefault[];
   /** Code anchors per starter competency, by its name; empty for most job types. */
   readonly codeAnchors: Readonly<Record<string, CodeAnchors>>;
   readonly state: EntryState;
@@ -95,6 +106,21 @@ export type CatalogueCompetency = {
 
 export type CatalogueHint = Omit<CatalogueCompetency, 'core'> & { readonly region: string };
 
+/**
+ * A platform competency (owner, 19 Dec 2026): one reusable definition that job types take as defaults and skills link
+ * to by name (a link with no pack). Industry kits keep their own competencies.
+ */
+export type PlatformCompetency = {
+  readonly key: string;
+  readonly name: string;
+  readonly meaning: string;
+  readonly evidence: string;
+  readonly levels: Required<LevelDescriptions>;
+  readonly indicators: readonly string[];
+  readonly negativeIndicators: readonly string[];
+  readonly state: EntryState;
+};
+
 export type CataloguePack = {
   readonly key: string;
   readonly label: Labels;
@@ -114,12 +140,17 @@ export type CatalogueVersion = {
   readonly jobTypes: readonly CatalogueJobType[];
   readonly regions: readonly CatalogueRegion[];
   readonly packs: readonly CataloguePack[];
+  /** The platform competencies; empty in the versions before them. */
+  readonly competencies: readonly PlatformCompetency[];
   /** The skills, each with its aliases and its links to competencies (AIV-P1-558); empty in the versions before it. */
   readonly skills: readonly CatalogueSkill[];
 };
 
 /** A version's entries without who published it and why, and without skills: what a recruiter's page needs. */
-export type CatalogueContent = Pick<CatalogueVersion, 'version' | 'families' | 'jobTypes' | 'regions' | 'packs'>;
+export type CatalogueContent = Pick<
+  CatalogueVersion,
+  'version' | 'families' | 'jobTypes' | 'regions' | 'packs' | 'competencies'
+>;
 
 /** A catalogue key (ADR-013 point 5), as the database's key format check has it. */
 export const CATALOGUE_KEY = /^[a-z][a-z0-9_]{2,47}$/;

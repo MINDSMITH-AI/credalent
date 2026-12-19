@@ -1,9 +1,21 @@
 // Master data's lists (the catalogue of ADR-013, as operators see it). Pure (ADR-003).
 import type { CatalogueEditorView, CatalogueUse, EvalRunRecord } from '@credalent/jobs';
-import { draftModel, type DraftModel } from './catalogueEditor.ts';
+import { draftModel, stateOfStatus, type DraftModel, type EntryStatus } from './catalogueEditor.ts';
+import type { EntryState } from '@credalent/jobs';
 
-export const MASTER_DATA = ['job-types', 'families', 'industry-packs', 'skills', 'regions', 'evaluations'] as const;
+export const MASTER_DATA = [
+  'job-types',
+  'competencies',
+  'families',
+  'industry-packs',
+  'skills',
+  'regions',
+  'evaluations',
+] as const;
 export type MasterDataList = (typeof MASTER_DATA)[number];
+/** The hub's cards, in reading order (owner's hub mockup, AIV-P1-683). */
+export const HUB_CARDS = ['job-types', 'competencies', 'skills', 'industry-packs', 'regions', 'evaluations'] as const;
+export type HubCard = (typeof HUB_CARDS)[number];
 
 export type MasterDataSection = { name: 'overview' } | { name: MasterDataList } | { name: 'pack'; key: string };
 
@@ -14,6 +26,8 @@ export const masterDataHref = (list: MasterDataList) => `/ops/master-data/${list
 export const packHref = (key: string) => `/ops/master-data/industry-packs/${key}` as const;
 // The record forms (AIV-P1-568): a page each, never a dialog.
 export const packEditHref = (key: string) => `${packHref(key)}/edit` as const;
+export const packNewHref = `${masterDataHref('industry-packs')}/new` as const;
+export const jobTypeNewHref = `${masterDataHref('job-types')}/new` as const;
 export const jobTypeEditHref = (key: string) => `${masterDataHref('job-types')}/${key}/edit` as const;
 export const skillNewHref = `${masterDataHref('skills')}/new` as const;
 export const skillEditHref = (key: string) => `${masterDataHref('skills')}/${key}/edit` as const;
@@ -23,6 +37,9 @@ export const skillApproveHref = (proposalId: string) => `${skillNewHref}?proposa
 export const competencyNewHref = (packKey: string) => `${packHref(packKey)}/competencies/new` as const;
 export const competencyEditHref = (packKey: string, position: number) =>
   `${packHref(packKey)}/competencies/${position}/edit` as const;
+/** A platform competency's pages (AIV-P1-683). */
+export const platformCompetencyNewHref = `${masterDataHref('competencies')}/new` as const;
+export const platformCompetencyEditHref = (key: string) => `${masterDataHref('competencies')}/${key}/edit` as const;
 
 /** What every page shows: the live (published) version. A save is live at once, so there is no draft to show. */
 export function tablesModel({ published }: CatalogueEditorView, usage?: CatalogueUse | null): DraftModel {
@@ -33,20 +50,80 @@ export function tablesModel({ published }: CatalogueEditorView, usage?: Catalogu
 
 const live = (rows: readonly { status: string }[]) => rows.filter((r) => r.status !== 'archived').length;
 
-/** The overview's rows: entries not archived in each list, and the pack list's sub-items. */
-export function overviewRows({ jobTypeEntries, packs, regionEntries, skillEntries }: DraftModel, evalRuns: number) {
+/** Each hub card's count: entries not archived; for industry kits also their competencies; eval runs as they are. */
+export function hubCounts(
+  { jobTypeEntries, competencyEntries, packs, regionEntries, skillEntries }: DraftModel,
+  evalRuns: number,
+) {
   const livePacks = packs.filter((p) => p.status !== 'archived');
-  return [
-    { list: 'job-types' as const, entries: live(jobTypeEntries), subItems: null },
-    {
-      list: 'industry-packs' as const,
-      entries: livePacks.length,
-      subItems: {
-        competencies: livePacks.reduce((n, p) => n + live(p.competencies), 0),
-      },
-    },
-    { list: 'skills' as const, entries: live(skillEntries), subItems: null },
-    { list: 'regions' as const, entries: live(regionEntries), subItems: null },
-    { list: 'evaluations' as const, entries: evalRuns, subItems: null },
-  ];
+  return {
+    'job-types': live(jobTypeEntries),
+    competencies: live(competencyEntries),
+    skills: live(skillEntries),
+    'industry-packs': livePacks.length,
+    kitCompetencies: livePacks.reduce((n, p) => n + live(p.competencies), 0),
+    regions: live(regionEntries),
+    evaluations: evalRuns,
+  };
+}
+export type HubCounts = ReturnType<typeof hubCounts>;
+
+/** Rows a list page shows at once. */
+export const PAGE_SIZE = 10;
+/** A list page's search, status filter, list-specific filter (Skills: category; '' is all) and page. */
+export type ListState = { query: string; status: StatusFilter | ''; extra: string; page: number };
+export const LIST_START: ListState = { query: '', status: '', extra: '', page: 1 };
+/** The status filter's choices: the lifecycle states in order, and Inactive (deprecated or archived, the ticket's word). */
+export const STATUS_FILTERS = ['published', 'draft', 'inactive', 'deprecated', 'archived'] as const;
+export type StatusFilter = (typeof STATUS_FILTERS)[number];
+const matchesStatus = (state: EntryState, filter: StatusFilter | '') =>
+  !filter || state === filter || (filter === 'inactive' && (state === 'deprecated' || state === 'archived'));
+
+export type ListPage<Row> = { rows: Row[]; total: number; page: number; pageCount: number; from: number; to: number };
+
+/**
+ * One page of a list after its filters: search over `text(row)` (case-insensitive), the lifecycle state and the extra
+ * filter on `extra(row)`. A page past the last shows the last.
+ */
+export function listPage<Row extends { status: EntryStatus }>(
+  rows: readonly Row[],
+  { query, status, extra, page }: ListState,
+  text: (row: Row) => string,
+  extraOf: (row: Row) => string = () => '',
+): ListPage<Row> {
+  const q = query.trim().toLowerCase();
+  const kept = rows.filter(
+    (row) =>
+      matchesStatus(stateOfStatus(row.status), status) &&
+      (!extra || extraOf(row) === extra) &&
+      (!q || text(row).toLowerCase().includes(q)),
+  );
+  const pageCount = Math.max(1, Math.ceil(kept.length / PAGE_SIZE));
+  const current = Math.min(Math.max(1, page), pageCount);
+  const start = (current - 1) * PAGE_SIZE;
+  const shown = kept.slice(start, start + PAGE_SIZE);
+  return {
+    rows: shown,
+    total: kept.length,
+    page: current,
+    pageCount,
+    from: shown.length ? start + 1 : 0,
+    to: start + shown.length,
+  };
+}
+
+/** A list page's view model: the shown page, its filters and their handlers (hooks/useMasterListController.ts). */
+export type MasterListModel<Row> = ListPage<Row> &
+  Omit<ListState, 'page'> & {
+    /** A new search or filter starts again at page 1. */
+    onFilter: (patch: Partial<Omit<ListState, 'page'>>) => void;
+    onPage: (page: number) => void;
+  };
+
+/** The page buttons: every page up to 7, else the first, the last and the current one's neighbours, null for a gap. */
+export function pageNumbers(page: number, pageCount: number): (number | null)[] {
+  const all = Array.from({ length: pageCount }, (_, i) => i + 1);
+  if (pageCount <= 7) return all;
+  const kept = all.filter((n) => n === 1 || n === pageCount || Math.abs(n - page) <= 1);
+  return kept.flatMap((n, i) => (i > 0 && n - (kept[i - 1] ?? n) > 1 ? [null, n] : [n]));
 }

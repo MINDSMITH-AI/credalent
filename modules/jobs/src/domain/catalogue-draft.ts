@@ -15,6 +15,7 @@ import {
   type CataloguePack,
   type CatalogueRegion,
   type CatalogueVersion,
+  type PlatformCompetency,
 } from './catalogue.ts';
 import {
   IMPORTANCE_LEVELS,
@@ -177,9 +178,14 @@ export const draftCompetencySchema = z.strictObject({
 });
 export type DraftCompetencyInput = z.infer<typeof draftCompetencySchema>;
 
+/** Default competencies a job type may hold: the rubric's own limit (AIV-P1-004). */
+export const MAX_DEFAULTS = 10;
+
 /**
- * Add a job type (`adding`) or edit its English label, evidence text and starters, and place it at `position` of the Add
- * a job list (0 is first). Its key never changes (ADR-013 point 5). Exactly four starters (AIV-P1-004).
+ * Add a job type (`adding`) or edit its English label, evidence text and default competencies, and place it at
+ * `position` of the Add a job list (0 is first). Its key never changes (ADR-013 point 5). The defaults are catalogue
+ * competencies by key, each once, with weights that total 100 (`weights_total`); "mandatory" is a suggestion the
+ * recruiter edits and the hiring owner approves (ADR-013 amendment, 19 Dec 2026).
  */
 export const draftJobTypeSchema = z.strictObject({
   ...base,
@@ -188,7 +194,17 @@ export const draftJobTypeSchema = z.strictObject({
   key,
   label: filled(120),
   evidence: filled(1000),
-  starters: z.array(filled(200)).length(4),
+  competencies: z
+    .array(
+      z.strictObject({
+        competency: key,
+        weightPercent: z.int().min(1).max(100),
+        levelNeeded: z.int().min(1).max(5),
+        type: z.enum(['mandatory', 'desirable']),
+      }),
+    )
+    .min(1)
+    .max(MAX_DEFAULTS),
   position: z.int().min(0).max(500),
   /** The family it is a role in (AIV-P1-556); left out keeps the one it has (none for a new job type). */
   family: key.optional(),
@@ -255,6 +271,33 @@ export const draftSkillSchema = z
   .refine((v) => !v.proposalId || v.reason !== undefined, { path: ['reason'] });
 export type DraftSkillInput = z.infer<typeof draftSkillSchema>;
 
+/**
+ * Add a platform competency (`adding`) or edit one, with the skills linked to it in the same save. Its key never
+ * changes (ADR-013 point 5); its name is unique among platform competencies, since job types and skill links name it.
+ */
+export const draftPlatformCompetencySchema = z.strictObject({
+  ...base,
+  ...added,
+  adding: z.boolean(),
+  key,
+  name: filled(200),
+  meaning: filled(1000),
+  evidence: filled(1000),
+  levels: z.strictObject({ 1: filled(500), 2: filled(500), 3: filled(500), 4: filled(500), 5: filled(500) }),
+  indicators: z.array(filled(200)).max(10).default([]),
+  negativeIndicators: z.array(filled(200)).max(10).default([]),
+  skills: z
+    .array(
+      z.strictObject({
+        skill: key,
+        importance: z.int().min(IMPORTANCE_LEVELS[0]).max(IMPORTANCE_LEVELS[4]),
+        role: z.enum(LINK_ROLES),
+      }),
+    )
+    .max(50),
+});
+export type DraftPlatformCompetencyInput = z.infer<typeof draftPlatformCompetencySchema>;
+
 /** Merge a review-queue proposal into a skill: the proposed name becomes the skill's alias (AIV-P1-558). */
 export const addSkillAliasSchema = z.strictObject({
   ...base,
@@ -269,6 +312,13 @@ export const skillStatus = (published: EditorVersion, skill: CatalogueSkill): En
   status(
     skill,
     published.skills.find((s) => s.key === skill.key),
+  );
+
+/** A platform competency's status: by key, compared whole (AIV-P1-683). */
+export const platformCompetencyStatus = (published: EditorVersion, competency: PlatformCompetency): EntryStatus =>
+  status(
+    competency,
+    published.competencies.find((c) => c.key === competency.key),
   );
 
 /** A family's status: by key, its label compared (AIV-P1-556). */
@@ -316,6 +366,7 @@ export const entryStateSchema = z.discriminatedUnion('entry', [
   ...entryOf(stateChange).options,
   z.strictObject({ ...base, ...stateChange, entry: z.literal('family'), family: key }),
   z.strictObject({ ...base, ...stateChange, entry: z.literal('skill'), skill: key }),
+  z.strictObject({ ...base, ...stateChange, entry: z.literal('platformCompetency'), competency: key }),
 ]);
 export type EntryStateInput = z.infer<typeof entryStateSchema>;
 
@@ -360,6 +411,9 @@ export const CATALOGUE_ERROR_CODES = [
   'eval_required',
   'no_changes',
   'code_anchors',
+  'weights_total',
+  'competency_in_use',
+  'name_taken',
   'fairness_employer',
   'fairness_origin',
   'fairness_residency',
@@ -377,7 +431,9 @@ export type CatalogueField =
   | 'starters'
   | 'description'
   | 'aliases'
-  | 'links';
+  | 'links'
+  | 'competencies'
+  | 'skills';
 
 /** A refusal of a draft save. The message names the code only, never what was typed. */
 export class CatalogueError extends Error {
@@ -505,11 +561,20 @@ export function assertFairCompetency({
   }
 }
 
-/** A job type's starters are competencies too: the same fairness rule (ADR-013 point 11), under the starters field. */
-export function assertFairStarters(starters: readonly string[]) {
-  const rule = starters.map(fairnessRule).find(Boolean);
-  if (rule)
-    throw new CatalogueError(rule === 'employer' ? 'fairness_employer' : 'fairness_origin', { field: 'starters' });
+/**
+ * The names of a job type's default competencies, in order, after the checks: weights total 100, each competency once,
+ * and each one a platform competency of the draft that is offered (not a draft and not archived).
+ */
+export function defaultNames(draft: EditorVersion, defaults: DraftJobTypeInput['competencies']): string[] {
+  if (defaults.reduce((sum, d) => sum + d.weightPercent, 0) !== 100)
+    throw new CatalogueError('weights_total', { field: 'competencies' });
+  if (new Set(defaults.map((d) => d.competency)).size !== defaults.length)
+    throw new CatalogueError('link_twice', { field: 'competencies' });
+  return defaults.map((d) => {
+    const found = draft.competencies.find((c) => c.key === d.competency);
+    if (!found || !isOffered(found)) throw new CatalogueError('link_target', { field: 'competencies' });
+    return found.name;
+  });
 }
 
 /**
@@ -597,18 +662,24 @@ export function assertFairSkill({
 
 /**
  * The checks a skill save makes against the draft: the aliases are not repeated, their contexts are offered families,
- * no competency is linked twice, and every link names a competency of the draft (a pack competency, or a starter of a
- * job type) that is not archived.
+ * no competency is linked twice, and every link names a competency of the draft that is not archived: a pack
+ * competency, or with no pack a platform competency or a job type's starter (AIV-P1-683). A link the skill already
+ * had (`kept`) stays valid even if its competency was archived since, so the skill can still be edited.
  */
-export function assertSkillFits(draft: EditorVersion, input: Pick<DraftSkillInput, 'name' | 'aliases' | 'links'>) {
+export function assertSkillFits(
+  draft: EditorVersion,
+  input: Pick<DraftSkillInput, 'name' | 'aliases' | 'links'>,
+  kept: readonly { packKey: string | null; competency: string }[] = [],
+) {
   if (repeatedAlias(input.name, input.aliases)) throw new CatalogueError('alias_taken', { field: 'aliases' });
   const families = new Set(draft.families.filter(isOffered).map((f) => f.key));
   if (input.aliases.some((a) => a.context !== null && !families.has(a.context)))
     throw new CatalogueError('family', { field: 'aliases' });
   if (repeatedLink(input.links)) throw new CatalogueError('link_twice', { field: 'links' });
-  const starters = new Set(
-    draft.jobTypes.filter((t) => !isArchived(t)).flatMap((t) => t.starterCompetencies.map(nameKey)),
-  );
+  const unpacked = new Set([
+    ...draft.jobTypes.filter((t) => !isArchived(t)).flatMap((t) => t.starterCompetencies.map(nameKey)),
+    ...draft.competencies.filter((c) => !isArchived(c)).map((c) => nameKey(c.name)),
+  ]);
   const inPack = (packKey: string, name: string) =>
     draft.packs.some(
       (p) =>
@@ -616,9 +687,12 @@ export function assertSkillFits(draft: EditorVersion, input: Pick<DraftSkillInpu
         !isArchived(p) &&
         p.competencies.some((c) => !isArchived(c) && nameKey(c.name) === nameKey(name)),
     );
+  const wasKept = (l: { packKey: string | null; competency: string }) =>
+    kept.some((k) => k.packKey === l.packKey && nameKey(k.competency) === nameKey(l.competency));
   if (
-    input.links.some((l) =>
-      l.packKey === null ? !starters.has(nameKey(l.competency)) : !inPack(l.packKey, l.competency),
+    input.links.some(
+      (l) =>
+        !wasKept(l) && (l.packKey === null ? !unpacked.has(nameKey(l.competency)) : !inPack(l.packKey, l.competency)),
     )
   )
     throw new CatalogueError('link_target', { field: 'links' });

@@ -15,12 +15,14 @@ import {
   saveCataloguePack,
   saveCatalogueRoleFamily,
   saveCatalogueSkill,
+  saveCataloguePlatformCompetency,
   mergeCatalogueSkillProposal,
 } from '@/server/operator';
 import {
   draftCompetencySchema,
   draftJobTypeSchema,
   draftPackSchema,
+  draftPlatformCompetencySchema,
   draftSkillSchema,
   entryStateSchema,
   invalidResult,
@@ -70,7 +72,7 @@ export async function saveDraftCompetencyAction(input: unknown): Promise<Catalog
   return parsed.success ? attempt(() => saveCatalogueCompetency(parsed.data)) : invalidResult(parsed.error);
 }
 
-/** Adds a job type, or edits its texts, starters and place in the Add a job list (AIV-P2-047). */
+/** Adds a job type, or edits its texts, default competencies and place in the Add a job list (AIV-P2-047, AIV-P1-683). */
 export async function saveDraftJobTypeAction(input: unknown): Promise<CatalogueSaveResult> {
   await platformOperator();
   const parsed = draftJobTypeSchema.safeParse(input);
@@ -89,6 +91,13 @@ export async function saveDraftSkillAction(input: unknown): Promise<CatalogueSav
   await platformOperator();
   const parsed = draftSkillSchema.safeParse(input);
   return parsed.success ? attempt(() => saveCatalogueSkill(parsed.data)) : invalidResult(parsed.error);
+}
+
+/** Adds or edits a platform competency with its linked skills (AIV-P1-683). */
+export async function savePlatformCompetencyAction(input: unknown): Promise<CatalogueSaveResult> {
+  await platformOperator();
+  const parsed = draftPlatformCompetencySchema.safeParse(input);
+  return parsed.success ? attempt(() => saveCataloguePlatformCompetency(parsed.data)) : invalidResult(parsed.error);
 }
 
 /** Merges a review-queue proposal into a skill as an alias (AIV-P1-558). */

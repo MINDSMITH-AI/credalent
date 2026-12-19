@@ -17,7 +17,7 @@ export default async function NewPackPage() {
   return (
     <RecordPage
       title={t('ops.catalogue.editor.addPack')}
-      back={[{ href: masterDataHref('industry-packs'), label: t('ops.catalogue.lists.names.industry-packs') }]}
+      trail={[{ href: masterDataHref('industry-packs'), label: t('ops.catalogue.lists.names.industry-packs') }]}
     >
       <PackFormClient key={draft.version} draft={draft} />
     </RecordPage>

@@ -50,16 +50,25 @@ const outcome = (promise: Promise<unknown>) =>
       error instanceof CatalogueError ? error.code : error instanceof ZodError ? 'invalid' : Promise.reject(error),
   );
 const security = async (patch: Partial<DraftJobTypeInput> = {}): Promise<DraftJobTypeInput> => ({
-  version: 5,
+  version: 6,
   revision: await revision(),
   adding: true,
   key: 'security_engineering',
   label: 'Security engineering',
   evidence: 'Threat models, security reviews, fixed vulnerabilities',
-  starters: ['Threat modelling', 'Secure code review', 'Incident response', 'Identity and access'],
+  // Platform competencies migration 0047 publishes (AIV-P1-683).
+  competencies: [
+    { competency: 'system_design_in_production', weightPercent: 30, levelNeeded: 4, type: 'mandatory' },
+    { competency: 'code_quality_and_testing', weightPercent: 30, levelNeeded: 4, type: 'mandatory' },
+    { competency: 'incident_response', weightPercent: 20, levelNeeded: 3, type: 'desirable' },
+    { competency: 'observability', weightPercent: 20, levelNeeded: 3, type: 'desirable' },
+  ],
   position: 2,
   ...patch,
 });
+
+const required = (competency: string, weightPercent: number) =>
+  ({ competency, weightPercent, levelNeeded: 3, type: 'mandatory' }) as const;
 
 beforeAll(async () => {
   container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
@@ -93,7 +102,14 @@ describe('Feature: Edit job types in a catalogue draft', () => {
       key: 'security_engineering',
       label: { en: 'Security engineering' },
       evidence: { en: 'Threat models, security reviews, fixed vulnerabilities' },
-      starterCompetencies: ['Threat modelling', 'Secure code review', 'Incident response', 'Identity and access'],
+      // The defaults' names, in order (AIV-P1-683).
+      starterCompetencies: [
+        'System design in production',
+        'Code quality and testing',
+        'Incident response',
+        'Observability',
+      ],
+      defaults: (await security()).competencies,
       codeAnchors: {},
       state: 'published',
       // Not in a family until an operator places it (AIV-P1-556).
@@ -109,12 +125,12 @@ describe('Feature: Edit job types in a catalogue draft', () => {
     expect(await lastEntry()).toMatchObject({
       action: 'catalogue.entry_added',
       actorId: PIA,
-      after: { catalogueVersion: 5, revision: 1, entry: 'jobType', jobTypeKey: 'security_engineering' },
+      after: { catalogueVersion: 6, revision: 1, entry: 'jobType', jobTypeKey: 'security_engineering' },
     });
   });
 
-  // SAFETY: mutation check: removed assertFairStarters from saveDraftJobType -> this test failed
-  it('Scenario Outline: Keys are checked; exactly four starters; starters follow the fairness rule', async () => {
+  // Fairness is checked when a platform competency is saved (catalogue-competencies.test.ts); defaults only name them.
+  it('Scenario Outline: Keys are checked; defaults name offered competencies once, with weights totalling 100', async () => {
     const before = await revision();
     expect(await outcome(editor.saveDraftJobType(PIA, await security({ key: 'software_engineering' })))).toBe(
       'key_taken',
@@ -124,35 +140,48 @@ describe('Feature: Edit job types in a catalogue draft', () => {
       'invalid',
     );
     expect(
-      await outcome(editor.saveDraftJobType(PIA, await security({ key: 'cloud_security', starters: ['a', 'b', 'c'] }))),
+      await outcome(editor.saveDraftJobType(PIA, await security({ key: 'cloud_security', competencies: [] }))),
     ).toBe('invalid');
-    const starters = ['Threat modelling', 'Secure code review', 'Incident response', 'Ex-Big Four experience'];
-    expect(await outcome(editor.saveDraftJobType(PIA, await security({ key: 'cloud_security', starters })))).toBe(
-      'fairness_employer',
-    );
+    const cases: [DraftJobTypeInput['competencies'], string][] = [
+      [[required('incident_response', 50), required('observability', 40)], 'weights_total'],
+      [[required('incident_response', 50), required('incident_response', 50)], 'link_twice'],
+      [[required('incident_response', 50), required('threat_modelling', 50)], 'link_target'],
+    ];
+    for (const [competencies, code] of cases)
+      expect(await outcome(editor.saveDraftJobType(PIA, await security({ key: 'cloud_security', competencies })))).toBe(
+        code,
+      );
     expect(await revision()).toBe(before);
     expect(await draftJobType('cloud_security')).toBeUndefined();
   });
 
   // SAFETY: mutation check: made jobTypeKeyUsed return false (dropped the all-versions check) -> this test failed
   it('a key is never reused: every version counts, even one whose row the draft lost', async () => {
-    // A draft row lost outside the editor: version 4 still holds the key, so adding it again is refused.
-    await admin.execute(sql`delete from jobs.catalogue_job_type where version = 5 and key = 'sales'`);
+    // A draft row lost outside the editor: version 5 still holds the key, so adding it again is refused.
+    await admin.execute(
+      sql`delete from jobs.catalogue_job_type_competency where version = 6 and job_type_key = 'sales'`,
+    );
+    await admin.execute(sql`delete from jobs.catalogue_job_type where version = 6 and key = 'sales'`);
     expect(
       await outcome(editor.saveDraftJobType(PIA, await security({ key: 'sales', label: 'Sales again', position: 0 }))),
     ).toBe('key_taken');
     expect(await draftJobType('sales')).toBeUndefined();
   });
 
-  it('editing changes the label, evidence, starters and place, never the key', async () => {
+  it('editing changes the label, evidence, defaults and place, never the key', async () => {
+    const competencies: DraftJobTypeInput['competencies'] = [
+      { competency: 'observability', weightPercent: 60, levelNeeded: 4, type: 'mandatory' },
+      { competency: 'incident_response', weightPercent: 40, levelNeeded: 2, type: 'desirable' },
+    ];
     await editor.saveDraftJobType(
       THEO,
-      await security({ adding: false, label: 'Security', starters: ['A', 'B', 'C', 'D'], position: 0 }),
+      await security({ adding: false, label: 'Security', competencies, position: 0 }),
     );
     expect((await draftKeys())[0]).toBe('security_engineering');
     expect(await draftJobType('security_engineering')).toMatchObject({
       label: { en: 'Security' },
-      starterCompetencies: ['A', 'B', 'C', 'D'],
+      starterCompetencies: ['Observability', 'Incident response'],
+      defaults: competencies,
     });
     expect(await lastEntry()).toMatchObject({ action: 'catalogue.entry_edited', actorId: THEO });
     expect(await outcome(editor.saveDraftJobType(PIA, await security({ adding: false, key: 'no_such_type' })))).toBe(
@@ -163,7 +192,7 @@ describe('Feature: Edit job types in a catalogue draft', () => {
   it('Scenario: A published job type is retired, never deleted, and still shows its label after publish', async () => {
     expect(
       await editor.retireDraftEntry(PIA, {
-        version: 5,
+        version: 6,
         revision: await revision(),
         entry: 'jobType',
         jobTypeKey: 'technical_writing_support',
@@ -185,7 +214,7 @@ describe('Feature: Edit job types in a catalogue draft', () => {
     expect(
       await outcome(
         editor.retireDraftEntry(PIA, {
-          version: 5,
+          version: 6,
           revision: await revision(),
           entry: 'jobType',
           jobTypeKey: 'technical_writing_support',
@@ -203,7 +232,7 @@ describe('Feature: Edit job types in a catalogue draft', () => {
     const { position, name, meaning, evidence, levels, indicators, negativeIndicators, appliesTo, core } = disputes;
     const edit = async (patch: { position: number | null; name: string }) =>
       editor.saveDraftCompetency(PIA, {
-        version: 5,
+        version: 6,
         revision: await revision(),
         packKey: 'payments_fintech',
         meaning: `${meaning} Edited.`,
@@ -223,7 +252,7 @@ describe('Feature: Edit job types in a catalogue draft', () => {
   it('a new job type is removed; not while a pack competency applies to it', async () => {
     const opened = await revision();
     await editor.saveDraftCompetency(PIA, {
-      version: 5,
+      version: 6,
       revision: opened,
       packKey: 'payments_fintech',
       position: null,
@@ -245,7 +274,7 @@ describe('Feature: Edit job types in a catalogue draft', () => {
     });
     const retire = async () =>
       editor.retireDraftEntry(PIA, {
-        version: 5,
+        version: 6,
         revision: await revision(),
         entry: 'jobType',
         jobTypeKey: 'security_engineering',
@@ -254,7 +283,7 @@ describe('Feature: Edit job types in a catalogue draft', () => {
     const payments = (await editor.getEditor()).draft?.packs.find((p) => p.key === 'payments_fintech');
     const fraud = payments?.competencies.find((c) => c.name === 'Payment fraud detection');
     await editor.retireDraftEntry(PIA, {
-      version: 5,
+      version: 6,
       revision: await revision(),
       entry: 'competency',
       packKey: 'payments_fintech',
@@ -279,9 +308,9 @@ describe('Feature: Edit job types in a catalogue draft', () => {
   it('after publish, the retired key still resolves to its label and is no longer offered', async () => {
     // Publish is AIV-P2-049: stand in for it by marking the draft published.
     await admin.execute(sql`update jobs.catalogue_version set status = 'published', published_by = ${PIA},
-      published_at = ${NOW.toISOString()}, reason = 'Retire technical writing for the test' where version = 5`);
+      published_at = ${NOW.toISOString()}, reason = 'Retire technical writing for the test' where version = 6`);
     const published = await createCatalogueReads(app).getPublishedCatalogue();
-    expect(published.version).toBe(5);
+    expect(published.version).toBe(6);
     expect(jobTypeLabel(published, 'technical_writing_support')).toBe('Technical writing and support');
     expect(offeredJobTypes(published).map((t) => t.key)).not.toContain('technical_writing_support');
   });

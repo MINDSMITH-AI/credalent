@@ -7,8 +7,16 @@ import type { CatalogueVersion } from '@credalent/jobs';
 
 const SNAPSHOT = join(import.meta.dirname, '../../../../modules/jobs/src/infrastructure/catalogue-v1.json');
 
+const snapshot = JSON.parse(readFileSync(SNAPSHOT, 'utf8')) as Omit<
+  CatalogueVersion,
+  'competencies' | 'status' | 'publishedAt' | 'publishedBy' | 'reason'
+>;
+
 export const CATALOGUE_V1 = {
-  ...JSON.parse(readFileSync(SNAPSHOT, 'utf8')),
+  ...snapshot,
+  // Version 1 predates platform competencies and job type defaults (AIV-P1-683).
+  competencies: [],
+  jobTypes: snapshot.jobTypes.map((t) => ({ ...t, defaults: [] })),
   status: 'published',
   publishedAt: new Date('2026-11-20T00:00:00Z'),
   publishedBy: 'system:seed',

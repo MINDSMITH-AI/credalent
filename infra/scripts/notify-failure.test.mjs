@@ -17,10 +17,14 @@ function fake(issues = []) {
   return { gh, calls, writes: () => calls.filter((a) => a[1] !== 'list') };
 }
 
-test('a failure opens one issue labelled bug and ci, naming the run and the failed specs only', () => {
+const LABEL = ['label', 'create', 'ci', '--color', 'BFD4F2', '--description', 'Opened by a failing CI run', '--force'];
+
+// SAFETY: mutation check: removed the label create before an issue create -> this test failed
+test('a failure makes sure the ci label exists, then opens one issue labelled bug and ci, naming the run and the failed specs only', () => {
   const { gh, writes } = fake();
   notify({ gh, title: TITLE, outcome: 'failure', runUrl: RUN, failed: ['a.spec.ts > one'] });
   assert.deepEqual(writes(), [
+    LABEL,
     ['issue', 'create', '--title', TITLE, '--label', 'bug,ci', '--body', `Run: ${RUN}\n\n- a.spec.ts > one`],
   ]);
 });
@@ -58,9 +62,9 @@ test('a report neither opens nor closes the issue, and still files flaky bugs', 
   notify({ gh, title: TITLE, outcome: 'report', runUrl: RUN, retried: ['a.spec.ts > one'] });
   assert.deepEqual(
     writes().map((a) => a.slice(0, 3)),
-    [['issue', 'create', '--title']],
+    [LABEL.slice(0, 3), ['issue', 'create', '--title']],
   );
-  assert.equal(writes()[0][3], 'Flaky spec: a.spec.ts > one');
+  assert.equal(writes()[1][3], 'Flaky spec: a.spec.ts > one');
 });
 
 test('a cancelled run neither opens nor closes anything', () => {
@@ -72,7 +76,7 @@ test('a cancelled run neither opens nor closes anything', () => {
 test('a spec that passed only on retry is filed as a bug naming it, once', () => {
   const first = fake();
   notify({ gh: first.gh, title: TITLE, outcome: 'success', runUrl: RUN, retried: ['a.spec.ts > flaky'] });
-  assert.deepEqual(first.writes()[0].slice(0, 6), [
+  assert.deepEqual(first.writes()[1].slice(0, 6), [
     'issue',
     'create',
     '--title',
