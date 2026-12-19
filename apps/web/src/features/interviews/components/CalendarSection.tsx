@@ -160,7 +160,16 @@ export function CalendarSection({
               view.untimed.length > 0 ||
               view.waiting.length > 0 ||
               view.due.some((entry) => entry.rows.some((row) => row.status === 'scorecard_due'))) && (
-              <Card as="section" flush ref={queue} tabIndex={-1} aria-label={c('queue.title')} contentClassName="pb-2">
+              // A long queue scrolls in its card beside the calendar, so it never leaves a blank page under it (AIV-P1-690).
+              <Card
+                as="section"
+                flush
+                ref={queue}
+                tabIndex={-1}
+                aria-label={c('queue.title')}
+                className={isList ? undefined : '@min-[68rem]:max-h-128 @min-[68rem]:overflow-y-auto'}
+                contentClassName="pb-2"
+              >
                 <ToSchedule view={view} schedule={schedule} />
               </Card>
             )}

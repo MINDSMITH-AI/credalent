@@ -23,7 +23,7 @@ import {
   EvidenceHighlight,
   Label,
   PageHeader,
-  PreviewBanner,
+  PreviewConfirmCard,
   RadioGroup,
   SegmentedControl,
   SuccessBanner,
@@ -374,7 +374,8 @@ export function Scorecard({
               </Card>
             )}
           </div>
-          <div className="flex min-w-0 flex-col gap-5">
+          {/* The score and the recommendation stay in view beside a long list of competencies (AIV-P1-690). */}
+          <div className="flex min-w-0 flex-col gap-5 min-[1100px]:sticky min-[1100px]:top-[calc(var(--sticky-offset)+1rem)] min-[1100px]:max-h-[calc(100dvh-var(--sticky-offset)-2rem)] min-[1100px]:overflow-y-auto min-[1100px]:px-1">
             {effect}
             <Card>
               <section aria-labelledby="recommendation-title" className="flex flex-col gap-3">
@@ -453,28 +454,30 @@ export function Scorecard({
                         </div>
                       </div>
                     )}
-                    {view.confirming && (
-                      // The preview of what this adds; only its Confirm sends anything (AGENTS.md 1.5, AIV-P1-387).
-                      <PreviewBanner
-                        title={t('scorecard.confirm.title')}
-                        confirmLabel={t('scorecard.confirm.confirm')}
-                        pendingLabel={t('scorecard.confirm.pending')}
-                        cancelLabel={t('scorecard.confirm.cancel')}
-                        errorMessage={t('scorecard.confirm.failed')}
-                        consequence={t('scorecard.confirm.consequence')}
-                        onConfirm={view.onConfirm}
-                        onCancel={() => {
-                          view.onCancelConfirm();
-                          // "Submit anyway" is gone by now, so the card cannot return focus to it.
-                          document.getElementById('submit-scorecard')?.focus();
-                        }}
-                      >
-                        <div className="flex flex-col gap-3">
-                          <span className="font-bold">{t('scorecard.confirm.adds')}</span>
-                          {confirmBody}
-                        </div>
-                      </PreviewBanner>
-                    )}
+                    {/* The preview of what this adds, in the shared dialog; only its Confirm sends anything (AGENTS.md 1.5, AIV-P1-387). */}
+                    <PreviewConfirmCard
+                      open={view.confirming}
+                      onOpenChange={() => {}}
+                      closeLabel={t('scorecard.confirm.close')}
+                      title={t('scorecard.confirm.title')}
+                      confirmLabel={t('scorecard.confirm.confirm')}
+                      pendingLabel={t('scorecard.confirm.pending')}
+                      cancelLabel={t('scorecard.confirm.cancel')}
+                      errorMessage={t('scorecard.confirm.failed')}
+                      consequence={t('scorecard.confirm.consequence')}
+                      onConfirm={view.onConfirm}
+                      onCancel={view.onCancelConfirm}
+                      onCloseAutoFocus={(event) => {
+                        // "Submit anyway" is gone by now, so focus goes back to Submit.
+                        event.preventDefault();
+                        document.getElementById('submit-scorecard')?.focus();
+                      }}
+                    >
+                      <div className="flex flex-col gap-3">
+                        <span className="font-bold">{t('scorecard.confirm.adds')}</span>
+                        {confirmBody}
+                      </div>
+                    </PreviewConfirmCard>
                     {view.previewBlock && (
                       <p id="submit-waits" className="text-meta text-text">
                         {t(`scorecard.waits.${view.previewBlock}`)}

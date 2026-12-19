@@ -219,7 +219,7 @@ export function DataTable<Row>({
       const details = renderDetails?.(row);
       return (
         <Fragment key={id}>
-          <tr className="hover:bg-surface-subtle has-checked:bg-surface-subtle">
+          <tr className="has-checked:bg-surface-subtle">
             {showSelect && (
               <td className={cx(cellBase, 'w-12 py-0')}>
                 <Checkbox

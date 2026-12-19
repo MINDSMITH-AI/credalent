@@ -108,7 +108,7 @@ export function Dialog({
               'pointer-events-auto relative flex max-h-full w-full flex-col overflow-y-auto border-border bg-surface-raised shadow-pop',
               side
                 ? 'max-w-md border-s'
-                : 'max-w-137.5 rounded-dialog border max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0',
+                : 'max-w-180 rounded-dialog border max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0',
               'pb-8 has-data-dialog-footer:pb-0',
               'transition-opacity duration-motion ease-case starting:opacity-0 motion-reduce:transition-none',
               className,

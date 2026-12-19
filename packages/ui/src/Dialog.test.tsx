@@ -97,6 +97,8 @@ describe('Dialog', () => {
     expect(screen.getByRole('heading', { name: 'Edit rubric' }).className).toContain('ps-8');
     expect(dialog.querySelector('[data-dialog-body]')?.className).toContain('px-8');
     expect(dialog.querySelector('[data-dialog-footer]')?.className).toContain('px-8');
+    // AIV-P1-690: the one shared width, 720 px.
+    expect(dialog.className.split(' ')).toContain('max-w-180');
   });
 
   it('as a side panel fills the height at the inline end, and returns focus on Escape', async () => {
