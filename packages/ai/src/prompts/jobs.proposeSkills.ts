@@ -80,7 +80,12 @@ export const proposeSkillsSchema = (keys: Keys | readonly [], competencyCount: n
           skill: z.string().min(2).max(60),
         }),
       )
-      .max(Math.max(competencyCount, 1) * MAX_SUGGESTED),
+      // At most 5 for any one competency: a longer list is noise the recruiter must read past.
+      .refine(
+        (suggestions) =>
+          suggestions.every((s) => suggestions.filter((o) => o.competency === s.competency).length <= MAX_SUGGESTED),
+        { params: { reason: 'too_many_suggestions' } },
+      ),
   });
 };
 

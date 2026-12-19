@@ -190,6 +190,22 @@ describe('draftCompetencies (server action)', () => {
     });
   });
 
+  it('waits for a slow skill search and keeps what it found (AIV-P1-696)', async () => {
+    vi.useFakeTimers();
+    try {
+      const found = { key: 'acme_ranking', name: 'Acme ranking', competencies: ['Retrieval and evaluation'] };
+      proposeSkills.mockImplementation(
+        () => new Promise((resolve) => setTimeout(() => resolve({ skills: [found], proposed: 0 }), 6000)),
+      );
+      const result = submit(job);
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(await result).toMatchObject({ skills: [{ key: 'acme_ranking', competency: 'Retrieval and evaluation' }] });
+      expect(await result).not.toHaveProperty('skillsUnavailable');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('asks for skills only once the competencies are drafted', async () => {
     await submit(job);
     expect(draft.mock.invocationCallOrder[0]).toBeLessThan(proposeSkills.mock.invocationCallOrder[0] ?? 0);
@@ -205,7 +221,7 @@ describe('draftCompetencies (server action)', () => {
   });
 
   it('says detection failed when the answer was refused or rejected, not only when it threw (AIV-P1-688)', async () => {
-    proposeSkills.mockResolvedValue({ matched: [], proposed: 0, failed: true });
+    proposeSkills.mockResolvedValue({ skills: [], proposed: 0, failed: true });
     expect(await submit(job)).toMatchObject({ status: 'drafted', skillsUnavailable: true });
     proposeSkills.mockResolvedValue({ skills: [], proposed: 0 });
     expect(await submit(job)).not.toHaveProperty('skillsUnavailable');

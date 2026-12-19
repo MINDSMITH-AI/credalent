@@ -31,7 +31,7 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove, onPick }
   const offered = tags.filter((tag) => tag.suggested);
   return (
     <div className="flex flex-col items-start gap-1.5">
-      {kept.length === 0 && <p className="text-meta text-text-2">{t('none')}</p>}
+      {kept.length === 0 && <p className="text-meta text-text-2">{t(offered.length > 0 ? 'noneSuggested' : 'none')}</p>}
       {kept.length > 0 && (
         <ul aria-label={t('listLabel', { competency })} className="flex flex-wrap gap-1.5">
           {kept.map((tag) => (

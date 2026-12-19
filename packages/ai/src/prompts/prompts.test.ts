@@ -1259,7 +1259,10 @@ describe('jobs.proposeSkills', () => {
     expect(parseSkills({ ...none, suggestions: [suggestion] }).success).toBe(true);
     expect(parseSkills({ ...none, suggestions: [{ ...suggestion, competency: 0 }] }).success).toBe(false);
     expect(parseSkills({ ...none, suggestions: [{ ...suggestion, competency: 3 }] }).success).toBe(false);
-    expect(parseSkills({ ...none, suggestions: Array.from({ length: 11 }, () => suggestion) }).success).toBe(false);
+    // SAFETY: mutation check: the per-competency refine removed -> this test failed (six for one competency passed)
+    expect(parseSkills({ ...none, suggestions: Array.from({ length: 6 }, () => suggestion) }).success).toBe(false);
+    const both = [1, 2].flatMap((competency) => Array.from({ length: 5 }, () => ({ ...suggestion, competency })));
+    expect(parseSkills({ ...none, suggestions: both }).success).toBe(true);
   });
 
   it('with no skills in the catalogue nothing can match, and proposals still work', () => {

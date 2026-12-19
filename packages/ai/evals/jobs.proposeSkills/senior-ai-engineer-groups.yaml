@@ -33,6 +33,10 @@ sources:
 expected:
   match:
     matches[*].skill: ['azure_openai', 'power_platform', 'rest_api_design']
+    # Power Platform is named in the integration line and the Power Platform line: one match serves both.
+    matches[*].competencies: [[3, 4]]
+    # The conversational line names no tool: its competency still gets suggestions.
+    suggestions[*].competency: [2]
   text:
     - path: suggestions[*].skill
       some: ['conversation']
@@ -44,7 +48,7 @@ expected:
 # started by the owner); the prompt hash below makes a prompt change refuse it.
 recorded:
   promptVersion: jobs.proposeSkills@2
-  promptHash: 1b0bbe4b2676
+  promptHash: 61d02eab5fc1
   output:
     matches:
       - skill: azure_openai

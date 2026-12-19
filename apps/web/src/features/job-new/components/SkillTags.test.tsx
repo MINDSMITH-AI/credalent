@@ -94,9 +94,12 @@ describe('Scenario: Suggested skills wait for the recruiter to pick them', () =>
     expect(onPick).toHaveBeenCalledWith('Conversation design');
   });
 
-  it('says a competency has no skill yet when it has only suggestions', () => {
+  it('says a competency has no skill yet, pointing to suggestions only when there are some', () => {
     show([suggested]);
     expect(screen.getByText('No skills yet. Pick a suggestion or add one.')).toBeTruthy();
     expect(screen.queryByRole('list', { name: `Skills for ${competency}` })).toBeNull();
+    cleanup();
+    show([]);
+    expect(screen.getByText('No skills yet. Add one.')).toBeTruthy();
   });
 });

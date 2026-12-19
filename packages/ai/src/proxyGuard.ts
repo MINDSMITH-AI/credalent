@@ -25,6 +25,8 @@ const FILLER =
 
 const pedigree = (text: string) => matchesFolded(PEDIGREE, text);
 const years = (text: string) => matchesFolded(YEARS, text);
+/** A line that asks for years of experience, a degree, a school or a kind of employer: never a skill's quote or name (AIV-P1-696). */
+export const isProxyLine = (text: string) => pedigree(text) || years(text);
 const wordsOf = (text: string) =>
   fold(text)
     .toLowerCase()

@@ -197,6 +197,27 @@ describe('Scenario: Add a required skill', () => {
     expect(await competencyTotal(appliedAi)).toBe(100);
   });
 
+  // AIV-P1-696: a skill the recruiter kept under two competencies on Add a job is one requirement with both, and the
+  // creation's audit entry names its key.
+  it('saves a skill under two competencies once, with both, and job.created names its key', async () => {
+    const { job, rubricVersion } = await asRana((ctx) =>
+      jobs.createJobWithDraftRubric(ctx, {
+        title: 'Retrieval engineer',
+        jobType: 'ai_llm_engineering',
+        description: 'Retrieval engineer, synthetic demo job.',
+        synthetic: true,
+        competencies: competencies(),
+        skills: [requirement({ competencies: ['Retrieval design', 'Evaluation'], type: 'desirable', levelNeeded: 3 })],
+      }),
+    );
+    expect((await skillsOf(job.id, 1))?.skills).toMatchObject([
+      { skillKey: 'vector_search', competencies: ['Retrieval design', 'Evaluation'] },
+    ]);
+    expect(await audit.listFor(northwind, { type: 'job', id: job.id })).toMatchObject([
+      { action: 'job.created', after: { rubricVersionId: rubricVersion.id, skillKeys: 'vector_search' } },
+    ]);
+  });
+
   it('a skill sits under at least one competency of this rubric, once, at a level 1 to 5', async () => {
     expect(await code(save(appliedAi, [requirement({ competencies: [] })]))).toBe('skill_competency');
     expect(await code(save(appliedAi, [requirement({ competencies: ['Not in this rubric'] })]))).toBe(

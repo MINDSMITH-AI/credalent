@@ -697,6 +697,8 @@ export function jobsUseCases({
           hiringOwnerUserId: job.hiringOwnerUserId,
           rubricVersionId: rubricVersion.id,
           rubricStatus: rubricVersion.status,
+          // The skills the recruiter kept or picked (AIV-P1-696): catalogue keys only, comma-separated.
+          skillKeys: skills.map((s) => s.skillKey).join(','),
         },
       });
       // The last statement before commit (AGENTS.md 3.6): the file's id only, never its name or content.

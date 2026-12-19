@@ -1,6 +1,7 @@
 import {
   ContentFiltered,
   InvalidCitation,
+  isProxyLine,
   proposeSkillsRequest,
   SchemaMismatch,
   UncitedOutput,
@@ -51,6 +52,12 @@ export type SkillsFound = {
 
 const NOTHING: SkillsFound = { skills: [], proposed: 0 };
 
+/**
+ * The sentence a skill rests on: its first citation that is not a years, degree, school or employer line (AIV-P1-696), so a
+ * left-out line never shows as a skill's source; none when every citation is one.
+ */
+const quoteOf = (citations: readonly { quote: string }[]) => citations.find((c) => !isProxyLine(c.quote))?.quote ?? '';
+
 export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review: Pick<SkillReview, 'proposeSkills'>) {
   return {
     /**
@@ -91,7 +98,7 @@ export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review:
             name: p.name,
             categoryGuess: p.category,
             // The sentence the proposal rests on, checked to be in the description: the queue's excerpt.
-            excerpt: p.citations[0]?.quote ?? '',
+            excerpt: quoteOf(p.citations),
           })),
         );
         const stated: FoundSkill[] = [
@@ -99,27 +106,30 @@ export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review:
             key: m.skill,
             name: listed.find((s) => s.key === m.skill)?.name ?? m.skill,
             competencies: m.competencies.map(nameOf),
-            quote: m.citations[0]?.quote ?? '',
+            quote: quoteOf(m.citations),
           })),
           ...answer.proposals.map((p) => ({
             key: null,
             name: p.name,
             competencies: p.competencies.map(nameOf),
-            quote: p.citations[0]?.quote ?? '',
+            quote: quoteOf(p.citations),
           })),
         ];
-        // A suggestion the library knows by any of its names is that skill; one already stated for its competency adds nothing.
-        const suggested = answer.suggestions.flatMap((s): FoundSkill[] => {
+        // A suggestion the library knows by any of its names is that skill; one already in its competency's group adds
+        // nothing, and a proxy (years, a degree, a school, an employer) is never offered.
+        const found: FoundSkill[] = [...stated];
+        for (const s of answer.suggestions) {
           const known = byName(s.skill);
           const name = known?.name ?? s.skill;
           const competency = nameOf(s.competency);
-          const already = stated.some(
+          const already = found.some(
             (f) =>
               f.competencies.includes(competency) && (known ? f.key === known.key : nameKey(f.name) === nameKey(name)),
           );
-          return already ? [] : [{ key: known?.key ?? null, name, competencies: [competency], suggested: true }];
-        });
-        return { skills: [...stated, ...suggested], proposed };
+          if (!already && !isProxyLine(name))
+            found.push({ key: known?.key ?? null, name, competencies: [competency], suggested: true });
+        }
+        return { skills: found, proposed };
       } catch (error) {
         if (
           error instanceof ContentFiltered ||

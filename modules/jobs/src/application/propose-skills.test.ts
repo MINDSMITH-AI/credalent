@@ -207,6 +207,47 @@ describe('Scenario: every competency gets its group of skills (AIV-P1-696)', () 
     expect(proposeSkills.mock.calls[0]?.[0]).toHaveLength(10);
   });
 
+  // SAFETY: mutation check: quoteOf took citations[0] with no isProxyLine check -> this test failed (the years line was the quote)
+  it('never shows a years or degree line as the sentence a skill rests on, and never suggests one', async () => {
+    const years = '5+ years of experience with AOAI.';
+    const { proposing } = setup({
+      ...answer,
+      matches: [
+        {
+          ...answer.matches[0],
+          citations: [
+            { sourceId: 'S1', quote: years },
+            { sourceId: 'S1', quote: 'You will call models through AOAI deployments.' },
+          ],
+        },
+      ],
+      proposals: [{ ...answer.proposals[0], citations: [{ sourceId: 'S1', quote: years }] }],
+      suggestions: [{ competency: 1, skill: "Bachelor's degree in Computer Science" }],
+    });
+    const found = await proposing.proposeFromDescription(
+      workspaceId,
+      { ...input, description: `${description} ${years}` },
+      catalogue,
+    );
+    expect(found.skills.map((f) => f.quote)).toEqual(['You will call models through AOAI deployments.', '']);
+    expect(found.skills.some((f) => f.suggested)).toBe(false);
+  });
+
+  it('offers a suggestion once per competency, however the model names it', async () => {
+    const { proposing } = setup({
+      ...answer,
+      matches: [],
+      suggestions: [
+        { competency: 1, skill: 'AOAI' },
+        { competency: 1, skill: 'Azure OpenAI' },
+        { competency: 1, skill: 'Learning to rank' },
+        { competency: 1, skill: 'learning to rank' },
+      ],
+    });
+    const found = await proposing.proposeFromDescription(workspaceId, input, catalogue);
+    expect(found.skills.filter((f) => f.suggested).map((f) => f.name)).toEqual(['Azure OpenAI', 'Learning to rank']);
+  });
+
   it('asks nothing when nothing was drafted', async () => {
     const { proposing, prompts } = setup(answer);
     expect(await proposing.proposeFromDescription(workspaceId, { ...input, competencies: [] }, catalogue)).toEqual({

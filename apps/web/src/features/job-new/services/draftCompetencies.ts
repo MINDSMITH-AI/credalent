@@ -119,6 +119,8 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
     // AIV-P1-558, AIV-P1-696: each drafted competency's group of skills, stated and suggested, read once the competencies
     // are known, and waited for: nothing found is dropped. Best effort: a failure (BudgetExceeded included) is logged by
     // name and the draft returns without skills, saying so. Out-of-catalogue names go to the review queue.
+    // shortcut: the skills call runs after the draft (each up to 60 s and one retry), so "Draft competencies" takes longer;
+    // stream the skills after the draft appears if recruiters find it slow.
     let found: SkillsFound | null = null;
     try {
       found = await getSkillProposing().proposeFromDescription(
