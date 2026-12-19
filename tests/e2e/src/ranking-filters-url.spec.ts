@@ -23,14 +23,20 @@ test('Scenario: Refresh keeps filters and sort', async ({ page }) => {
   const table = await openRanking(page);
   await missing(page).selectOption({ index: 1 });
   const chosen = await missing(page).inputValue();
-  await table.getByRole('button', { name: 'Candidate' }).click();
-  await expect(table.getByRole('columnheader', { name: 'Candidate' })).toHaveAttribute('aria-sort', 'ascending');
+  await table.getByRole('button', { name: 'Candidate', exact: true }).click();
+  await expect(table.getByRole('columnheader', { name: 'Candidate', exact: true })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  );
   const params = new URL(page.url()).searchParams;
   expect(params.get('missing')).toBe(chosen);
   expect(params.get('sort')).toBe('candidate');
   await page.reload();
   await expect(missing(page)).toHaveValue(chosen);
-  await expect(table.getByRole('columnheader', { name: 'Candidate' })).toHaveAttribute('aria-sort', 'ascending');
+  await expect(table.getByRole('columnheader', { name: 'Candidate', exact: true })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  );
 });
 
 test('Scenario: Back from a profile keeps the filter and the search, and the search is not in the address', async ({
