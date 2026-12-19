@@ -161,7 +161,7 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
       ...toDetectedIndustry(description, detection),
       skills: suggestSkills(found ?? { matched: [] }, library, linksOf, description, draft.competencies),
       skillsForReview: found?.proposed ?? 0,
-      ...(!found && { skillsUnavailable: true as const }),
+      ...((!found || found.failed) && { skillsUnavailable: true as const }),
     };
   } catch (error) {
     unstable_rethrow(error);

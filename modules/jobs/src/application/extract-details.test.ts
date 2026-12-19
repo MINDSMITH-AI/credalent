@@ -112,7 +112,13 @@ describe('read the job details (AIV-P1-670)', () => {
     });
     expect(result.facts).toEqual({ openings: 1 });
     expect(result.salaryUnreadable).toBe(true);
-    const kwd = await extract({ salary: stated({ min: 1, max: 2, currency: 'kwd', period: 'month' }) });
+    const kwd = await extract({ salary: stated({ min: 1, max: 2, currency: 'KWD', period: null }) });
+    expect(kwd.facts.salary).not.toHaveProperty('period');
     expect(kwd.facts.salary).toMatchObject({ minMinor: 1000, maxMinor: 2000, currency: 'KWD' });
+    for (const currency of ['', 'kwd', 'ZZZ', 'riyal']) {
+      const bad = await extract({ salary: stated({ min: 1, max: 2, currency, period: 'month' }) });
+      expect(bad.facts).not.toHaveProperty('salary');
+      expect(bad.salaryUnreadable).toBe(true);
+    }
   });
 });

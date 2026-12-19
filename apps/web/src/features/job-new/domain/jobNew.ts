@@ -218,7 +218,7 @@ const TITLE_KEYWORDS: readonly (readonly [string, RegExp])[] = [
   // Reliability work before data: a "Data Reliability Engineer" runs services, not models (AIV-P1-687).
   ['devops_sre', /\b(devops|sre|reliability)\b/],
   ['data_ml', /\b(data|machine learning|ml|analytics|scientist)\b/],
-  ['devops_sre', /\b(devops|sre|site reliability|platform|infrastructure|cloud)\b/],
+  ['devops_sre', /\b(platform|infrastructure|cloud)\b/],
   // "Product Owner" still falls back here where the catalogue offers no product owner type.
   ['product_management', /\b(product (manager|owner|lead)|head of product)\b/],
   ['product_design', /\b(designer|ux)\b/],

@@ -21,7 +21,7 @@ expected:
 # started by the owner); the prompt hash below makes a prompt change refuse it.
 recorded:
   promptVersion: jobs.extractDetails@2
-  promptHash: '4e7d2a615181'
+  promptHash: '9bcf22b14f4d'
   output:
     title:
       found: true

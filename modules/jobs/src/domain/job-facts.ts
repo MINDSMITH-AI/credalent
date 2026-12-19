@@ -5,6 +5,7 @@ import { z } from 'zod';
 export const SALARY_PERIODS = ['hour', 'day', 'month', 'year'] as const;
 export type SalaryPeriod = (typeof SALARY_PERIODS)[number];
 
+const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 const line = (max: number) => z.string().trim().min(1).max(max);
 const amount = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 
@@ -15,8 +16,10 @@ export const jobFactsSchema = z.object({
     .object({
       minMinor: amount,
       maxMinor: amount,
-      currency: z.string().regex(/^[A-Z]{3}$/),
-      period: z.enum(SALARY_PERIODS),
+      // An ISO 4217 code exactly as written there; anything else is no salary, never a guess.
+      currency: z.string().refine((code) => CURRENCIES.has(code)),
+      // Absent when the description does not say: never assumed.
+      period: z.enum(SALARY_PERIODS).optional(),
     })
     .refine((s) => s.minMinor <= s.maxMinor, { path: ['maxMinor'] })
     .optional(),

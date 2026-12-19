@@ -25,7 +25,7 @@ export function JobFactsFields({
   const bind = (name: Field) => ({
     id: `${id}-${name}`,
     name,
-    placeholder: t('periods.none'),
+    placeholder: t('notStated'),
     ...(onChange
       ? { value: values[name] ?? '', onChange: (e: { target: { value: string } }) => onChange(name, e.target.value) }
       : { defaultValue: values[name] ?? '' }),
@@ -57,7 +57,7 @@ export function JobFactsFields({
         {row(
           'salaryPeriod',
           <Select {...bind('salaryPeriod')}>
-            <option value="">{t('periods.none')}</option>
+            <option value="">{t('notStated')}</option>
             {SALARY_PERIODS.map((period) => (
               <option key={period} value={period}>
                 {t(`periods.${period}`)}

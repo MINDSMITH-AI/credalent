@@ -20,5 +20,11 @@ describe('the job details form (AIV-P1-687)', () => {
     expect(factsFromValues({ salaryMin: '10' })).toBe('invalid');
     expect(factsFromValues({ salaryMin: '10', salaryMax: '5', salaryCurrency: 'SAR' })).toBe('invalid');
     expect(factsFromValues({ openings: 'two' })).toBe('invalid');
+    expect(factsFromValues({ salaryMin: '10', salaryCurrency: 'ZZZ' })).toBe('invalid');
+    expect(factsFromValues({ salaryMin: '10', salaryCurrency: 'sar' })).toBe('invalid');
+    // No period typed: none stored.
+    expect(factsFromValues({ salaryMin: '10', salaryCurrency: 'SAR' })).toEqual({
+      salary: { minMinor: 1000, maxMinor: 1000, currency: 'SAR' },
+    });
   });
 });

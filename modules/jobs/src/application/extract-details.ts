@@ -47,7 +47,8 @@ const value = <T>(field: Answered<T>) => keepCited(field)?.value;
 
 function factsOf(answer: Answer): JobFacts {
   const salary = value(answer.salary);
-  const currency = salary?.currency.toUpperCase() ?? '';
+  // The schema drops a currency that is not ISO 4217, and the salary with it.
+  const currency = salary?.currency ?? '';
   const per = /^[A-Z]{3}$/.test(currency) ? minorPerMajor(currency) : 0;
   const stated: Record<keyof JobFacts, unknown> = {
     employmentType: value(answer.employmentType),
@@ -56,7 +57,7 @@ function factsOf(answer: Answer): JobFacts {
         minMinor: Math.round(salary.min * per),
         maxMinor: Math.round(salary.max * per),
         currency,
-        period: salary.period,
+        ...(salary.period && { period: salary.period }),
       },
     bonus: value(answer.bonus),
     openings: value(answer.openings),

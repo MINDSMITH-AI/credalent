@@ -1340,8 +1340,8 @@
     "salaryMax": "Salary to",
     "salaryCurrency": "Currency",
     "salaryPeriod": "Paid per",
+    "notStated": "Not stated",
     "periods": {
-      "none": "Not stated",
       "hour": "Hour",
       "day": "Day",
       "month": "Month",

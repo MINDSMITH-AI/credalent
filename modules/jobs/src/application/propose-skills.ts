@@ -28,6 +28,8 @@ export type SkillsFound = {
   /** The description sentence each matched key rests on, and the names filed for review with theirs (AIV-P1-688). */
   quotes: Readonly<Record<string, string>>;
   proposals: readonly { name: string; quote: string }[];
+  /** The answer was refused or rejected, so nothing was detected: not the same as none found. */
+  failed?: true;
 };
 
 const NOTHING: SkillsFound = { matched: [], proposed: 0, quotes: {}, proposals: [] };
@@ -83,7 +85,7 @@ export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review:
           error instanceof UncitedOutput ||
           error instanceof InvalidCitation
         )
-          return NOTHING;
+          return { ...NOTHING, failed: true };
         throw error;
       }
     },

@@ -315,6 +315,8 @@ export function newSuggestions<T extends { name: string }>(
   return suggestions.filter((s) => !seen.has(nameKey(s.name)) && seen.add(nameKey(s.name)));
 }
 
+// shortcut: eleven languages by their English names, and a name that is only about speaking one; give suggestions a
+// kind in the draft prompt (with an eval run) when one slips through.
 // A suggestion that is only about speaking a language: "Arabic and bilingual NLP" is a skill and stays.
 const LANGUAGE_ONLY =
   /^(?:(?:fluent|professional|business|spoken|written) )?(english|arabic|french|hindi|urdu|german|spanish|mandarin|tagalog|malayalam|tamil)(?: (?:language|communication|proficiency|fluency|skills?|spoken|written|and|verbal))*$/i;
@@ -527,33 +529,6 @@ export type PublicListing = {
   competencies: { name: string; candidateEvidence: string | null; levelNeeded: number }[];
 } & ApplicationDays;
 
-const PAY_OR_VISA = [
-  /^\W*(salary|compensation|pay( range| band)?|package|remuneration|ctc|bonus|visa( status| sponsorship)?|iqama|work permit)\b[^:\n]{0,30}:/i,
-  /\b(salary|compensation|remuneration|ctc)\b.{0,40}(\d|\b(SAR|AED|QAR|KWD|BHD|OMR|USD|EUR|GBP|INR|EGP|PKR)\b)/i,
-  /\b(SAR|AED|QAR|KWD|BHD|OMR|USD|EUR|GBP|INR|EGP|PKR)\s?\d[\d,.]*k?\b.*\b(per|a|each)\s+(month|annum|year|day|hour)\b/i,
-  /\b(iqama|work (permit|visa)|visa (sponsorship|status|transfer)|(transferable|employment|residence) visa|sponsor\w* (a |your |the )?visa|visa (is )?(required|preferred|provided|available|transferable))\b/i,
-];
-
-/**
- * The description without the sentences that state pay or a visa (AIV-P1-687): candidates never see them.
- * shortcut: English patterns over sentences; give recruiters a candidate-facing description when one slips through.
- */
-export const withoutPayAndVisa = (description: string): string => {
-  const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
-  return description
-    .split('\n')
-    .flatMap((text) => {
-      const kept = [...sentences.segment(text)].filter((s) => !PAY_OR_VISA.some((p) => p.test(s.segment.trim())));
-      const out = kept
-        .map((s) => s.segment)
-        .join('')
-        .trimEnd();
-      return text.trim() && !out ? [] : [out];
-    })
-    .join('\n')
-    .trim();
-};
-
 export const toPublicListing = (job: Job, competencies: readonly Competency[]): PublicListing => ({
   title: job.title,
   jobType: job.jobType,
@@ -566,7 +541,7 @@ export const toPublicListing = (job: Job, competencies: readonly Competency[]): 
   },
   // shortcut: a client's job publishes no description, which an agency's often names the client in (AGENTS.md 1.9);
   // publish it once a recruiter can write a candidate-facing description for a client's job.
-  description: job.clientId ? null : withoutPayAndVisa(job.description) || null,
+  description: job.clientId ? null : job.description.trim() || null,
   contract: job.contract,
   workPattern: job.workPattern,
   applicationsOpenOn: job.applicationsOpenOn,

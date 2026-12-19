@@ -1,12 +1,14 @@
 import { anyOf } from '@credalent/db/any-of';
 import type { Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
+import { log } from '@credalent/observability';
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { ApprovedRubricNames, JobStore } from '../application/jobs.ts';
 import { competencyGuide, type CatalogueVersion, type CompetencyGuide } from '../domain/catalogue.ts';
 import type { WorkspaceUse } from '../domain/catalogue-usage.ts';
 import type { Competency, Job, RubricStatus } from '../domain/job.ts';
 import type { Seniority } from '../domain/seniority.ts';
+import { jobFactsSchema } from '../domain/job-facts.ts';
 import { readPublishedCatalogue } from './catalogue.ts';
 import type { SkillRequirement, SkillSnapshot, StoredSkillRequirement } from '../domain/rubric-skills.ts';
 import {
@@ -20,6 +22,15 @@ import {
   workspaceLibrary,
 } from './schema.ts';
 
+// A row that drifted from the schema reads as no facts, so it can never stop the job being opened or saved.
+const readFacts = (jobId: string, stored: unknown) => {
+  if (stored === null) return null;
+  const parsed = jobFactsSchema.safeParse(stored);
+  if (parsed.success) return parsed.data;
+  log.warn({ area: 'jobs', 'job.id': jobId }, 'job facts unreadable');
+  return null;
+};
+
 const toJob = ({
   payMinMinor,
   payMaxMinor,
@@ -29,9 +40,11 @@ const toJob = ({
   createRequestId: _createRequestId,
   seniorityTrack,
   seniorityLevel,
+  facts,
   ...row
 }: typeof job.$inferSelect): Job => ({
   ...row,
+  facts: readFacts(row.id, facts),
   // The job_seniority_check constraint keeps the pair one of SENIORITY_LEVELS'.
   seniority: seniorityTrack && seniorityLevel ? ({ track: seniorityTrack, level: seniorityLevel } as Seniority) : null,
   nextDeadline: nextDeadlineOn && nextDeadlineKind ? { on: nextDeadlineOn, kind: nextDeadlineKind } : null,

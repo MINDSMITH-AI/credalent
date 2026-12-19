@@ -33,7 +33,7 @@ export function factsFromValues(values: { [K in keyof FactValues]?: string | und
   const at = (field: keyof FactValues) => values[field]?.trim() || undefined;
   const min = number(values.salaryMin ?? '');
   const max = number(values.salaryMax ?? '');
-  const currency = at('salaryCurrency')?.toUpperCase() ?? '';
+  const currency = at('salaryCurrency') ?? '';
   let salary;
   if (min !== undefined || max !== undefined) {
     if (!/^[A-Z]{3}$/.test(currency)) return 'invalid';
@@ -42,7 +42,7 @@ export function factsFromValues(values: { [K in keyof FactValues]?: string | und
       minMinor: Math.round((min ?? max ?? 0) * per),
       maxMinor: Math.round((max ?? min ?? 0) * per),
       currency,
-      period: (at('salaryPeriod') ?? 'month') as SalaryPeriod,
+      ...(at('salaryPeriod') && { period: at('salaryPeriod') as SalaryPeriod }),
     };
   }
   const languages = list(values.languages ?? '', /[,\n]/);
