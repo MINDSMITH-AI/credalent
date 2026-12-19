@@ -163,12 +163,9 @@ const send = workspaceAction(
       if (!job || !person) throw new Refused({ status: 'failed' });
       // SAFETY: the template quotes each claim as recorded (recruiter wording, maybe interview notes): never sent as it stands.
       // Claims only: a competency ask is the rubric's words, stated plainly (AIV-P1-455), as the preview built it.
-      const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, request.jobId);
-      // Both orders: a draft saved before claims were ordered by weight (AIV-P1-689) holds the stored one.
-      const unedited = [request.items, inAskOrder(request.items, rubric?.competencies ?? [])].some((items) =>
-        sendsTemplateUnedited(message, templateAsk(text, job.title, requestItems(items, []).claims)),
-      );
-      if (unedited) throw new Refused({ status: 'unedited' });
+      const { claims } = requestItems(request.items, []);
+      if (sendsTemplateUnedited(message, templateAsk(text, job.title, claims)))
+        throw new Refused({ status: 'unedited' });
       if (!email) {
         sends.push({ requestId, message, followUp, reason: note, withoutListedProfile, channel: 'link' });
         continue;

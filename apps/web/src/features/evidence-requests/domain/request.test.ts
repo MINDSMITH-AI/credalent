@@ -161,3 +161,14 @@ describe('Prove your GitHub account (AIV-P1-187)', () => {
     expect(only).toBe(['Hi Sara,', ask].join('\n\n'));
   });
 });
+
+describe('sendsTemplateUnedited (AIV-P1-689)', () => {
+  // SAFETY: mutation check: compared the whole ask block with `includes` -> this test failed (raw recorded sent)
+  it('knows the unedited template whatever order the claims are in', () => {
+    const recorded = ['Cut cost by 40%.', 'Built the evaluation set.'];
+    const message = `Hi,\n\n${templateAsk(text, 'Senior AI Engineer', recorded)}\n\nThanks.`;
+    expect(sendsTemplateUnedited(message, templateAsk(text, 'Senior AI Engineer', recorded.toReversed()))).toBe(true);
+    const edited = message.replace('Cut cost by 40%.', 'the cost work');
+    expect(sendsTemplateUnedited(edited, templateAsk(text, 'Senior AI Engineer', recorded))).toBe(false);
+  });
+});

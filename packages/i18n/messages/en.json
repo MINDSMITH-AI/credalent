@@ -7432,7 +7432,7 @@
     "nothing": "Nothing rests on a claim for this job, so there is nothing to request.",
     "alreadySent": "An evidence request to this candidate is already on its way for this job.",
     "openFailed": "The request could not be drafted.",
-    "defaultReason": "More evidence is needed to assess the open claims.",
+    "defaultReason": "More evidence is needed for this assessment.",
     "message": {
       "greeting": "Hi {firstName},",
       "greetingUnnamed": "Hello,",

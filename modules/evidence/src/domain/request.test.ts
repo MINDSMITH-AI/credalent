@@ -400,6 +400,13 @@ describe('linkItem (AIV-P1-500)', () => {
   });
 });
 
+/** A CV role line, as the CV reading records one. */
+const cv = (id: string, excerpt: string) => ({
+  ...item(id, 'claim', 'c-role'),
+  excerpt,
+  limit: 'Role listed on the CV; a job held, not work to inspect.',
+});
+
 describe('AIV-P1-689: a readable request, ordered by weight, with no employment history', () => {
   // SAFETY: mutation check: left the claims as stored in inAskOrder -> this test failed
   it('lists the claims heaviest competency first', () => {
@@ -421,14 +428,33 @@ describe('AIV-P1-689: a readable request, ordered by weight, with no employment 
       limit: 'Role listed on the CV; a job held, not work to inspect.',
     };
     const quote = (id: string, competency: string, excerpt: string) => ({ ...item(id, 'claim', competency), excerpt });
+    const held = [
+      title,
+      `${title} at Example Labs`,
+      `${title} at Example Labs, Jan 2019 to Present`,
+      `${title}, 2019 to 2023`,
+      `${title} | 2019 - 2023`,
+    ];
+    expect(
+      openClaims(JOB, [role, ...held.map((excerpt, i) => quote(`held-${i}`, `c-${i}`, excerpt))]).map((c) => c.claim),
+    ).toEqual([]);
+  });
+
+  it('errs towards asking: work after a title, or a word the title merely contains, is still asked about', () => {
+    const work = [
+      'Senior Engineer: Migrated 200 Services to Kubernetes',
+      'Senior Engineer - Built Kafka Pipelines',
+      'QA Lead, Automated Checkout Regression',
+      'QA Lead at Example Labs built the release gate',
+      'Java',
+      'Payments',
+    ];
     const claims = openClaims(JOB, [
-      role,
-      quote('mapped-role', 'c-tests', title),
-      quote('with-employer', 'c-lead', `${title}, Example Labs, 2019 to 2023`),
-      // Short, but it says what was done: still asked about.
-      quote('short-work', 'c-ci', `${title}, built the CI pipeline`),
-      quote('work', 'c-cost', `As ${title} I cut the nightly test run from four hours to forty minutes`),
+      ...['Senior Engineer', 'QA Lead', 'JavaScript Developer', 'Senior Engineer, Payments Platform'].map((r, i) =>
+        cv(`role-${i}`, r),
+      ),
+      ...work.map((excerpt, i) => ({ ...item(`w${i}`, 'claim', `c-${i}`), excerpt })),
     ]);
-    expect(claims.map((c) => c.itemId)).toEqual(['short-work', 'work']);
+    expect(claims.map((c) => c.claim)).toEqual(work);
   });
 });

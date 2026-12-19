@@ -106,7 +106,7 @@ describe('useEvidenceRequestController', () => {
     expect(send).toHaveBeenCalledWith({
       requests: ['r-sara', 'r-arjun', 'r-huda'].map((requestId) => expect.objectContaining({ requestId })),
       followUp: true,
-      reason: 'More evidence is needed to assess the open claims.',
+      reason: 'More evidence is needed for this assessment.',
     });
 
     const none = setup(async () => ({ status: 'nothing' }));
@@ -177,7 +177,7 @@ describe('useEvidenceRequestController', () => {
     expect(listed.send).toHaveBeenCalledWith({
       requests: [expect.objectContaining({ requestId: 'r1', withoutListedProfile: true })],
       followUp: true,
-      reason: 'More evidence is needed to assess the open claims.',
+      reason: 'More evidence is needed for this assessment.',
     });
     const refused = setup(
       async () => ready(),

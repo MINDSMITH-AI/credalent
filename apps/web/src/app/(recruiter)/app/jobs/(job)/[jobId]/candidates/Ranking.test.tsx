@@ -1022,7 +1022,7 @@ describe('Scenario: Request evidence previews first (AIV-P1-036)', () => {
     // AIV-P1-517: the reason, each request's audit note.
     const reason = within(card).getByRole('textbox', { name: 'Reason, recorded in the audit log' });
     // AIV-P1-689: filled in already, so Send is never off for a field below the fold; the person may replace it.
-    expect(reason).toHaveProperty('value', 'More evidence is needed to assess the open claims.');
+    expect(reason).toHaveProperty('value', 'More evidence is needed for this assessment.');
     await userEvent.clear(reason);
     await userEvent.type(reason, 'Missing backlog evidence');
     await userEvent.click(within(card).getByRole('button', { name: 'Send 3 requests' }));

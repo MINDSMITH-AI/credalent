@@ -146,12 +146,18 @@ export function competencyAsks(
  */
 export type ListedProfileItem = { expansionId: string; login: string };
 
+// What may follow a role line that still names only a job held: "to Present" and month names, then punctuation, years
+// and "at <Employer>". Anything else may be work, so it is asked about (AIV-P1-689).
+const DATE_WORDS =
+  /\b(?:to|until|present|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/gi;
+const ONLY_WHEN_AND_WHERE = /^[\s\p{P}\p{S}\p{N}]*(?:at(?:\s+[\p{Lu}&][\p{L}\p{M}.'&-]*)+)?[\s\p{P}\p{S}\p{N}]*$/u;
+
 /**
  * The candidate's open claims for one job: one per competency, from items that rest on a claim, oldest first. Items
  * linked to another job, or that are not claims, never appear, so a request names only this candidate's own claims.
  * A CV role line is skipped (AIV-P1-173): it names a job held, not work to show, and would take its competency's place
- * from the work claims below it. So is an item the mapping quoted from such a line, or from it, its dates and
- * names such as the employer (AIV-P1-689). A competency only those rest on gets no line (its claimed range stays).
+ * from the work claims below it. So is an item the mapping quoted as exactly such a line, or as that line followed
+ * only by dates, punctuation, "at <Employer>" or "to Present" (AIV-P1-689); a longer or shorter quote is asked about. A competency only those rest on gets no line (its claimed range stays).
  */
 // shortcut: a role line whose contradiction was resolved shows its resolution limit (repository `shownAs`), so it is
 // asked for again (evidence.draftRequest@4 gives it an ask); compare the stored limit if that case shows up in the pilot.
@@ -164,14 +170,14 @@ export function openClaims(
   })[],
 ): OpenClaim[] {
   const roles = items.filter((i) => i.limit === CV_ROLE_LIMIT);
-  // shortcut: a job title the CV reading never listed as a role is still asked about; widen if pilot drafts show one.
+  // shortcut: a job title the CV reading never listed as a role, or an employer written without "at", is still asked
+  // about; widen if pilot drafts show one.
   const employment = (excerpt: string) =>
     roles.some((role) => {
-      if (role.excerpt.includes(excerpt)) return true;
-      if (!excerpt.includes(role.excerpt)) return false;
-      const rest = excerpt.replace(role.excerpt, ' ').replace(role.dateExcerpt || role.excerpt, ' ');
-      // What is left of a job held is names: an employer, a place, "at", "to Present". Any other word is work done.
-      return (rest.match(/\p{L}+/gu) ?? []).every((word) => /^(?:\p{Lu}.*|at|to)$/u.test(word));
+      if (excerpt.trim() === role.excerpt.trim()) return true;
+      if (!excerpt.startsWith(role.excerpt)) return false;
+      const after = excerpt.slice(role.excerpt.length).replace(role.dateExcerpt || role.excerpt, ' ');
+      return ONLY_WHEN_AND_WHERE.test(after.replace(DATE_WORDS, ' '));
     });
   const byCompetency = new Map<string, OpenClaim>();
   for (const item of items)

@@ -236,10 +236,12 @@ export const templateAsk = (t: MessageText, jobTitle: string, claims: string[]) 
       ].join('\n');
 
 /**
- * True while a message still holds the template's ask as it stands: a person must rewrite it before sending. Edited
- * means a change inside the ask (its sentence or a quoted claim); a new greeting or close alone is not an edit.
+ * True while a message still holds the template's ask: its sentence and every quoted claim, in any order and numbering,
+ * since a re-approved rubric reorders them under a saved draft (AIV-P1-689). A person must rewrite it before sending:
+ * edited means a change to the sentence or to a quoted claim; a new greeting, close or order alone is not an edit.
  */
-export const sendsTemplateUnedited = (message: string, ask: string | null) => ask !== null && message.includes(ask);
+export const sendsTemplateUnedited = (message: string, ask: string | null) =>
+  ask !== null && ask.split('\n').every((line) => message.includes(line.replace(/^\(\d+\) /, '')));
 
 // shortcut: the first word of the display name is taken as the first name ("Sara Al Qahtani" → "Sara"); store a
 // preferred first name on the candidate if a pilot name reads wrong.
