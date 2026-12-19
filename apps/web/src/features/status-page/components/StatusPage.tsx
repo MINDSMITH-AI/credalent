@@ -41,7 +41,7 @@ export async function StatusPage({ code, title, body, children, inShell }: Statu
       {children && <div className="mt-2 flex flex-wrap items-center gap-3">{children}</div>}
     </>
   );
-  if (inShell) return <div className="flex max-w-md flex-col gap-4 py-10">{message}</div>;
+  if (inShell) return <div className="flex max-w-md flex-col gap-4">{message}</div>;
   return (
     <div className="flex min-h-screen flex-col bg-bg text-text">
       <header className="border-b border-border bg-surface px-[clamp(20px,4vw,40px)] py-5">

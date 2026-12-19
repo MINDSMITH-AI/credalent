@@ -1277,7 +1277,8 @@
     "actionOps": "Go to overview",
     "maintenanceTitle": "We are back shortly",
     "maintenanceBody": "Credalent is down for a short while. Nothing you saved is lost. Try again in a few minutes.",
-    "maintenanceStatus": "See the status page"
+    "maintenanceStatus": "See the status page",
+    "nothingLost": "Nothing you saved is lost."
   },
   "signUp": {
     "title": "Create your workspace",
