@@ -41,6 +41,14 @@ test('every workflow that uploads a deployed report first deletes its page snaps
   }
 });
 
+// SAFETY: mutation check: dropped full-e2e from promotable's needs -> this test failed
+test('a release is promotable only when the full suite passed, and dev does not wait for it', () => {
+  const yml = readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8');
+  const needs = (job) => new RegExp(`\\n  ${job}:\\n(?:    .*\\n)*?    needs: (.+)\\n`).exec(yml)?.[1];
+  assert.match(needs('promotable') ?? '', /full-e2e/);
+  assert.equal(needs('images'), 'gate');
+});
+
 test('a wrong password costs one sign-in attempt', () => {
   assert.equal(project('sign-in')?.retries, 0);
 });
