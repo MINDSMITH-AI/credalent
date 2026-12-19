@@ -1,8 +1,7 @@
 'use client';
 
-import { useState, type ComponentType } from 'react';
-import { cx } from './cx.ts';
-import { chevronIcon, readOptions, selectTriggerClass } from './selectParts.tsx';
+import { Children, isValidElement, useState, type ComponentType, type ReactNode } from 'react';
+import { chevronIcon, selectTriggerClass } from './selectParts.tsx';
 import type { SelectProps } from './Select.tsx';
 
 /**
@@ -15,7 +14,10 @@ export function LazySelect(props: SelectProps) {
   if (Loaded) return <Loaded {...props} defaultOpen />;
   const { children, className, value, defaultValue, disabled, ...rest } = props;
   const chosen = String(value ?? defaultValue ?? '');
-  const options = readOptions(children);
+  // Plain `<option value>` children only; the loaded Select reads groups and fragments too.
+  const label = Children.toArray(children).find(
+    (child) => isValidElement<{ value?: string }>(child) && String(child.props.value) === chosen,
+  );
   // The select that loads takes the rest (`ref`, `name`, `onChange`, ...); the button shows only what names and describes it.
   const buttonProps = Object.fromEntries(
     Object.entries(rest).filter(([key]) => key === 'id' || key === 'title' || /^(aria|data)-/.test(key)),
@@ -28,10 +30,12 @@ export function LazySelect(props: SelectProps) {
         aria-haspopup="listbox"
         {...buttonProps}
         disabled={disabled}
-        className={cx(selectTriggerClass, className)}
+        className={className ? `${selectTriggerClass} ${className}` : selectTriggerClass}
         onClick={() => void import('./Select.tsx').then((module) => setLoaded(() => module.Select))}
       >
-        <span className="min-w-0 truncate">{options.find((o) => o.value === chosen)?.label}</span>
+        <span className="min-w-0 truncate">
+          {isValidElement<{ children?: ReactNode }>(label) ? label.props.children : null}
+        </span>
         {chevronIcon}
       </button>
     </span>

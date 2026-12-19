@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { chooseOption } from '@credalent/ui/testing';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DraftResult } from '../domain/draft.ts';
@@ -123,7 +124,7 @@ describe('Scenario: A job template starts the draft (AIV-P1-559)', () => {
   it('picks a template and asks for its competencies, with the template as the source', async () => {
     const onTemplate = vi.fn();
     show({ status: 'idle' }, { templates, onTemplate });
-    await userEvent.selectOptions(screen.getByLabelText('Start from a job template'), templates[0]?.value ?? '');
+    await chooseOption(userEvent, screen.getByLabelText('Start from a job template'), templates[0]?.value ?? '');
     await userEvent.click(screen.getByRole('button', { name: 'Use its competencies' }));
     expect(onTemplate).toHaveBeenCalledWith(templates[0]?.value, 'Applied AI engineer, Senior');
   });

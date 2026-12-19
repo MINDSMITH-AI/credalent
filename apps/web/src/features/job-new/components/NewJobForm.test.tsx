@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
+import { nativeSelect } from '@credalent/ui/testing';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -174,7 +175,7 @@ const role = (value: string, label: string, family: string | null) => ({
 });
 const levels = () =>
   screen
-    .getAllByRole('option')
+    .getAllByRole('option', { hidden: true })
     .filter((o) => o.closest('select')?.name === 'seniorityLevel' && !(o as HTMLOptionElement).disabled)
     .map((o) => o.textContent);
 
@@ -204,9 +205,13 @@ describe('Feature: Job families, roles and seniority (AIV-P1-556)', () => {
         role('loose', 'Loose role', null),
       ],
     });
-    const group = screen.getByRole('group', { name: 'AI and LLM engineering' });
+    const group = screen.getByRole('group', { name: 'AI and LLM engineering', hidden: true });
     expect(group.textContent).toContain('Applied AI engineer');
-    expect(screen.getByRole('option', { name: 'Loose role' }).closest('optgroup')).toBeNull();
+    expect(
+      screen
+        .getAllByRole('option', { name: 'Loose role', hidden: true })
+        .every((option) => option.closest('optgroup') === null),
+    ).toBe(true);
   });
 
   it.each([
@@ -221,7 +226,7 @@ describe('Feature: Job families, roles and seniority (AIV-P1-556)', () => {
     const onTrack = vi.fn();
     const { unmount } = show({ seniority, onSeniorityTrackChange: onTrack });
     expect(screen.queryByLabelText('Seniority')).toBeNull();
-    fireEvent.change(screen.getByLabelText(/Seniority track/), { target: { value: 'management' } });
+    fireEvent.change(nativeSelect(screen.getByLabelText(/Seniority track/)), { target: { value: 'management' } });
     expect(onTrack).toHaveBeenCalledWith('management');
     unmount();
     show({ seniority, seniorityTrack: 'management', errors: { seniority: true }, drafted: true });

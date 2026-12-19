@@ -19,9 +19,9 @@ allowBuilds:
   # msw's postinstall copies its browser service worker; the Node tests (msw/node) do not need it.
   msw: false
 overrides:
-  # One copy of Radix's focus and dismiss stacks: Select, Dialog, Popover and Menu must pause each other's focus trap (AIV-P1-696). shortcut: pinned, remove once the lock follows.
-  '@radix-ui/react-focus-scope': 1.3.4
-  '@radix-ui/react-dismissable-layer': 1.2.4
+  # One copy of Radix's focus and dismiss stacks, the older one the Dialog, Popover and Menu ship with (AIV-P1-696). shortcut: pinned, remove once the lock follows.
+  '@radix-ui/react-focus-scope': 1.3.2
+  '@radix-ui/react-dismissable-layer': 1.2.2
   # Vitest pulls Vite transitively; pnpm will not move its lock entry on its own. shortcut: pinned, remove once the lock follows latest.
   vite: 8.4.1
   # @lhci/cli (web-vitals, AIV-P5-006) pulls basic-ftp through proxy-agent; 6.2.0 has a high advisory. shortcut: pinned, remove once @lhci/cli's lock entry follows.
