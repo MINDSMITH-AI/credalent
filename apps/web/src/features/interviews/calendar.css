@@ -280,6 +280,9 @@
   flex-direction: column;
   align-items: center;
   padding-block: 6px;
+  /* The library's head is nowrap: "Outside your work week" wraps in its column instead of being cut. */
+  white-space: normal;
+  text-align: center;
   font-size: 13px;
   line-height: 18px;
   font-weight: 400;
