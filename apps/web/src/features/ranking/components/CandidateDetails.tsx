@@ -4,8 +4,8 @@
 // - AIV-P1-580: the table uses a full-width detail row and narrow cards keep the panel below the summary;
 // - each competency is the shared NeedLevelBar on its 0–5 levels (proven solid, claimed hatched, the need ticked), not
 //   a 0–100 bar: Credalent scores competencies in levels;
-// - the cited reason stays on the row itself (every score keeps its citation in view, AGENTS.md 1.6); the details add
-//   "Best at" (a skill proven at the need, never a claim), "Open profile" and, for members the server allows, "Invite to
+// - AIV-P1-685: the cited reason and quote open first in the details, not under the score, so every row is one line;
+//   the details add "Best at" (a skill proven at the need, never a claim), "Open profile" and, for members the server allows, "Invite to
 //   interview" unless it is already the row's next step (one control per action), which only opens the
 //   shared choose preview: nothing changes until a person confirms (1.5).
 
@@ -17,6 +17,8 @@ import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { nextAction } from '../domain/nextAction.ts';
 import { rankedRowId, type CandidateRow } from '../domain/ranking.ts';
 import { bestAt } from '../domain/simple.ts';
+import { QuoteLine } from './QuoteLine.tsx';
+import { ReasonLine } from './ReasonLine.tsx';
 
 /** Which row's details are open (one at a time) and what they may offer. */
 export type DetailsView = {
@@ -43,6 +45,16 @@ export function CandidateDetails({
   const best = bestAt(score.skills);
   return (
     <div id={rankedRowId(row.personId)} className="relative flex flex-col gap-4 text-start">
+      {/* AIV-P1-685: the score's cited reason and words, moved here from under the score so every row is one line. */}
+      {score.reason && (
+        <div>
+          <ReasonLine reason={score.reason} glance={score.glance} personId={row.personId} jobId={jobId} />
+          {/* AIV-P1-518: the cited words under the reason, which keeps naming the competency they back. */}
+          {score.quote && (
+            <QuoteLine quote={score.quote} itemId={score.reason.itemId} personId={row.personId} jobId={jobId} />
+          )}
+        </div>
+      )}
       {best && <p className="text-body font-bold text-text">{t('ranking.simple.bestAt', { skill: best })}</p>}
       {score.skills.length > 0 && (
         <ul

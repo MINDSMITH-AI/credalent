@@ -150,18 +150,16 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
     'Score',
     'At the needed level',
     'Main evidence gap',
-    'Next action',
+    'Stage',
     'Actions',
   ]);
   const rows = bodyRows(table);
   await expect(rows).toHaveCount(6);
-  // AIV-P1-018: Sara's second record merged into hers automatically (seed.ts); AP, an admin, may undo it. Her line is
-  // her seeded Round 1, held four days ago (AIV-P2-007), not her intake stage.
-  // AIV-P1-165 §9: under the stage, one line on what the rank rests on (ranking-compare-trust.spec.ts reads it word
-  // for word); the table opens on the score, evidence coverage, the main gap and the next step (ranking redesign), so
-  // no "High", verified share, missing evidence or date here; the avatar's initials lead the name. AIV-P1-328: the score
-  // reads "N of 100" with "up to M if claims hold"; AIV-P1-332: a real next step, and an admin's "Re-assess" in the
-  // row's "More actions" menu (AIV-P1-201). AIV-P1-256: the status line sits under the stage.
+  // AIV-P1-018: Sara's second record merged into hers automatically (seed.ts); AP, an admin, may undo it.
+  // AIV-P1-685: every row is one line: the table opens on the score, evidence coverage, the main gap and the stage; the
+  // cited reason and words are at the top of the row's details (ranking-compare-trust.spec.ts reads them word for
+  // word) and the next step is first in the row's "More actions" menu. The avatar's initials lead the name.
+  // AIV-P1-328: the score reads "N of 100" with "up to M if claims hold".
   // AIV-P1-073: each score as seed.ts stored it, computed by assess() from the seeded evidence.
   const [sara, arjun, huda] = await Promise.all([
     seededScore('Sara Al Qahtani'),
@@ -170,17 +168,12 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   ]);
   await expect(rows.nth(0)).toHaveText(
     new RegExp(
-      String.raw`^Select Sara Al Qahtani1SQSara Al QahtaniRound 1 complete1 duplicate mergedUndo mergeDetails` +
-        // The cited reason (AIV-P1-551), then the cited words and their source (AIV-P1-518).
-        `${scoreText(sara).cell}Largest part of the score: [^.]+, backed at [A-Za-z]+ \\(\\d of 5\\)\\.Strongest evidence.+\\d of \\d.+Record Round 1 decision$`,
+      String.raw`^Select Sara Al Qahtani1SQSara Al Qahtani1 duplicate mergedUndo merge` +
+        `${scoreText(sara).cell}.*\\d of \\d.*$`,
     ),
   );
   await expect(rows.nth(1)).toHaveText(
-    // His seeded Round 2 is three days from today (seed.ts), so its date is a pattern.
-    new RegExp(
-      String.raw`^Select Arjun Menon2AMArjun MenonRound 2 on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}Details` +
-        `${scoreText(arjun).cell}(Largest part of the score: [^.]+\\.)?.*Open Round 2$`,
-    ),
+    new RegExp(String.raw`^Select Arjun Menon2AMArjun Menon` + `${scoreText(arjun).cell}.*\\d of \\d.*$`),
   );
   await expect(rows.nth(2)).toHaveText(
     new RegExp(String.raw`^Select Huda Al Mansoori3HMHuda Al Mansoori.*` + scoreText(huda).cell),
@@ -231,9 +224,9 @@ test('Scenario: Every assessed candidate is in the table, and a filter says what
   await expect(page.getByText('Showing 1–6 of 8 · 8 assessed')).toBeVisible();
   await expect(rows.nth(3)).toHaveText(
     new RegExp(
-      String.raw`^Select Maria Santos4MSMaria SantosNewDetails` +
+      String.raw`^Select Maria Santos4MSMaria Santos` +
         scoreText(await seededScore('Maria Santos')).cell +
-        String.raw`Largest part of the score: Retrieval and evaluation, backed at Developing \(2 of 5\)\.Strongest evidence`,
+        String.raw`.*\d of \d`,
     ),
   );
   // Everyone but Sara needs evidence on what assess() stored, those not yet scored included (seed.ts, AIV-P1-325).

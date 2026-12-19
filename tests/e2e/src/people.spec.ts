@@ -45,7 +45,13 @@ test('Scenario: Each next step is a real action, the same one the job’s rankin
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   const ranking = page.getByRole('table', { name: 'Ranked candidates' });
-  for (const step of steps) await expect(ranking.locator(`[aria-label="${step}"]`)).toHaveCount(1);
+  // AIV-P1-685: the ranking holds the step as the first item of the row's "More actions" menu.
+  for (const step of steps) {
+    const name = step.slice(step.lastIndexOf(', ') + 2);
+    await ranking.getByRole('button', { name: `More actions for ${name}` }).click();
+    await expect(page.getByRole('menuitem').first()).toHaveAccessibleName(step);
+    await page.keyboard.press('Escape');
+  }
 });
 
 // The fold's own mutation check is in people.test.ts; this proves it on the seeded database.

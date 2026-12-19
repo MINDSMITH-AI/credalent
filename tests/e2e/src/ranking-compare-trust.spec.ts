@@ -173,6 +173,13 @@ async function openRanking(page: Page) {
   // AIV-P1-322: the table holds the three assessed; the four not assessed yet are named under it.
   await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(4);
 }
+/** Opens a row's details from its "More actions" menu (AIV-P1-685); a press before the page hydrates is lost. */
+async function openDetails(page: Page, name: string) {
+  await expect(async () => {
+    await page.getByRole('button', { name: `More actions for ${name}` }).click({ timeout: 1000 });
+    await page.getByRole('menuitem', { name: `Show ${name}’s competencies` }).click({ timeout: 1000 });
+  }).toPass();
+}
 const waiting = (page: Page) => page.getByRole('list', { name: 'Not assessed yet' });
 
 /** Opens the comparison of the three highest ranked: Sara, Arjun and Maria. */
@@ -187,36 +194,42 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one lin
 }) => {
   await openRanking(page);
   await expectAccessible(page);
-  // Work behind the rank (AIV-P1-518): the cited words under the highlight, linking to the item on the profile.
-  const sara = row(page, 'Sara Al Qahtani');
-  await expect(sara).toContainText('Strongest evidence');
-  await expect(sara.locator('mark')).toHaveCount(1);
-  await expect(sara.getByText('Claim, not yet shown in work')).toHaveCount(0);
-  await expect(sara.getByRole('link', { name: /cited evidence/ })).toHaveAttribute(
-    'href',
-    new RegExp(`^/app/candidates/${people['Sara Al Qahtani']}\\?job=${jobId}#evidence-[0-9a-f-]{36}$`),
-  );
-  await expect(row(page, 'Maria Santos').locator('mark')).toHaveCount(0);
-  // A claim in the line is labelled a claim, and said to count 0 (AGENTS.md 1.6). AIV-P1-256: nothing was inspected
-  // (alone in the highest claims-only band), so the line does not repeat it; her next step asks for evidence.
-  const maria = row(page, 'Maria Santos');
-  await expect(maria).toContainText(
-    'Largest claim: Evaluation design, claimed at Advanced (4 of 5). A claim counts 0.',
-  );
-  await expect(maria).toContainText('Request evidence');
-  // Not scored yet: named under the table with where the CV is, and no "Not yet available" pill (AIV-P1-322).
-  const item = (name: string) => waiting(page).getByRole('listitem').filter({ hasText: name });
-  // Each name follows its avatar's initials (first and last word).
-  await expect(item('Priya Nair')).toHaveText('PNPriya NairNewAssessing the evidence…Run first pass');
-  await expect(item('Synthetic applicant 07')).toHaveText('S0Synthetic applicant 07NewReading the CV…');
   // Everyone stays on the page (AGENTS.md 1.5): the three assessed in the table, Maria's band (20 wide on this
   // 2-competency guide) adding its header row (AIV-P1-244), and the four others under it.
   await expect(table(page).getByRole('row')).toHaveCount(5);
   await expect(waiting(page).getByRole('listitem')).toHaveCount(4);
   await expect(table(page).getByRole('rowheader', { name: /^Claims only/ })).toBeVisible();
+  // Not scored yet: named under the table with where the CV is, and no "Not yet available" pill (AIV-P1-322).
+  const item = (name: string) => waiting(page).getByRole('listitem').filter({ hasText: name });
+  // Each name follows its avatar's initials (first and last word).
+  await expect(item('Priya Nair')).toHaveText('PNPriya NairNewAssessing the evidence…Run first pass');
+  await expect(item('Synthetic applicant 07')).toHaveText('S0Synthetic applicant 07NewReading the CV…');
+  // AIV-P1-685: the cited reason and words sit at the top of the row's details (one open at a time), not in the row.
+  await expect(row(page, 'Sara Al Qahtani')).not.toContainText('Strongest evidence');
+  await openDetails(page, 'Sara Al Qahtani');
+  // Work behind the rank (AIV-P1-518): the cited words under the highlight, linking to the item on the profile.
+  const panel = table(page);
+  await expect(panel).toContainText('Strongest evidence');
+  await expect(panel.locator('mark')).toHaveCount(1);
+  await expect(panel.getByText('Claim, not yet shown in work')).toHaveCount(0);
+  await expect(panel.getByRole('link', { name: /cited evidence/ })).toHaveAttribute(
+    'href',
+    new RegExp(`^/app/candidates/${people['Sara Al Qahtani']}\\?job=${jobId}#evidence-[0-9a-f-]{36}$`),
+  );
+  // A claim in the line is labelled a claim, and said to count 0 (AGENTS.md 1.6). AIV-P1-256: nothing was inspected
+  // (alone in the highest claims-only band), so the line does not repeat it; her next step, first in her row's menu,
+  // asks for evidence.
+  await openDetails(page, 'Maria Santos');
+  await expect(panel.locator('mark')).toHaveCount(0);
+  await expect(panel).toContainText(
+    'Largest claim: Evaluation design, claimed at Advanced (4 of 5). A claim counts 0.',
+  );
+  await page.getByRole('button', { name: 'More actions for Maria Santos' }).click();
+  await expect(page.getByRole('menuitem').first()).toHaveAccessibleName(/^Request evidence/);
+  await page.keyboard.press('Escape');
 
   // The cited item opens on the profile.
-  await maria.getByRole('link', { name: 'Evaluation design' }).click();
+  await panel.getByRole('link', { name: 'Evaluation design' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Maria Santos' })).toBeVisible();
   expect(new URL(page.url()).hash).toMatch(/^#evidence-[0-9a-f-]{36}$/);
   await expect(page.locator(new URL(page.url()).hash)).toContainText(CV_LINE);

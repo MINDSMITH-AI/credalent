@@ -455,13 +455,18 @@ async function openKristine(page: Page) {
     await expect(row(page, 'Lukas Schmidt').getByText(MORE, { exact: true })).toBeVisible();
     expect(await named(boxes(page))).toEqual(PAGE_2);
     await page.getByRole('button', { name: 'Previous page' }).click();
-    // The reason line drops its repeated lead, still calls it a claim, and still links to the cited item.
+    // The reason line (AIV-P1-685: at the top of the row's details, opened from its menu) drops its repeated lead,
+    // still calls it a claim, and still links to the cited item.
     const kristineRow = row(page, 'Kristine Dela Cruz');
-    await expect(kristineRow).toContainText(
+    await expect(async () => {
+      await kristineRow.getByRole('button', { name: 'More actions for Kristine Dela Cruz' }).click({ timeout: 1000 });
+      await page.getByRole('menuitem', { name: 'Show Kristine Dela Cruz’s competencies' }).click({ timeout: 1000 });
+    }).toPass();
+    await expect(table(page)).toContainText(
       'Largest claim: Testing competency 1, claimed at Expert (5 of 5). A claim counts 0.',
     );
-    await expect(kristineRow).not.toContainText('No work inspected yet');
-    await expect(kristineRow.getByRole('link', { name: 'Testing competency 1' })).toHaveAttribute(
+    await expect(table(page)).not.toContainText('No work inspected yet');
+    await expect(table(page).getByRole('link', { name: 'Testing competency 1' })).toHaveAttribute(
       'href',
       /#evidence-[0-9a-f-]{36}$/,
     );

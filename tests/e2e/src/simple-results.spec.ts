@@ -77,10 +77,13 @@ test('Scenario: a bucket narrows the list, keeps each rank, and "All" brings eve
 test('Scenario: a row’s details open by keyboard, and no URL carries a name', async ({ page }) => {
   await signIn(page, { email: AP });
   const ranked = await openResults(page);
-  const toggle = ranked.getByRole('button', { name: 'Details, Sara Al Qahtani' });
-  await toggle.focus();
-  await page.keyboard.press('Enter');
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  // AIV-P1-685: the details open from the row's "More actions" menu, by keyboard.
+  const more = ranked.getByRole('button', { name: 'More actions for Sara Al Qahtani' });
+  await expect(async () => {
+    await more.focus();
+    await page.keyboard.press('Enter');
+    await ranked.getByRole('menuitem', { name: 'Show Sara Al Qahtani’s competencies' }).click({ timeout: 1000 });
+  }).toPass();
   await expect(ranked.getByRole('list', { name: 'Competencies' })).toBeVisible();
   await expect(ranked.getByRole('link', { name: 'Open profile, Sara Al Qahtani' })).toBeVisible();
   await expectAccessible(page);
@@ -91,7 +94,10 @@ test('Scenario: a row’s details open by keyboard, and no URL carries a name', 
 test('Scenario: "Invite to interview" changes nothing until a person confirms', async ({ page }) => {
   await signIn(page, { email: AP });
   const ranked = await openResults(page);
-  await ranked.getByRole('button', { name: 'Details, Huda Al Mansoori' }).click();
+  await expect(async () => {
+    await ranked.getByRole('button', { name: 'More actions for Huda Al Mansoori' }).click({ timeout: 1000 });
+    await ranked.getByRole('menuitem', { name: 'Show Huda Al Mansoori’s competencies' }).click({ timeout: 1000 });
+  }).toPass();
   await ranked.getByRole('button', { name: 'Invite to interview, Huda Al Mansoori' }).click();
   const note = page.getByRole('dialog', { name: /^Preview: / });
   await expect(note).toBeVisible();
@@ -104,5 +110,5 @@ test('Scenario: "Invite to interview" changes nothing until a person confirms', 
     .getByRole('table', { name: 'Ranked candidates' })
     .getByRole('row')
     .filter({ hasText: 'Huda Al Mansoori' });
-  await expect(huda).toContainText('Huda Al MansooriRound 1');
+  await expect(huda).toContainText(/Huda Al Mansoori.*Round 1/);
 });

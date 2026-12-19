@@ -17,12 +17,10 @@ import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { RemovedLine } from '@/features/remove-from-job';
 import type { DuplicatesView } from '../domain/duplicates.ts';
-import { rankedRowId, rowName, type CandidateRow, type CandidateScore } from '../domain/ranking.ts';
+import { rowName, type CandidateRow, type CandidateScore } from '../domain/ranking.ts';
 import { gap, suggestion, verifiedPercent } from '../domain/simple.ts';
-import { type DetailsView } from './CandidateDetails.tsx';
 import { DuplicateActions } from './DuplicateActions.tsx';
 import { NotYet } from './ScoreCell.tsx';
-import { StageLine } from './StageLine.tsx';
 
 export function StageText({ stage }: { stage: Stage }) {
   const t = useTranslations('ranking');
@@ -38,18 +36,14 @@ export function NameCell({
   row,
   jobId,
   duplicates,
-  details,
 }: {
   row: CandidateRow;
   jobId?: string;
   duplicates?: DuplicatesView | undefined;
-  /** The row's expandable details (competencies, best at, open profile, invite); absent in the not-assessed list. */
-  details?: DetailsView | undefined;
 }) {
   const t = useTranslations('ranking');
   // An unread CV's file name is not a person's name (AIV-P1-172): it is the secondary line, on the page only.
   const name = rowName(row, t('unnamed'), t('nameNotRead'));
-  const open = details?.openId === row.personId;
   return (
     <>
       {jobId ? (
@@ -67,35 +61,9 @@ export function NameCell({
       {/* AIV-P2-140: an archived person keeps their rank and score; the icon and the word say so. */}
       {row.archived && <IconChip icon={<ArchiveIcon />} label={t('archived')} className="ms-2" />}
       {row.fileName && <span className="block text-meta text-text-2">{row.fileName}</span>}
-      <span className="block text-meta text-text-2">
-        <StageLine row={row} />
-      </span>
       {row.removal && <RemovedLine removal={row.removal} />}
       {row.duplicates && duplicates && (
         <DuplicateActions rowId={row.id} duplicates={row.duplicates} view={duplicates} />
-      )}
-      {jobId && details && row.score && (
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={open ? rankedRowId(row.personId) : undefined}
-          // One name whatever the state: aria-expanded says whether it is open (the chevron turns).
-          aria-label={t('details.for', { name })}
-          onClick={() => details.onOpenChange(open ? null : row.personId)}
-          className="mt-1 inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-meta font-bold text-action-text underline-offset-2 hover:underline"
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            className={`size-3.5 transition-transform duration-motion motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
-          >
-            <path d="m4 6 4 4 4-4" />
-          </svg>
-          {t('details.show')}
-        </button>
       )}
     </>
   );

@@ -14,7 +14,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, tickBox } from './gallery.ts';
+import { expectAccessible, expectNextStep, tickBox } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-165 (section 9, causes found 1): the bulk bar's "Invite to interview" and "Add to decision pack" on a ranking
@@ -181,7 +181,7 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
     page.getByText('2 people chosen for interview. They are on the Interviews page, not scheduled yet.'),
   ).toBeVisible();
   for (const name of ASSESSED)
-    await expect(table(page).getByRole('row').filter({ hasText: name })).toContainText('Round 1, not scheduled yet');
+    await expectNextStep(table(page).getByRole('row').filter({ hasText: name }), name, /^Schedule Round 1/);
   await expect(table(page).getByRole('checkbox', { checked: true })).toHaveCount(0);
 
   for (const name of ASSESSED) await tick(page, name);
@@ -193,7 +193,7 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
   await preview(page).getByRole('button', { name: 'Add 2 to the pack' }).click();
   await expect(page.getByText('2 candidates added to Round 2 shortlist.')).toBeVisible();
   for (const name of ASSESSED)
-    await expect(table(page).getByRole('row').filter({ hasText: name })).toContainText('Open decision pack');
+    await expectNextStep(table(page).getByRole('row').filter({ hasText: name }), name, /^Open decision pack/);
 
   // Audited: who, when, what (AGENTS.md 3.6); the reason a person gave for the choice is the interview's.
   const db = createDb(databaseUrl, { max: 1 });
@@ -215,7 +215,7 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
 });
 
 // SAFETY: mutation check: useChooseController's onPreview also called chooseForInterview (applied on open) -> the
-// "Invite to interview" outline failed (a ticked row on the scrolled page showed "Round 1, not scheduled yet" after the reload; re-run on the 6-row page, 15 Dec 2026)
+// "Invite to interview" outline failed (a ticked row on the scrolled page showed "Chosen for interview" after the reload; re-run on the 6-row page, 15 Dec 2026)
 for (const action of ['Invite to interview', 'Add to decision pack']) {
   test(`Scenario Outline: The preview card is visible and focused on a scrolled ranking (${action})`, async ({
     page,
@@ -234,9 +234,8 @@ for (const action of ['Invite to interview', 'Add to decision pack']) {
     for (const name of [ROW_6, ROW_5]) {
       const row = table(page).getByRole('row').filter({ hasText: name });
       // Still their own next step, unchanged: a confirmed choice or pack would replace it.
-      await expect(row).toContainText('Request evidence');
-      await expect(row).not.toContainText('Round 1');
-      await expect(row).not.toContainText('Open decision pack');
+      await expectNextStep(row, name, /^Request evidence/);
+      await expect(row).not.toContainText('Chosen for interview');
     }
   });
 }
