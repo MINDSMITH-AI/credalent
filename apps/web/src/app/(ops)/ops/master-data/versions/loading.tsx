@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { PageHeader } from '@credalent/ui';
+import { Card, PageHeader } from '@credalent/ui';
 
 // Shown inside the layout, which has already checked the policy; it holds no catalogue data.
 export default async function CatalogueVersionsLoading() {
@@ -7,7 +7,7 @@ export default async function CatalogueVersionsLoading() {
   return (
     <>
       <PageHeader title={t('ops.catalogue.history.title')} />
-      <output className="block text-body text-text-2">{t('ops.catalogue.history.loading')}</output>
+      <Card loading loadingLabel={t('ops.catalogue.history.loading')} />
     </>
   );
 }

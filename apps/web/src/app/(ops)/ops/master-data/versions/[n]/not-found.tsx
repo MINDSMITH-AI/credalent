@@ -1,13 +1,21 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { PageHeader } from '@credalent/ui';
+import { buttonClassName } from '@credalent/ui';
+import Link from 'next/link';
+import { StatusPage } from '@/features/status-page/components/StatusPage.tsx';
 
 // A number no published catalogue version has (a draft's included). Inside the layout, which checked the policy.
 export default async function CatalogueVersionNotFound() {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
-    <>
-      <PageHeader title={t('ops.catalogue.history.notFoundTitle')} />
-      <p className="text-body text-text-2">{t('ops.catalogue.history.notFound')}</p>
-    </>
+    <StatusPage
+      inShell
+      code="404"
+      title={t('ops.catalogue.history.notFoundTitle')}
+      body={t('ops.catalogue.history.notFound')}
+    >
+      <Link href="/ops/master-data/versions" className={buttonClassName('primary')}>
+        {t('ops.catalogue.history.backToHistory')}
+      </Link>
+    </StatusPage>
   );
 }

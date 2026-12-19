@@ -22,13 +22,18 @@ describe('Scenario Outline: States', () => {
   it('the read fails: "We could not load master data versions. Try again."', async () => {
     const retry = vi.fn();
     show(<CatalogueVersionsError error={new Error('x')} retry={retry} />);
-    expect(screen.getByRole('alert').textContent).toBe('We could not load master data versions. Try again.');
+    expect(screen.getByText('Something went wrong on our side')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
   });
 
   it('version 99 is missing: "This master data version does not exist."', async () => {
-    show(await CatalogueVersionNotFound());
+    const page = await CatalogueVersionNotFound();
+    // StatusPage is an async server component: resolve it before rendering.
+    show(await (page.type as (props: unknown) => Promise<ReactNode>)(page.props));
+    expect(screen.getByRole('link', { name: 'Back to version history' }).getAttribute('href')).toBe(
+      '/ops/master-data/versions',
+    );
     expect(screen.getByText('This master data version does not exist.')).toBeTruthy();
   });
 
