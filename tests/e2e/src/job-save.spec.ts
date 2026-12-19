@@ -11,7 +11,9 @@ const DESCRIPTION =
   'You will ship and run LLM assistants and retrieval systems that real merchants use every day. You will build ' +
   'the eval sets and retrieval metrics that decide what we ship. You will write production Python services, with ' +
   'tests, and deploy them yourself. You keep latency, cost per request and incidents in check. ' +
-  'The assistant answers merchants in Arabic and English.';
+  'The assistant answers merchants in Arabic and English. ' +
+  // AIV-P1-696: only this journey's description gets a skills answer (ai-fixtures.json), so other drafts stay skill-free.
+  'You will share the on-call rota with the platform team.';
 
 async function draft(page: Page, title: string) {
   await signIn(page, { email: 'mira@example.com' });
