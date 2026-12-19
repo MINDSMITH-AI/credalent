@@ -2,9 +2,7 @@
 
 import * as SelectPrimitive from '@radix-ui/react-select';
 import {
-  Children,
   Fragment,
-  isValidElement,
   useCallback,
   useLayoutEffect,
   useRef,
@@ -14,42 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { cx } from './cx.ts';
-import { fieldClass } from './Field.tsx';
-
-export type SelectOption = { value: string; label: string; disabled: boolean; group?: string | undefined };
-
-type NodeProps = { value?: string | number; disabled?: boolean; label?: string; children?: ReactNode };
-
-const textOf = (node: ReactNode): string =>
-  Children.toArray(node)
-    .map((child) =>
-      typeof child === 'string' || typeof child === 'number'
-        ? String(child)
-        : isValidElement<NodeProps>(child)
-          ? textOf(child.props.children)
-          : '',
-    )
-    .join('');
-
-/** Reads `<option>` and `<optgroup>` children (also inside fragments and arrays) into a flat list. */
-export function readOptions(children: ReactNode, group?: string): SelectOption[] {
-  return Children.toArray(children).flatMap((child): SelectOption[] => {
-    if (!isValidElement<NodeProps>(child)) return [];
-    const { props } = child;
-    if (child.type === Fragment) return readOptions(props.children, group);
-    if (child.type === 'optgroup') return readOptions(props.children, props.label);
-    if (child.type !== 'option') return [];
-    const label = textOf(props.children);
-    return [
-      {
-        value: props.value === undefined ? label.trim() : String(props.value),
-        label,
-        disabled: !!props.disabled,
-        group,
-      },
-    ];
-  });
-}
+import { chevronIcon, readOptions, selectTriggerClass, type SelectOption } from './selectParts.tsx';
 
 const check = (
   <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.75">
@@ -57,20 +20,7 @@ const check = (
   </svg>
 );
 
-export const chevron = (
-  <SelectPrimitive.Icon asChild>
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      className="pointer-events-none size-4 shrink-0 text-text-2"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-    >
-      <path d="m4 6 4 4 4-4" />
-    </svg>
-  </SelectPrimitive.Icon>
-);
+export const chevron = <SelectPrimitive.Icon asChild>{chevronIcon}</SelectPrimitive.Icon>;
 
 const itemClass =
   'relative flex min-h-11 cursor-pointer select-none items-center rounded-control ps-8 pe-2.5 text-body text-text ' +
@@ -134,7 +84,11 @@ export function SelectList({ options }: { options: readonly SelectOption[] }) {
   );
 }
 
-export type SelectProps = Omit<ComponentProps<'select'>, 'multiple' | 'size'> & { children: ReactNode };
+export type SelectProps = Omit<ComponentProps<'select'>, 'multiple' | 'size'> & {
+  children: ReactNode;
+  /** Open its list on first render (LazySelect opens the select it has just loaded). */
+  defaultOpen?: boolean;
+};
 
 /**
  * A select whose list opens below the field (Radix), not the platform's popup, which Chrome and Safari on macOS draw
@@ -142,7 +96,7 @@ export type SelectProps = Omit<ComponentProps<'select'>, 'multiple' | 'size'> & 
  * button as the field's value (hidden, same name, `required`, ref, `defaultValue`, `onChange` events), so forms,
  * FormData, React Hook Form and `event.target.value` work unchanged; the button carries the id, the label and the aria-*.
  */
-// shortcut: a value set on the ref from outside (form.reset(), RHF setValue) shows on the button at the next render, not at once; give it a store when a caller needs that
+// shortcut: a value set on the ref from outside (form.reset(), RHF setValue) shows on the button when the parent's value or the options next change, not at once; give it a store when a caller needs that
 export function Select({
   children,
   className,
@@ -156,11 +110,13 @@ export function Select({
   onChange,
   onBlur,
   ref,
+  defaultOpen,
   ...rest
 }: SelectProps) {
   const options = readOptions(children);
   const native = useRef<HTMLSelectElement | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const opened = useRef(false);
   const [shown, setShown] = useState(String(value ?? defaultValue ?? options.find((o) => !o.disabled)?.value ?? ''));
   // The native select is the source of truth; mirror it when the parent's value or the option list changes.
   const optionKey = options.map((o) => o.value).join('\u0000');
@@ -194,16 +150,21 @@ export function Select({
   const label = options.find((o) => o.value === shown)?.label;
   return (
     <span className="relative block">
-      <SelectPrimitive.Root value={shown} onValueChange={choose} disabled={disabled}>
+      <SelectPrimitive.Root
+        value={shown}
+        onValueChange={choose}
+        disabled={disabled}
+        defaultOpen={defaultOpen}
+        onOpenChange={(next) => (opened.current = next)}
+      >
         <SelectPrimitive.Trigger
           ref={trigger}
           {...(rest as ComponentProps<'button'>)}
-          className={cx(
-            fieldClass,
-            'flex h-11 cursor-pointer items-center justify-between gap-2 pe-3 text-start',
-            className,
-          )}
+          className={cx(selectTriggerClass, className)}
+          aria-required={required || undefined}
+          // Focus moving into the open list is not the person leaving the field (a blur-validated form would complain early).
           onBlur={(event) =>
+            !opened.current &&
             onBlur?.({
               ...event,
               target: native.current,
@@ -211,7 +172,9 @@ export function Select({
             } as unknown as FocusEvent<HTMLSelectElement>)
           }
         >
-          <SelectPrimitive.Value className="min-w-0 truncate">{label ?? ''}</SelectPrimitive.Value>
+          <SelectPrimitive.Value className="min-w-0 truncate" placeholder={label ?? ''}>
+            {label ?? ''}
+          </SelectPrimitive.Value>
           {chevron}
         </SelectPrimitive.Trigger>
         <SelectList options={options} />

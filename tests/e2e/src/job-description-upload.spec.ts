@@ -2,7 +2,7 @@ import { pdf } from '@credalent/documents/fixtures';
 import { expect, test } from './csp.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
-import { choose } from './choose.ts';
+import { choose, nativeOf } from './choose.ts';
 
 // AIV-P1-670, journey J1 steps 3 and 4 with a job description file: drop a synthetic PDF on Add a job, its text fills the
 // box, Credalent reads the title, company, location and work mode (the fake model, tests/e2e/ai-fixtures.json), the
@@ -67,11 +67,11 @@ test('J1: drop a PDF job description, review what was read, draft, save, and fin
   await page.getByRole('button', { name: 'Edit job details' }).click();
   await expect(page.getByLabel('Job title')).toHaveValue('Senior AI Engineer');
   await expect(page.getByLabel('Location')).toHaveValue('Dubai');
-  await expect(page.getByLabel('Work mode')).toHaveValue('on_site');
+  await expect(nativeOf(page.getByLabel('Work mode'))).toHaveValue('on_site');
   // AIV-P1-687: the department and the openings are read too.
   await expect(page.getByLabel('Team')).toHaveValue('Data Platform');
   await expect(page.getByLabel('Openings')).toHaveValue('1');
-  await expect(page.getByLabel('Job type')).toHaveValue('ai_llm_engineering');
+  await expect(nativeOf(page.getByLabel('Job type'))).toHaveValue('ai_llm_engineering');
   // The title is made unique so this job is found in the list among the others.
   const title = `Senior AI Engineer ${Date.now()}`;
   await page.getByLabel('Job title').fill(title);

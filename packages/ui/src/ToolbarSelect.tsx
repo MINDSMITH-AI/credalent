@@ -28,7 +28,10 @@ export function ToolbarSelect({ label, value, options, onValueChange }: ToolbarS
           id={id}
           className="-my-px flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-control bg-transparent pe-3 text-start text-body font-bold text-text focus-visible:outline-none"
         >
-          <SelectPrimitive.Value className="min-w-0 truncate">
+          <SelectPrimitive.Value
+            className="min-w-0 truncate"
+            placeholder={options.find((option) => option.value === value)?.label ?? ''}
+          >
             {options.find((option) => option.value === value)?.label ?? ''}
           </SelectPrimitive.Value>
           {chevron}

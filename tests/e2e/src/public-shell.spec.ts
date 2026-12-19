@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from './gallery.ts';
-import { choose, nativeOf } from './choose.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-355 (a footer theme switch that keeps the choice). Signed out only.
 const themeCookie = (page: import('@playwright/test').Page) =>
@@ -22,10 +22,10 @@ test('Scenario: the footer switch changes the page at once, keeps the choice, an
   await expect.poll(() => themeCookie(page)).toMatchObject({ value: 'dark' });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(nativeOf(theme)).toHaveValue('dark');
+  await expect(theme).toHaveText('Dark');
   await theme.focus();
   await choose(theme, 'System');
   await expect.poll(() => themeCookie(page)).toBeUndefined();
   await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.*/);
-  await expect(nativeOf(theme)).toHaveValue('system');
+  await expect(theme).toHaveText('System');
 });

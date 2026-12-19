@@ -158,6 +158,34 @@ describe('Select', () => {
   });
 });
 
+describe('Select, more', () => {
+  it('shows the label of an option whose value is empty', () => {
+    render(
+      <Select aria-label="Who" defaultValue="">
+        <option value="">Choose a person</option>
+        <option value="a">Amal</option>
+      </Select>,
+    );
+    expect(screen.getByRole('combobox', { name: 'Who' }).textContent).toBe('Choose a person');
+  });
+
+  it('is chosen by keyboard inside a Dialog that really closes on Escape', async () => {
+    const user = userEvent.setup();
+    render(
+      <Dialog open onOpenChange={() => {}} title="Schedule" description="Pick a round" closeLabel="Close">
+        <Stage />
+      </Dialog>,
+    );
+    const button = screen.getByRole('combobox', { name: 'Stage' });
+    button.focus();
+    await user.keyboard('{ArrowDown}');
+    await screen.findByRole('listbox');
+    await user.keyboard('{ArrowDown}{Enter}');
+    await waitFor(() => expect(button.textContent).toBe('Round 2'));
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+});
+
 describe('ToolbarSelect', () => {
   it('opens below, reports the chosen value and shows its label', async () => {
     const onValueChange = vi.fn();

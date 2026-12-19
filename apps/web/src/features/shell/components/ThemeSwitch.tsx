@@ -1,4 +1,4 @@
-import { Label, Select } from '@credalent/ui';
+import { Label, LazySelect } from '@credalent/ui';
 import { useId } from 'react';
 import { themeChoices, type ThemeChoice } from '../domain/shell.ts';
 
@@ -16,13 +16,13 @@ export function ThemeSwitch({ labels, value, onChoose }: ThemeSwitchProps) {
       <Label htmlFor={id} className="font-normal text-text-2">
         {labels.legend}
       </Label>
-      <Select id={id} value={value} onChange={(e) => onChoose(e.target.value as ThemeChoice)} className="w-32">
+      <LazySelect id={id} value={value} onChange={(e) => onChoose(e.target.value as ThemeChoice)} className="w-32">
         {themeChoices.map((choice) => (
           <option key={choice} value={choice}>
             {labels[choice]}
           </option>
         ))}
-      </Select>
+      </LazySelect>
     </div>
   );
 }
