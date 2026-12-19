@@ -26,6 +26,8 @@ export const masterDataHref = (list: MasterDataList) => `/ops/master-data/${list
 export const packHref = (key: string) => `/ops/master-data/industry-packs/${key}` as const;
 // The record forms (AIV-P1-568): a page each, never a dialog.
 export const packEditHref = (key: string) => `${packHref(key)}/edit` as const;
+export const packNewHref = `${masterDataHref('industry-packs')}/new` as const;
+export const jobTypeNewHref = `${masterDataHref('job-types')}/new` as const;
 export const jobTypeEditHref = (key: string) => `${masterDataHref('job-types')}/${key}/edit` as const;
 export const skillNewHref = `${masterDataHref('skills')}/new` as const;
 export const skillEditHref = (key: string) => `${masterDataHref('skills')}/${key}/edit` as const;
@@ -69,10 +71,13 @@ export type HubCounts = ReturnType<typeof hubCounts>;
 /** Rows a list page shows at once. */
 export const PAGE_SIZE = 10;
 /** A list page's search, status filter, list-specific filter (Skills: category; '' is all) and page. */
-export type ListState = { query: string; status: EntryState | ''; extra: string; page: number };
+export type ListState = { query: string; status: StatusFilter | ''; extra: string; page: number };
 export const LIST_START: ListState = { query: '', status: '', extra: '', page: 1 };
-/** The status filter's choices, in lifecycle order. */
-export const STATUS_FILTERS = ['published', 'draft', 'deprecated', 'archived'] as const;
+/** The status filter's choices: the lifecycle states in order, and Inactive (deprecated or archived, the ticket's word). */
+export const STATUS_FILTERS = ['published', 'draft', 'inactive', 'deprecated', 'archived'] as const;
+export type StatusFilter = (typeof STATUS_FILTERS)[number];
+const matchesStatus = (state: EntryState, filter: StatusFilter | '') =>
+  !filter || state === filter || (filter === 'inactive' && (state === 'deprecated' || state === 'archived'));
 
 export type ListPage<Row> = { rows: Row[]; total: number; page: number; pageCount: number; from: number; to: number };
 
@@ -89,7 +94,7 @@ export function listPage<Row extends { status: EntryStatus }>(
   const q = query.trim().toLowerCase();
   const kept = rows.filter(
     (row) =>
-      (!status || stateOfStatus(row.status) === status) &&
+      matchesStatus(stateOfStatus(row.status), status) &&
       (!extra || extraOf(row) === extra) &&
       (!q || text(row).toLowerCase().includes(q)),
   );

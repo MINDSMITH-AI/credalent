@@ -25,7 +25,7 @@ import {
   LevelsTable,
   RecordForm,
   dense,
-  tableFrame,
+  TableFrame,
   td,
   th,
   useFieldError,
@@ -202,7 +202,7 @@ export function PlatformCompetencyRecordForm({
                     </ul>
                   ))}
               </div>
-              <div className={tableFrame}>
+              <TableFrame>
                 <table className="w-full text-text" {...dense}>
                   <caption className="sr-only">{t('cards.linkedSkills.title')}</caption>
                   <thead>
@@ -285,7 +285,7 @@ export function PlatformCompetencyRecordForm({
                     })}
                   </tbody>
                 </table>
-              </div>
+              </TableFrame>
               {skillsError && <FieldError id="linked-skills-error">{skillsError}</FieldError>}
             </FormSection>
 

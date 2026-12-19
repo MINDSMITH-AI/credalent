@@ -129,9 +129,7 @@ export type DraftModel = {
   skillEntries: SkillRow[];
   /** Every platform competency of the draft, archived ones too (AIV-P1-683). */
   competencyEntries: PlatformCompetencyRow[];
-  /** Every family of the draft that is offered, for the job type form (AIV-P1-556). */
-  families: { key: string; label: string }[];
-  /** The families an alias may name as its context: published or deprecated. */
+  /** The families that are offered (published or deprecated): a job type's family, an alias's context (AIV-P1-556). */
   familyOptions: { key: string; label: string }[];
   /** What the draft changes against the published version: the publish preview's diff (AIV-P2-049). */
   changes: CatalogueChange[];
@@ -220,7 +218,6 @@ export function draftModel(
         ),
       };
     }),
-    families: draft.families.filter(isOffered).map((f) => ({ key: f.key, label: f.label.en })),
     familyOptions: draft.families.filter(isOffered).map((f) => ({ key: f.key, label: f.label.en })),
     changes: catalogueDiff(published, draft),
     usage,

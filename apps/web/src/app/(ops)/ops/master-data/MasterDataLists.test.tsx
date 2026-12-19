@@ -146,8 +146,18 @@ describe('a list (AIV-P1-683)', () => {
         .slice(1)
         .map((r) => r.textContent),
     ).toEqual([expect.stringContaining('Technical writing and support')]);
+    // Inactive is deprecated or archived (the ticket's Gherkin): the archived one here.
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'inactive');
+    expect(screen.getByRole('option', { name: 'Inactive (deprecated or archived)' })).toBeTruthy();
+    expect(rowOf('Technical writing and support')).toBeTruthy();
+    expect(screen.queryByRole('row', { name: /^Sales/ })).toBeNull();
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'nothing like this');
     expect(screen.getByText('No job types match.')).toBeTruthy();
+  });
+
+  it('an empty list says there is nothing yet, not that nothing matches', () => {
+    show(<JobTypes view={viewModel()} from={{ ...model, jobTypeEntries: [] }} />);
+    expect(screen.getByText('No job types yet.')).toBeTruthy();
   });
 
   it('a row has Edit (its page) and a ⋯ menu with Change state and Copy key; an archived row has none', async () => {
@@ -157,10 +167,10 @@ describe('a list (AIV-P1-683)', () => {
       '/ops/master-data/job-types/sales/edit',
     );
     await more('Sales');
-    await userEvent.click(screen.getByRole('button', { name: 'Change state…' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Change state…' }));
     expect(view.onChangeState).toHaveBeenCalledWith({ entry: 'jobType', jobTypeKey: 'sales' }, 'Sales', 'live');
     await more('Software engineering');
-    await userEvent.click(screen.getByRole('button', { name: 'Copy key' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Copy key' }));
     expect(view.onCopyKey).toHaveBeenCalledWith('software_engineering');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'archived');
     const archived = rowOf('Technical writing and support');
@@ -208,8 +218,8 @@ describe('industry kits', () => {
     );
     await more(first.name);
     // A kit's competency has no key to copy.
-    expect(screen.queryByRole('button', { name: 'Copy key' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Change state…' }));
+    expect(screen.queryByRole('menuitem', { name: 'Copy key' })).toBeNull();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Change state…' }));
     expect(view.onChangeState).toHaveBeenCalledWith(
       { entry: 'competency', packKey: model.packs[0]?.key, position: 1 },
       first.name,
@@ -246,7 +256,7 @@ describe('competencies and regions', () => {
       '/ops/master-data/competencies/threat_modelling/edit',
     );
     await more('Threat modelling');
-    await userEvent.click(screen.getByRole('button', { name: 'Change state…' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Change state…' }));
     expect(view.onChangeState).toHaveBeenCalledWith(
       { entry: 'platformCompetency', competency: 'threat_modelling' },
       'Threat modelling',
@@ -266,7 +276,7 @@ describe('competencies and regions', () => {
     const hint = model.hintEntries[0];
     if (!region || !hint) throw new Error('no region or hint');
     await more(region.label);
-    await userEvent.click(screen.getByRole('button', { name: 'Change state…' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Change state…' }));
     expect(view.onChangeState).toHaveBeenCalledWith(
       { entry: 'region', region: region.key },
       region.label,

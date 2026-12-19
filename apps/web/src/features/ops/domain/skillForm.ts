@@ -86,5 +86,8 @@ export const checkSkill = (
   v: SkillValues,
   mode: SaveMode,
   proposalId?: string,
-  // The schema asks a proposal's approval for its reason; any other save takes one if given.
-) => problemsOf(draftSkillSchema.safeParse(skillSave(draft, adding, entry, v, mode, proposalId)).error);
+) => {
+  const problems = problemsOf(draftSkillSchema.safeParse(skillSave(draft, adding, entry, v, mode, proposalId)).error);
+  // Publishing needs the reason; a draft takes one if given.
+  return mode === 'publish' && !v.reason.trim() ? { ...problems, reason: true as const } : problems;
+};

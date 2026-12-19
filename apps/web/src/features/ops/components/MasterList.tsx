@@ -1,17 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import {
-  Button,
-  buttonClassName,
-  DataTable,
-  IconButton,
-  Input,
-  Popover,
-  Select,
-  Tooltip,
-  type DataTableColumn,
-} from '@credalent/ui';
+import { Button, DataTable, IconButton, Input, Menu, RowActions, Select, type DataTableColumn } from '@credalent/ui';
 import { ArrowRightLeft, Check, ChevronLeft, ChevronRight, Copy, Ellipsis, Pencil, Search } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -28,7 +18,8 @@ import { EntryStatusBadge } from './CatalogueEditor.tsx';
  *   Deprecated, Archived) with their icons, and the status filter offers the same four.
  * - Rows are a little taller and page buttons 44 px: controls keep the 44 px target (36 px inside the table, DESIGN.md).
  * - Add <thing> is the one primary, in the footer bar fixed to the window's bottom (owner, 19 Dec 2026), not in the header.
- * - The ⋯ menu is the shared Popover with Change state… and Copy key; nothing is deleted (an entry leaves by its state).
+ * - The pencil is the shared RowActions and the ⋯ menu the shared Menu (Change state…, Copy key); nothing is deleted
+ *   (an entry leaves by its state).
  * - Lists without a list filter (all but Skills) show search and status only.
  */
 
@@ -80,38 +71,42 @@ export function ListRowActions({
   const pencil = <Pencil aria-hidden="true" className="size-4" />;
   return (
     <div className="flex items-center justify-end gap-1">
-      {edit &&
-        ('href' in edit ? (
-          <Tooltip content={editName}>
-            <Link href={edit.href as Route} aria-label={editName} className={buttonClassName('ghost', 'iconOnly')}>
-              {pencil}
-            </Link>
-          </Tooltip>
-        ) : (
-          <IconButton variant="ghost" label={editName} icon={pencil} onClick={edit.onClick} />
-        ))}
-      <Popover
-        menu
-        label={t('list.more', { name })}
+      {edit && (
+        <RowActions
+          actions={[
+            'href' in edit
+              ? { id: 'edit', label: editName, icon: pencil, link: <Link href={edit.href as Route} /> }
+              : { id: 'edit', label: editName, icon: pencil, onClick: edit.onClick },
+          ]}
+        />
+      )}
+      <Menu
         trigger={
-          <IconButton
-            variant="ghost"
-            label={t('list.more', { name })}
-            icon={<Ellipsis aria-hidden="true" className="size-4" />}
-          />
+          <IconButton label={t('list.more', { name })} icon={<Ellipsis aria-hidden="true" className="size-4" />} />
         }
-      >
-        <Button variant="ghost" className="w-full justify-start" onClick={onState}>
-          <ArrowRightLeft aria-hidden="true" className="size-4" />
-          {t('list.changeState')}
-        </Button>
-        {entryKey && (
-          <Button variant="ghost" className="w-full justify-start" onClick={() => view.onCopyKey(entryKey)}>
-            {copied ? <Check aria-hidden="true" className="size-4" /> : <Copy aria-hidden="true" className="size-4" />}
-            {copied ? t('list.copied') : t('list.copyKey')}
-          </Button>
-        )}
-      </Popover>
+        items={[
+          {
+            id: 'state',
+            label: t('list.changeState'),
+            icon: <ArrowRightLeft aria-hidden="true" className="size-4" />,
+            onSelect: onState,
+          },
+          ...(entryKey
+            ? [
+                {
+                  id: 'copy',
+                  label: copied ? t('list.copied') : t('list.copyKey'),
+                  icon: copied ? (
+                    <Check aria-hidden="true" className="size-4" />
+                  ) : (
+                    <Copy aria-hidden="true" className="size-4" />
+                  ),
+                  onSelect: () => view.onCopyKey(entryKey),
+                },
+              ]
+            : []),
+        ]}
+      />
     </div>
   );
 }
@@ -141,7 +136,10 @@ export function MasterList<Row>({
       columns={columns}
       rows={list.rows}
       getRowId={getRowId}
-      emptyMessage={t('list.noMatch', { noun: noun(2) })}
+      // An empty list says so; a filter that finds nothing says it matched nothing.
+      emptyMessage={t(list.query.trim() || list.status || list.extra ? 'list.noMatch' : 'list.empty', {
+        noun: noun(2),
+      })}
       toolbar={
         <>
           <span className="relative w-full max-w-sm">
@@ -167,7 +165,7 @@ export function MasterList<Row>({
               <option value="">{t('list.allStatuses')}</option>
               {STATUS_FILTERS.map((s) => (
                 <option key={s} value={s}>
-                  {t(`editor.status.${s === 'published' ? 'live' : s}`)}
+                  {s === 'inactive' ? t('list.inactive') : t(`editor.status.${s === 'published' ? 'live' : s}`)}
                 </option>
               ))}
             </Select>

@@ -29,7 +29,7 @@ type ListProps = { draft: DraftModel; view: EditorViewModel };
 
 // Each list with its own search, filters and pages (AIV-P1-683); the text a search looks in follows each row.
 function JobTypes({ draft, view }: ListProps) {
-  const family = (key: string | null) => draft.families.find((f) => f.key === key)?.label ?? '';
+  const family = (key: string | null) => draft.familyOptions.find((f) => f.key === key)?.label ?? '';
   const list = useMasterListController(draft.jobTypeEntries, (r) => `${r.label} ${r.key} ${family(r.family)}`);
   return <JobTypesList draft={draft} view={view} list={list} />;
 }

@@ -74,7 +74,7 @@ describe('Families (AIV-P1-556)', () => {
     await user.keyboard('{Enter}');
     expect(v.onRename).toHaveBeenCalledWith('product', 'Product');
     await user.click(screen.getByRole('button', { name: 'More actions for Product' }));
-    await user.click(screen.getByRole('button', { name: 'Change state…' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Change state…' }));
     expect(editor.onChangeState).toHaveBeenCalledWith({ entry: 'family', family: 'product' }, 'Product', 'live');
   });
 

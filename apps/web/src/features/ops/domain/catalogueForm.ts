@@ -169,7 +169,7 @@ export const newDefault = (competency: string, rows: readonly { weightPercent: n
 });
 
 export const jobTypeSave = (
-  { version, revision, families }: DraftModel,
+  { version, revision, familyOptions }: DraftModel,
   adding: boolean,
   entry: EntryState | null,
   { key, label, evidence, family, competencies, position, ...rest }: JobTypeValues,
@@ -184,7 +184,7 @@ export const jobTypeSave = (
   competencies,
   position: position - 1,
   // Left out keeps the family it has: an unchanged family that is no longer offered is not sent back to be refused.
-  ...(families.some((f) => f.key === family) && { family }),
+  ...(familyOptions.some((f) => f.key === family) && { family }),
   ...extras(rest, adding, entry, mode),
 });
 

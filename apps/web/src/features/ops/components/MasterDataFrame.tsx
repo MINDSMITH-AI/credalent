@@ -12,6 +12,7 @@ import {
   Layers,
   ListChecks,
   Network,
+  Pencil,
   Sparkles,
   Target,
   type LucideIcon,
@@ -19,7 +20,22 @@ import {
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { HUB_CARDS, masterDataHref, type HubCard, type HubCounts, type MasterDataList } from '../domain/masterData.ts';
+import type { EntryStatus, PackRow } from '../domain/catalogueEditor.ts';
+import {
+  competencyNewHref,
+  HUB_CARDS,
+  jobTypeNewHref,
+  masterDataHref,
+  packEditHref,
+  packNewHref,
+  platformCompetencyNewHref,
+  skillNewHref,
+  skillReviewHref,
+  type HubCard,
+  type HubCounts,
+  type MasterDataList,
+} from '../domain/masterData.ts';
+import { EntryStatusBadge } from './CatalogueEditor.tsx';
 
 /*
  * The master data hub and the frame of every master data page, from the owner's mockups
@@ -57,7 +73,39 @@ const TINTS: Record<HubCard, string> = {
   evaluations: 'bg-data-violet/15 text-data-violet',
 };
 
-const crumb = 'underline-offset-2 hover:text-text hover:underline';
+const crumb = 'underline underline-offset-2 hover:text-text';
+
+/**
+ * The one breadcrumb of every master data page, lists and editors alike: Operations / Master data / `trail` / the page.
+ * Links are underlined, as the editor mockups draw them; the page itself is text, not a link to itself.
+ */
+export function MasterDataBreadcrumb({
+  trail = [],
+  current,
+}: {
+  trail?: { href: string; label: string }[];
+  current: string;
+}) {
+  const t = useTranslations('ops');
+  const crumbs = [{ href: '/ops', label: t('nav.label') }, ...trail];
+  return (
+    <nav aria-label={t('workspaces.detail.breadcrumb')}>
+      <ol className="flex flex-wrap items-center gap-2 text-body text-text-2">
+        {crumbs.map((c) => (
+          <li key={c.href} className="flex items-center gap-2">
+            <Link href={c.href as Route} className={crumb}>
+              {c.label}
+            </Link>
+            <span aria-hidden="true">{'/'}</span>
+          </li>
+        ))}
+        <li aria-current="page" className="font-bold text-text">
+          {current}
+        </li>
+      </ol>
+    </nav>
+  );
+}
 
 /** "Version history", the secondary link every master data header carries. */
 export function VersionHistoryLink() {
@@ -91,30 +139,14 @@ export function MasterDataHeader({
 }) {
   const t = useTranslations('ops');
   const Icon = MASTER_DATA_ICONS[page];
-  const crumbs = [
-    { href: '/ops', label: t('nav.label') },
-    { href: '/ops/master-data', label: t('catalogue.title') },
-    ...trail,
-  ];
   return (
     <PageHeader
       breadcrumb={
         <div className="flex flex-col gap-3">
-          <nav aria-label={t('workspaces.detail.breadcrumb')}>
-            <ol className="flex flex-wrap items-center gap-2 text-body text-text-2">
-              {crumbs.map((c) => (
-                <li key={c.href} className="flex items-center gap-2">
-                  <Link href={c.href as Route} className={crumb}>
-                    {c.label}
-                  </Link>
-                  <span aria-hidden="true">{'/'}</span>
-                </li>
-              ))}
-              <li aria-current="page" className="font-bold text-text">
-                {title}
-              </li>
-            </ol>
-          </nav>
+          <MasterDataBreadcrumb
+            trail={[{ href: '/ops/master-data', label: t('catalogue.title') }, ...trail]}
+            current={title}
+          />
           <Link
             href={back.href as Route}
             className="inline-flex min-h-11 items-center gap-1.5 self-start font-bold text-action-text underline-offset-2 hover:underline"
@@ -155,6 +187,128 @@ export function AddLink({ href, label }: { href: string; label: string }) {
   );
 }
 
+type Addable = 'job-types' | 'competencies' | 'skills' | 'industry-packs' | 'kit';
+
+/**
+ * A list page's frame: its header with the list's secondary link (Job families, Review proposed, Edit kit), the list,
+ * and the footer bar with its Add (the page's one primary). `pack` is the kit a kit page shows.
+ */
+export function MasterListFrame({
+  list,
+  pack,
+  pendingSkills,
+  children,
+}: {
+  list: MasterDataList | 'kit';
+  pack?: PackRow | undefined;
+  pendingSkills: number;
+  children: ReactNode;
+}) {
+  const t = useTranslations('ops.catalogue');
+  const kits = { href: masterDataHref('industry-packs'), label: t('lists.names.industry-packs') };
+  const open = pack !== undefined && pack.status !== 'archived';
+  const adds: Record<Addable, string | undefined> = {
+    'job-types': jobTypeNewHref,
+    competencies: platformCompetencyNewHref,
+    skills: skillNewHref,
+    'industry-packs': packNewHref,
+    kit: pack && open ? competencyNewHref(pack.key) : undefined,
+  };
+  const addKey = list in adds ? (list as Addable) : undefined;
+  const add = addKey && adds[addKey];
+  const secondary =
+    list === 'job-types' ? (
+      <Link href={masterDataHref('families') as Route} className={buttonClassName('secondary')}>
+        <Network aria-hidden="true" className="size-4" />
+        {t('lists.names.families')}
+      </Link>
+    ) : list === 'skills' && pendingSkills > 0 ? (
+      <Link href={skillReviewHref as Route} className={buttonClassName('secondary')}>
+        <ListChecks aria-hidden="true" className="size-4" />
+        {t('list.review', { count: pendingSkills })}
+      </Link>
+    ) : list === 'kit' && pack && open ? (
+      <Link href={packEditHref(pack.key) as Route} className={buttonClassName('secondary')}>
+        <Pencil aria-hidden="true" className="size-4" />
+        {t('editor.editPack')}
+      </Link>
+    ) : undefined;
+  return (
+    <>
+      {list === 'kit' ? (
+        pack && (
+          <MasterDataHeader
+            page="kit"
+            title={pack.label}
+            trail={[kits]}
+            back={kits}
+            subtitle={
+              <span className="flex flex-wrap items-center gap-3">
+                <EntryStatusBadge status={pack.status} />
+                {t('list.subtitles.kit')}
+              </span>
+            }
+            actions={secondary}
+          />
+        )
+      ) : (
+        <MasterDataHeader
+          page={list}
+          title={t(`lists.names.${list}`)}
+          subtitle={t(`list.subtitles.${list}`)}
+          actions={secondary}
+        />
+      )}
+      {children}
+      {addKey && add && (
+        <MasterDataFooter>
+          <AddLink href={add} label={t(`list.add.${addKey}`)} />
+        </MasterDataFooter>
+      )}
+    </>
+  );
+}
+
+/**
+ * An editor's header, from the owner's mockups docs/01-design/artboards/master-data/edit-*.png (AIV-P1-683): the
+ * breadcrumb, "Edit job type" or "Add a job type", the entry's name with its status and the published version on one
+ * line, and Version history at the top right. `trail` sits between Master data and the entry; `record` is absent while
+ * adding. Deviation: the breadcrumb is the one every master data page has (Operations / Master data / …), with no ←.
+ */
+export function EditorHeader({
+  title,
+  trail,
+  record,
+}: {
+  title: string;
+  trail: { href: string; label: string }[];
+  record?: { name: string; status: EntryStatus; version: number } | undefined;
+}) {
+  const t = useTranslations('ops');
+  return (
+    <PageHeader
+      breadcrumb={
+        <MasterDataBreadcrumb
+          trail={[{ href: '/ops/master-data', label: t('catalogue.title') }, ...trail]}
+          current={record?.name ?? title}
+        />
+      }
+      title={title}
+      description={
+        record && (
+          <span className="flex flex-wrap items-center gap-3 text-body text-text-2">
+            <span className="text-text">{record.name}</span>
+            <EntryStatusBadge status={record.status} />
+            <span aria-hidden="true">{'|'}</span>
+            {t('catalogue.editor.version', { version: record.version })}
+          </span>
+        )
+      }
+      actions={<VersionHistoryLink />}
+    />
+  );
+}
+
 /** The hub at /ops/master-data: one card per list, the whole card a link named by its title. */
 export function MasterDataHub({ counts, pendingSkills }: { counts: HubCounts; pendingSkills: number }) {
   const t = useTranslations('ops');
@@ -165,21 +319,7 @@ export function MasterDataHub({ counts, pendingSkills }: { counts: HubCounts; pe
   return (
     <>
       <PageHeader
-        breadcrumb={
-          <nav aria-label={t('workspaces.detail.breadcrumb')}>
-            <ol className="flex flex-wrap items-center gap-2 text-body text-text-2">
-              <li className="flex items-center gap-2">
-                <Link href="/ops" className={crumb}>
-                  {t('nav.label')}
-                </Link>
-                <span aria-hidden="true">{'/'}</span>
-              </li>
-              <li aria-current="page" className="font-bold text-text">
-                {t('catalogue.title')}
-              </li>
-            </ol>
-          </nav>
-        }
+        breadcrumb={<MasterDataBreadcrumb current={t('catalogue.title')} />}
         title={t('catalogue.title')}
         description={<span className="text-body text-text-2">{t('catalogue.hub.subtitle')}</span>}
         actions={<VersionHistoryLink />}

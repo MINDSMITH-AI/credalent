@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import type { EntryState } from '@credalent/jobs';
-import { Button, Card, Field, FieldError, FormFooter, Input, Textarea, Tooltip } from '@credalent/ui';
+import { Button, Card, Field, FieldError, FormFooter, Input, Textarea, Tooltip, type CardProps } from '@credalent/ui';
 import { Archive, Info, Lock } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -21,10 +21,15 @@ import { LEVELS, type RecordFormView } from '../domain/catalogueForm.ts';
  *   amendment AIV-P2-136), so its bar offers Cancel and "Publish version" only.
  */
 
-/** A refusal in words: the rule it broke, never the refused text. */
-export function RefusalText({ error }: { error: Refusal }) {
+/**
+ * A refusal in words: the rule it broke, never the refused text. `jobTypes` is how many job types use the competency,
+ * where the page knows it, for "Used by 2 job types".
+ */
+export function RefusalText({ error, jobTypes }: { error: Refusal; jobTypes?: number | undefined }) {
   const t = useTranslations('ops.catalogue.editor.errors');
   if (error.error === 'stale') return error.by ? t('stale', { name: error.by }) : t('staleUnknown');
+  if (error.error === 'competency_in_use' && jobTypes !== undefined)
+    return t('competencyInUseCount', { count: jobTypes });
   if (error.error === 'invalid')
     return t(
       error.field === 'key' || error.field === 'label' || error.field === 'competencies'
@@ -100,7 +105,14 @@ export function EditorColumns({ columns, children }: { columns: string; children
   return <div className={`grid items-start gap-6 ${columns}`}>{children}</div>;
 }
 
-export const tableFrame = 'overflow-x-auto rounded-card border border-border';
+/** An editor table's frame: the shared Card, flush, its content scrolling sideways when the table is wider. */
+export function TableFrame({ children, ...props }: CardProps) {
+  return (
+    <Card flush tone="inset" contentClassName="overflow-x-auto" {...props}>
+      {children}
+    </Card>
+  );
+}
 /** Spread on an editor table: its buttons take the dense size on a fine pointer, as in a DataTable. */
 export const dense = { 'data-dense': true } as const;
 export const th = 'bg-surface-subtle px-4 py-3 text-start text-label whitespace-nowrap text-text';
@@ -187,7 +199,7 @@ export function LevelsTable({
   const t = useTranslations('ops.catalogue.editor');
   const tp = useTranslations('proficiency');
   return (
-    <div className={tableFrame}>
+    <TableFrame>
       <table className="w-full text-text">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -241,7 +253,7 @@ export function LevelsTable({
           })}
         </tbody>
       </table>
-    </div>
+    </TableFrame>
   );
 }
 
@@ -293,6 +305,7 @@ export function RecordForm({
   entry,
   onArchive,
   publishOnly,
+  reasonRequired = false,
   children,
 }: {
   form: RecordFormView<{ reason: string }>;
@@ -300,6 +313,8 @@ export function RecordForm({
   onArchive?: (() => void) | undefined;
   /** No draft button: approving a proposed skill publishes it (nothing proposed is offered before). */
   publishOnly?: boolean | undefined;
+  /** Publishing needs the reason (a skill, as before AIV-P1-683); elsewhere it is optional. */
+  reasonRequired?: boolean | undefined;
   children: ReactNode;
 }) {
   const t = useTranslations('ops.catalogue.editor');
@@ -323,7 +338,11 @@ export function RecordForm({
   return (
     <form ref={form.formRef} noValidate onSubmit={submit} className="flex flex-1 flex-col gap-6">
       {children}
-      <Field label={t('fields.reason')} help={t('fields.reasonHint')} error={error('reason')}>
+      <Field
+        label={t('fields.reason')}
+        help={t(reasonRequired ? 'fields.reasonRequiredHint' : 'fields.reasonHint')}
+        error={error('reason')}
+      >
         {(control) => (
           <Textarea
             {...control}

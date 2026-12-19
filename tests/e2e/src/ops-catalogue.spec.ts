@@ -69,6 +69,23 @@ test('Scenario: Every master data list is a card on the hub, each opening its ow
   await expectAccessible(page);
 });
 
+// AIV-P1-683: the whole hub card is its link, so a click on its count opens the list; the list searches as you type.
+test('Scenario: The Skills card opens Skills, whose search finds a skill', async ({ page }) => {
+  await openMasterData(page);
+  const card = page
+    .getByRole('main')
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('link', { name: 'Skills', exact: true }) });
+  // A real press where the count is: the card's stretched link covers it, so Playwright's own click would refuse.
+  const count = await card.getByText(/^\d+ entries$/).boundingBox();
+  if (!count) throw new Error('The Skills card shows no count');
+  await page.mouse.click(count.x + count.width / 2, count.y + count.height / 2);
+  await expect(page).toHaveURL(/\/ops\/master-data\/skills$/);
+  await expect(page.getByText(/^Showing 1–10 of \d+ skills$/)).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search' }).fill('pyth');
+  await expect(entry(page, 'Python')).toBeVisible();
+});
+
 test('Scenario: The hub and a list read in light and dark', async ({ page, context }) => {
   for (const theme of ['light', 'dark']) {
     await context.addCookies([{ name: 'theme', value: theme, url: mainOrigin }]);

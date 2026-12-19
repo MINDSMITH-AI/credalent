@@ -527,6 +527,17 @@ describe('Scenario: A competency is defined once, with its levels and linked ski
     expect(push).toHaveBeenCalledWith('/ops/master-data/competencies');
   });
 
+  it('archiving one that job types use is refused, saying how many use it', async () => {
+    setState.mockResolvedValue({ ok: false, error: 'competency_in_use' });
+    const used = withCatalogue.competencyEntries[0] as DraftModel['competencyEntries'][number];
+    show(<PlatformCompetencyFormClient draft={withCatalogue} row={used} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    const dialog = screen.getByRole('dialog', { name: 'Change state of System design' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Reason' }), 'Replaced by a clearer one');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change state' }));
+    expect(await within(dialog).findByText('Used by 1 job type. Remove it from them first.')).toBeTruthy();
+  });
+
   it('an edit: the key is locked, and the job types that use it are listed as links', () => {
     const used = withCatalogue.competencyEntries[0] as DraftModel['competencyEntries'][number];
     show(<PlatformCompetencyFormClient draft={withCatalogue} row={used} />);

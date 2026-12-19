@@ -47,7 +47,7 @@ export function JobTypesList({ draft, view, list }: Props<JobTypeRow>) {
     key === null ? (
       <span className="text-text-2">{t('list.noFamily')}</span>
     ) : (
-      (draft.families.find((f) => f.key === key)?.label ?? key)
+      (draft.familyOptions.find((f) => f.key === key)?.label ?? key)
     );
   const columns: DataTableColumn<JobTypeRow>[] = [
     { id: 'name', header: t('columns.jobType'), cell: (row) => strong(row.label) },

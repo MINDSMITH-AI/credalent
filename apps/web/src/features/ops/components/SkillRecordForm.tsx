@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Field, FieldError, Input, Select, Textarea } from '@credalent/ui';
+import { Button, Card, Field, FieldError, Input, Select, Textarea } from '@credalent/ui';
 import { ExternalLink, Layers, Plus, X } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -28,7 +28,7 @@ import {
  * - An alias's job family (which tells two skills' same alias apart) is kept as it is and not shown; a new alias has none.
  * - Linked competencies are read-only here: links are managed on the competency's page, and a save sends them back as
  *   they are. A link to a kit competency shows its name like the others.
- * - The reason is optional, as on every editor (the mockup marks it required); approving a proposal still needs one.
+ * - The reason is required to publish a skill, as before (the mockup marks it required too); a draft takes one if given.
  * - A proposal from the review queue shows what the assistant saw above the cards (not in the mockup).
  */
 
@@ -61,16 +61,17 @@ export function SkillRecordForm({
         form={form}
         entry={entry}
         publishOnly={seed !== undefined}
+        reasonRequired
         onArchive={
           row && (() => archive.onChangeState({ entry: 'skill', skill: row.key }, row.name, row.status, 'archived'))
         }
       >
         {seed && (
-          <aside className="flex flex-col gap-1 rounded-card border border-border p-4">
+          <Card as="aside" contentClassName="flex flex-col gap-1">
             <h2 className="text-body font-bold text-text">{ts('proposal.title')}</h2>
             <p className="text-meta text-text-2">{ts('proposal.lead')}</p>
             {seed.excerpt && <blockquote className="text-body text-text">{seed.excerpt}</blockquote>}
-          </aside>
+          </Card>
         )}
         <EditorColumns columns="lg:grid-cols-2">
           <FormSection title={t('cards.skillDetails.title')} lead={t('cards.skillDetails.lead')}>

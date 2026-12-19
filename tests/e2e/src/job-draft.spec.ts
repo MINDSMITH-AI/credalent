@@ -176,7 +176,9 @@ test('Scenario: A redraft says what changed', async ({ page }) => {
 
 // Each run is three failed attempts, and five in a row open the client's circuit breaker for every other test on this server.
 test('Scenario: Drafting in progress, then the AI service fails', async ({ page }) => {
-  await fill(page, 'Flaky AI Engineer', FAILING);
+  // A title of its own per attempt: the job is saved at the end and found by it.
+  const title = `Flaky AI Engineer ${Date.now()}`;
+  await fill(page, title, FAILING);
   await draftButton(page).click();
   // The fake fails every attempt, and the client retries with back-off: well over a second.
   const busy = page.getByRole('button', { name: 'Drafting competencies…' });
@@ -201,7 +203,21 @@ test('Scenario: Drafting in progress, then the AI service fails', async ({ page 
   );
   await expect(page).toHaveURL(/\/app\/jobs\/new$/);
   await page.getByRole('button', { name: 'Use the starter competencies' }).click();
-  await expect(rowOf(page, 'Retrieval and evaluation').getByRole('cell').nth(1)).toHaveText('25%');
+  // AIV-P1-683: the job type's default competencies arrive with their master data weights (migration 0047).
+  for (const [name, weight] of [
+    ['LLM systems in production', '30%'],
+    ['Retrieval and evaluation', '25%'],
+    ['Python service engineering', '25%'],
+    ['Cost and reliability', '20%'],
+  ] as const)
+    await expect(rowOf(page, name).getByRole('cell').nth(1)).toHaveText(weight);
+
+  // Taking the defaults approves nothing: the saved scoring guide waits for its approval.
+  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await expect(page.getByText(/Job saved\. These competencies are now version 1/)).toBeVisible();
+  await page.goto('/app/jobs?filter=drafts');
+  await page.getByRole('link', { name: title }).click();
+  await expect(page.getByRole('heading', { name: 'Version 1 is ready for you to approve' })).toBeVisible();
 });
 
 test('The daily AI budget is used: a clear state, and competencies by hand', async ({ page }) => {

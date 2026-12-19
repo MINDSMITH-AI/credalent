@@ -204,6 +204,7 @@ describe('Scenario: A skill has a canonical identity', () => {
   it('a repeated alias is refused under the aliases', async () => {
     saveSkill.mockResolvedValueOnce({ ok: false, error: 'alias_taken', field: 'aliases' });
     show(<SkillFormClient draft={draft} row={vector} />);
+    await userEvent.type(screen.getByLabelText('Reason for this version'), 'Another alias added');
     await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
     expect(await screen.findByText(/An alias repeats another alias/)).toBeTruthy();
   });
@@ -221,6 +222,7 @@ describe('Scenario: One skill under several competencies', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Remove ANN search' }));
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add alias' }));
+    await userEvent.type(screen.getByLabelText('Reason for this version'), 'One alias was wrong');
     await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
     await waitFor(() => expect(saveSkill).toHaveBeenCalledOnce());
     expect(saveSkill.mock.calls[0]?.[0]).toMatchObject({ aliases: [], links: vector.links });

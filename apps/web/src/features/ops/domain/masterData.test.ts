@@ -59,6 +59,12 @@ describe('a list page (AIV-P1-683)', () => {
     expect(listPage(rows, { ...LIST_START, status: 'archived' }, text).rows.map((r) => r.name)).toEqual(['Skill 1']);
     // Live is the published state.
     expect(listPage(rows, { ...LIST_START, status: 'published' }, text).total).toBe(21);
+    // SAFETY: mutation check: dropped the inactive branch of matchesStatus -> this line failed (0 rows)
+    // Inactive is deprecated or archived (the ticket's Gherkin).
+    expect(listPage(rows, { ...LIST_START, status: 'inactive' }, text).rows.map((r) => r.name)).toEqual([
+      'Skill 1',
+      'Skill 2',
+    ]);
     expect(listPage(rows, { ...LIST_START, extra: 'tool' }, text, (r) => r.category).total).toBe(11);
   });
 

@@ -41,7 +41,7 @@ import {
   KeyField,
   RecordForm,
   dense,
-  tableFrame,
+  TableFrame,
   td,
   th,
   useFieldError,
@@ -140,12 +140,12 @@ export function JobTypeRecordForm({
                   <option value="" disabled={(row?.family ?? null) !== null}>
                     {t('fields.noFamily')}
                   </option>
-                  {draft.families.map((family) => (
+                  {draft.familyOptions.map((family) => (
                     <option key={family.key} value={family.key}>
                       {family.label}
                     </option>
                   ))}
-                  {values.family && !draft.families.some((f) => f.key === values.family) && (
+                  {values.family && !draft.familyOptions.some((f) => f.key === values.family) && (
                     <option value={values.family}>{values.family}</option>
                   )}
                 </Select>
@@ -194,12 +194,12 @@ export function JobTypeRecordForm({
               </Button>
             }
           >
-            <div
+            <TableFrame
               // Publish moves focus here when the table is what blocks the save (no invalid input to focus).
               tabIndex={-1}
               data-invalid={form.shown.weights || form.shown.competencies || tableError ? true : undefined}
               aria-describedby={tableError || (rows.length > 0 && total !== 100) ? 'defaults-error' : undefined}
-              className={`${tableFrame} outline-offset-2 focus:outline-3 focus:outline-focus`}
+              className="outline-offset-2 focus:outline-3 focus:outline-focus"
             >
               <table className="w-full text-text" {...dense}>
                 <caption className="sr-only">{t('cards.defaults.title')}</caption>
@@ -282,13 +282,17 @@ export function JobTypeRecordForm({
                     </td>
                     <td colSpan={3} className={`${td} bg-surface-subtle`}>
                       {(tableError || (rows.length > 0 && total !== 100)) && (
-                        <FieldError id="defaults-error">{tableError ?? t('problems.weights')}</FieldError>
+                        <FieldError id="defaults-error">
+                          {/* The word as well as the colour and icon (DESIGN.md: status never by colour alone). */}
+                          <span>{t('errorWord')}</span>
+                          <span className="font-normal">{tableError ?? t('problems.weights')}</span>
+                        </FieldError>
                       )}
                     </td>
                   </tr>
                 </tfoot>
               </table>
-            </div>
+            </TableFrame>
             {rows.length >= MAX_DEFAULTS && <p className="text-meta text-text-2">{t('defaults.max')}</p>}
           </FormSection>
         </EditorColumns>

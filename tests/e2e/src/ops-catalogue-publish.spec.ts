@@ -37,7 +37,7 @@ const find = async (page: Page, text: string) => {
 /** Change state… sits in the row's ⋯ menu (AIV-P1-683). */
 const changeState = async (page: Page, name: string) => {
   await page.getByRole('button', { name: `More actions for ${name}` }).click();
-  await page.getByRole('button', { name: 'Change state…' }).click();
+  await page.getByRole('menuitem', { name: 'Change state…' }).click();
 };
 
 /** Ends the running eval run as the worker would (no worker runs in e2e; it is tested in tests/integration). */

@@ -65,8 +65,7 @@ const draft: DraftModel = {
     competency('new_idea', 'draft'),
     competency('legacy_ops', 'deprecated'),
   ],
-  families: [{ key: 'ai_data', label: 'AI and data' }],
-  familyOptions: [],
+  familyOptions: [{ key: 'ai_data', label: 'AI and data' }],
   changes: [],
   usage: { jobTypes: {}, packs: {}, competencies: {} },
 };

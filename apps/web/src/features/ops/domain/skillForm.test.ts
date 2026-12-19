@@ -112,11 +112,9 @@ describe('checkSkill', () => {
     expect(checkSkill(draft, true, null, v, 'draft')).toEqual({ category: true, description: true, 'levels.4': true });
   });
 
-  it('the reason is optional, except to approve a proposal', () => {
-    expect(checkSkill(draft, true, null, { ...filled, reason: '' }, 'publish')).toEqual({});
-    expect(
-      checkSkill(draft, true, null, { ...filled, reason: '' }, 'publish', '0190d4a2-0000-7000-8000-00000000b001'),
-    ).toEqual({ reason: true });
+  it('asks for the reason to publish, not to save a draft', () => {
+    expect(checkSkill(draft, true, null, { ...filled, reason: '' }, 'publish')).toEqual({ reason: true });
+    expect(checkSkill(draft, true, null, { ...filled, reason: '' }, 'draft')).toEqual({});
   });
 
   it('refuses an alias with no text, naming its row', () => {

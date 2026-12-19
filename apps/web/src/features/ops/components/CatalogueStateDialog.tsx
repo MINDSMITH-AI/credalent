@@ -18,6 +18,9 @@ export function CatalogueStateDialog({ view }: { view: EditorViewModel }) {
     void view.onSave();
   };
   const targets = form ? stateTargets(form.from) : [];
+  // A competency job types use cannot be archived: the refusal says how many use it.
+  const competency = form?.target.entry === 'platformCompetency' ? form.target.competency : undefined;
+  const jobTypes = view.draft.competencyEntries.find((c) => c.key === competency)?.jobTypes.length;
   // A refusal of the reason is under it; the rest is the first line of the footer.
   const reasonRefused =
     view.error?.field === 'reason' || (view.error?.error === 'invalid' && view.error.field === 'to');
@@ -57,7 +60,7 @@ export function CatalogueStateDialog({ view }: { view: EditorViewModel }) {
           <DialogFooter>
             {view.error && !reasonRefused && (
               <div role="alert" className="w-full text-body font-bold text-err-text">
-                <RefusalText error={view.error} />
+                <RefusalText error={view.error} jobTypes={jobTypes} />
               </div>
             )}
             <Button onClick={view.onClose}>{t('cancel')}</Button>

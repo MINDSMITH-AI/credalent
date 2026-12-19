@@ -2225,7 +2225,8 @@
           "description": "Description",
           "evidenceExpected": "Evidence expected",
           "weight": "Weight (%)",
-          "level": "Level"
+          "level": "Level",
+          "reasonRequiredHint": "At least 10 characters. Required to publish a version."
         },
         "appliesTo": "Applies to {jobTypes}",
         "evidenceIs": "Evidence that counts: {evidence}",
@@ -2271,7 +2272,8 @@
           "link_target": "Link to a competency master data holds that is not archived.",
           "weights_total": "Weights must total 100%.",
           "competency_in_use": "A job type uses this competency. Remove it from the job type first.",
-          "name_taken": "Another competency has this name."
+          "name_taken": "Another competency has this name.",
+          "competencyInUseCount": "Used by {count, plural, one {# job type} other {# job types}}. Remove it from them first."
         },
         "eval": {
           "title": "AI eval",
@@ -2478,7 +2480,8 @@
           "add": "Link {name}",
           "roleOf": "Core or supporting for {name}",
           "importanceOf": "Importance of {name}"
-        }
+        },
+        "errorWord": "Error"
       },
       "empty": "Nothing here yet.",
       "lists": {
@@ -2680,7 +2683,9 @@
           "jobTypes": "Job types"
         },
         "jobTypeCount": "{count, plural, one {# job type} other {# job types}}",
-        "noFamily": "No family"
+        "noFamily": "No family",
+        "inactive": "Inactive (deprecated or archived)",
+        "empty": "No {noun} yet."
       }
     },
     "approvals": {
