@@ -35,9 +35,10 @@ export function useCatalogueFormController<V extends object>({
   const dirty = !saved && isDirty(initial, values);
   const guard = useLeaveGuard(dirty);
 
-  // After the errors are on the page, so aria-invalid is set: the first invalid control in reading order.
+  // After the errors are on the page, so aria-invalid is set: the first invalid control in reading order, or a group
+  // with no control of its own to mark (data-invalid, the job type's competency table).
   useEffect(() => {
-    if (focusTick > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (focusTick > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]')?.focus();
   }, [focusTick]);
 
   return {

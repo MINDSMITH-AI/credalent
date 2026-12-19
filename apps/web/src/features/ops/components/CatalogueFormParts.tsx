@@ -2,21 +2,23 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import type { EntryState } from '@credalent/jobs';
-import { Button, Card, Field, FormFooter, Textarea } from '@credalent/ui';
-import { Archive } from 'lucide-react';
+import { Button, Card, Field, FieldError, FormFooter, Input, Textarea, Tooltip } from '@credalent/ui';
+import { Archive, Info, Lock } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { FormEvent, ReactNode } from 'react';
 import { LeaveDialog } from '@/features/forms';
 import type { Refusal } from '../domain/catalogueEditor.ts';
-import type { RecordFormView } from '../domain/catalogueForm.ts';
+import { LEVELS, type RecordFormView } from '../domain/catalogueForm.ts';
 
 /*
- * The master-data record forms' shared parts (AIV-P1-568, DESIGN.md Forms). Deviations: the 4.5 "Competency editor (Forms
- * rule)" artboard is not in the repository yet, so nothing is ported from it (#1612); a published or deprecated entry
- * cannot keep a pending draft beside the live version (every master-data save is live, ADR-013 amendment AIV-P2-136),
- * so its form offers Cancel and "Publish version" only; the bar is `sticky` to the bottom of the window inside the
- * form's own width, so a short form shows it under its last section.
+ * The master-data editors' shared parts (AIV-P1-568, AIV-P1-683, DESIGN.md Forms), from the owner's mockups
+ * docs/01-design/artboards/master-data/edit-*.png: cards with a title and one line, tables with a header row, a key
+ * locked once saved, the full-width reason and the footer bar fixed to the bottom of the window. Deviations:
+ * - The reason is one plain field under the cards on every editor (the job type mockup draws it in a "Publish changes"
+ *   card, the other two as a plain field: one style for all). It is optional: a version without one gets the default.
+ * - A published or deprecated entry cannot keep a pending draft beside the live version (every save is live, ADR-013
+ *   amendment AIV-P2-136), so its bar offers Cancel and "Publish version" only.
  */
 
 /** A refusal in words: the rule it broke, never the refused text. */
@@ -25,7 +27,7 @@ export function RefusalText({ error }: { error: Refusal }) {
   if (error.error === 'stale') return error.by ? t('stale', { name: error.by }) : t('staleUnknown');
   if (error.error === 'invalid')
     return t(
-      error.field === 'key' || error.field === 'label' || error.field === 'starters'
+      error.field === 'key' || error.field === 'label' || error.field === 'competencies'
         ? `invalid.${error.field}`
         : 'invalid.other',
     );
@@ -39,7 +41,6 @@ const PROBLEM_FIELDS = [
   'category',
   'description',
   'aliases',
-  'links',
   'meaning',
   'evidence',
   'levels',
@@ -47,7 +48,9 @@ const PROBLEM_FIELDS = [
   'negativeIndicators',
   'appliesTo',
   'core',
-  'starters',
+  'competencies',
+  'weights',
+  'skills',
   'position',
   'reason',
 ] as const;
@@ -66,13 +69,179 @@ export function useFieldError({ shown, refusal }: Pick<RecordFormView<object>, '
   };
 }
 
-/** A section of a record: a card with its heading and one line saying what it covers. */
-export function FormSection({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
+/** A card of an editor: its title, one line saying what it holds, and an optional action at the top right. */
+export function FormSection({
+  title,
+  lead,
+  action,
+  children,
+}: {
+  title: string;
+  lead: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <Card as="section" level={2} title={title} contentClassName="flex flex-col gap-5">
-      <p className="-mt-2 text-body text-text-2">{lead}</p>
+    <Card as="section" contentClassName="flex flex-col gap-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="font-display text-section text-text">{title}</h2>
+          <p className="text-body text-text-2">{lead}</p>
+        </div>
+        {action && <div className="shrink-0">{action}</div>}
+      </div>
       {children}
     </Card>
+  );
+}
+
+/** The two columns of an editor's cards on a wide screen, stacked below `lg`. */
+export function EditorColumns({ columns, children }: { columns: string; children: ReactNode }) {
+  return <div className={`grid items-start gap-6 ${columns}`}>{children}</div>;
+}
+
+export const tableFrame = 'overflow-x-auto rounded-card border border-border';
+/** Spread on an editor table: its buttons take the dense size on a fine pointer, as in a DataTable. */
+export const dense = { 'data-dense': true } as const;
+export const th = 'bg-surface-subtle px-4 py-3 text-start text-label whitespace-nowrap text-text';
+// No colour here: a cell that needs one (text-2 for an empty table) sets it, without two colours fighting.
+export const td = 'border-t border-border px-4 py-3 align-middle text-body';
+
+/** A column header's ⓘ: the whole explanation is its accessible name, the tooltip shows it on hover, focus and tap. */
+export function InfoTip({ text }: { text: string }) {
+  return (
+    <Tooltip content={text} openOnTap>
+      <button
+        type="button"
+        aria-label={text}
+        className="ms-1 inline-grid size-6 place-items-center rounded-full align-middle text-text-2 hover:text-text"
+      >
+        <Info aria-hidden="true" className="size-4" />
+      </button>
+    </Tooltip>
+  );
+}
+
+/** The key: editable while adding (with what it may hold), read-only with a lock once saved. */
+export function KeyField({
+  adding,
+  value,
+  error,
+  onChange,
+  onBlur,
+}: {
+  adding: boolean;
+  value: string;
+  error: ReactNode;
+  onChange: (key: string) => void;
+  onBlur: () => void;
+}) {
+  const t = useTranslations('ops.catalogue.editor.fields');
+  return (
+    <Field label={t('key')} help={adding ? t('keyHint') : t('keyFixed')} error={error}>
+      {(control) => (
+        <span className="relative block">
+          <Input
+            {...control}
+            autoComplete="off"
+            spellCheck={false}
+            readOnly={!adding}
+            className="pe-10 font-mono"
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            onBlur={onBlur}
+          />
+          {!adding && (
+            <Lock
+              aria-hidden="true"
+              className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-text-2"
+            />
+          )}
+        </span>
+      )}
+    </Field>
+  );
+}
+
+/**
+ * The five levels as a table: level, its name, and what each level looks like (one box per level, all required). An
+ * error sits under its own row's box. `pill` draws the name as a tag (the skill mockup), else in bold.
+ */
+export function LevelsTable({
+  caption,
+  textHeader,
+  levels,
+  error,
+  pill = false,
+  onChange,
+  onBlur,
+}: {
+  caption: string;
+  textHeader: string;
+  levels: Record<(typeof LEVELS)[number], string>;
+  error: (field: string) => ReactNode;
+  pill?: boolean;
+  onChange: (levels: Record<(typeof LEVELS)[number], string>) => void;
+  onBlur: (field: string) => void;
+}) {
+  const t = useTranslations('ops.catalogue.editor');
+  const tp = useTranslations('proficiency');
+  return (
+    <div className={tableFrame}>
+      <table className="w-full text-text">
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col" className={`${th} w-16`}>
+              {t('table.level')}
+            </th>
+            <th scope="col" className={`${th} w-32`}>
+              {t('table.levelName')}
+            </th>
+            <th scope="col" className={th}>
+              {textHeader}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {LEVELS.map((level) => {
+            const message = error(`levels.${level}`);
+            const id = `level-${level}`;
+            return (
+              <tr key={level}>
+                <td className={`${td} tabular-nums`}>{level}</td>
+                <td className={td}>
+                  {pill ? (
+                    <span className="inline-flex rounded-tag bg-brand-subtle px-2.5 py-1 text-chip text-brand-text">
+                      {t('levelName', { level })}
+                    </span>
+                  ) : (
+                    <span className="font-bold">{t('levelName', { level })}</span>
+                  )}
+                </td>
+                <td className={`${td} py-2`}>
+                  <div className="flex flex-col gap-1.5">
+                    <Textarea
+                      id={id}
+                      rows={2}
+                      maxLength={500}
+                      className="resize-y field-sizing-content"
+                      aria-label={tp('level', { level })}
+                      aria-invalid={message ? true : undefined}
+                      aria-describedby={message ? `${id}-error` : undefined}
+                      value={levels[level]}
+                      onChange={(event) => onChange({ ...levels, [level]: event.target.value })}
+                      onBlur={() => onBlur(`levels.${level}`)}
+                    />
+                    {message && <FieldError id={`${id}-error`}>{message}</FieldError>}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -114,36 +283,10 @@ export function DuplicateNotice({
   );
 }
 
-/** The publish section's one field: the reason the version exists, written to the audit log. */
-export function ReasonSection({
-  form,
-}: {
-  form: Pick<RecordFormView<{ reason: string }>, 'values' | 'onChange' | 'onBlur' | 'shown' | 'refusal'>;
-}) {
-  const t = useTranslations('ops.catalogue.editor');
-  const error = useFieldError(form);
-  return (
-    <FormSection title={t('publish.title')} lead={t('publish.lead')}>
-      <Field label={t('fields.reason')} help={t('fields.reasonHint')} error={error('reason')}>
-        {(control) => (
-          <Textarea
-            {...control}
-            rows={3}
-            maxLength={500}
-            className="resize-y"
-            value={form.values.reason}
-            onChange={(event) => form.onChange({ reason: event.target.value })}
-            onBlur={() => form.onBlur('reason')}
-          />
-        )}
-      </Field>
-    </FormSection>
-  );
-}
-
 /**
- * The form around a record's sections and its footer bar: Cancel, then "Add as draft" or "Save draft" (a new entry or a
- * draft one), then the one primary "Publish version". `entry` is the entry's state, null while adding.
+ * The form around an editor's cards: the full-width reason, then the footer bar fixed to the bottom of the window with
+ * Archive at the far left, then Cancel, "Save draft" (a new entry or a draft one) and the one primary "Publish version".
+ * `entry` is the entry's state, null while adding.
  */
 export function RecordForm({
   form,
@@ -160,6 +303,7 @@ export function RecordForm({
   children: ReactNode;
 }) {
   const t = useTranslations('ops.catalogue.editor');
+  const error = useFieldError(form);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void form.onSubmit('publish');
@@ -177,9 +321,23 @@ export function RecordForm({
     </>
   );
   return (
-    <form ref={form.formRef} noValidate onSubmit={submit} className="flex max-w-200 flex-col gap-6">
+    <form ref={form.formRef} noValidate onSubmit={submit} className="flex flex-1 flex-col gap-6">
       {children}
+      <Field label={t('fields.reason')} help={t('fields.reasonHint')} error={error('reason')}>
+        {(control) => (
+          <Textarea
+            {...control}
+            rows={2}
+            maxLength={500}
+            className="resize-y"
+            value={form.values.reason}
+            onChange={(event) => form.onChange({ reason: event.target.value })}
+            onBlur={() => form.onBlur('reason')}
+          />
+        )}
+      </Field>
       <FormFooter
+        className="mt-auto"
         error={barError || undefined}
         unsaved={form.dirty ? t('unsaved') : undefined}
         destructive={
@@ -196,7 +354,7 @@ export function RecordForm({
         </Button>
         {!publishOnly && (entry === null || entry === 'draft') && (
           <Button variant="secondary" disabled={pending !== null} onClick={() => void form.onSubmit('draft')}>
-            {entry === null ? t('addAsDraft') : t('saveDraft')}
+            {t('saveDraft')}
           </Button>
         )}
         <Button type="submit" variant="primary" disabled={pending !== null}>

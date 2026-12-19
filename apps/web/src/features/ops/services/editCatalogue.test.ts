@@ -198,7 +198,10 @@ const security = {
   key: 'security_engineering',
   label: 'Security engineering',
   evidence: 'Threat models, security reviews, fixed vulnerabilities',
-  starters: ['Threat modelling', 'Secure code review', 'Incident response', 'Identity and access'],
+  competencies: [
+    { competency: 'threat_modelling', weightPercent: 60, levelNeeded: 3, type: 'mandatory' },
+    { competency: 'secure_code_review', weightPercent: 40, levelNeeded: 3, type: 'desirable' },
+  ],
   position: 2,
 };
 
@@ -209,17 +212,18 @@ describe('the job type save action', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/ops/master-data', 'layout');
   });
 
-  it('Scenario Outline: Keys are checked; three starters are refused under the starters', async () => {
+  it('Scenario Outline: Keys are checked; no competency, or a weight over 100, is refused under the competencies', async () => {
     expect(await saveDraftJobTypeAction({ ...security, key: 'Security Engineering' })).toEqual({
       ok: false,
       error: 'invalid',
       field: 'key',
     });
-    expect(await saveDraftJobTypeAction({ ...security, starters: security.starters.slice(0, 3) })).toEqual({
-      ok: false,
-      error: 'invalid',
-      field: 'starters',
-    });
+    for (const competencies of [[], [{ ...security.competencies[0], weightPercent: 101 }]])
+      expect(await saveDraftJobTypeAction({ ...security, competencies })).toEqual({
+        ok: false,
+        error: 'invalid',
+        field: 'competencies',
+      });
     expect(saveCatalogueJobType).not.toHaveBeenCalled();
     saveCatalogueJobType.mockRejectedValueOnce(new CatalogueError('key_taken', { field: 'key' }));
     expect(await saveDraftJobTypeAction({ ...security, key: 'software_engineering' })).toEqual({

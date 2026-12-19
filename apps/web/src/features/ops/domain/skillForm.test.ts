@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftModel, SkillRow } from './catalogueEditor.ts';
-import {
-  checkSkill,
-  competencyOptions,
-  competencyTarget,
-  keyFromName,
-  newSkillValues,
-  skillSave,
-  skillValuesFor,
-} from './skillForm.ts';
+import { checkSkill, keyFromName, newSkillValues, skillSave, skillValuesFor } from './skillForm.ts';
 
 // AIV-P1-558: the skill form's checks and what each button sends. Synthetic text only.
 const draft = {
@@ -72,29 +64,15 @@ const filled = {
   reason: 'Added for retrieval jobs',
 };
 
-describe('competencyOptions', () => {
-  it('lists pack competencies and job type starters, not archived ones, a starter named twice once', () => {
-    const options = competencyOptions(draft);
-    expect(options.map((o) => o.label)).toEqual([
-      'AI and LLM engineering · Retrieval and evaluation',
-      'AI and LLM engineering · Cost and reliability',
-      'Payments · Ledger',
-    ]);
-    expect(options[2]?.value).toBe(competencyTarget('payments', 'Ledger'));
-  });
-});
-
 describe('skillSave', () => {
-  it('sends an alias with no family as null context and a link by its pack and competency', () => {
+  it('sends each alias with its family as it is, and the links unchanged', () => {
     const v = {
       ...filled,
       aliases: [
-        { alias: 'ANN search', context: '' },
+        { alias: 'ANN search', context: null },
         { alias: 'Semantic search', context: 'ai_llm' },
       ],
-      links: [
-        { target: competencyTarget(null, 'Retrieval and evaluation'), importance: 5, role: 'fundamental' as const },
-      ],
+      links: [{ packKey: null, competency: 'Retrieval and evaluation', importance: 5, role: 'fundamental' as const }],
     };
     expect(skillSave(draft, true, null, v, 'publish')).toMatchObject({
       version: 4,
@@ -110,7 +88,7 @@ describe('skillSave', () => {
     });
   });
 
-  it('"Add as draft" stores a draft; publishing a draft skill moves it to published; a proposal always publishes', () => {
+  it('"Save draft" on a new skill stores a draft; publishing a draft skill moves it to published; a proposal always publishes', () => {
     expect(skillSave(draft, true, null, filled, 'draft')).toMatchObject({ draft: true });
     expect(skillSave(draft, true, null, filled, 'publish')).not.toHaveProperty('draft');
     expect(skillSave(draft, false, 'draft', filled, 'publish')).toMatchObject({ draft: false });
@@ -129,33 +107,24 @@ describe('skillSave', () => {
 describe('checkSkill', () => {
   it('passes a complete skill', () => expect(checkSkill(draft, true, null, filled, 'publish')).toEqual({}));
 
-  it('names the fields to fix: category, description, a level and an unchosen competency row', () => {
-    const v = {
-      ...filled,
-      category: '' as const,
-      description: '',
-      levels: { ...LEVELS, 4: '' },
-      links: [{ target: '', importance: 3, role: 'supporting' as const }],
-    };
-    expect(checkSkill(draft, true, null, v, 'draft')).toEqual({
-      category: true,
-      description: true,
-      'levels.4': true,
-      'links.0': true,
-    });
+  it('names the fields to fix: category, description and a level', () => {
+    const v = { ...filled, category: '' as const, description: '', levels: { ...LEVELS, 4: '' } };
+    expect(checkSkill(draft, true, null, v, 'draft')).toEqual({ category: true, description: true, 'levels.4': true });
   });
 
-  it('asks for the reason to publish, not to save a draft', () => {
-    expect(checkSkill(draft, true, null, { ...filled, reason: '' }, 'publish')).toEqual({ reason: true });
-    expect(checkSkill(draft, true, null, { ...filled, reason: '' }, 'draft')).toEqual({});
+  it('the reason is optional, except to approve a proposal', () => {
+    expect(checkSkill(draft, true, null, { ...filled, reason: '' }, 'publish')).toEqual({});
+    expect(
+      checkSkill(draft, true, null, { ...filled, reason: '' }, 'publish', '0190d4a2-0000-7000-8000-00000000b001'),
+    ).toEqual({ reason: true });
   });
 
   it('refuses an alias with no text, naming its row', () => {
     const v = {
       ...filled,
       aliases: [
-        { alias: 'ANN search', context: '' },
-        { alias: ' ', context: '' },
+        { alias: 'ANN search', context: null },
+        { alias: ' ', context: null },
       ],
     };
     expect(checkSkill(draft, true, null, v, 'publish')).toEqual({ 'aliases.1': true });
@@ -163,7 +132,8 @@ describe('checkSkill', () => {
 });
 
 describe('a saved skill reopens as it was saved', () => {
-  it('turns aliases and links back into form rows', () => {
+  // SAFETY: mutation check: made skillSave send `links: []` -> this test failed (links are managed on the competency page)
+  it('keeps its aliases and sends its links back unchanged', () => {
     const row: SkillRow = {
       key: 'vector_search',
       name: 'Vector search',
@@ -178,11 +148,6 @@ describe('a saved skill reopens as it was saved', () => {
       status: 'live',
     };
     const v = skillValuesFor(row);
-    expect(v.aliases).toEqual([
-      { alias: 'ANN search', context: '' },
-      { alias: 'Semantic search', context: 'ai_llm' },
-    ]);
-    expect(v.links).toEqual([{ target: competencyTarget('payments', 'Ledger'), importance: 2, role: 'supporting' }]);
     expect(skillSave(draft, false, 'published', v, 'publish')).toMatchObject({
       aliases: row.aliases,
       links: row.links,

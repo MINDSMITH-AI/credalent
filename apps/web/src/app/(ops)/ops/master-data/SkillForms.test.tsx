@@ -118,10 +118,10 @@ describe('Scenario: The Skills library lists each skill (AIV-P1-558, AIV-P1-683)
 });
 
 const fill = async () => {
+  // A new key follows the name.
   await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'Retrieval grading');
-  await userEvent.type(screen.getByRole('textbox', { name: 'Key' }), 'retrieval_grading');
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Category' }), 'method');
-  await userEvent.type(screen.getByRole('textbox', { name: 'What it is' }), 'Scoring retrieved passages.');
+  await userEvent.type(screen.getByRole('textbox', { name: 'Description' }), 'Scoring retrieved passages.');
   for (const [level, word] of [
     [1, 'Foundation (1 of 5)'],
     [2, 'Developing (2 of 5)'],
@@ -134,35 +134,31 @@ const fill = async () => {
 };
 
 describe('Scenario: A skill has a canonical identity', () => {
-  it('is a page form: sections as cards, five level rows with their words, one primary button', () => {
+  it('is a page form: cards, the five levels as a table with their words, one primary button', () => {
     show(<SkillFormClient draft={draft} />);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      'Skill',
-      'Category, description and levels',
-      'Aliases and competencies',
-      'Publish',
+      'Skill details',
+      'Proficiency levels',
+      'Linked competencies',
     ]);
+    const levels = screen.getByRole('table', { name: 'Proficiency levels' });
+    expect(
+      within(levels)
+        .getAllByRole('row')
+        .map((r) => within(r).queryAllByRole('cell')[1]?.textContent),
+    ).toEqual([undefined, 'Foundation', 'Developing', 'Proficient', 'Advanced', 'Expert']);
     expect(screen.getAllByRole('button', { name: 'Publish version' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Add as draft' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeTruthy();
     expect((screen.getByLabelText('Key') as HTMLInputElement).readOnly).toBe(false);
   });
 
-  it('publishes a new skill with its aliases and links, then leaves for the list', async () => {
+  it('publishes a new skill with its aliases and no links, then leaves for the list', async () => {
     show(<SkillFormClient draft={draft} />);
     await fill();
-    await userEvent.click(screen.getByRole('button', { name: 'Add an alias' }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Alias 1' }), 'Passage grading');
-    await userEvent.click(screen.getByRole('button', { name: 'Add a competency' }));
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Competency of link 1' }),
-      screen.getByRole('option', { name: 'AI and LLM engineering · Retrieval and evaluation' }),
-    );
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Fundamental or supporting, link 1' }),
-      'fundamental',
-    );
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Importance of link 1' }), '5');
+    await userEvent.click(screen.getByRole('button', { name: 'Add alias' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'New alias' }), 'Passage grading{Enter}');
+    expect(screen.getByRole('button', { name: 'Remove Passage grading' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
     await waitFor(() => expect(saveSkill).toHaveBeenCalledTimes(1));
     expect(saveSkill.mock.calls[0]?.[0]).toMatchObject({
@@ -173,18 +169,16 @@ describe('Scenario: A skill has a canonical identity', () => {
       category: 'method',
       levels: { 1: 'Level 1 text.', 5: 'Level 5 text.' },
       aliases: [{ alias: 'Passage grading', context: null }],
-      links: [{ packKey: null, competency: 'Retrieval and evaluation', importance: 5, role: 'fundamental' }],
+      links: [],
       reason: 'Needed for retrieval jobs',
     });
     expect(saveSkill.mock.calls[0]?.[0]).not.toHaveProperty('draft');
     expect(push).toHaveBeenCalledWith('/ops/master-data/skills');
   });
 
-  it('says what is missing and sends nothing: no category, no level, an alias row left empty', async () => {
+  it('says what is missing and sends nothing: no category, no description, no level', async () => {
     show(<SkillFormClient draft={draft} />);
     await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'Half done');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Key' }), 'half_done');
-    await userEvent.click(screen.getByRole('button', { name: 'Add an alias' }));
     await userEvent.type(screen.getByLabelText('Reason for this version'), 'A reason that is long enough');
     await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
     expect(await screen.findByText('Choose a category.')).toBeTruthy();
@@ -207,45 +201,29 @@ describe('Scenario: A skill has a canonical identity', () => {
     expect(saveSkill.mock.calls[1]?.[0]).toMatchObject({ duplicateReason: 'About the index, not the lookup' });
   });
 
-  it('a repeated alias is refused under the aliases, and a competency linked twice under the links', async () => {
+  it('a repeated alias is refused under the aliases', async () => {
     saveSkill.mockResolvedValueOnce({ ok: false, error: 'alias_taken', field: 'aliases' });
     show(<SkillFormClient draft={draft} row={vector} />);
-    await userEvent.type(screen.getByLabelText('Reason for this version'), 'Another alias added');
     await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
     expect(await screen.findByText(/An alias repeats another alias/)).toBeTruthy();
-    saveSkill.mockResolvedValueOnce({ ok: false, error: 'link_twice', field: 'links' });
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
-    expect(await screen.findByText('A skill links to a competency once. Remove the repeated link.')).toBeTruthy();
   });
 });
 
 describe('Scenario: One skill under several competencies', () => {
-  it('opens with both links, their importance and their role', () => {
+  it('shows its competencies read-only, with the way to manage them, and sends them back unchanged', async () => {
     show(<SkillFormClient draft={draft} row={vector} />);
     expect((screen.getByLabelText('Key') as HTMLInputElement).readOnly).toBe(true);
     expect(screen.getByText('Fixed once saved')).toBeTruthy();
-    const first = screen.getByRole('combobox', { name: 'Competency of link 1' }) as HTMLSelectElement;
-    const second = screen.getByRole('combobox', { name: 'Competency of link 2' }) as HTMLSelectElement;
-    expect(first.selectedOptions[0]?.textContent).toBe('AI and LLM engineering · Retrieval and evaluation');
-    expect(second.selectedOptions[0]?.textContent).toBe('AI and LLM engineering · Cost and reliability');
-    expect((screen.getByRole('combobox', { name: 'Importance of link 1' }) as HTMLSelectElement).value).toBe('5');
-    expect((screen.getByRole('combobox', { name: 'Importance of link 2' }) as HTMLSelectElement).value).toBe('2');
-    expect(
-      (screen.getByRole('combobox', { name: 'Fundamental or supporting, link 1' }) as HTMLSelectElement).value,
-    ).toBe('fundamental');
-    expect(
-      (screen.getByRole('combobox', { name: 'Fundamental or supporting, link 2' }) as HTMLSelectElement).value,
-    ).toBe('supporting');
-  });
-
-  it('Add focuses the new alias row and Remove focuses the next one, else the previous, else Add', async () => {
-    show(<SkillFormClient draft={draft} row={vector} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Add an alias' }));
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Alias 2' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Alias 2' }));
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Alias 1' }));
+    expect(screen.getByText('Retrieval and evaluation')).toBeTruthy();
+    expect(screen.getByText('Cost and reliability')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Manage links in Competencies' }).getAttribute('href')).toBe(
+      '/ops/master-data/competencies',
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Remove ANN search' }));
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add an alias' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add alias' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await waitFor(() => expect(saveSkill).toHaveBeenCalledOnce());
+    expect(saveSkill.mock.calls[0]?.[0]).toMatchObject({ aliases: [], links: vector.links });
   });
 });
 
@@ -335,7 +313,7 @@ describe('Scenario: AI proposals wait for an operator', () => {
     expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Reranker fine-tuning');
     expect((screen.getByRole('textbox', { name: 'Key' }) as HTMLInputElement).value).toBe('reranker_fine_tuning');
     expect((screen.getByRole('combobox', { name: 'Category' }) as HTMLSelectElement).value).toBe('method');
-    expect(screen.queryByRole('button', { name: 'Add as draft' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Publish version' })).toHaveLength(1);
   });
 });

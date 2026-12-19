@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mainOrigin } from '../playwright.config.ts';
+import { expectAccessibleInBothThemes, expectKeyboardPath } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
 
@@ -99,6 +100,8 @@ test('Scenario: Non-operators are refused', async ({ page }) => {
     '/job-types/new',
     '/industry-packs/new',
     '/industry-packs/telecom/competencies/new',
+    '/competencies/new',
+    '/competencies/system_design_in_production/edit',
     '/skills',
     '/skills/new',
     '/skills/review',
@@ -107,23 +110,80 @@ test('Scenario: Non-operators are refused', async ({ page }) => {
   }
 });
 
+const LEVEL_WORDS = [
+  'Foundation (1 of 5)',
+  'Developing (2 of 5)',
+  'Proficient (3 of 5)',
+  'Advanced (4 of 5)',
+  'Expert (5 of 5)',
+];
+
+// AIV-P1-683: a competency is something evidence can show; the competency form refuses an employer under its name.
 test('Scenario Outline: Fairness is enforced on save', async ({ page }) => {
-  await openMasterData(page, '/job-types');
-  await page.getByRole('link', { name: 'Add job type' }).click();
-  await page.getByLabel('Key').fill('cloud_security');
-  await page.getByLabel('English label').fill('Cloud security');
-  await page.getByLabel('Evidence that counts').fill('Cloud security reviews and fixed misconfigurations');
-  for (const [i, starter] of ['Cloud IAM', 'Network policy', 'Audit logging', 'Ex-Big Four experience'].entries())
-    await page.getByLabel(`Starter competency ${i + 1}`).fill(starter);
-  await page.getByLabel('Reason for this version').fill('A cloud security job type');
+  await openMasterData(page, '/competencies');
+  await page.getByRole('link', { name: 'Add competency' }).click();
+  await page.getByLabel('Name').fill('Ex-Big Four experience');
+  await expect(page.getByLabel('Key')).toHaveValue('ex_big_four_experience');
+  await page.getByLabel('Description').fill('Has worked at a large accounting firm.');
+  await page.getByLabel('Evidence expected').fill('Employment history');
+  for (const word of LEVEL_WORDS) await page.getByRole('textbox', { name: word }).fill(`${word} looks like this.`);
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page.getByText('A competency is something evidence can show, never an employer.')).toBeVisible();
+  await expect(page.getByLabel('Name')).toHaveAttribute('aria-invalid', 'true');
   // Nothing was saved, and leaving after typing asks first (AIV-P1-568).
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page
     .getByRole('dialog', { name: 'Leave without saving?' })
     .getByRole('button', { name: 'Discard changes' })
     .click();
+  await expect(page).toHaveURL(/\/ops\/master-data\/competencies$/);
+  await page.getByRole('searchbox', { name: 'Search' }).fill('Ex-Big Four');
+  await expect(entry(page, 'Ex-Big Four experience')).toHaveCount(0);
+});
+
+// AIV-P1-683: the job type's default competencies must total 100%; the refusal is before anything is sent.
+test('Scenario: Weights that total 95% refuse to publish, and leaving with changes asks first', async ({ page }) => {
+  await openMasterData(page, '/job-types/software_engineering/edit');
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit job type' })).toBeVisible();
+  const table = page.getByRole('table', { name: 'Default competencies' });
+  await expect(table.locator('tfoot')).toContainText('100%');
+  const first = table.locator('tbody tr').first();
+  const name = (await first.getByRole('link').textContent()) ?? '';
+  const weight = Number((await first.locator('td').nth(1).textContent())?.replace('%', ''));
+  await first.getByRole('button', { name: `Edit ${name}` }).click();
+  const edit = page.getByRole('dialog', { name: `Edit ${name}` });
+  await edit.getByRole('spinbutton', { name: 'Weight (%)' }).fill(String(weight - 5));
+  await edit.getByRole('button', { name: 'Done' }).click();
+  await expect(table.locator('tfoot')).toContainText('95%');
+  await expect(page.getByRole('status').filter({ hasText: 'Unsaved changes' })).toBeVisible();
+  await page.getByRole('button', { name: 'Publish version' }).click();
+  await expect(table.getByText('Weights must total 100%.')).toBeVisible();
+  // Focus goes to the table, the thing to fix.
+  await expect(page.locator('[data-invalid]')).toBeFocused();
+  await page.getByRole('link', { name: 'Job types' }).first().click();
+  const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
+  await expect(leave).toBeVisible();
+  await leave.getByRole('button', { name: 'Discard changes' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/job-types$/);
-  await expect(entry(page, 'Cloud security')).toHaveCount(0);
+});
+
+// AIV-P1-683: every editor in the frame of the owner's mockups, by keyboard, axe clean in light and dark.
+test('Scenario Outline: Each editor reads in light and dark and works by keyboard', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page, { email: PIA });
+  for (const [path, title] of [
+    ['/job-types/software_engineering/edit', 'Edit job type'],
+    ['/competencies/system_design_in_production/edit', 'Edit competency'],
+    ['/competencies/new', 'Add a competency'],
+    ['/skills/prompt_design/edit', 'Edit skill'],
+    ['/industry-packs/telecom/edit', 'Edit kit'],
+    ['/industry-packs/telecom/competencies/0/edit', 'Edit competency'],
+  ] as const) {
+    await page.goto(`/ops/master-data${path}`);
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Version history' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Publish version' })).toBeVisible();
+    await expectKeyboardPath(page);
+    await expectAccessibleInBothThemes(page);
+  }
 });

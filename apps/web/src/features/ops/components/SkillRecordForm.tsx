@@ -1,29 +1,39 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Field, FieldError, Input, Label, RepeatingGroup, Select, Textarea } from '@credalent/ui';
-import { LEVELS } from '../domain/catalogueForm.ts';
+import { Button, Field, FieldError, Input, Select, Textarea } from '@credalent/ui';
+import { ExternalLink, Layers, Plus, X } from 'lucide-react';
+import type { Route } from 'next';
+import Link from 'next/link';
+import { useRef, useState } from 'react';
 import type { SkillRow } from '../domain/catalogueEditor.ts';
 import type { RecordFormProps } from '../domain/catalogueForm.ts';
 import { masterDataHref } from '../domain/masterData.ts';
-import {
-  competencyOptions,
-  IMPORTANCE_LEVELS,
-  LINK_ROLES,
-  SKILL_CATEGORIES,
-  type SkillProposalSeed,
-  type SkillValues,
-} from '../domain/skillForm.ts';
+import { keyFromName, SKILL_CATEGORIES, type SkillProposalSeed, type SkillValues } from '../domain/skillForm.ts';
 import { CatalogueStateDialog } from './CatalogueStateDialog.tsx';
-import { DuplicateNotice, FormSection, ReasonSection, RecordForm, useFieldError } from './CatalogueFormParts.tsx';
+import {
+  DuplicateNotice,
+  EditorColumns,
+  FormSection,
+  KeyField,
+  LevelsTable,
+  RecordForm,
+  useFieldError,
+} from './CatalogueFormParts.tsx';
 
-// A skill's page form (AIV-P1-558, DESIGN.md Forms): identity, content (category, description and the five level
-// descriptions), relations (aliases and links to competencies as repeating rows) and the publish reason. No artboard
-// draws it yet (ArchIntelligence board 8 names the Skills library only), so nothing is ported from one.
+/*
+ * The skill editor, from the owner's mockup docs/01-design/artboards/master-data/edit-skill.png (AIV-P1-683, AIV-P1-558).
+ * Deviations:
+ * - The level label is a brand tag (the mockup's blue pill), drawn from tokens.
+ * - An alias's job family (which tells two skills' same alias apart) is kept as it is and not shown; a new alias has none.
+ * - Linked competencies are read-only here: links are managed on the competency's page, and a save sends them back as
+ *   they are. A link to a kit competency shows its name like the others.
+ * - The reason is optional, as on every editor (the mockup marks it required); approving a proposal still needs one.
+ * - A proposal from the review queue shows what the assistant saw above the cards (not in the mockup).
+ */
 
 /** Add a skill, or edit one; its key is fixed once saved. `seed` is the review-queue proposal the save approves. */
 export function SkillRecordForm({
-  draft,
   form,
   archive,
   entry,
@@ -32,17 +42,19 @@ export function SkillRecordForm({
 }: RecordFormProps<SkillValues> & { row?: SkillRow | undefined; seed?: SkillProposalSeed | undefined }) {
   const t = useTranslations('ops.catalogue.editor');
   const ts = useTranslations('ops.catalogue.skills.form');
-  const tp = useTranslations('proficiency');
   const adding = row === undefined;
   const error = useFieldError(form);
   const { values, onChange, onBlur } = form;
-  const options = competencyOptions(draft);
+  const addAliasRef = useRef<HTMLButtonElement>(null);
+  const [alias, setAlias] = useState<string | null>(null);
   const aliasesError = error('aliases');
-  const linksError = error('links');
-  const setAlias = (i: number, patch: Partial<SkillValues['aliases'][number]>) =>
-    onChange({ aliases: values.aliases.map((a, j) => (j === i ? { ...a, ...patch } : a)) });
-  const setLink = (i: number, patch: Partial<SkillValues['links'][number]>) =>
-    onChange({ links: values.links.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
+  // Enter adds the alias and keeps the box open for the next one; leaving the box adds what it holds and closes it.
+  const addAlias = (next: string | null) => {
+    const text = alias?.trim();
+    if (text) onChange({ aliases: [...values.aliases, { alias: text, context: null }] });
+    setAlias(next);
+  };
+
   return (
     <>
       <RecordForm
@@ -54,225 +66,175 @@ export function SkillRecordForm({
         }
       >
         {seed && (
-          <aside className="flex flex-col gap-1 rounded-md border border-border p-4">
+          <aside className="flex flex-col gap-1 rounded-card border border-border p-4">
             <h2 className="text-body font-bold text-text">{ts('proposal.title')}</h2>
             <p className="text-meta text-text-2">{ts('proposal.lead')}</p>
             {seed.excerpt && <blockquote className="text-body text-text">{seed.excerpt}</blockquote>}
           </aside>
         )}
-        <FormSection title={ts('sections.skill.title')} lead={ts('sections.skill.lead')}>
-          <div className="grid gap-5 sm:grid-cols-2">
+        <EditorColumns columns="lg:grid-cols-2">
+          <FormSection title={t('cards.skillDetails.title')} lead={t('cards.skillDetails.lead')}>
             <Field label={t('fields.name')} error={error('name')}>
               {(control) => (
                 <Input
                   {...control}
                   maxLength={120}
                   value={values.name}
-                  onChange={(event) => onChange({ name: event.target.value })}
+                  onChange={(event) =>
+                    onChange({
+                      name: event.target.value,
+                      // A new key follows the name until it is edited on its own.
+                      ...(adding &&
+                        values.key === keyFromName(values.name) && { key: keyFromName(event.target.value) }),
+                    })
+                  }
                   onBlur={() => onBlur('name')}
                 />
               )}
             </Field>
-            <Field
-              label={t('fields.key')}
-              help={adding ? t('fields.keyHint') : t('fields.keyFixed')}
+            <DuplicateNotice form={form} href={masterDataHref('skills')} />
+            <KeyField
+              adding={adding}
+              value={values.key}
               error={error('key')}
-            >
+              onChange={(key) => onChange({ key })}
+              onBlur={() => onBlur('key')}
+            />
+            <Field label={ts('fields.category')} error={error('category')}>
               {(control) => (
-                <Input
+                <Select
                   {...control}
-                  autoComplete="off"
-                  spellCheck={false}
-                  readOnly={!adding}
-                  value={values.key}
-                  onChange={(event) => onChange({ key: event.target.value })}
-                  onBlur={() => onBlur('key')}
+                  value={values.category}
+                  onChange={(event) => onChange({ category: (event.target.value || '') as SkillValues['category'] })}
+                  onBlur={() => onBlur('category')}
+                >
+                  <option value="" disabled>
+                    {ts('fields.chooseCategory')}
+                  </option>
+                  {SKILL_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {ts(`categories.${category}`)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label={t('fields.description')} error={error('description')}>
+              {(control) => (
+                <Textarea
+                  {...control}
+                  rows={3}
+                  maxLength={1000}
+                  className="resize-y"
+                  value={values.description}
+                  onChange={(event) => onChange({ description: event.target.value })}
+                  onBlur={() => onBlur('description')}
                 />
               )}
             </Field>
-          </div>
-          <DuplicateNotice form={form} href={masterDataHref('skills')} />
-        </FormSection>
-        <FormSection title={ts('sections.content.title')} lead={ts('sections.content.lead')}>
-          <Field label={ts('fields.category')} error={error('category')}>
-            {(control) => (
-              <Select
-                {...control}
-                className="max-w-64"
-                value={values.category}
-                onChange={(event) => onChange({ category: (event.target.value || '') as SkillValues['category'] })}
-                onBlur={() => onBlur('category')}
-              >
-                <option value="" disabled>
-                  {ts('fields.chooseCategory')}
-                </option>
-                {SKILL_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {ts(`categories.${category}`)}
-                  </option>
+            <fieldset
+              className="flex flex-col gap-2"
+              aria-describedby={aliasesError ? 'aliases-error' : 'aliases-help'}
+            >
+              <legend className="text-label text-text">{ts('fields.aliases')}</legend>
+              <p id="aliases-help" className="text-meta text-text-3">
+                {ts('fields.aliasesHint')}
+              </p>
+              <ul className="flex flex-wrap items-center gap-2">
+                {values.aliases.map((a, i) => (
+                  // An alias may repeat until the save refuses it, so its place is its identity.
+                  // oxlint-disable-next-line react/no-array-index-key -- see the line above
+                  <li key={i}>
+                    <span className="inline-flex min-h-11 items-center gap-1 rounded-control border border-border bg-surface-subtle ps-3 text-body text-text">
+                      {a.alias}
+                      <button
+                        type="button"
+                        aria-label={t('fields.remove', { value: a.alias })}
+                        className="grid size-11 place-items-center rounded-control text-text-2 hover:text-text"
+                        onClick={() => {
+                          onChange({ aliases: values.aliases.filter((_, j) => j !== i) });
+                          addAliasRef.current?.focus();
+                        }}
+                      >
+                        <X aria-hidden="true" className="size-4" />
+                      </button>
+                    </span>
+                  </li>
                 ))}
-              </Select>
-            )}
-          </Field>
-          <Field label={ts('fields.description')} error={error('description')}>
-            {(control) => (
-              <Textarea
-                {...control}
-                rows={3}
-                maxLength={1000}
-                className="resize-y"
-                value={values.description}
-                onChange={(event) => onChange({ description: event.target.value })}
-                onBlur={() => onBlur('description')}
-              />
-            )}
-          </Field>
-          {/* A fixed set, so a grid of rows (a label column and a textarea) with no add or remove; an error sits under its row. */}
-          <fieldset className="flex flex-col gap-5">
-            <legend className="mb-1 text-label text-text">{t('fields.levels')}</legend>
-            {LEVELS.map((level) => {
-              const message = error(`levels.${level}`);
-              const id = `skill-level-${level}`;
-              return (
-                <div
-                  key={level}
-                  className="grid grid-cols-[110px_1fr] items-start gap-x-5 max-sm:grid-cols-1 max-sm:gap-y-1.5"
-                >
-                  <Label htmlFor={id} className="pt-2.5 max-sm:pt-0">
-                    {tp('level', { level })}
-                  </Label>
-                  <div className="flex flex-col gap-1.5">
-                    <Textarea
-                      id={id}
-                      rows={3}
-                      maxLength={500}
-                      className="resize-y"
-                      aria-invalid={message ? true : undefined}
-                      aria-describedby={message ? `${id}-error` : undefined}
-                      value={values.levels[level]}
-                      onChange={(event) => onChange({ levels: { ...values.levels, [level]: event.target.value } })}
-                      onBlur={() => onBlur(`levels.${level}`)}
+                <li>
+                  {alias === null ? (
+                    <Button ref={addAliasRef} onClick={() => setAlias('')}>
+                      <Plus aria-hidden="true" className="size-4" />
+                      {ts('fields.addAlias')}
+                    </Button>
+                  ) : (
+                    <Input
+                      // Focused as it opens, in place of the "Add alias" button that opened it.
+                      ref={(input) => input?.focus()}
+                      aria-label={ts('fields.newAlias')}
+                      maxLength={120}
+                      className="w-56"
+                      value={alias}
+                      onChange={(event) => setAlias(event.target.value)}
+                      onBlur={() => addAlias(null)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          addAlias('');
+                        }
+                        if (event.key === 'Escape') setAlias(null);
+                      }}
                     />
-                    {message && <FieldError id={`${id}-error`}>{message}</FieldError>}
-                  </div>
-                </div>
-              );
-            })}
-          </fieldset>
-        </FormSection>
-        <FormSection title={ts('sections.relations.title')} lead={ts('sections.relations.lead')}>
-          <RepeatingGroup
-            legend={ts('fields.aliases')}
-            hint={ts('fields.aliasesHint')}
-            count={values.aliases.length}
-            addLabel={ts('fields.addAlias')}
-            removeLabel={(i) =>
-              t('fields.remove', { value: values.aliases[i]?.alias.trim() || ts('fields.aliasRow', { n: i + 1 }) })
-            }
-            onAdd={() => onChange({ aliases: [...values.aliases, { alias: '', context: '' }] })}
-            onRemove={(i) => onChange({ aliases: values.aliases.filter((_, j) => j !== i) })}
-            error={aliasesError && <FieldError id="skill-aliases-error">{aliasesError}</FieldError>}
-            errorId="skill-aliases-error"
-            columns="sm:grid-cols-[2fr_1fr]"
-          >
-            {(i) => {
-              const message = error(`aliases.${i}`);
-              return (
-                <>
-                  <Input
-                    aria-label={ts('fields.aliasRow', { n: i + 1 })}
-                    aria-invalid={message ? true : undefined}
-                    maxLength={120}
-                    value={values.aliases[i]?.alias ?? ''}
-                    onChange={(event) => setAlias(i, { alias: event.target.value })}
-                    onBlur={() => onBlur(`aliases.${i}`)}
-                  />
-                  <Select
-                    aria-label={ts('fields.contextRow', { n: i + 1 })}
-                    value={values.aliases[i]?.context ?? ''}
-                    onChange={(event) => setAlias(i, { context: event.target.value })}
-                  >
-                    <option value="">{ts('fields.noContext')}</option>
-                    {draft.familyOptions.map((family) => (
-                      <option key={family.key} value={family.key}>
-                        {family.label}
-                      </option>
-                    ))}
-                  </Select>
-                </>
-              );
-            }}
-          </RepeatingGroup>
-          <RepeatingGroup
-            legend={ts('fields.links')}
-            columns="sm:grid-cols-[2fr_1fr_1fr]"
-            hint={ts('fields.linksHint')}
-            count={values.links.length}
-            addLabel={ts('fields.addLink')}
-            removeLabel={(i) => ts('fields.removeLink', { n: i + 1 })}
-            onAdd={() =>
-              onChange({
-                links: [...values.links, { target: '', importance: IMPORTANCE_LEVELS[2], role: 'supporting' }],
-              })
-            }
-            onRemove={(i) => onChange({ links: values.links.filter((_, j) => j !== i) })}
-            error={linksError && <FieldError id="skill-links-error">{linksError}</FieldError>}
-            errorId="skill-links-error"
-          >
-            {(i) => {
-              const message = error(`links.${i}`);
-              return (
-                <>
-                  <Select
-                    aria-label={ts('fields.linkRow', { n: i + 1 })}
-                    aria-invalid={message ? true : undefined}
-                    value={values.links[i]?.target ?? ''}
-                    onChange={(event) => setLink(i, { target: event.target.value })}
-                    onBlur={() => onBlur(`links.${i}`)}
-                  >
-                    <option value="" disabled>
-                      {ts('fields.chooseCompetency')}
-                    </option>
-                    {options.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                    {/* A link to a competency since renamed or archived stays listed, so saving does not drop it unseen. */}
-                    {values.links[i]?.target && !options.some((option) => option.value === values.links[i]?.target) && (
-                      <option value={values.links[i]?.target}>{ts('fields.gone')}</option>
-                    )}
-                  </Select>
-                  <Select
-                    aria-label={ts('fields.importanceRow', { n: i + 1 })}
-                    value={String(values.links[i]?.importance ?? '')}
-                    onChange={(event) => setLink(i, { importance: Number(event.target.value) })}
-                  >
-                    {IMPORTANCE_LEVELS.map((level) => (
-                      <option key={level} value={level}>
-                        {ts('fields.importance', { level })}
-                      </option>
-                    ))}
-                  </Select>
-                  <Select
-                    aria-label={ts('fields.roleRow', { n: i + 1 })}
-                    value={values.links[i]?.role ?? 'supporting'}
-                    onChange={(event) =>
-                      setLink(i, { role: event.target.value === 'fundamental' ? 'fundamental' : 'supporting' })
-                    }
-                  >
-                    {LINK_ROLES.map((role) => (
-                      <option key={role} value={role}>
-                        {ts(`roles.${role}`)}
-                      </option>
-                    ))}
-                  </Select>
-                </>
-              );
-            }}
-          </RepeatingGroup>
-        </FormSection>
-        <ReasonSection form={form} />
+                  )}
+                </li>
+              </ul>
+              {aliasesError && <FieldError id="aliases-error">{aliasesError}</FieldError>}
+            </fieldset>
+          </FormSection>
+
+          <div className="flex flex-col gap-6">
+            <FormSection title={t('cards.proficiency.title')} lead={t('cards.proficiency.lead')}>
+              <LevelsTable
+                caption={t('cards.proficiency.title')}
+                textHeader={t('table.ability')}
+                levels={values.levels}
+                error={error}
+                pill
+                onChange={(levels) => onChange({ levels })}
+                onBlur={onBlur}
+              />
+            </FormSection>
+            <FormSection
+              title={t('cards.linkedCompetencies.title')}
+              lead={t('cards.linkedCompetencies.lead')}
+              action={
+                <Link
+                  href={masterDataHref('competencies') as Route}
+                  className="inline-flex min-h-11 items-center gap-1.5 text-label text-action-text underline-offset-2 hover:underline"
+                >
+                  {t('cards.linkedCompetencies.manage')}
+                  <ExternalLink aria-hidden="true" className="size-4" />
+                </Link>
+              }
+            >
+              {values.links.length === 0 ? (
+                <p className="text-body text-text-2">{t('cards.linkedCompetencies.none')}</p>
+              ) : (
+                <ul className="flex flex-wrap gap-2">
+                  {values.links.map((link) => (
+                    <li
+                      key={`${link.packKey ?? ''}:${link.competency}`}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border px-3 text-body text-text"
+                    >
+                      <Layers aria-hidden="true" className="size-4 text-text-2" />
+                      {link.competency}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </FormSection>
+          </div>
+        </EditorColumns>
       </RecordForm>
       <CatalogueStateDialog view={archive} />
     </>

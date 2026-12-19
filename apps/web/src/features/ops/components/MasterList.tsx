@@ -38,7 +38,7 @@ export type MasterListKind =
 export const keyText = (value: string) => <span className="font-mono text-meta text-text-2">{value}</span>;
 export const strong = (value: ReactNode) => <span className="text-body font-bold text-text">{value}</span>;
 
-/** The status column, then the row's actions; an archived row has none. */
+/** The status column, then the row's actions under a drawn "Actions" header (skills-list.png); an archived row has none. */
 export const statusAndActions = <Row extends { status: EntryStatus }>(
   t: ReturnType<typeof useTranslations<'ops.catalogue'>>,
   actions: ((row: Row) => ReactNode) | undefined,
@@ -49,7 +49,7 @@ export const statusAndActions = <Row extends { status: EntryStatus }>(
         {
           id: 'actions',
           header: t('columns.actions'),
-          actions: true,
+          width: '1%',
           cell: (row: Row) => row.status !== 'archived' && actions(row),
         },
       ]

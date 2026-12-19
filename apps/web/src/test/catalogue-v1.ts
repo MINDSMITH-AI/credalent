@@ -7,7 +7,10 @@ import type { CatalogueVersion } from '@credalent/jobs';
 
 const SNAPSHOT = join(import.meta.dirname, '../../../../modules/jobs/src/infrastructure/catalogue-v1.json');
 
-const snapshot = JSON.parse(readFileSync(SNAPSHOT, 'utf8')) as Pick<CatalogueVersion, 'jobTypes'>;
+const snapshot = JSON.parse(readFileSync(SNAPSHOT, 'utf8')) as Omit<
+  CatalogueVersion,
+  'competencies' | 'status' | 'publishedAt' | 'publishedBy' | 'reason'
+>;
 
 export const CATALOGUE_V1 = {
   ...snapshot,

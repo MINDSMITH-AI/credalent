@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('ops.catalogue.skills.edit') };
 }
 
-// Edit a skill, with its aliases and its links to competencies. An unknown key is a 404.
+// Edit a skill and its aliases; its links to competencies are managed on the competency. An unknown key is a 404.
 export default async function EditSkillPage({ params }: PageProps<'/ops/master-data/skills/[key]/edit'>) {
   await platformOperator();
   const [t, draft, { key }] = await Promise.all([
@@ -24,10 +24,9 @@ export default async function EditSkillPage({ params }: PageProps<'/ops/master-d
   if (!row) notFound();
   return (
     <RecordPage
-      title={t('ops.catalogue.editor.editNamed', { name: row.name })}
-      back={[{ href: masterDataHref('skills'), label: t('ops.catalogue.lists.names.skills') }]}
-      // Usage is not yet available: no job names a skill until AIV-P1-560.
-      record={{ status: row.status, version: draft.version, used: null }}
+      title={t('ops.catalogue.skills.edit')}
+      trail={[{ href: masterDataHref('skills'), label: t('ops.catalogue.lists.names.skills') }]}
+      record={{ name: row.name, status: row.status, version: draft.version }}
     >
       <SkillFormClient key={draft.version} draft={draft} row={row} />
     </RecordPage>

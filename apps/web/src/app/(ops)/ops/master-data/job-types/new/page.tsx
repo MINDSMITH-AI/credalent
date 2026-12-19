@@ -17,7 +17,7 @@ export default async function NewJobTypePage() {
   return (
     <RecordPage
       title={t('ops.catalogue.editor.addJobType')}
-      back={[{ href: masterDataHref('job-types'), label: t('ops.catalogue.lists.names.job-types') }]}
+      trail={[{ href: masterDataHref('job-types'), label: t('ops.catalogue.lists.names.job-types') }]}
     >
       <JobTypeFormClient key={draft.version} draft={draft} />
     </RecordPage>

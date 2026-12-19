@@ -198,6 +198,7 @@ const leader = (key: string) => ({
   codeAnchors: {},
   state: 'published' as const,
   family: null,
+  defaults: [],
 });
 
 describe('guessJobType (AIV-P1-483): the leadership job types, once the catalogue offers them', () => {

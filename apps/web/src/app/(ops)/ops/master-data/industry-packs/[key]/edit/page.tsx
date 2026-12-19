@@ -2,7 +2,6 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PackFormClient } from '../../../RecordFormClients.tsx';
-import { usageOf } from '@/features/ops/domain/catalogueEditor.ts';
 import { masterDataHref } from '@/features/ops/domain/masterData.ts';
 import { platformOperator } from '@/server/operator';
 import { RecordPage, recordModel } from '../../../RecordPage.tsx';
@@ -25,9 +24,9 @@ export default async function EditPackPage({ params }: PageProps<'/ops/master-da
   if (!row) notFound();
   return (
     <RecordPage
-      title={t('ops.catalogue.editor.editNamed', { name: row.label })}
-      back={[{ href: masterDataHref('industry-packs'), label: t('ops.catalogue.lists.names.industry-packs') }]}
-      record={{ status: row.status, version: draft.version, used: usageOf(draft, 'packs', row.key) }}
+      title={t('ops.catalogue.editor.editPack')}
+      trail={[{ href: masterDataHref('industry-packs'), label: t('ops.catalogue.lists.names.industry-packs') }]}
+      record={{ name: row.label, status: row.status, version: draft.version }}
     >
       <PackFormClient key={draft.version} draft={draft} row={row} />
     </RecordPage>
