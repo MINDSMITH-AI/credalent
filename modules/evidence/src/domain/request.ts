@@ -150,7 +150,9 @@ export type ListedProfileItem = { expansionId: string; login: string };
 // and "at <Employer>". Anything else may be work, so it is asked about (AIV-P1-689).
 const DATE_WORDS =
   /\b(?:to|until|present|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/gi;
-const ONLY_WHEN_AND_WHERE = /^[\s\p{P}\p{S}\p{N}]*(?:at(?:\s+[\p{Lu}&][\p{L}\p{M}.'&-]*)+)?[\s\p{P}\p{S}\p{N}]*$/u;
+// shortcut: "at Employer Built X" with no full stop reads as an employer's name, so it is not asked about; take the
+// employer from the CV reading if pilot drafts miss work this way.
+const ONLY_WHEN_AND_WHERE = /^[\s\p{P}\p{S}\p{N}]*(?:at(?:\s+[\p{Lu}&][\p{L}\p{M}'&-]*)+)?[\s\p{P}\p{S}\p{N}]*$/u;
 
 /**
  * The candidate's open claims for one job: one per competency, from items that rest on a claim, oldest first. Items

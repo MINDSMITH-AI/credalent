@@ -446,6 +446,7 @@ describe('AIV-P1-689: a readable request, ordered by weight, with no employment 
       'Senior Engineer - Built Kafka Pipelines',
       'QA Lead, Automated Checkout Regression',
       'QA Lead at Example Labs built the release gate',
+      'QA Lead at Example Labs. Built Kafka Pipelines.',
       'Java',
       'Payments',
     ];
