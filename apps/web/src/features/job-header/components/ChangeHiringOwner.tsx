@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Label, PreviewConfirmCard, Select, SuccessBanner, Textarea } from '@credalent/ui';
+import { Button, Label, PreviewConfirmCard, Select, SuccessBanner, Textarea } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
@@ -39,20 +39,11 @@ export function ChangeHiringOwner({
         title={t(hasOwner ? 'changeTitle' : 'assignTitle')}
         trigger={
           hasOwner ? (
-            <button
-              type="button"
-              aria-label={t('changeTitle')}
-              className="cursor-pointer text-body font-bold text-text underline underline-offset-2"
-            >
+            <Button variant="ghost" aria-label={t('changeTitle')}>
               {t('change')}
-            </button>
+            </Button>
           ) : (
-            <button
-              type="button"
-              className="cursor-pointer self-start text-body font-bold text-text underline underline-offset-2"
-            >
-              {t('assignOne')}
-            </button>
+            <Button variant="ghost">{t('assignOne')}</Button>
           )
         }
         open={view.open}
@@ -75,7 +66,7 @@ export function ChangeHiringOwner({
           </p>
         ) : (
           <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor={pickId}>{t('pick')}</Label>
               <Select id={pickId} value={view.ownerId} onChange={(event) => view.onOwnerChange(event.target.value)}>
                 <option value="">{t('pickPlaceholder')}</option>
@@ -86,7 +77,7 @@ export function ChangeHiringOwner({
                 ))}
               </Select>
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor={reasonId}>{t('reason')}</Label>
               <Textarea
                 id={reasonId}

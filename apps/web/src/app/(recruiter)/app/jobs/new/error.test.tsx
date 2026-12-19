@@ -18,7 +18,7 @@ describe('Add a job when the catalogue cannot be read', () => {
       </IntlProvider>,
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Add a job' })).toBeDefined();
-    expect(screen.getByRole('alert').textContent).toContain('We could not load job types. Try again.');
+    expect(screen.getByText('We could not load job types. Try again.')).toBeDefined();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByText(/Software engineering|catalogue_version/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));

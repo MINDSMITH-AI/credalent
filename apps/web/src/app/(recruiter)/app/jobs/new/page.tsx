@@ -1,5 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { isOffered, offeredJobTypes, SENIORITY_LEVELS, SENIORITY_TRACKS } from '@credalent/jobs';
+import { Breadcrumb } from '@credalent/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { defaultJobType, jobTypeOptions } from '@/features/job-new/domain/jobNew.ts';
@@ -35,11 +36,15 @@ export default async function NewJobPage() {
     <>
       <NewJob
         breadcrumb={
-          <nav aria-label={t('jobNew.breadcrumb')} className="text-meta text-text-2">
-            <Link href="/app/jobs" className="underline underline-offset-2 hover:text-text">
-              {t('shell.nav.jobs')}
-            </Link>
-          </nav>
+          <Breadcrumb
+            label={t('breadcrumb.label')}
+            items={[
+              <Link key="jobs" href="/app/jobs">
+                {t('shell.nav.jobs')}
+              </Link>,
+              t('jobNew.title'),
+            ]}
+          />
         }
         title={t('jobNew.title')}
         catalogue={catalogue}
