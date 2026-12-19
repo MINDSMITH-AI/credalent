@@ -1837,7 +1837,6 @@
       "request_work_sample": "Request work sample",
       "check_before_acting": "Check before acting"
     },
-    "footer": "{from}–{to} of {total}",
     "firstPassRun": {
       "run": "Run first pass on {count}",
       "preview": "Run the first pass on {count, plural, one {# person} other {# people}}",
@@ -1855,16 +1854,9 @@
     "empty": "Nothing new.",
     "emptyView": "Nobody in this view.",
     "loading": "Loading your inbox…",
-    "error": "We could not load your inbox. Try again.",
-    "retry": "Try again",
     "requestFor": "Request evidence from {name}",
     "close": "Close",
-    "pages": {
-      "label": "Pages of the inbox",
-      "previous": "Previous",
-      "next": "Next",
-      "status": "Page {page} of {pages}"
-    }
+    "pagesLabel": "Pages of the inbox"
   },
   "tableCards": {
     "sortLabel": "Sort by",

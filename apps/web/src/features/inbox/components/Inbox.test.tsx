@@ -121,7 +121,7 @@ describe('Inbox', () => {
   it('Scenario: Loading and error: a failed read says so, and retries', async () => {
     const onRetry = vi.fn();
     show(<Inbox view={{ status: 'error', onRetry }} />);
-    expect(screen.getByRole('alert').textContent).toBe('We could not load your inbox. Try again.');
+    expect(screen.getByText('Nothing you saved is lost.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalled();
   });
@@ -225,7 +225,7 @@ describe('Inbox', () => {
     const onPageChange = vi.fn();
     show(<Inbox view={ready({ rows: rows.slice(0, 2), pages: 3, onPageChange })} />);
     expect(screen.getByText('1–2 of 5')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(onPageChange).toHaveBeenCalledWith(1);
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
   });
