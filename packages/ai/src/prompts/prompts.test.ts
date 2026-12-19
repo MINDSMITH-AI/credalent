@@ -1254,13 +1254,21 @@ describe('jobs.extractDetails', () => {
   const sources = [{ id: 'S1', kind: 'job_description' as const, text: 'Senior AI Engineer, on-site in Dubai.' }];
   const quoted = [{ sourceId: 'S1', quote: 'Senior AI Engineer' }];
   const none = { found: false };
-  const facts = (title: unknown) => ({ title, company: none, location: none, workMode: none });
+  const rest = ['team', 'seniority', 'salary', 'bonus', 'openings', 'startDate', 'employmentType', 'officeDays'];
+  const facts = (title: unknown) => ({
+    ...Object.fromEntries([...rest, 'languages', 'visa', 'interviewRounds'].map((k) => [k, none])),
+    title,
+    company: none,
+    location: none,
+    workMode: none,
+    other: [],
+  });
 
   it('sends the description as the one source and nothing else', () => {
     const request = extractDetailsRequest(sources);
     expect(request.sources).toEqual(sources);
     expect(request.prompt).not.toContain('Dubai');
-    expect(request.promptVersion).toBe('jobs.extractDetails@1');
+    expect(request.promptVersion).toBe('jobs.extractDetails@2');
   });
 
   it('a fact found carries a quote; one not found carries none; a work mode is one of the three', () => {

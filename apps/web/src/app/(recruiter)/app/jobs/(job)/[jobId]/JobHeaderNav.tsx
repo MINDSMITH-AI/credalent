@@ -13,6 +13,7 @@ import { type InvitedOwner, type JobHeaderView } from '@/features/job-header/dom
 import { useApplyLinkController } from '@/features/job-header/hooks/useApplyLinkController.ts';
 import { useChangeOwnerController } from '@/features/job-header/hooks/useChangeOwnerController.ts';
 import { useCloseJobController } from '@/features/job-header/hooks/useCloseJobController.ts';
+import { factsToValues } from '@/features/job-new/domain/jobFacts.ts';
 import { useEditDetailsController } from '@/features/job-header/hooks/useEditDetailsController.ts';
 import { useCurrentJobPage, useOnDescriptionPage } from '@/features/job-header/hooks/useCurrentJobPage.ts';
 
@@ -58,6 +59,8 @@ export function JobHeaderNav({
     applicationsCloseOn: view.applicationsCloseOn ?? '',
     seniorityTrack: view.seniority?.track ?? '',
     seniorityLevel: view.seniority?.level ?? '',
+    team: view.team ?? '',
+    ...factsToValues(view.facts),
   };
   const details = useEditDetailsController(view.jobId, saved);
   const applyLink = useApplyLinkController(view.jobId, saved, view.hidden, applyLinks?.direct ?? null);

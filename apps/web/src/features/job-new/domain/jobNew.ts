@@ -6,6 +6,7 @@ import {
   type ExtractedDetails,
 } from '@credalent/jobs';
 import { z } from 'zod';
+import { FACT_FIELDS, factsFromValues, factsToValues, type FactValues } from './jobFacts.ts';
 import type { SaveFailure } from '@/features/shell/domain/saveFailure.ts';
 
 // Add a job, step 1 (AIV-P1-007, RoleNew "1. The job"). Pure: no React, no I/O (ADR-003).
@@ -23,6 +24,8 @@ const FIELDS = [
   // AIV-P1-670: the work mode (on_site, hybrid, remote; '' is not stated) and the recruiter's own notes.
   'workMode',
   'notes',
+  // AIV-P1-687: the other details the description states, saved as one value on the job.
+  ...FACT_FIELDS,
 ] as const;
 type Field = (typeof FIELDS)[number];
 export type NewJobValues = Record<Field, string>;
@@ -83,12 +86,24 @@ const newJobForm = (catalogue: CatalogueContent) =>
       hiringOwnerUserId: optionalId,
       workMode: z.union([z.literal('').transform(() => null), z.enum(WORK_PATTERNS)]),
       notes: optional(NOTES_MAX),
+      ...(Object.fromEntries(FACT_FIELDS.map((f) => [f, z.string().default('')])) as Record<
+        keyof FactValues,
+        z.ZodDefault<z.ZodString>
+      >),
     })
-    .transform(({ seniorityTrack, seniorityLevel, workMode, ...job }, ctx) => ({
-      ...job,
-      workPattern: workMode,
-      seniority: toSeniority({ seniorityTrack, seniorityLevel }, ctx),
-    }));
+    .transform(({ seniorityTrack, seniorityLevel, workMode, ...rest }, ctx) => {
+      const job = Object.fromEntries(
+        Object.entries(rest).filter(([key]) => !(FACT_FIELDS as readonly string[]).includes(key)),
+      ) as Omit<typeof rest, keyof FactValues>;
+      const facts = factsFromValues(rest);
+      if (facts === 'invalid') ctx.addIssue({ code: 'custom', message: 'facts' });
+      return {
+        ...job,
+        ...(facts && facts !== 'invalid' && { facts }),
+        workPattern: workMode,
+        seniority: toSeniority({ seniorityTrack, seniorityLevel }, ctx),
+      };
+    });
 export type NewJobInput = z.infer<ReturnType<typeof newJobForm>>;
 
 /**
@@ -122,7 +137,7 @@ export const formValues = (form: FormData): NewJobValues =>
 
 /** The required fields the recruiter must fix; anything else refused (forged ids, over-long text) is `failed`. */
 export type NewJobState = {
-  errors: { title?: true; jobType?: true; seniority?: true };
+  errors: { title?: true; jobType?: true; seniority?: true; facts?: true };
   /** `saveFailed`, `saveForbidden`: the save threw in the browser; the form keeps what was typed (AIV-P2-064). */
   error: 'failed' | SaveFailure | null;
   /** The job and rubric version 1 were saved (AIV-P1-010): the page shows what happens next. */
@@ -150,7 +165,12 @@ export function parseNewJobForm(
   if (parsed.success) return { input: parsed.data };
   const errors: NewJobState['errors'] = {};
   for (const issue of parsed.error.issues)
-    if (issue.message === 'title' || issue.message === 'jobType' || issue.message === 'seniority')
+    if (
+      issue.message === 'title' ||
+      issue.message === 'jobType' ||
+      issue.message === 'seniority' ||
+      issue.message === 'facts'
+    )
       errors[issue.message] = true;
   return { state: { errors, error: Object.keys(errors).length ? null : 'failed', saved: false, values } };
 }
@@ -166,6 +186,8 @@ export const liveErrors = (
   ...(errors.title && !fields.title.trim() && { title: true }),
   ...(errors.jobType && !fields.jobType && { jobType: true }),
   ...(errors.seniority && fields.seniorityTrack && !fields.seniorityLevel && { seniority: true }),
+  // Checked again on the next save.
+  ...(errors.facts && { facts: true }),
 });
 
 /** "What this person must be able to do:" then the chosen job type's four starter competencies as a list. */
@@ -193,8 +215,10 @@ const TITLE_KEYWORDS: readonly (readonly [string, RegExp])[] = [
   ['qa_test_automation', /\b(qa|sdet|tester|testing|test|quality assurance)\b/],
   ['ai_llm_engineering', /\b(ai|llm|genai|nlp|prompt)\b/],
   ['forward_deployed_engineering', /\b(forward[- ]deployed|solutions? engineer)\b/],
+  // Reliability work before data: a "Data Reliability Engineer" runs services, not models (AIV-P1-687).
+  ['devops_sre', /\b(devops|sre|reliability)\b/],
   ['data_ml', /\b(data|machine learning|ml|analytics|scientist)\b/],
-  ['devops_sre', /\b(devops|sre|site reliability|platform|infrastructure|cloud)\b/],
+  ['devops_sre', /\b(platform|infrastructure|cloud)\b/],
   // "Product Owner" still falls back here where the catalogue offers no product owner type.
   ['product_management', /\b(product (manager|owner|lead)|head of product)\b/],
   ['product_design', /\b(designer|ux)\b/],
@@ -217,23 +241,42 @@ export const guessJobType = (title: string, catalogue: CatalogueContent): string
 };
 
 /** What a description's details fill in on the job card: only a field the recruiter has not typed is filled. */
-export type DetailsValues = Partial<Pick<NewJobValues, 'title' | 'location' | 'workMode' | 'clientId' | 'team'>>;
+export type DetailsValues = Partial<
+  Pick<
+    NewJobValues,
+    | 'title'
+    | 'location'
+    | 'workMode'
+    | 'clientId'
+    | 'team'
+    | 'seniorityTrack'
+    | 'seniorityLevel'
+    | (typeof FACT_FIELDS)[number]
+  >
+>;
 
 /**
- * The extracted details as form values (AIV-P1-670). The company is a client of an agency when its name is one of the
- * workspace's clients, else left out; a team's company is its own team name. Nothing is guessed: a missing detail stays empty.
+ * The extracted details as form values (AIV-P1-670, AIV-P1-687). The company is a client of an agency when its name is one
+ * of the workspace's clients, else left out; a team's company is its own team name when no department is stated. Nothing
+ * is guessed: a missing detail stays empty.
  */
 export function detailsToValues(
-  details: Pick<ExtractedDetails, 'title' | 'company' | 'location' | 'workMode'>,
+  details: Pick<ExtractedDetails, 'title' | 'company' | 'location' | 'workMode' | 'team' | 'seniority' | 'facts'>,
   clients: readonly { value: string; label: string }[] | null,
 ): DetailsValues {
   const company = details.company?.value.trim().toLowerCase();
   const client = company ? clients?.find((c) => c.label.trim().toLowerCase() === company) : undefined;
+  const team = details.team?.value ?? (clients ? undefined : details.company?.value);
   return {
     ...(details.title && { title: details.title.value }),
     ...(details.location && { location: details.location.value }),
     ...(details.workMode && { workMode: details.workMode.value }),
     ...(client && { clientId: client.value }),
-    ...(!clients && details.company && { team: details.company.value }),
+    ...(team && { team }),
+    ...(details.seniority && {
+      seniorityTrack: details.seniority.value.track,
+      seniorityLevel: details.seniority.value.level,
+    }),
+    ...Object.fromEntries(Object.entries(factsToValues(details.facts)).filter(([, value]) => value)),
   };
 }

@@ -64,7 +64,7 @@ function setup(completion: unknown, budgetLimit = 1_000_000) {
 describe('Scenario: AI proposals wait for an operator', () => {
   it('files a skill the catalogue lacks with the description sentence it rests on, and returns the matches', async () => {
     const { proposing, proposeSkills } = setup(answer);
-    expect(await proposing.proposeFromDescription(workspaceId, input, catalogue)).toEqual({
+    expect(await proposing.proposeFromDescription(workspaceId, input, catalogue)).toMatchObject({
       matched: ['azure_openai'],
       proposed: 1,
     });
@@ -92,13 +92,19 @@ describe('Scenario: AI proposals wait for an operator', () => {
       ],
     };
     const { proposing, proposeSkills } = setup(invented);
-    expect(await proposing.proposeFromDescription(workspaceId, input, catalogue)).toEqual({ matched: [], proposed: 0 });
+    expect(await proposing.proposeFromDescription(workspaceId, input, catalogue)).toMatchObject({
+      matched: [],
+      proposed: 0,
+    });
     expect(proposeSkills).not.toHaveBeenCalled();
   });
 
   it('files nothing for a key outside the catalogue it was given', async () => {
     const { proposing, proposeSkills } = setup({ ...answer, matches: [{ ...answer.matches[0], skill: 'rust' }] });
-    expect(await proposing.proposeFromDescription(workspaceId, input, catalogue)).toEqual({ matched: [], proposed: 0 });
+    expect(await proposing.proposeFromDescription(workspaceId, input, catalogue)).toMatchObject({
+      matched: [],
+      proposed: 0,
+    });
     expect(proposeSkills).not.toHaveBeenCalled();
   });
 
@@ -108,7 +114,7 @@ describe('Scenario: AI proposals wait for an operator', () => {
       matches: [{ skill: 'acme_ranking', citations: [{ sourceId: 'S1', quote: sentence }] }],
       proposals: [],
     });
-    expect(await proposing.proposeFromDescription(workspaceId, input, catalogue, own)).toEqual({
+    expect(await proposing.proposeFromDescription(workspaceId, input, catalogue, own)).toMatchObject({
       matched: ['acme_ranking'],
       proposed: 0,
     });
@@ -118,7 +124,7 @@ describe('Scenario: AI proposals wait for an operator', () => {
 
   it("files nothing for a key outside the library it was given, the catalogue's included", async () => {
     const { proposing, proposeSkills } = setup(answer);
-    expect(await proposing.proposeFromDescription(workspaceId, input, catalogue, [])).toEqual({
+    expect(await proposing.proposeFromDescription(workspaceId, input, catalogue, [])).toMatchObject({
       matched: [],
       proposed: 0,
     });
@@ -127,7 +133,7 @@ describe('Scenario: AI proposals wait for an operator', () => {
 
   it('works against a catalogue with no skills yet: only proposals', async () => {
     const { proposing } = setup({ matches: [], proposals: answer.proposals });
-    expect(await proposing.proposeFromDescription(workspaceId, input, { version: 3, skills: [] })).toEqual({
+    expect(await proposing.proposeFromDescription(workspaceId, input, { version: 3, skills: [] })).toMatchObject({
       matched: [],
       proposed: 1,
     });

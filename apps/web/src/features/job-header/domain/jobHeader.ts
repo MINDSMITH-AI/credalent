@@ -5,6 +5,7 @@ import {
   type NextDeadline,
   type RubricState,
   type Seniority,
+  type JobFacts as StatedFacts,
 } from '@credalent/jobs';
 import type { OwnerChange } from './hiringOwner.ts';
 
@@ -200,6 +201,8 @@ export type JobHeaderView = {
   applicationsCloseOn: string | null;
   /** The seniority it is for (AIV-P1-556), for "Edit job details"; null is not set. */
   seniority: Seniority | null;
+  /** The other details the description stated (AIV-P1-687), for "Edit job details". */
+  facts: StatedFacts | null;
   /** "Applications open 14 December 2026", "… close …" or "Applications closed"; null with nothing to say. */
   applications: ReturnType<typeof applicationsNotice>;
   /** Listed on Credalent jobs: the edit form says candidates see a change. */
@@ -259,6 +262,7 @@ export function jobHeaderView(
     applicationsOpenOn: job.applicationsOpenOn,
     applicationsCloseOn: job.applicationsCloseOn,
     seniority: job.seniority,
+    facts: job.facts ?? null,
     applications: applicationsNotice(job, now),
     published: job.published,
     hidden: job.hiddenFromCandidates,

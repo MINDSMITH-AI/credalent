@@ -1,0 +1,71 @@
+# Department and seniority stated in the first line (AIV-P1-687). Synthetic.
+id: data-engineer-team-in-first-line
+input: {}
+sources:
+  - id: S1
+    kind: job_description
+    text: "Data Engineer (Mid-level), Data team\nYou will build the pipelines that feed our reports."
+expected:
+  match:
+    team.value: 'Data'
+    seniority.value: 'mid'
+    salary.found: false
+    startDate.found: false
+# Hand-written recorded answer (AIV-P1-687): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
+# started by the owner); the prompt hash below makes a prompt change refuse it.
+recorded:
+  promptVersion: jobs.extractDetails@2
+  promptHash: 'f3fb4850be98'
+  output:
+    title:
+      found: true
+      value: 'Data Engineer'
+      citations:
+        - sourceId: S1
+          quote: 'Data Engineer (Mid-level), Data team'
+          start: 0
+          end: 36
+      claim: false
+    company:
+      found: false
+    location:
+      found: false
+    workMode:
+      found: false
+    team:
+      found: true
+      value: 'Data'
+      citations:
+        - sourceId: S1
+          quote: 'Data Engineer (Mid-level), Data team'
+          start: 0
+          end: 36
+      claim: false
+    seniority:
+      found: true
+      value: mid
+      citations:
+        - sourceId: S1
+          quote: 'Data Engineer (Mid-level), Data team'
+          start: 0
+          end: 36
+      claim: false
+    salary:
+      found: false
+    bonus:
+      found: false
+    openings:
+      found: false
+    startDate:
+      found: false
+    employmentType:
+      found: false
+    officeDays:
+      found: false
+    languages:
+      found: false
+    visa:
+      found: false
+    interviewRounds:
+      found: false
+    other: []

@@ -187,6 +187,13 @@ describe('draftCompetencies (server action)', () => {
     expect(await submit(job)).toMatchObject({ status: 'drafted' });
   });
 
+  it('says detection failed when the answer was refused or rejected, not only when it threw (AIV-P1-688)', async () => {
+    proposeSkills.mockResolvedValue({ matched: [], proposed: 0, failed: true });
+    expect(await submit(job)).toMatchObject({ status: 'drafted', skillsUnavailable: true });
+    proposeSkills.mockResolvedValue({ matched: [], proposed: 0 });
+    expect(await submit(job)).not.toHaveProperty('skillsUnavailable');
+  });
+
   // SAFETY: mutation check: removed the authorize(ctx, 'job.create') call -> this test failed (draft ran)
   it.each(['interviewer', 'hiring_owner'] as const)('refuses a %s with 403 and calls no model', async (r) => {
     role = r;

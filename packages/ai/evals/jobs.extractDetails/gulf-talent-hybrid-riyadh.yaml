@@ -18,8 +18,8 @@ expected:
 # Hand-written recorded answer (AIV-P1-670): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
 # started by the owner); the prompt hash below makes a prompt change refuse it.
 recorded:
-  promptVersion: jobs.extractDetails@1
-  promptHash: 'de4afbb63037'
+  promptVersion: jobs.extractDetails@2
+  promptHash: 'e6b0f2b4db75'
   output:
     title:
       found: true
@@ -57,3 +57,26 @@ recorded:
           start: 0
           end: 66
       claim: false
+    team:
+      found: false
+    seniority:
+      found: false
+    salary:
+      found: false
+    bonus:
+      found: false
+    openings:
+      found: false
+    startDate:
+      found: false
+    employmentType:
+      found: false
+    officeDays:
+      found: false
+    languages:
+      found: false
+    visa:
+      found: false
+    interviewRounds:
+      found: false
+    other: []

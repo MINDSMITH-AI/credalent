@@ -1,7 +1,7 @@
 // Skill tags under a competency (AIV-P1-670, Pilot-Review artboard "Proof we look for" chips). Deviations: the artboard draws
 // the chips only; the remove button on each tag and "Add a skill" are the ticket's (owner, 18 Dec 2026). "Add a skill" is a
 // text box that suggests the catalogue's skills as you type (a native datalist): a name the catalogue lacks is filed for the
-// operator's review and shows as a tag marked "for review", which the scoring guide does not hold until it is a skill.
+// operator's review and shows as a tag marked "not in the catalogue", which the scoring guide does not hold until it is a skill.
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Chip, IconButton, Input } from '@credalent/ui';
 import { Plus, X } from 'lucide-react';
@@ -28,7 +28,7 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove }: Props)
       {tags.length > 0 && (
         <ul aria-label={t('listLabel', { competency })} className="flex flex-wrap gap-1.5">
           {tags.map((tag) => (
-            <li key={tag.name}>
+            <li key={tag.name} className="flex flex-col items-start gap-0.5">
               <Chip>
                 {tag.name}
                 {tag.key === null && <span className="text-text-2">{t('forReview')}</span>}
@@ -40,6 +40,7 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove }: Props)
                   onClick={() => onRemove(tag.name)}
                 />
               </Chip>
+              {tag.quote && <span className="text-meta text-text-2">{t('from', { quote: tag.quote })}</span>}
             </li>
           ))}
         </ul>

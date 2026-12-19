@@ -58,9 +58,12 @@ const show = (over: Partial<ComponentProps<typeof NewJobForm>> = {}) =>
         onSaving={() => true}
         rubric=""
         skills=""
+        seniorityLevel=""
+        onSeniorityLevelChange={vi.fn()}
         extract
         detailsNeeded
         detailsNotice={null}
+        salaryNotRead={false}
         onFile={vi.fn()}
         fileMessage={null}
         reading={false}

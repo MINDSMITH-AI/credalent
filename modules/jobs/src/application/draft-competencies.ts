@@ -10,7 +10,14 @@ import {
 import { log } from '@credalent/observability';
 import { offeredJobTypes, offFamily, type CatalogueVersion } from '../domain/catalogue.ts';
 import { seniorityWords, type Seniority } from '../domain/seniority.ts';
-import { JobError, newSuggestions, rebalanceWeights, roundWeightsToFives, type Competency } from '../domain/job.ts';
+import {
+  JobError,
+  newSuggestions,
+  unnamedLanguages,
+  rebalanceWeights,
+  roundWeightsToFives,
+  type Competency,
+} from '../domain/job.ts';
 
 // "Draft competencies" (AIV-P1-008, ADR-006): the model drafts the competencies the job description states, and
 // suggests up to two it leaves out (AIV-P1-009), each citing the description. Both are suggestions the recruiter keeps,
@@ -124,7 +131,10 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
       // drafted weight reads more exact than the draft is. A suggestion is scaled by the same factor, so ticking it
       // weighs it as the model did beside them; with nothing drafted, the suggestions total 100.
       const drafted: DraftedCompetency[] = competencies.map((c) => ({ ...fields(c), origin: 'from_description' }));
-      const suggested: SuggestedCompetency[] = newSuggestions(competencies, suggestions).map((s) => ({
+      const suggested: SuggestedCompetency[] = newSuggestions(
+        competencies,
+        unnamedLanguages(input.description, suggestions),
+      ).map((s) => ({
         ...fields(s),
         origin: 'suggested_by_aivera',
         why: britishSpelling(s.why),

@@ -33,6 +33,7 @@ import {
   validPublicDescriptor,
   autoListDescriptor,
   validDeadline,
+  validFacts,
   validSeniority,
   validReason,
   validApprovalReason,
@@ -225,7 +226,15 @@ export type CreateJobInput = Pick<Job, 'title' | 'jobType' | 'description' | 'sy
   Partial<
     Pick<
       Job,
-      'team' | 'clientId' | 'location' | 'hiringOwnerUserId' | 'payBand' | 'seniority' | 'workPattern' | 'notes'
+      | 'team'
+      | 'clientId'
+      | 'location'
+      | 'hiringOwnerUserId'
+      | 'payBand'
+      | 'seniority'
+      | 'workPattern'
+      | 'notes'
+      | 'facts'
     >
   >;
 
@@ -298,6 +307,13 @@ export type PublishJobInput = {
 } & ApplicationDaysInput;
 
 const resourceOf = (job: Job): JobResource => ({ jobId: job.id, clientId: job.clientId });
+
+/** Pay and visa facts are for admins and recruiters only (AIV-P1-687): every job read for a person goes through this. */
+function shownTo<J extends Job>({ role }: Pick<WorkspaceContext, 'role'>, job: J): J {
+  if (role === 'admin' || role === 'recruiter' || !job.facts) return job;
+  const { salary: _salary, bonus: _bonus, visa: _visa, ...facts } = job.facts;
+  return { ...job, facts };
+}
 
 /**
  * The application days `input` sets (AIV-P3-017), validated; null when it leaves both as the job has them, so setting
@@ -598,6 +614,7 @@ export function jobsUseCases({
       publicSlug: slugFor(title, newId().slice(-12)),
       hiddenFromCandidates: false,
       notes: input.notes?.trim() || null,
+      facts: validFacts(input.facts),
     };
     await storeFor(ctx.tx).insertJob(job, requestId);
     return job;
@@ -841,6 +858,8 @@ export function jobsUseCases({
         location: input.location?.trim() || null,
         ...(input.nextDeadline !== undefined && { nextDeadline: validDeadline(input.nextDeadline) }),
         ...(input.seniority !== undefined && { seniority: validSeniority(input.seniority) }),
+        ...(input.team !== undefined && { team: input.team?.trim() || null }),
+        ...(input.facts !== undefined && { facts: validFacts(input.facts) }),
         ...days,
       };
       const changed = changedDetails(job, next);
@@ -866,7 +885,7 @@ export function jobsUseCases({
       const job = await storeFor(ctx.tx).getJob(ctx.workspaceId, jobId);
       if (!job) return null;
       await authorize(ctx, 'job.view', resourceOf(job));
-      return job;
+      return shownTo(ctx, job);
     },
 
     async jobsFor(ctx: WorkspaceContext, action: Action, jobIds: readonly string[]): Promise<Map<string, JobAccess>> {
@@ -887,7 +906,7 @@ export function jobsUseCases({
     // shortcut: no paging; the jobs list screen (AIV-P1-007) adds it.
     async listJobs(ctx: WorkspaceContext): Promise<Job[]> {
       await authorize(ctx, 'job.list');
-      return storeFor(ctx.tx).listJobs(ctx.workspaceId);
+      return (await storeFor(ctx.tx).listJobs(ctx.workspaceId)).map((job) => shownTo(ctx, job));
     },
 
     /** The Jobs list: every visible job with its rubric state and next action (AIV-P1-006). */
@@ -902,7 +921,7 @@ export function jobsUseCases({
         // shortcut: coverage comes from assessment, open evidence requests from evidence requests (AIV-P1-037) and pack
         // readiness from the pack page with decisions (AIV-P2-011, #125); until then not yet available. The assessed count is composed in apps/web.
         return {
-          ...job,
+          ...shownTo(ctx, job),
           rubric,
           coveragePercent: null,
           nextAction: nextAction(rubric, { packReady: null, openEvidenceRequests: null }),
@@ -921,7 +940,7 @@ export function jobsUseCases({
       const publicSlug = job.published ? await store.publicSlug(ctx.workspaceId, jobId) : null;
       // shortcut: interviews (AIV-P2-001) and decision packs (AIV-P2-011, #125) report nothing yet, so the header shows
       // them as not started.
-      return { job, approved, latest, publicSlug };
+      return { job: shownTo(ctx, job), approved, latest, publicSlug };
     },
 
     /** The rubric page (AIV-P1-012): every version with its competencies, newest first; null as `getJob`. */

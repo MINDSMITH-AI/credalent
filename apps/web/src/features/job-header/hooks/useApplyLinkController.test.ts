@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { factsToValues } from '@/features/job-new/domain/jobFacts.ts';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useApplyLinkController } from './useApplyLinkController.ts';
@@ -22,6 +23,8 @@ const saved = {
   applicationsCloseOn: '',
   seniorityTrack: '',
   seniorityLevel: '',
+  team: '',
+  ...factsToValues(null),
 };
 const make = (hidden = false) =>
   renderHook(() =>

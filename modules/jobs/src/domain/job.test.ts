@@ -23,6 +23,7 @@ import {
   validReturnNote,
   type Competency,
   type Job,
+  unnamedLanguages,
 } from './job.ts';
 import { CATALOGUE_V1 } from '../infrastructure/catalogue-v1.fixture.ts';
 
@@ -587,5 +588,20 @@ describe('autoListDescriptor (AIV-P1-668)', () => {
 
   it('lists a client job whose shown text does not name the client', () => {
     expect(autoListDescriptor(open, { ...o, clientName: 'Oasis Freight' }).descriptor).toBe('Gulf Talent Partners');
+  });
+});
+
+describe('what code makes sure of (AIV-P1-687, AIV-P1-688)', () => {
+  // SAFETY: mutation check: removed the language test in unnamedLanguages -> this test failed
+  it('drops a suggested language the description names, and keeps the rest', () => {
+    const suggestions = [
+      { name: 'English language proficiency' },
+      { name: 'Arabic and bilingual NLP' },
+      { name: 'French' },
+    ];
+    expect(unnamedLanguages('English required. Answers in Arabic.', suggestions)).toEqual([
+      { name: 'Arabic and bilingual NLP' },
+      { name: 'French' },
+    ]);
   });
 });

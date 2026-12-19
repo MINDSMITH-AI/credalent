@@ -85,7 +85,11 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
     if (form.get('extract') === '1') {
       try {
         const found = await getDetailsExtraction().extractDetails(allowed.value.workspaceId, description);
-        read = { status: 'read', values: detailsToValues(found, allowed.value.clients) };
+        read = {
+          status: 'read',
+          values: detailsToValues(found, allowed.value.clients),
+          ...(found.salaryUnreadable && { salaryUnreadable: true }),
+        };
       } catch (error) {
         unstable_rethrow(error);
         // An outage, the budget or an answer the contract rejected is no details: the recruiter fills the card in.
@@ -99,7 +103,13 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
     const jobType =
       values.jobType || guessJobType(title, catalogue) || defaultJobType(allowed.value.hiringFocus, catalogue);
     if (!jobType) return { status: 'needsJobType', details: read ?? { status: 'unavailable' } };
-    const seniority = senioritySchema.safeParse({ track: values.seniorityTrack, level: values.seniorityLevel });
+    // The recruiter's choice, else the description's: "Senior" shapes the first draft's levels too (AIV-P1-687).
+    const stated = read?.status === 'read' ? read.values : {};
+    const seniority = senioritySchema.safeParse(
+      values.seniorityTrack
+        ? { track: values.seniorityTrack, level: values.seniorityLevel }
+        : { track: stated.seniorityTrack, level: stated.seniorityLevel },
+    );
     const { workspaceId, skills: librarySkills } = allowed.value;
     const library = librarySkills
       .filter((s) => !s.orphan)
@@ -149,8 +159,9 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
       jobType,
       ...(read && { details: read }),
       ...toDetectedIndustry(description, detection),
-      skills: suggestSkills(found?.matched ?? [], library, linksOf, draft.competencies),
+      skills: suggestSkills(found ?? { matched: [] }, library, linksOf, description, draft.competencies),
       skillsForReview: found?.proposed ?? 0,
+      ...((!found || found.failed) && { skillsUnavailable: true as const }),
     };
   } catch (error) {
     unstable_rethrow(error);

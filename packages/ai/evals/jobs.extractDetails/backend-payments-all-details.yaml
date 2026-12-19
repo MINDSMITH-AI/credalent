@@ -1,0 +1,122 @@
+# Every detail stated in labelled sentences (AIV-P1-687). Synthetic.
+id: backend-payments-all-details
+input: {}
+sources:
+  - id: S1
+    kind: job_description
+    text: "Senior Backend Engineer, Payments\nTeam: Engineering. Seniority: Senior. Salary: AED 25,000 to 32,000 a month. 2 openings. Start date: 1 Feb 2027. Full-time. Languages: English, Arabic. Visa sponsored. 3 interview rounds: screen, technical task, final."
+expected:
+  match:
+    team.value: 'Engineering'
+    seniority.value: 'senior'
+    salary.value.currency: 'AED'
+    openings.value: 2
+    company.found: false
+    interviewRounds.found: true
+# Hand-written recorded answer (AIV-P1-687): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
+# started by the owner); the prompt hash below makes a prompt change refuse it.
+recorded:
+  promptVersion: jobs.extractDetails@2
+  promptHash: '0ffc77f09ffc'
+  output:
+    title:
+      found: true
+      value: 'Senior Backend Engineer, Payments'
+      citations:
+        - sourceId: S1
+          quote: 'Senior Backend Engineer, Payments'
+          start: 0
+          end: 33
+      claim: false
+    company:
+      found: false
+    location:
+      found: false
+    workMode:
+      found: false
+    team:
+      found: true
+      value: 'Engineering'
+      citations:
+        - sourceId: S1
+          quote: 'Team: Engineering.'
+          start: 34
+          end: 52
+      claim: false
+    seniority:
+      found: true
+      value: senior
+      citations:
+        - sourceId: S1
+          quote: 'Seniority: Senior.'
+          start: 53
+          end: 71
+      claim: false
+    salary:
+      found: true
+      value: { min: 25000, max: 32000, currency: 'AED', period: month }
+      citations:
+        - sourceId: S1
+          quote: 'Salary: AED 25,000 to 32,000 a month.'
+          start: 72
+          end: 109
+      claim: false
+    bonus:
+      found: false
+    openings:
+      found: true
+      value: 2
+      citations:
+        - sourceId: S1
+          quote: '2 openings.'
+          start: 110
+          end: 121
+      claim: false
+    startDate:
+      found: true
+      value: '1 Feb 2027'
+      citations:
+        - sourceId: S1
+          quote: 'Start date: 1 Feb 2027.'
+          start: 122
+          end: 145
+      claim: false
+    employmentType:
+      found: true
+      value: 'Full-time'
+      citations:
+        - sourceId: S1
+          quote: 'Full-time.'
+          start: 146
+          end: 156
+      claim: false
+    officeDays:
+      found: false
+    languages:
+      found: true
+      value: ['English', 'Arabic']
+      citations:
+        - sourceId: S1
+          quote: 'Languages: English, Arabic.'
+          start: 157
+          end: 184
+      claim: false
+    visa:
+      found: true
+      value: 'Visa sponsored'
+      citations:
+        - sourceId: S1
+          quote: 'Visa sponsored.'
+          start: 185
+          end: 200
+      claim: false
+    interviewRounds:
+      found: true
+      value: ['Screen', 'Technical task', 'Final']
+      citations:
+        - sourceId: S1
+          quote: '3 interview rounds: screen, technical task, final.'
+          start: 201
+          end: 251
+      claim: false
+    other: []

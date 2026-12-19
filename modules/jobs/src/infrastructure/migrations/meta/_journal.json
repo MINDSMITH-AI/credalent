@@ -337,6 +337,13 @@
       "when": 1797626367555,
       "tag": "0047_competency_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797672706119,
+      "tag": "0048_job_facts",
+      "breakpoints": true
     }
   ]
 }

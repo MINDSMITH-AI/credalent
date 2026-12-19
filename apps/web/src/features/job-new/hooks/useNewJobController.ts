@@ -68,6 +68,7 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
   const [title, setTitle] = useState(state.values.title);
   // The track drives which levels the second select offers (AIV-P1-556); the level is read from the form.
   const [seniorityTrack, setSeniorityTrack] = useState(state.values.seniorityTrack);
+  const [seniorityLevel, setSeniorityLevel] = useState(state.values.seniorityLevel);
   const [typeChosen, setTypeChosen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -107,6 +108,7 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
     extract: details === null,
     detailsNeeded,
     detailsUnavailable: details?.status === 'unavailable',
+    salaryNotRead: details?.status === 'read' && details.salaryUnreadable === true,
     /**
      * What a draft read from the description fills in on the job card: only what the recruiter has not typed (AIV-P1-670),
      * and the job type it drafted for until she picks one.
@@ -121,11 +123,17 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
       const el = document.getElementById(FORM_ID) as HTMLFormElement | null;
       if (el && read.status === 'read')
         for (const [name, value] of Object.entries(read.values)) {
+          // Held in state, not in the page: the level's select shows only once the track is set.
+          if (name === 'seniorityTrack' || name === 'seniorityLevel') continue;
           const field = el.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | null;
           if (field && !field.value) field.value = value;
         }
       if (el) setValues(formValues(new FormData(el)));
       if (read.status === 'read' && read.values.title && !title.trim()) setTitle(read.values.title);
+      if (read.status === 'read' && read.values.seniorityTrack && !seniorityTrack) {
+        setSeniorityTrack(read.values.seniorityTrack);
+        setSeniorityLevel(read.values.seniorityLevel ?? '');
+      }
       if (result.status === 'drafted' && !typeChosen) setJobType(result.jobType);
     },
     state: shown,
@@ -148,12 +156,18 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
         title,
         jobType,
         seniorityTrack,
-        seniorityLevel: seniorityTrack ? values.seniorityLevel : '',
+        seniorityLevel: seniorityTrack ? seniorityLevel : '',
       }),
     seniorityTrack,
-    onSeniorityTrackChange: setSeniorityTrack,
+    // A new track starts with no level: a level of the other track is never kept.
+    onSeniorityTrackChange: (track: string) => {
+      setSeniorityTrack(track);
+      setSeniorityLevel('');
+    },
+    seniorityLevel,
+    onSeniorityLevelChange: setSeniorityLevel,
     /** The job fields as typed, with the job type the title may have picked, for the kept draft. */
-    values: { ...values, title, jobType, seniorityTrack },
+    values: { ...values, title, jobType, seniorityTrack, seniorityLevel },
     detailsOpen,
     onDetailsOpenChange: setDetailsOpen,
     dirty,
@@ -171,6 +185,7 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
       setJobType(kept.jobType);
       setTitle(kept.title);
       setSeniorityTrack(kept.seniorityTrack ?? '');
+      setSeniorityLevel(kept.seniorityLevel ?? '');
       setTypeChosen(true);
       setDirty(true);
     },

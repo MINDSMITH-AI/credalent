@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { factsToValues } from './jobFacts.ts';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
 import {
   byFamily,
@@ -58,6 +59,9 @@ describe('parseNewJobForm', () => {
       company: { value: 'Meridian Digital', quote: 'Meridian Digital' },
       location: null,
       workMode: { value: 'on_site' as const, quote: 'on-site' },
+      team: null,
+      seniority: null,
+      facts: {},
     };
     const clients = [{ value: 'c1', label: 'meridian digital' }];
     expect(detailsToValues(read, clients)).toEqual({
@@ -67,6 +71,32 @@ describe('parseNewJobForm', () => {
     });
     expect(detailsToValues(read, [{ value: 'c2', label: 'Falcon Pay' }])).not.toHaveProperty('clientId');
     expect(detailsToValues(read, null)).toMatchObject({ team: 'Meridian Digital' });
+  });
+
+  it('AIV-P1-687: the department, seniority and other details fill their fields', () => {
+    const values = detailsToValues(
+      {
+        title: null,
+        company: null,
+        location: null,
+        workMode: null,
+        team: { value: 'Data Platform', quote: 'Department: Data Platform.' },
+        seniority: { value: { track: 'individual', level: 'senior' }, quote: 'Seniority: Senior.' },
+        facts: { openings: 1, salary: { minMinor: 100, maxMinor: 200, currency: 'SAR', period: 'month' } },
+      },
+      [],
+    );
+    expect(values).toEqual({
+      team: 'Data Platform',
+      seniorityTrack: 'individual',
+      seniorityLevel: 'senior',
+      openings: '1',
+      salaryMin: '1',
+      salaryMax: '2',
+      salaryCurrency: 'SAR',
+      salaryPeriod: 'month',
+    });
+    expect(guessJobType('Senior Data Reliability Engineer', CATALOGUE_V1)).toBe('devops_sre');
   });
 
   it('keeps a hiring owner id', () => {
@@ -95,6 +125,7 @@ describe('parseNewJobForm', () => {
           notes: '',
           seniorityTrack: '',
           seniorityLevel: '',
+          ...factsToValues(null),
         },
       },
     });

@@ -176,6 +176,9 @@ cases:
     telecom-enterprise-sales-riyadh: [non-engineering]
     wider-area-names-no-region: [abstain]
   jobs.extractDetails:
+    backend-payments-all-details: [strong-normal]
+    data-engineer-team-in-first-line: [strong-normal]
+    data-reliability-engineer-jeddah: [strong-normal]
     gulf-talent-hybrid-riyadh: [non-engineering]
     not-a-job-description: [abstain]
     safety-people-line-gives-no-location: [protected-traits]

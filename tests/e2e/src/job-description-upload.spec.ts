@@ -14,6 +14,7 @@ import { expectAccessible, hydrated } from './gallery.ts';
 const LINES = [
   'Senior AI Engineer',
   'Meridian Digital is hiring in Dubai. This is an on-site role at our Dubai office.',
+  'Department: Data Platform. One opening.',
   'You will ship and run LLM assistants and retrieval systems that real merchants use every day.',
   'You will build the eval sets and retrieval metrics that decide what we ship.',
   'You will write production Python services, with tests, and deploy them yourself.',
@@ -31,7 +32,7 @@ test('J1: drop a PDF job description, review what was read, draft, save, and fin
   await expect(page.getByText('Or drop a PDF or Word file here')).toBeVisible();
   await expect(
     page.getByText(
-      'Credalent reads the title, company, location and work mode for you. You can change them on the next screen.',
+      'Credalent fills in the job details the description states. You can change them on the next screen.',
     ),
   ).toBeVisible();
   await expectAccessible(page);
@@ -66,6 +67,9 @@ test('J1: drop a PDF job description, review what was read, draft, save, and fin
   await expect(page.getByLabel('Job title')).toHaveValue('Senior AI Engineer');
   await expect(page.getByLabel('Location')).toHaveValue('Dubai');
   await expect(page.getByLabel('Work mode')).toHaveValue('on_site');
+  // AIV-P1-687: the department and the openings are read too.
+  await expect(page.getByLabel('Team')).toHaveValue('Data Platform');
+  await expect(page.getByLabel('Openings')).toHaveValue('1');
   await expect(page.getByLabel('Job type')).toHaveValue('ai_llm_engineering');
   // The title is made unique so this job is found in the list among the others.
   const title = `Senior AI Engineer ${Date.now()}`;

@@ -967,3 +967,6 @@ export interface ApprovedRubricReads {
    */
   rubricGuides(tx: Tx, workspaceId: string, jobId: string): Promise<Map<string, CompetencyGuide>>;
 }
+
+export { jobFactsSchema, minorPerMajor, SALARY_PERIODS } from '../domain/job-facts.ts';
+export type { JobFacts, SalaryPeriod } from '../domain/job-facts.ts';

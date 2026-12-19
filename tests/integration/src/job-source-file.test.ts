@@ -215,3 +215,69 @@ describe('AIV-P1-670: the source file is kept with the job', () => {
     expect(row?.forced).toBe(true);
   });
 });
+
+describe('AIV-P1-687: the other stated details are kept with the job', () => {
+  const facts = {
+    salary: { minMinor: 3_200_000, maxMinor: 3_800_000, currency: 'SAR', period: 'month' as const },
+    openings: 1,
+    interviewRounds: ['Recruiter screen', 'Final'],
+  };
+
+  it('saves them, keeps them through an unchanged edit, and audits a change by name only', async () => {
+    const { job } = await as(ALEX, meridian, (ctx) =>
+      jobs.createJobWithDraftRubric(ctx, { ...newJob(req(7)), team: 'Data Platform', facts }),
+    );
+    const edit = (changes: object) =>
+      as(ALEX, meridian, (ctx) =>
+        jobs.updateJobDetails(ctx, job.id, {
+          title: job.title,
+          description: job.description,
+          location: job.location,
+          ...changes,
+        }),
+      );
+    const read = () => as(ALEX, meridian, (ctx) => jobs.getJob(ctx, job.id));
+    expect(await read()).toMatchObject({ team: 'Data Platform', facts });
+    await edit({ team: 'Data Platform', facts });
+    expect((await audit.listFor(meridian, { type: 'job', id: job.id })).map((e) => e.action)).toEqual(['job.created']);
+    await edit({ facts: { ...facts, openings: 2 } });
+    expect((await audit.listFor(meridian, { type: 'job', id: job.id })).at(-1)?.after).toEqual({ changed: 'facts' });
+    expect((await read())?.facts?.openings).toBe(2);
+    await expect(edit({ facts: { openings: 0 } })).rejects.toMatchObject({ code: 'facts' });
+  });
+});
+
+describe('AIV-P1-687: who reads the stated details', () => {
+  const facts = {
+    salary: { minMinor: 100, maxMinor: 200, currency: 'SAR' },
+    bonus: 'Annual bonus',
+    visa: 'Transferable Iqama preferred',
+    openings: 1,
+  };
+
+  // SAFETY: mutation check: ALTER TABLE jobs.job DISABLE ROW LEVEL SECURITY -> this test failed (Meridian's facts were returned)
+  it("another workspace's read with no WHERE clause never returns them", async () => {
+    await as(ALEX, meridian, (ctx) => jobs.createJobWithDraftRubric(ctx, { ...newJob(req(8)), facts }));
+    const found = await as(OMAR, other, async ({ tx }) => [
+      ...(await tx.execute<{ facts: unknown }>(sql`select id, facts from jobs.job`)),
+    ]);
+    expect(found).toEqual([]);
+  });
+
+  // SAFETY: mutation check: shownTo returned the job unchanged -> this test failed (the hiring owner read the salary)
+  it('pay and visa are read by admins and recruiters only, and a drifted row reads as none', async () => {
+    const { job } = await as(ALEX, meridian, (ctx) =>
+      jobs.createJobWithDraftRubric(ctx, { ...newJob(req(9)), hiringOwnerUserId: HEAD, facts }),
+    );
+    const read = (userId: string) => as(userId, meridian, (ctx) => jobs.getJob(ctx, job.id));
+    expect((await read(ALEX))?.facts).toEqual(facts);
+    expect((await read(HEAD))?.facts).toEqual({ openings: 1 });
+    const header = await as(HEAD, meridian, (ctx) => jobs.getJobHeader(ctx, job.id));
+    expect(header?.job.facts).toEqual({ openings: 1 });
+    const listed = await as(HEAD, meridian, (ctx) => jobs.listJobsForDesk(ctx));
+    expect(listed.find((j) => j.id === job.id)?.facts).toEqual({ openings: 1 });
+
+    await admin.$client.unsafe(`update jobs.job set facts = '{"openings": "many"}' where id = '${job.id}'`);
+    expect((await read(ALEX))?.facts).toBeNull();
+  });
+});

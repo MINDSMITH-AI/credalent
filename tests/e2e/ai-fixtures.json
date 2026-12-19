@@ -1,8 +1,8 @@
 [
   {
     "when": "Meridian Digital is hiring in Dubai",
-    "and": "give four facts about the job",
-    "completion": "{\"title\": {\"found\": true, \"value\": \"Senior AI Engineer\", \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"Senior AI Engineer\"}]}, \"company\": {\"found\": true, \"value\": \"Meridian Digital\", \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"Meridian Digital is hiring in Dubai.\"}]}, \"location\": {\"found\": true, \"value\": \"Dubai\", \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"Meridian Digital is hiring in Dubai.\"}]}, \"workMode\": {\"found\": true, \"value\": \"on_site\", \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"This is an on-site role at our Dubai office.\"}]}}"
+    "and": "give the facts it states about the job",
+    "completion": "{\"title\": {\"found\": true, \"value\": \"Senior AI Engineer\", \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"Senior AI Engineer\"}]}, \"company\": {\"found\": true, \"value\": \"Meridian Digital\", \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"Meridian Digital is hiring in Dubai.\"}]}, \"location\": {\"found\": true, \"value\": \"Dubai\", \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"Meridian Digital is hiring in Dubai.\"}]}, \"workMode\": {\"found\": true, \"value\": \"on_site\", \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"This is an on-site role at our Dubai office.\"}]}, \"team\": {\"found\": true, \"value\": \"Data Platform\", \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"Department: Data Platform. One opening.\"}]}, \"seniority\": {\"found\": false}, \"salary\": {\"found\": false}, \"bonus\": {\"found\": false}, \"openings\": {\"found\": true, \"value\": 1, \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"Department: Data Platform. One opening.\"}]}, \"startDate\": {\"found\": false}, \"employmentType\": {\"found\": false}, \"officeDays\": {\"found\": false}, \"languages\": {\"found\": false}, \"visa\": {\"found\": false}, \"interviewRounds\": {\"found\": false}, \"other\": []}"
   },
   {
     "when": "Which code would you check first?",
