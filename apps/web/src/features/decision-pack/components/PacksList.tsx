@@ -4,7 +4,17 @@
 // DataTable, a status Chip with its icon and word) and reuses Pack's copy and type.
 import type { Messages } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
-import { buttonClassName, Card, Chip, DataTable, type DataTableColumn } from '@credalent/ui';
+import {
+  buttonClassName,
+  Card,
+  CheckIcon,
+  Chip,
+  ClockIcon,
+  DataTable,
+  Empty,
+  Pager,
+  type DataTableColumn,
+} from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -28,13 +38,6 @@ const glyph = (children: ReactNode) => (
     {children}
   </svg>
 );
-const clock = glyph(
-  <>
-    <circle cx="12" cy="12" r="8.5" />
-    <path d="M12 7.5V12l3 2" />
-  </>,
-);
-const tick = glyph(<path d="m5 12.5 4.5 4.5L19 7.5" />);
 const link = glyph(
   <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
 );
@@ -42,6 +45,7 @@ const unlinked = glyph(<path d="M15 9l3-3M6 18l3-3M9 6V3M15 21v-3M3 9h3M21 15h-3
 const dash = glyph(<path d="M6 12h12" />);
 
 type Column = keyof Messages['packsList']['columns'];
+const NOWRAP: readonly Column[] = ['candidates', 'prepared', 'shared', 'decision'];
 
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const cells: Record<Column, (row: PacksListRow) => ReactNode> = {
@@ -62,24 +66,35 @@ const cells: Record<Column, (row: PacksListRow) => ReactNode> = {
 export function PacksList({
   view,
   filtered = false,
+  paging,
 }: {
   view: PacksListView;
   /** There are packs, and a tab may show none of them. */
   filtered?: boolean;
+  /** The rows are one page of `total`, 10 a page (AIV-P1-694); the page's controller slices them. */
+  paging?: { page: number; pages: number; total: number; from: number; onPage: (page: number) => void };
 }) {
   const t = useTranslations('packsList');
+  const tp = useTranslations('pager');
+  const tc = useTranslations('tableCards');
   const columns: DataTableColumn<PacksListRow>[] = PACKS_COLUMNS.map((id) => ({
     id,
     header: t(`columns.${id}`),
     cell: cells[id],
+    ...(NOWRAP.includes(id) && { nowrap: true }),
   }));
   if (view.status === 'ready' && view.rows.length === 0 && !filtered)
     return (
-      <Card contentClassName="flex flex-col items-start gap-3 text-body text-text-2">
-        <p>{t('empty')}</p>
-        <Link href="/app/jobs" className={buttonClassName('primary')}>
-          {t('toJobs')}
-        </Link>
+      <Card>
+        <Empty
+          level={2}
+          title={t('empty')}
+          action={
+            <Link href="/app/jobs" className={buttonClassName('primary')}>
+              {t('toJobs')}
+            </Link>
+          }
+        />
       </Card>
     );
   return (
@@ -88,7 +103,31 @@ export function PacksList({
       columns={columns}
       rows={view.status === 'ready' ? view.rows : []}
       getRowId={(row) => row.id}
+      stackBelow={{
+        title: 'pack',
+        sortLabel: tc('sortLabel'),
+        ascendingLabel: tc('ascending'),
+        descendingLabel: tc('descending'),
+      }}
       emptyMessage={t('emptyFilter')}
+      {...(paging && {
+        footer: (
+          <Pager
+            page={paging.page}
+            pages={paging.pages}
+            onPage={paging.onPage}
+            summary={tp('summary', {
+              from: paging.from + 1,
+              to: paging.from + (view.status === 'ready' ? view.rows.length : 0),
+              total: paging.total,
+            })}
+            label={tp('label')}
+            previousLabel={tp('previous')}
+            nextLabel={tp('next')}
+            status={tp('status', { page: paging.page + 1, pages: paging.pages })}
+          />
+        ),
+      })}
       loading={view.status === 'loading'}
       loadingLabel={t('loading')}
       {...(view.status === 'error' && {
@@ -123,7 +162,11 @@ function Shared({ row: { shared } }: { row: PacksListRow }) {
 function Decision({ decided }: { decided: boolean }) {
   const t = useTranslations('packsList');
   return (
-    <Chip tone={decided ? 'ok' : 'neutral'} icon={decided ? tick : clock} className="whitespace-nowrap">
+    <Chip
+      tone={decided ? 'ok' : 'neutral'}
+      icon={decided ? <CheckIcon className="size-3.5" /> : <ClockIcon />}
+      className="whitespace-nowrap"
+    >
       {t(decided ? 'decision.decided' : 'decision.waiting')}
     </Chip>
   );

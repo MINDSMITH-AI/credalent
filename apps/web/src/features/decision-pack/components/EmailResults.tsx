@@ -82,9 +82,11 @@ export function EmailResults({ view, links }: { view: ResultsView; links: Client
             to={view.recipients.map((r) => r.email.trim()).filter(Boolean)}
           />
         ) : (
-          <section
+          <Card
+            as="section"
+            tone="inset"
             aria-label={outbound ? t('email') : t('report')}
-            className="flex flex-col gap-3 rounded-card bg-surface-subtle p-4 text-body text-text"
+            contentClassName="flex flex-col gap-3 text-body text-text"
           >
             {outbound && (
               <>
@@ -102,7 +104,7 @@ export function EmailResults({ view, links }: { view: ResultsView; links: Client
             )}
             <Report report={preview.report} />
             {outbound && <p className="text-meta text-text-2">{tLayout('repliesGoTo', { name: links.sender })}</p>}
-          </section>
+          </Card>
         )}
       </div>
     </PreviewConfirmCard>
@@ -114,14 +116,14 @@ function Report({ report }: { report: PackResultsData }) {
   return (
     <>
       <div>
-        <h3 className="text-section text-text">{report.title}</h3>
+        <h3 className="font-display text-card text-text">{report.title}</h3>
         <p>{report.recorded}</p>
       </div>
       {report.people.map((person, i) => (
         // Two people may share a name, and people are never reordered.
         <section key={i} aria-label={person.name} className="flex flex-col gap-2 border-t border-border pt-3">
           <div>
-            <h4 className="text-section text-text">{person.name}</h4>
+            <h4 className="text-body font-bold text-text">{person.name}</h4>
             <p className="font-bold">{person.decision}</p>
             {person.scores.map((line) => (
               <p key={line} className="tabular-nums">
@@ -158,7 +160,7 @@ export function SentResults({ results }: { results: SentResult[] }) {
   const t = useTranslations('decisionPack.results');
   return (
     <section aria-labelledby="results-sent" className="flex flex-col gap-3">
-      <h3 id="results-sent" className="text-section text-text">
+      <h3 id="results-sent" className="font-display text-card text-text">
         {t('sent')}
       </h3>
       <ul className="flex flex-col gap-2">

@@ -2,6 +2,7 @@
 
 import { defaultLocale, formatAmount, formatMoney } from '@credalent/i18n';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
+import { Card } from '@credalent/ui';
 import { useId } from 'react';
 import type { ClientDetail, ClientMember } from '../domain/client.ts';
 import type { PackPage, PackPreview, PackQuestions } from '../domain/pack.ts';
@@ -153,7 +154,7 @@ function Facts({ facts }: { facts: ClientDetail['facts'] }) {
       ]
     : [];
   return (
-    <div className="flex flex-col gap-2 rounded-card bg-surface-subtle p-4">
+    <Card tone="inset" contentClassName="flex flex-col gap-2">
       <span id={titleId} className="text-meta font-bold text-text-2">
         {t('title')}
       </span>
@@ -168,7 +169,7 @@ function Facts({ facts }: { facts: ClientDetail['facts'] }) {
       ) : (
         <p className="text-body text-text">{t('none')}</p>
       )}
-    </div>
+    </Card>
   );
 }
 

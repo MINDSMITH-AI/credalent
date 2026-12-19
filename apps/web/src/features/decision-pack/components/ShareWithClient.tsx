@@ -48,7 +48,7 @@ export function ShareWithClient({ view, links, pack }: { view: ShareView; links:
         <ReasonField value={view.reason} onChange={view.onReasonChange} />
         <p className="text-meta text-text-2">{t('expiry', { days: links.days, date: expiresAt })}</p>
         {links.outbound && (
-          <section aria-label={t('emailPreview')} className="flex flex-col gap-2 rounded-card bg-surface-subtle p-4">
+          <Card as="section" tone="inset" aria-label={t('emailPreview')} contentClassName="flex flex-col gap-2">
             <span className="flex flex-wrap items-center gap-2">
               <span className="text-meta font-bold text-text-2">{t('emailPreview')}</span>
               <Chip>{t('notSent')}</Chip>
@@ -67,7 +67,7 @@ export function ShareWithClient({ view, links, pack }: { view: ShareView; links:
             </p>
             <p className="text-body text-text">{tEmail('body', { competencies: pack.competencies })}</p>
             <p className="text-body text-text">{tEmail.markup('expires', { expiresAt, hl: (chunks) => chunks })}</p>
-          </section>
+          </Card>
         )}
       </div>
     </PreviewConfirmCard>
@@ -132,7 +132,7 @@ export function ClientLinksList({ view, links }: { view: ShareView; links: Clien
               key={link.id}
               contentClassName="flex flex-wrap items-center justify-between gap-3"
             >
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col gap-1">
                 <span className="text-body text-text">
                   {t('sharedWith', { client: link.clientName, date: link.sharedAt })}
                 </span>
@@ -152,6 +152,7 @@ export function ClientLinksList({ view, links }: { view: ShareView; links: Clien
                 <Chip>{t(`state.${link.state}`)}</Chip>
                 {link.state === 'active' && (
                   <Button
+                    variant="destructive"
                     aria-label={t('revokeFor', { client: link.clientName })}
                     disabled={view.revoking === link.id}
                     onClick={() => view.onRevoke(link.id)}

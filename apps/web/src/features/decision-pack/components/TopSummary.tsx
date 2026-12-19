@@ -38,7 +38,7 @@ export function TopSummary({ members }: { members: readonly Row[] }) {
     <section aria-labelledby="pack-top-summary">
       <Card>
         <div className="flex flex-col gap-3">
-          <h3 id="pack-top-summary" className="text-section text-text">
+          <h3 id="pack-top-summary" className="font-display text-card text-text">
             {t('decisionPack.top.title')}
           </h3>
           <ol className="flex list-decimal flex-col gap-3 ps-5 text-body text-text">

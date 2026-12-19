@@ -30,7 +30,7 @@ export function HoldSection({
     <section aria-labelledby="hold-title">
       <Card>
         <div className="flex flex-col gap-3">
-          <h3 id="hold-title" className="text-section text-text">
+          <h3 id="hold-title" className="font-display text-card text-text">
             {t('title')}
           </h3>
           <ul className="flex flex-col divide-y divide-border">

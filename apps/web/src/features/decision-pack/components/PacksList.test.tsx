@@ -101,4 +101,20 @@ describe('PacksList', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalled();
   });
+
+  it('Scenario: AIV-P1-694 a long list is paged, 10 a page, with the shared pager', async () => {
+    const onPage = vi.fn();
+    render(
+      <IntlProvider {...intl}>
+        <PacksList
+          view={{ status: 'ready', rows: [row({})] }}
+          paging={{ page: 0, pages: 2, total: 11, from: 0, onPage }}
+        />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('1–1 of 11')).toBeTruthy();
+    expect(screen.getByText('Page 1 of 2')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(onPage).toHaveBeenCalledWith(1);
+  });
 });
