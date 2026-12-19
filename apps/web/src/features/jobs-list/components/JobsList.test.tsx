@@ -30,7 +30,7 @@ describe('Scenario: Loading and error', () => {
   it('a failed request says so and retries', async () => {
     const onRetry = vi.fn();
     show({ status: 'error', onRetry });
-    expect(screen.getByRole('alert').textContent).toContain('We could not load your jobs. Try again.');
+    expect(screen.getByText('Nothing you saved is lost.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
@@ -63,9 +63,26 @@ const ready = (rows: JobRow[], more: Partial<Extract<JobsListView, { status: 're
   counts: { active: rows.length, drafts: 0, closed: 0 },
   onFilterChange: () => {},
   rows,
+  total: rows.length,
+  page: 0,
+  pages: 1,
+  onPage: () => {},
   ...more,
 });
 const card = (title: string) => within(screen.getByRole('heading', { name: title }).closest('article') as HTMLElement);
+
+describe('AIV-P1-694: ten jobs a page', () => {
+  it('draws the pager with the shown range, and none for one page', async () => {
+    const onPage = vi.fn();
+    show(ready([job({})], { total: 23, pages: 3, onPage }));
+    expect(screen.getByText('1–10 of 23')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(onPage).toHaveBeenCalledWith(1);
+    cleanup();
+    show(ready([job({})]));
+    expect(screen.queryByRole('navigation', { name: 'Pages of the jobs' })).toBeNull();
+  });
+});
 
 describe('AIV-P1-670 Scenario: The Jobs list shows cards in three tabs', () => {
   it('the tabs are Open, Drafts and Closed with their counts', () => {

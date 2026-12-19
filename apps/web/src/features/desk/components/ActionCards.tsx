@@ -38,6 +38,7 @@ import {
   Accordion,
   Button,
   Card,
+  CardHead,
   CheckIcon,
   ClockIcon,
   Input,
@@ -156,11 +157,15 @@ export function ActionCards({
   const Wrapper = embedded ? 'div' : 'section';
   const any = shown.length + clients.length + answered.length > 0;
   // Always in the page, so the section's aria-labelledby has its target: visible over the rows, else for screen readers.
-  const heading = !embedded && (
-    <h2 id="needs-you" className={any ? 'px-6 py-4 text-card text-text' : 'sr-only'}>
-      {t('simple.needsYou')}
-    </h2>
-  );
+  const heading =
+    !embedded &&
+    (any ? (
+      <CardHead id="needs-you" level={2} title={t('simple.needsYou')} />
+    ) : (
+      <h2 id="needs-you" className="sr-only">
+        {t('simple.needsYou')}
+      </h2>
+    ));
   return (
     <Wrapper {...(!embedded && { 'aria-labelledby': 'needs-you' })} className="flex flex-col gap-4">
       {/* Mounted empty from the start: a status region that mounts with its text in it is often not announced. */}

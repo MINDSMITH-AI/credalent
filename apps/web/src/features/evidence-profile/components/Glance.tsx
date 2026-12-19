@@ -21,7 +21,7 @@
 //   waiting state.
 
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Chip, Kpi, ReviewBadge, Ring, Stat, ValueBasis, type MenuItem } from '@credalent/ui';
+import { Button, Card, CheckIcon, Chip, Kpi, ReviewBadge, Ring, Stat, ValueBasis, type MenuItem } from '@credalent/ui';
 import { ArrowLeftRight } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -43,7 +43,7 @@ import { compareWith, suggestionLine } from '../domain/simple.ts';
 import { CvFacts } from './CvFacts.tsx';
 import { icon } from './icon.tsx';
 
-const check = icon(<path d="m5 12.5 4.5 4.5L19 7.5" />);
+const check = <CheckIcon className="size-3.5 shrink-0" />;
 const below = icon(
   <>
     <circle cx="12" cy="12" r="8.5" />

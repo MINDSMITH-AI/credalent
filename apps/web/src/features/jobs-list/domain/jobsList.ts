@@ -40,6 +40,9 @@ export const toJobRow = (
 });
 
 // `active` is the tab "Open": the key stays what bookmarks and the e2e specs already carry.
+/** Jobs a page of the list shows. */
+export const JOBS_PAGE = 10;
+
 export const JOB_FILTERS = ['active', 'drafts', 'closed'] as const;
 export type JobFilter = (typeof JOB_FILTERS)[number];
 

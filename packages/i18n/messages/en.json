@@ -1872,6 +1872,7 @@
   "jobsList": {
     "add": "Add a job",
     "caption": "Jobs",
+    "pages": "Pages of the jobs",
     "filterLabel": "Filter jobs",
     "stage": {
       "defining_rubric": "Writing the scoring guide",
@@ -1890,9 +1891,6 @@
     "evidenceFound": "Evidence found: {backed} of {assessed}",
     "notYetAvailable": "Not yet available",
     "loading": "Loading jobs…",
-    "error": "We could not load your jobs. Try again.",
-    "retry": "Try again",
-    "errorLead": "Jobs did not load.",
     "intro": "Each job ranks its candidates on evidence of real work.",
     "filters": {
       "active": "Open",
