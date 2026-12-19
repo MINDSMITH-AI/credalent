@@ -96,11 +96,10 @@ export function RankCell({ row, open, onToggle }: { row: CandidateRow; open: boo
       {onToggle && (
         <Button
           variant="ghost"
-          size="compact"
+          size="iconOnly"
           aria-expanded={open}
           aria-label={t('details.toggle', { name: rowName(row, t('unnamed'), t('nameNotRead')) })}
           onClick={onToggle}
-          className="w-9 flex-none px-0"
         >
           <ChevronRight
             aria-hidden="true"
@@ -155,7 +154,7 @@ export function GapCell({ row }: { row: CandidateRow }) {
   const name = gap(row.score.skills);
   return name ? (
     // One line (AIV-P1-692); the row's details list every competency in full.
-    <span className="line-clamp-2 min-w-28 max-w-32" title={name}>
+    <span className="line-clamp-2 min-w-24 max-w-32" title={name}>
       {name}
     </span>
   ) : (
