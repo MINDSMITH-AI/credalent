@@ -8000,8 +8000,7 @@
       "draftLabel": "Request evidence for {competency}, {job}",
       "none": "No thin competencies on jobs with an approved scoring guide.",
       "summary": "{count, plural, one {# thin competency} other {# thin competencies}} across {jobs, plural, one {# job} other {# jobs}}",
-      "showAll": "Show all {count}",
-      "showFewer": "Show fewer"
+      "pages": "Pages of the thin competencies of {job}"
     },
     "agent": {
       "prompt": "Ask Credalent, or let your agent do it",
@@ -8454,6 +8453,7 @@
       "body": "People you move to the talent pool from the Inbox appear here, with their evidence."
     },
     "listLabel": "People in the talent pool",
+    "pages": "Pages of the talent pool",
     "unnamed": "Name not read yet",
     "from": "From {job}",
     "profile": "Profile",
