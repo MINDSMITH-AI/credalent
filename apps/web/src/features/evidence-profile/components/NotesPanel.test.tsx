@@ -17,6 +17,8 @@ beforeAll(async () => {
 
 const view = (over: Partial<NotesView> = {}): NotesView => ({
   notes: [],
+  page: 0,
+  onPage: () => {},
   draft: '',
   onDraftChange: vi.fn(),
   tooLong: false,

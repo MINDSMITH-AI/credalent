@@ -14,6 +14,7 @@ export function useNotesController(
 ): NotesView {
   const [draft, setDraft] = useState('');
   const [failed, setFailed] = useState(false);
+  const [page, setPage] = useState(0);
   const [confirming, setConfirming] = useState<string | null>(null);
   const deleted = useRef<string | null>(null);
   const [pending, start] = useTransition();
@@ -27,6 +28,8 @@ export function useNotesController(
   const over = tooLong(draft);
   return {
     notes,
+    page,
+    onPage: setPage,
     draft,
     onDraftChange: setDraft,
     tooLong: over,

@@ -103,7 +103,7 @@ export function ScoreEffect({ state, first, live = false }: { state: EffectState
   return (
     <Card>
       <div className="flex flex-col gap-3">
-        <h2 className="text-eyebrow uppercase text-text-3">
+        <h2 className="font-display text-section text-text">
           {t(live ? 'scorecard.live.scoreTitle' : 'scorecard.effect.title')}
         </h2>
         {state.status === 'ready' && (

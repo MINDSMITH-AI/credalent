@@ -124,7 +124,8 @@ describe('Scenario: Ongoing interviews', () => {
       'Round 2',
       'CPO, Payments',
       'Sat 21 Nov, 11:00 Gulf time',
-      'Scheduled',
+      // The guide's state is a word of the status (AIV-P1-694).
+      'ScheduledNo guide yet',
     ]);
   });
 
@@ -150,9 +151,9 @@ describe('Row action by status', () => {
     show(ready());
     expect(cellsOf('Anjali Iyer').slice(3)).toEqual([
       'Mon 16 Nov',
-      'Scorecard due',
+      'Scorecard dueOverdue by 2 days',
       'Working with engineering and design',
-      'Overdue by 2 days',
+      '',
     ]);
     // Nothing moves an interview to in progress yet, so the overdue row is how its scorecard is reached.
     const due = within(screen.getByText('Anjali Iyer').closest('tr') as HTMLElement).getByRole('link', {
@@ -164,7 +165,7 @@ describe('Row action by status', () => {
   // SAFETY: mutation check: returned "Guide ready" for a scheduled row -> this test failed
   it('scheduled: never "Guide ready" while no guide exists (AIV-P2-003); it says "No guide yet"', () => {
     show(ready());
-    expect(cellsOf('Karim Nasser').at(-1)).toBe('No guide yet');
+    expect(cellsOf('Karim Nasser')[4]).toBe('ScheduledNo guide yet');
     expect(screen.queryByText('Guide ready')).toBeNull();
   });
 
@@ -172,14 +173,14 @@ describe('Row action by status', () => {
     show(ready({ rows: [daniel, { ...karim, guide: 'ready' }, anjali] }));
     const link = screen.getByRole('link', { name: 'Guide ready: open the interview guide for Karim Nasser' });
     expect(link.textContent).toBe('');
-    expect(link.closest('td')?.textContent).toBe('Guide ready');
+    expect(cellsOf('Karim Nasser')[4]).toBe('ScheduledGuide ready');
     expect(link.getAttribute('href')).toBe('/app/interviews/i2');
   });
 
   it('a guide that could not be generated says so and opens the scorecard', () => {
     show(ready({ rows: [{ ...karim, guide: 'failed' }] }));
-    const failed = screen.getByRole('link', { name: /Guide could not be generated for Karim Nasser/ });
-    expect(failed.closest('td')?.textContent).toBe('Guide could not be generated');
+    expect(screen.getByRole('link', { name: /Guide could not be generated for Karim Nasser/ })).toBeTruthy();
+    expect(cellsOf('Karim Nasser')[4]).toBe('ScheduledGuide could not be generated');
   });
 
   it('no time yet on another member’s interview, and completed: no action', () => {
@@ -236,8 +237,15 @@ describe('Row action by status', () => {
       status: 'to_schedule',
     });
     show(ready({ rows: [unscheduled, karim], schedule }));
-    expect(actions('Omar Al Suwaidi')).toEqual(['Schedule Omar Al Suwaidi', 'Start interview with Omar Al Suwaidi']);
-    expect(actions('Karim Nasser')).toEqual(['Start interview with Karim Nasser', 'Reschedule Karim Nasser']);
+    // The row's first action, then its "More actions" menu (AIV-P1-694).
+    expect(actions('Omar Al Suwaidi')).toEqual([
+      'Schedule Omar Al Suwaidi',
+      'More actions for the interview with Omar Al Suwaidi',
+    ]);
+    expect(actions('Karim Nasser')).toEqual([
+      'Start interview with Karim Nasser',
+      'More actions for the interview with Karim Nasser',
+    ]);
   });
 
   // AIV-P1-220, WCAG 2.5.3 Label in Name: voice control reaches a control by the words it shows.
@@ -260,6 +268,17 @@ describe('Row action by status', () => {
     for (const tr of screen.getAllByRole('row').slice(1)) {
       const action = within(tr).getAllByRole('cell').at(-1) as HTMLElement;
       for (const control of [...within(action).queryAllByRole('button'), ...within(action).queryAllByRole('link')]) {
+        // The menu's own actions: open it, read them, close it.
+        if (control.getAttribute('aria-label')?.startsWith('More actions')) {
+          await userEvent.click(control);
+          for (const item of screen.getAllByRole('menuitem')) {
+            const words = item.textContent ?? '';
+            seen.add(words);
+            expect((item.getAttribute('aria-label') ?? words).startsWith(words), words).toBe(true);
+          }
+          await userEvent.keyboard('{Escape}');
+          continue;
+        }
         // An icon button’s words are its tooltip, shown on focus.
         if (!control.textContent) act(() => control.focus());
         const visible = control.textContent || ((await screen.findByRole('tooltip')).textContent ?? '');

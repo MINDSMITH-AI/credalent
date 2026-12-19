@@ -133,7 +133,7 @@ describe('AllPeople', () => {
   it('counts people with the Observed marker and pages', async () => {
     const onPage = vi.fn();
     show(view({ data: { total: 148, rows: [row('p-1', 'Sara Al Qahtani', [])] }, pages: 3, onPage }));
-    expect(screen.getByText('148 people')).toBeTruthy();
+    expect(screen.getByText('1–10 of 148')).toBeTruthy();
     expect(screen.getByText('Observed')).toBeTruthy();
     expect(screen.getByText('Page 1 of 3')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(true);
@@ -192,7 +192,7 @@ describe('AllPeople', () => {
       view({ onArchivedChange, data: { total: 1, rows: [{ ...row('p-3', 'Hala Saleh', []), wasArchivedAt: at }] } }),
     );
     expect(cell('Hala').textContent).toContain('Was archived on 14 November 2026');
-    await userEvent.click(screen.getByRole('radio', { name: 'Archived' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'People' }), 'archived');
     expect(onArchivedChange).toHaveBeenCalledWith(true);
   });
 });

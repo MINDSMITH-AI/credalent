@@ -15,7 +15,7 @@
 // - "Assess all N" (InboxBulk's AssessAll) previews everyone in the open view, up to the bulk limit (over it, the
 //   button says so), and moves nobody until the person confirms; "Run first pass on N" stays the page's one primary
 //   while anyone waits for a first pass;
-// - The Source filter (AIV-P3-018) is not on the R-Inbox artboard: a labelled Select above the list, shown once two sources are in the Inbox;
+// - The Source filter (AIV-P3-018) is not on the R-Inbox artboard: a labelled Select at the end of the toolbar, shown once two sources are in the Inbox;
 // - "Applied via link" and the like are the person's sources in words; the assistant strip shows only for a member
 //   who may ask (`onAsk`);
 // - the Note reads "First pass only. A full assessment collects evidence for every competency.", not "all six": the
@@ -28,18 +28,18 @@ import { useTranslations } from '@credalent/i18n/react';
 import type { Source } from '@credalent/intake';
 import {
   Agent,
-  Button,
   buttonClassName,
   Card,
+  CardHead,
   Checkbox,
   Empty,
   FilterTabs,
-  Label,
   Pager,
   ScoreKey,
-  Select,
   Toolbar,
+  ToolbarSelect,
 } from '@credalent/ui';
+import { TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { rowsInView, shownViews, type InboxData, type InboxRow, type View } from '../domain/inbox.ts';
@@ -95,6 +95,8 @@ export function Inbox({
   onAddCvs?: (() => void) | undefined;
 }) {
   const t = useTranslations('inbox');
+  const te = useTranslations('errors');
+  const tp = useTranslations('pager');
   const titles = useTranslations('mcp.titles');
   const ts = useTranslations('addApplicants.sources');
   const ready = view.status === 'ready' ? view : null;
@@ -132,20 +134,20 @@ export function Inbox({
               onValueChange={ready.onViewChange}
             />
           }
+          end={
+            ready.sources.length > 1 && (
+              <ToolbarSelect
+                label={t('sourceLabel')}
+                value={ready.source ?? ''}
+                onValueChange={ready.onSourceChange}
+                options={[
+                  { value: '', label: t('allSources') },
+                  ...ready.sources.map((source) => ({ value: source, label: ts(source) })),
+                ]}
+              />
+            )
+          }
         />
-      )}
-      {ready && ready.sources.length > 1 && (
-        <div className="flex flex-col gap-1 self-start">
-          <Label htmlFor="inbox-source">{t('sourceLabel')}</Label>
-          <Select id="inbox-source" value={ready.source ?? ''} onChange={(e) => ready.onSourceChange(e.target.value)}>
-            <option value="">{t('allSources')}</option>
-            {ready.sources.map((source) => (
-              <option key={source} value={source}>
-                {ts(source)}
-              </option>
-            ))}
-          </Select>
-        </div>
       )}
       <Card
         as="section"
@@ -155,12 +157,16 @@ export function Inbox({
         loadingLabel={t('loading')}
       >
         {view.status === 'error' ? (
-          <div className="flex flex-col items-start gap-3 p-6">
-            <p role="alert" className="text-body text-text">
-              {t('error')}
-            </p>
-            <Button onClick={view.onRetry}>{t('retry')}</Button>
-          </div>
+          <Empty
+            level={2}
+            title={te('title')}
+            error={{
+              icon: <TriangleAlert aria-hidden="true" className="size-5" />,
+              retryLabel: te('retry'),
+              onRetry: view.onRetry,
+              lost: te('nothingLost'),
+            }}
+          />
         ) : ready && ready.rows.length === 0 ? (
           <Empty
             level={2}
@@ -178,23 +184,24 @@ export function Inbox({
           </Empty>
         ) : ready ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3 p-6 pb-4">
-              <h2 className="text-card text-text">
-                {t('listTitle', { view: t(`views.${ready.view}`), count: ready.total })}
-              </h2>
-              {bulk && (
-                <Checkbox
-                  label={t('bulk.selectAll', { count: ready.rows.length })}
-                  checked={ready.rows.every((r) => selected.includes(r.personId))}
-                  onChange={(event) => {
-                    // This page only: ticks on other pages stay.
-                    const here = ready.rows.map((r) => r.personId);
-                    const others = selected.filter((id) => !here.includes(id));
-                    bulk.onSelectedIdsChange(event.currentTarget.checked ? [...others, ...here] : others);
-                  }}
-                />
-              )}
-            </div>
+            <CardHead
+              level={2}
+              title={t('listTitle', { view: t(`views.${ready.view}`), count: ready.total })}
+              action={
+                bulk && (
+                  <Checkbox
+                    label={t('bulk.selectAll', { count: ready.rows.length })}
+                    checked={ready.rows.every((r) => selected.includes(r.personId))}
+                    onChange={(event) => {
+                      // This page only: ticks on other pages stay.
+                      const here = ready.rows.map((r) => r.personId);
+                      const others = selected.filter((id) => !here.includes(id));
+                      bulk.onSelectedIdsChange(event.currentTarget.checked ? [...others, ...here] : others);
+                    }}
+                  />
+                )
+              }
+            />
             {/* The legend once, in the header, so every row is one height (AIV-P1-692). */}
             {ready.rows.some((row) => row.firstPass.status === 'done') && (
               <div className="px-6 pb-3">
@@ -222,11 +229,15 @@ export function Inbox({
                 page={ready.page}
                 pages={ready.pages}
                 onPage={ready.onPageChange}
-                summary={t('footer', { from: ready.from + 1, to: ready.from + ready.rows.length, total: ready.total })}
-                label={t('pages.label')}
-                previousLabel={t('pages.previous')}
-                nextLabel={t('pages.next')}
-                status={t('pages.status', { page: ready.page + 1, pages: ready.pages })}
+                summary={tp('summary', {
+                  from: ready.from + 1,
+                  to: ready.from + ready.rows.length,
+                  total: ready.total,
+                })}
+                label={t('pagesLabel')}
+                previousLabel={tp('previous')}
+                nextLabel={tp('next')}
+                status={tp('status', { page: ready.page + 1, pages: ready.pages })}
               />
             </div>
           </>

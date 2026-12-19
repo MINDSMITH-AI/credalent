@@ -30,32 +30,41 @@
 //   email (AIV-P1-307): not on this artboard.
 // - Schedule, Start interview, Reschedule, the meeting link, the interview link and the interviewers are icon buttons,
 //   their words in a tooltip and the accessible name (AIV-P1-319, owner, 8 Dec 2026): the artboard draws text buttons,
-//   and up to seven crowded the action column. "Plan Round 2", a completed row's one action, keeps its words.
+//   and up to seven crowded the action column. Only the first is drawn in the row, the rest are in its menu.
 // - a job's Interviews tab leaves the job's title off each row, which would repeat the page's own (AIV-P1-380); its
-//   action column keeps its icon buttons: the "one labelled action and a More menu" of C-24 is a later ticket;
+//   action column is the row's one icon button and a "More actions" menu for the rest (AIV-P1-694), and a row's guide and
+//   link words sit in the Status column, so a row is one line; a phone gets the DataTable's cards;
 // - "Huda Client will join · suits …" under the candidate (AIV-P1-282), from the shortlist link: not on the artboard.
 import type { InterviewStatus } from '@credalent/interviews';
 import type { Messages } from '@credalent/i18n';
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Button,
+  CheckIcon,
   Chip,
+  ClockIcon,
   DataTable,
   FilterTabs,
   IconButton,
+  Menu,
+  Pager,
   RowActions as IconRowActions,
   StatusBadge,
   SuccessBanner,
+  Toolbar,
   ValueBasis,
   type ChipTone,
   type DataTableColumn,
+  type MenuItem,
 } from '@credalent/ui';
 import {
   BookOpen,
   CalendarClock,
   CalendarPlus,
   ClipboardList,
+  Ellipsis,
   Link as LinkIcon,
+  Mic,
   Play,
   RefreshCw,
   UserMinus,
@@ -64,7 +73,7 @@ import {
 } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { createContext, use, type ReactNode } from 'react';
+import { createContext, use, useState, type ReactElement, type ReactNode } from 'react';
 import {
   parseView,
   rowAction,
@@ -106,34 +115,9 @@ export type InterviewsListView =
       panel: PanelView | null;
     };
 
-const glyph = (children: ReactNode) => (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 24 24"
-    className="size-3.5 shrink-0"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    {children}
-  </svg>
-);
-// The artboard's two status icons, and a tick for completed.
-const clock = glyph(
-  <>
-    <circle cx="12" cy="12" r="8.5" />
-    <path d="M12 7.5V12l3 2" />
-  </>,
-);
-const microphone = glyph(
-  <>
-    <rect x="9" y="3" width="6" height="11" rx="3" />
-    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-  </>,
-);
-const tick = glyph(<path d="m5 12.5 4.5 4.5L19 7.5" />);
+const clock = <ClockIcon />;
+const microphone = <Mic aria-hidden="true" className="size-3.5 shrink-0" />;
+const tick = <CheckIcon className="size-3.5 shrink-0" />;
 
 // Colour never alone: every status has its icon and its word (DESIGN.md).
 const statuses: Record<InterviewStatus, { tone: ChipTone; icon: ReactNode }> = {
@@ -149,13 +133,15 @@ const statuses: Record<InterviewStatus, { tone: ChipTone; icon: ReactNode }> = {
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const cells: (Omit<DataTableColumn<InterviewRow>, 'header'> & { id: keyof Messages['interviews']['columns'] })[] = [
   { id: 'candidate', cell: (row) => <CandidateCell row={row} /> },
-  { id: 'round', cell: (row) => <RoundCell row={row} /> },
-  { id: 'interviewer', cell: (row) => <InterviewerCell row={row} /> },
-  { id: 'when', cell: (row) => <WhenCell row={row} /> },
-  { id: 'status', cell: (row) => <StatusCell row={row} /> },
+  { id: 'round', cell: (row) => <RoundCell row={row} />, nowrap: true },
+  { id: 'interviewer', cell: (row) => <InterviewerCell row={row} />, nowrap: true },
+  { id: 'when', cell: (row) => <WhenCell row={row} />, nowrap: true },
+  { id: 'status', cell: (row) => <StatusCell row={row} />, nowrap: true },
   { id: 'competencies', cell: (row) => <span className="text-meta text-text-2">{row.competencies.join(', ')}</span> },
   { id: 'action', cell: (row) => <ActionCell row={row} />, actions: true },
 ];
+
+const PAGE = 10;
 
 /** False on a job's own tab, where the job's title under every name would only repeat the page's. */
 const ShowJob = createContext(true);
@@ -184,7 +170,8 @@ export function InterviewsList({
   guest,
   panelGuest,
   calendar,
-  stacked = false,
+  toolbarEnd,
+  tabs = true,
   showJob = true,
   onScheduleClosed,
 }: {
@@ -192,8 +179,10 @@ export function InterviewsList({
   empty?: ReactNode;
   /** The Interviews page's calendar (AIV-P1-311), which draws the tabs and table itself (`ListBody`) in List. */
   calendar?: ReactNode;
-  /** A phone's width: each interview as a card, so nothing scrolls sideways (AIV-P1-311). */
-  stacked?: boolean;
+  /** The Toolbar's end: the calendar's view switch (AIV-P1-694). */
+  toolbarEnd?: ReactNode;
+  /** False while the calendar (not its List) is on show: the status tabs belong to the list only. */
+  tabs?: boolean;
   showJob?: boolean;
   onScheduleClosed?: ((event: Event) => void) | undefined;
   /** "Invite a guest interviewer" in the Schedule dialog (AIV-P1-281). */
@@ -202,69 +191,84 @@ export function InterviewsList({
   panelGuest?: ReactNode;
 }) {
   const t = useTranslations('interviews');
+  const tc = useTranslations('tableCards');
+  const tp = useTranslations('pager');
+  // The page of rows, in the browser; a change of tab starts again at the first (AIV-P1-694).
+  const [paged, setPaged] = useState<{ view: InterviewView | null; page: number }>({ view: null, page: 0 });
   const ready = view.status === 'ready';
   const total = ready ? view.counts.ongoing + view.counts.completed + view.counts.cancelled : 0;
   const schedule = ready ? view.schedule : null;
   const meetingLink = ready ? view.meetingLink : null;
   const panel = ready ? view.panel : null;
   if (ready && total === 0 && empty) return empty;
+  const shown = ready && tabs;
+  const rows = ready ? view.rows : [];
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  const page = ready && paged.view === view.view ? Math.min(paged.page, pages - 1) : 0;
+  const toolbar = (shown || toolbarEnd) && (
+    <Toolbar
+      label={t('toolbar')}
+      start={
+        shown && (
+          <FilterTabs
+            bare
+            label={t('viewsLabel')}
+            // "Cancelled" only once there is one: an interviewer marked not taking part (AIV-P1-281).
+            tabs={VIEWS.filter((value) => value !== 'cancelled' || view.counts.cancelled > 0).map((value) => ({
+              value,
+              label: t(`views.${value}`),
+              count: view.counts[value],
+            }))}
+            value={view.view}
+            onValueChange={(value) => view.onViewChange(parseView(value))}
+          />
+        )
+      }
+      end={toolbarEnd}
+    />
+  );
   const list = (
     <div className="flex flex-col gap-6">
-      {ready && (
-        <FilterTabs
-          label={t('viewsLabel')}
-          // "Cancelled" only once there is one: an interviewer marked not taking part (AIV-P1-281).
-          tabs={VIEWS.filter((value) => value !== 'cancelled' || view.counts.cancelled > 0).map((value) => ({
-            value,
-            label: t(`views.${value}`),
-            count: view.counts[value],
-          }))}
-          value={view.view}
-          onValueChange={(value) => view.onViewChange(parseView(value))}
-        />
-      )}
-      {stacked && ready && view.rows.length > 0 ? (
-        <ul aria-label={t('caption')} className="flex flex-col">
-          {view.rows.map((row) => (
-            <li key={row.id} className="flex flex-col gap-2 border-t border-border py-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <CandidateCell row={row} />
-                </div>
-                <StatusCell row={row} />
-              </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-meta">
-                <WhenCell row={row} />
-                <span>
-                  <RoundCell row={row} />
-                </span>
-                <InterviewerCell row={row} />
-              </div>
-              {row.competencies.length > 0 && (
-                <p className="text-meta text-text-2">
-                  {t('schedule.competencies', { list: row.competencies.join(', ') })}
-                </p>
-              )}
-              <ActionCell row={row} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <DataTable
-          caption={t('caption')}
-          columns={cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }))}
-          rows={ready ? view.rows : []}
-          getRowId={(row) => row.id}
-          emptyMessage={
-            total === 0 ? t('empty') : t(ready && view.view === 'completed' ? 'emptyCompleted' : 'emptyOngoing')
-          }
-          loading={view.status === 'loading'}
-          loadingLabel={t('loading')}
-          {...(view.status === 'error' && {
-            error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
-          })}
-        />
-      )}
+      <DataTable
+        caption={t('caption')}
+        columns={cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }))}
+        stackBelow={{
+          title: 'candidate',
+          action: 'action',
+          sortLabel: tc('sortLabel'),
+          ascendingLabel: tc('ascending'),
+          descendingLabel: tc('descending'),
+        }}
+        rows={rows.slice(page * PAGE, (page + 1) * PAGE)}
+        getRowId={(row) => row.id}
+        emptyMessage={
+          total === 0 ? t('empty') : t(ready && view.view === 'completed' ? 'emptyCompleted' : 'emptyOngoing')
+        }
+        loading={view.status === 'loading'}
+        loadingLabel={t('loading')}
+        {...(view.status === 'error' && {
+          error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
+        })}
+        footer={
+          ready &&
+          rows.length > PAGE && (
+            <Pager
+              page={page}
+              pages={pages}
+              onPage={(to) => setPaged({ view: view.view, page: to })}
+              summary={tp('summary', {
+                from: page * PAGE + 1,
+                to: Math.min(rows.length, (page + 1) * PAGE),
+                total: rows.length,
+              })}
+              label={t('pages')}
+              previousLabel={tp('previous')}
+              nextLabel={tp('next')}
+              status={tp('status', { page: page + 1, pages })}
+            />
+          )
+        }
+      />
       {ready && view.counts.completed > 0 && (
         <p className="flex flex-wrap items-center gap-2 text-meta text-text-2">
           {t(showJob ? 'summary' : 'summaryJob', {
@@ -306,6 +310,7 @@ export function InterviewsList({
             onLink: schedule && !schedule.canInvite && schedule.canCopy ? schedule.onInvite : null,
           }}
         >
+          {toolbar}
           {calendar ? <ListBody value={list}>{calendar}</ListBody> : list}
         </RowActions>
         {schedule && <ScheduleDialog view={schedule} guest={guest} onCloseAutoFocus={onScheduleClosed} />}
@@ -390,29 +395,197 @@ function WhenCell({ row }: { row: InterviewRow }) {
   );
 }
 
-function StatusCell({ row: { status, today, withdrawn, early } }: { row: InterviewRow }) {
+/** The words that go with the status: a guide's state, or how overdue a scorecard is (AIV-P1-694, once beside the action). */
+function statusWords(row: InterviewRow, t: ReturnType<typeof useTranslations<'interviews'>>) {
+  if (row.early) return null;
+  if (row.status === 'scorecard_due') return t('scorecardDueFor', { days: row.dueDays ?? 0 });
+  if (row.status !== 'scheduled') return null;
+  return t(row.guide === 'failed' ? 'guideFailed' : row.guide ? 'guideReady' : 'noGuide');
+}
+
+function StatusCell({ row }: { row: InterviewRow }) {
   const t = useTranslations('interviews');
+  const { onLink } = use(RowActions);
+  const { status, today, withdrawn, early } = row;
+  const words = statusWords(row, t);
   return (
-    <Chip
-      {...statuses[status]}
-      {...(status === 'scheduled' && today && !early && { tone: 'warn' })}
-      className="whitespace-nowrap"
-    >
-      {/* Their part, not the candidate's interview, was called off (AIV-P1-281). */}
-      {withdrawn ? t('panel.withdraw') : t(`status.${early ? 'early' : status}`)}
-    </Chip>
+    <span className="flex items-center gap-2">
+      <Chip
+        {...statuses[status]}
+        {...(status === 'scheduled' && today && !early && { tone: 'warn' })}
+        className="whitespace-nowrap"
+      >
+        {/* Their part, not the candidate's interview, was called off (AIV-P1-281). */}
+        {withdrawn ? t('panel.withdraw') : t(`status.${early ? 'early' : status}`)}
+      </Chip>
+      {words && <span className="text-meta whitespace-nowrap text-text-2">{words}</span>}
+      {onLink && status === 'scheduled' && row.linkOpen && (
+        <StatusBadge status="informational" label={t('linkRow.status')} />
+      )}
+    </span>
   );
 }
 
-/** The row's action, and for admins and recruiters on an interview still open, its meeting link (AIV-P1-197). */
-function ActionCell({ row }: { row: InterviewRow }) {
+type RowActionLink = ReactElement<{ className?: string; 'aria-label'?: string; children?: ReactNode }>;
+const icon = (Icon: typeof Play) => <Icon aria-hidden="true" className="size-4" />;
+// `href` is built from the interview id, which typed routes cannot check.
+const link = (href: string, words: string) => <Link href={href as Route}>{words}</Link>;
+type Item = MenuItem & { onSelect?: () => void };
+
+/**
+ * A row's actions in the order of their weight: the first is the row's own icon button, the rest sit in its "More
+ * actions" menu (AIV-P1-694). Schedule, start, the scorecard or the next round first; then the guide, moving the time,
+ * the meeting link, the page link and the interviewers.
+ */
+function useRowItems(row: InterviewRow): Item[] {
+  const t = useTranslations('interviews');
+  const { onSchedule, start, planNext, onMeetingLink, onPanel, onLink } = use(RowActions);
+  const name = row.candidate ?? t('unnamed');
+  const action = row.early ? null : rowAction(row, onSchedule !== null);
+  const items: Item[] = [];
+  if (action?.kind === 'schedule') {
+    items.push({
+      id: 'schedule',
+      label: t('schedule.open'),
+      name: t('schedule.openFor', { name }),
+      icon: icon(CalendarPlus),
+      onSelect: () => onSchedule?.(row),
+    });
+  }
+  if (start && !row.early && startable(row, onSchedule !== null)) {
+    items.push({
+      id: 'start',
+      label: t('start'),
+      name: t('startFor', { name }),
+      icon: icon(Play),
+      disabled: start.pending,
+      onSelect: () => start.onStart(row.id),
+    });
+  }
+  if (items.length === 0 && row.nextRound && planNext) {
+    const round = row.nextRound.name ?? t('roundNumber', { n: row.nextRound.round });
+    items.push({
+      id: 'plan',
+      label: t('planNext', { round }),
+      name: t('planNextFor', { round, name }),
+      icon: icon(CalendarPlus),
+      disabled: planNext.pending,
+      onSelect: () => planNext.onPlan(row.id),
+    });
+  } else if (items.length === 0 && (action?.kind === 'openScorecard' || action?.kind === 'scorecardDue')) {
+    items.push({
+      id: 'open',
+      label: t('openScorecard'),
+      name: t('calendar.queue.openFor', { name }),
+      icon: icon(ClipboardList),
+      link: link(action.href, t('openScorecard')),
+    });
+  }
+  // The guide (AIV-P2-003) opens on the scorecard page.
+  if (action?.kind === 'guideReady' || action?.kind === 'guideFailed') {
+    const ready = action.kind === 'guideReady';
+    items.push({
+      id: 'guide',
+      label: t(ready ? 'guideReady' : 'guideFailed'),
+      name: t(ready ? 'guideReadyFor' : 'guideFailedFor', { name }),
+      icon: icon(BookOpen),
+      link: link(action.href, t(ready ? 'guideReady' : 'guideFailed')),
+    });
+  }
+  // AIV-P1-310: a booked interview that has not started can be moved.
+  if (onSchedule && row.status === 'scheduled' && !row.early) {
+    items.push({
+      id: 'move',
+      label: t('schedule.move'),
+      name: t('schedule.moveFor', { name }),
+      icon: icon(CalendarClock),
+      onSelect: () => onSchedule(row),
+    });
+  }
   // Scored before its time: nothing is left to do on it (AIV-P1-487).
-  const open = row.status !== 'completed' && row.status !== 'cancelled' && !row.early;
+  if (row.status === 'completed' || row.status === 'cancelled' || row.early) return items;
+  if (onMeetingLink) {
+    const verb = row.meetingUrl ? 'change' : 'add';
+    items.push({
+      id: 'meeting',
+      label: t(`meetingLink.${verb}`),
+      name: t(`meetingLink.${verb}For`, { name }),
+      icon: icon(Video),
+      onSelect: () => onMeetingLink(row),
+    });
+  }
+  // AIV-P1-307: where Credalent sends no email, a booked interview's page link is made and copied by hand.
+  if (onLink && row.status === 'scheduled') {
+    items.push({
+      id: 'link',
+      label: t(`linkRow.${row.linkOpen ? 'renew' : 'create'}`),
+      name: t(`linkRow.${row.linkOpen ? 'renewFor' : 'createFor'}`, { name }),
+      icon: icon(row.linkOpen ? RefreshCw : LinkIcon),
+      onSelect: () => onLink(row),
+    });
+  }
+  // AIV-P1-281: a scheduled round takes more interviewers; one of several may be marked not taking part.
+  const interviewer = row.interviewer ?? t('you');
+  if (onPanel && row.status === 'scheduled')
+    items.push({
+      id: 'add',
+      label: t('panel.add'),
+      name: t('panel.addFor', { name }),
+      icon: icon(UserPlus),
+      onSelect: () => onPanel(row, 'add'),
+    });
+  if (onPanel && row.panel)
+    items.push({
+      id: 'withdraw',
+      label: t('panel.withdraw'),
+      name: t('panel.withdrawFor', { interviewer, name }),
+      icon: icon(UserMinus),
+      onSelect: () => onPanel(row, 'withdraw'),
+    });
+  return items;
+}
+
+/** The table's action cell: the row's main action as an icon button, the others in "More actions" (AIV-P1-694). */
+function ActionCell({ row }: { row: InterviewRow }) {
+  const t = useTranslations('interviews');
+  const [main, ...more] = useRowItems(row);
+  if (!main) return null;
   return (
-    <span className="flex flex-wrap items-center gap-2">
-      <RowAction row={row} iconOnly />
-      {open && <PanelActions row={row} />}
-    </span>
+    <div className="flex items-center justify-end gap-1">
+      {main.link ? (
+        <IconRowActions
+          actions={[
+            {
+              id: main.id,
+              label: main.label,
+              name: main.name ?? main.label,
+              icon: main.icon,
+              link: main.link as RowActionLink,
+            },
+          ]}
+        />
+      ) : (
+        <IconButton
+          label={main.label}
+          aria-label={main.name}
+          icon={main.icon}
+          disabled={main.disabled}
+          onClick={main.onSelect}
+        />
+      )}
+      {more.length > 0 && (
+        <Menu
+          trigger={
+            <IconButton
+              label={t('moreActions')}
+              aria-label={t('moreActionsFor', { name: row.candidate ?? t('unnamed') })}
+              icon={<Ellipsis aria-hidden="true" className="size-4" />}
+            />
+          }
+          items={more}
+        />
+      )}
+    </div>
   );
 }
 
@@ -485,8 +658,19 @@ export function PanelActions({ row, starts, many }: { row: InterviewRow; starts?
   );
 }
 
-/** Its buttons and links, for the caller's wrapping row; `iconOnly` in the table (every table's actions, AIV-P1-530). */
-export function RowAction({ row, iconOnly = false }: { row: InterviewRow; iconOnly?: boolean }) {
+// `href` is built from the interview id, which typed routes cannot check.
+const linked = (href: string, words: string, spoken?: string) => (
+  <Link
+    href={href as Route}
+    aria-label={spoken}
+    className="inline-flex min-h-11 items-center font-bold whitespace-nowrap text-text underline underline-offset-2"
+  >
+    {words}
+  </Link>
+);
+
+/** A row's one action as words, for a card outside the table (To schedule). */
+export function RowAction({ row }: { row: InterviewRow }) {
   const t = useTranslations('interviews');
   const { onSchedule, start, planNext } = use(RowActions);
   const action = row.early ? null : rowAction(row, onSchedule !== null);
@@ -500,46 +684,13 @@ export function RowAction({ row, iconOnly = false }: { row: InterviewRow; iconOn
       aria-label={t('startFor', { name })}
     />
   );
-  // A link as words, or in the table as a named icon; `state` (a guide, an overdue scorecard) stays drawn beside it.
-  // `href` is built from the interview id, which typed routes cannot check.
-  const linked = (
-    href: string,
-    words: string,
-    icon: ReactNode,
-    { label, spoken, state = false }: { label?: string; spoken?: string; state?: boolean } = {},
-  ) =>
-    iconOnly ? (
-      <>
-        {state && <span className="whitespace-nowrap text-text-2">{words}</span>}
-        <IconRowActions
-          actions={[
-            {
-              id: 'open',
-              label: label ?? words,
-              name: spoken ?? label ?? words,
-              icon,
-              link: <Link href={href as Route}>{words}</Link>,
-            },
-          ]}
-        />
-      </>
-    ) : (
-      <Link
-        href={href as Route}
-        aria-label={spoken}
-        className="inline-flex min-h-11 items-center font-bold whitespace-nowrap text-text underline underline-offset-2"
-      >
-        {words}
-      </Link>
-    );
   // The guide (AIV-P2-003) opens on the scorecard page, beside "Start interview".
   const guideLink =
     (action?.kind === 'guideReady' || action?.kind === 'guideFailed') &&
     linked(
       action.href,
       t(action.kind === 'guideReady' ? 'guideReady' : 'guideFailed'),
-      <BookOpen aria-hidden="true" className="size-4" />,
-      { spoken: t(action.kind === 'guideReady' ? 'guideReadyFor' : 'guideFailedFor', { name }), state: true },
+      t(action.kind === 'guideReady' ? 'guideReadyFor' : 'guideFailedFor', { name }),
     );
   if (starts || action?.kind === 'schedule')
     return (
@@ -568,16 +719,6 @@ export function RowAction({ row, iconOnly = false }: { row: InterviewRow; iconOn
   const { nextRound } = row;
   if (nextRound && planNext) {
     const round = nextRound.name ?? t('roundNumber', { n: nextRound.round });
-    if (iconOnly)
-      return (
-        <IconButton
-          label={t('planNext', { round })}
-          aria-label={t('planNextFor', { round, name })}
-          icon={<CalendarPlus aria-hidden="true" className="size-4" />}
-          disabled={planNext.pending}
-          onClick={() => planNext.onPlan(row.id)}
-        />
-      );
     return (
       // A card's one action keeps its words (AIV-P1-319).
       <Button
@@ -593,13 +734,6 @@ export function RowAction({ row, iconOnly = false }: { row: InterviewRow; iconOn
   if (action.kind === 'noGuide') return <span className="whitespace-nowrap text-text-2">{t('noGuide')}</span>;
   if (action.kind === 'guideReady' || action.kind === 'guideFailed') return guideLink;
   return action.kind === 'openScorecard'
-    ? linked(action.href, t('openScorecard'), <ClipboardList aria-hidden="true" className="size-4" />, {
-        ...(iconOnly && { spoken: t('calendar.queue.openFor', { name }) }),
-      })
-    : linked(
-        action.href,
-        t('scorecardDueFor', { days: action.days }),
-        <ClipboardList aria-hidden="true" className="size-4" />,
-        iconOnly ? { label: t('openScorecard'), spoken: t('calendar.queue.openFor', { name }), state: true } : {},
-      );
+    ? linked(action.href, t('openScorecard'))
+    : linked(action.href, t('scorecardDueFor', { days: action.days }));
 }

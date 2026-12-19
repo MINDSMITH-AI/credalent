@@ -8,10 +8,10 @@
 // - Each tab has a plain empty state, and a failed load a plain error with "Try again" (AIV-P1-670).
 // - Copy follows the plain-words pass (AIV-P1-165 §15: "scoring guide"), not the artboard's "rubric".
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Empty, FilterTabs, Note, Tile, Toolbar } from '@credalent/ui';
-import { Briefcase } from 'lucide-react';
+import { Card, Empty, FilterTabs, Pager, Tile, Toolbar } from '@credalent/ui';
+import { Briefcase, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { JOB_FILTERS, parseFilter, type JobFilter, type JobRow } from '../domain/jobsList.ts';
+import { JOB_FILTERS, JOBS_PAGE, parseFilter, type JobFilter, type JobRow } from '../domain/jobsList.ts';
 import { JobCard } from './JobCard.tsx';
 
 export type JobsListView =
@@ -22,6 +22,11 @@ export type JobsListView =
       rows: JobRow[];
       filter: JobFilter;
       counts: Record<JobFilter, number>;
+      /** The page of the tab's jobs shown (10 a page), from 0. */
+      total: number;
+      page: number;
+      pages: number;
+      onPage: (page: number) => void;
       onFilterChange: (filter: JobFilter) => void;
     };
 
@@ -37,6 +42,8 @@ export function JobsList({
   header?: ReactNode;
 }) {
   const t = useTranslations('jobsList');
+  const tp = useTranslations('pager');
+  const te = useTranslations('errors');
   if (view.status === 'loading')
     return (
       <div className="grid grid-cols-[repeat(auto-fit,minmax(20rem,1fr))] gap-4">
@@ -49,12 +56,18 @@ export function JobsList({
     );
   if (view.status === 'error')
     return (
-      <div role="alert" className="flex flex-col items-start gap-3">
-        <Note tone="err" lead={t('errorLead')}>
-          {t('error')}
-        </Note>
-        <Button onClick={view.onRetry}>{t('retry')}</Button>
-      </div>
+      <Card flush>
+        <Empty
+          level={2}
+          title={te('title')}
+          error={{
+            icon: <TriangleAlert aria-hidden="true" className="size-5" />,
+            retryLabel: te('retry'),
+            onRetry: view.onRetry,
+            lost: te('nothingLost'),
+          }}
+        />
+      </Card>
     );
   return (
     <div className="flex flex-col gap-6">
@@ -90,13 +103,32 @@ export function JobsList({
           </Empty>
         </Card>
       ) : (
-        <ul aria-label={t('caption')} className="grid grid-cols-[repeat(auto-fit,minmax(20rem,1fr))] gap-4">
-          {view.rows.map((row) => (
-            <li key={row.id} className="*:min-w-0">
-              <JobCard row={row} canImport={canImport} />
-            </li>
-          ))}
-        </ul>
+        <>
+          {/* Each card spans five rows of this grid (its subgrid), so cards side by side share title, tags, figures and footer rows. */}
+          <ul aria-label={t('caption')} className="grid grid-cols-[repeat(auto-fit,minmax(20rem,1fr))] gap-4">
+            {view.rows.map((row) => (
+              <li key={row.id} className="row-span-5 grid grid-rows-subgrid *:min-w-0">
+                <JobCard row={row} canImport={canImport} />
+              </li>
+            ))}
+          </ul>
+          {view.pages > 1 && (
+            <Pager
+              page={view.page}
+              pages={view.pages}
+              onPage={view.onPage}
+              summary={tp('summary', {
+                from: view.page * JOBS_PAGE + 1,
+                to: Math.min(view.total, (view.page + 1) * JOBS_PAGE),
+                total: view.total,
+              })}
+              label={t('pages')}
+              previousLabel={tp('previous')}
+              nextLabel={tp('next')}
+              status={tp('status', { page: view.page + 1, pages: view.pages })}
+            />
+          )}
+        </>
       )}
     </div>
   );

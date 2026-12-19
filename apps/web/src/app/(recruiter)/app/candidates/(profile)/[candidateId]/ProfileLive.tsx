@@ -150,7 +150,12 @@ export function ProfileLive({
               ])
           : undefined
       }
-      addLink={profile.canAddLink && <AddWorkLink view={addLink} name={profile.name ?? t('unnamed')} />}
+      addLink={
+        profile.canAddLink && {
+          onOpen: () => addLink.onOpenChange(true),
+          dialog: <AddWorkLink triggerless view={addLink} name={profile.name ?? t('unnamed')} />,
+        }
+      }
       resolve={resolve}
       target={target}
       onTargetClosed={clearHashTarget}

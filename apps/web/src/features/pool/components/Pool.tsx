@@ -1,11 +1,11 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Agent, buttonClassName, Card, Empty, Kpi } from '@credalent/ui';
+import { Agent, buttonClassName, Card, Empty, Kpi, Pager } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
-import type { PoolPerson } from '../domain/pool.ts';
+import { POOL_PAGE, type PoolPerson } from '../domain/pool.ts';
 
 // AIV-P1-516: Talent pool, ported from R-Pool (docs/01-design/artboards/R-Pool.dc.html). The artboard draws data
 // Credalent does not hold; none of it is invented. Deviations:
@@ -19,8 +19,18 @@ import type { PoolPerson } from '../domain/pool.ts';
 //   tool it names is confirmed;
 // - the people are not ranked: the pool is listed in the order the jobs list them.
 
-export function Pool({ people, onAsk }: { people: PoolPerson[]; onAsk?: ((question: string) => void) | undefined }) {
+export function Pool({
+  people,
+  onAsk,
+  paging,
+}: {
+  people: PoolPerson[];
+  onAsk?: ((question: string) => void) | undefined;
+  /** The page of `people` shown, 10 a page (AIV-P1-694). */
+  paging: { page: number; pages: number; shown: PoolPerson[]; onPage: (page: number) => void };
+}) {
   const t = useTranslations('pool');
+  const tp = useTranslations('pager');
   const question = t('agent.fit');
   return (
     <div className="flex flex-col gap-6">
@@ -62,22 +72,44 @@ export function Pool({ people, onAsk }: { people: PoolPerson[]; onAsk?: ((questi
           <Empty title={t('empty.title')}>{t('empty.body')}</Empty>
         </Card>
       ) : (
-        <ul aria-label={t('listLabel')} className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {people.map((person) => (
-            <Card as="li" key={person.personId} contentClassName="flex flex-col gap-3">
-              <h3 className="text-card text-text">{person.name ?? t('unnamed')}</h3>
-              <p className="text-meta text-text-3">{t('from', { job: person.jobTitle })}</p>
-              {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
-              <Link
-                href={profileHref(person.personId, person.jobId) as Route}
-                aria-label={t('profileFor', { name: person.name ?? t('unnamed') })}
-                className={buttonClassName('secondary', 'compact')}
-              >
-                {t('profile')}
-              </Link>
-            </Card>
-          ))}
-        </ul>
+        <section aria-labelledby="pool-list" className="flex flex-col gap-4">
+          {/* The people's names are h3: this heading, for a screen reader, is their h2. */}
+          <h2 id="pool-list" className="sr-only">
+            {t('listLabel')}
+          </h2>
+          <ul aria-labelledby="pool-list" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {paging.shown.map((person) => (
+              <Card as="li" key={person.personId} contentClassName="flex flex-col gap-3">
+                <h3 className="text-card text-text">{person.name ?? t('unnamed')}</h3>
+                <p className="text-meta text-text-3">{t('from', { job: person.jobTitle })}</p>
+                {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
+                <Link
+                  href={profileHref(person.personId, person.jobId) as Route}
+                  aria-label={t('profileFor', { name: person.name ?? t('unnamed') })}
+                  className={buttonClassName('secondary', 'compact')}
+                >
+                  {t('profile')}
+                </Link>
+              </Card>
+            ))}
+          </ul>
+          {paging.pages > 1 && (
+            <Pager
+              page={paging.page}
+              pages={paging.pages}
+              onPage={paging.onPage}
+              summary={tp('summary', {
+                from: paging.page * POOL_PAGE + 1,
+                to: Math.min(people.length, (paging.page + 1) * POOL_PAGE),
+                total: people.length,
+              })}
+              label={t('pages')}
+              previousLabel={tp('previous')}
+              nextLabel={tp('next')}
+              status={tp('status', { page: paging.page + 1, pages: paging.pages })}
+            />
+          )}
+        </section>
       )}
     </div>
   );

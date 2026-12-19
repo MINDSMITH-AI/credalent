@@ -17,9 +17,13 @@ import {
 import {
   Accordion,
   Agent,
+  Breadcrumb,
   Button,
   Card,
+  CheckIcon,
   Chip,
+  ClockIcon,
+  Empty,
   EvidenceHighlight,
   Label,
   PageHeader,
@@ -32,6 +36,7 @@ import {
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { FindingLines, LimitLine, Standing, type Finding } from '@/features/evidence-profile';
 import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
@@ -181,13 +186,8 @@ const svg = (path: ReactNode, strokeWidth = 2) => (
     {path}
   </svg>
 );
-const tick = svg(<path d="m5 12.5 4.5 4.5L19 7.5" />, 2.6);
-const claimIcon = svg(
-  <>
-    <circle cx="12" cy="12" r="9" strokeDasharray="3 3" />
-    <path d="M12 7.5V12l2.5 2" />
-  </>,
-);
+const tick = <CheckIcon className="size-3.5 flex-none" />;
+const claimIcon = <ClockIcon className="size-3.5 flex-none" />;
 const unassessedIcon = svg(<circle cx="12" cy="12" r="9" strokeDasharray="3 3" />);
 const linkIcon = svg(
   <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
@@ -235,24 +235,24 @@ export function Scorecard({
     return (
       <>
         <PageHeader
-          breadcrumb={
-            <nav aria-label={t('jobHeader.breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
-              <Link href={INTERVIEWS} className="underline underline-offset-2 hover:text-text">
-                {t('shell.nav.interviews')}
-              </Link>
-            </nav>
-          }
+          breadcrumb={<Breadcrumb label={t('breadcrumb.label')} items={[t('shell.nav.interviews')]} />}
           title={t('scorecard.pageTitle')}
         />
         {view.status === 'loading' ? (
           <Card loading loadingLabel={t('scorecard.loading')} />
         ) : (
-          <div role="alert" className="flex flex-wrap items-center gap-3 text-body text-text">
-            {t('scorecard.error')}
-            <Button size="compact" onClick={view.onRetry}>
-              {t('access.retry')}
-            </Button>
-          </div>
+          <Card flush>
+            <Empty
+              level={2}
+              title={t('errors.title')}
+              error={{
+                icon: <TriangleAlert aria-hidden="true" className="size-5" />,
+                retryLabel: t('errors.retry'),
+                onRetry: view.onRetry,
+                lost: t('errors.nothingLost'),
+              }}
+            />
+          </Card>
         )}
       </>
     );
@@ -280,13 +280,15 @@ export function Scorecard({
     <>
       <PageHeader
         breadcrumb={
-          <nav aria-label={t('jobHeader.breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
-            <Link href={INTERVIEWS} className="underline underline-offset-2 hover:text-text">
-              {t('shell.nav.interviews')}
-            </Link>
-            <span aria-hidden="true">{'/'}</span>
-            <span aria-current="page">{t('scorecard.crumb', { name, round })}</span>
-          </nav>
+          <Breadcrumb
+            label={t('breadcrumb.label')}
+            items={[
+              <Link key="interviews" href={INTERVIEWS}>
+                {t('shell.nav.interviews')}
+              </Link>,
+              t('scorecard.crumb', { name, round }),
+            ]}
+          />
         }
         title={t('scorecard.title', { name, round })}
         description={subtitle}
@@ -518,7 +520,7 @@ type Ready = Extract<ScorecardView, { status: 'ready' }>;
 export function RatingScale() {
   const t = useTranslations();
   const line = (label: string, effect: string) => (
-    <div key={label} className="flex flex-wrap gap-x-1.5">
+    <div key={label}>
       <dt className="font-bold text-text">{t('scorecard.ratingLabel', { rating: label })}</dt>
       <dd>{effect}</dd>
     </div>
@@ -622,8 +624,8 @@ function ErrorSummary({ view }: { view: Ready }) {
   const t = useTranslations();
   const names = new Map(view.competencies.map((c) => [c.competencyId, c.name]));
   return (
-    <div className="flex flex-col gap-2 rounded-control border border-border-strong p-3">
-      <ul aria-label={t('scorecard.toFix')} className="flex flex-col gap-1.5">
+    <Card tone="inset" contentClassName="flex flex-col gap-2">
+      <ul aria-label={t('scorecard.toFix')} className="flex flex-col gap-2">
         {view.noNote.map((id) => (
           <li key={id}>
             <button
@@ -637,7 +639,7 @@ function ErrorSummary({ view }: { view: Ready }) {
         ))}
       </ul>
       {view.saving === 'saved' && <p className="text-meta text-text-2">{t('scorecard.saved')}</p>}
-    </div>
+    </Card>
   );
 }
 
@@ -718,27 +720,15 @@ export function Competency({
                       </span>
                     </>
                   )}
-                  <fieldset className="flex min-w-0 flex-wrap gap-2 pt-0.5">
-                    {/* Seen once: the legend is the visible label of the interviewer's own questions. */}
-                    <legend className={question.text ? 'sr-only' : 'mb-1.5 w-full'}>
-                      {question.text ? t('scorecard.question', { number: i + 1 }) : t('scorecard.ownQuestions')}
-                    </legend>
-                    {MARKS.map((mark) => (
-                      <Button
-                        key={mark}
-                        size="compact"
-                        // An ink border and a tick mark the pressed one: selection, not a second primary action.
-                        variant="secondary"
-                        className={question.mark === mark ? 'border-action bg-surface-subtle' : undefined}
-                        aria-pressed={question.mark === mark}
-                        disabled={!view.canEdit}
-                        onClick={() => view.onMark(id, i, mark)}
-                      >
-                        {question.mark === mark && tick}
-                        {t(`scorecard.marks.${mark}`)}
-                      </Button>
-                    ))}
-                  </fieldset>
+                  <SegmentedControl
+                    // The legend is the visible label of the interviewer's own questions, and read only for the rest.
+                    legend={question.text ? t('scorecard.question', { number: i + 1 }) : t('scorecard.ownQuestions')}
+                    {...(question.text && { className: '[&>legend]:sr-only' })}
+                    options={MARKS.map((mark) => ({ value: mark, label: t(`scorecard.marks.${mark}`) }))}
+                    value={question.mark ?? ''}
+                    onValueChange={(value) => view.onMark(id, i, value as Mark)}
+                    disabled={!view.canEdit}
+                  />
                 </li>
               );
             })}

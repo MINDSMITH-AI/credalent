@@ -1,7 +1,8 @@
 'use client';
 // AIV-P1-506: My desk's three cards under the assistant strip, from the Credalent Blue artboard R-Desk 2.1
 // (docs/01-design/artboards/R-Desk.dc.html). Deviations, each with its reason:
-// - "Ready for you" is the shared Kpi (a count and its basis), not the artboard's Ring: the Ring is a backed score, and a
+// - "Ready for you" is a count and its basis in a Card with a 20 px heading, like every card of the row (AIV-P1-694; the
+//   shared Kpi's label is not a heading), not the artboard's Ring: the Ring is a backed score, and a
 //   count of tasks must not read as one; its link goes to "Needs you" below, not "Start with <name>" (no name is read);
 // - "Evidence coverage" is titled "Evidence behind scores": the copy test bans the artboard's phrase in the recruiter
 //   app (AIV-P1-165). It counts a competency as backed only when something was proven; a claim counts zero and is the
@@ -16,7 +17,8 @@
 // - an admin or recruiter sees all three; anyone else sees "Ready for you" and "Evidence behind scores" only.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Chip, Kpi, Note, Link as TextLink, Mix, Stat, ValueBasis, Vbar } from '@credalent/ui';
+import { Button, Card, Chip, Note, Link as TextLink, Mix, Stat, ValueBasis, Vbar } from '@credalent/ui';
+import type { ReactNode } from 'react';
 import { figure, isApproximate } from '@/features/insights/domain/value.ts';
 import type { MetricValue } from '@credalent/insights';
 import type { Coverage, HireCard } from '../domain/desk.ts';
@@ -41,23 +43,19 @@ export function DeskKpis({ needsYou, oldest, coverage, hires, onRetry }: Props) 
   const total = coverage ? coverage.backed + coverage.claim + coverage.unknown : 0;
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-4">
-      <Kpi
+      <FigureCard
         label={t('ready')}
         value={String(needsYou)}
-        basis="observed"
-        basisLabel={observed}
-        notAvailableLabel={notYet}
+        basis={<ValueBasis basis="observed" label={observed} />}
         detail={oldest === null ? t('nothing') : t('oldest', { days: oldest })}
         action={needsYou > 0 && <TextLink href="#needs-you">{t('seeTasks')}</TextLink>}
       />
       {coverage &&
         (total === 0 ? (
-          <Kpi
+          <FigureCard
             label={t('coverage')}
             value={null}
-            basis="observed"
-            basisLabel={observed}
-            notAvailableLabel={notYet}
+            basis={<ValueBasis basis="not-available" label={notYet} />}
             detail={t('coverageNone')}
           />
         ) : (
@@ -71,7 +69,7 @@ export function DeskKpis({ needsYou, oldest, coverage, hires, onRetry }: Props) 
               </span>
             }
           >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <Stat value={`${Math.round((coverage.backed / total) * 100)}%`} caption={t('backedShare')} />
               <ValueBasis basis="observed" label={observed} />
             </div>
@@ -94,18 +92,42 @@ export function DeskKpis({ needsYou, oldest, coverage, hires, onRetry }: Props) 
             <Button onClick={onRetry}>{tDesk('retry')}</Button>
           </Card>
         ) : hires.now.value === null ? (
-          <Kpi
+          <FigureCard
             label={t('hires')}
             value={null}
-            basis="observed"
-            basisLabel={observed}
-            notAvailableLabel={notYet}
+            basis={<ValueBasis basis="not-available" label={notYet} />}
             detail={t('hiresNone')}
           />
         ) : (
           <HiresCard before={hires.before} now={hires.now} target={hires.target} />
         ))}
     </div>
+  );
+}
+
+/** One figure under a card's own heading, with its basis marker: no figure says so in words, never a 0. */
+function FigureCard({
+  label,
+  value,
+  basis,
+  detail,
+  action,
+}: {
+  label: string;
+  value: string | null;
+  basis: ReactNode;
+  detail: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <Card level={2} title={label} contentClassName="flex h-full flex-col gap-2">
+      {value !== null && <p className="text-metric text-text tabular-nums">{value}</p>}
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-meta text-text-2">
+        {basis}
+        <span>{detail}</span>
+      </p>
+      {action && <div className="mt-auto pt-1 text-body">{action}</div>}
+    </Card>
   );
 }
 

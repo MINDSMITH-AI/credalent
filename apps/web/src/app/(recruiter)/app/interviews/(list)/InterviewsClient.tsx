@@ -18,7 +18,7 @@ import { useStartController } from '@/features/interviews/hooks/useStartControll
 import { useTimeOfferController } from '@/features/interviews/hooks/useTimeOfferController.ts';
 import { SELECTED_ID } from '@/features/interviews/services/calendarPage.ts';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
-import { Agent, Button, PageHeader, Toolbar } from '@credalent/ui';
+import { Agent, Button, PageHeader } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { useAskAssistant } from '@/features/assistant';
 import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members';
@@ -102,7 +102,6 @@ export function InterviewsClient({
             confirmNote={t('mcp.confirm.nothingChanges')}
           />
         )}
-        {withCalendar && <Toolbar label={t('interviews.calendar.showLabel')} end={<ShowControl view={calendar} />} />}
         <InterviewsList
           view={{
             ...useInterviewsController(data),
@@ -117,7 +116,8 @@ export function InterviewsClient({
           empty={empty}
           {...(showJob === false && { showJob })}
           {...(withCalendar && {
-            stacked: calendar.narrow,
+            toolbarEnd: <ShowControl view={calendar} />,
+            tabs: calendar.show === 'list',
             onScheduleClosed: calendar.onDialogClosed,
             calendar: <CalendarSection view={calendar} schedule={canSchedule} selectedId={SELECTED_ID} />,
           })}

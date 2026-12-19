@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { ToolbarSelect } from '@credalent/ui';
+import { SegmentedControl } from '@credalent/ui';
 import type { PeopleViewName } from '../domain/viewParam.ts';
 
 /** Candidates' two views: "In a live process" (the default) and "All people" (AIV-P2-139). */
@@ -14,8 +14,9 @@ export function PeopleViewSwitch({
 }) {
   const t = useTranslations('people.view');
   return (
-    <ToolbarSelect
-      label={t('legend')}
+    <SegmentedControl
+      legend={t('legend')}
+      className="[&>legend]:sr-only"
       value={value}
       onValueChange={(next) => onChange(next === 'all' ? 'all' : 'live')}
       options={[

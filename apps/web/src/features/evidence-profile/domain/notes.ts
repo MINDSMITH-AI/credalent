@@ -26,8 +26,14 @@ export type NoteResult = { ok: true } | { ok: false; error: 'invalid' | 'failed'
 export type NoteRow = { id: string; body: string; authorName: string | null; at: string; mine: boolean };
 
 /** The Notes panel, built by the controller hook; the component only renders it. */
+/** Notes a page of the list shows. */
+export const NOTES_PAGE = 10;
+
 export type NotesView = {
   notes: NoteRow[];
+  /** The page of the list shown, from 0 (10 a page); the list is all in the browser. */
+  page: number;
+  onPage: (page: number) => void;
   draft: string;
   onDraftChange: (body: string) => void;
   /** The draft is over 2,000 characters: the field says so and nothing is sent. */

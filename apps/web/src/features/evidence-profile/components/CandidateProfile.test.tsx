@@ -513,12 +513,15 @@ describe('Scenario: Interview questions one click away (AIV-P1-165 §11)', () =>
 });
 
 describe('Scenario: The recruiter can correct a name (AIV-P1-165 §8)', () => {
-  it('"Correct name" is offered only where the server allows it', () => {
+  it('"Correct name" is offered, in the header\'s More actions menu, only where the server allows it', async () => {
     show(ready(scored));
-    expect(screen.queryByRole('button', { name: 'Correct name' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Correct name' })).toBeNull();
     cleanup();
-    show(ready(scored), false, undefined, { rename: rename() });
-    expect(screen.getByRole('button', { name: 'Correct name' })).toBeTruthy();
+    const onOpenChange = vi.fn();
+    show(ready(scored), false, undefined, { rename: rename({ onOpenChange }) });
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Correct name' }));
+    expect(onOpenChange).toHaveBeenCalledWith(true);
   });
 
   it('the dialog asks for the name and a reason, and saves only when both are given', async () => {
@@ -559,7 +562,7 @@ describe('CandidateProfile states', () => {
   it('a failed read says so and retries', async () => {
     const onRetry = vi.fn();
     show({ status: 'error', onRetry });
-    expect(screen.getByRole('alert').textContent).toContain('We could not load this candidate. Try again.');
+    expect(screen.getByText('Nothing you saved is lost.')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toBe('Candidates');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));

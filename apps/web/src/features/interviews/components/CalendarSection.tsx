@@ -19,7 +19,7 @@
 // - the days follow the workspace's work week (Mon to Fri, Sun to Thu or 7 days, AIV-P1-354); a day outside it that
 //   holds an interview is drawn with the note "Outside your work week".
 import { useFormatter, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, SegmentedControl, Tooltip, Card } from '@credalent/ui';
+import { Button, Card, IconButton, SegmentedControl } from '@credalent/ui';
 import dynamic from 'next/dynamic';
 import { use, useRef, type RefObject } from 'react';
 import { LOOKS, SHOWS, type CalendarLook, type CalendarView } from '../domain/calendar.ts';
@@ -149,9 +149,9 @@ export function CalendarSection({
               id={selectedId}
               tabIndex={-1}
               aria-labelledby={`${selectedId}-title`}
-              contentClassName="flex flex-col gap-2.5"
+              contentClassName="flex flex-col gap-3"
             >
-              <h2 id={`${selectedId}-title`} className="text-meta font-bold text-text-2">
+              <h2 id={`${selectedId}-title`} className="font-display text-section text-text">
                 {c('selected.title')}
               </h2>
               <SelectedInterview key={view.selected?.id} view={view} schedule={schedule} />
@@ -184,26 +184,25 @@ function Toolbar({ view, heading }: { view: CalendarView; heading: RefObject<HTM
   const c = useTranslations('interviews.calendar');
   const { show } = view;
   return (
-    <div className="flex flex-wrap items-center gap-2.5 border-b border-border px-4 py-3.5">
+    <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
       {show !== 'list' && (
-        <nav className="flex gap-1" aria-label={c('navLabel')}>
-          {/* Compact like "Today", so the shared Tooltip on the house arrow rather than IconButton (AIV-P1-319). */}
-          <Tooltip content={c(`previous.${show}`)}>
-            <Button size="compact" onClick={view.onPrevious} aria-label={c(`previous.${show}`)}>
-              <ArrowIcon className="size-4 rtl:-scale-x-100" />
-            </Button>
-          </Tooltip>
-          <Button size="compact" onClick={view.onToday}>
+        <nav className="flex gap-2" aria-label={c('navLabel')}>
+          <IconButton
+            label={c(`previous.${show}`)}
+            icon={<ArrowIcon className="size-4 rtl:-scale-x-100" />}
+            onClick={view.onPrevious}
+          />
+          <Button variant="secondary" onClick={view.onToday}>
             {c('today')}
           </Button>
-          <Tooltip content={c(`nextStep.${show}`)}>
-            <Button size="compact" onClick={view.onNext} aria-label={c(`nextStep.${show}`)}>
-              <ArrowIcon className="size-4 -scale-x-100 rtl:scale-x-100" />
-            </Button>
-          </Tooltip>
+          <IconButton
+            label={c(`nextStep.${show}`)}
+            icon={<ArrowIcon className="size-4 -scale-x-100 rtl:scale-x-100" />}
+            onClick={view.onNext}
+          />
         </nav>
       )}
-      <h2 ref={heading} tabIndex={-1} aria-live="polite" className="text-card font-bold">
+      <h2 ref={heading} tabIndex={-1} aria-live="polite" className="font-display text-section">
         <Title view={view} />
       </h2>
       <span className="text-meta text-text-2">{c('timeZone', { zone: zoneLabel(view.timeZone) })}</span>
@@ -250,12 +249,12 @@ function Legend({ view }: { view: CalendarView }) {
   return (
     <ul
       aria-label={c('legend')}
-      className="interview-legend flex flex-wrap gap-x-3 gap-y-1.5 lg:flex-nowrap border-t border-border px-4 py-3 text-meta text-text-2"
+      className="interview-legend flex flex-wrap gap-x-3 gap-y-2 lg:flex-nowrap border-t border-border px-4 py-3 text-meta text-text-2"
     >
       {looks.map((look) => {
         const Icon = LOOK_ICONS[look];
         return (
-          <li key={look} className="flex items-center gap-1.5">
+          <li key={look} className="flex items-center gap-2">
             <span className={`legend-swatch look-${look}`}>
               <Icon className="size-3" />
             </span>
@@ -263,11 +262,11 @@ function Legend({ view }: { view: CalendarView }) {
           </li>
         );
       })}
-      <li className="flex items-center gap-1.5">
+      <li className="flex items-center gap-2">
         <span className="legend-swatch calendar-slot" />
         {c('looks.suggested')}
       </li>
-      <li className="flex items-center gap-1.5">
+      <li className="flex items-center gap-2">
         <span className="calendar-new">{c('looks.booked')}</span>
         {c('justBooked')}
       </li>

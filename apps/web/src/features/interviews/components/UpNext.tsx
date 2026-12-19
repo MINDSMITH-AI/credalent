@@ -30,8 +30,7 @@ export function UpNext({
   if (!next || !first)
     return (
       <Card as="section" aria-label={c('next.label')} contentClassName="flex flex-col gap-1.5">
-        <span className="text-eyebrow uppercase text-text-3">{c('next.label')}</span>
-        <h2 className="text-card">{c('next.none')}</h2>
+        <h2 className="font-display text-section">{c('next.none')}</h2>
         {canSchedule && <p className="text-body text-text-2">{c('next.noneHelp')}</p>}
       </Card>
     );

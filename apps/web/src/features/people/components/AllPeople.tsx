@@ -10,9 +10,10 @@ import {
   IconChip,
   DataTable,
   PeopleIcon,
-  SegmentedControl,
+  Pager,
   Toolbar,
   ToolbarSearch,
+  ToolbarSelect,
   ValueBasis,
   type DataTableColumn,
 } from '@credalent/ui';
@@ -21,10 +22,9 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
-import type { AllPeopleRow, AllPeopleView, Place } from '../domain/allPeople.ts';
+import { PAGE_SIZE, type AllPeopleRow, type AllPeopleView, type Place } from '../domain/allPeople.ts';
 import type { ArchiveMode, ArchiveView } from '../domain/archive.ts';
 import { ArchiveDialog } from './ArchiveDialog.tsx';
-import { Pager } from './Pager.tsx';
 
 // AIV-P2-139: Candidates, "All people". It has no artboard; it keeps the People artboard's table and header
 // (docs/01-design/artboards/People.dc.html). Deviations, each for a rule or a later ticket:
@@ -34,7 +34,7 @@ import { Pager } from './Pager.tsx';
 // - with more than two jobs, two show and "In N jobs" opens the rest (a native disclosure, as in the live view);
 // - the name opens the profile of the person's newest job; a person on no job has no profile to open, so no link;
 // AIV-P2-140 adds, with no artboard: the "Active" / "Archived" filter beside the search, a tick per row with the shared
-// bulk bar (a page is 50, the most one confirm takes), an "Archive" or "Restore" button per row, who archived a person, when and why under their name,
+// bulk bar (a page is 10), an "Archive" or "Restore" button per row, who archived a person, when and why under their name,
 // and "Was archived on …" once a new application brought them back.
 // AIV-P1-475 adds, with no artboard: a job that shares its title with another reads with its team or creation date,
 // "QA Automation Engineer · Payments platform", so two same-named rows can be told apart.
@@ -44,8 +44,8 @@ const cells: (Omit<DataTableColumn<AllPeopleRow>, 'header'> & {
 })[] = [
   { id: 'person', cell: (row) => <PersonCell row={row} /> },
   { id: 'where', cell: (row) => <WhereCell row={row} /> },
-  { id: 'firstArrived', cell: (row) => <DateCell at={row.firstArrived} /> },
-  { id: 'latestArrival', cell: (row) => <DateCell at={row.latestArrival} /> },
+  { id: 'firstArrived', cell: (row) => <DateCell at={row.firstArrived} />, nowrap: true },
+  { id: 'latestArrival', cell: (row) => <DateCell at={row.latestArrival} />, nowrap: true },
 ];
 
 const target = (row: AllPeopleRow) => ({ id: row.personId, name: row.name });
@@ -80,7 +80,7 @@ function ActionCell({
   );
 }
 
-/** Everyone in the workspace, one row per person, a page of 50 at a time; archived people under their own filter. */
+/** Everyone in the workspace, one row per person, a page of 10 at a time; archived people under their own filter. */
 export function AllPeople({
   view,
   archive,
@@ -92,6 +92,7 @@ export function AllPeople({
   show?: ReactNode;
 }) {
   const t = useTranslations('people');
+  const tc = useTranslations('tableCards');
   const mode: ArchiveMode = view.archived ? 'restore' : 'archive';
   const rows = view.status === 'ready' ? view.data.rows : [];
   const columns = [
@@ -115,9 +116,8 @@ export function AllPeople({
               value={view.query}
               onChange={(event) => view.onQueryChange(event.target.value)}
             />
-            {show}
-            <SegmentedControl
-              legend={<span className="sr-only">{t('archive.show.legend')}</span>}
+            <ToolbarSelect
+              label={t('archive.show.legend')}
               value={view.archived ? 'archived' : 'active'}
               onValueChange={(next) => view.onArchivedChange(next === 'archived')}
               options={[
@@ -125,6 +125,7 @@ export function AllPeople({
                 { value: 'archived', label: t('archive.show.archived') },
               ]}
             />
+            {show}
           </>
         }
       />
@@ -132,6 +133,13 @@ export function AllPeople({
       <DataTable
         caption={t('all.caption')}
         columns={columns}
+        stackBelow={{
+          title: 'person',
+          action: 'action',
+          sortLabel: tc('sortLabel'),
+          ascendingLabel: tc('ascending'),
+          descendingLabel: tc('descending'),
+        }}
         rows={rows}
         getRowId={(row) => row.personId}
         selection={{
@@ -183,11 +191,24 @@ export function AllPeople({
 
 function Footer({ view }: { view: AllPeopleView }) {
   const t = useTranslations('people.all');
+  const tp = useTranslations('pager');
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex w-full flex-wrap items-center justify-between gap-2">
       <ValueBasis basis="observed" label={t('observed')} />
-      <span>{t('total', { count: view.data.total })}</span>
-      <Pager page={view.page} pages={view.pages} onPage={view.onPage} />
+      <Pager
+        page={view.page}
+        pages={view.pages}
+        onPage={view.onPage}
+        summary={tp('summary', {
+          from: view.page * PAGE_SIZE + 1,
+          to: Math.min(view.data.total, (view.page + 1) * PAGE_SIZE),
+          total: view.data.total,
+        })}
+        label={t('pageLabel')}
+        previousLabel={tp('previous')}
+        nextLabel={tp('next')}
+        status={tp('status', { page: view.page + 1, pages: view.pages })}
+      />
     </div>
   );
 }

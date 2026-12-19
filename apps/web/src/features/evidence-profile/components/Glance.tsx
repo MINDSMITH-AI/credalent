@@ -21,7 +21,8 @@
 //   waiting state.
 
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Chip, Kpi, ReviewBadge, Ring, Stat, ValueBasis, buttonClassName } from '@credalent/ui';
+import { Button, Card, CheckIcon, Chip, Kpi, ReviewBadge, Ring, Stat, ValueBasis, type MenuItem } from '@credalent/ui';
+import { ArrowLeftRight } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -42,7 +43,7 @@ import { compareWith, suggestionLine } from '../domain/simple.ts';
 import { CvFacts } from './CvFacts.tsx';
 import { icon } from './icon.tsx';
 
-const check = icon(<path d="m5 12.5 4.5 4.5L19 7.5" />);
+const check = <CheckIcon className="size-3.5 shrink-0" />;
 const below = icon(
   <>
     <circle cx="12" cy="12" r="8.5" />
@@ -51,23 +52,22 @@ const below = icon(
 );
 const page = icon(<path d="M7 3h7l4 4v14H7zM14 3v4h4" />);
 
-/** "Compare with #2 and #3": the compare page with this candidate and the two highest-ranked others. */
-export function CompareLink({ rows, personId, jobId }: { rows: CandidateRow[]; personId: string; jobId: string }) {
+/** "Compare with #2 and #3" as a header menu action (AIV-P1-694): the compare page with this candidate and the two highest-ranked others. */
+export function useCompareItem(rows: CandidateRow[], personId: string, jobId: string): MenuItem | null {
   const t = useTranslations('evidenceProfile.simple');
   const others = compareWith(rows, personId);
   const [first, second] = others;
   if (!first) return null;
-  return (
+  const label = second
+    ? t('compareWith', { first: first.score.rank, second: second.score.rank })
+    : t('compareWithOne', { first: first.score.rank });
+  return {
+    id: 'compare',
+    label,
+    icon: <ArrowLeftRight aria-hidden="true" className="size-4" />,
     // compareHref builds the path from opaque ids, which typed routes cannot check.
-    <Link
-      href={compareHref(jobId, [personId, ...others.map((r) => r.personId)]) as Route}
-      className={buttonClassName('secondary')}
-    >
-      {second
-        ? t('compareWith', { first: first.score.rank, second: second.score.rank })
-        : t('compareWithOne', { first: first.score.rank })}
-    </Link>
-  );
+    link: <Link href={compareHref(jobId, [personId, ...others.map((r) => r.personId)]) as Route} />,
+  };
 }
 
 /** The summary lines that tell the person to request evidence: a request already waiting replaces them (AIV-P1-466). */

@@ -1654,12 +1654,8 @@
       "noJob": "Not on a job",
       "inJobs": "{count, plural, =0 {On no job now} one {In # job} other {In # jobs}}",
       "date": "{at, date, fullDate}",
-      "total": "{count, plural, one {# person} other {# people}}",
       "observed": "Observed",
       "pageLabel": "Pages of people",
-      "range": "Page {page} of {pages}",
-      "previous": "Previous page",
-      "next": "Next page",
       "empty": "Nobody here yet. Add CVs to a job to start.",
       "noMatch": "No one matches that search."
     },
@@ -1838,7 +1834,6 @@
       "request_work_sample": "Request work sample",
       "check_before_acting": "Check before acting"
     },
-    "footer": "{from}–{to} of {total}",
     "firstPassRun": {
       "run": "Run first pass on {count}",
       "preview": "Run the first pass on {count, plural, one {# person} other {# people}}",
@@ -1856,16 +1851,9 @@
     "empty": "Nothing new.",
     "emptyView": "Nobody in this view.",
     "loading": "Loading your inbox…",
-    "error": "We could not load your inbox. Try again.",
-    "retry": "Try again",
     "requestFor": "Request evidence from {name}",
     "close": "Close",
-    "pages": {
-      "label": "Pages of the inbox",
-      "previous": "Previous",
-      "next": "Next",
-      "status": "Page {page} of {pages}"
-    }
+    "pagesLabel": "Pages of the inbox"
   },
   "tableCards": {
     "sortLabel": "Sort by",
@@ -1881,6 +1869,7 @@
   "jobsList": {
     "add": "Add a job",
     "caption": "Jobs",
+    "pages": "Pages of the jobs",
     "filterLabel": "Filter jobs",
     "stage": {
       "defining_rubric": "Writing the scoring guide",
@@ -1899,9 +1888,6 @@
     "evidenceFound": "Evidence found: {backed} of {assessed}",
     "notYetAvailable": "Not yet available",
     "loading": "Loading jobs…",
-    "error": "We could not load your jobs. Try again.",
-    "retry": "Try again",
-    "errorLead": "Jobs did not load.",
     "intro": "Each job ranks its candidates on evidence of real work.",
     "filters": {
       "active": "Open",
@@ -6250,6 +6236,7 @@
     "notes": {
       "title": "Notes",
       "label": "Add a note for this job",
+      "pages": "Pages of the notes",
       "add": "Add note",
       "tooLong": "A note can be up to 2,000 characters.",
       "failed": "That did not go through.",
@@ -6388,6 +6375,10 @@
     },
     "caption": "Interviews",
     "viewsLabel": "Interview views",
+    "toolbar": "Filter and view the interviews",
+    "pages": "Pages of the interviews",
+    "moreActions": "More actions",
+    "moreActionsFor": "More actions for the interview with {name}",
     "views": {
       "ongoing": "Ongoing",
       "completed": "Completed",
@@ -7985,8 +7976,7 @@
       "draftLabel": "Request evidence for {competency}, {job}",
       "none": "No thin competencies on jobs with an approved scoring guide.",
       "summary": "{count, plural, one {# thin competency} other {# thin competencies}} across {jobs, plural, one {# job} other {# jobs}}",
-      "showAll": "Show all {count}",
-      "showFewer": "Show fewer"
+      "pages": "Pages of the thin competencies of {job}"
     },
     "agent": {
       "prompt": "Ask Credalent, or let your agent do it",
@@ -8438,6 +8428,7 @@
       "body": "People you move to the talent pool from the Inbox appear here, with their evidence."
     },
     "listLabel": "People in the talent pool",
+    "pages": "Pages of the talent pool",
     "unnamed": "Name not read yet",
     "from": "From {job}",
     "profile": "Profile",
