@@ -6,7 +6,8 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { CandidateRow, Skill } from '@/features/ranking/domain/ranking.ts';
 import { Menu } from '@credalent/ui';
 import userEvent from '@testing-library/user-event';
-import { useCompareItem, GlanceActions, GlanceSummary, GlanceWhy } from './Glance.tsx';
+import { useTranslations } from '@credalent/i18n/react';
+import { compareItem, GlanceActions, GlanceSummary, GlanceWhy } from './Glance.tsx';
 
 // Candidate profile redesign (board 5.2c) on AIV-P1-264: board S.4's "QA Automation Engineer" with its 21 assessed applicants (board S.3), as the component sees
 // them. Synthetic cast only (docs/00-product/personas.md; the board's one name outside it is renamed, as in S.3).
@@ -201,7 +202,7 @@ describe('Scenario Outline: Empty, loading, error and not-allowed states', () =>
 });
 
 function CompareMenu({ rows: shown, personId }: { rows: CandidateRow[]; personId: string }) {
-  const item = useCompareItem(shown, personId, 'j-1');
+  const item = compareItem(useTranslations('evidenceProfile.simple'), shown, personId, 'j-1');
   return item && <Menu trigger={<button type="button">More</button>} items={[item]} />;
 }
 

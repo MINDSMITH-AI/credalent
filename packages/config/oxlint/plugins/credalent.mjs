@@ -1,5 +1,7 @@
 // Credalent's own lint rules, loaded by oxlint as a JS plugin (web.json `jsPlugins`).
 
+import { readFileSync } from 'node:fs';
+
 // shortcut: matches by name, not type (oxlint has no type information), so a value copied to another variable first
 // is missed; switch to a type-aware rule when oxlint gains one.
 const METRIC = /(?:metric|actual|baseline|projection)$/i;
@@ -44,9 +46,41 @@ const STYLE = [
   ['size', new RegExp(`${START}text-(?:xs|sm|base|lg|xl|[2-9]xl)(?![\\w-])`)],
   // 44 px (h-11) everywhere, 52 (Button size="large") on public pages. 36 px is Button size="compact" only.
   ['height', new RegExp(`${START}(?:min-)?h-(?:9|10|12)(?![\\w./-])`)],
-  // text-h1..h6 is no token: Tailwind drops it and the heading renders at body size (AIV-P1-694).
-  ['token', new RegExp(`${START}text-h[1-6](?![\\w-])`)],
 ];
+// AIV-P1-694: a text-* class that is no token (text-h3) is dropped by Tailwind, so the heading renders at body size.
+// The tokens are read from the theme itself, so a new token is allowed as soon as it exists.
+const THEME = ['../../../ui/src/styles.css', '../../../tokens/tokens.css']
+  .map((path) => readFileSync(new URL(path, import.meta.url), 'utf8'))
+  .join('\n');
+const TEXT_TOKENS = new Set([
+  ...[...THEME.matchAll(/--(?:text|color)-([a-z0-9-]+?)(?:--[a-z-]+)?\s*:/g)].map((m) => m[1]),
+  // Tailwind's own text utilities that are not sizes or colours (sizes are the 'size' rule's).
+  'left',
+  'center',
+  'right',
+  'justify',
+  'start',
+  'end',
+  'wrap',
+  'nowrap',
+  'balance',
+  'pretty',
+  'ellipsis',
+  'clip',
+  'inherit',
+  'current',
+  'transparent',
+  'black',
+  'white',
+  'xs',
+  'sm',
+  'base',
+  'lg',
+  'xl',
+]);
+const TEXT_CLASS = new RegExp(`${START}text-([a-z][a-z0-9-]*?)(?:\\/\\d+)?(?=[\\s'"\`]|$)`, 'g');
+const unknownText = (text) =>
+  [...text.matchAll(TEXT_CLASS)].some(([, name]) => !TEXT_TOKENS.has(name) && !/^[2-9]xl$/.test(name));
 // On a control itself, any other height is off too: 32, 56, an arbitrary one or a `size-` under 44.
 const CONTROLS = new Set(['button', 'input', 'select', 'summary', 'a', 'Button', 'Input', 'Select', 'Link']);
 const OFF_HEIGHT = new RegExp(
@@ -66,7 +100,8 @@ const uiScale = {
       weight: 'Use font-bold or font-normal: Inter ships two weights (DESIGN.md).',
       size: 'Use the type scale (text-meta, text-body, text-card ...), not a Tailwind size (DESIGN.md).',
       height: 'Controls are 44 px (h-11); 36 px only in a dense table, through Button size="compact" (DESIGN.md).',
-      token: 'text-h1 to text-h6 are not tokens: use text-title, text-section or text-card (DESIGN.md).',
+      token:
+        'Not a theme token, so Tailwind drops it: use text-title, text-section, text-card, a text colour token ... (DESIGN.md).',
       large: 'The 52 px large button is for the website and sign-in pages only (DESIGN.md).',
     },
   },
@@ -76,6 +111,7 @@ const uiScale = {
     const check = (node, raw) => {
       const text = BUTTON.test(context.filename) ? raw.replaceAll('in-data-dense:pointer-fine:h-9', '') : raw;
       for (const [messageId, pattern] of STYLE) if (pattern.test(text)) context.report({ node, messageId });
+      if (unknownText(text)) context.report({ node, messageId: 'token' });
     };
     const publicFile = PUBLIC.test(context.filename);
     return {

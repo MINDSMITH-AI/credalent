@@ -3716,7 +3716,6 @@
     "lateSend": "Applications for this job closed on {day, date, fullDate}. Your application was not sent."
   },
   "jobHeader": {
-    "breadcrumb": "Breadcrumb",
     "stagesLabel": "Stages of this job",
     "hiringOwner": "Hiring owner: {name}",
     "invitedOwner": "Hiring owner: invited {name}, not yet accepted",
@@ -5973,8 +5972,7 @@
     "notAssessed": {
       "count": "{count, number} not assessed yet",
       "label": "Not assessed yet",
-      "status": "Where the CV is",
-      "actions": "Actions"
+      "status": "Where the CV is"
     },
     "next": {
       "openPack": "Open decision pack",
@@ -6170,7 +6168,6 @@
     },
     "noteHidden": "{citation} · Some text is not visible on the page ({count, plural, one {# place} other {# places}})",
     "loading": "Loading the candidate profile…",
-    "error": "We could not load this candidate. Try again.",
     "uncited": "{count, plural, =1 {One line from this CV could not be cited, so it was not mapped.} other {# lines from this CV could not be cited, so they were not mapped.}} The CV is unchanged. Read it in full for them.",
     "history": {
       "assessed": "Evidence assessed",
@@ -6595,7 +6592,6 @@
         "scorecard": "Open scorecard",
         "underWay": "under way"
       },
-      "showLabel": "Calendar view",
       "shows": {
         "day": "Day",
         "week": "Week",
@@ -6727,7 +6723,8 @@
       "untilTiny": {
         "min": "{value}m",
         "hour": "{value}h"
-      }
+      },
+      "showLabel": "Calendar view"
     },
     "timeOffer": {
       "open": "Let {name} pick a time instead",
@@ -6963,7 +6960,6 @@
     "failed": "We could not save your draft. Try again.",
     "readOnly": "You can read this scorecard but not change it. Only the interviewer or a workspace admin rates and submits it, while the interview is open.",
     "loading": "Loading the scorecard…",
-    "error": "We could not load this scorecard. Try again.",
     "confirm": {
       "title": "Preview: submit this scorecard",
       "adds": "Evidence this adds, from your scorecard",
@@ -7024,7 +7020,8 @@
     "linkSaved": "{tool} meeting link saved",
     "claimToTest": "Claim to test",
     "unassessed": "Unassessed",
-    "yourCall": "You record the outcome. Submitting is logged."
+    "yourCall": "You record the outcome. Submitting is logged.",
+    "clearMark": "Clear mark"
   },
   "interviewSummary": {
     "excerptSource": "Interview transcript",

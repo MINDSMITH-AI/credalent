@@ -198,6 +198,8 @@ export function JobTypeRecordForm({
             <TableFrame
               // Publish moves focus here when the table is what blocks the save (no invalid input to focus).
               tabIndex={-1}
+              // `focus:`, not `focus-visible:`: focus arrives by script after a mouse press, which :focus-visible skips.
+              className="outline-offset-2 focus:outline-3 focus:outline-focus"
               data-invalid={form.shown.weights || form.shown.competencies || tableError ? true : undefined}
               aria-describedby={tableError || (rows.length > 0 && total !== 100) ? 'defaults-error' : undefined}
             >

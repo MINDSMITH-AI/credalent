@@ -1,3 +1,4 @@
+import type { ReactElement, ReactNode } from 'react';
 import { Button, buttonClassName } from './Button.tsx';
 
 export type PagerProps = {
@@ -8,6 +9,8 @@ export type PagerProps = {
   onPage?: (page: number) => void;
   /** A list paged by the server: each step is a link to its URL (`?page=2`), from 0. */
   hrefFor?: (page: number) => string;
+  /** The app's link for `hrefFor` (`(href, props) => <Link href={href} {...props} />`), so a step navigates client-side. */
+  renderLink?: (href: string, props: { className: string; children: ReactNode }) => ReactElement;
   /** Which rows these are, from i18n: "11–20 of 23". */
   summary?: string | undefined;
   /** Names the navigation, e.g. "Pages of the ranking". */
@@ -22,12 +25,25 @@ export type PagerProps = {
  * The one pager under every list (AIV-P1-692, AIV-P1-694), in the DataTable's `footer`: which rows, then Previous,
  * "Page N of M" and Next. No pager for one page. An end step is disabled, never hidden.
  */
-export function Pager({ page, pages, onPage, hrefFor, summary, label, previousLabel, nextLabel, status }: PagerProps) {
+export function Pager({
+  page,
+  pages,
+  onPage,
+  hrefFor,
+  renderLink = (href, { className, children }) => (
+    <a href={href} className={className}>
+      {children}
+    </a>
+  ),
+  summary,
+  label,
+  previousLabel,
+  nextLabel,
+  status,
+}: PagerProps) {
   const step = (to: number, words: string, off: boolean) =>
     hrefFor && !off ? (
-      <a href={hrefFor(to)} className={buttonClassName('secondary')}>
-        {words}
-      </a>
+      renderLink(hrefFor(to), { className: buttonClassName('secondary'), children: words })
     ) : (
       <Button variant="secondary" disabled={off} onClick={() => onPage?.(to)}>
         {words}

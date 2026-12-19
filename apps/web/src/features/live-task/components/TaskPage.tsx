@@ -25,7 +25,7 @@ import { Button, Input, Label, RadioGroup, SegmentedControl, Textarea, Card } fr
 import { useId } from 'react';
 import { ANSWER_FORMATS, ANSWER_MAX, DISCLOSURE_MAX } from '@credalent/interviews';
 import { clock, PROMPT_MAX, type AnswerFormat, type TaskPageModel } from '../domain/liveTask.ts';
-import { portalTitle } from '@/features/evidence-portal/domain/portal.ts';
+import { portalTitle, portalTitleInApp } from '@/features/evidence-portal/domain/portal.ts';
 
 const lead = 'max-w-[62ch] text-lead leading-6 text-text-2';
 
@@ -52,7 +52,7 @@ export function TaskPage({ model, heading: Heading = 'h1' }: { model: TaskPageMo
   return (
     <>
       <div className="flex flex-col gap-2.5">
-        <Heading className={portalTitle}>{page.title}</Heading>
+        <Heading className={Heading === 'h1' ? portalTitle : portalTitleInApp}>{page.title}</Heading>
         <p className={lead}>{t('lead', { jobTitle: page.jobTitle })}</p>
       </div>
       <Card contentClassName="flex flex-col gap-4">

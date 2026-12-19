@@ -114,6 +114,8 @@ function ReviewButton({ m, shown, onToggle }: { m: Member; shown: boolean; onTog
     <Button
       variant="secondary"
       aria-expanded={shown}
+      // The details row exists only while shown (DataTable renderDetails).
+      aria-controls={shown ? `review-${m.candidateId}` : undefined}
       aria-label={shown ? t('closeName', { name }) : t('reviewName', { name })}
       onClick={onToggle}
     >
@@ -204,7 +206,7 @@ export function ClientReportTable({
           />
         ) : null
       }
-      emptyMessage={t('tableLabel')}
+      emptyMessage={t('count', { count: 0 })}
     />
   );
 }
@@ -235,7 +237,13 @@ function ClientReportDetails({
   const noText = choices?.needsText.includes(m.candidateId) ?? false;
   const toFix = choices?.joinToFix.includes(m.candidateId) ?? false;
   return (
-    <Card as="section" tone="inset" aria-label={name} contentClassName="flex flex-col gap-4 text-start">
+    <Card
+      as="section"
+      id={`review-${m.candidateId}`}
+      tone="inset"
+      aria-label={name}
+      contentClassName="flex flex-col gap-4 text-start"
+    >
       <ClientDetails member={m} decided={page.decided ?? null} nextRound={page.nextRound ?? null} />
       {answering && (
         <div className="flex flex-col gap-2 border-t border-border pt-4 print:hidden">

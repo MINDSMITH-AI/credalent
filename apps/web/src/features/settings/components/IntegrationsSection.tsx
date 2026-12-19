@@ -13,7 +13,7 @@
 //   holds `workspace.settings`.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Chip, Label, PreviewConfirmCard, Textarea } from '@credalent/ui';
+import { Button, CheckIcon, Chip, Label, PreviewConfirmCard, Textarea } from '@credalent/ui';
 import { useId } from 'react';
 import { CONNECTOR_REASON_MAX, PRIVACY_HREF, type ConnectorView } from '../domain/connector.ts';
 
@@ -41,7 +41,10 @@ export function IntegrationsSection({
         {!canEdit && <p className={note}>{tc('readOnly')}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Chip tone={view.enabled ? 'ok' : 'neutral'} icon={view.enabled ? <OnIcon /> : <OffIcon />}>
+        <Chip
+          tone={view.enabled ? 'ok' : 'neutral'}
+          icon={view.enabled ? <CheckIcon className="size-3.5 shrink-0" /> : <OffIcon />}
+        >
           {view.enabled ? tc('on') : tc('off')}
         </Chip>
         {canEdit && (
@@ -93,21 +96,6 @@ export function IntegrationsSection({
         )}
       </div>
     </div>
-  );
-}
-
-function OnIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      className="size-3.5 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-    >
-      <path d="m3.5 8.5 3 3 6-7" />
-    </svg>
   );
 }
 

@@ -179,7 +179,7 @@ const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[
   { id: 'gap', cell: (row) => <GapCell row={row} /> },
   {
     id: 'stage',
-    nowrap: true,
+    // Not nowrap: the stage line clamps to two lines with an ellipsis, so a long round name is never cut silently.
     sortable: true,
     cell: (row) => (
       <span className="line-clamp-2 min-w-28 max-w-36">
@@ -519,6 +519,7 @@ function NotAssessed({
   firstPass?: FirstPassRowView | undefined;
 }) {
   const t = useTranslations('ranking');
+  const tc = useTranslations('tableCards');
   const columns = notAssessedColumns(
     [t('columns.candidate'), t('notAssessed.status'), t('columns.actions')],
     view.jobId,
@@ -537,6 +538,13 @@ function NotAssessed({
         rows={rows}
         getRowId={(row) => row.id}
         emptyMessage={null}
+        stackBelow={{
+          title: 'candidate',
+          action: 'actions',
+          sortLabel: tc('sortLabel'),
+          ascendingLabel: tc('ascending'),
+          descendingLabel: tc('descending'),
+        }}
       />
     </section>
   );

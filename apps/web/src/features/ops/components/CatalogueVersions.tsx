@@ -4,6 +4,7 @@ import type { Messages } from '@credalent/i18n';
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { SEED_ACTOR } from '@credalent/jobs';
 import { DataTable, Pager, StatusBadge, type DataTableColumn, type StatusBadgeStatus } from '@credalent/ui';
+import type { Route } from 'next';
 import Link from 'next/link';
 import { versionHref, versionsHref, type VersionRow } from '../domain/catalogueHistory.ts';
 
@@ -58,6 +59,7 @@ export function CatalogueVersions({ rows, page, pageCount }: { rows: VersionRow[
             page={page - 1}
             pages={pageCount}
             hrefFor={(to) => versionsHref(to + 1)}
+            renderLink={(href, props) => <Link href={href as Route} {...props} />}
             label={tp('label')}
             previousLabel={tp('previous')}
             nextLabel={tp('next')}

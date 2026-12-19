@@ -350,8 +350,8 @@ describe('Scenario Outline: A competency that was not tested stays a gap', () =>
     expect((rating('Retrieval and evaluation') as HTMLFieldSetElement).disabled).toBe(false);
   });
 
-  // The marks are one radio group (AIV-P1-694): a question has one mark at a time and a mark is changed, not toggled off.
-  it('the marks exclude each other', async () => {
+  // The marks are one radio group (AIV-P1-694): a question has one mark at a time; "Clear mark" takes it back to none.
+  it('the marks exclude each other, and Clear mark takes the question back to no mark', async () => {
     const user = userEvent.setup();
     show();
     const marks = within(card('Cost and reliability')).getByRole('radiogroup', { name: 'Question 1' });
@@ -365,6 +365,9 @@ describe('Scenario Outline: A competency that was not tested stays a gap', () =>
     expect(pressed()).toEqual([false, false, true]);
     await user.click(within(marks).getByRole('radio', { name: 'Asked and answered' }));
     expect(pressed()).toEqual([true, false, false]);
+    await user.click(within(card('Cost and reliability')).getByRole('button', { name: 'Clear mark' }));
+    expect(pressed()).toEqual([false, false, false]);
+    expect(within(card('Cost and reliability')).queryByRole('button', { name: 'Clear mark' })).toBeNull();
   });
 
   it('a competency with no suggested question can still be marked as not tested', async () => {

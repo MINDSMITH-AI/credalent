@@ -31,7 +31,7 @@ export function WorkspaceSwitcher({ name, options, onSwitch }: WorkspaceSwitcher
       items={options.map((option) => ({
         id: option.id,
         label: t('option', { name: option.name, role: roles(option.role) }),
-        // The current workspace carries a check and the word "current" (not colour alone).
+        // The current workspace carries a check, and "current workspace" in its accessible name (not colour alone).
         name: option.current ? t('current', { name: option.name, role: roles(option.role) }) : undefined,
         icon: option.current ? <CheckIcon /> : null,
         onSelect: () => !option.current && onSwitch(option.id),

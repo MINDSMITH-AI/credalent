@@ -53,8 +53,12 @@ const below = icon(
 const page = icon(<path d="M7 3h7l4 4v14H7zM14 3v4h4" />);
 
 /** "Compare with #2 and #3" as a header menu action (AIV-P1-694): the compare page with this candidate and the two highest-ranked others. */
-export function useCompareItem(rows: CandidateRow[], personId: string, jobId: string): MenuItem | null {
-  const t = useTranslations('evidenceProfile.simple');
+export function compareItem(
+  t: ReturnType<typeof useTranslations<'evidenceProfile.simple'>>,
+  rows: CandidateRow[],
+  personId: string,
+  jobId: string,
+): MenuItem | null {
   const others = compareWith(rows, personId);
   const [first, second] = others;
   if (!first) return null;

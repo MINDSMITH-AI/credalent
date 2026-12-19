@@ -16,6 +16,7 @@ import {
   type DataTableColumn,
 } from '@credalent/ui';
 import Form from 'next/form';
+import type { Route } from 'next';
 import Link from 'next/link';
 import { useState } from 'react';
 import { auditHref, auditQuery, type AuditLogView, type AuditRow } from '../domain/audit.ts';
@@ -172,10 +173,12 @@ export function AuditLog({ filters, table }: AuditLogView) {
               hrefFor={(to) =>
                 to > page && ready.nextHref ? ready.nextHref : auditHref({ ...filters?.params, cursor: undefined })
               }
+              renderLink={(href, props) => <Link href={href as Route} {...props} />}
               label={tp('label')}
               previousLabel={tp('previous')}
               nextLabel={tp('next')}
-              status={tp('status', { page: page + 1, pages: ready.nextHref ? page + 2 : page + 1 })}
+              // Keyset paging knows no page count, so no "Page N of M" is claimed (AIV-P1-694).
+              status=""
             />
           )
         }

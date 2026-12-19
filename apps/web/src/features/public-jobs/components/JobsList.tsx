@@ -1,5 +1,6 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, buttonClassName, Card, FilterTabs, PageHeader, Pager } from '@credalent/ui';
+import type { Route } from 'next';
 import Link from 'next/link';
 import { jobsHref, type City, type Family, type JobCardData, type Option } from '../domain/jobs-list.ts';
 import { JobSearch } from './JobSearch.tsx';
@@ -84,6 +85,7 @@ export function JobsList({
         page={page - 1}
         pages={pageCount}
         hrefFor={(to) => jobsHref({ q, family, city, page: to + 1 })}
+        renderLink={(href, props) => <Link href={href as Route} {...props} />}
         label={t('pager.label')}
         previousLabel={t('pager.previous')}
         nextLabel={t('pager.next')}

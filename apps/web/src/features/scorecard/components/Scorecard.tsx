@@ -729,6 +729,16 @@ export function Competency({
                     onValueChange={(value) => view.onMark(id, i, value as Mark)}
                     disabled={!view.canEdit}
                   />
+                  {/* A radio cannot be unchecked: the way back to "no mark" (the controller clears on the same mark). */}
+                  {view.canEdit && question.mark !== null && (
+                    <Button
+                      variant="ghost"
+                      className="self-start"
+                      onClick={() => question.mark && view.onMark(id, i, question.mark)}
+                    >
+                      {t('scorecard.clearMark')}
+                    </Button>
+                  )}
                 </li>
               );
             })}

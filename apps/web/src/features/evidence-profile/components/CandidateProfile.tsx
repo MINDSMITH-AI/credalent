@@ -31,7 +31,7 @@
 // The Score bar is the level bar (0 to 5, the same bar at 8 px for competency levels), not the artboard's 0 to 100: no
 // per-competency percentage is stored. A Chain says "Verified" only for an item a second source confirms (AGENTS.md 1.6).
 // Deviation (AIV-P2-140): no artboard draws Archive; the header carries the shared Archived chip (icon and word) and an
-// Archive or Restore button beside "Correct name", opening the shared preview-confirm card.
+// Archive (destructive) or Restore item in the header's Actions menu (AIV-P1-694), opening the shared preview-confirm card.
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
@@ -74,7 +74,7 @@ import { AgainstNeed } from './AgainstNeed.tsx';
 import { CorrectName } from './CorrectName.tsx';
 import { CvStatusLine } from './CvStatusLine.tsx';
 import { EvidenceCards } from './EvidenceCards.tsx';
-import { useCompareItem, GlanceActions, GlanceSummary, GlanceWhy } from './Glance.tsx';
+import { compareItem, GlanceActions, GlanceSummary, GlanceWhy } from './Glance.tsx';
 import { ListedProfiles } from './ListedProfiles.tsx';
 import { ScoreTimeline } from './ScoreTimeline.tsx';
 
@@ -307,6 +307,7 @@ export function CandidateProfile({
                       ) : (
                         <Archive aria-hidden="true" className="size-4" />
                       ),
+                      destructive: !view.archived,
                       onSelect: onArchive,
                     },
                   ]
@@ -511,9 +512,10 @@ function HeaderActions({
   more: readonly (Extract<MenuItem, { onSelect: () => void }> & { id: string })[];
 }) {
   const t = useTranslations();
+  const ts = useTranslations('evidenceProfile.simple');
   const interview = actions?.interview;
-  const compareItem = useCompareItem(compare?.rows ?? [], compare?.row?.personId ?? '', jobId);
-  const items: MenuItem[] = [...(compareItem ? [compareItem] : []), ...more];
+  const compareTo = compareItem(ts, compare?.rows ?? [], compare?.row?.personId ?? '', jobId);
+  const items: MenuItem[] = [...(compareTo ? [compareTo] : []), ...more];
   return (
     <div className="flex flex-wrap items-center gap-2 md:justify-end">
       {interview?.kind === 'start' ? (

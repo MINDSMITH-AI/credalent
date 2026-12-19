@@ -331,8 +331,6 @@ export type CalendarView = {
   now: Date;
   /** False until the width and the browser's clock are known: the body waits, so a phone never flashes the week. */
   ready: boolean;
-  /** A phone's width: List is drawn as cards, which need no sideways scroll. */
-  narrow: boolean;
   show: CalendarShow;
   /** YYYY-MM-DD in `timeZone`. */
   date: string;

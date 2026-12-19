@@ -26,7 +26,14 @@ import { ACCENT_TEXT, type BrandingView } from '@/features/branding/domain/brand
 import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import { initials } from '@/features/shell/domain/shell.ts';
 import type { PortalView as Page } from '@credalent/evidence';
-import { NOTE_MAX, portalTitle, type ItemState, type PortalModel, type SentModel } from '../domain/portal.ts';
+import {
+  NOTE_MAX,
+  portalTitle,
+  portalTitleInApp,
+  type ItemState,
+  type PortalModel,
+  type SentModel,
+} from '../domain/portal.ts';
 
 // AIV-P1-041, AIV-P1-512: the candidate upload page, ported from the Credalent Blue artboard
 // (docs/01-design/artboards/R-Portal.dc.html). The workspace's accent sets the primary button and links through
@@ -226,7 +233,7 @@ export function PortalPage({
     >
       {model.preview && <Note>{t('previewNote', { named, firstName })}</Note>}
       <div className="flex flex-col gap-3">
-        <Heading className={portalTitle}>
+        <Heading className={model.preview ? portalTitleInApp : portalTitle}>
           {t('heading', {
             named,
             firstName,
