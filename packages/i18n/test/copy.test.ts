@@ -172,6 +172,12 @@ describe('the message catalogue', () => {
   });
 });
 
+describe('one candidate list (AIV-P2-154)', () => {
+  it('no message names a talent pool', () => {
+    expect(JSON.stringify(en)).not.toMatch(/talent.?pool/i);
+  });
+});
+
 describe('Value dashboard jargon (AIV-P1-327)', () => {
   it('uses plain words: no internal jargon or "n/a" in any message', () => {
     expect(matching((text) => /North Star|Pilot pass line|\bn\/a\b/i.test(text))).toEqual([]);

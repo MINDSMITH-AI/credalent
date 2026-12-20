@@ -242,7 +242,8 @@ export function intakeStore(tx: Tx): IntakeStore {
       const rows = await tx
         .selectDistinct({ personId: application.personId })
         .from(application)
-        .leftJoin(
+        // Inner: a merge moves every source away, so an application left on a merged record says nothing about anyone.
+        .innerJoin(
           applicationSource,
           and(
             eq(applicationSource.workspaceId, application.workspaceId),

@@ -40,6 +40,7 @@ import { ArchiveDialog } from './ArchiveDialog.tsx';
 //   modules, so a page cannot be ordered by a figure of the other; the latest arrival is shown beside it;
 // - with more than two jobs, two show and "In N jobs" opens the rest (a native disclosure, as in the live view);
 // - the name opens the profile of the person's newest job; a person on no job has no profile to open, so no link;
+// AIV-P2-154 adds, with no artboard: the "Filter" select (Everyone, Saved for later, Applied directly, Hired).
 // AIV-P2-140 adds, with no artboard: the "Active" / "Archived" filter beside the search, a tick per row with the shared
 // bulk bar (a page is 10), an "Archive" or "Restore" button per row, who archived a person, when and why under their name,
 // and "Was archived on …" once a new application brought them back.

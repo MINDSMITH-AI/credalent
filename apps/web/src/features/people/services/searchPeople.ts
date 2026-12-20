@@ -23,6 +23,7 @@ import {
 export const searchPeople = workspaceAction(
   'candidate.view',
   async (ctx, { query, page, archived, only = 'all' }: SearchPeopleInput): Promise<AllPeoplePage> => {
+    // shortcut: every matching id is read, then paged; push the filter into one query when a workspace passes ~10,000.
     const ids =
       only === 'all'
         ? undefined

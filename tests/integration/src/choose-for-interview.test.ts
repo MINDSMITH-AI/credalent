@@ -427,7 +427,10 @@ describe('Inbox bulk actions (moveFromInbox)', () => {
       skipped: [{ applicationId: idOf('Mark Reyes'), reason: 'moved' }],
     });
     expect(await stageOf('Mark Reyes')).toBe('in_pool');
-    expect(await auditsOf('Mark Reyes')).toHaveLength(1);
+    const audits = await auditsOf('Mark Reyes');
+    expect(audits).toHaveLength(1);
+    expect(JSON.stringify(audits[0])).toContain('Saved for later, from the Inbox');
+    expect(JSON.stringify(audits[0])).toContain(ZAID);
   });
 
   it('Scenario: Interviewers cannot run bulk actions: 403, and nothing changes', async () => {

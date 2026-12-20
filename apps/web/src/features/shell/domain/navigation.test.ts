@@ -26,6 +26,11 @@ const UPLOAD = '(recruiter)/app/upload/[token]/page.tsx';
 const appPages = pages.filter(({ path }) => path === '/app' || path.startsWith('/app/'));
 
 describe('navigation map (ADR-002 item 4)', () => {
+  // AIV-P2-154: no page answers /app/pool (404). The words are packages/i18n/test/copy.test.ts.
+  it('the talent pool is gone', () => {
+    expect(pages.map(({ path }) => path)).not.toContain('/app/pool');
+  });
+
   // SAFETY: mutation check: deleted app/(recruiter)/app/inbox/page.tsx -> "every map entry has a page" failed
   it('every map entry has a page', () => {
     const routed = new Set(pages.map(({ path }) => path));

@@ -7686,10 +7686,6 @@
         "1": "Which job is most at risk, and why?",
         "2": "Which job has the least evidence so far?"
       },
-      "pool": {
-        "0": "Which job is furthest from a decision, and why?",
-        "1": "Which jobs still need an approved scoring guide?"
-      },
       "interviews": {
         "0": "Which scorecards are overdue?",
         "1": "Which interviews are not scheduled yet?"

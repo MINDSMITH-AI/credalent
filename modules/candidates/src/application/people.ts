@@ -102,9 +102,9 @@ export type FindOrCreatePersonInput = {
 
 /**
  * A page of people (AIV-P2-139). `query` is personal data: matched only, never logged. `archived` lists the archived
- * people instead of the others (AIV-P2-140).
+ * people instead of the others (AIV-P2-140). `ids` narrows to these people (AIV-P2-154), an id since merged away
+ * finding its survivor; empty is nobody.
  */
-/** `ids` narrows the page to these people (AIV-P2-154), a record merged into one of them included; empty is nobody. */
 export type PeoplePage = {
   query: string;
   offset: number;

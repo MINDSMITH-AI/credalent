@@ -22,7 +22,7 @@ export const searchPeopleSchema = z.strictObject({
 export type SearchPeopleInput = z.input<typeof searchPeopleSchema>;
 
 /**
- * Where a person stands on one job, in words: the saved for later (from that job), a closed job, or the application's stage.
+ * Where a person stands on one job, in words: saved for later (from that job), a closed job, or the application's stage.
  * Pool wins over closed: a person moved to the pool is still in the pool when the job closes.
  */
 export type Place = {

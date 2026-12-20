@@ -261,13 +261,14 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
         eq(person.workspaceId, workspaceId),
         isNull(person.mergedIntoId),
         archived ? isNotNull(person.archivedAt) : isNull(person.archivedAt),
-        // A filter's ids may name a record since merged into this person (a hire is not moved by a merge).
+        // A filter's ids may name a record since merged away (a hire is not moved by a merge): follow each up its chain.
         ids
-          ? or(
-              anyOf(person.id, ids),
-              sql`exists (select 1 from candidates.person as m where m.workspace_id = ${workspaceId}
-                and m.merged_into_id = ${person.id} and m.id = any(${uuidArray(ids)}))`,
-            )
+          ? sql`${person.id} in (with recursive up as (
+              select p.id, p.merged_into_id from candidates.person as p
+                where p.workspace_id = ${workspaceId} and p.id = any(${uuidArray(ids)})
+              union select p.id, p.merged_into_id from candidates.person as p
+                join up on p.id = up.merged_into_id where p.workspace_id = ${workspaceId}
+            ) select id from up)`
           : undefined,
         query
           ? or(

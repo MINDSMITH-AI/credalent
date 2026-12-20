@@ -248,11 +248,26 @@ describe('Scenario Outline: Filters are derived from records (AIV-P2-154)', () =
     expect(await idsOf('applied')).toEqual([ids.imran]);
   });
 
-  it('a merged record still finds its survivor, and nobody narrows to nobody', async () => {
+  it('a merged record finds its survivor up the whole chain, and nobody narrows to nobody', async () => {
     expect((await filtered([ids.tarekOld])).people.map((p) => p.id)).toEqual([ids.tarek]);
+    // A record merged into the merged one: two levels below Tarek.
+    const [oldest] = await withWorkspace(app, w1, (tx) =>
+      tx.execute<{ id: string }>(sql`select id from candidates.person where display_name = 'Filler Person 000'`),
+    );
+    await sql1(sql`update candidates.person set merged_into_id = ${ids.tarekOld} where id = ${oldest?.id}`);
+    expect((await filtered([oldest?.id ?? ''])).people.map((p) => p.id)).toEqual([ids.tarek]);
+    await sql1(sql`update candidates.person set merged_into_id = null where id = ${oldest?.id}`);
     expect((await filtered([])).total).toBe(0);
   });
 
+  it('an application whose sources a merge moved away counts for nobody', async () => {
+    const left = await apply(w1, 'Rana Malik', 'rana.malik@example.com', jobIds.be);
+    await sql1(sql`update intake.application set stage = 'in_pool' where id = ${left.applicationId}`);
+    await sql1(sql`delete from intake.application_source where application_id = ${left.applicationId}`);
+    expect(await idsOf('saved')).toEqual([ids.hala]);
+  });
+
+  // SAFETY: mutation check: removed authorize from listPersonIds -> this test failed
   it('refuses a hiring owner', async () => {
     await expect(idsOf('saved', HASSAN)).rejects.toThrow(ForbiddenError);
   });
