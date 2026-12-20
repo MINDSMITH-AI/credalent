@@ -9,6 +9,7 @@ import { getDb } from './db';
 import { getDecisions } from './decisions';
 import { getEvidence } from './evidence';
 import { getInterviews } from './interviews';
+import { invitee } from './invitations';
 import { getJobs } from './jobs';
 import { getWorkspaces } from './workspace';
 
@@ -37,4 +38,5 @@ export const getIntake = (): IntakeContract =>
     },
     // Adding existing people to a job (AIV-P2-156): who can still be added.
     { eligiblePeople: async (ctx, jobId) => (await getMatching().listEligible(ctx, jobId)).eligible },
+    invitee,
   ));

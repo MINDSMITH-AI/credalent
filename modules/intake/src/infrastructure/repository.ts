@@ -20,10 +20,19 @@ import { enqueue } from '@credalent/db/outbox';
 import { z } from 'zod';
 import { ApplicationReleasedV1 } from '../contracts/index.ts';
 import type { IntakeStore } from '../application/applications.ts';
+import type { InvitationStore } from '../application/invitations.ts';
 import type { SheetStore } from '../application/sheetImports.ts';
 import type { UploadLinkStore } from '../application/uploadLinks.ts';
 import { assertMayMove, NOT_YET_ASSESSED, type Source, type Stage } from '../domain/application.ts';
-import { application, applicationSource, importBatch, outbox, sheetImport, uploadLink } from './schema.ts';
+import {
+  application,
+  applicationSource,
+  importBatch,
+  jobInvitation,
+  outbox,
+  sheetImport,
+  uploadLink,
+} from './schema.ts';
 
 /** Marks one application held (AIV-P2-160), for the demo seed only. */
 export async function holdApplication(tx: Tx, workspaceId: string, applicationId: string): Promise<void> {
@@ -347,6 +356,7 @@ export function intakeStore(tx: Tx): IntakeStore {
       await tx.delete(importBatch).where(eq(importBatch.workspaceId, workspaceId));
       await tx.delete(sheetImport).where(eq(sheetImport.workspaceId, workspaceId));
       await tx.delete(uploadLink).where(eq(uploadLink.workspaceId, workspaceId));
+      await tx.delete(jobInvitation).where(eq(jobInvitation.workspaceId, workspaceId));
     },
     async listNewForJobs(workspaceId, jobIds) {
       // The inner join drops an application a duplicate merge emptied (AIV-P1-018), as countForJobs does.
@@ -826,3 +836,52 @@ export const releasedCandidatesForJob = async (tx: Tx, workspaceId: string, jobI
       )
       .orderBy(application.personId)
   ).map((r) => r.personId);
+
+export const invitationStore = (tx: Tx): InvitationStore => ({
+  async replaceOpen(workspaceId, personId, jobId, at) {
+    await tx
+      .update(jobInvitation)
+      .set({ answer: 'replaced', answeredAt: at })
+      .where(
+        and(
+          eq(jobInvitation.workspaceId, workspaceId),
+          eq(jobInvitation.personId, personId),
+          eq(jobInvitation.jobId, jobId),
+          isNull(jobInvitation.answer),
+        ),
+      );
+  },
+  async insert(row) {
+    const inserted = await tx.insert(jobInvitation).values(row).onConflictDoNothing().returning();
+    return inserted.length > 0;
+  },
+  async hasOpen(workspaceId, personId, jobId, at) {
+    const [found] = await tx
+      .select({ id: jobInvitation.id })
+      .from(jobInvitation)
+      .where(
+        and(
+          eq(jobInvitation.workspaceId, workspaceId),
+          eq(jobInvitation.personId, personId),
+          eq(jobInvitation.jobId, jobId),
+          isNull(jobInvitation.answer),
+          gt(jobInvitation.expiresAt, at),
+        ),
+      );
+    return !!found;
+  },
+  async findByHash(workspaceId, tokenHash, lock) {
+    const query = tx
+      .select()
+      .from(jobInvitation)
+      .where(and(eq(jobInvitation.workspaceId, workspaceId), eq(jobInvitation.tokenHash, tokenHash)));
+    const [found] = await (lock ? query.for('update') : query);
+    return found ?? null;
+  },
+  async answer(workspaceId, id, answer, at) {
+    await tx
+      .update(jobInvitation)
+      .set({ answer, answeredAt: at })
+      .where(and(eq(jobInvitation.workspaceId, workspaceId), eq(jobInvitation.id, id), isNull(jobInvitation.answer)));
+  },
+});

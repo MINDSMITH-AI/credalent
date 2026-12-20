@@ -335,7 +335,7 @@ describe('Feature: Erasure across modules (AIV-P1-406)', () => {
 
   it('RLS: a participant run in another workspace scope deletes nothing, even with the right workspace id', async () => {
     const counts = await withWorkspace(app, OTHER_WS, (tx) => intake.erase(tx, ws, cara));
-    expect(counts).toEqual({ application: 0, application_source: 0 });
+    expect(counts).toEqual({ application: 0, application_source: 0, job_invitations: 0 });
     expect(await withWorkspace(app, OTHER_WS, (tx) => evidence.erase(tx, ws, cara))).toMatchObject({
       item: 0,
       source: 0,

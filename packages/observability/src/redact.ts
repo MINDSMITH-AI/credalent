@@ -220,6 +220,7 @@ export const LISTED = {
     'recruiter-message',
     'role-family-request',
     'listing-moderated',
+    'job-invitation',
   ],
   // One MCP tool call from ChatGPT or Claude (AIV-P1-226, apps/web server/mcp.ts): the tool, its client and how it
   // ended, fixed words only; never its arguments or its result.
@@ -322,7 +323,7 @@ export const isPersonalDataKey = (key: string): boolean => words(key).some((word
 // Link tokens are credentials (AIV-P1-041, 231, 312, 199, the live task's AIV-P2-055; client share, delete and logo
 // links): a token in a path goes.
 // The explicit routes are the documented list; the 32+ character segment rule below catches a future route.
-const TOKEN_ROUTES = /\/(r|upload|pick|i|t|share|l\/delete|l\/logo)\/[A-Za-z0-9_-]{16,}/g;
+const TOKEN_ROUTES = /\/(r|upload|pick|i|t|share|invited|l\/delete|l\/logo)\/[A-Za-z0-9_-]{16,}/g;
 // A UUID is an opaque id operators follow in a trace, not a credential.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const stripQuery = (value: string): string =>
