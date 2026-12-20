@@ -1,0 +1,152 @@
+// @vitest-environment jsdom
+import { intlConfig } from '@credalent/i18n';
+import { IntlProvider } from '@credalent/i18n/react';
+import { cleanup, render, screen } from '@testing-library/react';
+import axe from 'axe-core';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { DraftResult } from '../domain/draft.ts';
+import { DescriptionMap } from './DescriptionMap.tsx';
+
+afterEach(cleanup);
+
+let intl: Awaited<ReturnType<typeof intlConfig>>;
+beforeAll(async () => {
+  intl = await intlConfig('en', 'Asia/Dubai');
+});
+
+// AIV-P1-697 Feature: the description on the left shows what became each competency, and what was left out and why.
+// Synthetic text only.
+const text = 'You will ship LLM assistants. You will build eval sets. 5+ years experience.';
+const drafted = (
+  over: Partial<Extract<DraftResult, { status: 'drafted' }>>,
+): Extract<DraftResult, { status: 'drafted' }> => ({
+  status: 'drafted',
+  competencies: [],
+  leftOutNonSkill: false,
+  leftOutLine: null,
+  guardNotes: [],
+  jobType: 'ai_llm_engineering',
+  industry: null,
+  ...over,
+});
+const show = (result: Extract<DraftResult, { status: 'drafted' }> | null, shown = text, loading = false) =>
+  render(
+    <IntlProvider {...intl}>
+      <DescriptionMap
+        loading={loading}
+        text={shown}
+        citations={[
+          { start: 0, end: 29, sourceId: 'a' },
+          { start: 30, end: 55, sourceId: 'b' },
+        ]}
+        numbers={{ a: 1, b: 2 }}
+        names={{ a: 'LLM systems in production', b: 'Evaluation' }}
+        leftOut={result}
+      />
+    </IntlProvider>,
+  );
+
+describe('Scenario: Each line that became a competency is highlighted with its number', () => {
+  it('links each number to its competency, before the highlighted line, and passes axe', async () => {
+    const { container } = show(drafted({}));
+    expect(screen.getByRole('heading', { name: 'Your description' })).toBeTruthy();
+    const first = screen.getByRole('link', { name: 'Go to competency 1, LLM systems in production' });
+    expect(first.getAttribute('href')).toBe('#competency-a');
+    expect(first.textContent).toBe('1');
+    expect(screen.getByRole('link', { name: 'Go to competency 2, Evaluation' }).getAttribute('href')).toBe(
+      '#competency-b',
+    );
+    expect([...container.querySelectorAll('mark')].map((m) => m.textContent)).toEqual([
+      'cited from your description You will ship LLM assistants.',
+      'cited from your description You will build eval sets.',
+    ]);
+    expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it('draws nothing before a draft, and nothing when there is neither text nor a line left out', () => {
+    expect(show(null).container.textContent).toBe('');
+    cleanup();
+    expect(show(drafted({}), '').container.textContent).toBe('');
+  });
+
+  // The wait is announced once, by the competency column's own status line.
+  it('while drafting, marks the card busy and shows no earlier draft', () => {
+    const { container } = show(drafted({}), text, true);
+    expect(container.querySelector('section')?.getAttribute('aria-busy')).toBe('true');
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(container.querySelector('mark')).toBeNull();
+  });
+});
+
+describe('Scenario: A line left out is struck through, and why is said under the text', () => {
+  it('strikes the left-out line where the description holds it, and keeps the reasons after a refresh with no text', () => {
+    const notes = drafted({ guardNotes: [{ kind: 'left_out', line: '5+ years experience.', reason: 'years' }] });
+    const { container } = show(notes);
+    expect([...container.querySelectorAll('s')].map((s) => s.textContent)).toEqual(['5+ years experience.']);
+    expect(screen.getByText('Left out: “5+ years experience.” It asks for years, not work.')).toBeTruthy();
+    cleanup();
+    show(notes, '');
+    expect(screen.getByText('Left out: “5+ years experience.” It asks for years, not work.')).toBeTruthy();
+  });
+});
+
+describe('Feature: Left out, and why (AIV-P1-484, AIV-P1-697)', () => {
+  it('names each line left out with its reason, without the generic text', () => {
+    show(
+      drafted({
+        leftOutNonSkill: true,
+        guardNotes: [
+          { kind: 'renamed', from: 'GCC payments experience', to: 'GCC payments' },
+          { kind: 'left_out', line: 'Must have worked at a big tech company.', reason: 'pedigree' },
+          { kind: 'left_out', line: '5+ years experience.', reason: 'years' },
+        ],
+      }),
+    );
+    expect(
+      screen.getByText(
+        'Left out: “Must have worked at a big tech company.” It asks for a kind of employer or school, not a competency.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Left out: “5+ years experience.” It asks for years, not work.')).toBeTruthy();
+    expect(screen.queryByText(/such as a nationality or an age/)).toBeNull();
+  });
+
+  it('keeps the generic text only when the model refused with no line and the guard named none', () => {
+    show(drafted({ leftOutNonSkill: true }));
+    expect(screen.getByText(/such as a nationality or an age/)).toBeTruthy();
+  });
+
+  // SAFETY: mutation check: the guardNotes.some(left_out) test replaced by guardNotes.length === 0 -> this test failed
+  it('keeps the generic text when the model refused with no line and the guard only renamed an item', () => {
+    show(
+      drafted({
+        leftOutNonSkill: true,
+        guardNotes: [{ kind: 'renamed', from: 'GCC payments experience', to: 'GCC payments' }],
+      }),
+    );
+    expect(screen.getByText(/such as a nationality or an age/)).toBeTruthy();
+  });
+
+  it('names a place or time reason', () => {
+    show(
+      drafted({
+        leftOutNonSkill: true,
+        guardNotes: [
+          { kind: 'left_out', line: 'UAE experience is required.', reason: 'place' },
+          { kind: 'left_out', line: 'Relevant experience.', reason: 'time' },
+        ],
+      }),
+    );
+    expect(screen.getByText('Left out: “UAE experience is required.” It names a place, not work.')).toBeTruthy();
+    expect(screen.getByText('Left out: “Relevant experience.” It asks for time spent, not work.')).toBeTruthy();
+  });
+
+  it("still names the model's own refusal line", () => {
+    show(drafted({ leftOutNonSkill: true, leftOutLine: 'Must be under 40 and a UAE national.' }));
+    expect(
+      screen.getByText(
+        'Left out: “Must be under 40 and a UAE national.” It asks for something other than a competency. Candidates are judged on evidence of their work.',
+      ),
+    ).toBeTruthy();
+  });
+});

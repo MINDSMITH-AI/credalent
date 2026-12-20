@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 /** `start` and `end` are UTF-16 code unit offsets, as JavaScript string indices are; `end` is exclusive. */
 // shortcut: offsets are UTF-16 code units; the evidence producer (AIV-P1-027) must emit the same
@@ -12,6 +12,13 @@ export type EvidenceHighlightProps = {
   markLabel: string;
   /** Where the cited words come from ("checkout-suite · CI logs"), drawn in mono under the text. No source, no highlight: plain text. */
   source: ReactNode;
+  /** Drawn just before each cited span, by its `sourceId`: e.g. the number of the competency it backs, as a link (AIV-P1-697). */
+  leads?: Readonly<Record<string, ReactNode>>;
+  /**
+   * Spans of the text drawn struck through, e.g. a line left out of a rubric (AIV-P1-697). Never over a cited span: one
+   * overlapping a citation is drawn plain. Struck-through text is not announced, so say what it means beside it.
+   */
+  struck?: readonly { start: number; end: number }[];
 };
 
 const sourceClass = 'block font-mono text-meta font-normal text-text-2';
@@ -19,7 +26,25 @@ const sourceClass = 'block font-mono text-meta font-normal text-text-2';
 const splitsPair = (text: string, i: number) => /[\uDC00-\uDFFF]/.test(text[i] ?? '');
 
 /** The highlighter (--hl) marks cited evidence and nothing else, so this takes offsets, never styling. */
-export function EvidenceHighlight({ text, citations, markLabel, source }: EvidenceHighlightProps) {
+export function EvidenceHighlight({ text, citations, markLabel, source, leads, struck = [] }: EvidenceHighlightProps) {
+  const strikes = struck.toSorted((a, b) => a.start - b.start);
+  // The text between `from` and `to`, with the struck spans in it drawn struck through.
+  const plain = (from: number, to: number): ReactNode[] => {
+    const out: ReactNode[] = [];
+    let i = from;
+    for (const s of strikes) {
+      if (s.start < i || s.end > to || s.start >= s.end) continue;
+      out.push(
+        text.slice(i, s.start),
+        <s key={`struck-${s.start}`} className="text-text-2">
+          {text.slice(s.start, s.end)}
+        </s>,
+      );
+      i = s.end;
+    }
+    out.push(text.slice(i, to));
+    return out;
+  };
   const sorted = citations.toSorted((a, b) => a.start - b.start);
   const valid = sorted.every(
     (c, i) =>
@@ -41,14 +66,15 @@ export function EvidenceHighlight({ text, citations, markLabel, source }: Eviden
         citations: citations.map(({ start, end }) => ({ start, end })),
       });
     }
-    return <>{text}</>;
+    return <>{plain(0, text.length)}</>;
   }
 
   const parts: ReactNode[] = [];
   let at = 0;
   for (const c of sorted) {
     parts.push(
-      text.slice(at, c.start),
+      ...plain(at, c.start),
+      leads?.[c.sourceId] && <Fragment key={`lead-${c.start}`}>{leads[c.sourceId]}</Fragment>,
       // ARIA 1.3 prohibits naming a mark with aria-label, so the label is visually hidden text inside it.
       // shortcut: the hidden label is included when the text is copied; move it to CSS generated content if users mind
       // The ink underline keeps cited text identifiable without colour (WCAG 1.4.1).
@@ -64,7 +90,7 @@ export function EvidenceHighlight({ text, citations, markLabel, source }: Eviden
     at = c.end;
   }
   parts.push(
-    text.slice(at),
+    ...plain(at, text.length),
     <span key="source" className={sourceClass}>
       {source}
     </span>,

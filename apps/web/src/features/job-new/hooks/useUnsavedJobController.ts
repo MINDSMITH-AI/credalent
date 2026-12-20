@@ -14,7 +14,7 @@ type Parts = {
   values: NewJobValues;
   kept: Omit<KeptDraft, 'values'>;
   restoreValues: (values: NewJobValues) => void;
-  restoreRows: (kept: Omit<KeptDraft, 'values'>) => void;
+  restoreRows: (kept: KeptDraft) => void;
   /** Remounts Add a job empty, for "Start again". */
   onReset: () => void;
 };

@@ -126,9 +126,18 @@ type CompetencyDraftProps = RowHandlers & {
   };
   /** The catalogue's skill names "Add a skill" suggests. */
   skillNames: readonly string[];
+  /**
+   * Each kept description competency's number and the description spans marked with it in "Your description" (AIV-P1-697):
+   * a row whose line is marked there shows its number here instead of repeating the quote.
+   */
+  description: { numbers: Record<string, number>; citations: { sourceId: string }[] };
 };
 
 type Row = DraftRow & {
+  /** Its number in "Your description" (AIV-P1-697); undefined for a row not drawn from it. */
+  number: number | undefined;
+  /** Its line is marked in "Your description", so the row does not repeat the quote. */
+  mapped: boolean;
   editing: boolean;
   on: RowHandlers;
   error: RowErrors[string] | undefined;
@@ -191,6 +200,8 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
       packLabel: packLabel(row.pack?.key),
       tags: props.skills.forRow(row.id),
       skillNames: props.skillNames,
+      number: props.description.numbers[row.id],
+      mapped: props.description.citations.some((c) => c.sourceId === row.id),
       onAddSkill: (name: string) => props.skills.onAdd(row.id, name),
       onRemoveSkill: (name: string) => props.skills.onRemove(row.id, name),
       onPickSkill: (name: string) => props.skills.onPick(row.id, name),
@@ -314,13 +325,6 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
       {drafted && (
         <h3 className="text-body font-bold text-text">{t('fromDescription', { count: kept('from_description') })}</h3>
       )}
-      {drafted &&
-        result.leftOutNonSkill &&
-        (result.leftOutLine || !result.guardNotes.some((n) => n.kind === 'left_out')) && (
-          <p className="text-body text-text">
-            {result.leftOutLine ? t('leftOutLine', { line: result.leftOutLine }) : t('leftOut')}
-          </p>
-        )}
       {props.redraftNotice && (
         <div className="flex flex-col gap-1 text-body text-text">
           <p>{t('redraftChanged', { now: props.redraftNotice.now, was: props.redraftNotice.was })}</p>
@@ -335,14 +339,16 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
           ))}
         </div>
       )}
+      {/* Lines left out are listed under "Your description" (AIV-P1-697); a rename stays with the competencies. */}
       {drafted &&
-        result.guardNotes.map((note) => (
-          <p key={note.kind === 'renamed' ? `r-${note.from}` : `l-${note.line}`} className="text-body text-text">
-            {note.kind === 'renamed'
-              ? t('renamed', { from: note.from, to: note.to })
-              : t('leftOutGuard', { line: note.line, reason: t(`leftOutReason.${note.reason}`) })}
-          </p>
-        ))}
+        result.guardNotes.map(
+          (note) =>
+            note.kind === 'renamed' && (
+              <p key={`r-${note.from}`} className="text-body text-text">
+                {t('renamed', { from: note.from, to: note.to })}
+              </p>
+            ),
+        )}
       {(own.length > 0 || drafted) && (
         <DataTable
           caption={t('caption')}
@@ -580,7 +586,8 @@ function CompetencyCell({ row }: { row: Row }) {
   const nameError = row.error?.name && <FieldError id={`${row.id}-name-error`}>{t('nameRequired')}</FieldError>;
   if (row.editing)
     return (
-      <div className="flex min-w-60 flex-col gap-2">
+      // The target of its number's link in "Your description" while it is edited, too (AIV-P1-697).
+      <div id={`competency-${row.id}`} tabIndex={-1} className="flex min-w-60 flex-col gap-2">
         <Input
           {...label(t('fields.name'))}
           ref={row.error?.weight && !row.error.name ? undefined : focusOnMount}
@@ -621,7 +628,18 @@ function CompetencyCell({ row }: { row: Row }) {
       {row.deprecated && (
         <Chip icon={<TriangleAlert aria-hidden="true" className="size-3.5" />}>{t('deprecated')}</Chip>
       )}
-      <span className="font-bold text-text">{row.name || t('newCompetency')}</span>
+      {/* The target of its number's link in "Your description" (AIV-P1-697). */}
+      <span id={`competency-${row.id}`} tabIndex={-1} className="flex items-center gap-2 font-bold text-text">
+        {row.number !== undefined && (
+          <span
+            aria-hidden="true"
+            className="inline-grid size-6 shrink-0 place-items-center rounded-full bg-action text-meta font-bold text-on-action"
+          >
+            {row.number}
+          </span>
+        )}
+        {row.name || t('newCompetency')}
+      </span>
       {nameError}
       {row.evidenceExpected && (
         <span className="text-meta text-text-2">
@@ -640,7 +658,7 @@ function CompetencyCell({ row }: { row: Row }) {
       />
       {/* A suggestion's reasoning, and the lines it rests on, only behind "Why suggested?" (AIV-P1-165). */}
       {row.why === null ? (
-        excerpts
+        !row.mapped && excerpts
       ) : (
         <details className="text-meta text-text">
           <summary className="cursor-pointer font-bold underline underline-offset-2">{t('whySuggested')}</summary>

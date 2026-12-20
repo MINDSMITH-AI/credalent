@@ -16,6 +16,7 @@ import {
   starterCompetencies,
   skillsJson,
   placeSkills,
+  descriptionMarks,
   tagsFor,
   toDetectedIndustry,
   toDraftCompetency,
@@ -537,5 +538,37 @@ describe('placeSkills gives each competency its group (AIV-P1-696)', () => {
       source: 'workspace',
       competencies: ['Data platform'],
     });
+  });
+});
+
+// AIV-P1-697: the description on the left marks what became each competency, numbered as the table lists them.
+const mapText = 'You ship assistants.\n- You run evals.\nYou run evals.\nMentor juniors.';
+const markRow = (id: string, quote: string, extra: Partial<DraftRow> = {}): DraftRow =>
+  ({
+    id,
+    origin: 'from_description',
+    removed: false,
+    excerpts: [{ text: `x ${quote}`, start: 2, end: 2 + quote.length }],
+    ...extra,
+  }) as DraftRow;
+
+describe('descriptionMarks numbers each kept competency and marks the line it came from', () => {
+  // SAFETY: mutation check: dropped `start < 0 ||` from descriptionMarks -> this test failed (an unmapped line was marked)
+  it('numbers only kept description rows, marks each cited span once, and skips a span it cannot find', () => {
+    const marks = descriptionMarks(mapText, [
+      markRow('a', 'You ship assistants.'),
+      markRow('s', 'Mentor juniors.', { origin: 'suggested_by_aivera' }),
+      markRow('r', 'Mentor juniors.', { removed: true }),
+      markRow('b', 'You run evals.'),
+      markRow('c', 'ship assistants'),
+      markRow('d', 'Not in the text.'),
+    ]);
+    expect(marks.numbers).toEqual({ a: 1, b: 2, c: 3, d: 4 });
+    // A line the description does not hold is numbered but never marked, even when it is the only one.
+    expect(descriptionMarks(mapText, [markRow('d', 'Not in the text.')]).citations).toEqual([]);
+    expect(marks.citations).toEqual([
+      { start: 0, end: 20, sourceId: 'a' },
+      { start: mapText.indexOf('You run evals.'), end: mapText.indexOf('You run evals.') + 14, sourceId: 'b' },
+    ]);
   });
 });

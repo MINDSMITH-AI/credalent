@@ -50,6 +50,7 @@ The canvas page "Recruiter pilot". P1 and P2 are built; P3 is ported only for it
 | [`Pilot-Jobs.dc.html`](artboards/Pilot-Jobs.dc.html)     | P1 Jobs: cards in Open, Drafts and Closed                 | `/app/jobs`                   | J1      |
 | [`Pilot-JobNew.dc.html`](artboards/Pilot-JobNew.dc.html) | P2 Add a job: paste or drop the description               | `/app/jobs/new`               | J1      |
 | [`Pilot-Review.dc.html`](artboards/Pilot-Review.dc.html) | P3 Review competencies and requirements (skill tags only) | `/app/jobs/new` (Review step) | J1      |
+| [`RoleNew3.dc.html`](artboards/RoleNew3.dc.html)         | 3.2c Add a job, review: description-first (AIV-P1-697)    | `/app/jobs/new` (Review step) | J1      |
 
 ## Case file artboards
 

@@ -32,6 +32,7 @@ const show = (result: DraftResult, over: Partial<ComponentProps<typeof Competenc
       <CompetencyDraft
         result={result}
         rows={[]}
+        description={{ numbers: {}, citations: [] }}
         editingId={null}
         removedId={null}
         drafting={false}
@@ -78,13 +79,13 @@ const show = (result: DraftResult, over: Partial<ComponentProps<typeof Competenc
   );
 
 describe('Feature: The fairness guard says what it changed (AIV-P1-484)', () => {
-  it('names a renamed item and each line left out with its reason, without the generic text', () => {
+  // AIV-P1-697: the lines left out are listed under "Your description" (DescriptionMap.test.tsx); a rename stays here.
+  it('names a renamed item beside the competencies, and leaves the left-out lines to "Your description"', () => {
     show(
       drafted({
         leftOutNonSkill: true,
         guardNotes: [
           { kind: 'renamed', from: 'GCC payments experience', to: 'GCC payments' },
-          { kind: 'left_out', line: 'Must have worked at a big tech company.', reason: 'pedigree' },
           { kind: 'left_out', line: '5+ years experience.', reason: 'years' },
         ],
       }),
@@ -94,53 +95,7 @@ describe('Feature: The fairness guard says what it changed (AIV-P1-484)', () => 
         'Renamed “GCC payments experience” to “GCC payments”, so it is judged on work shown, not time spent.',
       ),
     ).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Left out: “Must have worked at a big tech company.” It asks for a kind of employer or school, not a competency.',
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText('Left out: “5+ years experience.” It asks for years, not work.')).toBeTruthy();
-    expect(screen.queryByText(/such as a nationality or an age/)).toBeNull();
-  });
-
-  it('keeps the generic text only when the model refused with no line and the guard named none', () => {
-    show(drafted({ leftOutNonSkill: true }));
-    expect(screen.getByText(/such as a nationality or an age/)).toBeTruthy();
-  });
-
-  // SAFETY: mutation check: the guardNotes.some(left_out) test replaced by guardNotes.length === 0 -> this test failed
-  it('keeps the generic text when the model refused with no line and the guard only renamed an item', () => {
-    show(
-      drafted({
-        leftOutNonSkill: true,
-        guardNotes: [{ kind: 'renamed', from: 'GCC payments experience', to: 'GCC payments' }],
-      }),
-    );
-    expect(screen.getByText(/such as a nationality or an age/)).toBeTruthy();
-    expect(screen.getByText(/Renamed “GCC payments experience” to “GCC payments”/)).toBeTruthy();
-  });
-
-  it('names a place or time reason', () => {
-    show(
-      drafted({
-        leftOutNonSkill: true,
-        guardNotes: [
-          { kind: 'left_out', line: 'UAE experience is required.', reason: 'place' },
-          { kind: 'left_out', line: 'Relevant experience.', reason: 'time' },
-        ],
-      }),
-    );
-    expect(screen.getByText('Left out: “UAE experience is required.” It names a place, not work.')).toBeTruthy();
-    expect(screen.getByText('Left out: “Relevant experience.” It asks for time spent, not work.')).toBeTruthy();
-  });
-
-  it("still names the model's own refusal line", () => {
-    show(drafted({ leftOutNonSkill: true, leftOutLine: 'Must be under 40 and a UAE national.' }));
-    expect(
-      screen.getByText(
-        'Left out: “Must be under 40 and a UAE national.” It asks for something other than a competency. Candidates are judged on evidence of their work.',
-      ),
-    ).toBeTruthy();
+    expect(screen.queryByText(/Left out:/)).toBeNull();
   });
 });
 

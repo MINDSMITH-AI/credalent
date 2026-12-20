@@ -47,13 +47,19 @@ test('Scenario: Drafting the Senior AI Engineer description, cited, from the key
     ['Python service engineering', '20%', 'write production Python services, with tests, and deploy them yourself'],
     ['Cost and reliability', '20%', 'You keep latency, cost per request and incidents in check'],
   ] as const;
-  for (const [name, weight, quote] of rows) {
+  // AIV-P1-697: "Your description" sits beside the competencies, each line that became one highlighted with its number.
+  const map = page.getByRole('region', { name: 'Your description' });
+  for (const [i, [name, weight, quote]] of rows.entries()) {
     const row = rowOf(page, name);
     await expect(row.getByRole('cell').nth(1)).toHaveText(weight);
     // Scenario: Every drafted competency cites the description: its sentence, the quote in the shared highlight.
-    await expect(row.getByText('From your description:')).toBeVisible();
-    await expect(row.locator('mark')).toHaveText(`cited from your description ${quote}`);
+    await expect(map.getByRole('link', { name: `Go to competency ${i + 1}, ${name}` })).toBeVisible();
+    await expect(map.locator('mark').filter({ hasText: quote })).toHaveText(`cited from your description ${quote}`);
   }
+  // A number takes the recruiter to its competency, from the keyboard.
+  await map.getByRole('link', { name: `Go to competency 2, ${rows[1][0]}` }).focus();
+  await page.keyboard.press('Enter');
+  await expect(rowOf(page, rows[1][0]).locator('[id^="competency-"]')).toBeFocused();
   await expectAccessible(page);
 
   // Keep, edit and remove, by keyboard. Nothing is applied beyond this page.
@@ -103,15 +109,17 @@ async function draftLong(page: Page, title: string) {
 
 test("Scenario: A long description's stated needs all appear in Add a job, from the keyboard", async ({ page }) => {
   await draftLong(page, 'Senior QA Automation Engineer, Checkout');
-  // Ten rows under the header row, each quoting one line of the description.
-  const rows = table(page).getByRole('row').filter({ hasText: 'From your description:' });
-  await expect(rows).toHaveCount(10);
-  for (const row of await rows.all()) {
-    const quote = (await row.locator('mark').innerText()).replace('cited from your description', '').trim();
+  // Ten competencies, each marking one line of the description in "Your description" (AIV-P1-697).
+  const map = page.getByRole('region', { name: 'Your description' });
+  const marks = map.locator('mark');
+  await expect(marks).toHaveCount(10);
+  for (const mark of await marks.all()) {
+    const quote = (await mark.innerText()).replace('cited from your description', '').trim();
     expect(LONG.split('\n').some((line) => line.includes(quote))).toBe(true);
   }
   // The last stated need, which a cap of 8 dropped.
-  await expect(rowOf(page, 'Mentoring Junior Testers').locator('mark')).toContainText('Mentor two junior testers.');
+  await expect(map.getByRole('link', { name: 'Go to competency 10, Mentoring Junior Testers' })).toBeVisible();
+  await expect(marks.filter({ hasText: 'Mentor two junior testers.' })).toHaveCount(1);
   await expect(page.getByText('Weights total 100%')).toBeVisible();
 
   await rowOf(page, 'Mentoring Junior Testers').getByRole('button', { name: 'Edit Mentoring Junior Testers' }).focus();

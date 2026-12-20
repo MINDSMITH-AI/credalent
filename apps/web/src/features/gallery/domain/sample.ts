@@ -46,6 +46,8 @@ const cite = (quote: string, sourceId: string) => {
   return { start, end: start + quote.length, sourceId };
 };
 export const citations = [cite('412 of 460 commits', 'src-1'), cite('nightly runs on 9,000 merchants', 'src-2')];
+/** A span drawn struck through beside the citations (AIV-P1-697). */
+export const struckSpan = (({ start, end }) => ({ start, end }))(cite('for the merchant assistant', ''));
 
 export const sample = {
   title: 'Component gallery',

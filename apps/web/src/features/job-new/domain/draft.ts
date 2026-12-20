@@ -622,3 +622,25 @@ export const keptDraftSchema = z.object({
   copiedFrom: z.string().nullable(),
 });
 export type KeptDraft = z.infer<typeof keptDraftSchema>;
+
+/**
+ * The description as the Review step shows it (AIV-P1-697, artboard 3.2c): each kept competency drawn from it is numbered in
+ * the order the page lists them, and the span it cites is marked with that number. A span found twice is marked where it is
+ * first; one overlapping a span already marked is left to the first competency's mark.
+ */
+export function descriptionMarks(
+  description: string,
+  rows: readonly Pick<DraftRow, 'id' | 'origin' | 'removed' | 'excerpts'>[],
+): { numbers: Record<string, number>; citations: { start: number; end: number; sourceId: string }[] } {
+  const numbered = rows.filter((row) => row.origin === 'from_description' && !row.removed);
+  const citations: { start: number; end: number; sourceId: string }[] = [];
+  for (const row of numbered)
+    for (const cited of row.excerpts) {
+      const quote = cited.text.slice(cited.start, cited.end);
+      const start = quote ? description.indexOf(quote) : -1;
+      const end = start + quote.length;
+      if (start < 0 || citations.some((c) => c.start < end && start < c.end)) continue;
+      citations.push({ start, end, sourceId: row.id });
+    }
+  return { numbers: Object.fromEntries(numbered.map((row, i) => [row.id, i + 1])), citations };
+}
