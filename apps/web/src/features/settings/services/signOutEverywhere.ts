@@ -11,7 +11,8 @@ export const signOutEverywhere = sessionEntry(
   "ends every session of the signed-in person's own; acts on no workspace",
   async (): Promise<void> => {
     const userId = await getSessionUserId();
-    if (userId) await getIdentity().revokeSessions(userId);
-    await endOwnSession('/sign-in', true);
+    await endOwnSession('/sign-in', true, async () => {
+      if (userId) await getIdentity().revokeSessions(userId);
+    });
   },
 );

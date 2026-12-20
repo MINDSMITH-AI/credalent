@@ -948,7 +948,8 @@
     "errorLead": "Not signed in.",
     "settingsErrorLead": "One more step.",
     "or": "or",
-    "panelLabel": "Why Credalent"
+    "panelLabel": "Why Credalent",
+    "home": "Back to home"
   },
   "oauthConsent": {
     "pageTitle": "Connect an app",

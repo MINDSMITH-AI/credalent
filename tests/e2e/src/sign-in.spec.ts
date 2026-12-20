@@ -228,6 +228,7 @@ test('the sign-in form works from the keyboard', async ({ page }) => {
     // The skip link on every page first (AIV-P1-346).
     page.getByRole('link', { name: 'Skip to content' }),
     page.getByRole('link', { name: 'Credalent' }),
+    page.getByRole('link', { name: 'Back to home' }),
     page.getByRole('textbox', { name: 'Email', exact: true }),
     page.getByRole('checkbox', { name: 'Keep me signed in' }),
     page.getByRole('button', { name: 'Continue with email', exact: true }),

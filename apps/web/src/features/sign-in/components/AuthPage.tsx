@@ -13,6 +13,8 @@ import type { ReactNode } from 'react';
 // - no "Sample" chip beside the name, and no other "illustrative" marker (owner, 14 Dec 2026, AIV-P1-528);
 // - the candidate's door has a "Jobs" link beside the logo and its logo goes to the candidate site, not the website
 //   (AIV-P1-493);
+// - the recruiter sign-in has a "Back to home" link beside the logo, which no artboard draws (owner, 20 Dec 2026,
+//   AIV-P1-701): the logo's link alone was not seen as the way home;
 // - the layout stacks below 780 px with the form first, so it is above the fold on a phone (AIV-P1-348 A-20).
 
 type AuthPageProps = {
