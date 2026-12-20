@@ -5,11 +5,14 @@ import type { EvidencePortal } from '@credalent/evidence';
 import { createEvidencePortal } from '@credalent/evidence/composition';
 import { createPortalUploads } from '@credalent/files/composition';
 import { createApprovedRubricReads, readJobTitleAsSystem } from '@credalent/jobs/composition';
-import { workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import { createAnswerNotice } from '@credalent/notifications/composition';
+import { recruitsAsSystem, workspaceActiveAsSystem, workspaceNameAsSystem } from '@credalent/workspaces/composition';
+import { getIdentity } from './auth';
 import { exchangeGitHubCode, githubSettings } from './githubProof';
 import { getDb } from './db';
 import { env } from './env';
 import { blobStore } from './files';
+import { getNotifications } from './notifications';
 
 let portal: EvidencePortal | undefined;
 let uploads: ReturnType<typeof createPortalUploads> | null | undefined;
@@ -40,4 +43,17 @@ export const getPortal = (): EvidencePortal =>
     deletePortalFiles: async (tx, workspaceId, requestId) =>
       (await getPortalUploads()?.deleteUploads({ tx, workspaceId, userId: requestId })) ?? 0,
     audit: createAudit(getDb()),
+    // AIV-P2-163: the member who created the request hears by email, once, with the candidate's send, where sending is
+    // on; My desk shows it either way. Never the candidate's name, answers or score.
+    onAnswered: async (tx, request) => {
+      const sending = getNotifications();
+      if (!sending) return;
+      await createAnswerNotice({
+        ...sending,
+        recruits: recruitsAsSystem,
+        email: async (t, userId) => (await getIdentity().getUser(userId, { tx: t }))?.email ?? null,
+        jobTitle: readJobTitleAsSystem,
+        workspaceName: workspaceNameAsSystem,
+      })(tx, request);
+    },
   }));

@@ -6,23 +6,27 @@ import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
-import { createDb, newEnvelope, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, type Delivery } from '@credalent/db/consumer';
-import { EvidenceRequestAnsweredV1, type EvidenceContract } from '@credalent/evidence';
-import { createEvidence, readRequestSenderAsSystem } from '@credalent/evidence/composition';
+import { createDb, withWorkspace, type Db } from '@credalent/db';
+import type { EvidenceContract, EvidencePortal } from '@credalent/evidence';
+import { createEvidence, createEvidencePortal } from '@credalent/evidence/composition';
 import type { IdentityContract } from '@credalent/identity';
 import { createIdentity } from '@credalent/identity/composition';
 import type { JobsContract } from '@credalent/jobs';
-import { createJobs, readJobAsSystem } from '@credalent/jobs/composition';
-import { createAnsweredEmailHandler, createNotifications } from '@credalent/notifications/composition';
+import { createJobs, readJobTitleAsSystem } from '@credalent/jobs/composition';
+import { createAnswerNotice, createNotifications } from '@credalent/notifications/composition';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
-import { createWorkspaces, recruitsAsSystem, workspaceNameAsSystem } from '@credalent/workspaces/composition';
+import {
+  createWorkspaces,
+  recruitsAsSystem,
+  workspaceActiveAsSystem,
+  workspaceNameAsSystem,
+} from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-// AIV-P2-163 scope 6 against real PostgreSQL as aivera_app: a candidate's EvidenceRequestAnswered.v1 emails the member
-// who sent the request, once per request, through the same createConsumer the worker runs on the evidence queue, with
-// the worker's own reads. Synthetic cast only (personas.md).
+// AIV-P2-163 scope 6 against real PostgreSQL as aivera_app: the candidate's send on the portal emails the member who
+// created the request, once, through the portal and the reads the web app wires (apps/web/src/server/portal.ts).
+// Synthetic cast only (personas.md).
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
@@ -31,6 +35,7 @@ const ISSUER = 'https://tenant.ciamlogin.credalent.example/v2.0';
 const SARA = '0190d4a2-0000-7000-8000-00000000c001';
 const OMAR = '0190d4a2-0000-7000-8000-00000000c003';
 const KARIM = '0190d4a2-0000-7000-8000-00000000c009';
+const LAYLA = '0190d4a2-0000-7000-8000-00000000c006';
 const COST = '0190d4a2-0000-7000-8000-0000000c0e02';
 const NOW = new Date('2026-12-20T09:00:00.000Z');
 
@@ -42,7 +47,6 @@ let audit: AuditContract;
 let workspaces: WorkspacesContract;
 let jobs: JobsContract;
 let evidence: EvidenceContract;
-let consumer: ReturnType<typeof createConsumer>;
 let meridian: string;
 let gulf: string;
 let ayesha: string;
@@ -67,7 +71,33 @@ const newUser = (n: number, displayName: string, email: string) =>
     .upsertUserFromIdToken({ issuer: ISSUER, subject: `s-${n}`, email, emailVerified: true, displayName })
     .then((u) => u.id);
 
-/** A request `userId` drafted and sent as a copied link (so no candidate email is queued), with one claim to ask about. */
+/** The notice as the web app wires it; `recruits` replaceable to make it fail. */
+const notice = (recruits: typeof recruitsAsSystem = recruitsAsSystem) =>
+  createAnswerNotice({
+    notifications,
+    origin: 'https://credalent.example',
+    recruits,
+    email: async (tx, userId) => (await identity.getUser(userId, { tx }))?.email ?? null,
+    jobTitle: readJobTitleAsSystem,
+    workspaceName: workspaceNameAsSystem,
+  });
+
+/** The candidate portal as the web app builds it, telling the request's sender through `onAnswered`. */
+const portal = (onAnswered = notice()): EvidencePortal =>
+  createEvidencePortal({
+    db: app,
+    readPerson: async () => ({ displayName: 'Sara Al Qahtani', unnamed: false, emails: [], phones: [] }),
+    readJobTitle: async () => 'Senior AI Engineer',
+    readCompetencies: async () => [{ id: COST, name: 'Cost and reliability' }],
+    cleanPortalFile: async () => false,
+    workspaceActive: workspaceActiveAsSystem,
+    deletePortalFiles: async () => 0,
+    audit,
+    onAnswered,
+    now,
+  });
+
+/** A request `userId` created and sent as a copied link, asking about one claim, and its link's token. */
 async function sentRequest(userId: string, workspaceId: string, candidateId: string) {
   const jobId = job[workspaceId] ?? '';
   await as(userId, workspaceId, (ctx) =>
@@ -84,7 +114,7 @@ async function sentRequest(userId: string, workspaceId: string, candidateId: str
       },
       items: [
         {
-          excerpt: 'built a Gulf Arabic evaluation set',
+          excerpt: 'cut cost per request by 40%',
           excerptSpan: 'page 1',
           provenance: 'claim',
           strength: 'supporting',
@@ -96,35 +126,23 @@ async function sentRequest(userId: string, workspaceId: string, candidateId: str
     }),
   );
   const draft = await as(userId, workspaceId, (ctx) => evidence.createDraftRequest(ctx, { candidateId, jobId }));
-  await as(userId, workspaceId, (ctx) =>
+  const [sent] = await as(userId, workspaceId, (ctx) =>
     evidence.sendRequests(ctx, [
       {
         requestId: draft.id,
-        message: 'Could you share the evaluation set?',
+        message: 'Could you share a dashboard export?',
         reason: 'Synthetic: missing evidence',
         followUp: false,
         channel: 'link',
       },
     ]),
   );
-  return { requestId: draft.id, candidateId, jobId };
+  return { requestId: draft.id, candidateId, jobId, token: sent?.portalToken ?? '' };
 }
 
-const answered = (workspaceId: string, payload: { requestId: string; candidateId: string; jobId: string }) =>
-  newEnvelope(EvidenceRequestAnsweredV1, { workspaceId, payload, occurredAt: NOW });
-
-const deliver = async (envelope: Envelope) => {
-  const settled: string[] = [];
-  const delivery: Delivery = {
-    body: envelope,
-    deliveryCount: 1,
-    complete: async () => void settled.push('complete'),
-    abandon: async () => void settled.push('abandon'),
-    deadLetter: async (reason) => void settled.push(`deadLetter: ${reason}`),
-  };
-  await consumer.handle(delivery);
-  expect(settled).toEqual(['complete']);
-};
+/** The candidate sends: "I'd rather discuss it in the interview" for the one item, which answers the request. */
+const answer = (token: string, via = portal()) =>
+  via.saveAnswers(token, [{ competencyId: COST, link: null, fileId: null, interview: true, note: null }], true);
 
 /** The answer emails the request caused, in its workspace. */
 const answerEmails = (workspaceId: string, requestId: string) =>
@@ -135,6 +153,8 @@ const answerEmails = (workspaceId: string, requestId: string) =>
   );
 const queuedTo = (workspaceId: string, requestId: string, to: string) =>
   withWorkspace(app, workspaceId, (tx) => notifications.hasQueued({ tx, workspaceId }, requestId, to));
+const statusOf = async (userId: string, workspaceId: string, requestId: string) =>
+  (await as(userId, workspaceId, (ctx) => evidence.getRequest(ctx, requestId)))?.status;
 
 beforeAll(async () => {
   container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
@@ -176,24 +196,6 @@ beforeAll(async () => {
         }),
       )
     ).id;
-  // The worker's wiring (apps/backend/worker/src/main.ts), on the evidence queue.
-  consumer = createConsumer({
-    db: app,
-    queue: 'evidence',
-    handlers: [
-      createAnsweredEmailHandler({
-        event: EvidenceRequestAnsweredV1,
-        notifications,
-        origin: 'https://credalent.example',
-        sender: readRequestSenderAsSystem,
-        recruits: recruitsAsSystem,
-        email: async (tx, userId) => (await identity.getUser(userId, { tx }))?.email ?? null,
-        jobTitle: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.title ?? null,
-        workspaceName: workspaceNameAsSystem,
-      }),
-    ] as Parameters<typeof createConsumer>[0]['handlers'],
-    now,
-  });
 });
 
 afterAll(async () => {
@@ -204,29 +206,24 @@ afterAll(async () => {
 
 describe('Feature: Tell the recruiter when a candidate answers (AIV-P2-163)', () => {
   let sara: Awaited<ReturnType<typeof sentRequest>>;
-  let first: Envelope;
 
-  it('Scenario: Sara answers, and Ayesha, who sent the request, gets exactly one email', async () => {
+  it('Scenario: Sara sends her answers, and Ayesha, who sent the request, gets exactly one email', async () => {
     sara = await sentRequest(ayesha, meridian, SARA);
-    first = answered(meridian, sara);
-    await deliver(first);
+    expect(await answer(sara.token)).toBe('sent');
     expect(await answerEmails(meridian, sara.requestId)).toEqual([{ status: 'queued' }]);
     expect(await queuedTo(meridian, sara.requestId, 'ap@example.com')).toBe(true);
     expect(await queuedTo(meridian, sara.requestId, 'noor.haddad@example.com')).toBe(false);
   });
 
-  it('a redelivered event queues nothing more', async () => {
-    await deliver(first);
+  it('sending again, or the notice running again, emails nothing more', async () => {
+    expect(await answer(sara.token)).toBe('answered');
+    await withWorkspace(app, meridian, (tx) =>
+      notice()(tx, { workspaceId: meridian, id: sara.requestId, ...sara, requestedBy: ayesha }),
+    );
     expect(await answerEmails(meridian, sara.requestId)).toHaveLength(1);
   });
 
-  it('a second answer to the same request emails nothing more', async () => {
-    // SAFETY: mutation check: removed the statusesByCause check in createAnsweredEmailHandler -> this test failed
-    await deliver(answered(meridian, sara));
-    expect(await answerEmails(meridian, sara.requestId)).toHaveLength(1);
-  });
-
-  it('the database refuses a second answer email for one request, as two racing answers would queue', async () => {
+  it('the database refuses a second answer email for one request', async () => {
     // SAFETY: mutation check: dropped message_evidence_request_answered_key from the migration -> this test failed
     await expect(
       withWorkspace(app, meridian, (tx) =>
@@ -245,24 +242,36 @@ describe('Feature: Tell the recruiter when a candidate answers (AIV-P2-163)', ()
     expect(await answerEmails(meridian, sara.requestId)).toHaveLength(1);
   });
 
-  it('a sender who left the workspace is not emailed, and the event completes without an error', async () => {
+  it("a sender who left the workspace is not emailed, and the candidate's answers are kept", async () => {
     const omar = await sentRequest(noor, meridian, OMAR);
     await as(ayesha, meridian, (ctx) => workspaces.removeMember(ctx, noor));
-    // SAFETY: mutation check: removed the recruits check in createAnsweredEmailHandler -> this test failed
-    await deliver(answered(meridian, omar));
+    // SAFETY: mutation check: removed the recruits check in createAnswerNotice -> this test failed
+    expect(await answer(omar.token)).toBe('sent');
+    expect(await statusOf(ayesha, meridian, omar.requestId)).toBe('answered');
     expect(await answerEmails(meridian, omar.requestId)).toEqual([]);
   });
 
-  it("another workspace's event never emails this workspace's members", async () => {
+  it("a failing notice never rolls back the candidate's answers", async () => {
+    const layla = await sentRequest(ayesha, meridian, LAYLA);
+    const failing = notice(async () => {
+      throw new Error('synthetic read failure');
+    });
+    // SAFETY: mutation check: removed the savepoint's try/catch in createAnswerNotice -> this test failed
+    expect(await answer(layla.token, portal(failing))).toBe('sent');
+    expect(await statusOf(ayesha, meridian, layla.requestId)).toBe('answered');
+    expect(await answerEmails(meridian, layla.requestId)).toEqual([]);
+  });
+
+  it("another workspace's answer never emails this workspace's members", async () => {
     const karim = await sentRequest(zaid, gulf, KARIM);
-    // Meridian's request named in Gulf's event: read in Gulf's transaction, it is not found, so no one is emailed.
-    const forged = { ...sara, requestId: (await sentRequest(ayesha, meridian, KARIM)).requestId };
-    await deliver(answered(gulf, forged));
-    expect(await answerEmails(meridian, forged.requestId)).toEqual([]);
-    expect(await answerEmails(gulf, forged.requestId)).toEqual([]);
-    // Gulf's own answer reaches Gulf's recruiter only, and Meridian cannot read it.
-    await deliver(answered(gulf, karim));
+    expect(await answer(karim.token)).toBe('sent');
     expect(await queuedTo(gulf, karim.requestId, 'zaid@example.com')).toBe(true);
+    // Meridian cannot read Gulf's email, and a Gulf request naming Meridian's Ayesha does not reach her.
     expect(await answerEmails(meridian, karim.requestId)).toEqual([]);
+    const other = await sentRequest(zaid, gulf, SARA);
+    await withWorkspace(app, gulf, (tx) =>
+      notice()(tx, { workspaceId: gulf, id: other.requestId, ...other, requestedBy: ayesha }),
+    );
+    expect(await answerEmails(gulf, other.requestId)).toEqual([]);
   });
 });

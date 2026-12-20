@@ -3,7 +3,7 @@ import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import type { Handler } from '@credalent/db/consumer';
-import { enqueue, type EventDefinition } from '@credalent/db/outbox';
+import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone } from '@credalent/i18n';
 import { log } from '@credalent/observability';
@@ -471,56 +471,64 @@ export function createEmailHandler(config: {
 
 /** Why an answer email was not queued: the request id and a fixed reason only (AGENTS.md 1.2). */
 const skipAnswerEmail = (requestId: string, why: string) =>
-  log.info({ requestId, area: 'notifications' }, `answer email not sent: ${why}`);
+  log.info({ requestId, area: 'notifications' }, `answer email not queued: ${why}`);
+
+/** The answered request, as the evidence portal hands it over in the candidate's send transaction: opaque ids only. */
+export type AnsweredRequest = {
+  workspaceId: string;
+  id: string;
+  candidateId: string;
+  jobId: string;
+  /** The member who created the request: My desk tells them too. */
+  requestedBy: string;
+};
 
 /**
- * The worker job `notifications.request-answered` (AIV-P2-163): a candidate sent their answers to an evidence request,
- * so the member who created it gets `evidence-request-answered` from Credalent, once per request whatever is redelivered
- * or sent again. `event` is the evidence module's EvidenceRequestAnswered.v1, passed in by the worker (a module talks to
- * another only through events and contracts). A sender who no longer recruits in the workspace is not told (My desk
- * tells the others), nor is anyone about a job that is gone. Logs the request id only (AGENTS.md 1.2).
+ * "A candidate answered your evidence request" (AIV-P2-163), in the candidate's send transaction (the web app queues it,
+ * as it does `interview-time-picked`: the worker never renders JSX). The member who created the request gets
+ * `evidence-request-answered` from Credalent, once per request. A sender who no longer recruits in the workspace is not
+ * told (My desk tells the others), nor is anyone about a job that is gone. In a savepoint: a failure here is logged by
+ * request id only and never rolls back the candidate's answers.
  */
-export function createAnsweredEmailHandler<
-  P extends { requestId: string; candidateId: string; jobId: string },
->(config: {
-  event: EventDefinition<P>;
+export function createAnswerNotice(config: {
   notifications: Pick<NotificationsContract, 'queueEmail'>;
   /** The web app's public origin, for the profile link. */
   origin: string;
-  /** The member who sent the request (evidence's `readRequestSenderAsSystem`); null with no such request. */
-  sender(tx: Tx, workspaceId: string, requestId: string): Promise<string | null>;
   /** Whether that member is still an active admin or recruiter (workspaces' `recruitsAsSystem`). */
   recruits(tx: Tx, workspaceId: string, userId: string): Promise<boolean>;
   /** Their work email (identity's `getUser`); null with no such user. */
   email(tx: Tx, userId: string): Promise<string | null>;
   jobTitle(tx: Tx, workspaceId: string, jobId: string): Promise<string | null>;
   workspaceName(tx: Tx, workspaceId: string): Promise<string | null>;
-}): Handler<P> {
-  return {
-    event: config.event,
-    inbox,
-    consumer: 'notifications.request-answered',
-    async handle(tx, { requestId, candidateId, jobId }, { workspaceId }) {
-      const ctx = { tx, workspaceId };
-      // One email per request (`message_evidence_request_answered_key`): a second answer finds the first here; one racing
-      // it fails its insert and, redelivered, finds it then.
-      // SAFETY: mutation check: removed this check -> "a second answer to the same request emails nothing more" failed
-      if ((await statusesByCause(ctx, 'evidence-request-answered', [requestId])).size) return;
-      const userId = await config.sender(tx, workspaceId, requestId);
-      if (!userId) return skipAnswerEmail(requestId, 'no such request');
-      // SAFETY: mutation check: removed the recruits check -> "a sender who left the workspace is not emailed" failed
-      if (!(await config.recruits(tx, workspaceId, userId))) return skipAnswerEmail(requestId, 'its sender has left');
-      const to = await config.email(tx, userId);
-      const jobTitle = await config.jobTitle(tx, workspaceId, jobId);
-      if (!to || !jobTitle) return skipAnswerEmail(requestId, 'no address or job');
-      await config.notifications.queueEmail(ctx, {
-        template: 'evidence-request-answered',
-        to,
-        causedBy: requestId,
-        sender: credalentSender((await config.workspaceName(tx, workspaceId)) ?? 'Credalent'),
-        data: { jobTitle, link: `${config.origin}/app/candidates/${candidateId}?job=${jobId}` },
-      });
-    },
+}) {
+  async function notify(tx: Tx, { workspaceId, id: requestId, candidateId, jobId, requestedBy }: AnsweredRequest) {
+    const ctx = { tx, workspaceId };
+    // One email per request, which `message_evidence_request_answered_key` holds: an answer sent again finds it here.
+    if ((await statusesByCause(ctx, 'evidence-request-answered', [requestId])).size) return;
+    // SAFETY: mutation check: removed the recruits check -> "a sender who left the workspace is not emailed ..." failed
+    if (!(await config.recruits(tx, workspaceId, requestedBy)))
+      return skipAnswerEmail(requestId, 'its sender has left');
+    const to = await config.email(tx, requestedBy);
+    const jobTitle = await config.jobTitle(tx, workspaceId, jobId);
+    if (!to || !jobTitle) return skipAnswerEmail(requestId, 'no address or job');
+    await config.notifications.queueEmail(ctx, {
+      template: 'evidence-request-answered',
+      to,
+      causedBy: requestId,
+      sender: credalentSender((await config.workspaceName(tx, workspaceId)) ?? 'Credalent'),
+      data: { jobTitle, link: `${config.origin}/app/candidates/${candidateId}?job=${jobId}` },
+    });
+  }
+  return async (tx: Tx, request: AnsweredRequest): Promise<void> => {
+    // SAFETY: mutation check: removed this try/catch -> "a failing notice never rolls back the candidate's answers" failed
+    try {
+      await tx.transaction((sp) => notify(sp, request));
+    } catch (error) {
+      log.warn(
+        { requestId: request.id, area: 'notifications', 'error.type': error instanceof Error ? error.name : 'unknown' },
+        'answer email failed',
+      );
+    }
   };
 }
 

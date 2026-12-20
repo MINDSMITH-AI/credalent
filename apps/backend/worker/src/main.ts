@@ -21,11 +21,6 @@ const env = z
     ACS_ENDPOINT: z.url({ protocol: /^https$/ }),
     EMAIL_SENDER: z.email(),
     NOTIFICATIONS_ENCRYPTION_KEY: z.string().min(1),
-    // As the web app's (AIV-P1-165): OUTBOUND on with the public origin AUTH_URL, the worker queues the email that tells a
-    // recruiter a candidate answered (AIV-P2-163). APP_ENV pilot or prod drops the synthetic-data band.
-    OUTBOUND: z.enum(['on', 'off']).default('off'),
-    AUTH_URL: z.url({ protocol: /^https?$/ }).optional(),
-    APP_ENV: z.string().optional(),
     // GitHub evidence (AIV-P1-026): the GitHub App's id, PEM private key (Key Vault) and installation id; all or none.
     GITHUB_APP_ID: z.string().min(1).optional(),
     GITHUB_APP_PRIVATE_KEY: z.string().min(1).optional(),
@@ -103,7 +98,6 @@ const {
   EVIDENCE_QUEUE,
   readEvidenceChangesAsSystem,
   readEvidenceForJobAsSystem,
-  readRequestSenderAsSystem,
 } = await import('@credalent/evidence/composition');
 const { createIdentity } = await import('@credalent/identity/composition');
 const { DecisionChangedV1, DecisionsRecordedV1, HireCompletedV1, PackMembersAddedV1, PackReadyV1 } =
@@ -140,15 +134,8 @@ const {
   readApplicationSourceAsSystem,
   readApplicationStageAsSystem,
 } = await import('@credalent/intake/composition');
-const {
-  canSeeJobAsSystem,
-  createAiTokenBudget,
-  createWorkspaceDirectory,
-  createWorkspaces,
-  recruitsAsSystem,
-  settingsAsSystem,
-  workspaceNameAsSystem,
-} = await import('@credalent/workspaces/composition');
+const { canSeeJobAsSystem, createAiTokenBudget, createWorkspaceDirectory, settingsAsSystem } =
+  await import('@credalent/workspaces/composition');
 const { CatalogueEvalRequestedV1, JobPublishedV1, JobUnpublishedV1, RubricApprovedV1 } =
   await import('@credalent/jobs');
 const {
@@ -161,13 +148,8 @@ const {
 } = await import('@credalent/jobs/composition');
 const { evaluateCatalogue, runBudget } = await import('@credalent/ai/evals');
 const { EmailNotDeliveredV1, EmailQueuedV1 } = await import('@credalent/notifications');
-const {
-  createAnsweredEmailHandler,
-  createEmailHandler,
-  createNotifications,
-  createReminderQueue,
-  NOTIFICATIONS_QUEUE,
-} = await import('@credalent/notifications/composition');
+const { createEmailHandler, createReminderQueue, NOTIFICATIONS_QUEUE } =
+  await import('@credalent/notifications/composition');
 const { FileCleanV1, FileRejectedV1 } = await import('@credalent/files');
 const {
   createBlobStore,
@@ -218,8 +200,6 @@ const OUTBOXES = [
 const model = env.AZURE_OPENAI_RESOURCE_NAME !== undefined || env.AI_PROVIDER === 'fake';
 const mapping = mapsEvidence({ model, githubApp: !!githubApp, fileReading });
 const catalogueEval = model && env.CATALOGUE_EVAL === 'on';
-// The recruiter's "a candidate answered" email (AIV-P2-163): only where the web app may send, with its public origin.
-const answerEmailOrigin = env.OUTBOUND === 'on' ? env.AUTH_URL : undefined;
 const QUEUES: Record<string, string> = {
   // Nothing handles a new person yet: completed on arrival by `acknowledgeUnhandled`, its row kept in candidates.outbox.
   [PersonCreatedV1.type]: UNHANDLED_QUEUE,
@@ -292,19 +272,16 @@ const QUEUES: Record<string, string> = {
     [DocumentReadRequestedV1.type]: EVIDENCE_QUEUE,
     // Link reads (AIV-P1-077) are switched on with the other evidence reads.
     [LinkReadRequestedV1.type]: EVIDENCE_QUEUE,
+    // A candidate's sent answers become evidence (AIV-P1-042) only where their files and links can be read.
+    [EvidenceRequestAnsweredV1.type]: EVIDENCE_QUEUE,
     [FileCleanV1.type]: EVIDENCE_QUEUE,
     [FileRejectedV1.type]: EVIDENCE_QUEUE,
   }),
-  // A candidate's sent answers become evidence (AIV-P1-042) where their files and links can be read, and the recruiter
-  // who sent the request is emailed (AIV-P2-163) where email is on. With neither, they wait in evidence.outbox.
-  // shortcut: with email on and file reading off, answers are consumed without becoming evidence (so My desk, which lists
-  // ingested answers, shows no card for them), and switching file reading on later does not read them; replay their
-  // events (evidence.outbox) if an environment ever switches.
-  ...((fileReading || answerEmailOrigin) && { [EvidenceRequestAnsweredV1.type]: EVIDENCE_QUEUE }),
   // A sent request's automatic follow-ups (AIV-P1-040): always consumed, as the quiet flag needs no email.
   [EvidenceRequestSentV1.type]: EVIDENCE_QUEUE,
   // shortcut: nothing consumes a request's other outcomes yet, so they are completed on arrival like PersonCreated.v1;
-  // My desk (AIV-P2-017) reads the request's status, and a consumer of its own maps them.
+  // My desk (AIV-P2-017) reads the request's status, and a consumer of its own maps them. Answered.v1 goes to the
+  // evidence queue with file reading on (AIV-P1-042, above), and otherwise waits in evidence.outbox.
   [EvidenceRequestOpenedV1.type]: UNHANDLED_QUEUE,
   [EvidenceRequestQuietV1.type]: UNHANDLED_QUEUE,
 };
@@ -643,8 +620,8 @@ if (fileReading && env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT && env.AZURE_STORAGE
 else log.warn('Document Intelligence not configured: CV parses, document reads and link reads are not consumed');
 // Automatic follow-ups (AIV-P1-040) in every environment: reminders go only to requests a person emailed with follow-up
 // on, which exist only where the web app may send (OUTBOUND, AIV-P1-165); a link request is only ever flagged quiet.
-// shortcut: reminders ignore OUTBOUND (the answer email alone reads it), so an environment switched from on to off still
-// reminds requests emailed before; pass a null queueReminder when OUTBOUND is off if an environment is ever switched.
+// shortcut: the worker reads no OUTBOUND, so an environment switched from on to off still reminds requests emailed
+// before; give the worker OUTBOUND (worker.bicep) and a null queueReminder when off if an environment is ever switched.
 evidenceHandlers.push(
   ...createFollowUpHandlers({
     scheduler,
@@ -653,30 +630,6 @@ evidenceHandlers.push(
     now,
   }),
 );
-if (answerEmailOrigin) {
-  const workspaces = createWorkspaces(appDb, createAudit(appDb, now), now);
-  evidenceHandlers.push(
-    createAnsweredEmailHandler({
-      event: EvidenceRequestAnsweredV1,
-      notifications: createNotifications({
-        encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY,
-        origin: answerEmailOrigin,
-        // The synthetic-data band everywhere but the pilot and production (AGENTS.md 1.1), as the web app's.
-        synthetic: env.APP_ENV !== 'pilot' && env.APP_ENV !== 'prod',
-        // shortcut: the workspace's name and colour, with its initials for a logo: the web app's PNG check reads the
-        // logo from Blob storage; read it here too (apps/web server/notifications.ts) when the worker sends in volume.
-        branding: async (ctx) => ({ ...(await workspaces.getBranding(ctx)), logoFileId: null }),
-        now,
-      }),
-      origin: answerEmailOrigin,
-      sender: readRequestSenderAsSystem,
-      recruits: recruitsAsSystem,
-      email: async (tx, userId) => (await identity.getUser(userId, { tx }))?.email ?? null,
-      jobTitle: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.title ?? null,
-      workspaceName: workspaceNameAsSystem,
-    }) as (typeof evidenceHandlers)[number],
-  );
-} else log.warn('Email off (OUTBOUND, AUTH_URL): recruiters are not emailed when a candidate answers');
 evidenceHandlers.push(
   createNotDeliveredHandler({ event: EmailNotDeliveredV1, now }) as (typeof evidenceHandlers)[number],
   createTimesNotDeliveredHandler({ event: EmailNotDeliveredV1, now }) as (typeof evidenceHandlers)[number],

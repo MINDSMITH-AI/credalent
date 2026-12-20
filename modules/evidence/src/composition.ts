@@ -395,14 +395,6 @@ const outcomePorts = (now: () => Date): OutcomePorts => ({
 export const readEvidenceForJobAsSystem = (tx: Tx, workspaceId: string, candidateId: string, jobId: string) =>
   evidenceStore(tx).list(workspaceId, { candidateId }, jobId);
 
-/**
- * The member who created the request, as the system reads it in a worker job's workspace-scoped transaction: who hears
- * that it was answered (AIV-P2-163), as My desk tells them; a colleague who sent their draft is not. Null with no such
- * request.
- */
-export const readRequestSenderAsSystem = async (tx: Tx, workspaceId: string, requestId: string) =>
-  (await requestStore(tx).get(workspaceId, requestId, false))?.requestedBy ?? null;
-
 export { readInspectedItemIdsAsSystem } from './infrastructure/repository.ts';
 
 export { seedRepositoryRead } from './infrastructure/repositoryReadStore.ts';
@@ -529,13 +521,26 @@ export function createEvidencePortal(config: {
   /** The files module's deletion of the request's own uploads (`createPortalUploads().deleteUploads`), AIV-P1-042. */
   deletePortalFiles: PortalPorts['deletePortalFiles'];
   audit: Pick<AuditContract, 'record'>;
+  /**
+   * Runs in the candidate's send transaction once the request is answered (AIV-P2-163: the notifications module's
+   * `createAnswerNotice`, which tells the member who created it). Opaque ids only.
+   */
+  onAnswered?: (
+    tx: Tx,
+    request: { workspaceId: string; id: string; candidateId: string; jobId: string; requestedBy: string },
+  ) => Promise<void>;
   now?: () => Date;
 }) {
   const { db, readPerson, readJobTitle, readCompetencies, cleanPortalFile, workspaceActive, deletePortalFiles } =
     config;
   const now = config.now ?? (() => new Date());
+  const outcomes = outcomePorts(now);
   return portalUseCases({
-    ...outcomePorts(now),
+    ...outcomes,
+    async publishRequestEvent(tx, request, status) {
+      await outcomes.publishRequestEvent(tx, request, status);
+      if (status === 'answered') await config.onAnswered?.(tx, request);
+    },
     hash: hashToken,
     proofStore,
     newState: () => randomBytes(32).toString('base64url'),
