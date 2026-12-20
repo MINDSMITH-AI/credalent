@@ -146,7 +146,9 @@ export async function settleMatch(
     });
   if (!run || run.finishedAt) return;
   if (outcome === 'budget') return store.finishRun(workspaceId, run.id, ports.now(), 'budget');
-  if (await store.hasQueued(workspaceId, run.id)) return store.touchRun(workspaceId, run.id, ports.now());
+  // With no row it may be an applicant's own mapping: it must not keep a silent run looking alive.
+  if (await store.hasQueued(workspaceId, run.id))
+    return found ? store.touchRun(workspaceId, run.id, ports.now()) : undefined;
   await advance(ports, tx, run);
 }
 

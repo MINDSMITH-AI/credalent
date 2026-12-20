@@ -86,6 +86,21 @@ describe('a match run goes on', () => {
     expect(asked).toEqual(['hala']);
   });
 
+  // SAFETY: mutation check: touched the run whether or not the person had a row -> this failed
+  it('is not kept alive by the mapping of someone it is not waiting for', async () => {
+    const touched: string[] = [];
+    const store = {
+      check: async () => null,
+      latestRun: async () => run(),
+      lockRun: async () => run(),
+      hasQueued: async () => true,
+      touchRun: async (_w: string, id: string) => void touched.push(id),
+    } as unknown as MatchStore;
+    const ports = { matchStoreFor: () => store, now: () => NOW } as unknown as RunPorts;
+    await settleMatch(ports, {} as never, 'w', { jobId: 'qa', candidateId: 'applicant', outcome: 'checked' });
+    expect(touched).toEqual([]);
+  });
+
   // SAFETY: mutation check: showed `!run.finishedAt` as active and the stored stop as it is -> this failed
   it('is not shown as running once silent, nor as out of budget on a later day', async () => {
     const view = async (latest: MatchRun) =>
