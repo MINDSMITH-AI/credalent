@@ -27,6 +27,7 @@ type SignInFormLabels = {
   google: string;
   newHere: string;
   createWorkspace: string;
+  home: string;
 };
 
 type SignInFormProps = {
@@ -77,6 +78,7 @@ export function SignInForm({ action, next, error, labels: l, google, candidateNo
       points={l.points}
       title={l.title}
       lead={l.lead}
+      headerLink={{ label: l.home, href: '/' }}
     >
       {error && (
         <Note tone="err" lead={l.errorLead}>

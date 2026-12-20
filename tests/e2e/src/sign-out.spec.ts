@@ -38,6 +38,8 @@ test('Scenario: Sign-out ends the tenant session', async ({ page, context }) => 
   const url = new URL((await logout).url());
   expect(url.searchParams.get('client_id')).toBe('credalent-e2e');
   expect(url.searchParams.get('post_logout_redirect_uri')).toBe(`${mainOrigin}/sign-in`);
+  // AIV-P1-701: the account is named by the tenant's opaque hint, so it does not ask which one.
+  expect(url.searchParams.get('logout_hint')).toBe('synthetic-logout-hint');
   // No ID token or personal data in the address.
   expect(url.searchParams.has('id_token_hint')).toBe(false);
   expect(decodeURIComponent(url.href)).not.toMatch(/example\.com|eyJ/);

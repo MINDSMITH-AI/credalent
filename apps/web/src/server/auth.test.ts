@@ -373,6 +373,13 @@ const signInWith = async (provider: string, profileClaims: object) => {
     profile: { ...profile, ...profileClaims },
   } as never);
 };
+// AIV-P1-701: kept only from the tenant, so sign-out can name the account without a token or an email.
+it("keeps the tenant's login_hint for sign-out, and none for Google or a tenant that sends none", async () => {
+  expect(await signInWith('entra', { login_hint: 'opaque-hint' })).toMatchObject({ logoutHint: 'opaque-hint' });
+  expect(await signInWith('entra', {})).not.toHaveProperty('logoutHint');
+  expect(await signInWith('google', { login_hint: 'opaque-hint' })).not.toHaveProperty('logoutHint');
+});
+
 const side = (flowCookies: string) =>
   authConfig(settings, false, { cookie: 'c', flowCookies, basePath: '/b', signInPage: '/s' }).cookies;
 

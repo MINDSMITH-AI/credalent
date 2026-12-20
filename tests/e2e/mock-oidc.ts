@@ -63,6 +63,8 @@ function idToken(grant: Grant): string {
     ...(grant.idp !== 'email' && { idp: grant.idp }),
     // When the person signed in: now, as after `prompt=login` or Google's `max_age=0` (AIV-P1-399).
     auth_time: now,
+    // The optional claim the app sends back at sign-out (AIV-P1-701): opaque, no name or email in it.
+    login_hint: 'synthetic-logout-hint',
     // Like the tenant under its MFA policy (AIV-P1-396): how the person signed in. Google sends no `amr` here.
     ...(!sendsEmailVerified && { amr: grant.mfa ? ['pwd', 'mfa'] : ['pwd'] }),
     // Like Google: a Workspace account names its domain; a gmail.com account has none.

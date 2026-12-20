@@ -50,6 +50,7 @@ export default async function SignInPage({ searchParams }: PageProps<'/sign-in'>
         google: t('signIn.google'),
         newHere: t('signIn.newHere'),
         createWorkspace: t('signIn.createWorkspace'),
+        home: t('signIn.home'),
       }}
     />
   );
