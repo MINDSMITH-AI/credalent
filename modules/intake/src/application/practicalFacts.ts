@@ -69,6 +69,9 @@ export function practicalFactsUseCases({
       rawSource: FactSource,
     ): Promise<void> {
       const facts = practicalFactsSchema.parse(raw);
+      // shortcut: any caller allowed to write may say `candidate`, which the panel then reads as "From the candidate";
+      // the only caller is the profile's action, which passes `recruiter`. The candidate's own paths (apply page,
+      // request form: AIV-P2-163 layers c and e) must pass `candidate` only from the candidate's own context.
       const source = sourceSchema.parse(rawSource);
       // SAFETY: admins and recruiters on the job only; hiring owners and interviewers are refused (AIV-P2-163).
       const job = await applicationJob(ctx, applicationId, 'candidate.create');

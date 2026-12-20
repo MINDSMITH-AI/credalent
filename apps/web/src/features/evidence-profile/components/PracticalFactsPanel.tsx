@@ -61,7 +61,7 @@ export function PracticalFactsPanel({ data, view }: { data: PracticalFactsData; 
     <Card>
       <section aria-labelledby="facts" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 id="facts" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
+          <h2 id="facts" className="font-display text-section text-text">
             {t('title')}
           </h2>
           <p className="text-meta text-text-2">{t('hint')}</p>
@@ -130,7 +130,7 @@ function FactsDialog({ view, label }: { view: FactsView; label: string }) {
           void view.onSubmit();
         }}
       >
-        <fieldset className="flex flex-col gap-1.5" aria-describedby={errors.salary ? `${id}-salary-error` : undefined}>
+        <fieldset className="flex flex-col gap-1.5">
           <legend className="text-label text-text">{t('fields.salary')}</legend>
           <div className="flex flex-wrap gap-2">
             <span className="flex min-w-28 flex-1 flex-col gap-1">
@@ -140,6 +140,7 @@ function FactsDialog({ view, label }: { view: FactsView; label: string }) {
                 inputMode="decimal"
                 autoComplete="off"
                 aria-invalid={errors.salary ? true : undefined}
+                aria-describedby={errors.salary ? `${id}-salary-error` : undefined}
                 {...register('salary.min')}
               />
             </span>
@@ -150,6 +151,7 @@ function FactsDialog({ view, label }: { view: FactsView; label: string }) {
                 inputMode="decimal"
                 autoComplete="off"
                 aria-invalid={errors.salary ? true : undefined}
+                aria-describedby={errors.salary ? `${id}-salary-error` : undefined}
                 {...register('salary.max')}
               />
             </span>

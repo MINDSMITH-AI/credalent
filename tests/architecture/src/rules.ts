@@ -130,7 +130,7 @@ const RESOLVE_CALL = /\b(?:resolveActiveWorkspace|listOwnMemberships)\(/;
 // reads them either. One entry per store, so the request form's question answers join here as one more pattern.
 const FACTS_NOT_RANKING = [
   // An application's practical facts (intake.practical_facts).
-  /\b(?:get|list|set)PracticalFacts\b|practical_facts|\bpracticalFacts(?:Store|UseCases)?\b|\bStoredPracticalFacts\b/,
+  /\b(?:get|list|set)PracticalFacts\b|practical_facts|\bpracticalFacts(?:Store|UseCases|Schema)?\b|\bStoredPracticalFacts\b|\bsalaryAgainstBand\b/,
 ];
 const FACTS_NOT_RANKING_UNITS = new Set(['modules/assessment', 'modules/assistant', 'modules/evidence', 'packages/ai']);
 // AIV-P1-126: AI feedback never feeds a score or rank. In the assessment module (which owns the ranking and every

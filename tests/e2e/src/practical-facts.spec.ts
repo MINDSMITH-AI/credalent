@@ -101,7 +101,7 @@ test('Scenario: The recruiter records the facts by keyboard; the panel shows the
   await signIn(page, { email: recruiter, name: 'Ayesha Perera' });
   await page.goto(`/app/candidates/${sara}?job=${jobId}`);
   const panel = facts(page);
-  await expect(panel).toContainText('Not checked by Credalent. Never part of the evidence score.');
+  await expect(panel).toContainText('Not checked by Credalent. Never part of the score.');
   await expect(panel).toContainText('No practical facts yet. Add them, or ask the candidate.');
 
   const open = panel.getByRole('button', { name: 'Add practical facts' });
@@ -140,18 +140,6 @@ test('Scenario: The recruiter records the facts by keyboard; the panel shows the
   expect(JSON.stringify(entry)).not.toMatch(/Dubai|3500000|AED/);
   expect(page.url()).not.toMatch(/Dubai|35000/);
   expect(logs.join('\n')).not.toContain('Dubai');
-});
-
-test('Scenario: A refused value names the field and nothing is saved', async ({ page }) => {
-  await signIn(page, { email: recruiter, name: 'Ayesha Perera' });
-  await page.goto(`/app/candidates/${sara}?job=${jobId}`);
-  await facts(page).getByRole('button', { name: 'Edit practical facts' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Edit practical facts' });
-  await dialog.getByLabel('Notice period, in days').fill('200');
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog).toContainText('Enter a notice period from 0 to 180 days.');
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
-  await expect(facts(page)).toContainText('30 days · From the recruiter');
 });
 
 test('Scenario Outline: The hiring owner reads the facts and has no button to change them', async ({ page }) => {

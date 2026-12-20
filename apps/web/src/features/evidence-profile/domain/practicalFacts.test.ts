@@ -1,8 +1,16 @@
-import { NO_PRACTICAL_FACTS } from '@credalent/intake';
 import { describe, expect, it } from 'vitest';
 import { errorKeys, factsDraft, factsDraftSchema, factsOfDraft, noneGiven, type FactsDraft } from './practicalFacts.ts';
 
 // AIV-P2-163: the facts dialog's draft as typed, to what the server receives. Synthetic values only.
+const NO_PRACTICAL_FACTS = {
+  salary: null,
+  negotiable: null,
+  noticeDays: null,
+  rightToWork: null,
+  location: null,
+  canWorkFromJobLocation: null,
+  shifts: [],
+};
 const draft = (over: Partial<FactsDraft> = {}): FactsDraft => ({ ...factsDraft(null), ...over });
 
 describe('the facts draft', () => {
@@ -23,6 +31,14 @@ describe('the facts draft', () => {
       false,
     );
     expect(factsDraftSchema.safeParse(draft({ salary: { min: '35000', max: '', currency: 'AED' } })).success).toBe(
+      false,
+    );
+  });
+
+  it('refuses what is not plain digits ("1e3", "0x10") rather than reading it as a number', () => {
+    for (const typed of ['1e3', '0x10', '30 days'])
+      expect(factsDraftSchema.safeParse(draft({ noticeDays: typed })).success, typed).toBe(false);
+    expect(factsDraftSchema.safeParse(draft({ salary: { min: '1e3', max: '2000', currency: 'AED' } })).success).toBe(
       false,
     );
   });

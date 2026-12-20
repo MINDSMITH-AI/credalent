@@ -507,17 +507,27 @@ export const factsForm = (facts: MemberFacts | null): FactsForm => ({
   availability: facts?.availability ?? '',
 });
 
-const number = (typed: string) => (typed.trim() === '' ? null : Number(typed));
+// A typed number, null when empty; anything but plain digits ("1e3", "0x10") is NaN, which the schema refuses.
+const DECIMAL = /^-?\d+(?:\.\d+)?$/;
+/** A number as typed in a field: null when empty, NaN when not plain digits, for the schema to refuse. */
+export const numberOf = (typed: string) =>
+  typed.trim() === '' ? null : DECIMAL.test(typed.trim()) ? Number(typed) : Number.NaN;
 // Major to minor units; more than two decimals stays fractional, so the schema refuses it (AGENTS.md 3.8).
-const minor = (typed: string) => (typed.trim() === '' ? null : Number((Number(typed) * 100).toFixed(6)));
+const minor = (typed: string) => {
+  const major = numberOf(typed);
+  return major === null ? null : Number((major * 100).toFixed(6));
+};
+/**
+ * A monthly salary expectation as typed in major units ("35000"), shared with the practical facts dialog (AIV-P2-163):
+ * both amounts empty is none; one alone is refused by intake's `salarySchema`.
+ */
+export const salaryOf = <C extends string>(min: string, max: string, currency: C) =>
+  min.trim() === '' && max.trim() === '' ? null : { minMinor: minor(min), maxMinor: minor(max), currency };
 
 /** What the dialog sends: both amounts empty is no salary expectation; one alone is refused by the schema. */
 export const factsOf = (form: FactsForm) => ({
-  notice: number(form.notice),
-  salary:
-    form.salaryMin.trim() === '' && form.salaryMax.trim() === ''
-      ? null
-      : { minMinor: minor(form.salaryMin), maxMinor: minor(form.salaryMax), currency: form.currency },
+  notice: numberOf(form.notice),
+  salary: salaryOf(form.salaryMin, form.salaryMax, form.currency),
   location: form.location,
   languages: form.languages
     .split(',')

@@ -8,6 +8,7 @@ import {
 } from '@credalent/intake';
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
 import { z } from 'zod';
+import { numberOf, salaryOf } from '@/features/decision-pack/domain/pack.ts';
 
 // AIV-P2-163: the "Practical facts" panel on the profile. Pure; the intake module holds the rules, the job scope and the
 // audit. Practical facts are for a person: nothing here reaches the score, the ranking or the AI.
@@ -38,9 +39,6 @@ export type FactsDraft = {
 
 const yesNoDraft = (value: boolean | null) => (value === null ? '' : value ? 'yes' : 'no');
 const yesNoOf = (typed: string) => (typed === '' ? null : typed === 'yes');
-const number = (typed: string) => (typed.trim() === '' ? null : Number(typed));
-// Major to minor units; more than two decimals stays fractional, so the schema refuses it (AGENTS.md 3.8).
-const minor = (typed: string) => (typed.trim() === '' ? null : Number((Number(typed) * 100).toFixed(6)));
 
 /** The stored facts as the dialog shows them, empty where not given. */
 export const factsDraft = (facts: PracticalFacts | null): FactsDraft => ({
@@ -59,12 +57,9 @@ export const factsDraft = (facts: PracticalFacts | null): FactsDraft => ({
 
 /** What the dialog sends: both amounts empty is no salary expectation; one alone is refused by the schema. */
 export const factsOfDraft = (draft: FactsDraft) => ({
-  salary:
-    draft.salary.min.trim() === '' && draft.salary.max.trim() === ''
-      ? null
-      : { minMinor: minor(draft.salary.min), maxMinor: minor(draft.salary.max), currency: draft.salary.currency },
+  salary: salaryOf(draft.salary.min, draft.salary.max, draft.salary.currency),
   negotiable: yesNoOf(draft.negotiable),
-  noticeDays: number(draft.noticeDays),
+  noticeDays: numberOf(draft.noticeDays),
   rightToWork: draft.rightToWork === '' ? null : draft.rightToWork,
   location: draft.location,
   canWorkFromJobLocation: yesNoOf(draft.canWorkFromJobLocation),

@@ -163,6 +163,7 @@ afterAll(async () => {
 
 describe('Feature: Practical facts on each application (AIV-P2-163)', () => {
   // SAFETY: mutation check: put `location: facts.location` in application.facts.updated's after -> this test failed (Dubai in the entry)
+  // SAFETY: mutation check: dropped the auditFactsUpdated call from setPracticalFacts -> this test failed (no entry)
   it('Scenario: The recruiter records the facts: salary in minor units, who gave each, the field names audited', async () => {
     const outbox = await outboxRows();
     await set(ZAID, sara.applicationId, SARA_FACTS);

@@ -258,6 +258,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ).toEqual([
       'apps/web/src/server/aiFacts.ts',
       'modules/assessment/src/application/rank.ts',
+      'modules/assistant/src/band.ts',
       'modules/evidence/src/application/map.ts',
       'packages/ai/src/x.ts',
     ]);

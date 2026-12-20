@@ -9004,7 +9004,7 @@
   },
   "applicationFacts": {
     "title": "Practical facts",
-    "hint": "Not checked by Credalent. Never part of the evidence score.",
+    "hint": "Not checked by Credalent. Never part of the score.",
     "empty": "No practical facts yet. Add them, or ask the candidate.",
     "emptyReadOnly": "No practical facts yet.",
     "add": "Add practical facts",

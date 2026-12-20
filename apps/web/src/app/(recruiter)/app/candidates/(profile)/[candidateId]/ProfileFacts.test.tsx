@@ -60,10 +60,10 @@ const show = (
 const panel = () => screen.getByRole('region', { name: 'Practical facts' });
 
 describe('PracticalFactsPanel', () => {
-  it('Scenario: Nothing given reads plainly, and says it is never part of the evidence score', () => {
+  it('Scenario: Nothing given reads plainly, and says it is never part of the score', () => {
     show(data());
     expect(within(panel()).getByText('No practical facts yet. Add them, or ask the candidate.')).toBeTruthy();
-    expect(within(panel()).getByText('Not checked by Credalent. Never part of the evidence score.')).toBeTruthy();
+    expect(within(panel()).getByText('Not checked by Credalent. Never part of the score.')).toBeTruthy();
     expect(within(panel()).getByRole('button', { name: 'Add practical facts' })).toBeTruthy();
   });
 

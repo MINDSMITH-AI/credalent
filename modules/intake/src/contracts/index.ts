@@ -53,10 +53,7 @@ export {
 export type { ApplySource, CvCheck, LinkOrigin, RemovalReason, Source, Stage } from '../domain/application.ts';
 export { MAX_SHEET_ROWS, SHEET_FIELDS } from '../domain/sheet.ts';
 export {
-  changedFactFields,
-  FACT_SOURCES,
   LOCATION_MAX,
-  NO_PRACTICAL_FACTS,
   NOTICE_MAX_DAYS,
   practicalFactsSchema,
   RIGHT_TO_WORK,
@@ -68,10 +65,8 @@ export {
 export type {
   FactField,
   FactSource,
-  FactSources,
   PracticalFacts,
   PracticalFactsInput,
-  Salary,
   SalaryView,
   Shift,
 } from '../domain/practicalFacts.ts';
