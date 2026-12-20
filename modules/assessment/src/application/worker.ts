@@ -6,8 +6,11 @@ import { runFirstPass, type FirstPassPorts, type FirstPassRubric } from './first
 /** The worker's reads, in the consumer's workspace-scoped transaction; the worker's composition root wires them. */
 export type WorkerPorts = Pick<Ports, 'storeFor' | 'auditScoreChange' | 'newId' | 'now'> &
   FirstPassPorts & {
-    /** A match run listed the person and they are not on the job (AIV-P2-021): scored, with no first pass. */
-    matchOnly(tx: Tx, workspaceId: string, jobId: string, candidateId: string): Promise<boolean>;
+    /**
+     * Whether a match run listed the person for the job (AIV-P2-021): `only`, not on the job; `added`, on it since;
+     * null, never matched.
+     */
+    matched(tx: Tx, workspaceId: string, jobId: string, candidateId: string): Promise<'only' | 'added' | null>;
     /** The job's approved rubric version (the jobs module's `createApprovedRubricReads`); null when none is approved. */
     approvedRubric(tx: Tx, workspaceId: string, jobId: string): Promise<FirstPassRubric | null>;
     /** The candidate's evidence for the job (the evidence module's `readEvidenceForJobAsSystem`). */
@@ -42,13 +45,25 @@ export async function assessForJob(
     const evidence = await ports.evidenceForJob(tx, workspaceId, candidateId, jobId);
     // shortcut: no `assessment.changed` event: nothing consumes one yet; its first consumer, the score history on the
     // profile (AIV-P1-046), publishes it here with the before and after backed score when recordAssessment is `changed`.
-    const matchOnly = await ports.matchOnly(tx, workspaceId, jobId, candidateId);
+    const matched = await ports.matched(tx, workspaceId, jobId, candidateId);
+    // Anyone matched and now on the job, by any route (AIV-P2-156's "Add to job", an accepted invitation, a later
+    // application): an unchanged result makes no model call, so its first pass has no summary line. shortcut: none until
+    // their score next changes; write it on request if recruiters miss it.
+    const shown = matched === 'added' ? await ports.storeFor(tx).latest(workspaceId, candidateId, jobId) : null;
     await recordAssessment(
       ports,
       { tx, workspaceId, userId: null },
       { candidateId, jobId, rubric, evidence, cause },
       // SAFETY: mutation check: ran for everyone -> match-run.test.ts "joins nobody" failed
-      matchOnly ? undefined : (result) => runFirstPass(ports, tx, workspaceId, { result, rubric: approved, evidence }),
+      // SAFETY: mutation check: kept the model for an unchanged added result -> match-run.test.ts "no model call" failed
+      matched === 'only'
+        ? undefined
+        : (result) =>
+            runFirstPass(result.id === shown?.id ? { ...ports, ai: undefined } : ports, tx, workspaceId, {
+              result,
+              rubric: approved,
+              evidence,
+            }),
     );
   }
 }

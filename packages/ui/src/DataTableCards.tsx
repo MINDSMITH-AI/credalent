@@ -46,6 +46,7 @@ type Props<Row> = {
         isSelected: (id: string) => boolean;
         toggle: (id: string) => void;
         rowLabel: (row: Row) => string;
+        isSelectable?: ((row: Row) => boolean) | undefined;
       }
     | undefined;
   /** Replaces the cards: the empty, error or loading state. */
@@ -154,7 +155,7 @@ export function DataTableCards<Row>({
                   className="relative flex flex-col gap-2 border-b border-border p-3 has-checked:bg-surface-subtle"
                 >
                   <div className="flex items-start gap-2">
-                    {select && (
+                    {select && (select.isSelectable?.(row) ?? true) && (
                       // Above the stretched link, so ticking a card never opens it.
                       <Checkbox
                         checked={select.isSelected(id)}

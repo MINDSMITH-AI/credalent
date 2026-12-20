@@ -782,3 +782,28 @@ describe('Scenario: a nowrap column keeps its cells on one line (AIV-P1-694)', (
     expect(screen.getByRole('cell', { name: 'Fatima Al Hammadi' }).className).not.toContain('whitespace-nowrap');
   });
 });
+
+describe('a row that cannot be selected (AIV-P2-153)', () => {
+  it('has no checkbox and is left out of "select all"', async () => {
+    const onSelectedIdsChange = vi.fn();
+    render(
+      <DataTable
+        caption="Applications"
+        columns={columns}
+        rows={inbox.slice(0, 2)}
+        getRowId={(r) => r.id}
+        emptyMessage="None"
+        selection={{
+          selectedIds: [],
+          onSelectedIdsChange,
+          allLabel: 'Select all',
+          rowLabel: (r) => `Select ${r.name}`,
+          isSelectable: (r) => r.id === 'a1',
+        }}
+      />,
+    );
+    expect(screen.queryByRole('checkbox', { name: 'Select Sneha Iyer' })).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all' }));
+    expect(onSelectedIdsChange).toHaveBeenCalledExactlyOnceWith(['a1']);
+  });
+});

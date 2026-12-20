@@ -49,3 +49,23 @@ export type AcceptModel = {
   missing: boolean;
   failed: boolean;
 };
+
+/** The recruiter's "Invite to this role" preview and what its confirm did. */
+export type InviteView = {
+  /** Null while the preview is read, or when nothing is open. */
+  preview: Extract<InvitePreview, { ok: true }> | null;
+  open: boolean;
+  message: string;
+  error: InviteError | null;
+  /** After the confirm: sent by email, or the link and message to copy once. */
+  sent: Extract<InviteSent, { ok: true }> | null;
+  onOpen: (personId: string) => Promise<void>;
+  onRetry: () => Promise<void>;
+  onMessageChange: (message: string) => void;
+  onSend: () => Promise<false | undefined>;
+  onCancel: () => void;
+  /** Closes the copy view: the link is not shown again. */
+  onDone: () => void;
+  onCopy: (text: string) => Promise<void>;
+  copied: boolean;
+};

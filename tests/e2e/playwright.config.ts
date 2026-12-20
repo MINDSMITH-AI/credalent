@@ -6,7 +6,7 @@ import { defineConfig, devices } from '@playwright/test';
 const port = 3200;
 // A second app with recruiter sign-in but no candidate sign-in settings, as on Azure dev today (AIV-P0-011), and no
 // operator list (AIV-P2-035): the unconfigured project's fail-closed checks.
-const unconfiguredPort = 3201;
+export const unconfiguredPort = 3201;
 // AIV-P2-094: a third app as the pilot runs it, PILOT_MODE=on (the default): the candidate site is closed.
 const pilotPort = 3203;
 const oidcPort = 3299;

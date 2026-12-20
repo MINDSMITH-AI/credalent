@@ -166,6 +166,8 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
       if (!data || data === 'notFound') throw new Error('no ranking');
       expect(data.rows.every((row) => !row.cv?.retry && !row.reassess && !row.fileName)).toBe(true);
       expect(data.canExport).toBeUndefined();
+      // AIV-P2-153: nor "Add from your candidates".
+      expect(data.canAddFromCandidates).toBeUndefined();
       expect(data.canRemove).toBeUndefined();
       expect(data.rows.find((r) => r.personId === 'p4')?.cv?.state).toBe('failed');
       expect(fake.fileNames).not.toHaveBeenCalled();
@@ -253,6 +255,7 @@ describe('loadRanking', () => {
       bulkActions: ['compare', 'chooseForInterview', 'addToPack', 'requestEvidence', 'message'],
       canExport: true,
       canRemove: true,
+      canAddFromCandidates: true,
       packs: [],
       jobTitle: 'Senior AI Engineer',
     });

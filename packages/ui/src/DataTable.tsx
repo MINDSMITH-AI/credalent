@@ -42,6 +42,8 @@ export type DataTableSelection<Row> = {
   allLabel: string;
   /** Names a row's checkbox, e.g. "Select Youssef Aziz". */
   rowLabel: (row: Row) => string;
+  /** A row this returns false for has no checkbox and is left out of select-all; every row by default. */
+  isSelectable?: (row: Row) => boolean;
 };
 
 export type DataTableProps<Row> = {
@@ -153,11 +155,11 @@ export function DataTable<Row>({
   // The server and the first client render draw the table; a phone then swaps to cards (no layout is guessed in CSS).
   const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, () => false);
   const stacked = stackBelow !== undefined && narrow;
-  const ids = rows.map(getRowId);
+  const ids = rows.filter((row) => selection?.isSelectable?.(row) ?? true).map(getRowId);
   const selected = new Set(selection?.selectedIds);
   const selectedHere = ids.filter((id) => selected.has(id)).length;
   // Empty means nothing to select: no select-all box (Gherkin: "no header checkbox").
-  const showSelect = selection && !loading && !error && rows.length > 0;
+  const showSelect = selection && !loading && !error && ids.length > 0;
   const span = columns.length + (showSelect ? 1 : 0);
 
   const toggleAll = () =>
@@ -224,12 +226,14 @@ export function DataTable<Row>({
           <tr className="has-checked:bg-surface-subtle">
             {showSelect && (
               <td className={cx(cellBase, 'w-12 py-0')}>
-                <Checkbox
-                  checked={selected.has(id)}
-                  onChange={() => toggleRow(id)}
-                  label={<span className="sr-only">{selection.rowLabel(row)}</span>}
-                  className="w-full justify-center"
-                />
+                {(selection.isSelectable?.(row) ?? true) && (
+                  <Checkbox
+                    checked={selected.has(id)}
+                    onChange={() => toggleRow(id)}
+                    label={<span className="sr-only">{selection.rowLabel(row)}</span>}
+                    className="w-full justify-center"
+                  />
+                )}
               </td>
             )}
             {columns.map((column) => (
@@ -305,6 +309,7 @@ export function DataTable<Row>({
                   isSelected: (id) => selected.has(id),
                   toggle: toggleRow,
                   rowLabel: selection.rowLabel,
+                  isSelectable: selection.isSelectable,
                 }
               : undefined
           }

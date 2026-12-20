@@ -225,6 +225,8 @@ export type RankingData = {
   canExport?: true;
   /** Admins and recruiters, who may remove an application from the job and restore it (AIV-P1-465). */
   canRemove?: true;
+  /** Admins and recruiters on an open job, who get "Add from your candidates" (AIV-P2-153). */
+  canAddFromCandidates?: true;
   /** The job's undecided packs, for members who may add to one (AIV-P2-010). */
   packs?: PackChoice[];
   /** The job's title, which an evidence request's message (AIV-P1-038) and a new pack's default name (AIV-P1-290) use. */

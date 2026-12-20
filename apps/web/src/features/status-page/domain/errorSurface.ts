@@ -39,6 +39,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'client-error',
   'clients',
   'compare',
+  'add-from-candidates',
   'competencies',
   'consent',
   'crash',

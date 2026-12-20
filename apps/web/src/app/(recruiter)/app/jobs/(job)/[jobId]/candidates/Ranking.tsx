@@ -2,6 +2,9 @@
 
 import type { FollowUpPolicy } from '@credalent/evidence';
 import { useTranslations } from '@credalent/i18n/react';
+import { buttonClassName } from '@credalent/ui';
+import type { Route } from 'next';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { useAskAssistant } from '@/features/assistant';
@@ -149,7 +152,20 @@ export function Ranking({
             assess.preview === null
           }
           onAsk={ask ?? undefined}
-          calibrate={canCalibrate && <CalibrateButton draft={draft} />}
+          calibrate={
+            <>
+              {data.canAddFromCandidates && (
+                // Built from the job's opaque id, which typed routes cannot check.
+                <Link
+                  href={`/app/jobs/${data.jobId}/add-from-candidates` as Route}
+                  className={buttonClassName('secondary')}
+                >
+                  {t('addFromCandidates')}
+                </Link>
+              )}
+              {canCalibrate && <CalibrateButton draft={draft} />}
+            </>
+          }
         />
       )}
       {canCalibrate && <CalibrateWithAi six={drafted(live, draft.cards)} draft={draft} />}
