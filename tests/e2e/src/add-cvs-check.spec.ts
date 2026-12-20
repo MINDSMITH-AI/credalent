@@ -148,30 +148,22 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
   // Both people are listed, unnamed until the worker reads their CVs (it does not run in this harness).
   const notAssessed = page.getByRole('table', { name: 'Not assessed yet' });
   await expect(notAssessed.getByRole('link', { name: 'Unnamed applicant' })).toHaveCount(2);
-  // AIV-P1-317: their CVs arrived, so the rows say so (the worker has not stored a CV source) and keep refreshing.
+  // AIV-P1-317: their CVs arrived, so the rows say so (the worker has not stored a CV source).
   const unnamed = notAssessed.getByRole('row').filter({ hasText: 'Unnamed applicant' });
   for (const row of await unnamed.all()) {
     await expect(row).toContainText('CV received, reading soon');
     await expect(row).not.toContainText('no CV was added');
     await expect(row.getByRole('button', { name: /Try again/ })).toHaveCount(0);
   }
-  await expect(page.getByText('Assessing 2 CVs')).toBeVisible();
-  // The page refreshes itself every 5 s while a row reads "received": one ranking refresh request within a few ticks.
-  await page.waitForRequest(
-    (request) =>
-      new URL(request.url()).pathname === `/app/jobs/${jobId}/candidates` &&
-      request.url().includes('_rsc') &&
-      !request.headers()['next-router-prefetch'],
-    { timeout: 12_000 },
-  );
+  // AIV-P2-161: an upload is held, so nobody reads as being assessed and the page does not poll (unit-tested).
+  await expect(page.getByText(/^Assessing \d/)).toHaveCount(0);
   // The sheet row with no CV link still reads "no CV was added" and is not counted as assessing.
   await expect(notAssessed.getByRole('row').filter({ hasText: 'Rana Malik' })).toContainText(
     'Not started: no CV was added',
   );
   // The profile says the same, and its URL carries opaque ids only.
   // SAFETY: mutation check: loadProfile passed cvReceived: false -> this test failed (profile read "no CV was added")
-  // The ranking refreshes itself every 5 s here, and a click that lands as it re-renders is lost: press again until
-  // the profile opens.
+  // A click before the page is hydrated is lost: press again until the profile opens.
   await expect(async () => {
     await unnamed.first().getByRole('link', { name: 'Unnamed applicant' }).click({ timeout: 2000 });
     // Wait for the profile itself: the ranking, still on screen until then, carries the same words.
