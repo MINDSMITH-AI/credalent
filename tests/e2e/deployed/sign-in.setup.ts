@@ -1,5 +1,6 @@
 import { expect, test as setup, type Locator } from '@playwright/test';
 import { authFile } from '../playwright.deployed.config.ts';
+import { openWorkspace } from './steps.ts';
 
 // AIV-P2-034: signs in once through the real Entra tenant as the synthetic recruiter named by E2E_RECRUITER_EMAIL and
 // E2E_RECRUITER_PASSWORD, with tracing off (the config), and saves the session for the journeys project.
@@ -67,39 +68,11 @@ setup('sign in through Entra', async ({ page }) => {
   await page.waitForURL(/\/app(\/|$)/, { timeout: 60_000 });
   // The reseeded demo is one of the recruiter's workspaces (ADR-009 point 4), and sign-in opens the oldest if none is
   // active: a recruiter who owns another workspace would land there and see no seeded jobs. The pointer is server-side.
-  await page.getByRole('main').waitFor(); // the shell is drawn, so a missing switcher means one workspace
-  const switcher = page.getByRole('button', { name: /^Switch workspace: / });
-  if (await switcher.isVisible()) {
-    await switcher.click();
-    const demo = page.getByRole('menuitemradio', { name: /^Meridian Talent · / });
-    await expect(
-      demo,
-      'Meridian Talent is not among the signed-in recruiter workspaces: is SEED_ADMIN_EMAILS this email?',
-    ).toBeVisible();
-    if ((await demo.getAttribute('aria-checked')) !== 'true') {
-      await demo.click();
-      await expect(page.getByRole('button', { name: 'Switch workspace: Meridian Talent' })).toBeVisible();
-    }
-  } else {
-    // One workspace: its name is plain text in the top bar, and it must be the demo.
-    const demoName = page.getByText('Meridian Talent', { exact: true }).first();
-    if (
-      !(await demoName.waitFor({ timeout: 5_000 }).then(
-        () => true,
-        () => false,
-      ))
-    ) {
-      // The path and first heading only (never an address), so the log says whether the account has a workspace at all.
-      const heading = await page
-        .getByRole('main')
-        .getByRole('heading')
-        .first()
-        .innerText({ timeout: 5_000 })
-        .catch(() => 'none');
-      throw new Error(
-        `the signed-in recruiter does not see Meridian Talent: page ${new URL(page.url()).pathname}, heading "${heading}". Is SEED_ADMIN_EMAILS this email?`,
-      );
-    }
+  if (!(await openWorkspace(page, 'Meridian Talent'))) {
+    // The path only (never an address or a name the account holds).
+    throw new Error(
+      `no "Meridian Talent" in the top bar or its "Switch workspace" menu on ${new URL(page.url()).pathname}: check the reseed added E2E_RECRUITER_EMAIL (with SEED_ADMIN_EMAILS) as an admin of it`,
+    );
   }
   await page.context().storageState({ path: authFile });
 });

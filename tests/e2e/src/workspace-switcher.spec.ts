@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { expectAccessible } from './gallery.ts';
 import { signIn } from './auth.ts';
+import { openWorkspace } from '../deployed/steps.ts';
 
 // AIV-P1-055, journey J1: switch workspace from the top bar. seed.ts: Yara Freelance is admin of "Yara Freelance" (her
 // active workspace, one job "Analytics Engineer") and a recruiter at "Cedar Talent" (one job "Data Platform Engineer"). Each test leaves her in
@@ -87,11 +88,14 @@ test('Scenario: Switching changes what I see, and The switcher works from the ke
   await expect(page.getByRole('link', { name: 'Data Platform Engineer' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Analytics Engineer' })).toHaveCount(0);
 
-  // Back to her own workspace: only its job.
-  await openMenu(page, 'Cedar Talent');
-  await menu(page)
-    .getByRole('menuitem', { name: /^Yara Freelance/ })
-    .click();
+  // Back to her own workspace: only its job. Through the release test stage's own step (#1755): switch, then keep the
+  // open one, and say no to one she is not in.
+  for (const [name, mine] of [
+    ['Yara Freelance', true],
+    ['Yara Freelance', true],
+    ['Meridian Talent', false],
+  ] as const)
+    expect(await openWorkspace(page, name)).toBe(mine);
   await expect(switcher(page, 'Yara Freelance')).toBeVisible();
   await page.goto('/app/jobs?filter=drafts');
   await expect(page.getByRole('link', { name: 'Analytics Engineer' })).toBeVisible();

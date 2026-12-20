@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { choose, nativeOf } from '../src/choose.ts';
 
 // AIV-P1-123: the steps the test stage and the nightly journey share, driven by role and label as the local specs do
@@ -19,6 +19,37 @@ const PEOPLE = [
   ['Paolo Garcia', 'wrote the eval set and the regression tests for a document reader'],
   ['Kristine Dela Cruz', 'deployed and ran a queue-based indexing service with tests and alerts'],
 ] as const;
+
+const shown = (locator: Locator) =>
+  locator.waitFor({ timeout: 5_000 }).then(
+    () => true,
+    () => false,
+  );
+
+/**
+ * Leaves the workspace `name` open, choosing it in the top bar's switcher if another is; false if the account lacks it.
+ * The local workspace-switcher.spec.ts runs it too, so a change to the menu fails in CI and not at release (#1755).
+ */
+export async function openWorkspace(page: Page, name: string): Promise<boolean> {
+  await page.getByRole('main').waitFor(); // the shell is drawn, so a missing switcher means one workspace
+  const switcher = page.getByRole('button', { name: /^Switch workspace: / });
+  if (!(await switcher.isVisible())) return shown(page.getByText(name, { exact: true }).first());
+  const menu = page.getByRole('menu', { name: /^Switch workspace: / });
+  // Retried until React has hydrated the button.
+  await expect(async () => {
+    if (!(await menu.isVisible())) await switcher.click();
+    await expect(menu).toBeVisible({ timeout: 500 });
+  }).toPass();
+  // The shared Menu (AIV-P1-694): a menuitem "<name> · <role>". Choosing the open one only closes the menu.
+  const item = menu.getByRole('menuitem', { name: new RegExp(`^${name} · `) });
+  if (!(await shown(item))) {
+    await page.keyboard.press('Escape');
+    return false;
+  }
+  await item.click();
+  await expect(page.getByRole('button', { name: `Switch workspace: ${name}` })).toBeVisible();
+  return true;
+}
 
 /** A one-page PDF whose text lines are readable: no library, a few bytes of PDF 1.4. */
 function pdf(lines: string[]) {
