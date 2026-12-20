@@ -1,5 +1,6 @@
 import { MAX_BATCH_ARRIVALS, type Source } from '@credalent/intake';
 import { z } from 'zod';
+import type { SheetActionError } from '@/features/sheet-import/domain/sheetImport.ts';
 import { checkUpload, uploadRequestFor, type DirectUpload } from '@/features/files/domain/files.ts';
 
 // Adding applicants by hand (AIV-P1-019): one or more clean CVs and the channel they came through.
@@ -134,3 +135,12 @@ export function withinSave(files: File[], rows: CvRow[]): { take: File[]; over: 
   const take = files.filter((file) => checkUpload(uploadRequestFor('cv', file)) !== null || left-- > 0);
   return { take, over: files.length - take.length };
 }
+
+/** The dialog's "CSV / Excel" tab: its one file (AIV-P1-103). */
+export type SheetPick = {
+  accept: string;
+  upload: DirectUpload;
+  error: SheetActionError | null;
+  pending: boolean;
+  onSelectFile: (file: File) => void;
+};

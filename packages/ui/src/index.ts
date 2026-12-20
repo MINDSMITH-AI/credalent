@@ -24,7 +24,7 @@ export type { FieldControlProps, FieldProps, InputProps, LabelProps, TextareaPro
 export type { SelectProps } from './Select.tsx';
 export { RepeatingGroup } from './RepeatingGroup.tsx';
 export { RepeatingRows } from './RepeatingRows.tsx';
-export { IconRadioGroup, RadioGroup, SegmentedControl } from './RadioGroup.tsx';
+export { CardRadioGroup, IconRadioGroup, RadioGroup, SegmentedControl, TabRadioGroup } from './RadioGroup.tsx';
 export type { ChoiceOption, RadioGroupProps } from './RadioGroup.tsx';
 export { Toast, ToastProvider } from './Toast.tsx';
 export type { ToastProps, ToastProviderProps } from './Toast.tsx';

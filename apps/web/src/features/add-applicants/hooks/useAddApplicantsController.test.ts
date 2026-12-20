@@ -8,6 +8,15 @@ import { useAddApplicantsController } from './useAddApplicantsController.ts';
 // 200. Uploads are faked; synthetic file names and opaque ids only.
 const JOB = '0190d4a2-0000-7000-9000-000000001031';
 const refresh = vi.fn();
+const sheet = {
+  accept: '',
+  upload: { phase: 'idle' },
+  error: null,
+  pending: false,
+  onSelectFile: vi.fn(),
+  onReset: vi.fn(),
+};
+vi.mock('@/features/sheet-import', () => ({ useSheetImportController: () => sheet }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('../services/addApplicants.ts', () => ({ addApplicants: vi.fn(), checkCvs: vi.fn(), discardCvs: vi.fn() }));
 vi.mock('@/features/files', () => ({ uploadFile: vi.fn() }));
@@ -442,5 +451,18 @@ describe('Scenario: Closing without adding discards the uploads', () => {
     expect(discardCvs).not.toHaveBeenCalled();
     await act(async () => gate.resolve());
     expect(discardCvs).toHaveBeenCalledExactlyOnceWith({ jobId: JOB, fileIds: [idOf(pdf(1).name)] });
+  });
+});
+
+describe('A ready CV taken off the list', () => {
+  it('is deleted from storage at once, and not again on close', async () => {
+    const { result, discardCvs } = setup();
+    act(() => result.current.onSelectCvs([pdf(1)]));
+    await waitFor(() => expect(result.current.readyCount).toBe(1));
+    act(() => result.current.onRemove(result.current.rows[0]?.key ?? ''));
+    expect(result.current.rows).toEqual([]);
+    expect(discardCvs).toHaveBeenCalledWith({ jobId: JOB, fileIds: [idOf('cv-sample-1.pdf')] });
+    act(() => result.current.onOpenChange(false));
+    expect(discardCvs).toHaveBeenCalledTimes(1);
   });
 });

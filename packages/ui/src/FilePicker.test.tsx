@@ -107,3 +107,29 @@ describe('FilePicker', () => {
     expect(click).toHaveBeenCalled();
   });
 });
+
+describe('the file-import zone', () => {
+  it('draws its label as a link in the sentence, described by the limits, and takes several dropped files', async () => {
+    const onSelect = vi.fn();
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+    render(
+      <FilePicker
+        zone
+        multiple
+        dropText="Drop CVs here or"
+        label="browse files"
+        hint="PDF or Word"
+        accept=".pdf"
+        onSelect={onSelect}
+      />,
+    );
+    const link = screen.getByRole('button', { name: 'browse files' });
+    expect(document.getElementById(link.getAttribute('aria-describedby') ?? '')?.textContent).toBe('PDF or Word');
+    link.click();
+    expect(click).toHaveBeenCalled();
+    const files = [new File(['a'], 'a.pdf'), new File(['b'], 'b.pdf')];
+    fireEvent.drop(screen.getByText('Drop CVs here or'), { dataTransfer: { files } });
+    expect(onSelect).toHaveBeenCalledWith(files);
+    click.mockRestore();
+  });
+});

@@ -4912,10 +4912,9 @@
     "open": "Add CVs",
     "title": "Add CVs",
     "close": "Close",
-    "choose": "Choose CV files",
-    "limits": "PDF or Word, up to 10 MB each, 200 per save.",
-    "fromSheet": "From a CSV or Excel file",
-    "source": "Where did they come from?",
+    "choose": "browse files",
+    "limits": "PDF or Word · 10 MB per file · Up to 200 files",
+    "source": "Application source",
     "sources": {
       "linkedin": "LinkedIn",
       "referral": "Referral",
@@ -4928,20 +4927,7 @@
     "status": "{ready} of {total} ready{failed, plural, =0 {} other { · # could not be used}}",
     "files": "{count, plural, one {# file} other {# files}}",
     "remove": "Remove {name}",
-    "removeShort": "Remove",
     "retry": "Try again {name}",
-    "retryShort": "Try again",
-    "row": {
-      "idle": "{name} · waiting",
-      "uploading": "{name} · uploading {percent}%",
-      "checking": "{name} · checking",
-      "slow": "{name} · still checking",
-      "done": "{name} · ready",
-      "error": "{name} · not added: {reason}",
-      "empty": "{name} is empty.",
-      "created": "{name} · added",
-      "sourceAdded": "{name} · same CV as an existing application, source added"
-    },
     "over": "{count, plural, one {# more CV was not added: 200 per save. Add it in another save.} other {# more CVs were not added: 200 per save. Add them in another save.}}",
     "submit": "{count, plural, =0 {Add CVs} one {Add # CV} other {Add # CVs}}",
     "sourceHint": "Choose where they came from to add them.",
@@ -4953,16 +4939,45 @@
     "jobNotFound": "This job does not exist or you do not have access.",
     "alreadyAdded": "These CVs were already added to this job.",
     "check": {
-      "title": "Check before adding: {count, plural, one {# file read} other {# files read}}",
       "checking": "Checking for duplicates and earlier submissions…",
-      "summary": "{people, plural, one {# person} other {# people}} · {merged} merged in this batch.{submitted, plural, =0 {} one { # was already submitted to this client.} other { # were already submitted to this client.}} People already in this workspace by name or contact are flagged once the CVs are read.",
-      "new": "New",
+      "summary": "{people, plural, one {# person} other {# people}} · {merged} merged in this batch{submitted, plural, =0 {} one { · # was already submitted to this client} other { · # were already submitted to this client}}",
+      "new": "New candidate",
+      "known": "Candidate on record",
+      "onRecord": "{name} · Candidate on record",
       "duplicate": "Duplicate merged",
       "onJob": "Already on this job",
-      "alsoIn": "Also in {title}",
-      "submitted": "Submitted to {client} on {at, date, weekday} {at, date, dayMonth}"
+      "onJobDetail": "This CV adds a source to the existing application, not a second one.",
+      "existing": "Existing candidate in this workspace",
+      "alsoIn": "Also in {title}.",
+      "crossJob": "This is a cross-job match, not a duplicate within this upload.",
+      "submittedTitle": "Already submitted to this client",
+      "submitted": "Submitted to {client} on {at, date, weekday} {at, date, dayMonth}",
+      "alsoInChip": "Also in {title}"
     },
-    "linkExpired": "This upload link has expired or is not yours. Ask the assistant for a new one."
+    "linkExpired": "This upload link has expired or is not yours. Ask the assistant for a new one.",
+    "drop": "Drop CVs here or",
+    "sheetDrop": "Drop a CSV or Excel file here or",
+    "sheetLimits": "CSV or Excel, up to 2 MB and 1,000 rows. You match the columns and check the rows next.",
+    "upload": "Upload CVs",
+    "mode": {
+      "label": "What to upload",
+      "cv": "CV files",
+      "sheet": "CSV / Excel"
+    },
+    "review": "Review files",
+    "readyToAdd": "{count, plural, one {# CV ready to add} other {# CVs ready to add}}",
+    "cancel": "Cancel",
+    "emptyFile": "This file is empty.",
+    "state": {
+      "idle": "Waiting",
+      "uploading": "Uploading… {percent}%",
+      "checking": "Checking…",
+      "slow": "Still checking…",
+      "done": "Ready",
+      "error": "Not added",
+      "created": "Added",
+      "sourceAdded": "Same CV, source added"
+    }
   },
   "import": {
     "rightToProcess": {

@@ -40,7 +40,9 @@ const upload: ComponentProps<typeof UploadLink>['upload'] = {
   failure: null,
   onSubmit: () => {},
   rankingHref: null,
-  sheetHref: '/app/jobs/j1/import/sheet',
+  mode: 'cv',
+  onModeChange: () => {},
+  sheet: { accept: '.csv,.xlsx', upload: { phase: 'idle' }, error: null, pending: false, onSelectFile: () => {} },
 };
 const show = (props: Partial<ComponentProps<typeof UploadLink>>) =>
   render(
@@ -59,7 +61,7 @@ describe('the CV upload link page (AIV-P1-231)', () => {
     show({});
     expect(screen.getByRole('dialog', { name: 'Add CVs' })).toBeTruthy();
     // The link adds CVs only: the dialog's spreadsheet link is left out.
-    expect(screen.queryByRole('link', { name: 'From a CSV or Excel file' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'CSV / Excel' })).toBeNull();
   });
 
   it('says how many CVs the batch added, and asks the assistant for the ranking', () => {

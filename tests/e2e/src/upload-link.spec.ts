@@ -107,10 +107,10 @@ for (const [file, payload] of refused) {
     await page.getByRole('button', { name: 'Add CVs' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add CVs' });
     const chooser = page.waitForEvent('filechooser');
-    await dialog.getByRole('button', { name: 'Choose CV files' }).click();
+    await dialog.getByRole('button', { name: 'browse files' }).click();
     await (await chooser).setFiles({ ...payload, buffer: Buffer.from(payload.buffer) });
     await expect(
-      dialog.getByRole('listitem').filter({ hasText: `${payload.name} · not added: PDF or Word, up to 10 MB.` }),
+      dialog.getByRole('listitem').filter({ hasText: payload.name }).filter({ hasText: 'PDF or Word, up to 10 MB.' }),
     ).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Add CVs' })).toBeDisabled();
     // The URL carries the opaque token only, never a file name or the job's title.
@@ -174,7 +174,7 @@ test('Scenario: The upload page is accessible: axe clean, and "Choose files" wor
       name: 'I am responsible for having the right to process these CVs for Platform Engineer.',
     }),
   ).toBeVisible();
-  const choose = dialog.getByRole('button', { name: 'Choose CV files' });
+  const choose = dialog.getByRole('button', { name: 'browse files' });
   await choose.focus();
   const chooser = page.waitForEvent('filechooser');
   await page.keyboard.press('Enter');

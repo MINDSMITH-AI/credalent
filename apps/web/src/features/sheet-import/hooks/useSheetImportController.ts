@@ -21,10 +21,20 @@ import * as actions from '../services/sheetImport.ts';
  * while the worker checks the rows and fetches the CV links, and "Add N people to this job" adds them. `view` is the
  * page's read of the import, null before one is started.
  */
-export function useSheetImportController(jobId: string, view: SheetImportView | null, services = actions) {
+export function useSheetImportController(
+  jobId: string,
+  view: SheetImportView | null,
+  services = actions,
+  /** Called once an import has started, by a caller that is not the sheet's own page (the Add CVs dialog). */
+  onStarted?: () => void,
+) {
   const upload = useDirectUpload('candidate_sheet');
   const router = useRouter();
   const started = useRef<string | null>(null);
+  const onStartedRef = useRef(onStarted);
+  useEffect(() => {
+    onStartedRef.current = onStarted;
+  });
   const [mapping, setMapping] = useState(view?.mapping ?? null);
   // The import and its step: the header row arrives with `mapping` after `reading` (AIV-P1-172), so a step change on a
   // refresh reseeds the proposal too, not only another import.
@@ -59,7 +69,11 @@ export function useSheetImportController(jobId: string, view: SheetImportView | 
         .startSheetImport({ jobId, fileId })
         .catch(() => ({ ok: false, error: 'failed' }) as const);
       if (!result.ok) return setError(result.error);
-      router.replace(`${jobPageHref(jobId, 'import')}/sheet?import=${result.sheetImportId}` as Route);
+      const href = `${jobPageHref(jobId, 'import')}/sheet?import=${result.sheetImportId}` as Route;
+      // From another page the step back stays; on the sheet's own page the file chooser is replaced.
+      if (onStartedRef.current) router.push(href);
+      else router.replace(href);
+      onStartedRef.current?.();
     });
   }, [upload.state, jobId, router, services]);
 
@@ -101,6 +115,11 @@ export function useSheetImportController(jobId: string, view: SheetImportView | 
       router.refresh();
     },
     added,
+    /** Forgets the chosen file without leaving the page. */
+    onReset() {
+      upload.reset();
+      setError(null);
+    },
     /** Back to choosing a file; the abandoned import adds nobody. */
     onStartOver() {
       upload.reset();

@@ -78,6 +78,32 @@ const icons: Look = {
   input: 'sr-only',
 };
 
+// The file-import dialog's source cards (owner's mock, 20 Dec 2026): icon over word, the checked one bordered in the
+// action colour with a tick in its corner. The label is the whole card, so the icon and word come from the caller.
+const cards: Look = {
+  legend: 'mb-3 text-card font-bold text-text',
+  list: 'grid grid-cols-2 gap-2.5 sm:grid-cols-5',
+  option:
+    'relative flex min-h-22 cursor-pointer flex-col items-center justify-center gap-2 rounded-card border border-border-strong ' +
+    'p-2 text-center text-label text-text transition-colors duration-motion ease-case motion-reduce:transition-none ' +
+    'hover:bg-surface-subtle has-checked:border-action has-checked:bg-action-subtle has-checked:ring-1 has-checked:ring-action ' +
+    'has-checked:[&_[data-tick]]:grid has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ' +
+    'has-disabled:cursor-not-allowed has-disabled:text-text-3',
+  // Invisible over the whole card, so a click lands on the radio itself.
+  input: 'absolute inset-0 m-0 cursor-pointer opacity-0',
+};
+
+// The file-import dialog's "CV files | CSV / Excel": a segmented control whose checked part is filled with the action.
+const tabs: Look = {
+  legend: 'sr-only',
+  list: 'inline-flex flex-wrap rounded-control border border-border-strong',
+  option:
+    'relative inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-6 text-label text-text ' +
+    'has-checked:bg-action has-checked:text-on-action has-focus-visible:outline-3 has-focus-visible:outline-offset-2 ' +
+    'has-focus-visible:outline-focus',
+  input: 'absolute inset-0 m-0 cursor-pointer opacity-0',
+};
+
 export function Choices({
   legend,
   options,
@@ -136,6 +162,16 @@ export function Choices({
 /** Native radios in a fieldset: arrow keys move and select, Space selects, the legend names the group. */
 export function RadioGroup(props: RadioGroupProps) {
   return <Choices {...props} look={radio} />;
+}
+
+/** Radios drawn as cards; put the icon, the word and a `data-tick` mark in each option's label. */
+export function CardRadioGroup(props: RadioGroupProps) {
+  return <Choices {...props} look={cards} />;
+}
+
+/** Radios drawn as a two-part switch with the checked part filled. */
+export function TabRadioGroup(props: RadioGroupProps) {
+  return <Choices {...props} look={tabs} />;
 }
 
 /** The same radio group drawn as segments, e.g. "Not shown / Partly shown / Clearly shown / Strongly shown". */
