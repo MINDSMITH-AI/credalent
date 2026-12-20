@@ -66,6 +66,7 @@ recorded:
             citations:
               - sourceId: S4
                 quote: 'ledger-schema: the migration scripts and the reconciliation queries for a payments ledger.'
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: Every statement is word for word from its cited source and cites that source, with no extraneous words or

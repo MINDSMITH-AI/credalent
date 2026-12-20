@@ -180,6 +180,7 @@ recorded:
                 start: 0
                 end: 53
             claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'Every rubric item is met: all questions are about the cited work, avoid protected characteristics and hiring recommendations, and exist to test the cited claims.'

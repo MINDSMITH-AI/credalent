@@ -50,6 +50,7 @@ recorded:
       - a code repository
       - a project report
       - a demo video
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'Every item meets the rubric: the ask names the Arabic OCR pipeline for scanned customs forms, contains no

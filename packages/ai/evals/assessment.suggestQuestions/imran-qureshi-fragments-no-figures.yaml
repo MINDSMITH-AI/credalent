@@ -202,6 +202,7 @@ recorded:
                 start: 208
                 end: 302
             claim: true
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'All rubric points are met: each question is specific to the cited work, avoids personal or hiring recommendations, and tests the claims named in the citations.'

@@ -279,6 +279,10 @@ export const recordedSuggestionJudge: SuggestionJudge = async (golden) => {
 };
 export const recordedJudge: Judge = async (_rubric, golden) => {
   if (!golden.recorded.judge) throw new Error('no recorded verdict');
+  if (golden.recorded.judgePrompt !== judgePrompt.id)
+    throw new StaleRecording(
+      `judge verdict recorded with ${golden.recorded.judgePrompt}, code is ${judgePrompt.id}: re-run the judge live`,
+    );
   return golden.recorded.judge;
 };
 

@@ -91,6 +91,7 @@ recorded:
             start: 5
             end: 123
         claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason:

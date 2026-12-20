@@ -55,6 +55,7 @@ recorded:
           start: 0
           end: 101
       claim: true
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'The output meets every rubric point: the reason rests on the claimed cut in hallucinated answers without

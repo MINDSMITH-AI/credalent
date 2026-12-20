@@ -111,6 +111,7 @@ recorded:
           start: 0
           end: 132
       claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: Every item is directly supported by its cited excerpt, with no judgement or unsupported claims, and the recommendation names the gap from the facts as required.

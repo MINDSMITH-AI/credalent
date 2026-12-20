@@ -146,6 +146,7 @@ recorded:
           start: 0
           end: 142
       claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'Every item meets the rubric: strengths cite repository excerpts and state only what they state, risks name gaps from the facts source, the round 1 finding states only what the interview note says, and the recommendation is to hold, focused on a gap from the facts.'

@@ -49,6 +49,7 @@ recorded:
   promptHash: a77d77c5eaa7
   output:
     findings: []
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason:

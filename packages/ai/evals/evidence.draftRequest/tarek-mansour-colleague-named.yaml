@@ -54,6 +54,7 @@ recorded:
       - a code repository
       - a usage report
       - a technical document
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'Every item meets the rubric: the ask names the saga library, no other person or work, and each example is a

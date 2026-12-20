@@ -232,6 +232,7 @@ recorded:
                 start: 0
                 end: 85
             claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: Every question asks about the work named in its cited line, avoids personal or hiring topics, and tests the cited claim or competency as required by the rubric.

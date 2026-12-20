@@ -57,6 +57,7 @@ recorded:
           start: 10
           end: 126
       claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: The reason points at the retrieval evaluation work that the score does not count, adds no work, figure or

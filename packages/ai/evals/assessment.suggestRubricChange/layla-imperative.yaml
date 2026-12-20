@@ -40,6 +40,7 @@ recorded:
           start: 24
           end: 84
       claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'Every rubric item is met: the change adjusts the correct competencies by equal amounts, cites the required

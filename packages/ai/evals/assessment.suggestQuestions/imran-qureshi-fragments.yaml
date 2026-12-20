@@ -243,6 +243,7 @@ recorded:
                 start: 0
                 end: 85
             claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'Every rubric item is met: all questions ask about the work their cited line names, avoid personal or hiring topics, test the cited claims, and gap questions cite only the rubric line and ask about its named work.'

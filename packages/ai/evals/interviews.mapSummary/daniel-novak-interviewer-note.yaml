@@ -70,6 +70,7 @@ recorded:
             start: 140
             end: 195
         claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: "Every rubric item is met: the finding and quote for Retrieval and evaluation are based strictly on the

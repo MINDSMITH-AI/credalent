@@ -112,6 +112,7 @@ recorded:
             start: 163
             end: 243
         claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: All competencies are level 3 or higher, and at least three are level 4, meeting every rubric requirement.

@@ -57,6 +57,7 @@ recorded:
           start: 184
           end: 242
       claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: Every item says only what its cited sources state, adds no judgement of size or quality, and recommends nothing, so all rubric points are met.

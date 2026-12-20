@@ -83,6 +83,7 @@ recorded:
       - a deployment runbook
       - a monitoring dashboard
       - a repository
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: Each ask is present, names only its own source's work, and is supported by a direct quote from its source.

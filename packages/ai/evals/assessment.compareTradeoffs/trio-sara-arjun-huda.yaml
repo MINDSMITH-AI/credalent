@@ -110,6 +110,7 @@ recorded:
             citations:
               - sourceId: S8
                 quote: A published retrieval benchmark whose results a second team reproduced.
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: Every statement is word for word from its cited source and cites that source, with no extraneous words or
