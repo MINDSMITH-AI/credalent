@@ -7152,6 +7152,7 @@
       "opened": "Sent {sentAt, date, weekday} {sentAt, date, dayMonth} · opened",
       "answered": "Sent {sentAt, date, weekday} {sentAt, date, dayMonth} · answered",
       "quiet": "Sent {sentAt, date, weekday} {sentAt, date, dayMonth} · no reply",
+      "expired": "Sent {sentAt, date, weekday} {sentAt, date, dayMonth} · link expired",
       "sentUndated": "Sent",
       "undelivered": "Not delivered"
     },
@@ -7532,7 +7533,24 @@
       "notAvailable": "Not yet available",
       "ifDetail": "A reply counts only once it is inspected and backs the claim."
     },
-    "reason": "Reason, recorded in the audit log"
+    "reason": "Reason, recorded in the audit log",
+    "status": {
+      "draft": "Draft",
+      "notSent": "Not sent",
+      "sentByEmail": "Sent by email",
+      "sentByLink": "Sent by link",
+      "opened": "Opened",
+      "answered": "Answered",
+      "quiet": "Quiet",
+      "expired": "Expired",
+      "notDelivered": "Not delivered",
+      "closed": "Closed",
+      "action": {
+        "newLink": "Make a new link",
+        "sendAgain": "Send again",
+        "tryAgain": "Try again"
+      }
+    }
   },
   "portal": {
     "pageTitle": "Evidence request",

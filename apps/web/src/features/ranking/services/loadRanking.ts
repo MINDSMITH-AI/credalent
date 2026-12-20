@@ -226,7 +226,11 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
           },
         ]),
       );
-      return { ...base, mentions, ranking, names, packs, competencies, quotes };
+      // AIV-P2-163: each row's request status chip, for members evidence lets read requests (as Job Evidence reads them).
+      const requests = bulkActions.includes('requestEvidence')
+        ? new Map((await getEvidence().listOpenRequests(ctx, jobId)).map((r) => [r.candidateId, r.state] as const))
+        : undefined;
+      return { ...base, mentions, ranking, names, packs, competencies, quotes, requests };
     });
     if (!result) return null;
     const {
@@ -246,6 +250,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
     const packs = 'packs' in result.value ? result.value.packs : [];
     const competencies = 'competencies' in result.value ? result.value.competencies : undefined;
     const quotes = 'quotes' in result.value ? result.value.quotes : undefined;
+    const requests = 'requests' in result.value ? result.value.requests : undefined;
     const inPack = new Set(packs.flatMap((p) => p.candidateIds));
     const ranked = ranking.status === 'ranked' ? ranking.rows : [];
     log.info(
@@ -279,11 +284,13 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
             ? { assess: { candidateId: row.personId, jobId } }
             : {};
         const mentioned = row.held && mentions.get(row.personId);
+        const request = requests?.get(row.personId);
         const removal = row.removal && { removal: { ...row.removal, by: removers.get(row.removal.by ?? '') ?? null } };
         return withInterview(
           {
             ...row,
             ...(inPack.has(row.personId) && { inPack: true as const }),
+            ...(request && { request }),
             ...cv,
             ...reassess,
             ...assess,

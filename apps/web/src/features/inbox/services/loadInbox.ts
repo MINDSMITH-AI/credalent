@@ -85,6 +85,7 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
         answered: new Set(
           (requests?.get(job.id) ?? []).filter((r) => r.status === 'answered').map((r) => r.candidateId),
         ),
+        requests: new Map((requests?.get(job.id) ?? []).map((r) => [r.candidateId, r.state])),
         ...(rubric && { competencyNames: new Map(rubric.competencies.map((c) => [c.id, c.name])) }),
         cv: cvOf(job.id),
       };

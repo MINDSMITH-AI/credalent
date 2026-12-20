@@ -46,7 +46,8 @@ async function sentResults(ctx: WorkspaceContext, packId: string): Promise<SentR
       id: e.id,
       name: e.note ?? '',
       at: e.occurredAt,
-      status: status && status !== 'cancelled' ? SENT_STATUS[status] : 'unknown',
+      // A held row (AIV-P2-163) is an evidence request's, never a pack email.
+      status: status && status !== 'cancelled' && status !== 'held' ? SENT_STATUS[status] : 'unknown',
     };
   });
 }

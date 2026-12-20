@@ -290,6 +290,27 @@ export const NOTE_MAX = 2000;
 export const portalOpen = (status: RequestStatus, expiresAt: Date, now: Date): boolean =>
   (status === 'sent' || status === 'opened' || status === 'quiet') && now.getTime() < expiresAt.getTime();
 
+/**
+ * Where a request stands for the one status chip (AIV-P2-163), derived, never stored: `notDelivered` its email failed
+ * (AIV-P1-170, only while still `sent`, as My desk lists it), `expired` its link stopped opening (`portalOpen`) with no
+ * answer yet; an answer, a close or a draft is what it is.
+ */
+export type RequestState =
+  'draft' | 'sentByEmail' | 'sentByLink' | 'opened' | 'answered' | 'quiet' | 'expired' | 'notDelivered' | 'closed';
+
+export function requestState(
+  request: { status: RequestStatus; sentChannel: RequestChannel; deliveryFailure?: DeliveryFailure | null | undefined },
+  expiresAt: Date | null,
+  now: Date,
+): RequestState {
+  const { status, sentChannel, deliveryFailure } = request;
+  if (status === 'draft' || status === 'answered' || status === 'closed') return status;
+  if (status === 'sent' && deliveryFailure) return 'notDelivered';
+  if (expiresAt && !portalOpen(status, expiresAt, now)) return 'expired';
+  if (status === 'sent') return sentChannel === 'link' ? 'sentByLink' : 'sentByEmail';
+  return status;
+}
+
 /** The answers if each names one of the request's items, at most once; null when any names something else. */
 export function answersFor(
   items: readonly Pick<OpenClaim, 'competencyId'>[],

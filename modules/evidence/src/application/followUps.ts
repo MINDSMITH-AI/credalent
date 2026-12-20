@@ -1,5 +1,5 @@
-// Automatic follow-ups (AIV-P1-040): reminders on a request a person sent with follow-up on, then the quiet flag when
-// the candidate still has not answered. Each slot is one scheduled message that checks the request when it falls due,
+// Automatic follow-ups (AIV-P1-040): reminders on a request a person sent with follow-up on, by email or by a link
+// (AIV-P2-163), then the quiet flag when the candidate still has not answered. Each slot is one scheduled message that checks the request when it falls due,
 // so an answer, a close or a request no longer waiting needs nothing cancelled: its slot finds it and does nothing.
 // Nothing here rejects, advances or contacts anyone a person did not choose to (AGENTS.md 1.5).
 import type { Tx } from '@credalent/db';
@@ -43,7 +43,9 @@ export async function followUpDue(ports: FollowUpPorts, tx: Tx, workspaceId: str
     if (!(await requests.markFollowUp(workspaceId, requestId, slot))) return;
     const emailed = await ports.queueReminder(tx, workspaceId, requestId, slot === found.followUpMaxCount);
     // An email that never arrived (AIV-P1-170) ends the chain: "Not delivered" is the state to show, never "quiet".
-    if (!emailed)
+    // A link request with no email sealed (no address on file, sending off) keeps its schedule and goes quiet on it.
+    // SAFETY: mutation check: `&& found.sentChannel === 'email'` removed -> "A link-sent request for a candidate with no email gets no reminder and reads Quiet after the same schedule" failed
+    if (!emailed && found.sentChannel === 'email')
       return ports.audit(tx, workspaceId, {
         action: 'evidence_request.reminded',
         subject,

@@ -19,7 +19,7 @@ const person = (i: number, request: RequestLine): EvidenceRow => ({
 // 30 not asked, 3 waiting: six pages of six, the last holding three.
 const rows = [
   ...Array.from({ length: 30 }, (_, i) => person(i, { status: 'none' })),
-  ...Array.from({ length: 3 }, (_, i) => person(30 + i, { status: 'sent', sentAt: null })),
+  ...Array.from({ length: 3 }, (_, i) => person(30 + i, { status: 'sent', sentAt: null, state: 'sentByEmail' })),
 ];
 const data: Extract<JobEvidenceData, { status: 'ready' }> = {
   status: 'ready',

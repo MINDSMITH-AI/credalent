@@ -133,8 +133,15 @@ export function requestStore(tx: Tx): RequestStore {
           status: request.status,
           sentAt: request.sentAt,
           followUpsSent: request.followUpsSent,
+          sentChannel: request.sentChannel,
+          deliveryFailure: request.deliveryFailure,
+          expiresAt: portalToken.expiresAt,
         })
         .from(request)
+        .leftJoin(
+          portalToken,
+          and(eq(portalToken.workspaceId, request.workspaceId), eq(portalToken.requestId, request.id)),
+        )
         .where(and(eq(request.workspaceId, workspaceId), anyOf(request.jobId, jobIds), ne(request.status, 'closed'))),
     async loginCappedSource(workspaceId, candidateId) {
       const reads = await tx

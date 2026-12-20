@@ -74,10 +74,18 @@ const asked = (personId: string, cells: EvidenceRow['cells'], request: EvidenceR
 
 describe('biggest gap first, the filters and the stats', () => {
   const rows = [
-    asked('proved', { llm: 'strong', retrieval: 'strong', arabic: 'strong' }, { status: 'answered', sentAt: null }),
+    asked(
+      'proved',
+      { llm: 'strong', retrieval: 'strong', arabic: 'strong' },
+      { status: 'answered', sentAt: null, state: 'answered' },
+    ),
     asked('claims', { llm: 'claim', retrieval: 'claim', arabic: 'claim' }, { status: 'none' }),
-    asked('mixed', { llm: 'claim', retrieval: 'strong' }, { status: 'quiet', sentAt: null }),
-    asked('claims2', { llm: 'claim', retrieval: 'claim', arabic: 'claim' }, { status: 'draft', sentAt: null }),
+    asked('mixed', { llm: 'claim', retrieval: 'strong' }, { status: 'quiet', sentAt: null, state: 'quiet' }),
+    asked(
+      'claims2',
+      { llm: 'claim', retrieval: 'claim', arabic: 'claim' },
+      { status: 'draft', sentAt: null, state: 'draft' },
+    ),
   ];
   it('sorts by what is left to verify, ties in ranking order, and keeps everyone', () => {
     expect(byBiggestGap(COLUMNS, rows).map((r) => r.personId)).toEqual(['claims', 'claims2', 'mixed', 'proved']);
@@ -102,7 +110,7 @@ describe('biggest gap first, the filters and the stats', () => {
   });
 });
 
-const line = (id: string) => requestLine(REQUESTS, id, new Set(['q2']));
+const line = (id: string) => requestLine(REQUESTS, id);
 const REQUESTS = [
   {
     id: 'q1',
@@ -110,6 +118,8 @@ const REQUESTS = [
     status: 'sent' as const,
     sentAt: new Date('2026-11-10T06:00:00.000Z'),
     followUpsSent: 0,
+    state: 'sentByEmail' as const,
+    expiresAt: null,
   },
   {
     id: 'q2',
@@ -117,13 +127,15 @@ const REQUESTS = [
     status: 'sent' as const,
     sentAt: new Date('2026-11-10T06:00:00.000Z'),
     followUpsSent: 0,
+    state: 'notDelivered' as const,
+    expiresAt: null,
   },
 ];
 describe('a request whose email did not arrive (AIV-P1-497)', () => {
   const sent = new Date('2026-11-10T06:00:00.000Z');
   it('is counted as "not delivered", apart from "waiting"', () => {
-    expect(line('priya')).toEqual({ status: 'sent', sentAt: sent.toISOString(), undelivered: true });
-    expect(line('omar')).toEqual({ status: 'sent', sentAt: sent.toISOString() });
+    expect(line('priya')).toEqual({ status: 'sent', sentAt: sent.toISOString(), state: 'notDelivered' });
+    expect(line('omar')).toEqual({ status: 'sent', sentAt: sent.toISOString(), state: 'sentByEmail' });
     const rows = ['omar', 'priya'].map((id) => ({ ...row(id, {}), request: line(id) }));
     expect(evidenceStats(byBiggestGap(COLUMNS, rows))).toMatchObject({ waiting: 1, undelivered: 1 });
     expect(rows.map(requestGroup)).toEqual(['waiting', 'undelivered']);
@@ -134,14 +146,43 @@ describe('the request line', () => {
   const sent = new Date('2026-11-10T06:00:00.000Z');
   it('says where the open request stands, with its send time, and "none" with none open', () => {
     const requests = [
-      { id: 'q1', candidateId: 'omar', status: 'quiet' as const, sentAt: sent, followUpsSent: 2 },
-      { id: 'q2', candidateId: 'priya', status: 'draft' as const, sentAt: null, followUpsSent: 0 },
+      {
+        id: 'q1',
+        candidateId: 'omar',
+        status: 'quiet' as const,
+        sentAt: sent,
+        followUpsSent: 2,
+        state: 'quiet' as const,
+        expiresAt: null,
+      },
+      {
+        id: 'q2',
+        candidateId: 'priya',
+        status: 'draft' as const,
+        sentAt: null,
+        followUpsSent: 0,
+        state: 'draft' as const,
+        expiresAt: null,
+      },
     ];
-    expect(requestLine(requests, 'omar')).toEqual({ status: 'quiet', sentAt: sent.toISOString() });
-    expect(requestLine(requests, 'priya')).toEqual({ status: 'draft', sentAt: null });
+    expect(requestLine(requests, 'omar')).toEqual({ status: 'quiet', sentAt: sent.toISOString(), state: 'quiet' });
+    expect(requestLine(requests, 'priya')).toEqual({ status: 'draft', sentAt: null, state: 'draft' });
     expect(requestLine(requests, 'arjun')).toEqual({ status: 'none' });
     expect(
-      requestLine([{ id: 'q3', candidateId: 'arjun', status: 'closed', sentAt: sent, followUpsSent: 0 }], 'arjun'),
+      requestLine(
+        [
+          {
+            id: 'q3',
+            candidateId: 'arjun',
+            status: 'closed',
+            sentAt: sent,
+            followUpsSent: 0,
+            state: 'closed',
+            expiresAt: null,
+          },
+        ],
+        'arjun',
+      ),
     ).toEqual({
       status: 'none',
     });
@@ -178,8 +219,16 @@ describe('nothing backed (AIV-P1-278)', () => {
 
   it('leaves out those already sent a request: they are waited on, not asked again', () => {
     const rows = [
-      { ...row('lukas', {}), nothingBacked: true, request: { status: 'sent' as const, sentAt: null } },
-      { ...row('paolo', {}), nothingBacked: true, request: { status: 'draft' as const, sentAt: null } },
+      {
+        ...row('lukas', {}),
+        nothingBacked: true,
+        request: { status: 'sent' as const, sentAt: null, state: 'sentByEmail' as const },
+      },
+      {
+        ...row('paolo', {}),
+        nothingBacked: true,
+        request: { status: 'draft' as const, sentAt: null, state: 'draft' as const },
+      },
       { ...row('sneha', {}), nothingBacked: true, request: { status: 'none' as const } },
     ];
     expect(nothingBacked(rows).map((r) => r.personId)).toEqual(['paolo', 'sneha']);
@@ -209,11 +258,11 @@ const ids = (list: readonly { personId: string }[]) => list.map((r) => r.personI
 
 describe('the table', () => {
   const rows = byBiggestGap(COLUMNS, [
-    named('sara', 'Sara Al Qahtani', { status: 'sent', sentAt: null }),
+    named('sara', 'Sara Al Qahtani', { status: 'sent', sentAt: null, state: 'sentByEmail' }),
     named('arjun', 'Arjun Menon', { status: 'none' }),
-    named('priya', 'Priya Nair', { status: 'draft', sentAt: null }),
-    named('hala', 'Hala Saleh', { status: 'sent', sentAt: null, undelivered: true }),
-    named('noor', 'Noor Haddad', { status: 'answered', sentAt: null }),
+    named('priya', 'Priya Nair', { status: 'draft', sentAt: null, state: 'draft' }),
+    named('hala', 'Hala Saleh', { status: 'sent', sentAt: null, state: 'notDelivered' }),
+    named('noor', 'Noor Haddad', { status: 'answered', sentAt: null, state: 'answered' }),
   ]);
 
   it('filters by request state, searches names in any case, and sorts by name', () => {
@@ -283,7 +332,7 @@ describe('the candidate panel', () => {
   it('counts unsent drafts apart from the not asked', () => {
     const scored = byBiggestGap(COLUMNS, [
       named('arjun', 'Arjun Menon', { status: 'none' }),
-      named('priya', 'Priya Nair', { status: 'draft', sentAt: null }),
+      named('priya', 'Priya Nair', { status: 'draft', sentAt: null, state: 'draft' }),
     ]);
     expect(evidenceStats(scored)).toMatchObject({ notAsked: 2, drafts: 1 });
   });

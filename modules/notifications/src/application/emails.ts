@@ -44,6 +44,11 @@ export type QueueEmailInput<T extends TemplateName> = {
   candidateId?: string;
   /** The job a candidate email is about, an opaque id (AIV-P2-073). */
   jobId?: string;
+  /**
+   * Sealed and stored but never sent itself (`held`): an evidence request a person sent by link, kept so its automatic
+   * reminders reach the candidate's email on file (AIV-P2-163). No EmailQueued.v1 is written.
+   */
+  hold?: boolean;
 };
 
 export type MessageRow = {
@@ -170,7 +175,7 @@ export async function queueEmail<T extends TemplateName>(
     template: input.template,
     recipientHash: ports.hash(input.to),
     sealed: ports.seal({ to: input.to, replyTo: sender.data, ...rendered, ...(reminders && { reminders }) }),
-    status: 'queued',
+    status: input.hold ? 'held' : 'queued',
     causedBy: input.causedBy,
     candidateId: input.candidateId ?? null,
     jobId: input.jobId ?? null,
@@ -178,7 +183,8 @@ export async function queueEmail<T extends TemplateName>(
     ...(input.notBefore && { sendAfter: input.notBefore }),
   };
   await ports.insert(ctx.tx, row);
-  await ports.publishQueued(ctx.tx, row, input.notBefore);
+  // SAFETY: mutation check: `if (!input.hold)` removed -> "A link-sent request is reminded and then goes quiet (AIV-P2-163)" failed (1 EmailQueued.v1)
+  if (!input.hold) await ports.publishQueued(ctx.tx, row, input.notBefore);
   return { messageId: row.id };
 }
 

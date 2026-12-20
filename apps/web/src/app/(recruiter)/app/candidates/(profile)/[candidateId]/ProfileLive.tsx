@@ -1,6 +1,6 @@
 'use client';
 
-import type { DeliveryFailure, FollowUpPolicy } from '@credalent/evidence';
+import type { FollowUpPolicy } from '@credalent/evidence';
 import { useTranslations } from '@credalent/i18n/react';
 import { SuccessBanner } from '@credalent/ui';
 import type { Route } from 'next';
@@ -16,8 +16,9 @@ import { inProgressCv } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { AddWorkLink } from '@/features/evidence/components/AddWorkLink.tsx';
 import { useAddWorkLinkController } from '@/features/evidence/hooks/useAddWorkLinkController.ts';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
-import { NotDelivered } from '@/features/evidence-requests/components/NotDelivered.tsx';
+import { RequestStatusLine } from '@/features/evidence-requests/components/RequestStatusLine.tsx';
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
+import type { ProfileRequestStatus } from '@/features/evidence-requests/services/loadRequestStatus.ts';
 import type { ProfileData } from '@/features/evidence-profile/domain/profile.ts';
 import { useDuplicateController } from '@/features/evidence-profile/hooks/useDuplicateController.ts';
 import { clearHashTarget, useHashTarget } from '@/features/evidence-profile/hooks/useHashTarget.ts';
@@ -92,10 +93,8 @@ export function ProfileLive({
   answers?: ReactNode;
   /** My desk's "Step in" (AIV-P2-017): focus "Request evidence" on arrival; a URL never opens or creates anything. */
   openRequest?: boolean;
-  /**
-   * The candidate's request: delivery failure and when it was sent (AIV-P1-170, AIV-P1-466), absent for members who send no requests.
-   */
-  requestStatus?: { notDelivered: DeliveryFailure | null; requestedAt: string | null } | undefined;
+  /** The candidate's request (AIV-P2-163, AIV-P1-170, AIV-P1-466), absent for members who send no requests. */
+  requestStatus?: ProfileRequestStatus | undefined;
   children?: ReactNode;
 }) {
   const t = useTranslations('ranking');
@@ -253,7 +252,15 @@ export function ProfileLive({
           </SuccessBanner>
           <AddToPack view={pack} />
           <AssessPreview view={assess} />
-          {requestStatus?.notDelivered && <NotDelivered failure={requestStatus.notDelivered} />}
+          {requestStatus?.state && (
+            <RequestStatusLine
+              state={requestStatus.state}
+              failure={requestStatus.notDelivered}
+              onNewLink={
+                requestStatus.reissuable ? () => request.onOpen([{ candidateId, name: profile.name }]) : undefined
+              }
+            />
+          )}
           <EvidenceRequestPreview view={request} />
           <ArchiveDialog view={archive} />
           {next.canRemove && row && <RemoveFromJob view={removal} />}

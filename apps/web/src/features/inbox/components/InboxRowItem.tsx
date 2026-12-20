@@ -20,6 +20,7 @@ import { TriangleAlert } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
+import { RequestStatusChip } from '@/features/evidence-requests';
 import { mentionedCount, reviewsAnswer, type InboxRow } from '../domain/inbox.ts';
 
 const BADGE = { backed: 'supported', claim: 'needsValidation', none: 'informational' } as const;
@@ -140,6 +141,8 @@ function Flags({ row }: { row: InboxRow }) {
         </Chip>
       )}
       {row.wasArchivedAt && <Chip icon={<ArchiveIcon />}>{t('wasArchived', { at: row.wasArchivedAt })}</Chip>}
+      {/* AIV-P2-163: the one request status chip, as the profile, Job Evidence and Results show it. */}
+      {row.request && <RequestStatusChip state={row.request} />}
     </>
   );
 }

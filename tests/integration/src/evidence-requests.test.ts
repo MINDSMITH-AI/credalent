@@ -760,14 +760,14 @@ const sendByLink = (id: string) =>
   );
 
 describe('Feature: Send an evidence request yourself when email is off (AIV-P1-204)', () => {
-  // SAFETY: mutation check: `channel === 'email' &&` removed from sendAll's follow-up count -> this test failed (request_sent_channel_check)
-  it('Scenario: Confirming creates the request: sent by link, hashed token, no follow-up, no email, audited last', async () => {
+  // AIV-P2-163: a link request keeps the workspace's follow-up policy (reminders by email on file, else Quiet on time).
+  it('Scenario: Confirming creates the request: sent by link, hashed token, the follow-up policy, no email, audited last', async () => {
     const id = await draftFor(NADIA, 'led the payments reconciliation rebuild');
     const [sent] = await sendByLink(id);
     expect(await linkRow(id)).toEqual({
       status: 'sent',
       channel: 'link',
-      followUps: 0,
+      followUps: 2,
       hash: sha(sent?.portalToken ?? ''),
     });
     expect(await queuedFor(id)).toBe(0);
@@ -778,7 +778,7 @@ describe('Feature: Send an evidence request yourself when email is off (AIV-P1-2
     expect(entries.at(-1)).toMatchObject({
       action: 'evidence_request.sent',
       actor: { type: 'user', id: ALEX },
-      after: { status: 'sent', followUpMaxCount: 0, channel: 'link' },
+      after: { status: 'sent', followUpMaxCount: 2, channel: 'link' },
     });
     expect(JSON.stringify(entries)).not.toContain(sent?.portalToken);
   });
@@ -1061,10 +1061,11 @@ describe('Feature: An evidence request whose email is not delivered (AIV-P1-170)
 });
 
 describe('Invariants the database enforces', () => {
-  it('a link request with automatic follow-ups is refused (AIV-P1-204)', async () => {
+  // AIV-P2-163: a link request may now carry follow-ups; the channel itself is still only email or link.
+  it('a channel other than email or link is refused (AIV-P1-204)', async () => {
     await expect(
       withWorkspace(app, w1, (tx) =>
-        tx.execute(sql`update evidence.request set follow_up_max_count = 2 where sent_channel = 'link'`),
+        tx.execute(sql`update evidence.request set sent_channel = 'whatsapp' where sent_channel = 'link'`),
       ),
     ).rejects.toThrow('request_sent_channel_check');
   });

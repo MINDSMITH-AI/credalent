@@ -13,9 +13,10 @@ import {
   EvidenceRequestSentV1,
   portalPath,
   type EvidenceContract,
+  type SentRequest,
 } from '@credalent/evidence';
 import { createEvidence, createFollowUpHandlers, createRequestOutcomeRecorder } from '@credalent/evidence/composition';
-import { createNotifications, createReminderQueue } from '@credalent/notifications/composition';
+import { createNotifications, createReminderQueue, emailsForCandidate } from '@credalent/notifications/composition';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -36,6 +37,8 @@ const LAYLA = '0190d4a2-0000-7000-8000-00000000c006';
 const HUDA = '0190d4a2-0000-7000-8000-00000000c007';
 // AIV-P1-170: an applicant whose request email the notifications module reported as not delivered.
 const SAMIR = '0190d4a2-0000-7000-8000-00000000c011';
+// AIV-P2-163: an applicant sent a copied link who has an email on file.
+const NADIA = '0190d4a2-0000-7000-8000-00000000c012';
 const JOB = '0190d4a2-0000-7000-8000-000000000b01';
 const COST = '0190d4a2-0000-7000-8000-0000000c0e02';
 const SENT_ON = new Date('2026-11-10T09:00:00.000Z');
@@ -63,8 +66,38 @@ const as = <T>(fn: (ctx: WorkspaceContext) => Promise<T>) => workspaces.withWork
 const encryptionKey = randomBytes(32).toString('base64');
 const notifications = createNotifications({ encryptionKey, origin: 'https://credalent.example', synthetic: true, now });
 
-/** A request a person sent on 10 Nov: by email with their follow-up choice, or as a copied link (outbound off). */
-const send = async (candidateId: string, how: { followUp: boolean } | 'link') => {
+/** The request email to the candidate's address on file, sealed with its reminders; `hold`: never sent itself. */
+const requestEmail =
+  (ctx: WorkspaceContext, candidateId: string, message: string, hold = false) =>
+  ({ request, portalToken }: SentRequest) =>
+    notifications.queueEmail(
+      { tx: ctx.tx, workspaceId: ctx.workspaceId },
+      {
+        template: 'evidence-request',
+        to: `candidate.${candidateId.slice(-4)}@example.com`,
+        causedBy: request.id,
+        candidateId,
+        sender: {
+          name: 'Alex Recruiter',
+          shortName: 'Alex',
+          email: 'alex@example.com',
+          workspace: 'Demo hiring',
+        },
+        data: {
+          jobTitle: 'Senior AI Engineer',
+          message,
+          link: `https://credalent.example${portalPath(portalToken)}`,
+          deleteUrl: 'https://credalent.example/l/delete/signed-token',
+        },
+        hold,
+      },
+    );
+
+/**
+ * A request a person sent on 10 Nov: by email with their follow-up choice, or as a copied link (`link`: no email on
+ * file or outbound off; `linkWithEmail`: an email on file, its reminders sealed, AIV-P2-163).
+ */
+const send = async (candidateId: string, how: { followUp: boolean } | 'link' | 'linkWithEmail') => {
   await as((ctx) =>
     evidence.recordEvidence(ctx, {
       candidateId,
@@ -92,10 +125,17 @@ const send = async (candidateId: string, how: { followUp: boolean } | 'link') =>
   );
   const draft = await as((ctx) => evidence.createDraftRequest(ctx, { candidateId, jobId: JOB }));
   const message = 'Hi, could you share a dashboard export?';
-  if (how === 'link')
+  if (how === 'link' || how === 'linkWithEmail')
     await as((ctx) =>
       evidence.sendRequests(ctx, [
-        { requestId: draft.id, message, reason: 'Synthetic: missing evidence', followUp: true, channel: 'link' },
+        {
+          requestId: draft.id,
+          message,
+          reason: 'Synthetic: missing evidence',
+          followUp: true,
+          channel: 'link',
+          ...(how === 'linkWithEmail' && { sealReminders: requestEmail(ctx, candidateId, message, true) }),
+        },
       ]),
     );
   else
@@ -104,27 +144,7 @@ const send = async (candidateId: string, how: { followUp: boolean } | 'link') =>
         ctx,
         draft.id,
         { message, reason: 'Synthetic: missing evidence', followUp: how.followUp },
-        ({ request, portalToken }) =>
-          notifications.queueEmail(
-            { tx: ctx.tx, workspaceId: ctx.workspaceId },
-            {
-              template: 'evidence-request',
-              to: `candidate.${candidateId.slice(-4)}@example.com`,
-              causedBy: request.id,
-              sender: {
-                name: 'Alex Recruiter',
-                shortName: 'Alex',
-                email: 'alex@example.com',
-                workspace: 'Demo hiring',
-              },
-              data: {
-                jobTitle: 'Senior AI Engineer',
-                message,
-                link: `https://credalent.example${portalPath(portalToken)}`,
-                deleteUrl: 'https://credalent.example/l/delete/signed-token',
-              },
-            },
-          ),
+        requestEmail(ctx, candidateId, message),
       ),
     );
   return draft.id;
@@ -174,6 +194,15 @@ const emails = async (requestId: string) =>
       ),
     )
   ).map((r) => ({ template: r.template, recipient: r.recipient_hash }));
+/** EmailQueued.v1 events written for the request's emails: what the relay hands the sender. */
+const queuedEvents = async (requestId: string) =>
+  (
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute<{ n: number }>(
+        sql`select count(*)::int as n from notifications.outbox o join notifications.message m on m.id::text = o.payload->>'messageId' where m.caused_by = ${requestId} and o.type = 'EmailQueued.v1'`,
+      ),
+    )
+  )[0]?.n;
 const reminders = async (requestId: string) =>
   (await emails(requestId)).filter((e) => e.template === 'evidence-request-reminder').length;
 const actions = async (requestId: string) =>
@@ -302,13 +331,54 @@ describe('Feature: Automatic follow-ups and quiet candidates (AIV-P1-040)', () =
     expect(await as((ctx) => evidence.getRequest(ctx, id))).toMatchObject({ status: 'quiet', followUpsSent: 0 });
   });
 
-  it('Scenario: Outbound off (a copied link): never emailed, flagged quiet after two days', async () => {
+  // AIV-P2-163: the same slots as an emailed request, with no email to send (no address on file, or outbound off).
+  it('Scenario: A link-sent request for a candidate with no email gets no reminder and reads Quiet after the same schedule', async () => {
     clock = SENT_ON;
     const id = await send(LAYLA, 'link');
     await deliver(sentEvent(id, LAYLA));
     await fire(slotsOf(id)[0]);
+    await fire(slotsOf(id)[1]);
+    expect(await as((ctx) => evidence.getRequest(ctx, id))).toMatchObject({ status: 'sent', followUpsSent: 2 });
+    await fire(slotsOf(id)[2]);
+    expect(slotsOf(id).map((s) => s.at)).toEqual([2, 4, 6].map((d) => new Date(SENT_ON.getTime() + d * DAY)));
     expect(await emails(id)).toEqual([]);
     expect(await as((ctx) => evidence.getRequest(ctx, id))).toMatchObject({ status: 'quiet', sentChannel: 'link' });
+    expect((await actions(id)).slice(2)).toEqual([
+      ['evidence_request.reminded', 'system', { followUpsSent: 1, emailed: false }],
+      ['evidence_request.reminded', 'system', { followUpsSent: 2, emailed: false }],
+      ['evidence_request.quiet', 'system', { status: 'quiet', followUpsSent: 2 }],
+    ]);
+  });
+
+  it('Scenario: A link-sent request is reminded and then goes quiet (AIV-P2-163)', async () => {
+    clock = SENT_ON;
+    const id = await send(NADIA, 'linkWithEmail');
+    // The request email is held: sealed for its reminders, never sent itself, and never on the candidate's timeline.
+    expect(await emails(id)).toEqual([{ template: 'evidence-request', recipient: expect.any(String) }]);
+    expect(await queuedEvents(id)).toBe(0);
+    expect(await withWorkspace(app, w1, (tx) => emailsForCandidate({ tx, workspaceId: w1 }, NADIA))).toEqual([]);
+    await deliver(sentEvent(id, NADIA));
+    await fire(slotsOf(id)[0]);
+    await fire(slotsOf(id)[1]);
+    expect(await reminders(id)).toBe(2);
+    expect(await queuedEvents(id)).toBe(2);
+    await fire(slotsOf(id)[2]);
+    const open = await as((ctx) => evidence.listOpenRequests(ctx, JOB));
+    expect(open.find((r) => r.id === id)).toMatchObject({ status: 'quiet', state: 'quiet' });
+    expect((await actions(id)).slice(2)).toEqual([
+      ['evidence_request.reminded', 'system', { followUpsSent: 1, emailed: true }],
+      ['evidence_request.reminded', 'system', { followUpsSent: 2, emailed: true }],
+      ['evidence_request.quiet', 'system', { status: 'quiet', followUpsSent: 2 }],
+    ]);
+    // 30 days after the send its link stops opening: the chip reads Expired on every read, from the stored expiry.
+    clock = new Date(SENT_ON.getTime() + 30 * DAY);
+    expect((await as((ctx) => evidence.listOpenRequests(ctx, JOB))).find((r) => r.id === id)).toMatchObject({
+      state: 'expired',
+      expiresAt: clock,
+    });
+    expect(await as((ctx) => evidence.getOpenRequest(ctx, NADIA, JOB))).toMatchObject({ state: 'expired' });
+    clock = new Date(clock.getTime() - 1);
+    expect(await as((ctx) => evidence.getOpenRequest(ctx, NADIA, JOB))).toMatchObject({ state: 'quiet' });
   });
 
   // SAFETY: mutation check: `eq(request.followUpsSent, slot - 1)` removed from markFollowUp -> this test failed (2 reminders)

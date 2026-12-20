@@ -15,6 +15,7 @@ import { ChevronRight } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
+import { RequestStatusChip } from '@/features/evidence-requests';
 import { RemovedLine } from '@/features/remove-from-job';
 import type { DuplicatesView } from '../domain/duplicates.ts';
 import { rowName, type CandidateRow, type CandidateScore } from '../domain/ranking.ts';
@@ -60,6 +61,12 @@ export function NameCell({
         )}
         {/* AIV-P2-140: an archived person keeps their rank and score; the icon and the word say so. */}
         {row.archived && <IconChip icon={<ArchiveIcon />} label={t('archived')} className="ms-2" />}
+        {/* AIV-P2-163: the one request status chip, as Job Evidence, the profile and the Inbox show it. */}
+        {row.request && (
+          <span className={compact ? undefined : 'ms-2'}>
+            <RequestStatusChip state={row.request} />
+          </span>
+        )}
         {compact && row.duplicates && duplicates && (
           <>
             {row.duplicates.mergedCount > 0 && (

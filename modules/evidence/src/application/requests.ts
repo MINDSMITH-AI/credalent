@@ -15,11 +15,13 @@ import {
   openClaims,
   PORTAL_TOKEN_DAYS,
   REISSUABLE,
+  requestState,
   type FollowUpPolicy,
   type DeliveryFailure,
   type ListedProfileItem,
   type OpenClaim,
   type RequestChannel,
+  type RequestState,
   type RequestStatus,
 } from '../domain/request.ts';
 import type { CandidateJob, EvidenceStore } from './evidence.ts';
@@ -78,7 +80,17 @@ export type EvidenceRequestView = EvidenceRequest & { items: OpenClaim[]; listed
  * Where a candidate's open request for a job stands (AIV-P1-105): ids, status, send time and the automatic reminders
  * sent (My desk's "Reminded automatically twice", AIV-P2-017) only.
  */
-export type OpenRequestStatus = Pick<EvidenceRequest, 'id' | 'candidateId' | 'status' | 'sentAt' | 'followUpsSent'>;
+export type OpenRequestStatus = Pick<EvidenceRequest, 'id' | 'candidateId' | 'status' | 'sentAt' | 'followUpsSent'> &
+  RequestStateView;
+
+/** The one status chip's facts (AIV-P2-163): its state, derived with the clock at the read, and when its link stops opening. */
+export type RequestStateView = { state: RequestState; expiresAt: Date | null };
+
+/** A job's open request as the store reads it: the row's facts `requestState` derives the chip from. */
+type OpenRequestRow = Pick<
+  EvidenceRequest,
+  'id' | 'candidateId' | 'status' | 'sentAt' | 'followUpsSent' | 'sentChannel' | 'deliveryFailure'
+> & { jobId: string; expiresAt: Date | null };
 
 /** One request item as `evidence.draftRequest` reads it: its claim and, when the mapping named one, what would show it. */
 export type DraftSource = { itemId: string; text: string };
@@ -98,7 +110,10 @@ export type SentRequest = { request: EvidenceRequestView; portalToken: string };
 export type QueueRequestEmail = (sent: SentRequest) => Promise<{ messageId: string }>;
 /**
  * One draft a person sends: the message they confirmed, their follow-up choice, and how: its email queued by Credalent,
- * or a link the person copies and sends themselves (AIV-P1-204), which queues nothing and is never followed up.
+ * or a link the person copies and sends themselves (AIV-P1-204), which queues nothing. A link request is followed up as
+ * an emailed one (AIV-P2-163): `sealReminders`, given when the candidate has an email on file and sending is on, seals
+ * its reminder emails with the link in the send's transaction; without it no reminder goes and it turns quiet on the
+ * same schedule.
  */
 export type RequestSend = {
   requestId: string;
@@ -110,7 +125,7 @@ export type RequestSend = {
   withoutListedProfile?: boolean;
   /** The assistant and MCP tool the send came through (AIV-P1-235), recorded on its audit entry as `via: connector`. */
   connector?: { client: string; tool: string };
-} & ({ channel: 'email'; queueEmail: QueueRequestEmail } | { channel: 'link' });
+} & ({ channel: 'email'; queueEmail: QueueRequestEmail } | { channel: 'link'; sealReminders?: QueueRequestEmail });
 
 /** The outcomes the system records after a person sent the request; "sent" is never one of them. */
 export type RequestOutcome = 'opened' | 'answered' | 'quiet';
@@ -150,7 +165,7 @@ export type RequestStore = {
   /** The candidate's open (not closed) request for the job, or null. */
   getOpen(workspaceId: string, candidateId: string, jobId: string): Promise<EvidenceRequestView | null>;
   /** The jobs' open (not closed) requests, without their items. */
-  openForJobs(workspaceId: string, jobIds: readonly string[]): Promise<(OpenRequestStatus & { jobId: string })[]>;
+  openForJobs(workspaceId: string, jobIds: readonly string[]): Promise<OpenRequestRow[]>;
   /** The candidate's first CV-profile repository read held down only by the missing login (AIV-P1-187), or null. */
   loginCappedSource(workspaceId: string, candidateId: string): Promise<string | null>;
   /** Sets (null clears) the login the candidate confirmed on a request that asks for one. */
@@ -297,9 +312,8 @@ export function requestUseCases(ports: RequestPorts) {
       }
       const sentAt = now();
       const { token, hash } = newToken();
-      // SAFETY: automatic follow-ups are emails, so a link the person sent is never chased.
-      // SAFETY: mutation check: `channel === 'email' &&` removed -> "a link send queues nothing, is never followed up, and records its channel last in the audit" failed
-      const followUpMaxCount = channel === 'email' && followUp ? policy.maxCount : 0;
+      // A link request is followed up too (AIV-P2-163): its slots remind by email when one is sealed, else go quiet.
+      const followUpMaxCount = followUp ? policy.maxCount : 0;
       const sent = { sentAt, message, followUpAfterDays: policy.afterDays, followUpMaxCount, sentChannel: channel };
       // Compare-and-set from draft: of two racing sends only one moves the row, so only one email or link is made.
       if (!(await requests.setStatus(ctx.workspaceId, requestId, 'draft', 'sent', sent)))
@@ -311,7 +325,7 @@ export function requestUseCases(ports: RequestPorts) {
       if (send.channel === 'email') {
         const { messageId } = await send.queueEmail({ request, portalToken: token });
         await requests.setEmailMessage(ctx.workspaceId, requestId, messageId);
-      }
+      } else if (followUpMaxCount > 0) await send.sealReminders?.({ request, portalToken: token });
       done.push({
         sent: { request, portalToken: token },
         entry: {
@@ -349,8 +363,14 @@ export function requestUseCases(ports: RequestPorts) {
     // Workspace-wide roles only, so no job's scope needs checking.
     await authorize(ctx, 'evidence_request.view');
     const byJob = new Map<string, OpenRequestStatus[]>();
-    for (const { jobId, ...open } of await requestStoreFor(ctx.tx).openForJobs(ctx.workspaceId, jobIds))
-      byJob.set(jobId, [...(byJob.get(jobId) ?? []), open]);
+    const at = now();
+    for (const { jobId, sentChannel, deliveryFailure, ...open } of await requestStoreFor(ctx.tx).openForJobs(
+      ctx.workspaceId,
+      jobIds,
+    )) {
+      const state = requestState({ status: open.status, sentChannel, deliveryFailure }, open.expiresAt, at);
+      byJob.set(jobId, [...(byJob.get(jobId) ?? []), { ...open, state }]);
+    }
     return byJob;
   };
 
@@ -504,9 +524,14 @@ export function requestUseCases(ports: RequestPorts) {
      * "Make a new link" (AIV-P1-204): a link request still waiting for the candidate gets a new portal token, valid 30
      * days, returned once (only its SHA-256 is stored); the old link opens nothing from then on. Audited
      * (`evidence_request.link_reissued`) last. Throws `EvidenceError('request_status')` for an emailed request, one no
-     * longer waiting, or when another reissue replaced the token first (a double click issues one link).
+     * longer waiting, or when another reissue replaced the token first (a double click issues one link). Reminders still
+     * to come are sealed again with the new link through `sealReminders` (AIV-P2-163), as the send sealed them.
      */
-    async reissuePortalLink(ctx: WorkspaceContext, requestId: string): Promise<SentRequest> {
+    async reissuePortalLink(
+      ctx: WorkspaceContext,
+      requestId: string,
+      sealReminders?: QueueRequestEmail,
+    ): Promise<SentRequest> {
       await authorize(ctx, 'candidate.create');
       // Not locked: a lock would queue a double click's two reissues one after the other, and the second would read
       // the first's new hash and issue a second link. A close or answer racing it leaves a link that opens nothing.
@@ -518,6 +543,7 @@ export function requestUseCases(ports: RequestPorts) {
       const { token, hash } = newToken();
       if (current === null || !(await requests.replaceToken(ctx.workspaceId, requestId, current, hash, expiry(at), at)))
         throw new EvidenceError('request_status');
+      if (found.followUpsSent < found.followUpMaxCount) await sealReminders?.({ request: found, portalToken: token });
       await audit(ctx, {
         action: 'evidence_request.link_reissued',
         subject: { type: 'evidence_request', id: requestId },
@@ -579,9 +605,17 @@ export function requestUseCases(ports: RequestPorts) {
     },
 
     /** The candidate's open request for the job, whatever its status but closed, or null. Admins and recruiters. */
-    async getOpenRequest(ctx: WorkspaceContext, candidateId: string, jobId: string) {
+    async getOpenRequest(
+      ctx: WorkspaceContext,
+      candidateId: string,
+      jobId: string,
+    ): Promise<(EvidenceRequestView & RequestStateView) | null> {
       await authorize(ctx, 'candidate.create');
-      return requestStoreFor(ctx.tx).getOpen(ctx.workspaceId, candidateId, jobId);
+      const requests = requestStoreFor(ctx.tx);
+      const found = await requests.getOpen(ctx.workspaceId, candidateId, jobId);
+      if (!found) return null;
+      const expiresAt = await requests.linkExpiry(ctx.workspaceId, found.id);
+      return { ...found, expiresAt, state: requestState(found, expiresAt, now()) };
     },
 
     async listOpenRequests(ctx: WorkspaceContext, jobId: string) {

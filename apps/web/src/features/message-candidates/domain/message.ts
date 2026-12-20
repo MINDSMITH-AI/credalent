@@ -77,9 +77,10 @@ export type When = (typeof WHEN)[number];
 /**
  * Where an email stands: its send log status, or `scheduled` while a scheduled send waits for its time (AIV-P2-075).
  */
-export type Delivery = MessageStatus | 'scheduled';
+// A held email (AIV-P2-163) went to no one: the candidate's emails never list one.
+export type Delivery = Exclude<MessageStatus, 'held'> | 'scheduled';
 /** A scheduled email waits `queued` with a send time; any other row is its status. */
-export const deliveryOf = (email: { status: MessageStatus; sendAfter: Date | null }): Delivery =>
+export const deliveryOf = (email: { status: Exclude<MessageStatus, 'held'>; sendAfter: Date | null }): Delivery =>
   email.status === 'queued' && email.sendAfter ? 'scheduled' : email.status;
 
 /** The send log's "Not delivered" (AIV-P1-170): failed or bounced. */

@@ -1,4 +1,5 @@
 import type { FirstPass, JobFirstPasses, NextStep, RestsOn } from '@credalent/assessment';
+import type { RequestState } from '@credalent/evidence';
 import type { NewApplication, Source } from '@credalent/intake';
 
 // AIV-P1-021: the Inbox. New applications (intake stage new or first pass done), one row per person, strongest first pass first. The first
@@ -65,6 +66,8 @@ export type InboxRow = {
    * answer" instead of asking for evidence again.
    */
   answered: boolean;
+  /** Their open evidence request on the job shown, as the one status chip (AIV-P2-163); absent with none. */
+  request?: RequestState;
   /** A new application brought them back from the archive (AIV-P2-140): "Was archived on 3 Dec 2026". */
   wasArchivedAt?: Date;
 };
@@ -77,6 +80,11 @@ export type InboxData = {
   jobs?: { id: string; title: string }[];
 };
 
+const requestOf = (job: Pick<InboxJob, 'requests'>, personId: string) => {
+  const request = job.requests?.get(personId);
+  return request ? { request } : {};
+};
+
 /** What the page loads per job: its new applications and their first passes. */
 export type InboxJob = {
   id: string;
@@ -87,6 +95,8 @@ export type InboxJob = {
   needsLook?: ReadonlySet<string>;
   /** The people who answered this job's open evidence request (AIV-P1-276); absent: none. */
   answered?: ReadonlySet<string>;
+  /** Each open request's status chip on this job, by person (AIV-P2-163); absent: none read. */
+  requests?: ReadonlyMap<string, RequestState>;
   /** The approved scoring guide's competency names by id, for the must-haves' names; absent: they are numbered. */
   competencyNames?: ReadonlyMap<string, string>;
   /** What each unassessed person's CV says (AIV-P2-159), by person. */
@@ -167,6 +177,7 @@ export function toInbox(
         latest: new Date(Math.max(...application.arrivals.map((a) => a.receivedAt.getTime()))),
         needsLook: job.needsLook?.has(application.personId) ?? false,
         answered: job.answered?.has(application.personId) ?? false,
+        ...requestOf(job, application.personId),
         ...(application.wasArchivedAt && { wasArchivedAt: application.wasArchivedAt }),
       };
       byPerson.set(application.personId, [...(byPerson.get(application.personId) ?? []), { row, application }]);

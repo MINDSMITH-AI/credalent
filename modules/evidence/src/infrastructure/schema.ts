@@ -493,11 +493,9 @@ export const request = evidence
         'request_follow_up_check',
         sql`${t.followUpAfterDays} >= 1 and ${t.followUpMaxCount} between 0 and 2 and ${t.followUpsSent} between 0 and ${t.followUpMaxCount}`,
       ),
-      // Must list exactly REQUEST_CHANNELS; a link is never followed up automatically (follow-ups are emails).
-      check(
-        'request_sent_channel_check',
-        sql`${t.sentChannel} in ('email', 'link') and (${t.sentChannel} = 'email' or ${t.followUpMaxCount} = 0)`,
-      ),
+      // Must list exactly REQUEST_CHANNELS. A link request is followed up too (AIV-P2-163): reminders reach the
+      // candidate's email on file, and with none it goes quiet on the same schedule.
+      check('request_sent_channel_check', sql`${t.sentChannel} in ('email', 'link')`),
       // Must list exactly DELIVERY_FAILURES; a failure always has its time.
       check(
         'request_delivery_check',

@@ -273,19 +273,33 @@ describe('A request sent by a copied link (AIV-P1-204)', () => {
     now: () => at,
   });
 
-  it('a link send queues nothing, is never followed up, and records its channel last in the audit', async () => {
+  // AIV-P2-163: a link request is followed up on the workspace's policy, its reminders sealed with the link.
+  // SAFETY: mutation check: `followUp ?` replaced by `channel === 'email' && followUp ?` -> this test failed (0 stored)
+  it('a link send queues nothing, keeps the follow-up policy, seals its reminders, and records its channel last in the audit', async () => {
     const setStatus = vi.fn(async () => true);
     const insertToken = vi.fn(async () => undefined);
     const audit = vi.fn();
+    const sealReminders = vi.fn(async () => ({ messageId: 'held-1' }));
     const [sent] = await useCases(ports({ get: async () => draft, setStatus, insertToken }, audit)).sendRequests(ctx, [
-      { requestId: 'r1', message: 'Hi Sara,', reason: 'Synthetic: missing evidence', followUp: true, channel: 'link' },
+      {
+        requestId: 'r1',
+        message: 'Hi Sara,',
+        reason: 'Synthetic: missing evidence',
+        followUp: true,
+        channel: 'link',
+        sealReminders,
+      },
     ]);
     expect(setStatus).toHaveBeenCalledWith('w1', 'r1', 'draft', 'sent', {
       sentAt: at,
       message: 'Hi Sara,',
       followUpAfterDays: 3,
-      followUpMaxCount: 0,
+      followUpMaxCount: 1,
       sentChannel: 'link',
+    });
+    expect(sealReminders).toHaveBeenCalledWith({
+      request: expect.objectContaining({ id: 'r1' }),
+      portalToken: 'new-token',
     });
     expect(insertToken).toHaveBeenCalledWith('w1', 'r1', 'b'.repeat(64), new Date('2026-12-30T09:00:00.000Z'), at);
     expect(sent?.portalToken).toBe('new-token');
@@ -299,10 +313,27 @@ describe('A request sent by a copied link (AIV-P1-204)', () => {
         jobId: 'job',
         candidateId: 'sara',
         followUpAfterDays: 3,
-        followUpMaxCount: 0,
+        followUpMaxCount: 1,
         channel: 'link',
       },
     });
+  });
+
+  it('with follow-up off a link send seals no reminder', async () => {
+    const sealReminders = vi.fn(async () => ({ messageId: 'held-1' }));
+    await useCases(
+      ports({ get: async () => draft, setStatus: async () => true, insertToken: async () => undefined }),
+    ).sendRequests(ctx, [
+      {
+        requestId: 'r1',
+        message: 'Hi Sara,',
+        reason: 'Synthetic: missing evidence',
+        followUp: false,
+        channel: 'link',
+        sealReminders,
+      },
+    ]);
+    expect(sealReminders).not.toHaveBeenCalled();
   });
 
   // SAFETY: mutation check: `policy.maxCount` replaced by the draft's `found.followUpMaxCount` -> this test failed (2)

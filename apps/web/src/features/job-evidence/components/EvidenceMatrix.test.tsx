@@ -43,14 +43,14 @@ const raw: EvidenceRow[] = [
     name: 'Sara Al Qahtani',
     cells: { llm: 'strong', arabic: 'claim' },
     ...backed,
-    request: { status: 'sent', sentAt: '2026-11-18T06:00:00.000Z' },
+    request: { status: 'sent', sentAt: '2026-11-18T06:00:00.000Z', state: 'sentByEmail' },
   },
   {
     personId: 'omar',
     name: 'Omar Al Suwaidi',
     cells: { llm: 'supporting', arabic: null },
     ...backed,
-    request: { status: 'quiet', sentAt: '2026-11-10T06:00:00.000Z' },
+    request: { status: 'quiet', sentAt: '2026-11-10T06:00:00.000Z', state: 'quiet' },
   },
   {
     personId: 'arjun',
@@ -65,7 +65,7 @@ const raw: EvidenceRow[] = [
     name: 'Priya Nair',
     cells: { llm: 'medium' },
     ...backed,
-    request: { status: 'draft', sentAt: null },
+    request: { status: 'draft', sentAt: null, state: 'draft' },
   },
 ];
 const scored = byBiggestGap(columns, raw);
@@ -162,7 +162,7 @@ describe('EvidenceMatrix', () => {
 
   it('marks bounced requests with the warning icon and the word, on its chip and its row', () => {
     const bounced = byBiggestGap(columns, [
-      { ...(raw[0] as EvidenceRow), request: { status: 'sent', sentAt: null, undelivered: true } },
+      { ...(raw[0] as EvidenceRow), request: { status: 'sent', sentAt: null, state: 'notDelivered' } },
     ]);
     show(
       view({
@@ -181,8 +181,10 @@ describe('EvidenceMatrix', () => {
     const of = (name: string) => within(rows.find((r) => r.textContent?.includes(name)) as HTMLElement);
     expect(of('Sara Al Qahtani').getByText('SQ')).toBeTruthy();
     expect(of('Sara Al Qahtani').getByText('60% backed · 40% CV only')).toBeTruthy();
-    expect(of('Sara Al Qahtani').getByText('Waiting for reply')).toBeTruthy();
-    expect(of('Priya Nair').getByText('Unsent draft')).toBeTruthy();
+    // AIV-P2-163: each row carries the one request status chip, its precise state, not the filter group's word.
+    expect(of('Sara Al Qahtani').getByText('Sent by email')).toBeTruthy();
+    expect(of('Priya Nair').getByText('Draft')).toBeTruthy();
+    expect(of('Arjun Menon').getByText('Not asked yet')).toBeTruthy();
     expect(
       within(list())
         .getAllByRole('button')
@@ -258,14 +260,14 @@ describe('EvidenceMatrix', () => {
         name: 'Hala Saleh',
         cells: { llm: 'claim' },
         ...backed,
-        request: { status: 'sent', sentAt: null, undelivered: true },
+        request: { status: 'sent', sentAt: null, state: 'notDelivered' },
       },
       {
         personId: 'replied',
         name: 'Noor Haddad',
         cells: { llm: 'claim' },
         ...backed,
-        request: { status: 'answered', sentAt: null },
+        request: { status: 'answered', sentAt: null, state: 'answered' },
       },
     ]);
     const active = [...scored, ...extra].find((r) => r.personId === id) as ScoredRow;

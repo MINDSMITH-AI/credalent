@@ -25,6 +25,7 @@ import type {
   QueueRequestEmail,
   RequestDraft,
   RequestSend,
+  RequestStateView,
   SentRequest,
   UndeliveredRequest,
 } from '../application/requests.ts';
@@ -97,6 +98,7 @@ export type {
   RequestDraft,
   RequestOutcome,
   RequestSend,
+  RequestStateView,
   SentRequest,
   UndeliveredRequest,
 } from '../application/requests.ts';
@@ -133,6 +135,7 @@ export type {
   OpenClaim,
   PortalAnswer,
   RequestChannel,
+  RequestState,
   RequestStatus,
 } from '../domain/request.ts';
 export type { MyRequest, PortalKey, PortalScope, PortalView, SaveOutcome } from '../application/portal.ts';
@@ -626,16 +629,18 @@ export interface EvidenceContract {
   ): Promise<SentRequest>;
   /**
    * Several drafts sent in one transaction, each as `sendRequest`, all or none (a bulk send, AIV-P1-039): every audit
-   * entry comes after every other write. A `link` send (AIV-P1-204) queues nothing, sets no follow-up and records its
-   * channel; the person sends the returned token's link themselves. Throws as `sendRequest` does, and nothing is saved.
+   * entry comes after every other write. A `link` send (AIV-P1-204) queues nothing and records its channel; the person
+   * sends the returned token's link themselves. It is followed up as an emailed one (AIV-P2-163): its reminders sealed
+   * by the send's `sealReminders` when given, else none, and it turns quiet on the same schedule. Throws as `sendRequest` does, and nothing is saved.
    */
   sendRequests(ctx: WorkspaceContext, sends: RequestSend[]): Promise<SentRequest[]>;
   /**
    * "Make a new link" (AIV-P1-204): replaces a waiting link request's portal token (sent, opened or quiet), returned
    * once; the old link opens nothing. Admins and recruiters. Audited (`evidence_request.link_reissued`) last. Throws
    * `EvidenceError('request_status')` for an emailed request, one no longer waiting, or a racing second reissue.
+   * `sealReminders` seals its reminders still to come with the new link (AIV-P2-163), as `sendRequests` does.
    */
-  reissuePortalLink(ctx: WorkspaceContext, requestId: string): Promise<SentRequest>;
+  reissuePortalLink(ctx: WorkspaceContext, requestId: string, sealReminders?: QueueRequestEmail): Promise<SentRequest>;
   /**
    * The workspace's sent requests whose email was not delivered (AIV-P1-170), oldest failure first: ids, the failure,
    * when, and the message as sent, for My desk. Admins and recruiters.
@@ -653,10 +658,15 @@ export interface EvidenceContract {
   /** The request with its items, or null when the workspace has none. Admins and recruiters. */
   getRequest(ctx: WorkspaceContext, requestId: string): Promise<EvidenceRequestView | null>;
   /** The candidate's open (not closed) request for the job, or null. Admins and recruiters. */
-  getOpenRequest(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<EvidenceRequestView | null>;
+  getOpenRequest(
+    ctx: WorkspaceContext,
+    candidateId: string,
+    jobId: string,
+  ): Promise<(EvidenceRequestView & RequestStateView) | null>;
   /**
-   * Each open (not closed) request of the job, one per candidate at most: the candidate, status, send time and reminders sent, for the
-   * job's evidence by competency (AIV-P1-105). Admins and recruiters.
+   * Each open (not closed) request of the job, one per candidate at most: the candidate, status, send time, reminders sent,
+   * and the status chip's state and link expiry (AIV-P2-163), for the job's evidence by competency (AIV-P1-105). Admins
+   * and recruiters.
    */
   listOpenRequests(ctx: WorkspaceContext, jobId: string): Promise<OpenRequestStatus[]>;
   /** `listOpenRequests` for several jobs in one read, by job id; a job with none is absent. Admins and recruiters. */
