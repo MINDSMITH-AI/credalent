@@ -1425,9 +1425,9 @@ describe('The recruiter’s pack note and what the recruiter knows about each ca
   it('Scenario Outline: Invalid values are refused, naming the field, and nothing is stored or audited', async () => {
     const before = [await stores(), (await factsAudits()).length, (await packAudits(shortlist)).length];
     for (const [facts, message] of [
-      [{ salary: { minMinor: 4_500_000, maxMinor: 3_500_000, currency: 'AED' } }, 'decisionPack.facts.salary.range'],
-      [{ salary: { minMinor: 3_500_000, maxMinor: 4_500_000, currency: 'EUR' } }, 'decisionPack.facts.salary.currency'],
-      [{ salary: { minMinor: 3_500_000.5, maxMinor: 4_500_000, currency: 'AED' } }, 'decisionPack.facts.salary.range'],
+      [{ salary: { minMinor: 4_500_000, maxMinor: 3_500_000, currency: 'AED' } }, 'applicationFacts.salary.range'],
+      [{ salary: { minMinor: 3_500_000, maxMinor: 4_500_000, currency: 'EUR' } }, 'applicationFacts.salary.currency'],
+      [{ salary: { minMinor: 3_500_000.5, maxMinor: 4_500_000, currency: 'AED' } }, 'applicationFacts.salary.amount'],
       [{ notice: 200 }, 'decisionPack.facts.notice.range'],
       [{ languages: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }, 'decisionPack.facts.languages.max'],
     ] as const) {

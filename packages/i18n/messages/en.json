@@ -948,7 +948,8 @@
     "errorLead": "Not signed in.",
     "settingsErrorLead": "One more step.",
     "or": "or",
-    "panelLabel": "Why Credalent"
+    "panelLabel": "Why Credalent",
+    "home": "Back to home"
   },
   "oauthConsent": {
     "pageTitle": "Connect an app",
@@ -5394,10 +5395,6 @@
       "notice": {
         "range": "Give whole days from 0 to 180."
       },
-      "salary": {
-        "range": "Give both amounts, more than 0, the lower one first, to at most two decimal places.",
-        "currency": "Choose AED or SAR."
-      },
       "languages": {
         "max": "Give up to 6 languages.",
         "length": "Keep each language to 40 characters."
@@ -9015,5 +9012,88 @@
     },
     "invite": "Invite to this job",
     "inviteFor": "Invite to this job: {name}"
+  },
+  "applicationFacts": {
+    "title": "Practical facts",
+    "hint": "Not checked by Credalent. Never part of the score.",
+    "empty": "No practical facts yet. Add them, or ask the candidate.",
+    "emptyReadOnly": "No practical facts yet.",
+    "add": "Add practical facts",
+    "edit": "Edit practical facts",
+    "rows": {
+      "salary": "Salary expectation",
+      "negotiable": "Negotiable",
+      "noticeDays": "Notice period",
+      "rightToWork": "Right to work where the job is",
+      "location": "Location",
+      "canWorkFromJobLocation": "Can work from the job’s location",
+      "shifts": "Shifts",
+      "band": "Against the job’s salary band"
+    },
+    "fields": {
+      "salary": "Salary expectation, a month",
+      "salaryMin": "From",
+      "salaryMax": "To",
+      "currency": "Currency",
+      "negotiable": "Negotiable",
+      "noticeDays": "Notice period, in days",
+      "noticeHint": "0 reads “Available now”.",
+      "rightToWork": "Right to work where the job is",
+      "location": "Location",
+      "canWorkFromJobLocation": "Can work from the job’s location",
+      "shifts": "Shifts"
+    },
+    "notGiven": "Not given",
+    "yes": "Yes",
+    "no": "No",
+    "salaryValue": "{currency} {min, number} to {max, number} a month",
+    "noticeValue": "{days, plural, =0 {Available now} one {# day} other {# days}}",
+    "rightToWorkValues": {
+      "yes": "Yes",
+      "needs_sponsorship": "Needs visa sponsorship"
+    },
+    "shiftValues": {
+      "day": "Day",
+      "evening": "Evening",
+      "night": "Night",
+      "weekend": "Weekend"
+    },
+    "band": {
+      "within": "Within the band",
+      "above_negotiable": "Above the band, negotiable",
+      "above": "Above the band",
+      "not_comparable": "Not comparable",
+      "not_given": "Not given"
+    },
+    "sources": {
+      "candidate": "From the candidate",
+      "recruiter": "From the recruiter"
+    },
+    "valueFrom": "{value} · {source}",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "close": "Close",
+    "failed": "Could not save. Try again.",
+    "salary": {
+      "amount": "Give both amounts, more than 0, to at most two decimal places.",
+      "range": "The lowest salary must not be above the highest.",
+      "currency": "Choose AED or SAR."
+    },
+    "notice": {
+      "range": "Enter a notice period from 0 to 180 days."
+    },
+    "rightToWork": {
+      "invalid": "Choose Yes or Needs visa sponsorship."
+    },
+    "location": {
+      "max": "Keep the location to 80 characters."
+    },
+    "shifts": {
+      "invalid": "Choose from Day, Evening, Night and Weekend."
+    },
+    "yesNo": {
+      "invalid": "Choose Yes or No."
+    }
   }
 }

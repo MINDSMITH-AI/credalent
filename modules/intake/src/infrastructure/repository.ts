@@ -21,6 +21,7 @@ import { z } from 'zod';
 import { ApplicationReleasedV1 } from '../contracts/index.ts';
 import type { IntakeStore } from '../application/applications.ts';
 import type { InvitationStore } from '../application/invitations.ts';
+import type { PracticalFactsStore, StoredPracticalFacts } from '../application/practicalFacts.ts';
 import type { SheetStore } from '../application/sheetImports.ts';
 import type { UploadLinkStore } from '../application/uploadLinks.ts';
 import { assertMayMove, NOT_YET_ASSESSED, type Source, type Stage } from '../domain/application.ts';
@@ -30,6 +31,7 @@ import {
   importBatch,
   jobInvitation,
   outbox,
+  practicalFacts,
   sheetImport,
   uploadLink,
 } from './schema.ts';
@@ -885,3 +887,67 @@ export const invitationStore = (tx: Tx): InvitationStore => ({
       .where(and(eq(jobInvitation.workspaceId, workspaceId), eq(jobInvitation.id, id), isNull(jobInvitation.answer)));
   },
 });
+
+type FactsRow = typeof practicalFacts.$inferSelect;
+
+/** A stored row as the domain reads it; the salary's keys in `salarySchema` order, for `changedFactFields`. */
+const factsOf = (r: FactsRow): StoredPracticalFacts => ({
+  applicationId: r.applicationId,
+  salary:
+    r.salaryMinMinor === null || r.salaryMaxMinor === null || r.salaryCurrency === null
+      ? null
+      : { minMinor: r.salaryMinMinor, maxMinor: r.salaryMaxMinor, currency: r.salaryCurrency as 'AED' | 'SAR' },
+  negotiable: r.salaryNegotiable,
+  noticeDays: r.noticeDays,
+  rightToWork: r.rightToWork as StoredPracticalFacts['rightToWork'],
+  location: r.location,
+  canWorkFromJobLocation: r.canWorkFromJobLocation,
+  shifts: r.shifts as StoredPracticalFacts['shifts'],
+  sources: r.sources,
+});
+
+/** Practical facts over a workspace-scoped transaction: the workspace filter here, row-level security below (ADR-005). */
+export function practicalFactsStore(tx: Tx): PracticalFactsStore {
+  return {
+    async find(workspaceId, applicationId) {
+      const [row] = await tx
+        .select()
+        .from(practicalFacts)
+        .where(and(eq(practicalFacts.workspaceId, workspaceId), eq(practicalFacts.applicationId, applicationId)));
+      return row ? factsOf(row) : null;
+    },
+    async listForJob(workspaceId, jobId) {
+      const rows = await tx
+        .select({ facts: practicalFacts })
+        .from(practicalFacts)
+        .innerJoin(
+          application,
+          and(
+            eq(application.workspaceId, practicalFacts.workspaceId),
+            eq(application.id, practicalFacts.applicationId),
+          ),
+        )
+        .where(and(eq(practicalFacts.workspaceId, workspaceId), eq(application.jobId, jobId), hasSource))
+        .orderBy(practicalFacts.applicationId);
+      return rows.map((r) => factsOf(r.facts));
+    },
+    async save(workspaceId, facts) {
+      const values = {
+        salaryMinMinor: facts.salary?.minMinor ?? null,
+        salaryMaxMinor: facts.salary?.maxMinor ?? null,
+        salaryCurrency: facts.salary?.currency ?? null,
+        salaryNegotiable: facts.negotiable,
+        noticeDays: facts.noticeDays,
+        rightToWork: facts.rightToWork,
+        location: facts.location,
+        canWorkFromJobLocation: facts.canWorkFromJobLocation,
+        shifts: facts.shifts,
+        sources: facts.sources,
+      };
+      await tx
+        .insert(practicalFacts)
+        .values({ workspaceId, applicationId: facts.applicationId, ...values })
+        .onConflictDoUpdate({ target: [practicalFacts.workspaceId, practicalFacts.applicationId], set: values });
+    },
+  };
+}

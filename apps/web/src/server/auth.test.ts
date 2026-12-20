@@ -1,7 +1,15 @@
 import { IdentityError } from '@credalent/identity';
 import { decode, encode } from 'next-auth/jwt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authConfig, browserSessionCookie, freshGoogleSignIn, secondFactorAt, sessionAlive, tokenMaxAge } from './auth';
+import {
+  authConfig,
+  browserSessionCookie,
+  freshGoogleSignIn,
+  secondFactorAt,
+  sessionAlive,
+  signOutUrl,
+  tokenMaxAge,
+} from './auth';
 
 // Scenario: A refused sign-in adds nothing (AIV-P0-009): the log line holds no email, name or token (AGENTS.md 1.2).
 
@@ -373,6 +381,24 @@ const signInWith = async (provider: string, profileClaims: object) => {
     profile: { ...profile, ...profileClaims },
   } as never);
 };
+// AIV-P1-701: kept only from the tenant, so sign-out can name the account without a token or an email.
+it("keeps the tenant's login_hint for sign-out, and none for Google or a tenant that sends none", async () => {
+  expect(await signInWith('entra', { login_hint: 'opaque-hint' })).toMatchObject({ logoutHint: 'opaque-hint' });
+  expect(await signInWith('entra', {})).not.toHaveProperty('logoutHint');
+  expect(await signInWith('google', { login_hint: 'opaque-hint' })).not.toHaveProperty('logoutHint');
+  expect(await signInWith('entra', { login_hint: 42 })).not.toHaveProperty('logoutHint');
+});
+
+const signOutAt = (hint: string | null) =>
+  new URL(signOutUrl('https://tenant.example.com/logout', 'client', 'https://app.example.com/sign-in', hint));
+
+// SAFETY: mutation check: set logout_hint even with no hint in signOutUrl -> this test failed
+it('names the account at sign-out only with a hint, and never a token or an email', () => {
+  expect([...signOutAt(null).searchParams.keys()]).toEqual(['client_id', 'post_logout_redirect_uri']);
+  expect(signOutAt('opaque-hint').searchParams.get('logout_hint')).toBe('opaque-hint');
+  expect(signOutAt('opaque-hint').searchParams.has('id_token_hint')).toBe(false);
+});
+
 const side = (flowCookies: string) =>
   authConfig(settings, false, { cookie: 'c', flowCookies, basePath: '/b', signInPage: '/s' }).cookies;
 

@@ -37,6 +37,7 @@ const labels = {
   google: 'Continue with Google',
   newHere: 'New here?',
   createWorkspace: 'Create a workspace',
+  home: 'Back to home',
 };
 
 describe('SignInForm (AIV-P1-531)', () => {
@@ -58,6 +59,11 @@ describe('SignInForm (AIV-P1-531)', () => {
       value: 'password',
     });
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toHaveProperty('formNoValidate', true);
+  });
+
+  it('offers the way back to the website in words, not only the logo', () => {
+    render(<SignInForm action={vi.fn()} next="/app" error={null} labels={labels} google candidateNotice={null} />);
+    expect(screen.getByRole('link', { name: 'Back to home' }).getAttribute('href')).toBe('/');
   });
 
   it('makes Google the primary, first button when Settings asks for a second factor', () => {

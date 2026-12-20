@@ -38,11 +38,23 @@ test('Scenario: Sign-out ends the tenant session', async ({ page, context }) => 
   const url = new URL((await logout).url());
   expect(url.searchParams.get('client_id')).toBe('credalent-e2e');
   expect(url.searchParams.get('post_logout_redirect_uri')).toBe(`${mainOrigin}/sign-in`);
+  // AIV-P1-701: the account is named by the tenant's opaque hint, so it does not ask which one.
+  expect(url.searchParams.get('logout_hint')).toBe('synthetic-logout-hint');
   // No ID token or personal data in the address.
   expect(url.searchParams.has('id_token_hint')).toBe(false);
   expect(decodeURIComponent(url.href)).not.toMatch(/example\.com|eyJ/);
   await expect(page).toHaveURL(/\/sign-in$/);
   expect((await context.cookies()).find((c) => c.name === SESSION)).toBeUndefined();
+});
+
+test('Scenario: Sign out everywhere ends the tenant session too, naming the account', async ({ page }) => {
+  await signIn(page);
+  await expect(page).toHaveURL(/\/app$/);
+  await page.goto('/app/account');
+  const logout = page.waitForRequest((request) => request.url().startsWith('http://localhost:3299/logout'));
+  await page.getByRole('button', { name: 'Sign out everywhere' }).click();
+  expect(new URL((await logout).url()).searchParams.get('logout_hint')).toBe('synthetic-logout-hint');
+  await expect(page).toHaveURL(/\/sign-in$/);
 });
 
 test('Scenario: Google asks for a fresh sign-in', async ({ page }) => {

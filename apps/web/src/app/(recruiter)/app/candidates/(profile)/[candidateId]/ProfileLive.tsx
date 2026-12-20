@@ -68,6 +68,7 @@ export function ProfileLive({
   history,
   roles,
   notes,
+  facts,
   answers,
   openRequest = false,
   requestStatus,
@@ -85,6 +86,8 @@ export function ProfileLive({
   roles: RolesView | null;
   /** "Notes" (AIV-P1-208), below the interview history. */
   notes?: ReactNode;
+  /** "Practical facts" (AIV-P2-163), below "Notes". */
+  facts?: ReactNode;
   /** "Answers to your request" (AIV-P1-276), under "The proof behind it". */
   answers?: ReactNode;
   /** My desk's "Step in" (AIV-P2-017): focus "Request evidence" on arrival; a URL never opens or creates anything. */
@@ -149,6 +152,7 @@ export function ProfileLive({
       history={history}
       roles={roles}
       notes={notes}
+      facts={facts}
       answers={answers}
       feedback={profile.canRateAi ? feedback : undefined}
       retry={retry}

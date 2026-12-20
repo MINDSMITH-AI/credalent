@@ -76,7 +76,7 @@ describe('MemberFacts', () => {
     await user.type(screen.getByLabelText('To'), '35000');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByText('Give whole days from 0 to 180.')).toBeTruthy();
-    expect(screen.getByText(/Give both amounts, more than 0, the lower one first/)).toBeTruthy();
+    expect(screen.getByText('The lowest salary must not be above the highest.')).toBeTruthy();
     expect(save).not.toHaveBeenCalled();
   });
 

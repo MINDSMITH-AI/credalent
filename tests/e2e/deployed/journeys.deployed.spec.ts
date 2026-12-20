@@ -78,7 +78,8 @@ test('J0 to J4 screens on a deployed environment load and are axe clean in light
   // Sign-out ends our session, then goes to the tenant's logout page, which may stop there for a confirmation: the
   // intermediate page is not asserted, the end state is (nothing signed in, so /app sends the browser to sign-in).
   const appOrigin = new URL(page.url()).origin;
-  // shortcut: the tenant's own logout page is not asserted (no id_token_hint, it may wait for a click); a logout_hint would return users to /sign-in by itself.
+  // shortcut: the tenant's own logout page is not asserted: with a logout_hint (AIV-P1-701) it should return by itself, but
+  // only once the app registration issues the claim (owner step, unverified in External ID).
   const logout = page.waitForRequest((request) => /\/logout\?/.test(request.url()));
   await page
     .getByRole('navigation', { name: 'Primary' })

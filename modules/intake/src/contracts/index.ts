@@ -32,6 +32,8 @@ import type {
 import type { InvitationPreview, InvitationTarget } from '../application/invitations.ts';
 import type { SheetImportView } from '../application/sheetImports.ts';
 import type { SheetMapping } from '../domain/sheet.ts';
+import type { FactSource, PracticalFactsInput } from '../domain/practicalFacts.ts';
+import type { StoredPracticalFacts } from '../application/practicalFacts.ts';
 
 export {
   CHOICE_REASON_MAX,
@@ -50,6 +52,25 @@ export {
 } from '../domain/application.ts';
 export type { ApplySource, CvCheck, LinkOrigin, RemovalReason, Source, Stage } from '../domain/application.ts';
 export { MAX_SHEET_ROWS, SHEET_FIELDS } from '../domain/sheet.ts';
+export {
+  LOCATION_MAX,
+  NOTICE_MAX_DAYS,
+  practicalFactsSchema,
+  RIGHT_TO_WORK,
+  SALARY_CURRENCIES,
+  salaryAgainstBand,
+  salarySchema,
+  SHIFTS,
+} from '../domain/practicalFacts.ts';
+export type {
+  FactField,
+  FactSource,
+  PracticalFacts,
+  PracticalFactsInput,
+  SalaryView,
+  Shift,
+} from '../domain/practicalFacts.ts';
+export type { StoredPracticalFacts } from '../application/practicalFacts.ts';
 export type { SheetField, SheetMapping, SheetStatus, SheetUnreadable } from '../domain/sheet.ts';
 export type { SheetImportView, SheetRowView } from '../application/sheetImports.ts';
 export type {
@@ -370,6 +391,31 @@ export interface IntakeContract {
    * it unused. Of two concurrent calls only one gets the job.
    */
   useUploadLink(ctx: WorkspaceContext, token: string): Promise<string | null>;
+  // An application's practical facts (AIV-P2-163): for a person to read, never a score (`facts-not-ranking`).
+  /**
+   * Replaces the application's practical facts (`practicalFactsSchema`; a zod error whose messages are i18n keys naming
+   * the field, never the value). Each changed value records `source`, who gave it (`ctx.userId`) and when; unchanged,
+   * nothing is written or audited. Audited last as `application.facts.updated` with the job, the source and the changed
+   * fields' names, never their values. Admins and recruiters on the application's job (`candidate.create`); hiring
+   * owners, interviewers and anyone else get `ForbiddenError`, writing nothing. `IntakeError('application_not_found')`.
+   * Triggers no assessment and publishes nothing.
+   */
+  setPracticalFacts(
+    ctx: WorkspaceContext,
+    applicationId: string,
+    facts: PracticalFactsInput,
+    source: FactSource,
+  ): Promise<void>;
+  /**
+   * The application's practical facts and who gave each, or null when none is recorded. Every role with
+   * `candidate.view` on the application's job (`ForbiddenError` otherwise); `IntakeError('application_not_found')`.
+   */
+  getPracticalFacts(ctx: WorkspaceContext, applicationId: string): Promise<StoredPracticalFacts | null>;
+  /**
+   * The practical facts of the job's applications that have any, for the ranking's filters and the pack (AIV-P2-108,
+   * AIV-P2-109). `candidate.view` on the job; a job the context cannot see is `IntakeError('job_not_found')`.
+   */
+  listPracticalFacts(ctx: WorkspaceContext, jobId: string): Promise<StoredPracticalFacts[]>;
 }
 
 /**
