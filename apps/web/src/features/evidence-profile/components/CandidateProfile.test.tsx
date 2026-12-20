@@ -90,7 +90,9 @@ const show = (
   view: CandidateProfileView,
   linkCandidates = false,
   retry?: CvRetryView,
-  more: Partial<Pick<Parameters<typeof CandidateProfile>[0], 'actions' | 'rename' | 'children' | 'ask'>> = {},
+  more: Partial<
+    Pick<Parameters<typeof CandidateProfile>[0], 'actions' | 'rename' | 'onArchive' | 'children' | 'ask'>
+  > = {},
 ) =>
   render(
     <IntlProvider {...intl}>
@@ -509,6 +511,24 @@ describe('Scenario: Interview questions one click away (AIV-P1-165 §11)', () =>
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual(['Full detail']);
+  });
+});
+
+describe('AIV-P2-162: Archive is hidden; Restore stays for an archived person', () => {
+  it('offers no "Archive" item to a person who is not archived', async () => {
+    show(ready(scored), false, undefined, { rename: rename(), onArchive: vi.fn() });
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    screen.getByRole('menuitem', { name: 'Correct name' });
+    expect(screen.queryByRole('menuitem', { name: 'Archive' })).toBeNull();
+  });
+
+  it('shows the "Archived" chip and a "Restore" item for an archived person', async () => {
+    const onArchive = vi.fn();
+    show({ ...ready(scored), archived: true } as CandidateProfileView, false, undefined, { onArchive });
+    screen.getByText('Archived');
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Restore' }));
+    expect(onArchive).toHaveBeenCalledOnce();
   });
 });
 

@@ -7,6 +7,12 @@ import { z } from 'zod';
 export { ARCHIVE_MAX, ARCHIVE_REASON_MAX };
 export type ArchiveMode = 'archive' | 'restore';
 
+/**
+ * AIV-P2-162 (owner, 20 Dec 2026): Archive is hidden for now; Restore stays on people already archived. UI only: the
+ * data, server actions, checks and audit are unchanged, so turning this on brings Archive back.
+ */
+export const ARCHIVE_SHOWN: boolean = false;
+
 const personIds = z.array(z.uuid()).min(1).max(ARCHIVE_MAX);
 /** The preview's input: who to check. Opaque ids only. */
 export const previewArchiveSchema = z.strictObject({ personIds });

@@ -250,6 +250,11 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
     expect(within(table()).queryByText('Huda Rahman')).toBeNull();
   });
 
+  it('AIV-P2-140: an archived person stays ranked, with an "Archived" badge', () => {
+    showRanking([{ ...scoredRow(1, 'Sara Al Qahtani', 68, 84, []), archived: true }]);
+    within(table()).getByRole('button', { name: 'Archived' });
+  });
+
   it('a score with no open claims reads only its backed value', async () => {
     showRanking([scoredRow(1, 'Sara Al Qahtani', 72, 72, [])]);
     expect(within(table()).getByRole('img', { name: '72 of 100 backed by evidence' })).toBeTruthy();
