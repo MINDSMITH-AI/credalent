@@ -33,6 +33,8 @@ param githubAppId string = ''
 param githubAppInstallationId string = ''
 @description('TELEMETRY_SAMPLING_RATIO: the share of traces exported (AIV-P1-124, main.bicep).')
 param samplingRatio string
+@description('As the web app\'s OUTBOUND (AIV-P1-165): on, the worker emails a recruiter when a candidate answers (AIV-P2-163).')
+param outbound bool
 
 // GitHub repository reads (AIV-P1-074): added only once the app exists, because a secret reference to a missing vault
 // secret fails the apply. Both ids or neither: with one set, none of the three settings is added.
@@ -99,6 +101,11 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'ACS_ENDPOINT', value: acsEndpoint }
             { name: 'EMAIL_SENDER', value: emailSender }
             { name: 'NOTIFICATIONS_ENCRYPTION_KEY', secretRef: 'notifications-encryption-key' }
+            // The recruiter's "a candidate answered" email (AIV-P2-163): the web app's OUTBOUND, environment and public origin
+            // (modules/web.bicep's AUTH_URL), for its profile link.
+            { name: 'OUTBOUND', value: outbound ? 'on' : 'off' }
+            { name: 'APP_ENV', value: env }
+            { name: 'AUTH_URL', value: 'https://ca-${brand}-web-${env}.${environment.properties.defaultDomain}' }
             // Uploads (AIV-P0-016). With scanning off the web app settles uploads itself after re-checking the blob.
             { name: 'AZURE_STORAGE_BLOB_URL', value: blobUrl }
             { name: 'MALWARE_SCANNING', value: malwareScanning ? 'on' : 'off' }

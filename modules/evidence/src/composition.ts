@@ -395,6 +395,13 @@ const outcomePorts = (now: () => Date): OutcomePorts => ({
 export const readEvidenceForJobAsSystem = (tx: Tx, workspaceId: string, candidateId: string, jobId: string) =>
   evidenceStore(tx).list(workspaceId, { candidateId }, jobId);
 
+/**
+ * The member who created the request, as the system reads it in a worker job's workspace-scoped transaction: who hears
+ * that it was answered (AIV-P2-163). Null with no such request.
+ */
+export const readRequestSenderAsSystem = async (tx: Tx, workspaceId: string, requestId: string) =>
+  (await requestStore(tx).get(workspaceId, requestId, false))?.requestedBy ?? null;
+
 export { readInspectedItemIdsAsSystem } from './infrastructure/repository.ts';
 
 export { seedRepositoryRead } from './infrastructure/repositoryReadStore.ts';

@@ -307,6 +307,7 @@ module worker 'modules/worker.bicep' = {
     githubAppId: githubAppId
     githubAppInstallationId: githubAppInstallationId
     samplingRatio: samplingRatio
+    outbound: outbound
   }
 }
 

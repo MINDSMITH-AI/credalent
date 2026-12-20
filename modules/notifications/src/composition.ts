@@ -3,7 +3,7 @@ import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import type { Handler } from '@credalent/db/consumer';
-import { enqueue } from '@credalent/db/outbox';
+import { enqueue, type EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone } from '@credalent/i18n';
 import { log } from '@credalent/observability';
@@ -32,7 +32,7 @@ import {
   type ReminderQueue,
   type TemplateName,
 } from './contracts/index.ts';
-import { CREDALENT_OWN, TEAM_EMAILS_PER_HOUR, type RoleFamilyRequestData } from './domain/email.ts';
+import { CREDALENT_OWN, credalentSender, TEAM_EMAILS_PER_HOUR, type RoleFamilyRequestData } from './domain/email.ts';
 import { createAcsSender, type AcsConfig } from './infrastructure/acs.ts';
 import { createDeleteLinks, createLogoLinks, fallbackDeleteLinkKeys } from './infrastructure/deleteLink.ts';
 import { applyDeliveryReport, parseEventGrid, type NotDeliveredRow } from './infrastructure/deliveryReport.ts';
@@ -466,6 +466,63 @@ export function createEmailHandler(config: {
         steps,
         messageId,
       ),
+  };
+}
+
+/** Why an answer email was not queued: the request id and a fixed reason only (AGENTS.md 1.2). */
+const skipAnswerEmail = (requestId: string, why: string) =>
+  log.info({ requestId, area: 'notifications' }, `answer email not sent: ${why}`);
+
+/**
+ * The worker job `notifications.request-answered` (AIV-P2-163): a candidate sent their answers to an evidence request,
+ * so the member who sent it gets `evidence-request-answered` from Credalent, once per request whatever is redelivered or
+ * sent again. `event` is the evidence module's EvidenceRequestAnswered.v1, passed in by the worker (a module talks to
+ * another only through events and contracts). A sender who no longer recruits in the workspace is not told (My desk
+ * tells the others), nor is anyone about a job that is gone. Logs the request id only (AGENTS.md 1.2).
+ */
+export function createAnsweredEmailHandler<
+  P extends { requestId: string; candidateId: string; jobId: string },
+>(config: {
+  event: EventDefinition<P>;
+  notifications: Pick<NotificationsContract, 'queueEmail'>;
+  /** The web app's public origin, for the profile link. */
+  origin: string;
+  /** The member who sent the request (evidence's `readRequestSenderAsSystem`); null with no such request. */
+  sender(tx: Tx, workspaceId: string, requestId: string): Promise<string | null>;
+  /** Whether that member is still an active admin or recruiter (workspaces' `recruitsAsSystem`). */
+  recruits(tx: Tx, workspaceId: string, userId: string): Promise<boolean>;
+  /** Their work email (identity's `getUser`); null with no such user. */
+  email(tx: Tx, userId: string): Promise<string | null>;
+  jobTitle(tx: Tx, workspaceId: string, jobId: string): Promise<string | null>;
+  workspaceName(tx: Tx, workspaceId: string): Promise<string | null>;
+}): Handler<P> {
+  return {
+    event: config.event,
+    inbox,
+    consumer: 'notifications.request-answered',
+    async handle(tx, { requestId, candidateId, jobId }, { workspaceId }) {
+      const ctx = { tx, workspaceId };
+      // One email per request: two answers at once wait for each other, then the second finds the first.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`notifications.answered:${requestId}`}, 0))`,
+      );
+      // SAFETY: mutation check: removed this check -> "a second answer to the same request emails nothing more" failed
+      if ((await statusesByCause(ctx, 'evidence-request-answered', [requestId])).size) return;
+      const userId = await config.sender(tx, workspaceId, requestId);
+      if (!userId) return skipAnswerEmail(requestId, 'no such request');
+      // SAFETY: mutation check: removed the recruits check -> "a sender who left the workspace is not emailed" failed
+      if (!(await config.recruits(tx, workspaceId, userId))) return skipAnswerEmail(requestId, 'its sender has left');
+      const to = await config.email(tx, userId);
+      const jobTitle = await config.jobTitle(tx, workspaceId, jobId);
+      if (!to || !jobTitle) return skipAnswerEmail(requestId, 'no address or job');
+      await config.notifications.queueEmail(ctx, {
+        template: 'evidence-request-answered',
+        to,
+        causedBy: requestId,
+        sender: credalentSender((await config.workspaceName(tx, workspaceId)) ?? 'Credalent'),
+        data: { jobTitle, link: `${config.origin}/app/candidates/${candidateId}?job=${jobId}` },
+      });
+    },
   };
 }
 

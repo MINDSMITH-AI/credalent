@@ -208,6 +208,7 @@ export const LISTED = {
     'pack-results',
     'application-received',
     'client-responded',
+    'evidence-request-answered',
     'rubric-approval',
     'rubric-approved',
     'rubric-returned',

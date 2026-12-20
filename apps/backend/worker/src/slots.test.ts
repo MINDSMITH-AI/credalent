@@ -90,6 +90,7 @@ it('these hold their transaction throughout and call nothing outside it but Serv
     'intake.stage.decision-changed',
     'intake.stage.decisions-recorded',
     'interviews.times.not-delivered',
+    'notifications.request-answered',
   ]);
 });
 
