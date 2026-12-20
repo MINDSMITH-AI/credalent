@@ -104,8 +104,6 @@ async function moveProofs(tx: Tx, workspaceId: string, fromId: string, toId: str
 /**
  * Moves the reads kept while held (AIV-P2-160), all of them or `only` those, except one the target already keeps.
  */
-// shortcut: moved onto someone not held, they stay unread (no release drains them); queue them here if pilots merge a
-// held duplicate into an assessed person and miss the links.
 async function moveKept(tx: Tx, workspaceId: string, fromId: string, toId: string, only?: Moved['kept']) {
   const rows = await tx
     .select({ kind: keptRead.kind, address: keptRead.address })

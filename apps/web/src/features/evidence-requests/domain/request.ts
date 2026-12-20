@@ -117,7 +117,7 @@ export type LinkReason = 'off' | 'noEmail';
 export type SendOutcome =
   | { status: 'sent'; count: number }
   | Linked
-  | { status: 'alreadySent' | 'unedited' | 'failed' }
+  | { status: 'alreadySent' | 'notAssessed' | 'unedited' | 'failed' }
   | { status: 'noEmail'; requestId: string };
 
 /** "Make a new link" for a request sent by a copied link (AIV-P1-204). */

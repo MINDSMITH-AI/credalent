@@ -226,6 +226,7 @@ export async function sendEvidenceRequests(input: SendInput): Promise<SendOutcom
     if (error instanceof ForbiddenError) forbidden();
     // Two sends racing for one draft: the second finds it sent and sends nothing.
     if (error instanceof EvidenceError && error.code === 'request_status') return { status: 'alreadySent' };
+    if (error instanceof EvidenceError && error.code === 'not_assessed') return { status: 'notAssessed' };
     failed('evidence request send failed', error);
     return { status: 'failed' };
   }

@@ -497,6 +497,9 @@ export function applicationUseCases({
    */
   async function releaseHeld(ctx: WorkspaceContext, applications: readonly Application[]): Promise<Application[]> {
     const released: Application[] = [];
+    // SAFETY: a closed job starts nothing for anyone held (AIV-P1-478): one refuses the whole command, writing nothing.
+    // SAFETY: mutation check: dropped this check -> held-applications.test.ts "closed job" failed
+    for (const jobId of new Set(applications.filter((a) => a.held).map((a) => a.jobId))) await jobOpen(ctx, jobId);
     for (const application of applications) {
       if (!application.held || !(await storeFor(ctx.tx).release(ctx.workspaceId, application.id))) continue;
       await publishApplicationReleased(ctx.tx, application, now());

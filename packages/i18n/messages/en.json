@@ -7471,6 +7471,7 @@
     "failed": "That did not go through.",
     "sendRefused": {
       "alreadySent": "This request was sent already. Nothing was sent again.",
+      "notAssessed": "Assess them fully first. Nothing was sent.",
       "unedited": "Rewrite the listed claims in your own words first. Nothing was sent.",
       "noEmail": "There is no email address on file for {named, select, yes {{name}} other {this candidate}}. Nothing was sent."
     },
@@ -7767,6 +7768,7 @@
         "next_round_planned": "No preview for {name}: their next round is already planned.",
         "no_next_round": "No preview for {name}: the job’s interview plan has no next round.",
         "nothing_to_request": "No preview for {name}: nothing of theirs rests on a claim.",
+        "not_assessed": "No preview for {name}: assess them fully first.",
         "open_request": "No preview for {name}: an evidence request is already open."
       }
     },

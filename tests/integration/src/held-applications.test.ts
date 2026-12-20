@@ -22,6 +22,7 @@ import {
   createApplicationReceivedHandler,
   createEvidence,
   createEvidenceMappingHandlers,
+  createEvidenceRecords,
   createFileReadHandlers,
   createReleasedReadsHandler,
   EVIDENCE_QUEUE,
@@ -110,6 +111,9 @@ let intake: IntakeContract;
 let evidence: EvidenceContract;
 let files: FilesContract;
 let handlers: Handler<unknown>[];
+/** As the worker registers them with evidence mapping off. */
+let mappingOff: Handler<unknown>[];
+let closeJob: (jobId: string) => Promise<void>;
 let w1: string;
 let w2: string;
 let job: string;
@@ -170,7 +174,8 @@ async function relay(): Promise<Envelope[]> {
     schemas: ['intake', 'evidence', 'files'],
     queueFor: () => EVIDENCE_QUEUE,
     send: async (_queue, envelope) => void sent.push(envelope),
-    now: () => NOW,
+    // A duplicate merge stamps its event with the real clock, so the relay reads whichever is later.
+    now: () => new Date(Math.max(Date.now(), NOW.getTime())),
   })();
   const handled = new Set(handlers.map((h) => h.event.type));
   return sent.filter((e) => handled.has(e.type));
@@ -348,6 +353,19 @@ beforeAll(async () => {
       async (ctx) =>
         (await jobs.createJob(ctx, { title, jobType: 'ai_llm_engineering', description: title, synthetic: true })).id,
     );
+  mappingOff = [
+    createReleasedReadsHandler({ now: () => NOW }) as Handler<unknown>,
+    ...createAssessmentHandlers({
+      audit,
+      approvedRubric,
+      evidenceForJob: readEvidenceForJobAsSystem,
+      applications: createApplicationReads(),
+      identifiersOf: async () => undefined as never,
+      released: ApplicationReleasedV1,
+      now: () => NOW,
+    }),
+  ];
+  closeJob = async (jobId) => void (await admin.execute(sql`update jobs.job set stage = 'closed' where id = ${jobId}`));
   job = await addJob('QA Automation Engineer');
   otherJob = await addJob('Senior AI Engineer');
   docintel.listen({ onUnhandledFrame: failUnmocked(DI) });
@@ -488,6 +506,9 @@ describe('Scenario: People already assessed are unchanged', () => {
       }),
     );
     const calls = mappingCalls;
+    const resultIds = () => rows(sql`select id from assessment.result where candidate_id = ${personId} order by id`);
+    const earlier = await resultIds();
+    expect(earlier).toHaveLength(1);
     await as(w1, (ctx) =>
       evidence.recordEvidence(ctx, {
         candidateId: personId,
@@ -507,6 +528,7 @@ describe('Scenario: People already assessed are unchanged', () => {
             provenance: 'submitted',
             strength: 'medium',
             limit: 'Synthetic.',
+            competencies: [{ jobId: job, competencyId: competencies[0]?.id ?? '', level: 3 }],
           },
         ],
         synthetic: true,
@@ -514,7 +536,9 @@ describe('Scenario: People already assessed are unchanged', () => {
     );
     await drain();
     expect(mappingCalls).toBe(calls + 1);
-    expect(await results(personId)).toBeGreaterThanOrEqual(1);
+    const after = await resultIds();
+    expect(after.length).toBeGreaterThan(1);
+    expect(after).toContainEqual(earlier[0]);
   });
 });
 
@@ -527,6 +551,72 @@ describe('Scenario: People already assessed are unchanged by a duplicate merge',
     await drain();
     await as(w1, (ctx) => applicationRecords.move(ctx.tx, w1, assessed.personId, survivor.personId));
     expect(await held(survivor.applicationId)).toMatchObject({ held: false });
+  });
+});
+
+describe('Scenario: A held survivor with a portfolio link, merged with an assessed record', () => {
+  it('a duplicate merge queues the kept link once; a removed record releases nobody; an undo holds again', async () => {
+    const move = (from: string, to: string) =>
+      as(w1, async (ctx) => {
+        await createEvidenceRecords().move(ctx.tx, w1, from, to, randomUUID());
+        return (await applicationRecords.move(ctx.tx, w1, from, to)).moved;
+      });
+    const unassessed = async (name: string) =>
+      as(w1, (ctx) => intake.receiveApplication(ctx, { jobId: job, person: person(name), source: 'recruiter' }));
+
+    const kept1 = await arrive('Lina Haddad', { links: [PORTFOLIO] });
+    const removed = await unassessed('Lina H Removed');
+    await as(w1, (ctx) => intake.moveFromInbox(ctx, { applicationIds: [removed.applicationId], to: 'in_pool' }));
+    await admin.execute(sql`update intake.application set stage = 'withdrawn' where id = ${removed.applicationId}`);
+    await drain();
+    await move(removed.personId, kept1.personId);
+    await drain();
+    expect(await held(kept1.applicationId)).toMatchObject({ held: true });
+    expect(await reads(kept1.personId)).toEqual(NONE);
+
+    const assessed = await unassessed('Lina H Assessed');
+    const moved = await move(assessed.personId, kept1.personId);
+    await drain();
+    expect(await held(kept1.applicationId)).toMatchObject({ held: false });
+    expect(await reads(kept1.personId)).toEqual({ repository: 0, link: 1, profile: 0 });
+    expect(await kept(kept1.personId)).toBe(0);
+
+    await as(w1, (ctx) => applicationRecords.restore(ctx.tx, w1, assessed.personId, kept1.personId, moved));
+    expect(await held(kept1.applicationId)).toMatchObject({ held: true });
+  });
+});
+
+describe('Scenario: Release with evidence mapping off', () => {
+  it('queues the kept link and scores, with no mapping call', async () => {
+    const { personId, applicationId } = await arrive('Nadia Karim', { links: [PORTFOLIO] });
+    await drain();
+    const calls = mappingCalls;
+    await assessFully(applicationId);
+    const all = handlers;
+    handlers = mappingOff;
+    try {
+      await drain();
+    } finally {
+      handlers = all;
+    }
+    expect(await reads(personId)).toEqual({ repository: 0, link: 1, profile: 0 });
+    expect(await results(personId)).toBe(1);
+    expect(mappingCalls).toBe(calls);
+  });
+});
+
+describe('Scenario: A closed job starts nothing', () => {
+  it('releasing someone held on a closed job is refused, and nothing is queued or audited', async () => {
+    const { personId, applicationId } = await arrive('Yusuf Demir', { links: [PORTFOLIO] }, 'recruiter', otherJob);
+    await drain();
+    await closeJob(otherJob);
+    await expect(
+      as(w1, (ctx) => intake.release(ctx, [{ candidateId: personId, jobId: otherJob }])),
+    ).rejects.toMatchObject({ name: 'JobClosedError' });
+    await expect(assessFully(applicationId)).rejects.toMatchObject({ name: 'JobClosedError' });
+    expect(await held(applicationId)).toEqual({ held: true, stage: 'new' });
+    expect(await releaseAudits(personId)).toEqual([]);
+    expect(await reads(personId)).toEqual(NONE);
   });
 });
 

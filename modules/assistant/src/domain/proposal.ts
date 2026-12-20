@@ -49,7 +49,7 @@ export type Preview = PreviewBody & { proposalId: string };
  */
 export type Skipped = {
   candidateName: string;
-  reason: 'not_held' | 'next_round_planned' | 'no_next_round' | 'nothing_to_request' | 'open_request';
+  reason: 'not_held' | 'next_round_planned' | 'no_next_round' | 'nothing_to_request' | 'not_assessed' | 'open_request';
 };
 
 export const expired = (proposal: Pick<Proposal, 'expiresAt'>, now: Date) => proposal.expiresAt <= now;

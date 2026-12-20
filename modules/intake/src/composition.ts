@@ -77,7 +77,8 @@ export function createIntake(
       enqueue(tx, outbox, ApplicationReleasedV1, {
         workspaceId: application.workspaceId,
         payload: { applicationId: application.id, candidateId: application.personId, jobId: application.jobId },
-        dedupeKey: `release:${application.id}`,
+        // Per release: an undone merge holds it again, and a later release must queue again.
+        dedupeKey: `release:${application.id}:${at.getTime()}`,
         occurredAt: at,
       }),
     auditReleased: (ctx, application) =>
