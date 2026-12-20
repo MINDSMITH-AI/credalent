@@ -30,7 +30,6 @@ export const RECRUITER_SIDE_MODULES = new Set([
   'decisions',
   'assistant',
   'insights',
-  'pool',
 ]);
 
 // shortcut: catches named imports of Db or createDb only, not `import * as` or a direct postgres/drizzle client; widen it

@@ -5,7 +5,7 @@ import type { CandidateRow, CandidateScore } from '@/features/ranking/domain/ran
 // AIV-P1-048: everyone in a live process on one of the workspace's jobs, one row per person.
 
 /**
- * A live process, least to furthest along; the talent pool and withdrawn are outside it and not listed. Not advanced
+ * A live process, least to furthest along; saved for later and withdrawn are outside it and not listed. Not advanced
  * stays on its live job and can join a later pack (intake's domain), so it is listed, last: its Round 1 ended in a no.
  * In process has no setter yet; it sits with assessment, before anyone is chosen for interview.
  */
@@ -59,7 +59,7 @@ const furtherFirst = (a: PersonJob, b: PersonJob) =>
 
 /**
  * Folds each job's ranking rows into one row per person, showing their furthest-along job. Only assessed people at a
- * live stage are listed: the Inbox's not yet assessed and the talent pool are not mixed in.
+ * live stage are listed: the Inbox's not yet assessed and saved for later are not mixed in.
  */
 export function toPeople(
   jobs: { id: string; title: string; rows: CandidateRow[] }[],

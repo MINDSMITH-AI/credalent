@@ -440,7 +440,7 @@ const NAMES: [string, string][] = [
   ['Mark Reyes', 'Manila'],
   ['Youssef Aziz', 'Cairo'],
   ['Paolo Garcia', 'Dubai'],
-  // Talent pool
+  // Saved for later
   ['Hala Saleh', 'Amman'],
   ['Imran Qureshi', 'Dubai'],
   ['Kristine Dela Cruz', 'Dubai'],

@@ -14,7 +14,7 @@ import type { InboxRow } from '../domain/inbox.ts';
 //   (the artboard draws it inline; every table and bulk action opens a dialog, owner, 18 Dec 2026);
 // - no per-row action buttons: a single row is acted on by selecting it, through the same bar and preview;
 // - a person in several jobs is assessed fully for their best-fit job only and may stay in the Inbox under another
-//   (the owner's decision on #87); the talent pool takes every new application of theirs.
+//   (the owner's decision on #87); saved for later takes every new application of theirs.
 
 /** The outcome of the last confirmed move and the open preview. */
 export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {

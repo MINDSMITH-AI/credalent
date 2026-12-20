@@ -362,7 +362,7 @@ describe('Inbox bulk actions', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it('Scenario: Never a rejection action: the bar offers Assess fully and Add to talent pool only', async () => {
+  it('Scenario: Never a rejection action: the bar offers Assess fully and Save for later only', async () => {
     const onPreview = vi.fn();
     show(<Inbox view={ready()} bulk={bulk({ selectedIds: ['p-fatima', 'p-mark'], onPreview })} />);
     const bar = screen.getByRole('region', { name: 'Bulk actions' });
@@ -371,7 +371,7 @@ describe('Inbox bulk actions', () => {
       within(bar)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Assess fully', 'Add to talent pool']);
+    ).toEqual(['Assess fully', 'Save for later']);
     expect(within(bar).queryByRole('button', { name: /reject|decline/i })).toBeNull();
     await userEvent.click(within(bar).getByRole('button', { name: 'Assess fully' }));
     expect(onPreview).toHaveBeenCalledWith('assessing', ['p-fatima', 'p-mark']);
@@ -404,12 +404,12 @@ describe('Inbox bulk actions', () => {
     expect(onCancel).toHaveBeenCalled();
   });
 
-  it('Scenario: Add to talent pool: the preview says they are not contacted', () => {
+  it('Scenario: Save for later: the preview says they are not contacted', () => {
     const people = [{ id: 'p-mark', name: 'Mark Reyes' }];
     show(<Inbox view={ready()} bulk={bulk({ preview: { to: 'in_pool', people } })} />);
     expect(
       screen.getByRole('heading', {
-        name: '1 person leaves the Inbox and joins the talent pool with their evidence. They are not contacted.',
+        name: '1 person leaves the Inbox and is saved for later with their evidence. They are not contacted.',
       }),
     ).toBeTruthy();
   });

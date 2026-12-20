@@ -17,7 +17,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   it('a candidate-side module may import candidate-accounts; only the recruiter-side importers are reported', () => {
     expect(findViolations(fixture('candidate-accounts')).map((v) => v.file)).toEqual([
       'modules/assessment/src/domain/x.ts',
-      'modules/pool/src/domain/x.ts',
+      'modules/insights/src/domain/x.ts',
       'modules/workspaces/src/application/x.ts',
     ]);
   });
@@ -319,7 +319,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ['candidate-session', 'candidate-site-no-recruiter-session', 'apps/web/src/features/candidate-shell/domain/x.ts'],
     // SAFETY: mutation check: removed the recruiter-side-no-candidate-accounts check -> these cases failed
     ['candidate-accounts', 'recruiter-side-no-candidate-accounts', 'modules/workspaces/src/application/x.ts'],
-    ['candidate-accounts', 'recruiter-side-no-candidate-accounts', 'modules/pool/src/domain/x.ts'],
+    ['candidate-accounts', 'recruiter-side-no-candidate-accounts', 'modules/insights/src/domain/x.ts'],
     // AIV-P3-011: assessment can never read the CV check's keywords, writing findings or match aid (AGENTS.md 1.8).
     // SAFETY: mutation check: removed 'assessment' from RECRUITER_SIDE_MODULES -> this case failed
     ['candidate-accounts', 'recruiter-side-no-candidate-accounts', 'modules/assessment/src/domain/x.ts'],

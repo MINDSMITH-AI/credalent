@@ -419,7 +419,7 @@ describe('Inbox bulk actions (moveFromInbox)', () => {
     expect(await outboxRows()).toBe(outboxBefore);
   });
 
-  it('Scenario: Add to talent pool, then Partial failure: one already moved is reported and left unchanged', async () => {
+  it('Scenario: Save for later, then Partial failure: one already moved is reported and left unchanged', async () => {
     expect(await triage(ZAID, ['Mark Reyes'], 'in_pool')).toEqual({ moved: [idOf('Mark Reyes')], skipped: [] });
     expect(await stageOf('Mark Reyes')).toBe('in_pool');
     expect(await triage(ZAID, ['Mark Reyes', 'Paolo Garcia'], 'assessing')).toEqual({

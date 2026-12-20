@@ -104,7 +104,14 @@ export type FindOrCreatePersonInput = {
  * A page of people (AIV-P2-139). `query` is personal data: matched only, never logged. `archived` lists the archived
  * people instead of the others (AIV-P2-140).
  */
-export type PeoplePage = { query: string; offset: number; limit: number; archived?: boolean };
+/** `ids` narrows the page to these people (AIV-P2-154), a record merged into one of them included; empty is nobody. */
+export type PeoplePage = {
+  query: string;
+  offset: number;
+  limit: number;
+  archived?: boolean;
+  ids?: readonly string[];
+};
 /**
  * A person as the all-people list shows them: no contact details. Archived: when, by which member and why (the reason is
  * a person's free text: never log it); `wasArchivedAt` when a new application ended an archive.
@@ -283,6 +290,7 @@ export function peopleUseCases({
         offset: Math.max(Math.trunc(page.offset), 0),
         limit,
         archived: page.archived === true,
+        ...(page.ids && { ids: page.ids }),
       });
     },
 

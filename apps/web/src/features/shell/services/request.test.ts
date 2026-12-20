@@ -59,12 +59,6 @@ describe('requireScreen', () => {
   });
 });
 
-// SAFETY: mutation check: set the pool entry's flag to null -> this test failed (pool opened for a recruiter)
-it('Talent pool is a 404 even for a recruiter while its flag is off (AIV-P1-330)', async () => {
-  membership.mockResolvedValueOnce({ name: 'Alex Recruiter', role: 'recruiter', synthetic: true });
-  await expect(requireScreen('pool')).rejects.toThrow('NEXT_NOT_FOUND');
-});
-
 describe('mayOpen', () => {
   it('answers like requireScreen: Candidates for a recruiter, not for an interviewer or with no workspace (AIV-P1-048)', async () => {
     membership.mockResolvedValueOnce({ name: 'Alex Recruiter', role: 'recruiter', synthetic: true });

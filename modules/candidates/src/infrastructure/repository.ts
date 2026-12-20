@@ -1,4 +1,4 @@
-import { anyOf } from '@credalent/db/any-of';
+import { anyOf, uuidArray } from '@credalent/db/any-of';
 import { DbQueryError, type Tx } from '@credalent/db/client';
 import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { MergeStore } from '../application/merge.ts';
@@ -253,7 +253,7 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
         .where(and(eq(person.workspaceId, workspaceId), isNull(person.mergedIntoId)))
         .orderBy(asc(person.createdAt), asc(person.id));
     },
-    async searchPeople(workspaceId, { query, offset, limit, archived }) {
+    async searchPeople(workspaceId, { query, offset, limit, archived, ids }) {
       // shortcut: unindexed ilike and a count per search; add a pg_trgm index when a workspace passes ~10,000 people.
       // A fragment of a name or of any email, wildcards in the text taken literally; blank matches everyone.
       const like = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
@@ -261,6 +261,14 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
         eq(person.workspaceId, workspaceId),
         isNull(person.mergedIntoId),
         archived ? isNotNull(person.archivedAt) : isNull(person.archivedAt),
+        // A filter's ids may name a record since merged into this person (a hire is not moved by a merge).
+        ids
+          ? or(
+              anyOf(person.id, ids),
+              sql`exists (select 1 from candidates.person as m where m.workspace_id = ${workspaceId}
+                and m.merged_into_id = ${person.id} and m.id = any(${uuidArray(ids)}))`,
+            )
+          : undefined,
         query
           ? or(
               sql`${person.displayName} ilike ${like}`,

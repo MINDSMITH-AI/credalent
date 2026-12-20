@@ -100,7 +100,6 @@ describe('Scenario Outline: Each page has its own context and suggestions', () =
       'Context: Engineering Manager, Platform',
       'Who should I interview first for this job and why?',
     ],
-    ['/app/pool', line('pool'), 'Context: Talent pool', 'Which job is furthest from a decision, and why?'],
     [
       '/app/value',
       line('value', { count: 5 }),

@@ -83,7 +83,7 @@ describe('toPeople', () => {
   });
 
   // SAFETY: mutation check: dropped the `!PROGRESS.includes(row.stage)` test -> this test failed (pool and withdrawn listed)
-  it('leaves out the not yet assessed and anyone in the talent pool or withdrawn', () => {
+  it('leaves out the not yet assessed and anyone saved for later or withdrawn', () => {
     const data = toPeople([
       {
         ...qa,

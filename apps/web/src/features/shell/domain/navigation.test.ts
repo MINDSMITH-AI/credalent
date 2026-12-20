@@ -26,7 +26,7 @@ const UPLOAD = '(recruiter)/app/upload/[token]/page.tsx';
 const appPages = pages.filter(({ path }) => path === '/app' || path.startsWith('/app/'));
 
 describe('navigation map (ADR-002 item 4)', () => {
-  // SAFETY: mutation check: deleted app/(recruiter)/app/pool/page.tsx -> "every map entry has a page" failed
+  // SAFETY: mutation check: deleted app/(recruiter)/app/inbox/page.tsx -> "every map entry has a page" failed
   it('every map entry has a page', () => {
     const routed = new Set(pages.map(({ path }) => path));
     expect(navigation.filter(({ path }) => !routed.has(path)).map(({ path }) => path)).toEqual([]);
@@ -123,8 +123,7 @@ const ids = (flags: string[]) =>
   navigation.filter((entry) => canOpen(entry, ['member', 'recruiter'], new Set(flags))).map(({ id }) => id);
 
 describe('unbuilt sections (AIV-P1-095)', () => {
-  it('Talent pool is flagged off until built (AIV-P1-330); its flag turns it back on', () => {
-    expect(ids(['pool'])).toContain('pool');
+  it('every section a recruiter holds is in the sidebar: nothing is flagged off', () => {
     expect(ids([])).toEqual([
       'desk',
       'inbox',
@@ -138,20 +137,11 @@ describe('unbuilt sections (AIV-P1-095)', () => {
     ]);
   });
 
-  // SAFETY: mutation check: set the pool entry's flag to null -> this test failed (its page renders the placeholder)
   it('no unflagged entry opens a page that says it is not available yet (AIV-P1-330)', () => {
     for (const { path, flag } of navigation) {
       const file = pages.find((page) => page.path === path)?.file ?? '';
       const source = readFileSync(join(appDir, file), 'utf8');
       if (flag === null) expect(source, path).not.toContain('<Placeholder');
-    }
-  });
-
-  // The route half (404 for a role without the capability) is tested against requireScreen in services/request.test.ts.
-  it('every flagged section page guards itself with its own entry (the pool page is built, AIV-P1-516; still flagged off)', () => {
-    for (const id of ['pool']) {
-      const source = readFileSync(join(appDir, '(recruiter)/app', id, 'page.tsx'), 'utf8');
-      expect(source, id).toContain(`requireScreen('${id}')`);
     }
   });
 });

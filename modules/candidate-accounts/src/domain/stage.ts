@@ -1,5 +1,5 @@
 // What a candidate is told about an application (AIV-P3-012): the one mapping from the recruiter side's states. Scores,
-// rank, pack membership, the talent pool and recruiter notes have no word here, so they cannot reach the candidate.
+// rank, pack membership, saved for later and recruiter notes have no word here, so they cannot reach the candidate.
 
 /** Intake's stages and the interviews' statuses, named here so this module needs no package edge to them (ADR-009). */
 export type RecruiterStage =

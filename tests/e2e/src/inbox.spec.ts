@@ -249,9 +249,7 @@ test('Scenario: Desk card "Not yet assessed": Run first pass on 24', async ({ pa
 test.describe('Inbox bulk actions', () => {
   test.describe.configure({ retries: 0 });
 
-  test('Scenario: select, preview, Cancel changes nothing, then Assess fully and Add to talent pool', async ({
-    page,
-  }) => {
+  test('Scenario: select, preview, Cancel changes nothing, then Assess fully and Save for later', async ({ page }) => {
     await signIn(page, { email: RANIA });
     await page.goto('/app/inbox');
     const bar = page.getByRole('region', { name: 'Bulk actions' });
@@ -281,13 +279,13 @@ test.describe('Inbox bulk actions', () => {
     await expect(personRow(page, 'Synthetic applicant 23')).toHaveCount(0);
     await expect(bar).toHaveCount(0);
 
-    // Add to talent pool: he leaves the Inbox, and nothing is sent.
+    // Save for later: he leaves the Inbox, and nothing is sent.
     await page.getByRole('checkbox', { name: 'Select Synthetic applicant 22' }).check();
-    await bar.getByRole('button', { name: 'Add to talent pool' }).click();
-    const pool = preview(/^1 person leaves the Inbox and joins the talent pool/);
+    await bar.getByRole('button', { name: 'Save for later' }).click();
+    const pool = preview(/^1 person leaves the Inbox and is saved for later/);
     await expect(pool).toContainText('They are not contacted.');
-    await pool.getByRole('button', { name: 'Add to talent pool' }).click();
-    await expect(page.getByText('1 person moved to the talent pool.')).toBeVisible();
+    await pool.getByRole('button', { name: 'Save for later' }).click();
+    await expect(page.getByText('1 person saved for later.')).toBeVisible();
     await expect(personRow(page, 'Synthetic applicant 22')).toHaveCount(0);
   });
 });

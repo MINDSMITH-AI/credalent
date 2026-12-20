@@ -18,7 +18,6 @@ export const PAGES = [
   'compare',
   'candidate',
   'people',
-  'pool',
   'interviews',
   'interview',
   'packs',

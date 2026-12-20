@@ -8,7 +8,7 @@
 | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Recruiter** (in-house talent partner or agency) | One place from job description to decision: rubric, inbox, ranking, evidence requests, interviews, decision pack. Fewer interviews per hire.        |
 | **Individual recruiter** (solo or freelance)      | Sign up with any email and no company, work alone in their own workspace, and switch to the agencies they also work for.                            |
-| **Agency with clients**                           | One workspace and one talent pool for every client, with each client's jobs and candidates kept from every other client's people.                   |
+| **Agency with clients**                           | One workspace and one candidate list for every client, with each client's jobs and candidates kept from every other client's people.                |
 | **Hiring owner** (e.g. Head of Engineering)       | Approve the rubric when sent it; review the decided shortlist the recruiter shares, with the evidence in front of them (the recruiter records).     |
 | **Interviewer**                                   | A scorecard with questions tied to the gaps in each candidate's evidence.                                                                           |
 | **Client** (agency recruiting)                    | A shared shortlist with summaries and sources, to answer Interview, Hold or Pass: by signed link, or with an account that sees only their own jobs. |
@@ -18,7 +18,7 @@ The demo cast is synthetic: [`docs/00-product/personas.md`](docs/00-product/pers
 
 ## Three surfaces
 
-1. **Recruiter app**: My desk, Inbox, Jobs (add a job, rubric), Candidates (ranking, evidence profile, compare), Talent pool, Interviews (scorecard), Decision packs, Value dashboard, and the Credalent assistant on every page.
+1. **Recruiter app**: My desk, Inbox, Jobs (add a job, rubric), Candidates (ranking, evidence profile, compare), Interviews (scorecard), Decision packs, Value dashboard, and the Credalent assistant on every page.
 2. **External pages**: marketing website, sign up and sign in, the candidate evidence-upload page, the client view of a shortlist.
 3. **Candidate site**: jobs with their competencies shown up front, apply, free CV check, my applications. **Plus** (AED 49 a month): portfolio at the candidate's own address, CV tailored per job, gap report, interview preparation, fit-ranked alerts.
 

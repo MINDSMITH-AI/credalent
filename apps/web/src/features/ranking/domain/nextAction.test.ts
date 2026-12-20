@@ -87,7 +87,7 @@ describe('nextAction', () => {
     ['in an undecided pack', 'interview', strong, round('completed'), true, { kind: 'openPack' }],
     ['not advanced', 'not_advanced', strong, round('completed'), false, null],
     ['withdrawn', 'withdrawn', strong, undefined, false, null],
-    ['in the talent pool', 'in_pool', strong, undefined, false, null],
+    ['saved for later', 'in_pool', strong, undefined, false, null],
     ['removed from the job', 'removed', strong, undefined, false, null],
     ['not assessed yet', 'new', null, undefined, false, null],
   ])('%s', (_, stage, s, interview, inPack, expected) => {

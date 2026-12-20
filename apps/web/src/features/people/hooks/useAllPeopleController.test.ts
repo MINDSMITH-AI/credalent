@@ -16,17 +16,19 @@ describe('useAllPeopleController', () => {
     const services = { searchPeople };
     const { result } = renderHook(() => useAllPeopleController(services));
     await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', pages: 15 }));
-    expect(searchPeople).toHaveBeenLastCalledWith({ query: '', page: 0, archived: false });
+    expect(searchPeople).toHaveBeenLastCalledWith({ query: '', page: 0, archived: false, only: 'all' });
 
     act(() => result.current.onPage(2));
-    await waitFor(() => expect(searchPeople).toHaveBeenLastCalledWith({ query: '', page: 2, archived: false }));
+    await waitFor(() =>
+      expect(searchPeople).toHaveBeenLastCalledWith({ query: '', page: 2, archived: false, only: 'all' }),
+    );
 
     act(() => result.current.onQueryChange('ha'));
     act(() => result.current.onQueryChange('hala'));
     expect(searchPeople).toHaveBeenCalledTimes(2);
     await pause();
     expect(searchPeople).toHaveBeenCalledTimes(3);
-    expect(searchPeople).toHaveBeenLastCalledWith({ query: 'hala', page: 0, archived: false });
+    expect(searchPeople).toHaveBeenLastCalledWith({ query: 'hala', page: 0, archived: false, only: 'all' });
     expect(result.current.searched).toBe('hala');
   });
 
@@ -40,8 +42,8 @@ describe('useAllPeopleController', () => {
     act(() => result.current.onPage(1));
     await pause();
     expect(searchPeople.mock.calls.map(([input]) => input)).toEqual([
-      { query: '', page: 0, archived: false },
-      { query: 'hala', page: 1, archived: false },
+      { query: '', page: 0, archived: false, only: 'all' },
+      { query: 'hala', page: 1, archived: false, only: 'all' },
     ]);
     expect(result.current.page).toBe(1);
   });
@@ -83,7 +85,9 @@ describe('useAllPeopleController', () => {
     act(() => result.current.onPage(1));
     act(() => result.current.onSelectedIdsChange(['p-1']));
     act(() => result.current.onArchivedChange(true));
-    await waitFor(() => expect(searchPeople).toHaveBeenLastCalledWith({ query: '', page: 0, archived: true }));
+    await waitFor(() =>
+      expect(searchPeople).toHaveBeenLastCalledWith({ query: '', page: 0, archived: true, only: 'all' }),
+    );
     expect(result.current).toMatchObject({ archived: true, page: 0, selectedIds: [] });
   });
 });

@@ -4,7 +4,7 @@ import type { InboxRow } from './inbox.ts';
 
 // AIV-P1-023: acting on Inbox selections, always after a preview (AGENTS.md 1.5). There is never a reject action.
 
-/** "Assess fully" moves to full assessment; "Add to talent pool" to the pool. */
+/** "Assess fully" moves to full assessment; "Save for later" to the pool. */
 export const MOVES = ['assessing', 'in_pool'] as const;
 export type Move = (typeof MOVES)[number];
 
@@ -21,7 +21,7 @@ export type MoveResult =
 
 /**
  * The applications a move acts on (owner's decision, 1 Dec 2026): Assess fully only the best-fit one, so a person in
- * several jobs may stay in the Inbox under another; the talent pool every new one, so they leave it.
+ * several jobs may stay in the Inbox under another; saved for later every new one, so they leave it.
  */
 export const applicationsToMove = (rows: readonly InboxRow[], personIds: readonly string[], to: Move): string[] =>
   rows

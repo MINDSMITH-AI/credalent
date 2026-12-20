@@ -22,7 +22,14 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
-import { PAGE_SIZE, type AllPeopleRow, type AllPeopleView, type Place } from '../domain/allPeople.ts';
+import {
+  PAGE_SIZE,
+  PEOPLE_FILTERS,
+  type AllPeopleRow,
+  type PeopleOnly,
+  type AllPeopleView,
+  type Place,
+} from '../domain/allPeople.ts';
 import type { ArchiveMode, ArchiveView } from '../domain/archive.ts';
 import { ArchiveDialog } from './ArchiveDialog.tsx';
 
@@ -125,6 +132,12 @@ export function AllPeople({
                 { value: 'archived', label: t('archive.show.archived') },
               ]}
             />
+            <ToolbarSelect
+              label={t('all.only.legend')}
+              value={view.only}
+              onValueChange={(next) => view.onOnlyChange(next as PeopleOnly)}
+              options={PEOPLE_FILTERS.map((value) => ({ value, label: t(`all.only.${value}`) }))}
+            />
             {show}
           </>
         }
@@ -149,7 +162,9 @@ export function AllPeople({
           rowLabel: (row) => t('archive.selectRow', { name: row.name ?? t('all.unnamed') }),
         }}
         emptyMessage={
-          view.searched ? (
+          view.only !== 'all' ? (
+            t('all.noFilterMatch')
+          ) : view.searched ? (
             t('all.noMatch')
           ) : view.archived ? (
             t('archive.none')

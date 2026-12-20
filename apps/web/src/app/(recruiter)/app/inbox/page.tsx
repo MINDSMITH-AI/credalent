@@ -2,7 +2,7 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import { buttonClassName, UploadIcon } from '@credalent/ui';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { mayOpen, requireScreen } from '@/features/shell/services/request.ts';
+import { requireScreen } from '@/features/shell/services/request.ts';
 import { screenMetadata } from '../Placeholder.tsx';
 import { InboxClient } from './InboxClient.tsx';
 import { loadInbox } from '@/features/inbox/services/loadInbox.ts';
@@ -18,8 +18,6 @@ export default async function InboxPage() {
   const data = await loadInbox({ needsLook: true });
   if (!data) notFound();
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  // AIV-P1-330: the pool button shows only once the pool screen's flag is on.
-  const poolOpen = await mayOpen('pool');
   return (
     <InboxClient
       data={data}
@@ -32,11 +30,6 @@ export default async function InboxPage() {
             <UploadIcon />
             {t('inbox.import')}
           </Link>
-          {poolOpen && (
-            <Link href="/app/pool" className={buttonClassName('secondary')}>
-              {t('inbox.pool')}
-            </Link>
-          )}
         </>
       }
     />

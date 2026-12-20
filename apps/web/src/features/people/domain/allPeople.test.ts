@@ -24,7 +24,7 @@ describe('toAllPeopleRows', () => {
     ]);
   });
 
-  it('a closed job reads as closed, except for the talent pool', () => {
+  it('a closed job reads as closed, except for saved for later', () => {
     const [closed] = toAllPeopleRows([one], [app('j-old', 'interview')], jobs);
     expect(closed?.places[0]?.kind).toBe('closed');
     const [pool] = toAllPeopleRows([one], [app('j-old', 'in_pool')], jobs);

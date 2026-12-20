@@ -151,6 +151,8 @@ export interface DecisionsContract {
    * "In shortlist pack". No scores or decisions. Admins, recruiters and hiring owners on the job (`pack.view`);
    * `ForbiddenError` for an interviewer. Throws `PackError('job_not_found')` for a job the context cannot see.
    */
+  /** Everyone with a recorded hire (AIV-P2-154). Admins and recruiters only. */
+  listHiredCandidateIds(ctx: WorkspaceContext): Promise<string[]>;
   listPacks(ctx: WorkspaceContext, jobId: string): Promise<PackSummary[]>;
   /**
    * `listPacks` for each of `jobIds` the context may see, by job id, in one read (AIV-P1-574). A job it cannot see is

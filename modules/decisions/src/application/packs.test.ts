@@ -63,6 +63,7 @@ function setup(over: Partial<Ports> = {}, stored: DecisionPack | null = pack(), 
     saveFacts: vi.fn<PackStore['saveFacts']>(async () => undefined),
     insertHire: vi.fn<PackStore['insertHire']>(async () => true),
     listHires: vi.fn<PackStore['listHires']>(async () => []),
+    listHiredCandidateIds: vi.fn<PackStore['listHiredCandidateIds']>(async () => []),
   };
   const ports: Ports = {
     storeFor: () => store,

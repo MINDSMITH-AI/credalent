@@ -282,7 +282,7 @@ function OpenCell({ row }: { row: PersonRow }) {
 
 function JobCell({ row }: { row: PersonRow }) {
   const t = useTranslations();
-  // Live applications the list below does not show. Nothing says why: a job that is closed, a talent-pool application or
+  // Live applications the list below does not show. Nothing says why: a job that is closed, a saved-for-later application or
   // a person assessed with nothing cited are all left out of Candidates (AIV-P1-527).
   const unlisted = row.liveJobs - row.others.length - 1;
   const chip = (

@@ -108,12 +108,6 @@ const sectionIcons: Record<Exclude<ScreenId, 'account'>, ReactNode> = {
       <path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.2a3 3 0 0 1 0 5.6M17.5 14.8c2.1.6 3.5 2.4 3.5 5.2" />
     </>
   ),
-  pool: (
-    <>
-      <circle cx="12" cy="8" r="3.5" />
-      <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
-    </>
-  ),
   interviews: (
     <>
       <path d="M4 5h16v11H9l-5 4z" />
