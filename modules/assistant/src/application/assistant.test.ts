@@ -103,7 +103,7 @@ function setup(overrides: Partial<Reads> = {}, interviews: InterviewRead[] = [])
   };
   const commands = {
     planNextRound: vi.fn(async () => {}),
-    createDraftRequest: vi.fn(async () => {}),
+    createDraftRequest: vi.fn(async () => true),
     hasOpenRequest: vi.fn(async () => false),
     roundQuestions: vi.fn(async () => 2),
   };
@@ -614,6 +614,19 @@ describe('Scenario: A proposed stage move is only a preview', () => {
         skipped: { candidateName: 'Sara Al Qahtani', reason: 'next_round_planned' },
       });
       expect(t.commands.planNextRound).not.toHaveBeenCalled();
+      expect(t.auditConfirmed).not.toHaveBeenCalled();
+    });
+
+    it('confirming a request with nothing left to ask creates nothing and says so', async () => {
+      const t = setup();
+      const use = t.use(answer({ action: { type: 'draft_evidence_request', candidates: ['C1'] } }));
+      await use.ask(ctx, asked('Draft an evidence request for Sara'));
+      t.commands.createDraftRequest.mockResolvedValueOnce(false);
+      expect(await use.confirmAction(ctx, [...t.proposals.keys()][0] ?? '')).toEqual({
+        status: 'stale',
+        preview: null,
+        skipped: { candidateName: 'Sara Al Qahtani', reason: 'nothing_to_request' },
+      });
       expect(t.auditConfirmed).not.toHaveBeenCalled();
     });
 

@@ -6,7 +6,7 @@ import type { AuditContract } from '@credalent/audit';
 import type { CandidatesContract } from '@credalent/candidates';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import type { DecisionsContract } from '@credalent/decisions';
-import type { EvidenceContract, EvidenceItemView } from '@credalent/evidence';
+import { EvidenceError, type EvidenceContract, type EvidenceItemView } from '@credalent/evidence';
 import type { IntakeContract } from '@credalent/intake';
 import type { InterviewsContract, InterviewView } from '@credalent/interviews';
 import type { ApprovedRubricReads, JobsContract } from '@credalent/jobs';
@@ -165,8 +165,15 @@ export function createAssistant(deps: AssistantDeps): AssistantContract {
     },
     commands: {
       planNextRound: async (ctx, interviewId) => void (await interviews.planNextRound(ctx, interviewId)),
-      createDraftRequest: async (ctx, candidateId, jobId) =>
-        void (await evidence.createDraftRequest(ctx, { candidateId, jobId })),
+      createDraftRequest: async (ctx, candidateId, jobId) => {
+        try {
+          await evidence.createDraftRequest(ctx, { candidateId, jobId });
+          return true;
+        } catch (error) {
+          if (error instanceof EvidenceError && error.code === 'nothing_to_request') return false;
+          throw error;
+        }
+      },
       hasOpenRequest: async (ctx, candidateId, jobId) =>
         (await evidence.getOpenRequest(ctx, candidateId, jobId)) !== null,
       roundQuestions: async (ctx, jobId, candidateId, round) => {

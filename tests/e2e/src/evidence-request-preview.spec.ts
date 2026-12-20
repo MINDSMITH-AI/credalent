@@ -10,9 +10,10 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 
 // AIV-P1-038, a step of J2: "Request evidence" on Sara Al Qahtani's profile drafts a message for her and Senior AI
-// Engineer and shows it as a preview. In AP's workspace "Demo" (seed.ts) her two open claims are the Gulf Arabic
-// evaluation set (Round 1 notes) and the merchant help assistant (CV); the model is stubbed at the port: ai-fixtures.json
-// answers the prompt that starts "Draft the asks of an evidence request" with a phrase for each, in either order.
+// Engineer and shows it as a preview. In AP's workspace "Demo" (seed.ts) her one open claim is the Gulf Arabic
+// evaluation set (Round 1 notes): her CV's merchant help assistant sits on a competency her repositories already show
+// (AIV-P1-699). The model is stubbed at the port: ai-fixtures.json answers the prompt that starts "Draft the asks of an
+// evidence request".
 // Nothing is sent: the draft stays a draft, with no event and no email queued.
 const AP = 'ap@example.com';
 const preview = (page: Page) => page.getByRole('dialog', { name: 'Preview: evidence request to Sara Al Qahtani' });
@@ -44,15 +45,15 @@ async function openPreview(page: Page) {
   const message = card.getByRole('textbox', { name: 'Message, drafted by Credalent' });
   // A dialog: focus lands on Cancel, never on Send.
   await expect(card.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  // Her two claims only, in the request's order, and the line the ticket asks for.
+  // Her one open claim only, and the line the ticket asks for.
   await expect(message).toHaveValue(
-    /^Hi Sara,\n\nTo complete your assessment for Senior AI Engineer, could you share anything that shows the following\?\n\(1\) the (?:Gulf Arabic evaluation set you described\n\(2\) the merchant help assistant you shipped|merchant help assistant you shipped\n\(2\) the Gulf Arabic evaluation set you described)\nFor example a dashboard export, a document, or a short write-up\.\n\nA link or file is fine\. Please remove anything confidential to your employer\.$/,
+    /^Hi Sara,\n\nTo complete your assessment for Senior AI Engineer, could you share anything that shows the following\?\n\(1\) the Gulf Arabic evaluation set you described\nFor example a dashboard export, a document, or a short write-up\.\n\nA link or file is fine\. Please remove anything confidential to your employer\.$/,
   );
   // Sending is on here (OUTBOUND). Sara's own record holds no email, but her address arrived on a second record merged
   // into hers (seed.ts), so the request is emailed (AIV-P1-296); only a press sends (evidence-request-send.spec.ts).
   // The copied-link preview for a candidate with no email anywhere is evidence-request-merged-email.spec.ts.
   await expect(card).toContainText(
-    'Sends by email, with replies to you. Covers the 2 competencies that rest on claims. The candidate sees only this message.',
+    'Sends by email, with replies to you. Covers the competency that rests on a claim. The candidate sees only this message.',
   );
   await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Missing backlog evidence');
   await expect(card.getByRole('button', { name: 'Send request' })).toBeEnabled();
