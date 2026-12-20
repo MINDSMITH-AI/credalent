@@ -86,6 +86,7 @@ export function canMove(from: RequestStatus, to: RequestStatus, actor: RequestAc
 
 /** The provenances that mean "rests on a claim": Claim awaiting validation, To check in interview. */
 const OPEN_CLAIM: readonly EvidenceItem['provenance'][] = ['claim', 'awaiting-defence'];
+const SHOWN: readonly EvidenceItem['provenance'][] = ['submitted', 'corroborated'];
 
 /**
  * One request item: an open claim (`itemId` the item it rests on, `claim` its excerpt), or a competency ask (AIV-P1-455):
@@ -157,6 +158,7 @@ const ONLY_WHEN_AND_WHERE = /^[\s\p{P}\p{S}\p{N}]*(?:at(?:\s+[\p{Lu}&][\p{L}\p{M
 /**
  * The candidate's open claims for one job: one per competency, from items that rest on a claim, oldest first. Items
  * linked to another job, or that are not claims, never appear, so a request names only this candidate's own claims.
+ * A competency already shown by submitted or corroborated work at Medium or Strong is not asked about again.
  * A CV role line is skipped (AIV-P1-173): it names a job held, not work to show, and would take its competency's place
  * from the work claims below it. So is an item the mapping quoted as exactly such a line, or as that line followed
  * only by dates, punctuation, "at <Employer>" or "to Present" (AIV-P1-689); a longer or shorter quote is asked about. A competency only those rest on gets no line (its claimed range stays).
@@ -165,12 +167,17 @@ const ONLY_WHEN_AND_WHERE = /^[\s\p{P}\p{S}\p{N}]*(?:at(?:\s+[\p{Lu}&][\p{L}\p{M
 // asked for again (evidence.draftRequest@4 gives it an ask); compare the stored limit if that case shows up in the pilot.
 export function openClaims(
   jobId: string,
-  items: readonly (Pick<EvidenceItem, 'id' | 'excerpt' | 'provenance' | 'limit'> & {
+  items: readonly (Pick<EvidenceItem, 'id' | 'excerpt' | 'provenance' | 'strength' | 'limit'> & {
     dateExcerpt?: string | null;
     source: { kind: SourceKind };
-    competencies: readonly { jobId: string; competencyId: string }[];
+    competencies: readonly { jobId: string; competencyId: string; level: number }[];
   })[],
 ): OpenClaim[] {
+  const shown = new Set(
+    items
+      .filter((i) => SHOWN.includes(i.provenance) && (i.strength === 'medium' || i.strength === 'strong'))
+      .flatMap((i) => i.competencies.filter((l) => l.jobId === jobId && l.level > 0).map((l) => l.competencyId)),
+  );
   const roles = items.filter((i) => i.limit === CV_ROLE_LIMIT);
   // shortcut: a job title the CV reading never listed as a role, or an employer written without "at", is still asked
   // about; widen if pilot drafts show one.
@@ -191,7 +198,7 @@ export function openClaims(
       !isInterviewFinding(item)
     )
       for (const link of item.competencies)
-        if (link.jobId === jobId && !byCompetency.has(link.competencyId))
+        if (link.jobId === jobId && !shown.has(link.competencyId) && !byCompetency.has(link.competencyId))
           byCompetency.set(link.competencyId, {
             competencyId: link.competencyId,
             itemId: item.id,

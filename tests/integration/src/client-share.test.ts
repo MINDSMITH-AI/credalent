@@ -840,8 +840,8 @@ describe('Scenario: Closing tells me and closes requests and client links', () =
   it('both close, the link no longer works, the close is audited last, and reopening brings neither back', async () => {
     const { token } = await share();
     const requestId = await as(ZAID, w1, async (ctx) => {
-      // An open claim, so the request has something to ask.
-      const [competency] = await withWorkspace(
+      // An open claim on a competency with nothing shown yet, so the request has something to ask.
+      const competencies = await withWorkspace(
         app,
         w1,
         async (tx) => (await createApprovedRubricReads().approvedRubric(tx, w1, jobId))?.competencies ?? [],
@@ -864,7 +864,7 @@ describe('Scenario: Closing tells me and closes requests and client links', () =
             provenance: 'claim',
             strength: 'supporting',
             limit: 'A claim until a second source supports it.',
-            competencies: [{ jobId, competencyId: competency?.id ?? '', level: 4 }],
+            competencies: [{ jobId, competencyId: competencies[1]?.id ?? '', level: 4 }],
           },
         ],
         synthetic: true,

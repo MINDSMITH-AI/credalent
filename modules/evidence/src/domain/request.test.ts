@@ -32,9 +32,10 @@ const item = (
   id,
   excerpt: `excerpt ${id}`,
   provenance,
+  strength: 'claim' as 'claim' | 'medium',
   limit,
   source: { kind: 'cv' as const },
-  competencies: [{ jobId, competencyId }],
+  competencies: [{ jobId, competencyId, level: 3 }],
 });
 
 describe('Scenario: Only a person can send', () => {
@@ -110,6 +111,34 @@ describe('Scenario: A draft names only open claims', () => {
     expect(openClaims(JOB, hessa)).toEqual([
       { competencyId: 'c-tests', itemId: 'checkout-suite', claim: 'excerpt checkout-suite' },
     ]);
+  });
+
+  // SAFETY: mutation check: dropped `!shown.has(link.competencyId)` from openClaims -> these tests failed
+  it.each([
+    ['submitted', 'medium', 3, false],
+    ['corroborated', 'strong', 3, false],
+    ['submitted', 'supporting', 3, true],
+    ['submitted', 'medium', 0, true],
+    ['contradictory', 'medium', 3, true],
+    ['claim', 'medium', 3, true],
+  ] as const)('a claim beside %s %s work at level %i is asked: %s', (provenance, strength, level, asked) => {
+    const onFile = {
+      ...item('work', 'submitted', 'c-cost'),
+      provenance,
+      strength,
+      competencies: [{ jobId: JOB, competencyId: 'c-cost', level }],
+    };
+    const claim = item('cv', 'claim', 'c-cost');
+    expect(openClaims(JOB, [claim, onFile]).some((c) => c.itemId === 'cv')).toBe(asked);
+  });
+
+  it('work shown for another job, or for another competency, hides no claim', () => {
+    const work = (competencyId: string, jobId: string) => ({
+      ...item(`work-${competencyId}-${jobId}`, 'submitted', competencyId, jobId),
+      strength: 'medium' as const,
+    });
+    const items = [item('cv', 'claim', 'c-cost'), work('c-cost', 'another-job'), work('c-llm', JOB)];
+    expect(openClaims(JOB, items).map((c) => c.itemId)).toEqual(['cv']);
   });
 
   it('Hessa, with no open claims, has nothing to request', () => {
