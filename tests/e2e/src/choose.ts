@@ -1,4 +1,5 @@
 import { expect, type Locator } from '@playwright/test';
+import { hydrated } from './gallery.ts';
 
 type Choice = string | { label?: string; index?: number };
 
@@ -8,6 +9,8 @@ type Choice = string | { label?: string; index?: number };
  * its text, as `selectOption` did.
  */
 export async function choose(select: Locator, choice: Choice): Promise<void> {
+  // A click before React is on the button is lost, and the list never opens (candidate sign-up after the tenant page).
+  await hydrated(select);
   await select.click();
   const options = select.page().getByRole('listbox').getByRole('option');
   const byValue = (value: string) =>
