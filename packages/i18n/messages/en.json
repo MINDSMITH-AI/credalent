@@ -7469,9 +7469,7 @@
     "sending": "Sending…",
     "cancel": "Cancel",
     "consequenceOff": "Sending is not switched on yet: nothing leaves Credalent.",
-    "sendLink": "Create request and copy link",
-    "sendingLink": "Creating the request…",
-    "consequenceLink": "Credalent does not email it: you copy the link to the upload page and send it with this message yourself. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks for work on the competency with nothing on file. } other {Asks for work on the # competencies with nothing on file. }}{links, plural, =0 {} one {Asks for the work behind a link in the CV that could not be opened. } other {Asks for the work behind # links in the CV that could not be opened. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}The candidate sees only this message.",
+    "consequenceLink": "Credalent does not email it: you send the link to the upload page yourself, where the candidate reads this message. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks for work on the competency with nothing on file. } other {Asks for work on the # competencies with nothing on file. }}{links, plural, =0 {} one {Asks for the work behind a link in the CV that could not be opened. } other {Asks for the work behind # links in the CV that could not be opened. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}The candidate sees only this message.",
     "items": {
       "title": "What it asks for",
       "listedProfile": "A public repository of your own work",
@@ -7483,27 +7481,21 @@
     },
     "link": {
       "title": "Evidence request to {name}",
-      "status": "Sent by you (link copied)",
       "once": "Shown once. Send it to {name} yourself. Credalent has not emailed it.",
       "why": {
         "off": "Sending email is off here.",
         "noEmail": "No email on file for this candidate."
       },
       "linkLabel": "Link to the upload page",
-      "messageLabel": "Message to send with it",
       "copy": "Copy",
-      "copyLink": "Copy the link",
-      "copyMessage": "Copy the message",
       "copied": {
-        "link": "Link copied.",
-        "message": "Message copied.",
+        "link": "Text and link copied.",
         "failed": "That could not be copied. Select the text and copy it yourself."
       },
-      "followUpYourself": "Follow up yourself: Credalent does not chase a link you sent.",
       "close": "Close",
       "newLink": "Make a new link",
       "reissueTitle": "Preview: a new upload-page link for {name}",
-      "reissueConsequence": "The link you have now stops working at once. The new one is shown once, for you to send yourself.",
+      "reissueConsequence": "The link you have now stops working at once. The new one is shown once, for you to send yourself. Nothing is sent.",
       "reissuing": "Making the link…",
       "reissueFailed": "That did not go through."
     },
@@ -7542,7 +7534,7 @@
       "bounced": "The email bounced. Check the address on record, then send it again from My desk."
     },
     "nothingSent": "Nothing changes until you confirm, and nothing is sent. {followUp, select, on {A reminder after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}}",
-    "nothingSentLink": "Nothing is created until you confirm. Credalent sends nothing: you send the link.",
+    "nothingSentLink": "Nothing changes until you confirm, and Credalent sends nothing: you send the link.",
     "nothingSentMany": "Nothing changes until you confirm. Nothing is sent before then.",
     "twoMinutes": "Two minutes for the candidate. Declining costs nothing.",
     "kpi": {
@@ -7661,6 +7653,29 @@
           "alreadySent": "This request was sent already. Nothing was changed.",
           "failed": "That did not go through. Nothing was sent."
         }
+      }
+    },
+    "notSentDetail": "That did not go through, so nothing was sent or queued.",
+    "share": {
+      "copyLink": "Copy link",
+      "whatsApp": "Share on WhatsApp",
+      "making": "Making the link…",
+      "text": "You have been asked for a few details about your job application. Open your private link: {link}",
+      "title": "Send the link to {name} yourself",
+      "consequence": "The link opens for them only once you confirm. Confirm after you have sent it: the request then reads Sent by link.",
+      "textLabel": "Text to send, with the link",
+      "copyText": "Copy the text and link",
+      "sentIt": "I sent it",
+      "saving": "Saving…",
+      "back": "Back",
+      "noName": "The text names no one: the upload page greets them.",
+      "remindEmail": "If they do not answer, Credalent reminds them by email after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}, then shows Quiet.",
+      "remindNone": "Credalent cannot email them, so no reminder goes. If they do not answer, the request shows Quiet.",
+      "remindOff": "No automatic reminders. If they do not answer, the request shows Quiet.",
+      "failed": {
+        "alreadySent": "This request was sent already. No link was made.",
+        "notAssessed": "Assess them fully first. No link was made.",
+        "failed": "That did not go through. No link was made."
       }
     }
   },

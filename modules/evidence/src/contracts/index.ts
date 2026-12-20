@@ -33,6 +33,7 @@ import type { portalUseCases } from '../application/portal.ts';
 import type { AnsweredRequest, RequestAnswers } from '../application/portalSubmissions.ts';
 import type { QuestionAnswers } from '../application/questions.ts';
 import type { RequestQuestion } from '../domain/questions.ts';
+import type { RequestState } from '../domain/request.ts';
 import type {
   AuthorshipCheckView,
   RepositoryReadView,
@@ -659,10 +660,19 @@ export interface EvidenceContract {
    */
   sendRequests(ctx: WorkspaceContext, sends: RequestSend[]): Promise<SentRequest[]>;
   /**
-   * "Make a new link" (AIV-P1-204): replaces a waiting link request's portal token (sent, opened or quiet), returned
-   * once; the old link opens nothing. Admins and recruiters. Audited (`evidence_request.link_reissued`) last. Throws
-   * `EvidenceError('request_status')` for an emailed request, one no longer waiting, or a racing second reissue.
-   * `sealReminders` seals its reminders still to come with the new link (AIV-P2-163), as `sendRequests` does.
+   * "Copy link" and "Share on WhatsApp" on a draft (AIV-P2-163): its portal link's token, returned once, for the person
+   * to send themselves. The draft stays a draft and the link opens nothing until the person confirms "I sent it", which
+   * sends it with `sendRequests` (`channel: 'link'`, `portalToken`); calling again replaces the link. Nothing is sent,
+   * queued or audited. Admins and recruiters. Throws `EvidenceError('request_status')` unless a draft, `not_assessed`
+   * for a held person, and refuses a closed job.
+   */
+  prepareLink(ctx: WorkspaceContext, requestId: string): Promise<SentRequest>;
+  /**
+   * "Make a new link" (AIV-P1-204): replaces a waiting link request's portal token (sent, opened or quiet), or an
+   * emailed one's once its link has expired (AIV-P2-163), returned once; the old link opens nothing. Admins and
+   * recruiters. Audited (`evidence_request.link_reissued`) last. Throws `EvidenceError('request_status')` for an emailed
+   * request whose link still opens, one no longer waiting, or a racing second reissue. `sealReminders` seals its
+   * reminders still to come with the new link (AIV-P2-163), as `sendRequests` does.
    */
   reissuePortalLink(ctx: WorkspaceContext, requestId: string, sealReminders?: QueueRequestEmail): Promise<SentRequest>;
   /**
@@ -687,6 +697,11 @@ export interface EvidenceContract {
     candidateId: string,
     jobId: string,
   ): Promise<(EvidenceRequestView & RequestStateView) | null>;
+  /**
+   * The status chip's state alone for the candidate's open request on the job, or null (AIV-P2-163): admins, recruiters
+   * and a hiring owner granted the job, never interviewers; never the message, items or answers.
+   */
+  getRequestState(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<RequestState | null>;
   /**
    * Each open (not closed) request of the job, one per candidate at most: the candidate, status, send time, reminders sent,
    * and the status chip's state and link expiry (AIV-P2-163), for the job's evidence by competency (AIV-P1-105). Admins

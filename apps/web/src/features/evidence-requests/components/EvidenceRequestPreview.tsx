@@ -7,7 +7,6 @@ import {
   Checkbox,
   Dialog,
   DialogFooter,
-  Input,
   Kpi,
   Label,
   Note,
@@ -17,7 +16,7 @@ import {
   Textarea,
 } from '@credalent/ui';
 import Link from 'next/link';
-import { useId, useRef } from 'react';
+import { useId } from 'react';
 import {
   firstNameOf,
   MESSAGE_MAX,
@@ -28,6 +27,8 @@ import {
   type RequestPreviewView,
 } from '../domain/request.ts';
 import { ItemWording, QuestionEditor, WordingStatus } from './RequestForm.tsx';
+import { RequestStatusChip } from './RequestStatusChip.tsx';
+import { NewLinkPanel, SendAnyWay, SendAnyWayNotes, ShareLinkStep } from './SendAnyWay.tsx';
 
 // AIV-P1-512 (Credalent Blue, docs/01-design/artboards/R-EvidenceRequest.dc.html): the preview is the shared
 // PreviewConfirmCard dialog on the five pages that open it (every table and row action opens a dialog, owner,
@@ -48,11 +49,12 @@ import { ItemWording, QuestionEditor, WordingStatus } from './RequestForm.tsx';
 // (docs/01-design/artboards/Candidate.dc.html) draws it inline under the profile's header; with several people it is the
 // Candidates and Evidence artboards' bulk preview. Deviations:
 // - "Reason, recorded in the audit log" (AIV-P1-517), the request's audit note, which no artboard draws; Send waits for it;
-// - where sending is off (OUTBOUND, AIV-P1-165), or for one candidate with no email on file (AIV-P1-286), the confirm
-//   reads "Create request and copy link" and the follow-up
-//   checkbox is left out: Credalent sends nothing, so it chases nothing (AIV-P1-204); the link panel and "Make a new
-//   link" are not on the artboard, which draws only the emailed request; the confirm is disabled while a message is
-//   still the unedited template, which quotes claims as recorded;
+// - AIV-P2-163: one person's preview also offers "Copy link" and "Share on WhatsApp" (SendAnyWay.tsx lists those
+//   deviations); where sending is off (OUTBOUND, AIV-P1-165), or for one candidate with no email on file (AIV-P1-286),
+//   the confirm itself reads "Copy link" and the follow-up checkbox is left out (Credalent cannot email the reminders);
+//   "Make a new link" is not on the artboard, which draws only the emailed request; a send that did not go through
+//   reads "Not sent" with "Try again"; the confirm is disabled while a message is still the unedited template, which
+//   quotes claims as recorded;
 // - the sent banner says "Their assessment updates when they reply", not "Her": Credalent does not know a pronoun;
 // - the reminder line and the follow-up checkbox state the workspace's settings (AIV-P1-107), not a fixed "2 days, at
 //   most twice"; with follow-up unticked the bulk line reads "No automatic reminders.";
@@ -107,20 +109,17 @@ export function EvidenceRequestPreview({ view }: { view: RequestPreviewView }) {
       {status === 'ready' ? (
         <Card view={view} />
       ) : status === 'linked' ? (
-        <LinkPanel view={view} />
+        <NewLinkPanel view={view} />
+      ) : status === 'shareLink' ? (
+        <ShareLinkStep view={view} />
       ) : status === 'linkSent' ? (
-        // shortcut: a link request's status shows only when "Request evidence" is opened again: the profile has no
-        // request-status line for any request yet; add one with the profile's request history (AIV-P1-021).
         <Dialog
           open
           onOpenChange={(open) => !open && view.onCancel()}
           title={t('link.title', { name: one?.name ?? t('unnamed') })}
           closeLabel={t('link.close')}
         >
-          <div className="flex flex-col items-start gap-2">
-            <StatusBadge status="informational" label={t('link.status')} />
-            <p className="text-body text-text-2">{t('link.followUpYourself')}</p>
-          </div>
+          <RequestStatusChip state={view.requestState ?? 'sentByLink'} />
           <DialogFooter>
             <Button onClick={view.onReissuePreview}>{t('link.newLink')}</Button>
             <Button variant="ghost" onClick={view.onCancel}>
@@ -168,6 +167,9 @@ function Card({ view }: { view: RequestPreviewView }) {
   const nameOf = (person: PreviewPerson) => person.name ?? t('unnamed');
   const unedited = people.some((person) => sendsTemplateUnedited(person.message, person.templateAsk));
   const reminders = { days: view.policy.afterDays, max: view.policy.maxCount };
+  // Credalent emails it; else one person's confirm is "Copy link" (AIV-P2-163) and a bulk preview stays disabled.
+  const emails = view.canSend || !one;
+  const blocked = unedited || !view.reason.trim();
   return (
     <PreviewConfirmCard
       key={view.opened}
@@ -191,23 +193,39 @@ function Card({ view }: { view: RequestPreviewView }) {
                 followUp: view.followUp && view.policy.maxCount > 0 ? 'on' : 'off',
               })
       }
-      // Off, only one request is created by link; the bulk preview keeps "Send N requests", disabled (AIV-P1-107).
-      confirmLabel={view.canSend || !one ? t('send', { count: people.length }) : t('sendLink')}
-      pendingLabel={t(view.canSend || !one ? 'sending' : 'sendingLink')}
-      confirmDisabled={(!view.canSend && !one) || unedited || !view.reason.trim()}
+      // Off, the bulk preview keeps "Send N requests", disabled (AIV-P1-107). After a send that did not go through
+      // nothing was saved or queued, so the request reads "Not sent" and the confirm tries again (AIV-P2-163).
+      confirmLabel={
+        !emails
+          ? t('share.copyLink')
+          : view.sendError === 'failed'
+            ? t('status.action.tryAgain')
+            : t('send', { count: people.length })
+      }
+      pendingLabel={emails ? t('sending') : t('share.making')}
+      confirmDisabled={(!view.canSend && !one) || blocked}
       secondaryAction={
         one && (
-          <Link href={previewPath(view.jobId, one.requestId)} className={buttonClassName()}>
-            {t('seeWhat', { named: firstNameOf(one.name) ? 'yes' : 'no', firstName: firstNameOf(one.name) ?? '' })}
-          </Link>
+          <>
+            <Link href={previewPath(view.jobId, one.requestId)} className={buttonClassName()}>
+              {t('seeWhat', { named: firstNameOf(one.name) ? 'yes' : 'no', firstName: firstNameOf(one.name) ?? '' })}
+            </Link>
+            <SendAnyWay view={view} disabled={blocked} />
+          </>
         )
       }
       cancelLabel={t('cancel')}
-      errorMessage={t(
-        view.sendError === null || view.sendError === 'failed' ? 'failed' : `sendRefused.${view.sendError}`,
-        { named: view.refusedName ? 'yes' : 'no', name: view.refusedName ?? '' },
-      )}
-      onConfirm={view.onSend}
+      errorMessage={
+        view.sendError === null || view.sendError === 'failed' ? (
+          <>
+            <RequestStatusChip state="notSent" /> {t('notSentDetail')}
+          </>
+        ) : (
+          t(`sendRefused.${view.sendError}`, { named: view.refusedName ? 'yes' : 'no', name: view.refusedName ?? '' })
+        )
+      }
+      // A link not made is said below the note (`shareError`), as for the buttons beside it; the card is ready again.
+      onConfirm={emails ? view.onSend : () => view.onShareLink('copy').catch(() => false)}
       onCancel={view.onCancel}
     >
       <StatusBadge status="informational" label={t('notSent')} />
@@ -238,6 +256,7 @@ function Card({ view }: { view: RequestPreviewView }) {
           t('nothingSentMany')
         )}
       </Note>
+      {one && <SendAnyWayNotes view={view} />}
       {view.skipped.length > 0 && (
         <p className="mt-3 text-meta text-text-2">
           {t('skipped', {
@@ -392,58 +411,5 @@ function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewVi
       )}
       {form && <WordingStatus wording={form.wording} />}
     </section>
-  );
-}
-
-/** The link and the message to copy, shown once (AIV-P1-204): the person sends them; Credalent emailed nothing. */
-function LinkPanel({ view }: { view: RequestPreviewView }) {
-  const t = useTranslations('evidenceRequests');
-  const linkId = useId();
-  const messageId = useId();
-  const input = useRef<HTMLInputElement>(null);
-  // shortcut: opened by the Confirm its own mount replaces, so on close focus falls to the page, not to "Request
-  // evidence"; pass the page's opener as onCloseAutoFocus if keyboard users report it.
-  const name = view.people[0]?.name ?? t('unnamed');
-  if (!view.link) return null;
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => !open && view.onCancel()}
-      title={t('link.title', { name })}
-      closeLabel={t('link.close')}
-      // The link is shown once: focus lands on it, ready to copy.
-      onOpenAutoFocus={(event) => {
-        event.preventDefault();
-        input.current?.focus();
-      }}
-    >
-      <div className="flex flex-col gap-3">
-        <StatusBadge status="informational" label={t('link.status')} />
-        {view.link.reason && <p className="text-body font-bold">{t(`link.why.${view.link.reason}`)}</p>}
-        <p className="text-body">{t('link.once', { name })}</p>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={linkId}>{t('link.linkLabel')}</Label>
-          <div className="flex gap-2">
-            <Input ref={input} id={linkId} readOnly value={view.link.url} className="flex-1" />
-            <Button aria-label={t('link.copyLink')} onClick={() => view.onCopy('link')}>
-              {t('link.copy')}
-            </Button>
-          </div>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={messageId}>{t('link.messageLabel')}</Label>
-          <Textarea id={messageId} readOnly rows={6} value={view.link.message} />
-          <Button className="self-start" aria-label={t('link.copyMessage')} onClick={() => view.onCopy('message')}>
-            {t('link.copy')}
-          </Button>
-        </div>
-        <p className="text-meta text-text-2">{t('link.followUpYourself')}</p>
-        {/* Mounted empty with the panel: a status region that mounts with its text in it is often not announced. */}
-        <output className="block text-meta text-text-2">{view.copied && t(`link.copied.${view.copied}`)}</output>
-      </div>
-      <DialogFooter>
-        <Button onClick={view.onCancel}>{t('link.close')}</Button>
-      </DialogFooter>
-    </Dialog>
   );
 }

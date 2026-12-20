@@ -380,6 +380,7 @@ export function createEvidence(
         const token = randomBytes(32).toString('base64url');
         return { token, hash: hashToken(token) };
       },
+      hashToken,
     }),
   };
 }

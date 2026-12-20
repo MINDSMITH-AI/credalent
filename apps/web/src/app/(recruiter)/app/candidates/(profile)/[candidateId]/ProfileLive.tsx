@@ -256,6 +256,7 @@ export function ProfileLive({
             <RequestStatusLine
               state={requestStatus.state}
               failure={requestStatus.notDelivered}
+              readOnly={requestStatus.readOnly}
               onNewLink={
                 requestStatus.reissuable ? () => request.onOpen([{ candidateId, name: profile.name }]) : undefined
               }

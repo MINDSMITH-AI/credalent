@@ -5,6 +5,7 @@ import { ForbiddenError } from '@credalent/workspaces';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   openEvidenceRequest,
+  prepareEvidenceRequestLink,
   reissueEvidenceRequestLink,
   resendEvidenceRequest,
   saveEvidenceRequestItemWording,
@@ -32,6 +33,7 @@ const evidence = vi.hoisted(() => ({
   saveRequestItemWording: vi.fn(),
   sendRequests: vi.fn(),
   reissuePortalLink: vi.fn(),
+  prepareLink: vi.fn(),
   resendRequest: vi.fn(),
   getRequest: vi.fn(),
 }));
@@ -124,11 +126,23 @@ beforeEach(() => {
   thrown.value = undefined;
   evidence.getRequest.mockResolvedValue(draft);
   evidence.getRequest.mockImplementation(async (_c, id: string) => ({ ...draft, id }));
-  // The module's send: it calls back to queue each email with the token it issued for that request.
+  // The module's send: it calls back to queue each email (or seal a link's reminders) with the request's token: the one
+  // the person sent for a link (AIV-P2-163), else the one it issued.
   evidence.sendRequests.mockImplementation(
-    async (_c, sends: { requestId: string; queueEmail?: (s: object) => Promise<unknown> }[]) => {
-      const sent = sends.map(({ requestId: id }) => ({ request: { ...draft, id }, portalToken: `tok_${id}` }));
-      for (const [i, { queueEmail: queue }] of sends.entries()) await queue?.(sent[i] ?? {});
+    async (
+      _c,
+      sends: {
+        requestId: string;
+        portalToken?: string;
+        queueEmail?: (s: object) => Promise<unknown>;
+        sealReminders?: (s: object) => Promise<unknown>;
+      }[],
+    ) => {
+      const sent = sends.map(({ requestId: id, portalToken }) => ({
+        request: { ...draft, id },
+        portalToken: portalToken ?? `tok_${id}`,
+      }));
+      for (const [i, send] of sends.entries()) await (send.queueEmail ?? send.sealReminders)?.(sent[i] ?? {});
       return sent;
     },
   );
@@ -182,7 +196,15 @@ describe('openEvidenceRequest', () => {
     const competencyId = '01900000-0000-7000-8000-00000000c0c2';
     await openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB, competencyId });
     expect(evidence.createDraftRequest).toHaveBeenCalledWith(ctx, { candidateId: CANDIDATE, jobId: JOB, competencyId });
-    expect(evidence.getOpenRequest).not.toHaveBeenCalled();
+    // A request sent already comes back as it is, with its chip, and nothing joins it (AIV-P2-163).
+    evidence.createDraftRequest.mockClear();
+    evidence.getOpenRequest.mockResolvedValue({ ...draft, status: 'sent', sentChannel: 'link', state: 'sentByLink' });
+    expect(await openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB, competencyId })).toEqual({
+      status: 'linkSent',
+      requestId: REQUEST,
+      state: 'sentByLink',
+    });
+    expect(evidence.createDraftRequest).not.toHaveBeenCalled();
   });
 
   it('AIV-P1-466: a candidate not on the job for this member is the 403 page, never a draft', async () => {
@@ -232,15 +254,23 @@ describe('openEvidenceRequest', () => {
     evidence.getOpenRequest.mockResolvedValue(draft);
     expect((await openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB })).status).toBe('ready');
     expect(evidence.createDraftRequest).not.toHaveBeenCalled();
-    evidence.getOpenRequest.mockResolvedValue({ ...draft, status: 'sent' });
+    evidence.getOpenRequest.mockResolvedValue({ ...draft, status: 'sent', sentChannel: 'email', state: 'sentByEmail' });
     expect(await openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB })).toEqual({ status: 'alreadySent' });
     // AIV-P1-204: a copied link still waiting can be replaced; once answered it is sent like any other.
-    evidence.getOpenRequest.mockResolvedValue({ ...draft, status: 'opened', sentChannel: 'link' });
+    evidence.getOpenRequest.mockResolvedValue({ ...draft, status: 'opened', sentChannel: 'link', state: 'opened' });
     expect(await openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB })).toEqual({
       status: 'linkSent',
       requestId: REQUEST,
+      state: 'opened',
     });
-    evidence.getOpenRequest.mockResolvedValue({ ...draft, status: 'answered', sentChannel: 'link' });
+    // AIV-P2-163: an emailed request whose link expired can be replaced too.
+    evidence.getOpenRequest.mockResolvedValue({ ...draft, status: 'sent', sentChannel: 'email', state: 'expired' });
+    expect(await openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB })).toEqual({
+      status: 'linkSent',
+      requestId: REQUEST,
+      state: 'expired',
+    });
+    evidence.getOpenRequest.mockResolvedValue({ ...draft, status: 'answered', sentChannel: 'link', state: 'answered' });
     expect(await openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB })).toEqual({ status: 'alreadySent' });
   });
 
@@ -484,15 +514,20 @@ describe('sendEvidenceRequests', () => {
     expect(queueEmail).not.toHaveBeenCalled();
   });
 
-  it('Scenario: A copied link says why: one request to a candidate with no email goes by link, nothing queued (AIV-P1-286)', async () => {
+  it('AIV-P1-286: a request to a candidate with no email on file is never emailed: refused, nothing queued', async () => {
     person.value = { emails: [] };
-    expect(await sendEvidenceRequests(input())).toEqual({
-      status: 'linked',
-      path: `/r/tok_${REQUEST}`,
-      message,
-      reason: 'noEmail',
-    });
-    // A link is never followed up by Credalent: the module schedules reminders for emailed requests only.
+    expect(await sendEvidenceRequests(input())).toEqual({ status: 'noEmail', requestId: REQUEST });
+    expect(evidence.sendRequests).not.toHaveBeenCalled();
+    expect(queueEmail).not.toHaveBeenCalled();
+  });
+
+  // Scenario Outline "The recruiter sends it any way": Copy link (or Share on WhatsApp), then "I sent it".
+  const TOKEN = 'a'.repeat(43);
+  const linkSend = (over: object = {}) =>
+    input({ requests: [{ requestId: REQUEST, message, portalToken: TOKEN }], ...over });
+
+  it('Scenario: "I sent it" sends by the link the person sent, and its reminders are sealed with that link, never sent now', async () => {
+    expect(await sendEvidenceRequests(linkSend())).toEqual({ status: 'sent', count: 1 });
     expect(evidence.sendRequests).toHaveBeenCalledWith(ctx, [
       {
         requestId: REQUEST,
@@ -501,9 +536,42 @@ describe('sendEvidenceRequests', () => {
         reason: 'Missing backlog evidence',
         withoutListedProfile: false,
         channel: 'link',
+        portalToken: TOKEN,
+        sealReminders: expect.any(Function),
       },
     ]);
+    // Held: sealed for the two reminders, which reach her address on file, and never sent itself.
+    expect(queueEmail).toHaveBeenCalledOnce();
+    expect(queueEmail.mock.calls[0]?.[1]).toMatchObject({
+      template: 'evidence-request',
+      to: 'sara.al.qahtani@example.com',
+      hold: true,
+      data: { link: `https://credalent.example/r/${TOKEN}` },
+    });
+  });
+
+  it('"I sent it" for a candidate with no email on file, or with sending off, seals no reminder', async () => {
+    person.value = { emails: [] };
+    expect(await sendEvidenceRequests(linkSend())).toEqual({ status: 'sent', count: 1 });
+    outbound.on = false;
+    person.value = { emails: ['sara.al.qahtani@example.com'] };
+    expect(await sendEvidenceRequests(linkSend())).toEqual({ status: 'sent', count: 1 });
+    for (const [, [send]] of evidence.sendRequests.mock.calls)
+      expect(send).toEqual(expect.not.objectContaining({ sealReminders: expect.anything() }));
     expect(queueEmail).not.toHaveBeenCalled();
+  });
+
+  it('a link token that is not one is refused before the module', async () => {
+    const requests = [{ requestId: REQUEST, message, portalToken: '/r/abc?name=Sara' }];
+    expect(await sendEvidenceRequests(input({ requests }))).toEqual({ status: 'failed' });
+    expect(evidence.sendRequests).not.toHaveBeenCalled();
+  });
+
+  // Scenario "A request is Sent only when its email was queued": the module rolls the send back with the queue.
+  it('a send whose email could not be queued reads "Not sent" (failed), and the same send tried again goes', async () => {
+    evidence.sendRequests.mockRejectedValueOnce(new Error('queue unavailable'));
+    expect(await sendEvidenceRequests(input())).toEqual({ status: 'failed' });
+    expect(await sendEvidenceRequests(input())).toEqual({ status: 'sent', count: 1 });
   });
 
   // SAFETY: mutation check: put the name into the Refused message (`super(`${status} Arjun`)`) -> "The name stays on
@@ -537,24 +605,12 @@ describe('sendEvidenceRequests', () => {
       outbound.on = false;
     });
 
-    it('Scenario: Confirming creates the request and shows the link once: sent by link, nothing queued', async () => {
-      // No email is needed: the person sends it themselves.
-      person.value = { emails: [] };
-      expect(await sendEvidenceRequests(input())).toEqual({
-        status: 'linked',
-        path: `/r/tok_${REQUEST}`,
-        message,
-        reason: 'off',
-      });
+    it('Credalent emails nothing: an email send is refused, and a link the person sent goes, nothing queued', async () => {
+      expect(await sendEvidenceRequests(input())).toEqual({ status: 'failed' });
+      expect(evidence.sendRequests).not.toHaveBeenCalled();
+      expect(await sendEvidenceRequests(linkSend())).toEqual({ status: 'sent', count: 1 });
       expect(evidence.sendRequests).toHaveBeenCalledWith(ctx, [
-        {
-          requestId: REQUEST,
-          message,
-          followUp: true,
-          reason: 'Missing backlog evidence',
-          withoutListedProfile: false,
-          channel: 'link',
-        },
+        expect.objectContaining({ channel: 'link', portalToken: TOKEN }),
       ]);
       expect(queueEmail).not.toHaveBeenCalled();
     });
@@ -563,9 +619,8 @@ describe('sendEvidenceRequests', () => {
     it('the unedited template is refused on the link path too', async () => {
       const template =
         'Hi,\n\nTo complete your assessment for Senior AI Engineer, could you share anything that shows the work behind this point?\n(1) “Cut the cost per request by 40%.”';
-      expect(await sendEvidenceRequests(input({ requests: [{ requestId: REQUEST, message: template }] }))).toEqual({
-        status: 'unedited',
-      });
+      const requests = [{ requestId: REQUEST, message: template, portalToken: TOKEN }];
+      expect(await sendEvidenceRequests(input({ requests }))).toEqual({ status: 'unedited' });
       expect(evidence.sendRequests).not.toHaveBeenCalled();
     });
 
@@ -596,23 +651,61 @@ describe('sendEvidenceRequests', () => {
   });
 });
 
+describe('prepareEvidenceRequestLink (AIV-P2-163)', () => {
+  beforeEach(() => authorize.mockReset());
+
+  it('"Copy link" makes the draft\'s link and returns it once; nothing is sent or queued', async () => {
+    evidence.prepareLink.mockResolvedValue({ request: draft, portalToken: 'tok_draft' });
+    expect(await prepareEvidenceRequestLink({ requestId: REQUEST })).toEqual({
+      status: 'prepared',
+      path: '/r/tok_draft',
+      token: 'tok_draft',
+    });
+    expect(authorize).toHaveBeenCalledWith(ctx, 'candidate.create');
+    expect(evidence.sendRequests).not.toHaveBeenCalled();
+    expect(queueEmail).not.toHaveBeenCalled();
+  });
+
+  it('names a request sent already and a held person; anything else made no link', async () => {
+    evidence.prepareLink.mockRejectedValueOnce(new EvidenceError('request_status'));
+    expect(await prepareEvidenceRequestLink({ requestId: REQUEST })).toEqual({ status: 'alreadySent' });
+    evidence.prepareLink.mockRejectedValueOnce(new EvidenceError('not_assessed'));
+    expect(await prepareEvidenceRequestLink({ requestId: REQUEST })).toEqual({ status: 'notAssessed' });
+    evidence.prepareLink.mockRejectedValueOnce(new Error('boom'));
+    expect(await prepareEvidenceRequestLink({ requestId: REQUEST })).toEqual({ status: 'failed' });
+    expect(await prepareEvidenceRequestLink({ requestId: 'r1' })).toEqual({ status: 'failed' });
+  });
+
+  it('a hiring owner or an interviewer gets the 403 page and no link', async () => {
+    authorize.mockRejectedValueOnce(new ForbiddenError());
+    await expect(prepareEvidenceRequestLink({ requestId: REQUEST })).rejects.toThrow('403');
+    expect(evidence.prepareLink).not.toHaveBeenCalled();
+  });
+});
+
 describe('reissueEvidenceRequestLink (AIV-P1-204)', () => {
   // The send's 403 test leaves its refusal in place.
   beforeEach(() => authorize.mockReset());
 
   // SAFETY: mutation check: changed the reissue policy to workspaceAction('candidate.view', …) -> this test failed
-  it('Scenario: A lost link is replaced: the new link and the sent message, once', async () => {
-    evidence.reissuePortalLink.mockResolvedValue({
-      request: { ...draft, message: 'Hi Sara,' },
-      portalToken: 'tok_new',
+  it('Scenario: A lost link is replaced: the new link once, its reminders sealed with it, nothing sent', async () => {
+    evidence.getRequest.mockResolvedValue({ ...draft, status: 'sent', message: 'Hi Sara,', candidateId: CANDIDATE });
+    evidence.reissuePortalLink.mockImplementation(async (_c, _id, seal?: (s: object) => Promise<unknown>) => {
+      const reissued = { request: { ...draft, message: 'Hi Sara,' }, portalToken: 'tok_new' };
+      await seal?.(reissued);
+      return reissued;
     });
-    expect(await reissueEvidenceRequestLink({ requestId: REQUEST })).toEqual({
-      status: 'linked',
-      path: '/r/tok_new',
-      message: 'Hi Sara,',
-    });
+    expect(await reissueEvidenceRequestLink({ requestId: REQUEST })).toEqual({ status: 'linked', path: '/r/tok_new' });
     expect(authorize).toHaveBeenCalledWith(ctx, 'candidate.create');
-    expect(evidence.reissuePortalLink).toHaveBeenCalledWith(ctx, REQUEST);
+    expect(evidence.reissuePortalLink).toHaveBeenCalledWith(ctx, REQUEST, expect.any(Function));
+    expect(queueEmail.mock.calls[0]?.[1]).toMatchObject({
+      hold: true,
+      data: { message: 'Hi Sara,', link: 'https://credalent.example/r/tok_new' },
+    });
+    // No address on file: a new link, and nothing sealed.
+    person.value = { emails: [] };
+    await reissueEvidenceRequestLink({ requestId: REQUEST });
+    expect(evidence.reissuePortalLink).toHaveBeenLastCalledWith(ctx, REQUEST, undefined);
   });
 
   it('a hiring owner or an interviewer gets the 403 page and no new link', async () => {

@@ -125,7 +125,18 @@ export type RequestSend = {
   withoutListedProfile?: boolean;
   /** The assistant and MCP tool the send came through (AIV-P1-235), recorded on its audit entry as `via: connector`. */
   connector?: { client: string; tool: string };
-} & ({ channel: 'email'; queueEmail: QueueRequestEmail } | { channel: 'link'; sealReminders?: QueueRequestEmail });
+} & (
+  | { channel: 'email'; queueEmail: QueueRequestEmail }
+  | {
+      channel: 'link';
+      sealReminders?: QueueRequestEmail;
+      /**
+       * The link `prepareLink` made for this draft, which the person copied or shared before confirming "I sent it"
+       * (AIV-P2-163): it stays the request's link. Absent, a new one is made, as for an email.
+       */
+      portalToken?: string;
+    }
+);
 
 /** The outcomes the system records after a person sent the request; "sent" is never one of them. */
 export type RequestOutcome = 'opened' | 'answered' | 'quiet';
@@ -236,6 +247,8 @@ export type RequestPorts = {
   publishRequestEvent(tx: Tx, request: EvidenceRequest, status: 'sent' | RequestOutcome): Promise<void>;
   /** A new random portal token (at least 256 bits, URL-safe) and its SHA-256 hex. */
   newToken(): { token: string; hash: string };
+  /** A portal token's SHA-256 hex, as `newToken` gives it. */
+  hashToken(token: string): string;
   newId(): string;
   now(): Date;
   /** The workspace's follow-up policy (its settings, `followUpPolicy`), read at the send. */
@@ -267,7 +280,7 @@ const expiry = (from: Date) => new Date(from.getTime() + PORTAL_TOKEN_DAYS * DAY
 // shortcut: requests are open to admins and recruiters (`candidate.create`), as evidence recording is; hiring owners
 // and interviewers reach them through an application's job once the inbox screens use them (AIV-P1-021).
 export function requestUseCases(ports: RequestPorts) {
-  const { storeFor, requestStoreFor, authorize, audit, publishRequestEvent, newToken, newId, now } = ports;
+  const { storeFor, requestStoreFor, authorize, audit, publishRequestEvent, newToken, hashToken, newId, now } = ports;
   const {
     mappingStoreFor,
     profileStoreFor,
@@ -321,14 +334,22 @@ export function requestUseCases(ports: RequestPorts) {
         found = { ...found, listedProfile: null };
       }
       const sentAt = now();
-      const { token, hash } = newToken();
+      // A link `prepareLink` made for this draft is the one the person copied: it stays, with its days from the send.
+      // Any other send makes a new link, which replaces a prepared one (the person chose email after all).
+      const prepared = await requests.tokenHash(ctx.workspaceId, requestId);
+      const kept = send.channel === 'link' ? send.portalToken : undefined;
+      const { token, hash } = kept === undefined ? newToken() : { token: kept, hash: hashToken(kept) };
+      // SAFETY: a kept link must be this draft's current one: a link replaced since it was copied is never sealed.
+      if (kept !== undefined && prepared !== hash) throw new EvidenceError('request_status');
       // A link request is followed up too (AIV-P2-163): its slots remind by email when one is sealed, else go quiet.
       const followUpMaxCount = followUp ? policy.maxCount : 0;
       const sent = { sentAt, message, followUpAfterDays: policy.afterDays, followUpMaxCount, sentChannel: channel };
       // Compare-and-set from draft: of two racing sends only one moves the row, so only one email or link is made.
       if (!(await requests.setStatus(ctx.workspaceId, requestId, 'draft', 'sent', sent)))
         throw new EvidenceError('request_status');
-      await requests.insertToken(ctx.workspaceId, requestId, hash, expiry(sentAt), sentAt);
+      if (prepared === null) await requests.insertToken(ctx.workspaceId, requestId, hash, expiry(sentAt), sentAt);
+      else if (!(await requests.replaceToken(ctx.workspaceId, requestId, prepared, hash, expiry(sentAt), sentAt)))
+        throw new EvidenceError('request_status');
       const request = { ...found, status: 'sent' as const, ...sent };
       await publishRequestEvent(ctx.tx, request, 'sent');
       // SAFETY: "sent" by email only with its email queued in the same transaction; a failure rolls the send back.
@@ -531,6 +552,30 @@ export function requestUseCases(ports: RequestPorts) {
     sendRequests: (ctx: WorkspaceContext, sends: RequestSend[]): Promise<SentRequest[]> => sendAll(ctx, sends),
 
     /**
+     * "Copy link" and "Share on WhatsApp" on a draft (AIV-P2-163): its portal link, returned once (only its SHA-256 is
+     * stored), for the person to send themselves. The draft stays a draft, so the link opens nothing (the portal opens
+     * only a sent request) until the person confirms "I sent it", which sends it by `sendRequests` with this token; a
+     * second call replaces the link. Nothing is sent, queued or audited: the send is. Admins and recruiters. Throws
+     * `EvidenceError('request_status')` unless a draft, `not_assessed` for a held person, and refuses a closed job.
+     */
+    async prepareLink(ctx: WorkspaceContext, requestId: string): Promise<SentRequest> {
+      await authorize(ctx, 'candidate.create');
+      const found = await loadDraft(ctx, requestId);
+      // As the send checks them, so a link the person shares can be sent.
+      const candidateOn = await candidateJob(ctx, found.candidateId, found.jobId);
+      assertJobOpen(candidateOn);
+      if (candidateOn?.held) throw new EvidenceError('not_assessed');
+      const requests = requestStoreFor(ctx.tx);
+      const current = await requests.tokenHash(ctx.workspaceId, requestId);
+      const at = now();
+      const { token, hash } = newToken();
+      if (current === null) await requests.insertToken(ctx.workspaceId, requestId, hash, expiry(at), at);
+      else if (!(await requests.replaceToken(ctx.workspaceId, requestId, current, hash, expiry(at), at)))
+        throw new EvidenceError('request_status');
+      return { request: found, portalToken: token };
+    },
+
+    /**
      * "Make a new link" (AIV-P1-204): a link request still waiting for the candidate gets a new portal token, valid 30
      * days, returned once (only its SHA-256 is stored); the old link opens nothing from then on. Audited
      * (`evidence_request.link_reissued`) last. Throws `EvidenceError('request_status')` for an emailed request, one no
@@ -546,10 +591,13 @@ export function requestUseCases(ports: RequestPorts) {
       // Not locked: a lock would queue a double click's two reissues one after the other, and the second would read
       // the first's new hash and issue a second link. A close or answer racing it leaves a link that opens nothing.
       const found = await load(ctx, requestId);
-      if (found.sentChannel !== 'link' || !REISSUABLE.includes(found.status)) throw new EvidenceError('request_status');
       const requests = requestStoreFor(ctx.tx);
-      const current = await requests.tokenHash(ctx.workspaceId, requestId);
       const at = now();
+      // An emailed request too once its link has expired (AIV-P2-163): the person sends the new link themselves.
+      const expired = requestState(found, await requests.linkExpiry(ctx.workspaceId, requestId), at) === 'expired';
+      if (!REISSUABLE.includes(found.status) || (found.sentChannel !== 'link' && !expired))
+        throw new EvidenceError('request_status');
+      const current = await requests.tokenHash(ctx.workspaceId, requestId);
       const { token, hash } = newToken();
       if (current === null || !(await requests.replaceToken(ctx.workspaceId, requestId, current, hash, expiry(at), at)))
         throw new EvidenceError('request_status');
@@ -557,7 +605,7 @@ export function requestUseCases(ports: RequestPorts) {
       await audit(ctx, {
         action: 'evidence_request.link_reissued',
         subject: { type: 'evidence_request', id: requestId },
-        after: { status: found.status, channel: 'link' },
+        after: { status: found.status, channel: found.sentChannel },
       });
       return { request: found, portalToken: token };
     },
@@ -626,6 +674,18 @@ export function requestUseCases(ports: RequestPorts) {
       if (!found) return null;
       const expiresAt = await requests.linkExpiry(ctx.workspaceId, found.id);
       return { ...found, expiresAt, state: requestState(found, expiresAt, now()) };
+    },
+
+    /**
+     * The status chip's state alone for the candidate's open request on the job (AIV-P2-163), or null: for everyone on
+     * the job but interviewers, as the job's evidence by competency is (`evidence.matrix`), so a hiring owner sees where
+     * the request stands, never its message, items or answers.
+     */
+    async getRequestState(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<RequestState | null> {
+      await authorize(ctx, 'evidence.matrix', (await candidateJob(ctx, candidateId, jobId)) ?? undefined);
+      const requests = requestStoreFor(ctx.tx);
+      const found = await requests.getOpen(ctx.workspaceId, candidateId, jobId);
+      return found && requestState(found, await requests.linkExpiry(ctx.workspaceId, found.id), now());
     },
 
     async listOpenRequests(ctx: WorkspaceContext, jobId: string) {

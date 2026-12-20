@@ -13,11 +13,13 @@ import {
   EvidenceError,
   portalPath,
   type EvidenceContract,
+  type EvidencePortal,
   type RecordEvidenceInput,
   type RequestOutcome,
 } from '@credalent/evidence';
 import {
   createEvidence,
+  createEvidencePortal,
   createNotDeliveredHandler,
   createRequestOutcomeRecorder,
   EVIDENCE_QUEUE,
@@ -25,7 +27,7 @@ import {
 import { EmailNotDeliveredV1 } from '@credalent/notifications';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { createNotifications } from '@credalent/notifications/composition';
-import { createWorkspaces } from '@credalent/workspaces/composition';
+import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -842,6 +844,156 @@ describe('Feature: Send an evidence request yourself when email is off (AIV-P1-2
     await expect(
       workspaces.withWorkspace({ userId: LINA }, w1, (ctx) => evidence.reissuePortalLink(ctx, id)),
     ).rejects.toThrow('Forbidden');
+  });
+});
+
+// AIV-P2-163 (send any way): "Copy link" or "Share on WhatsApp", then "I sent it"; an expired emailed link replaced; the
+// status chip for a hiring owner. Synthetic cast (personas.md).
+const ANJALI = '0190d4a2-0000-7000-8000-00000000c021';
+const HALA = '0190d4a2-0000-7000-8000-00000000c022';
+const IMRAN = '0190d4a2-0000-7000-8000-00000000c023';
+const NOURA = '0190d4a2-0000-7000-8000-00000000c024';
+const DAY = 86_400_000;
+
+const portal = (): EvidencePortal =>
+  createEvidencePortal({
+    db: app,
+    readPerson: async () => ({ displayName: 'Anjali Iyer', unnamed: false, emails: [], phones: [] }),
+    readJobTitle: async () => 'Senior AI Engineer',
+    readCompetencies: async () => [{ id: COST, name: 'Cost and reliability' }],
+    cleanPortalFile: async () => false,
+    workspaceActive: workspaceActiveAsSystem,
+    deletePortalFiles: async () => 0,
+    audit: createAudit(app),
+    now: () => NOW,
+  });
+const sentIt = (id: string, portalToken: string) =>
+  as(w1, (ctx) => evidence.sendRequests(ctx, [{ requestId: id, ...SEND, channel: 'link', portalToken }]));
+const actions = async (id: string) => (await audit.listFor(w1, { type: 'evidence_request', id })).map((e) => e.action);
+
+describe('Feature: Send an evidence request any way (AIV-P2-163)', () => {
+  // SAFETY: mutation check: `if (kept !== undefined && prepared !== hash)` removed from sendAll -> this test failed (a replaced link was sent)
+  it('Scenario Outline: Copy link, then "I sent it": the link opens nothing until the send, which keeps it and records the channel', async () => {
+    const id = await draftFor(ANJALI, 'cut the GPU bill by a third');
+    const first = await as(w1, (ctx) => evidence.prepareLink(ctx, id));
+    // Copying sends nothing: still a draft, nothing queued or audited, and the link opens no page yet.
+    expect(await as(w1, (ctx) => evidence.getOpenRequest(ctx, ANJALI, JOB))).toMatchObject({
+      status: 'draft',
+      state: 'draft',
+    });
+    expect(await portal().openPortal(first.portalToken)).toBeNull();
+    expect(await queuedFor(id)).toBe(0);
+    expect(await actions(id)).toEqual(['evidence_request.created']);
+    // Copying again replaces the link: the first one is never the request's, and "I sent it" with it sends nothing.
+    const again = await as(w1, (ctx) => evidence.prepareLink(ctx, id));
+    await expect(sentIt(id, first.portalToken)).rejects.toMatchObject({ code: 'request_status' });
+    expect(await as(w1, (ctx) => evidence.getRequest(ctx, id))).toMatchObject({ status: 'draft' });
+    await sentIt(id, again.portalToken);
+    expect(await linkRow(id)).toEqual({ status: 'sent', channel: 'link', followUps: 2, hash: sha(again.portalToken) });
+    expect(await queuedFor(id)).toBe(0);
+    expect(await as(w1, (ctx) => evidence.getOpenRequest(ctx, ANJALI, JOB))).toMatchObject({ state: 'sentByLink' });
+    // Now the link the person sent opens the page (and the request reads Opened); the replaced one never does.
+    expect(await portal().openPortal(again.portalToken)).not.toBeNull();
+    expect(await portal().openPortal(first.portalToken)).toBeNull();
+    expect((await audit.listFor(w1, { type: 'evidence_request', id })).at(-1)).toMatchObject({
+      action: 'evidence_request.sent',
+      after: { status: 'sent', channel: 'link' },
+    });
+    // A request no longer a draft makes no new link.
+    await expect(as(w1, (ctx) => evidence.prepareLink(ctx, id))).rejects.toMatchObject({ code: 'request_status' });
+  });
+
+  it('a link copied and then left for "Send request" is replaced by the email\'s link and never opens', async () => {
+    const id = await draftFor(HALA, 'rebuilt the search ranking service');
+    const { portalToken } = await as(w1, (ctx) => evidence.prepareLink(ctx, id));
+    const [sent] = await as(w1, (ctx) =>
+      evidence.sendRequests(ctx, [
+        { requestId: id, ...SEND, channel: 'email', queueEmail: emailTo(ctx, 'hala.saleh@example.com') },
+      ]),
+    );
+    expect(await linkRow(id)).toMatchObject({ channel: 'email', hash: sha(sent?.portalToken ?? '') });
+    expect(sent?.portalToken).not.toBe(portalToken);
+    expect(await portal().openPortal(portalToken)).toBeNull();
+    expect(await queuedFor(id)).toBe(1);
+  });
+
+  // SAFETY: mutation check: `&& !expired` removed from reissuePortalLink (any emailed request refused) -> this test failed
+  it("Scenario: An expired link is replaced on a person's choice: an emailed request too, nothing sent, audited", async () => {
+    let clock = NOW;
+    const timed = createEvidence(workspaces, audit, () => clock);
+    const id = await draftFor(IMRAN, 'shipped the claims triage model');
+    await as(w1, (ctx) => timed.sendRequest(ctx, id, SEND, emailTo(ctx, 'imran.qureshi@example.com')));
+    // Its link still opens: the email names it, so it is kept.
+    await expect(as(w1, (ctx) => timed.reissuePortalLink(ctx, id))).rejects.toMatchObject({ code: 'request_status' });
+    clock = new Date(NOW.getTime() + 30 * DAY);
+    expect(await as(w1, (ctx) => timed.getOpenRequest(ctx, IMRAN, JOB))).toMatchObject({ state: 'expired' });
+    const before = (await linkRow(id))?.hash;
+    const issued = await as(w1, (ctx) => timed.reissuePortalLink(ctx, id));
+    expect((await linkRow(id))?.hash).toBe(sha(issued.portalToken));
+    expect((await linkRow(id))?.hash).not.toBe(before);
+    // Nothing is sent until the person sends it; the new link is valid 30 days from now.
+    expect(await queuedFor(id)).toBe(1);
+    expect(await as(w1, (ctx) => timed.getOpenRequest(ctx, IMRAN, JOB))).toMatchObject({
+      state: 'sentByEmail',
+      expiresAt: new Date(clock.getTime() + 30 * DAY),
+    });
+    expect((await audit.listFor(w1, { type: 'evidence_request', id })).at(-1)).toMatchObject({
+      action: 'evidence_request.link_reissued',
+      actor: { type: 'user', id: ALEX },
+      after: { channel: 'email' },
+    });
+  });
+
+  // SAFETY: mutation check: removed `await authorize(ctx, 'candidate.create')` from prepareLink -> this test failed (the hiring owner made a link)
+  // SAFETY: mutation check: `'evidence.matrix'` changed to `'candidate.view'` in getRequestState -> this test failed (the interviewer read the chip)
+  it('Scenario Outline: A hiring owner granted the job reads the chip alone; nobody but admins and recruiters sends, makes or replaces a link (403)', async () => {
+    // The intake resolver's answer: the candidate's application is on JOB.
+    const scoped = createEvidence(
+      workspaces,
+      audit,
+      () => NOW,
+      async (_c, _candidate, jobId) => (jobId === JOB ? { jobId, clientId: null } : null),
+    );
+    await admin.execute(
+      sql`insert into workspaces.member (workspace_id, user_id, role, status)
+        values (${w1}, ${LINA}, 'interviewer', 'active'), (${w1}, ${HANA}, 'hiring_owner', 'active')
+        on conflict do nothing`,
+    );
+    for (const userId of [HANA, LINA])
+      await withWorkspace(app, w1, (tx) =>
+        tx.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, job_id, granted_by)
+          values (gen_random_uuid(), ${w1}, ${userId}, ${JOB}, ${ALEX}) on conflict do nothing`),
+      );
+    const asMember = <T>(userId: string, fn: (ctx: WorkspaceContext) => Promise<T>) =>
+      workspaces.withWorkspace({ userId }, w1, fn);
+    expect(await asMember(HANA, (ctx) => scoped.getRequestState(ctx, ANJALI, JOB))).toBe('opened');
+    // A job they are not granted, and an interviewer even on a granted job, read nothing.
+    await expect(
+      asMember(HANA, (ctx) => scoped.getRequestState(ctx, ANJALI, '0190d4a2-0000-7000-8000-000000000b02')),
+    ).rejects.toThrow('Forbidden');
+    await expect(asMember(LINA, (ctx) => scoped.getRequestState(ctx, ANJALI, JOB))).rejects.toThrow('Forbidden');
+
+    const draft = await draftFor(NOURA, 'ran the model risk reviews');
+    const sent = (await as(w1, (ctx) => evidence.getOpenRequest(ctx, ANJALI, JOB)))?.id ?? '';
+    for (const userId of [HANA, LINA]) {
+      await expect(asMember(userId, (ctx) => scoped.prepareLink(ctx, draft))).rejects.toThrow('Forbidden');
+      await expect(
+        asMember(userId, (ctx) =>
+          scoped.sendRequests(ctx, [
+            { requestId: draft, ...SEND, channel: 'email', queueEmail: emailTo(ctx, 'noura.alketbi@example.com') },
+          ]),
+        ),
+      ).rejects.toThrow('Forbidden');
+      await expect(asMember(userId, (ctx) => scoped.reissuePortalLink(ctx, sent))).rejects.toThrow('Forbidden');
+    }
+    // Nothing stored, queued or audited.
+    const tokens = await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`select 1 from evidence.portal_token where request_id = ${draft}`),
+    );
+    expect([...tokens]).toEqual([]);
+    expect(await queuedFor(draft)).toBe(0);
+    expect(await actions(draft)).toEqual(['evidence_request.created']);
+    expect(await actions(sent)).not.toContain('evidence_request.link_reissued');
   });
 });
 

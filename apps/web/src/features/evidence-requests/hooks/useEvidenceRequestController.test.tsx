@@ -4,7 +4,14 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { DraftPreview, OpenOutcome, SendOutcome } from '../domain/request.ts';
+import {
+  whatsAppUrl,
+  type DraftPreview,
+  type OpenOutcome,
+  type PrepareOutcome,
+  type ReissueOutcome,
+  type SendOutcome,
+} from '../domain/request.ts';
 import { useEvidenceRequestController } from './useEvidenceRequestController.ts';
 
 // AIV-P1-038: opening, editing and cancelling the evidence request preview. Server actions are stubbed; synthetic cast.
@@ -49,6 +56,22 @@ function setup(
   );
   return { result, openEvidenceRequest, save, send };
 }
+
+const linkServices = () => ({
+  openEvidenceRequest: vi.fn(async (): Promise<OpenOutcome> => ready()),
+  saveEvidenceRequestMessage: vi.fn(),
+  sendEvidenceRequests: vi.fn(async (): Promise<SendOutcome> => ({ status: 'sent', count: 1 })),
+  prepareEvidenceRequestLink: vi.fn(async (): Promise<PrepareOutcome> => ({
+    status: 'prepared',
+    path: '/r/tok_abc',
+    token: 'tok_abc',
+  })),
+  reissueEvidenceRequestLink: vi.fn(async (): Promise<ReissueOutcome> => ({ status: 'linked', path: '/r/tok_new' })),
+  absoluteUrl: (path: string) => `https://credalent.example${path}`,
+  copyText: vi.fn(async (_text: string) => undefined),
+});
+const TEXT =
+  'You have been asked for a few details about your job application. Open your private link: https://credalent.example/r/tok_abc';
 
 describe('useEvidenceRequestController', () => {
   it('opens the drafted message, saves only a changed field, and labels who wrote it', async () => {
@@ -224,47 +247,97 @@ describe('useEvidenceRequestController', () => {
     expect(saved.result.current.people[0]?.templateAsk).toContain('shows the work behind this point?');
   });
 
-  it('AIV-P1-204: with sending off, confirming shows the link once; copy, and "Make a new link" replaces it', async () => {
-    const copyText = vi.fn(async () => undefined);
-    const reissue = vi.fn(async () => ({ status: 'linked' as const, path: '/r/tok_new', message: 'Hi Sara,' }));
-    const services = {
-      openEvidenceRequest: vi.fn(async (): Promise<OpenOutcome> => ready()),
-      saveEvidenceRequestMessage: vi.fn(),
-      sendEvidenceRequests: vi.fn(async (): Promise<SendOutcome> => ({
-        status: 'linked',
-        path: '/r/tok_abc',
-        message: 'Hi Sara,',
-      })),
-      reissueEvidenceRequestLink: reissue,
-      absoluteUrl: (path: string) => `https://credalent.example${path}`,
-      copyText,
-    };
+  // SAFETY: mutation check: added the person's name and message to the shared text (`${shareText(share, url)} ${person.name} ${person.message}`) -> this test failed
+  it('Scenario: The shared text carries no personal data: "Copy link" copies one generic line and the link, never her name, address or message', async () => {
+    const services = linkServices();
+    const props = { jobId: 'job', jobTitle: 'Senior AI Engineer', canSend: true, policy };
+    const { result } = renderHook(() => useEvidenceRequestController(props, services as never), { wrapper });
+    await act(() => result.current.onOpen(SARA));
+    act(() =>
+      result.current.onMessageChange('r1', 'Hi Sara, could you share the dashboard? sara.alqahtani@example.com'),
+    );
+    await act(() => result.current.onShareLink('copy'));
+    expect(services.prepareEvidenceRequestLink).toHaveBeenCalledWith({ requestId: 'r1' });
+    expect(result.current.status).toBe('shareLink');
+    expect(result.current.link).toEqual({ url: 'https://credalent.example/r/tok_abc', text: TEXT, how: 'copy' });
+    expect(services.copyText).toHaveBeenCalledWith(TEXT);
+    expect(result.current.copied).toBe('link');
+    const shared = [...services.copyText.mock.calls.flat(), whatsAppUrl(result.current.link?.text ?? '')].join(' ');
+    expect(shared).not.toMatch(/Sara|Qahtani|alqahtani|@|dashboard/i);
+    // The WhatsApp address carries the text only, never a number.
+    expect(whatsAppUrl(TEXT)).toBe(`https://wa.me/?text=${encodeURIComponent(TEXT)}`);
+    expect(new URL(whatsAppUrl(TEXT)).pathname).toBe('/');
+  });
+
+  // SAFETY: mutation check: called sendEvidenceRequests at the end of onShareLink -> this test failed (sent on copy)
+  it('Scenario: A link request is sent only on "I sent it": copying or sharing sends nothing, Back leaves it a draft', async () => {
+    const services = linkServices();
+    const props = { jobId: 'job', jobTitle: 'Senior AI Engineer', canSend: true, policy };
+    const { result } = renderHook(() => useEvidenceRequestController(props, services as never), { wrapper });
+    await act(() => result.current.onOpen(SARA));
+    await act(() => result.current.onShareLink('whatsapp'));
+    // Share on WhatsApp copies nothing: its link opens WhatsApp with the text.
+    expect(services.copyText).not.toHaveBeenCalled();
+    expect(result.current.link?.how).toBe('whatsapp');
+    await act(() => result.current.onCopy());
+    expect(services.copyText).toHaveBeenCalledWith(TEXT);
+    expect(services.sendEvidenceRequests).not.toHaveBeenCalled();
+    act(() => result.current.onBack());
+    expect(result.current.status).toBe('ready');
+    expect(result.current.link).toBeNull();
+    expect(services.sendEvidenceRequests).not.toHaveBeenCalled();
+
+    await act(() => result.current.onShareLink('copy'));
+    await act(() => result.current.onSentIt());
+    expect(services.sendEvidenceRequests).toHaveBeenCalledWith({
+      requests: [{ requestId: 'r1', message: expect.stringMatching(/^Hi Sara,/), portalToken: 'tok_abc' }],
+      followUp: true,
+      reason: expect.any(String),
+    });
+    expect(result.current.status).toBe('sent');
+    expect(result.current.link).toBeNull();
+  });
+
+  it('a link that could not be made says why and leaves the preview; a refused "I sent it" stays on the link', async () => {
+    const services = linkServices();
     const props = { jobId: 'job', jobTitle: 'Senior AI Engineer', canSend: false, policy };
     const { result } = renderHook(() => useEvidenceRequestController(props, services as never), { wrapper });
     await act(() => result.current.onOpen(SARA));
-    await act(() => result.current.onSend());
-    expect(result.current.status).toBe('linked');
-    expect(result.current.link).toEqual({ url: 'https://credalent.example/r/tok_abc', message: 'Hi Sara,' });
-    await act(() => result.current.onCopy('link'));
-    expect(copyText).toHaveBeenCalledWith('https://credalent.example/r/tok_abc');
-    expect(result.current.copied).toBe('link');
-    copyText.mockRejectedValueOnce(new Error('denied'));
-    await act(() => result.current.onCopy('message'));
-    expect(result.current.copied).toBe('failed');
-    // Closed without copying: the link is gone from the page and is never shown again.
-    act(() => result.current.onCancel());
-    expect(result.current.link).toBeNull();
+    expect(result.current.linkReason).toBe('off');
+    services.prepareEvidenceRequestLink.mockResolvedValueOnce({ status: 'notAssessed' });
+    await act(() => expect(result.current.onShareLink('copy')).rejects.toThrow('notAssessed'));
+    expect(result.current.status).toBe('ready');
+    expect(result.current.shareError).toBe('notAssessed');
+    await act(() => result.current.onShareLink('copy'));
+    expect(result.current.shareError).toBeNull();
+    services.sendEvidenceRequests.mockResolvedValueOnce({ status: 'alreadySent' });
+    await act(() => expect(result.current.onSentIt()).rejects.toThrow('alreadySent'));
+    expect(result.current.status).toBe('shareLink');
+    expect(result.current.sendError).toBe('alreadySent');
+  });
 
-    services.openEvidenceRequest.mockResolvedValueOnce({ status: 'linkSent', requestId: 'r1' });
+  it('AIV-P1-204: "Make a new link" for a waiting request shows its chip, then the new link once with the generic text', async () => {
+    const services = linkServices();
+    const props = { jobId: 'job', jobTitle: 'Senior AI Engineer', canSend: true, policy };
+    const { result } = renderHook(() => useEvidenceRequestController(props, services as never), { wrapper });
+    services.openEvidenceRequest.mockResolvedValueOnce({ status: 'linkSent', requestId: 'r1', state: 'expired' });
     await act(() => result.current.onOpen(SARA));
     expect(result.current.status).toBe('linkSent');
+    expect(result.current.requestState).toBe('expired');
     expect(result.current.people[0]?.name).toBe('Sara Al Qahtani');
     act(() => result.current.onReissuePreview());
-    expect(reissue).not.toHaveBeenCalled();
+    expect(services.reissueEvidenceRequestLink).not.toHaveBeenCalled();
     await act(() => result.current.onReissue());
-    expect(reissue).toHaveBeenCalledWith({ requestId: 'r1' });
-    expect(result.current.link?.url).toBe('https://credalent.example/r/tok_new');
-    reissue.mockResolvedValueOnce({ status: 'failed' } as never);
+    expect(services.reissueEvidenceRequestLink).toHaveBeenCalledWith({ requestId: 'r1' });
+    expect(result.current.status).toBe('linked');
+    expect(result.current.link?.text).toBe(TEXT.replace('tok_abc', 'tok_new'));
+    services.copyText.mockRejectedValueOnce(new Error('denied'));
+    await act(() => result.current.onCopy());
+    expect(result.current.copied).toBe('failed');
+    // Closed: the link is gone from the page and is never shown again.
+    act(() => result.current.onCancel());
+    expect(result.current.link).toBeNull();
+    services.reissueEvidenceRequestLink.mockResolvedValueOnce({ status: 'failed' });
     await act(() => expect(result.current.onReissue()).rejects.toThrow('failed'));
   });
 });
