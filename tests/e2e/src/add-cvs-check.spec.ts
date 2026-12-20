@@ -137,7 +137,7 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
   await dialog.getByRole('button', { name: 'Add 3 CVs' }).click();
   await expect(
     dialog.getByText(
-      '2 people added to Senior AI Engineer. Their work is being read against the scoring guide now. Most finish within a few minutes.',
+      '2 people added to Senior AI Engineer. Credalent reads each CV now. Nobody is assessed until you choose Assess fully.',
     ),
   ).toBeVisible();
   // The URL carries the job's opaque id only, never a file name.

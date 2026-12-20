@@ -48,7 +48,7 @@ describe('Assess fully', () => {
   it('the row button only opens the preview: nothing is confirmed', async () => {
     const v = view();
     show(v);
-    await userEvent.click(screen.getByRole('button', { name: 'Assess Fatima Al Hammadi fully' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Assess fully: Fatima Al Hammadi' }));
     expect(v.onOpen).toHaveBeenCalledWith([fatima]);
     expect(v.onConfirm).not.toHaveBeenCalled();
   });

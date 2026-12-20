@@ -16,7 +16,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-165 §7 and §11, AIV-P1-134, AIV-P1-156, AIV-P1-136, AIV-P1-167: eight CVs added to "Senior AI Engineer" in this
@@ -349,9 +349,28 @@ test('Scenario: A CV that is read and not assessed can be assessed fully, after 
     await createWorkspaces(db, createAudit(db)).withWorkspace({ userId: creatorId }, workspaceId, (ctx) =>
       ctx.tx.execute(sql`update evidence.cv_parse set status = 'parsed' where source_id = ${sources['D']}`),
     );
+    // AIV-P2-161: held, D's profile says so, and "Request evidence" opens the "Assess fully" preview instead of a draft.
+    const hold = (held: boolean) =>
+      createWorkspaces(db, createAudit(db)).withWorkspace({ userId: creatorId }, workspaceId, (ctx) =>
+        ctx.tx.execute(sql`update intake.application set held = ${held}
+          where person_id = ${ids['D']} and job_id = ${jobId}`),
+      );
+    await hold(true);
+    await openRanking(page);
+    await page.goto(`/app/candidates/${ids['D']}?job=${jobId}`);
+    await expect(page.getByText('Not assessed yet. Only the CV has been read.').first()).toBeVisible();
+    const ask = page.getByRole('button', { name: 'Request evidence', exact: true }).first();
+    await hydrated(ask);
+    await ask.click();
+    const first = page.getByRole('dialog', { name: /^Assess 1 person fully for this job/ });
+    await expect(first).toContainText('must be assessed first: the request asks');
+    await expectAccessible(page);
+    await first.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await hold(false);
     await openRanking(page);
     // Only D is read and not assessed (the others failed, were refused or are being read, or are scored).
-    const run = page.getByRole('button', { name: /^Assess .* fully$/ });
+    const run = page.getByRole('button', { name: /^Assess fully: / });
     await expect(run).toHaveCount(1);
     await run.focus();
     await page.keyboard.press('Enter');
@@ -377,7 +396,7 @@ test('Scenario: A CV that is read and not assessed can be assessed fully, after 
     await preview.getByRole('button', { name: 'Assess fully' }).focus();
     await page.keyboard.press('Enter');
     await expect(page.getByText('Assessment started. The row updates when it is done.')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Assess .* fully$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Assess fully: / })).toHaveCount(0);
     expect(await queuedForD()).toBe(1);
   } finally {
     await db.$client.end();

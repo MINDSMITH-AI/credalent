@@ -15,11 +15,16 @@ export function AssessPreview({ view }: { view: AssessFullyView }) {
   const tRank = useTranslations('ranking');
   const tConfirm = useTranslations('mcp.confirm');
   const { preview, done, refused } = view;
+  const alert = useRef<HTMLParagraphElement>(null);
+  // After a refused run the preview is gone: focus moves to why (WCAG 2.4.3).
+  useEffect(() => {
+    if (refused) alert.current?.focus();
+  }, [refused]);
   return (
     <>
       <SuccessBanner>{done !== null && t('done', { count: done })}</SuccessBanner>
       {refused && (
-        <p role="alert" className="text-body text-text">
+        <p ref={alert} tabIndex={-1} role="alert" className="text-body text-text">
           {t('refused')}
         </p>
       )}

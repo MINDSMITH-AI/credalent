@@ -1872,7 +1872,7 @@
     "requestFor": "Request evidence from {name}",
     "close": "Close",
     "pagesLabel": "Pages of the inbox",
-    "assessFor": "Assess {name} fully"
+    "assessFor": "Assess fully: {name}"
   },
   "tableCards": {
     "sortLabel": "Sort by",
@@ -6036,7 +6036,7 @@
     "close": "Close",
     "assess": {
       "run": "Assess fully",
-      "runFor": "Assess {name} fully",
+      "runFor": "Assess fully: {name}",
       "preview": "Assess {count, plural, one {# person} other {# people}} fully for this job. Their repositories and links are read and their evidence is scored. Nothing is sent to them.",
       "interview": "{name} must be assessed first: the Round 1 guide is written from what the work does not show.",
       "request": "{name} must be assessed first: the request asks about what their work does not show.",

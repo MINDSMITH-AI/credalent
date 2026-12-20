@@ -2348,7 +2348,7 @@ describe('Scenario: The Assess fully preview shares the view with the other prev
   it('while the Assess fully preview is open, the summary’s "Request evidence" is not primary', async () => {
     renderWithAssess();
     expect(summaryRequest().className).toContain('bg-action');
-    await userEvent.click(screen.getByRole('button', { name: /^Assess .* fully$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Assess fully: / }));
     expect(assessPreview()).not.toBeNull();
     expect(summaryRequest().className).not.toContain('bg-action');
   });
@@ -2357,7 +2357,7 @@ describe('Scenario: The Assess fully preview shares the view with the other prev
   it('opening "Choose for interview" closes the Assess fully preview', async () => {
     fake.choose.mockResolvedValue({ ok: true, chosen: 1 });
     renderWithAssess();
-    await userEvent.click(screen.getByRole('button', { name: /^Assess .* fully$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Assess fully: / }));
     expect(assessPreview()).not.toBeNull();
     // The first-pass dialog makes the page inert, so fire the clicks directly (as in AIV-P2-010 above).
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select Sara Al Qahtani', hidden: true }));
@@ -2467,7 +2467,7 @@ describe('Scenario: Ranking names everyone who is not assessed', () => {
     expect(screen.getByRole('heading', { name: /not assessed yet$/ })).toBeTruthy();
     expect(screen.getAllByText('1 of 2 must-haves mentioned in CV: Test automation design').length).toBeGreaterThan(0);
     expect(screen.queryByText(/^Assessing/)).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Assess Mark Reyes fully' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Assess fully: Mark Reyes' }).length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('button', { name: 'Assess all 2' }));
     expect(screen.getByRole('dialog', { name: /^Assess 2 people fully for this job/ })).toBeTruthy();
   });

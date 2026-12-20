@@ -554,6 +554,7 @@ function NotAssessed({
         <h2 id="not-assessed" className="font-display text-section text-text">
           {t('notAssessed.count', { count: rows.length })}
         </h2>
+        {/* shortcut: over ASSESS_MAX the button takes the first ASSESS_MAX (and says so); batch them if a job holds more. */}
         {assess && held.length > 1 && <AssessAll targets={held.slice(0, ASSESS_MAX)} view={assess} />}
       </div>
       <DataTable

@@ -213,7 +213,7 @@ test('an interviewer cannot open the Inbox: not found, and no link in the sideba
 test('Scenario: "Assess fully" on a row: preview by keyboard, Cancel changes nothing', async ({ page }) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox');
-  const run = page.getByRole('button', { name: 'Assess Synthetic applicant 05 fully' });
+  const run = page.getByRole('button', { name: 'Assess fully: Synthetic applicant 05' });
   const preview = page.getByRole('dialog', { name: /^Assess 1 person fully for their best-fit job/ });
   await expect(async () => {
     await run.focus();

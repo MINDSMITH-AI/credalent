@@ -436,7 +436,7 @@ describe('Inbox "Assess fully" on a row', () => {
     const [fatima] = rows as [InboxRow];
     const unassessed = { ...fatima, firstPass: { status: 'pending' as const } };
     show(<Inbox view={ready({ rows: [unassessed] })} bulk={bulk({ onPreview, onConfirm })} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Assess Fatima Al Hammadi fully' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Assess fully: Fatima Al Hammadi' }));
     expect(onPreview).toHaveBeenCalledWith('assessing', ['p-fatima']);
     expect(onConfirm).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /first pass/i })).toBeNull();

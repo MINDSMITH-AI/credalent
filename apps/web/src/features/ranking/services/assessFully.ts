@@ -9,14 +9,15 @@ import { forbidden, unstable_rethrow } from 'next/navigation';
 import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
+import { getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { assessSchema, type AssessResult } from '../domain/assessFully.ts';
 import { offJob } from '../domain/ranking.ts';
 
 /**
  * A confirmed "Assess fully" (AIV-P2-161) in the active workspace. Someone still in the Inbox moves to full assessment,
- * as the Inbox's own action does; everyone held is released; evidence checks every person's job and the member's role
- * (admins and recruiters) and queues the work. A hiring owner or interviewer gets the 403 page; a person no longer on
+ * as the Inbox's own action does; everyone held is released, which queues their work; evidence queues it for the others.
+ * Intake and evidence check every person's job and the member's role (admins and recruiters). A hiring owner or interviewer gets the 403 page; a person no longer on
  * that job is refused and nothing runs; a closed job is refused by evidence (AIV-P1-478). Logs counts and error names.
  */
 export async function assessFully(input: unknown): Promise<AssessResult> {
@@ -51,8 +52,14 @@ export async function assessFully(input: unknown): Promise<AssessResult> {
       const todo = targets.filter((t) => !done.get(t.jobId)?.has(t.candidateId));
       if (todo.length === 0) return;
       const inbox: string[] = [];
+      const held: typeof todo = [];
       for (const jobId of done.keys()) {
         const onJob = await getIntake().listApplicationsForJob(ctx, jobId);
+        // A closed job takes nothing new (AIV-P1-478); intake's release does not check it.
+        if ((await getJobs().getJob(ctx, jobId))?.stage === 'closed') throw new EvidenceError('not_found');
+        held.push(
+          ...todo.filter((t) => t.jobId === jobId && onJob.some((a) => a.personId === t.candidateId && a.held)),
+        );
         const picked = new Set(todo.filter((t) => t.jobId === jobId).map((t) => t.candidateId));
         inbox.push(
           ...onJob
@@ -60,14 +67,16 @@ export async function assessFully(input: unknown): Promise<AssessResult> {
             .map((a) => a.applicationId),
         );
       }
+      // Releasing a held person queues their work (AIV-P2-160), so evidence is asked only for the others: one run each.
+      // SAFETY: mutation check: passed `todo` to runFirstPass -> assessFully.test.ts "queues a held person once" failed
+      const rest = todo.filter((t) => !held.includes(t));
+      if (rest.length > 0) await getEvidence().runFirstPass(ctx, rest);
       for (let i = 0; i < inbox.length; i += MAX_INBOX_MOVE)
         await getIntake().moveFromInbox(ctx, {
           applicationIds: inbox.slice(i, i + MAX_INBOX_MOVE),
           to: 'assessing',
         });
-      // A person picked them, so anyone still held is released (AIV-P2-160).
-      await getIntake().release(ctx, todo);
-      await getEvidence().runFirstPass(ctx, todo);
+      if (held.length > 0) await getIntake().release(ctx, held);
     });
   } catch (error) {
     unstable_rethrow(error);

@@ -354,7 +354,7 @@ export function jobCard(
 }
 
 /**
- * AIV-P1-333: how many people in the Inbox have no first pass, as the Inbox's "Run first pass on N" counts them: a
+ * AIV-P1-333: how many people in the Inbox have no first pass, as the Inbox's "Assess fully" counts them: a
  * person shows under their strongest first pass, so one with a first pass on any of their jobs is not counted, nor one
  * whose CV needs a look on any of them (`needsLook`, a person's to read). Per Inbox application, `ranked` is whether its
  * job's ranking lists them, null while the job's scoring guide waits for approval (nothing runs then).
