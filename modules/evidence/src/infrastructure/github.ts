@@ -31,6 +31,9 @@ const ownedSchema = z.object({
   private: z.boolean(),
   size: z.number().int().min(0),
   pushed_at: z.iso.datetime().nullable(),
+  language: z.string().nullish(),
+  description: z.string().nullish(),
+  topics: z.array(z.string()).default([]),
 });
 const commitSchema = z.object({
   sha: z.string().min(1),
@@ -188,13 +191,15 @@ export function createGitHub(config: GitHubConfig): GitHubPort {
       return get(`/users/${encodeURIComponent(account)}`, userSchema);
     },
     async ownedRepositories(account) {
-      // One page: the 30 most recently pushed, which is all the choice of five can use.
+      // shortcut: one page, the 100 most recently pushed; page further if a relevant older repository is ever missed.
       const owned = await get(
-        `/users/${encodeURIComponent(account)}/repos?type=owner&sort=pushed&per_page=30`,
+        `/users/${encodeURIComponent(account)}/repos?type=owner&sort=pushed&per_page=100`,
         z.array(ownedSchema),
       );
       return (owned ?? []).map((r): OwnedRepository => ({
         ...r,
+        language: r.language ?? null,
+        description: r.description ?? null,
         pushedAt: r.pushed_at ? new Date(r.pushed_at) : null,
       }));
     },

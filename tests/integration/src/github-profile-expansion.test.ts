@@ -8,6 +8,7 @@ import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import {
   createCandidates,
+  displayNamesInWorkspace,
   createContactRecorder,
   nameUnnamedPerson,
   readPersonAsSystem,
@@ -29,6 +30,8 @@ import {
   createProfileExpansionHandler,
   EVIDENCE_QUEUE,
 } from '@credalent/evidence/composition';
+import { createApplicationReads, createIntake } from '@credalent/intake/composition';
+import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import { FileCleanV1, FileRejectedV1, type FilesContract } from '@credalent/files';
 import {
   createCleanFileReader,
@@ -122,7 +125,7 @@ const docintelHandlers = [
 
 // --- GitHub: the user and the first page of their own repositories ------------------------------------------------
 
-type Owned = { name: string; fork?: boolean; archived?: boolean; size?: number; day: number };
+type Owned = { name: string; fork?: boolean; archived?: boolean; size?: number; description?: string; day: number };
 const users = new Map<string, { type: 'User' | 'Organization'; repos: Owned[] }>();
 let rateLimitNext = false;
 /** The status the next installation-token call answers instead of a token, once (AIV-P1-259). */
@@ -157,7 +160,7 @@ const githubHandlers = [
       : HttpResponse.json({ message: 'Not Found' }, { status: 404 });
   }),
   http.get(`${API}/users/:login/repos`, ({ params, request }) => {
-    expect(new URL(request.url).search).toBe('?type=owner&sort=pushed&per_page=30');
+    expect(new URL(request.url).search).toBe('?type=owner&sort=pushed&per_page=100');
     if (rateLimitNext)
       return new HttpResponse(JSON.stringify({ message: 'API rate limit exceeded' }), {
         status: 403,
@@ -171,6 +174,7 @@ const githubHandlers = [
         archived: r.archived ?? false,
         private: false,
         size: r.size ?? 120,
+        description: r.description ?? null,
         pushed_at: new Date(Date.UTC(2026, 10, r.day, 9)).toISOString(),
       })),
     );
@@ -244,7 +248,13 @@ async function consume(envelopes: Envelope[]): Promise<string[]> {
       scheduler,
       now: () => NOW,
     }),
-    createProfileExpansionHandler({ github, scheduler, now: () => NOW }),
+    createProfileExpansionHandler({
+      github,
+      scheduler,
+      now: () => NOW,
+      jobsForCandidate: createApplicationReads().jobsForCandidate,
+      approvedRubric: createApprovedRubricReads().approvedRubric,
+    }),
     createLinkReadHandler({
       fetchPage: async () => ({
         ok: true,
@@ -602,5 +612,70 @@ describe('Feature: Read the repositories behind a GitHub profile link in a CV', 
     expect([
       ...(await withWorkspace(app, w1, (tx) => tx.execute(sql`select 1 from evidence.profile_expansion`))),
     ]).toEqual([]);
+  });
+
+  it('Scenario: only the skills of the jobs she applied to choose, and the description is not kept (AIV-P2-158)', async () => {
+    const audit = createAudit(app);
+    const jobs = createJobs(workspaces, audit, () => NOW);
+    const intake = createIntake(workspaces, candidates, jobs, displayNamesInWorkspace, audit, () => NOW);
+    const approvedJob = (skill: string) =>
+      as(w1, async (ctx) => {
+        const { id } = await jobs.createJob(ctx, {
+          title: `${skill} engineer`,
+          jobType: 'ai_llm_engineering',
+          description: 'Synthetic.',
+          synthetic: true,
+          hiringOwnerUserId: ALEX,
+        });
+        const saved = await jobs.saveRubric(ctx, id, {
+          successStatement: 'Ships reliable features.',
+          competencies: [
+            {
+              name: `${skill} operations`,
+              evidenceExpected: 'A repository',
+              weightPercent: 100,
+              levelNeeded: 3,
+              type: 'mandatory',
+              origin: 'from_description',
+            },
+          ],
+        });
+        const sent = await jobs.submitRubric(ctx, saved.id);
+        await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
+        return id;
+      });
+    const applied = await approvedJob('Kubernetes');
+    await approvedJob('Terraform');
+    // The same email as `apply` uses, so both are one person.
+    await as(w1, (ctx) =>
+      intake.receiveApplication(ctx, {
+        jobId: applied,
+        person: {
+          displayName: 'Priya Nair',
+          identifiers: [{ type: 'email', value: 'priya.nair.applicant@example.com' }],
+          synthetic: true,
+        },
+        source: 'careers_page',
+      }),
+    );
+    const login = 'priya-credalent-example';
+    users.set(login, {
+      type: 'User',
+      repos: [
+        ...active('recent', 6),
+        { name: 'infra', description: 'Terraform modules', day: 2 },
+        { name: 'cluster-tools', description: 'Kubernetes operators for the payments cluster', day: 1 },
+      ],
+    });
+    const spy = vi.spyOn(log, 'info');
+    const priya = await apply('Priya Nair', [`Code: github.com/${login}`]);
+
+    expect(names(await readsOf(priya))).toEqual(['cluster-tools', 'recent-1', 'recent-2', 'recent-3', 'recent-4']);
+    const kept = await withWorkspace(app, w1, async (tx) => [
+      ...(await tx.execute(sql`select * from evidence.repository_read where candidate_id = ${priya}`)),
+      ...(await tx.execute(sql`select * from evidence.source where candidate_id = ${priya}`)),
+    ]);
+    expect(JSON.stringify([kept, spy.mock.calls])).not.toContain('payments cluster');
+    spy.mockRestore();
   });
 });

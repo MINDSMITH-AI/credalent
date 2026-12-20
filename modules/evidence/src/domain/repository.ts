@@ -3,7 +3,8 @@
 import type { UnusualContent } from '@credalent/ai';
 import { maskNotes } from './document.ts';
 import type { Strength } from './evidence.ts';
-import { changedFileKinds, SKILL_SIGNALS_VERSION } from './skill-signals/classify.ts';
+import { canonicalize, changedFileKinds, SKILL_SIGNALS_VERSION } from './skill-signals/classify.ts';
+import { extractSkills } from './skill-signals/vocabulary.ts';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -342,12 +343,33 @@ export type OwnedRepository = {
   /** In KB, 0 for an empty repository. */
   size: number;
   pushedAt: Date | null;
+  /** What the owner says it is, for choosing only (AIV-P2): never stored, logged or read as evidence. */
+  language: string | null;
+  description: string | null;
+  topics: readonly string[];
 };
 
 const REPOSITORY_NAME = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/;
 
-/** A profile's own public work, newest push first: no fork, no archived, no empty or private repository. */
-export const chooseProfileRepositories = (repositories: readonly OwnedRepository[]): string[] =>
+/** How many of the job's skills (canonical names) the repository's own description of itself names (AIV-P2-158). */
+const relevance = (r: OwnedRepository, wanted: ReadonlySet<string>) => {
+  // Names and topics cannot hold spaces, so "github-actions" is read hyphenated and as two words.
+  const labels = [r.name, ...r.topics].join(' ');
+  const named = [
+    ...extractSkills([labels, r.description, r.language].join(' ')),
+    ...extractSkills(labels.replace(/[-_]/g, ' ')),
+  ];
+  return new Set(named.map(canonicalize).filter((s) => wanted.has(s))).size;
+};
+
+/**
+ * A profile's own public work (no fork, no archived, no empty or private repository): the ones naming more of the
+ * wanted skills first, then newest push.
+ */
+export const chooseProfileRepositories = (
+  repositories: readonly OwnedRepository[],
+  wanted: ReadonlySet<string>,
+): string[] =>
   repositories
     .filter(
       (r) =>
@@ -359,5 +381,6 @@ export const chooseProfileRepositories = (repositories: readonly OwnedRepository
         REPOSITORY_NAME.test(r.name) &&
         !r.name.endsWith('.git'),
     )
-    .toSorted((a, b) => (b.pushedAt?.getTime() ?? 0) - (a.pushedAt?.getTime() ?? 0))
-    .map((r) => r.name);
+    .map((r) => ({ r, matched: relevance(r, wanted) }))
+    .toSorted((a, b) => b.matched - a.matched || (b.r.pushedAt?.getTime() ?? 0) - (a.r.pushedAt?.getTime() ?? 0))
+    .map(({ r }) => r.name);

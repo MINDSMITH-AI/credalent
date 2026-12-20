@@ -28,6 +28,7 @@ import {
   mergedPullRequestLimit,
   type OwnedRepository,
 } from './repository.ts';
+import { canonicalize } from './skill-signals/classify.ts';
 
 // AIV-P1-026: the authorship rules. Synthetic logins only (docs/00-product/personas.md).
 const sara = { login: 'sara-credalent-example', emails: ['sara.alqahtani@example.com'] };
@@ -225,23 +226,59 @@ const ownedRepo = (name: string, day: number, over: Partial<OwnedRepository> = {
   private: false,
   size: 10,
   pushedAt: new Date(Date.UTC(2026, 10, day)),
+  language: null,
+  description: null,
+  topics: [],
   ...over,
 });
 
 describe('chooseProfileRepositories (AIV-P1-112)', () => {
-  it('keeps own, public, active, non-empty repositories, newest push first', () => {
+  it('keeps own, public, active, non-empty repositories, newest push first when none matches', () => {
     expect(
-      chooseProfileRepositories([
-        ownedRepo('older', 3),
-        ownedRepo('forked', 20, { fork: true }),
-        ownedRepo('archived', 19, { archived: true }),
-        ownedRepo('private', 18, { private: true }),
-        ownedRepo('empty', 17, { size: 0 }),
-        ownedRepo('never-pushed', 1, { pushedAt: null }),
-        ownedRepo('newest', 9),
-        ownedRepo('not a repository name', 8),
-      ]),
+      chooseProfileRepositories(
+        [
+          ownedRepo('older', 3),
+          ownedRepo('forked', 20, { fork: true, description: 'Python' }),
+          ownedRepo('archived', 19, { archived: true }),
+          ownedRepo('private', 18, { private: true }),
+          ownedRepo('empty', 17, { size: 0 }),
+          ownedRepo('never-pushed', 1, { pushedAt: null }),
+          ownedRepo('newest', 9),
+          ownedRepo('not a repository name', 8),
+        ],
+        new Set([canonicalize('python')]),
+      ),
     ).toEqual(['newest', 'older']);
+  });
+
+  it('matches a two-word skill written with hyphens or underscores in a name or topic', () => {
+    const wanted = new Set(['GitHub Actions', 'React Native'].map(canonicalize));
+    expect(
+      chooseProfileRepositories(
+        [
+          ownedRepo('notes', 20),
+          ownedRepo('mobile', 3, { topics: ['react-native'] }),
+          ownedRepo('github_actions_demo', 2),
+        ],
+        wanted,
+      ),
+    ).toEqual(['mobile', 'github_actions_demo', 'notes']);
+  });
+
+  // SAFETY: mutation check: sorted by push date alone -> this test failed (notes first)
+  it('puts the repository naming more of the wanted skills first, then the newest push', () => {
+    const wanted = new Set(['python', 'kubernetes'].map(canonicalize));
+    expect(
+      chooseProfileRepositories(
+        [
+          ownedRepo('notes', 20),
+          ownedRepo('tool', 5, { language: 'Python' }),
+          ownedRepo('platform', 3, { description: 'Python services', topics: ['kubernetes'] }),
+          ownedRepo('scripts', 4, { language: 'Python' }),
+        ],
+        wanted,
+      ),
+    ).toEqual(['platform', 'tool', 'scripts', 'notes']);
   });
 });
 
