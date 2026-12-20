@@ -12,6 +12,8 @@ param backupRetentionDays = 7
 param outbound = true
 // AIV-P2-094 (owner, 8 Dec 2026): the candidate site is open on dev.
 param pilotMode = false
+// AIV-P2-111: GitHub account proof. Needs github-proof-id and github-proof-secret in Key Vault first, or the web deploy fails.
+param githubProofEnabled = true
 
 param imageTag = readEnvironmentVariable('IMAGE_TAG')
 param alertEmail = readEnvironmentVariable('ALERT_EMAIL')
