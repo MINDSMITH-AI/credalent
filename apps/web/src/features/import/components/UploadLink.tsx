@@ -46,7 +46,7 @@ export function UploadLink({ jobTitle, added, upload }: UploadLinkProps) {
             body={t('intro')}
             level={2}
             className="w-full max-w-sm"
-            upload={{ ...upload, jobTitle, sheetHref: undefined }}
+            upload={{ ...upload, jobTitle, sheet: undefined }}
           />
         )
       )}

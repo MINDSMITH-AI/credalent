@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { contrast, resolveColour, type Theme } from '../test/theme.ts';
-import { RadioGroup, SegmentedControl, type ChoiceOption } from './RadioGroup.tsx';
+import { CardRadioGroup, RadioGroup, SegmentedControl, TabRadioGroup, type ChoiceOption } from './RadioGroup.tsx';
 
 const shown: ChoiceOption[] = [
   { value: 'not', label: 'Not shown' },
@@ -111,5 +111,29 @@ describe('RadioGroup size', () => {
   it('the radio input is 18 px', () => {
     render(<RadioGroup legend="Shown in evidence" options={shown} />);
     expect(screen.getByRole('radio', { name: 'Not shown' }).className.split(' ')).toContain('size-4.5');
+  });
+});
+
+describe.each([
+  ['CardRadioGroup', CardRadioGroup],
+  ['TabRadioGroup', TabRadioGroup],
+])('%s', (_name, Group) => {
+  it('is a named radio group, chosen by arrow keys or a click, with a ring on the focused option', async () => {
+    const onValueChange = vi.fn();
+    render(<Group legend="Source" options={shown} onValueChange={onValueChange} />);
+    expect(screen.getByRole('radiogroup', { name: 'Source' })).toBeTruthy();
+    for (const radio of screen.getAllByRole('radio')) expect(radio).toHaveProperty('checked', false);
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(onValueChange).toHaveBeenLastCalledWith('partly');
+    await userEvent.click(screen.getByRole('radio', { name: 'Strongly shown' }));
+    expect(screen.getByRole('radio', { name: 'Strongly shown' })).toHaveProperty('checked', true);
+    expect(segmentClasses('Strongly shown')).toContain('has-focus-visible:outline-3');
+  });
+
+  it('chooses nothing while disabled', async () => {
+    render(<Group legend="Source" options={shown} disabled />);
+    await userEvent.click(screen.getByText('Partly shown'));
+    expect(screen.getByRole('radio', { name: 'Partly shown' })).toHaveProperty('checked', false);
   });
 });

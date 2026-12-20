@@ -16,10 +16,11 @@ export type CardProps = Omit<ComponentProps<'div'>, 'title' | 'ref'> & {
   /**
    * default: a card on the page. ink: outlined in ink to mark a decision. raised: the hero or a preview, lifted.
    * page: a frame drawn on the page background. inset: a group or row inside a card (no shadow, tight padding).
+   * info and warn: a tinted notice with its own icon and words (the file-import dialog's notes).
    * menu: a popover menu (never clips, so a focus ring shows). panel: an ink-filled step.
    * dock: an edge-to-edge bar below lg, a card from lg.
    */
-  tone?: 'default' | 'ink' | 'raised' | 'page' | 'inset' | 'menu' | 'panel' | 'dock';
+  tone?: 'default' | 'ink' | 'raised' | 'page' | 'inset' | 'info' | 'warn' | 'menu' | 'panel' | 'dock';
   /** The visible caption of a fieldset card (its first child, as a fieldset needs). */
   legend?: ReactNode;
   /** No padding, for a card whose content (a table, a list, an image) runs to its edges. */
@@ -34,6 +35,8 @@ const tones = {
   raised: ['border-border-strong bg-surface-raised shadow-pop', 'p-6 max-sm:p-4'],
   page: ['border-border bg-bg shadow-1', 'p-6 max-sm:p-4'],
   inset: ['border-border bg-surface', 'p-3 max-sm:p-2'],
+  info: ['border-info-border bg-info-bg text-info-text', 'px-4 py-2.5'],
+  warn: ['border-warn-border bg-warn-bg text-warn-text', 'px-4 py-2.5'],
   menu: ['border-border bg-surface-raised shadow-pop', 'p-1'],
   panel: ['border-panel bg-panel text-on-panel', 'p-3 max-sm:p-2'],
   dock: ['border-border bg-surface shadow-1 max-lg:rounded-none max-lg:border-x-0 max-lg:border-b-0', 'p-6 max-lg:p-4'],

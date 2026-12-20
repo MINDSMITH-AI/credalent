@@ -37,11 +37,11 @@ for (const [file, payload] of refused) {
     await expect(dialog.getByRole('button', { name: 'Add CVs' })).toBeDisabled();
 
     const chooser = page.waitForEvent('filechooser');
-    await dialog.getByRole('button', { name: 'Choose CV files' }).click();
+    await dialog.getByRole('button', { name: 'browse files' }).click();
     // The picker's `accept` only filters the browser's dialog; a file chosen anyway is still refused, by name.
     await (await chooser).setFiles({ ...payload, buffer: Buffer.from(payload.buffer) });
     await expect(
-      dialog.getByRole('listitem').filter({ hasText: `${payload.name} · not added: PDF or Word, up to 10 MB.` }),
+      dialog.getByRole('listitem').filter({ hasText: payload.name }).filter({ hasText: 'PDF or Word, up to 10 MB.' }),
     ).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Add CVs' })).toBeDisabled();
   });
@@ -62,12 +62,12 @@ const batch = [
 async function pickBatch(page: Page, dialog: Locator) {
   await page.route(`${blobUrl}/**`, (route) => route.abort());
   const chooser = page.waitForEvent('filechooser');
-  await dialog.getByRole('button', { name: 'Choose CV files' }).click();
+  await dialog.getByRole('button', { name: 'browse files' }).click();
   await (await chooser).setFiles(batch);
   await expect(dialog.getByRole('listitem')).toHaveText([
-    'cv-sample-a.pdf · not added: The upload did not finish. Try again.',
-    'cv-sample-b.pdf · not added: PDF or Word, up to 10 MB.',
-    'cv-sample-c.docx · not added: The upload did not finish. Try again.',
+    /cv-sample-a\.pdf.*The upload did not finish\. Try again\./,
+    /cv-sample-b\.pdf.*PDF or Word, up to 10 MB\./,
+    /cv-sample-c\.docx.*The upload did not finish\. Try again\./,
   ]);
   await expect(dialog.getByText('0 of 3 ready · 3 could not be used')).toBeVisible();
 }
@@ -87,9 +87,7 @@ test('Scenario: One file fails and the others carry on: each row has its reason 
   await expect(dialog.getByText('0 of 2 ready · 2 could not be used')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(dialog.getByRole('list', { name: '1 file' })).toBeFocused();
-  await expect(dialog.getByRole('listitem')).toHaveText([
-    'cv-sample-a.pdf · not added: The upload did not finish. Try again.',
-  ]);
+  await expect(dialog.getByRole('listitem')).toHaveText([/cv-sample-a\.pdf.*The upload did not finish\. Try again\./]);
 });
 
 // AIV-P1-104: the confirmation above the add button, with no CV picked; the batch, its audit entry and the worker guard
@@ -109,10 +107,8 @@ test('Scenario: The add button waits for the confirmation: an unticked box, with
   await expect(add).toHaveAccessibleDescription('Choose where they came from to add them.');
   await dialog.getByRole('radio', { name: 'Referral' }).check();
   await expect(add).toHaveAccessibleDescription('Confirm the line above to add these CVs.');
-  // Source radios, Choose CV files, "From a CSV or Excel file" (AIV-P1-165), then the box: Space ticks it and the hint goes.
-  await dialog.getByRole('button', { name: 'Choose CV files' }).focus();
-  await page.keyboard.press('Tab');
-  await expect(dialog.getByRole('link', { name: 'From a CSV or Excel file' })).toBeFocused();
+  // Source radios, the CV files or CSV switch, browse files, then the box: Space ticks it and the hint goes.
+  await dialog.getByRole('button', { name: 'browse files' }).focus();
   await page.keyboard.press('Tab');
   await expect(box).toBeFocused();
   await page.keyboard.press('Space');
@@ -283,7 +279,8 @@ test('Scenario: CSV or Excel import is reachable from Add CVs', async ({ page })
   const dialog = await openDialog(page);
   await expect(dialog.getByRole('link', { name: /email/i })).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: /email/i })).toHaveCount(0);
-  await dialog.getByRole('link', { name: 'From a CSV or Excel file' }).click();
-  await expect(page).toHaveURL(/\/app\/jobs\/[0-9a-f-]{36}\/import\/sheet$/);
-  await expect(page.getByRole('heading', { name: 'Import from a CSV or Excel file' })).toBeVisible();
+  await dialog.getByRole('radio', { name: 'CSV / Excel' }).check();
+  // The upload and the step to the sheet's page are in sheet-import.spec.ts, in a workspace it may add to.
+  await expect(dialog.getByText('Drop a CSV or Excel file here or')).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: 'LinkedIn' })).toHaveCount(0);
 });

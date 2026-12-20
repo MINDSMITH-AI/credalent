@@ -214,7 +214,7 @@ function FlagsCell({ person }: { person: Person }) {
     <span className="flex flex-wrap items-center gap-1">
       {person.alsoIn.map((title) => (
         <Chip key={title} tone="info" icon={<PeopleIcon />}>
-          {t('alsoIn', { title })}
+          {t('alsoInChip', { title })}
         </Chip>
       ))}
       {person.submitted && (

@@ -44,7 +44,9 @@ const upload: AddCvsProps['upload'] = {
   failure: null,
   onSubmit: () => {},
   rankingHref: null,
-  sheetHref: '/app/jobs/j1/import/sheet',
+  mode: 'cv',
+  onModeChange: () => {},
+  sheet: { accept: '.csv,.xlsx', upload: { phase: 'idle' }, error: null, pending: false, onSelectFile: () => {} },
 };
 type AddCvsProps = ComponentProps<typeof AddCvs>;
 

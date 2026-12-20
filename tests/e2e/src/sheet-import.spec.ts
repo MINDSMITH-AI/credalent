@@ -147,6 +147,22 @@ async function openImport(page: Page, jobId: string, sheetImportId?: string) {
 
 const selected = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 
+test('Scenario: A CSV chosen in the Add CVs dialog starts the import and opens its page', async ({ page }) => {
+  const jobId = await newJob('Platform Engineer');
+  await signIn(page, { email: creator });
+  await page.goto(`/app/jobs/${jobId}/candidates`);
+  await page.getByRole('button', { name: 'Add CVs' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add CVs' });
+  await dialog.getByRole('radio', { name: 'CSV / Excel' }).check();
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'browse files' }).click();
+  await (await chooser).setFiles({ name: 'candidates.csv', mimeType: 'text/csv', buffer: TWELVE });
+  await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/import/sheet\\?import=[0-9a-f-]{36}$`), {
+    timeout: 20_000,
+  });
+  await expect(dialog).toBeHidden();
+});
+
 test('Scenario: Map the columns and import: 12 people from the spreadsheet, added on confirm', async ({ page }) => {
   const jobId = await newJob(`Senior AI Engineer`);
   const sheetImportId = await startImport(jobId, TWELVE);

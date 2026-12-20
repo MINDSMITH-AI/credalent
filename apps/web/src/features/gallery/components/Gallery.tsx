@@ -16,6 +16,8 @@ import {
   Label,
   RadioGroup,
   SegmentedControl,
+  CardRadioGroup,
+  TabRadioGroup,
   Select,
   Skeleton,
   ReviewBadge,
@@ -191,6 +193,18 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
               legend={sample.controls.shown}
               options={choices(sample.controls.levels)}
               defaultValue={sample.controls.levels[2]}
+            />
+            <CardRadioGroup
+              legend={sample.controls.round}
+              options={choices(sample.controls.rounds)}
+              defaultValue={sample.controls.rounds[0]}
+              className="sm:col-span-2"
+            />
+            <TabRadioGroup
+              legend={sample.controls.shown}
+              options={choices(sample.controls.levels)}
+              defaultValue={sample.controls.levels[0]}
+              className="sm:col-span-2"
             />
             <Card title={sample.controls.card}>{sample.controls.cardBody}</Card>
             <Card title={sample.controls.loadingCard} loading loadingLabel={sample.controls.loading} />
