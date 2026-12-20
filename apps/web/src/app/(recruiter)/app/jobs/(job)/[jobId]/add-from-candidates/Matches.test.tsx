@@ -279,6 +279,15 @@ describe('Add from your candidates', () => {
     expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
+  it('says when someone changed since the preview and was not added', async () => {
+    show(data(), services({ addToJob: async () => ({ ok: true, added: 1, notAdded: 1 }) }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to job: Hala Saleh' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(await within(dialog).findByRole('checkbox'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add to job' }));
+    expect(await screen.findByText('1 person added to the job. 1 person was not added.')).toBeTruthy();
+  });
+
   it('shows ten a page', async () => {
     show(data({ rows: Array.from({ length: 12 }, (_, i) => row(`x${i}`, `Sample Person ${i}`)) }));
     expect(screen.queryByRole('link', { name: 'Sample Person 10' })).toBeNull();

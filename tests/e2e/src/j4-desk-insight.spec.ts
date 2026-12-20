@@ -471,6 +471,8 @@ test('Scenario: J4 find candidates for a job', async ({ page, context }) => {
   await page.goto(`/app/jobs/${qa}/candidates`);
   await expect(page.getByRole('link', { name: 'Add from your candidates' })).toHaveCount(0);
   // The page streams under its loading state, so the refusal is what it says, not the status.
+  // SAFETY: mutation check: removed the authorize call in assessment's matchRun.ts -> matchRun.test.ts "refuses before
+  // reading anything" failed; this page reads nothing but through it.
   await page.goto(`/app/jobs/${qa}/add-from-candidates`);
   await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
   await expect(page.getByText('Noura Al Ketbi')).toHaveCount(0);

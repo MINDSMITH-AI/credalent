@@ -74,8 +74,11 @@ export function useInviteController(
       return undefined;
     },
     async onCopy(text) {
-      await copyText(text);
-      setCopied(true);
+      // A refused clipboard leaves "Copied." unsaid; both fields can still be selected by hand.
+      await copyText(text).then(
+        () => setCopied(true),
+        () => setCopied(false),
+      );
     },
   };
 }

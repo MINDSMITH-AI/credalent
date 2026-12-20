@@ -46,8 +46,9 @@ export async function assessForJob(
     // shortcut: no `assessment.changed` event: nothing consumes one yet; its first consumer, the score history on the
     // profile (AIV-P1-046), publishes it here with the before and after backed score when recordAssessment is `changed`.
     const matched = await ports.matched(tx, workspaceId, jobId, candidateId);
-    // Added from the match list (AIV-P2-156): an unchanged result makes no model call, so its first pass has no
-    // summary line. shortcut: none until their score next changes; write it on request if recruiters miss it.
+    // Anyone matched and now on the job, by any route (AIV-P2-156's "Add to job", an accepted invitation, a later
+    // application): an unchanged result makes no model call, so its first pass has no summary line. shortcut: none until
+    // their score next changes; write it on request if recruiters miss it.
     const shown = matched === 'added' ? await ports.storeFor(tx).latest(workspaceId, candidateId, jobId) : null;
     await recordAssessment(
       ports,

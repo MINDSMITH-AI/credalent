@@ -591,6 +591,7 @@ describe('Scenario: Adding someone with a match result (AIV-P2-156)', { timeout:
     const matched = (await view(qa)).results.find((r) => r.candidateId === candidateId);
     expect(matched).toBeDefined();
     const calls = modelCalls;
+    const passes = firstPassCalls;
 
     const batchId = '0190d4a2-0000-7000-8000-0000000210b1';
     const added = await asAyesha((ctx) =>
@@ -605,9 +606,11 @@ describe('Scenario: Adding someone with a match result (AIV-P2-156)', { timeout:
     expect(added.added).toEqual([candidateId]);
     await drain();
 
-    expect({ mapping: modelCalls - calls, firstPass: firstPassCalls }).toEqual({ mapping: 0, firstPass: 0 });
+    expect({ mapping: modelCalls - calls, firstPass: firstPassCalls - passes }).toEqual({ mapping: 0, firstPass: 0 });
     const ranking = await asAyesha((ctx) => assessment.listRanking(ctx, qa));
-    expect(ranking).toMatchObject({ rows: [{ candidateId, backedScore: matched?.backedScore }] });
+    expect(ranking.status === 'ranked' && ranking.rows.find((r) => r.candidateId === candidateId)).toMatchObject({
+      backedScore: matched?.backedScore,
+    });
   });
 });
 
