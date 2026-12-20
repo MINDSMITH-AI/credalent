@@ -5,6 +5,8 @@
 // - the bars never take the agency colour: solid = backed, hatched = CV only (counted zero in backed), empty = not
 //   mentioned, each with its percentage in text;
 // - "Not delivered" (AIV-P1-497) is a fourth chip beside the screenshot's own; it carries the warning icon and word;
+// - each row shows the one request status chip (AIV-P2-163: "Sent by email", "Expired", …) in place of the screenshot's
+//   group words, which the filter tabs keep;
 // - the sort defaults to "Biggest evidence gap first", not "Backed first": the rule is to ask where the gap is biggest;
 // - the suggested-question card carries the job's own "ask next" line for the heaviest skill to follow up, in ink, not
 //   the assistant's violet: nothing here is written by the assistant (violet is the assistant and nothing else);

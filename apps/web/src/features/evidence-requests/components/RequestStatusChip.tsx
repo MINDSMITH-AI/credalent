@@ -23,7 +23,10 @@ import {
 import type { Route } from 'next';
 import Link from 'next/link';
 
-/** Every state the chip shows: the module's derived ones and `notSent`, a send whose email could not be queued. */
+/**
+ * Every state the chip shows: the module's derived ones and `notSent`, a send whose email could not be queued, which the
+ * send dialog of layer (d2) of AIV-P2-163 shows with "Try again"; no stored request is ever `notSent`.
+ */
 export type RequestChipState = RequestState | 'notSent';
 
 const STATE: Record<RequestChipState, { tone: ChipTone; Icon: LucideIcon }> = {
@@ -40,10 +43,10 @@ const STATE: Record<RequestChipState, { tone: ChipTone; Icon: LucideIcon }> = {
 };
 
 /** The states with a next step, and its words: a new link, the email again, the send again. */
-export const NEXT_STEP = { expired: 'newLink', notDelivered: 'sendAgain', notSent: 'tryAgain' } as const;
+const NEXT_STEP = { expired: 'newLink', notDelivered: 'sendAgain', notSent: 'tryAgain' } as const;
 type Stepped = keyof typeof NEXT_STEP;
 
-export type RequestStatusChipProps = {
+type RequestStatusChipProps = {
   state: RequestChipState;
   /** The next step's flow, for a state that has one: opened here, or a page that holds it. */
   action?: { onClick: () => void } | { href: string } | undefined;

@@ -7195,8 +7195,7 @@
       "notAsked": "Not asked yet",
       "undelivered": "Not delivered",
       "waiting": "Waiting for reply",
-      "replied": "Replied",
-      "draft": "Unsent draft"
+      "replied": "Replied"
     },
     "table": {
       "heading": "Candidates",
@@ -7516,7 +7515,6 @@
       "askCompetency": "{named, select, yes {{name}: {expected}} other {{expected}}}"
     },
     "notDelivered": {
-      "status": "Not delivered",
       "failed": "The email could not be delivered. Send it again from My desk.",
       "bounced": "The email bounced. Check the address on record, then send it again from My desk."
     },

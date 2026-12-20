@@ -3,7 +3,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Chip, type ChipTone } from '@credalent/ui';
-import { CheckCheck, Circle, Clock, Pencil, TriangleAlert } from 'lucide-react';
+import { CheckCheck, Circle, Clock, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { RequestStatusChip } from '@/features/evidence-requests';
 import { noRequestKey, type EvidenceFilter, type RequestLine, type ScoredRow } from '../domain/jobEvidence.ts';
@@ -11,10 +11,9 @@ import { noRequestKey, type EvidenceFilter, type RequestLine, type ScoredRow } f
 export type Group = Exclude<EvidenceFilter, 'all'>;
 export const GROUPS: readonly Group[] = ['notAsked', 'undelivered', 'waiting', 'replied'];
 const glyph = (Icon: typeof Circle) => <Icon aria-hidden="true" className="size-3.5 shrink-0" />;
-// A bounced request is the one warning; an unsent draft is its own word under "not asked".
-export const STATUS: Record<Group | 'draft', { tone: ChipTone; icon: ReactNode }> = {
+// The filter groups' icons; a bounced request is the one warning.
+export const STATUS: Record<Group, { tone: ChipTone; icon: ReactNode }> = {
   notAsked: { tone: 'neutral', icon: glyph(Circle) },
-  draft: { tone: 'neutral', icon: glyph(Pencil) },
   undelivered: { tone: 'warn', icon: glyph(TriangleAlert) },
   waiting: { tone: 'info', icon: glyph(Clock) },
   replied: { tone: 'ok', icon: glyph(CheckCheck) },

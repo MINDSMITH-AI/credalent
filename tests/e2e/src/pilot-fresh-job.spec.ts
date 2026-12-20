@@ -284,9 +284,10 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   // The card offers no Calibrate (the step is hidden until built, AIV-P1-330).
   const next = page.locator('section[aria-labelledby="evidence-next-step"]');
   await expect(next).not.toContainText('Calibrate');
-  // Priya's preview drafted her request ("Unsent draft"); Daniel and Maria are not requested yet, never "Not needed".
+  // Priya's preview drafted her request (the status chip "Draft", AIV-P2-163); Daniel and Maria are not requested yet,
+  // never "Not needed".
   const people = page.getByRole('list', { name: 'Evidence by candidate, biggest gap first' });
-  await expect(people.getByRole('listitem').filter({ hasText: 'Priya Nair' })).toContainText('Unsent draft');
+  await expect(people.getByRole('listitem').filter({ hasText: 'Priya Nair' })).toContainText('Draft');
   for (const name of ['Daniel Novak', 'Maria Santos']) {
     await people.getByRole('button', { name: new RegExp(name) }).click();
     await expect(page.getByRole('article', { name })).toContainText('Not sent');

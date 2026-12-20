@@ -189,6 +189,7 @@ export async function emailsForCandidate(ctx: { tx: Tx; workspaceId: string }, c
     .select(candidateEmail)
     .from(message)
     // A held email (AIV-P2-163) was never sent to anyone: the candidate's timeline lists what went or will go.
+    // SAFETY: mutation check: `ne(message.status, 'held')` removed -> "A link-sent request is reminded and then goes quiet (AIV-P2-163)" failed
     .where(
       and(eq(message.workspaceId, ctx.workspaceId), eq(message.candidateId, candidateId), ne(message.status, 'held')),
     )

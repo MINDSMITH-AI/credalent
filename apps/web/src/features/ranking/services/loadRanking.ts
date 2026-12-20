@@ -226,8 +226,8 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
           },
         ]),
       );
-      // AIV-P2-163: each row's request status chip, for members evidence lets read requests (as Job Evidence reads them).
-      const requests = bulkActions.includes('requestEvidence')
+      // AIV-P2-163: each row's request status chip, for admins and recruiters (`evidence_request.view`), closed job too.
+      const requests = mayAct(ctx)
         ? new Map((await getEvidence().listOpenRequests(ctx, jobId)).map((r) => [r.candidateId, r.state] as const))
         : undefined;
       return { ...base, mentions, ranking, names, packs, competencies, quotes, requests };

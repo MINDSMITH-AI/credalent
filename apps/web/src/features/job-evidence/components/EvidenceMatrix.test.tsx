@@ -374,7 +374,7 @@ describe('EvidenceMatrix', () => {
     show(view({ requests: false, rows: noRequests, active: noRequests[0] ?? null }), { onRequestRow: undefined });
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: /Not asked yet/ })).toBeNull();
-    expect(screen.queryByText('Unsent draft')).toBeNull();
+    expect(screen.queryByText('Draft')).toBeNull();
     expect(screen.queryByText(/Request evidence/)).toBeNull();
     expect(screen.queryByText(/not asked/)).toBeNull();
     expect(screen.getByRole('article')).toBeTruthy();

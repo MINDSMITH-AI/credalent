@@ -413,6 +413,24 @@ describe('A request sent by a copied link (AIV-P1-204)', () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
+  // AIV-P2-163: reminders still to come carry the new link, never the one that stopped opening.
+  // SAFETY: mutation check: `if (found.followUpsSent < found.followUpMaxCount)` removed -> this test failed (sealed when spent)
+  it.each([
+    ['reminders still to come are sealed again with the new link', 1, true],
+    ['reminders all sent seal nothing', 2, false],
+  ])('%s', async (_, followUpsSent, sealed) => {
+    const sealReminders = vi.fn(async () => ({ messageId: 'held-2' }));
+    const found = { ...linked, followUpMaxCount: 2, followUpsSent };
+    const store = { get: async () => found, tokenHash: async () => 'a'.repeat(64), replaceToken: async () => true };
+    await useCases(ports(store)).reissuePortalLink(ctx, 'r1', sealReminders);
+    if (sealed)
+      expect(sealReminders).toHaveBeenCalledWith({
+        request: expect.objectContaining({ id: 'r1' }),
+        portalToken: 'new-token',
+      });
+    else expect(sealReminders).not.toHaveBeenCalled();
+  });
+
   it('a refused member (a hiring owner, an interviewer) gets no new link', async () => {
     const refused = new Error('Forbidden');
     const replaceToken = vi.fn();
