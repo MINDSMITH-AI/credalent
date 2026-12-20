@@ -356,3 +356,29 @@ export const readInspectedItemIdsAsSystem = async (
     .where(and(eq(item.workspaceId, workspaceId), inArray(item.id, [...itemIds])));
   return new Set(rows.filter((row) => !isCandidatesWord(row)).map((row) => row.id));
 };
+
+/**
+ * Per person, a value that changes when their evidence does (AIV-P2-021): the count and newest time of what a mapping
+ * reads. Items a mapping wrote and structured references are left out; nobody with nothing.
+ */
+export async function evidenceSignatures(tx: Tx, workspaceId: string, candidateIds: readonly string[]) {
+  if (candidateIds.length === 0) return new Map<string, string>();
+  const rows = await tx
+    .select({
+      candidateId: item.candidateId,
+      count: sql<string>`count(*)`,
+      latest: sql<string>`max(${item.createdAt})`,
+    })
+    .from(item)
+    .where(
+      and(
+        eq(item.workspaceId, workspaceId),
+        inArray(item.candidateId, [...candidateIds]),
+        isNull(item.mappingId),
+        sql`not exists (select 1 from ${referenceDetail} ref
+          where ref.workspace_id = ${workspaceId} and ref.source_id = ${item.sourceId})`,
+      ),
+    )
+    .groupBy(item.candidateId);
+  return new Map(rows.map((r) => [r.candidateId, `${r.count}:${r.latest}`]));
+}

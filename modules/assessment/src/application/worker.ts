@@ -6,6 +6,8 @@ import { runFirstPass, type FirstPassPorts, type FirstPassRubric } from './first
 /** The worker's reads, in the consumer's workspace-scoped transaction; the worker's composition root wires them. */
 export type WorkerPorts = Pick<Ports, 'storeFor' | 'auditScoreChange' | 'newId' | 'now'> &
   FirstPassPorts & {
+    /** A match run listed the person and they are not on the job (AIV-P2-021): scored, with no first pass. */
+    matchOnly(tx: Tx, workspaceId: string, jobId: string, candidateId: string): Promise<boolean>;
     /** The job's approved rubric version (the jobs module's `createApprovedRubricReads`); null when none is approved. */
     approvedRubric(tx: Tx, workspaceId: string, jobId: string): Promise<FirstPassRubric | null>;
     /** The candidate's evidence for the job (the evidence module's `readEvidenceForJobAsSystem`). */
@@ -40,11 +42,13 @@ export async function assessForJob(
     const evidence = await ports.evidenceForJob(tx, workspaceId, candidateId, jobId);
     // shortcut: no `assessment.changed` event: nothing consumes one yet; its first consumer, the score history on the
     // profile (AIV-P1-046), publishes it here with the before and after backed score when recordAssessment is `changed`.
+    const matchOnly = await ports.matchOnly(tx, workspaceId, jobId, candidateId);
     await recordAssessment(
       ports,
       { tx, workspaceId, userId: null },
       { candidateId, jobId, rubric, evidence, cause },
-      (result) => runFirstPass(ports, tx, workspaceId, { result, rubric: approved, evidence }),
+      // SAFETY: mutation check: ran for everyone -> match-run.test.ts "joins nobody" failed
+      matchOnly ? undefined : (result) => runFirstPass(ports, tx, workspaceId, { result, rubric: approved, evidence }),
     );
   }
 }

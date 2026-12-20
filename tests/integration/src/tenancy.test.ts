@@ -714,6 +714,19 @@ async function seed(
             ${crypto.randomUUID()}, 'clearly_shown', 3, '[]'::jsonb, 'Defended the design in detail', ${ctx.userId},
             ${NOW.toISOString()}, ${crypto.randomUUID()}, 'preview')`,
     );
+    // A match run of the job with that candidate (assessment.match_run and .match_check, AIV-P2-021).
+    const runId = crypto.randomUUID();
+    await ctx.tx.execute(
+      sql`insert into assessment.match_run (id, workspace_id, job_id, rubric_version_id, started_by, started_at,
+            updated_at, finished_at)
+          values (${runId}, ${ctx.workspaceId}, ${job.id}, ${rubric.id}, ${ctx.userId}, ${NOW.toISOString()},
+            ${NOW.toISOString()}, ${NOW.toISOString()})`,
+    );
+    await ctx.tx.execute(
+      sql`insert into assessment.match_check (workspace_id, job_id, candidate_id, run_id, rubric_version_id, state,
+            updated_at)
+          values (${ctx.workspaceId}, ${job.id}, ${personId}, ${runId}, ${rubric.id}, 'checked', ${NOW.toISOString()})`,
+    );
     // A decision pack with that candidate's snapshot and its PackReady.v1 (decisions.pack, .pack_member, .outbox,
     // AIV-P2-009). The job has no hiring owner to record a decision, so its row is written as recordDecisions does.
     const { packId } = await decisions.createPack(ctx, {

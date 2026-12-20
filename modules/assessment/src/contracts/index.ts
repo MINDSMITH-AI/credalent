@@ -345,6 +345,10 @@ export interface AssessmentContract {
   keepRubricVersion(ctx: WorkspaceContext, jobId: string, rubricVersionId: string): Promise<void>;
 }
 
+export { MatchError } from '../application/matchRun.ts';
+export type { MatchEvidence, MatchView } from '../application/matchRun.ts';
+import type { MatchView } from '../application/matchRun.ts';
+export { STOP_REASONS, type NotCheckedReason, type StopReason } from '../domain/matchRun.ts';
 export { LEFT_OUT_REASONS } from '../domain/matching.ts';
 export type { EligiblePerson, Eligibility, LeftOutReason, ElsewhereOutcome } from '../domain/matching.ts';
 
@@ -356,3 +360,14 @@ export interface MatchingContract {
    */
   listEligible(ctx: WorkspaceContext, jobId: string): Promise<Eligibility>;
 }
+
+/** "Check every eligible candidate against a job" (AIV-P2-021), admins and recruiters. */
+export type MatchRunContract = {
+  /**
+   * Queues everyone eligible and not already checked on the approved guide, at most 50 at a time, and audits the start.
+   * With a run already going on the job it returns that one. Throws `MatchError` with no approved guide or a closed job.
+   */
+  startMatchRun(ctx: WorkspaceContext, jobId: string): Promise<{ runId: string; started: boolean }>;
+  /** Progress and results, worked out from who is eligible now. Results are never the job's ranking. */
+  getMatch(ctx: WorkspaceContext, jobId: string): Promise<MatchView>;
+};

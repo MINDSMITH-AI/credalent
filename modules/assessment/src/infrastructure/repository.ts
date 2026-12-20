@@ -14,6 +14,7 @@ import {
   interviewOutcome,
   result,
   suggestedQuestions,
+  matchRun,
 } from './schema.ts';
 
 /**
@@ -178,6 +179,8 @@ export function assessmentStore(tx: Tx): AssessmentStore {
     },
     async deleteAll(workspaceId) {
       await tx.delete(result).where(eq(result.workspaceId, workspaceId));
+      // Its checks cascade.
+      await tx.delete(matchRun).where(eq(matchRun.workspaceId, workspaceId));
       // Its views cascade.
       await tx.delete(calibration).where(eq(calibration.workspaceId, workspaceId));
     },

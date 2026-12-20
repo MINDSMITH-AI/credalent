@@ -70,6 +70,7 @@ it('these call outside while they hold a connection, so they take a slot first',
 // SAFETY: mutation check: added an unmarked handler to createFollowUpHandlers, then a new factory to main.ts -> this failed
 it('these hold their transaction throughout and call nothing outside it but Service Bus', () => {
   expect(consumers((h) => h.handle && !h.holdsWhileCalling)).toEqual([
+    'assessment.mapping-failed',
     'evidence.application.received',
     'evidence.application.released-reads',
     'evidence.file_rejected',

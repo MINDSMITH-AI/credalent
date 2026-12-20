@@ -229,13 +229,25 @@ export const EvidenceMappingRequestedV1 = {
     jobId: z.uuid(),
     githubProven: z.literal(true).optional(),
     classifierVersion: z.int().positive().optional(),
+    /** A match run is waiting for this one (AIV-P2-021): answered even when it fails. */
+    match: z.literal(true).optional(),
   }),
 } satisfies EventDefinition<{
   candidateId: string;
   jobId: string;
   githubProven?: true | undefined;
   classifierVersion?: number | undefined;
+  match?: true | undefined;
 }>;
+
+/**
+ * A mapping a match run asked for that will not come (AIV-P2-021): written to `evidence.outbox`, sent to the
+ * `assessment` queue. `budget`: today's AI budget is used up, so it is not retried. Opaque ids only.
+ */
+export const EvidenceMappingFailedV1 = {
+  type: 'EvidenceMappingFailed.v1',
+  payload: z.strictObject({ candidateId: z.uuid(), jobId: z.uuid(), reason: z.enum(['budget', 'failed']) }),
+} satisfies EventDefinition<{ candidateId: string; jobId: string; reason: 'budget' | 'failed' }>;
 
 /**
  * The ticket's "evidence.mapped": written to `evidence.outbox` with a stored mapping run and sent to the `assessment`

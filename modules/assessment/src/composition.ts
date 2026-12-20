@@ -5,7 +5,12 @@ import type { Db, Tx } from '@credalent/db';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import type { Handler } from '@credalent/db/consumer';
 import { uuidv7 } from '@credalent/db/uuidv7';
-import { ContradictionResolvedV1, EvidenceMappedV1, EvidenceRecordedV1 } from '@credalent/evidence';
+import {
+  ContradictionResolvedV1,
+  EvidenceMappedV1,
+  EvidenceMappingFailedV1,
+  EvidenceRecordedV1,
+} from '@credalent/evidence';
 import { RubricApprovedV1, type JobsContract } from '@credalent/jobs';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { assessmentUseCases, type Ports } from './application/assessment.ts';
@@ -16,11 +21,14 @@ import { feedbackUseCases, type FeedbackPorts } from './application/feedback.ts'
 import { draftGuide, type GuidePorts } from './application/guide.ts';
 import { firstPassUseCases, type FirstPassPorts } from './application/firstPass.ts';
 import { matchingUseCases, type MatchingPorts } from './application/matching.ts';
+import { matchRunUseCases, settleMatch, type RunPorts } from './application/matchRun.ts';
+import { STALLED_AFTER_MS } from './domain/matchRun.ts';
+import { matchStore } from './infrastructure/matchRun.ts';
 import { questionUseCases, type QuestionPorts } from './application/questions.ts';
 import { scoreChangeUseCases, type ScoreChangePorts } from './application/scoreChange.ts';
 import { tradeoffUseCases, type TradeoffPorts } from './application/tradeoffs.ts';
 import { assessForJob, type WorkerPorts } from './application/worker.ts';
-import type { AssessmentContract, MatchingContract, QualitySignals } from './contracts/index.ts';
+import type { AssessmentContract, MatchingContract, MatchRunContract, QualitySignals } from './contracts/index.ts';
 import { feedbackStore } from './infrastructure/feedback.ts';
 import { qualityCounts } from './infrastructure/quality.ts';
 import { calibrationStore, draftSeal } from './infrastructure/calibration.ts';
@@ -95,6 +103,7 @@ export function createAssessment(
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
     candidateJob,
     ...(applicants && { applicants }),
+    matched: (tx, workspaceId, jobIds) => matchStore(tx).matched(workspaceId, jobIds),
     ...(jobEvidence && { jobEvidence }),
     rankingJob: async (ctx, jobId) => {
       // The one job asked, whatever the case of the id: the map is keyed by the stored id.
@@ -191,6 +200,46 @@ export const createMatching = (
     authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
   });
 
+type RunReads = Pick<RunPorts, 'evidence' | 'approvedRubric' | 'jobOpen' | 'candidatesForJob'>;
+
+/** Match runs (AIV-P2-021). `matching` is `createMatching`'s, `evidence` the evidence module's `createMatchEvidence`. */
+export const createMatchRuns = (
+  workspaces: Pick<WorkspacesContract, 'authorize'>,
+  audit: Pick<AuditContract, 'record'>,
+  modules: RunReads & { matching: MatchingContract; jobs: Pick<JobsContract, 'jobsFor' | 'listJobs'> },
+  now: () => Date = () => new Date(),
+): MatchRunContract => {
+  const { matching, ...rest } = modules;
+  return matchRunUseCases({
+    ...rest,
+    matchStoreFor: matchStore,
+    storeFor: assessmentStore,
+    authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
+    eligible: (ctx, jobId) => matching.listEligible(ctx, jobId),
+    auditStart: (ctx, jobId, after) =>
+      audit.record(
+        { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+        {
+          action: 'match.started',
+          subject: { type: 'job', id: jobId },
+          note: 'Started checking eligible candidates against the approved scoring guide.',
+          after,
+        },
+      ),
+    newId: () => uuidv7(),
+    now,
+  });
+};
+
+/**
+ * The jobs a run is checking this person for, for the worker: what they are read and mapped for, beside the jobs they
+ * applied to. An hour from the run's last word on them, so a repository read it released still counts.
+ */
+export const createMatchReads = (now: () => Date = () => new Date()) => ({
+  jobsBeingMatched: (tx: Tx, workspaceId: string, candidateId: string) =>
+    matchStore(tx).jobsCheckedSince(workspaceId, candidateId, new Date(now().getTime() - STALLED_AFTER_MS)),
+});
+
 /**
  * One stored assessment by id, as the system in a workspace-scoped transaction with no member: for the decision pack's
  * summary job (AIV-P2-011), which reads the snapshot a pack member joined with. Unauthorised: the worker reads only the
@@ -235,6 +284,8 @@ type WorkerConfig = {
   ai?: FirstPassPorts['ai'];
   identifiersOf: FirstPassPorts['identifiersOf'];
   now?: () => Date;
+  /** A match run's way on (AIV-P2-021): each mapping answer settles one person, and the last queues the next batch. */
+  match?: Pick<RunPorts, 'evidence' | 'jobOpen'>;
   /** Intake's `ApplicationReleased.v1` (AIV-P2-160), which the worker sends here only while evidence mapping is off. */
   released?: EventDefinition<{ applicationId: string; candidateId: string; jobId: string }>;
 };
@@ -248,6 +299,9 @@ const workerPorts = (config: WorkerConfig): WorkerPorts => ({
   ai: config.ai,
   identifiersOf: config.identifiersOf,
   submittedToClient: config.applications.submittedToClient,
+  matchOnly: async (tx, workspaceId, jobId, candidateId) =>
+    (await matchStore(tx).check(workspaceId, jobId, candidateId)) !== null &&
+    !(await config.applications.candidatesForJob(tx, workspaceId, jobId)).includes(candidateId),
   newId: () => uuidv7(),
   now: config.now ?? (() => new Date()),
 });
@@ -320,13 +374,28 @@ const UNMATCHED_AUTHORSHIP_NOTE = 'Authorship unclear: no commits matched; evide
  */
 export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>[] {
   const ports = workerPorts(config);
+  const settle = async (tx: Tx, workspaceId: string, input: Parameters<typeof settleMatch>[3]): Promise<void> => {
+    if (!config.match) return;
+    await settleMatch(
+      {
+        ...config.match,
+        matchStoreFor: matchStore,
+        approvedRubric: config.approvedRubric,
+        candidatesForJob: config.applications.candidatesForJob,
+        now: ports.now,
+      },
+      tx,
+      workspaceId,
+      input,
+    );
+  };
   return [
     {
       event: EvidenceMappedV1,
       inbox,
       consumer: 'assessment.evidence-mapped',
       holdsWhileCalling: true,
-      handle: (
+      handle: async (
         tx,
         {
           candidateId,
@@ -350,7 +419,7 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
         ]
           .filter(Boolean)
           .join('; ');
-        return assessForJob(
+        await assessForJob(
           ports,
           tx,
           envelope.workspaceId,
@@ -359,6 +428,8 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
           { cause: 'evidence', causeId: mappingId, ...(note && { note }) },
           rubricVersionId,
         );
+        // A mapping against a guide since replaced settles too: the run then finds the guide moved and stops.
+        await settle(tx, envelope.workspaceId, { jobId, candidateId, outcome: 'checked' });
       },
     } satisfies Handler<{
       candidateId: string;
@@ -370,6 +441,13 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
       githubProven?: true | undefined;
       narrowedReferences?: true | undefined;
     }>,
+    {
+      event: EvidenceMappingFailedV1,
+      inbox,
+      consumer: 'assessment.mapping-failed',
+      handle: (tx, { candidateId, jobId, reason }, envelope) =>
+        settle(tx, envelope.workspaceId, { jobId, candidateId, outcome: reason }),
+    } satisfies Handler<{ candidateId: string; jobId: string; reason: 'budget' | 'failed' }>,
     {
       event: ContradictionResolvedV1,
       inbox,
