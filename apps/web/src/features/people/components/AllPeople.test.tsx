@@ -162,18 +162,12 @@ describe('AllPeople', () => {
   });
 
   // AIV-P2-140
-  it('opens the archive preview for one row, and for the ticked rows from the bulk bar', async () => {
-    const a = archive();
-    const hala = row('p-3', 'Hala Saleh', [place('Senior AI Engineer', 'pool', 'in_pool')]);
-    const sara = row('p-1', 'Sara Al Qahtani', []);
-    show(view({ data: { total: 2, rows: [hala, sara] }, selectedIds: ['p-3', 'p-1'] }), a);
-    await userEvent.click(screen.getByRole('button', { name: 'Archive Hala Saleh' }));
-    expect(a.onPreview).toHaveBeenCalledWith('archive', [{ id: 'p-3', name: 'Hala Saleh' }]);
-    await userEvent.click(within(screen.getByRole('region', { name: 'Bulk actions' })).getByRole('button'));
-    expect(a.onPreview).toHaveBeenLastCalledWith('archive', [
-      { id: 'p-3', name: 'Hala Saleh' },
-      { id: 'p-1', name: 'Sara Al Qahtani' },
-    ]);
+  // AIV-P2-162: Archive is hidden for now; Restore stays on the archived.
+  it('shows no Archive button, row tick or bulk bar for active people', () => {
+    show(view({ data: { total: 1, rows: [row('p-3', 'Hala Saleh', [])] } }));
+    expect(screen.queryByRole('button', { name: /^Archive/ })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
   });
 
   it('under "Archived", shows who archived each person, when and why, with Restore', async () => {

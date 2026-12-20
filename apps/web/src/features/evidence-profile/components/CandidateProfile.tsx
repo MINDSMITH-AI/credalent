@@ -61,6 +61,7 @@ import { AiFeedback, type FeedbackTarget, type FeedbackView } from '@/features/a
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { StageLine } from '@/features/ranking';
 import type { CandidateRow } from '@/features/ranking/domain/ranking.ts';
+import { ARCHIVE_SHOWN } from '@/features/people/domain/archive.ts';
 import type { ProfileActions } from '../domain/actions.ts';
 import type { CvRetryView, CvView } from '../domain/cvStatus.ts';
 import type { DuplicateView } from '../domain/duplicates.ts';
@@ -297,7 +298,7 @@ export function CandidateProfile({
                     },
                   ]
                 : []),
-              ...(onArchive
+              ...(onArchive && (view.archived || ARCHIVE_SHOWN)
                 ? [
                     {
                       id: 'archive',

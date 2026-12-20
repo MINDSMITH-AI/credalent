@@ -30,7 +30,7 @@ import {
   type AllPeopleView,
   type Place,
 } from '../domain/allPeople.ts';
-import type { ArchiveMode, ArchiveView } from '../domain/archive.ts';
+import { ARCHIVE_SHOWN, type ArchiveMode, type ArchiveView } from '../domain/archive.ts';
 import { ArchiveDialog } from './ArchiveDialog.tsx';
 
 // AIV-P2-139: Candidates, "All people". It has no artboard; it keeps the People artboard's table and header
@@ -102,15 +102,21 @@ export function AllPeople({
   const t = useTranslations('people');
   const tc = useTranslations('tableCards');
   const mode: ArchiveMode = view.archived ? 'restore' : 'archive';
+  // With Archive hidden, the active list has no row button, tick or bulk bar.
+  const canChange = view.archived || ARCHIVE_SHOWN;
   const rows = view.status === 'ready' ? view.data.rows : [];
-  const columns = [
+  const columns: DataTableColumn<AllPeopleRow>[] = [
     ...cells.map((column) => ({ ...column, header: t(`all.columns.${column.id}`) })),
-    {
-      id: 'action',
-      header: t(`archive.${mode}`),
-      cell: actionCell(mode, archive.onPreview),
-      actions: true,
-    },
+    ...(canChange
+      ? [
+          {
+            id: 'action',
+            header: t(`archive.${mode}`),
+            cell: actionCell(mode, archive.onPreview),
+            actions: true,
+          },
+        ]
+      : []),
   ];
   return (
     <div className="flex flex-col gap-6">
@@ -144,24 +150,26 @@ export function AllPeople({
         }
       />
       <ArchiveDialog view={archive} />
-      <DataTable
+      <DataTable<AllPeopleRow>
         caption={t('all.caption')}
         columns={columns}
         stackBelow={{
           title: 'person',
-          action: 'action',
+          ...(canChange && { action: 'action' }),
           sortLabel: tc('sortLabel'),
           ascendingLabel: tc('ascending'),
           descendingLabel: tc('descending'),
         }}
         rows={rows}
         getRowId={(row) => row.personId}
-        selection={{
-          selectedIds: view.selectedIds,
-          onSelectedIdsChange: view.onSelectedIdsChange,
-          allLabel: t('archive.selectAll', { count: rows.length }),
-          rowLabel: (row) => t('archive.selectRow', { name: row.name ?? t('all.unnamed') }),
-        }}
+        {...(canChange && {
+          selection: {
+            selectedIds: view.selectedIds,
+            onSelectedIdsChange: view.onSelectedIdsChange,
+            allLabel: t('archive.selectAll', { count: rows.length }),
+            rowLabel: (row) => t('archive.selectRow', { name: row.name ?? t('all.unnamed') }),
+          },
+        })}
         emptyMessage={
           view.only !== 'all' ? (
             t('all.noFilterMatch')
@@ -186,21 +194,23 @@ export function AllPeople({
         {...(view.status === 'ready' && view.data.total > 0 && { footer: <Footer view={view} /> })}
       />
       {/* After the table: it sticks to the foot of the window, so ticking a row never moves the table. */}
-      <BulkActionBar<{ ids: readonly string[] }>
-        label={t('archive.bulkLabel')}
-        selectedIds={view.selectedIds}
-        selectedLabel={t('archive.selected', { count: view.selectedIds.length })}
-        actions={[
-          {
-            id: mode,
-            label: t(`archive.${mode}`),
-            preview: (ids: readonly string[]) => ({ ids }),
-          },
-        ]}
-        onPreview={({ ids }) =>
-          void archive.onPreview(mode, rows.filter((row) => ids.includes(row.personId)).map(target))
-        }
-      />
+      {canChange && (
+        <BulkActionBar<{ ids: readonly string[] }>
+          label={t('archive.bulkLabel')}
+          selectedIds={view.selectedIds}
+          selectedLabel={t('archive.selected', { count: view.selectedIds.length })}
+          actions={[
+            {
+              id: mode,
+              label: t(`archive.${mode}`),
+              preview: (ids: readonly string[]) => ({ ids }),
+            },
+          ]}
+          onPreview={({ ids }) =>
+            void archive.onPreview(mode, rows.filter((row) => ids.includes(row.personId)).map(target))
+          }
+        />
+      )}
     </div>
   );
 }
