@@ -148,6 +148,8 @@ export {
   AI_POLICIES,
   ANSWER_MAX,
   DISCLOSURE_MAX,
+  FACT_ASKS,
+  factAsksSchema,
   HELP_MAX,
   hasAnswer,
   LABEL_MAX,
@@ -164,7 +166,7 @@ export {
   WORK_TASK_MAX,
   WORK_TITLE_MAX,
 } from '../domain/questions.ts';
-export type { AiPolicy, QuestionAnswer, QuestionType, RequestQuestion } from '../domain/questions.ts';
+export type { AiPolicy, FactAsk, QuestionAnswer, QuestionType, RequestQuestion } from '../domain/questions.ts';
 /** The candidate upload portal (AIV-P1-041), built by `createEvidencePortal` in the composition. */
 export type EvidencePortal = ReturnType<typeof portalUseCases>;
 
@@ -631,12 +633,14 @@ export interface EvidenceContract {
    * listed-profile item (AIV-P1-210), with the default follow-up policy (after 2 days, at most twice). With
    * `competencyId` (AIV-P1-455) it asks for that competency unless a claim already does, joining the open draft
    * (audited `evidence_request.edited`) or returning a sent request unchanged. Audited. Admins and recruiters. Throws
-   * `EvidenceError` (`link_not_requestable`, `not_on_rubric`, `nothing_to_request` "Nothing rests on a claim for this job", `open_request`) and
-   * creates nothing.
+   * `EvidenceError` (`link_not_requestable`, `not_on_rubric`, `nothing_to_request` "Nothing rests on a claim for this job", `open_request`,
+   * `not_assessed` for someone held, AIV-P2-160) and creates nothing. With `questionsOnly` (AIV-P2-163) it returns the
+   * open request or makes an empty draft for the recruiter's own questions and the "Practical facts" block, also for
+   * someone held, since nothing in it scores.
    */
   createDraftRequest(
     ctx: WorkspaceContext,
-    input: { candidateId: string; jobId: string; competencyId?: string; linkSourceId?: string },
+    input: { candidateId: string; jobId: string; competencyId?: string; linkSourceId?: string; questionsOnly?: true },
   ): Promise<EvidenceRequestView>;
   /**
    * A person sends a draft with the message they confirmed (stored as sent) and their follow-up choice (`true`: the
@@ -644,7 +648,9 @@ export interface EvidenceContract {
    * "sent", a portal token issued (stored only as its SHA-256, valid 30 days; its link is `portalPath`),
    * `EvidenceRequestSent.v1` written, and `queueEmail` called with the sent request and the token to queue the candidate's email in `ctx.tx` (the notifications module's `queueEmail`). All commit together or not at
    * all (AIV-P2-063): when queuing throws, the request stays a draft, "Not sent", and sending again retries. Audited.
-   * Throws `EvidenceError('request_status')` unless a draft (so a second send sends nothing), or what `queueEmail` threw.
+   * Throws `EvidenceError('request_status')` unless a draft (so a second send sends nothing), `not_assessed` for a
+   * request asking about the work (`asksAboutWork`) of someone held (AIV-P2-160: only questions and the "Practical facts"
+   * block may go to them, AIV-P2-163), `nothing_to_request` for a request that asks nothing, or what `queueEmail` threw.
    */
   sendRequest(
     ctx: WorkspaceContext,
@@ -799,6 +805,13 @@ export interface EvidenceContract {
    * and recruiters; anyone else is refused. Throws `request_status` unless a draft.
    */
   saveRequestQuestions(ctx: WorkspaceContext, requestId: string, questions: unknown): Promise<void>;
+  /**
+   * The "Practical facts" block on a draft (AIV-P2-163): which facts it asks (`factAsksSchema`, any of `FACT_ASKS`; none
+   * removes it; `EvidenceError('fact_asks')` otherwise), never a value. The candidate's answers go to the application's
+   * practical facts as hers when she sends (the app's portal, through intake); this module never holds them. Audited
+   * `evidence_request.edited` with the parts' names, last. Admins and recruiters. Throws `request_status` unless a draft.
+   */
+  saveRequestFacts(ctx: WorkspaceContext, requestId: string, facts: unknown): Promise<void>;
   /**
    * A person's wording of one claim or competency ask on a draft (AIV-P2-163), keyed as the upload page keys the item:
    * the page shows it in place of the item's text. `request_item` for a link item or an id the draft does not hold,

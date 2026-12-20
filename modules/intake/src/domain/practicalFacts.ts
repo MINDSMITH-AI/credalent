@@ -85,6 +85,17 @@ export const changedFactFields = (before: PracticalFacts, after: PracticalFacts)
     (f) => JSON.stringify(before[f]) !== JSON.stringify(after[f]),
   );
 
+const notGiven = (value: unknown) => value === null || (Array.isArray(value) && value.length === 0);
+
+/**
+ * What the candidate gave laid over what is recorded: a field she left empty keeps its value (her silence never clears a
+ * recruiter's note, and leaving a field empty never hides anyone).
+ */
+export const givenFacts = (before: PracticalFacts, given: PracticalFacts): PracticalFacts =>
+  Object.fromEntries(
+    (Object.keys(NO_PRACTICAL_FACTS) as FactField[]).map((f) => [f, notGiven(given[f]) ? before[f] : given[f]]),
+  ) as PracticalFacts;
+
 /** `sources` after a save: each changed field is now the saver's, and a field no longer given has no source. */
 export function nextSources(
   sources: FactSources,
@@ -94,8 +105,7 @@ export function nextSources(
 ): FactSources {
   const next: FactSources = { ...sources };
   for (const field of changed) {
-    const value = after[field];
-    if (value === null || (Array.isArray(value) && value.length === 0)) delete next[field];
+    if (notGiven(after[field])) delete next[field];
     else next[field] = given;
   }
   return next;

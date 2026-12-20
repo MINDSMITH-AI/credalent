@@ -1,4 +1,4 @@
-import type { QuestionType, RequestQuestion } from '@credalent/evidence';
+import type { FactAsk, QuestionType, RequestQuestion } from '@credalent/evidence';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRef, useState } from 'react';
 import { useForm, useWatch, type Resolver } from 'react-hook-form';
@@ -13,10 +13,14 @@ import {
   type QuestionEditorView,
   type WordingView,
 } from '../domain/questions.ts';
+import { toggled, type FactsBlockView } from '../domain/facts.ts';
 import type { RequestItemView } from '../domain/request.ts';
 import * as actions from '../services/evidenceRequest.ts';
 
-export type FormServices = Pick<typeof actions, 'saveEvidenceRequestQuestions' | 'saveEvidenceRequestItemWording'>;
+export type FormServices = Pick<
+  typeof actions,
+  'saveEvidenceRequestQuestions' | 'saveEvidenceRequestItemWording' | 'saveEvidenceRequestFacts'
+>;
 
 /**
  * One person's draft as a form (AIV-P2-163): the recruiter's own questions and work sample, written one at a time in a
@@ -33,6 +37,8 @@ export function useRequestFormController(services: FormServices = actions) {
   const [wordingKey, setWordingKey] = useState<string | null>(null);
   const [wording, setWording] = useState('');
   const [wordingStatus, setWordingStatus] = useState<WordingView['status']>(null);
+  const [facts, setFacts] = useState<FactAsk[]>([]);
+  const [factsStatus, setFactsStatus] = useState<FactsBlockView['status']>(null);
   // A ref, not state: two presses in one tick both see the state from before.
   const busy = useRef(false);
   const form = useForm<QuestionDraft, unknown, RequestQuestion>({
@@ -137,9 +143,27 @@ export function useRequestFormController(services: FormServices = actions) {
     },
   };
 
+  const factsView: FactsBlockView = {
+    chosen: facts,
+    status: factsStatus,
+    async onToggle(part, on) {
+      if (!requestId || busy.current) return;
+      busy.current = true;
+      setFactsStatus('saving');
+      const outcome = await services
+        .saveEvidenceRequestFacts({ requestId, facts: toggled(facts, part, on) })
+        .catch(() => ({ ok: false as const, error: 'failed' as const }));
+      busy.current = false;
+      if (!outcome.ok) return setFactsStatus(outcome.error);
+      setFacts(outcome.facts);
+      setFactsStatus('saved');
+    },
+  };
+
   return {
     editor,
     wording: wordingView,
+    facts: factsView,
     items,
     /** Starts the form on one opened draft. */
     load(draft: {
@@ -147,11 +171,14 @@ export function useRequestFormController(services: FormServices = actions) {
       items?: RequestItemView[];
       questions?: RequestQuestion[];
       competencies?: { id: string; name: string }[];
+      facts?: FactAsk[];
     }) {
       setRequestId(draft.requestId);
       setItems(draft.items ?? []);
       setQuestions(draft.questions ?? []);
       setCompetencies(draft.competencies ?? []);
+      setFacts(draft.facts ?? []);
+      setFactsStatus(null);
       setEditing(null);
       setStatus(null);
       setWordingKey(null);

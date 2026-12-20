@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  asksAboutWork,
   answeredAll,
   answersFor,
   canMove,
@@ -536,5 +537,17 @@ describe('requestState: the one status chip (AIV-P2-163)', () => {
     expect(requestState({ status: 'opened', sentChannel: 'email', deliveryFailure: 'bounced' }, EXPIRES, SENT)).toBe(
       'opened',
     );
+  });
+});
+
+describe('asksAboutWork: the held-applicant rule (AIV-P2-160, AIV-P2-163)', () => {
+  const none = { items: [], listedProfile: null, loginSourceId: null };
+  it('a request of only questions and practical facts asks about nothing that scores', () => {
+    expect(asksAboutWork(none)).toBe(false);
+  });
+  it('a claim, a competency ask, a CV link, the listed profile or a login to confirm each asks about the work', () => {
+    expect(asksAboutWork({ ...none, items: [{ competencyId: 'c', itemId: null, claim: 'x' }] })).toBe(true);
+    expect(asksAboutWork({ ...none, listedProfile: { expansionId: 'e', login: 'saradev' } })).toBe(true);
+    expect(asksAboutWork({ ...none, loginSourceId: 's' })).toBe(true);
   });
 });

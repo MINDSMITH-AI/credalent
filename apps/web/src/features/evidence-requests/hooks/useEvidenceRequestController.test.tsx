@@ -354,4 +354,29 @@ describe('useEvidenceRequestController', () => {
     services.reissueEvidenceRequestLink.mockResolvedValueOnce({ status: 'failed' });
     await act(() => expect(result.current.onReissue()).rejects.toThrow('failed'));
   });
+  it.each(['nothing', 'notAssessed'] as const)(
+    'AIV-P2-163: one person refused with %s may still get only questions and practical facts',
+    async (refused) => {
+      const { result, openEvidenceRequest } = setup(async (input) =>
+        'questionsOnly' in input ? ready({ claims: [], drafted: null }) : { status: refused },
+      );
+      await act(() => result.current.onOpen(SARA));
+      expect(result.current.status).toBe(refused);
+      expect(result.current.askOwn?.name).toBe('Sara Al Qahtani');
+      act(() => result.current.askOwn?.onOpen());
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      expect(openEvidenceRequest).toHaveBeenLastCalledWith({ candidateId: 'sara', jobId: 'job', questionsOnly: true });
+      expect(result.current.askOwn).toBeUndefined();
+      // Nothing about the work: the template thanks her and asks the questions on the upload page.
+      expect(result.current.people[0]?.message).toBe(
+        'Hi Sara,\n\nThank you for applying for Senior AI Engineer. Could you answer a few questions for us? It takes a few minutes.',
+      );
+    },
+  );
+
+  it('AIV-P2-163: a bulk opening offers no questions-only draft for those it leaves out', async () => {
+    const { result } = setup(async (input) => (input.candidateId === 'sara' ? ready() : { status: 'notAssessed' }));
+    await act(() => result.current.onOpen([...SARA, { candidateId: 'karim', name: 'Karim Nasser' }]));
+    expect(result.current.askOwn).toBeUndefined();
+  });
 });

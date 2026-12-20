@@ -10,6 +10,10 @@ vi.mock('@/server/portal', () => ({ getPortal: () => portal, getPortalUploads: (
 vi.mock('@/server/githubProof', () => ({ authorizeGitHub: vi.fn(), githubSettings: () => null }));
 vi.mock('./limit.ts', () => ({ portalAllowed: async () => true }));
 vi.mock('@credalent/observability', () => ({ log }));
+const intake = vi.hoisted(() => ({ recordCandidateFactsAsSystem: vi.fn() }));
+vi.mock('@credalent/intake/composition', () => intake);
+vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({ record: vi.fn() }) }));
+vi.mock('@/server/db', () => ({ getDb: () => ({}) }));
 
 const { saveAnswers } = await import('./steps.ts');
 
@@ -33,7 +37,57 @@ describe('saveAnswers', () => {
   it('passes the question answers to the portal with the item answers', async () => {
     portal.saveAnswers.mockResolvedValue('saved');
     expect(await saveAnswers(TOKEN, { answers: [], send: false, questions: [question] })).toBe('saved');
-    expect(portal.saveAnswers).toHaveBeenCalledWith(TOKEN, [], false, undefined, [question]);
+    expect(portal.saveAnswers).toHaveBeenCalledWith(TOKEN, [], false, expect.any(Function), [question]);
+  });
+
+  // SAFETY: mutation check: wrote `facts` in place of `onlyAsked(facts, asked)` -> this test failed (salary written)
+  it('AIV-P2-163: on the send, the block writes only the facts the request asks, as hers, then runs onSent', async () => {
+    const facts = {
+      salary: { minMinor: 3_500_000, maxMinor: 4_000_000, currency: 'AED' as const },
+      negotiable: false,
+      noticeDays: 30,
+      rightToWork: 'yes' as const,
+      location: 'Dubai',
+      canWorkFromJobLocation: true,
+      shifts: ['day' as const],
+    };
+    const onSent = vi.fn();
+    const scope = {
+      tx: {},
+      workspaceId: 'w1',
+      request: { candidateId: 'karim', jobId: 'job', factsAsked: ['notice', 'location'] },
+    };
+    portal.saveAnswers.mockImplementation(async (_k, _a, _s, sent: (s: unknown) => Promise<void>) => {
+      await sent(scope);
+      return 'sent';
+    });
+    expect(await saveAnswers(TOKEN, { answers: [], send: true, facts }, onSent)).toBe('sent');
+    expect(intake.recordCandidateFactsAsSystem).toHaveBeenCalledWith(
+      {},
+      'w1',
+      { personId: 'karim', jobId: 'job' },
+      { ...facts, salary: null, negotiable: null, rightToWork: null, shifts: [] },
+      expect.anything(),
+    );
+    expect(onSent).toHaveBeenCalledWith(scope);
+  });
+
+  it('AIV-P2-163: a request with no block writes no facts, whatever the browser sent', async () => {
+    portal.saveAnswers.mockImplementation(async (_k, _a, _s, sent: (s: unknown) => Promise<void>) => {
+      await sent({ tx: {}, workspaceId: 'w1', request: { candidateId: 'karim', jobId: 'job', factsAsked: [] } });
+      return 'sent';
+    });
+    const facts = {
+      salary: null,
+      negotiable: null,
+      noticeDays: 30,
+      rightToWork: null,
+      location: null,
+      canWorkFromJobLocation: null,
+      shifts: [],
+    };
+    await saveAnswers(TOKEN, { answers: [], send: true, facts });
+    expect(intake.recordCandidateFactsAsSystem).not.toHaveBeenCalled();
   });
 
   it('a database error quoting an answer is logged by its type only, and the page is told "failed"', async () => {

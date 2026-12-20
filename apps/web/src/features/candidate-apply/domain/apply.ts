@@ -1,9 +1,10 @@
 import { NAME_MAX } from '@credalent/candidates';
 import { UPLOAD_LIMITS } from '@credalent/files';
-import type { ApplySource } from '@credalent/intake';
+import { practicalFactsSchema, type ApplySource } from '@credalent/intake';
 import { SLUG } from '@credalent/jobs';
 import { z } from 'zod';
 import type { DirectUpload } from '@/features/files/domain/files.ts';
+import type { DetailsErrors, FactsDraft } from './practicalDetails.ts';
 
 // The candidate site's apply form (AIV-P3-008). Pure: no React, no I/O (ADR-003).
 
@@ -44,6 +45,8 @@ export const applyInput = z.strictObject({
   consent: z.literal(true, 'consentRequired'),
   // The tagged link the form was opened from (AIV-P3-018); the server normalises it, so any string is safe to send.
   source: z.string().max(40).optional(),
+  // "Practical details (optional)" (AIV-P2-163): stored as the candidate's own with the application; never scored.
+  facts: practicalFactsSchema.optional(),
 });
 export type ApplyInput = z.infer<typeof applyInput>;
 
@@ -111,6 +114,10 @@ export type ApplyModel = {
   values: { fullName: string; location: string; workLinks: [string, string]; consent: boolean };
   /** Each field's message after a refused send; empty before the first send. */
   errors: Partial<Record<ApplyField, ApplyErrorKey>>;
+  /** "Practical details (optional)" as typed (AIV-P2-163), and each refused field's message key. */
+  details: FactsDraft;
+  detailsErrors: DetailsErrors;
+  onDetails: (details: FactsDraft) => void;
   /** The server's refusal of the last send, or null. */
   failure:
     | Exclude<Extract<SendResult, { ok: false }>['error'], 'cvNotAccepted' | 'closed'>

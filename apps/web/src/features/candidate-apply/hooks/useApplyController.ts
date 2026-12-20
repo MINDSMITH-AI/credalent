@@ -9,6 +9,7 @@ import {
   type ApplyPhase,
   type ApplyPrefill,
 } from '../domain/apply.ts';
+import { detailsOf, NO_DETAILS, withBasedIn, type DetailsErrors, type FactsDraft } from '../domain/practicalDetails.ts';
 import * as actions from '../services/apply.ts';
 
 /**
@@ -28,6 +29,8 @@ export function useApplyController(
   const [upload, setUpload] = useState<ApplyModel['upload']>({ phase: 'idle' });
   const [chosen, setChosen] = useState<ApplyModel['file']>(null);
   const [errors, setErrors] = useState<ApplyModel['errors']>({});
+  const [details, setDetails] = useState<FactsDraft>(NO_DETAILS);
+  const [detailsErrors, setDetailsErrors] = useState<DetailsErrors>({});
   const [failure, setFailure] = useState<ApplyModel['failure']>(null);
   const [phase, setPhase] = useState<ApplyPhase>('editing');
   // The latest upload: an older one's results are dropped when a newer file is chosen.
@@ -48,12 +51,17 @@ export function useApplyController(
 
   async function send() {
     const found = applyErrors(input);
+    // Where she is based is asked once, in "About you" (AIV-P2-163).
+    const given = detailsOf(withBasedIn(details, values.location));
     setErrors(found ?? {});
+    setDetailsErrors(given.errors ?? {});
     setFailure(null);
-    if (found || busy.current) return;
+    if (found || given.errors || busy.current) return;
     busy.current = true;
     setPhase('sending');
-    const result = await services.sendApplication(input).catch(() => ({ ok: false, error: 'failed' }) as const);
+    const result = await services
+      .sendApplication({ ...input, facts: given.facts })
+      .catch(() => ({ ok: false, error: 'failed' }) as const);
     busy.current = false;
     if (result.ok) return setPhase('sent');
     setPhase('editing');
@@ -70,6 +78,9 @@ export function useApplyController(
     phase,
     values,
     errors,
+    details,
+    detailsErrors,
+    onDetails: setDetails,
     failure,
     upload,
     accept: acceptFor('cv'),

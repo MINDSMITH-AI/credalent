@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NOTE_MAX as MODULE_NOTE_MAX } from '@credalent/evidence';
-import { answersOf, initialItems, NOTE_MAX, portalToken, questionAnswersOf, saveInput } from './portal.ts';
+import { answersOf, initialItems, NOTE_MAX, onlyAsked, portalToken, questionAnswersOf, saveInput } from './portal.ts';
 
 // AIV-P1-041: the portal's fields and the input its actions accept. Synthetic values only.
 const C1 = '0190d4a2-0000-7000-8000-0000000c0e01';
@@ -37,6 +37,7 @@ const page = {
   login: null,
   questions: [],
   questionAnswers: [],
+  facts: [],
 };
 
 /** One answer with `note`, through the action's schema (AIV-P1-286). */
@@ -146,5 +147,41 @@ describe('questionAnswersOf (AIV-P2-163)', () => {
       },
       expect.objectContaining({ questionId: 'e', number: 12.5 }),
     ]);
+  });
+});
+
+describe('the "Practical facts" block on the portal (AIV-P2-163)', () => {
+  const facts = {
+    salary: { minMinor: 3_500_000, maxMinor: 4_000_000, currency: 'AED' as const },
+    negotiable: true,
+    noticeDays: 30,
+    rightToWork: 'yes' as const,
+    location: 'Dubai',
+    canWorkFromJobLocation: true,
+    shifts: ['night' as const],
+  };
+  it('keeps only the facts the request asks: salary with negotiable, location with "can work from"', () => {
+    expect(onlyAsked(facts, ['salary', 'location'])).toEqual({
+      ...facts,
+      noticeDays: null,
+      rightToWork: null,
+      shifts: [],
+    });
+    expect(onlyAsked(facts, [])).toEqual({
+      salary: null,
+      negotiable: null,
+      noticeDays: null,
+      rightToWork: null,
+      location: null,
+      canWorkFromJobLocation: null,
+      shifts: [],
+    });
+  });
+
+  it("the send's facts are checked by intake's schema on the server too", () => {
+    const base = { token: 'a'.repeat(43), answers: [], send: true };
+    expect(saveInput.safeParse({ ...base, facts }).success).toBe(true);
+    expect(saveInput.safeParse({ ...base, facts: { ...facts, rightToWork: 'citizen' } }).success).toBe(false);
+    expect(saveInput.safeParse({ ...base, facts: { ...facts, nationality: 'x' } }).success).toBe(false);
   });
 });

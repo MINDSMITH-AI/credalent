@@ -16,6 +16,10 @@ const services = (over: Partial<FormServices> = {}): FormServices => ({
     ok: true as const,
     wording: wording.trim(),
   })) as unknown as FormServices['saveEvidenceRequestItemWording'],
+  saveEvidenceRequestFacts: vi.fn(async ({ facts }: { facts: string[] }) => ({
+    ok: true as const,
+    facts,
+  })) as unknown as FormServices['saveEvidenceRequestFacts'],
   ...over,
 });
 afterEach(cleanup);
@@ -117,5 +121,21 @@ describe('useRequestFormController', () => {
     });
     expect(result.current.items).toEqual([{ ...items[0], text: 'A link to your eval set.', worded: true }]);
     expect(result.current.wording.status).toBe('saved');
+  });
+});
+
+describe('the "Practical facts" block (AIV-P2-163)', () => {
+  it('each tick saves the parts chosen, in the block order; a refusal keeps what was saved', async () => {
+    const saveEvidenceRequestFacts = vi.fn(async ({ facts }: { facts: string[] }) => ({ ok: true as const, facts }));
+    const { result } = renderHook(() =>
+      useRequestFormController(services({ saveEvidenceRequestFacts } as unknown as Partial<FormServices>)),
+    );
+    act(() => result.current.load({ requestId: REQUEST, facts: ['shifts'] }));
+    await act(async () => result.current.facts.onToggle('notice', true));
+    expect(saveEvidenceRequestFacts).toHaveBeenLastCalledWith({ requestId: REQUEST, facts: ['notice', 'shifts'] });
+    expect(result.current.facts).toMatchObject({ chosen: ['notice', 'shifts'], status: 'saved' });
+    saveEvidenceRequestFacts.mockResolvedValueOnce({ ok: false, error: 'alreadySent' } as never);
+    await act(async () => result.current.facts.onToggle('shifts', false));
+    expect(result.current.facts).toMatchObject({ chosen: ['notice', 'shifts'], status: 'alreadySent' });
   });
 });

@@ -5,6 +5,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ApplyModel } from '../domain/apply.ts';
+import { NO_DETAILS } from '../domain/practicalDetails.ts';
 import { ApplyForm, ApplySent } from './ApplyForm.tsx';
 
 afterEach(cleanup); // Vitest globals are off, so Testing Library cannot register its own cleanup.
@@ -18,6 +19,9 @@ const model = (patch: Partial<ApplyModel> = {}): ApplyModel => ({
   phase: 'editing',
   values: { fullName: '', location: '', workLinks: ['', ''], consent: false },
   errors: {},
+  details: NO_DETAILS,
+  detailsErrors: {},
+  onDetails: vi.fn(),
   failure: null,
   upload: { phase: 'idle' },
   file: null,
@@ -63,7 +67,8 @@ describe('ApplyForm', () => {
 
   it('shows no Plus rows while Plus cannot be bought', () => {
     show(model());
-    expect(document.body.textContent).not.toMatch(/Plus|AED|a month/);
+    // A Plus row would carry a price ("AED 49 a month"); the practical details' currency choice is not one.
+    expect(document.body.textContent).not.toMatch(/Plus|AED \d/);
   });
 
   it('Scenario: Consent target: Send stays disabled until the box is ticked, with the reason shown, and clicking the text ticks it', async () => {
@@ -197,5 +202,31 @@ describe('ApplySent', () => {
     expect(
       screen.getByText('You sent no links to your work. You can add evidence later, and the recruiter may ask for it.'),
     ).toBeDefined();
+  });
+});
+
+// AIV-P2-163: "Practical details (optional)" on the apply page.
+describe('ApplyForm: practical details', () => {
+  it('every field optional, saying why it is asked and that it never changes how her work is scored', () => {
+    show(model());
+    const details = within(screen.getByRole('region', { name: /4\. Practical details/ }));
+    expect(details.getByText(/never change how your work is scored/)).toBeDefined();
+    expect(details.getByLabelText('Notice period, in days')).toBeDefined();
+    expect(details.getByText('So the team can plan a start date. 0 means you can start now.')).toBeDefined();
+    // "Where you are based" is asked once, in "About you".
+    expect(details.queryByLabelText('Where you are based')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/\b(?:nationality|gender|marital|photo)\b/i);
+  });
+
+  it('a refused detail shows its rule at its field, never what was typed', () => {
+    show(
+      model({
+        details: { ...NO_DETAILS, noticeDays: '200' },
+        detailsErrors: { noticeDays: 'applicationFacts.notice.range' },
+      }),
+    );
+    const field = screen.getByLabelText('Notice period, in days');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Enter a notice period from 0 to 180 days.')).toBeDefined();
   });
 });

@@ -1,13 +1,12 @@
-// An application's practical facts (AIV-P2-163): set by a member on the profile (and, with later layers, by the
-// candidate on the apply page and in the request form), read beside the evidence. Nothing here scores, ranks, triggers an
+// An application's practical facts (AIV-P2-163): set by a member on the profile, and by the candidate on the apply page
+// and in the request form (`recordCandidateFacts`, which only the candidate's own paths reach), read beside the evidence. Nothing here scores, ranks, triggers an
 // assessment or publishes an event (AGENTS.md 1.5, 1.6).
 import type { Tx } from '@credalent/db';
 import { ForbiddenError, type Action, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
-import { z } from 'zod';
 import { IntakeError } from '../domain/application.ts';
 import {
   changedFactFields,
-  FACT_SOURCES,
+  givenFacts,
   nextSources,
   NO_PRACTICAL_FACTS,
   practicalFactsSchema,
@@ -41,8 +40,6 @@ export type PracticalFactsPorts = {
   now(): Date;
 };
 
-const sourceSchema = z.enum(FACT_SOURCES);
-
 export function practicalFactsUseCases({
   storeFor,
   findApplication,
@@ -62,17 +59,10 @@ export function practicalFactsUseCases({
   }
 
   return {
-    async setPracticalFacts(
-      ctx: WorkspaceContext,
-      applicationId: string,
-      raw: PracticalFactsInput,
-      rawSource: FactSource,
-    ): Promise<void> {
+    async setPracticalFacts(ctx: WorkspaceContext, applicationId: string, raw: PracticalFactsInput): Promise<void> {
       const facts = practicalFactsSchema.parse(raw);
-      // shortcut: any caller allowed to write may say `candidate`, which the panel then reads as "From the candidate";
-      // the only caller is the profile's action, which passes `recruiter`. The candidate's own paths (apply page,
-      // request form: AIV-P2-163 layers c and e) must pass `candidate` only from the candidate's own context.
-      const source = sourceSchema.parse(rawSource);
+      // SAFETY: a member's save is always the recruiter's: "From the candidate" comes only from `recordCandidateFacts`.
+      const source: FactSource = 'recruiter';
       // SAFETY: admins and recruiters on the job only; hiring owners and interviewers are refused (AIV-P2-163).
       const job = await applicationJob(ctx, applicationId, 'candidate.create');
       const store = storeFor(ctx.tx);
@@ -101,4 +91,47 @@ export function practicalFactsUseCases({
       return storeFor(ctx.tx).listForJob(ctx.workspaceId, job.jobId);
     },
   };
+}
+
+export type CandidateFactsPorts = {
+  storeFor(tx: Tx): PracticalFactsStore;
+  findForPersonAndJob(tx: Tx, workspaceId: string, personId: string, jobId: string): Promise<{ id: string } | null>;
+  /** Writes `application.facts.updated` as the candidate, with the changed fields' names, never their values. */
+  audit(
+    scope: { tx: Tx; workspaceId: string },
+    entry: { applicationId: string; jobId: string; personId: string; fields: FactField[] },
+  ): Promise<void>;
+  now(): Date;
+};
+
+/**
+ * The candidate's own practical facts (AIV-P2-163): from the apply page, in the application's transaction, and from the
+ * request form's "Practical facts" block, in the portal's send. Not authorised itself: only the candidate's own paths
+ * call it, so no member's save can read "From the candidate". Only what she gave is written (`givenFacts`), each changed
+ * value as `candidate`, by her person id; audited last with the changed fields' names. The changed fields; none written
+ * or audited when nothing changed, or when the person has no application to the job.
+ */
+export async function recordCandidateFacts(
+  ports: CandidateFactsPorts,
+  scope: { tx: Tx; workspaceId: string },
+  { personId, jobId }: { personId: string; jobId: string },
+  raw: PracticalFactsInput,
+): Promise<FactField[]> {
+  const given = practicalFactsSchema.parse(raw);
+  const application = await ports.findForPersonAndJob(scope.tx, scope.workspaceId, personId, jobId);
+  if (!application) return [];
+  const store = ports.storeFor(scope.tx);
+  const before = await store.find(scope.workspaceId, application.id);
+  const facts = givenFacts(before ?? NO_PRACTICAL_FACTS, given);
+  const fields = changedFactFields(before ?? NO_PRACTICAL_FACTS, facts);
+  if (fields.length === 0) return [];
+  const by = { source: 'candidate' as const, by: personId, at: ports.now().toISOString() };
+  await store.save(scope.workspaceId, {
+    ...facts,
+    applicationId: application.id,
+    sources: nextSources(before?.sources ?? {}, facts, fields, by),
+  });
+  // The audit write is the last statement before commit (AGENTS.md 3.6).
+  await ports.audit(scope, { applicationId: application.id, jobId, personId, fields });
+  return fields;
 }

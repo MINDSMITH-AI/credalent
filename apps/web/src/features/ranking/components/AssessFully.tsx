@@ -9,8 +9,11 @@ import { labelName, type CandidateRow } from '../domain/ranking.ts';
 // AIV-P2-161: "Assess fully" on the ranking and a profile (no artboard draws it). The shared PreviewConfirmCard dialog
 // lists who is assessed; nothing changes until a person confirms (AGENTS.md 1.5).
 
-/** The open preview and what the last confirm did. */
-export function AssessPreview({ view }: { view: AssessFullyView }) {
+/**
+ * The open preview and what the last confirm did. `askOwn` (AIV-P2-163): when the preview opened for an evidence
+ * request, the recruiter may instead ask only her own questions and practical facts, which score nothing.
+ */
+export function AssessPreview({ view, askOwn }: { view: AssessFullyView; askOwn?: () => void }) {
   const t = useTranslations('ranking.assess');
   const tRank = useTranslations('ranking');
   const tConfirm = useTranslations('mcp.confirm');
@@ -41,10 +44,19 @@ export function AssessPreview({ view }: { view: AssessFullyView }) {
           errorMessage={t('failed')}
           onConfirm={view.onConfirm}
           onCancel={view.onCancel}
+          secondaryAction={
+            preview.why === 'request' &&
+            askOwn && (
+              <Button onClick={askOwn} className="self-start">
+                {t('askOwn')}
+              </Button>
+            )
+          }
         >
           {preview.why && (
             <p className="font-bold">{t(preview.why, { name: preview.targets[0]?.name ?? tRank('unnamed') })}</p>
           )}
+          {preview.why === 'request' && askOwn && <p className="text-text-2">{t('askOwnHint')}</p>}
           <ul className="flex flex-col divide-y divide-border">
             {preview.targets.map((person) => (
               <li key={person.candidateId} className="py-2 font-bold">

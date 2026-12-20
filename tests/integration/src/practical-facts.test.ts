@@ -8,7 +8,7 @@ import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, DbQueryError, withWorkspace, type Db } from '@credalent/db';
 import { salaryAgainstBand, type IntakeContract, type PracticalFactsInput } from '@credalent/intake';
-import { createIntake, personErasure } from '@credalent/intake/composition';
+import { createIntake, personErasure, recordCandidateFactsAsSystem } from '@credalent/intake/composition';
 import type { JobsContract } from '@credalent/jobs';
 import { createJobs } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
@@ -68,7 +68,7 @@ const wire = (record: AuditContract['record'] = (ctx, entry) => audit.record(ctx
   createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, { record }, () => NOW);
 
 const set = (userId: string, applicationId: string, facts: PracticalFactsInput, via = intake) =>
-  as(userId, w1, (ctx) => via.setPracticalFacts(ctx, applicationId, facts, 'recruiter'));
+  as(userId, w1, (ctx) => via.setPracticalFacts(ctx, applicationId, facts));
 
 const factsAudits = async (applicationId: string) =>
   (await audit.listFor(w1, { type: 'application', id: applicationId })).filter(
@@ -151,7 +151,7 @@ beforeAll(async () => {
     await as(AYESHA, w1, (ctx) => workspaces.grantJobAccess(ctx, { userId, jobId: sae }));
   // Gulf Talent Partners' own facts, for the tenancy scenario.
   await as(OMAR, w2, (ctx) =>
-    intake.setPracticalFacts(ctx, karim.applicationId, { ...SARA_FACTS, location: 'Riyadh' }, 'recruiter'),
+    intake.setPracticalFacts(ctx, karim.applicationId, { ...SARA_FACTS, location: 'Riyadh' }),
   );
 });
 
@@ -195,23 +195,63 @@ describe('Feature: Practical facts on each application (AIV-P2-163)', () => {
   });
 
   it('Scenario: Practical facts are set with who gave them: the recruiter’s change names "noticeDays" only', async () => {
-    // As the apply page will give it (layer c): Maria's notice period, from the candidate.
-    await as(AYESHA, w1, (ctx) =>
-      intake.setPracticalFacts(ctx, maria.applicationId, { ...noFacts(), noticeDays: 60 }, 'candidate'),
+    // As the apply page gives it (layer c): Maria's notice period, from the candidate, audited as her.
+    const fields = await withWorkspace(app, w1, (tx) =>
+      recordCandidateFactsAsSystem(
+        tx,
+        w1,
+        { personId: maria.personId, jobId: sae },
+        { ...noFacts(), noticeDays: 60 },
+        audit,
+        () => NOW,
+      ),
     );
+    expect(fields).toEqual(['noticeDays']);
+    const given = await as(ZAID, w1, (ctx) => intake.getPracticalFacts(ctx, maria.applicationId));
+    expect(given?.sources).toEqual({ noticeDays: { source: 'candidate', by: maria.personId, at: NOW.toISOString() } });
     await set(ZAID, maria.applicationId, { ...noFacts(), noticeDays: 30 });
     const stored = await as(ZAID, w1, (ctx) => intake.getPracticalFacts(ctx, maria.applicationId));
     expect(stored?.noticeDays).toBe(30);
     expect(stored?.sources).toEqual({ noticeDays: { source: 'recruiter', by: ZAID, at: NOW.toISOString() } });
     const entries = await factsAudits(maria.applicationId);
-    expect(entries.map((e) => e.after)).toEqual([
-      { jobId: sae, source: 'candidate', fields: 'noticeDays' },
-      { jobId: sae, source: 'recruiter', fields: 'noticeDays' },
+    expect(entries.map((e) => [e.actor, e.after])).toEqual([
+      [
+        { type: 'candidate', id: maria.personId },
+        { jobId: sae, source: 'candidate', fields: 'noticeDays' },
+      ],
+      [
+        { type: 'user', id: ZAID },
+        { jobId: sae, source: 'recruiter', fields: 'noticeDays' },
+      ],
     ]);
     expect(JSON.stringify(entries)).not.toMatch(/\b(?:30|60)\b/);
     // The same facts again change nothing and audit nothing.
     await set(ZAID, maria.applicationId, { ...noFacts(), noticeDays: 30 });
     expect(await factsAudits(maria.applicationId)).toHaveLength(2);
+    // Her empty fields never clear what the recruiter recorded: only what she gives is written.
+    await withWorkspace(app, w1, (tx) =>
+      recordCandidateFactsAsSystem(
+        tx,
+        w1,
+        { personId: maria.personId, jobId: sae },
+        { ...noFacts(), location: 'Abu Dhabi' },
+        audit,
+        () => NOW,
+      ),
+    );
+    const merged = await as(ZAID, w1, (ctx) => intake.getPracticalFacts(ctx, maria.applicationId));
+    expect(merged).toMatchObject({ noticeDays: 30, location: 'Abu Dhabi' });
+    expect(merged?.sources.noticeDays?.source).toBe('recruiter');
+    expect(merged?.sources.location?.source).toBe('candidate');
+  });
+
+  // SAFETY: mutation check: passed a fourth `source` argument through setPracticalFacts in place of 'recruiter' -> this test failed (stored "candidate")
+  it('a member’s save is always "From the recruiter": the member path cannot claim the candidate gave it', async () => {
+    const claim = intake.setPracticalFacts as (...args: unknown[]) => Promise<void>;
+    await as(ZAID, w1, (ctx) => claim(ctx, maria.applicationId, { ...noFacts(), noticeDays: 45 }, 'candidate'));
+    const stored = await as(ZAID, w1, (ctx) => intake.getPracticalFacts(ctx, maria.applicationId));
+    expect(stored?.sources.noticeDays).toEqual({ source: 'recruiter', by: ZAID, at: NOW.toISOString() });
+    expect((await factsAudits(maria.applicationId)).at(-1)?.after).toMatchObject({ source: 'recruiter' });
   });
 
   it('lists the job’s facts for every member who may see the job; an ungranted job is not found', async () => {

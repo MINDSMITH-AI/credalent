@@ -5,6 +5,7 @@ import {
   claimGroups,
   EvidenceError,
   type EvidenceRequestView,
+  factAsksSchema,
   type RequestStateView,
   inAskOrder,
   portalPath,
@@ -42,6 +43,7 @@ import {
   type SendInput,
   type SendOutcome,
 } from '../domain/request.ts';
+import { saveFactsInput, type SaveFactsOutcome } from '../domain/facts.ts';
 import {
   questionError,
   saveQuestionsInput,
@@ -66,7 +68,7 @@ const failed = (area: string, error: unknown) =>
 export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> {
   const parsed = openInput.safeParse(input);
   if (!parsed.success) notFound();
-  const { candidateId, jobId, competencyId, linkSourceId } = parsed.data;
+  const { candidateId, jobId, competencyId, linkSourceId, questionsOnly } = parsed.data;
   try {
     const evidence = getEvidence();
     const opened = await inActiveWorkspace(async (ctx) => {
@@ -79,12 +81,14 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
       const request: EvidenceRequestView & Partial<RequestStateView> =
         open && open.status !== 'draft'
           ? open
-          : competencyId || linkSourceId
+          : competencyId || linkSourceId || questionsOnly
             ? await evidence.createDraftRequest(ctx, {
                 candidateId,
                 jobId,
                 ...(competencyId && { competencyId }),
                 ...(linkSourceId && { linkSourceId }),
+                // Only questions and the practical facts (AIV-P2-163): the open request, or an empty draft.
+                ...(questionsOnly && { questionsOnly }),
               })
             : (open ?? (await evidence.createDraftRequest(ctx, { candidateId, jobId })));
       return { noEmail, request };
@@ -138,6 +142,7 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
         items,
         questions: read?.value.questions ?? [],
         competencies: rubric.map((c) => ({ id: c.id, name: c.name })),
+        facts: request.factsAsked ?? [],
       },
     };
   } catch (error) {
@@ -220,6 +225,29 @@ export async function saveEvidenceRequestItemWording(input: unknown): Promise<Sa
     if (error instanceof EvidenceError && error.code === 'item_wording') return { ok: false, error: 'wording' };
     if (error instanceof EvidenceError && error.code === 'request_status') return { ok: false, error: 'alreadySent' };
     failed('evidence request item wording not saved', error);
+    return { ok: false, error: 'failed' };
+  }
+}
+
+/**
+ * The "Practical facts" block on a draft (AIV-P2-163): which facts the candidate is asked, saved on the draft and audited
+ * by the evidence module (the parts' names, never a value). Nothing is sent. Admins and recruiters; anyone else gets the
+ * 403 page and nothing is stored.
+ */
+export async function saveEvidenceRequestFacts(input: unknown): Promise<SaveFactsOutcome> {
+  const parsed = saveFactsInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: 'failed' };
+  try {
+    const result = await inActiveWorkspace((ctx) =>
+      getEvidence().saveRequestFacts(ctx, parsed.data.requestId, parsed.data.facts),
+    );
+    if (!result) forbidden();
+    return { ok: true, facts: factAsksSchema.parse(parsed.data.facts) };
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof ForbiddenError) forbidden();
+    if (error instanceof EvidenceError && error.code === 'request_status') return { ok: false, error: 'alreadySent' };
+    failed('evidence request facts not saved', error);
     return { ok: false, error: 'failed' };
   }
 }
@@ -311,6 +339,8 @@ export async function sendEvidenceRequests(input: SendInput): Promise<SendOutcom
     // Two sends racing for one draft: the second finds it sent and sends nothing.
     if (error instanceof EvidenceError && error.code === 'request_status') return { status: 'alreadySent' };
     if (error instanceof EvidenceError && error.code === 'not_assessed') return { status: 'notAssessed' };
+    // A questions-only draft with no question and no practical facts asks nothing (AIV-P2-163).
+    if (error instanceof EvidenceError && error.code === 'nothing_to_request') return { status: 'nothing' };
     failed('evidence request send failed', error);
     return { status: 'failed' };
   }

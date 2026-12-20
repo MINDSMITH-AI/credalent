@@ -54,6 +54,12 @@ export type ApplyPorts<C extends Scoped> = {
   confirm: (ctx: C, sent: { applicationId: string; personId: string; to: string }) => Promise<unknown>;
   /** The confirmation could not be queued; the app logs the error's type only. */
   notConfirmed: (error: unknown) => void;
+  /**
+   * The form's "Practical details (optional)" (AIV-P2-163), written as the candidate's own by intake's
+   * `recordCandidateFactsAsSystem` and audited by it: absent when she gave none. Runs just before the final audit entry,
+   * so both audit writes come after every other write (AGENTS.md 3.6).
+   */
+  recordFacts?: (ctx: C, sent: { applicationId: string; personId: string }) => Promise<unknown>;
   /** The audit contract's `record`. */
   audit: {
     record(
@@ -85,7 +91,7 @@ export type SignedIn = { accountId: string; verifiedEmail: string };
 /**
  * Sends one application, in one workspace transaction: the person and application with source "Careers page" (or "LinkedIn" for a LinkedIn-tagged link) and the
  * `ApplicationReceived.v1` outbox event (intake), then the consent and the consented workspace link, then the
- * confirmation email, then the audit entry last (AGENTS.md 3.6). Nothing commits unless all of it does. The workspace
+ * confirmation email, then any practical details she gave (AIV-P2-163), then the audit entry last (AGENTS.md 3.6). Nothing commits unless all of it does. The workspace
  * gets what the form sent and the candidate's record id as audit actor, never the account id or profile.
  *
  * The email is the account's verified one, never a typed one, because the account is linked to the record it finds.
@@ -134,6 +140,7 @@ export async function submitApplication<C extends Scoped>(
     await ctx.tx
       .transaction((tx) => ports.confirm({ ...ctx, tx }, { applicationId, personId, to: verifiedEmail }))
       .catch(ports.notConfirmed);
+    await ports.recordFacts?.(ctx, { applicationId, personId });
     await ports.audit.record(
       { tx: ctx.tx, workspaceId, actor: { type: 'candidate', id: personId } },
       {

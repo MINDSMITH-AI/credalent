@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { createAudit } from '@credalent/audit/composition';
 import { isSignedUp } from '@credalent/candidate-accounts';
 import { candidateAccountsIn, CvNotAccepted, submitApplication } from '@credalent/candidate-accounts/composition';
+import { recordCandidateFactsAsSystem } from '@credalent/intake/composition';
 import { FileError, type FileStatus } from '@credalent/files';
 import { IntakeError, normalizeApplySource } from '@credalent/intake';
 import { log } from '@credalent/observability';
@@ -57,7 +58,17 @@ export const sendApplication = sessionEntry(
       if (!accountId) return { ok: false, error: 'accountNeeded' };
       const parsed = applyInput.safeParse(input);
       if (!parsed.success) return { ok: false, error: 'invalid' };
-      const { slug, shownEmail, applyKey: formKey, workLinks, fullName, location, cvFileId, source } = parsed.data;
+      const {
+        slug,
+        shownEmail,
+        applyKey: formKey,
+        workLinks,
+        fullName,
+        location,
+        cvFileId,
+        source,
+        facts,
+      } = parsed.data;
       // Read again now, not when the form opened: a form opened before the close day is refused after it (AIV-P3-017).
       const target = await getApplyReads().findApplyTarget(slug);
       if (!target) return { ok: false, error: 'gone' };
@@ -69,6 +80,7 @@ export const sendApplication = sessionEntry(
       if (shownEmail !== verifiedEmail) return { ok: false, error: 'accountChanged' };
       const intake = getIntake();
       const uploads = getApplyUploads();
+      const audit = createAudit(getDb());
       await submitApplication(
         {
           site: getCandidateSite(),
@@ -79,7 +91,11 @@ export const sendApplication = sessionEntry(
               null) !== null,
           confirm: (ctx, sent) => confirmApplication(ctx, target, sent),
           notConfirmed: (error) => failed('application confirmation not queued', error),
-          audit: createAudit(getDb()),
+          // SAFETY: "From the candidate" only here, from her own signed-in apply form (AIV-P2-163).
+          recordFacts: async (ctx, { personId }) =>
+            facts &&
+            recordCandidateFactsAsSystem(ctx.tx, ctx.workspaceId, { personId, jobId: target.jobId }, facts, audit),
+          audit,
         },
         target,
         {

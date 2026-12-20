@@ -32,7 +32,7 @@ import type {
 import type { InvitationPreview, InvitationTarget } from '../application/invitations.ts';
 import type { SheetImportView } from '../application/sheetImports.ts';
 import type { SheetMapping } from '../domain/sheet.ts';
-import type { FactSource, PracticalFactsInput } from '../domain/practicalFacts.ts';
+import type { PracticalFactsInput } from '../domain/practicalFacts.ts';
 import type { StoredPracticalFacts } from '../application/practicalFacts.ts';
 
 export {
@@ -394,18 +394,14 @@ export interface IntakeContract {
   // An application's practical facts (AIV-P2-163): for a person to read, never a score (`facts-not-ranking`).
   /**
    * Replaces the application's practical facts (`practicalFactsSchema`; a zod error whose messages are i18n keys naming
-   * the field, never the value). Each changed value records `source`, who gave it (`ctx.userId`) and when; unchanged,
-   * nothing is written or audited. Audited last as `application.facts.updated` with the job, the source and the changed
-   * fields' names, never their values. Admins and recruiters on the application's job (`candidate.create`); hiring
+   * the field, never the value). Each changed value records source `recruiter` (a member's save is never the
+   * candidate's: hers come only through the composition's `recordCandidateFactsAsSystem`), who gave it (`ctx.userId`)
+   * and when; unchanged, nothing is written or audited. Audited last as `application.facts.updated` with the job, the
+   * source and the changed fields' names, never their values. Admins and recruiters on the application's job (`candidate.create`); hiring
    * owners, interviewers and anyone else get `ForbiddenError`, writing nothing. `IntakeError('application_not_found')`.
    * Triggers no assessment and publishes nothing.
    */
-  setPracticalFacts(
-    ctx: WorkspaceContext,
-    applicationId: string,
-    facts: PracticalFactsInput,
-    source: FactSource,
-  ): Promise<void>;
+  setPracticalFacts(ctx: WorkspaceContext, applicationId: string, facts: PracticalFactsInput): Promise<void>;
   /**
    * The application's practical facts and who gave each, or null when none is recorded. Every role with
    * `candidate.view` on the application's job (`ForbiddenError` otherwise); `IntakeError('application_not_found')`.

@@ -251,7 +251,14 @@ export function ProfileLive({
             )}
           </SuccessBanner>
           <AddToPack view={pack} />
-          <AssessPreview view={assess} />
+          <AssessPreview
+            view={assess}
+            // AIV-P2-163: someone held may still get the recruiter's own questions and practical facts.
+            askOwn={() => {
+              assess.onCancel();
+              void request.onOpen([{ candidateId, name: profile.name, questionsOnly: true }]);
+            }}
+          />
           {requestStatus?.state && (
             <RequestStatusLine
               state={requestStatus.state}

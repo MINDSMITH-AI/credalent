@@ -186,6 +186,7 @@ const MESSAGES = {
   not_on_rubric: "That competency is not on the job's approved rubric",
   link_not_requestable: 'Only a CV link that could not be read can be asked about',
   questions: 'Check the questions: a request holds at most 15, each within its limits',
+  fact_asks: 'Choose from salary, notice period, right to work, location and shifts',
   request_item: 'No such item on this request',
   item_wording: 'Write the wording in 1 to 500 characters',
   reference_role: 'Choose the role of the person called from the list',

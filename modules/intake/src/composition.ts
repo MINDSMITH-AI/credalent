@@ -16,7 +16,7 @@ import {
   type RemovalPorts,
 } from './application/applications.ts';
 import { applyDecisions, type DecisionStagePorts } from './application/decisions.ts';
-import { practicalFactsUseCases } from './application/practicalFacts.ts';
+import { practicalFactsUseCases, recordCandidateFacts } from './application/practicalFacts.ts';
 import { advanceSheetImport, sheetImportUseCases, type SheetWorkerPorts } from './application/sheetImports.ts';
 import {
   invitationPageUseCases,
@@ -26,6 +26,7 @@ import {
   type InvitationRow,
 } from './application/invitations.ts';
 import { INVITATION_CONSENT_VERSION } from './domain/invitation.ts';
+import type { PracticalFactsInput } from './domain/practicalFacts.ts';
 import { uploadLinkUseCases } from './application/uploadLinks.ts';
 import {
   ApplicationReceivedV1,
@@ -354,6 +355,40 @@ export async function withdrawApplicationAsSystem(
   );
   return true;
 }
+
+/**
+ * The candidate's own practical facts (AIV-P2-163), from the apply page (in the application's transaction) and the
+ * request form's "Practical facts" block (in the portal's send): the only way a value reads "From the candidate".
+ * Not authorised itself: call it only from the candidate's own context, never a member's. Audited last as
+ * `application.facts.updated` by the candidate, with the changed fields' names only (AGENTS.md 1.2).
+ */
+export const recordCandidateFactsAsSystem = (
+  tx: Tx,
+  workspaceId: string,
+  target: { personId: string; jobId: string },
+  facts: PracticalFactsInput,
+  audit: Pick<AuditContract, 'record'>,
+  now: () => Date = () => new Date(),
+) =>
+  recordCandidateFacts(
+    {
+      storeFor: practicalFactsStore,
+      findForPersonAndJob: (t, w, personId, jobId) => intakeStore(t).findForPersonAndJob(w, personId, jobId),
+      audit: (scope, { applicationId, jobId, personId, fields }) =>
+        audit.record(
+          { ...scope, actor: { type: 'candidate', id: personId } },
+          {
+            action: 'application.facts.updated',
+            subject: { type: 'application', id: applicationId },
+            after: { jobId, source: 'candidate', fields: fields.join(',') },
+          },
+        ),
+      now,
+    },
+    { tx, workspaceId },
+    target,
+    facts,
+  );
 
 /**
  * A person's applications for a duplicate merge (AIV-P1-018): apps wire it into `createCandidates`, whose merge

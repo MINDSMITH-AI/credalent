@@ -24,7 +24,7 @@ export async function setPracticalFacts(input: unknown): Promise<FactsResult> {
   const { applicationId, facts } = parsed.data;
   let result;
   try {
-    result = await inActiveWorkspace((ctx) => getIntake().setPracticalFacts(ctx, applicationId, facts, 'recruiter'));
+    result = await inActiveWorkspace((ctx) => getIntake().setPracticalFacts(ctx, applicationId, facts));
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();

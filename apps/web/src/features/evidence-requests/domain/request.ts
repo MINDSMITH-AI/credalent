@@ -1,4 +1,5 @@
-import type { FollowUpPolicy, OpenClaim, RequestQuestion, RequestState } from '@credalent/evidence';
+import type { FactAsk, FollowUpPolicy, OpenClaim, RequestQuestion, RequestState } from '@credalent/evidence';
+import type { FactsBlockView } from './facts.ts';
 import type { QuestionEditorView, WordingView } from './questions.ts';
 import { auditReasonSchema } from '@credalent/audit';
 import { z } from 'zod';
@@ -15,6 +16,8 @@ export const openInput = z
     competencyId: z.uuid().optional(),
     /** A CV link that could not be read (AIV-P1-500): an id only, never the address, which the server reads. */
     linkSourceId: z.uuid().optional(),
+    /** A draft for the recruiter's own questions and the practical facts only (AIV-P2-163), also for someone held. */
+    questionsOnly: z.literal(true).optional(),
   })
   .refine((v) => v.competencyId === undefined || v.linkSourceId === undefined);
 
@@ -88,6 +91,8 @@ export type DraftPreview = {
   questions?: RequestQuestion[];
   /** The approved rubric's competencies, which a work sample may be for. */
   competencies?: { id: string; name: string }[];
+  /** The parts of the "Practical facts" block the draft asks (AIV-P2-163); none, no block. */
+  facts?: FactAsk[];
 };
 
 export type OpenOutcome =
@@ -139,7 +144,8 @@ export type LinkReason = 'off' | 'noEmail';
  */
 export type SendOutcome =
   | { status: 'sent'; count: number }
-  | { status: 'alreadySent' | 'notAssessed' | 'unedited' | 'failed' }
+  /** `nothing` (AIV-P2-163): a questions-only draft with no question and no practical facts asks nothing. */
+  | { status: 'alreadySent' | 'notAssessed' | 'unedited' | 'nothing' | 'failed' }
   | { status: 'noEmail'; requestId: string };
 
 /** "Copy link" or "Share on WhatsApp" on a draft (AIV-P2-163): its link, which opens nothing until "I sent it". */
@@ -274,7 +280,12 @@ export type RequestPreviewView = {
    * One person's draft as a form (AIV-P2-163): each claim's or ask's wording as the upload page shows it, and the
    * recruiter's own questions; absent in a bulk preview.
    */
-  form?: { items: RequestItemView[]; wording: WordingView; editor: QuestionEditorView };
+  form?: { items: RequestItemView[]; wording: WordingView; editor: QuestionEditorView; facts: FactsBlockView };
+  /**
+   * One person refused a draft about the work (`nothing` on file, or `notAssessed`: held, AIV-P2-160): "Ask your own
+   * questions" opens a draft of only questions and practical facts instead (AIV-P2-163). Absent otherwise.
+   */
+  askOwn?: { name: string | null; onOpen: () => void };
 };
 
 /** The `evidenceRequests.message` strings, as the hook's translator gives them. */
@@ -288,6 +299,7 @@ export type MessageKey =
   | 'askLogin'
   | 'askCompetencies'
   | 'askCompetency'
+  | 'askQuestions'
   | 'numbered'
   | 'quoted'
   | 'close';
@@ -368,7 +380,9 @@ export function composeMessage(
   const link = draft.links.length
     ? t('askLink', { jobTitle, count: draft.links.length, after: ask || competencies ? 'yes' : 'no' })
     : null;
-  return [greeting, ask, competencies, link, login, ask || competencies || link ? t('close') : null]
+  // Nothing about the work (AIV-P2-163): the recruiter's own questions and the practical facts, on the upload page.
+  const questions = ask || competencies || link || login ? null : t('askQuestions', { jobTitle });
+  return [greeting, ask, competencies, link, login, questions, ask || competencies || link ? t('close') : null]
     .filter((part) => part !== null)
     .join('\n\n');
 }

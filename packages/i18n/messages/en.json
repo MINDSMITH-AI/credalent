@@ -420,6 +420,17 @@
       "evidenceFallback": "Work you can show for {name}: something you built, ran or delivered, with a link, a document or a reference.",
       "checkCv": "Check my CV against this job, free"
     },
+    "details": {
+      "salary": "Salary expectation, a month",
+      "salaryWhy": "So the team knows whether the job’s pay can work for you. A monthly range.",
+      "noticeWhy": "So the team can plan a start date. 0 means you can start now.",
+      "rightToWorkWhy": "So the team knows whether the job needs visa sponsorship for you.",
+      "location": "Where you are based",
+      "locationWhy": "So the team knows whether you can work where the job is.",
+      "canWorkFromJobLocation": "Can you work from the job’s location?",
+      "shifts": "Shifts you can work",
+      "shiftsWhy": "Only matters if the job works in shifts."
+    },
     "apply": {
       "pageTitle": "Apply for {title}",
       "breadcrumb": "Breadcrumb",
@@ -449,6 +460,8 @@
       "removeFileNamed": "Remove {name}",
       "work": "3. Your work",
       "workIntro": "Link the work that best shows the two competencies this job weighs most. A link the recruiter can open counts for more than a line on a CV.",
+      "details": "4. Practical details",
+      "detailsIntro": "These help the hiring team plan. They never change how your work is scored, and leaving them empty never hides your application.",
       "linkPlaceholder": "https://",
       "linkHintFallback": "A link to work you did on {name}: something you built, ran or delivered.",
       "consent": "I agree that the hiring team for this job may review what I share. I can ask for it to be deleted.",
@@ -6060,6 +6073,8 @@
       "preview": "Assess {count, plural, one {# person} other {# people}} fully for this job. Their repositories and links are read and their evidence is scored. Nothing is sent to them.",
       "interview": "{name} must be assessed first: the Round 1 guide is written from what the work does not show.",
       "request": "{name} must be assessed first: the request asks about what their work does not show.",
+      "askOwn": "Ask your own questions instead",
+      "askOwnHint": "You can still ask your own questions and for practical facts: nothing in them is scored.",
       "confirm": "Assess fully",
       "failed": "The assessment could not start.",
       "queued": "Assessment started. The row updates when it is done.",
@@ -7461,7 +7476,7 @@
     "messageTo": "Message to {name}",
     "skipped": "Not included: {people}.",
     "skippedPerson": "{name} ({outcome, select, nothing {nothing rests on a claim} alreadySent {asked already} notAssessed {not assessed yet} linkSent {asked already, by a copied link} other {the request could not be drafted}})",
-    "consequenceOne": "Sends by email, with replies to you. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks for work on the competency with nothing on file. } other {Asks for work on the # competencies with nothing on file. }}{links, plural, =0 {} one {Asks for the work behind a link in the CV that could not be opened. } other {Asks for the work behind # links in the CV that could not be opened. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}The candidate sees only this message.",
+    "consequenceOne": "Sends by email, with replies to you. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks for work on the competency with nothing on file. } other {Asks for work on the # competencies with nothing on file. }}{links, plural, =0 {} one {Asks for the work behind a link in the CV that could not be opened. } other {Asks for the work behind # links in the CV that could not be opened. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}{questionsOnly, select, yes {Asks only your own questions and practical facts: nothing in it is scored. } other {}}The candidate sees only this message.",
     "consequenceMany": "{names} each get a message naming only their own gaps, with a two-minute upload page. {followUp, select, on {Reminders after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}} Replies go to you.",
     "followUp": "Follow up automatically after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}",
     "send": "{count, plural, one {Send request} other {Send # requests}}",
@@ -7469,7 +7484,7 @@
     "sending": "Sending…",
     "cancel": "Cancel",
     "consequenceOff": "Sending is not switched on yet: nothing leaves Credalent.",
-    "consequenceLink": "Credalent does not email it: you send the link to the upload page yourself, where the candidate reads this message. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks for work on the competency with nothing on file. } other {Asks for work on the # competencies with nothing on file. }}{links, plural, =0 {} one {Asks for the work behind a link in the CV that could not be opened. } other {Asks for the work behind # links in the CV that could not be opened. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}The candidate sees only this message.",
+    "consequenceLink": "Credalent does not email it: you send the link to the upload page yourself, where the candidate reads this message. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks for work on the competency with nothing on file. } other {Asks for work on the # competencies with nothing on file. }}{links, plural, =0 {} one {Asks for the work behind a link in the CV that could not be opened. } other {Asks for the work behind # links in the CV that could not be opened. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}{questionsOnly, select, yes {Asks only your own questions and practical facts: nothing in it is scored. } other {}}The candidate sees only this message.",
     "items": {
       "title": "What it asks for",
       "listedProfile": "A public repository of your own work",
@@ -7477,7 +7492,8 @@
       "confirmLogin": "Prove your GitHub account",
       "link": "Send the work behind this link, or a link we can open",
       "nothingOnFile": "Nothing is on file for {competency} yet: {expected}",
-      "thisCompetency": "this competency"
+      "thisCompetency": "this competency",
+      "none": "Nothing about their work: only your own questions and the practical facts below."
     },
     "link": {
       "title": "Evidence request to {name}",
@@ -7502,7 +7518,8 @@
     "failed": "That did not go through.",
     "sendRefused": {
       "alreadySent": "This request was sent already. Nothing was sent again.",
-      "notAssessed": "Assess them fully first. Nothing was sent.",
+      "notAssessed": "Assess them fully first to ask about competencies. Nothing was sent.",
+      "nothing": "Add a question or the practical facts first. Nothing was sent.",
       "unedited": "Rewrite the listed claims in your own words first. Nothing was sent.",
       "noEmail": "There is no email address on file for {named, select, yes {{name}} other {this candidate}}. Nothing was sent."
     },
@@ -7512,7 +7529,9 @@
     "saveFailed": "Your edit could not be saved.",
     "nothing": "Nothing rests on a claim for this job, so there is nothing to request.",
     "alreadySent": "An evidence request to this candidate is already on its way for this job.",
-    "notAssessed": "Assess this candidate fully first: the request asks about what their work does not show.",
+    "notAssessed": "Assess {named, select, yes {{name}} other {this candidate}} fully first to ask about competencies.",
+    "askOwn": "Ask your own questions",
+    "askOwnHint": "You can still ask your own questions and for practical facts: nothing in them is scored.",
     "openFailed": "The request could not be drafted.",
     "defaultReason": "More evidence is needed for this assessment.",
     "message": {
@@ -7527,7 +7546,8 @@
       "askLink": "{after, select, yes {Also, {count, plural, one {there is a link in your CV we could not open} other {there are # links in your CV we could not open}}.} other {To complete your assessment for {jobTitle}, we need help with {count, plural, one {a link in your CV we could not open} other {# links in your CV we could not open}}.}} Could you send the work behind {count, plural, one {it} other {them}}, or {count, plural, one {a link} other {links}} we can open?",
       "askLogin": "On the upload page, please sign in with GitHub to prove your account and help us match your commits to you.",
       "askCompetencies": "{after, select, yes {We would also like to see work that shows {count, plural, one {this competency} other {these competencies}}:} other {To complete your assessment for {jobTitle}, could you share work that shows {count, plural, one {this competency} other {these competencies}}?}}",
-      "askCompetency": "{named, select, yes {{name}: {expected}} other {{expected}}}"
+      "askCompetency": "{named, select, yes {{name}: {expected}} other {{expected}}}",
+      "askQuestions": "Thank you for applying for {jobTitle}. Could you answer a few questions for us? It takes a few minutes."
     },
     "notDelivered": {
       "failed": "The email could not be delivered. Send it again from My desk.",
@@ -7577,6 +7597,22 @@
         "saved": "Wording saved. Nothing was sent.",
         "errors": {
           "wording": "Write the wording in 1 to 500 characters.",
+          "alreadySent": "This request was sent already. Nothing was changed.",
+          "failed": "That did not go through. Nothing was sent."
+        }
+      },
+      "facts": {
+        "title": "Practical facts",
+        "hint": "Optional. The candidate answers on the upload page, and the answers show under “Practical facts” on the profile as from the candidate: never scored, never sent to the AI.",
+        "parts": {
+          "salary": "Salary expectation",
+          "notice": "Notice period",
+          "rightToWork": "Right to work",
+          "location": "Location",
+          "shifts": "Shifts"
+        },
+        "status": {
+          "saved": "Saved. Nothing was sent.",
           "alreadySent": "This request was sent already. Nothing was changed.",
           "failed": "That did not go through. Nothing was sent."
         }
@@ -7685,6 +7721,14 @@
     "header": "Evidence request · {jobTitle}",
     "heading": "{named, select, yes {{firstName}, show us} other {Show us}} {told, select, yes {the work behind {count, plural, =1 {one thing} =2 {two things} =3 {three things} =4 {four things} =5 {five things} other {# things}} you told us} other {work for {count, plural, =1 {one thing} =2 {two things} =3 {three things} =4 {four things} =5 {five things} other {# things}} the job needs}}",
     "lead": "Anything you share is weighed as evidence for {jobTitle}. Sharing nothing does not remove you from consideration. Those points are simply discussed in the interview.",
+    "headingQuestions": "{named, select, yes {{firstName}, a few questions} other {A few questions}} about your application",
+    "leadQuestions": "Your answers go to the hiring team for {jobTitle}. They are never scored, and leaving an optional question empty does not remove you from consideration.",
+    "facts": {
+      "title": "{n}. Practical details",
+      "optional": "Optional",
+      "hint": "These help the hiring team plan. They never change how your work is scored, and leaving them empty never hides your application.",
+      "invalid": "Check the practical details: a field breaks its rule. Nothing was sent."
+    },
     "item": "{n}. {name}",
     "itemUnnamed": "Item {n}",
     "claimSource": "Your own words, not yet checked",

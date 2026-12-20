@@ -259,6 +259,12 @@ export function requestStore(tx: Tx): RequestStore {
         .returning({ competencyId: requestItem.competencyId });
       return changed.length;
     },
+    async setFactsAsked(workspaceId, requestId, asks) {
+      await tx
+        .update(request)
+        .set({ factsAsked: [...asks] })
+        .where(and(eq(request.workspaceId, workspaceId), eq(request.id, requestId)));
+    },
     async setMessage(workspaceId, requestId, message) {
       const changed = await tx
         .update(request)

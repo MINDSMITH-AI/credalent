@@ -20,7 +20,19 @@ import { useRequestFormController, type FormServices } from './useRequestFormCon
  * Who a request is for: the candidate's person id and display name, and the one competency it asks about when opened
  * from that competency (AIV-P1-455).
  */
-export type Candidate = { candidateId: string; name: Addressee['name']; competencyId?: string; linkSourceId?: string };
+export type Candidate = {
+  candidateId: string;
+  name: Addressee['name'];
+  competencyId?: string;
+  linkSourceId?: string;
+  /** Only the recruiter's own questions and the practical facts (AIV-P2-163). */
+  questionsOnly?: true;
+};
+
+type View = RequestPreviewView & {
+  /** `job`: the job of this opening, where a page lists several jobs (the Inbox, AIV-P1-466); else the hook's. */
+  onOpen: (candidates: Candidate[], job?: { jobId: string; jobTitle: string }) => Promise<void>;
+};
 
 /**
  * "Request evidence" for one candidate, or for several selected on the ranking (AIV-P1-036), on one job (AIV-P1-038):
@@ -57,10 +69,7 @@ export function useEvidenceRequestController(
   > &
     typeof clipboard = { ...actions, ...clipboard },
   formServices: FormServices = actions,
-): RequestPreviewView & {
-  /** `job`: the job of this opening, where a page lists several jobs (the Inbox, AIV-P1-466); else the hook's. */
-  onOpen: (candidates: Candidate[], job?: { jobId: string; jobTitle: string }) => Promise<void>;
-} {
+): View {
   const t = useTranslations('evidenceRequests.message');
   const defaultReason = useTranslations('evidenceRequests')('defaultReason');
   const share = useTranslations('evidenceRequests.share');
@@ -96,6 +105,8 @@ export function useEvidenceRequestController(
   // One person's draft as a form (AIV-P2-163): its items' wording and the recruiter's own questions.
   const requestForm = useRequestFormController(formServices);
   const [single, setSingle] = useState(false);
+  // One person refused a draft about the work: they may still get the recruiter's own questions (AIV-P2-163).
+  const [refused, setRefused] = useState<Candidate | null>(null);
   const toPerson = (draft: DraftPreview, name: string | null, title = job.jobTitle): PreviewPerson => {
     const message = composeMessage(
       text,
@@ -136,7 +147,7 @@ export function useEvidenceRequestController(
       ),
     );
 
-  return {
+  const view: View = {
     jobId: job.jobId,
     status,
     people,
@@ -156,6 +167,17 @@ export function useEvidenceRequestController(
     link,
     copied,
     ...(single && status === 'ready' && { form: requestForm }),
+    ...(refused &&
+      (status === 'nothing' || status === 'notAssessed') && {
+        askOwn: {
+          name: refused.name,
+          onOpen: () =>
+            void view.onOpen(
+              [{ candidateId: refused.candidateId, name: refused.name, questionsOnly: true }],
+              opening ?? undefined,
+            ),
+        },
+      }),
     async onOpen(candidates, forJob) {
       if (drafting.current) return;
       drafting.current = true;
@@ -175,19 +197,21 @@ export function useEvidenceRequestController(
       setRefusedName(null);
       setOpened((n) => n + 1);
       setSingle(false);
+      setRefused(null);
       const at = ++current.current;
       setSkipped([]);
       // One draft per candidate. shortcut: one server action per person, which the router runs one after another, each
       // maybe waiting on the model; the ranking caps a bulk request at MAX_REQUEST. Move to one batch action, or a
       // worker, if recruiters need more at a time.
       const outcomes = await Promise.all(
-        candidates.map(({ candidateId, competencyId, linkSourceId }) =>
+        candidates.map(({ candidateId, competencyId, linkSourceId, questionsOnly }) =>
           services
             .openEvidenceRequest({
               candidateId,
               jobId: openJobId,
               ...(competencyId && { competencyId }),
               ...(linkSourceId && { linkSourceId }),
+              ...(questionsOnly && { questionsOnly }),
             })
             .catch((): OpenOutcome => ({ status: 'failed' })),
         ),
@@ -234,6 +258,7 @@ export function useEvidenceRequestController(
           },
         ]);
       }
+      if (outcome.status === 'nothing' || outcome.status === 'notAssessed') setRefused(candidates[0] ?? null);
       if (outcome.status !== 'ready') return setStatus(outcome.status);
       setNoEmail(outcome.draft.noEmail === true);
       requestForm.load(outcome.draft);
@@ -345,4 +370,5 @@ export function useEvidenceRequestController(
       setStatus('idle');
     },
   };
+  return view;
 }

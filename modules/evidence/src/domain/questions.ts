@@ -40,6 +40,19 @@ export const DISCLOSURE_MAX = 2000;
 /** The longest wording a person gives a competency item on a draft. */
 export const WORDING_MAX = 500;
 
+/**
+ * The parts of the request form's "Practical facts" block (AIV-P2-163): which facts the recruiter asks for, never a
+ * value. The candidate's answers go to intake's practical facts as her own when she sends; the evidence module never
+ * holds them, so they are never evidence, never mapped and never sent to a model (facts-not-ranking).
+ */
+export const FACT_ASKS = ['salary', 'notice', 'rightToWork', 'location', 'shifts'] as const;
+export type FactAsk = (typeof FACT_ASKS)[number];
+/** Any of FACT_ASKS, once each in that order, so the same choice is never a change; none removes the block. */
+export const factAsksSchema = z
+  .array(z.enum(FACT_ASKS))
+  .max(FACT_ASKS.length)
+  .transform((chosen) => FACT_ASKS.filter((a) => chosen.includes(a)));
+
 /** One question as stored and shown. `options` is empty unless a choice; the work-sample fields are null unless one. */
 export type RequestQuestion = {
   id: string;

@@ -1,7 +1,13 @@
 import type { Tx } from '@credalent/db';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { EvidenceError } from '../domain/evidence.ts';
-import { questionsSchema, wordingSchema, type QuestionAnswer, type RequestQuestion } from '../domain/questions.ts';
+import {
+  factAsksSchema,
+  questionsSchema,
+  wordingSchema,
+  type QuestionAnswer,
+  type RequestQuestion,
+} from '../domain/questions.ts';
 import { claimGroups } from '../domain/request.ts';
 import type { Ports } from './evidence.ts';
 import type { RequestPorts } from './requests.ts';
@@ -88,6 +94,29 @@ export function questionUseCases(p: QuestionPorts) {
         subject: { type: 'evidence_request', id: requestId },
         before: { questions: before },
         after: { status: 'draft', questions: questions.length, questionIds: questions.map((q) => q.id).join(',') },
+      });
+    },
+
+    /**
+     * Adds, changes or removes (none) the "Practical facts" block on a draft (AIV-P2-163): which facts it asks
+     * (`FACT_ASKS`), never a value; `fact_asks` for anything else. The candidate's answers go to the application's
+     * practical facts as hers when she sends; nothing here scores. Audited `evidence_request.edited` with the parts'
+     * names, last. Admins and recruiters.
+     */
+    async saveRequestFacts(ctx: WorkspaceContext, requestId: string, input: unknown): Promise<void> {
+      // SAFETY: mutation check: removed this authorize -> evidence-request-facts.test.ts "only the job's admins and recruiters" failed
+      await p.authorize(ctx, 'candidate.create');
+      const parsed = factAsksSchema.safeParse(input);
+      if (!parsed.success) throw new EvidenceError('fact_asks');
+      const found = await lockDraft(ctx, requestId);
+      const before = found.factsAsked ?? [];
+      if (before.join() === parsed.data.join()) return;
+      await p.requestStoreFor(ctx.tx).setFactsAsked(ctx.workspaceId, requestId, parsed.data);
+      await p.audit(ctx, {
+        action: 'evidence_request.edited',
+        subject: { type: 'evidence_request', id: requestId },
+        before: { facts: before.join(',') },
+        after: { status: 'draft', facts: parsed.data.join(',') },
       });
     },
 

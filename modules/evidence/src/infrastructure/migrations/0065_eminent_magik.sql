@@ -1,0 +1,2 @@
+ALTER TABLE "evidence"."request" ADD COLUMN "facts_asked" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "evidence"."request" ADD CONSTRAINT "request_facts_asked_check" CHECK ("evidence"."request"."facts_asked" <@ array['salary', 'notice', 'rightToWork', 'location', 'shifts']::text[]);

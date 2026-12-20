@@ -3,6 +3,8 @@ import { completeCandidateSignUp, newAddress, signIn } from './auth.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expectAccessible } from './gallery.ts';
 import { choose } from './choose.ts';
+import { sql } from 'drizzle-orm';
+import { asAp } from './portalRequest.ts';
 
 // AIV-P3-008, journey J5 step 6: the apply form at /jobs/[slug]/apply, for the five synthetic jobs published
 // by seed.ts ("Candidate site employers"). A CV uploads to this harness's Azurite and settles clean at once (AIV-P1-214);
@@ -72,7 +74,12 @@ test('Scenario: Apply, create an account, come back to the same job and send by 
   await page.keyboard.type('https://github.com/example/llm-eval-harness');
   await page.keyboard.press('Tab');
   await page.keyboard.type('https://work.credalent.example/evals');
+  // "Practical details (optional)" (AIV-P2-163): every field may be passed over.
   await page.keyboard.press('Tab');
+  await expect(page.getByLabel('From')).toBeFocused();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Notice period, in days')).toBeFocused();
+  for (let i = 0; i < 7; i++) await page.keyboard.press('Tab');
   await expect(consent(page)).toBeFocused();
   await page.keyboard.press('Space');
   await expect(consent(page)).toBeChecked();
@@ -117,6 +124,46 @@ test('Scenario: Apply, create an account, come back to the same job and send by 
     }),
   ).toBeVisible();
   await expect(page.getByLabel('Full name')).toHaveValue(name);
+});
+
+test('AIV-P2-163 Scenario: Practical details on the apply page: optional, saying why, stored as the candidate’s own', async ({
+  page,
+}) => {
+  const email = newAddress('maria.santos');
+  const name = `Maria Santos ${email.replace(/\D/g, '')}`;
+  await openApply(page, 'Senior AI Engineer', name, email);
+  const details = page.getByRole('region', { name: /4\. Practical details/ });
+  await expect(details.getByText(/never change how your work is scored/)).toBeVisible();
+  await expect(details.getByText('So the team can plan a start date. 0 means you can start now.')).toBeVisible();
+  // The candidate site's 44 px fields.
+  const notice = details.getByLabel('Notice period, in days');
+  expect((await notice.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await notice.focus();
+  await page.keyboard.type('60');
+  await choose(details.getByRole('combobox', { name: 'Right to work where the job is' }), 'needs_sponsorship');
+  await expectAccessibleInBothThemes(page);
+  await consent(page).check();
+  await send(page).click();
+  await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
+  // Stored with the application as hers; what she left empty is not given. Nothing of it is in the address.
+  expect(page.url()).not.toMatch(/60|sponsorship/);
+  const stored = await asAp(async (ctx) => {
+    const [row] = await ctx.tx.execute<{
+      notice_days: number;
+      right_to_work: string;
+      salary_currency: string | null;
+      sources: Record<string, { source: string }>;
+    }>(sql`
+      select f.notice_days, f.right_to_work, f.salary_currency, f.sources from intake.practical_facts f
+      join intake.application a on a.id = f.application_id
+      join candidates.person p on p.id = a.person_id and p.display_name = ${name}`);
+    return row;
+  }, EMPLOYER);
+  expect(stored).toMatchObject({ notice_days: 60, right_to_work: 'needs_sponsorship', salary_currency: null });
+  expect(Object.fromEntries(Object.entries(stored?.sources ?? {}).map(([k, v]) => [k, v.source]))).toEqual({
+    noticeDays: 'candidate',
+    rightToWork: 'candidate',
+  });
 });
 
 test('AIV-P3-018 Scenario: A LinkedIn-tagged link keeps its source through sign-up, and the recruiter Inbox says LinkedIn', async ({

@@ -13,6 +13,12 @@ import {
   type Phase,
   type PortalModel,
 } from '../domain/portal.ts';
+import {
+  detailsOf,
+  NO_DETAILS,
+  type DetailsErrors,
+  type FactsDraft,
+} from '@/features/candidate-apply/domain/practicalDetails.ts';
 import * as actions from '../services/portal.ts';
 
 export type PortalServices = Pick<
@@ -42,6 +48,10 @@ export function usePortalController(
 ): PortalModel {
   const [items, setItems] = useState(() => initialItems(page));
   const [questions, setQuestions] = useState(() => initialQuestions(page));
+  // shortcut: the practical facts are kept in this page's state only (never browser storage, AGENTS.md 1.2) and go
+  // with the send, so "Save and finish later" does not keep them; store a draft on the request if candidates lose them.
+  const [facts, setFacts] = useState<FactsDraft>(NO_DETAILS);
+  const [factsErrors, setFactsErrors] = useState<DetailsErrors>({});
   const [phase, setPhase] = useState<Phase>('editing');
   const [message, setMessage] = useState(proofMessage);
   const [linkConsent, setLinkConsent] = useState(false);
@@ -88,12 +98,17 @@ export function usePortalController(
     const given = questionAnswersOf(questions);
     // Said at once: the server refuses it too (`incomplete`), but could not say which part.
     if (send && !requiredAnswered(page.questions, given)) return setPhase('questionsMissing');
+    // The block's answers go only with the send, as hers (AIV-P2-163).
+    const details = send && page.facts.length > 0 ? detailsOf(facts) : null;
+    setFactsErrors(details?.errors ?? {});
+    if (details?.errors) return setPhase('factsInvalid');
     busy.current = true;
     setPhase(send ? 'sending' : 'saving');
     const input = {
       token,
       answers: answersOf(items),
       questions: given,
+      ...(details?.facts && { facts: details.facts }),
       send,
     };
     const result = await (
@@ -121,6 +136,9 @@ export function usePortalController(
     questions,
     onQuestion: updateQuestion,
     onQuestionFile: (id, file) => upload(`question:${id}`, file, (patch) => updateQuestion(id, patch)),
+    facts,
+    factsErrors,
+    onFacts: setFacts,
     phase,
     accept: acceptFor('portal'),
     onLink: (id, link) => update(id, { link }),
