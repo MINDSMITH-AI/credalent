@@ -32,7 +32,7 @@ import {
   type ReminderQueue,
   type TemplateName,
 } from './contracts/index.ts';
-import { CREDALENT_OWN, TEAM_EMAILS_PER_HOUR, type RoleFamilyRequestData } from './domain/email.ts';
+import { CREDALENT_OWN, credalentSender, TEAM_EMAILS_PER_HOUR, type RoleFamilyRequestData } from './domain/email.ts';
 import { createAcsSender, type AcsConfig } from './infrastructure/acs.ts';
 import { createDeleteLinks, createLogoLinks, fallbackDeleteLinkKeys } from './infrastructure/deleteLink.ts';
 import { applyDeliveryReport, parseEventGrid, type NotDeliveredRow } from './infrastructure/deliveryReport.ts';
@@ -466,6 +466,70 @@ export function createEmailHandler(config: {
         steps,
         messageId,
       ),
+  };
+}
+
+/** Why an answer email was not queued: the request id and a fixed reason only (AGENTS.md 1.2). */
+const skipAnswerEmail = (requestId: string, why: string) =>
+  log.info({ requestId, area: 'notifications' }, `answer email not queued: ${why}`);
+
+/** The answered request, as the evidence portal hands it over in the candidate's send transaction: opaque ids only. */
+type AnswerNoticeRequest = {
+  workspaceId: string;
+  id: string;
+  candidateId: string;
+  jobId: string;
+  /** The member who created the request: My desk tells them too. */
+  requestedBy: string;
+};
+
+/**
+ * "A candidate answered your evidence request" (AIV-P2-163), in the candidate's send transaction (the web app queues it,
+ * as it does `interview-time-picked`: the worker never renders JSX). The member who created the request gets
+ * `evidence-request-answered` from Credalent, once per request. A sender who no longer recruits in the workspace is not
+ * told (My desk tells the others), nor is anyone about a job that is gone. In a savepoint: a failure here is logged by
+ * request id only and never rolls back the candidate's answers.
+ */
+export function createAnswerNotice(config: {
+  notifications: Pick<NotificationsContract, 'queueEmail'>;
+  /** The web app's public origin, for the profile link. */
+  origin: string;
+  /** Whether that member is still an active admin or recruiter (workspaces' `recruitsAsSystem`). */
+  recruits(tx: Tx, workspaceId: string, userId: string): Promise<boolean>;
+  /** Their work email (identity's `getUser`); null with no such user. */
+  email(tx: Tx, userId: string): Promise<string | null>;
+  jobTitle(tx: Tx, workspaceId: string, jobId: string): Promise<string | null>;
+  workspaceName(tx: Tx, workspaceId: string): Promise<string | null>;
+}) {
+  async function notify(tx: Tx, { workspaceId, id: requestId, candidateId, jobId, requestedBy }: AnswerNoticeRequest) {
+    const ctx = { tx, workspaceId };
+    // One email per request, which `message_evidence_request_answered_key` holds: an answer sent again finds it here.
+    if ((await statusesByCause(ctx, 'evidence-request-answered', [requestId])).size) return;
+    // SAFETY: mutation check: removed the recruits check -> "a sender who left the workspace is not emailed ..." failed
+    if (!(await config.recruits(tx, workspaceId, requestedBy)))
+      return skipAnswerEmail(requestId, 'its sender has left');
+    const to = await config.email(tx, requestedBy);
+    const jobTitle = await config.jobTitle(tx, workspaceId, jobId);
+    if (!to || !jobTitle) return skipAnswerEmail(requestId, 'no address or job');
+    await config.notifications.queueEmail(ctx, {
+      template: 'evidence-request-answered',
+      to,
+      causedBy: requestId,
+      sender: credalentSender((await config.workspaceName(tx, workspaceId)) ?? 'Credalent'),
+      data: { jobTitle, link: `${config.origin}/app/candidates/${candidateId}?job=${jobId}` },
+    });
+  }
+  return async (tx: Tx, request: AnswerNoticeRequest): Promise<void> => {
+    // SAFETY: mutation check: removed this try/catch, or the savepoint (kept the try/catch) -> "a failing notice never
+    // rolls back the candidate's answers" failed
+    try {
+      await tx.transaction((sp) => notify(sp, request));
+    } catch (error) {
+      log.warn(
+        { requestId: request.id, area: 'notifications', 'error.type': error instanceof Error ? error.name : 'unknown' },
+        'answer email failed',
+      );
+    }
   };
 }
 

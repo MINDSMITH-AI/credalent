@@ -338,6 +338,17 @@ export const clientRespondedData = z.strictObject({
 });
 export type ClientRespondedData = z.infer<typeof clientRespondedData>;
 
+/**
+ * A candidate sent their answers to an evidence request (AIV-P2-163), to the member who sent it, from Credalent: the job
+ * and the profile link only. No name, answer, file or score: they stay on the profile behind sign-in (AGENTS.md 1.2).
+ */
+export const evidenceRequestAnsweredData = z.strictObject({
+  jobTitle: z.string().min(1),
+  /** The candidate's profile on the job: opaque ids only. http only for a local or end-to-end origin. */
+  link: appLink,
+});
+export type EvidenceRequestAnsweredData = z.infer<typeof evidenceRequestAnsweredData>;
+
 /** An operator approved the workspace its creator signed up (AIV-P2-039): the link opens the app. Sent to a recruiter. */
 export const workspaceApprovedData = z.strictObject({ link: appLink });
 export type WorkspaceApprovedData = z.infer<typeof workspaceApprovedData>;
@@ -454,6 +465,7 @@ export const TEMPLATES = {
   'pack-reminder': packReminderData,
   'pack-results': packResultsData,
   'client-responded': clientRespondedData,
+  'evidence-request-answered': evidenceRequestAnsweredData,
   'workspace-approved': workspaceApprovedData,
   'workspace-rejected': workspaceRejectedData,
   'link-code': linkCodeData,

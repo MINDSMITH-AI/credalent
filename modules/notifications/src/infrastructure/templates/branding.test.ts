@@ -102,6 +102,7 @@ const DATA: { [T in TemplateName]: TemplateData[T] } = {
     closing: ['A person made every decision here.'],
   },
   'client-responded': { jobTitle: 'Senior AI Engineer', client: 'Dune Logistics', link },
+  'evidence-request-answered': { jobTitle: 'Senior AI Engineer', link },
   'workspace-approved': { link },
   'workspace-rejected': { reason: 'The company could not be confirmed.' },
   'link-code': { code: '042917', deleteUrl },

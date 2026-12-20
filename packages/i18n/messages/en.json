@@ -4561,6 +4561,16 @@
       "button": "Choose a time",
       "reply": "If none of these suits you, reply to this email."
     },
+    "evidenceRequestAnswered": {
+      "subject": "A candidate answered your evidence request",
+      "preheader": "Their answers are on their profile in Credalent.",
+      "sentBy": "Sent by Credalent",
+      "status": "Answered",
+      "heading": "A candidate answered your evidence request for {jobTitle}",
+      "body": "They sent their answers to the evidence request you sent for {jobTitle}. Open their profile to see what they sent.",
+      "callout": "Their answers inform. No candidate’s stage changes until a person records a decision.",
+      "button": "Open the profile"
+    },
     "interviewTimePicked": {
       "subject": "Interview time chosen: {jobTitle}",
       "preheader": "The candidate booked one of the times you offered.",

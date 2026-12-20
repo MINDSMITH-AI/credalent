@@ -12,6 +12,7 @@ import {
 import type { Direction, LayoutCopy } from './components.tsx';
 import { applicationReceived } from './ApplicationReceived.tsx';
 import { evidenceRequest, evidenceRequestReminder } from './EvidenceRequest.tsx';
+import { evidenceRequestAnswered } from './EvidenceRequestAnswered.tsx';
 import { interviewInvitation } from './InterviewInvitation.tsx';
 import { linkCode } from './LinkCode.tsx';
 import { interviewScheduled } from './InterviewScheduled.tsx';
@@ -92,6 +93,7 @@ const TEMPLATES: {
   'pack-reminder': packReminder,
   'pack-results': packResults,
   'client-responded': clientResponded,
+  'evidence-request-answered': evidenceRequestAnswered,
   'workspace-approved': workspaceApproved,
   'workspace-rejected': workspaceRejected,
   'link-code': linkCode,
@@ -124,6 +126,7 @@ const REASONS = {
   'pack-reminder': 'emails.layout.reasonClient',
   'pack-results': 'emails.layout.reasonResults',
   'client-responded': 'emails.layout.reasonMember',
+  'evidence-request-answered': 'emails.layout.reasonMember',
   'workspace-approved': 'emails.layout.reasonCreator',
   'workspace-rejected': 'emails.layout.reasonCreator',
   'link-code': 'emails.layout.reasonLinkCode',
