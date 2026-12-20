@@ -60,6 +60,8 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
   const [pending, startTransition] = useTransition();
   // One check at a time; a ref, so starting one is not a render of its own.
   const checking = useRef(false);
+  // Bumped when a round ends: a file removed or added during it can leave the same ids waiting, which the effect must see.
+  const [round, setRound] = useState(0);
   // A refused or thrown check is not retried by itself; a new pick or reopening tries again.
   const [checkError, setCheckError] = useState<Exclude<CheckCvsResult, { ok: true }>['error'] | null>(null);
   // The save's idempotency key, kept for exactly these files: a second confirm of them adds nobody (AIV-P1-102).
@@ -71,17 +73,19 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
   // The rows the next save is about: not yet added (AIV-P1-111's status line).
   const unsaved = rows.filter((r) => !r.added);
   const unchecked = rows.flatMap((r) => (r.upload.phase === 'done' && !r.added && !r.check ? [r.upload.fileId] : []));
-  const uncheckedKey = unchecked.join(',');
+  // The round is part of the key, so the ids still waiting when a round ends start the next one.
+  const uncheckedKey = unchecked.length ? `${round}:${unchecked.join(',')}` : '';
   // The CVs ready meanwhile wait for the next round, so a pick of 30 is checked in a few calls, not 30.
   useEffect(() => {
     if (checking.current || checkError || !uncheckedKey) return;
     const mine = session.current;
     checking.current = true;
     services
-      .checkCvs({ jobId, fileIds: uncheckedKey.split(',') })
+      .checkCvs({ jobId, fileIds: uncheckedKey.slice(uncheckedKey.indexOf(':') + 1).split(',') })
       .then((outcome) => {
         if (session.current !== mine) return;
         checking.current = false;
+        setRound((n) => n + 1);
         if (!outcome.ok) return setCheckError(outcome.error);
         const byFile = new Map(outcome.checks.map((c) => [c.fileId, c]));
         setRows((list) =>
@@ -221,7 +225,6 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
     pending,
     result,
     failure,
-    // After a save, with nothing new waiting, the one primary action is the ranking (AIV-P1-165).
     sheet: {
       accept: sheet.accept,
       upload: sheet.upload,
@@ -229,6 +232,7 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
       pending: sheet.pending,
       onSelectFile: sheet.onSelectFile,
     } as SheetPick | undefined,
+    // After a save, with nothing new waiting, the one primary action is the ranking (AIV-P1-165).
     rankingHref: rows.some((r) => r.added) && ready.length === 0 && !busy ? jobPageHref(jobId, 'candidates') : null,
     onSubmit() {
       if (!source) return;

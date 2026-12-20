@@ -67,7 +67,7 @@ export type AddApplicantsDialogProps = {
   /** Some ready CV is still being checked: it cannot be added yet. */
   checking: boolean;
   checkError: Exclude<CheckCvsResult, { ok: true }>['error'] | null;
-  /** Drops a row that could not be used. */
+  /** Takes a ready or refused row off the list. */
   onRemove: (key: string) => void;
   /** Sends again a row whose upload did not finish; the other rows stay as they are (AIV-P1-267). */
   onRetry: (key: string) => void;
@@ -115,20 +115,27 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
   const { result, rows, sheet } = props;
   const sheetMode = props.mode === 'sheet' && sheet !== undefined;
   const refusal = result && !result.ok ? result.error : props.checkError;
-  const error = props.failure
-    ? ta(props.failure)
-    : refusal
-      ? refusal === 'jobNotFound' ||
-        refusal === 'confirmationRequired' ||
-        refusal === 'alreadyAdded' ||
-        refusal === 'linkExpired'
-        ? t(refusal)
-        : tf(refusal)
-      : null;
+  // A CV upload's refusal belongs to the CV tab.
+  const error = sheetMode
+    ? null
+    : props.failure
+      ? ta(props.failure)
+      : refusal
+        ? refusal === 'jobNotFound' ||
+          refusal === 'confirmationRequired' ||
+          refusal === 'alreadyAdded' ||
+          refusal === 'linkExpired'
+          ? t(refusal)
+          : tf(refusal)
+        : null;
   const { check } = props;
   const hint = !props.source ? t('sourceHint') : !props.confirmed ? t('confirmHint') : null;
   const allReady = props.unsavedCount > 0 && props.readyCount === props.unsavedCount;
   const added = rows.some((r) => r.added);
+  // Leaving for the sheet would discard CVs not yet added, and a sheet on its way takes the page over: the switch waits.
+  const switchHeld =
+    props.unsavedCount > props.failedCount ||
+    (sheet !== undefined && (sheet.pending || sheet.upload.phase === 'uploading' || sheet.upload.phase === 'checking'));
   return (
     <Dialog
       open={props.open}
@@ -186,6 +193,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
           {sheet && (
             <TabRadioGroup
               legend={t('mode.label')}
+              disabled={switchHeld}
               options={[
                 {
                   value: 'cv',

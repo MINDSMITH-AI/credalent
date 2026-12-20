@@ -466,3 +466,24 @@ describe('A ready CV taken off the list', () => {
     expect(discardCvs).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('A file removed while a check is in flight', () => {
+  it('still checks the CV that finished meanwhile', async () => {
+    let release: (() => void) | undefined;
+    const inner = checkOf();
+    const checkCvs = vi.fn(
+      (input: { fileIds: string[] }) =>
+        new Promise<Awaited<ReturnType<typeof inner>>>((resolve) => {
+          release = () => void inner(input).then(resolve);
+        }),
+    );
+    const { result } = setup(undefined, cleanUpload, checkCvs);
+    act(() => result.current.onSelectCvs([pdf(1)]));
+    await waitFor(() => expect(checkCvs).toHaveBeenCalledTimes(1));
+    act(() => result.current.onSelectCvs([pdf(2)]));
+    await waitFor(() => expect(result.current.readyCount).toBe(2));
+    act(() => result.current.onRemove(result.current.rows[0]?.key ?? ''));
+    await act(async () => release?.());
+    await waitFor(() => expect(checkCvs).toHaveBeenCalledTimes(2));
+  });
+});

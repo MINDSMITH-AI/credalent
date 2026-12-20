@@ -31,6 +31,8 @@ export function useSheetImportController(
   const upload = useDirectUpload('candidate_sheet');
   const router = useRouter();
   const started = useRef<string | null>(null);
+  // Bumped by a reset: an import still starting then neither navigates nor shows its refusal.
+  const resets = useRef(0);
   const onStartedRef = useRef(onStarted);
   useEffect(() => {
     onStartedRef.current = onStarted;
@@ -64,10 +66,12 @@ export function useSheetImportController(
   useEffect(() => {
     if (upload.state.phase !== 'done' || started.current === upload.state.fileId) return;
     const fileId = (started.current = upload.state.fileId);
+    const mine = resets.current;
     startTransition(async () => {
       const result = await services
         .startSheetImport({ jobId, fileId })
         .catch(() => ({ ok: false, error: 'failed' }) as const);
+      if (resets.current !== mine) return;
       if (!result.ok) return setError(result.error);
       const href = `${jobPageHref(jobId, 'import')}/sheet?import=${result.sheetImportId}` as Route;
       // From another page the step back stays; on the sheet's own page the file chooser is replaced.
@@ -116,7 +120,9 @@ export function useSheetImportController(
     },
     added,
     /** Forgets the chosen file without leaving the page. */
+    // shortcut: a sheet already stored stays in storage, as on the sheet's own page; sweep unattached files (AIV-P1-530).
     onReset() {
+      resets.current++;
       upload.reset();
       setError(null);
     },

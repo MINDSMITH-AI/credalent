@@ -240,7 +240,7 @@ describe('The file-import dialog', () => {
 
   it('on "CSV / Excel" asks for the file only: no source, no confirmation, no add button', async () => {
     const onModeChange = vi.fn();
-    show({ onModeChange });
+    show({ onModeChange, rows: [], unsavedCount: 0, failedCount: 0, readyCount: 0 });
     await userEvent.click(screen.getByRole('radio', { name: 'CSV / Excel' }));
     expect(onModeChange).toHaveBeenCalledWith('sheet');
     cleanup();
@@ -254,5 +254,30 @@ describe('The file-import dialog', () => {
   it('draws no switch where only CVs are taken', () => {
     show({ sheet: undefined });
     expect(screen.queryByRole('radio', { name: 'CSV / Excel' })).toBeNull();
+  });
+});
+
+describe('The sheet tab and the switch', () => {
+  const sheet = { accept: '.csv', pending: false, onSelectFile: () => {} };
+
+  it('shows a refused upload or import in the drop zone', () => {
+    show({ mode: 'sheet', sheet: { ...sheet, upload: { phase: 'error', message: 'notAccepted' }, error: null } });
+    expect(screen.getByRole('alert').textContent).toBe('We cannot use this file. Try a different file.');
+    cleanup();
+    show({ mode: 'sheet', sheet: { ...sheet, upload: { phase: 'idle' }, error: 'jobNotFound' } });
+    expect(screen.getByRole('alert').textContent).toBe('This job was not found.');
+  });
+
+  it('holds the switch while a CV waits to be added, not for refused files only', () => {
+    show({ unsavedCount: 6, failedCount: 2 });
+    expect(screen.getByRole('radiogroup', { name: 'What to upload' })).toHaveProperty('disabled', true);
+    cleanup();
+    show({ rows: rows.slice(4), unsavedCount: 2, failedCount: 2, readyCount: 0 });
+    expect(screen.getByRole('radiogroup', { name: 'What to upload' })).toHaveProperty('disabled', false);
+  });
+
+  it('badges a refused picture by its own type', () => {
+    show({ rows: [{ key: 'p', name: 'photo-sample.png', upload: { phase: 'error', message: 'limits.cv' } }] });
+    expect(screen.getByRole('listitem').textContent).toMatch(/^PNG/);
   });
 });

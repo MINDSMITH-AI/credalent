@@ -99,6 +99,7 @@ const tabs: Look = {
   list: 'inline-flex flex-wrap rounded-control border border-border-strong',
   option:
     'relative inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-6 text-label text-text ' +
+    'forced-colors:has-checked:underline underline-offset-3 has-disabled:cursor-not-allowed ' +
     'has-checked:bg-action has-checked:text-on-action has-focus-visible:outline-3 has-focus-visible:outline-offset-2 ' +
     'has-focus-visible:outline-focus',
   input: 'absolute inset-0 m-0 cursor-pointer opacity-0',

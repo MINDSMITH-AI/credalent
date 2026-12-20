@@ -9,6 +9,10 @@ import type { CvRow } from '../domain/addApplicants.ts';
 /** Status colour always travels with an icon and words (DESIGN.md). */
 export const errorIcon = <CircleAlert aria-hidden="true" className="size-4 shrink-0" />;
 
+/** The file's type as its badge: PDF, DOC, or whatever else was picked and refused. */
+const fileBadge = (name: string) =>
+  /\.docx?$/i.test(name) ? 'DOC' : (/\.([a-z0-9]{1,4})$/i.exec(name)?.[1]?.toUpperCase() ?? 'FILE');
+
 const stateOf = ({ upload, added }: CvRow) =>
   added ?? (upload.phase === 'checking' && upload.slow ? 'slow' : upload.phase);
 
@@ -63,7 +67,7 @@ export function CvFileRow({
           aria-hidden="true"
           className="grid h-11 w-9 shrink-0 place-items-center rounded-tag bg-err-bg text-chip text-err-text"
         >
-          {/\.docx?$/i.test(name) ? 'DOC' : 'PDF'}
+          {fileBadge(name)}
         </span>
         <span className="min-w-0 flex-1 basis-40">
           <span className="block break-all font-bold">{name}</span>
@@ -93,7 +97,7 @@ export function CvFileRow({
         <progress aria-hidden="true" value={upload.percent} max={100} className="h-1 w-full accent-action" />
       )}
       {check?.onJob && <Note title={t('check.onJob')}>{t('check.onJobDetail')}</Note>}
-      {check && check.alsoIn.length > 0 && (
+      {check && !repeat && check.alsoIn.length > 0 && (
         <Note title={t('check.existing')}>
           {t('check.alsoIn', { title: check.alsoIn.join(', ') })} {t('check.crossJob')}
         </Note>
