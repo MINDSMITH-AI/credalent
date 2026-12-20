@@ -2,6 +2,7 @@ import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
 import { displayNamesInWorkspace } from '@credalent/candidates/composition';
 import type { IntakeContract } from '@credalent/intake';
+import { getMatching } from './matching';
 import { createIntake } from '@credalent/intake/composition';
 import { getCandidates } from './people';
 import { getDb } from './db';
@@ -34,4 +35,6 @@ export const getIntake = (): IntakeContract =>
         return request !== null;
       },
     },
+    // Adding existing people to a job (AIV-P2-156): who can still be added.
+    { eligiblePeople: async (ctx, jobId) => (await getMatching().listEligible(ctx, jobId)).eligible },
   ));

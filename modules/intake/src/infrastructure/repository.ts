@@ -428,11 +428,26 @@ export function intakeStore(tx: Tx): IntakeStore {
     },
     // shortcut: people are read through the application, so a manual merge after the save counts as merged in it;
     // keep the person each arrival was filed under on the source if recruiters find that confusing.
+    async hasBatch(workspaceId, batchId) {
+      const found = await tx
+        .select({ id: importBatch.id })
+        .from(importBatch)
+        .where(and(eq(importBatch.workspaceId, workspaceId), eq(importBatch.id, batchId)));
+      return found.length > 0;
+    },
     async latestBatch(workspaceId, jobId) {
       const [batch] = await tx
         .select({ id: importBatch.id, cvs: importBatch.cvs })
         .from(importBatch)
-        .where(and(eq(importBatch.workspaceId, workspaceId), eq(importBatch.jobId, jobId)))
+        .where(
+          and(
+            eq(importBatch.workspaceId, workspaceId),
+            eq(importBatch.jobId, jobId),
+            // The newest CV save: "Add to job" (AIV-P2-156) confirms a batch with no file of its own.
+            sql`exists (select 1 from ${applicationSource} s where s.workspace_id = ${importBatch.workspaceId}
+              and s.batch_id = ${importBatch.id} and (s.source <> 'recruiter' or cardinality(s.file_ids) > 0))`,
+          ),
+        )
         .orderBy(desc(importBatch.confirmedAt), desc(importBatch.id))
         .limit(1);
       if (!batch) return null;

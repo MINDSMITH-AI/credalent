@@ -7,7 +7,13 @@ import type { Tx } from '@credalent/db';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { assertJobOpen, type JobsContract } from '@credalent/jobs';
 import type { Action, JobResource, WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
-import { applicationUseCases, type InterviewPorts, type Ports, type RemovalPorts } from './application/applications.ts';
+import {
+  applicationUseCases,
+  type AddExistingPorts,
+  type InterviewPorts,
+  type Ports,
+  type RemovalPorts,
+} from './application/applications.ts';
 import { applyDecisions, type DecisionStagePorts } from './application/decisions.ts';
 import { advanceSheetImport, sheetImportUseCases, type SheetWorkerPorts } from './application/sheetImports.ts';
 import { uploadLinkUseCases } from './application/uploadLinks.ts';
@@ -55,6 +61,8 @@ export function createIntake(
   interviews?: InterviewPorts,
   /** What removing from a job calls (AIV-P1-465); without them `removeFromJob` throws. */
   removal?: RemovalPorts,
+  /** What "Add to job" calls (AIV-P2-156); without them its commands throw. */
+  existing?: AddExistingPorts,
 ): IntakeContract {
   const jobResource = async (ctx: WorkspaceContext, jobId: string) => {
     const job = await jobs.getJob(ctx, jobId);
@@ -135,6 +143,7 @@ export function createIntake(
       ),
     ...(interviews && { interviews }),
     ...(removal && { removal }),
+    ...(existing && { existing }),
     findOrCreatePerson: (ctx, input) => candidates.findOrCreatePerson(ctx, input),
     findPerson: (ctx, identifier) => candidates.findPerson(ctx, identifier),
     jobSummary: async (ctx, jobId) => {

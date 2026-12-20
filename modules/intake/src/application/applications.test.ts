@@ -938,3 +938,19 @@ describe('listAddedLinks (AIV-P1-469)', () => {
     expect(calls).toEqual(['authorize:candidate.view']);
   });
 });
+
+describe('adding existing people (AIV-P2-156)', () => {
+  // SAFETY: mutation check: removed the authorize in sortExisting -> this failed
+  it('refuses a job-scoped role before anything is read', async () => {
+    const eligiblePeople = vi.fn();
+    const useCases = applicationUseCases({
+      existing: { eligiblePeople },
+      authorize: async () => {
+        throw new ForbiddenError();
+      },
+    } as unknown as Ports);
+    const input = { jobId: JOB.jobId, personIds: [JOB.jobId] };
+    await expect(useCases.previewAddExisting(ctx, input)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(eligiblePeople).not.toHaveBeenCalled();
+  });
+});
