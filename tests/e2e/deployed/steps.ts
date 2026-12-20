@@ -40,12 +40,11 @@ export async function openWorkspace(page: Page, name: string): Promise<boolean> 
     if (!(await menu.isVisible())) await switcher.click();
     await expect(menu).toBeVisible({ timeout: 500 });
   }).toPass();
-  // The shared Menu (AIV-P1-694): a menuitem "<name> · <role>", the open one ending ", current workspace".
+  // The shared Menu (AIV-P1-694): a menuitem "<name> · <role>". Choosing the open one only closes the menu.
   const item = menu.getByRole('menuitem', { name: new RegExp(`^${name} · `) });
-  const listed = await shown(item);
-  if (!listed || (await item.getAttribute('aria-label'))?.endsWith(', current workspace')) {
+  if (!(await shown(item))) {
     await page.keyboard.press('Escape');
-    return listed;
+    return false;
   }
   await item.click();
   await expect(page.getByRole('button', { name: `Switch workspace: ${name}` })).toBeVisible();
