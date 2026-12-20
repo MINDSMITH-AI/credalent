@@ -1,3 +1,4 @@
+import { CV_SKILL_LIMIT } from '@credalent/evidence';
 import { createAiClient, fakeProvider } from '@credalent/ai';
 import { createAssessment } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
@@ -1367,6 +1368,8 @@ export default async function seed() {
       ['Data Engineer', 'software_engineering'],
     ] as const)
       await as(async (ctx) => {
+        // AIV-P2-159: the QA job's wording names tools, for the CV mentions (inbox.spec.ts).
+        const named: Record<string, string> = { Delivery: 'Kubernetes work', Testing: 'Playwright tests' };
         const job = await jobs.createJob(ctx, {
           title,
           jobType,
@@ -1377,7 +1380,7 @@ export default async function seed() {
           successStatement: 'Ships reliable work.',
           competencies: ['Delivery', 'Testing', 'Communication'].map((name) => ({
             name,
-            evidenceExpected: 'A repository or a document',
+            evidenceExpected: (title === 'QA Automation Engineer' && named[name]) || 'A repository or a document',
             weightPercent: name === 'Delivery' ? 40 : 30,
             levelNeeded: 3,
             type: 'mandatory',
@@ -1509,5 +1512,34 @@ export default async function seed() {
               ${restsOn === null ? null : JSON.stringify(restsOn)}::jsonb, now())`);
         });
       }
+    // AIV-P2-159: one applicant still waiting for a first pass has a CV skills list; the Inbox says what it mentions.
+    const [listed] = await withWorkspace(db, workspaceId, (tx) =>
+      tx.execute<{ id: string }>(sql`select id from candidates.person where display_name = 'Synthetic applicant 05'`),
+    );
+    if (!listed) throw new Error('Synthetic applicant 05 was not seeded.');
+    await as((ctx) =>
+      createEvidence(workspaces, createAudit(db)).recordEvidence(ctx, {
+        candidateId: listed.id,
+        source: {
+          kind: 'cv',
+          label: 'CV',
+          url: null,
+          blobFileId: null,
+          capturedAt: new Date('2026-11-14T08:00:00.000Z'),
+          checkedAt: null,
+          checkMethod: null,
+        },
+        items: [
+          {
+            excerpt: 'Playwright',
+            excerptSpan: 'page 1',
+            provenance: 'claim',
+            strength: 'claim',
+            limit: CV_SKILL_LIMIT,
+          },
+        ],
+        synthetic: true,
+      }),
+    );
   }
 }

@@ -9,14 +9,15 @@ import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
-import { toInbox, type InboxData, type InboxJob } from '../domain/inbox.ts';
+import { toInbox, type InboxData, type InboxJob, type RowCv } from '../domain/inbox.ts';
 
 /**
  * The Inbox (AIV-P1-021): each open job's applications at intake stage new or first pass done, with their first passes, folded into one row
  * per person. Only the active workspace's jobs and people are read: the request context sets the workspace, and
  * row-level security and each contract's job scope hold it (ADR-005). Null with no workspace. `needsLook`: also read
- * each job's CV statuses for "CV needs a look" (AIV-P1-267) and who answered its evidence request (AIV-P1-276); the
- * Inbox page asks for it, the sidebar's count does not.
+ * each job's CV statuses for "CV needs a look" (AIV-P1-267), who answered its evidence request (AIV-P1-276) and which
+ * must-haves each unassessed CV mentions (AIV-P2-159, no model call); the Inbox page asks for it, the sidebar's count
+ * does not.
  */
 export async function loadInbox({ needsLook = false } = {}): Promise<InboxData | null> {
   const result = await inActiveWorkspace(async (ctx) => {
@@ -42,6 +43,37 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
     // The must-haves' names, from the approved scoring guide (the page's read; the sidebar's count skips it).
     const rubrics = needsLook ? await getJobs().listApprovedRubrics(ctx, jobIds) : null;
     const firstPasses = await getAssessment().listFirstPassesForJobs(ctx, jobIds);
+    // AIV-P2-159: what the unassessed people's CVs mention, against each approved guide's must-haves.
+    const terms = needsLook ? await getJobs().listMustHaveTerms(ctx, jobIds) : null;
+    const unassessed = (jobId: string) => {
+      const passes = firstPasses.get(jobId);
+      const done = new Set(passes?.status === 'ready' ? passes.firstPasses.map((f) => f.candidateId) : []);
+      return (applied.get(jobId) ?? []).map((a) => a.personId).filter((id) => !done.has(id));
+    };
+    const mentions = terms
+      ? await getEvidence().listCvMentionsForJobs(
+          ctx,
+          new Map(
+            [...terms].map(([jobId, mustHaves]) => [jobId, { candidateIds: unassessed(jobId), mustHaves }] as const),
+          ),
+        )
+      : null;
+    const cvOf = (jobId: string): Map<string, RowCv> => {
+      const statusOf = new Map((statuses?.get(jobId) ?? []).map((s) => [s.candidateId, s]));
+      return new Map(
+        unassessed(jobId).flatMap((id): [string, RowCv][] => {
+          const status = statusOf.get(id);
+          if (status && needsPerson(status)) return [[id, { status: 'needs_look' }]];
+          const read = status?.cv?.status;
+          if (read === 'pending' || read === 'waiting') return [[id, { status: 'reading' }]];
+          const found = mentions?.get(jobId)?.get(id);
+          // No CV at all reads as today's row, never as "Not mentioned".
+          return found?.mustHaves.length && (found.fromCv || read === 'parsed')
+            ? [[id, { status: 'mentions', mustHaves: found.mustHaves }]]
+            : [];
+        }),
+      );
+    };
     const loaded = jobs.map((job): InboxJob => {
       const rubric = rubrics?.get(job.id);
       return {
@@ -54,6 +86,7 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
           (requests?.get(job.id) ?? []).filter((r) => r.status === 'answered').map((r) => r.candidateId),
         ),
         ...(rubric && { competencyNames: new Map(rubric.competencies.map((c) => [c.id, c.name])) }),
+        cv: cvOf(job.id),
       };
     });
     // The page's "In N jobs" (admins and recruiters, who alone reach it), in one read; the sidebar's count skips it.

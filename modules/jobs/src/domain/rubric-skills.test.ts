@@ -11,6 +11,7 @@ import {
 // AIV-P1-560: weight totals, skill-under-competency rules, no duplicate skill, the upgrade diff. Synthetic text only.
 
 const skill = (patch: Partial<ResolvedSkill> & Pick<ResolvedSkill, 'key'>): ResolvedSkill => ({
+  aliases: [],
   source: 'platform',
   name: patch.key,
   category: 'technical',

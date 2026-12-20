@@ -43,6 +43,8 @@ export type ResolvedSkill = {
   source: RequirementSource;
   name: string;
   category: SkillCategory;
+  /** Other names for it, the workspace's library on top (the CV mention check, AIV-P2-159). */
+  aliases: readonly string[];
   /** Five level descriptions in level order. */
   levels: readonly (string | null)[];
   /** Whether a new rubric may require it: false for a draft or archived platform skill or one gone from the catalogue. */
@@ -75,6 +77,7 @@ export function resolveSkills(catalogue: CatalogueVersion, definitions: readonly
       source: 'platform',
       name: s.name,
       category: s.category,
+      aliases: resolved.aliases,
       levels: resolved.levels,
       offered: s.state === 'published' || s.state === 'deprecated',
       state: s.state,
@@ -88,6 +91,7 @@ export function resolveSkills(catalogue: CatalogueVersion, definitions: readonly
       source: 'workspace',
       name: d.name,
       category: d.category as SkillCategory,
+      aliases: d.aliases ?? [],
       levels: d.levels,
       offered: true,
       state: 'published',

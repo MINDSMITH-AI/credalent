@@ -20,6 +20,7 @@ import type { FoundSkill, ListedLibrarySkill, ProposeSkillsInput, SkillsFound } 
 import type { CompetencyDraft, DraftInput } from '../application/draft-competencies.ts';
 import type {
   ApprovedRubricNames,
+  MustHaveNames,
   Connector,
   CreateJobInput,
   CreateJobWithDraftRubricInput,
@@ -429,6 +430,11 @@ export interface JobsContract {
    * query; a job with none is absent. Every role; job-scoped roles for their granted jobs only.
    */
   listApprovedRubrics(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, ApprovedRubricNames>>;
+  /**
+   * The mandatory competencies of each job's approved rubric, with the names and aliases of the skills required under
+   * each (AIV-P2-159), by job id; a job with none is absent. Access as `listApprovedRubrics`.
+   */
+  listMustHaveTerms(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, MustHaveNames[]>>;
   /** The jobs the context may see, oldest first. Every role; job-scoped roles get their granted jobs only. */
   listJobs(ctx: WorkspaceContext): Promise<Job[]>;
   /** The Jobs list rows: `listJobs` with each job's rubric state, next action, and what is not yet available. */
@@ -846,6 +852,7 @@ export interface SkillProposing {
   ): Promise<SkillsFound>;
 }
 export type { FoundSkill, ListedLibrarySkill, ProposeSkillsInput, SkillsFound };
+export type { MustHaveNames };
 export type { RubricSkillView, RubricVersionSkills, SkillUpgradePreview };
 export { REQUIREMENT_SOURCES, SKILL_REQUIREMENTS_MAX } from '../domain/rubric-skills.ts';
 export type { RequirementSource, SkillChange, SkillRequirement } from '../domain/rubric-skills.ts';
