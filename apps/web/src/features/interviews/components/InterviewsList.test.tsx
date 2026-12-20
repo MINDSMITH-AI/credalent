@@ -5,7 +5,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { InterviewRow } from '../domain/interviews.ts';
+import type { InterviewRow, PanelView } from '../domain/interviews.ts';
 import { InterviewsList, type InterviewsListView } from './InterviewsList.tsx';
 
 afterEach(cleanup);
@@ -205,6 +205,18 @@ describe('Row action by status', () => {
       'Retrieval and evaluation, Cost and reliability',
       '',
     ]);
+  });
+
+  // AIV-P1-E19: a guest who has not accepted can be taken off the round from the row.
+  it('a waiting guest has a Remove button that asks to remove them from that round', async () => {
+    const onOpen = vi.fn();
+    const waiting = { invitationId: 'inv-1', name: 'Daniel Reyes' };
+    const panel = { onOpen } as unknown as PanelView;
+    show(ready({ rows: [row({ guestsWaiting: [waiting] })], panel }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove Daniel Reyes from the round, who has not accepted yet' }),
+    );
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1' }), 'removeGuest', waiting);
   });
 
   // AIV-P1-165 §12: a scheduled interview’s scorecard can be opened.

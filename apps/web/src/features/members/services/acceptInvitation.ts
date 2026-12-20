@@ -16,6 +16,7 @@ import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { DESK, signInPath } from '@/features/sign-in/domain/signIn.ts';
 import { getIdentity, getSessionUserId } from '@/server/auth';
 import { queueApprovalRequest } from '@/features/rubric/server.ts';
+import { queueInterviewerEmail } from '@/features/interviews/index.ts';
 import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
 import { sessionEntry } from '@/server/publicEntry';
@@ -37,7 +38,10 @@ async function onAccepted(ctx: WorkspaceContext, invitation: Invitation): Promis
   if (invitation.name)
     await getIdentity().setDisplayName(ctx.userId, invitation.name, { tx: ctx.tx, onlyIfEmpty: true });
   // A guest interviewer put on a round before accepting joins it now (AIV-P1-486).
-  if (invitation.role === 'interviewer') await getInterviews().activatePendingInterviewers(ctx, invitation.id);
+  if (invitation.role === 'interviewer')
+    await getInterviews().activatePendingInterviewers(ctx, invitation.id, (interviewId, addedBy) =>
+      queueInterviewerEmail(ctx, interviewId, addedBy),
+    );
   const [jobId] = invitation.jobIds;
   if (!jobId || !invitesOwnerOf(invitation, jobId)) return;
   const assigned = await getJobs().assignInvitedOwner(ctx, jobId, {

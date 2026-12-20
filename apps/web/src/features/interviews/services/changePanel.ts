@@ -18,6 +18,7 @@ const REFUSED: Partial<Record<string, PanelError>> = {
   status_move: 'changed',
   time_in_past: 'changed',
   panel_last: 'panelLast',
+  pending_not_found: 'changed',
 };
 
 /**
@@ -29,19 +30,23 @@ const REFUSED: Partial<Record<string, PanelError>> = {
 export async function changePanel(input: unknown): Promise<PanelChangeResult> {
   const parsed = panelChangeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: 'failed' };
-  const { interviewId, interviewerUserId, invitationId, reason } = parsed.data;
+  const { interviewId, interviewerUserId, invitationId, removeInvitationId, reason } = parsed.data;
   let result;
   try {
     result = await inActiveWorkspace((ctx) =>
-      invitationId
-        ? getInterviews().addInterviewer(ctx, interviewId, { invitationId, reason })
-        : interviewerUserId
-          ? getInterviews().addInterviewer(ctx, interviewId, { interviewerUserId, reason }, (added) =>
-              queueInterviewerEmail(ctx, added),
-            )
-          : getInterviews()
-              .withdrawInterviewer(ctx, interviewId, reason)
-              .then(() => null),
+      removeInvitationId
+        ? getInterviews()
+            .removePendingInterviewer(ctx, interviewId, removeInvitationId, reason)
+            .then(() => null)
+        : invitationId
+          ? getInterviews().addInterviewer(ctx, interviewId, { invitationId, reason })
+          : interviewerUserId
+            ? getInterviews().addInterviewer(ctx, interviewId, { interviewerUserId, reason }, (added) =>
+                queueInterviewerEmail(ctx, added),
+              )
+            : getInterviews()
+                .withdrawInterviewer(ctx, interviewId, reason)
+                .then(() => null),
     );
   } catch (error) {
     unstable_rethrow(error);

@@ -69,7 +69,7 @@ export type InterviewRow = {
    * Guests put on this round who have not accepted their invitation yet (AIV-P1-486), by invitation and name, for admins and recruiters
    * on a booked interview; missing or empty otherwise. They count in no scorecard total until they accept.
    */
-  guestsWaiting?: { invitationId: string; name: string }[];
+  guestsWaiting?: WaitingGuest[];
   /** Its scorecard is in before its scheduled time (AIV-P1-487): status `scheduled`, shown as such, with no actions. */
   early?: true;
   /**
@@ -106,16 +106,21 @@ export const panelChangeSchema = z.strictObject({
   interviewerUserId: z.uuid().optional(),
   /** A guest who has not accepted yet (AIV-P1-486), instead of `interviewerUserId`. */
   invitationId: z.uuid().optional(),
+  /** A guest who has not accepted yet is taken off the round (AIV-P1-E19). */
+  removeInvitationId: z.uuid().optional(),
   reason: z.string().trim().min(1).max(PANEL_REASON_MAX),
 });
+export type WaitingGuest = { invitationId: string; name: string };
 export type PanelError = 'onPanel' | 'notOnJob' | 'changed' | 'panelLast' | 'failed';
 export type PanelChangeResult = { ok: true } | { ok: false; error: PanelError };
 
 /** "Add interviewer" or "Not taking part" on one row of a round (AIV-P1-281); the controller builds it. */
 export type PanelView = {
   row: InterviewRow | null;
-  mode: 'add' | 'withdraw';
-  onOpen: (row: InterviewRow, mode: 'add' | 'withdraw') => void;
+  mode: 'add' | 'withdraw' | 'removeGuest';
+  /** `guest` names the waiting guest for 'removeGuest'. */
+  onOpen: (row: InterviewRow, mode: 'add' | 'withdraw' | 'removeGuest', guest?: WaitingGuest) => void;
+  guest: WaitingGuest | null;
   onClose: () => void;
   interviewerUserId: string;
   onInterviewerChange: (userId: string) => void;

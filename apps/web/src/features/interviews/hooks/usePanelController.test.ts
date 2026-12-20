@@ -24,6 +24,22 @@ const add = async (value: string) => {
 };
 
 describe('usePanelController', () => {
+  // AIV-P1-E19: removing a waiting guest posts their invitation as removeInvitationId, with the reason.
+  it('removes a waiting guest by invitation id', async () => {
+    const changePanel = vi.fn(async () => ({ ok: true as const }));
+    const { result } = renderHook(() => usePanelController(options, { changePanel }));
+    act(() => result.current.onOpen(row, 'removeGuest', { invitationId: INVITATION, name: 'Daniel Reyes' }));
+    expect(result.current.canConfirm).toBe(false);
+    act(() => result.current.onReasonChange('Invited the wrong person'));
+    expect(result.current.canConfirm).toBe(true);
+    await act(() => result.current.onConfirm());
+    expect(changePanel).toHaveBeenCalledWith({
+      interviewId: row.id,
+      removeInvitationId: INVITATION,
+      reason: 'Invited the wrong person',
+    });
+  });
+
   // SAFETY: mutation check: always posted interviewerUserId -> this test failed (the invitation id sent as a user id)
   it('posts a guest not yet accepted by their invitation id', async () => {
     expect(await add(INVITATION)).toHaveBeenCalledWith({

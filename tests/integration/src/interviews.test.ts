@@ -1390,6 +1390,82 @@ describe('AIV-P1-486: a guest on a round before accepting', () => {
     );
   });
 
+  // AIV-P1-E19: a waiting guest is taken off a round, a revoked invitation clears its row, a closed job takes no one.
+  const waitingGuest = async (email: string) => {
+    const invited = await as(AYESHA, w1, (ctx) =>
+      workspaces.inviteToJob(ctx, {
+        jobId: seniorAi.jobId,
+        role: 'interviewer',
+        email,
+        name: 'Waiting Guest',
+        reason: 'Panel',
+      }),
+    );
+    await as(AYESHA, w1, (ctx) =>
+      panel.addInterviewer(ctx, first, { invitationId: invited.invitation.id, reason: 'Panel' }),
+    );
+    return invited;
+  };
+
+  // SAFETY: mutation check: removed authorize from removePendingInterviewer -> this test failed (a recruiter without the job removed the guest)
+  it('a waiting guest is removed from the round with a reason, audited by invitation id; only who schedules may', async () => {
+    const { invitation } = await waitingGuest('remove-me@example.com');
+    const before = await waiting();
+    await expect(
+      as(LINA, w1, (ctx) => panel.removePendingInterviewer(ctx, first, invitation.id, 'Wrong person')),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await waiting()).toBe(before);
+    await as(AYESHA, w1, (ctx) => panel.removePendingInterviewer(ctx, first, invitation.id, 'Wrong person'));
+    expect(await waiting()).toBe(before - 1);
+    expect((await as(AYESHA, w1, (ctx) => panel.listPendingInterviewers(ctx, [first])))[first]).not.toContain(
+      invitation.id,
+    );
+    expect(await entries(first)).toContainEqual(
+      expect.objectContaining({
+        action: 'interview.interviewer_withdrawn',
+        actor: { type: 'user', id: AYESHA },
+        note: 'Wrong person',
+        after: { invitationId: invitation.id, jobId: seniorAi.jobId, candidateId: expect.any(String) },
+      }),
+    );
+    await expect(
+      as(AYESHA, w1, (ctx) => panel.removePendingInterviewer(ctx, first, invitation.id, 'Again')),
+    ).rejects.toEqual(new InterviewError('pending_not_found'));
+  });
+
+  // SAFETY: mutation check: skipped the pendingGuest filter in listPendingInterviewers -> this test failed (the revoked guest stayed listed and stored)
+  it('a revoked invitation clears its waiting row and the round stops listing the guest', async () => {
+    const { invitation } = await waitingGuest('revoked@example.com');
+    const before = await waiting();
+    await as(AYESHA, w1, (ctx) => workspaces.revokeInvitation(ctx, invitation.id));
+    expect((await as(AYESHA, w1, (ctx) => panel.listPendingInterviewers(ctx, [first])))[first]).not.toContain(
+      invitation.id,
+    );
+    expect(await waiting()).toBe(before - 1);
+  });
+
+  // SAFETY: mutation check: removed the jobIsOpen check from activatePendingInterviewers -> this test failed (the guest joined a closed job's round)
+  it('a guest who accepts after the job closed is not put on the round; accepting still works', async () => {
+    const { token: closedToken } = await waitingGuest('after-close@example.com');
+    const before = await waiting();
+    const late = '0190d4a2-0000-7000-8000-00000000da33';
+    await as(AYESHA, w1, (ctx) => jobs.closeJob(ctx, seniorAi.jobId, 'Closed after the hire.'));
+    try {
+      await workspaces.acceptInvitation(
+        { userId: late, email: 'after-close@example.com' },
+        closedToken,
+        (ctx, accepted) => panel.activatePendingInterviewers(ctx, accepted.id),
+      );
+    } finally {
+      await as(AYESHA, w1, (ctx) => jobs.reopenJob(ctx, seniorAi.jobId, 'Reopened for the test.'));
+    }
+    const joined = await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`select 1 from interviews.interview where interviewer_user_id = ${late}`),
+    );
+    expect(joined).toHaveLength(0);
+    expect(await waiting()).toBe(before - 1);
+  });
+
   // SAFETY: mutation check: jobResource returned the job without the member's grant in the visibility check -> this test failed (the guest read another job's interview)
   it("a guest opens an interview on another job of the workspace: nothing (the page's 404), though they joined this one", async () => {
     const other = await newJob(w1, 'Product Manager, Payments');

@@ -15,12 +15,21 @@ import { slotId } from '@credalent/interviews/composition';
  * the recruiter who confirmed the time; replies go to them. It names the job, round and time only, never the candidate.
  * Nothing is queued where sending is off (OUTBOUND, AIV-P1-165).
  */
-export async function queueInterviewerEmail(ctx: WorkspaceContext, interviewId: string): Promise<void> {
+export async function queueInterviewerEmail(
+  ctx: WorkspaceContext,
+  interviewId: string,
+  /** Who the email is from; the member who confirmed the time, unless a guest's round was set up by another (AIV-P1-E19). */
+  fromUserId = ctx.userId,
+): Promise<void> {
   if (!getNotifications()) return;
   const interview = await getInterviews().getInterview(ctx, interviewId);
   const job = interview && (await getJobs().getJob(ctx, interview.jobId));
   if (!interview || !job) throw new Error('the scheduled interview was not found');
-  await queueCalendarFile(ctx, { interview, jobTitle: job.title, sender: await senderFor(ctx) });
+  await queueCalendarFile(ctx, {
+    interview,
+    jobTitle: job.title,
+    sender: await senderFor({ ...ctx, userId: fromUserId }),
+  });
 }
 
 /** The same email for an interview already read: a time the candidate chose (AIV-P1-312) has no member behind it. */

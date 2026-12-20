@@ -402,6 +402,17 @@ export function interviewUseCases(ports: Ports) {
     return { interview, job };
   }
 
+  /** Whether the job still takes changes; only the jobs module's closed refusal counts, anything else is thrown. */
+  async function jobIsOpen(ctx: WorkspaceContext, jobId: string) {
+    try {
+      await ports.jobOpen(ctx, jobId);
+      return true;
+    } catch (error) {
+      if (error instanceof Error && error.name === 'JobClosedError') return false;
+      throw error;
+    }
+  }
+
   /**
    * What scheduling checks before it writes, reading only (AIV-P2-007; shared with `checkSchedule`, AIV-P1-236):
    * authorised first, so a granted interviewer or hiring owner is refused (403), not told it does not exist; then
@@ -464,9 +475,6 @@ export function interviewUseCases(ports: Ports) {
    * Puts a guest who has not accepted yet on the round of the scheduled `interview` (AIV-P1-486): a row that becomes
    * their own interview when they accept. The caller has authorised `interview.schedule` on `job` and holds the round,
    * and writes the audit entry (`auditPendingAdded`) after its other writes.
-   * shortcut: a waiting guest cannot be taken off a round before they accept, and a row whose invitation expired or was
-   * revoked stays until the round's time passes; add a "not taking part" for pending guests (audited) when a recruiter
-   * invites the wrong person.
    */
   async function addPendingTo(ctx: WorkspaceContext, job: JobResource, interview: Interview, invitationId: string) {
     if (!ports.auditPanel) throw new Error('The panel audit is not wired in this app');
@@ -881,9 +889,19 @@ export function interviewUseCases(ports: Ports) {
         }
         if (seen.get(interview.jobId)) found.push(interview);
       }
-      const pending = await store.pendingOf(ctx.workspaceId, {
+      const all = await store.pendingOf(ctx.workspaceId, {
         applicationIds: [...new Set(found.map((i) => i.applicationId))],
       });
+      // A revoked or expired invitation is no longer a guest to wait for (AIV-P1-E19): its row goes. No audit entry: no
+      // person decided it (AGENTS.md 3.6); the invitation's own revoke or expiry is the record.
+      const pending: typeof all = [];
+      for (const row of all) {
+        const job = found.find((i) => i.applicationId === row.applicationId)?.jobId;
+        const resource = job && (await jobResource(ctx, job));
+        if (resource && ports.pendingGuest && !(await ports.pendingGuest(ctx, row.invitationId, resource))) {
+          await store.deletePending(ctx.workspaceId, row.id);
+        } else pending.push(row);
+      }
       return Object.fromEntries(
         found.map((i) => [
           i.id,
@@ -897,27 +915,68 @@ export function interviewUseCases(ports: Ports) {
      * come, gets an interview of their own with the round's time, and their waiting rows go. Called by the accept in its
      * transaction, as the new member: it writes nothing else and audits who was added to which round.
      */
-    async activatePendingInterviewers(ctx: WorkspaceContext, invitationId: string): Promise<void> {
+    async activatePendingInterviewers(
+      ctx: WorkspaceContext,
+      invitationId: string,
+      alongside?: (interviewId: string, addedBy: string) => Promise<void>,
+    ): Promise<void> {
       // shortcut: trusts its caller, the accept flow's callback (the invitation just accepted by ctx's user); it is no
       // server action. Check the invitation was accepted by ctx.userId here when the workspaces contract records who
       // accepted it. Until then only an interviewer, scoped to the job below, can ever join a round through it.
       if (ctx.role !== 'interviewer') return;
       const store = storeFor(ctx.tx);
       const joined: Interview[] = [];
+      const addedBy = new Map<string, string>();
       for (const row of await store.pendingOf(ctx.workspaceId, { invitationId: z.uuid().parse(invitationId) })) {
         await store.lockRound(ctx.workspaceId, row.applicationId, row.round);
         const anchor = (await roundOf(ctx, row)).find(
           (other) => other.status === 'scheduled' && other.scheduledAt && other.scheduledAt > now(),
         );
         const job = anchor && (await jobResource(ctx, anchor.jobId));
-        // A round that moved on, was cancelled or lost the job to the guest leaves nothing to join.
-        if (anchor && job && !(await roundOf(ctx, anchor)).some((other) => other.interviewerUserId === ctx.userId))
-          joined.push(await addToRound(ctx, job, anchor, ctx.userId, true));
+        // A round that moved on, was cancelled, lost the job to the guest or is on a closed job leaves nothing to join.
+        if (
+          anchor &&
+          job &&
+          (await jobIsOpen(ctx, job.jobId)) &&
+          !(await roundOf(ctx, anchor)).some((other) => other.interviewerUserId === ctx.userId)
+        ) {
+          const added = await addToRound(ctx, job, anchor, ctx.userId, true);
+          joined.push(added);
+          addedBy.set(added.id, row.addedBy);
+        }
         await store.deletePending(ctx.workspaceId, row.id);
       }
-      // After every write (AGENTS.md 3.6).
+      // The guest gets the round's details, as any interviewer does, before the audit entries (AGENTS.md 3.6).
+      for (const added of joined) await alongside?.(added.id, addedBy.get(added.id) ?? ctx.userId);
       for (const added of joined)
         await ports.auditPanel?.(ctx, { ...onJob(added), interviewerUserId: ctx.userId, added: true, note: null });
+    },
+
+    /**
+     * Takes a guest who has not accepted yet off the round of this interview (AIV-P1-E19): admins and recruiters on the
+     * job, with a reason, audited last as a withdrawn interviewer named by invitation id. `pending_not_found` when they
+     * are not waiting on the round (already accepted, removed or cleared).
+     */
+    async removePendingInterviewer(
+      ctx: WorkspaceContext,
+      interviewId: string,
+      rawInvitationId: string,
+      rawReason: string,
+    ): Promise<void> {
+      const reason = panelReasonSchema.parse(rawReason);
+      const invitationId = z.uuid().parse(rawInvitationId);
+      const { interview, job } = await scheduledOn(ctx, interviewId);
+      // SAFETY: admins and recruiters on the job only; an interviewer or hiring owner is refused.
+      await authorize(ctx, 'interview.schedule', job);
+      if (!ports.auditPanel) throw new Error('The panel audit is not wired in this app');
+      const store = storeFor(ctx.tx);
+      await store.lockRound(ctx.workspaceId, interview.applicationId, interview.round);
+      const row = (await store.pendingOf(ctx.workspaceId, { applicationIds: [interview.applicationId] })).find(
+        (p) => p.round === interview.round && p.invitationId === invitationId,
+      );
+      if (!row) throw new InterviewError('pending_not_found');
+      await store.deletePending(ctx.workspaceId, row.id);
+      await ports.auditPanel(ctx, { ...onJob(interview), invitationId, added: false, note: reason });
     },
 
     /**

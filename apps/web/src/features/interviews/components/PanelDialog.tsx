@@ -28,26 +28,29 @@ export function PanelDialog({
   const round = row ? (row.roundName ?? tr('roundNumber', { n: row.round })) : '';
   const name = row ? (row.candidate ?? tr('unnamed')) : '';
   const adding = view.mode === 'add';
+  const removing = view.mode === 'removeGuest';
   return (
     <PreviewConfirmCard
       title={
         adding
           ? t('addTitle', { round, name })
-          : t('withdrawTitle', { interviewer: row?.interviewer ?? tr('you'), round })
+          : removing
+            ? t('removeGuestTitle', { guest: view.guest?.name ?? '', round })
+            : t('withdrawTitle', { interviewer: row?.interviewer ?? tr('you'), round })
       }
       open={row !== null}
       onOpenChange={(open) => {
         if (!open) view.onClose();
       }}
       closeLabel={t('close')}
-      confirmLabel={t(adding ? 'confirmAdd' : 'confirmWithdraw')}
+      confirmLabel={t(adding ? 'confirmAdd' : removing ? 'confirmRemoveGuest' : 'confirmWithdraw')}
       pendingLabel={t('pending')}
       cancelLabel={t('cancel')}
       errorMessage={t(view.error && view.error !== 'failed' ? `errors.${view.error}` : 'failed')}
       confirmDisabled={!view.canConfirm}
       onConfirm={view.onConfirm}
       onCancel={view.onClose}
-      consequence={t(adding ? 'addConsequence' : 'withdrawConsequence')}
+      consequence={t(adding ? 'addConsequence' : removing ? 'removeGuestConsequence' : 'withdrawConsequence')}
     >
       <div className="flex flex-col gap-4">
         {adding && (

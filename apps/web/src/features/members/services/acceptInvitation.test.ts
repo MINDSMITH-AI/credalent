@@ -15,7 +15,8 @@ const fake = vi.hoisted(() => ({
   assign: vi.fn(async () => true),
   versions: vi.fn(async () => [{ id: 'v1', status: 'awaiting_approval' }]),
   queue: vi.fn(async () => {}),
-  activate: vi.fn(async () => {}),
+  activate: vi.fn(async (..._args: unknown[]) => {}),
+  email: vi.fn(async () => {}),
 }));
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => ({
@@ -30,6 +31,7 @@ vi.mock('@/server/jobs', () => ({
   getJobs: () => ({ assignInvitedOwner: fake.assign, listRubricVersions: fake.versions }),
 }));
 vi.mock('@/server/interviews', () => ({ getInterviews: () => ({ activatePendingInterviewers: fake.activate }) }));
+vi.mock('@/features/interviews/index.ts', () => ({ queueInterviewerEmail: fake.email }));
 vi.mock('@/features/rubric/server.ts', () => ({ queueApprovalRequest: fake.queue }));
 vi.mock('@/server/auth', () => ({
   getSessionUserId: async () => 'u-huda',
@@ -105,7 +107,11 @@ describe('accepting an invitation', () => {
   it('a guest interviewer joins their rounds as they accept; no other role asks', async () => {
     fake.invitation = invitation({ role: 'interviewer' });
     await expect(join()).rejects.toThrow('NEXT_REDIRECT');
-    expect(fake.activate).toHaveBeenCalledExactlyOnceWith(ctx, 'inv-1');
+    expect(fake.activate).toHaveBeenCalledExactlyOnceWith(ctx, 'inv-1', expect.any(Function));
+    // AIV-P1-E19: the guest's email for each round they join is from whoever put them on it.
+    const alongside = fake.activate.mock.calls[0]?.[2] as (interviewId: string, addedBy: string) => Promise<void>;
+    await alongside('i-1', 'u-recruiter');
+    expect(fake.email).toHaveBeenCalledExactlyOnceWith(ctx, 'i-1', 'u-recruiter');
     fake.activate.mockClear();
     fake.invitation = invitation({});
     await expect(join()).rejects.toThrow('NEXT_REDIRECT');
