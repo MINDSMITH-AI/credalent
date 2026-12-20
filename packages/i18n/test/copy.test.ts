@@ -38,6 +38,10 @@ const MEMBER_ROLE_KEYS = new Set([
   'home.roleFamilies.request.button',
   'home.roleFamilies.request.title',
   'emails.roleFamilyRequest.intro',
+  // Inviting someone to another job (AIV-P2-023): the message and the closed-link line the ticket words.
+  'invitations.message',
+  'invitations.messageUnnamed',
+  'jobInvite.closed',
 ]);
 
 // SAFETY: mutation check: put "Free to browse and apply. Always." back in candidate.home.free -> "Always." failed

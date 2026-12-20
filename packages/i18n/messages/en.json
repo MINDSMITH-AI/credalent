@@ -4010,7 +4010,11 @@
         "recorded": "Hire recorded"
       },
       "application": {
-        "stage_changed": "Candidate stage changed"
+        "stage_changed": "Candidate stage changed",
+        "invite_sent": "Invitation to the job sent",
+        "invite_link_created": "Invitation link created",
+        "invite_accepted": "Invitation accepted",
+        "invite_declined": "Invitation declined"
       },
       "job": {
         "stage_changed": "Job stage changed",
@@ -4538,6 +4542,13 @@
       "account": "To follow each stage, sign in or create a free account with this email address.",
       "button": "Follow my application"
     },
+    "jobInvitation": {
+      "subject": "{workspace} invites you to consider a job: {jobTitle}",
+      "preheader": "Open the link to say yes or no. You need no account.",
+      "heading": "A job you may want: {jobTitle}",
+      "ask": "<hl>Answer</hl> by {at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} {zone}. Nothing changes unless you accept.",
+      "button": "Review invitation"
+    },
     "interviewTimes": {
       "subject": "Choose your interview time: {jobTitle}",
       "preheader": "Open the link to book a time. You need no account.",
@@ -4931,7 +4942,8 @@
       "whatsapp": "WhatsApp",
       "careers_page": "Careers page",
       "recruiter": "Recruiter",
-      "spreadsheet": "Spreadsheet"
+      "spreadsheet": "Spreadsheet",
+      "invited": "Invited"
     },
     "status": "{ready} of {total} ready{failed, plural, =0 {} other { · # could not be used}}",
     "files": "{count, plural, one {# file} other {# files}}",
@@ -8077,6 +8089,28 @@
       "sendInCredalent": "Send it from Credalent, where you can check the message first.",
       "openRequest": "Open the request in Credalent"
     }
+  },
+  "jobInvite": {
+    "pageTitle": "Invitation to a job",
+    "heading": "Would you like to be considered for {jobTitle}?",
+    "lead": "{workspace} has invited you. What you shared before carries over, so there is nothing to resend.",
+    "consent": "I agree that {workspace} may read what I shared before, and what is added to this application, to consider me for {jobTitle}.",
+    "consentMissing": "Tick the box to be considered.",
+    "accept": "Yes, consider me",
+    "decline": "No, thank you",
+    "working": "Saving your answer…",
+    "accepted": "Thank you. You are now being considered for this job.",
+    "used": "This invitation has been used.",
+    "declined": "Thank you. You have not been added.",
+    "expired": "This invitation has expired.",
+    "closed": "This role is no longer open.",
+    "gone": "This invitation is no longer open.",
+    "limited": "Too many tries. Wait a minute and open the link again.",
+    "failed": "We could not save your answer. Nothing changed. Try again."
+  },
+  "invitations": {
+    "message": "Hi {name}, a {jobTitle} role has opened that fits work you showed us earlier. Would you like to be considered? Your earlier evidence carries over, so there is nothing to resend.",
+    "messageUnnamed": "Hello, a {jobTitle} role has opened that fits work you showed us earlier. Would you like to be considered? Your earlier evidence carries over, so there is nothing to resend."
   },
   "pickTime": {
     "pageTitle": "Choose an interview time",

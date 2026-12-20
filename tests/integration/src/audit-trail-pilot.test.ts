@@ -471,6 +471,11 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
       'pack.share_revoked',
       'pack.share_undone',
       'pack.link_reissued',
+      // Invitations to the job (AIV-P2-023): invitations.test.ts reads them from the job's trail.
+      'application.invite_sent',
+      'application.invite_link_created',
+      'application.invite_accepted',
+      'application.invite_declined',
     ];
     expect(new Set(expected.map((r) => r.action))).toEqual(
       new Set(JOB_TRAIL_ACTIONS.filter((a) => !elsewhere.includes(a))),

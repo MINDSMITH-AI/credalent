@@ -29,6 +29,7 @@ import type {
   RestoreToJobInput,
   RestoreToJobResult,
 } from '../application/applications.ts';
+import type { InvitationPreview, InvitationTarget } from '../application/invitations.ts';
 import type { SheetImportView } from '../application/sheetImports.ts';
 import type { SheetMapping } from '../domain/sheet.ts';
 
@@ -77,6 +78,14 @@ export type {
   RestoreToJobInput,
   RestoreToJobResult,
 } from '../application/applications.ts';
+export type {
+  Invitee,
+  InvitationPage,
+  InvitationPageView,
+  InvitationPreview,
+  InvitationTarget,
+} from '../application/invitations.ts';
+export { INVITATION_CONSENT_VERSION, INVITATION_DAYS, INVITE_MESSAGE_MAX } from '../domain/invitation.ts';
 
 /**
  * Written to `intake.outbox` in the transaction that records an arrival or a member's link; evidence ingestion
@@ -108,6 +117,24 @@ export const SheetImportRequestedV1 = {
 
 /** Every call takes the request context from `WorkspacesContract.withWorkspace` and runs in its scoped transaction. */
 export interface IntakeContract {
+  // Inviting someone who applied themselves to another job (AIV-P2-023). Admins and recruiters only
+  // (`candidate.create`, no job: `ForbiddenError` for job-scoped roles).
+  /**
+   * Who and which job a send would be, for its preview. Writes nothing. Throws `IntakeError` `job_not_found`, or
+   * `not_invitable` for a person who never applied themselves, or is archived, merged, hired or asked to be deleted;
+   * `JobClosedError` for a closed job.
+   */
+  previewInvitation(ctx: WorkspaceContext, input: InvitationTarget): Promise<InvitationPreview>;
+  /**
+   * Stores one invitation, replacing an unanswered one, runs `alongside` with its token (the caller queues the email
+   * there) and audits it last: `application.invite_sent` with `alongside`, else `application.invite_link_created`. The
+   * token is returned once and stored as its hash only. Refusals as `previewInvitation`.
+   */
+  createInvitation(
+    ctx: WorkspaceContext,
+    input: InvitationTarget,
+    alongside?: (sent: { invitationId: string; expiresAt: Date; token: string }) => Promise<void>,
+  ): Promise<{ invitationId: string; token: string; expiresAt: Date }>;
   /**
    * The preview of "Add to job" (AIV-P2-156): who of `personIds` would be added and who would be refused. Writes
    * nothing. Admins and recruiters; `JobClosedError` for a closed job.

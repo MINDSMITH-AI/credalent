@@ -12,9 +12,11 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { REMOVAL_REASONS, SOURCES, STAGES } from '../domain/application.ts';
+import { INVITATION_ANSWERS } from '../domain/invitation.ts';
 import { SHEET_STATUSES, type SheetMapping, type SheetRow, type SheetUnreadable } from '../domain/sheet.ts';
 
 export const intake = pgSchema('intake');
@@ -128,7 +130,7 @@ export const applicationSource = intake
       // Must list exactly SOURCES (domain/application.ts); changing it needs a new migration.
       check(
         'application_source_source_check',
-        sql`${t.source} in ('linkedin', 'careers_page', 'referral', 'email', 'whatsapp', 'recruiter', 'spreadsheet')`,
+        sql`${t.source} in ('linkedin', 'careers_page', 'referral', 'email', 'whatsapp', 'recruiter', 'spreadsheet', 'invited')`,
       ),
       tenantPolicy('application_source_tenant_isolation', t.workspaceId),
     ],
@@ -185,6 +187,39 @@ export const uploadLink = intake
       unique('upload_links_token_hash_unique').on(t.tokenHash),
       check('upload_links_token_hash_check', sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
       tenantPolicy('upload_links_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// An invitation to another job for someone who applied themselves (AIV-P2-023): only the token's hash, and no message or
+// name. One unanswered per person and job; a new one marks the earlier `replaced`. person_id, job_id and created_by are
+// opaque ids of other modules.
+export const jobInvitation = intake
+  .table(
+    'job_invitations',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      personId: uuid('person_id').notNull(),
+      jobId: uuid('job_id').notNull(),
+      tokenHash: text('token_hash').notNull(),
+      createdBy: uuid('created_by').notNull(),
+      createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+      expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+      answer: text({ enum: INVITATION_ANSWERS }),
+      answeredAt: timestamp('answered_at', { withTimezone: true }),
+    },
+    (t) => [
+      unique('job_invitations_token_hash_unique').on(t.tokenHash),
+      uniqueIndex('job_invitations_open_key')
+        .on(t.workspaceId, t.personId, t.jobId)
+        .where(sql`${t.answer} is null`),
+      // Must list exactly INVITATION_ANSWERS (domain/invitation.ts).
+      check(
+        'job_invitations_answer_check',
+        sql`(${t.answer} is null) = (${t.answeredAt} is null) and (${t.answer} is null or ${t.answer} in ('accepted', 'declined', 'replaced'))`,
+      ),
+      tenantPolicy('job_invitations_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

@@ -659,6 +659,13 @@
       "when": 1797759032089,
       "tag": "0093_match_started_action",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1797769580266,
+      "tag": "0094_invitation_actions",
+      "breakpoints": true
     }
   ]
 }
