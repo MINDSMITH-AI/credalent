@@ -246,6 +246,8 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
         .returning({ id: person.id });
       return updated.length > 0;
     },
+    // shortcut: every person and deletion request of the workspace, with no cap (the rule asks for everyone); narrow in
+    // SQL when a workspace holds tens of thousands of people.
     async listConsiderable(workspaceId) {
       const rows = await tx
         .select({

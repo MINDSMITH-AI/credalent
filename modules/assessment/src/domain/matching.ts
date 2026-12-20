@@ -39,19 +39,15 @@ export function eligibility(input: {
   /** By any of a person's record ids, as the three below. */
   appliedIds: ReadonlySet<string>;
   hiredIds: ReadonlySet<string>;
+  /** A result on this rubric version keeps a person in; non-applicants get one from a match run (AIV-P2-021). */
   assessedIds: ReadonlySet<string>;
   unrelated: ReadonlySet<string>;
 }): Eligibility {
+  // As asked by the caller; stored ids come back in lower case.
   const jobId = input.jobId.toLowerCase();
   const byPerson = Map.groupBy(input.applications, (a) => a.personId);
   const eligible: EligiblePerson[] = [];
-  const leftOut: Eligibility['leftOut'] = {
-    already_on_job: [],
-    hired: [],
-    withdrawn: [],
-    archived: [],
-    no_related_skills: [],
-  };
+  const leftOut = Object.fromEntries(LEFT_OUT_REASONS.map((r) => [r, []])) as unknown as Eligibility['leftOut'];
   for (const person of input.people) {
     const ids = [person.id, ...person.mergedIds];
     const has = (set: ReadonlySet<string>) => ids.some((id) => set.has(id));

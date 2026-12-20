@@ -592,7 +592,7 @@ export function evidenceUseCases({
         [...people].flatMap(([personId, ids]) =>
           noRelatedSkills(
             competencies,
-            ids.flatMap((id) => items.get(id.toLowerCase()) ?? []),
+            ids.flatMap((id) => items.get(id) ?? []),
           )
             ? [personId]
             : [],
