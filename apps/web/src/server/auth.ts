@@ -443,12 +443,21 @@ export const handlers = {
 
 const endSessionMetadata = z.object({ end_session_endpoint: z.url({ protocol: /^https?$/ }) });
 
+/** The tenant's sign-out URL; `logout_hint` only when the session holds one. Exported for its test. */
+export function signOutUrl(endpoint: string, clientId: string, back: string, logoutHint: string | null): string {
+  const url = new URL(endpoint);
+  url.searchParams.set('client_id', clientId);
+  url.searchParams.set('post_logout_redirect_uri', back);
+  if (logoutHint) url.searchParams.set('logout_hint', logoutHint);
+  return url.href;
+}
+
 /**
  * The tenant's sign-out address (RP-initiated logout, AIV-P1-399), returning to `returnTo` on this app's public origin;
  * null without one (no AUTH_URL, or the tenant names no end_session_endpoint), and then only our session ends. It
  * names the app by `client_id` and, when the tenant sends one, the account by its opaque `login_hint` as `logout_hint`,
- * so it does not ask which account (AIV-P1-701). Never the ID token or an email: the session keeps no token
- * (AIV-P1-396), so nothing personal is in the URL. The post-logout address must be registered on the app registration (owner step).
+ * so it does not ask which account (AIV-P1-701). Never the ID token, and no email of ours: the session keeps no token
+ * (AIV-P1-396). The hint is opaque to the app; what the tenant encodes in it is checked on dev (runbook). The post-logout address must be registered on the app registration (owner step).
  */
 async function tenantSignOutUrl(returnTo: string, logoutHint: string | null): Promise<string | null> {
   const { auth: settings, AUTH_URL: origin } = env();
@@ -458,11 +467,8 @@ async function tenantSignOutUrl(returnTo: string, logoutHint: string | null): Pr
       await (await fetch(settings.discovery, { signal: AbortSignal.timeout(3000) })).json(),
     );
     if (!metadata.success) return null;
-    const url = new URL(metadata.data.end_session_endpoint);
-    url.searchParams.set('client_id', settings.clientId);
-    url.searchParams.set('post_logout_redirect_uri', new URL(returnTo, origin).href);
-    if (logoutHint) url.searchParams.set('logout_hint', logoutHint);
-    return url.href;
+    const back = new URL(returnTo, origin).href;
+    return signOutUrl(metadata.data.end_session_endpoint, settings.clientId, back, logoutHint);
   } catch (error) {
     log.warn(
       { area: 'auth', 'error.type': error instanceof Error ? error.name : 'unknown' },
@@ -479,10 +485,16 @@ async function tenantSignOutUrl(returnTo: string, logoutHint: string | null): Pr
  * sign-out on its way to `redirectTo` (AIV-P1-399); Google has none. The consent page's "Use another account"
  * (AIV-P1-262) ends ours only.
  */
-export async function endOwnSession(redirectTo: string, endTenant = false): Promise<void> {
+export async function endOwnSession(
+  redirectTo: string,
+  endTenant = false,
+  beforeSignOut?: () => Promise<unknown>,
+): Promise<void> {
   // Read before signOut: the hint lives in the session being ended.
   const proof = endTenant ? await sessionProof() : null;
   const viaTenant = proof?.google === false;
+  // "Sign out everywhere" revokes here: after the read, since a revoked session proves nothing.
+  await beforeSignOut?.();
   // Expired with the same attributes: a __Host- cookie is only replaced by a Secure, path=/ one.
   (await cookies()).set({ ...consoleOpenedCookie(''), maxAge: 0 });
   await signOut({ redirect: false });
