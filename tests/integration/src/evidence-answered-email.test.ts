@@ -36,6 +36,7 @@ const SARA = '0190d4a2-0000-7000-8000-00000000c001';
 const OMAR = '0190d4a2-0000-7000-8000-00000000c003';
 const KARIM = '0190d4a2-0000-7000-8000-00000000c009';
 const LAYLA = '0190d4a2-0000-7000-8000-00000000c006';
+const HUDA = '0190d4a2-0000-7000-8000-00000000c007';
 const COST = '0190d4a2-0000-7000-8000-0000000c0e02';
 const NOW = new Date('2026-12-20T09:00:00.000Z');
 
@@ -209,6 +210,9 @@ describe('Feature: Tell the recruiter when a candidate answers (AIV-P2-163)', ()
 
   it('Scenario: Sara sends her answers, and Ayesha, who sent the request, gets exactly one email', async () => {
     sara = await sentRequest(ayesha, meridian, SARA);
+    // Opening the link answers nothing, so it emails no one.
+    await portal().openPortal(sara.token);
+    expect(await answerEmails(meridian, sara.requestId)).toEqual([]);
     expect(await answer(sara.token)).toBe('sent');
     expect(await answerEmails(meridian, sara.requestId)).toEqual([{ status: 'queued' }]);
     expect(await queuedTo(meridian, sara.requestId, 'ap@example.com')).toBe(true);
@@ -253,10 +257,13 @@ describe('Feature: Tell the recruiter when a candidate answers (AIV-P2-163)', ()
 
   it("a failing notice never rolls back the candidate's answers", async () => {
     const layla = await sentRequest(ayesha, meridian, LAYLA);
-    const failing = notice(async () => {
-      throw new Error('synthetic read failure');
+    // A failing statement, which aborts the transaction it runs in unless a savepoint holds it.
+    const failing = notice(async (tx) => {
+      await tx.execute(sql`select 1/0`);
+      return true;
     });
-    // SAFETY: mutation check: removed the savepoint's try/catch in createAnswerNotice -> this test failed
+    // SAFETY: mutation check: removed the savepoint (kept the try/catch) in createAnswerNotice -> this test failed
+    // SAFETY: mutation check: removed the try/catch in createAnswerNotice -> this test failed
     expect(await answer(layla.token, portal(failing))).toBe('sent');
     expect(await statusOf(ayesha, meridian, layla.requestId)).toBe('answered');
     expect(await answerEmails(meridian, layla.requestId)).toEqual([]);
@@ -273,5 +280,14 @@ describe('Feature: Tell the recruiter when a candidate answers (AIV-P2-163)', ()
       notice()(tx, { workspaceId: gulf, id: other.requestId, ...other, requestedBy: ayesha }),
     );
     expect(await answerEmails(gulf, other.requestId)).toEqual([]);
+  });
+
+  it('a job that is gone emails no one', async () => {
+    const huda = await sentRequest(ayesha, meridian, HUDA);
+    const gone = '0190d4a2-0000-7000-8000-000000000bad';
+    await withWorkspace(app, meridian, (tx) =>
+      notice()(tx, { workspaceId: meridian, id: huda.requestId, ...huda, jobId: gone, requestedBy: ayesha }),
+    );
+    expect(await answerEmails(meridian, huda.requestId)).toEqual([]);
   });
 });

@@ -474,7 +474,7 @@ const skipAnswerEmail = (requestId: string, why: string) =>
   log.info({ requestId, area: 'notifications' }, `answer email not queued: ${why}`);
 
 /** The answered request, as the evidence portal hands it over in the candidate's send transaction: opaque ids only. */
-export type AnsweredRequest = {
+type AnswerNoticeRequest = {
   workspaceId: string;
   id: string;
   candidateId: string;
@@ -501,7 +501,7 @@ export function createAnswerNotice(config: {
   jobTitle(tx: Tx, workspaceId: string, jobId: string): Promise<string | null>;
   workspaceName(tx: Tx, workspaceId: string): Promise<string | null>;
 }) {
-  async function notify(tx: Tx, { workspaceId, id: requestId, candidateId, jobId, requestedBy }: AnsweredRequest) {
+  async function notify(tx: Tx, { workspaceId, id: requestId, candidateId, jobId, requestedBy }: AnswerNoticeRequest) {
     const ctx = { tx, workspaceId };
     // One email per request, which `message_evidence_request_answered_key` holds: an answer sent again finds it here.
     if ((await statusesByCause(ctx, 'evidence-request-answered', [requestId])).size) return;
@@ -519,8 +519,9 @@ export function createAnswerNotice(config: {
       data: { jobTitle, link: `${config.origin}/app/candidates/${candidateId}?job=${jobId}` },
     });
   }
-  return async (tx: Tx, request: AnsweredRequest): Promise<void> => {
-    // SAFETY: mutation check: removed this try/catch -> "a failing notice never rolls back the candidate's answers" failed
+  return async (tx: Tx, request: AnswerNoticeRequest): Promise<void> => {
+    // SAFETY: mutation check: removed this try/catch, or the savepoint (kept the try/catch) -> "a failing notice never
+    // rolls back the candidate's answers" failed
     try {
       await tx.transaction((sp) => notify(sp, request));
     } catch (error) {

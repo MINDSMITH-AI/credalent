@@ -539,6 +539,7 @@ export function createEvidencePortal(config: {
     ...outcomes,
     async publishRequestEvent(tx, request, status) {
       await outcomes.publishRequestEvent(tx, request, status);
+      // SAFETY: mutation check: removed the status check -> evidence-answered-email "Scenario: Sara sends …" failed
       if (status === 'answered') await config.onAnswered?.(tx, request);
     },
     hash: hashToken,
