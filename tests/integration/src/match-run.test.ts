@@ -22,6 +22,7 @@ import { CV_SKILL_LIMIT, type EvidenceContract } from '@credalent/evidence';
 import {
   createEvidence,
   createEvidenceMappingHandlers,
+  createLinkReadHandler,
   createEvidenceRecords,
   createMatchEvidence,
   EVIDENCE_QUEUE,
@@ -75,6 +76,8 @@ let budgetLeft = Infinity;
 let shareSpent = false;
 /** A candidate whose mapping the model can never answer. */
 const unreadable = new Set<string>();
+/** Requests put back by a mapping that is waiting for reads. */
+const later: Envelope[] = [];
 /** The people mapped, by wave of the relay, so batches show. */
 let waves: number[] = [];
 
@@ -161,19 +164,26 @@ async function consume(envelopes: Envelope[]) {
   expect(failures).toEqual([]);
 }
 
+const mappingFirst = (e: Envelope) => Number(e.type === 'EvidenceMappingRequested.v1');
+
 /** Works the outboxes until they are empty; returns everything sent. */
 async function drain(): Promise<Envelope[]> {
   const all: Envelope[] = [];
   waves = [];
-  for (let sent = await relay(); sent.length; sent = await relay()) {
-    all.push(...sent);
-    const asked = sent.filter(
+  // Mapping first, so a request that depends on a read finds it still pending, as it may in the worker.
+  for (;;) {
+    // Everything sent before anything is handled, so a wave is a whole batch.
+    const fresh: Envelope[] = [];
+    for (let more = await relay(); more.length; more = await relay()) fresh.push(...more);
+    const asked = fresh.filter(
       (e) => e.type === 'EvidenceMappingRequested.v1' && (e.payload as { match?: true }).match,
     ).length;
     if (asked) waves.push(asked);
+    const sent = [...later.splice(0), ...fresh].toSorted((x, y) => mappingFirst(y) - mappingFirst(x));
+    if (!sent.length) return all;
+    all.push(...sent);
     await consume(sent);
   }
-  return all;
 }
 
 beforeAll(async () => {
@@ -216,11 +226,18 @@ beforeAll(async () => {
       evidence: matchEvidence,
       approvedRubric: rubrics.approvedRubric,
       jobOpen,
-      candidatesForJob: createApplicationReads().candidatesForJob,
+      candidatesForJobs: createApplicationReads().candidatesForJobs,
     },
     () => NOW,
   );
   handlers = [
+    createLinkReadHandler({
+      fetchPage: async () => ({
+        ok: true,
+        html: '<html><head><title>Portfolio</title></head><body><p>Built a release checklist the team still uses.</p></body></html>',
+      }),
+      now: () => NOW,
+    }) as Handler<unknown>,
     ...createEvidenceMappingHandlers({
       ai: {
         generateStructured: (async (request: {
@@ -257,7 +274,13 @@ beforeAll(async () => {
       ...rubrics,
       applications: createApplicationReads(),
       readPerson: readPersonAsSystem,
-      scheduler: { schedule: async () => '1', cancel: async () => undefined },
+      scheduler: {
+        schedule: async (_queue, envelope) => {
+          later.push(envelope);
+          return '1';
+        },
+        cancel: async () => undefined,
+      },
       matchBudgetSpent: async () => shareSpent,
       now: () => NOW,
     }),
@@ -266,7 +289,7 @@ beforeAll(async () => {
       approvedRubric: rubrics.approvedRubric,
       evidenceForJob: readEvidenceForJobAsSystem,
       applications: createApplicationReads(),
-      match: { evidence: matchEvidence, jobOpen },
+      match: { evidence: matchEvidence, jobOpen, candidatesForJobs: createApplicationReads().candidatesForJobs },
       identifiersOf: async () => undefined as never,
       now: () => NOW,
     }),
@@ -331,7 +354,6 @@ beforeAll(async () => {
   // 143 eligible: three named, 140 more.
   for (const name of ['Hala Saleh', 'Noura Al Ketbi', 'Lukas Schmidt']) await person(name);
   await cv(id('Hala Saleh'), 'Wrote Playwright tests for a payments app.');
-  await cv(id('Noura Al Ketbi'), 'Led a small team.');
   for (let i = 0; i < 140; i += 1)
     await cv(await person(`Sample Person ${i}`), `Wrote test automation for product ${i}.`);
   // 7 left out: 2 on both jobs, 1 hired, 4 with skills unrelated to them.
@@ -377,6 +399,7 @@ describe('Scenario: A guide that is not approved, refused roles and other worksp
   });
 });
 
+// SAFETY: mutation check: mapped without waiting for the pending reads -> this failed
 describe('Scenario: Every eligible person is checked in batches', { timeout: 300_000 }, () => {
   it('checks 143 in batches of 50, 50 and 43, one at a time, and reads a held person’s kept link', async () => {
     const { runId, started } = await start(qa);
@@ -385,8 +408,7 @@ describe('Scenario: Every eligible person is checked in batches', { timeout: 300
     expect(await start(qa)).toEqual({ runId, started: false });
     // Lukas has nothing that can be read.
     const sent = await drain();
-    // 50, 50 and 43: Lukas is one of the first 50, and no model is asked about him.
-    expect(waves).toEqual([49, 50, 43]);
+    expect(waves).toEqual([50, 50, 43]);
     const done = await view(qa);
     expect(done).toMatchObject({
       run: { id: runId, active: false, stopped: null },
@@ -402,6 +424,10 @@ describe('Scenario: Every eligible person is checked in batches', { timeout: 300
     expect(done.results.some((r) => r.candidateId === id('Lukas Schmidt'))).toBe(false);
     // Scenario: Left out before any AI call.
     expect(Object.values(done.leftOut).map((people) => people.length)).toEqual([2, 1, 0, 0, 4]);
+    // Her only evidence is the kept link: the check waited for the read, so she is scored on it, not "could not be read".
+    // Her request came twice: once before the read landed, once after.
+    expect(sent.filter((e) => e.type === 'EvidenceMappingRequested.v1')).toHaveLength(144);
+    expect(done.results.find((r) => r.candidateId === id('Noura Al Ketbi'))?.upperBound).toBeGreaterThan(0);
     // Her kept link is read now, and her application elsewhere stays held.
     expect(sent.filter((e) => e.type === 'LinkReadRequested.v1')).toHaveLength(1);
     expect(await count(sql`select count(*) as n from evidence.kept_read`)).toBe(0);
@@ -452,12 +478,15 @@ describe('Scenario: Every eligible person is checked in batches', { timeout: 300
     await start(qa);
     await drain();
     expect(modelCalls).toBe(calls);
-    expect(waves).toEqual([]);
+    // Only Lukas, who could not be read, is tried again; no model is asked about him.
+    expect(waves).toEqual([1]);
     await cv(id('Hala Saleh'), 'Built a contract test suite for an orders API.');
     await drain();
+    // New evidence alone maps nothing for a job they are not on.
+    expect(modelCalls).toBe(calls);
     await start(qa);
     await drain();
-    expect(waves).toEqual([1]);
+    expect(waves).toEqual([2]);
     expect(modelCalls).toBe(calls + 1);
     expect(await view(qa)).toMatchObject({ checked: 142 });
   });
@@ -488,7 +517,7 @@ describe('Scenario: The budget runs out', { timeout: 300_000 }, () => {
       checked: 60,
       notChecked: { waiting: 0, budget_used_up: 82, could_not_read: 1 },
     });
-    expect(waves).toEqual([49, 50]);
+    expect(waves).toEqual([50, 50]);
     expect(await count(sql`select count(*) as n from assessment.result where job_id = ${sdet}`)).toBe(60);
     // Nothing is recorded against someone who never applied.
     expect(await count(sql`select count(*) as n from evidence.mapping_failure where job_id = ${sdet}`)).toBe(0);
@@ -498,7 +527,7 @@ describe('Scenario: The budget runs out', { timeout: 300_000 }, () => {
     expect(restart.started).toBe(true);
     const sent = await drain();
     // The 83 left: Lukas among them.
-    expect(waves).toEqual([49, 33]);
+    expect(waves).toEqual([50, 33]);
     // A redelivery does nothing twice.
     const before = modelCalls;
     await consume(sent);

@@ -97,7 +97,7 @@ import {
   queueProfileExpansion,
   type ExpansionQueuePorts,
 } from './application/profileExpansion.ts';
-import { evidenceStore, evidenceSignatures } from './infrastructure/repository.ts';
+import { evidenceStore, evidenceSignatures, readsPending } from './infrastructure/repository.ts';
 import { proofStore, proofsFor } from './infrastructure/githubProofStore.ts';
 import { repositoryReadStore, onGitHubProof } from './infrastructure/repositoryReadStore.ts';
 import { answerStore, requestStore } from './infrastructure/requestStore.ts';
@@ -718,6 +718,9 @@ async function rescheduleForBudget<P>(
 
 /** How long a mapping request waits behind a run in flight for the same candidate and job (AIV-P1-184). */
 const MAPPING_BUSY_DELAY_MS = 10_000;
+/** How often a match mapping looks again for the reads it waits on (AIV-P2-021), and for how long: under the run's stall. */
+const MATCH_READ_WAIT_MS = 60_000;
+const MATCH_READ_GIVE_UP_MS = 30 * 60_000;
 
 /**
  * An answer a retry cannot fix, or a text the content filter refuses, is dead-lettered on the first delivery (AIV-P1-089);
@@ -1104,6 +1107,7 @@ export function createEvidenceMappingHandlers(config: {
     { identifiers, named }: Awaited<ReturnType<typeof candidateOf>>,
     classifierVersion: number | undefined,
     githubProven?: true,
+    evidenceSignature?: string,
   ): MappingPorts => ({
     storeFor: evidenceStore,
     readStoreFor: repositoryReadStore,
@@ -1160,6 +1164,7 @@ export function createEvidenceMappingHandlers(config: {
           ...(githubProven && { githubProven: true as const }),
           ...(dropsUnmatched && { unmatchedAuthorship: true as const }),
           ...(narrowedReferences && { narrowedReferences: true as const }),
+          ...(evidenceSignature && { evidenceSignature }),
         },
         // A run that changed nothing publishes the newest run again (AIV-P1-260), so the key names this attempt too.
         dedupeKey: `mapped:${run.id}:${uuidv7()}`,
@@ -1224,17 +1229,45 @@ export function createEvidenceMappingHandlers(config: {
       consumer: 'evidence.mapping',
       async run(steps, payload, envelope, delivery) {
         const { candidateId, jobId, classifierVersion, githubProven, match } = payload;
+        let evidenceSignature: string | undefined;
         // The run waiting for this mapping is told it will not come; in `step`'s transaction.
         const noMapping = (step: Steps['read'], reason: 'budget' | 'failed') =>
           step((own) =>
             enqueue(own, outbox, EvidenceMappingFailedV1, {
               workspaceId: envelope.workspaceId,
-              payload: { candidateId, jobId, reason },
+              payload: { candidateId, jobId, reason, ...(evidenceSignature && { evidenceSignature }) },
               dedupeKey: `mapping-failed:${envelope.id}`,
               occurredAt: now(),
             }),
           );
-        if (match && (await config.matchBudgetSpent?.(envelope.workspaceId))) return noMapping(steps.write, 'budget');
+        // This request again later, with its own time, so a newer run still serves it.
+        const lookAgain = (afterMs: number) =>
+          config.scheduler.schedule(
+            EVIDENCE_QUEUE,
+            newEnvelope(EvidenceMappingRequestedV1, {
+              workspaceId: envelope.workspaceId,
+              payload,
+              occurredAt: new Date(envelope.occurredAt),
+            }),
+            new Date(now().getTime() + afterMs),
+          );
+        if (match) {
+          const state = await steps.read(async (tx) => ({
+            pending: await readsPending(tx, envelope.workspaceId, candidateId),
+            signature: (await evidenceSignatures(tx, envelope.workspaceId, [candidateId])).get(candidateId),
+          }));
+          // A held person's reads were only just released (AIV-P2-160): they are checked on all of it, not the CV alone.
+          // shortcut: after half an hour of reads not landing (GitHub's limit, an integration off) they are checked on
+          // what there is, and are due again once the rest arrives.
+          if (state.pending && now().getTime() - new Date(envelope.occurredAt).getTime() < MATCH_READ_GIVE_UP_MS) {
+            await lookAgain(MATCH_READ_WAIT_MS);
+            return;
+          }
+          evidenceSignature = state.signature;
+          // Nothing readable: said so, never scored 0.
+          if (!evidenceSignature) return noMapping(steps.write, 'failed');
+          if (await config.matchBudgetSpent?.(envelope.workspaceId)) return noMapping(steps.write, 'budget');
+        }
         // AIV-P1-184: a run that started after this request already mapped what it asked for: no model call. A request
         // for a classifier re-read always runs, so its score change is audited with why (AIV-P1-182).
         const { newest, candidate } = await steps.read(async (tx) => ({
@@ -1261,7 +1294,7 @@ export function createEvidenceMappingHandlers(config: {
           running.add(key);
           try {
             run = await mapEvidence(
-              portsFor(candidate, classifierVersion, githubProven),
+              portsFor(candidate, classifierVersion, githubProven, evidenceSignature),
               steps,
               envelope.workspaceId,
               candidateId,
@@ -1274,15 +1307,7 @@ export function createEvidenceMappingHandlers(config: {
           if (error instanceof MappingBusy) {
             // Not a retry: the delivery budget would dead-letter the newest run behind a long model call. It keeps its
             // request time, so the run in flight (or the one after it) serves it and it makes no model call of its own.
-            await config.scheduler.schedule(
-              EVIDENCE_QUEUE,
-              newEnvelope(EvidenceMappingRequestedV1, {
-                workspaceId: envelope.workspaceId,
-                payload,
-                occurredAt: new Date(envelope.occurredAt),
-              }),
-              new Date(now().getTime() + MAPPING_BUSY_DELAY_MS),
-            );
+            await lookAgain(MAPPING_BUSY_DELAY_MS);
             log.info({ 'outbox.event_id': envelope.id }, 'evidence mapping rescheduled behind a run in flight');
             return;
           }

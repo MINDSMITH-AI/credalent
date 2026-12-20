@@ -246,8 +246,18 @@ export const EvidenceMappingRequestedV1 = {
  */
 export const EvidenceMappingFailedV1 = {
   type: 'EvidenceMappingFailed.v1',
-  payload: z.strictObject({ candidateId: z.uuid(), jobId: z.uuid(), reason: z.enum(['budget', 'failed']) }),
-} satisfies EventDefinition<{ candidateId: string; jobId: string; reason: 'budget' | 'failed' }>;
+  payload: z.strictObject({
+    candidateId: z.uuid(),
+    jobId: z.uuid(),
+    reason: z.enum(['budget', 'failed']),
+    evidenceSignature: z.string().optional(),
+  }),
+} satisfies EventDefinition<{
+  candidateId: string;
+  jobId: string;
+  reason: 'budget' | 'failed';
+  evidenceSignature?: string | undefined;
+}>;
 
 /**
  * The ticket's "evidence.mapped": written to `evidence.outbox` with a stored mapping run and sent to the `assessment`
@@ -267,8 +277,11 @@ export const EvidenceMappedV1 = {
     classifierVersion: z.int().positive().optional(),
     unmatchedAuthorship: z.literal(true).optional(),
     narrowedReferences: z.literal(true).optional(),
+    /** For a match run (AIV-P2-021): the evidence signature as the mapping began, so later items make them due. */
+    evidenceSignature: z.string().optional(),
   }),
 } satisfies EventDefinition<{
+  evidenceSignature?: string | undefined;
   candidateId: string;
   jobId: string;
   rubricVersionId: string;

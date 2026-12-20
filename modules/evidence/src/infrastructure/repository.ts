@@ -382,3 +382,16 @@ export async function evidenceSignatures(tx: Tx, workspaceId: string, candidateI
     .groupBy(item.candidateId);
   return new Map(rows.map((r) => [r.candidateId, `${r.count}:${r.latest}`]));
 }
+
+/** Whether a read or CV parse of the person is still to come (AIV-P2-021): a match run waits for it. */
+export async function readsPending(tx: Tx, workspaceId: string, candidateId: string): Promise<boolean> {
+  for (const table of [repositoryRead, linkRead, documentRead, profileExpansion, cvParse]) {
+    const [row] = await tx
+      .select({ candidateId: table.candidateId })
+      .from(table)
+      .where(and(eq(table.workspaceId, workspaceId), eq(table.candidateId, candidateId), eq(table.status, 'pending')))
+      .limit(1);
+    if (row) return true;
+  }
+  return false;
+}

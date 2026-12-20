@@ -71,9 +71,20 @@ export type RunPorts = {
   evidence: MatchEvidence;
   approvedRubric: (tx: Tx, workspaceId: string, jobId: string) => Promise<{ id: string } | null>;
   jobOpen: (tx: Tx, workspaceId: string, jobId: string) => Promise<boolean>;
-  candidatesForJob: (tx: Tx, workspaceId: string, jobId: string) => Promise<string[]>;
+  /** Everyone with an application on each job, held ones included (intake's `candidatesForJobs`). */
+  candidatesForJobs: (
+    tx: Tx,
+    workspaceId: string,
+    jobIds: readonly string[],
+  ) => Promise<Map<string, ReadonlySet<string>>>;
   now: () => Date;
 };
+
+/** Unfinished and heard from lately: a run whose messages were lost is not shown, or kept, as going on. */
+const isRunning = (run: MatchRun, now: Date) =>
+  !run.finishedAt && now.getTime() - run.updatedAt.getTime() < STALLED_AFTER_MS;
+
+const sameUtcDay = (a: Date, b: Date) => a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10);
 
 /** Queues the run's next batch, or finishes it. The caller holds the run's lock or has just inserted it. */
 async function advance(ports: RunPorts, tx: Tx, run: MatchRun): Promise<void> {
@@ -87,28 +98,16 @@ async function advance(ports: RunPorts, tx: Tx, run: MatchRun): Promise<void> {
     // pilot runs last long enough for it to happen.
     const batch = await store.waiting(workspaceId, id, BATCH_SIZE);
     if (batch.length === 0) return store.finishRun(workspaceId, id, ports.now(), null);
-    const applicants = new Set(await ports.candidatesForJob(tx, workspaceId, jobId));
-    const signatures = await ports.evidence.signatures(
-      tx,
-      workspaceId,
-      batch.map((c) => c.candidateId),
-    );
+    const applicants = (await ports.candidatesForJobs(tx, workspaceId, [jobId])).values().next().value;
     let queued = 0;
     for (const { candidateId } of batch) {
       // Added to the job since: theirs is the applicant's path now.
-      if (applicants.has(candidateId)) {
+      if (applicants?.has(candidateId)) {
         await store.deleteCheck(workspaceId, jobId, candidateId);
         continue;
       }
       await ports.evidence.release(tx, workspaceId, candidateId);
-      const signature = signatures.get(candidateId) ?? null;
-      // Nothing readable: said so, never scored 0.
-      await store.setCheck(workspaceId, jobId, candidateId, {
-        state: signature === null ? 'failed' : 'queued',
-        signature,
-        updatedAt: ports.now(),
-      });
-      if (signature === null) continue;
+      await store.setCheck(workspaceId, jobId, candidateId, { state: 'queued', updatedAt: ports.now() });
       await ports.evidence.requestMapping(tx, workspaceId, { candidateId, jobId, runId: id });
       queued += 1;
     }
@@ -124,17 +123,27 @@ export async function settleMatch(
   ports: RunPorts,
   tx: Tx,
   workspaceId: string,
-  input: { jobId: string; candidateId: string; outcome: 'checked' | 'failed' | 'budget' },
+  input: {
+    jobId: string;
+    candidateId: string;
+    outcome: 'checked' | 'failed' | 'budget';
+    /** What the mapping began from; none when there was nothing to read. */
+    signature?: string | undefined;
+  },
 ): Promise<void> {
   const store = ports.matchStoreFor(tx);
   const { jobId, candidateId, outcome } = input;
   const found = await store.check(workspaceId, jobId, candidateId);
-  if (found?.state !== 'queued') return;
-  const run = await store.lockRun(workspaceId, found.runId);
-  await store.setCheck(workspaceId, jobId, candidateId, {
-    state: outcome === 'budget' ? 'waiting' : outcome,
-    updatedAt: ports.now(),
-  });
+  // Erased since they were queued: their row is gone, and the run must still go on without them.
+  const runId = found ? found.state === 'queued' && found.runId : (await store.latestRun(workspaceId, jobId))?.id;
+  if (!runId) return;
+  const run = await store.lockRun(workspaceId, runId);
+  if (found)
+    await store.setCheck(workspaceId, jobId, candidateId, {
+      state: outcome === 'budget' ? 'waiting' : outcome,
+      signature: input.signature ?? null,
+      updatedAt: ports.now(),
+    });
   if (!run || run.finishedAt) return;
   if (outcome === 'budget') return store.finishRun(workspaceId, run.id, ports.now(), 'budget');
   if (await store.hasQueued(workspaceId, run.id)) return store.touchRun(workspaceId, run.id, ports.now());
@@ -201,9 +210,7 @@ export function matchRunUseCases(ports: MatchRunPorts) {
       const at = ports.now();
       const latest = await store.latestRun(ctx.workspaceId, jobId);
       if (latest && !latest.finishedAt) {
-        const running =
-          latest.rubricVersionId === versionId && at.getTime() - latest.updatedAt.getTime() < STALLED_AFTER_MS;
-        if (running) return { runId: latest.id, started: false };
+        if (latest.rubricVersionId === versionId && isRunning(latest, at)) return { runId: latest.id, started: false };
         await store.finishRun(ctx.workspaceId, latest.id, at, 'changed');
       }
       const run: MatchRun = {
@@ -247,14 +254,17 @@ export function matchRunUseCases(ports: MatchRunPorts) {
       const { jobId, versionId, eligible, leftOut, signatures, checks } = await matching(ctx, requested);
       const run = await ports.matchStoreFor(ctx.tx).latestRun(ctx.workspaceId, jobId);
       const ids = eligible.map((p) => p.candidateId);
-      const states = matchStates(ids, checks, versionId, signatures, run?.stopped ?? null);
+      const now = ports.now();
+      // The budget is a day's: once that day is over, those left are simply waiting.
+      const stopped = run?.stopped === 'budget' && !sameUtcDay(run.updatedAt, now) ? null : (run?.stopped ?? null);
+      const states = matchStates(ids, checks, versionId, signatures, stopped);
       const notChecked = { waiting: 0, budget_used_up: 0, could_not_read: 0 };
       for (const { state } of states) if (state !== 'checked') notChecked[state] += 1;
       const stateOf = new Map(states.map((s) => [s.candidateId, s.state]));
       const store = ports.storeFor(ctx.tx);
       const results = (await store.listForJob(ctx.workspaceId, jobId)).filter((r) => stateOf.has(r.candidateId));
       return {
-        run: run && { id: run.id, active: !run.finishedAt, stopped: run.stopped },
+        run: run && { id: run.id, active: isRunning(run, now), stopped },
         eligible: eligible.length,
         checked: states.length - notChecked.waiting - notChecked.budget_used_up - notChecked.could_not_read,
         notChecked,

@@ -328,7 +328,8 @@ const senderFor = (queue: string) => {
 
 const { identifiersOf } = await import('./identifiers.ts');
 
-// The jobs a person applied to, and those a match run is checking them for (AIV-P2-021): both say what to read and map.
+// The jobs a person applied to, and those a match run is checking them for (AIV-P2-021): both say what to read. Only the
+// run itself maps the latter.
 const jobsForCandidate = async (...args: Parameters<ReturnType<typeof createApplicationReads>['jobsForCandidate']>) => [
   ...new Set([
     ...(await createApplicationReads().jobsForCandidate(...args)),
@@ -372,6 +373,7 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
     applications: createApplicationReads(),
     match: {
       evidence: createMatchEvidence(now),
+      candidatesForJobs: createApplicationReads().candidatesForJobs,
       jobOpen: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage !== 'closed',
     },
     released: ApplicationReleasedV1,
@@ -515,7 +517,7 @@ if (mapping)
         budget: createAiTokenBudget(sideDb),
       }),
       ...createApprovedRubricReads(),
-      applications: { ...createApplicationReads(), jobsForCandidate },
+      applications: createApplicationReads(),
       readPerson: readPersonAsSystem,
       // A run takes at most three quarters of the day's budget (AIV-P2-021).
       matchBudgetSpent: async (workspaceId) => {

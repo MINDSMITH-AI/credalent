@@ -200,7 +200,7 @@ export const createMatching = (
     authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
   });
 
-type RunReads = Pick<RunPorts, 'evidence' | 'approvedRubric' | 'jobOpen' | 'candidatesForJob'>;
+type RunReads = Pick<RunPorts, 'evidence' | 'approvedRubric' | 'jobOpen' | 'candidatesForJobs'>;
 
 /** Match runs (AIV-P2-021). `matching` is `createMatching`'s, `evidence` the evidence module's `createMatchEvidence`. */
 export const createMatchRuns = (
@@ -285,7 +285,7 @@ type WorkerConfig = {
   identifiersOf: FirstPassPorts['identifiersOf'];
   now?: () => Date;
   /** A match run's way on (AIV-P2-021): each mapping answer settles one person, and the last queues the next batch. */
-  match?: Pick<RunPorts, 'evidence' | 'jobOpen'>;
+  match?: Pick<RunPorts, 'evidence' | 'jobOpen' | 'candidatesForJobs'>;
   /** Intake's `ApplicationReleased.v1` (AIV-P2-160), which the worker sends here only while evidence mapping is off. */
   released?: EventDefinition<{ applicationId: string; candidateId: string; jobId: string }>;
 };
@@ -381,7 +381,6 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
         ...config.match,
         matchStoreFor: matchStore,
         approvedRubric: config.approvedRubric,
-        candidatesForJob: config.applications.candidatesForJob,
         now: ports.now,
       },
       tx,
@@ -406,6 +405,7 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
           unmatchedAuthorship,
           githubProven,
           narrowedReferences,
+          evidenceSignature,
         },
         envelope,
       ) => {
@@ -419,6 +419,14 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
         ]
           .filter(Boolean)
           .join('; ');
+        // Before the assessment, whose audit entry stays the last write (AGENTS.md 3.6). A mapping against a guide
+        // since replaced settles too: the run then finds the guide moved and stops.
+        await settle(tx, envelope.workspaceId, {
+          jobId,
+          candidateId,
+          outcome: 'checked',
+          signature: evidenceSignature,
+        });
         await assessForJob(
           ports,
           tx,
@@ -428,8 +436,6 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
           { cause: 'evidence', causeId: mappingId, ...(note && { note }) },
           rubricVersionId,
         );
-        // A mapping against a guide since replaced settles too: the run then finds the guide moved and stops.
-        await settle(tx, envelope.workspaceId, { jobId, candidateId, outcome: 'checked' });
       },
     } satisfies Handler<{
       candidateId: string;
@@ -440,14 +446,20 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
       unmatchedAuthorship?: true | undefined;
       githubProven?: true | undefined;
       narrowedReferences?: true | undefined;
+      evidenceSignature?: string | undefined;
     }>,
     {
       event: EvidenceMappingFailedV1,
       inbox,
       consumer: 'assessment.mapping-failed',
-      handle: (tx, { candidateId, jobId, reason }, envelope) =>
-        settle(tx, envelope.workspaceId, { jobId, candidateId, outcome: reason }),
-    } satisfies Handler<{ candidateId: string; jobId: string; reason: 'budget' | 'failed' }>,
+      handle: (tx, { candidateId, jobId, reason, evidenceSignature }, envelope) =>
+        settle(tx, envelope.workspaceId, { jobId, candidateId, outcome: reason, signature: evidenceSignature }),
+    } satisfies Handler<{
+      candidateId: string;
+      jobId: string;
+      reason: 'budget' | 'failed';
+      evidenceSignature?: string | undefined;
+    }>,
     {
       event: ContradictionResolvedV1,
       inbox,
