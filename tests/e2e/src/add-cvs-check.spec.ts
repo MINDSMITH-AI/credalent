@@ -124,13 +124,13 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
   const dialog = await openDialog(page, jobId);
   await dialog.getByRole('radio', { name: 'Referral' }).check();
   const chooser = page.waitForEvent('filechooser');
-  await dialog.getByRole('button', { name: 'Choose CV files' }).click();
+  await dialog.getByRole('button', { name: 'browse files' }).click();
   await (await chooser).setFiles([a, b, a]);
   // Upload and read on a slow runner take longer than the default 5 s.
-  await expect(dialog.getByRole('heading', { name: 'Check before adding: 3 files read' })).toBeVisible({
+  await expect(dialog.getByText(/^2 people · 1 merged in this batch/)).toBeVisible({
     timeout: 20_000,
   });
-  await expect(dialog.getByText(/^2 people · 1 merged in this batch\./)).toBeVisible();
+  await expect(dialog.getByText(/^2 people · 1 merged in this batch/)).toBeVisible();
   await expect(dialog.getByText('Duplicate merged')).toHaveCount(1);
   await expect(dialog.getByRole('listitem').nth(2)).toContainText('Duplicate merged');
   await dialog.getByRole('checkbox', { name: CONFIRMATION }).check();
@@ -188,9 +188,9 @@ test("Scenario: An earlier person's CV warns but does not block (J2 Playwright s
   const dialog = await openDialog(page, jobId);
   await dialog.getByRole('radio', { name: 'Referral' }).check();
   const chooser = page.waitForEvent('filechooser');
-  await dialog.getByRole('button', { name: 'Choose CV files' }).click();
+  await dialog.getByRole('button', { name: 'browse files' }).click();
   await (await chooser).setFiles([c]);
-  await expect(dialog.getByText('Also in Staff Backend Engineer')).toBeVisible();
+  await expect(dialog.getByText('Also in Staff Backend Engineer.')).toBeVisible();
   await dialog.getByRole('checkbox', { name: CONFIRMATION }).check();
   await expect(dialog.getByRole('button', { name: 'Add 1 CV' })).toBeEnabled();
   await dialog.getByRole('button', { name: 'Add 1 CV' }).click();
@@ -208,11 +208,13 @@ test('Scenario Outline: The J2 step is keyboard operable and accessible', async 
   await page.keyboard.press('ArrowDown');
   await expect(dialog.getByRole('radio', { name: 'Referral' })).toBeChecked();
   await page.keyboard.press('Tab');
-  await expect(dialog.getByRole('button', { name: 'Choose CV files' })).toBeFocused();
+  await expect(dialog.getByRole('radio', { name: 'CV files' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'browse files' })).toBeFocused();
   const chooser = page.waitForEvent('filechooser');
   await page.keyboard.press('Enter');
   await (await chooser).setFiles([a, b, a]);
-  await expect(dialog.getByRole('heading', { name: 'Check before adding: 3 files read' })).toBeVisible();
+  await expect(dialog.getByText(/^2 people · 1 merged in this batch/)).toBeVisible();
   await expectAccessible(page);
   await expectKeyboardPath(page);
   const box = dialog.getByRole('checkbox', { name: CONFIRMATION });

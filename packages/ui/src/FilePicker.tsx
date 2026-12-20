@@ -10,6 +10,7 @@ import { UploadIcon } from './UploadIcon.tsx';
 // Deviations from the artboards, which draw only the resting state:
 // - the progress bar, the status line and the error line are not drawn there; they follow the Field error style
 //   (err-text with an icon and words) and DESIGN.md's rule that status colour always travels with an icon and a word;
+// - `zone` is the file-import dialog's drop area (owner's mock, 20 Dec 2026): icon, "Drop X here or browse files", limits;
 // - drag and drop and a selected-file row are opt-in (AIV-P1-376): `dropText` turns the control into a drop zone and
 //   `selected` shows the chosen file with Remove; without them it is the artboards' button only.
 
@@ -35,11 +36,31 @@ export type FilePickerProps = {
   error?: string | null;
   /** Makes the control a drop zone and says so, e.g. "Drag your CV here, or". Only the first dropped file is used unless `multiple`. */
   dropText?: string;
+  /** With `dropText`: the file-import dialog's large zone, with `label` as the link inside the sentence. */
+  zone?: boolean;
   /** With `dropText`: one slim row (words, button, limits) instead of the tall centred zone, for a form where the file is secondary. */
   compact?: boolean;
   /** The chosen file, shown with a Remove button; `size`, `removeText` ("Remove") and `removeLabel` ("Remove cv.pdf") are already worded. */
   selected?: { name: string; size: string; removeText: string; removeLabel: string; onRemove: () => void } | null;
 };
+
+function CloudUploadIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="size-10 text-action-text"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M7 18a4.5 4.5 0 0 1-.6-8.96 5.75 5.75 0 0 1 11.2 0A4.5 4.5 0 0 1 17 18" />
+      <path d="M12 20v-8m-3.5 3L12 11.5 15.5 15" />
+    </svg>
+  );
+}
 
 /** A real button opening the browser's file dialog; a native file input keeps its accessibility and mobile pickers. */
 export function FilePicker({
@@ -55,6 +76,7 @@ export function FilePicker({
   error,
   dropText,
   compact,
+  zone,
   selected,
 }: FilePickerProps) {
   const input = useRef<HTMLInputElement>(null);
@@ -78,28 +100,46 @@ export function FilePicker({
         },
       }
     : {};
+  const described = error ? `${id}-hint ${id}-error` : `${id}-hint`;
+  const open = () => input.current?.click();
   return (
     <div
       {...drop}
       className={
         dropText
           ? // .cr-drop: centred column, 32 px padding, 1.5 px dashed field border, card radius.
-            `flex flex-col items-center gap-2 rounded-card border-drop border-dashed text-center ${compact ? 'px-4 py-3' : 'p-8'} ${over ? 'border-text bg-surface-subtle' : 'border-field-border bg-surface'}`
+            `flex flex-col items-center ${zone ? 'gap-1' : 'gap-2'} rounded-card border-drop border-dashed text-center ${compact ? 'px-4 py-3' : zone ? 'px-6 py-5' : 'p-8'} ${over ? 'border-text bg-surface-subtle' : 'border-field-border bg-surface'}`
           : 'flex flex-col gap-2'
       }
     >
-      <div className={cx('flex flex-wrap items-center gap-x-3 gap-y-1', dropText && 'justify-center')}>
-        {dropText && <span className="text-body text-text">{dropText}</span>}
-        <Button
-          ref={buttonRef}
-          disabled={disabled}
-          aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
-          onClick={() => input.current?.click()}
-        >
-          <UploadIcon />
-          {label}
-        </Button>
-        <span id={`${id}-hint`} className="text-meta text-text-2">
+      {zone && <CloudUploadIcon />}
+      <div
+        className={cx(
+          'flex flex-wrap items-center gap-y-1',
+          dropText && 'justify-center',
+          zone ? 'gap-x-1.5' : 'gap-x-3',
+        )}
+      >
+        {dropText && <span className={cx('text-body text-text', zone && 'font-bold')}>{dropText}</span>}
+        {zone ? (
+          // A link in the sentence, not a button shape: no Button variant draws that.
+          <button
+            type="button"
+            ref={buttonRef}
+            disabled={disabled}
+            aria-describedby={described}
+            onClick={open}
+            className="-my-2 min-h-11 cursor-pointer text-body font-bold text-action-text underline underline-offset-3 disabled:cursor-not-allowed disabled:text-text-3"
+          >
+            {label}
+          </button>
+        ) : (
+          <Button ref={buttonRef} disabled={disabled} aria-describedby={described} onClick={open}>
+            <UploadIcon />
+            {label}
+          </Button>
+        )}
+        <span id={`${id}-hint`} className={cx('text-meta text-text-2', zone && 'basis-full')}>
           {hint}
         </span>
         <input

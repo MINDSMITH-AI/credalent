@@ -167,19 +167,20 @@ test('Scenario Outline: an image is refused with the existing message, the other
   const dialog = page.getByRole('dialog', { name: 'Add CVs' });
   await expect(dialog).toBeVisible();
   // The source and the right-to-process confirmation are still asked: nothing is added until the recruiter confirms.
-  for (const radio of await dialog.getByRole('radio').all()) await expect(radio).not.toBeChecked();
+  for (const radio of await dialog.getByRole('radiogroup', { name: 'Application source' }).getByRole('radio').all())
+    await expect(radio).not.toBeChecked();
   await expect(dialog.getByRole('checkbox')).not.toBeChecked();
   const files = dialog.getByRole('list', { name: '3 files' }).getByRole('listitem');
   await expect(files).toHaveText([
-    'cv-sample-1.pdf · not added: The upload did not finish. Try again.',
-    'photo-sample.png · not added: PDF or Word, up to 10 MB.',
-    'cv-sample-2.pdf · not added: The upload did not finish. Try again.',
+    /cv-sample-1\.pdf.*The upload did not finish\. Try again\./,
+    /photo-sample\.png.*PDF or Word, up to 10 MB\./,
+    /cv-sample-2\.pdf.*The upload did not finish\. Try again\./,
   ]);
   // "Try again" sends that file again; the others stay listed as they were.
   await dialog.getByRole('button', { name: 'Try again cv-sample-1.pdf' }).click();
   await expect(files).toHaveCount(3);
-  await expect(files.nth(1)).toHaveText('photo-sample.png · not added: PDF or Word, up to 10 MB.');
-  await expect(files.nth(0)).toHaveText('cv-sample-1.pdf · not added: The upload did not finish. Try again.');
+  await expect(files.nth(1)).toContainText('PDF or Word, up to 10 MB.');
+  await expect(files.nth(0)).toContainText('The upload did not finish. Try again.');
   expect(page.url()).toBe(url);
 });
 

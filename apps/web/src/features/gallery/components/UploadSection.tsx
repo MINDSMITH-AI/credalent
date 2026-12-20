@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { FilePicker } from '@credalent/ui';
-import { CheckFlags, CheckSummary, summariseCheck } from '@/features/add-applicants';
+import { CheckSummary, CvFileRow, summariseCheck } from '@/features/add-applicants';
 import { sample } from '../domain/sample.ts';
 import { Section, State } from './Section.tsx';
 
@@ -43,18 +43,23 @@ export function UploadSection() {
         />
       </State>
       <State title={sample.uploadStates.multiple}>
-        <FilePicker label={ta('choose')} hint={t('limits.cv')} accept=".pdf,.docx" onSelect={ignore} multiple />
+        <FilePicker
+          zone
+          dropText={ta('drop')}
+          label={ta('choose')}
+          hint={ta('limits')}
+          accept=".pdf,.docx"
+          onSelect={ignore}
+          multiple
+        />
       </State>
       <State title={sample.uploadStates.check}>
         <ul
           aria-label={ta('files', { count: sample.checkRows.length })}
-          className="flex flex-col gap-1 text-body text-text"
+          className="flex flex-col gap-2 text-body text-text"
         >
           {sample.checkRows.map((row) => (
-            <li key={row.key} className="flex flex-wrap items-center gap-1.5">
-              {ta('row.done', { name: row.name })}
-              {row.check && <CheckFlags check={row.check} repeat={check.repeats.has(row.key)} />}
-            </li>
+            <CvFileRow key={row.key} row={row} repeat={check.repeats.has(row.key)} />
           ))}
         </ul>
         <CheckSummary check={check} checking={false} />

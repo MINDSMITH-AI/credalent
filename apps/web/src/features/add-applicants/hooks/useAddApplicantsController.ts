@@ -1,6 +1,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { uploadFile } from '@/features/files';
+import { useSheetImportController } from '@/features/sheet-import';
 import { acceptFor, type DirectUpload } from '@/features/files/domain/files.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { saveFailure, type SaveFailure } from '@/features/shell/domain/saveFailure.ts';
@@ -10,6 +11,7 @@ import {
   type AddApplicantsResult,
   type CheckCvsResult,
   type CvRow,
+  type SheetPick,
   type UploadSource,
 } from '../domain/addApplicants.ts';
 import { addApplicants, checkCvs, discardCvs } from '../services/addApplicants.ts';
@@ -33,6 +35,9 @@ const SERVICES = { addApplicants, checkCvs, discardCvs, uploadFile };
  */
 export function useAddApplicantsController(jobId: string, services = SERVICES) {
   const router = useRouter();
+  // The dialog's "CSV / Excel" tab: the sheet is uploaded here, then its own page takes over (mapping and check).
+  const [mode, setMode] = useState<'cv' | 'sheet'>('cv');
+  const sheet = useSheetImportController(jobId, null, undefined, () => onOpenChange(false));
   // Bumped when the dialog closes: uploads still running stop, and their results are dropped.
   const session = useRef(0);
   const keys = useRef(0);
@@ -55,6 +60,8 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
   const [pending, startTransition] = useTransition();
   // One check at a time; a ref, so starting one is not a render of its own.
   const checking = useRef(false);
+  // Bumped when a round ends: a file removed or added during it can leave the same ids waiting, which the effect must see.
+  const [round, setRound] = useState(0);
   // A refused or thrown check is not retried by itself; a new pick or reopening tries again.
   const [checkError, setCheckError] = useState<Exclude<CheckCvsResult, { ok: true }>['error'] | null>(null);
   // The save's idempotency key, kept for exactly these files: a second confirm of them adds nobody (AIV-P1-102).
@@ -66,17 +73,19 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
   // The rows the next save is about: not yet added (AIV-P1-111's status line).
   const unsaved = rows.filter((r) => !r.added);
   const unchecked = rows.flatMap((r) => (r.upload.phase === 'done' && !r.added && !r.check ? [r.upload.fileId] : []));
-  const uncheckedKey = unchecked.join(',');
+  // The round is part of the key, so the ids still waiting when a round ends start the next one.
+  const uncheckedKey = unchecked.length ? `${round}:${unchecked.join(',')}` : '';
   // The CVs ready meanwhile wait for the next round, so a pick of 30 is checked in a few calls, not 30.
   useEffect(() => {
     if (checking.current || checkError || !uncheckedKey) return;
     const mine = session.current;
     checking.current = true;
     services
-      .checkCvs({ jobId, fileIds: uncheckedKey.split(',') })
+      .checkCvs({ jobId, fileIds: uncheckedKey.slice(uncheckedKey.indexOf(':') + 1).split(',') })
       .then((outcome) => {
         if (session.current !== mine) return;
         checking.current = false;
+        setRound((n) => n + 1);
         if (!outcome.ok) return setCheckError(outcome.error);
         const byFile = new Map(outcome.checks.map((c) => [c.fileId, c]));
         setRows((list) =>
@@ -149,23 +158,29 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
     for (let i = workers.current; i < AT_ONCE; i++) void worker();
   }
 
+  function onOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) {
+      setMode('cv');
+      sheet.onReset();
+      end();
+      setSource(null);
+      setRows([]);
+      setOver(0);
+      setConfirmed(false);
+      setResult(null);
+      setFailure(null);
+      checking.current = false;
+      setCheckError(null);
+      batch.current = null;
+    }
+  }
+
   return {
     open,
-    onOpenChange(next: boolean) {
-      setOpen(next);
-      if (!next) {
-        end();
-        setSource(null);
-        setRows([]);
-        setOver(0);
-        setConfirmed(false);
-        setResult(null);
-        setFailure(null);
-        checking.current = false;
-        setCheckError(null);
-        batch.current = null;
-      }
-    },
+    onOpenChange,
+    mode,
+    onModeChange: (value: string) => setMode(value as 'cv' | 'sheet'),
     source: source ?? '',
     onSourceChange: (value: string) => setSource(value as UploadSource),
     accept: acceptFor('cv'),
@@ -192,6 +207,10 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
     // A failed row goes on Remove (AIV-P1-111), or "Try again" when its upload did not finish (onRetry).
     onRemove(key: string) {
       chosen.current.delete(key);
+      // A CV uploaded and not added goes from storage too.
+      const row = rows.find((r) => r.key === key);
+      if (row?.upload.phase === 'done' && !row.added && unadded.current.delete(row.upload.fileId))
+        discard([row.upload.fileId]);
       setRows((list) => list.filter((r) => r.key !== key));
     },
     confirmed,
@@ -206,8 +225,14 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
     pending,
     result,
     failure,
+    sheet: {
+      accept: sheet.accept,
+      upload: sheet.upload,
+      error: sheet.error,
+      pending: sheet.pending,
+      onSelectFile: sheet.onSelectFile,
+    } as SheetPick | undefined,
     // After a save, with nothing new waiting, the one primary action is the ranking (AIV-P1-165).
-    sheetHref: `${jobPageHref(jobId, 'import')}/sheet`,
     rankingHref: rows.some((r) => r.added) && ready.length === 0 && !busy ? jobPageHref(jobId, 'candidates') : null,
     onSubmit() {
       if (!source) return;

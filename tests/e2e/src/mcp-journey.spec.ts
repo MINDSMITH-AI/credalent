@@ -187,9 +187,9 @@ async function uploadCvs(page: Page, cvs: ReturnType<typeof cvsFor>) {
   const dialog = page.getByRole('dialog', { name: 'Add CVs' });
   await dialog.getByRole('radio', { name: 'Referral' }).check();
   const chooser = page.waitForEvent('filechooser');
-  await dialog.getByRole('button', { name: 'Choose CV files' }).click();
+  await dialog.getByRole('button', { name: 'browse files' }).click();
   await (await chooser).setFiles(cvs);
-  await expect(dialog.getByRole('heading', { name: 'Check before adding: 5 files read' })).toBeVisible();
+  await expect(dialog.getByText(/^5 people · 0 merged in this batch/)).toBeVisible();
   await dialog
     .getByRole('checkbox', {
       name: 'I am responsible for having the right to process these CVs for Platform Engineer.',

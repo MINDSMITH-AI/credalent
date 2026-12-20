@@ -52,7 +52,9 @@ const props: ComponentProps<typeof AddApplicantsDialog> = {
   failure: null,
   onSubmit: () => {},
   rankingHref: null,
-  sheetHref: '/app/jobs/j1/import/sheet',
+  mode: 'cv',
+  onModeChange: () => {},
+  sheet: { accept: '.csv,.xlsx', upload: { phase: 'idle' }, error: null, pending: false, onSelectFile: () => {} },
 };
 const show = (p: Partial<typeof props> = {}) =>
   render(
@@ -64,24 +66,25 @@ const show = (p: Partial<typeof props> = {}) =>
 describe('An empty file (AIV-P1-497)', () => {
   it('is refused as empty, not as the wrong type or size', () => {
     show({ rows: [{ key: '9', name: 'bad-empty.pdf', upload: { phase: 'error', message: 'empty' } }] });
-    expect(screen.getByText('bad-empty.pdf is empty.')).toBeTruthy();
+    expect(screen.getByText('This file is empty.')).toBeTruthy();
   });
 });
 
 describe('Add CVs list (AIV-P1-111)', () => {
-  it('lists each row with its state; only the uploading row has a progress bar, only failed rows a Remove button', () => {
+  it('lists each row with its state; only the uploading row has a progress bar, ready and failed rows a Remove button', () => {
     show();
     const list = screen.getByRole('list', { name: '6 files' });
     expect([...list.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-      'cv-sample-0.pdf · waiting',
-      'cv-sample-1.pdf · uploading 40%',
-      'cv-sample-2.pdf · checking',
-      'cv-sample-3.pdf · ready',
-      'cv-sample-4.pdf · not added: PDF or Word, up to 10 MB.',
-      'cv-sample-5.pdf · not added: We cannot use this file. Try a different file.',
+      'PDFcv-sample-0.pdfWaiting',
+      'PDFcv-sample-1.pdfUploading… 40%',
+      'PDFcv-sample-2.pdfChecking…',
+      'PDFcv-sample-3.pdfReady',
+      'PDFcv-sample-4.pdfPDF or Word, up to 10 MB.Not added',
+      'PDFcv-sample-5.pdfWe cannot use this file. Try a different file.Not added',
     ]);
     expect(list.querySelectorAll('progress')).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: /^Remove/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Remove cv-sample-3.pdf',
       'Remove cv-sample-4.pdf',
       'Remove cv-sample-5.pdf',
     ]);
@@ -128,7 +131,7 @@ describe('Add CVs list (AIV-P1-111)', () => {
     const failed: CvRow = { key: '6', name: 'cv-sample-6.pdf', upload: { phase: 'error', message: 'failed' } };
     show({ onRetry, rows: [...rows, failed] });
     expect(screen.getByRole('list', { name: '7 files' }).querySelectorAll('li')[6]?.textContent).toBe(
-      'cv-sample-6.pdf · not added: The upload did not finish. Try again.',
+      'PDFcv-sample-6.pdfThe upload did not finish. Try again.Not added',
     );
     expect(screen.getAllByRole('button', { name: /^Try again/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
       'Try again cv-sample-6.pdf',
@@ -189,23 +192,21 @@ describe('Scenario: The check summarises the batch', () => {
       rows: checked,
       check: { files: 48, people: 46, merged: 2, submitted: 1, repeats: new Set(['s2']) },
     });
-    expect(screen.getByRole('heading', { name: 'Check before adding: 48 files read' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Review files' })).toBeTruthy();
     expect(
-      screen.getByText(
-        '46 people · 2 merged in this batch. 1 was already submitted to this client. People already in this workspace by name or contact are flagged once the CVs are read.',
-      ),
+      screen.getByText('46 people · 2 merged in this batch · 1 was already submitted to this client'),
     ).toBeTruthy();
     const items = screen.getAllByRole('listitem').map((li) => li.textContent);
     expect(items).toEqual([
-      'cv-sample-a.pdf · readyAnna SchmidtSubmitted to Falcon Pay on Tue 3 Nov',
-      'cv-sample-s1.pdf · readySneha IyerAlso in Staff Backend Engineer',
-      'cv-sample-s2.pdf · readySneha IyerDuplicate merged',
-      'cv-sample-n.pdf · readyNew',
+      'PDFcv-sample-a.pdfAnna Schmidt · Candidate on recordReadyAlready submitted to this clientSubmitted to Falcon Pay on Tue 3 Nov',
+      'PDFcv-sample-s1.pdfSneha Iyer · Candidate on recordReadyExisting candidate in this workspaceAlso in Staff Backend Engineer. This is a cross-job match, not a duplicate within this upload.',
+      'PDFcv-sample-s2.pdfSneha Iyer · Duplicate mergedReady',
+      'PDFcv-sample-n.pdfNew candidateReady',
     ]);
   });
 
   it('says it is still checking until every ready CV has its check', () => {
-    show({ rows: [], checking: true });
+    show({ rows: rows.slice(3, 4), checking: true });
     expect(screen.getByText('Checking for duplicates and earlier submissions…')).toBeTruthy();
   });
 
@@ -224,5 +225,60 @@ describe('Scenario: The check summarises the batch', () => {
         '2 people added to Senior AI Engineer. Their work is being read against the scoring guide now. Most finish within a few minutes.',
       ),
     ).toBeTruthy();
+  });
+});
+
+// The owner's mock of 20 Dec 2026: the standard file-import dialog.
+describe('The file-import dialog', () => {
+  it('shows the job, the sources as radios, the ready count and Cancel', () => {
+    show({ readyCount: 1, rows: rows.slice(3, 4), unsavedCount: 1, failedCount: 0 });
+    expect(screen.getByRole('dialog', { description: 'Senior AI Engineer' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'WhatsApp' })).toBeTruthy();
+    expect(screen.getByText('1 CV ready to add')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+  });
+
+  it('on "CSV / Excel" asks for the file only: no source, no confirmation, no add button', async () => {
+    const onModeChange = vi.fn();
+    show({ onModeChange, rows: [], unsavedCount: 0, failedCount: 0, readyCount: 0 });
+    await userEvent.click(screen.getByRole('radio', { name: 'CSV / Excel' }));
+    expect(onModeChange).toHaveBeenCalledWith('sheet');
+    cleanup();
+    show({ mode: 'sheet' });
+    expect(screen.getByText('Drop a CSV or Excel file here or')).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'LinkedIn' })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
+  });
+
+  it('draws no switch where only CVs are taken', () => {
+    show({ sheet: undefined });
+    expect(screen.queryByRole('radio', { name: 'CSV / Excel' })).toBeNull();
+  });
+});
+
+describe('The sheet tab and the switch', () => {
+  const sheet = { accept: '.csv', pending: false, onSelectFile: () => {} };
+
+  it('shows a refused upload or import in the drop zone', () => {
+    show({ mode: 'sheet', sheet: { ...sheet, upload: { phase: 'error', message: 'notAccepted' }, error: null } });
+    expect(screen.getByRole('alert').textContent).toBe('We cannot use this file. Try a different file.');
+    cleanup();
+    show({ mode: 'sheet', sheet: { ...sheet, upload: { phase: 'idle' }, error: 'jobNotFound' } });
+    expect(screen.getByRole('alert').textContent).toBe('This job was not found.');
+  });
+
+  it('holds the switch while a CV waits to be added, not for refused files only', () => {
+    show({ unsavedCount: 6, failedCount: 2 });
+    expect(screen.getByText('To import a CSV or Excel file, add these CVs or remove them first.')).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'What to upload' })).toHaveProperty('disabled', true);
+    cleanup();
+    show({ rows: rows.slice(4), unsavedCount: 2, failedCount: 2, readyCount: 0 });
+    expect(screen.getByRole('radiogroup', { name: 'What to upload' })).toHaveProperty('disabled', false);
+  });
+
+  it('badges a refused picture by its own type', () => {
+    show({ rows: [{ key: 'p', name: 'photo-sample.png', upload: { phase: 'error', message: 'limits.cv' } }] });
+    expect(screen.getByRole('listitem').textContent).toMatch(/^PNG/);
   });
 });
