@@ -462,6 +462,11 @@ describe('loadRanking', () => {
     const data = await loadRanking(JOB);
     expect(data !== 'notFound' && data?.rows[0]?.request).toBe('expired');
     expect(fake.requests).toHaveBeenCalledWith(ctx, JOB);
+    // On a closed job (no bulk actions) a recruiter still sees the chip: it acts on nothing.
+    fake.job.mockResolvedValueOnce({ title: 'Senior AI Engineer', stage: 'closed' });
+    const closed = await loadRanking(JOB);
+    expect(closed !== 'notFound' && closed?.bulkActions).toEqual([]);
+    expect(closed !== 'notFound' && closed?.rows[0]?.request).toBe('expired');
     // A hiring owner reads no requests (`evidence_request.view` is admins' and recruiters'): no chip, no read.
     fake.requests.mockClear();
     ctx.role = 'hiring_owner';
