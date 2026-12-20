@@ -17,7 +17,10 @@ export type CvState =
   | 'noCv'
   | 'received'
   | 'afterApproval'
-  | 'nothingFound';
+  | 'nothingFound'
+  /** Held (AIV-P2-160): only the CV has been read; a person picks who is assessed. */
+  | 'notAssessed'
+  | 'budgetUsed';
 
 /**
  * What "Try again" re-runs: the CV's read (AIV-P1-134) or the candidate's failed assessment for the job; or what a
@@ -50,7 +53,7 @@ export const retryKey = (target: RetryTarget) =>
  * A not-yet-scored candidate's CV: its state and, for an admin or recruiter, what "Try again" or "Re-assess" re-runs,
  * and for a CV that could not be read the address of a message asking for another (AIV-P1-468).
  */
-export type CvView = { state: CvState; retry: RetryTarget | null; anotherCv?: string };
+export type CvView = { state: CvState; retry: RetryTarget | null; anotherCv?: string; held?: true };
 
 /** CVs that gave nothing to read (AIV-P1-468): never counted as read against the competencies. */
 export const UNREAD: readonly CvState[] = ['unreadable', 'refused', 'failed'];
@@ -68,6 +71,8 @@ export function readTally(people: readonly { read: boolean; cv: CvState | null |
 
 /** States that end without anyone acting: the page refreshes itself while any CV is in one. */
 export const IN_PROGRESS: readonly CvState[] = ['reading', 'assessing', 'received'];
+// SAFETY: a held person's CV never makes a page poll or count as being assessed (AIV-P2-161).
+export const inProgressCv = (cv: CvView) => !cv.held && IN_PROGRESS.includes(cv.state);
 
 /** How often the ranking and a profile refresh while a CV is read or assessed. */
 export const LIVE_REFRESH_MS = 5000;
@@ -85,15 +90,27 @@ export const REASSESS_WAIT_MS = 2 * 60_000;
  * would be refused again, and the server refuses it too. `mayRetry` is the server's answer (admins and recruiters).
  */
 export function cvView(
-  { candidateId, cv, mappingFailed, nothingFound, cvReceived }: CvStatusView & { cvReceived: boolean },
+  {
+    candidateId,
+    cv,
+    mappingFailed,
+    nothingFound,
+    cvReceived,
+    held,
+  }: CvStatusView & {
+    cvReceived: boolean;
+    held?: true | undefined;
+  },
   job: { jobId: string; rubricApproved: boolean },
   mayRetry: boolean,
 ): CvView {
-  const state: CvState =
+  const read: CvState =
     mappingFailed === 'refused'
       ? 'notAssessedRefused'
       : mappingFailed
-        ? 'couldNotAssess'
+        ? mappingFailed === 'budget'
+          ? 'budgetUsed'
+          : 'couldNotAssess'
         : !cv
           ? // SAFETY: an applicant with no file never reads as "being read", and a CV that arrived never reads as missing.
             // shortcut: if the worker never handles the arrival the row stays "received" until the live refresh stops
@@ -111,15 +128,17 @@ export function cvView(
                   : 'assessing'
                 : 'afterApproval'
               : cv.status;
+  // Nothing runs for a held person, so no state may say or promise that it does.
+  const state = held && ['assessing', 'afterApproval', 'nothingFound'].includes(read) ? 'notAssessed' : read;
   const retry: RetryTarget | null = !mayRetry
     ? null
     : state === 'failed' && cv
       ? { kind: 'cv', sourceId: cv.sourceId }
-      : state === 'couldNotAssess'
+      : state === 'couldNotAssess' || state === 'budgetUsed'
         ? { kind: 'mapping', candidateId, jobId: job.jobId }
         : // A CV read with nothing found, or one with no text to read, is assessed again by a person's "Re-assess" (AIV-P1-468).
-          (state === 'nothingFound' || state === 'unreadable') && job.rubricApproved
+          (state === 'nothingFound' || state === 'unreadable') && job.rubricApproved && !held
           ? { kind: 'reassess', candidateId, jobId: job.jobId }
           : null;
-  return { state, retry };
+  return { state, retry, ...(held && { held }) };
 }

@@ -19,7 +19,7 @@
 //   evidence") are dropped: the count is in the verb; no card's button reads "Open". The title is "Waiting on
 //   evidence", not the ticket's "Waiting on proof": "proof" is a banned word (packages/i18n bannedWords.json);
 // - "Round N complete" (every scorecard of the job's latest round in, no decision recorded) and "Not yet assessed"
-//   ("Run first pass on N", which opens the Inbox where its preview runs it) are not on the board (AIV-P1-333);
+//   ("Assess fully", which opens the Inbox where its preview runs it) are not on the board (AIV-P1-333);
 // - "Invite all N" opens the job's ranking with the shared choose-for-interview preview open for those people
 //   (AIV-P1-114): nobody changes stage and nobody is contacted until a person confirms with a reason;
 // - "Review N evidence requests" (the board's "Send a reminder") opens the job's evidence page, where each request's
@@ -372,10 +372,7 @@ export function ActionCards({
                       }
                       action={{
                         href: '/app/inbox',
-                        label:
-                          item.pending > 0
-                            ? t('runFirstPass', { count: item.pending })
-                            : t('reviewApplications', { count: item.count }),
+                        label: item.pending > 0 ? t('assessFully') : t('reviewApplications', { count: item.count }),
                       }}
                     />
                   );

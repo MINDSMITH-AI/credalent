@@ -185,8 +185,10 @@ function Progress({ view, hrefs }: { view: AddCvsView; hrefs: AddCvsProps['hrefs
   const reading = view.stage === 'reading';
   const done = view.stage === 'done' ? view.done : null;
   const tile = { basis: 'observed' as const, basisLabel: t('observed'), notAvailableLabel: t('notYetAvailable') };
-  // Read and merged once a CV is in; scoring waits for the guide, else it is the one step running.
-  const current = view.stage === 'done' ? 4 : view.assessed > 0 || view.awaitingRubric ? 3 : 2;
+  // Read and merged once a CV is in; scoring waits for the guide, else it is the one step running. Someone held stops
+  // after "Merge duplicates" until a person picks them (AIV-P2-161).
+  const current =
+    view.notAssessed > 0 ? 2 : view.stage === 'done' ? 4 : view.assessed > 0 || view.awaitingRubric ? 3 : 2;
   return (
     <Card as="section" aria-labelledby="progress-title" contentClassName="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-6">
@@ -204,13 +206,16 @@ function Progress({ view, hrefs }: { view: AddCvsView; hrefs: AddCvsProps['hrefs
           {/* <output> is a polite status: each new count is announced, not every refresh. */}
           <output id="progress-title" className="flex flex-col gap-0.5">
             <span className="font-display text-section font-bold text-text">
-              {done
-                ? done.took
-                  ? t('done', { count: view.assessed, ...done.took })
-                  : t('doneNone')
-                : t('reading', { count: view.received })}
+              {done && view.notAssessed > 0 && view.assessed === 0
+                ? t('readNotAssessed', { count: view.notAssessed })
+                : done
+                  ? done.took
+                    ? t('done', { count: view.assessed, ...done.took })
+                    : t('doneNone')
+                  : t('reading', { count: view.received })}
             </span>
-            <span className="text-body text-text-2">{t('assessedCount', { count: view.assessed })}</span>
+            <span className="text-body text-text-2">{t('assessedCount', { count: view.finished })}</span>
+            {view.notAssessed > 0 && <span className="text-body text-text-2">{t('notAssessedHint')}</span>}
           </output>
           {done?.took && <ValueBasis basis="observed" label={t('observed')} />}
           <NeedLook count={view.needLook} inbox={hrefs.inbox} />
@@ -248,7 +253,7 @@ function Progress({ view, hrefs }: { view: AddCvsView; hrefs: AddCvsProps['hrefs
           </ul>
         </section>
       )}
-      {done && <Suggestions done={done} />}
+      {done && !(view.notAssessed > 0 && view.assessed === 0) && <Suggestions done={done} />}
       <div className="flex flex-wrap items-center gap-4">
         {done && (
           <Link href={hrefs.results} className={buttonClassName('primary')}>

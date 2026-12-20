@@ -190,7 +190,9 @@ test('Scenario Outline: the scoring guide is not approved: CVs are taken in and 
   await signIn(page, { email: creator });
   await openFromJobs(page, 'Staff ML Engineer', false, true);
   await expect(
-    page.getByText('CVs are taken in now. Scoring starts once the scoring guide is approved.'),
+    page.getByText(
+      'CVs are taken in and read now. Nobody is scored until the scoring guide is approved and you choose Assess fully.',
+    ),
   ).toBeVisible();
   // No CV is in yet, so there is no progress to draw (the Blue page shows it from the first CV, as the empty job does).
   await expect(page.getByRole('list', { name: 'Progress of each CV' })).toHaveCount(0);

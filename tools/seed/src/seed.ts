@@ -6,7 +6,12 @@ import type { Db } from '@credalent/db/client';
 import { createDecisions } from '@credalent/decisions/composition';
 import { createEvidence, seedRepositoryRead } from '@credalent/evidence/composition';
 import { createIdentity } from '@credalent/identity/composition';
-import { createIntake, findApplication, markInterviewStageForSeed } from '@credalent/intake/composition';
+import {
+  createIntake,
+  findApplication,
+  holdApplicationForSeed,
+  markInterviewStageForSeed,
+} from '@credalent/intake/composition';
 import { readModelWriter } from '@credalent/insights/composition';
 import { createInterviews } from '@credalent/interviews/composition';
 import type { Competency } from '@credalent/jobs';
@@ -36,7 +41,7 @@ import {
   type CastUser,
 } from './cast.ts';
 import { adminSubject, parseAdminEmails } from './admins.ts';
-import { COHORTS, DECIDED_PACKS, historyId, INTERVIEW_HISTORY } from './history.ts';
+import { COHORTS, DECIDED_PACKS, HELD_ARRIVALS, historyId, INTERVIEW_HISTORY } from './history.ts';
 import { addLeadershipJobTypes } from './job-types.ts';
 
 export { parseAdminEmails, SeedAdminEmailInvalid } from './admins.ts';
@@ -364,6 +369,46 @@ export async function seedDemo(
           evidence: await evidence.listEvidenceForCandidate(ctx, candidateId, jobId),
         });
       }
+    }
+  });
+
+  // AIV-P2-160: arrivals nobody has picked stay held, with the skills their CV lists (claims, which count zero) and no
+  // assessment. A rerun leaves each as it is, so one released in the demo stays released.
+  await asRecruiter(async (ctx) => {
+    const people = new Map((await candidates.listPeople(ctx)).map((p) => [p.displayName, p.id]));
+    const jobIds = new Map((await jobs.listJobs(ctx)).map((j) => [j.title, j.id]));
+    for (const arrival of HELD_ARRIVALS) {
+      const jobId = jobIds.get(arrival.job);
+      const candidateId = people.get(arrival.name);
+      const candidate = CANDIDATES.find((c) => c.displayName === arrival.name);
+      if (!jobId || !candidateId || !candidate) throw new Error('A held arrival names a job or person the cast lacks');
+      if ((await intake.listApplicationsForJob(ctx, jobId)).some((a) => a.personId === candidateId)) continue;
+      const { applicationId } = await intake.receiveApplication(ctx, {
+        jobId,
+        person: personOf(candidate),
+        source: 'careers_page',
+      });
+      await holdApplicationForSeed(ctx.tx, ctx.workspaceId, applicationId);
+      await evidence.recordEvidence(ctx, {
+        candidateId,
+        source: {
+          kind: 'cv',
+          label: 'CV',
+          url: null,
+          blobFileId: null,
+          capturedAt: day('2026-11-14'),
+          checkedAt: null,
+          checkMethod: null,
+        },
+        items: arrival.skills.map((excerpt) => ({
+          excerpt,
+          excerptSpan: 'page 1',
+          provenance: 'claim' as const,
+          strength: 'claim' as const,
+          limit: 'Synthetic demo CV line: a claim, not yet checked.',
+        })),
+        synthetic: true,
+      });
     }
   });
 

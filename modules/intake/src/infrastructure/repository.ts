@@ -25,6 +25,14 @@ import type { UploadLinkStore } from '../application/uploadLinks.ts';
 import { assertMayMove, NOT_YET_ASSESSED, type Source, type Stage } from '../domain/application.ts';
 import { application, applicationSource, importBatch, outbox, sheetImport, uploadLink } from './schema.ts';
 
+/** Marks one application held (AIV-P2-160), for the demo seed only. */
+export async function holdApplication(tx: Tx, workspaceId: string, applicationId: string): Promise<void> {
+  await tx
+    .update(application)
+    .set({ held: true })
+    .where(and(eq(application.workspaceId, workspaceId), eq(application.id, applicationId)));
+}
+
 /**
  * The intake store over a workspace-scoped transaction. The `workspace_id` filter here is the first layer; row-level
  * security on the transaction's `app.workspace_id` is the second (ADR-005).

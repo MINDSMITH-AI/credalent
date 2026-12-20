@@ -982,7 +982,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
 exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the same figures and rows > My desk, Jobs and the sidebar of a recruiter 1`] = `
 {
   "desk": {
-    "all": "cbcbd564a8c82521",
+    "all": "3f580fbe5fb9308f",
     "answered": 67,
     "clientsReceived": 60,
     "hires": {

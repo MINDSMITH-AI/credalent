@@ -25,6 +25,7 @@ import {
   applicationStages,
   candidatesForJobs,
   findApplication,
+  holdApplication,
   intakeStore,
   jobsForCandidate,
   releasedCandidatesForJob,
@@ -265,6 +266,12 @@ export { applicationPeople };
  */
 export const markInterviewStageForSeed = (tx: Tx, workspaceId: string, applicationId: string, from: Stage) =>
   intakeStore(tx).moveStage(workspaceId, applicationId, from, 'interview', { kind: 'system' });
+
+/**
+ * For the demo seed only (AIV-P2-160): an arrival it files with no batch is shown as held, as a real arrival would be.
+ */
+export const holdApplicationForSeed = (tx: Tx, workspaceId: string, applicationId: string) =>
+  holdApplication(tx, workspaceId, applicationId);
 
 /**
  * The worker job for the decisions module's `DecisionsRecorded.v1` (AIV-P2-012): moves each decided candidate's

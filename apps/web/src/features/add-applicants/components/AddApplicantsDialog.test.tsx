@@ -222,7 +222,7 @@ describe('Scenario: The check summarises the batch', () => {
     });
     expect(
       screen.getByText(
-        '2 people added to Senior AI Engineer. Their work is being read against the scoring guide now. Most finish within a few minutes.',
+        '2 people added to Senior AI Engineer. Credalent reads each CV now. Nobody is assessed until you choose Assess fully.',
       ),
     ).toBeTruthy();
   });

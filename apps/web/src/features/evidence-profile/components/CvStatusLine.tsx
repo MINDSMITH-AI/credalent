@@ -25,6 +25,8 @@ const WORDS = {
   received: 'received',
   afterApproval: 'afterApproval',
   nothingFound: 'nothingFound',
+  notAssessed: 'notAssessed',
+  budgetUsed: 'budgetUsed',
 } as const satisfies Record<CvState, string>;
 
 const BADGE: Record<CvState, StatusBadgeStatus> = {
@@ -40,6 +42,8 @@ const BADGE: Record<CvState, StatusBadgeStatus> = {
   couldNotAssess: 'needsValidation',
   notAssessedRefused: 'needsValidation',
   nothingFound: 'needsValidation',
+  notAssessed: 'informational',
+  budgetUsed: 'needsValidation',
 };
 
 export function CvStatusLine({

@@ -248,6 +248,14 @@ export interface IntakeContract {
     targets: readonly { candidateId: string; jobId: string }[],
   ): Promise<{ released: number }>;
   /**
+   * "Assess fully" from the ranking or a profile (AIV-P2-161): `release`, and an application still `new` or
+   * `first_pass_done` moves to `assessing`. Every audit entry is written last. Admins and recruiters; idempotent.
+   */
+  assessFully(
+    ctx: WorkspaceContext,
+    targets: readonly { candidateId: string; jobId: string }[],
+  ): Promise<{ released: number }>;
+  /**
    * A person takes applications off their jobs after a preview (AIV-P1-465): to `removed`, with a reason from
    * `REMOVAL_REASONS` ("Other" needs its text), stored with the stage left so a restore returns there. Only an
    * application at a `REMOVABLE` stage and in none of its job's decision packs moves; the rest are returned in

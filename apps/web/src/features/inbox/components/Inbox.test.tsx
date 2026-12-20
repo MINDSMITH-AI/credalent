@@ -7,7 +7,6 @@ import { chooseOption, listedOptions } from '@credalent/ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { InboxData, InboxRow } from '../domain/inbox.ts';
 import type { InboxBulkView } from '../domain/bulk.ts';
-import type { FirstPassView } from '../domain/firstPass.ts';
 import { Inbox, type InboxView } from './Inbox.tsx';
 import { AssessAll } from './InboxBulk.tsx';
 
@@ -98,7 +97,7 @@ const ready = (overrides: Partial<Extract<InboxView, { status: 'ready' }>> = {})
 });
 // A person's row is the list item whose name heads it (the bulk preview's own list is outside the list region).
 const rowOf = (name: string) =>
-  within(screen.getByRole('region', { name: 'New applications, strongest first pass first' }))
+  within(screen.getByRole('region', { name: 'New applications, strongest first' }))
     .getAllByRole('listitem')
     .find((li) => [...li.querySelectorAll('.font-bold')].some((el) => el.textContent === name)) as HTMLElement;
 
@@ -173,7 +172,7 @@ describe('Inbox', () => {
     expect(within(sneha).getByRole('img', { name: '2 backed, 1 claim, 0 unknown' })).toBeTruthy();
     expect(within(sneha).getByText('Test automation design · backed')).toBeTruthy();
     expect(within(sneha).getByText('Must-have 3 · claim')).toBeTruthy();
-    expect(within(sneha).getByText(/First pass only\. A full assessment collects evidence/)).toBeTruthy();
+    expect(within(sneha).getByText(/The must-haves only\. Assess fully collects evidence/)).toBeTruthy();
     // The legend shows once, under the first row's bar.
     expect(screen.getAllByText('Backed by evidence')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Show details for Sneha Iyer' }).getAttribute('aria-expanded')).toBe(
@@ -345,6 +344,9 @@ const bulk = (overrides: Partial<InboxBulkView> = {}): InboxBulkView => ({
   ...overrides,
 });
 
+const PREVIEW =
+  'Assess 2 people fully for their best-fit job. Their repositories and links are read and their evidence is scored. Nothing is sent to them.';
+
 describe('Inbox bulk actions', () => {
   it('Scenario: Bulk actions need a selection: the bar is hidden until someone is selected', () => {
     show(<Inbox view={ready()} bulk={bulk()} />);
@@ -356,7 +358,7 @@ describe('Inbox bulk actions', () => {
   it('Scenario: "Assess all 2" only opens the preview of everyone shown; nothing moves', async () => {
     const onPreview = vi.fn();
     const onConfirm = vi.fn(async () => undefined);
-    show(<AssessAll rows={rows.slice(0, 2)} bulk={bulk({ onPreview, onConfirm })} primary />);
+    show(<AssessAll rows={rows.slice(0, 2)} bulk={bulk({ onPreview, onConfirm })} />);
     await userEvent.click(screen.getByRole('button', { name: 'Assess all 2' }));
     expect(onPreview).toHaveBeenCalledWith('assessing', ['p-fatima', 'p-sneha']);
     expect(onConfirm).not.toHaveBeenCalled();
@@ -391,13 +393,13 @@ describe('Inbox bulk actions', () => {
     );
     expect(
       screen.getByRole('heading', {
-        name: 'Assess 2 people fully for their best-fit job. Nothing is sent to them.',
+        name: PREVIEW,
       }),
     ).toBeTruthy();
     expect(screen.getByText('Tarek Mansour', { selector: 'li' })).toBeTruthy();
     // SAFETY: mutation check: removed the preview's `consequence` -> this assertion failed
     const region = screen.getByRole('dialog', {
-      name: 'Assess 2 people fully for their best-fit job. Nothing is sent to them.',
+      name: PREVIEW,
     });
     expect(within(region).getByText('Nothing changes until you confirm.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -426,69 +428,18 @@ describe('Inbox bulk actions', () => {
   });
 });
 
-// AIV-P1-333: "Run first pass on N", preview first.
-describe('Inbox first pass', () => {
-  const people = [
-    { id: 'p-omar', name: 'Omar Haddad' },
-    { id: 'p-sneha', name: null },
-  ];
-  const firstPass = (over: Partial<FirstPassView> = {}): FirstPassView => ({
-    people,
-    everyoneDone: null,
-    preview: null,
-    opened: 0,
-    onPreview: vi.fn(),
-    onConfirm: vi.fn(async () => undefined),
-    onCancel: vi.fn(),
-    done: null,
-    refused: false,
-    ...over,
-  });
-
-  it('Scenario: Inbox offers the first pass: one primary button, which opens the preview', async () => {
-    const view = firstPass();
-    show(<Inbox view={ready()} firstPass={view} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Run first pass on 2' }));
-    expect(view.onPreview).toHaveBeenCalledOnce();
-  });
-
-  it('the preview lists everyone and says nothing changes until confirmed; a failed start changes nothing', async () => {
-    const onConfirm = vi.fn(async () => {
-      throw new Error('failed');
-    });
-    show(<Inbox view={ready()} firstPass={firstPass({ preview: people, opened: 1, onConfirm })} />);
-    const preview = screen.getByRole('dialog', { name: 'Run the first pass on 2 people' });
-    // SAFETY: mutation check: removed the preview's `consequence` in InboxFirstPass -> this assertion failed
-    expect(within(preview).getByText('Nothing changes until you confirm.')).toBeTruthy();
-    expect(
-      within(preview)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
-    ).toEqual(['Omar Haddad', 'Name not read yet']);
-    await userEvent.click(within(preview).getByRole('button', { name: 'Run first pass on 2' }));
-    expect(await screen.findByText('The first pass could not start.')).toBeTruthy();
-  });
-
-  it('Scenario: Failure: a refused run says so in an alert and focuses the button that opens the preview again', () => {
-    show(<Inbox view={ready()} firstPass={firstPass({ refused: true })} />);
-    expect(screen.getByRole('alert').textContent).toBe(
-      'Someone’s application changed since the preview, so nothing ran. Open the preview again.',
-    );
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Run first pass on 2' }));
-  });
-
-  it('Scenario: Nothing to triage: "Everyone has a first pass" links to the ranking, with no button', () => {
-    show(
-      <Inbox
-        view={ready()}
-        firstPass={firstPass({ people: [], everyoneDone: { href: '/app/jobs/j-qa/candidates', several: false } })}
-      />,
-    );
-    expect(screen.getByText(/Everyone has a first pass\./)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open the ranking' }).getAttribute('href')).toBe(
-      '/app/jobs/j-qa/candidates',
-    );
-    expect(screen.queryByRole('button', { name: /Run first pass/ })).toBeNull();
+// AIV-P2-161: a row not assessed yet opens the same preview, for that person alone.
+describe('Inbox "Assess fully" on a row', () => {
+  it('only opens the preview: nothing moves', async () => {
+    const onPreview = vi.fn();
+    const onConfirm = vi.fn(async () => undefined);
+    const [fatima] = rows as [InboxRow];
+    const unassessed = { ...fatima, firstPass: { status: 'pending' as const } };
+    show(<Inbox view={ready({ rows: [unassessed] })} bulk={bulk({ onPreview, onConfirm })} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Assess fully: Fatima Al Hammadi' }));
+    expect(onPreview).toHaveBeenCalledWith('assessing', ['p-fatima']);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /first pass/i })).toBeNull();
   });
 });
 

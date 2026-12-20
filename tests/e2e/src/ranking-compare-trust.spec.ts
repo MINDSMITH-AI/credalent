@@ -203,7 +203,7 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one lin
   // Not scored yet: named under the table with where the CV is, and no "Not yet available" pill (AIV-P1-322).
   const item = (name: string) => waiting(page).getByRole('row').filter({ hasText: name });
   // Each name follows its avatar's initials (first and last word).
-  await expect(item('Priya Nair')).toHaveText('PNPriya NairAssessing the evidence…Run first pass');
+  await expect(item('Priya Nair')).toHaveText('PNPriya NairAssessing the evidence…Assess fully');
   await expect(item('Synthetic applicant 07')).toHaveText('S0Synthetic applicant 07Reading the CV…');
   // AIV-P1-685: the cited reason and words sit at the top of the row's details (one open at a time), not in the row.
   await expect(row(page, 'Sara Al Qahtani')).not.toContainText('Strongest evidence');

@@ -32,12 +32,15 @@ export function InboxRowItem({
   selected,
   onSelect,
   onRequest,
+  onAssess,
 }: {
   row: InboxRow;
   /** Null: no bulk bar, so no checkbox. */
   selected: boolean | null;
   onSelect: (selected: boolean) => void;
   onRequest: ((row: InboxRow) => void) | undefined;
+  /** "Assess fully" for someone not assessed (AIV-P2-161): opens the bulk preview for them alone. */
+  onAssess: ((row: InboxRow) => void) | undefined;
 }) {
   const t = useTranslations('inbox');
   const ts = useTranslations('addApplicants.sources');
@@ -73,7 +76,7 @@ export function InboxRowItem({
           </span>
         </>
       }
-      action={<NextStep row={row} name={name} onRequest={onRequest} />}
+      action={<NextStep row={row} name={name} onRequest={onRequest} onAssess={onAssess} />}
     >
       <Details row={row} />
     </Accordion>
@@ -145,13 +148,20 @@ function NextStep({
   row,
   name,
   onRequest,
+  onAssess,
 }: {
   row: InboxRow;
   name: string;
+  onAssess: ((row: InboxRow) => void) | undefined;
   onRequest: ((row: InboxRow) => void) | undefined;
 }) {
   const t = useTranslations('inbox');
-  if (row.firstPass.status !== 'done') return null;
+  if (row.firstPass.status !== 'done')
+    return onAssess ? (
+      <Button aria-label={t('assessFor', { name })} onClick={() => onAssess(row)}>
+        {t('nextSteps.assess_fully')}
+      </Button>
+    ) : null;
   const review = reviewsAnswer(row);
   // AIV-P1-466: asking for evidence opens its preview here; nothing is sent until the person confirms (AGENTS.md 1.5).
   if (onRequest && !review && row.firstPass.nextStep === 'request_evidence')

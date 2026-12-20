@@ -13,7 +13,6 @@ import { Inbox } from '@/features/inbox/components/Inbox.tsx';
 import { AssessAll } from '@/features/inbox/components/InboxBulk.tsx';
 import type { InboxData } from '@/features/inbox/domain/inbox.ts';
 import { useInboxBulkController } from '@/features/inbox/hooks/useInboxBulkController.ts';
-import { useFirstPassController } from '@/features/inbox/hooks/useFirstPassController.ts';
 import { useInboxController } from '@/features/inbox/hooks/useInboxController.ts';
 import { RemoveFromJob, useRemoveFromJobController } from '@/features/remove-from-job';
 
@@ -45,7 +44,6 @@ export function InboxClient({
     onSent: router.refresh,
   });
   const bulk = useInboxBulkController(data.rows);
-  const firstPass = useFirstPassController(data.rows);
   const removal = useRemoveFromJobController();
   // "Add CVs from this chat": CVs are added to a job, so it asks which; that job's Add CVs previews and confirms.
   const [choosing, setChoosing] = useState(false);
@@ -94,7 +92,7 @@ export function InboxClient({
         actions={
           <>
             {actions}
-            <AssessAll rows={view.allRows} bulk={bulkView} primary={firstPass.people.length === 0} />
+            <AssessAll rows={view.allRows} bulk={bulkView} />
           </>
         }
       />
@@ -110,7 +108,6 @@ export function InboxClient({
               }
             : undefined
         }
-        firstPass={firstPass}
         request={{
           onOpen: (row) => {
             bulk.onCancel();

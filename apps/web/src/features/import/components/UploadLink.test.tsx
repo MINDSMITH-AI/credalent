@@ -67,7 +67,7 @@ describe('the CV upload link page (AIV-P1-231)', () => {
   it('says how many CVs the batch added, and asks the assistant for the ranking', () => {
     show({ added: 12, upload: { ...upload, open: false } });
     expect(screen.getByRole('status').textContent).toBe(
-      '12 CVs added to Platform Engineer. Credalent is reading them. Ask the assistant for the ranking when they are assessed.',
+      '12 CVs added to Platform Engineer. Credalent reads each CV. To rank them, choose Assess fully in Credalent.',
     );
     expect(screen.queryByRole('button', { name: 'Add CVs' })).toBeNull();
   });
