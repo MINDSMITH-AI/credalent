@@ -38,6 +38,7 @@ import type {
 } from '../application/repositoryRead.ts';
 import type { CompetencyLink, SourceDescription } from '../domain/evidence.ts';
 import type { DuplicateFlag, DuplicateResolution } from '../domain/fingerprint.ts';
+import type { CvMentions, MustHaveTerms } from '../domain/mentions.ts';
 
 export {
   EvidenceError,
@@ -67,6 +68,7 @@ export type {
   RecordEvidenceResult,
   RecordInterviewSummaryInput,
 } from '../application/evidence.ts';
+export type { CvMentions, MustHaveTerms } from '../domain/mentions.ts';
 export type { Comparison, ComparisonOutcome } from '../domain/corroboration.ts';
 export type { EvidenceSearchHit, EvidenceSearchInput, EvidenceSearchResult } from '../application/search.ts';
 export { DUPLICATE_RESOLUTIONS, NEAR_DUPLICATE_THRESHOLD } from '../domain/fingerprint.ts';
@@ -377,6 +379,15 @@ export interface EvidenceContract {
    * earlier mapping run for the job are left out (AIV-P1-027). An empty list when there are none. Admins and recruiters.
    */
   listEvidenceForCandidate(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<EvidenceItemView[]>;
+  /**
+   * Which of each job's `mustHaves` each candidate's CV mentions (AIV-P2-159), by job then candidate: computed from the
+   * stored CV items, never stored, no model call, nothing queued. A mention is a claim. Admins and recruiters only:
+   * `ForbiddenError` for a job-scoped role.
+   */
+  listCvMentionsForJobs(
+    ctx: WorkspaceContext,
+    of: ReadonlyMap<string, { candidateIds: readonly string[]; mustHaves: readonly MustHaveTerms[] }>,
+  ): Promise<Map<string, Map<string, CvMentions>>>;
   /**
    * The top-bar search's Evidence group (AIV-P1-162): at most five items nearest in meaning to the
    * query, from this workspace only, each with its own excerpt, source label, provenance and the item its job's profile

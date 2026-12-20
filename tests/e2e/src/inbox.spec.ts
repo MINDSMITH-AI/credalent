@@ -128,6 +128,27 @@ test('Scenario: Strongest first, nobody rejected: ten a page', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
 });
 
+// AIV-P2-159: no first pass yet, so the row says which must-haves the CV mentions, with no score and no next step. It
+// sorts above the other unassessed people, right after the seven assessed ones.
+test('Scenario: Mentions are shown with no score', async ({ page }) => {
+  await signIn(page, { email: RANIA });
+  await page.goto('/app/inbox');
+  await expect(names(page).nth(7)).toHaveText('Synthetic applicant 05');
+  const row = personRow(page, 'Synthetic applicant 05');
+  await expect(row).toContainText('1 of 3 must-haves mentioned in CV');
+  await expect(row.getByRole('img')).toHaveCount(0);
+  await expect(row.getByRole('link')).toHaveCount(0);
+  const toggle = page.getByRole('button', { name: 'Show details for Synthetic applicant 05' });
+  await hydrated(toggle);
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(row).toContainText('Testing · Mentioned in CV');
+  await expect(row).toContainText('Delivery · Not mentioned in CV');
+  await expect(row).toContainText('Communication · Cannot tell from the CV');
+  await expect(row).not.toContainText('backed');
+  await expectAccessible(page);
+});
+
 test('Scenario: Needs evidence: Paolo Garcia, 0 of 3, "Request evidence"', async ({ page }) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox');

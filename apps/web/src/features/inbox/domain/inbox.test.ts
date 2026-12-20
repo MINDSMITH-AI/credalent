@@ -245,3 +245,35 @@ describe('AIV-P3-018: the source filter', () => {
     expect(sourcesIn({ rows: people, worth: [] })).toEqual(['linkedin', 'careers_page']);
   });
 });
+
+const mentions = (mentioned: number) => ({
+  status: 'mentions' as const,
+  mustHaves: [0, 1].map((i) => ({ name: `m${i}`, mention: i < mentioned ? 'mentioned' : 'not_mentioned' }) as const),
+});
+
+// AIV-P2-159: unassessed people order by the must-haves their CV mentions, then newest; nobody is hidden.
+describe('CV mentions order the unassessed', () => {
+  const job: InboxJob = {
+    id: 'j-qa',
+    title: 'QA Automation Engineer',
+    applications: [
+      application('p-youssef', 'Youssef Aziz', [['linkedin', day(16, 9)]]),
+      application('p-sneha', 'Sneha Iyer', [['linkedin', day(14)]]),
+      application('p-mark', 'Mark Reyes', [['linkedin', day(15)]]),
+      application('p-fatima', 'Fatima Al Hammadi', [['linkedin', day(13)]]),
+    ],
+    firstPasses: ready(pass('p-fatima', 0, 'request_evidence')),
+    cv: new Map([
+      ['p-youssef', mentions(0)],
+      ['p-sneha', mentions(2)],
+      ['p-mark', mentions(2)],
+      ['p-fatima', mentions(2)],
+    ]),
+  };
+
+  it('keeps an assessed row as it is and lists everyone', () => {
+    const { rows } = toInbox([job], worthYourTime);
+    expect(rows.map((r) => r.personId)).toEqual(['p-fatima', 'p-mark', 'p-sneha', 'p-youssef']);
+    expect(rows[0]?.cv).toBeUndefined();
+  });
+});

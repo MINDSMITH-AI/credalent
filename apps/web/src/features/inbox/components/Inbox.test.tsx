@@ -505,3 +505,43 @@ describe('Scenario: "Add CVs from this chat" on the Inbox (AIV-P1-530)', () => {
     expect(screen.queryByText('Add CVs from this chat')).toBeNull();
   });
 });
+
+const unassessed = (personId: string, name: string, cv?: InboxRow['cv']) => ({
+  ...row(personId, name, { status: 'pending' }),
+  ...(cv && { cv }),
+});
+const mentions = (...found: ('mentioned' | 'not_mentioned' | 'cannot_tell')[]): InboxRow['cv'] => ({
+  status: 'mentions',
+  mustHaves: found.map((mention, i) => ({ name: ['Playwright', 'Kubernetes'][i] ?? 'Communication', mention })),
+});
+
+// AIV-P2-159: a row with no first pass says what its CV mentions.
+describe('Inbox CV mentions', () => {
+  const list = [
+    unassessed('p-fatima', 'Fatima Al Hammadi', mentions('mentioned', 'not_mentioned', 'cannot_tell')),
+    unassessed('p-mark', 'Mark Reyes', { status: 'reading' }),
+    unassessed('p-anna', 'Anna Schmidt', { status: 'needs_look' }),
+    unassessed('p-youssef', 'Youssef Aziz', mentions('cannot_tell')),
+  ];
+
+  it('says what each CV mentions, by name in the details, with no score and no next step', async () => {
+    show(<Inbox view={ready({ data: { rows: list, worth: [] }, rows: list, total: list.length })} />);
+    const fatima = within(rowOf('Fatima Al Hammadi'));
+    expect(fatima.getByText('1 of 3 must-haves mentioned in CV')).toBeTruthy();
+    expect(fatima.queryByRole('img')).toBeNull();
+    expect(fatima.queryByRole('link')).toBeNull();
+    await userEvent.click(fatima.getByRole('button', { name: 'Show details for Fatima Al Hammadi' }));
+    expect(fatima.getByText('Playwright · Mentioned in CV')).toBeTruthy();
+    expect(fatima.getByText('Kubernetes · Not mentioned in CV')).toBeTruthy();
+    expect(fatima.getByText('Communication · Cannot tell from the CV')).toBeTruthy();
+    expect(rowOf('Fatima Al Hammadi').textContent).not.toMatch(/backed|of 100/);
+  });
+
+  it('says a CV is still being read or needs a look, marking no must-have, and cannot tell with no term', () => {
+    show(<Inbox view={ready({ data: { rows: list, worth: [] }, rows: list, total: list.length })} />);
+    expect(within(rowOf('Mark Reyes')).getByText('Reading CV…')).toBeTruthy();
+    expect(within(rowOf('Anna Schmidt')).getByText('CV needs a look')).toBeTruthy();
+    for (const name of ['Mark Reyes', 'Anna Schmidt']) expect(rowOf(name).textContent).not.toContain('mentioned in CV');
+    expect(within(rowOf('Youssef Aziz')).getByText('Cannot tell from the CV')).toBeTruthy();
+  });
+});

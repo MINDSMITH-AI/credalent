@@ -10,6 +10,8 @@ const fake = vi.hoisted(() => ({
   firstPasses: vi.fn(),
   cvs: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
   requests: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
+  terms: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
+  mentions: vi.fn(async (..._args: unknown[]) => new Map<string, unknown>()),
   rubric: vi.fn(async (..._args: unknown[]) => ({ competencies: [{ id: 'c1', name: 'Test automation design' }] })),
 }));
 /** A batched read (AIV-P1-574) answered job by job, so each test still says what one job returns. */
@@ -22,6 +24,7 @@ vi.mock('@/server/jobs', () => ({
   getJobs: () => ({
     listJobs: fake.jobs,
     listApprovedRubrics: (c: unknown, ids: string[]) => forJobs(fake.rubric, c, ids),
+    listMustHaveTerms: (c: unknown, ids: string[]) => forJobs(fake.terms, c, ids),
   }),
 }));
 // AIV-P1-527: Fatima has three live applications and a removed one, in any job.
@@ -46,6 +49,8 @@ vi.mock('@/server/evidence', () => ({
     listCvStatusesForJobs: (c: unknown, of: Map<string, string[]>) =>
       forJobs((each, id) => fake.cvs(each, id, of.get(id)), c, [...of.keys()]),
     listOpenRequestsForJobs: (c: unknown, ids: string[]) => forJobs(fake.requests, c, ids),
+    listCvMentionsForJobs: (c: unknown, of: Map<string, unknown>) =>
+      forJobs((each, id) => fake.mentions(each, id, of.get(id)), c, [...of.keys()]),
   }),
 }));
 vi.mock('@credalent/observability', () => ({ log: { error: vi.fn() } }));
@@ -75,6 +80,8 @@ afterEach(() => vi.clearAllMocks());
 
 const names = (data: Awaited<ReturnType<typeof loadInbox>>) =>
   data?.rows[0]?.firstPass.status === 'done' ? data.rows[0].firstPass.mustHaves.map((m) => m.name) : [];
+
+const person = (personId: string) => ({ ...fatima, applicationId: `a-${personId}`, personId });
 
 describe('loadInbox', () => {
   it('reads every open job of the active workspace, never a closed one', async () => {
@@ -138,6 +145,42 @@ describe('loadInbox', () => {
     fake.requests.mockClear();
     expect((await loadInbox())?.rows[0]?.answered).toBe(false);
     expect(fake.requests).not.toHaveBeenCalled();
+  });
+
+  // AIV-P2-159: what an unassessed CV says; a person with a first pass keeps today's row and is not asked about.
+  it('says what each unassessed CV mentions, reading and unreadable first, nothing with no CV', async () => {
+    fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
+    fake.jobs.mockResolvedValue([{ id: 'j-qa', title: 'QA Automation Engineer', stage: 'collecting_evidence' }]);
+    const people = ['p-fatima', 'p-parsed', 'p-reading', 'p-bad', 'p-seeded', 'p-none'];
+    fake.list.mockResolvedValue(people.map(person));
+    fake.firstPasses.mockResolvedValue(passed);
+    fake.cvs.mockResolvedValueOnce(
+      (
+        [
+          ['p-parsed', 'parsed'],
+          ['p-reading', 'pending'],
+          ['p-bad', 'unreadable'],
+        ] as const
+      ).map(([candidateId, status]) => ({ candidateId, cv: { status }, mappingFailed: null })),
+    );
+    const mustHaves = [{ competencyId: 'c1', name: 'Test automation design', mention: 'not_mentioned' }];
+    fake.terms.mockResolvedValue([{ id: 'c1' }] as never);
+    fake.mentions.mockResolvedValue(
+      new Map(people.map((id) => [id, { fromCv: id === 'p-seeded', mustHaves }])) as never,
+    );
+    const data = await loadInbox({ needsLook: true });
+    expect(Object.fromEntries(data?.rows.map((r) => [r.personId, r.cv?.status]) ?? [])).toEqual({
+      'p-parsed': 'mentions',
+      'p-reading': 'reading',
+      'p-bad': 'needs_look',
+      'p-seeded': 'mentions',
+    });
+    expect(Object.keys(Object.fromEntries(data?.rows.map((r) => [r.personId, 1]) ?? []))).toHaveLength(6);
+    // Only those with no first pass are asked about, and the sidebar's count reads nothing of it.
+    expect(fake.mentions.mock.calls[0]?.[2]).toEqual({ candidateIds: people.slice(1), mustHaves: [{ id: 'c1' }] });
+    fake.mentions.mockClear();
+    await loadInbox();
+    expect(fake.mentions).not.toHaveBeenCalled();
   });
 
   it('is null with no workspace', async () => {

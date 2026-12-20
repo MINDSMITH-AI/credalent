@@ -34,6 +34,24 @@ export function evidenceStore(tx: Tx): EvidenceStore {
     async insertReference(workspaceId, sourceId, { calledOn: _day, ...reference }) {
       await tx.insert(referenceDetail).values({ workspaceId, sourceId, ...reference });
     },
+    // shortcut: every CV item of every unassessed person, on each Inbox load; page it with the Inbox (loadInbox.ts) when
+    // a workspace holds thousands of new applications.
+    async cvClaims(workspaceId, candidateIds) {
+      if (candidateIds.length === 0) return [];
+      return tx
+        .select({ candidateId: item.candidateId, excerpt: item.excerpt })
+        .from(item)
+        .innerJoin(source, and(eq(source.workspaceId, item.workspaceId), eq(source.id, item.sourceId)))
+        .where(
+          and(
+            eq(item.workspaceId, workspaceId),
+            inArray(item.candidateId, [...candidateIds]),
+            // Named on the source too, so its (workspace, candidate) index serves the join.
+            inArray(source.candidateId, [...candidateIds]),
+            eq(source.kind, 'cv'),
+          ),
+        );
+    },
     async references(workspaceId, candidateId, jobId) {
       const rows = await tx
         .select({ detail: referenceDetail, day: source.capturedAt })

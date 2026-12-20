@@ -16,6 +16,7 @@ import {
   type SourceDescription,
   isCandidatesWord,
 } from '../domain/evidence.ts';
+import { matchMentions, type CvMentions, type MustHaveTerms } from '../domain/mentions.ts';
 import { referenceLinks, referenceSchema, type StructuredReference, type ReferenceView } from '../domain/reference.ts';
 import { referenceTargets, referenceViews } from './references.ts';
 import type { Comparison, Resolution } from '../domain/corroboration.ts';
@@ -54,6 +55,8 @@ export type CitedExcerpt = {
 
 /** The store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type EvidenceStore = {
+  /** The text of every item from a CV of these people, and whose it is (AIV-P2-159). */
+  cvClaims(workspaceId: string, candidateIds: readonly string[]): Promise<{ candidateId: string; excerpt: string }[]>;
   insertReference(workspaceId: string, sourceId: string, details: StructuredReference): Promise<void>;
   references(
     workspaceId: string,
@@ -543,6 +546,30 @@ export function evidenceUseCases({
           candidateId: before.candidateId,
         },
       });
+    },
+
+    async listCvMentionsForJobs(
+      ctx: WorkspaceContext,
+      of: ReadonlyMap<string, { candidateIds: readonly string[]; mustHaves: readonly MustHaveTerms[] }>,
+    ): Promise<Map<string, Map<string, CvMentions>>> {
+      // SAFETY: no job named on purpose: a job-scoped role is refused, so no job's scope needs checking (AGENTS.md 1.3).
+      // SAFETY: mutation check: removed this authorize -> cv-mentions.test.ts "refuses a hiring owner" failed
+      await authorize(ctx, 'candidate.view');
+      const people = [...new Set([...of.values()].flatMap((job) => job.candidateIds))];
+      const claims = Map.groupBy(await storeFor(ctx.tx).cvClaims(ctx.workspaceId, people), (c) => c.candidateId);
+      return new Map(
+        [...of].map(([jobId, { candidateIds, mustHaves }]) => [
+          jobId,
+          new Map(
+            candidateIds.map((id) => {
+              // Stored ids come back lowercase, as in `listCvStatuses`.
+              const found = claims.get(id.toLowerCase()) ?? [];
+              const texts = found.map((c) => c.excerpt);
+              return [id, { fromCv: found.length > 0, mustHaves: matchMentions(mustHaves, texts) }];
+            }),
+          ),
+        ]),
+      );
     },
 
     // shortcut: no paging; a candidate holds tens of items, not thousands. Page when the evidence profile needs it.

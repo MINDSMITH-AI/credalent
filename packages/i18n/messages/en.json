@@ -1783,6 +1783,17 @@
       "claim": "claim",
       "none": "unknown"
     },
+    "cv": {
+      "reading": "Reading CV…",
+      "needs_look": "CV needs a look",
+      "mentions": "{mentioned} of {total} must-haves mentioned in CV",
+      "claimNote": "What the CV says, not yet checked. No score until assessed."
+    },
+    "mention": {
+      "mentioned": "Mentioned in CV",
+      "not_mentioned": "Not mentioned in CV",
+      "cannot_tell": "Cannot tell from the CV"
+    },
     "firstPassOnly": "First pass only. A full assessment collects evidence for every competency.",
     "mix": {
       "label": "{backed} backed, {claim} claim, {unknown} unknown",

@@ -26,6 +26,15 @@ export type RowFirstPass =
     }
   | { status: 'awaiting_rubric' | 'pending' };
 
+/**
+ * What an unassessed person's CV says, before any first pass (AIV-P2-159): still being read, unreadable, or which
+ * must-haves it mentions. A mention is their claim: never a score, never "backed", and it hides nobody.
+ */
+export type RowCv =
+  | { status: 'reading' }
+  | { status: 'needs_look' }
+  | { status: 'mentions'; mustHaves: { name: string; mention: 'mentioned' | 'not_mentioned' | 'cannot_tell' }[] };
+
 export type InboxRow = {
   personId: string;
   name: string | null;
@@ -43,6 +52,8 @@ export type InboxRow = {
   applicationId: string;
   applicationIds: string[];
   firstPass: RowFirstPass;
+  /** Only with no first pass; absent with no CV, or with no must-have to look for. */
+  cv?: RowCv;
   /** Their latest submission to a client on any of those jobs, or null: "Already submitted, 3 Nov". */
   submittedAt: Date | null;
   /** Their latest arrival, the tie-break after the first pass. */
@@ -78,14 +89,22 @@ export type InboxJob = {
   answered?: ReadonlySet<string>;
   /** The approved scoring guide's competency names by id, for the must-haves' names; absent: they are numbered. */
   competencyNames?: ReadonlyMap<string, string>;
+  /** What each unassessed person's CV says (AIV-P2-159), by person. */
+  cv?: ReadonlyMap<string, RowCv>;
 };
 
 const backed = (row: Pick<InboxRow, 'firstPass'>) => (row.firstPass.status === 'done' ? row.firstPass.backed : -1);
 // A job still waiting for its scoring guide ranks below one whose first pass is merely not run yet: best fit is only
 // among jobs with an approved guide.
 const rank = (row: InboxRow) => (row.firstPass.status === 'awaiting_rubric' ? -2 : backed(row));
+export const mentionedCount = ({ cv }: Pick<InboxRow, 'cv'>) =>
+  cv?.status === 'mentions' ? cv.mustHaves.filter((m) => m.mention === 'mentioned').length : 0;
+// Unassessed people tie on rank, so the must-haves their CV mentions order them next (AIV-P2-159), then newest.
 const stronger = (a: InboxRow, b: InboxRow) =>
-  rank(b) - rank(a) || b.latest.getTime() - a.latest.getTime() || a.personId.localeCompare(b.personId);
+  rank(b) - rank(a) ||
+  mentionedCount(b) - mentionedCount(a) ||
+  b.latest.getTime() - a.latest.getTime() ||
+  a.personId.localeCompare(b.personId);
 const latestOf = (dates: (Date | null)[]) => {
   const times = dates.filter((d) => d !== null).map((d) => d.getTime());
   return times.length > 0 ? new Date(Math.max(...times)) : null;
@@ -130,6 +149,8 @@ export function toInbox(
     for (const application of job.applications) {
       // Intake always returns an arrival; the guard keeps the latest-arrival max below off an empty list.
       if (application.arrivals.length === 0) continue;
+      const firstPass = shown(job.firstPasses, application.personId, job.competencyNames);
+      const cv = firstPass.status === 'done' ? undefined : job.cv?.get(application.personId);
       const row: InboxRow = {
         personId: application.personId,
         name: application.displayName,
@@ -140,7 +161,8 @@ export function toInbox(
         sameCv: false,
         applicationId: application.applicationId,
         applicationIds: [],
-        firstPass: shown(job.firstPasses, application.personId, job.competencyNames),
+        firstPass,
+        ...(cv && { cv }),
         submittedAt: null,
         latest: new Date(Math.max(...application.arrivals.map((a) => a.receivedAt.getTime()))),
         needsLook: job.needsLook?.has(application.personId) ?? false,

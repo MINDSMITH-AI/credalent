@@ -22,6 +22,8 @@
 //   count is the job's, not always six;
 // - AIV-P1-465 (Remove from job), AIV-P1-023 (the bulk bar, "Save for later"), AIV-P1-333 (Run first pass) and
 //   AIV-P1-466 (Request evidence preview) are drawn by no artboard and keep their places above the list;
+// - AIV-P2-159: a row with no first pass says what its CV mentions ("1 of 3 must-haves mentioned in CV", each by name
+//   in the details), "Reading CV" or "CV needs a look": no artboard draws it;
 // - AIV-P2-140: "Was archived on 3 Dec 2026", a neutral chip with the archive icon; no artboard draws it.
 
 import { useTranslations } from '@credalent/i18n/react';

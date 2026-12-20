@@ -11,6 +11,7 @@ import {
 import {
   codeAnchorsOf,
   competencyGuide,
+  nameKey,
   offeredJobTypes,
   type CatalogueVersion,
   type CompetencyCodeAnchors,
@@ -59,7 +60,7 @@ import {
   type ApplicationDaysInput,
 } from '../domain/applications.ts';
 import { slugFor } from '../domain/public-job.ts';
-import type { SkillRequirement } from '../domain/rubric-skills.ts';
+import type { SkillRequirement, StoredSkillRequirement } from '../domain/rubric-skills.ts';
 import {
   checkSkills,
   sameRequirements,
@@ -87,6 +88,9 @@ export type ApprovedRubricNames = {
   competencies: { id: string; name: string }[];
 };
 
+/** A mandatory competency of an approved version, with its required skills' names and aliases (AIV-P2-159). */
+export type MustHaveNames = { id: string; name: string; evidenceExpected: string; skills: string[] };
+
 /**
  * The store over one workspace-scoped transaction. Every method filters by `workspaceId`, and every job read also by
  * the transaction's job scope (ADR-005 point 6), so a hiring owner's query returns only granted jobs.
@@ -104,6 +108,16 @@ export type JobStore = SkillStore & {
   jobAccess(workspaceId: string, jobIds: readonly string[]): Promise<JobAccess[]>;
   /** The approved version of each of those jobs, its competencies in position order; jobs with none are absent. */
   approvedRubrics(workspaceId: string, jobIds: readonly string[]): Promise<ApprovedRubricNames[]>;
+  /** Those versions' mandatory competencies in position order, and every skill requirement of the versions. */
+  mustHaves(
+    workspaceId: string,
+    jobIds: readonly string[],
+  ): Promise<{
+    competencies: { jobId: string; versionId: string; id: string; name: string; evidenceExpected: string }[];
+    skills: (Pick<StoredSkillRequirement, 'skillKey' | 'source' | 'competencies' | 'snapshot'> & {
+      versionId: string;
+    })[];
+  }>;
   /** Per job with any rubric version: whether one is approved, and the latest version's status. */
   rubricStates(workspaceId: string): Promise<{ jobId: string; approved: boolean; latest: RubricVersion['status'] }[]>;
   /** The job's highest-numbered version, or null when it has none. */
@@ -903,6 +917,26 @@ export function jobsUseCases({
     ): Promise<Map<string, ApprovedRubricNames>> {
       await authorize(ctx, 'job.list');
       return new Map((await storeFor(ctx.tx).approvedRubrics(ctx.workspaceId, jobIds)).map((r) => [r.jobId, r]));
+    },
+
+    async listMustHaveTerms(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, MustHaveNames[]>> {
+      await authorize(ctx, 'job.list');
+      const { competencies, skills } = await storeFor(ctx.tx).mustHaves(ctx.workspaceId, jobIds);
+      // Aliases live in the catalogue, not in the approval's snapshot: today's, read only when some skill is required.
+      const library = skills.length ? (await skillLibrary(ctx, await publishedCatalogue(ctx))).skills : [];
+      const aliasesOf = new Map(library.map((s) => [`${s.source}:${s.key}`, s.aliases]));
+      const terms = new Map<string, MustHaveNames[]>();
+      for (const { jobId, versionId, ...competency } of competencies) {
+        const required = skills.filter(
+          (s) => s.versionId === versionId && s.competencies.some((c) => nameKey(c) === nameKey(competency.name)),
+        );
+        const names = required.flatMap((s) => [
+          s.snapshot?.name ?? s.skillKey,
+          ...(aliasesOf.get(`${s.source}:${s.skillKey}`) ?? []),
+        ]);
+        terms.set(jobId, [...(terms.get(jobId) ?? []), { ...competency, skills: names }]);
+      }
+      return terms;
     },
 
     // shortcut: no paging; the jobs list screen (AIV-P1-007) adds it.

@@ -16,12 +16,15 @@ import {
   StatusBadge,
   Avatar,
 } from '@credalent/ui';
+import { TriangleAlert } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
-import { reviewsAnswer, type InboxRow } from '../domain/inbox.ts';
+import { mentionedCount, reviewsAnswer, type InboxRow } from '../domain/inbox.ts';
 
 const BADGE = { backed: 'supported', claim: 'needsValidation', none: 'informational' } as const;
+// A mention is the person's claim, so it never takes the supported badge (AGENTS.md 1.6).
+const MENTION = { mentioned: 'needsValidation', not_mentioned: 'informational', cannot_tell: 'informational' } as const;
 
 /** One person: the Expandable row of R-Inbox (checkbox, initials, name and sources, Mix, flags, one action, details). */
 export function InboxRowItem({
@@ -80,7 +83,7 @@ export function InboxRowItem({
 function Bar({ row }: { row: InboxRow }) {
   const t = useTranslations('inbox');
   const { firstPass } = row;
-  if (firstPass.status !== 'done') return <Chip>{t(`firstPass.${firstPass.status}`)}</Chip>;
+  if (firstPass.status !== 'done') return <CvBar row={row} />;
   const count = (status: string) => firstPass.mustHaves.filter((m) => m.status === status).length;
   const [backed, claim, unknown] = [count('backed'), count('claim'), count('none')];
   return (
@@ -93,6 +96,28 @@ function Bar({ row }: { row: InboxRow }) {
         unavailableLabel={t('mix.unavailable')}
       />
     </span>
+  );
+}
+
+/** No first pass yet: what the CV says (AIV-P2-159), else why there is no first pass. */
+function CvBar({ row }: { row: InboxRow }) {
+  const t = useTranslations('inbox');
+  const { cv, firstPass } = row;
+  if (cv?.status === 'reading') return <Chip icon={<ClockIcon />}>{t('cv.reading')}</Chip>;
+  if (cv?.status === 'needs_look')
+    return (
+      <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" className="size-4" />}>
+        {t('cv.needs_look')}
+      </Chip>
+    );
+  // Never `done` here (Bar), but the message keys need the type narrowed.
+  if (!cv) return firstPass.status === 'done' ? null : <Chip>{t(`firstPass.${firstPass.status}`)}</Chip>;
+  return (
+    <Chip>
+      {cv.mustHaves.every((m) => m.mention === 'cannot_tell')
+        ? t('mention.cannot_tell')
+        : t('cv.mentions', { mentioned: mentionedCount(row), total: cv.mustHaves.length })}
+    </Chip>
   );
 }
 
@@ -149,7 +174,23 @@ function NextStep({
 /** The must-haves in words and what the first pass rests on; a claim is never drawn as backed (AGENTS.md 1.6). */
 function Details({ row }: { row: InboxRow }) {
   const t = useTranslations();
-  const { firstPass } = row;
+  const { firstPass, cv } = row;
+  if (cv?.status === 'mentions')
+    return (
+      <>
+        <p className="text-eyebrow uppercase text-text-2">{t('inbox.mustHaves')}</p>
+        <div className="flex flex-wrap gap-2">
+          {cv.mustHaves.map(({ name, mention }) => (
+            <StatusBadge
+              key={name}
+              status={MENTION[mention]}
+              label={t('inbox.mustHave', { name, status: t(`inbox.mention.${mention}`) })}
+            />
+          ))}
+        </div>
+        <Note>{t('inbox.cv.claimNote')}</Note>
+      </>
+    );
   if (firstPass.status !== 'done') return null;
   return (
     <>
