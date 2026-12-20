@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { chooseOption, listedOptions } from '@credalent/ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { InboxData, InboxRow } from '../domain/inbox.ts';
 import type { InboxBulkView } from '../domain/bulk.ts';
@@ -105,9 +106,9 @@ describe('Inbox', () => {
   it('AIV-P3-018: the Source filter lists the sources in the Inbox, only when there are two or more, and reports the choice', async () => {
     const onSourceChange = vi.fn();
     show(<Inbox view={ready({ sources: ['linkedin', 'careers_page'], onSourceChange })} />);
-    await userEvent.selectOptions(screen.getByLabelText('Source'), 'linkedin');
+    expect(await listedOptions(userEvent, screen.getByLabelText('Source'))).toContain('All sources');
+    await chooseOption(userEvent, screen.getByLabelText('Source'), 'linkedin');
     expect(onSourceChange).toHaveBeenCalledWith('linkedin');
-    expect(screen.getByRole('option', { name: 'All sources' })).toBeTruthy();
     cleanup();
     show(<Inbox view={ready({ sources: ['linkedin'] })} />);
     expect(screen.queryByLabelText('Source')).toBeNull();

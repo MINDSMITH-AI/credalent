@@ -10,5 +10,5 @@ export default mergeConfig(base, {
       'server-only': new URL('./vitest.server-only.ts', import.meta.url).pathname,
     },
   },
-  test: { server: { deps: { inline: ['next-auth'] } } },
+  test: { setupFiles: ['./vitest.setup.ts'], server: { deps: { inline: ['next-auth'] } } },
 });

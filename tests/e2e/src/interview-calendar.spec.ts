@@ -12,6 +12,7 @@ import { test, expect } from './csp.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { hydrated } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview, syntheticUser } from './workspaces.ts';
+import { choose, nativeOf } from './choose.ts';
 
 // AIV-P1-311, a step of J3: Ayesha plans and runs the week's interviews from one page. A workspace of its own; synthetic
 // cast (personas.md). The browser's clock stands at 09:40 on "this Monday", the Monday after the run's own day, so every
@@ -287,12 +288,12 @@ test('Scenario: Schedule from anywhere: the header, an empty time, and dragging'
   // The header: nobody is known yet.
   await page.getByRole('button', { name: 'Schedule', exact: true }).click();
   await expect(dialog.getByRole('heading', { name: 'Schedule an interview' })).toBeVisible();
-  await expect(dialog.getByLabel('Candidate').getByRole('option')).toHaveCount(3);
+  await expect(nativeOf(dialog.getByLabel('Candidate')).locator('option')).toHaveCount(3);
   await page.keyboard.press('Escape');
   // An empty time: the time is known, the person is not.
   const empty = await pointAt(page, 4, '11:00');
   await page.mouse.click(empty.x, empty.y);
-  await dialog.getByLabel('Candidate').selectOption({ label: `Anjali Iyer · ${PAYMENTS} · Round 1` });
+  await choose(dialog.getByLabel('Candidate'), { label: `Anjali Iyer · ${PAYMENTS} · Round 1` });
   await expect(dialog.getByLabel('Date', { exact: true })).toHaveValue(day(4));
   await expect(dialog.getByLabel('Time (Gulf time)')).toHaveValue('11:00');
   await page.keyboard.press('Escape');

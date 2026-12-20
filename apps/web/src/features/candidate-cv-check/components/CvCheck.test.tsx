@@ -4,6 +4,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { chooseOption, nativeSelect } from '@credalent/ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { CvCheckModel, CvCheckState } from '../domain/cvCheck.ts';
 import { CvCheck } from './CvCheck.tsx';
@@ -109,8 +110,8 @@ describe('the free CV check (AIV-P3-010)', () => {
     show({ jobs, job: 'senior-ai-engineer-1', onJob });
     expect(screen.getByText(/Free for one job at a time\./)).toBeDefined();
     const choice = screen.getByRole('combobox', { name: 'Check against' });
-    expect(choice).toHaveProperty('value', 'senior-ai-engineer-1');
-    await userEvent.selectOptions(choice, 'QA Automation Engineer');
+    expect(nativeSelect(choice)).toHaveProperty('value', 'senior-ai-engineer-1');
+    await chooseOption(userEvent, choice, 'QA Automation Engineer');
     expect(onJob).toHaveBeenCalledWith('qa-automation-engineer-2');
   });
 

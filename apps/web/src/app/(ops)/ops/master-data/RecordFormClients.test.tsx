@@ -4,6 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import type { CatalogueEditorView } from '@credalent/jobs';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { chooseOption } from '@credalent/ui/testing';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -516,7 +517,7 @@ describe('Scenario: A competency is defined once, with its levels and linked ski
     // Archived skills are never offered.
     expect(screen.queryByRole('button', { name: 'Link Pandas' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Link Python' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Core or supporting for Python' }), 'Core');
+    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Core or supporting for Python' }), 'Core');
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
     await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
     await waitFor(() => expect(savePlatform).toHaveBeenCalledOnce());

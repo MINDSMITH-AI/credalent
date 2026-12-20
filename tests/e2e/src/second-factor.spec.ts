@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-396 (ADR-012 point 10): the console and admin settings need a second factor that the tenant's ID token proves
 // (`amr` lists "mfa"), or a Google sign-in, which counts as one (amended 9 Dec 2026); the mocked tenant's "Second
@@ -91,7 +92,7 @@ test('Scenario: An admin signed in with Google opens settings and invites a memb
     await expect(dialog).toBeVisible({ timeout: 1000 });
   }).toPass();
   await dialog.getByLabel('Email').fill('new.recruiter@example.com');
-  await dialog.getByLabel('Role', { exact: true }).selectOption({ label: 'Recruiter' });
+  await choose(dialog.getByLabel('Role', { exact: true }), { label: 'Recruiter' });
   await dialog.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByText(/^Invitation sent to new\.recruiter@example\.com\./)).toBeVisible();
 });

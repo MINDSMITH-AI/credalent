@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { resolveColour, stylesCss, tokens } from '../test/theme.ts';
 import { Button } from './Button.tsx';
 import { Checkbox } from './Checkbox.tsx';
-import { Input, Label, Select } from './Field.tsx';
+import { Input, Label } from './Field.tsx';
+import { Select } from './Select.tsx';
 import { SegmentedControl } from './RadioGroup.tsx';
 
 // jsdom cannot paint :focus-visible, so this proves the keyboard path and that every stop gets the ring:

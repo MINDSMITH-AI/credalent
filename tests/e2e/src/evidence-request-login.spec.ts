@@ -17,6 +17,7 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
+import { choose } from './choose.ts';
 
 // AIV-P2-111 and AIV-P2-116, J2: Maria Santos's CV links the GitHub profile maria-credalent-example, whose qa-suite has
 // all 8 commits hers but is capped at Medium until the account is proven. The recruiter asks; she signs in with GitHub
@@ -264,15 +265,14 @@ test('Scenario: A nominated manager confirms one claim, recorded by role only (k
   await signedIn(page, `/app/candidates/${personId}?job=${jobId}`);
   await page.getByRole('link', { name: 'Record a reference' }).press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Record a reference' })).toBeVisible();
-  await page.getByLabel('How the referee was chosen').selectOption('Nominated by the candidate');
-  await page.getByLabel('Relationship to the candidate').selectOption('Manager');
-  await page.getByLabel('Seniority relative to the candidate').selectOption('More senior');
+  await choose(page.getByLabel('How the referee was chosen'), 'Nominated by the candidate');
+  await choose(page.getByLabel('Relationship to the candidate'), 'Manager');
+  await choose(page.getByLabel('Seniority relative to the candidate'), 'More senior');
   await page.getByLabel('Worked together from').fill('2023-03');
   await page.getByLabel('Worked together to').fill('2025-06');
-  const select = page.getByRole('combobox', { name: 'Claim 1' });
-  const option = await select.getByRole('option', { name: new RegExp(claim) }).getAttribute('value');
-  await select.selectOption(option ?? '');
-  await page.getByLabel('What did the referee confirm?').selectOption('Confirmed');
+  await page.getByRole('combobox', { name: 'Claim 1' }).click();
+  await page.getByRole('option', { name: new RegExp(claim) }).click();
+  await choose(page.getByLabel('What did the referee confirm?'), 'Confirmed');
   await page.getByLabel('Referee’s words').fill('Synthetic: saw the coverage report.');
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Save reference' }).press('Enter');

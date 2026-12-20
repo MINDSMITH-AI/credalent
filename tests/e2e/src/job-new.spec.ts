@@ -2,6 +2,7 @@ import { type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { describeJob, expectAccessible } from './gallery.ts';
+import { choose, nativeOf } from './choose.ts';
 
 // AIV-P1-007 J1 step 3, Add a job step 1 (seed.ts: Alex at Demo Hiring Co with hiring owner "Head of Engineering" and
 // interviewer Rami; Nadia Freelance has no hiring owner).
@@ -48,19 +49,19 @@ test('J1: paste the description and add notes from the keyboard, then fill the j
   await expect(page.getByText('Choose a job type.')).toBeVisible();
   await expect(page.getByText('We could not read the details. Fill them in on the next screen.')).toBeVisible();
   // AIV-P1-154: counted from the list, because the operator specs publish catalogue versions with more job types.
-  const offered = await jobType.locator('option:not([disabled])').count();
+  const offered = await nativeOf(jobType).locator('option:not([disabled])').count();
   await expect(jobType).toHaveAccessibleDescription(
     new RegExp(`During the pilot, Credalent covers these ${offered} job types\\.`),
   );
-  await jobType.selectOption({ label: 'AI and LLM engineering' });
+  await choose(jobType, { label: 'AI and LLM engineering' });
   // AIV-P1-556: the seniority, a track then one of its levels (the option lists are NewJobForm.test.tsx's).
   const track = page.getByLabel('Seniority track');
-  await track.selectOption({ label: 'Individual contributor' });
-  await page.getByLabel('Seniority', { exact: true }).selectOption({ label: 'Senior' });
+  await choose(track, { label: 'Individual contributor' });
+  await choose(page.getByLabel('Seniority', { exact: true }), { label: 'Senior' });
   await page.getByLabel('Team').fill('Engineering');
   await page.getByLabel('Location').fill('DIFC, Dubai');
-  await page.getByLabel('Work mode').selectOption({ label: 'Hybrid' });
-  await page.getByLabel('Hiring owner').selectOption({ label: 'Head of Engineering' });
+  await choose(page.getByLabel('Work mode'), { label: 'Hybrid' });
+  await choose(page.getByLabel('Hiring owner'), { label: 'Head of Engineering' });
   // AIV-P1-165 "Save appears only when there is a draft to save": until then Draft is the one primary button.
   // Drafting is job-draft.spec.ts (AIV-P1-008) and saving job-save.spec.ts (AIV-P1-010).
   await expect(page.getByRole('button', { name: 'Save job and scoring guide' })).toHaveCount(0);
@@ -75,7 +76,7 @@ test('J1: paste the description and add notes from the keyboard, then fill the j
 test('Scenario: Required fields: a drafted job still needs its title to be saved', async ({ page }) => {
   await open(page);
   await describeJob(page);
-  await page.getByLabel('Job type').selectOption({ label: 'AI and LLM engineering' });
+  await choose(page.getByLabel('Job type'), { label: 'AI and LLM engineering' });
   await page.getByLabel('Job description').fill(DESCRIPTION);
   await draft(page).click();
   await expect(page.getByRole('heading', { name: 'From your job description · 4 competencies' })).toBeVisible();

@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { chooseOption } from '@credalent/ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { InterviewRow } from '@/features/interviews/domain/interviews.ts';
 import type { CreateLinkResult, SendInvitationResult } from '@/features/interviews/domain/invitation.ts';
@@ -134,7 +135,7 @@ describe('Schedule dialog', () => {
     const dialog = screen.getByRole('dialog', { name: 'Schedule Round 1' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
     expect(within(dialog).getByRole('alert').textContent).toBe('Choose an interviewer');
-    await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
+    await chooseOption(userEvent, within(dialog).getByLabelText('Interviewer'), LINA);
     await userEvent.type(within(dialog).getByLabelText('Date'), '2020-01-01');
     await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:00');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
@@ -151,7 +152,7 @@ describe('Schedule dialog', () => {
     // The first interviewer is a person who can sign in; a person of another job is never offered.
     expect(within(dialog).queryByRole('option', { name: 'Daniel Reyes' })).toBeNull();
     expect(within(dialog).queryByRole('option', { name: 'Omar Other' })).toBeNull();
-    await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
+    await chooseOption(userEvent, within(dialog).getByLabelText('Interviewer'), LINA);
     expect(within(dialog).queryByRole('checkbox', { name: /Omar Other/ })).toBeNull();
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Daniel Reyes (Invited · not accepted yet)' }));
     await userEvent.type(within(dialog).getByLabelText('Date'), '2099-11-21');
@@ -174,7 +175,7 @@ describe('Schedule dialog', () => {
     show(schedule);
     await userEvent.click(screen.getByRole('button', { name: 'Schedule Daniel Novak' }));
     const dialog = screen.getByRole('dialog');
-    await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
+    await chooseOption(userEvent, within(dialog).getByLabelText('Interviewer'), LINA);
     await userEvent.type(within(dialog).getByLabelText('Date'), '2099-11-21');
     await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:30');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
@@ -200,7 +201,7 @@ describe('Schedule dialog', () => {
 
 /** Fills the dialog for a future time with `link` and saves (AIV-P1-197). */
 const fill = async (dialog: HTMLElement, link: string) => {
-  await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
+  await chooseOption(userEvent, within(dialog).getByLabelText('Interviewer'), LINA);
   await userEvent.type(within(dialog).getByLabelText('Date'), '2099-11-21');
   await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:00');
   await userEvent.type(within(dialog).getByLabelText('Meeting link (optional)'), link);
@@ -238,7 +239,7 @@ const saved = async (send: Send) => {
   show(async () => ({ ok: true }), send);
   await userEvent.click(screen.getByRole('button', { name: 'Schedule Daniel Novak' }));
   const dialog = screen.getByRole('dialog');
-  await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
+  await chooseOption(userEvent, within(dialog).getByLabelText('Interviewer'), LINA);
   await userEvent.type(within(dialog).getByLabelText('Date'), '2099-12-03');
   await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:00');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
@@ -408,7 +409,7 @@ describe('Schedule dialog: copy the interview link when email is off (AIV-P1-307
     show(async () => ({ ok: true }), undefined, undefined, link);
     await userEvent.click(screen.getByRole('button', { name: 'Schedule Daniel Novak' }));
     const dialog = screen.getByRole('dialog');
-    await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
+    await chooseOption(userEvent, within(dialog).getByLabelText('Interviewer'), LINA);
     await userEvent.type(within(dialog).getByLabelText('Date'), '2099-12-03');
     await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:00');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
@@ -502,7 +503,7 @@ describe('Schedule dialog: copy the interview link when email is off (AIV-P1-307
     show(async () => ({ ok: true }), undefined, undefined, { canCopy: false });
     await userEvent.click(screen.getByRole('button', { name: 'Schedule Daniel Novak' }));
     const dialog = screen.getByRole('dialog');
-    await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
+    await chooseOption(userEvent, within(dialog).getByLabelText('Interviewer'), LINA);
     await userEvent.type(within(dialog).getByLabelText('Date'), '2099-12-03');
     await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:00');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));

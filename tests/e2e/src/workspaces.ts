@@ -15,6 +15,7 @@ import { sql } from 'drizzle-orm';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
+import { choose } from './choose.ts';
 
 // Helpers for specs that sign up a fresh workspace through the app (AIV-P1-001) and decide it in the operator console
 // (AIV-P2-039), or make one approved through the contracts. While "New workspaces need approval" is on (the default,
@@ -31,7 +32,7 @@ export async function signUpWorkspace(browser: Browser, baseURL: string, email: 
   const page = await context.newPage();
   await signIn(page, { email });
   await page.getByLabel('Company').fill(name);
-  await page.getByLabel('What do you hire for most?').selectOption({ label: 'AI and LLM engineering' });
+  await choose(page.getByLabel('What do you hire for most?'), { label: 'AI and LLM engineering' });
   await page.getByRole('button', { name: 'Create workspace' }).click();
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByText(WAITING)).toBeVisible();

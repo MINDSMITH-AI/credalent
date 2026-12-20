@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-205, J1 step 4 with outbound email off, as on dev and in the pilot (the "unconfigured" app): Alex, admin of
 // "Demo Hiring Co" (seed.ts), invites a hiring owner for "Applied AI Engineer" from Members and copies the single-use
@@ -31,7 +32,7 @@ async function openInvite(page: Page) {
 async function createLink(page: Page, email: string): Promise<string> {
   const form = await openInvite(page);
   await form.getByLabel('Email').fill(email);
-  await form.getByLabel('Role', { exact: true }).selectOption({ label: 'Hiring owner' });
+  await choose(form.getByLabel('Role', { exact: true }), { label: 'Hiring owner' });
   await form.getByLabel('Job title').fill('Head of Engineering');
   await form.getByLabel('Applied AI Engineer').check();
   await form.getByRole('button', { name: 'Create invitation link' }).click();

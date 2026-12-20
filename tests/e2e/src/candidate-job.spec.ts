@@ -61,9 +61,7 @@ test("the check's link from a job page preselects that job", async ({ page }) =>
   const slug = new URL(page.url()).pathname.split('/').pop();
   await page.getByRole('link', { name: 'Check my CV against this job, free' }).click();
   await expect(page).toHaveURL(`/candidates/cv-check?job=${slug}`);
-  await expect(
-    page.getByRole('combobox', { name: 'Check against' }).getByRole('option', { selected: true }),
-  ).toHaveText('Senior AI Engineer');
+  await expect(page.getByRole('combobox', { name: 'Check against' })).toHaveText('Senior AI Engineer');
 });
 
 test('Scenario: Closed job: a job that is no longer open answers 404 with a link to all jobs', async ({ page }) => {

@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { completeCandidateSignUp, newAddress, signIn } from './auth.ts';
 import { asAp } from './portalRequest.ts';
+import { choose } from './choose.ts';
 
 // AIV-P3-015: journey J5, one new synthetic candidate from the home page to a withdrawn application, over the jobs
 // seed.ts publishes for "Candidate site employers". Each step's refusals, wording and isolation are proven by its own
@@ -199,7 +200,7 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Upload CV' }).click();
     await (await chooser).setFiles({ name: 'sara-cv.pdf', mimeType: 'application/pdf', buffer: twoColumnCv() });
-    await page.getByRole('combobox', { name: 'Check against' }).selectOption({ label: JOB });
+    await choose(page.getByRole('combobox', { name: 'Check against' }), { label: JOB });
     await page.getByRole('button', { name: 'Run the check' }).press('Enter');
     const result = page.getByRole('region', { name: 'Can software read it?' });
     await expect(result).toContainText('3 of 4 checks passed.');

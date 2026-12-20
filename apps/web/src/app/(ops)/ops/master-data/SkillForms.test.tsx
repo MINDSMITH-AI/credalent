@@ -4,6 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import type { CatalogueEditorView } from '@credalent/jobs';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { chooseOption, nativeSelect } from '@credalent/ui/testing';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
@@ -110,9 +111,9 @@ describe('Scenario: The Skills library lists each skill (AIV-P1-558, AIV-P1-683)
 
   it('filters by category, and says when nothing matches', async () => {
     show(<List />);
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Category' }), 'method');
+    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Category' }), 'method');
     expect(screen.getByText('No skills match.')).toBeTruthy();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Category' }), '');
+    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Category' }), '');
     expect(screen.getByText('1–2 of 2')).toBeTruthy();
   });
 });
@@ -120,7 +121,7 @@ describe('Scenario: The Skills library lists each skill (AIV-P1-558, AIV-P1-683)
 const fill = async () => {
   // A new key follows the name.
   await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'Retrieval grading');
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Category' }), 'method');
+  await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Category' }), 'method');
   await userEvent.type(screen.getByRole('textbox', { name: 'Description' }), 'Scoring retrieved passages.');
   for (const [level, word] of [
     [1, 'Foundation (1 of 5)'],
@@ -280,7 +281,7 @@ describe('Scenario: AI proposals wait for an operator', () => {
     show(<Queue rows={rows} />);
     await userEvent.click(screen.getByRole('button', { name: 'Merge Reranker fine-tuning' }));
     const dialog = screen.getByRole('dialog');
-    expect((within(dialog).getByRole('combobox', { name: 'Merge into' }) as HTMLSelectElement).value).toBe('reranking');
+    expect(nativeSelect(within(dialog).getByRole('combobox', { name: 'Merge into' })).value).toBe('reranking');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Reason' }), 'The same skill under another name');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Merge' }));
     await waitFor(() =>
@@ -314,7 +315,7 @@ describe('Scenario: AI proposals wait for an operator', () => {
     expect(screen.getByText('You will fine-tune rerankers for our search.')).toBeTruthy();
     expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Reranker fine-tuning');
     expect((screen.getByRole('textbox', { name: 'Key' }) as HTMLInputElement).value).toBe('reranker_fine_tuning');
-    expect((screen.getByRole('combobox', { name: 'Category' }) as HTMLSelectElement).value).toBe('method');
+    expect(nativeSelect(screen.getByRole('combobox', { name: 'Category' })).value).toBe('method');
     expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Publish version' })).toHaveLength(1);
   });

@@ -4,6 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import type { EditorVersion } from '@credalent/jobs';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { chooseOption, listedOptions } from '@credalent/ui/testing';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
@@ -141,7 +142,7 @@ describe('a list (AIV-P1-683)', () => {
 
   it('filters by status, and says when nothing matches', async () => {
     show(<JobTypes view={viewModel()} />);
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'archived');
+    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Status' }), 'archived');
     expect(
       screen
         .getAllByRole('row')
@@ -149,8 +150,10 @@ describe('a list (AIV-P1-683)', () => {
         .map((r) => r.textContent),
     ).toEqual([expect.stringContaining('Technical writing and support')]);
     // Inactive is deprecated or archived (the ticket's Gherkin): the archived one here.
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'inactive');
-    expect(screen.getByRole('option', { name: 'Inactive (deprecated or archived)' })).toBeTruthy();
+    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Status' }), 'inactive');
+    expect(await listedOptions(userEvent, screen.getByRole('combobox', { name: 'Status' }))).toContain(
+      'Inactive (deprecated or archived)',
+    );
     expect(rowOf('Technical writing and support')).toBeTruthy();
     expect(screen.queryByRole('row', { name: /^Sales/ })).toBeNull();
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search job types…' }), 'nothing like this');
@@ -174,7 +177,7 @@ describe('a list (AIV-P1-683)', () => {
     await more('Software engineering');
     await userEvent.click(screen.getByRole('menuitem', { name: 'Copy key' }));
     expect(view.onCopyKey).toHaveBeenCalledWith('software_engineering');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'archived');
+    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Status' }), 'archived');
     const archived = rowOf('Technical writing and support');
     expect(within(archived).getByText('Archived')).toBeTruthy();
     expect(within(archived).queryAllByRole('button')).toEqual([]);
@@ -227,7 +230,7 @@ describe('industry kits', () => {
       first.name,
       'live',
     );
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'archived');
+    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Status' }), 'archived');
     expect(within(rowOf(model.packs[0]?.competencies[0]?.name ?? '')).queryAllByRole('button')).toEqual([]);
   });
 });

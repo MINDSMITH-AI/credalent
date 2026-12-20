@@ -7,6 +7,7 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { hydrated } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview, syntheticUser } from './workspaces.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-354, a step of J3: the admin of a Gulf workspace sets the work week in Settings, with a reason, and the
 // Interviews grid follows it; an interview outside the week is still drawn, with a note. A recruiter reads the week only.
@@ -81,7 +82,7 @@ async function openSettings(page: Page, email: string) {
 async function change(page: Page, week: string) {
   await changeButton(page).click();
   await expect(dialog(page)).toBeVisible();
-  await dialog(page).getByLabel('Work week').selectOption({ label: week });
+  await choose(dialog(page).getByLabel('Work week'), { label: week });
   await dialog(page).getByLabel('Reason').fill('Our team works Sunday to Thursday');
   await dialog(page).getByRole('button', { name: 'Change work week' }).click();
   await expect(dialog(page)).toBeHidden();
@@ -116,7 +117,7 @@ test('Scenario: The default week is Mon to Fri, and the Sunday interview is draw
 test('Scenario: Only an admin changes it, with a reason, and it is audited', async ({ page }) => {
   await openSettings(page, admin);
   await changeButton(page).click();
-  await dialog(page).getByLabel('Work week').selectOption({ label: 'Sun to Thu' });
+  await choose(dialog(page).getByLabel('Work week'), { label: 'Sun to Thu' });
   await dialog(page).getByRole('button', { name: 'Change work week' }).click();
   await expect(dialog(page).getByRole('alert')).toHaveText('Enter a reason.');
   expect(await audited()).toEqual([]);

@@ -383,3 +383,39 @@ html:has([data-assistant-launcher]):has([data-bulk-bar]) {
     display: none;
   }
 }
+
+/* A native select whose list opens below it (Chrome 135+ customisable select); other browsers keep the platform popup.
+   For the one select that cannot carry the Radix Select code (the public footer's theme switch, script budget). */
+@supports (appearance: base-select) {
+  select.select-below,
+  select.select-below::picker(select) {
+    appearance: base-select;
+  }
+  select.select-below::picker-icon {
+    display: none;
+  }
+  select.select-below::picker(select) {
+    margin-block-start: 4px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-pop);
+  }
+  select.select-below option {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 10px;
+    border-radius: var(--radius-control);
+    color: var(--text);
+  }
+  select.select-below option:hover,
+  select.select-below option:focus-visible {
+    background: var(--surface-subtle);
+  }
+  select.select-below option::checkmark {
+    order: -1;
+    margin-inline-end: 8px;
+  }
+}

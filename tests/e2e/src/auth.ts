@@ -2,6 +2,7 @@ import { decode, encode } from '@auth/core/jwt';
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
 import { e2eAuthSecret } from '../playwright.config.ts';
 import { loadHydrated } from './gallery.ts';
+import { choose } from './choose.ts';
 
 type SignInOptions = {
   email?: string;
@@ -90,7 +91,7 @@ export async function completeCandidateSignUp(page: Page, fullName: string, emai
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Full name').fill(fullName);
-  await page.getByLabel('What kind of work do you do?').selectOption({ label: 'AI and LLM engineering' });
+  await choose(page.getByLabel('What kind of work do you do?'), { label: 'AI and LLM engineering' });
   await page.getByRole('button', { name: 'Create free account' }).click();
 }
 

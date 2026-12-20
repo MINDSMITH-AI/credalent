@@ -1,4 +1,6 @@
-import { Label, Select } from '@credalent/ui';
+import { Label } from '@credalent/ui';
+// shortcut: not Select; the public pages' script budget cannot carry Radix Select, so this opens below in Chrome 135+ only and keeps the platform popup elsewhere; use Select when the budget allows or Safari and Firefox support base-select (AIV-P1-696).
+import { NativeSelect } from '@credalent/ui/native-select';
 import { useId } from 'react';
 import { themeChoices, type ThemeChoice } from '../domain/shell.ts';
 
@@ -16,13 +18,13 @@ export function ThemeSwitch({ labels, value, onChoose }: ThemeSwitchProps) {
       <Label htmlFor={id} className="font-normal text-text-2">
         {labels.legend}
       </Label>
-      <Select id={id} value={value} onChange={(e) => onChoose(e.target.value as ThemeChoice)} className="w-32">
+      <NativeSelect id={id} value={value} onChange={(e) => onChoose(e.target.value as ThemeChoice)} className="w-32">
         {themeChoices.map((choice) => (
           <option key={choice} value={choice}>
             {labels[choice]}
           </option>
         ))}
-      </Select>
+      </NativeSelect>
     </div>
   );
 }

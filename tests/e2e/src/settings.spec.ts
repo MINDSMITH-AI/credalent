@@ -13,6 +13,7 @@ import { expectAccessible } from './gallery.ts';
 import { expectRefused } from './refused.ts';
 import { openAreas } from './settings-areas.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-108, J1: Workspace settings in the Settings artboard's sections. A workspace of its own, so the timings other
 // specs read never change: its admin, a Head of Engineering who owns two jobs, and an open invitation for the CPO,
@@ -99,10 +100,10 @@ const saveDefaults = (page: Page) => page.getByRole('button', { name: 'Save defa
 test('Scenario: Reminder presets save the stored timings, and the change is audited', async ({ page }) => {
   await setSettings({ evidenceFollowUpAfterDays: 2, evidenceFollowUpMax: 2 });
   await openFromSidebar(page, admin);
-  await expect(reminders(page).locator('option:checked')).toHaveText('After 2 days, at most twice');
+  await expect(reminders(page)).toHaveText('After 2 days, at most twice');
   // Retried until React has hydrated: a choice made before it is lost (the server-rendered select keeps its value).
   await expect(async () => {
-    await reminders(page).selectOption({ label: 'After 3 days, once' });
+    await choose(reminders(page), { label: 'After 3 days, once' });
     await saveDefaults(page).click();
     await expect(page.getByText(SAVED)).toBeVisible({ timeout: 1000 });
   }).toPass();
@@ -120,7 +121,7 @@ test('Scenario: Reminder presets save the stored timings, and the change is audi
   expect(stored.value).toMatchObject({ evidenceFollowUpAfterDays: 3, evidenceFollowUpMax: 1 });
   expect(stored.audited).toEqual([{ after: { evidenceFollowUpAfterDays: 3, evidenceFollowUpMax: 1 } }]);
   await page.reload();
-  await expect(reminders(page).locator('option:checked')).toHaveText('After 3 days, once');
+  await expect(reminders(page)).toHaveText('After 3 days, once');
 });
 
 test('Scenario: Other roles read only', async ({ page }) => {
@@ -145,8 +146,8 @@ test('Scenario: A save by someone no longer an admin is refused with the 403 pag
   await setSettings({ evidenceFollowUpAfterDays: 2, evidenceFollowUpMax: 2 });
   await openFromSidebar(page, admin);
   await expect(async () => {
-    await reminders(page).selectOption({ label: 'Never' });
-    await expect(reminders(page).locator('option:checked')).toHaveText('Never', { timeout: 1000 });
+    await choose(reminders(page), { label: 'Never' });
+    await expect(reminders(page)).toHaveText('Never', { timeout: 1000 });
   }).toPass();
   await expectRefused(page, admin, sql`select value from workspaces.settings where workspace_id = ${workspaceId}`, () =>
     saveDefaults(page).click(),

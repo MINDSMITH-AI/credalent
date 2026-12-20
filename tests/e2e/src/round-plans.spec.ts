@@ -5,6 +5,7 @@ import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
 import { expectRefused } from './refused.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
+import { choose } from './choose.ts';
 
 // AIV-P2-096, journey J3: a recruiter plans a job's interview rounds and plans the next round of a held interview. A
 // workspace of its own, one job with an approved rubric and one candidate whose Round 1 is completed, so the
@@ -83,10 +84,10 @@ test(`Scenario: Plan the job's rounds and the next round, by keyboard, axe clean
     await round(page, 1).getByLabel('Name').fill('Phone screen');
     await expect(round(page, 1).getByLabel('Name')).toHaveValue('Phone screen', { timeout: 1000 });
   }).toPass();
-  await round(page, 1).getByLabel('How it is held').selectOption('Phone');
+  await choose(round(page, 1).getByLabel('How it is held'), 'Phone');
   await round(page, 1).getByRole('radio', { name: 'No competencies, the screening step only' }).check();
   await round(page, 2).getByLabel('Name').fill('Technical');
-  await round(page, 2).getByLabel('How it is held').selectOption('In person');
+  await choose(round(page, 2).getByLabel('How it is held'), 'In person');
   await round(page, 2).getByRole('radio', { name: 'Competencies I choose' }).check();
   await round(page, 2).getByRole('checkbox', { name: 'Debugging' }).uncheck();
   // A round the page loaded, moved by keyboard: the focus follows it (its ids came from the server's HTML).

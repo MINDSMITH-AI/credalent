@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { contrast, resolveColour, type Theme } from '../test/theme.ts';
 import { Checkbox } from './Checkbox.tsx';
-import { Field, Input, Label, Select, Textarea } from './Field.tsx';
+import { Field, Input, Label, Textarea } from './Field.tsx';
+import { Select } from './Select.tsx';
 
 function UpperCaseInput() {
   const [value, setValue] = useState('');
@@ -76,21 +77,6 @@ describe('Textarea', () => {
     expect(textarea.tagName).toBe('TEXTAREA');
     await userEvent.type(textarea, 'Line one{Enter}Line two');
     expect(textarea).toHaveProperty('value', 'Line one\nLine two');
-  });
-});
-
-describe('Select', () => {
-  it('is a native select chosen by keyboard', async () => {
-    render(
-      <Select aria-label="Stage" defaultValue="r1">
-        <option value="r1">Round 1</option>
-        <option value="r2">Round 2</option>
-      </Select>,
-    );
-    const select = screen.getByRole('combobox', { name: 'Stage' });
-    await userEvent.selectOptions(select, 'Round 2');
-    expect(select).toHaveProperty('value', 'r2');
-    expect(select.className.split(' ')).toContain('h-11');
   });
 });
 

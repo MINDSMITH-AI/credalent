@@ -10,6 +10,7 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
+import { choose, nativeOf } from './choose.ts';
 
 // AIV-P1-165 (#677 section 2) "An agency can start from an earlier job or rubric": an agency of its own (so no other
 // spec's job counts move) with clients Dune Logistics and Falcon Pay and an approved "Staff Backend Engineer" job for
@@ -92,7 +93,7 @@ test('Scenario: An agency can start from an earlier job or rubric, from the keyb
   await hydrated(page.getByLabel('Copy competencies from an earlier job'));
   const source = page.getByLabel('Copy competencies from an earlier job');
   await source.focus();
-  await source.selectOption({ label: SOURCE });
+  await choose(source, { label: SOURCE });
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Copy its competencies' })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -103,8 +104,8 @@ test('Scenario: An agency can start from an earlier job or rubric, from the keyb
   // The copy has no job fields: the job card opens behind "Edit job details", and the job type follows the title (AIV-P1-165).
   await page.getByRole('button', { name: 'Edit job details' }).click();
   await page.getByLabel('Job title').pressSequentially(title);
-  await expect(page.getByLabel('Job type')).toHaveValue('software_engineering');
-  await page.getByLabel('Team or client').selectOption({ label: 'Falcon Pay' });
+  await expect(nativeOf(page.getByLabel('Job type'))).toHaveValue('software_engineering');
+  await choose(page.getByLabel('Team or client'), { label: 'Falcon Pay' });
   const rows = page.getByRole('table', { name: 'Drafted competencies' }).getByRole('row');
   for (const [i, c] of RUBRIC.entries()) {
     const cells = rows.nth(i + 1).getByRole('cell');
@@ -120,7 +121,7 @@ test('Scenario: An agency can start from an earlier job or rubric, from the keyb
   await expectAccessible(page);
 
   // AIV-P1-482 Scenario: Copy from an earlier job after drafting: the copy stays, and asks before replacing.
-  await source.selectOption({ label: SOURCE });
+  await choose(source, { label: SOURCE });
   await page.getByRole('button', { name: 'Copy its competencies' }).click();
   const replace = page.getByRole('dialog', {
     name: 'Replace the 3 competencies with those from Staff Backend Engineer?',

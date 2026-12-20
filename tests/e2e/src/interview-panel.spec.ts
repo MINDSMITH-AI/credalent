@@ -15,6 +15,7 @@ import { expect, test } from './csp.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { chooseFromMenu, interviewMore } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
+import { choose, nativeOf } from './choose.ts';
 
 // AIV-P1-281, a step of J3: Ayesha schedules Round 1 for Youssef Aziz with Huda Client, the job's hiring owner, on the
 // panel; each has an interview and scorecard of their own, so the round reads "0 of 2 scorecards in". A guest
@@ -145,9 +146,11 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
   );
   const addCard = page.getByRole('dialog', { name: 'Add an interviewer to Round 1 with Youssef Aziz' });
   // The list is this job's people; the guest already on the round is not offered again, and a new one can be invited here.
-  await expect(addCard.getByRole('option', { name: /Daniel Reyes/ })).toHaveCount(0);
+  await expect(nativeOf(addCard.getByLabel('Interviewer')).locator('option', { hasText: /Daniel Reyes/ })).toHaveCount(
+    0,
+  );
   await expect(addCard.getByRole('button', { name: 'Invite a guest interviewer' })).toBeVisible();
-  await addCard.getByLabel('Interviewer').selectOption({ label: ramiOption });
+  await choose(addCard.getByLabel('Interviewer'), { label: ramiOption });
   await addCard.getByLabel('Reason, recorded in the audit log').fill('Rami covers release quality');
   await addCard.getByRole('button', { name: 'Add interviewer' }).focus();
   await page.keyboard.press('Enter');

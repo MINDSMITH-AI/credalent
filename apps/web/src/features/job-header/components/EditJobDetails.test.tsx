@@ -4,6 +4,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { nativeSelect } from '@credalent/ui/testing';
 import type { EditDetailsView } from '../domain/editDetails.ts';
 import { EditJobDetails } from './EditJobDetails.tsx';
 
@@ -85,7 +86,7 @@ describe('Edit job details (AIV-P1-207)', () => {
       onChange,
     });
     const level = screen.getByLabelText('Seniority');
-    expect([...level.querySelectorAll('option:not([disabled])')].map((o) => o.textContent)).toEqual([
+    expect([...nativeSelect(level).querySelectorAll('option:not([disabled])')].map((o) => o.textContent)).toEqual([
       'Lead',
       'Manager',
       'Senior manager',
@@ -93,7 +94,7 @@ describe('Edit job details (AIV-P1-207)', () => {
     ]);
     expect(level.getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByRole('alert').textContent).toBe('Choose a level for this track, or set the track to Not set.');
-    fireEvent.change(screen.getByLabelText(/Seniority track/), { target: { value: '' } });
+    fireEvent.change(nativeSelect(screen.getByLabelText(/Seniority track/)), { target: { value: '' } });
     expect(onChange).toHaveBeenCalledWith('seniorityTrack', '');
   });
 

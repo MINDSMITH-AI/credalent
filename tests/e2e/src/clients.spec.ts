@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { describeJob, expectAccessible, pickJobTypeAndTitle } from './gallery.ts';
+import { choose, nativeOf } from './choose.ts';
 
 // AIV-P1-056 J1 step 3, agency variant (the ticket's archive examples use Dune Logistics, which has the job). seed.ts: Zaid is a recruiter in the agency Oasis Talent (no clients yet), where
 // Faisal Client is a hiring owner with no grants; Alex's Demo Hiring Co is an in-house team. The fake model drafts from
@@ -39,12 +40,12 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
   // Scenario: Pick the client on Add a job, and the hiring owner (who is granted that job, tests/integration jobs.test.ts).
   await page.goto('/app/jobs/new');
   const picker = page.getByLabel('Team or client');
-  await expect(picker.locator('option')).toHaveText(['Our team', 'Dune Logistics', 'Falcon Pay']);
+  await expect(nativeOf(picker).locator('option')).toHaveText(['Our team', 'Dune Logistics', 'Falcon Pay']);
   await describeJob(page);
   await pickJobTypeAndTitle(page, 'Staff Backend Engineer');
   await page.getByLabel('Job description').fill(DESCRIPTION);
-  await picker.selectOption({ label: 'Dune Logistics' });
-  await page.getByLabel('Hiring owner').selectOption({ label: 'Faisal Client' });
+  await choose(picker, { label: 'Dune Logistics' });
+  await choose(page.getByLabel('Hiring owner'), { label: 'Faisal Client' });
   await page.getByRole('button', { name: 'Draft competencies' }).click();
   await expect(page.getByRole('heading', { name: 'Missing from your description · 2 suggestions' })).toBeVisible();
   await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
@@ -76,7 +77,7 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
 
   // Scenario: Archived clients are not offered for new jobs, and their existing jobs still show them.
   await page.goto('/app/jobs/new');
-  await expect(page.getByLabel('Team or client').locator('option')).toHaveText(['Our team', 'Falcon Pay']);
+  await expect(nativeOf(page.getByLabel('Team or client')).locator('option')).toHaveText(['Our team', 'Falcon Pay']);
   await page.goto('/app/jobs?filter=drafts');
   await expect(jobRow.getByText('Dune Logistics', { exact: true })).toBeVisible();
 });

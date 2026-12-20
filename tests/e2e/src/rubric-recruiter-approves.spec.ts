@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { describeJob, expectAccessible, pickJobTypeAndTitle } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
+import { choose } from './choose.ts';
 
 // AIV-P1-083 (ADR-014): the recruiter on a job approves its scoring guide. A recruiter alone in a fresh workspace with no
 // hiring owner adds a job and approves its draft rubric themselves, from the keyboard, with no
@@ -20,7 +21,7 @@ async function addJob(page: Page, title: string, withOwner = false) {
   await pickJobTypeAndTitle(page, title);
   await page.getByLabel('Job description').fill(DESCRIPTION);
   // The workspace's only hiring owner, when it has one.
-  if (withOwner) await page.getByLabel('Hiring owner').selectOption({ index: 1 });
+  if (withOwner) await choose(page.getByLabel('Hiring owner'), { index: 1 });
   await page.getByRole('button', { name: 'Draft competencies' }).click();
   await expect(page.getByText('Weights total 100%')).toBeVisible();
   await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
@@ -102,11 +103,11 @@ test('Scenario: Skill requirements are added, weighted and pinned on approval, a
 
   await page.getByRole('button', { name: 'Edit scoring guide' }).click();
   const picker = page.getByLabel('Add a skill');
-  await picker.selectOption({ label: 'Vector search' });
-  await picker.selectOption({ label: 'Prompt design' });
+  await choose(picker, { label: 'Vector search' });
+  await choose(picker, { label: 'Prompt design' });
   const vector = page.getByRole('group', { name: 'Vector search' });
-  await vector.getByLabel('Level the job needs').selectOption({ label: 'Advanced (4 of 5)' });
-  await vector.getByLabel('Type').selectOption({ label: 'Mandatory' });
+  await choose(vector.getByLabel('Level the job needs'), { label: 'Advanced (4 of 5)' });
+  await choose(vector.getByLabel('Type'), { label: 'Mandatory' });
   // Skill weights are their own scale: 60 and 30 are refused, and never change a competency weight.
   await vector.getByLabel('Skill weight (optional)').fill('60');
   await page.getByRole('group', { name: 'Prompt design' }).getByLabel('Skill weight (optional)').fill('30');

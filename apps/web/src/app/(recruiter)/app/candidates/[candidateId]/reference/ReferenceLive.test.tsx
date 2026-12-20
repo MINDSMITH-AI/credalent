@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { chooseOption } from '@credalent/ui/testing';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { ReferenceLive } from './ReferenceLive.tsx';
 
@@ -43,20 +44,21 @@ it('requires an explicit answer on each claim and saves the two exact IDs, then 
   expect(await screen.findByText('Choose how the referee worked with the candidate.')).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByLabelText('How the referee was chosen'));
   expect(save).not.toHaveBeenCalled();
-  await user.selectOptions(screen.getByLabelText('How the referee was chosen'), 'nominated');
-  await user.selectOptions(screen.getByLabelText('Relationship to the candidate'), 'manager');
-  await user.selectOptions(screen.getByLabelText('Seniority relative to the candidate'), 'more_senior');
+  await chooseOption(user, screen.getByLabelText('How the referee was chosen'), 'nominated');
+  await chooseOption(user, screen.getByLabelText('Relationship to the candidate'), 'manager');
+  await chooseOption(user, screen.getByLabelText('Seniority relative to the candidate'), 'more_senior');
   fireEvent.change(screen.getByLabelText('Worked together from'), { target: { value: '2023-03' } });
   fireEvent.change(screen.getByLabelText('Worked together to'), { target: { value: '2025-06' } });
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Claim 1' }), data.options[0]?.id ?? '');
-  await user.selectOptions(screen.getByLabelText('What did the referee confirm?'), 'confirmed');
+  await chooseOption(user, screen.getByRole('combobox', { name: 'Claim 1' }), data.options[0]?.id ?? '');
+  await chooseOption(user, screen.getByLabelText('What did the referee confirm?'), 'confirmed');
   await user.type(screen.getByLabelText('Referee’s words'), 'Saw the cost report.');
   await user.click(screen.getByRole('button', { name: 'Add a claim' }));
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Claim 2' }), data.options[1]?.id ?? '');
+  await chooseOption(user, screen.getByRole('combobox', { name: 'Claim 2' }), data.options[1]?.id ?? '');
   await user.click(submit);
   expect(await screen.findByText('Choose the referee’s answer.')).toBeTruthy();
   expect(save).not.toHaveBeenCalled();
-  await user.selectOptions(
+  await chooseOption(
+    user,
     screen.getAllByLabelText('What did the referee confirm?')[1] as HTMLElement,
     'could_not_say',
   );

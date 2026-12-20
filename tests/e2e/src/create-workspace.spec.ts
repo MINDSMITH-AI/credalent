@@ -8,6 +8,7 @@ import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
 import { WAITING } from './workspaces.ts';
+import { choose, nativeOf } from './choose.ts';
 
 // AIV-P1-001 J1 step 1: a recruiter signs in with no workspace yet, creates one and lands in it. While new workspaces
 // need approval (AIV-P2-039, on by default) it shows the waiting page; ops-approvals.spec.ts continues the journey.
@@ -39,7 +40,7 @@ test('Scenario: A new workspace is created and I land in it (waiting for approva
   // A pick made before React hydrates is reset by the controlled select (AIV-P1-501 flake).
   await hydrated(focus);
   await expect(focus).toBeFocused();
-  await focus.selectOption({ label: 'AI and LLM engineering' });
+  await choose(focus, { label: 'AI and LLM engineering' });
   await page.keyboard.press('Tab');
   await expect(create).toBeFocused();
   await page.keyboard.press('Enter');
@@ -86,11 +87,11 @@ test('Scenario: "Something else" asks what I hire for, and the text is stored', 
   await hydrated(focus);
   const other = page.getByLabel('Tell us what you hire for');
   await expect(other).toHaveCount(0);
-  await focus.selectOption({ label: 'Something else' });
+  await choose(focus, { label: 'Something else' });
   await expect(other).toBeVisible();
-  await focus.selectOption({ label: 'Sales' });
+  await choose(focus, { label: 'Sales' });
   await expect(other).toHaveCount(0);
-  await focus.selectOption({ label: 'Something else' });
+  await choose(focus, { label: 'Something else' });
 
   // Over 200 characters: refused on the field, nothing is sent.
   await other.fill('x'.repeat(201));
@@ -128,13 +129,13 @@ test('Scenario: "Something else" can be left without text, and a failed create k
   await company.evaluate((input) => input.removeAttribute('maxlength'));
   await company.fill('x'.repeat(201));
   await hydrated(page.getByLabel('What do you hire for most?'));
-  await page.getByLabel('What do you hire for most?').selectOption({ label: 'Something else' });
+  await choose(page.getByLabel('What do you hire for most?'), { label: 'Something else' });
   await page.getByLabel('Tell us what you hire for').fill('Clinical research coordinators');
   await page.getByRole('button', { name: 'Create workspace' }).click();
   await expect(
     page.getByRole('alert').filter({ hasText: 'We could not create your workspace. Try again.' }),
   ).toBeVisible();
-  await expect(page.getByLabel('What do you hire for most?')).toHaveValue('other');
+  await expect(nativeOf(page.getByLabel('What do you hire for most?'))).toHaveValue('other');
   await expect(page.getByLabel('Tell us what you hire for')).toHaveValue('Clinical research coordinators');
   await company.fill('');
   await page.getByLabel('Tell us what you hire for').fill('');

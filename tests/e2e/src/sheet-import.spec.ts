@@ -145,7 +145,7 @@ async function openImport(page: Page, jobId: string, sheetImportId?: string) {
   await expect(page.getByRole('heading', { name: 'Import from a CSV or Excel file' })).toBeVisible();
 }
 
-const selected = (page: Page, label: string) => page.getByLabel(label, { exact: true }).locator('option:checked');
+const selected = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 
 test('Scenario: Map the columns and import: 12 people from the spreadsheet, added on confirm', async ({ page }) => {
   const jobId = await newJob(`Senior AI Engineer`);

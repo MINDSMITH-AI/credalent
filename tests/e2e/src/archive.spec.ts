@@ -12,6 +12,7 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { chooseFromMenu, expectAccessible, hydrated, profileActions } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
+import { choose } from './choose.ts';
 
 // AIV-P2-140, J4: Archive and restore on Candidates, "All people", and on the profile. A workspace of its own: Hala
 // Saleh, Fatima Al Hammadi and Sara Al Qahtani applied to Senior AI Engineer; Sara was chosen for interview, so she is in a
@@ -67,8 +68,8 @@ const personRow = (page: Page, name: string) =>
 async function show(page: Page, filter: 'Active' | 'Archived') {
   const select = page.getByRole('combobox', { name: 'People' });
   await select.focus();
-  await select.selectOption({ label: filter });
-  await expect(select).toHaveValue(filter.toLowerCase());
+  await choose(select, { label: filter });
+  await expect(select).toContainText(filter);
 }
 
 async function allPeople(page: Page) {

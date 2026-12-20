@@ -1,5 +1,6 @@
 'use client';
 
+import { NativeSelect } from '@credalent/ui/native-select';
 import { CalendarPlus, ListChecks, UserMinus } from 'lucide-react';
 import tokens from '@credalent/tokens/tokens.json' with { type: 'json' };
 import {
@@ -164,6 +165,14 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
                   <option key={l}>{l}</option>
                 ))}
               </Select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="g-loc-native">{sample.controls.location}</Label>
+              <NativeSelect id="g-loc-native">
+                {sample.controls.locations.map((l) => (
+                  <option key={l}>{l}</option>
+                ))}
+              </NativeSelect>
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="g-notes">{sample.controls.notes}</Label>
