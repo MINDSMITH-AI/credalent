@@ -248,6 +248,21 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ).toEqual(['apps/web/src/server/aiNotes.ts', 'modules/assessment/src/application/x.ts', 'packages/ai/src/x.ts']);
   });
 
+  // SAFETY: mutation check: removed the facts-not-ranking check -> this test failed
+  it('a scoring, mapping or AI file, or a file calling @credalent/ai, naming the practical facts store is reported (AIV-P2-163)', () => {
+    expect(
+      findViolations(fixture('facts-not-ranking'))
+        .filter((v) => v.rule === 'facts-not-ranking')
+        .map((v) => v.file)
+        .toSorted(),
+    ).toEqual([
+      'apps/web/src/server/aiFacts.ts',
+      'modules/assessment/src/application/rank.ts',
+      'modules/evidence/src/application/map.ts',
+      'packages/ai/src/x.ts',
+    ]);
+  });
+
   // SAFETY: mutation check: removed the recruiter-app-no-candidate-data check -> this test failed
   it('only the candidate site, its server readers and the wiring roots import candidate accounts or sessions', () => {
     expect(

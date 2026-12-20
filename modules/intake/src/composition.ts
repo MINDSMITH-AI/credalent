@@ -16,6 +16,7 @@ import {
   type RemovalPorts,
 } from './application/applications.ts';
 import { applyDecisions, type DecisionStagePorts } from './application/decisions.ts';
+import { practicalFactsUseCases } from './application/practicalFacts.ts';
 import { advanceSheetImport, sheetImportUseCases, type SheetWorkerPorts } from './application/sheetImports.ts';
 import {
   invitationPageUseCases,
@@ -44,6 +45,7 @@ import {
   intakeStore,
   invitationStore,
   jobsForCandidate,
+  practicalFactsStore,
   releasedCandidatesForJob,
   releasedJobsForCandidate,
   sheetStore,
@@ -229,7 +231,24 @@ export function createIntake(
     newId: () => uuidv7(),
     now,
   });
-  return { ...applications, ...sheets, ...uploadLinks, ...invitations };
+  const facts = practicalFactsUseCases({
+    storeFor: practicalFactsStore,
+    findApplication,
+    jobResource,
+    authorize,
+    auditFactsUpdated: (ctx, { applicationId, jobId, source, fields }) =>
+      audit.record(
+        { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+        {
+          action: 'application.facts.updated',
+          subject: { type: 'application', id: applicationId },
+          // The changed fields' names and who gave them, never a value (AGENTS.md 1.2).
+          after: { jobId, source, fields: fields.join(',') },
+        },
+      ),
+    now,
+  });
+  return { ...applications, ...sheets, ...uploadLinks, ...invitations, ...facts };
 }
 
 /** The person as `candidateId` (ADR-025), the job for its trail; no name, message or token (AGENTS.md 1.2). */

@@ -507,6 +507,21 @@ async function seed(
       },
       source: 'email',
     });
+    // The application's practical facts (intake.practical_facts, AIV-P2-163).
+    await intake.setPracticalFacts(
+      ctx,
+      applicationId,
+      {
+        salary: null,
+        negotiable: null,
+        noticeDays: 30,
+        rightToWork: null,
+        location: null,
+        canWorkFromJobLocation: null,
+        shifts: [],
+      },
+      'recruiter',
+    );
     // A sheet import waiting for the worker (intake.sheet_imports, AIV-P1-103); the file id is opaque to intake.
     await intake.startSheetImport(ctx, { jobId: job.id, fileId: crypto.randomUUID() });
     // A CV upload link (intake.upload_links, AIV-P1-231) and a connector write's preview

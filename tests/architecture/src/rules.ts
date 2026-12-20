@@ -125,6 +125,14 @@ const AI_IMPORT = /['"]@credalent\/ai(?:\/[^'"]*)?['"]/;
 const CANDIDATES_IMPORT = /['"]@credalent\/candidates(?:\/[^'"]*)?['"]/;
 const NOTES_CALL = /\.(?:listNotes|addNote|deleteNote)\(/;
 const RESOLVE_CALL = /\b(?:resolveActiveWorkspace|listOwnMemberships)\(/;
+// AIV-P2-163: what a person is told about a hire beside the evidence is never a signal. Nothing that scores, ranks, maps
+// evidence or calls the AI names one of these stores, its reads or its table; a file that calls @credalent/ai never
+// reads them either. One entry per store, so the request form's question answers join here as one more pattern.
+const FACTS_NOT_RANKING = [
+  // An application's practical facts (intake.practical_facts).
+  /\b(?:get|list|set)PracticalFacts\b|practical_facts|\bpracticalFacts(?:Store|UseCases)?\b|\bStoredPracticalFacts\b/,
+];
+const FACTS_NOT_RANKING_UNITS = new Set(['modules/assessment', 'modules/assistant', 'modules/evidence', 'packages/ai']);
 // AIV-P1-126: AI feedback never feeds a score or rank. In the assessment module (which owns the ranking and every
 // assessment event) only its schema, its feedback files and the operators' quality read (AIV-P1-127) name the table; no other module can read
 // another's tables (tables-boundary).
@@ -410,6 +418,14 @@ export function findViolations(root: string): Violation[] {
             file: rel,
             detail:
               'the assessment module and AI callers never import the candidates contract or read team notes (AIV-P1-208)',
+          });
+        const namesFacts = FACTS_NOT_RANKING.some((store) => store.test(noComments(text)));
+        if (namesFacts && (FACTS_NOT_RANKING_UNITS.has(unit) || AI_IMPORT.test(text)))
+          violations.push({
+            rule: 'facts-not-ranking',
+            file: rel,
+            detail:
+              'assessment, the assistant, evidence, the AI package and AI callers never read practical facts (AIV-P2-163)',
           });
       }
 
