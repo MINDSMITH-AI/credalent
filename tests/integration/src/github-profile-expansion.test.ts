@@ -122,7 +122,7 @@ const docintelHandlers = [
 
 // --- GitHub: the user and the first page of their own repositories ------------------------------------------------
 
-type Owned = { name: string; fork?: boolean; archived?: boolean; size?: number; day: number };
+type Owned = { name: string; fork?: boolean; archived?: boolean; size?: number; description?: string; day: number };
 const users = new Map<string, { type: 'User' | 'Organization'; repos: Owned[] }>();
 let rateLimitNext = false;
 /** The status the next installation-token call answers instead of a token, once (AIV-P1-259). */
@@ -157,7 +157,7 @@ const githubHandlers = [
       : HttpResponse.json({ message: 'Not Found' }, { status: 404 });
   }),
   http.get(`${API}/users/:login/repos`, ({ params, request }) => {
-    expect(new URL(request.url).search).toBe('?type=owner&sort=pushed&per_page=30');
+    expect(new URL(request.url).search).toBe('?type=owner&sort=pushed&per_page=100');
     if (rateLimitNext)
       return new HttpResponse(JSON.stringify({ message: 'API rate limit exceeded' }), {
         status: 403,
@@ -171,6 +171,7 @@ const githubHandlers = [
         archived: r.archived ?? false,
         private: false,
         size: r.size ?? 120,
+        description: r.description ?? null,
         pushed_at: new Date(Date.UTC(2026, 10, r.day, 9)).toISOString(),
       })),
     );
@@ -244,7 +245,13 @@ async function consume(envelopes: Envelope[]): Promise<string[]> {
       scheduler,
       now: () => NOW,
     }),
-    createProfileExpansionHandler({ github, scheduler, now: () => NOW }),
+    createProfileExpansionHandler({
+      github,
+      scheduler,
+      now: () => NOW,
+      jobsForCandidate: async () => (askedRubric ? ['0190d4a2-0000-7000-8000-00000000b001'] : []),
+      approvedRubric: async () => askedRubric,
+    }),
     createLinkReadHandler({
       fetchPage: async () => ({
         ok: true,
@@ -266,6 +273,8 @@ async function consume(envelopes: Envelope[]): Promise<string[]> {
   return settled;
 }
 
+/** The approved rubric of the job the next applicant applied to; null: no job. */
+let askedRubric: Awaited<ReturnType<Parameters<typeof createProfileExpansionHandler>[0]['approvedRubric']>> = null;
 const profileEnvelopes: Envelope[] = [];
 /** Relays the outbox and delivers until nothing more is sent: the parse queues the expansion, the expansion the reads. */
 async function drain() {
@@ -602,5 +611,19 @@ describe('Feature: Read the repositories behind a GitHub profile link in a CV', 
     expect([
       ...(await withWorkspace(app, w1, (tx) => tx.execute(sql`select 1 from evidence.profile_expansion`))),
     ]).toEqual([]);
+  });
+
+  it('Scenario: a job that asks for Kubernetes puts an older Kubernetes repository first (AIV-P2)', async () => {
+    const login = 'priya-credalent-example';
+    users.set(login, {
+      type: 'User',
+      repos: [...active('recent', 6), { name: 'cluster-tools', description: 'Kubernetes operators', day: 1 }],
+    });
+    askedRubric = {
+      id: '0190d4a2-0000-7000-8000-00000000b002',
+      competencies: [{ id: 'c1', name: 'Kubernetes operations', evidenceExpected: 'A repository', weightPercent: 100 }],
+    };
+    const priya = await apply('Priya Nair', [`Code: github.com/${login}`]).finally(() => (askedRubric = null));
+    expect(names(await readsOf(priya))).toEqual(['cluster-tools', 'recent-1', 'recent-2', 'recent-3', 'recent-4']);
   });
 });

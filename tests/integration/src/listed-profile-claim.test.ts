@@ -164,7 +164,15 @@ async function expand(candidateId: string, expansionId: string) {
     slots: limiter(3),
     db: app,
     queue: EVIDENCE_QUEUE,
-    handlers: [createProfileExpansionHandler({ github, scheduler, now: () => NOW })],
+    handlers: [
+      createProfileExpansionHandler({
+        github,
+        scheduler,
+        now: () => NOW,
+        jobsForCandidate: async () => [],
+        approvedRubric: async () => null,
+      }),
+    ],
     now: () => NOW,
   });
   const settled: string[] = [];

@@ -83,11 +83,13 @@ export type ExpandPorts = Pick<ExpansionQueuePorts, 'profileStoreFor'> & {
   github: Pick<GitHubPort, 'user' | 'ownedRepositories'>;
   /** `queueRepositoryRead` as the system, in `tx`: `queued` is false for a repository the candidate already has. */
   queueRead(tx: Tx, workspaceId: string, input: RequestRepositoryReadInput): Promise<{ queued: boolean }>;
+  /** The skills the approved rubrics of the candidate's jobs name, canonical. */
+  wantedSkills(tx: Tx, workspaceId: string, candidateId: string): Promise<ReadonlySet<string>>;
 };
 
 /**
  * The worker job `evidence.github.profile-expand`: queues an ordinary repository read for the profile's best own public
- * repositories, newest push first, only for a person (an organisation's repositories are not the candidate's). No login
+ * repositories, the most relevant to the candidate's jobs first, only for a person (an organisation's repositories are not the candidate's). No login
  * and no emails go with a read: a profile in a CV is the candidate's own unverified statement, so it never lifts the
  * authorship cap. A repository the candidate already has a read of is skipped and the next takes its slot. Throws
  * GitHubRateLimited before writing anything. Returns null when another delivery already settled it.
@@ -115,7 +117,9 @@ export async function expandProfile(
   const room = PROFILE_REPOSITORY_CAP - (await store.profileReads(workspaceId, candidateId));
   if (room <= 0) return settle('expanded', 0);
   if ((await ports.github.user(login))?.type !== 'User') return settle('not_expandable', 0);
-  const names = chooseProfileRepositories(await ports.github.ownedRepositories(login));
+  // shortcut: chosen once per profile, so a job applied to later or a rubric approved later does not choose again.
+  const wanted = await ports.wantedSkills(tx, workspaceId, candidateId);
+  const names = chooseProfileRepositories(await ports.github.ownedRepositories(login), wanted);
   let queued = 0;
   for (const name of names) {
     if (queued >= room) break;

@@ -535,11 +535,12 @@ if (env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY && env.GITHUB_APP_INSTALLATI
     installationId: env.GITHUB_APP_INSTALLATION_ID,
   };
   // The jobs a candidate applied to and their approved rubrics: a testing competency reads its test plan (AIV-P1-186), a
-  // competency with code anchors the candidate's own files (AIV-P1-193, through `rubricGuides`).
+  // competency with code anchors the candidate's own files (AIV-P1-193, through `rubricGuides`), and the skills they name
+  // choose which of a CV profile's repositories are read.
   const testingReads = { ...createApprovedRubricReads(), jobsForCandidate: createApplicationReads().jobsForCandidate };
   evidenceHandlers.push(
     createRepositoryReadHandler({ github, scheduler, now, ...testingReads }),
-    createProfileExpansionHandler({ github, scheduler, now }),
+    createProfileExpansionHandler({ github, scheduler, now, ...testingReads }),
     createRepositoryRefreshHandler({ github, scheduler, now, ...testingReads }),
   );
 }

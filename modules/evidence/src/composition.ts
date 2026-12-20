@@ -33,7 +33,7 @@ import { budgetResetAt } from './domain/budget.ts';
 import { servedBy } from './domain/mapping.ts';
 import { followUpPolicy } from './domain/request.ts';
 import { askedSkills } from './domain/code-selection.ts';
-import { isTestingRubric } from './domain/skill-signals/classify.ts';
+import { canonicalize, isTestingRubric, targetSkills } from './domain/skill-signals/classify.ts';
 import { cvParseUseCases, parseCv, parseOutcome, type CvPorts, type ParsePorts } from './application/cvParse.ts';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { documentReadUseCases, readDocument, type DocumentPorts, type ReadPorts } from './application/documentRead.ts';
@@ -874,11 +874,13 @@ export function createRepositoryRereadJob(config: {
  * for that reason and reschedules it in 15 minutes. A rate limit reschedules it for just after the
  * reset and settles nothing. The log line carries ids, the number queued and the outcome: never the login or a name.
  */
-export function createProfileExpansionHandler(config: {
-  github: GitHubConfig;
-  scheduler: Scheduler;
-  now?: () => Date;
-}): Handler<{ candidateId: string; expansionId: string }> {
+export function createProfileExpansionHandler(
+  config: Pick<RubricReads, 'approvedRubric' | 'jobsForCandidate'> & {
+    github: GitHubConfig;
+    scheduler: Scheduler;
+    now?: () => Date;
+  },
+): Handler<{ candidateId: string; expansionId: string }> {
   const now = config.now ?? (() => new Date());
   const ports = {
     profileStoreFor: profileExpansionStore,
@@ -890,6 +892,14 @@ export function createProfileExpansionHandler(config: {
         workspaceId,
         input,
       ),
+    async wantedSkills(tx: Tx, workspaceId: string, candidateId: string) {
+      const wanted = new Set<string>();
+      for (const jobId of await config.jobsForCandidate(tx, workspaceId, candidateId)) {
+        const rubric = await config.approvedRubric(tx, workspaceId, jobId);
+        for (const { skill } of targetSkills(rubric?.competencies ?? [])) wanted.add(canonicalize(skill));
+      }
+      return wanted;
+    },
   };
   return {
     event: GitHubProfileExpandRequestedV1,
