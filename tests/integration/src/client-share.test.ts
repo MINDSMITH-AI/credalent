@@ -15,7 +15,7 @@ import { createClientShares, createDecisions } from '@credalent/decisions/compos
 import type { EvidenceContract } from '@credalent/evidence';
 import { createEvidence } from '@credalent/evidence/composition';
 import type { IntakeContract } from '@credalent/intake';
-import { createIntake } from '@credalent/intake/composition';
+import { createCandidateJobResolver, createIntake } from '@credalent/intake/composition';
 import type { JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
@@ -139,7 +139,15 @@ beforeAll(async () => {
   workspaces = createWorkspaces(app, audit);
   jobs = createJobs(workspaces, audit, now);
   intake = createIntake(workspaces, createCandidates(workspaces, now), jobs, displayNamesInWorkspace, audit, now);
-  evidence = createEvidence(workspaces, audit, now);
+  evidence = createEvidence(
+    workspaces,
+    audit,
+    now,
+    createCandidateJobResolver(jobs),
+    undefined,
+    undefined,
+    createApprovedRubricReads().approvedRubric,
+  );
   assessment = createAssessment(workspaces, audit, jobs, now);
   decisions = createDecisions(workspaces, jobs, assessment, audit, now);
   shares = createClientShares({ db: app, audit, workspaceActive: workspaceActiveAsSystem, now });
@@ -840,36 +848,10 @@ describe('Scenario: Closing tells me and closes requests and client links', () =
   it('both close, the link no longer works, the close is audited last, and reopening brings neither back', async () => {
     const { token } = await share();
     const requestId = await as(ZAID, w1, async (ctx) => {
-      // An open claim on a competency with nothing shown yet, so the request has something to ask.
-      const competencies = await withWorkspace(
-        app,
-        w1,
-        async (tx) => (await createApprovedRubricReads().approvedRubric(tx, w1, jobId))?.competencies ?? [],
-      );
-      await evidence.recordEvidence(ctx, {
-        candidateId: sara,
-        source: {
-          kind: 'document',
-          label: 'CV',
-          url: null,
-          blobFileId: null,
-          capturedAt: NOW,
-          checkedAt: NOW,
-          checkMethod: 'Read from the CV',
-        },
-        items: [
-          {
-            excerpt: 'Claims cost control',
-            excerptSpan: 'page 1',
-            provenance: 'claim',
-            strength: 'supporting',
-            limit: 'A claim until a second source supports it.',
-            competencies: [{ jobId, competencyId: competencies[1]?.id ?? '', level: 4 }],
-          },
-        ],
-        synthetic: true,
-      });
-      const draft = await evidence.createDraftRequest(ctx, { candidateId: sara, jobId });
+      // Her one competency is already shown, so the recruiter asks about it by name.
+      const rubric = await withWorkspace(app, w1, (tx) => createApprovedRubricReads().approvedRubric(tx, w1, jobId));
+      const competencyId = rubric?.competencies[0]?.id ?? '';
+      const draft = await evidence.createDraftRequest(ctx, { candidateId: sara, jobId, competencyId });
       await evidence.sendRequests(ctx, [
         {
           requestId: draft.id,
