@@ -7,6 +7,10 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { CvCheck, LinkOrigin, Source } from '../domain/application.ts';
 import type {
+  AddExistingInput,
+  AddExistingResult,
+  PreviewAddExistingInput,
+  PreviewAddExistingResult,
   ApplicationListItem,
   PersonApplication,
   CheckBatchInput,
@@ -33,6 +37,7 @@ export {
   chosenOrDecided,
   IntakeError,
   LINK_ORIGINS,
+  MAX_ADD_EXISTING,
   MAX_BATCH_ARRIVALS,
   MAX_INBOX_MOVE,
   normalizeApplySource,
@@ -47,6 +52,12 @@ export { MAX_SHEET_ROWS, SHEET_FIELDS } from '../domain/sheet.ts';
 export type { SheetField, SheetMapping, SheetStatus, SheetUnreadable } from '../domain/sheet.ts';
 export type { SheetImportView, SheetRowView } from '../application/sheetImports.ts';
 export type {
+  AddExistingInput,
+  AddExistingPorts,
+  AddExistingResult,
+  NotAdded,
+  PreviewAddExistingInput,
+  PreviewAddExistingResult,
   ApplicationListItem,
   PersonApplication,
   CheckBatchInput,
@@ -97,6 +108,17 @@ export const SheetImportRequestedV1 = {
 
 /** Every call takes the request context from `WorkspacesContract.withWorkspace` and runs in its scoped transaction. */
 export interface IntakeContract {
+  /**
+   * The preview of "Add to job" (AIV-P2-156): who of `personIds` would be added and who would be refused. Writes
+   * nothing. Admins and recruiters; `JobClosedError` for a closed job.
+   */
+  previewAddExisting(ctx: WorkspaceContext, input: PreviewAddExistingInput): Promise<PreviewAddExistingResult>;
+  /**
+   * "Add to job" confirmed: eligibility is checked again, people who applied themselves are refused and the rest are
+   * added under one right-to-process confirmation, audited `intake.batch_confirmed` last. Admins and recruiters. Throws
+   * `IntakeError('confirmation_required' | 'batch_already_added' | ...)` and `JobClosedError`, writing nothing.
+   */
+  addExistingToJob(ctx: WorkspaceContext, input: AddExistingInput): Promise<AddExistingResult>;
   /**
    * Records one arrival: finds or creates the person, creates their application for the job or reuses it (a second
    * arrival adds a source), and writes `ApplicationReceived.v1`. Admins and recruiters. Throws

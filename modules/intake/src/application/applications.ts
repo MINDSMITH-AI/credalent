@@ -6,6 +6,7 @@ import {
   CHOICE_REASON_MAX,
   chosenOrDecided,
   IntakeError,
+  MAX_ADD_EXISTING,
   MAX_BATCH_ARRIVALS,
   MAX_INBOX_MOVE,
   NOT_YET_ASSESSED,
@@ -126,6 +127,7 @@ export type IntakeStore = {
   countBySource(workspaceId: string, jobId: string): Promise<Partial<Record<Source, number>>>;
   /** The job's newest confirmed batch: its CV count and the people its CVs were filed under; null with none. */
   latestBatch(workspaceId: string, jobId: string): Promise<{ cvs: number; personIds: string[] } | null>;
+  hasBatch(workspaceId: string, batchId: string): Promise<boolean>;
   /** Deletes every application, source and batch of the workspace. */
   deleteAll(workspaceId: string): Promise<void>;
 };
@@ -186,7 +188,37 @@ export type RemovalPorts = {
   closeOpenRequest(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<boolean>;
 };
 
+/**
+ * What adding existing people to a job calls (AIV-P2-156). Apps wire it from the assessment contract, so intake needs
+ * no edge to it; without it the two commands throw.
+ */
+export type AddExistingPorts = {
+  /** Everyone who can be added to the job now (the matching contract's `listEligible`). */
+  eligiblePeople(
+    ctx: WorkspaceContext,
+    jobId: string,
+  ): Promise<{ candidateId: string; displayName: string; arrived: 'applied_directly' | 'uploaded_by_team' }[]>;
+};
+
+const previewAddExistingSchema = z.strictObject({
+  jobId: z.uuid(),
+  personIds: z.array(z.uuid()).min(1).max(MAX_ADD_EXISTING),
+});
+export type PreviewAddExistingInput = z.input<typeof previewAddExistingSchema>;
+const addExistingSchema = previewAddExistingSchema.extend({
+  rightToProcessConfirmed: z.literal(true),
+  wordingKey: z.string(),
+  /** The save's idempotency key, from the preview: a second confirm adds nobody. */
+  batchId: z.uuid(),
+});
+export type AddExistingInput = z.input<typeof addExistingSchema>;
+/** Why someone is not added: they applied themselves (invite them instead), or they can no longer be added. */
+export type NotAdded = { personId: string; reason: 'applied_directly' | 'not_eligible' };
+export type PreviewAddExistingResult = { addable: { personId: string; displayName: string }[]; refused: NotAdded[] };
+export type AddExistingResult = { added: string[]; refused: NotAdded[] };
+
 export type Ports = {
+  existing?: AddExistingPorts;
   storeFor(tx: Tx): IntakeStore;
   /** Writes `ApplicationReceived.v1` to the outbox in `tx`, so it commits only with the source (AIV-P0-014). */
   publishApplicationReceived(tx: Tx, source: ApplicationSource): Promise<void>;
@@ -405,6 +437,7 @@ export function applicationUseCases({
   auditLinkAdded,
   interviews,
   removal,
+  existing,
   findOrCreatePerson,
   findPerson,
   jobSummary,
@@ -628,6 +661,27 @@ export function applicationUseCases({
     return applicationsToTriage(ctx, ids);
   }
 
+  /** Who of `personIds` can be added to the open job now, and who cannot. The preview and the confirm both ask. */
+  async function sortExisting(ctx: WorkspaceContext, jobId: string, personIds: string[]) {
+    if (!existing) throw new Error('Adding existing people is not wired in this app');
+    // SAFETY: mutation check: removed this authorize -> applications.test.ts "refuses a job-scoped role" failed
+    await authorize(ctx, 'candidate.create');
+    if (!(await jobResource(ctx, jobId))) throw new IntakeError('job_not_found');
+    await jobOpen(ctx, jobId);
+    const eligible = new Map((await existing.eligiblePeople(ctx, jobId)).map((p) => [p.candidateId, p]));
+    const addable: { candidateId: string; displayName: string }[] = [];
+    const refused: NotAdded[] = [];
+    for (const personId of new Set(personIds)) {
+      const person = eligible.get(personId);
+      // SAFETY: mutation check: added everyone asked -> add-to-job.test.ts "archived since the preview" failed
+      if (!person) refused.push({ personId, reason: 'not_eligible' });
+      // SAFETY: mutation check: dropped this refusal -> add-to-job.test.ts "applied themselves" failed
+      else if (person.arrived === 'applied_directly') refused.push({ personId, reason: 'applied_directly' });
+      else addable.push(person);
+    }
+    return { addable, refused };
+  }
+
   return {
     /**
      * The one release command (AIV-P2-160): admins and recruiters on each job; audited; idempotent. A person with no
@@ -676,6 +730,84 @@ export function applicationUseCases({
       for (const change of changes) await auditStageChanged(ctx, change);
       for (const application of released) await auditReleased(ctx, application);
       return { released: released.length };
+    },
+
+    async previewAddExisting(ctx: WorkspaceContext, raw: PreviewAddExistingInput): Promise<PreviewAddExistingResult> {
+      const { jobId, personIds } = previewAddExistingSchema.parse(raw);
+      const { addable, refused } = await sortExisting(ctx, jobId, personIds);
+      return { addable: addable.map((p) => ({ personId: p.candidateId, displayName: p.displayName })), refused };
+    },
+
+    /**
+     * Adds people the team uploaded to a job (AIV-P2-156): an application each, under one confirmation, at stage
+     * `assessing` and released (AIV-P2-160) because a person picked them. No file, no message.
+     */
+    async addExistingToJob(ctx: WorkspaceContext, raw: AddExistingInput): Promise<AddExistingResult> {
+      // Checked first, at runtime too: the type is no control for a caller from the browser (AGENTS.md 3.7).
+      // SAFETY: mutation check: removed this check and the literal -> add-to-job.test.ts "confirmation" failed
+      if ((raw.rightToProcessConfirmed as unknown) !== true) throw new IntakeError('confirmation_required');
+      const input = addExistingSchema.parse(raw);
+      const version = wordingVersion(input.wordingKey);
+      if (!version) throw new IntakeError('invalid_wording');
+      const { addable, refused } = await sortExisting(ctx, input.jobId, input.personIds);
+      const store = storeFor(ctx.tx);
+      const receivedAt = now();
+      const added: Application[] = [];
+      for (const person of addable) {
+        const id = newId();
+        const application = await store.insertOrGetApplication({
+          id,
+          workspaceId: ctx.workspaceId,
+          personId: person.candidateId,
+          jobId: input.jobId,
+          stage: 'assessing',
+          receivedAt,
+          submittedToClientAt: null,
+          // Held only until `releaseHeld` below, which starts the kept reads and the mapping.
+          held: true,
+        });
+        // Added by someone else since the eligibility read: theirs stands, with no source or event from here.
+        // SAFETY: mutation check: treated an existing application as new -> add-to-job.test.ts "by the time of the insert" failed
+        if (application.id !== id) refused.push({ personId: person.candidateId, reason: 'not_eligible' });
+        else added.push(application);
+      }
+      // Asked after the inserts, which wait for a concurrent confirm of the same save: a second confirm is told so.
+      if (await store.hasBatch(ctx.workspaceId, input.batchId)) throw new IntakeError('batch_already_added');
+      if (added.length === 0) return { added: [], refused };
+      const batch: ImportBatch = {
+        id: input.batchId,
+        workspaceId: ctx.workspaceId,
+        jobId: input.jobId,
+        confirmedBy: ctx.userId,
+        confirmedAt: now(),
+        wordingKey: input.wordingKey,
+        wordingVersion: version,
+        cvs: added.length,
+      };
+      if (!(await store.insertBatch(batch))) throw new IntakeError('batch_already_added');
+      for (const application of added) {
+        const source: ApplicationSource = {
+          id: newId(),
+          workspaceId: ctx.workspaceId,
+          applicationId: application.id,
+          source: 'recruiter',
+          receivedAt,
+          fileIds: [],
+          links: [],
+          githubLogin: null,
+          cvHash: null,
+          batchId: batch.id,
+          applyKey: null,
+          applicantConsented: false,
+        };
+        await store.insertSource(source);
+        await publishApplicationReceived(ctx.tx, source);
+      }
+      const released = await releaseHeld(ctx, added);
+      // The last statements before commit (AGENTS.md 3.6).
+      for (const application of released) await auditReleased(ctx, application);
+      await auditBatchConfirmed(ctx, batch, added.length);
+      return { added: added.map((a) => a.personId), refused };
     },
 
     // shortcut: an arrival with no batch is stored but never read by the worker; the candidate site's own applications
