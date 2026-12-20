@@ -132,6 +132,15 @@ describe('Scenario: A draft names only open claims', () => {
     expect(openClaims(JOB, [claim, onFile]).some((c) => c.itemId === 'cv')).toBe(asked);
   });
 
+  it('a claim on two competencies is still asked for the one nothing shows', () => {
+    const work = { ...item('work', 'submitted', 'c-cost'), strength: 'medium' as const };
+    const both = {
+      ...item('cv', 'claim', 'c-cost'),
+      competencies: ['c-cost', 'c-llm'].map((competencyId) => ({ jobId: JOB, competencyId, level: 3 })),
+    };
+    expect(openClaims(JOB, [both, work]).map((c) => c.competencyId)).toEqual(['c-llm']);
+  });
+
   it('work shown for another job, or for another competency, hides no claim', () => {
     const work = (competencyId: string, jobId: string) => ({
       ...item(`work-${competencyId}-${jobId}`, 'submitted', competencyId, jobId),

@@ -246,7 +246,7 @@ test('Scenario: Expired or wrong link: the safe message, and no candidate or job
   await expectAccessible(page);
 });
 
-test('Scenario: See what she will see (AIV-P1-038): the portal in preview mode with her two items and no submit button', async ({
+test('Scenario: See what she will see (AIV-P1-038): the portal in preview mode with her one item and no submit button', async ({
   page,
 }) => {
   await signIn(page, { email: AP });
@@ -266,11 +266,11 @@ test('Scenario: See what she will see (AIV-P1-038): the portal in preview mode w
   // In the app the job title is the one H1, so the portal's own title is an H2 here (AIV-P1-694).
   await expect(page.getByRole('heading', { level: 1, name: 'Senior AI Engineer' })).toBeVisible();
   await expect(
-    page.getByRole('heading', { level: 2, name: 'Sara, show us the work behind two things you told us' }),
+    page.getByRole('heading', { level: 2, name: 'Sara, show us the work behind one thing you told us' }),
   ).toBeVisible();
   await expect(
     page.getByRole('region').filter({ has: page.getByRole('textbox', { name: 'Link to the work' }) }),
-  ).toHaveCount(2);
+  ).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Send to the hiring team' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Save and finish later' })).toHaveCount(0);
   // Nothing is recorded: still a draft, never opened.

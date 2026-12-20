@@ -852,6 +852,7 @@ describe('Scenario: Closing tells me and closes requests and client links', () =
       const rubric = await withWorkspace(app, w1, (tx) => createApprovedRubricReads().approvedRubric(tx, w1, jobId));
       const competencyId = rubric?.competencies[0]?.id ?? '';
       const draft = await evidence.createDraftRequest(ctx, { candidateId: sara, jobId, competencyId });
+      expect(draft.items).toMatchObject([{ competencyId, itemId: null, claim: 'A repository' }]);
       await evidence.sendRequests(ctx, [
         {
           requestId: draft.id,

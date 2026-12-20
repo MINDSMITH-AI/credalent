@@ -77,7 +77,8 @@ export type AssistantStore = {
 /** The owning modules' commands a confirmed proposal calls, each as the confirming member, with their permissions. */
 export type Commands = {
   planNextRound(ctx: WorkspaceContext, interviewId: string): Promise<void>;
-  createDraftRequest(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<void>;
+  /** False when there turns out to be nothing to ask; nothing is created then. */
+  createDraftRequest(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<boolean>;
   /** Whether the candidate has an open evidence request for the job. */
   hasOpenRequest(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<boolean>;
   /** The evidence-linked questions the next round's scorecard will carry; null when the job's plan has no such round. */
@@ -299,7 +300,11 @@ export function assistantUseCases(ports: Ports) {
         return { status: 'stale', preview: previews[0] ?? null, skipped: skipped[0] ?? null };
       }
       if (action.type === 'move_stage') await commands.planNextRound(ctx, action.interviewId);
-      else await commands.createDraftRequest(ctx, action.candidateId, action.jobId);
+      else if (!(await commands.createDraftRequest(ctx, action.candidateId, action.jobId))) {
+        // The ranking can show a claimed range the draft has nothing to ask about (AIV-P1-699).
+        const skipped = { candidateName: person.name, reason: 'nothing_to_request' as const };
+        return { status: 'stale', preview: null, skipped };
+      }
       await ports.auditConfirmed(ctx, proposal, `Proposed by Credalent, confirmed by ${await ports.memberName(ctx)}`);
       return { status: 'applied' };
     },
