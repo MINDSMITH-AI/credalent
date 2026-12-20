@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Chip, ClockIcon, type ChipTone } from '@credalent/ui';
+import { Button, Card, Chip, ClockIcon, type ChipTone } from '@credalent/ui';
 import { CircleCheck, CircleAlert, Link2, RotateCw, X } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
 import type { CvRow } from '../domain/addApplicants.ts';
@@ -62,7 +62,7 @@ export function CvFileRow({
         : null;
   return (
     <li className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-3 rounded-card border border-border-strong px-4 py-2.5">
+      <Card tone="inset" contentClassName="flex flex-wrap items-center gap-3">
         <span
           aria-hidden="true"
           className="grid h-11 w-9 shrink-0 place-items-center rounded-tag bg-err-bg text-chip text-err-text"
@@ -92,7 +92,7 @@ export function CvFileRow({
             <X aria-hidden="true" className="size-4" />
           </Button>
         )}
-      </div>
+      </Card>
       {upload.phase === 'uploading' && !added && (
         <progress aria-hidden="true" value={upload.percent} max={100} className="h-1 w-full accent-action" />
       )}
@@ -113,16 +113,12 @@ export function CvFileRow({
 
 function Note({ title, warn = false, children }: { title: string; warn?: boolean; children: ReactNode }) {
   return (
-    <div
-      className={`flex items-center gap-3 rounded-card border px-4 py-2.5 ${
-        warn ? 'border-warn-border bg-warn-bg text-warn-text' : 'border-info-border bg-info-bg text-info-text'
-      }`}
-    >
+    <Card tone={warn ? 'warn' : 'info'} contentClassName="flex items-center gap-3">
       <span className="shrink-0 [&>svg]:size-5">{warn ? <ClockIcon /> : <Link2 aria-hidden="true" />}</span>
       <span className="min-w-0">
         <span className="block font-bold">{title}</span>
         <span className="block text-meta">{children}</span>
       </span>
-    </div>
+    </Card>
   );
 }
