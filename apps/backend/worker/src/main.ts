@@ -297,8 +297,9 @@ const QUEUES: Record<string, string> = {
   }),
   // A candidate's sent answers become evidence (AIV-P1-042) where their files and links can be read, and the recruiter
   // who sent the request is emailed (AIV-P2-163) where email is on. With neither, they wait in evidence.outbox.
-  // shortcut: with email on and file reading off, answers are consumed without becoming evidence, so switching file
-  // reading on later does not read them; replay their events (evidence.outbox) if an environment ever switches.
+  // shortcut: with email on and file reading off, answers are consumed without becoming evidence (so My desk, which lists
+  // ingested answers, shows no card for them), and switching file reading on later does not read them; replay their
+  // events (evidence.outbox) if an environment ever switches.
   ...((fileReading || answerEmailOrigin) && { [EvidenceRequestAnsweredV1.type]: EVIDENCE_QUEUE }),
   // A sent request's automatic follow-ups (AIV-P1-040): always consumed, as the quiet flag needs no email.
   [EvidenceRequestSentV1.type]: EVIDENCE_QUEUE,
@@ -642,8 +643,8 @@ if (fileReading && env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT && env.AZURE_STORAGE
 else log.warn('Document Intelligence not configured: CV parses, document reads and link reads are not consumed');
 // Automatic follow-ups (AIV-P1-040) in every environment: reminders go only to requests a person emailed with follow-up
 // on, which exist only where the web app may send (OUTBOUND, AIV-P1-165); a link request is only ever flagged quiet.
-// shortcut: the worker reads no OUTBOUND, so an environment switched from on to off still reminds requests emailed
-// before; give the worker OUTBOUND (worker.bicep) and a null queueReminder when off if an environment is ever switched.
+// shortcut: reminders ignore OUTBOUND (the answer email alone reads it), so an environment switched from on to off still
+// reminds requests emailed before; pass a null queueReminder when OUTBOUND is off if an environment is ever switched.
 evidenceHandlers.push(
   ...createFollowUpHandlers({
     scheduler,

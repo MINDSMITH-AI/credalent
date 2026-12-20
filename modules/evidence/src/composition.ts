@@ -397,7 +397,8 @@ export const readEvidenceForJobAsSystem = (tx: Tx, workspaceId: string, candidat
 
 /**
  * The member who created the request, as the system reads it in a worker job's workspace-scoped transaction: who hears
- * that it was answered (AIV-P2-163). Null with no such request.
+ * that it was answered (AIV-P2-163), as My desk tells them; a colleague who sent their draft is not. Null with no such
+ * request.
  */
 export const readRequestSenderAsSystem = async (tx: Tx, workspaceId: string, requestId: string) =>
   (await requestStore(tx).get(workspaceId, requestId, false))?.requestedBy ?? null;

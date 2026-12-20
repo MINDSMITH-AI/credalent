@@ -226,6 +226,25 @@ describe('Feature: Tell the recruiter when a candidate answers (AIV-P2-163)', ()
     expect(await answerEmails(meridian, sara.requestId)).toHaveLength(1);
   });
 
+  it('the database refuses a second answer email for one request, as two racing answers would queue', async () => {
+    // SAFETY: mutation check: dropped message_evidence_request_answered_key from the migration -> this test failed
+    await expect(
+      withWorkspace(app, meridian, (tx) =>
+        notifications.queueEmail(
+          { tx, workspaceId: meridian },
+          {
+            template: 'evidence-request-answered',
+            to: 'ap@example.com',
+            causedBy: sara.requestId,
+            sender: { name: 'Credalent', shortName: 'Credalent', email: null, workspace: 'Meridian Talent' },
+            data: { jobTitle: 'Senior AI Engineer', link: 'https://credalent.example/app/candidates' },
+          },
+        ),
+      ),
+    ).rejects.toMatchObject({ code: '23505', constraint: 'message_evidence_request_answered_key' });
+    expect(await answerEmails(meridian, sara.requestId)).toHaveLength(1);
+  });
+
   it('a sender who left the workspace is not emailed, and the event completes without an error', async () => {
     const omar = await sentRequest(noor, meridian, OMAR);
     await as(ayesha, meridian, (ctx) => workspaces.removeMember(ctx, noor));

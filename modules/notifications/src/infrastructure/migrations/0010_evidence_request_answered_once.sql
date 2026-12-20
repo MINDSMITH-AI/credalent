@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "message_evidence_request_answered_key" ON "notifications"."message" USING btree ("workspace_id","caused_by") WHERE "notifications"."message"."template" = 'evidence-request-answered';

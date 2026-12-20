@@ -308,6 +308,7 @@ module worker 'modules/worker.bicep' = {
     githubAppInstallationId: githubAppInstallationId
     samplingRatio: samplingRatio
     outbound: outbound
+    publicOrigin: 'https://${web.outputs.webFqdn}'
   }
 }
 

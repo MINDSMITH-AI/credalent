@@ -475,8 +475,8 @@ const skipAnswerEmail = (requestId: string, why: string) =>
 
 /**
  * The worker job `notifications.request-answered` (AIV-P2-163): a candidate sent their answers to an evidence request,
- * so the member who sent it gets `evidence-request-answered` from Credalent, once per request whatever is redelivered or
- * sent again. `event` is the evidence module's EvidenceRequestAnswered.v1, passed in by the worker (a module talks to
+ * so the member who created it gets `evidence-request-answered` from Credalent, once per request whatever is redelivered
+ * or sent again. `event` is the evidence module's EvidenceRequestAnswered.v1, passed in by the worker (a module talks to
  * another only through events and contracts). A sender who no longer recruits in the workspace is not told (My desk
  * tells the others), nor is anyone about a job that is gone. Logs the request id only (AGENTS.md 1.2).
  */
@@ -502,10 +502,8 @@ export function createAnsweredEmailHandler<
     consumer: 'notifications.request-answered',
     async handle(tx, { requestId, candidateId, jobId }, { workspaceId }) {
       const ctx = { tx, workspaceId };
-      // One email per request: two answers at once wait for each other, then the second finds the first.
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`notifications.answered:${requestId}`}, 0))`,
-      );
+      // One email per request (`message_evidence_request_answered_key`): a second answer finds the first here; one racing
+      // it fails its insert and, redelivered, finds it then.
       // SAFETY: mutation check: removed this check -> "a second answer to the same request emails nothing more" failed
       if ((await statusesByCause(ctx, 'evidence-request-answered', [requestId])).size) return;
       const userId = await config.sender(tx, workspaceId, requestId);

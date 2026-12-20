@@ -88,6 +88,10 @@ export const message = notifications
       uniqueIndex('message_scorecard_reminder_key')
         .on(t.workspaceId, t.causedBy)
         .where(sql`${t.template} = 'scorecard-reminder'`),
+      // One "a candidate answered" email per evidence request (AIV-P2-163): its cause is the request's id.
+      uniqueIndex('message_evidence_request_answered_key')
+        .on(t.workspaceId, t.causedBy)
+        .where(sql`${t.template} = 'evidence-request-answered'`),
       // One visitor's team-inbox emails in the last hour (AIV-P5-014: `queueTeamEmail`'s limit).
       index('message_sender_idx')
         .on(t.workspaceId, t.senderHash, t.createdAt)
