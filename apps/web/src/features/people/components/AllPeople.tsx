@@ -44,6 +44,7 @@ import { ArchiveDialog } from './ArchiveDialog.tsx';
 // AIV-P2-140 adds, with no artboard: the "Active" / "Archived" filter beside the search, a tick per row with the shared
 // bulk bar (a page is 10), an "Archive" or "Restore" button per row, who archived a person, when and why under their name,
 // and "Was archived on …" once a new application brought them back.
+// AIV-P2-162: while ARCHIVE_SHOWN is false, only archived people have these controls (the filter, their tick and Restore).
 // AIV-P1-475 adds, with no artboard: a job that shares its title with another reads with its team or creation date,
 // "QA Automation Engineer · Payments platform", so two same-named rows can be told apart.
 

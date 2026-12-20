@@ -32,6 +32,7 @@
 // per-competency percentage is stored. A Chain says "Verified" only for an item a second source confirms (AGENTS.md 1.6).
 // Deviation (AIV-P2-140): no artboard draws Archive; the header carries the shared Archived chip (icon and word) and an
 // Archive (destructive) or Restore item in the header's Actions menu (AIV-P1-694), opening the shared preview-confirm card.
+// AIV-P2-162: while ARCHIVE_SHOWN is false, only archived people have these controls (no Archive item).
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
