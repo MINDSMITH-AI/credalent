@@ -6,6 +6,7 @@ import type { AssessCandidateInput, JobEvidence, JobRanking, StoredAssessment } 
 import type { CalibrationSummary, DraftedViews } from '../application/calibration.ts';
 import type { ProposalInput, RubricSuggestion } from '../application/calibrationChange.ts';
 import type { ViewInput } from '../domain/calibration.ts';
+import type { Eligibility } from '../domain/matching.ts';
 import type { RankingExplanation } from '../application/explain.ts';
 import type { FirstPassView, JobFirstPasses } from '../application/firstPass.ts';
 import type { SuggestQuestionsResult, SuggestedQuestions } from '../application/questions.ts';
@@ -342,4 +343,16 @@ export interface AssessmentContract {
    * rank. Access and `stale` as `proposeRubricChange`.
    */
   keepRubricVersion(ctx: WorkspaceContext, jobId: string, rubricVersionId: string): Promise<void>;
+}
+
+export { LEFT_OUT_REASONS } from '../domain/matching.ts';
+export type { EligiblePerson, Eligibility, LeftOutReason, ElsewhereOutcome } from '../domain/matching.ts';
+
+export interface MatchingContract {
+  /**
+   * Everyone who can be added to the job from the workspace's candidates, with no cap, and everyone left out under the
+   * one reason why (AIV-P2-155). No model call, nothing stored; low or thin evidence leaves nobody out. Admins and
+   * recruiters only: `ForbiddenError` for a job-scoped role and for a job the context cannot see.
+   */
+  listEligible(ctx: WorkspaceContext, jobId: string): Promise<Eligibility>;
 }

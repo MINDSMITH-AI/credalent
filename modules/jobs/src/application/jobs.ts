@@ -108,10 +108,11 @@ export type JobStore = SkillStore & {
   jobAccess(workspaceId: string, jobIds: readonly string[]): Promise<JobAccess[]>;
   /** The approved version of each of those jobs, its competencies in position order; jobs with none are absent. */
   approvedRubrics(workspaceId: string, jobIds: readonly string[]): Promise<ApprovedRubricNames[]>;
-  /** Those versions' mandatory competencies in position order, and every skill requirement of the versions. */
-  mustHaves(
+  /** Those versions' competencies (of `type`, or all) in position order, and every skill requirement of the versions. */
+  competencyTerms(
     workspaceId: string,
     jobIds: readonly string[],
+    type?: 'mandatory',
   ): Promise<{
     competencies: { jobId: string; versionId: string; id: string; name: string; evidenceExpected: string }[];
     skills: (Pick<StoredSkillRequirement, 'skillKey' | 'source' | 'competencies' | 'snapshot'> & {
@@ -643,6 +644,26 @@ export function jobsUseCases({
       await setJobOwner(ctx, { jobId: job.id, previousOwnerId: null, ownerId: job.hiringOwnerUserId });
   }
 
+  /** Each job's approved competencies with their required skills' names and aliases; `type` narrows to the must-haves. */
+  async function termsOf(ctx: WorkspaceContext, jobIds: readonly string[], type?: 'mandatory') {
+    const { competencies, skills } = await storeFor(ctx.tx).competencyTerms(ctx.workspaceId, jobIds, type);
+    // Aliases live in the catalogue, not in the approval's snapshot: today's, read only when some skill is required.
+    const library = skills.length ? (await skillLibrary(ctx, await publishedCatalogue(ctx))).skills : [];
+    const aliasesOf = new Map(library.map((s) => [`${s.source}:${s.key}`, s.aliases]));
+    const terms = new Map<string, MustHaveNames[]>();
+    for (const { jobId, versionId, ...competency } of competencies) {
+      const required = skills.filter(
+        (s) => s.versionId === versionId && s.competencies.some((c) => nameKey(c) === nameKey(competency.name)),
+      );
+      const names = required.flatMap((s) => [
+        s.snapshot?.name ?? s.skillKey,
+        ...(aliasesOf.get(`${s.source}:${s.skillKey}`) ?? []),
+      ]);
+      terms.set(jobId, [...(terms.get(jobId) ?? []), { ...competency, skills: names }]);
+    }
+    return terms;
+  }
+
   return {
     async createJob(ctx: WorkspaceContext, input: CreateJobInput, connector?: Connector): Promise<Job> {
       await authorize(ctx, 'job.create');
@@ -921,22 +942,12 @@ export function jobsUseCases({
 
     async listMustHaveTerms(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, MustHaveNames[]>> {
       await authorize(ctx, 'job.list');
-      const { competencies, skills } = await storeFor(ctx.tx).mustHaves(ctx.workspaceId, jobIds);
-      // Aliases live in the catalogue, not in the approval's snapshot: today's, read only when some skill is required.
-      const library = skills.length ? (await skillLibrary(ctx, await publishedCatalogue(ctx))).skills : [];
-      const aliasesOf = new Map(library.map((s) => [`${s.source}:${s.key}`, s.aliases]));
-      const terms = new Map<string, MustHaveNames[]>();
-      for (const { jobId, versionId, ...competency } of competencies) {
-        const required = skills.filter(
-          (s) => s.versionId === versionId && s.competencies.some((c) => nameKey(c) === nameKey(competency.name)),
-        );
-        const names = required.flatMap((s) => [
-          s.snapshot?.name ?? s.skillKey,
-          ...(aliasesOf.get(`${s.source}:${s.skillKey}`) ?? []),
-        ]);
-        terms.set(jobId, [...(terms.get(jobId) ?? []), { ...competency, skills: names }]);
-      }
-      return terms;
+      return termsOf(ctx, jobIds, 'mandatory');
+    },
+
+    async listCompetencyTerms(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, MustHaveNames[]>> {
+      await authorize(ctx, 'job.list');
+      return termsOf(ctx, jobIds);
     },
 
     // shortcut: no paging; the jobs list screen (AIV-P1-007) adds it.

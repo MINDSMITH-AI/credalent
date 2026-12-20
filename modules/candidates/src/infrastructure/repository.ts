@@ -246,6 +246,42 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
         .returning({ id: person.id });
       return updated.length > 0;
     },
+    async listConsiderable(workspaceId) {
+      const rows = await tx
+        .select({
+          id: person.id,
+          displayName: person.displayName,
+          mergedIntoId: person.mergedIntoId,
+          archivedAt: person.archivedAt,
+        })
+        .from(person)
+        .where(eq(person.workspaceId, workspaceId))
+        .orderBy(asc(person.createdAt), asc(person.id));
+      const asked = await tx
+        .select({ candidateId: deletionRequest.candidateId })
+        .from(deletionRequest)
+        .where(eq(deletionRequest.workspaceId, workspaceId));
+      const into = new Map(rows.map((r) => [r.id, r.mergedIntoId]));
+      const rootOf = (id: string) => {
+        let at = id;
+        for (let hops = 0, next = into.get(at); next && hops < 20; hops++, next = into.get(at)) at = next;
+        return at;
+      };
+      // A request asked through a merged-away record covers the person it is part of.
+      const deleting = new Set(asked.map((r) => rootOf(r.candidateId)));
+      const merged = Map.groupBy(
+        rows.filter((r) => r.mergedIntoId),
+        (r) => rootOf(r.id),
+      );
+      return rows
+        .filter((r) => !r.mergedIntoId && !deleting.has(r.id))
+        .map((r) => ({
+          id: r.id,
+          displayName: r.displayName,
+          archived: r.archivedAt !== null,
+          mergedIds: (merged.get(r.id) ?? []).map((m) => m.id),
+        }));
+    },
     listPeople(workspaceId) {
       return tx
         .select(personColumns)

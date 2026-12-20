@@ -1,3 +1,4 @@
+import { anyOf } from '@credalent/db/any-of';
 import { removeModuleVectors } from '@credalent/ai/search';
 import type { Tx } from '@credalent/db/client';
 import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
@@ -51,6 +52,14 @@ export function evidenceStore(tx: Tx): EvidenceStore {
             eq(source.kind, 'cv'),
           ),
         );
+    },
+    // shortcut: every excerpt of everyone considered for a job; match in SQL when a workspace holds thousands of people.
+    async excerpts(workspaceId, candidateIds) {
+      if (candidateIds.length === 0) return [];
+      return tx
+        .select({ candidateId: item.candidateId, excerpt: item.excerpt, limit: item.limit })
+        .from(item)
+        .where(and(eq(item.workspaceId, workspaceId), anyOf(item.candidateId, candidateIds)));
     },
     async references(workspaceId, candidateId, jobId) {
       const rows = await tx

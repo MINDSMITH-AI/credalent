@@ -435,6 +435,8 @@ export interface JobsContract {
    * each (AIV-P2-159), by job id; a job with none is absent. Access as `listApprovedRubrics`.
    */
   listMustHaveTerms(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, MustHaveNames[]>>;
+  /** `listMustHaveTerms` over every competency of the approved rubric, mandatory or not (AIV-P2-155). */
+  listCompetencyTerms(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, MustHaveNames[]>>;
   /** The jobs the context may see, oldest first. Every role; job-scoped roles get their granted jobs only. */
   listJobs(ctx: WorkspaceContext): Promise<Job[]>;
   /** The Jobs list rows: `listJobs` with each job's rubric state, next action, and what is not yet available. */

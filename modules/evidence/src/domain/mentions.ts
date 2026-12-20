@@ -1,6 +1,7 @@
 // Which must-haves a CV mentions (AIV-P2-159). A mention is the candidate's claim: never a score, never "backed", never
 // stored or written to assessment. Pure; AIV-P2-155 reuses it.
 import { normaliseAlias } from '@credalent/jobs';
+import { isSkillMention } from './cv.ts';
 import { targetSkills } from './skill-signals/classify.ts';
 
 export type MustHaveTerms = {
@@ -36,4 +37,20 @@ export function matchMentions(mustHaves: readonly MustHaveTerms[], claims: reado
           : 'not_mentioned';
     return { competencyId: id, name, mention };
   });
+}
+
+/**
+ * AIV-P2-155: the CV listed skills and no term of any competency matches any stored excerpt. False with no listed skill
+ * or no term: not knowing never leaves anyone out.
+ */
+export function noRelatedSkills(
+  competencies: readonly MustHaveTerms[],
+  items: readonly { excerpt: string; limit: string }[],
+): boolean {
+  if (!items.some(isSkillMention)) return false;
+  const found = matchMentions(
+    competencies,
+    items.map((i) => i.excerpt),
+  );
+  return found.some((f) => f.mention === 'not_mentioned') && !found.some((f) => f.mention === 'mentioned');
 }

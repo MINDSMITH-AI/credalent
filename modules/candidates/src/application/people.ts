@@ -13,8 +13,13 @@ import {
 } from '../domain/person.ts';
 import type { MergeStore } from './merge.ts';
 
+/** A person who may be considered for a job, with the ids of every record merged into them (AIV-P2-155). */
+export type ConsiderablePerson = { id: string; displayName: string; archived: boolean; mergedIds: string[] };
+
 /** The store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type CandidateStore = {
+  /** Everyone not merged away and not asking for deletion, oldest first (AIV-P2-155). */
+  listConsiderable(workspaceId: string): Promise<ConsiderablePerson[]>;
   /**
    * Every person holding any of `identifiers`, each followed through merges to the person it is now part of, with the
    * identifier types that matched them; earliest-created first.
@@ -292,6 +297,11 @@ export function peopleUseCases({
         archived: page.archived === true,
         ...(page.ids && { ids: page.ids }),
       });
+    },
+
+    async listConsiderable(ctx: WorkspaceContext): Promise<ConsiderablePerson[]> {
+      await authorize(ctx, 'candidate.view');
+      return storeFor(ctx.tx).listConsiderable(ctx.workspaceId);
     },
 
     // shortcut: no paging; the Candidates page pages through searchPeople. Add it here when something else lists all.
