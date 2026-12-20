@@ -171,6 +171,7 @@ export function CandidateProfile({
   children,
   history,
   notes,
+  facts,
   answers,
   roles,
   feedback,
@@ -212,6 +213,8 @@ export function CandidateProfile({
   history?: HistoryView | null | undefined;
   /** "Notes" (AIV-P1-208), the job's team notes on the candidate; absent with no workspace. */
   notes?: ReactNode;
+  /** "Practical facts" (AIV-P2-163), below "Notes"; absent with no workspace. */
+  facts?: ReactNode;
   /** "Answers to your request" (AIV-P1-276), under "The proof behind it"; absent when no request was sent. */
   answers?: ReactNode;
   /** "Across your jobs" (AIV-P1-046): the jobs the member may see that the person applied to. */
@@ -247,7 +250,7 @@ export function CandidateProfile({
     );
   const name = view.fileName ?? view.name ?? t('ranking.unnamed');
   const score = glance.row?.score ?? null;
-  const hasLeft = Boolean(score || children || notes);
+  const hasLeft = Boolean(score || children || notes || facts);
   return (
     // An empty success banner is a live region waiting for its words: taken out of the flow, it adds no gap above the
     // Fit card, as the artboard spaces it (AIV-P1-172), and is still in place to announce them.
@@ -395,6 +398,7 @@ export function CandidateProfile({
               {score && <GlanceWhy skills={score.skills} />}
               {children}
               {notes}
+              {facts}
             </div>
           )}
           <div className="flex min-w-0 flex-col gap-6">

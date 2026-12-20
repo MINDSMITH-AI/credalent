@@ -6,6 +6,7 @@ import { interviewAction, neighbours, offers } from '@/features/evidence-profile
 import { weakestTwo } from '@/features/evidence-profile/domain/simple.ts';
 import { loadHistory, loadRoles } from '@/features/evidence-profile/services/loadHistory.ts';
 import { loadNotes } from '@/features/evidence-profile/services/loadNotes.ts';
+import { loadPracticalFacts } from '@/features/evidence-profile/services/loadPracticalFacts.ts';
 import { loadProfile } from '@/features/evidence-profile/services/loadProfile.ts';
 import { loadProbes, loadQuestions } from '@/features/evidence-profile/services/loadQuestions.ts';
 import { loadRequestStatus } from '@/features/evidence-requests/services/loadRequestStatus.ts';
@@ -20,6 +21,7 @@ import { z } from 'zod';
 import { RequestAnswersLoading } from '@/features/evidence-profile/components/RequestAnswers.tsx';
 import { ProfileAnswers } from './ProfileAnswers.tsx';
 import { ProfileEmails } from './ProfileEmails.tsx';
+import { ProfileFacts } from './ProfileFacts.tsx';
 import { ProfileLive, type ProfileNext } from './ProfileLive.tsx';
 import { ProfileNotes } from './ProfileNotes.tsx';
 import { ProfileQuestions } from './ProfileQuestions.tsx';
@@ -79,6 +81,8 @@ export default async function CandidateProfilePage({
   const probes = await loadProbes(candidateId, profile.jobId);
   // The job's team notes (AIV-P1-208): never read by the ranking or the AI; listNotes authorises the job again.
   const notes = await loadNotes(candidateId, profile.jobId);
+  // The application's practical facts (AIV-P2-163): never read by the ranking or the AI; intake authorises the job again.
+  const facts = await loadPracticalFacts(profile.applicationId, profile.jobId);
   // The job's ranking as its page lists it (AIV-P1-165 §11, §12): its order is Previous and Next, and this
   // candidate's row is what "Choose for interview", "Add to shortlist" and "Start interview" act on, and its rows are
   // Simple mode's "#1 of 21" (AIV-P1-264). The ranking
@@ -128,6 +132,12 @@ export default async function CandidateProfilePage({
       // "Not delivered" (AIV-P1-170) and the candidate-confirmed login (AIV-P1-187): only for the members who send
       // requests, whom the evidence module authorises.
       requestStatus={profile.canRequestEvidence ? await loadRequestStatus(candidateId, profile.jobId) : undefined}
+      facts={
+        facts && (
+          // Keyed by the application: another job's profile starts its dialog from that application's facts.
+          <ProfileFacts key={`facts:${facts.applicationId}`} data={facts} />
+        )
+      }
       notes={
         notes && (
           <ProfileNotes

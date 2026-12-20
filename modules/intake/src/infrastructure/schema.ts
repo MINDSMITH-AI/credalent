@@ -9,6 +9,7 @@ import {
   integer,
   jsonb,
   pgSchema,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -17,6 +18,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { REMOVAL_REASONS, SOURCES, STAGES } from '../domain/application.ts';
 import { INVITATION_ANSWERS } from '../domain/invitation.ts';
+import type { FactSources } from '../domain/practicalFacts.ts';
 import { SHEET_STATUSES, type SheetMapping, type SheetRow, type SheetUnreadable } from '../domain/sheet.ts';
 
 export const intake = pgSchema('intake');
@@ -220,6 +222,64 @@ export const jobInvitation = intake
         sql`(${t.answer} is null) = (${t.answeredAt} is null) and (${t.answer} is null or ${t.answer} in ('accepted', 'declined', 'replaced'))`,
       ),
       tenantPolicy('job_invitations_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// An application's practical facts (AIV-P2-163): one row per application, every value optional, the limits
+// practicalFactsSchema's (domain/practicalFacts.ts). Edited in place: the app role may insert and update a row, never
+// delete it (0021_force_rls_practical_facts.sql); it goes with its application (erasure, the demo reset) by the foreign
+// key's cascade. Candidate personal data: never log a row (AGENTS.md 1.2). Never read by assessment, ranking or AI
+// (`facts-not-ranking`).
+export const practicalFacts = intake
+  .table(
+    'practical_facts',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      applicationId: uuid('application_id').notNull(),
+      // A monthly range in integer minor units with its currency (AGENTS.md 3.8).
+      salaryMinMinor: integer('salary_min_minor'),
+      salaryMaxMinor: integer('salary_max_minor'),
+      salaryCurrency: text('salary_currency'),
+      salaryNegotiable: boolean('salary_negotiable'),
+      noticeDays: integer('notice_days'),
+      rightToWork: text('right_to_work'),
+      location: text(),
+      canWorkFromJobLocation: boolean('can_work_from_job_location'),
+      shifts: text()
+        .array()
+        .notNull()
+        .default(sql`'{}'::text[]`),
+      // Who gave each value and when (source, member or candidate id, ISO time), by field name: never a value.
+      sources: jsonb().$type<FactSources>().notNull().default({}),
+    },
+    (t) => [
+      primaryKey({ name: 'practical_facts_pkey', columns: [t.workspaceId, t.applicationId] }),
+      // Includes the workspace, so a row cannot point at another workspace's application (FK checks skip RLS).
+      foreignKey({
+        name: 'practical_facts_application_fk',
+        columns: [t.workspaceId, t.applicationId],
+        foreignColumns: [application.workspaceId, application.id],
+      }).onDelete('cascade'),
+      check('practical_facts_notice_check', sql`${t.noticeDays} between 0 and 180`),
+      // All three or none (num_nonnulls, since a comparison with a null passes a CHECK); SALARY_CURRENCIES.
+      check(
+        'practical_facts_salary_check',
+        sql`num_nonnulls(${t.salaryMinMinor}, ${t.salaryMaxMinor}, ${t.salaryCurrency}) in (0, 3) and (${t.salaryMinMinor} is null or (${t.salaryMinMinor} > 0 and ${t.salaryMinMinor} <= ${t.salaryMaxMinor} and ${t.salaryCurrency} in ('AED', 'SAR')))`,
+      ),
+      // RIGHT_TO_WORK.
+      check('practical_facts_right_to_work_check', sql`${t.rightToWork} in ('yes', 'needs_sponsorship')`),
+      check(
+        'practical_facts_location_check',
+        sql`${t.location} = btrim(${t.location}) and ${t.location} <> '' and char_length(${t.location}) <= 80`,
+      ),
+      // SHIFTS only; a CHECK takes no subquery, so each once is practicalFactsSchema's (it stores them deduplicated).
+      check(
+        'practical_facts_shifts_check',
+        sql`${t.shifts} <@ array['day', 'evening', 'night', 'weekend']::text[] and cardinality(${t.shifts}) <= 4 and array_position(${t.shifts}, null) is null`,
+      ),
+      check('practical_facts_sources_check', sql`jsonb_typeof(${t.sources}) = 'object'`),
+      tenantPolicy('practical_facts_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

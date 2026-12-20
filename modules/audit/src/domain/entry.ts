@@ -58,6 +58,8 @@ export const ACTIONS = [
   'application.released',
   // AIV-P2-021: a person started checking their eligible candidates against a job.
   'match.started',
+  // AIV-P2-163: an application's practical facts were set; the changed fields' names, never values.
+  'application.facts.updated',
   'pack.created',
   'pack.member_added',
   // AIV-P1-165: a person asked for a failed CV read or evidence mapping to run again.

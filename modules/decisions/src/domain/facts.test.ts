@@ -27,14 +27,11 @@ describe('memberFactsSchema', () => {
       expect(refusal({ ...SARA, notice })).toEqual(['decisionPack.facts.notice.range']);
   });
 
-  it.each([
-    [{ minMinor: 4_500_000, maxMinor: 3_500_000, currency: 'AED' }, 'decisionPack.facts.salary.range'],
-    [{ minMinor: 3_500_000, maxMinor: 4_500_000, currency: 'EUR' }, 'decisionPack.facts.salary.currency'],
-    [{ minMinor: 3_500_000.5, maxMinor: 4_500_000, currency: 'AED' }, 'decisionPack.facts.salary.range'],
-    [{ minMinor: 0, maxMinor: 4_500_000, currency: 'SAR' }, 'decisionPack.facts.salary.range'],
-    [{ minMinor: 3_500_000, maxMinor: 2_147_483_648, currency: 'AED' }, 'decisionPack.facts.salary.range'],
-  ])('refuses the salary %o with %s', (salary, message) => {
-    expect(refusal({ ...SARA, salary })).toEqual([message]);
+  // The salary's every limit is tested with it in intake (domain/practicalFacts.test.ts, AIV-P2-163).
+  it('refuses a salary with its minimum above its maximum with the application facts’ key', () => {
+    expect(refusal({ ...SARA, salary: { minMinor: 4_500_000, maxMinor: 3_500_000, currency: 'AED' } })).toEqual([
+      'applicationFacts.salary.range',
+    ]);
   });
 
   it('refuses seven languages, a language over 40 characters, a location over 80 and availability over 120', () => {

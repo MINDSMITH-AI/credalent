@@ -59,17 +59,17 @@ describe('setPackNote and setMemberFacts', () => {
     [
       { salary: { minMinor: 4_500_000, maxMinor: 3_500_000, currency: 'AED' } },
       'facts.salary.maxMinor',
-      'decisionPack.facts.salary.range',
+      'applicationFacts.salary.range',
     ],
     [
       { salary: { minMinor: 3_500_000, maxMinor: 4_500_000, currency: 'EUR' } },
       'facts.salary.currency',
-      'decisionPack.facts.salary.currency',
+      'applicationFacts.salary.currency',
     ],
     [
       { salary: { minMinor: 3_500_000.5, maxMinor: 4_500_000, currency: 'AED' } },
       'facts.salary.minMinor',
-      'decisionPack.facts.salary.range',
+      'applicationFacts.salary.amount',
     ],
     [{ notice: 200 }, 'facts.notice', 'decisionPack.facts.notice.range'],
     [{ languages: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }, 'facts.languages', 'decisionPack.facts.languages.max'],
