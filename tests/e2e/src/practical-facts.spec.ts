@@ -109,15 +109,15 @@ test('Scenario: The recruiter records the facts by keyboard; the panel shows the
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Add practical facts' });
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel('From').focus();
+  await dialog.getByLabel('From', { exact: true }).focus();
   await page.keyboard.type('35000');
   await page.keyboard.press('Tab');
-  await expect(dialog.getByLabel('To')).toBeFocused();
+  await expect(dialog.getByLabel('To', { exact: true })).toBeFocused();
   await page.keyboard.type('40000');
   await choose(dialog.getByLabel('Negotiable'), 'no');
   await dialog.getByLabel('Notice period, in days').fill('30');
   await choose(dialog.getByLabel('Right to work where the job is'), 'yes');
-  await dialog.getByLabel('Location').fill('Dubai');
+  await dialog.getByLabel('Location', { exact: true }).fill('Dubai');
   await dialog.getByLabel('Day', { exact: true }).focus();
   await page.keyboard.press('Space');
   await expectAccessible(page);
