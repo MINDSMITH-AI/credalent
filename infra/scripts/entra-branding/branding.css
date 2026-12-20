@@ -94,9 +94,10 @@ a:focus:hover {
 /* The footer's "..." (troubleshooting details) cannot be hidden: on 15 Dec 2026 Entra served none of .ext-debug-item,
    #moreOptions or .ext-footer-item.ext-debug-item, with or without !important. Do not add a rule for it again. */
 
-/* Pages without the split layout (the "You signed out of your account" page) draw the background image full-bleed
-   behind their box, so our mock sign-in card showed through as a second screen. Plain page there. */
-body:not(:has(.ext-vertical-split-main-section)) .ext-background-image {
+/* The full-bleed layout (the "You signed out of your account" page) draws the background image
+   behind its box, so our mock sign-in card showed through as a second screen. Plain page there; the split sign-in
+   layout keeps its image in .ext-vertical-split-background-image-container. */
+.ext-background-image {
   background-image: none !important;
   background-color: #ffffff;
 }
