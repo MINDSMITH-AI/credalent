@@ -221,6 +221,12 @@ export type Ports = {
    * the ranking with their application; a job with nobody may be absent. Without it every candidate with a result is ranked.
    */
   applicants?: (tx: Tx, workspaceId: string, jobIds: readonly string[]) => Promise<Map<string, ReadonlySet<string>>>;
+  /** Everyone a match run listed for each job (AIV-P2-021). */
+  matched?: (
+    tx: WorkspaceContext['tx'],
+    workspaceId: string,
+    jobIds: readonly string[],
+  ) => Promise<Map<string, Set<string>>>;
   /**
    * The ranked candidates' evidence for the job in one read (evidence's `readJobEvidenceAsSystem`), for the evidence by
    * competency (AIV-P1-105). Without it that read throws.
@@ -475,6 +481,15 @@ export function assessmentUseCases(ports: Ports) {
     const store = storeFor(ctx.tx);
     const results = Map.groupBy(await store.listForJobs(ctx.workspaceId, approved), (r) => r.jobId);
     const current = asRanked && applicants ? await applicants(ctx.tx, ctx.workspaceId, approved) : undefined;
+    // SAFETY: someone a match run scored (AIV-P2-021) is in no job's ranking until they are on the job.
+    // SAFETY: mutation check: emptied matchOnly -> match-run.test.ts "joins nobody" failed
+    const matchOnly = new Map<string, Set<string>>();
+    if (!asRanked && applicants && ports.matched) {
+      const matched = await ports.matched(ctx.tx, ctx.workspaceId, approved);
+      const on = matched.size ? await applicants(ctx.tx, ctx.workspaceId, [...matched.keys()]) : new Map();
+      for (const [jobId, ids] of matched)
+        matchOnly.set(jobId, new Set([...ids].filter((id) => !on.get(jobId)?.has(id))));
+    }
     const changes = Map.groupBy(
       asRanked ? await store.interviewChangesForJobs(ctx.workspaceId, approved) : [],
       (c) => c.jobId,
@@ -483,7 +498,9 @@ export function assessmentUseCases(ports: Ports) {
       [...jobs].map(([jobId, { approvedVersionId }]): [string, JobRanking] => {
         if (!approvedVersionId) return [jobId, { status: 'awaiting_rubric' }];
         const ofJob = results.get(jobId) ?? [];
-        const rows = current ? ofJob.filter((r) => current.get(jobId)?.has(r.candidateId)) : ofJob;
+        const rows = current
+          ? ofJob.filter((r) => current.get(jobId)?.has(r.candidateId))
+          : ofJob.filter((r) => !matchOnly.get(jobId)?.has(r.candidateId));
         return [
           jobId,
           {

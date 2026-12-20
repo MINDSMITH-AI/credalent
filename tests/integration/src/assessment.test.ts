@@ -174,7 +174,7 @@ afterAll(async () => {
 });
 
 describe('Migrations', () => {
-  it('assessment.ai_feedback, calibration, calibration_view, explanation, first_pass, inbox, interview_change, interview_outcome, result and suggested_questions are owned by aivera_migrator with row-level security enabled and forced', async () => {
+  it('assessment.ai_feedback, calibration, calibration_view, explanation, first_pass, inbox, interview_change, interview_outcome, match_check, match_run, result and suggested_questions are owned by aivera_migrator with row-level security enabled and forced', async () => {
     const tables = await admin.execute<{ name: string; owner: string; rls: boolean; forced: boolean }>(sql`
       select t.tablename as name, t.tableowner as owner, c.relrowsecurity as rls, c.relforcerowsecurity as forced
       from pg_tables t join pg_class c on c.oid = format('%I.%I', t.schemaname, t.tablename)::regclass
@@ -188,6 +188,8 @@ describe('Migrations', () => {
       { name: 'inbox', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'interview_change', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'interview_outcome', owner: 'aivera_migrator', rls: true, forced: true },
+      { name: 'match_check', owner: 'aivera_migrator', rls: true, forced: true },
+      { name: 'match_run', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'result', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'suggested_questions', owner: 'aivera_migrator', rls: true, forced: true },
     ]);

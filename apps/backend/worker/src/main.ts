@@ -59,7 +59,7 @@ const { credentialFor } = await import('./credentials.ts');
 const { ServiceBusClient } = await import('@azure/service-bus');
 const { PersonCreatedV1, PersonErasedV1, PersonErasureRequestedV1 } = await import('@credalent/candidates');
 const { createAiClient, providerFromEnv } = await import('@credalent/ai');
-const { ASSESSMENT_QUEUE, createAssessmentHandlers, createGuideDrafter, readAssessmentAsSystem } =
+const { ASSESSMENT_QUEUE, createAssessmentHandlers, createGuideDrafter, createMatchReads, readAssessmentAsSystem } =
   await import('@credalent/assessment/composition');
 const { createAudit } = await import('@credalent/audit/composition');
 const { contactableAsSystem, createContactRecorder, nameUnnamedPerson, readPersonAsSystem } =
@@ -69,6 +69,7 @@ const {
   DocumentReadRequestedV1,
   ContradictionResolvedV1,
   EvidenceMappedV1,
+  EvidenceMappingFailedV1,
   EvidenceMappingRequestedV1,
   EvidenceRecordedV1,
   EvidenceRequestAnsweredV1,
@@ -83,6 +84,7 @@ const {
 const {
   createApplicationReceivedHandler,
   createReleasedReadsHandler,
+  createMatchEvidence,
   createEvidenceMappingHandlers,
   createEvidenceSearchHandler,
   createFileReadHandlers,
@@ -217,6 +219,7 @@ const QUEUES: Record<string, string> = {
   [ApplicationReleasedV1.type]: mapping ? EVIDENCE_QUEUE : ASSESSMENT_QUEUE,
   [EvidenceMappingRequestedV1.type]: EVIDENCE_QUEUE,
   [EvidenceMappedV1.type]: ASSESSMENT_QUEUE,
+  [EvidenceMappingFailedV1.type]: ASSESSMENT_QUEUE,
   [ContradictionResolvedV1.type]: ASSESSMENT_QUEUE,
   // A pasted meeting summary to analyse (AIV-P1-115): always consumed; with no model its summary is marked "could not
   // be analysed" instead of waiting for ever.
@@ -325,6 +328,15 @@ const senderFor = (queue: string) => {
 
 const { identifiersOf } = await import('./identifiers.ts');
 
+// The jobs a person applied to, and those a match run is checking them for (AIV-P2-021): both say what to read. Only the
+// run itself maps the latter.
+const jobsForCandidate = async (...args: Parameters<ReturnType<typeof createApplicationReads>['jobsForCandidate']>) => [
+  ...new Set([
+    ...(await createApplicationReads().jobsForCandidate(...args)),
+    ...(await createMatchReads(now).jobsBeingMatched(...args)),
+  ]),
+];
+
 // Each queue's handlers, exported by the consuming module's infrastructure. A consuming module's ticket adds its queue.
 // shortcut: nothing consumes `candidates` yet, so PersonCreated.v1 dead-letters after its 14-day TTL and raises the dead-letter alert; add its consumer or drop the mapping with the first candidates handler (duplicate merge, AIV-P1-018, runs in the request and needs none)
 const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']> = {
@@ -359,6 +371,11 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
     ...createApprovedRubricReads(),
     evidenceForJob: readEvidenceForJobAsSystem,
     applications: createApplicationReads(),
+    match: {
+      evidence: createMatchEvidence(now),
+      candidatesForJobs: createApplicationReads().candidatesForJobs,
+      jobOpen: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage !== 'closed',
+    },
     released: ApplicationReleasedV1,
     ai: model
       ? createAiClient({ provider: providerFromEnv(process.env, appCredential), budget: createAiTokenBudget(sideDb) })
@@ -502,6 +519,14 @@ if (mapping)
       ...createApprovedRubricReads(),
       applications: createApplicationReads(),
       readPerson: readPersonAsSystem,
+      // A run takes at most three quarters of the day's budget (AIV-P2-021).
+      matchBudgetSpent: async (workspaceId) => {
+        const { spent, limit } = await createAiTokenBudget(sideDb).spentToday(
+          workspaceId,
+          now().toISOString().slice(0, 10),
+        );
+        return spent >= limit * 0.75;
+      },
       scheduler,
       now,
     }),
@@ -547,7 +572,7 @@ if (env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY && env.GITHUB_APP_INSTALLATI
   // The jobs a candidate applied to and their approved rubrics: a testing competency reads its test plan (AIV-P1-186), a
   // competency with code anchors the candidate's own files (AIV-P1-193, through `rubricGuides`), and the skills they name
   // choose which of a CV profile's repositories are read.
-  const testingReads = { ...createApprovedRubricReads(), jobsForCandidate: createApplicationReads().jobsForCandidate };
+  const testingReads = { ...createApprovedRubricReads(), jobsForCandidate };
   evidenceHandlers.push(
     createRepositoryReadHandler({ github, scheduler, now, ...testingReads }),
     createProfileExpansionHandler({ github, scheduler, now, ...testingReads }),

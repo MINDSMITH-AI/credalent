@@ -69,6 +69,7 @@ import {
   CvParseRequestedV1,
   DocumentReadRequestedV1,
   EvidenceMappedV1,
+  EvidenceMappingFailedV1,
   EvidenceMappingRequestedV1,
   EvidenceRecordedV1,
   EvidenceRequestAnsweredV1,
@@ -96,7 +97,7 @@ import {
   queueProfileExpansion,
   type ExpansionQueuePorts,
 } from './application/profileExpansion.ts';
-import { evidenceStore } from './infrastructure/repository.ts';
+import { evidenceStore, evidenceSignatures, readsPending } from './infrastructure/repository.ts';
 import { proofStore, proofsFor } from './infrastructure/githubProofStore.ts';
 import { repositoryReadStore, onGitHubProof } from './infrastructure/repositoryReadStore.ts';
 import { answerStore, requestStore } from './infrastructure/requestStore.ts';
@@ -717,6 +718,9 @@ async function rescheduleForBudget<P>(
 
 /** How long a mapping request waits behind a run in flight for the same candidate and job (AIV-P1-184). */
 const MAPPING_BUSY_DELAY_MS = 10_000;
+/** How often a match mapping looks again for the reads it waits on (AIV-P2-021), and for how long: under the run's stall. */
+const MATCH_READ_WAIT_MS = 60_000;
+const MATCH_READ_GIVE_UP_MS = 30 * 60_000;
 
 /**
  * An answer a retry cannot fix, or a text the content filter refuses, is dead-lettered on the first delivery (AIV-P1-089);
@@ -984,12 +988,38 @@ export function createReleasedReadsHandler(
     inbox,
     consumer: 'evidence.application.released-reads',
     async handle(tx, { candidateId }, { workspaceId }) {
-      const kept = await keptReadStore(tx).take(workspaceId, candidateId);
-      for (const read of kept)
-        if (read.kind === 'repository') await queues.repository(tx, workspaceId, read.input);
-        else if (read.kind === 'link') await queues.link(tx, workspaceId, read.input);
-        else await queues.profile(tx, workspaceId, read.input);
-      log.info({ 'evidence.candidate_id': candidateId, queued: kept.length > 0 }, 'kept reads queued');
+      await queueKeptReads(queues, tx, workspaceId, candidateId);
+    },
+  };
+}
+
+async function queueKeptReads(queues: ReturnType<typeof readQueues>, tx: Tx, workspaceId: string, candidateId: string) {
+  const kept = await keptReadStore(tx).take(workspaceId, candidateId);
+  for (const read of kept)
+    if (read.kind === 'repository') await queues.repository(tx, workspaceId, read.input);
+    else if (read.kind === 'link') await queues.link(tx, workspaceId, read.input);
+    else await queues.profile(tx, workspaceId, read.input);
+  log.info({ 'evidence.candidate_id': candidateId, queued: kept.length > 0 }, 'kept reads queued');
+}
+
+/**
+ * What a match run (AIV-P2-021) asks of this module, as the system in the caller's workspace transaction: unauthorised,
+ * the run authorised at its start and names only its own people. `requestMapping` is the one way to map a person with no
+ * application on the job (`reassess` refuses them).
+ */
+export function createMatchEvidence(now: () => Date = () => new Date()) {
+  const queues = readQueues(now);
+  return {
+    signatures: evidenceSignatures,
+    release: (tx: Tx, workspaceId: string, candidateId: string) => queueKeptReads(queues, tx, workspaceId, candidateId),
+    async requestMapping(tx: Tx, workspaceId: string, input: { candidateId: string; jobId: string; runId: string }) {
+      const { candidateId, jobId, runId } = input;
+      await enqueue(tx, outbox, EvidenceMappingRequestedV1, {
+        workspaceId,
+        payload: { candidateId, jobId, match: true },
+        dedupeKey: `match:${runId}:${candidateId}`,
+        occurredAt: now(),
+      });
     },
   };
 }
@@ -1047,6 +1077,8 @@ export function createEvidenceMappingHandlers(config: {
   applications: ApplicationsPort;
   readPerson: ReadPerson;
   scheduler: Scheduler;
+  /** True once a match run has used its share of today's budget (AIV-P2-021), so applicants keep the rest. */
+  matchBudgetSpent?: (workspaceId: string) => Promise<boolean>;
   now?: () => Date;
 }): Handler<unknown>[] {
   const now = config.now ?? (() => new Date());
@@ -1075,6 +1107,7 @@ export function createEvidenceMappingHandlers(config: {
     { identifiers, named }: Awaited<ReturnType<typeof candidateOf>>,
     classifierVersion: number | undefined,
     githubProven?: true,
+    evidenceSignature?: string,
   ): MappingPorts => ({
     storeFor: evidenceStore,
     readStoreFor: repositoryReadStore,
@@ -1131,6 +1164,7 @@ export function createEvidenceMappingHandlers(config: {
           ...(githubProven && { githubProven: true as const }),
           ...(dropsUnmatched && { unmatchedAuthorship: true as const }),
           ...(narrowedReferences && { narrowedReferences: true as const }),
+          ...(evidenceSignature && { evidenceSignature }),
         },
         // A run that changed nothing publishes the newest run again (AIV-P1-260), so the key names this attempt too.
         dedupeKey: `mapped:${run.id}:${uuidv7()}`,
@@ -1194,14 +1228,59 @@ export function createEvidenceMappingHandlers(config: {
       inbox,
       consumer: 'evidence.mapping',
       async run(steps, payload, envelope, delivery) {
-        const { candidateId, jobId, classifierVersion, githubProven } = payload;
+        const { candidateId, jobId, classifierVersion, githubProven, match } = payload;
+        let evidenceSignature: string | undefined;
+        // The run waiting for this mapping is told it will not come; in `step`'s transaction.
+        const noMapping = (step: Steps['read'], reason: 'budget' | 'failed') =>
+          step((own) =>
+            enqueue(own, outbox, EvidenceMappingFailedV1, {
+              workspaceId: envelope.workspaceId,
+              payload: { candidateId, jobId, reason, ...(evidenceSignature && { evidenceSignature }) },
+              dedupeKey: `mapping-failed:${envelope.id}`,
+              occurredAt: now(),
+            }),
+          );
+        // This request again later, with its own time, so a newer run still serves it.
+        const lookAgain = (afterMs: number) =>
+          config.scheduler.schedule(
+            EVIDENCE_QUEUE,
+            newEnvelope(EvidenceMappingRequestedV1, {
+              workspaceId: envelope.workspaceId,
+              payload,
+              occurredAt: new Date(envelope.occurredAt),
+            }),
+            new Date(now().getTime() + afterMs),
+          );
+        if (match) {
+          const state = await steps.read(async (tx) => ({
+            pending: await readsPending(tx, envelope.workspaceId, candidateId),
+            signature: (await evidenceSignatures(tx, envelope.workspaceId, [candidateId])).get(candidateId),
+          }));
+          // A held person's reads were only just released (AIV-P2-160): they are checked on all of it, not the CV alone.
+          // shortcut: after half an hour of reads not landing (GitHub's limit, an integration off) they are checked on
+          // what there is, and are due again once the rest arrives.
+          if (state.pending && now().getTime() - new Date(envelope.occurredAt).getTime() < MATCH_READ_GIVE_UP_MS) {
+            await lookAgain(MATCH_READ_WAIT_MS);
+            return;
+          }
+          evidenceSignature = state.signature;
+          // Nothing readable: said so, never scored 0.
+          if (!evidenceSignature) return noMapping(steps.write, 'failed');
+          if (await config.matchBudgetSpent?.(envelope.workspaceId)) return noMapping(steps.write, 'budget');
+        }
         // AIV-P1-184: a run that started after this request already mapped what it asked for: no model call. A request
         // for a classifier re-read always runs, so its score change is audited with why (AIV-P1-182).
         const { newest, candidate } = await steps.read(async (tx) => ({
           newest: await mappingStore(tx).newest(envelope.workspaceId, candidateId, jobId),
           candidate: identifiersOfPerson(await config.readPerson(tx, envelope.workspaceId, candidateId)),
         }));
-        if (!classifierVersion && !githubProven && servedBy(new Date(envelope.occurredAt), newest?.createdAt ?? null)) {
+        // A match run waits for an answer, and unchanged sources cost no model call.
+        if (
+          !match &&
+          !classifierVersion &&
+          !githubProven &&
+          servedBy(new Date(envelope.occurredAt), newest?.createdAt ?? null)
+        ) {
           log.info({ 'outbox.event_id': envelope.id }, 'evidence mapping coalesced into a newer run');
           return;
         }
@@ -1215,7 +1294,7 @@ export function createEvidenceMappingHandlers(config: {
           running.add(key);
           try {
             run = await mapEvidence(
-              portsFor(candidate, classifierVersion, githubProven),
+              portsFor(candidate, classifierVersion, githubProven, evidenceSignature),
               steps,
               envelope.workspaceId,
               candidateId,
@@ -1228,17 +1307,16 @@ export function createEvidenceMappingHandlers(config: {
           if (error instanceof MappingBusy) {
             // Not a retry: the delivery budget would dead-letter the newest run behind a long model call. It keeps its
             // request time, so the run in flight (or the one after it) serves it and it makes no model call of its own.
-            await config.scheduler.schedule(
-              EVIDENCE_QUEUE,
-              newEnvelope(EvidenceMappingRequestedV1, {
-                workspaceId: envelope.workspaceId,
-                payload,
-                occurredAt: new Date(envelope.occurredAt),
-              }),
-              new Date(now().getTime() + MAPPING_BUSY_DELAY_MS),
-            );
+            await lookAgain(MAPPING_BUSY_DELAY_MS);
             log.info({ 'outbox.event_id': envelope.id }, 'evidence mapping rescheduled behind a run in flight');
             return;
+          }
+          // A run stops instead of trying again tomorrow (AIV-P2-021), and records nothing on someone not on the job.
+          if (match) {
+            if (error instanceof BudgetExceeded) return noMapping(steps.write, 'budget');
+            if (permanent(error) || (delivery?.last ?? true)) await noMapping(steps.read, 'failed');
+            if (permanent(error)) throw new PermanentFailure(error.name);
+            throw error;
           }
           if (error instanceof BudgetExceeded) {
             // Someone not assessed yet reads as "could not assess", with "Try again", until the run tomorrow (AIV-P2-160).
@@ -1271,13 +1349,17 @@ export function createEvidenceMappingHandlers(config: {
           if (permanent(error)) throw new PermanentFailure(error.name);
           throw error;
         }
-        if (!run) log.info({ 'outbox.event_id': envelope.id }, 'evidence not mapped: the job has no approved rubric');
+        if (!run) {
+          log.info({ 'outbox.event_id': envelope.id }, 'evidence not mapped: the job has no approved rubric');
+          if (match) await noMapping(steps.write, 'failed');
+        }
       },
     } satisfies Handler<{
       candidateId: string;
       jobId: string;
       classifierVersion?: number | undefined;
       githubProven?: true | undefined;
+      match?: true | undefined;
     }>,
   ];
 }

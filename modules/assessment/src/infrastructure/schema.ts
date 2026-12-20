@@ -20,6 +20,7 @@ import type { ExplanationStatement } from '../domain/explain.ts';
 import { NEXT_STEPS, type MustHave, type RestsOn } from '../domain/firstPass.ts';
 import { REASON_CODES, SUBJECT_KINDS, VERDICTS } from '../domain/feedback.ts';
 import { OUTCOMES } from '../domain/outcome.ts';
+import { CHECK_STATES, STOP_REASONS } from '../domain/matchRun.ts';
 import type { SuggestedGap } from '../domain/questions.ts';
 import { RATINGS } from '../domain/scoreChange.ts';
 
@@ -319,4 +320,57 @@ export const calibrationView = assessment
   .enableRLS();
 
 // Handled message ids of the assessment consumers (AIV-P0-015).
+// A match run of one job (AIV-P2-021). Ids, states and times only.
+export const matchRun = assessment
+  .table(
+    'match_run',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      jobId: uuid('job_id').notNull(),
+      rubricVersionId: uuid('rubric_version_id').notNull(),
+      startedBy: uuid('started_by').notNull(),
+      startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+      updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+      finishedAt: timestamp('finished_at', { withTimezone: true }),
+      stopped: text({ enum: STOP_REASONS }),
+    },
+    (t) => [
+      // One unfinished run per job, whoever starts it.
+      uniqueIndex('match_run_active_idx')
+        .on(t.workspaceId, t.jobId)
+        .where(sql`${t.finishedAt} is null`),
+      index('match_run_job_idx').on(t.workspaceId, t.jobId, t.startedAt),
+      check('match_run_stopped_check', sql`${t.stopped} in ('budget', 'changed')`),
+      tenantPolicy('match_run_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// Where each person a run listed for a job stands; kept after the run, so unchanged work is never done twice.
+export const matchCheck = assessment
+  .table(
+    'match_check',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      jobId: uuid('job_id').notNull(),
+      candidateId: uuid('candidate_id').notNull(),
+      runId: uuid('run_id')
+        .notNull()
+        .references(() => matchRun.id, { onDelete: 'cascade' }),
+      rubricVersionId: uuid('rubric_version_id').notNull(),
+      state: text({ enum: CHECK_STATES }).notNull(),
+      signature: text(),
+      updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.jobId, t.candidateId] }),
+      index('match_check_run_idx').on(t.workspaceId, t.runId, t.state, t.candidateId),
+      index('match_check_candidate_idx').on(t.workspaceId, t.candidateId),
+      check('match_check_state_check', sql`${t.state} in ('waiting', 'queued', 'checked', 'failed')`),
+      tenantPolicy('match_check_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
 export const inbox = inboxTable(assessment);

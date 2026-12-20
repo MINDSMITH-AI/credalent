@@ -56,6 +56,8 @@ export const ACTIONS = [
   'application.stage_changed',
   // AIV-P2-160: a person picked a held application, so its links are read and it is mapped and scored.
   'application.released',
+  // AIV-P2-021: a person started checking their eligible candidates against a job.
+  'match.started',
   'pack.created',
   'pack.member_added',
   // AIV-P1-165: a person asked for a failed CV read or evidence mapping to run again.
