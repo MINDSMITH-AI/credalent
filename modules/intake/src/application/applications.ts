@@ -23,6 +23,7 @@ import {
   type StageActor,
   normalizeApplySource,
   placesOf,
+  type PeopleFilter,
   wordingVersion,
 } from '../domain/application.ts';
 
@@ -107,6 +108,8 @@ export type IntakeStore = {
     workspaceId: string,
     jobIds: readonly string[],
   ): Promise<(Omit<NewApplication, 'displayName'> & { jobId: string })[]>;
+  /** The people with an application saved for later (`saved`), or who applied themselves (`applied`). */
+  listPersonIds(workspaceId: string, which: PeopleFilter): Promise<string[]>;
   /** Every application of the listed people, in any job and stage, newest first. */
   listAnyJobForPeople(workspaceId: string, personIds: string[]): Promise<PersonApplication[]>;
   /** How many applications each job has, from every source; a job with none is absent. */
@@ -267,7 +270,7 @@ const chooseForInterviewInputSchema = z.strictObject({
 });
 export type ChooseForInterviewInput = z.input<typeof chooseForInterviewInputSchema>;
 
-/** Out of the Inbox (AIV-P1-023): to full assessment, or the talent pool. */
+/** Out of the Inbox (AIV-P1-023): to full assessment, or saved for later. */
 const moveFromInboxInputSchema = z.strictObject({
   applicationIds: z.array(z.uuid()).min(1).max(MAX_INBOX_MOVE),
   to: z.enum(['assessing', 'in_pool']),
@@ -280,7 +283,7 @@ export type MoveFromInboxResult = {
 };
 const INBOX_MOVE_REASON = {
   assessing: 'Assess fully, from the Inbox',
-  in_pool: 'Added to the talent pool, from the Inbox',
+  in_pool: 'Saved for later, from the Inbox',
 };
 
 /** Off the job (AIV-P1-465): a reason from the list; "Other" needs its text, checked after trimming. */
@@ -689,6 +692,12 @@ export function applicationUseCases({
       ctx: WorkspaceContext,
       jobIds: readonly string[],
     ): Promise<Map<string, ApplicationListItem[]>> => applicationsOf(ctx, await visibleJobs(ctx, jobIds)),
+
+    async listPersonIds(ctx: WorkspaceContext, which: PeopleFilter): Promise<string[]> {
+      // As listApplicationsOfPeople: no job named, so job-scoped roles are refused.
+      await authorize(ctx, 'candidate.view');
+      return storeFor(ctx.tx).listPersonIds(ctx.workspaceId, which);
+    },
 
     async listApplicationsOfPeople(ctx: WorkspaceContext, personIds: string[]): Promise<PersonApplication[]> {
       // No job named: hiring owners and interviewers, who are job-scoped, are refused (AGENTS.md 1.3).

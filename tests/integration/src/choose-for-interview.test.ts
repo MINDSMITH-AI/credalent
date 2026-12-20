@@ -419,7 +419,7 @@ describe('Inbox bulk actions (moveFromInbox)', () => {
     expect(await outboxRows()).toBe(outboxBefore);
   });
 
-  it('Scenario: Add to talent pool, then Partial failure: one already moved is reported and left unchanged', async () => {
+  it('Scenario: Save for later, then Partial failure: one already moved is reported and left unchanged', async () => {
     expect(await triage(ZAID, ['Mark Reyes'], 'in_pool')).toEqual({ moved: [idOf('Mark Reyes')], skipped: [] });
     expect(await stageOf('Mark Reyes')).toBe('in_pool');
     expect(await triage(ZAID, ['Mark Reyes', 'Paolo Garcia'], 'assessing')).toEqual({
@@ -427,7 +427,10 @@ describe('Inbox bulk actions (moveFromInbox)', () => {
       skipped: [{ applicationId: idOf('Mark Reyes'), reason: 'moved' }],
     });
     expect(await stageOf('Mark Reyes')).toBe('in_pool');
-    expect(await auditsOf('Mark Reyes')).toHaveLength(1);
+    const audits = await auditsOf('Mark Reyes');
+    expect(audits).toHaveLength(1);
+    expect(JSON.stringify(audits[0])).toContain('Saved for later, from the Inbox');
+    expect(JSON.stringify(audits[0])).toContain(ZAID);
   });
 
   it('Scenario: Interviewers cannot run bulk actions: 403, and nothing changes', async () => {

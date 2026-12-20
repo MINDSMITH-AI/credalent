@@ -7,7 +7,7 @@ const focusOnMount = (element: HTMLElement | null) => element?.focus();
 /**
  * "Job saved", once, on the saved job's scoring guide after Add a job (AIV-P1-010, AIV-P1-481): version 1 is a draft,
  * and approving it on this page comes next. Deviations from the RoleNew artboard: the save moves to the scoring guide
- * (AIV-P1-481), so its "Send rubric for approval" and "See talent pool matches" are not here: the scoring guide's own
+ * (AIV-P1-481), so its "Send rubric for approval" and "See matches" are not here: the scoring guide's own
  * approval panel sends it to the hiring owner, and the job header invites one (AIV-P1-280).
  */
 export function JobSaved() {

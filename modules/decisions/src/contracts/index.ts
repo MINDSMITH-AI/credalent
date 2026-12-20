@@ -145,6 +145,8 @@ export interface DecisionsContract {
    * (also once the job's approved rubric version is no longer the pack's).
    */
   addMembers(ctx: WorkspaceContext, packId: string, members: MemberInput[], reason: string): Promise<{ added: number }>;
+  /** Everyone with a recorded hire (AIV-P2-154). Admins and recruiters only. */
+  listHiredCandidateIds(ctx: WorkspaceContext): Promise<string[]>;
   /**
    * The job's packs, newest first, each with its name, status, when it was prepared (My desk's waiting time,
    * AIV-P2-017) and members' candidate ids in pack order (AIV-P2-010): the ranking's "Add to decision pack" and its

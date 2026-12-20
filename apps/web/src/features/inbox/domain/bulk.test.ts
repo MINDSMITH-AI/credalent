@@ -26,7 +26,7 @@ const rows = [
 ];
 
 describe('applicationsToMove', () => {
-  it('Assess fully takes only the best-fit application; the talent pool every new one (owner, #87)', () => {
+  it('Assess fully takes only the best-fit application; saved for later every new one (owner, #87)', () => {
     expect(applicationsToMove(rows, ['p-fatima', 'p-tarek'], 'assessing')).toEqual(['a-fatima', 'a-tarek-be']);
     expect(applicationsToMove(rows, ['p-tarek'], 'in_pool')).toEqual(['a-tarek-be', 'a-tarek-ai']);
     expect(applicationsToMove(rows, [], 'in_pool')).toEqual([]);

@@ -873,7 +873,6 @@
       "inbox": "Inbox",
       "jobs": "Jobs",
       "candidates": "Candidates",
-      "pool": "Talent pool",
       "interviews": "Interviews",
       "interviewsBadge": "{interviews, plural, one {# ongoing interview} other {# ongoing interviews}} · {due, plural, one {# scorecard} other {# scorecards}} due",
       "packs": "Decision packs",
@@ -1649,7 +1648,7 @@
         "assessing": "Being assessed",
         "interview": "Interview",
         "in_process": "In process",
-        "in_pool": "In talent pool",
+        "in_pool": "Saved for later",
         "withdrawn": "Withdrawn by the candidate",
         "round2_shortlist": "Round 2 shortlist",
         "not_advanced": "Not advanced",
@@ -1658,7 +1657,7 @@
       "place": "{job} · {stage}",
       "jobTeam": "{job} · {team}",
       "jobCreated": "{job} · created {date, date, fullDate}",
-      "pool": "Talent pool, from {job}",
+      "pool": "Saved for later, from {job}",
       "closed": "{job} · Job closed",
       "unnamed": "Name not read yet",
       "noJob": "Not on a job",
@@ -1667,7 +1666,15 @@
       "observed": "Observed",
       "pageLabel": "Pages of people",
       "empty": "Nobody here yet. Add CVs to a job to start.",
-      "noMatch": "No one matches that search."
+      "noMatch": "No one matches that search.",
+      "noFilterMatch": "Nobody matches this filter.",
+      "only": {
+        "legend": "Filter",
+        "all": "Everyone",
+        "saved": "Saved for later",
+        "applied": "Applied directly",
+        "hired": "Hired"
+      }
     },
     "archive": {
       "archive": "Archive",
@@ -1750,7 +1757,6 @@
   },
   "inbox": {
     "import": "Add CVs",
-    "pool": "Talent pool",
     "viewsLabel": "Views",
     "sourceLabel": "Source",
     "allSources": "All sources",
@@ -1802,19 +1808,19 @@
       "tooMany": "Up to {max} applications at a time",
       "actions": {
         "assessing": "Assess fully",
-        "in_pool": "Add to talent pool"
+        "in_pool": "Save for later"
       },
       "assessAll": "Assess all {count}",
       "preview": {
         "assessing": "Assess {count, plural, one {# person} other {# people}} fully for their best-fit job. Nothing is sent to them.",
-        "in_pool": "{count, plural, one {# person leaves the Inbox and joins} other {# people leave the Inbox and join}} the talent pool with their evidence. They are not contacted.",
+        "in_pool": "{count, plural, one {# person leaves the Inbox and is} other {# people leave the Inbox and are}} saved for later with their evidence. They are not contacted.",
         "pending": "Moving…",
         "cancel": "Cancel",
         "failed": "That did not go through."
       },
       "done": {
         "assessing": "{count, plural, one {# person} other {# people}} moved to full assessment.",
-        "in_pool": "{count, plural, one {# person} other {# people}} moved to the talent pool.",
+        "in_pool": "{count, plural, one {# person} other {# people}} saved for later.",
         "some": "{done} of {total} done.",
         "withdrawn": "{name} withdrew the application.",
         "moved": "{name} had already left the Inbox."
@@ -5836,7 +5842,7 @@
       "assessing": "Assessing",
       "interview": "Chosen for interview",
       "in_process": "In process",
-      "in_pool": "In talent pool",
+      "in_pool": "Saved for later",
       "withdrawn": "Withdrawn by the candidate",
       "round2_shortlist": "Round 2 shortlist",
       "not_advanced": "Not advanced",
@@ -7615,7 +7621,6 @@
       "compare": "Context: {title}, comparison",
       "candidate": "Context: {title}, {subtitle}",
       "people": "Context: Candidates, {count, plural, one {# person} other {# people}}",
-      "pool": "Context: Talent pool",
       "interviews": "Context: Interviews, {count} ongoing",
       "interview": "Context: {title}, Round {number}",
       "packs": "Context: Decision packs",
@@ -7680,10 +7685,6 @@
         "0": "What should I do first to close a job this week?",
         "1": "Which job is most at risk, and why?",
         "2": "Which job has the least evidence so far?"
-      },
-      "pool": {
-        "0": "Which job is furthest from a decision, and why?",
-        "1": "Which jobs still need an approved scoring guide?"
       },
       "interviews": {
         "0": "Which scorecards are overdue?",
@@ -8428,35 +8429,6 @@
     "restoredCount": "{count, plural, one {# person is} other {# people are}} back on {job}.",
     "unnamed": "Name not read yet",
     "close": "Close"
-  },
-  "pool": {
-    "description": "People you have assessed before.",
-    "agent": {
-      "prompt": "Ask Credalent, or let your agent do it",
-      "fit": "Who in the pool fits my open job?"
-    },
-    "basis": {
-      "observed": "Observed",
-      "notAvailable": "Not yet available"
-    },
-    "kpi": {
-      "inPool": "In the pool",
-      "inPoolDetail": "Moved to the pool from a job",
-      "fit": "Fit this job",
-      "fitDetail": "Needs the pool matched to a job",
-      "reused": "Evidence reused",
-      "reusedDetail": "Counted once the pool is matched to a job"
-    },
-    "empty": {
-      "title": "Nobody is in the pool yet",
-      "body": "People you move to the talent pool from the Inbox appear here, with their evidence."
-    },
-    "listLabel": "People in the talent pool",
-    "pages": "Pages of the talent pool",
-    "unnamed": "Name not read yet",
-    "from": "From {job}",
-    "profile": "Profile",
-    "profileFor": "Open the profile of {name}"
   },
   "workspaceLibrary": {
     "pageTitle": "Workspace library",

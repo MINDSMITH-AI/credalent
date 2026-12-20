@@ -20,7 +20,7 @@
 //   who may ask (`onAsk`);
 // - the Note reads "First pass only. A full assessment collects evidence for every competency.", not "all six": the
 //   count is the job's, not always six;
-// - AIV-P1-465 (Remove from job), AIV-P1-023 (the bulk bar, "Add to talent pool"), AIV-P1-333 (Run first pass) and
+// - AIV-P1-465 (Remove from job), AIV-P1-023 (the bulk bar, "Save for later"), AIV-P1-333 (Run first pass) and
 //   AIV-P1-466 (Request evidence preview) are drawn by no artboard and keep their places above the list;
 // - AIV-P2-140: "Was archived on 3 Dec 2026", a neutral chip with the archive icon; no artboard draws it.
 

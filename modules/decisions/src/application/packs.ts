@@ -44,6 +44,8 @@ export type PackStore = {
   insertHire(hire: Hire): Promise<boolean>;
   /** The pack's recorded hires, oldest first. */
   listHires(workspaceId: string, packId: string): Promise<Hire[]>;
+  /** Everyone with a recorded hire in the workspace (AIV-P2-154). */
+  listHiredCandidateIds(workspaceId: string): Promise<string[]>;
   /** The job's packs, newest first, each with its members' candidate ids in pack order. */
   listForJobs(workspaceId: string, jobIds: readonly string[]): Promise<(PackSummary & { jobId: string })[]>;
   /**
@@ -322,6 +324,12 @@ export function packUseCases(ports: Ports) {
       await ports.publishMembersAdded(ctx.tx, pack, inPack.length, addedAt);
       for (const member of members) await ports.auditMemberAdded(ctx, pack.jobId, member, reason);
       return { added: fresh.length };
+    },
+
+    async listHiredCandidateIds(ctx: WorkspaceContext): Promise<string[]> {
+      // No job named: admins and recruiters only, as the people list it narrows.
+      await authorize(ctx, 'candidate.view');
+      return storeFor(ctx.tx).listHiredCandidateIds(ctx.workspaceId);
     },
 
     async listPacks(ctx: WorkspaceContext, jobId: string): Promise<PackSummary[]> {

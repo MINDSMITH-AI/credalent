@@ -463,6 +463,13 @@ describe('Feature: Record hire completion and count interviews per completed hir
     await expect(as(ZAID, w1, (ctx) => decisions.recordHire(ctx, hireSara()))).rejects.toMatchObject({
       code: 'hire_recorded',
     });
+    // AIV-P2-154: the "Hired" filter's read: this workspace's hires, for admins and recruiters only.
+    expect(await as(ZAID, w1, (ctx) => decisions.listHiredCandidateIds(ctx))).toEqual([sara]);
+    expect(await as(OMAR, w2, (ctx) => decisions.listHiredCandidateIds(ctx))).toEqual([]);
+    // SAFETY: mutation check: removed authorize from listHiredCandidateIds -> the refusal below failed
+    await expect(as(HASSAN, w1, (ctx) => decisions.listHiredCandidateIds(ctx))).rejects.toThrow(ForbiddenError);
+    // Row-level security alone: no filter, in W2's scope.
+    expect(await withWorkspace(app, w2, (tx) => tx.execute(sql`select 1 from decisions.hire`))).toHaveLength(0);
 
     // Scenario: The event is processed once (the inbox), and a resend of the same hire as a new message too (the key).
     const event = await hireEvent();

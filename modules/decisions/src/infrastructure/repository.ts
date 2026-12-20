@@ -172,6 +172,13 @@ export function packStore(tx: Tx): PackStore {
       const inserted = await tx.insert(hire).values(values).onConflictDoNothing().returning({ packId: hire.packId });
       return inserted.length > 0;
     },
+    async listHiredCandidateIds(workspaceId) {
+      const rows = await tx
+        .selectDistinct({ candidateId: hire.candidateId })
+        .from(hire)
+        .where(eq(hire.workspaceId, workspaceId));
+      return rows.map((r) => r.candidateId);
+    },
     listHires(workspaceId, packId) {
       return tx
         .select()

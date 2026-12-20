@@ -20,7 +20,6 @@ export function pageContextOf(pathname: string, jobParam: string | null): PageCo
     case undefined:
       return page('desk');
     case 'inbox':
-    case 'pool':
     case 'value':
     case 'settings':
       return page(section);

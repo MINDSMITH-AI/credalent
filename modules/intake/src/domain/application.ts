@@ -56,6 +56,12 @@ export type RemovalReason = (typeof REMOVAL_REASONS)[number];
 /** A removal as stored on its application, so a restore returns it to the stage it left (AIV-P1-465). */
 export type Removal = { reason: RemovalReason; note: string | null; at: Date };
 
+/**
+ * Two ways the people list narrows (AIV-P2-154): `saved` has an application at `in_pool`; `applied` sent one themselves,
+ * which only the apply form's consent says, never the source label a recruiter can set by hand.
+ */
+export type PeopleFilter = 'saved' | 'applied';
+
 /** Not yet assessed: the Inbox's applications (AIV-P1-021), until a person assesses them fully or decides otherwise. */
 export const NOT_YET_ASSESSED: readonly Stage[] = ['new', 'first_pass_done'];
 

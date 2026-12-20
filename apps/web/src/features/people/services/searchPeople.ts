@@ -3,6 +3,7 @@
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { log } from '@credalent/observability';
 import { getIdentity } from '@/server/auth';
+import { getDecisions } from '@/server/decisions';
 import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
 import { getCandidates } from '@/server/people';
@@ -21,8 +22,16 @@ import {
 // SAFETY: mutation check: replaced workspaceAction's authorize with a no-op -> searchPeople.test.ts "403" failed
 export const searchPeople = workspaceAction(
   'candidate.view',
-  async (ctx, { query, page, archived }: SearchPeopleInput): Promise<AllPeoplePage> => {
+  async (ctx, { query, page, archived, only = 'all' }: SearchPeopleInput): Promise<AllPeoplePage> => {
+    // shortcut: every matching id is read, then paged; push the filter into one query when a workspace passes ~10,000.
+    const ids =
+      only === 'all'
+        ? undefined
+        : only === 'hired'
+          ? await getDecisions().listHiredCandidateIds(ctx)
+          : await getIntake().listPersonIds(ctx, only);
     const { total, people } = await getCandidates().searchPeople(ctx, {
+      ...(ids && { ids }),
       query,
       offset: page * PAGE_SIZE,
       limit: PAGE_SIZE,

@@ -51,7 +51,7 @@ function InboxHarness({ rows, onPreview }: { rows: Application[]; onPreview: (p:
     return sort.direction === 'ascending' ? order : -order;
   });
   const hidden = selectedIds.filter((id) => !shown.some((r) => r.id === id)).length;
-  const actions: BulkAction<Preview>[] = ['Request evidence', 'Assess fully', 'Add to talent pool'].map((label) => ({
+  const actions: BulkAction<Preview>[] = ['Request evidence', 'Assess fully', 'Save for later'].map((label) => ({
     id: label,
     label,
     preview: (ids) => ({ title: `Preview: ${label}`, ids }),
@@ -113,7 +113,7 @@ describe('Scenario: Selecting rows reveals the bulk-action bar', () => {
 
     expect(screen.getByRole('status').textContent).toBe('2 selected');
     expect(screen.getByRole('region', { name: 'Bulk actions' })).toBeTruthy();
-    for (const name of ['Request evidence', 'Assess fully', 'Add to talent pool']) {
+    for (const name of ['Request evidence', 'Assess fully', 'Save for later']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
   });

@@ -22,7 +22,14 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
-import { PAGE_SIZE, type AllPeopleRow, type AllPeopleView, type Place } from '../domain/allPeople.ts';
+import {
+  PAGE_SIZE,
+  PEOPLE_FILTERS,
+  type AllPeopleRow,
+  type PeopleOnly,
+  type AllPeopleView,
+  type Place,
+} from '../domain/allPeople.ts';
 import type { ArchiveMode, ArchiveView } from '../domain/archive.ts';
 import { ArchiveDialog } from './ArchiveDialog.tsx';
 
@@ -33,6 +40,7 @@ import { ArchiveDialog } from './ArchiveDialog.tsx';
 //   modules, so a page cannot be ordered by a figure of the other; the latest arrival is shown beside it;
 // - with more than two jobs, two show and "In N jobs" opens the rest (a native disclosure, as in the live view);
 // - the name opens the profile of the person's newest job; a person on no job has no profile to open, so no link;
+// AIV-P2-154 adds, with no artboard: the "Filter" select (Everyone, Saved for later, Applied directly, Hired).
 // AIV-P2-140 adds, with no artboard: the "Active" / "Archived" filter beside the search, a tick per row with the shared
 // bulk bar (a page is 10), an "Archive" or "Restore" button per row, who archived a person, when and why under their name,
 // and "Was archived on …" once a new application brought them back.
@@ -125,6 +133,12 @@ export function AllPeople({
                 { value: 'archived', label: t('archive.show.archived') },
               ]}
             />
+            <ToolbarSelect
+              label={t('all.only.legend')}
+              value={view.only}
+              onValueChange={(next) => view.onOnlyChange(next as PeopleOnly)}
+              options={PEOPLE_FILTERS.map((value) => ({ value, label: t(`all.only.${value}`) }))}
+            />
             {show}
           </>
         }
@@ -149,7 +163,9 @@ export function AllPeople({
           rowLabel: (row) => t('archive.selectRow', { name: row.name ?? t('all.unnamed') }),
         }}
         emptyMessage={
-          view.searched ? (
+          view.only !== 'all' ? (
+            t('all.noFilterMatch')
+          ) : view.searched ? (
             t('all.noMatch')
           ) : view.archived ? (
             t('archive.none')

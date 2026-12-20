@@ -12,6 +12,8 @@ const fake = vi.hoisted(() => ({
   applications: vi.fn(),
   listJobs: vi.fn(),
   getUser: vi.fn(),
+  personIds: vi.fn(),
+  hired: vi.fn(),
   logInfo: vi.fn(),
 }));
 const ctx = () => ({ userId: 'u1', workspaceId: W1, role: fake.role, status: 'active', tx: {} }) as WorkspaceContext;
@@ -36,7 +38,10 @@ vi.mock('@credalent/workspaces/composition', () => ({
   }),
 }));
 vi.mock('@/server/people', () => ({ getCandidates: () => ({ searchPeople: fake.search }) }));
-vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsOfPeople: fake.applications }) }));
+vi.mock('@/server/intake', () => ({
+  getIntake: () => ({ listApplicationsOfPeople: fake.applications, listPersonIds: fake.personIds }),
+}));
+vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listHiredCandidateIds: fake.hired }) }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ listJobs: fake.listJobs }) }));
 vi.mock('next/navigation', () => ({
   forbidden: () => {
@@ -128,6 +133,20 @@ describe('searchPeople', () => {
     await expect(searchPeople({ query: '', page: 0, archived: false })).rejects.toThrow('403');
     expect(fake.search).not.toHaveBeenCalled();
     expect(fake.applications).not.toHaveBeenCalled();
+  });
+
+  it('narrows by the chosen filter, from the module that owns the fact (AIV-P2-154)', async () => {
+    fake.personIds.mockResolvedValue(['p-1']);
+    fake.hired.mockResolvedValue(['p-2']);
+    for (const [only, ids] of [
+      ['saved', ['p-1']],
+      ['applied', ['p-1']],
+      ['hired', ['p-2']],
+    ] as const) {
+      await searchPeople({ query: '', page: 0, archived: false, only });
+      expect(fake.search).toHaveBeenLastCalledWith(ctx(), expect.objectContaining({ ids }));
+    }
+    expect(fake.personIds.mock.calls.map((c) => c[1])).toEqual(['saved', 'applied']);
   });
 
   it('refuses a malformed input before anything is read', async () => {

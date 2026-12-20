@@ -225,6 +225,54 @@ describe('Scenario: Search and pages', () => {
   });
 });
 
+const filtered = (personIds: readonly string[], query = '') =>
+  as(AYESHA, w1, (ctx) => candidates.searchPeople(ctx, { query, offset: 0, limit: 50, ids: personIds }));
+const idsOf = (which: 'saved' | 'applied', userId = AYESHA) =>
+  as(userId, w1, (ctx) => intake.listPersonIds(ctx, which));
+const setSource = (personId: string, set: ReturnType<typeof sql>) =>
+  sql1(sql`update intake.application_source s set ${set} from intake.application a
+    where a.id = s.application_id and a.person_id = ${personId}`);
+
+describe('Scenario Outline: Filters are derived from records (AIV-P2-154)', () => {
+  it('Saved for later is an application at in_pool', async () => {
+    expect(await idsOf('saved')).toEqual([ids.hala]);
+    const page = await filtered(await idsOf('saved'));
+    expect([page.total, page.people.map((p) => p.displayName)]).toEqual([1, ['Hala Saleh']]);
+    expect((await filtered([ids.hala], 'sara')).total).toBe(0);
+  });
+
+  // SAFETY: mutation check: derived "applied" from source = 'careers_page' -> this test failed (Sara listed, not Imran)
+  it('Applied directly is the consent mark, never the source label', async () => {
+    await setSource(ids.sara, sql`source = 'careers_page'`);
+    await setSource(ids.imran, sql`applicant_consented = true`);
+    expect(await idsOf('applied')).toEqual([ids.imran]);
+  });
+
+  it('a merged record finds its survivor up the whole chain, and nobody narrows to nobody', async () => {
+    expect((await filtered([ids.tarekOld])).people.map((p) => p.id)).toEqual([ids.tarek]);
+    // A record merged into the merged one: two levels below Tarek.
+    const [oldest] = await withWorkspace(app, w1, (tx) =>
+      tx.execute<{ id: string }>(sql`select id from candidates.person where display_name = 'Filler Person 000'`),
+    );
+    await sql1(sql`update candidates.person set merged_into_id = ${ids.tarekOld} where id = ${oldest?.id}`);
+    expect((await filtered([oldest?.id ?? ''])).people.map((p) => p.id)).toEqual([ids.tarek]);
+    await sql1(sql`update candidates.person set merged_into_id = null where id = ${oldest?.id}`);
+    expect((await filtered([])).total).toBe(0);
+  });
+
+  it('an application whose sources a merge moved away counts for nobody', async () => {
+    const left = await apply(w1, 'Rana Malik', 'rana.malik@example.com', jobIds.be);
+    await sql1(sql`update intake.application set stage = 'in_pool' where id = ${left.applicationId}`);
+    await sql1(sql`delete from intake.application_source where application_id = ${left.applicationId}`);
+    expect(await idsOf('saved')).toEqual([ids.hala]);
+  });
+
+  // SAFETY: mutation check: removed authorize from listPersonIds -> this test failed
+  it('refuses a hiring owner', async () => {
+    await expect(idsOf('saved', HASSAN)).rejects.toThrow(ForbiddenError);
+  });
+});
+
 describe('Scenario: Admins and recruiters only', () => {
   // SAFETY: mutation check: removed authorize(ctx, 'candidate.view') from searchPeople and listApplicationsOfPeople -> both tests here failed (a job-granted hiring owner and interviewer read people)
   it.each([

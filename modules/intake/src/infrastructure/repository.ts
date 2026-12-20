@@ -238,6 +238,26 @@ export function intakeStore(tx: Tx): IntakeStore {
         .returning({ id: application.id });
       return moved.length === 1;
     },
+    async listPersonIds(workspaceId, which) {
+      const rows = await tx
+        .selectDistinct({ personId: application.personId })
+        .from(application)
+        // Inner: a merge moves every source away, so an application left on a merged record says nothing about anyone.
+        .innerJoin(
+          applicationSource,
+          and(
+            eq(applicationSource.workspaceId, application.workspaceId),
+            eq(applicationSource.applicationId, application.id),
+          ),
+        )
+        .where(
+          and(
+            eq(application.workspaceId, workspaceId),
+            which === 'saved' ? eq(application.stage, 'in_pool') : eq(applicationSource.applicantConsented, true),
+          ),
+        );
+      return rows.map((r) => r.personId);
+    },
     listAnyJobForPeople(workspaceId, personIds) {
       return tx
         .select({

@@ -22,7 +22,7 @@ export type NextAction =
 
 /**
  * The row's next step, or null when there is none for a person to take here: not assessed yet (the Inbox's first pass),
- * withdrawn, in the talent pool, removed from the job, or not advanced after their round.
+ * withdrawn, saved for later, removed from the job, or not advanced after their round.
  */
 export function nextAction(
   row: Pick<CandidateRow, 'stage' | 'score' | 'inPack' | 'interview' | 'noEvidence'>,

@@ -1,3 +1,4 @@
+import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { seededScore } from './demo.ts';
@@ -127,6 +128,13 @@ test('Scenario: All people: everyone once, where they are, no score, kept on rel
   await page.reload();
   await expect(all).toBeChecked();
   await expect(personRow(page, 'Sara Al Qahtani')).toHaveCount(1);
+  // AIV-P2-154: the filters are derived from records; the seed has nobody hired.
+  const filter = page.getByRole('combobox', { name: 'Filter' });
+  await hydrated(filter);
+  await filter.click();
+  await page.getByRole('option', { name: 'Hired' }).click();
+  await expect(page.getByText('Nobody matches this filter.')).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
 test('Scenario: Search: finds by name, and the text is in no URL or browser storage', async ({ page }) => {

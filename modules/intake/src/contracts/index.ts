@@ -1,3 +1,5 @@
+import type { PeopleFilter } from '../domain/application.ts';
+export type { PeopleFilter } from '../domain/application.ts';
 // The only public surface of @credalent/intake (ADR-002).
 import type { Tx } from '@credalent/db';
 import type { EventDefinition } from '@credalent/db/outbox';
@@ -169,6 +171,10 @@ export interface IntakeContract {
    */
   listApplicationsOfPeople(ctx: WorkspaceContext, personIds: string[]): Promise<PersonApplication[]>;
   /**
+   * The people with an application saved for later, or who applied themselves (AIV-P2-154). Admins and recruiters only.
+   */
+  listPersonIds(ctx: WorkspaceContext, which: PeopleFilter): Promise<string[]>;
+  /**
    * The job's applications not yet assessed (stage `new` or `first_pass_done`), each with every arrival oldest first and
    * when it was submitted to a client, for the Inbox (AIV-P1-021). Same access and `IntakeError('job_not_found')` as
    * `listApplicationsForJob`. Writes nothing.
@@ -215,7 +221,7 @@ export interface IntakeContract {
   ): Promise<ChooseForInterviewResult>;
   /**
    * A person moves applications out of the Inbox after a preview (AIV-P1-023): to `assessing` ("Assess fully") or
-   * `in_pool` ("Add to talent pool"). Only an application still `new` or `first_pass_done` moves; one withdrawn or
+   * `in_pool` ("Save for later"). Only an application still `new` or `first_pass_done` moves; one withdrawn or
    * moved meanwhile is returned in `skipped`, unchanged. One `application.stage_changed` audit entry per move (from and
    * to stage, job, a fixed reason) is written last, in the caller's transaction. Nobody is contacted (AGENTS.md 1.5).
    * Admins and recruiters on every job involved (`application.triage`; `ForbiddenError` otherwise). Throws, writing

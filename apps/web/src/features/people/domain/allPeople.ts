@@ -7,17 +7,22 @@ import { z } from 'zod';
 
 export const PAGE_SIZE = 10;
 
+export const PEOPLE_FILTERS = ['all', 'saved', 'applied', 'hired'] as const;
+export type PeopleOnly = (typeof PEOPLE_FILTERS)[number];
+
 /** The search action's input: the text stays in the request body, never the URL (AGENTS.md 1.2). */
 export const searchPeopleSchema = z.strictObject({
   query: z.string().max(200),
   page: z.number().int().min(0).max(10_000),
   /** The "Archived" filter (AIV-P2-140): the archived people instead of the others. */
   archived: z.boolean(),
+  /** One of the filters (AIV-P2-154), or everyone. */
+  only: z.enum(PEOPLE_FILTERS).default('all'),
 });
-export type SearchPeopleInput = z.infer<typeof searchPeopleSchema>;
+export type SearchPeopleInput = z.input<typeof searchPeopleSchema>;
 
 /**
- * Where a person stands on one job, in words: the talent pool (from that job), a closed job, or the application's stage.
+ * Where a person stands on one job, in words: saved for later (from that job), a closed job, or the application's stage.
  * Pool wins over closed: a person moved to the pool is still in the pool when the job closes.
  */
 export type Place = {
@@ -106,6 +111,8 @@ export type AllPeopleView = {
   /** The "Archived" filter is on. */
   archived: boolean;
   onArchivedChange: (archived: boolean) => void;
+  only: PeopleOnly;
+  onOnlyChange: (only: PeopleOnly) => void;
   /** Ticked rows, for Archive or Restore on several at once; cleared when the list changes. */
   selectedIds: readonly string[];
   onSelectedIdsChange: (ids: readonly string[]) => void;

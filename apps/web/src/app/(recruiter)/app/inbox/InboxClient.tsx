@@ -27,7 +27,7 @@ export function InboxClient({
   /** Whether sending is on here (OUTBOUND, AIV-P1-165): off, the request is created and its link copied. */
   canSendEvidence: boolean;
   followUpPolicy: FollowUpPolicy;
-  /** The page's links (Add CVs, Talent pool), made on the server. */
+  /** The page's links (Add CVs), made on the server. */
   actions: ReactNode;
 }) {
   const t = useTranslations('inbox');

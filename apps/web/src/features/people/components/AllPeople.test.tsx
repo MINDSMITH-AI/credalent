@@ -43,6 +43,8 @@ const view = (over: Partial<AllPeopleView> = {}): AllPeopleView => ({
   data: { total: 4, rows: [] },
   archived: false,
   onArchivedChange: vi.fn(),
+  only: 'all',
+  onOnlyChange: vi.fn(),
   selectedIds: [],
   onSelectedIdsChange: vi.fn(),
   query: '',
@@ -95,7 +97,7 @@ describe('AllPeople', () => {
     );
     expect(cell('Sara').textContent).toContain('Senior AI Engineer · Interview');
     expect(cell('Fatima').textContent).toContain('QA Automation Engineer · In the Inbox');
-    expect(cell('Hala').textContent).toContain('Talent pool, from Senior AI Engineer');
+    expect(cell('Hala').textContent).toContain('Saved for later, from Senior AI Engineer');
     expect(cell('Imran').textContent).toContain('Data Engineer, Marketplace · Job closed');
     expect(cell('Name not read yet').textContent).toContain('Not on a job');
     // AIV-P3-014: a candidate's own withdrawal reads as theirs.
@@ -196,4 +198,19 @@ describe('AllPeople', () => {
     await chooseOption(userEvent, screen.getByRole('combobox', { name: 'People' }), 'archived');
     expect(onArchivedChange).toHaveBeenCalledWith(true);
   });
+});
+
+it('offers the three filters and says when one matches nobody (AIV-P2-154)', async () => {
+  const onOnlyChange = vi.fn();
+  show(view({ only: 'hired', onOnlyChange, data: { total: 0, rows: [] } }));
+  expect(screen.getByText('Nobody matches this filter.')).toBeTruthy();
+  await userEvent.click(screen.getByRole('combobox', { name: 'Filter' }));
+  expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+    'Everyone',
+    'Saved for later',
+    'Applied directly',
+    'Hired',
+  ]);
+  await userEvent.click(screen.getByRole('option', { name: 'Saved for later' }));
+  expect(onOnlyChange).toHaveBeenCalledWith('saved');
 });
