@@ -202,7 +202,7 @@ export function GlanceSummary({
               </>
             ) : (
               <>
-                {t('evidenceProfile.simple.notReady')}
+                {t(row?.held ? 'evidence.cvStatus.notAssessed' : 'evidenceProfile.simple.notReady')}
                 <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
               </>
             )}

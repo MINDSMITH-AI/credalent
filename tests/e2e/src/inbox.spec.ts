@@ -13,13 +13,11 @@ const views = (page: Page) => page.getByRole('radiogroup', { name: 'Views' });
 // AIV-P1-509: one Expandable row per person in the list card; its details open from "Show details for <name>".
 const personRow = (page: Page, name: string) =>
   page
-    .getByRole('region', { name: 'New applications, strongest first pass first' })
+    .getByRole('region', { name: 'New applications, strongest first' })
     .getByRole('listitem')
     .filter({ has: page.getByText(name, { exact: true }) });
 const names = (page: Page) =>
-  page
-    .getByRole('region', { name: 'New applications, strongest first pass first' })
-    .locator('li .min-w-0.flex-1 > .font-bold');
+  page.getByRole('region', { name: 'New applications, strongest first' }).locator('li .min-w-0.flex-1 > .font-bold');
 const openRow = async (page: Page, name: string) => {
   await page.getByRole('button', { name: `Show details for ${name}` }).click();
   return personRow(page, name);
@@ -210,56 +208,36 @@ test('an interviewer cannot open the Inbox: not found, and no link in the sideba
   await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
 });
 
-// AIV-P1-333 J2 step: "Run first pass on N" for the 24 synthetic applicants the worker has not reached, after a preview.
-// Confirming queues their assessment (no worker runs in these specs), so their rows still read "First pass not run yet"
-// and the counts above hold. The per-person checks (role, job) and the refusal are proven on PostgreSQL
-// (tests/integration/src/evidence-mapping.test.ts).
-test('Scenario: Inbox offers the first pass: preview by keyboard, Cancel changes nothing', async ({ page }) => {
+// AIV-P2-161 J2 step: a row not assessed yet opens the preview for that person, by keyboard; Cancel changes nothing.
+// Confirm is covered by the bulk scenario below, which uses the same preview.
+test('Scenario: "Assess fully" on a row: preview by keyboard, Cancel changes nothing', async ({ page }) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox');
-  // The one primary action while anyone waits for a first pass; "Add CVs" steps down to secondary.
-  const run = page.getByRole('button', { name: 'Run first pass on 24' });
-  await expect(run).toBeVisible();
-  const preview = page.getByRole('dialog', { name: 'Run the first pass on 24 people' });
+  const run = page.getByRole('button', { name: 'Assess Synthetic applicant 05 fully' });
+  const preview = page.getByRole('dialog', { name: /^Assess 1 person fully for their best-fit job/ });
   await expect(async () => {
     await run.focus();
     if ((await preview.count()) === 0) await page.keyboard.press('Enter');
     await expect(preview).toBeVisible({ timeout: 2000 });
   }).toPass();
-  await expect(preview).toContainText('Synthetic applicant 01');
-  // Cancel by keyboard: nothing runs, and focus returns to the button.
+  await expect(preview).toContainText('Synthetic applicant 05');
+  await expectAccessible(page);
   await preview.getByRole('button', { name: 'Cancel' }).focus();
   await page.keyboard.press('Enter');
   await expect(preview).toHaveCount(0);
-  await expect(run).toBeFocused();
+  await expect(run).toBeVisible();
 });
 
-test('Scenario: Inbox offers the first pass: confirm queues it, and the queued leave the button', async ({ page }) => {
-  await signIn(page, { email: RANIA });
-  await page.goto('/app/inbox');
-  const preview = page.getByRole('dialog', { name: 'Run the first pass on 24 people' });
-  await expect(async () => {
-    if ((await preview.count()) === 0) await page.getByRole('button', { name: 'Run first pass on 24' }).click();
-    await expect(preview).toBeVisible({ timeout: 2000 });
-  }).toPass();
-  await preview.getByRole('button', { name: 'Run first pass on 24' }).click();
-  await expect(page.getByText('First pass started for 24 people. Their rows update when it is done.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Run first pass on/ })).toHaveCount(0);
-  await expect(
-    personRow(page, 'Fatima Al Hammadi').getByRole('img', { name: '3 backed, 0 claim, 0 unknown' }),
-  ).toBeVisible();
-});
-
-// AIV-P1-333: My desk's "Not yet assessed" card counts the same 24 and leads to the Inbox.
-test('Scenario: Desk card "Not yet assessed": Run first pass on 24', async ({ page }) => {
+// AIV-P1-333: My desk's "Not yet assessed" card counts the 24 not assessed and leads to the Inbox.
+test('Scenario: Desk card "Not yet assessed" leads to the Inbox', async ({ page }) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app');
   const card = page
     .getByRole('region', { name: 'What needs you today' })
     .getByRole('listitem')
     .filter({ hasText: 'Not yet assessed' });
-  await expect(card).toHaveText(/^Not yet assessed24 people in the Inbox with no first pass\..*Run first pass on 24/);
-  await card.getByRole('link', { name: 'Run first pass on 24' }).click();
+  await expect(card).toHaveText(/^Not yet assessed24 people in the Inbox not assessed yet\..*Assess fully/);
+  await card.getByRole('link', { name: 'Assess fully' }).click();
   await expect(page).toHaveURL(/\/app\/inbox$/);
 });
 
@@ -292,7 +270,9 @@ test.describe('Inbox bulk actions', () => {
     for (const name of ['Synthetic applicant 24', 'Synthetic applicant 23'])
       await page.getByRole('checkbox', { name: `Select ${name}` }).check();
     await bar.getByRole('button', { name: 'Assess fully' }).click();
-    const assess = preview(/^Assess 2 people fully for their best-fit job\. Nothing is sent to them\.$/);
+    const assess = preview(
+      /^Assess 2 people fully for their best-fit job\. Their repositories and links are read and their evidence is scored\. Nothing is sent to them\.$/,
+    );
     await expect(assess).toContainText('Synthetic applicant 24');
     await assess.getByRole('button', { name: 'Assess fully' }).click();
     await expect(page.getByText('2 people moved to full assessment.')).toBeVisible();

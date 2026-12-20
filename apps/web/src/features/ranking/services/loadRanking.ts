@@ -101,12 +101,13 @@ const mayAct = (ctx: WorkspaceContext) => ctx.role === 'admin' || ctx.role === '
 export async function cvsOf(
   ctx: WorkspaceContext,
   job: { jobId: string; rubricApproved: boolean },
-  applicants: { personId: string; displayName: string | null; cvReceived: boolean }[],
+  applicants: { personId: string; displayName: string | null; cvReceived: boolean; held?: true }[],
 ): Promise<Map<string, { cv: CvView; fileName?: string }>> {
   const personIds = [...new Set(applicants.map((a) => a.personId))];
   const statuses = await getEvidence().listCvStatuses(ctx, job.jobId, personIds);
   const mayRetry = mayAct(ctx);
   const received = new Set(applicants.filter((a) => a.cvReceived).map((a) => a.personId));
+  const held = new Set(applicants.filter((a) => a.held).map((a) => a.personId));
   const unnamed = new Set(applicants.filter((a) => a.displayName === UNNAMED_APPLICANT).map((a) => a.personId));
   const fileIds = statuses.flatMap((s) => (unnamed.has(s.candidateId) && s.cv?.fileId ? [s.cv.fileId] : []));
   // `file.upload`: admins and recruiters only; with no storage account there is no file to name.
@@ -118,7 +119,15 @@ export async function cvsOf(
       return [
         status.candidateId,
         {
-          cv: cvView({ ...status, cvReceived: received.has(status.candidateId) }, job, mayRetry),
+          cv: cvView(
+            {
+              ...status,
+              cvReceived: received.has(status.candidateId),
+              held: held.has(status.candidateId) || undefined,
+            },
+            job,
+            mayRetry,
+          ),
           ...(fileName && { fileName }),
         },
       ] as const;
@@ -170,7 +179,23 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         open,
         jobTitle,
       };
-      if (ranking.status === 'awaiting_rubric') return { ...base, names: new Map<string, string>() };
+      // AIV-P2-159 for those not assessed yet: which must-haves each held CV mentions (no model call).
+      const held = applicants.filter((a) => a.held && !offJob(a.stage)).map((a) => a.personId);
+      const terms = mayAct(ctx) && held.length ? await getJobs().listMustHaveTerms(ctx, [jobId]) : null;
+      const found = terms?.get(jobId)
+        ? await getEvidence().listCvMentionsForJobs(
+            ctx,
+            new Map([[jobId, { candidateIds: held, mustHaves: terms.get(jobId) ?? [] }]]),
+          )
+        : null;
+      const mentions = new Map(
+        [...(found?.get(jobId) ?? [])].flatMap(([id, f]) =>
+          f.mustHaves.length && (f.fromCv || cvs.get(id)?.cv.state === 'notAssessed')
+            ? [[id, f.mustHaves] as const]
+            : [],
+        ),
+      );
+      if (ranking.status === 'awaiting_rubric') return { ...base, mentions, names: new Map<string, string>() };
       // Read only after listRanking authorised the job. The ranking is on the approved version; names from another
       // version are never shown against it.
       const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
@@ -201,7 +226,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
           },
         ]),
       );
-      return { ...base, ranking, names, packs, competencies, quotes };
+      return { ...base, mentions, ranking, names, packs, competencies, quotes };
     });
     if (!result) return null;
     const {
@@ -216,6 +241,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       open,
       jobTitle,
       removers,
+      mentions,
     } = result.value;
     const packs = 'packs' in result.value ? result.value.packs : [];
     const competencies = 'competencies' in result.value ? result.value.competencies : undefined;
@@ -241,11 +267,18 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         const cv = row.noEvidence && found && IN_PROGRESS.includes(found.cv.state) ? undefined : found;
         const reassess =
           row.score && mayReassess ? { reassess: { kind: 'reassess' as const, candidateId: row.personId, jobId } } : {};
-        // "Run first pass" for a CV read and not assessed yet, on an open job, for those who may act (AIV-P1-496).
-        const firstPass =
-          open && mayReassess && cv?.cv.state === 'assessing' && !offJob(row.stage)
-            ? { firstPass: { candidateId: row.personId, jobId } }
+        // "Assess fully" for someone held, or a CV read and never assessed, on an open job (AIV-P2-161, AIV-P1-496).
+        const assess =
+          ranking.status === 'ranked' &&
+          open &&
+          mayReassess &&
+          !row.score &&
+          !row.noEvidence &&
+          !offJob(row.stage) &&
+          (row.held || cv?.cv.state === 'assessing')
+            ? { assess: { candidateId: row.personId, jobId } }
             : {};
+        const mentioned = row.held && mentions.get(row.personId);
         const removal = row.removal && { removal: { ...row.removal, by: removers.get(row.removal.by ?? '') ?? null } };
         return withInterview(
           {
@@ -253,7 +286,8 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
             ...(inPack.has(row.personId) && { inPack: true as const }),
             ...cv,
             ...reassess,
-            ...firstPass,
+            ...assess,
+            ...(mentioned && { mentions: mentioned }),
             ...removal,
           },
           interviews,

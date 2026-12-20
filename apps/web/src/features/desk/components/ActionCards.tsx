@@ -372,10 +372,7 @@ export function ActionCards({
                       }
                       action={{
                         href: '/app/inbox',
-                        label:
-                          item.pending > 0
-                            ? t('runFirstPass', { count: item.pending })
-                            : t('reviewApplications', { count: item.count }),
+                        label: item.pending > 0 ? t('assessFully') : t('reviewApplications', { count: item.count }),
                       }}
                     />
                   );

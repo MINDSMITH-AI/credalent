@@ -2321,12 +2321,12 @@ describe('Feature: One candidate review table (ranking redesign)', () => {
   });
 });
 
-// AIV-P1-496: one preview and one primary button per view (AGENTS.md 4) with the row's "Run first pass".
-const withFirstPass = () => [
+// AIV-P1-496: one preview and one primary button per view (AGENTS.md 4) with the row's "Assess fully".
+const withAssess = () => [
   ...nine,
-  { ...unscored(10, { state: 'assessing', retry: null }, 'cv-g.pdf'), firstPass: { candidateId: 'p10', jobId: JOB } },
+  { ...unscored(10, { state: 'assessing', retry: null }, 'cv-g.pdf'), assess: { candidateId: 'p10', jobId: JOB } },
 ];
-const renderWithFirstPass = () =>
+const renderWithAssess = () =>
   render(
     <IntlProvider {...intl}>
       <Ranking
@@ -2335,30 +2335,30 @@ const renderWithFirstPass = () =>
         jobId={JOB}
         jobTitle="Senior AI Engineer"
         awaitingRubric={false}
-        rows={withFirstPass()}
+        rows={withAssess()}
         bulkActions={['requestEvidence', 'chooseForInterview']}
       />
     </IntlProvider>,
   );
 const summaryRequest = () => screen.getByRole('button', { name: /^Request evidence from /, hidden: true });
-const firstPassPreview = () => screen.queryByRole('dialog', { name: /^Run the first pass on / });
+const assessPreview = () => screen.queryByRole('dialog', { name: /^Assess 1 person fully for this job/ });
 
-describe('Scenario: The first-pass preview shares the view with the other previews', () => {
-  // SAFETY: mutation check: dropped the first-pass preview from the summary's `primary` -> this test failed
-  it('while the first-pass preview is open, the summary’s "Request evidence" is not primary', async () => {
-    renderWithFirstPass();
+describe('Scenario: The Assess fully preview shares the view with the other previews', () => {
+  // SAFETY: mutation check: dropped the Assess fully preview from the summary's `primary` -> this test failed
+  it('while the Assess fully preview is open, the summary’s "Request evidence" is not primary', async () => {
+    renderWithAssess();
     expect(summaryRequest().className).toContain('bg-action');
-    await userEvent.click(screen.getByRole('button', { name: /^Run first pass for / }));
-    expect(firstPassPreview()).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /^Assess .* fully$/ }));
+    expect(assessPreview()).not.toBeNull();
     expect(summaryRequest().className).not.toContain('bg-action');
   });
 
-  // SAFETY: mutation check: dropped `firstPass.onCancel()` from the choose preview's opener -> this test failed
-  it('opening "Choose for interview" closes the first-pass preview', async () => {
+  // SAFETY: mutation check: dropped `assess.onCancel()` from the choose preview's opener -> this test failed
+  it('opening "Choose for interview" closes the Assess fully preview', async () => {
     fake.choose.mockResolvedValue({ ok: true, chosen: 1 });
-    renderWithFirstPass();
-    await userEvent.click(screen.getByRole('button', { name: /^Run first pass for / }));
-    expect(firstPassPreview()).not.toBeNull();
+    renderWithAssess();
+    await userEvent.click(screen.getByRole('button', { name: /^Assess .* fully$/ }));
+    expect(assessPreview()).not.toBeNull();
     // The first-pass dialog makes the page inert, so fire the clicks directly (as in AIV-P2-010 above).
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select Sara Al Qahtani', hidden: true }));
     fireEvent.click(
@@ -2367,7 +2367,7 @@ describe('Scenario: The first-pass preview shares the view with the other previe
         hidden: true,
       }),
     );
-    expect(firstPassPreview()).toBeNull();
+    expect(assessPreview()).toBeNull();
     expect(preview()).toBeTruthy();
   });
 });
@@ -2434,5 +2434,41 @@ describe('Feature: Uniform rows with details (AIV-P1-692)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Merge?' }));
     expect(await screen.findByRole('dialog', { name: /^Preview: / })).toBeTruthy();
     expect(fake.merge).not.toHaveBeenCalled();
+  });
+});
+
+const heldRow = (n: number, name: string) => ({
+  ...unscored(n, { state: 'notAssessed', retry: null, held: true }),
+  name,
+  held: true as const,
+  assess: { candidateId: `p${n}`, jobId: JOB },
+  mentions: [
+    { name: 'Test automation design', mention: 'mentioned' as const },
+    { name: 'API testing', mention: 'not_mentioned' as const },
+  ],
+});
+
+// AIV-P2-161: everyone not assessed is named, with what their CV mentions, and nobody reads as being assessed.
+describe('Scenario: Ranking names everyone who is not assessed', () => {
+  it('lists them with their mentions and "Assess fully"; "Assess all 2" previews both', async () => {
+    render(
+      <IntlProvider {...intl}>
+        <Ranking
+          canSendEvidence
+          followUpPolicy={POLICY}
+          jobId={JOB}
+          jobTitle="Senior AI Engineer"
+          awaitingRubric={false}
+          rows={[...nine, heldRow(10, 'Fatima Al Hammadi'), heldRow(11, 'Mark Reyes')]}
+          bulkActions={['requestEvidence', 'chooseForInterview']}
+        />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole('heading', { name: /not assessed yet$/ })).toBeTruthy();
+    expect(screen.getAllByText('1 of 2 must-haves mentioned in CV: Test automation design').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^Assessing/)).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Assess Mark Reyes fully' }).length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Assess all 2' }));
+    expect(screen.getByRole('dialog', { name: /^Assess 2 people fully for this job/ })).toBeTruthy();
   });
 });

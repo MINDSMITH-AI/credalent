@@ -774,7 +774,9 @@
       "reassess": "Re-assess",
       "reassessFor": "Re-assess {name}",
       "anotherCv": "Ask for another CV",
-      "anotherCvFor": "Ask for another CV from {name}"
+      "anotherCvFor": "Ask for another CV from {name}",
+      "notAssessed": "Not assessed yet. Only the CV has been read.",
+      "budgetUsed": "Not assessed: the daily AI budget was used up. Try again."
     },
     "linkStatus": {
       "pending": "Reading the link…",
@@ -1016,7 +1018,7 @@
       "get_cv_upload_link": "A one-time link to a Credalent page where you add CVs to a job, by its id from list_jobs. CVs go straight to Credalent, never through the chat. The link works once, for you, for 30 minutes.",
       "get_ranking": "A job’s ranking, by its id from list_jobs, a page at a time: each assessed candidate’s rank, “N of 100 backed by evidence · up to M if claims hold”, the reason with the evidence it cites, the evidence to request, and a link to their candidate profile in Credalent. Give the cursor from the last page to see the next candidates. Ranking orders your attention. Nobody is rejected automatically.",
       "get_candidate_evidence": "One candidate’s evidence for one job, by their id from get_ranking and the job’s id: each competency’s level against what the job needs, what it rests on with its source, what is only a claim, and the gaps to close by requesting evidence. Never their contact details or CV text.",
-      "get_job_progress": "How far Credalent is with a job’s CVs, by its id from list_jobs: how many were received, are being read, are assessed, could not be read automatically or failed, and how many evidence sources are still being collected. Counts only, never who. Ask for it before the ranking while CVs are still coming in.",
+      "get_job_progress": "How far Credalent is with a job’s CVs, by its id from list_jobs: how many were received, are being read, are assessed or not assessed yet, could not be read automatically or failed, and how many evidence sources are still being collected. Counts only, never who. Ask for it before the ranking while CVs are still coming in.",
       "add_cvs_from_chat": "ChatGPT only: add CVs attached in this chat to a job, by its id from list_jobs, up to 20 at a time. PDF or Word, up to 10 MB each. Call it first without confirmationId to show the person a preview. Nothing changes. When they confirm, call it again with the same job and files and the confirmationId. Each CV is then scanned before it is added. In Claude, use get_cv_upload_link instead.",
       "request_evidence": "Ask a candidate for the evidence their open claims need, by their id from get_ranking and the job’s id. Call it first without confirmationId to show the person the request: what it asks for, the message the candidate will read and the follow-ups. Nothing is sent. When they confirm, call it again with the same input and the confirmationId. Credalent then emails the candidate a link to their own upload page. The link never comes to the chat.",
       "list_interviews_to_schedule": "The interviews of a job, by its id from list_jobs, that have no time yet, each with its id, the candidate and the round, and the members who can be picked as interviewer, each with their id. Use them for schedule_interview.",
@@ -1071,7 +1073,7 @@
     },
     "uploadLink": "Open this link to add CVs to {title}. It works once, for you, for 30 minutes.\n{link}",
     "ranking": {
-      "none": "No one is assessed yet. Ask again when Credalent has read the CVs.",
+      "none": "No one is assessed yet. In Credalent, choose Assess fully for the people you pick.",
       "awaitingRubric": "Nothing is ranked until the job’s scoring guide is approved in Credalent.",
       "gaps": "Evidence to request: {competencies}",
       "shown": "Candidates {from, number} to {to, number} of {total, number} assessed.",
@@ -1101,7 +1103,8 @@
       "unreadable": "{count, number} could not be read automatically",
       "failed": "{count, number} failed",
       "collecting": "Evidence collection is still running for {count, plural, one {# source} other {# sources}}.",
-      "needPerson": "{count, plural, one {# CV needs} other {# CVs need}} a person: open the job in Credalent to read or retry {count, plural, one {it} other {them}}: {link}"
+      "needPerson": "{count, plural, one {# CV needs} other {# CVs need}} a person: open the job in Credalent to read or retry {count, plural, one {it} other {them}}: {link}",
+      "notAssessed": "{count, number} not assessed yet (choose Assess fully in Credalent)"
     },
     "chatCvs": {
       "preview": "Add {count, plural, one {# CV} other {# CVs}} ({types}) to {title}?",
@@ -1770,7 +1773,7 @@
       "submitted": "Already submitted",
       "everyone": "Everyone"
     },
-    "caption": "New applications, strongest first pass first",
+    "caption": "New applications, strongest first",
     "title": "Inbox",
     "description": "{count, plural, one {# new application} other {# new applications}}. One person per row. The bar shows the must-haves.",
     "listTitle": "{view} · {count}",
@@ -1796,7 +1799,7 @@
       "not_mentioned": "Not mentioned in CV",
       "cannot_tell": "Cannot tell from the CV"
     },
-    "firstPassOnly": "First pass only. A full assessment collects evidence for every competency.",
+    "firstPassOnly": "The must-haves only. Assess fully collects evidence for every competency.",
     "mix": {
       "label": "{backed} backed, {claim} claim, {unknown} unknown",
       "backed": "Backed by evidence",
@@ -1809,7 +1812,7 @@
       "first": "Who should I assess first?",
       "confirmNote": "Nothing changes until you confirm."
     },
-    "emptyBody": "New applications appear here, one person per row, with a first pass on the job’s must-haves.",
+    "emptyBody": "New applications appear here, one person per row, with what their CV says about the job’s must-haves.",
     "jobs": "{count, plural, one {# job} other {# jobs}}",
     "jobsBestFit": "{count} jobs · best fit shown",
     "bulk": {
@@ -1825,7 +1828,7 @@
       },
       "assessAll": "Assess all {count}",
       "preview": {
-        "assessing": "Assess {count, plural, one {# person} other {# people}} fully for their best-fit job. Nothing is sent to them.",
+        "assessing": "Assess {count, plural, one {# person} other {# people}} fully for their best-fit job. Their repositories and links are read and their evidence is scored. Nothing is sent to them.",
         "in_pool": "{count, plural, one {# person leaves the Inbox and is} other {# people leave the Inbox and are}} saved for later with their evidence. They are not contacted.",
         "pending": "Moving…",
         "cancel": "Cancel",
@@ -1849,7 +1852,7 @@
       "backed": "{backed} of {of}",
       "mustHaves": "must-haves backed",
       "awaiting_rubric": "Waiting for scoring guide approval",
-      "pending": "First pass not run yet"
+      "pending": "Not assessed yet"
     },
     "restsOn": {
       "cvOnly": "CV only. Every must-have rests on a claim.",
@@ -1863,26 +1866,13 @@
       "request_work_sample": "Request work sample",
       "check_before_acting": "Check before acting"
     },
-    "firstPassRun": {
-      "run": "Run first pass on {count}",
-      "preview": "Run the first pass on {count, plural, one {# person} other {# people}}",
-      "confirm": "Run first pass on {count}",
-      "pending": "Starting…",
-      "cancel": "Cancel",
-      "failed": "The first pass could not start.",
-      "unnamed": "Name not read yet",
-      "done": "First pass started for {count, plural, one {# person} other {# people}}. Their rows update when it is done.",
-      "everyoneDone": "Everyone has a first pass.",
-      "openRanking": "Open the ranking",
-      "openCandidates": "Open Candidates",
-      "refused": "Someone’s application changed since the preview, so nothing ran. Open the preview again."
-    },
     "empty": "Nothing new.",
     "emptyView": "Nobody in this view.",
     "loading": "Loading your inbox…",
     "requestFor": "Request evidence from {name}",
     "close": "Close",
-    "pagesLabel": "Pages of the inbox"
+    "pagesLabel": "Pages of the inbox",
+    "assessFor": "Assess {name} fully"
   },
   "tableCards": {
     "sortLabel": "Sort by",
@@ -4254,7 +4244,7 @@
       "changedNone": "What changed",
       "approve": "Approve scoring guide",
       "previewTitle": "Preview: approve scoring guide version {version}",
-      "previewConsequence": "Assessment starts for this job once you confirm.",
+      "previewConsequence": "Assessment can start for this job once you confirm.",
       "reason": "Reason, recorded in the audit log",
       "defaultReason": "Approved scoring guide version {version} for {job}",
       "confirmApprove": "Confirm approval",
@@ -4804,8 +4794,7 @@
     "triageContext": "{count, plural, one {# new application} other {# new applications}} across your jobs.",
     "reviewApplications": "Review {count, plural, one {# new application} other {# new applications}}",
     "notAssessed": "Not yet assessed",
-    "notAssessedContext": "{count, plural, one {# person} other {# people}} in the Inbox with no first pass.",
-    "runFirstPass": "Run first pass on {count}",
+    "notAssessedContext": "{count, plural, one {# person} other {# people}} in the Inbox not assessed yet.",
     "rubricApproval": "Scoring guide approval",
     "rubricApproved": "Scoring guide approved",
     "approvalWith": "{job}, version {version}. {titled, select, yes {With the {owner}.} other {With {owner}.}}",
@@ -4908,7 +4897,8 @@
       "before": "Before",
       "now": "Now",
       "target": "Target"
-    }
+    },
+    "assessFully": "Assess fully"
   },
   "files": {
     "upload": "Upload a file",
@@ -4954,7 +4944,7 @@
     "confirmationRequired": "Confirm you are responsible for the right to process these CVs.",
     "done": "Done",
     "goToRanking": "Go to ranking",
-    "added": "{count, plural, =0 {No new applications: each CV was already filed for this job.} one {# person added to {title}. Their work is being read against the scoring guide now. Most finish within a few minutes.} other {# people added to {title}. Their work is being read against the scoring guide now. Most finish within a few minutes.}}",
+    "added": "{count, plural, =0 {No new applications: each CV was already filed for this job.} one {# person added to {title}. Credalent reads the CV now. Nobody is assessed until you choose Assess fully.} other {# people added to {title}. Credalent reads each CV now. Nobody is assessed until you choose Assess fully.}}",
     "jobNotFound": "This job does not exist or you do not have access.",
     "alreadyAdded": "These CVs were already added to this job.",
     "check": {
@@ -5035,7 +5025,7 @@
       "openInbox": "Open the inbox",
       "choose": "Choose files",
       "fromSheet": "From a CSV or Excel file",
-      "awaitingRubric": "CVs are taken in now. Scoring starts once the scoring guide is approved.",
+      "awaitingRubric": "CVs are taken in and read now. Nobody is scored until the scoring guide is approved and you choose Assess fully.",
       "waiting": "{count, plural, one {# CV is in.} other {# CVs are in.}}",
       "approveGuide": "Open the scoring guide",
       "percentDone": "{percent}% done",
@@ -5066,7 +5056,9 @@
       "batchMatched": " · <results>{matched, plural, one {# possible duplicate} other {# possible duplicates}} to check</results>",
       "loading": "Loading Add CVs…",
       "failed": "We could not load this page. Try again.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "readNotAssessed": "{count, plural, one {# CV is in.} other {# CVs are in.}} Not assessed yet.",
+      "notAssessedHint": "Only the CVs are read. Choose Assess fully in the Inbox for the people you pick."
     }
   },
   "sheetImport": {
@@ -5637,7 +5629,7 @@
       "inPack": "{count, number} in a decision pack.",
       "toRanking": "Open the ranking",
       "unscoredLabel": "Not scored yet",
-      "notAssessedYet": "Not assessed yet: request evidence or re-assess first",
+      "notAssessedYet": "Not assessed yet: assess them fully first",
       "noEvidenceYet": "No evidence to score yet: request evidence or re-assess first"
     },
     "reason": "Reason, recorded in the audit log",
@@ -5851,7 +5843,7 @@
     },
     "stages": {
       "new": "New",
-      "first_pass_done": "First pass done",
+      "first_pass_done": "Must-haves checked",
       "assessing": "Assessing",
       "interview": "Chosen for interview",
       "in_process": "In process",
@@ -6005,17 +5997,6 @@
     },
     "archived": "Archived",
     "emptyNotAssessed": "No one is assessed for this job yet.",
-    "firstPass": {
-      "run": "Run first pass",
-      "runFor": "Run first pass for {name}",
-      "title": "Run the first pass on {name}",
-      "body": "Credalent reads their CV against the job’s scoring guide and scores only what it can cite. No one is moved, rejected or contacted.",
-      "confirm": "Run first pass",
-      "pending": "Starting…",
-      "cancel": "Cancel",
-      "failed": "The first pass could not start.",
-      "queued": "First pass started. The row updates when it is done."
-    },
     "notAssessed": {
       "count": "{count, number} not assessed yet",
       "label": "Not assessed yet",
@@ -6052,7 +6033,21 @@
       "requestFirstNeeded": "Request evidence from the first {asked} of {total} who need it"
     },
     "toolbar": "Search and filter candidates",
-    "close": "Close"
+    "close": "Close",
+    "assess": {
+      "run": "Assess fully",
+      "runFor": "Assess {name} fully",
+      "preview": "Assess {count, plural, one {# person} other {# people}} fully for this job. Their repositories and links are read and their evidence is scored. Nothing is sent to them.",
+      "interview": "{name} must be assessed first: the Round 1 guide is written from what the work does not show.",
+      "request": "{name} must be assessed first: the request asks about what their work does not show.",
+      "confirm": "Assess fully",
+      "failed": "The assessment could not start.",
+      "queued": "Assessment started. The row updates when it is done.",
+      "done": "{count, plural, one {# person} other {# people}} moved to full assessment.",
+      "refused": "Someone left this job since the preview. Nothing was changed.",
+      "pending": "Starting…",
+      "cancel": "Cancel"
+    }
   },
   "evidenceProfile": {
     "simple": {
@@ -8048,7 +8043,7 @@
     "unavailableTitle": "Add CVs",
     "intro": "PDF or Word, up to 200 per save. The CVs go straight to Credalent, never through the chat. This link works once.",
     "unavailable": "This upload link has expired or is not yours. Ask the assistant for a new one.",
-    "added": "{count, plural, one {# CV added to {title}.} other {# CVs added to {title}.}} Credalent is reading them. Ask the assistant for the ranking when they are assessed.",
+    "added": "{count, plural, one {# CV added to {title}.} other {# CVs added to {title}.}} Credalent reads each CV. To rank them, choose Assess fully in Credalent.",
     "loading": "Opening the upload link",
     "loadFailed": "This upload link could not be opened. Try again.",
     "retry": "Try again"

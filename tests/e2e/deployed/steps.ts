@@ -106,7 +106,7 @@ export async function addJobWithApprovedRubric(page: Page, title: string) {
   return jobBase(href);
 }
 
-/** Adds `count` synthetic CVs to the job through the Add CVs page and waits until every one is assessed. */
+/** Adds `count` synthetic CVs through the Add CVs page, waits until they are read, then "Assess all" on the ranking. */
 export async function importCvsAndWait(page: Page, jobPath: string, count: number, waitMs: number) {
   await page.goto(`${jobPath}/import`);
   const dialog = page.getByRole('dialog', { name: 'Add CVs' });
@@ -122,7 +122,17 @@ export async function importCvsAndWait(page: Page, jobPath: string, count: numbe
   await expect(dialog.getByText(`${count} of ${count} ready`)).toBeVisible({ timeout: 120_000 });
   await dialog.getByRole('button', { name: `Add ${count} CVs` }).click();
   await page.goto(`${jobPath}/import`);
-  await expect(page.getByText(new RegExp(`^Done\\. ${count} CVs`))).toBeVisible({ timeout: waitMs });
+  await expect(page.getByText(`${count} CVs are in. Not assessed yet.`)).toBeVisible({ timeout: waitMs });
+  // AIV-P2-161: nobody is assessed until a person picks them.
+  await page.goto(`${jobPath}/candidates`);
+  await page.getByRole('button', { name: `Assess all ${count}` }).click();
+  const preview = page.getByRole('dialog', { name: new RegExp(`^Assess ${count} people fully`) });
+  await preview.getByRole('button', { name: 'Assess fully' }).click();
+  await expect(page.getByText(`${count} people moved to full assessment.`)).toBeVisible();
+  // The ranking refreshes itself while they are assessed; the heading counts everyone scored.
+  await expect(page.getByRole('heading', { name: new RegExp(`^${count} assessed for this job`) })).toBeVisible({
+    timeout: waitMs,
+  });
 }
 
 /** The ranking lists `count` candidates, each with its backed score and its claim range in words. */

@@ -136,7 +136,7 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
     await recruiter.getByRole('button', { name: `Show details for ${name}` }).click();
     await expect(
       recruiter
-        .getByRole('region', { name: 'New applications, strongest first pass first' })
+        .getByRole('region', { name: 'New applications, strongest first' })
         .getByRole('listitem')
         .filter({ has: recruiter.getByText(name, { exact: true }) }),
     ).toContainText('Careers page');

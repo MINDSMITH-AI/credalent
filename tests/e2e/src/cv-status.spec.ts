@@ -332,9 +332,9 @@ test('Scenario: each unscored profile says why and what to do: refused CV, refus
   await expectAccessible(page);
 });
 
-// AIV-P1-496 (follow-up, #1532): "Run first pass" for one candidate whose CV is read and who has none. Last in this
+// AIV-P1-496 (follow-up, #1532): "Assess fully" for one candidate whose CV is read and who has none. Last in this
 // serial file: D's CV was waiting for the AI allowance above, and the other seven people stay as the counts above read.
-test('Scenario: A CV that is read and not assessed can have its first pass run, after a preview that changes nothing', async ({
+test('Scenario: A CV that is read and not assessed can be assessed fully, after a preview that changes nothing', async ({
   page,
 }) => {
   const db = createDb(databaseUrl, { max: 1 });
@@ -351,11 +351,11 @@ test('Scenario: A CV that is read and not assessed can have its first pass run, 
     );
     await openRanking(page);
     // Only D is read and not assessed (the others failed, were refused or are being read, or are scored).
-    const run = page.getByRole('button', { name: /^Run first pass for / });
+    const run = page.getByRole('button', { name: /^Assess .* fully$/ });
     await expect(run).toHaveCount(1);
     await run.focus();
     await page.keyboard.press('Enter');
-    const preview = page.getByRole('dialog', { name: /^Run the first pass on / });
+    const preview = page.getByRole('dialog', { name: /^Assess 1 person fully for this job/ });
     await expect(preview.getByText('Nothing changes until you confirm.')).toBeVisible();
     // One primary button in the view: the preview's Confirm.
     await expect(page.locator('button.bg-action:visible')).toHaveCount(1);
@@ -374,10 +374,10 @@ test('Scenario: A CV that is read and not assessed can have its first pass run, 
     // Confirm, by keyboard: exactly one request for D, and the row says so.
     await run.focus();
     await page.keyboard.press('Enter');
-    await preview.getByRole('button', { name: 'Run first pass' }).focus();
+    await preview.getByRole('button', { name: 'Assess fully' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByText('First pass started. The row updates when it is done.')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Run first pass for / })).toHaveCount(0);
+    await expect(page.getByText('Assessment started. The row updates when it is done.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Assess .* fully$/ })).toHaveCount(0);
     expect(await queuedForD()).toBe(1);
   } finally {
     await db.$client.end();

@@ -95,7 +95,7 @@ describe('Scenario: The things that need her, one card each', () => {
       'Shortlist to sendFalcon Pay is waitingSend shortlist',
       'Approve the scoring guideSenior Product Designer. Assessment cannot start.Review the scoring guide',
       'Round 1 scorecard: Daniel NovakSenior AI Engineer. Interview today at 14:00 Gulf time.Complete the scorecard',
-      'Not yet assessed2 people in the Inbox with no first pass.Run first pass on 2',
+      'Not yet assessed2 people in the Inbox not assessed yet.Assess fully',
       'Round 1 completeSenior AI EngineerRecord Round 1 decision',
       'Client decisions received: Senior AI EngineerFrom Dune LogisticsReview client decisions',
       'Sara Al Qahtani answered your evidence requestSenior AI Engineer1 file was rejected by the malware scanReview the answer',
@@ -118,7 +118,7 @@ describe('Scenario: The things that need her, one card each', () => {
     expect(
       screen.getByRole('link', { name: 'Complete the scorecard: round 1, Senior AI Engineer' }).getAttribute('href'),
     ).toBe('/app/interviews/i1');
-    expect(screen.getByRole('link', { name: 'Run first pass on 2' }).getAttribute('href')).toBe('/app/inbox');
+    expect(screen.getByRole('link', { name: 'Assess fully' }).getAttribute('href')).toBe('/app/inbox');
     expect(screen.getByRole('link', { name: 'Record Round 1 decision: Senior AI Engineer' }).getAttribute('href')).toBe(
       '/app/jobs/j1/pack',
     );

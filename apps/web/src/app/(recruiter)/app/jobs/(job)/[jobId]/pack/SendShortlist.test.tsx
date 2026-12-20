@@ -452,7 +452,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
   it('Scenario: Unscored people are shown with a reason', () => {
     show(page({ unscored: [{ candidateId: id(7), name: 'Daniel Novak', noEvidence: false }] }));
     const list = screen.getByRole('list', { name: 'Not scored yet' });
-    expect(list.textContent).toBe('Daniel Novak · Not assessed yet: request evidence or re-assess first');
+    expect(list.textContent).toBe('Daniel Novak · Not assessed yet: assess them fully first');
     expect(within(list).queryByRole('checkbox')).toBeNull();
   });
 

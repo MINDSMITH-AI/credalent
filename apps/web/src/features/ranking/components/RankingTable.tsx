@@ -33,8 +33,9 @@
 // - Score, Candidate, Up to and Stage headers sort with aria-sort; filters and sort are query parameters, the search
 //   text is not (AIV-P1-496, AGENTS.md 1.2); below 768 px each row is a card (DataTable `stackBelow`, AIV-P1-357);
 // - candidates not yet assessed are named under the table, each saying where its CV is, with "Try again" where a
-//   person can act (AIV-P1-165 §7, AIV-P1-134, AIV-P1-322); nobody drops out (AGENTS.md 1.5); a CV read and not assessed
-//   offers "Run first pass", with the shared preview (AIV-P1-496; no artboard draws it);
+//   person can act (AIV-P1-165 §7, AIV-P1-134, AIV-P1-322); nobody drops out (AGENTS.md 1.5); each held person shows
+//   which must-haves their CV mentions, with "Assess fully" on the row and "Assess all N" above the list, both through
+//   the shared preview (AIV-P2-161; no artboard draws them; no checkboxes here, the Inbox has the selection);
 // - admins and recruiters see a row's duplicates as a chip, its actions in the details (AIV-P1-018; deviations in DuplicateActions.tsx);
 // - AIV-P2-140: an archived person's name carries the shared Archived chip.
 
@@ -55,8 +56,8 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
-import type { FirstPassRowView } from '../domain/firstPass.ts';
-import { RunFirstPass } from './RunFirstPass.tsx';
+import { ASSESS_MAX, type AssessFullyView } from '../domain/assessFully.ts';
+import { AssessAll, AssessRow } from './AssessFully.tsx';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { removable } from '@/features/remove-from-job';
 import type { ChooseView } from '../domain/choose.ts';
@@ -256,7 +257,7 @@ export function RankingTable({
   request,
   retry,
   remove,
-  firstPass,
+  assess,
 }: {
   view: RankingTableView;
   duplicates?: DuplicatesView;
@@ -267,8 +268,8 @@ export function RankingTable({
   retry?: CvRetryView | undefined;
   /** "Remove from job" and "Restore to job" (AIV-P1-465), for admins and recruiters; the app renders the preview. */
   remove?: RemoveRowView | undefined;
-  /** "Run first pass" for one candidate whose CV is read (AIV-P1-496), for admins and recruiters. */
-  firstPass?: FirstPassRowView | undefined;
+  /** "Assess fully" for those not assessed (AIV-P2-161), for admins and recruiters; the app renders the preview. */
+  assess?: AssessFullyView | undefined;
 }) {
   const t = useTranslations('ranking');
   const tc = useTranslations('tableCards');
@@ -443,13 +444,7 @@ export function RankingTable({
         <Bulk ready={ready} selection={selection} choose={choose} pack={pack} request={request} open={openPreview} />
       )}
       {ready && ready.notAssessed.length > 0 && (
-        <NotAssessed
-          rows={ready.notAssessed}
-          view={ready}
-          duplicates={duplicates}
-          retry={retry}
-          firstPass={firstPass}
-        />
+        <NotAssessed rows={ready.notAssessed} view={ready} duplicates={duplicates} retry={retry} assess={assess} />
       )}
     </section>
   );
@@ -489,17 +484,40 @@ const notAssessedColumns = (
   jobId: string,
   duplicates: DuplicatesView | undefined,
   retry: CvRetryView | undefined,
-  firstPass: FirstPassRowView | undefined,
+  assess: AssessFullyView | undefined,
 ): DataTableColumn<CandidateRow>[] => [
   { id: 'candidate', header: candidate, cell: (row) => <NameCell row={row} jobId={jobId} duplicates={duplicates} /> },
-  { id: 'status', header: status, cell: (row) => <ScoreCell row={row} retry={retry} /> },
+  {
+    id: 'status',
+    header: status,
+    cell: (row) => (
+      <span className="flex flex-col gap-1">
+        <ScoreCell row={row} retry={retry} />
+        {row.mentions && <Mentions mentions={row.mentions} />}
+      </span>
+    ),
+  },
   {
     id: 'actions',
     header: actions,
     actions: true,
-    cell: (row) => (row.firstPass && firstPass ? <RunFirstPass row={row} view={firstPass} /> : null),
+    cell: (row) => (row.assess && assess ? <AssessRow row={row} view={assess} /> : null),
   },
 ];
+
+/** "1 of 3 must-haves mentioned in CV: …" (AIV-P2-159): the person's claim, never a score (AGENTS.md 1.6). */
+function Mentions({ mentions }: { mentions: NonNullable<CandidateRow['mentions']> }) {
+  const t = useTranslations('inbox');
+  const named = mentions.filter((m) => m.mention === 'mentioned').map((m) => m.name);
+  return (
+    <span className="text-meta text-text-2">
+      {mentions.every((m) => m.mention === 'cannot_tell')
+        ? t('mention.cannot_tell')
+        : t('cv.mentions', { mentioned: named.length, total: mentions.length })}
+      {named.length > 0 && `: ${named.join(t('listSeparator'))}`}
+    </span>
+  );
+}
 
 /**
  * "1 not assessed yet" (AIV-P1-322): the applicants the ranking does not hold yet, each named with where its CV is and,
@@ -510,13 +528,13 @@ function NotAssessed({
   view,
   duplicates,
   retry,
-  firstPass,
+  assess,
 }: {
   rows: CandidateRow[];
   view: Ready;
   duplicates?: DuplicatesView | undefined;
   retry?: CvRetryView | undefined;
-  firstPass?: FirstPassRowView | undefined;
+  assess?: AssessFullyView | undefined;
 }) {
   const t = useTranslations('ranking');
   const tc = useTranslations('tableCards');
@@ -525,13 +543,19 @@ function NotAssessed({
     view.jobId,
     duplicates,
     retry,
-    firstPass,
+    assess,
+  );
+  const held = rows.flatMap((row) =>
+    row.held && row.assess && !assess?.queued.has(row.assess.candidateId) ? [{ ...row.assess, name: row.name }] : [],
   );
   return (
     <section aria-labelledby="not-assessed" className="flex flex-col gap-2">
-      <h2 id="not-assessed" className="font-display text-section text-text">
-        {t('notAssessed.count', { count: rows.length })}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="not-assessed" className="font-display text-section text-text">
+          {t('notAssessed.count', { count: rows.length })}
+        </h2>
+        {assess && held.length > 1 && <AssessAll targets={held.slice(0, ASSESS_MAX)} view={assess} />}
+      </div>
       <DataTable
         caption={t('notAssessed.label')}
         columns={columns}

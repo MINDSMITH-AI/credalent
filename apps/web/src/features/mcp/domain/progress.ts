@@ -18,11 +18,13 @@ export type JobProgress = {
   /** The parse or the mapping failed: a person retries it in Credalent. */
   failed: number;
   assessed: number;
+  /** Held (AIV-P2-160): nobody is assessing them until a person picks them. */
+  notAssessed: number;
   stillAssessing: number;
   evidenceStillCollecting: number;
 };
 
-type Status = Pick<CvStatusView, 'cv' | 'mappingFailed'>;
+type Status = Pick<CvStatusView, 'cv' | 'mappingFailed'> & { candidateId?: string };
 
 /** Where one applicant's CV stands; a mapping that failed for good is failed, whatever the parse said. */
 function stateOf({ cv, mappingFailed }: Status) {
@@ -44,10 +46,12 @@ export function countProgress(
   statuses: readonly Status[],
   assessed: number,
   evidenceStillCollecting: number,
+  held: ReadonlySet<string> = new Set(),
 ): JobProgress {
   const states = statuses.map(stateOf);
   const of = (state: ReturnType<typeof stateOf>) => states.filter((s) => s === state).length;
   const [waiting, unreadable, failed] = [of('waiting'), of('unreadable'), of('failed')];
+  const notAssessed = statuses.filter((s) => s.candidateId && held.has(s.candidateId) && !needsPerson(s)).length;
   return {
     received,
     beingRead: waiting + of('pending'),
@@ -56,7 +60,9 @@ export function countProgress(
     failed,
     assessed,
     // A reassessment can count someone both assessed and failed; never below zero.
-    stillAssessing: Math.max(0, received - assessed - unreadable - failed),
+    notAssessed,
+    // SAFETY: a held person is never counted as being assessed (AIV-P2-161).
+    stillAssessing: Math.max(0, received - assessed - unreadable - failed - notAssessed),
     evidenceStillCollecting,
   };
 }
@@ -71,6 +77,7 @@ export const getJobProgressOutput = z.object({
   unreadable: count,
   failed: count,
   assessed: count,
+  notAssessed: count,
   stillAssessing: count,
   evidenceStillCollecting: count,
   link: z.url(),
@@ -102,6 +109,7 @@ function progressText(t: T, link: string, p: JobProgress): string {
       ]
         .filter(Boolean)
         .join(' '),
+    p.notAssessed > 0 && t('mcp.progress.notAssessed', { count: p.notAssessed }),
     p.unreadable > 0 && t('mcp.progress.unreadable', { count: p.unreadable }),
     p.failed > 0 && t('mcp.progress.failed', { count: p.failed }),
   ].filter(Boolean);

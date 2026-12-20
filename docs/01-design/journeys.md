@@ -16,10 +16,10 @@ Not user-visible. Repository rules, toolchain, migrations, CI, Azure dev environ
 
 ## J2 Evidence and ranking (recruiter, candidate)
 
-1. Inbox: applications from several sources are merged into one person per candidate, with a first pass (must-haves backed, what it rests on, flags such as "applied to 5 roles", "already submitted") and a suggested next step. Nobody is rejected.
-   An arrival (team upload, sheet import, careers page) has its CV read and nothing else (AIV-P2-160): repository, link and profile addresses are kept, not read, and nothing is mapped or scored, also when a guide is approved later. Choosing for interview and requesting evidence wait for the assessment.
-
-2. Assess fully: evidence from the CV, repositories, documents and shipped products is collected, each piece with provenance and strength, and scored per competency against the rubric.
+1. Inbox: applications from several sources are merged into one person per candidate, with what their CV mentions of the job's must-haves (a claim, not a score) and flags such as "applied to 5 roles" or "already submitted". "Assess fully" (a row, the selection or "Assess all N") previews who is picked and starts their assessment only on Confirm (AIV-P2-161). Nobody is rejected.
+   An assessed person still waiting in the Inbox shows the stored first pass (must-haves backed, what it rests on) and a suggested next step.
+   An arrival (team upload, sheet import, careers page) has its CV read and nothing else (AIV-P2-160): repository, link and profile addresses are kept, not read, and nothing is mapped or scored, also when a guide is approved later. Choosing for interview and requesting evidence wait for the assessment: on an unassessed person they open the "Assess fully" preview and say why.
+2. Assess fully (from the Inbox, the ranking's "Not assessed yet" list or a profile; the preview says repositories and links are read, evidence is scored and nothing is sent): evidence from the CV, repositories, documents and shipped products is collected, each piece with provenance and strength, and scored per competency against the rubric.
 3. Ranked candidates (R-Ranking 5.1): "Who is ahead, and how sure are we?" with its figures and their basis; each candidate's backed score with its claim range, "meets N of M" and the cited reason; the full table with confidence, missing critical evidence and next action; the "Who is ahead at each stage" chart.
 4. Candidate evidence profile: why they rank there, backed versus needed per competency, competency-by-competency evidence with highlights and limits, needs live verification, interview history, across roles.
 5. Compare the candidates ticked on the ranking (2 to 10) side by side, with the trade-offs.

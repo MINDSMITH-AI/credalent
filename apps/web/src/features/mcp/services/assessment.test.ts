@@ -312,7 +312,7 @@ describe('get_ranking', () => {
     h.assessment.listRanking.mockResolvedValue({ status: 'ranked', rubricVersionId: RUBRIC, rows: [] });
     const result = await getRanking.call(caller, { jobId: PLATFORM });
     expect(result.structuredContent).toMatchObject({ candidates: [], basis: 'not_yet_available', total: 0 });
-    expect(text(result)).toBe('No one is assessed yet. Ask again when Credalent has read the CVs.');
+    expect(text(result)).toBe('No one is assessed yet. In Credalent, choose Assess fully for the people you pick.');
   });
 
   it('a cursor past the end lists no one, with no "26 to 25" line and no next cursor', async () => {

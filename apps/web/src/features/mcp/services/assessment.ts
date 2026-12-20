@@ -53,7 +53,8 @@ async function readProgress(
   const assessed = (await getAssessment().countAssessed(ctx, [jobId]))[jobId] ?? 0;
   // The ranking's line needs no evidence reads; get_job_progress counts them.
   const pending = evidenceReads ? await getEvidence().countPendingReads(ctx, jobId, personIds) : 0;
-  return countProgress(personIds.length, statuses, assessed, pending);
+  const held = new Set(applicants.filter((a) => a.held).map((a) => a.personId));
+  return countProgress(personIds.length, statuses, assessed, pending, held);
 }
 
 /**

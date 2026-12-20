@@ -11,6 +11,7 @@ import { useDraftController } from '@/features/calibrate/hooks/useDraftControlle
 import { useCvRetryController } from '@/features/evidence-profile';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
+import { AssessPreview } from '@/features/ranking/components/AssessFully.tsx';
 import { RankingSummary, type SummaryRequest } from '@/features/ranking/components/RankingSummary.tsx';
 import { RankingTable } from '@/features/ranking/components/RankingTable.tsx';
 import { StageComparison } from '@/features/ranking/components/StageComparison.tsx';
@@ -20,7 +21,7 @@ import { needingEvidence } from '@/features/ranking/domain/simple.ts';
 import { useChooseController } from '@/features/ranking/hooks/useChooseController.ts';
 import { useDuplicatesController } from '@/features/ranking/hooks/useDuplicatesController.ts';
 import { usePackController } from '@/features/ranking/hooks/usePackController.ts';
-import { useRunFirstPassController } from '@/features/ranking/hooks/useRunFirstPassController.ts';
+import { useAssessFullyController } from '@/features/ranking/hooks/useAssessFullyController.ts';
 import { useRankingController } from '@/features/ranking/hooks/useRankingController.ts';
 import { dropInviteFromUrl } from '@/features/ranking/services/selectionUrl.ts';
 import { RemoveFromJob, useRemoveFromJobController } from '@/features/remove-from-job';
@@ -83,9 +84,7 @@ export function Ranking({
   );
   const retry = useCvRetryController(scoredAtOf(data.rows));
   const removal = useRemoveFromJobController();
-  const firstPass = useRunFirstPassController();
-  // Open only while that row still offers it: a person scored meanwhile leaves no preview to hold the primary.
-  const firstPassOpen = data.rows.some((row) => row.firstPass && row.firstPass.candidateId === firstPass.openFor);
+  const assess = useAssessFullyController();
   // Removed applications (AIV-P1-465) leave the summary and its counts; the table's Stage filter shows them.
   const live = liveRows(data.rows);
   const target = (row: (typeof data.rows)[number]) => ({
@@ -118,7 +117,7 @@ export function Ranking({
     choose.onCancel();
     pack.onCancel();
     removal.onCancel();
-    firstPass.onCancel();
+    assess.onCancel();
     void openRequest?.(rows);
   };
   const summaryRequest: SummaryRequest | undefined = !openRequest
@@ -147,7 +146,7 @@ export function Ranking({
             pack.preview === null &&
             request.status === 'idle' &&
             removal.preview === null &&
-            !firstPassOpen
+            assess.preview === null
           }
           onAsk={ask ?? undefined}
           calibrate={canCalibrate && <CalibrateButton draft={draft} />}
@@ -155,6 +154,7 @@ export function Ranking({
       )}
       {canCalibrate && <CalibrateWithAi six={drafted(live, draft.cards)} draft={draft} />}
       {data.canRemove && <RemoveFromJob view={removal} />}
+      <AssessPreview view={assess} />
       <RankingTable
         view={view}
         duplicates={duplicates}
@@ -164,7 +164,7 @@ export function Ranking({
                 ...choose,
                 onPreview: (ids) => {
                   removal.onCancel();
-                  firstPass.onCancel();
+                  assess.onCancel();
                   choose.onPreview(ids);
                 },
               }
@@ -176,7 +176,7 @@ export function Ranking({
                 ...pack,
                 onPreview: (ids) => {
                   removal.onCancel();
-                  firstPass.onCancel();
+                  assess.onCancel();
                   pack.onPreview(ids);
                 },
               }
@@ -187,7 +187,7 @@ export function Ranking({
             ? {
                 onPreview: (ids) => {
                   removal.onCancel();
-                  firstPass.onCancel();
+                  assess.onCancel();
                   openRequest(data.rows.filter((row) => ids.includes(row.id)));
                 },
                 onCancel: request.onCancel,
@@ -197,17 +197,17 @@ export function Ranking({
         }
         // A row offers "Try again" only where the server put a retry on its CV (admins and recruiters).
         retry={retry}
-        firstPass={
-          data.rows.some((row) => row.firstPass)
+        assess={
+          data.rows.some((row) => row.assess)
             ? {
-                ...firstPass,
-                onOpen: (person) => {
+                ...assess,
+                onOpen: (targets, why) => {
                   // One preview at a time: one Confirm button in the view (AGENTS.md 4).
                   choose.onCancel();
                   pack.onCancel();
                   request.onCancel();
                   removal.onCancel();
-                  firstPass.onOpen(person);
+                  assess.onOpen(targets, why);
                 },
               }
             : undefined
@@ -220,7 +220,7 @@ export function Ranking({
                   choose.onCancel();
                   pack.onCancel();
                   request.onCancel();
-                  firstPass.onCancel();
+                  assess.onCancel();
                   removal.onOpen([target(row)]);
                 },
                 onRestore: (row) => removal.onRestore(target(row)),

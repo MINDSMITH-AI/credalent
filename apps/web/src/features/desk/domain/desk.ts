@@ -57,7 +57,7 @@ export type YouItem = Queued &
       }
     /**
      * The Inbox's new applications (`count`), and of those the people with no first pass on any of their jobs
-     * (`pending`, as the Inbox's "Run first pass on N" counts them, AIV-P1-333).
+     * (`pending`, those not assessed yet, AIV-P1-333).
      */
     | { kind: 'triage'; count: number; pending: number }
     /** The job's latest interview round has every scorecard in and no decision is recorded yet (AIV-P1-333). */

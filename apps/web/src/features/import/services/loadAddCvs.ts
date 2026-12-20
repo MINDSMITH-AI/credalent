@@ -7,7 +7,7 @@ import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads } from '@/server/jobs';
 import { getCandidates } from '@/server/people';
 import { inActiveWorkspace } from '@/server/workspace';
-import { addCvsView, batchSummary, withoutCv, type AddCvsView } from '../domain/addCvs.ts';
+import { addCvsView, batchSummary, heldReading, withoutCv, type AddCvsView } from '../domain/addCvs.ts';
 
 /**
  * Where the job's CVs stand (AIV-P1-267): the job progress counts as get_job_progress counts them (AIV-P1-246) and the
@@ -38,8 +38,21 @@ export async function loadAddCvs(jobId: string): Promise<AddCvsView | null> {
     applicants.map((a) => a.receivedAt),
     {
       // Evidence reads still running do not hold the page back: get_job_progress reports them, this page does not.
-      ...countProgress(personIds.length, statuses, ranked.length, 0),
-      withoutCv: withoutCv(applicants, statuses, new Set(ranked.map((r) => r.candidateId)), new Date()),
+      ...countProgress(
+        personIds.length,
+        statuses,
+        ranked.length,
+        0,
+        new Set(applicants.filter((a) => a.held).map((a) => a.personId)),
+      ),
+      // Held people are already out of "still assessing", so they are never taken out of it twice.
+      withoutCv: withoutCv(
+        applicants.filter((a) => !a.held),
+        statuses,
+        new Set(ranked.map((r) => r.candidateId)),
+        new Date(),
+      ),
+      heldReading: heldReading(applicants, statuses, new Date()),
     },
     { awaitingRubric: ranking.status === 'awaiting_rubric', skills },
   );

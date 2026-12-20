@@ -10,7 +10,6 @@ import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { toInterviewRows } from '@/features/interviews';
 import { scorecardDue } from '@/features/interviews/domain/interviews.ts';
-import { FIRST_PASS_MAX } from '@/features/inbox/domain/firstPass.ts';
 import { needsPerson } from '@/features/mcp/domain/progress.ts';
 import { latestRound } from '@/features/job-header/domain/jobHeader.ts';
 import { getAssessment } from '@/server/assessment';
@@ -246,8 +245,7 @@ async function jobItems(
           job: '',
           // People, as the Inbox's "Everyone N" and the sidebar count them (AIV-P1-489): one row per person.
           count: new Set(inInbox.map((a) => a.personId)).size,
-          // As many as the Inbox's "Run first pass on N" runs at once.
-          pending: Math.min(notYetAssessedCount(inInbox), FIRST_PASS_MAX),
+          pending: notYetAssessedCount(inInbox),
           since: new Date(Math.min(...arrivals)),
         },
       ]

@@ -187,8 +187,6 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   await expect(bodyRows(page.getByRole('table', { name: 'Not assessed yet' }))).toHaveText([
     /^YAYoussef AzizNot started: no CV was added/,
   ]);
-  // AIV-P1-496: the Inbox's "Run first pass" is not this candidate's; no link.
-  await expect(page.getByRole('link', { name: 'Run first pass' })).toHaveCount(0);
   await expectAccessible(page);
 });
 

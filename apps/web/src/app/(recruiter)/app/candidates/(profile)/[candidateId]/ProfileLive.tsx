@@ -12,7 +12,7 @@ import { useCvRetryController, useLiveRefresh } from '@/features/evidence-profil
 import type { HistoryView, RolesView } from '@/features/evidence-profile/domain/history.ts';
 import { CandidateProfile } from '@/features/evidence-profile/components/CandidateProfile.tsx';
 import type { interviewAction, neighbours, offers } from '@/features/evidence-profile/domain/actions.ts';
-import { IN_PROGRESS } from '@/features/evidence-profile/domain/cvStatus.ts';
+import { inProgressCv } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { AddWorkLink } from '@/features/evidence/components/AddWorkLink.tsx';
 import { useAddWorkLinkController } from '@/features/evidence/hooks/useAddWorkLinkController.ts';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
@@ -25,6 +25,9 @@ import { useNameController } from '@/features/evidence-profile/hooks/useNameCont
 import { scorecardHref } from '@/features/interviews/domain/interviews.ts';
 import { useStartController } from '@/features/interviews/hooks/useStartController.ts';
 import { AddToPack } from '@/features/ranking/components/AddToPack.tsx';
+import { AssessPreview } from '@/features/ranking/components/AssessFully.tsx';
+import type { AssessWhy } from '@/features/ranking/domain/assessFully.ts';
+import { useAssessFullyController } from '@/features/ranking/hooks/useAssessFullyController.ts';
 import { ChooseForInterview } from '@/features/ranking/components/ChooseForInterview.tsx';
 import { ArchiveDialog, useArchiveController } from '@/features/people';
 import { packHref } from '@/features/ranking/domain/pack.ts';
@@ -93,7 +96,7 @@ export function ProfileLive({
   children?: ReactNode;
 }) {
   const t = useTranslations('ranking');
-  useLiveRefresh(profile.cv !== null && IN_PROGRESS.includes(profile.cv.state));
+  useLiveRefresh(profile.cv !== null && inProgressCv(profile.cv));
   const ask = useAskAssistant();
   const retry = useCvRetryController();
   const target = useHashTarget();
@@ -121,6 +124,14 @@ export function ProfileLive({
   const removal = useRemoveFromJobController();
   const addLink = useAddWorkLinkController(profile.applicationId);
   const { row, interview } = next;
+  const assess = useAssessFullyController();
+  // AIV-P2-161: interview and evidence request wait for the assessment, so they open its preview and say why.
+  const assessFirst = (why: AssessWhy) => () => {
+    choose.onCancel();
+    pack.onCancel();
+    removal.onCancel();
+    assess.onOpen([{ candidateId, jobId, name: profile.name }], why);
+  };
   // AIV-P1-465: this candidate's application on the job, as Remove and Restore act on it.
   const removalTarget = row && {
     applicationId: row.id,
@@ -162,10 +173,12 @@ export function ProfileLive({
       actions={{
         invite:
           next.offers.invite && row
-            ? () => {
-                removal.onCancel();
-                choose.onPreview([row.id]);
-              }
+            ? profile.held
+              ? assessFirst('interview')
+              : () => {
+                  removal.onCancel();
+                  choose.onPreview([row.id]);
+                }
             : null,
         shortlist:
           next.offers.shortlist && row
@@ -182,17 +195,23 @@ export function ProfileLive({
         previous: next.previous,
         next: next.next,
         requestEvidence: profile.canRequestEvidence
-          ? () => request.onOpen([{ candidateId, name: profile.name }])
+          ? profile.held
+            ? assessFirst('request')
+            : () => request.onOpen([{ candidateId, name: profile.name }])
           : null,
         focusRequestEvidence: openRequest,
         requestedAt: requestStatus?.requestedAt ?? null,
         // One competency's ask (AIV-P1-455): the same preview, asking for that competency.
         requestCompetency: profile.canRequestEvidence
-          ? (competencyId) => request.onOpen([{ candidateId, name: profile.name, competencyId }])
+          ? profile.held
+            ? assessFirst('request')
+            : (competencyId) => request.onOpen([{ candidateId, name: profile.name, competencyId }])
           : null,
         // One unreadable CV link's item (AIV-P1-500): the same preview, asking for the work behind that link.
         requestLink: profile.canRequestEvidence
-          ? (linkSourceId) => request.onOpen([{ candidateId, name: profile.name, linkSourceId }])
+          ? profile.held
+            ? assessFirst('request')
+            : (linkSourceId) => request.onOpen([{ candidateId, name: profile.name, linkSourceId }])
           : null,
       }}
       removal={
@@ -229,6 +248,7 @@ export function ProfileLive({
             )}
           </SuccessBanner>
           <AddToPack view={pack} />
+          <AssessPreview view={assess} />
           {requestStatus?.notDelivered && <NotDelivered failure={requestStatus.notDelivered} />}
           <EvidenceRequestPreview view={request} />
           <ArchiveDialog view={archive} />
