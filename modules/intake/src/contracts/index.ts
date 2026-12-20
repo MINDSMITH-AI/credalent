@@ -78,6 +78,15 @@ export const ApplicationReceivedV1 = {
 } satisfies EventDefinition<{ applicationId: string; sourceId: string }>;
 
 /**
+ * A person picked a held application (AIV-P2-160): evidence reads the links kept for the candidate and maps them on the
+ * job, or assessment scores them where mapping is off. Opaque ids only.
+ */
+export const ApplicationReleasedV1 = {
+  type: 'ApplicationReleased.v1',
+  payload: z.strictObject({ applicationId: z.uuid(), candidateId: z.uuid(), jobId: z.uuid() }),
+} satisfies EventDefinition<{ applicationId: string; candidateId: string; jobId: string }>;
+
+/**
  * Written to `intake.outbox` when a recruiter starts a sheet import and when they confirm its mapping (AIV-P1-103); the
  * worker reads the sheet, or its rows and CV links. Strict and opaque ids only: no sheet value in the payload.
  */
@@ -229,6 +238,15 @@ export interface IntakeContract {
    * error for a malformed input.
    */
   moveFromInbox(ctx: WorkspaceContext, input: MoveFromInboxInput): Promise<MoveFromInboxResult>;
+  /**
+   * "Assess fully" for people already out of the Inbox (AIV-P2-160: "Re-assess", "Try again"): clears the hold on each
+   * person's application to the job, writes `ApplicationReleased.v1` and audits it. Admins and recruiters; idempotent.
+   * `moveFromInbox` to `assessing` does the same for those it moves.
+   */
+  release(
+    ctx: WorkspaceContext,
+    targets: readonly { candidateId: string; jobId: string }[],
+  ): Promise<{ released: number }>;
   /**
    * A person takes applications off their jobs after a preview (AIV-P1-465): to `removed`, with a reason from
    * `REMOVAL_REASONS` ("Other" needs its text), stored with the stage left so a restore returns there. Only an

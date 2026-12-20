@@ -1,0 +1,1 @@
+ALTER TABLE "intake"."application" ADD COLUMN "held" boolean DEFAULT false NOT NULL;

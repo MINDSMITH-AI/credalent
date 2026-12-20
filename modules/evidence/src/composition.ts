@@ -23,7 +23,9 @@ import { PermanentFailure, type Handler, type Scheduler, type Steps } from '@cre
 import type { Db, Tx } from '@credalent/db';
 import { enqueue, newEnvelope, type Envelope, type EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
-import { ApplicationReceivedV1 } from '@credalent/intake';
+import { ApplicationReceivedV1, ApplicationReleasedV1 } from '@credalent/intake';
+import { readOrKeep, type HoldPorts } from './application/keptReads.ts';
+import { keptReadStore } from './infrastructure/keptReadStore.ts';
 import { RubricApprovedV1 } from '@credalent/jobs';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { FileCleanV1, FileRejectedV1 } from '@credalent/files';
@@ -944,6 +946,54 @@ const QUEUED_MESSAGES = {
   link: ['link read queued', 'link read already queued'],
 } as const;
 
+/** The three reads a person's arrival and CV can queue, as the system. */
+const readQueues = (now: () => Date) => ({
+  repository: (tx: Tx, workspaceId: string, input: Parameters<typeof queueRepositoryRead>[3]) =>
+    queueRepositoryRead(
+      { readStoreFor: repositoryReadStore, publishReadRequested, newId: uuidv7, now },
+      tx,
+      workspaceId,
+      input,
+    ),
+  link: (tx: Tx, workspaceId: string, input: Parameters<typeof queueLinkRead>[3]) =>
+    queueLinkRead(
+      { linkStoreFor: linkReadStore, publishLinkReadRequested, newId: uuidv7, now },
+      tx,
+      workspaceId,
+      input,
+    ),
+  profile: (tx: Tx, workspaceId: string, input: Parameters<typeof queueProfileExpansion>[3]) =>
+    queueProfileExpansion(
+      { profileStoreFor: profileExpansionStore, publishExpandRequested, newId: uuidv7, now },
+      tx,
+      workspaceId,
+      input,
+    ),
+});
+
+/**
+ * The worker job `evidence.application.released-reads` (AIV-P2-160): queues the reads kept for a held person, once, when
+ * a person picks them. The kept rows are removed in the same transaction, so a redelivery finds none.
+ */
+export function createReleasedReadsHandler(
+  config: { now?: () => Date } = {},
+): Handler<{ applicationId: string; candidateId: string; jobId: string }> {
+  const queues = readQueues(config.now ?? (() => new Date()));
+  return {
+    event: ApplicationReleasedV1,
+    inbox,
+    consumer: 'evidence.application.released-reads',
+    async handle(tx, { candidateId }, { workspaceId }) {
+      const kept = await keptReadStore(tx).take(workspaceId, candidateId);
+      for (const read of kept)
+        if (read.kind === 'repository') await queues.repository(tx, workspaceId, read.input);
+        else if (read.kind === 'link') await queues.link(tx, workspaceId, read.input);
+        else await queues.profile(tx, workspaceId, read.input);
+      log.info({ 'evidence.candidate_id': candidateId, queued: kept.length > 0 }, 'kept reads queued');
+    },
+  };
+}
+
 /**
  * The worker job `evidence.application.received` on the evidence queue: queues one read per GitHub repository link an
  * arrival or a member's link brings (AIV-P1-076), one link read per other link (AIV-P1-077) and one parse per CV file
@@ -952,7 +1002,7 @@ const QUEUED_MESSAGES = {
  * module imports none of their internals.
  */
 export function createApplicationReceivedHandler(
-  config: Pick<ArrivalPorts, 'readArrival' | 'readPerson' | 'readFilePurpose'> & { now?: () => Date },
+  config: Pick<ArrivalPorts, 'readArrival' | 'readPerson' | 'readFilePurpose' | 'personHeld'> & { now?: () => Date },
 ): Handler<{ applicationId: string; sourceId: string }> {
   const ports: ArrivalPorts = {
     ...config,
@@ -962,6 +1012,7 @@ export function createApplicationReceivedHandler(
     publishParseRequested,
     linkStoreFor: linkReadStore,
     publishLinkReadRequested,
+    keptStoreFor: keptReadStore,
     newId: uuidv7,
     now: config.now ?? (() => new Date()),
     logRefused: (ids) => log.warn(ids, 'batch not confirmed'),
@@ -1133,6 +1184,12 @@ export function createEvidenceMappingHandlers(config: {
       },
     } satisfies Handler<{ jobId: string; rubricVersionId: string; supersededVersionId: string | null }>,
     {
+      event: ApplicationReleasedV1,
+      inbox,
+      consumer: 'evidence.mapping.released',
+      handle: (tx, { candidateId, jobId }, envelope) => requestMapping(tx, envelope, candidateId, jobId),
+    } satisfies Handler<{ applicationId: string; candidateId: string; jobId: string }>,
+    {
       event: EvidenceMappingRequestedV1,
       inbox,
       consumer: 'evidence.mapping',
@@ -1183,7 +1240,12 @@ export function createEvidenceMappingHandlers(config: {
             log.info({ 'outbox.event_id': envelope.id }, 'evidence mapping rescheduled behind a run in flight');
             return;
           }
-          if (error instanceof BudgetExceeded)
+          if (error instanceof BudgetExceeded) {
+            // Someone not assessed yet reads as "could not assess", with "Try again", until the run tomorrow (AIV-P2-160).
+            if (!newest)
+              await steps.read((own) =>
+                mappingStore(own).fail(envelope.workspaceId, candidateId, jobId, now(), 'budget'),
+              );
             return rescheduleForBudget(
               config.scheduler,
               EvidenceMappingRequestedV1,
@@ -1191,6 +1253,7 @@ export function createEvidenceMappingHandlers(config: {
               payload,
               now,
             );
+          }
           // Dead-lettered now or on this last delivery: "Could not assess" with "Try again", or for a content-filter
           // refusal "Not assessed automatically" with none (AIV-P1-167), written in a transaction of its own, which does
           // not claim the message (AIV-P1-165). It holds no lock the delivery holds: a run that maps deletes the row as
@@ -1340,9 +1403,12 @@ export function createFileReadHandlers(config: {
   audit: Pick<AuditContract, 'record'>;
   /** A parse that hits the daily AI budget is scheduled for 00:05 UTC the next day. */
   scheduler: Scheduler;
+  /** Intake's `readPersonHeldAsSystem`: a held person's repository, links and profiles are kept, not read (AIV-P2-160). */
+  personHeld: HoldPorts['personHeld'];
   now?: () => Date;
 }): Handler<unknown>[] {
   const now = config.now ?? (() => new Date());
+  const hold = { keptStoreFor: keptReadStore, personHeld: config.personHeld, now };
   const ports: ParsePorts & ReadPorts = {
     storeFor: evidenceStore,
     cvStoreFor: cvParseStore,
@@ -1352,25 +1418,14 @@ export function createFileReadHandlers(config: {
     fetchCleanFile: config.fetchCleanFile,
     recordContact: config.recordContact,
     queueRead: (tx, workspaceId, input) =>
-      queueRepositoryRead(
-        { readStoreFor: repositoryReadStore, publishReadRequested, newId: uuidv7, now },
-        tx,
-        workspaceId,
-        input,
+      readOrKeep(hold, tx, workspaceId, { kind: 'repository', input }, () =>
+        readQueues(now).repository(tx, workspaceId, input),
       ),
     queueLink: (tx, workspaceId, input) =>
-      queueLinkRead(
-        { linkStoreFor: linkReadStore, publishLinkReadRequested, newId: uuidv7, now },
-        tx,
-        workspaceId,
-        input,
-      ),
+      readOrKeep(hold, tx, workspaceId, { kind: 'link', input }, () => readQueues(now).link(tx, workspaceId, input)),
     queueProfile: (tx, workspaceId, input) =>
-      queueProfileExpansion(
-        { profileStoreFor: profileExpansionStore, publishExpandRequested, newId: uuidv7, now },
-        tx,
-        workspaceId,
-        input,
+      readOrKeep(hold, tx, workspaceId, { kind: 'profile', input }, () =>
+        readQueues(now).profile(tx, workspaceId, input),
       ),
     documentIntelligence: createDocumentIntelligence(config.documentIntelligence),
     // Every stored CV claim is a slice of the CV text at its citation's offsets, so no placeholder reaches a recruiter.

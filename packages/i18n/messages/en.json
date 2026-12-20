@@ -1130,6 +1130,7 @@
       "to": "Sent to the candidate’s email on file.",
       "sent": "Sent to {candidate}. Credalent follows up as stated, and the evidence updates when they answer.",
       "emailOff": "Email is off for this workspace. Open the request in Credalent to copy the candidate’s link: {link}",
+      "notAssessed": "{candidate} is not assessed yet. Assess them fully in Credalent first.",
       "nothing": "Nothing rests on a claim for {candidate} on this job, so there is nothing to request.",
       "alreadySent": "{candidate} already has a request sent for this job. Open it in Credalent: {link}",
       "unedited": "This message still quotes the candidate’s claims word for word, so Credalent will not send it as it stands. Write it in Credalent: {link}",
@@ -1171,6 +1172,7 @@
       "invite": "Send the invitation in Credalent, or ask me to: {link}",
       "reasonRequired": "Say why you are choosing this candidate.",
       "rubric": "Approve the scoring guide in Credalent first: {link}",
+      "notAssessed": "{candidate} is not assessed yet. Assess them fully in Credalent first.",
       "already": "{candidate} is already chosen for interview on this job.",
       "decided": "The hiring owner has already recorded a decision on {candidate} for this job. It stays in the decision pack in Credalent.",
       "noRounds": "This job’s interview plan has no rounds. Set them up in Credalent."
@@ -5957,6 +5959,7 @@
       "cancel": "Cancel",
       "failed": "That did not go through.",
       "notOnJob": "This candidate has not applied to this job. Nothing was changed.",
+      "notAssessed": "Assess them fully first: the Round 1 guide is written from what the work does not show. Nothing was changed.",
       "done": "{count, plural, =0 {Nobody new was chosen for interview.} one {# person chosen for interview. They are on the Interviews page, not scheduled yet.} other {# people chosen for interview. They are on the Interviews page, not scheduled yet.}}"
     },
     "pack": {
@@ -7418,7 +7421,7 @@
     "templateNote": "Credalent could not draft this message, so it lists the open claims as they were recorded. Rewrite them in your own words: it cannot be sent as it stands.",
     "messageTo": "Message to {name}",
     "skipped": "Not included: {people}.",
-    "skippedPerson": "{name} ({outcome, select, nothing {nothing rests on a claim} alreadySent {asked already} linkSent {asked already, by a copied link} other {the request could not be drafted}})",
+    "skippedPerson": "{name} ({outcome, select, nothing {nothing rests on a claim} alreadySent {asked already} notAssessed {not assessed yet} linkSent {asked already, by a copied link} other {the request could not be drafted}})",
     "consequenceOne": "Sends by email, with replies to you. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks for work on the competency with nothing on file. } other {Asks for work on the # competencies with nothing on file. }}{links, plural, =0 {} one {Asks for the work behind a link in the CV that could not be opened. } other {Asks for the work behind # links in the CV that could not be opened. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}The candidate sees only this message.",
     "consequenceMany": "{names} each get a message naming only their own gaps, with a two-minute upload page. {followUp, select, on {Reminders after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}} Replies go to you.",
     "followUp": "Follow up automatically after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}",
@@ -7477,6 +7480,7 @@
     "saveFailed": "Your edit could not be saved.",
     "nothing": "Nothing rests on a claim for this job, so there is nothing to request.",
     "alreadySent": "An evidence request to this candidate is already on its way for this job.",
+    "notAssessed": "Assess this candidate fully first: the request asks about what their work does not show.",
     "openFailed": "The request could not be drafted.",
     "defaultReason": "More evidence is needed for this assessment.",
     "message": {

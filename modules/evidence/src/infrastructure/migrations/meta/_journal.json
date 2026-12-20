@@ -421,6 +421,20 @@
       "when": 1797571609788,
       "tag": "0059_striped_professor_monster",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797750450513,
+      "tag": "0060_exotic_moon_knight",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797750471314,
+      "tag": "0061_force_rls_kept_read",
+      "breakpoints": true
     }
   ]
 }

@@ -118,7 +118,7 @@ export type MappingStore = {
     workspaceId: string,
     candidateId: string,
     jobId: string,
-    reason?: MappingFailureReason,
+    reasons?: readonly MappingFailureReason[],
   ): Promise<boolean>;
   /**
    * Per job, those of `candidateIds` whose newest mapping run for it left nothing linked to it (AIV-P1-468): "We read

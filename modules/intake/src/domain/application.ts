@@ -124,6 +124,8 @@ export type Application = {
   /** When the first source arrived. */
   receivedAt: Date;
   submittedToClientAt: Date | null;
+  /** Arrived and not yet picked by a person (AIV-P2-160): only the CV is read, nothing is mapped or scored. */
+  held: boolean;
   /** Set only while `stage` is `removed` (AIV-P1-465, a database check): the stage it left, who removed it, and why. */
   removedFromStage?: Stage | null;
   removedBy?: string | null;
@@ -239,6 +241,7 @@ const MESSAGES = {
   not_synthetic: 'Only a synthetic demo workspace can be purged.',
   not_on_job: 'This candidate has not applied to this job',
   reason_required: 'Give a reason for this choice',
+  not_assessed: 'Assess this candidate fully first',
   person_required: 'Only a person can make this decision',
   candidate_required: 'Only the candidate can withdraw their application',
   decision_reason_required: 'Add a reason so the decision can be explained',

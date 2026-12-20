@@ -12,6 +12,8 @@ const JOB = '0190d4a2-0000-7000-9000-000000001031';
 const ctx = {};
 const evidence = vi.hoisted(() => ({ retryCvParse: vi.fn(), retryMapping: vi.fn(), reassess: vi.fn() }));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
+const intake = vi.hoisted(() => ({ release: vi.fn() }));
+vi.mock('@/server/intake', () => ({ getIntake: () => intake }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: object) => unknown) => ({ value: await fn(ctx) }),
 }));
@@ -34,6 +36,8 @@ describe('the CV "Try again" action', () => {
   it('a failed CV is read again by its source id only', async () => {
     expect(await retryCv({ kind: 'cv', sourceId: SOURCE })).toEqual({ ok: true });
     expect(evidence.retryCvParse).toHaveBeenCalledWith(ctx, SOURCE);
+    // AIV-P2-160: reading a CV again is the light read, so it releases nobody.
+    expect(intake.release).not.toHaveBeenCalled();
     expect(evidence.retryMapping).not.toHaveBeenCalled();
   });
 
@@ -56,6 +60,7 @@ describe('the CV "Try again" action', () => {
   it('"Re-assess" on a scored row re-runs that candidate\'s assessment for that job only', async () => {
     expect(await retryCv({ kind: 'reassess', candidateId: CANDIDATE, jobId: JOB })).toEqual({ ok: true });
     expect(evidence.reassess).toHaveBeenCalledWith(ctx, CANDIDATE, JOB);
+    expect(intake.release).toHaveBeenCalledWith(ctx, [{ candidateId: CANDIDATE, jobId: JOB }]);
     expect(evidence.retryMapping).not.toHaveBeenCalled();
   });
 

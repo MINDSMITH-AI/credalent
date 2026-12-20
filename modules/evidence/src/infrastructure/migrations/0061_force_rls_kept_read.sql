@@ -1,0 +1,1 @@
+ALTER TABLE "evidence"."kept_read" FORCE ROW LEVEL SECURITY;

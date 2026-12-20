@@ -32,6 +32,8 @@ export const application = intake
       // From the injected clock (AGENTS.md 3.9).
       receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
       submittedToClientAt: timestamp('submitted_to_client_at', { withTimezone: true }),
+      // AIV-P2-160: arrived and not yet picked by a person, so only the CV is read. False for every row from before.
+      held: boolean().notNull().default(false),
       // A removal from the job (AIV-P1-465): set together while the stage is `removed`, cleared on restore.
       removedFromStage: text('removed_from_stage', { enum: STAGES }),
       removedBy: uuid('removed_by'),

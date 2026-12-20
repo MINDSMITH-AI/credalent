@@ -15,7 +15,7 @@ export const chooseSchema = z.object({
 });
 
 export type ChooseResult =
-  { ok: true; chosen: number } | { ok: false; error: 'invalid' | 'notOnJob' | 'refused' | 'failed' };
+  { ok: true; chosen: number } | { ok: false; error: 'invalid' | 'notOnJob' | 'notAssessed' | 'refused' | 'failed' };
 
 /**
  * The selected rows in rank order. Someone already chosen (`interview`) gets no second interview, and someone the hiring
@@ -37,7 +37,7 @@ export type ChooseView = {
   onReasonChange: (reason: string) => void;
   reasonValid: boolean;
   /** Why the last confirm was refused, for the card's message. */
-  error: 'notOnJob' | 'failed' | null;
+  error: 'notOnJob' | 'notAssessed' | 'failed' | null;
   /** How many were chosen by the last confirm, for the success message. */
   done: number | null;
   /** Rejects when nothing was saved, so the card shows "Nothing was changed". */

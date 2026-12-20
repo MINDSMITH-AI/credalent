@@ -179,6 +179,7 @@ const MESSAGES = {
   resolution: 'Choose a reason from the list',
   not_synthetic: 'Only a synthetic workspace holding only synthetic evidence can be purged.',
   nothing_to_request: 'Nothing rests on a claim for this job',
+  not_assessed: 'Assess this candidate fully first',
   request_not_found: 'No such evidence request',
   request_status: 'This request cannot move to that status',
   open_request: 'This candidate already has an open request for this job',

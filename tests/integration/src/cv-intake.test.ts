@@ -269,12 +269,14 @@ beforeAll(async () => {
   files = createFiles({ db: app, workspaces, audit, blobs, malwareScanning: false, now: () => NOW });
   handlers = [
     createApplicationReceivedHandler({
+      personHeld: async () => false,
       readArrival: readApplicationSourceAsSystem,
       readPerson: readPersonAsSystem,
       readFilePurpose: readFilePurposeAsSystem,
       now: () => NOW,
     }) as Handler<unknown>,
     ...createFileReadHandlers({
+      personHeld: async () => false,
       documentIntelligence: { endpoint: DI, token: async () => 'synthetic-entra-token', wait: async () => undefined },
       ai: createAiClient({ provider: fakeProvider({ completion: COMPLETION }), budget: createAiTokenBudget(app) }),
       readCleanFile: createCleanFileReader(blobs),

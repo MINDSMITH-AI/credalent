@@ -158,8 +158,28 @@ export const mappingFailure = evidence
     (t) => [
       primaryKey({ name: 'mapping_failure_pkey', columns: [t.workspaceId, t.candidateId, t.jobId] }),
       // Must list exactly MAPPING_FAILURE_REASONS (domain/mapping.ts); changing it needs a new migration.
-      check('mapping_failure_reason_check', sql`${t.reason} in ('failed', 'refused')`),
+      check('mapping_failure_reason_check', sql`${t.reason} in ('failed', 'refused', 'budget')`),
       tenantPolicy('mapping_failure_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// Links, repositories and profiles of a held person (AIV-P2-160): kept at arrival and CV parse, read on release.
+// `address` and `input` are candidate personal data: never log a row.
+export const keptRead = evidence
+  .table(
+    'kept_read',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      candidateId: uuid('candidate_id').notNull(),
+      kind: text({ enum: ['repository', 'link', 'profile'] }).notNull(),
+      address: text().notNull(),
+      input: jsonb().$type<Record<string, unknown>>().notNull(),
+      keptAt: timestamp('kept_at', tz).notNull(),
+    },
+    (t) => [
+      primaryKey({ name: 'kept_read_pkey', columns: [t.workspaceId, t.candidateId, t.kind, t.address] }),
+      tenantPolicy('kept_read_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

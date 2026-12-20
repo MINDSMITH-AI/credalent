@@ -3,7 +3,7 @@ import { enqueue } from '@credalent/db/outbox';
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { EvidenceRecordedV1 } from '../contracts/index.ts';
-import { githubProof, item, mergedPullRequest, outbox, request, source } from './schema.ts';
+import { githubProof, item, keptRead, mergedPullRequest, outbox, request, source } from './schema.ts';
 
 /** What a duplicate merge moved (AIV-P1-018), stored with the merge and read back for its undo. */
 const movedSchema = z.strictObject({
@@ -11,7 +11,11 @@ const movedSchema = z.strictObject({
   requestIds: z.array(z.uuid()),
   /** The requests whose GitHub proof moved; absent on a merge stored before proofs. */
   proofRequestIds: z.array(z.uuid()).default([]),
+  /** Reads kept while held (AIV-P2-160) that moved; absent on a merge stored before them. */
+  kept: z.array(z.strictObject({ kind: z.enum(['repository', 'link', 'profile']), address: z.string() })).default([]),
 });
+
+type Moved = z.infer<typeof movedSchema>;
 
 // A source whose move would break a uniqueness rule stays: the survivor already holds the same link, repository or
 // pull request, or a near-duplicate flag joins it to the survivor's own source.
@@ -97,6 +101,39 @@ async function moveProofs(tx: Tx, workspaceId: string, fromId: string, toId: str
  * Mapping runs and assessment results are history and stay where they are: the new run replaces them. Not authorised
  * itself: apps wire it into `createCandidates`, whose merge authorises the change.
  */
+/**
+ * Moves the reads kept while held (AIV-P2-160), all of them or `only` those, except one the target already keeps.
+ */
+// shortcut: moved onto someone not held, they stay unread (no release drains them); queue them here if pilots merge a
+// held duplicate into an assessed person and miss the links.
+async function moveKept(tx: Tx, workspaceId: string, fromId: string, toId: string, only?: Moved['kept']) {
+  const rows = await tx
+    .select({ kind: keptRead.kind, address: keptRead.address })
+    .from(keptRead)
+    .where(
+      and(
+        eq(keptRead.workspaceId, workspaceId),
+        eq(keptRead.candidateId, fromId),
+        sql`not exists (select 1 from ${keptRead} k where k.workspace_id = ${workspaceId} and k.candidate_id = ${toId}
+          and k.kind = "kept_read"."kind" and k.address = "kept_read"."address")`,
+      ),
+    );
+  const moving = rows.filter((r) => !only || only.some((o) => o.kind === r.kind && o.address === r.address));
+  for (const { kind, address } of moving)
+    await tx
+      .update(keptRead)
+      .set({ candidateId: toId })
+      .where(
+        and(
+          eq(keptRead.workspaceId, workspaceId),
+          eq(keptRead.candidateId, fromId),
+          eq(keptRead.kind, kind),
+          eq(keptRead.address, address),
+        ),
+      );
+  return moving;
+}
+
 export function createEvidenceRecords(now: () => Date = () => new Date()) {
   /** Assess the candidate again for every job they applied to, if they have evidence at all. */
   async function reassess(tx: Tx, workspaceId: string, candidateId: string, dedupeKey: string) {
@@ -131,9 +168,10 @@ export function createEvidenceRecords(now: () => Date = () => new Date()) {
       }
       const requestIds = await moveRequests(tx, workspaceId, fromId, toId);
       const proofRequestIds = await moveProofs(tx, workspaceId, fromId, toId);
+      const keptReads = await moveKept(tx, workspaceId, fromId, toId);
       await reassess(tx, workspaceId, toId, `merge:${mergeId}:${toId}`);
       return {
-        moved: { sourceIds, requestIds, proofRequestIds } satisfies z.infer<typeof movedSchema>,
+        moved: { sourceIds, requestIds, proofRequestIds, kept: keptReads } satisfies z.infer<typeof movedSchema>,
         count: sourceIds.length,
       };
     },
@@ -144,6 +182,7 @@ export function createEvidenceRecords(now: () => Date = () => new Date()) {
       if (moved.requestIds.length > 0) await moveRequests(tx, workspaceId, toId, fromId, moved.requestIds);
       // Also a proof recorded after the merge through a request that goes back.
       await moveProofs(tx, workspaceId, toId, fromId, [...moved.proofRequestIds, ...moved.requestIds]);
+      await moveKept(tx, workspaceId, toId, fromId, moved.kept);
       await reassess(tx, workspaceId, fromId, `unmerge:${mergeId}:${fromId}`);
       await reassess(tx, workspaceId, toId, `unmerge:${mergeId}:${toId}`);
     },

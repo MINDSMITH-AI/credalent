@@ -6,6 +6,7 @@ import { ForbiddenError } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { getEvidence } from '@/server/evidence';
+import { getIntake } from '@/server/intake';
 import { inActiveWorkspace } from '@/server/workspace';
 import { retrySchema, type RetryResult } from '../domain/cvStatus.ts';
 
@@ -22,13 +23,14 @@ export async function retryCv(input: unknown): Promise<RetryResult> {
   const target = parsed.data;
   let result;
   try {
-    result = await inActiveWorkspace((ctx) =>
-      target.kind === 'cv'
-        ? getEvidence().retryCvParse(ctx, target.sourceId)
-        : target.kind === 'mapping'
-          ? getEvidence().retryMapping(ctx, target.candidateId, target.jobId)
-          : getEvidence().reassess(ctx, target.candidateId, target.jobId),
-    );
+    result = await inActiveWorkspace(async (ctx) => {
+      // Reading a CV again is the light read every arrival gets; the other two start the full work (AIV-P2-160).
+      if (target.kind === 'cv') return getEvidence().retryCvParse(ctx, target.sourceId);
+      await getIntake().release(ctx, [{ candidateId: target.candidateId, jobId: target.jobId }]);
+      return target.kind === 'mapping'
+        ? getEvidence().retryMapping(ctx, target.candidateId, target.jobId)
+        : getEvidence().reassess(ctx, target.candidateId, target.jobId);
+    });
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();

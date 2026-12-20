@@ -209,6 +209,8 @@ beforeAll(async () => {
         evidence: await evidence.listEvidenceForCandidate(ctx, candidateId, sae),
       }),
     );
+  // Assessed, so released (AIV-P2-160): an evidence request waits for that.
+  await as(ALEX, demo, (ctx) => intake.release(ctx, [{ candidateId: sara, jobId: sae }]));
   await as(ALEX, demo, (ctx) => evidence.createDraftRequest(ctx, { candidateId: sara, jobId: sae }));
 }, 180_000);
 

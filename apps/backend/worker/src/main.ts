@@ -82,6 +82,7 @@ const {
 } = await import('@credalent/evidence');
 const {
   createApplicationReceivedHandler,
+  createReleasedReadsHandler,
   createEvidenceMappingHandlers,
   createEvidenceSearchHandler,
   createFileReadHandlers,
@@ -121,9 +122,10 @@ const {
 } = await import('@credalent/interviews/composition');
 const { createHireHandler, createInterviewHandlers, createPackReadyHandler, createShortlistHandler, INSIGHTS_QUEUE } =
   await import('@credalent/insights/composition');
-const { ApplicationReceivedV1, SheetImportRequestedV1 } = await import('@credalent/intake');
+const { ApplicationReceivedV1, ApplicationReleasedV1, SheetImportRequestedV1 } = await import('@credalent/intake');
 const {
   createApplicationReads,
+  readPersonHeldAsSystem,
   createDecisionStageHandler,
   createSheetImportHandler,
   readApplicationIdAsSystem,
@@ -211,6 +213,8 @@ const QUEUES: Record<string, string> = {
   'ConsentWithdrawn.v1': UNHANDLED_QUEUE,
   [RubricApprovedV1.type]: mapping ? EVIDENCE_QUEUE : ASSESSMENT_QUEUE,
   [EvidenceRecordedV1.type]: mapping ? EVIDENCE_QUEUE : ASSESSMENT_QUEUE,
+  // A person picked a held application (AIV-P2-160): kept reads are queued, and it is mapped or scored.
+  [ApplicationReleasedV1.type]: mapping ? EVIDENCE_QUEUE : ASSESSMENT_QUEUE,
   [EvidenceMappingRequestedV1.type]: EVIDENCE_QUEUE,
   [EvidenceMappedV1.type]: ASSESSMENT_QUEUE,
   [ContradictionResolvedV1.type]: ASSESSMENT_QUEUE,
@@ -355,6 +359,7 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
     ...createApprovedRubricReads(),
     evidenceForJob: readEvidenceForJobAsSystem,
     applications: createApplicationReads(),
+    released: ApplicationReleasedV1,
     ai: model
       ? createAiClient({ provider: providerFromEnv(process.env, appCredential), budget: createAiTokenBudget(sideDb) })
       : undefined,
@@ -519,12 +524,17 @@ if (model)
       now,
     }) as (typeof evidenceHandlers)[number],
   );
+// The reads kept while a person was held (AIV-P2-160), on whichever queue ApplicationReleased.v1 goes to.
+(mapping ? evidenceHandlers : (CONSUMERS[ASSESSMENT_QUEUE] ??= [])).push(
+  createReleasedReadsHandler({ now }) as (typeof evidenceHandlers)[number],
+);
 if (githubApp || fileReading)
   evidenceHandlers.push(
     createApplicationReceivedHandler({
       readArrival: readApplicationSourceAsSystem,
       readPerson: readPersonAsSystem,
       readFilePurpose: readFilePurposeAsSystem,
+      personHeld: readPersonHeldAsSystem,
       now,
     }),
   );
@@ -570,6 +580,7 @@ if (fileReading && env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT && env.AZURE_STORAGE
       recordContact: createContactRecorder(),
       readPerson: readPersonAsSystem,
       namePerson: nameUnnamedPerson,
+      personHeld: readPersonHeldAsSystem,
       audit: createAudit(appDb, now),
       scheduler,
       now,

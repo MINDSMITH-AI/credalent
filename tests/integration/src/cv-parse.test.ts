@@ -252,6 +252,7 @@ const scheduler = {
 /** Delivers the envelopes to the worker's CV handlers, as Service Bus would on delivery `deliveryCount`. */
 async function consume(envelopes: Envelope[], completion: string, deliveryCount = 1, db = app): Promise<string[]> {
   const handlers = createFileReadHandlers({
+    personHeld: async () => false,
     documentIntelligence: { endpoint: DI, token: async () => 'synthetic-entra-token', wait: async () => undefined },
     ai: createAiClient({
       provider: {

@@ -47,7 +47,10 @@ export async function runFirstPass(input: unknown): Promise<FirstPassResult> {
         );
       }
       const todo = parsed.data.targets.filter((t) => !done.get(t.jobId)?.has(t.candidateId));
-      return todo.length > 0 ? getEvidence().runFirstPass(ctx, todo) : undefined;
+      if (todo.length === 0) return undefined;
+      // A person picked them, so a held one is released first (AIV-P2-160).
+      await getIntake().release(ctx, todo);
+      return getEvidence().runFirstPass(ctx, todo);
     });
   } catch (error) {
     unstable_rethrow(error);

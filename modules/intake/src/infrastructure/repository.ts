@@ -213,6 +213,29 @@ export function intakeStore(tx: Tx): IntakeStore {
         );
       return row ?? null;
     },
+    async release(workspaceId, applicationId) {
+      const released = await tx
+        .update(application)
+        .set({ held: false })
+        .where(
+          and(
+            eq(application.workspaceId, workspaceId),
+            eq(application.id, applicationId),
+            eq(application.held, true),
+            notInArray(application.stage, ['removed', 'withdrawn']),
+          ),
+        )
+        .returning({ id: application.id });
+      return released.length === 1;
+    },
+    async personHeld(workspaceId, personId) {
+      const rows = await tx
+        .select({ held: application.held, stage: application.stage })
+        .from(application)
+        .where(and(eq(application.workspaceId, workspaceId), eq(application.personId, personId)))
+        .for('share');
+      return rows.some((r) => r.held) && !rows.some((r) => !r.held && r.stage !== 'removed' && r.stage !== 'withdrawn');
+    },
     async moveStage(workspaceId, applicationId, from, to, by, removal) {
       assertMayMove(to, by);
       // A removal records where the application came from (AIV-P1-465); leaving `removed` clears it. The check
@@ -278,6 +301,7 @@ export function intakeStore(tx: Tx): IntakeStore {
           applicationId: application.id,
           personId: application.personId,
           stage: application.stage,
+          held: application.held,
           receivedAt: application.receivedAt,
           removedBy: application.removedBy,
           removedAt: application.removedAt,
@@ -318,6 +342,7 @@ export function intakeStore(tx: Tx): IntakeStore {
         .select({
           jobId: application.jobId,
           applicationId: application.id,
+          held: application.held,
           personId: application.personId,
           submittedToClientAt: application.submittedToClientAt,
           source: applicationSource.source,
@@ -448,16 +473,6 @@ export const applicationPeople = (tx: Tx, workspaceId: string, jobId: string) =>
     .select({ applicationId: application.id, personId: application.personId })
     .from(application)
     .where(and(eq(application.workspaceId, workspaceId), eq(application.jobId, jobId)));
-
-/** The people who applied to a job, for the worker (AIV-P1-027), in id order as above. */
-export const candidatesForJob = async (tx: Tx, workspaceId: string, jobId: string) =>
-  (
-    await tx
-      .select({ personId: application.personId })
-      .from(application)
-      .where(and(eq(application.workspaceId, workspaceId), eq(application.jobId, jobId), hasSource))
-      .orderBy(application.personId)
-  ).map((r) => r.personId);
 
 /** `candidatesForJob` for several jobs in one read, by job id; a job with none is absent (AIV-P1-574). */
 export const candidatesForJobs = async (tx: Tx, workspaceId: string, jobIds: readonly string[]) => {
@@ -608,7 +623,7 @@ export const applicationRecords = {
                 inArray(application.id, moved.applicationIds),
               ),
             )
-            .returning({ id: application.id, jobId: application.jobId });
+            .returning({ id: application.id, jobId: application.jobId, held: application.held });
     const later =
       back.length === 0 || !moved.applicationSourceIds
         ? []
@@ -631,8 +646,9 @@ export const applicationRecords = {
             )
             .orderBy(asc(applicationSource.receivedAt), asc(applicationSource.id));
     for (const source of later) {
-      const jobId = back.find((a) => a.id === source.applicationId)?.jobId;
-      if (!jobId) continue;
+      const from = back.find((a) => a.id === source.applicationId);
+      if (!from) continue;
+      const { jobId, held } = from;
       const theirs = await intakeStore(tx).insertOrGetApplication({
         id: uuidv7(),
         workspaceId,
@@ -641,6 +657,7 @@ export const applicationRecords = {
         stage: 'new',
         receivedAt: source.receivedAt,
         submittedToClientAt: null,
+        held,
       });
       await tx
         .update(applicationSource)
@@ -710,3 +727,42 @@ export function sheetStore(tx: Tx): SheetStore {
     },
   };
 }
+
+/**
+ * The jobs whose evidence is worked on (AIV-P2-160): `jobsForCandidate` without held applications, for the worker's
+ * fan-outs, so nobody held is mapped, scored or re-read.
+ */
+// SAFETY: mutation check: dropped `eq(application.held, false)` here -> held-applications.test.ts "arrives by" failed
+export const releasedJobsForCandidate = async (tx: Tx, workspaceId: string, personId: string) =>
+  (
+    await tx
+      .select({ jobId: application.jobId })
+      .from(application)
+      .where(
+        and(
+          eq(application.workspaceId, workspaceId),
+          eq(application.personId, personId),
+          eq(application.held, false),
+          hasSource,
+        ),
+      )
+      .orderBy(application.jobId)
+  ).map((r) => r.jobId);
+
+/** The people who applied to a job, held applications aside (AIV-P2-160), for the worker, in id order as above. */
+// SAFETY: mutation check: dropped `eq(application.held, false)` here -> held-applications.test.ts "guide approved" failed
+export const releasedCandidatesForJob = async (tx: Tx, workspaceId: string, jobId: string) =>
+  (
+    await tx
+      .select({ personId: application.personId })
+      .from(application)
+      .where(
+        and(
+          eq(application.workspaceId, workspaceId),
+          eq(application.jobId, jobId),
+          eq(application.held, false),
+          hasSource,
+        ),
+      )
+      .orderBy(application.personId)
+  ).map((r) => r.personId);

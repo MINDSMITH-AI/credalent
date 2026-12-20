@@ -33,6 +33,8 @@ function setup(authorize: Ports['authorize']) {
   ]);
   const useCases = applicationUseCases({
     storeFor: () => ({ listForJobs }) as unknown as IntakeStore,
+    publishApplicationReleased: async () => undefined,
+    auditReleased: async () => undefined,
     publishApplicationReceived: vi.fn(),
     authorize,
     auditBatchConfirmed: vi.fn(),
@@ -120,6 +122,8 @@ describe('receiveBatch', () => {
           insertOrGetApplication: async (a: { id: string }) => a,
           insertSource: async () => void calls.push('source'),
         }) as unknown as IntakeStore,
+      publishApplicationReleased: async () => undefined,
+      auditReleased: async () => undefined,
       publishApplicationReceived: vi.fn(async () => void calls.push('outbox')),
       authorize: async () => undefined,
       auditBatchConfirmed,
@@ -215,6 +219,8 @@ describe('receiveCareersApplication', () => {
           insertOrGetApplication: async (a: { id: string }) => (existing ? { ...a, id: 'earlier' } : a),
           insertSource: async (s: unknown) => void sources.push(s),
         }) as unknown as IntakeStore,
+      publishApplicationReleased: async () => undefined,
+      auditReleased: async () => undefined,
       publishApplicationReceived: publish,
       authorize: async () => undefined,
       auditBatchConfirmed: vi.fn(),
@@ -316,6 +322,7 @@ const app = (n: number, stage: Application['stage'] = 'assessing', jobId = JOB.j
   stage,
   receivedAt: at,
   submittedToClientAt: null,
+  held: false,
 });
 
 function setupChoose(
@@ -353,6 +360,8 @@ function setupChoose(
         moveStage,
       }) as unknown as IntakeStore,
     publishApplicationReceived,
+    publishApplicationReleased: vi.fn(),
+    auditReleased: vi.fn(),
     authorize,
     auditBatchConfirmed: vi.fn(),
     auditStageChanged,
@@ -762,10 +771,12 @@ describe('checkBatch', () => {
     const findPerson = vi.fn<Ports['findPerson']>(async (_ctx, i) => people[i.value] ?? null);
     const listForPeople = vi.fn<IntakeStore['listForPeople']>(async () => [
       { personId: 'anna', jobId: OTHER_JOB, submittedToClientAt: new Date('2026-11-03T10:00:00.000Z') },
-      { personId: 'unnamed', jobId: JOB.jobId, submittedToClientAt: null },
+      { personId: 'unnamed', jobId: JOB.jobId, submittedToClientAt: null, held: false },
     ]);
     const useCases = applicationUseCases({
       storeFor: () => ({ listForPeople }) as unknown as IntakeStore,
+      publishApplicationReleased: async () => undefined,
+      auditReleased: async () => undefined,
       publishApplicationReceived: vi.fn(),
       authorize,
       auditBatchConfirmed: vi.fn(),
@@ -852,6 +863,8 @@ function setupLink(
           [{ sourceId: 's1', links: ['https://github.com/example-org/platform-sre'], addedBy: 'u1', addedAt: at }]
         ),
       }) as unknown as IntakeStore,
+    publishApplicationReleased: async () => undefined,
+    auditReleased: async () => undefined,
     publishApplicationReceived: async () => void calls.push('publish'),
     authorize: async (...args) => {
       calls.push(`authorize:${args[1]}`);

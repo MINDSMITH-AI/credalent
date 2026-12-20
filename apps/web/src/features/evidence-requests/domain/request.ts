@@ -75,7 +75,8 @@ export type OpenOutcome =
   | { status: 'ready'; draft: DraftPreview }
   /** A request the person sent by a copied link, still waiting for the candidate (AIV-P1-204). */
   | { status: 'linkSent'; requestId: string }
-  | { status: 'nothing' | 'alreadySent' | 'failed' };
+  /** `notAssessed` (AIV-P2-160): a held person is assessed fully first. */
+  | { status: 'nothing' | 'notAssessed' | 'alreadySent' | 'failed' };
 export type SaveOutcome = { ok: boolean };
 
 /** "Send request" or "Send N requests" (AIV-P1-039): each draft with the message the person confirmed. */
@@ -158,7 +159,17 @@ export type RequestPreviewView = {
   jobId: string;
   /** `linkSent`: a copied-link request waiting; `reissue`: its "Make a new link" preview; `linked`: the link shown once. */
   status:
-    'idle' | 'drafting' | 'ready' | 'nothing' | 'alreadySent' | 'failed' | 'sent' | 'linkSent' | 'reissue' | 'linked';
+    | 'idle'
+    | 'drafting'
+    | 'ready'
+    | 'nothing'
+    | 'notAssessed'
+    | 'alreadySent'
+    | 'failed'
+    | 'sent'
+    | 'linkSent'
+    | 'reissue'
+    | 'linked';
   people: PreviewPerson[];
   /** Selected people the bulk preview leaves out, and why: "Not included: Arjun Menon (asked already)". */
   skipped: { name: string | null; outcome: SkippedOutcome }[];

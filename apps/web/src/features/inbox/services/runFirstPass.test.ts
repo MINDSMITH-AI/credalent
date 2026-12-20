@@ -16,6 +16,7 @@ const assessment = vi.hoisted(() => ({
 }));
 const intake = vi.hoisted(() => ({
   listApplicationsOfPeople: vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []),
+  release: vi.fn(),
 }));
 vi.mock('@/server/intake', () => ({ getIntake: () => intake }));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => assessment }));
@@ -49,6 +50,8 @@ describe('the Inbox "Run first pass on N" action', () => {
     const info = vi.spyOn(log, 'info');
     try {
       expect(await runFirstPass({ targets })).toEqual({ ok: true });
+      // AIV-P2-160: a person picked them, so a held one is released first.
+      expect(intake.release).toHaveBeenCalledExactlyOnceWith(ctx, targets);
       expect(evidence.runFirstPass).toHaveBeenCalledExactlyOnceWith(ctx, targets);
       expect(info.mock.calls).toEqual([[{ area: 'inbox', 'credalent.intake.applications': 2 }, 'first pass queued']]);
     } finally {

@@ -34,7 +34,7 @@ export function ChooseForInterview({ view }: { view: ChooseView }) {
       pendingLabel={t('pending')}
       confirmDisabled={preview.toChoose === 0 || !view.reasonValid}
       cancelLabel={t('cancel')}
-      errorMessage={t(view.error === 'notOnJob' ? 'notOnJob' : 'failed')}
+      errorMessage={t(view.error ?? 'failed')}
       onConfirm={view.onConfirm}
       onCancel={view.onCancel}
     >

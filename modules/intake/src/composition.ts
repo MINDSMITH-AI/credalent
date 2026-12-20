@@ -13,6 +13,7 @@ import { advanceSheetImport, sheetImportUseCases, type SheetWorkerPorts } from '
 import { uploadLinkUseCases } from './application/uploadLinks.ts';
 import {
   ApplicationReceivedV1,
+  ApplicationReleasedV1,
   SheetImportRequestedV1,
   type ApplicationReads,
   type IntakeContract,
@@ -22,11 +23,12 @@ import {
   applicationPeople,
   applicationRecords,
   applicationStages,
-  candidatesForJob,
   candidatesForJobs,
   findApplication,
   intakeStore,
   jobsForCandidate,
+  releasedCandidatesForJob,
+  releasedJobsForCandidate,
   sheetStore,
   submittedToClient,
   uploadLinkStore,
@@ -71,6 +73,22 @@ export function createIntake(
         dedupeKey: `application-source:${source.id}`,
         occurredAt: source.receivedAt,
       }),
+    publishApplicationReleased: (tx, application, at) =>
+      enqueue(tx, outbox, ApplicationReleasedV1, {
+        workspaceId: application.workspaceId,
+        payload: { applicationId: application.id, candidateId: application.personId, jobId: application.jobId },
+        dedupeKey: `release:${application.id}`,
+        occurredAt: at,
+      }),
+    auditReleased: (ctx, application) =>
+      audit.record(
+        { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+        {
+          action: 'application.released',
+          subject: { type: 'application', id: application.id },
+          after: { jobId: application.jobId, candidateId: application.personId },
+        },
+      ),
     authorize,
     auditBatchConfirmed: (ctx, batch, people) =>
       audit.record(
@@ -283,10 +301,17 @@ export const createDecisionStageHandler = (config: {
   };
 };
 
-/** The worker's application reads (AIV-P1-027). */
+/**
+ * Whether only this person's CV is read (AIV-P2-160), for the worker's arrival and CV parse jobs: a link, repository or
+ * profile is then kept, not read. Locks their applications until commit.
+ */
+export const readPersonHeldAsSystem = (tx: Tx, workspaceId: string, personId: string) =>
+  intakeStore(tx).personHeld(workspaceId, personId);
+
+/** The worker's application reads (AIV-P1-027): its fan-outs skip held applications (AIV-P2-160). */
 export const createApplicationReads = (): ApplicationReads => ({
-  jobsForCandidate,
-  candidatesForJob,
+  jobsForCandidate: releasedJobsForCandidate,
+  candidatesForJob: releasedCandidatesForJob,
   candidatesForJobs,
   submittedToClient,
 });
@@ -302,11 +327,14 @@ export const createCandidateJobResolver =
     ctx: WorkspaceContext,
     candidateId: string,
     jobId: string,
-  ): Promise<(JobResource & { stage: string }) | null> => {
+  ): Promise<(JobResource & { stage: string; held: boolean }) | null> => {
     if (!(await jobsForCandidate(ctx.tx, ctx.workspaceId, candidateId)).includes(jobId)) return null;
     const job = await jobs.getJob(ctx, jobId);
-    // The stage, so a command that adds or contacts can refuse a closed job (AIV-P1-478).
-    return job && { jobId: job.id, clientId: job.clientId, stage: job.stage };
+    if (!job) return null;
+    const application = await intakeStore(ctx.tx).findForPersonAndJob(ctx.workspaceId, candidateId, jobId);
+    // The stage, so a command that adds or contacts can refuse a closed job (AIV-P1-478); `held`, so an evidence
+    // request waits for the assessment (AIV-P2-160).
+    return { jobId: job.id, clientId: job.clientId, stage: job.stage, held: application?.held === true };
   };
 
 /**

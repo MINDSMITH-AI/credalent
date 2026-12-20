@@ -175,6 +175,9 @@ export async function queueCvParse(
   return { sourceId: source.id, queued: true };
 }
 
+// A `budget` failure (AIV-P2-160) can be tried again; a `refused` one cannot.
+const RETRYABLE = ['failed', 'budget'] as const;
+
 // Lower case, as PostgreSQL gives an id back: a caller's may be in either.
 const forJob = (r: { jobId: string; candidateId: string }) => `${r.jobId} ${r.candidateId}`.toLowerCase();
 
@@ -268,7 +271,7 @@ export function cvParseUseCases(
         ctx.workspaceId,
         candidateId,
         jobId,
-        reason === 'first-pass' ? 'failed' : undefined,
+        reason === 'first-pass' ? RETRYABLE : undefined,
       );
       await publishMappingRequested(ctx.tx, { workspaceId: ctx.workspaceId, candidateId, jobId }, now());
       queued.push({ candidateId, jobId, failed });
@@ -326,7 +329,7 @@ export function cvParseUseCases(
      */
     async retryMapping(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<void> {
       await authorize(ctx, 'candidate.create', (await candidateJob(ctx, candidateId, jobId)) ?? undefined);
-      if (!(await mappingStoreFor(ctx.tx).clearFailure(ctx.workspaceId, candidateId, jobId, 'failed')))
+      if (!(await mappingStoreFor(ctx.tx).clearFailure(ctx.workspaceId, candidateId, jobId, RETRYABLE)))
         throw new EvidenceError('not_retryable');
       await publishMappingRequested(ctx.tx, { workspaceId: ctx.workspaceId, candidateId, jobId }, now());
       await audit(ctx, {

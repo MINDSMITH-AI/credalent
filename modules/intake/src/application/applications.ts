@@ -63,6 +63,13 @@ export type IntakeStore = {
    * Moves the stage only while it is still `from`, so two concurrent moves cannot both apply. Throws before writing
    * when `by` may not make the move (`assertMayMove`: only a person with a reason reaches "Not advanced").
    */
+  /** Clears the hold (AIV-P2-160); false when it was not held, or is removed or withdrawn. */
+  release(workspaceId: string, applicationId: string): Promise<boolean>;
+  /**
+   * Whether only the person's CV is read (AIV-P2-160): an application of theirs is held and no live one is released.
+   * Locks their applications until commit, so a release cannot miss what the caller keeps.
+   */
+  personHeld(workspaceId: string, personId: string): Promise<boolean>;
   moveStage(
     workspaceId: string,
     applicationId: string,
@@ -97,6 +104,7 @@ export type IntakeStore = {
       receivedAt: Date;
       source: Source;
       cvReceived: boolean;
+      held?: boolean;
       removedBy?: string | null;
       removedAt?: Date | null;
       removalReason?: RemovalReason | null;
@@ -107,7 +115,7 @@ export type IntakeStore = {
   listNewForJobs(
     workspaceId: string,
     jobIds: readonly string[],
-  ): Promise<(Omit<NewApplication, 'displayName'> & { jobId: string })[]>;
+  ): Promise<(Omit<NewApplication, 'displayName' | 'held'> & { jobId: string; held: boolean })[]>;
   /** The people with an application saved for later (`saved`), or who applied themselves (`applied`). */
   listPersonIds(workspaceId: string, which: PeopleFilter): Promise<string[]>;
   /** Every application of the listed people, in any job and stage, newest first. */
@@ -182,6 +190,10 @@ export type Ports = {
   storeFor(tx: Tx): IntakeStore;
   /** Writes `ApplicationReceived.v1` to the outbox in `tx`, so it commits only with the source (AIV-P0-014). */
   publishApplicationReceived(tx: Tx, source: ApplicationSource): Promise<void>;
+  /** Writes `ApplicationReleased.v1` to the outbox in `tx` (AIV-P2-160): the kept reads, mapping and score start. */
+  publishApplicationReleased(tx: Tx, application: Application, at: Date): Promise<void>;
+  /** Appends `application.released` to the audit log in `ctx.tx`. */
+  auditReleased(ctx: WorkspaceContext, application: Application): Promise<void>;
   authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
   /** Appends `intake.batch_confirmed` to the audit log in `ctx.tx` (the audit module's `record`). */
   /** `people` is how many people the CVs were, after exact duplicates merged (AIV-P1-102). */
@@ -350,6 +362,8 @@ export type ApplicationListItem = {
   source: Source;
   /** True when any arrival carried a CV file, even before the worker has stored it: "CV received, reading soon". */
   cvReceived: boolean;
+  /** Present only while held (AIV-P2-160): not assessed yet, only the CV is read. Never "being assessed". */
+  held?: true;
   /** Present only while the person is archived (AIV-P2-140): the ranking keeps them with an "Archived" badge. */
   archivedAt?: Date;
   /** Present only while the application is removed from the job (AIV-P1-465): who, when and why. */
@@ -368,15 +382,22 @@ export type NewApplication = {
   personId: string;
   displayName: string | null;
   submittedToClientAt: Date | null;
+  /** Present only while held (AIV-P2-160). */
+  held?: true;
   /** Present only when a new application ended an archive (AIV-P2-140): when it began, "Was archived on 3 Dec 2026". */
   wasArchivedAt?: Date;
   /** `cvHash`: the CV the arrival came with, compared only, never shown (AIV-P1-022). */
   arrivals: { source: Source; receivedAt: Date; cvHash: string | null }[];
 };
 
+/** Whether choosing for interview would act on the application: still on the job, and not chosen or decided already. */
+const choosable = (a: Application) => a.stage !== 'removed' && a.stage !== 'withdrawn' && !chosenOrDecided(a.stage);
+
 export function applicationUseCases({
   storeFor,
   publishApplicationReceived,
+  publishApplicationReleased,
+  auditReleased,
   authorize,
   auditBatchConfirmed,
   auditStageChanged,
@@ -409,12 +430,13 @@ export function applicationUseCases({
     const byJob = new Map<string, ApplicationListItem[]>(jobIds.map((id) => [id, []]));
     const rows = await storeFor(ctx.tx).listForJobs(ctx.workspaceId, jobIds);
     const people = await peopleById(ctx, rows);
-    for (const { jobId, removedBy, removedAt, removalReason, removalNote, ...r } of rows) {
+    for (const { jobId, held, removedBy, removedAt, removalReason, removalNote, ...r } of rows) {
       const person = people.get(r.personId);
       // Only an archived person's or a removed application's row carries the field, so the others keep their shape.
       byJob.get(jobId)?.push({
         ...r,
         displayName: person?.displayName ?? null,
+        ...(held && { held }),
         ...(person?.archivedAt && { archivedAt: person.archivedAt }),
         ...(removedBy &&
           removedAt &&
@@ -431,7 +453,7 @@ export function applicationUseCases({
     const byJob = new Map<string, NewApplication[]>(jobIds.map((id) => [id, []]));
     const rows = await storeFor(ctx.tx).listNewForJobs(ctx.workspaceId, jobIds);
     const people = await peopleById(ctx, rows);
-    for (const { jobId, ...r } of rows) {
+    for (const { jobId, held, ...r } of rows) {
       const person = people.get(r.personId);
       // An archived person is out of the Inbox and its count until restored (AIV-P2-140).
       // SAFETY: mutation check: kept archived people in listNewApplications -> archive-restore.test.ts "Inbox" failed
@@ -439,6 +461,7 @@ export function applicationUseCases({
       byJob.get(jobId)?.push({
         ...r,
         displayName: person?.displayName ?? null,
+        ...(held && { held }),
         ...(person?.wasArchivedAt && { wasArchivedAt: person.wasArchivedAt }),
       });
     }
@@ -465,6 +488,20 @@ export function applicationUseCases({
       await authorize(ctx, 'application.triage', job);
     }
     return applications;
+  }
+
+  /**
+   * Releases the held ones (AIV-P2-160) and returns them; the caller audits them last. Nothing is queued for one
+   * already released, so a second call does nothing.
+   */
+  async function releaseHeld(ctx: WorkspaceContext, applications: readonly Application[]): Promise<Application[]> {
+    const released: Application[] = [];
+    for (const application of applications) {
+      if (!application.held || !(await storeFor(ctx.tx).release(ctx.workspaceId, application.id))) continue;
+      await publishApplicationReleased(ctx.tx, application, now());
+      released.push(application);
+    }
+    return released;
   }
 
   /**
@@ -547,6 +584,9 @@ export function applicationUseCases({
       stage: 'new',
       receivedAt,
       submittedToClientAt: null,
+      // Arrivals are held (AIV-P2-160): team uploads and sheet imports (a confirmed batch) and the careers page. An
+      // arrival with neither is never read by the worker (only the demo seed files one), so there is nothing to hold.
+      held: batchId !== null || careers !== null,
     });
     // Only a verified person can reach an application already there; they already applied from the careers page: the
     // throw rolls back the person too.
@@ -573,6 +613,25 @@ export function applicationUseCases({
   }
 
   return {
+    /**
+     * The one release command (AIV-P2-160): admins and recruiters on each job; audited; idempotent. A person with no
+     * application for the job is left to the caller's own command to refuse.
+     */
+    async release(
+      ctx: WorkspaceContext,
+      targets: readonly { candidateId: string; jobId: string }[],
+    ): Promise<{ released: number }> {
+      const ids: string[] = [];
+      for (const { candidateId, jobId } of targets) {
+        const found = await storeFor(ctx.tx).findForPersonAndJob(ctx.workspaceId, candidateId, jobId);
+        if (found) ids.push(found.id);
+      }
+      // SAFETY: mutation check: replaced applicationsToTriage with a plain read -> held-applications.test.ts "Refused roles" failed
+      const released = await releaseHeld(ctx, await applicationsToTriage(ctx, ids));
+      for (const application of released) await auditReleased(ctx, application);
+      return { released: released.length };
+    },
+
     // shortcut: an arrival with no batch is stored but never read by the worker; the candidate site's own applications
     // (`receiveCareersApplication`) carry the applicant's consent instead.
     receiveApplication: (ctx: WorkspaceContext, input: ReceiveApplicationInput) => receive(ctx, input, null),
@@ -827,6 +886,9 @@ export function applicationUseCases({
         if (application?.jobId !== job.jobId) throw new IntakeError('not_on_job');
         applications.push(application);
       }
+      // The Round 1 guide is written from the gaps (AIV-P2-160): someone not assessed yet refuses the whole choice.
+      // SAFETY: mutation check: dropped this refusal -> held-applications.test.ts "Interview and evidence request" failed
+      if (applications.some((a) => a.held && choosable(a))) throw new IntakeError('not_assessed');
       const changes: StageChange[] = [];
       const chosen: ChooseForInterviewResult['chosen'] = [];
       const skipped: string[] = [];
@@ -879,6 +941,7 @@ export function applicationUseCases({
       const store = storeFor(ctx.tx);
       const applications = await applicationsToTriage(ctx, input.applicationIds);
       const changes: StageChange[] = [];
+      const picked: Application[] = [];
       const skipped: MoveFromInboxResult['skipped'] = [];
       for (const application of applications) {
         // Conditional on the stage read above, so a concurrent move or withdrawal lands here, never moved twice.
@@ -906,9 +969,13 @@ export function applicationUseCases({
           to: input.to,
           reason: INBOX_MOVE_REASON[input.to],
         });
+        picked.push(application);
       }
+      // "Assess fully" starts the work for those it moved (AIV-P2-160).
+      const released = input.to === 'assessing' ? await releaseHeld(ctx, picked) : [];
       // The last statements before commit (AGENTS.md 3.6). Nothing here contacts the candidate (AGENTS.md 1.5).
       for (const change of changes) await auditStageChanged(ctx, change);
+      for (const application of released) await auditReleased(ctx, application);
       return { moved: changes.map((c) => c.applicationId), skipped };
     },
 
