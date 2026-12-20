@@ -93,7 +93,14 @@ const SHOWN: readonly EvidenceItem['provenance'][] = ['submitted', 'corroborated
  * `itemId` null and `claim` the approved rubric's "Evidence expected" line for a competency nothing on file speaks to.
  * An ask is the workspace's own words, never the candidate's, and counts zero until an answer is inspected (AGENTS.md 1.6).
  */
-export type OpenClaim = { competencyId: string; itemId: string | null; claim: string; sourceId?: string | null };
+export type OpenClaim = {
+  competencyId: string;
+  itemId: string | null;
+  claim: string;
+  sourceId?: string | null;
+  /** A person's wording of a claim or ask on the draft (AIV-P2-163): the upload page shows it in place of `claim`. */
+  wording?: string | null;
+};
 
 /**
  * A link item (AIV-P1-500): the work behind a CV link Credalent could not open. `sourceId` is that source, and also the
@@ -238,7 +245,14 @@ export function inAskOrder<T extends Pick<OpenClaim, 'competencyId' | 'itemId' |
 }
 
 /** One ask of a request: a claim sentence, once, with every competency it rests on (AIV-P1-172); `itemId` null: an ask. */
-export type ClaimGroup = { itemId: string | null; claim: string; competencyIds: string[]; sourceId: string | null };
+export type ClaimGroup = {
+  itemId: string | null;
+  claim: string;
+  competencyIds: string[];
+  sourceId: string | null;
+  /** A person's wording of the ask (AIV-P2-163), the same on every item of the group; null for none. */
+  wording: string | null;
+};
 
 /**
  * A request's items grouped by claim sentence, in the request's order: a claim that maps to two competencies is asked
@@ -247,11 +261,11 @@ export type ClaimGroup = { itemId: string | null; claim: string; competencyIds: 
  */
 export function claimGroups(items: readonly OpenClaim[]): ClaimGroup[] {
   const groups = new Map<string, ClaimGroup>();
-  for (const { competencyId, itemId, claim, sourceId = null } of items) {
+  for (const { competencyId, itemId, claim, sourceId = null, wording = null } of items) {
     const key = itemId === null ? `ask:${competencyId}` : `claim:${claim}`;
     const group = groups.get(key);
     if (group) group.competencyIds.push(competencyId);
-    else groups.set(key, { itemId, claim, competencyIds: [competencyId], sourceId });
+    else groups.set(key, { itemId, claim, competencyIds: [competencyId], sourceId, wording });
   }
   return [...groups.values()];
 }

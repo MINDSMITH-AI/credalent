@@ -1,4 +1,5 @@
-import type { FollowUpPolicy, OpenClaim } from '@credalent/evidence';
+import type { FollowUpPolicy, OpenClaim, RequestQuestion } from '@credalent/evidence';
+import type { QuestionEditorView, WordingView } from './questions.ts';
 import { auditReasonSchema } from '@credalent/audit';
 import { z } from 'zod';
 
@@ -47,6 +48,18 @@ export function requestItems(items: readonly OpenClaim[], rubric: readonly { id:
 export const MESSAGE_MAX = 5000;
 export const saveInput = z.object({ requestId: z.uuid(), message: z.string().trim().min(1).max(MESSAGE_MAX) });
 
+/**
+ * A claim or competency ask as the upload page will word it (AIV-P2-163), keyed as the page keys it: `text` is the
+ * person's wording when they gave one (`worded`), else the claim as recorded or the rubric's line.
+ */
+export type RequestItemView = {
+  key: string;
+  kind: 'claim' | 'ask';
+  name: string | null;
+  text: string;
+  worded: boolean;
+};
+
 /** One candidate's draft as the server hands it to the browser. */
 export type DraftPreview = {
   requestId: string;
@@ -69,6 +82,12 @@ export type DraftPreview = {
   confirmLogin: boolean;
   /** No email on file for the candidate (AIV-P1-286): one request goes by a copied link. */
   noEmail?: boolean;
+  /** The claims and asks as the upload page words them, each one's wording editable (AIV-P2-163). */
+  items?: RequestItemView[];
+  /** The recruiter's own questions and work sample on the draft (AIV-P2-163). */
+  questions?: RequestQuestion[];
+  /** The approved rubric's competencies, which a work sample may be for. */
+  competencies?: { id: string; name: string }[];
 };
 
 export type OpenOutcome =
@@ -208,6 +227,11 @@ export type RequestPreviewView = {
   onReissue: () => Promise<void>;
   onCopy: (what: 'link' | 'message') => Promise<void>;
   onCancel: () => void;
+  /**
+   * One person's draft as a form (AIV-P2-163): each claim's or ask's wording as the upload page shows it, and the
+   * recruiter's own questions; absent in a bulk preview.
+   */
+  form?: { items: RequestItemView[]; wording: WordingView; editor: QuestionEditorView };
 };
 
 /** The `evidenceRequests.message` strings, as the hook's translator gives them. */

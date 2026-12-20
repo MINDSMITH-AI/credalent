@@ -128,9 +128,27 @@ const RESOLVE_CALL = /\b(?:resolveActiveWorkspace|listOwnMemberships)\(/;
 // AIV-P2-163: what a person is told about a hire beside the evidence is never a signal. Nothing that scores, ranks, maps
 // evidence or calls the AI names one of these stores, its reads or its table; a file that calls @credalent/ai never
 // reads them either. One entry per store, so the request form's question answers join here as one more pattern.
-const FACTS_NOT_RANKING = [
+// An entry with `home` is a store that lives in one of those units: there only the `barred` files may not name it.
+const FACTS_NOT_RANKING: { names: RegExp; home?: { unit: string; barred: RegExp } }[] = [
   // An application's practical facts (intake.practical_facts).
-  /\b(?:get|list|set)PracticalFacts\b|practical_facts|\bpracticalFacts(?:Store|UseCases|Schema)?\b|\bStoredPracticalFacts\b|\bsalaryAgainstBand\b/,
+  {
+    names:
+      /\b(?:get|list|set)PracticalFacts\b|practical_facts|\bpracticalFacts(?:Store|UseCases|Schema)?\b|\bStoredPracticalFacts\b|\bsalaryAgainstBand\b/,
+  },
+  // A request's question answers (evidence.request_question_answer, infrastructure/requestQuestionStore.ts). In the
+  // evidence module only its mapping, readers, the ingest of an answered request and its AI callers (the request
+  // drafting in requests.ts, search.ts) are barred: the portal, the store and the composition hold them.
+  // `[Qq]uestionAnswers?` with no leading boundary also catches the contract's getQuestionAnswers and the portal view's
+  // questionAnswers, the paths a reader outside the module would take.
+  {
+    names:
+      /\brequestQuestionStore(?:For)?\b|\bRequestQuestionStore\b|[Qq]uestionAnswers?\b|\brequestQuestionAnswer\b|request_question_answer/,
+    home: {
+      unit: 'modules/evidence',
+      barred:
+        /^modules\/evidence\/src\/(?:application|domain|infrastructure)\/(?:mapping|mappingStore|documentRead|documentReadStore|documentIntelligence|linkRead|linkReadStore|linkFetch|cvParse|cvParseStore|repositoryRead|repositoryReadStore|portalSubmissions|portalSubmissionStore|requests|search)\.ts$/,
+    },
+  },
 ];
 const FACTS_NOT_RANKING_UNITS = new Set(['modules/assessment', 'modules/assistant', 'modules/evidence', 'packages/ai']);
 // AIV-P1-126: AI feedback never feeds a score or rank. In the assessment module (which owns the ranking and every
@@ -419,13 +437,17 @@ export function findViolations(root: string): Violation[] {
             detail:
               'the assessment module and AI callers never import the candidates contract or read team notes (AIV-P1-208)',
           });
-        const namesFacts = FACTS_NOT_RANKING.some((store) => store.test(noComments(text)));
+        const slashed = rel.split(sep).join('/');
+        const namesFacts = FACTS_NOT_RANKING.some(
+          ({ names, home }) =>
+            names.test(noComments(text)) && !(home && unit === home.unit && !home.barred.test(slashed)),
+        );
         if (namesFacts && (FACTS_NOT_RANKING_UNITS.has(unit) || AI_IMPORT.test(text)))
           violations.push({
             rule: 'facts-not-ranking',
             file: rel,
             detail:
-              'assessment, the assistant, evidence, the AI package and AI callers never read practical facts (AIV-P2-163)',
+              "assessment, the assistant, evidence's mapping and readers, the AI package and AI callers never read practical facts or request question answers (AIV-P2-163)",
           });
       }
 

@@ -1,12 +1,15 @@
-import type { PortalView } from '@credalent/evidence';
+import { requiredAnswered, type PortalView } from '@credalent/evidence';
 import { useRef, useState } from 'react';
 import { uploadDefaults, uploadFile } from '@/features/files';
 import { acceptFor } from '@/features/files/domain/files.ts';
 import {
   answersOf,
   initialItems,
+  initialQuestions,
   PORTAL_MAX_BYTES,
+  questionAnswersOf,
   type ItemState,
+  type QuestionState,
   type Phase,
   type PortalModel,
 } from '../domain/portal.ts';
@@ -38,6 +41,7 @@ export function usePortalController(
   { services = actions, account = false, sendAndLink, prove, proofMessage = null }: PortalOptions = {},
 ): PortalModel {
   const [items, setItems] = useState(() => initialItems(page));
+  const [questions, setQuestions] = useState(() => initialQuestions(page));
   const [phase, setPhase] = useState<Phase>('editing');
   const [message, setMessage] = useState(proofMessage);
   const [linkConsent, setLinkConsent] = useState(false);
@@ -49,15 +53,47 @@ export function usePortalController(
       const current = all[id];
       return current ? { ...all, [id]: { ...current, ...patch } } : all;
     });
+  const updateQuestion = (id: string, patch: Partial<QuestionState>) =>
+    setQuestions((all) => {
+      const current = all[id];
+      return current ? { ...all, [id]: { ...current, ...patch } } : all;
+    });
+
+  /** One file to Blob storage through the files feature, for an item or a question (`key` keeps their runs apart). */
+  function upload(key: string, file: File, apply: (patch: Partial<ItemState & QuestionState>) => void) {
+    if (!token) return;
+    const mine = (runs.current.get(key) ?? 0) + 1;
+    runs.current.set(key, mine);
+    // Over 20 MB nothing is requested or uploaded; the server checks the size again.
+    if (file.size > PORTAL_MAX_BYTES) return apply({ tooLarge: true, upload: { phase: 'idle' } });
+    apply({ tooLarge: false, fileId: null });
+    const alive = () => runs.current.get(key) === mine;
+    void uploadFile(
+      'portal',
+      file,
+      (next) => alive() && apply(next.phase === 'done' ? { upload: next, fileId: next.fileId } : { upload: next }),
+      alive,
+      {
+        ...uploadDefaults,
+        requestUpload: (input) => services.requestPortalUpload(token, input),
+        completeUpload: (fileId) => services.completePortalUpload(token, fileId),
+        uploadStatus: (fileId) => services.portalUploadStatus(token, fileId),
+      },
+    );
+  }
 
   async function submit(send: boolean, signingIn = false) {
     // A ref, not state: two presses in one tick both see the state from before.
     if (!token || busy.current) return;
+    const given = questionAnswersOf(questions);
+    // Said at once: the server refuses it too (`incomplete`), but could not say which part.
+    if (send && !requiredAnswered(page.questions, given)) return setPhase('questionsMissing');
     busy.current = true;
     setPhase(send ? 'sending' : 'saving');
     const input = {
       token,
       answers: answersOf(items),
+      questions: given,
       send,
     };
     const result = await (
@@ -82,6 +118,9 @@ export function usePortalController(
     linkConsent: sendAndLink ? linkConsent : null,
     onLinkConsent: setLinkConsent,
     items,
+    questions,
+    onQuestion: updateQuestion,
+    onQuestionFile: (id, file) => upload(`question:${id}`, file, (patch) => updateQuestion(id, patch)),
     phase,
     accept: acceptFor('portal'),
     onLink: (id, link) => update(id, { link }),
@@ -90,28 +129,7 @@ export function usePortalController(
     login: page.login,
     proofMessage: message,
     onProve: () => void submit(false, true),
-    onFile(id, file) {
-      if (!token) return;
-      const mine = (runs.current.get(id) ?? 0) + 1;
-      runs.current.set(id, mine);
-      // Over 20 MB nothing is requested or uploaded; the server checks the size again.
-      if (file.size > PORTAL_MAX_BYTES) return update(id, { tooLarge: true, upload: { phase: 'idle' } });
-      update(id, { tooLarge: false, fileId: null });
-      const alive = () => runs.current.get(id) === mine;
-      void uploadFile(
-        'portal',
-        file,
-        (next) =>
-          alive() && update(id, next.phase === 'done' ? { upload: next, fileId: next.fileId } : { upload: next }),
-        alive,
-        {
-          ...uploadDefaults,
-          requestUpload: (input) => services.requestPortalUpload(token, input),
-          completeUpload: (fileId) => services.completePortalUpload(token, fileId),
-          uploadStatus: (fileId) => services.portalUploadStatus(token, fileId),
-        },
-      );
-    },
+    onFile: (id, file) => upload(id, file, (patch) => update(id, patch)),
     onSave: () => void submit(false),
     onSend: () => void submit(true),
   };

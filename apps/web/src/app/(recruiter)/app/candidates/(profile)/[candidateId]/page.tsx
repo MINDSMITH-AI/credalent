@@ -20,6 +20,7 @@ import { cache, Suspense } from 'react';
 import { z } from 'zod';
 import { RequestAnswersLoading } from '@/features/evidence-profile/components/RequestAnswers.tsx';
 import { ProfileAnswers } from './ProfileAnswers.tsx';
+import { ProfileToldUs } from './ProfileToldUs.tsx';
 import { ProfileEmails } from './ProfileEmails.tsx';
 import { ProfileFacts } from './ProfileFacts.tsx';
 import { ProfileLive, type ProfileNext } from './ProfileLive.tsx';
@@ -121,6 +122,10 @@ export default async function CandidateProfilePage({
         <>
           <Suspense fallback={<RequestAnswersLoading />}>
             <ProfileAnswers candidateId={candidateId} jobId={profile.jobId} />
+          </Suspense>
+          {/* "You told us" (AIV-P2-163): no skeleton, as most profiles have none and one would flash. */}
+          <Suspense fallback={null}>
+            <ProfileToldUs candidateId={candidateId} jobId={profile.jobId} />
           </Suspense>
           {/* "Emails" (AIV-P2-073): what was sent to them about this job, streamed in so the profile never waits on it. */}
           {/* No skeleton: the block is absent for interviewers and hiring owners, so one would flash for them. */}

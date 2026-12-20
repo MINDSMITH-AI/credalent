@@ -34,6 +34,8 @@ const page = {
   answered: false,
   confirmLogin: false,
   login: null,
+  questions: [],
+  questionAnswers: [],
 };
 const item = (over: Partial<ItemState> = {}): ItemState => ({
   link: '',
@@ -50,6 +52,9 @@ const model = (over: Partial<PortalModel> = {}): PortalModel => ({
   linkConsent: null,
   onLinkConsent: vi.fn(),
   items: { [C1]: item() },
+  questions: {},
+  onQuestion: vi.fn(),
+  onQuestionFile: vi.fn(),
   phase: 'editing',
   accept: '.pdf',
   onLink: vi.fn(),

@@ -1,5 +1,5 @@
 import 'server-only';
-import type { PortalAnswer, PortalKey, PortalScope } from '@credalent/evidence';
+import type { PortalAnswer, PortalKey, PortalScope, QuestionAnswer } from '@credalent/evidence';
 import { FileError, type FileStatus } from '@credalent/files';
 import { log } from '@credalent/observability';
 import type { Route } from 'next';
@@ -26,16 +26,16 @@ export async function beginGitHubProof(resolve: Resolve, returnKey: string) {
   redirect((await authorizeGitHub(settings, state, returnKey)) as Route);
 }
 
-type Answers = { answers: PortalAnswer[]; send: boolean };
+type Answers = { answers: PortalAnswer[]; send: boolean; questions?: QuestionAnswer[] };
 
 /** `onSent` runs in the transaction that records the send, so it commits with it or not at all. */
 export async function saveAnswers(
   key: PortalKey,
-  { answers, send }: Answers,
+  { answers, send, questions = [] }: Answers,
   onSent?: (scope: PortalScope) => Promise<void>,
 ): Promise<SaveResult> {
   try {
-    return (await getPortal().saveAnswers(key, answers, send, onSent)) ?? 'gone';
+    return (await getPortal().saveAnswers(key, answers, send, onSent, questions)) ?? 'gone';
   } catch (error) {
     unstable_rethrow(error);
     failed('portal answers not saved', error);
@@ -50,14 +50,14 @@ type Uploads = NonNullable<ReturnType<typeof getPortalUploads>>;
 /** Runs `work` as the request's uploader, or null for a dead key or an environment with no storage. */
 async function asUploader<T>(
   resolve: Resolve,
-  work: (uploads: Uploads, u: Parameters<Uploads['getStatus']>[0], request: PortalScope['request']) => Promise<T>,
+  work: (uploads: Uploads, u: Parameters<Uploads['getStatus']>[0], scope: PortalScope) => Promise<T>,
 ): Promise<T | null> {
   const uploads = getPortalUploads();
   if (!uploads || !(await portalAllowed())) return null;
   const key = await resolve();
   if (!key) return null;
-  const done = await getPortal().withToken(key, ({ tx, workspaceId, request }) =>
-    work(uploads, { tx, workspaceId, userId: request.id }, request),
+  const done = await getPortal().withToken(key, (scope) =>
+    work(uploads, { tx: scope.tx, workspaceId: scope.workspaceId, userId: scope.request.id }, scope),
   );
   return done?.value ?? null;
 }
@@ -66,8 +66,9 @@ export async function requestUpload(resolve: Resolve, input: unknown): Promise<R
   const request = uploadRequestSchema.safeParse(input);
   if (!request.success) return { ok: false, error: 'failed' };
   try {
-    const ticket = await asUploader(resolve, (uploads, u, { items }) =>
-      uploads.requestUpload(u, request.data, items.length * PORTAL_FILES_PER_ITEM),
+    // Its items' and its file questions' (AIV-P2-163), two files each.
+    const ticket = await asUploader(resolve, async (uploads, u, scope) =>
+      uploads.requestUpload(u, request.data, (await getPortal().fileSlots(scope)) * PORTAL_FILES_PER_ITEM),
     );
     return ticket ? { ok: true, fileId: ticket.fileId, uploadUrl: ticket.uploadUrl } : { ok: false, error: 'failed' };
   } catch (error) {

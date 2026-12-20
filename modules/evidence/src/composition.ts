@@ -101,6 +101,8 @@ import { evidenceStore, evidenceSignatures, readsPending } from './infrastructur
 import { proofStore, proofsFor } from './infrastructure/githubProofStore.ts';
 import { repositoryReadStore, onGitHubProof } from './infrastructure/repositoryReadStore.ts';
 import { answerStore, requestStore } from './infrastructure/requestStore.ts';
+import { requestQuestionStore } from './infrastructure/requestQuestionStore.ts';
+import { questionUseCases } from './application/questions.ts';
 import { inbox, outbox, portalToken } from './infrastructure/schema.ts';
 
 import { portalUseCases, type PortalPorts } from './application/portal.ts';
@@ -314,6 +316,12 @@ export function createEvidence(
     }),
     ...mappingUseCases({ ...ports, mappingStoreFor: mappingStore }),
     ...portalSubmissionUseCases({ ...ports, submissionStoreFor: portalSubmissionStore }),
+    ...questionUseCases({
+      ...ports,
+      requestStoreFor: requestStore,
+      requestQuestionStoreFor: requestQuestionStore,
+      ...(approvedRubric && { approvedRubric }),
+    }),
     ...listedProfileUseCases({
       ...ports,
       profileStoreFor: profileExpansionStore,
@@ -587,6 +595,7 @@ export function createEvidencePortal(config: {
       }),
     inWorkspace: (workspaceId, work) => withWorkspace(db, workspaceId, work),
     answerStoreFor: answerStore,
+    requestQuestionStoreFor: requestQuestionStore,
     cleanPortalFile,
     workspaceActive,
     deletePortalFiles,

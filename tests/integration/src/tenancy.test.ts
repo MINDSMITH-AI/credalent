@@ -666,6 +666,16 @@ async function seed(
       sql`insert into evidence.request_answer (workspace_id, request_id, competency_id, interview, updated_at)
           values (${ctx.workspaceId}, ${draft.id}, ${competencyId}, true, ${NOW.toISOString()})`,
     );
+    // A recruiter's own question on the request and the candidate's answer to it (AIV-P2-163).
+    const questionId = crypto.randomUUID();
+    await ctx.tx.execute(
+      sql`insert into evidence.request_question (workspace_id, request_id, id, position, type, label, required)
+          values (${ctx.workspaceId}, ${draft.id}, ${questionId}, 0, 'short_text', 'Synthetic question', false)`,
+    );
+    await ctx.tx.execute(
+      sql`insert into evidence.request_question_answer (workspace_id, request_id, question_id, text, updated_at)
+          values (${ctx.workspaceId}, ${draft.id}, ${questionId}, 'Synthetic answer', ${NOW.toISOString()})`,
+    );
     // A source made from that answer (evidence.portal_submission, AIV-P1-042).
     const [sourceRow] = await ctx.tx.execute<{ source_id: string }>(
       sql`select source_id from evidence.item where id = ${itemIds[0] ?? ''}`,

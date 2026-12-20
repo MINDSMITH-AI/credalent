@@ -114,7 +114,7 @@ describe('answering with the candidate session', () => {
       expect(await actions.sendAndLink(input)).toBe('invalid');
     untouched();
     expect(await actions.sendAndLink(linking)).toBe('sent');
-    expect(portal.saveAnswers).toHaveBeenCalledWith(TOKEN, [], true, expect.any(Function));
+    expect(portal.saveAnswers).toHaveBeenCalledWith(TOKEN, [], true, expect.any(Function), []);
   });
 });
 

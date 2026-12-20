@@ -169,6 +169,8 @@ describe('Migrations', () => {
         'request_answer',
         'request_item',
         'request_profile_item',
+        'request_question',
+        'request_question_answer',
         'source',
         'source_note',
       ].map((name) => ({

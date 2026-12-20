@@ -2,12 +2,14 @@ import { CandidateError } from '@credalent/candidates';
 import { EvidenceError } from '@credalent/evidence';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   openEvidenceRequest,
   reissueEvidenceRequestLink,
   resendEvidenceRequest,
+  saveEvidenceRequestItemWording,
   saveEvidenceRequestMessage,
+  saveEvidenceRequestQuestions,
   sendEvidenceRequests,
 } from './evidenceRequest.ts';
 
@@ -24,7 +26,10 @@ const evidence = vi.hoisted(() => ({
   getOpenRequest: vi.fn(),
   createDraftRequest: vi.fn(),
   draftRequestMessage: vi.fn(),
+  listRequestQuestions: vi.fn(async () => []),
   saveRequestMessage: vi.fn(),
+  saveRequestQuestions: vi.fn(),
+  saveRequestItemWording: vi.fn(),
   sendRequests: vi.fn(),
   reissuePortalLink: vi.fn(),
   resendRequest: vi.fn(),
@@ -107,6 +112,10 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   outbound.on = true;
@@ -143,6 +152,10 @@ describe('openEvidenceRequest', () => {
         listedProfile: false,
         confirmLogin: false,
         noEmail: false,
+        // AIV-P2-163: the claim as the upload page words it, the draft's own questions and the rubric's competencies.
+        items: [{ key: 'c1', kind: 'claim', name: null, text: 'Cut the cost per request by 40%.', worded: false }],
+        questions: [],
+        competencies: [{ id: 'c2', name: 'Retrieval and evaluation' }],
       },
     });
     expect(evidence.createDraftRequest).toHaveBeenCalledWith(ctx, { candidateId: CANDIDATE, jobId: JOB });
@@ -248,6 +261,118 @@ describe('saveEvidenceRequestMessage', () => {
     expect(await saveEvidenceRequestMessage({ requestId: REQUEST, message: '  ' })).toEqual({ ok: false });
     evidence.saveRequestMessage.mockRejectedValueOnce(new EvidenceError('request_status'));
     expect(await saveEvidenceRequestMessage({ requestId: REQUEST, message: 'Later.' })).toEqual({ ok: false });
+  });
+});
+
+// AIV-P2-163: the recruiter's own questions and an item's wording on a draft. The module's checks, the audit and
+// row-level security are proven against PostgreSQL in tests/integration/src/request-questions.test.ts.
+const QUESTION = {
+  id: '0190d4a2-0000-7000-8000-0000000a0001',
+  type: 'single_choice',
+  label: 'When could you start?',
+  help: '',
+  required: true,
+  options: ['January', 'February'],
+  competencyId: '',
+  task: '',
+  minutes: '',
+  aiPolicy: '',
+};
+
+describe('saveEvidenceRequestQuestions (AIV-P2-163)', () => {
+  it('saves the checked list on the draft and returns it as stored', async () => {
+    const outcome = await saveEvidenceRequestQuestions({ requestId: REQUEST, questions: [QUESTION] });
+    expect(outcome).toEqual({
+      ok: true,
+      questions: [expect.objectContaining({ label: 'When could you start?', help: null })],
+    });
+    expect(evidence.saveRequestQuestions).toHaveBeenCalledWith(ctx, REQUEST, [
+      expect.objectContaining({ minutes: null }),
+    ]);
+  });
+
+  it.each([
+    ['a single choice with one option', [{ ...QUESTION, options: ['January'] }], 'options_min'],
+    [
+      'a 16th question',
+      Array.from({ length: 16 }, (_, i) => ({ ...QUESTION, id: crypto.randomUUID(), label: `Q${i}` })),
+      'questions_max',
+    ],
+    [
+      'a work sample of 60 minutes',
+      [
+        {
+          ...QUESTION,
+          type: 'work_sample',
+          competencyId: '0190d4a2-0000-7000-8000-0000000c0e01',
+          task: 'T',
+          minutes: '60',
+          aiPolicy: 'not_allowed',
+        },
+      ],
+      'minutes',
+    ],
+  ])('refuses %s by its rule before the module, storing nothing', async (_, questions, error) => {
+    expect(await saveEvidenceRequestQuestions({ requestId: REQUEST, questions })).toEqual({ ok: false, error });
+    expect(evidence.saveRequestQuestions).not.toHaveBeenCalled();
+  });
+
+  it("names the module's refusals: a competency off the guide, a request sent already", async () => {
+    evidence.saveRequestQuestions.mockRejectedValueOnce(new EvidenceError('not_on_rubric'));
+    expect(await saveEvidenceRequestQuestions({ requestId: REQUEST, questions: [QUESTION] })).toEqual({
+      ok: false,
+      error: 'not_on_rubric',
+    });
+    evidence.saveRequestQuestions.mockRejectedValueOnce(new EvidenceError('request_status'));
+    expect(await saveEvidenceRequestQuestions({ requestId: REQUEST, questions: [QUESTION] })).toEqual({
+      ok: false,
+      error: 'alreadySent',
+    });
+  });
+
+  it('a hiring owner or interviewer gets the 403 page', async () => {
+    evidence.saveRequestQuestions.mockRejectedValueOnce(new ForbiddenError());
+    await expect(saveEvidenceRequestQuestions({ requestId: REQUEST, questions: [QUESTION] })).rejects.toThrow('403');
+  });
+
+  // Scenario "Values never leave the database": a database error quoting the question is logged by its type only.
+  it('a failure that quotes the question logs its type only and returns no text', async () => {
+    const logged = (['trace', 'debug', 'info', 'warn', 'error', 'fatal'] as const).map((level) => vi.spyOn(log, level));
+    evidence.saveRequestQuestions.mockRejectedValueOnce(new Error('check violated: When could you start? January'));
+    const outcome = await saveEvidenceRequestQuestions({ requestId: REQUEST, questions: [QUESTION] });
+    expect(outcome).toEqual({ ok: false, error: 'failed' });
+    expect(JSON.stringify([outcome, ...logged.flatMap((spy) => spy.mock.calls)])).not.toMatch(/When could|January/);
+    expect(logged.flatMap((spy) => spy.mock.calls)).toContainEqual([
+      { area: 'evidence-requests', 'error.type': 'Error' },
+      'evidence request questions not saved',
+    ]);
+  });
+});
+
+describe('saveEvidenceRequestItemWording (AIV-P2-163)', () => {
+  it('saves the trimmed wording, refuses an empty one, and names a request sent already', async () => {
+    expect(
+      await saveEvidenceRequestItemWording({ requestId: REQUEST, competencyId: QUESTION.id, wording: ' A link. ' }),
+    ).toEqual({ ok: true, wording: 'A link.' });
+    expect(evidence.saveRequestItemWording).toHaveBeenCalledWith(ctx, REQUEST, QUESTION.id, ' A link. ');
+    evidence.saveRequestItemWording.mockRejectedValueOnce(new EvidenceError('item_wording'));
+    expect(
+      await saveEvidenceRequestItemWording({ requestId: REQUEST, competencyId: QUESTION.id, wording: ' ' }),
+    ).toEqual({
+      ok: false,
+      error: 'wording',
+    });
+    evidence.saveRequestItemWording.mockRejectedValueOnce(new EvidenceError('request_status'));
+    expect(
+      await saveEvidenceRequestItemWording({ requestId: REQUEST, competencyId: QUESTION.id, wording: 'x' }),
+    ).toEqual({
+      ok: false,
+      error: 'alreadySent',
+    });
+    evidence.saveRequestItemWording.mockRejectedValueOnce(new ForbiddenError());
+    await expect(
+      saveEvidenceRequestItemWording({ requestId: REQUEST, competencyId: QUESTION.id, wording: 'x' }),
+    ).rejects.toThrow('403');
   });
 });
 

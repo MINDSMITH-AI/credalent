@@ -1,0 +1,158 @@
+import type { Tx } from '@credalent/db';
+import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
+import { EvidenceError } from '../domain/evidence.ts';
+import { questionsSchema, wordingSchema, type QuestionAnswer, type RequestQuestion } from '../domain/questions.ts';
+import { claimGroups } from '../domain/request.ts';
+import type { Ports } from './evidence.ts';
+import type { RequestPorts } from './requests.ts';
+
+/**
+ * A request's questions and their answers (AIV-P2-163), over one workspace-scoped transaction; every method filters by
+ * `workspaceId`. Never evidence: no file that reads, maps or scores evidence may import it (architecture rule
+ * facts-not-ranking), so an answer is never a source, never mapped and never sent to a model.
+ */
+export type RequestQuestionStore = {
+  /** The request's questions in the order the candidate sees them. */
+  list(workspaceId: string, requestId: string): Promise<RequestQuestion[]>;
+  /** Replaces every question of the request with `questions`, in their order. */
+  replace(workspaceId: string, requestId: string, questions: readonly RequestQuestion[]): Promise<void>;
+  answers(workspaceId: string, requestId: string): Promise<QuestionAnswer[]>;
+  /** Replaces every answer of the request with `answers`. */
+  replaceAnswers(workspaceId: string, requestId: string, answers: readonly QuestionAnswer[], at: Date): Promise<void>;
+  /** The candidate's newest sent request for the job; null when none was sent. */
+  newestSent(
+    workspaceId: string,
+    candidateId: string,
+    jobId: string,
+  ): Promise<{ requestId: string; sentAt: Date; answered: boolean } | null>;
+};
+
+/**
+ * "You told us" on the profile (AIV-P2-163): the questions of the candidate's newest sent request for the job and her
+ * answer to each, null while unanswered. `answered` false while she has not sent them. `fileId` and `link` are null for
+ * a member who may not open raw candidate files (AGENTS.md 1.9).
+ */
+export type QuestionAnswers = {
+  requestId: string;
+  sentAt: Date;
+  answered: boolean;
+  rows: { question: RequestQuestion; answer: QuestionAnswer | null }[];
+};
+
+export type QuestionPorts = Pick<RequestPorts, 'requestStoreFor' | 'authorize' | 'audit' | 'approvedRubric'> &
+  Pick<Ports, 'candidateJob'> & { requestQuestionStoreFor(tx: Tx): RequestQuestionStore };
+
+/** Ids and counts only on every audit entry: never a question's text or an answer (AGENTS.md 1.2). */
+export function questionUseCases(p: QuestionPorts) {
+  /** The draft, its row locked to the transaction's end, so a send racing the edit waits for it. */
+  const lockDraft = async (ctx: WorkspaceContext, requestId: string) => {
+    const found = await p.requestStoreFor(ctx.tx).get(ctx.workspaceId, requestId, true);
+    if (!found) throw new EvidenceError('request_not_found');
+    if (found.status !== 'draft') throw new EvidenceError('request_status');
+    return found;
+  };
+
+  return {
+    /** A request's questions, in order (the preview's editor). Admins and recruiters. */
+    async listRequestQuestions(ctx: WorkspaceContext, requestId: string): Promise<RequestQuestion[]> {
+      await p.authorize(ctx, 'candidate.create');
+      return p.requestQuestionStoreFor(ctx.tx).list(ctx.workspaceId, requestId);
+    },
+
+    /**
+     * A person's questions for a draft, the whole list in its order: added, edited, moved or removed. Nothing is sent.
+     * A work sample must name a competency of the job's approved rubric (`not_on_rubric`); anything else off the
+     * schema is `questions`. Audited `evidence_request.edited` with ids and counts, last. Admins and recruiters.
+     */
+    async saveRequestQuestions(ctx: WorkspaceContext, requestId: string, input: unknown): Promise<void> {
+      // SAFETY: mutation check: removed this authorize -> request-questions.test.ts "Scenario Outline: Only the job's admins and recruiters" failed
+      await p.authorize(ctx, 'candidate.create');
+      const parsed = questionsSchema.safeParse(input);
+      if (!parsed.success) throw new EvidenceError('questions');
+      const questions = parsed.data;
+      const found = await lockDraft(ctx, requestId);
+      if (questions.some((q) => q.type === 'work_sample')) {
+        const rubric = await p.approvedRubric?.(ctx.tx, ctx.workspaceId, found.jobId);
+        // SAFETY: a work sample is for a competency the job's approved rubric holds, never one the client names freely.
+        // SAFETY: mutation check: removed the throw below -> request-questions.test.ts outside-the-guide case failed
+        if (
+          questions.some((q) => q.type === 'work_sample' && !rubric?.competencies.some((c) => c.id === q.competencyId))
+        )
+          throw new EvidenceError('not_on_rubric');
+      }
+      const store = p.requestQuestionStoreFor(ctx.tx);
+      const before = (await store.list(ctx.workspaceId, requestId)).length;
+      await store.replace(ctx.workspaceId, requestId, questions);
+      await p.audit(ctx, {
+        action: 'evidence_request.edited',
+        subject: { type: 'evidence_request', id: requestId },
+        before: { questions: before },
+        after: { status: 'draft', questions: questions.length, questionIds: questions.map((q) => q.id).join(',') },
+      });
+    },
+
+    /**
+     * A person's wording of one claim or competency ask on a draft (`competencyId`: the item as the upload page keys
+     * it), shown on the upload page in place of the item's text; a claim on several competencies is one item, reworded
+     * whole. `request_item` for a link item or any id the draft does not hold. Audited `evidence_request.edited` with
+     * the item ids, never the words, last. Admins and recruiters.
+     */
+    async saveRequestItemWording(
+      ctx: WorkspaceContext,
+      requestId: string,
+      competencyId: string,
+      wording: string,
+    ): Promise<void> {
+      await p.authorize(ctx, 'candidate.create');
+      const parsed = wordingSchema.safeParse(wording);
+      if (!parsed.success) throw new EvidenceError('item_wording');
+      const found = await lockDraft(ctx, requestId);
+      const group = claimGroups(found.items).find((g) => g.sourceId === null && g.competencyIds.includes(competencyId));
+      if (!group) throw new EvidenceError('request_item');
+      if (
+        (await p.requestStoreFor(ctx.tx).setWording(ctx.workspaceId, requestId, group.competencyIds, parsed.data)) === 0
+      )
+        throw new EvidenceError('request_item');
+      await p.audit(ctx, {
+        action: 'evidence_request.edited',
+        subject: { type: 'evidence_request', id: requestId },
+        after: { status: 'draft', items: group.competencyIds.join(',') },
+      });
+    },
+
+    /**
+     * "You told us" (AIV-P2-163): every role granted the candidate's job reads the questions and the text answers; only
+     * a member who may open raw files gets the file id and the link (AGENTS.md 1.9). Null when no sent request asked
+     * a question.
+     */
+    async getQuestionAnswers(
+      ctx: WorkspaceContext,
+      candidateId: string,
+      jobId: string,
+    ): Promise<QuestionAnswers | null> {
+      await p.authorize(ctx, 'candidate.view', (await p.candidateJob(ctx, candidateId, jobId)) ?? undefined);
+      const store = p.requestQuestionStoreFor(ctx.tx);
+      const sent = await store.newestSent(ctx.workspaceId, candidateId, jobId);
+      if (!sent) return null;
+      const questions = await store.list(ctx.workspaceId, sent.requestId);
+      if (questions.length === 0) return null;
+      const answers = sent.answered ? await store.answers(ctx.workspaceId, sent.requestId) : [];
+      // SAFETY: one rule, `file.download`, decides who gets the way to a raw file or link, as for the items' answers.
+      // SAFETY: mutation check: returned `answers` unstripped -> request-questions.test.ts "\"You told us\": … never the file" failed
+      const opens = await p.authorize(ctx, 'file.download').then(
+        () => true,
+        (error: unknown) => {
+          if (error instanceof ForbiddenError) return false;
+          throw error;
+        },
+      );
+      return {
+        ...sent,
+        rows: questions.map((question) => {
+          const answer = answers.find((a) => a.questionId === question.id) ?? null;
+          return { question, answer: answer && !opens ? { ...answer, fileId: null, link: null } : answer };
+        }),
+      };
+    },
+  };
+}

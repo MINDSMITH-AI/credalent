@@ -27,6 +27,7 @@ import {
   request,
   requestAnswer,
   requestItem,
+  requestQuestionAnswer,
   source,
   sourceNote,
 } from './schema.ts';
@@ -56,7 +57,22 @@ export async function personFileIds(tx: Tx, workspaceId: string, personId: strin
         isNotNull(requestAnswer.fileId),
       ),
     );
-  return [...sources, ...answers].flatMap((r) => (r.fileId ? [r.fileId] : []));
+  // The files she gave for the recruiter's questions (AIV-P2-163).
+  const questionAnswers = await tx
+    .select({ fileId: requestQuestionAnswer.fileId })
+    .from(requestQuestionAnswer)
+    .innerJoin(
+      request,
+      and(eq(request.workspaceId, requestQuestionAnswer.workspaceId), eq(request.id, requestQuestionAnswer.requestId)),
+    )
+    .where(
+      and(
+        eq(requestQuestionAnswer.workspaceId, workspaceId),
+        eq(request.candidateId, personId),
+        isNotNull(requestQuestionAnswer.fileId),
+      ),
+    );
+  return [...sources, ...answers, ...questionAnswers].flatMap((r) => (r.fileId ? [r.fileId] : []));
 }
 
 /**
@@ -135,7 +151,8 @@ export const evidenceErasure: ErasureParticipant = {
         ),
       ),
     );
-    // Their requests' items, answers and portal tokens cascade; another candidate's request quoting their item goes too.
+    // Their requests' items, answers, questions and portal tokens cascade; another candidate's request quoting their item
+    // goes too.
     await del('request', request, and(inWs(request), eq(request.candidateId, personId)));
     if (items.length)
       await del('request_item', requestItem, and(inWs(requestItem), inArray(requestItem.itemId, items)));

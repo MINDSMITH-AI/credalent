@@ -166,8 +166,14 @@ describe('Scenario: A claim that maps to two competencies is asked once (AIV-P1-
 
   it('one item per claim sentence, naming every competency, in the request order', () => {
     expect(claimGroups(items)).toEqual([
-      { itemId: 'huda-rag', claim: RAG, competencyIds: ['c-llm', 'c-search'], sourceId: null },
-      { itemId: 'huda-arabic', claim: 'Bilingual Arabic evaluation.', competencyIds: ['c-arabic'], sourceId: null },
+      { itemId: 'huda-rag', claim: RAG, competencyIds: ['c-llm', 'c-search'], sourceId: null, wording: null },
+      {
+        itemId: 'huda-arabic',
+        claim: 'Bilingual Arabic evaluation.',
+        competencyIds: ['c-arabic'],
+        sourceId: null,
+        wording: null,
+      },
     ]);
     // Two stored items with the same sentence are still one ask.
     expect(
@@ -232,9 +238,9 @@ describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466
         { competencyId: 'c-board', itemId: null, claim: words },
       ]),
     ).toEqual([
-      { itemId: null, claim: words, competencyIds: ['c-lead'], sourceId: null },
-      { itemId: 'k1', claim: words, competencyIds: ['c-outcomes'], sourceId: null },
-      { itemId: null, claim: words, competencyIds: ['c-board'], sourceId: null },
+      { itemId: null, claim: words, competencyIds: ['c-lead'], sourceId: null, wording: null },
+      { itemId: 'k1', claim: words, competencyIds: ['c-outcomes'], sourceId: null, wording: null },
+      { itemId: null, claim: words, competencyIds: ['c-board'], sourceId: null, wording: null },
     ]);
   });
 });

@@ -187,6 +187,16 @@ export type RequestStore = {
   clearNotDelivered(workspaceId: string, requestId: string): Promise<boolean>;
   /** The workspace's `sent` requests whose email was not delivered, oldest failure first. */
   listUndelivered(workspaceId: string): Promise<UndeliveredRequest[]>;
+  /**
+   * Sets a person's wording on the claim or ask items `competencyIds` of a request (AIV-P2-163), never a link item;
+   * how many it changed. The caller holds the draft's row.
+   */
+  setWording(
+    workspaceId: string,
+    requestId: string,
+    competencyIds: readonly string[],
+    wording: string,
+  ): Promise<number>;
   /** Saves the message on a draft; false when the request is no longer a draft. */
   setMessage(workspaceId: string, requestId: string, message: string): Promise<boolean>;
   /**
