@@ -42,7 +42,7 @@ export function useChooseController(
     async onConfirm() {
       const result = await services.chooseForInterview(input);
       if (!result.ok) {
-        setError(result.error === 'notOnJob' ? 'notOnJob' : 'failed');
+        setError(result.error === 'notOnJob' || result.error === 'notAssessed' ? result.error : 'failed');
         // Rejecting shows the card's "Nothing was changed" message and keeps the preview open.
         throw new Error(result.error);
       }

@@ -136,7 +136,7 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
     await recruiter.getByRole('button', { name: `Show details for ${name}` }).click();
     await expect(
       recruiter
-        .getByRole('region', { name: 'New applications, strongest first pass first' })
+        .getByRole('region', { name: 'New applications, strongest first' })
         .getByRole('listitem')
         .filter({ has: recruiter.getByText(name, { exact: true }) }),
     ).toContainText('Careers page');
@@ -154,6 +154,8 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
           join jobs.rubric_version v on v.job_id = j.id and v.status = 'approved'
           join jobs.competency c on c.rubric_version_id = v.id and c.name = 'Retrieval'
          where j.title = ${JOB} and j.workspace_id = ${ctx.workspaceId}`);
+      // The recruiter's "Assess fully" first (AIV-P2-160): a careers application is held until then.
+      await ctx.tx.execute(sql`update intake.application set held = false where person_id = ${ids?.candidateId ?? ''}`);
       const draft = await evidence.createDraftRequest(ctx, {
         candidateId: ids?.candidateId ?? '',
         jobId: ids?.jobId ?? '',

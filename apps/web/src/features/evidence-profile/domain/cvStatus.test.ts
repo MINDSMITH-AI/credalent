@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cvView, IN_PROGRESS, readTally } from './cvStatus.ts';
+import { cvView, inProgressCv, IN_PROGRESS, readTally } from './cvStatus.ts';
 
 // AIV-P1-167: a mapping the content filter refused has its own state and never a retry.
 const JOB = { jobId: 'job-1', rubricApproved: true };
@@ -158,5 +158,32 @@ describe('Feature: Stored CV claims reach the page, and an unread CV says so (AI
     });
     expect(readTally([{ read: true, cv: null }]).all).toBe('yes');
     expect(readTally([]).all).toBe('no');
+  });
+});
+
+const heldCv = (status: 'parsed' | 'pending', mappingFailed: 'budget' | null = null) =>
+  cvView(
+    {
+      candidateId: 'c',
+      cv: { sourceId: 's', fileId: null, status, linksNotRead: 0 },
+      mappingFailed,
+      nothingFound: false,
+      cvReceived: true,
+      held: true,
+    },
+    { jobId: 'j', rubricApproved: true },
+    true,
+  );
+
+// AIV-P2-161. SAFETY: mutation check: dropped `held` from inProgressCv -> this test failed
+describe('a held person (only the CV read) is never "being assessed"', () => {
+  it('a read CV says not assessed yet, offers no retry and never polls', () => {
+    expect(heldCv('parsed')).toEqual({ state: 'notAssessed', retry: null, held: true });
+    expect(inProgressCv(heldCv('parsed'))).toBe(false);
+    expect(inProgressCv(heldCv('pending'))).toBe(false);
+  });
+
+  it('a spent AI budget stays visible with "Try again"', () => {
+    expect(heldCv('parsed', 'budget')).toMatchObject({ state: 'budgetUsed', retry: { kind: 'mapping' } });
   });
 });

@@ -200,6 +200,7 @@ async function relayAndConsume(): Promise<string[]> {
 
 async function consume(envelopes: Envelope[], deliveryCount = 1, db = app): Promise<string[]> {
   const handlers = createFileReadHandlers({
+    personHeld: async () => false,
     documentIntelligence: { endpoint: DI, token: async () => 'synthetic-entra-token', wait: async () => undefined },
     ai: createAiClient({ provider: unavailable, budget: createAiTokenBudget(db) }),
     readCleanFile: createCleanFileReader(blobs),

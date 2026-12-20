@@ -1,3 +1,4 @@
+import { readOrKeep, type HoldPorts } from './keptReads.ts';
 import { detectUnusualContent } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { Steps } from '@credalent/db/consumer';
@@ -391,7 +392,8 @@ export type Arrival = {
 
 export type ArrivalPorts = Pick<RepositoryPorts, 'readStoreFor' | 'publishReadRequested' | 'newId' | 'now'> &
   Pick<CvPorts, 'cvStoreFor' | 'publishParseRequested'> &
-  Pick<LinkPorts, 'linkStoreFor' | 'publishLinkReadRequested'> & {
+  Pick<LinkPorts, 'linkStoreFor' | 'publishLinkReadRequested'> &
+  HoldPorts & {
     readArrival(tx: Tx, workspaceId: string, sourceId: string): Promise<Arrival | null>;
     // shortcut: identifier emails are what the applicant supplied, not proven to be theirs; require proof of control
     // when email verification exists.
@@ -433,28 +435,30 @@ export async function queueArrivalReads(ports: ArrivalPorts, tx: Tx, workspaceId
   if (!person) return;
   const candidateId = arrival.personId;
   const login = arrival.githubLogin && normaliseLogin(arrival.githubLogin);
+  // While the person is held, only the CV is read (AIV-P2-160): the links are kept for the release.
   for (const url of links) {
-    const read = await queueRepositoryRead(ports, tx, workspaceId, {
+    const input = {
       candidateId,
       url,
       githubLogin: login && isGitHubLogin(login) ? login : null,
       emails: person.identifierEmails,
       synthetic: person.synthetic,
+    };
+    await readOrKeep(ports, tx, workspaceId, { kind: 'repository', input }, async () => {
+      const read = await queueRepositoryRead(ports, tx, workspaceId, input);
+      ports.logQueued('repository', { sourceId: read.sourceId, candidateId, queued: read.queued });
     });
-    ports.logQueued('repository', { sourceId: read.sourceId, candidateId, queued: read.queued });
   }
   // A link too long to keep is left on the application only, so it cannot fail the arrival's other reads.
   const plain = arrival.links.filter(
     (link) => !parseRepositoryUrl(link) && link.trim() !== '' && link.trim().length <= MAX_LINK_LENGTH,
   );
   for (const url of new Set(plain)) {
-    const read = await queueLinkRead(ports, tx, workspaceId, {
-      candidateId,
-      url,
-      label: LINK_LABEL,
-      synthetic: person.synthetic,
+    const input = { candidateId, url, label: LINK_LABEL, synthetic: person.synthetic };
+    await readOrKeep(ports, tx, workspaceId, { kind: 'link', input }, async () => {
+      const read = await queueLinkRead(ports, tx, workspaceId, input);
+      ports.logQueued('link', { sourceId: read.sourceId, candidateId, queued: read.queued });
     });
-    ports.logQueued('link', { sourceId: read.sourceId, candidateId, queued: read.queued });
   }
   for (const fileId of new Set(arrival.fileIds)) {
     if ((await ports.readFilePurpose(tx, workspaceId, fileId)) !== 'cv') continue;

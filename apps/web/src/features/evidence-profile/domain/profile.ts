@@ -58,6 +58,8 @@ export type ProfileData = {
   interview?: RowInterview;
   /** Archived (AIV-P2-140): the "Archived" badge; the profile and its history stay as they are. */
   archived: boolean;
+  /** Not assessed yet (AIV-P2-160): only the CV has been read. */
+  held?: true;
   /** Whether this member may archive or restore the person (admins and recruiters); the server decides and checks again. */
   canArchive: boolean;
   fit: Fit;

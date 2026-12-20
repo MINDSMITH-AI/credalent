@@ -14,6 +14,7 @@ import {
   githubProof,
   githubProofState,
   item,
+  keptRead,
   linkRead,
   mapping,
   mappingFailure,
@@ -113,6 +114,7 @@ export const evidenceErasure: ErasureParticipant = {
       ['link_read', linkRead],
       ['source_note', sourceNote],
       ['mapping_failure', mappingFailure],
+      ['kept_read', keptRead],
     ] as const)
       await del(name, table, and(inWs(table), eq(table.candidateId, personId)));
     // Same transaction as the items: a failure rolls both back, so no embedding of erased text stays (AIV-P1-405).

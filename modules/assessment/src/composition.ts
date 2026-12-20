@@ -1,4 +1,5 @@
 // Builds the assessment module for an app (ADR-002: only apps import this).
+import type { EventDefinition } from '@credalent/db/outbox';
 import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db';
 import { withWorkspace } from '@credalent/db/with-workspace';
@@ -234,6 +235,8 @@ type WorkerConfig = {
   ai?: FirstPassPorts['ai'];
   identifiersOf: FirstPassPorts['identifiersOf'];
   now?: () => Date;
+  /** Intake's `ApplicationReleased.v1` (AIV-P2-160), which the worker sends here only while evidence mapping is off. */
+  released?: EventDefinition<{ applicationId: string; candidateId: string; jobId: string }>;
 };
 
 const workerPorts = (config: WorkerConfig): WorkerPorts => ({
@@ -411,5 +414,20 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
           });
       },
     } satisfies Handler<{ candidateId: string; sourceId: string; itemIds: string[] }>,
+    ...(config.released
+      ? [
+          {
+            event: config.released,
+            inbox,
+            consumer: 'assessment.application-released',
+            holdsWhileCalling: true,
+            handle: (tx, { applicationId, candidateId, jobId }, envelope) =>
+              assessForJob(ports, tx, envelope.workspaceId, jobId, [candidateId], {
+                cause: 'evidence',
+                causeId: applicationId,
+              }),
+          } satisfies Handler<{ applicationId: string; candidateId: string; jobId: string }>,
+        ]
+      : []),
   ];
 }

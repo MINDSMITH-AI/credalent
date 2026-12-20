@@ -57,6 +57,8 @@ const base: AddCvsView = {
   received: 0,
   assessed: 0,
   percentDone: 0,
+  notAssessed: 0,
+  finished: 0,
   needLook: 0,
   justScored: [],
   done: null,
@@ -68,6 +70,7 @@ const reading: AddCvsView = {
   received: 21,
   assessed: 13,
   percentDone: 62,
+  finished: 13,
   justScored: [
     ['Tarek Mansour', 57],
     ['Sneha Kulkarni', 56],
@@ -81,6 +84,7 @@ const done: AddCvsView = {
   stage: 'done',
   assessed: 21,
   percentDone: 100,
+  finished: 21,
   done: {
     took: { unit: 'minute', value: 3 },
     buckets: { interview: 3, verifyFirst: 2, maybe: 6, moreEvidence: 10 },
@@ -199,8 +203,9 @@ describe('Add CVs, ported to R-Intake (AIV-P1-509, from AIV-P1-267)', () => {
   it('Scenario Outline: the scoring guide is not approved: CVs are taken in and scoring waits for it', () => {
     show({ ...base, stage: 'waiting', awaitingRubric: true, skills: null, received: 4 });
     expect(
-      screen.getByText('CVs are taken in now. Scoring starts once the scoring guide is approved.').parentElement
-        ?.textContent,
+      screen.getByText(
+        'CVs are taken in and read now. Nobody is scored until the scoring guide is approved and you choose Assess fully.',
+      ).parentElement?.textContent,
     ).toContain('4 CVs are in.');
     expect(screen.getByRole('link', { name: 'Open the scoring guide' }).getAttribute('href')).toBe(
       '/app/jobs/j1/rubric',

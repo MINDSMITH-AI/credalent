@@ -436,6 +436,7 @@ beforeAll(async () => {
   const handlers: Handler<unknown>[] = [
     createRequestAnsweredHandler({ now: () => NOW, readPerson: readPersonAsSystem }) as Handler<unknown>,
     ...createFileReadHandlers({
+      personHeld: async () => false,
       documentIntelligence: { endpoint: DI, token: async () => 'synthetic-entra-token', wait: async () => undefined },
       ai: createAiClient({ provider: fakeProvider(), budget: createAiTokenBudget(app) }),
       readCleanFile: createCleanFileReader(blobs),

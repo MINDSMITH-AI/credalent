@@ -19,6 +19,9 @@ export type AddCvsView = {
   skills: number | null;
   received: number;
   assessed: number;
+  /** Held people, and everyone the page is done with (assessed, or read and held). */
+  notAssessed: number;
+  finished: number;
   /** Assessed of received, never 100 while a CV is still being assessed. */
   percentDone: number;
   /** This CV could not be read, or failed: a person handles them; they are in no bucket. */
@@ -88,6 +91,26 @@ export function took(from: Date, to: Date): Took {
 }
 
 /**
+ * Held applicants whose CV is still being read (AIV-P2-161): pending or waiting, or just arrived with none recorded.
+ * Counted once per person.
+ */
+export function heldReading(
+  applicants: readonly { personId: string; receivedAt: Date; held?: true }[],
+  statuses: readonly Pick<CvStatusView, 'candidateId' | 'cv' | 'mappingFailed'>[],
+  now: Date,
+): number {
+  const held = applicants.filter((a) => a.held);
+  const of = new Map(statuses.map((s) => [s.candidateId, s]));
+  const reading = held.filter(({ personId, receivedAt }) => {
+    const status = of.get(personId);
+    if (status?.mappingFailed) return false;
+    if (status?.cv) return status.cv.status === 'pending' || status.cv.status === 'waiting';
+    return now.getTime() - receivedAt.getTime() < SETTLE_MS;
+  });
+  return new Set(reading.map((a) => a.personId)).size;
+}
+
+/**
  * The page's view. `rows` are the job's applicants in rank order (`toCandidateRows`), `receivedAt` when each
  * application arrived, `progress` the job progress counts with `assessed` the ranking's scored rows and `withoutCv`
  * the applicants nothing is being read for.
@@ -99,14 +122,20 @@ export function addCvsView(
   receivedAt: readonly Date[],
   progress: Pick<JobProgress, 'received' | 'assessed' | 'unreadable' | 'failed' | 'stillAssessing'> & {
     withoutCv: number;
+    /** Held people (AIV-P2-160), and those of them whose CV is still being read. */
+    notAssessed?: number;
+    heldReading?: number;
   },
   { awaitingRubric, skills }: { awaitingRubric: boolean; skills: number | null },
 ): Omit<AddCvsView, 'batch'> {
   const ranked = scored(rows);
   const { received, assessed } = progress;
-  const working = progress.stillAssessing - progress.withoutCv;
+  const { notAssessed = 0, heldReading: reading = 0 } = progress;
+  const working = progress.stillAssessing - progress.withoutCv + reading;
+  // Done for this page: assessed, or read and waiting for a person to pick them (AIV-P2-161).
+  const finished = assessed + notAssessed - reading;
   const stage = received === 0 ? 'empty' : awaitingRubric ? 'waiting' : working > 0 ? 'reading' : ('done' as const);
-  const percent = received === 0 ? 0 : Math.round((100 * assessed) / received);
+  const percent = received === 0 ? 0 : Math.round((100 * finished) / received);
   const latest = ranked.toSorted((a, b) => b.score.assessedAt.getTime() - a.score.assessedAt.getTime());
   const first = receivedAt.reduce<Date | null>((min, at) => (min && min <= at ? min : at), null);
   const last = latest[0]?.score.assessedAt;
@@ -118,6 +147,8 @@ export function addCvsView(
     received,
     assessed,
     percentDone: working > 0 ? Math.min(99, percent) : Math.min(100, percent),
+    notAssessed,
+    finished,
     needLook: progress.unreadable + progress.failed,
     justScored: latest
       .slice(0, JUST_SCORED)

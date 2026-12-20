@@ -171,6 +171,7 @@ export function createAssistant(deps: AssistantDeps): AssistantContract {
           return true;
         } catch (error) {
           if (error instanceof EvidenceError && error.code === 'nothing_to_request') return false;
+          if (error instanceof EvidenceError && error.code === 'not_assessed') return error.code;
           throw error;
         }
       },

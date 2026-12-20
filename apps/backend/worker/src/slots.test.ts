@@ -48,6 +48,7 @@ const consumers = (of: (h: Handler<unknown>) => unknown) =>
 // SAFETY: mutation check: removed `holdsWhileCalling` from evidence.link.read -> this test failed
 it('these call outside while they hold a connection, so they take a slot first', () => {
   expect(consumers((h) => h.holdsWhileCalling)).toEqual([
+    'assessment.application-released',
     'assessment.contradiction-resolved',
     'assessment.evidence-mapped',
     'assessment.evidence-recorded',
@@ -70,10 +71,12 @@ it('these call outside while they hold a connection, so they take a slot first',
 it('these hold their transaction throughout and call nothing outside it but Service Bus', () => {
   expect(consumers((h) => h.handle && !h.holdsWhileCalling)).toEqual([
     'evidence.application.received',
+    'evidence.application.released-reads',
     'evidence.file_rejected',
     'evidence.follow-up.due',
     'evidence.follow-up.sent',
     'evidence.mapping.recorded',
+    'evidence.mapping.released',
     'evidence.mapping.rubric-approved',
     'evidence.request.answered',
     'evidence.request.not-delivered',

@@ -54,6 +54,8 @@ export const ACTIONS = [
   // AIV-P1-530: a member's CV upload that was closed without being added to a job was deleted.
   'file.discarded',
   'application.stage_changed',
+  // AIV-P2-160: a person picked a held application, so its links are read and it is mapped and scored.
+  'application.released',
   'pack.created',
   'pack.member_added',
   // AIV-P1-165: a person asked for a failed CV read or evidence mapping to run again.

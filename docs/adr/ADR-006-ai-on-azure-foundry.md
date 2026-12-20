@@ -22,6 +22,8 @@ Credalent uses language models to draft rubrics, read evidence, score competenci
 
 **AIV-P1-215.** Interview questions select a source from their gap before wording the question, using the rubric itself for a gap with no other citable source. A mixed first-pass line must cite inspected work and a separate claim, and label the claim in its text. Decision strengths may use marked emphasis only when it appears in the strength's first evidence quote. Rubric drafts with an inline optional list select a contiguous description span before labelling the requirement. Live eval errors include the validator's fixed citation reason, with no quote or provider response in the report. The evaluation thresholds remain in `packages/ai/evals/config.ts`.
 
+**AIV-P2-160 (owner decision, 20 Dec 2026).** An arrival costs the CV parse only. Repository, link and profile reads, evidence mapping, scoring and the first pass run only for people a recruiter picks ("Assess fully"). Applications from a team upload, a sheet import or the careers page are held until then; CV parsing and the search index are unchanged.
+
 ## Consequences
 
 - Scores are reproducible from stored evidence plus a prompt id and model version, which are saved with each assessment.

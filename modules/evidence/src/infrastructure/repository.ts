@@ -13,6 +13,7 @@ import {
   duplicateFlag,
   evidenceGap,
   item,
+  keptRead,
   linkRead,
   mapping,
   mergedPullRequest,
@@ -321,6 +322,7 @@ export function evidenceStore(tx: Tx): EvidenceStore {
       await tx.delete(cvParse).where(eq(cvParse.workspaceId, workspaceId));
       await tx.delete(documentRead).where(eq(documentRead.workspaceId, workspaceId));
       await tx.delete(linkRead).where(eq(linkRead.workspaceId, workspaceId));
+      await tx.delete(keptRead).where(eq(keptRead.workspaceId, workspaceId));
       // The items' vectors (hashes and offsets, owned by the item ids) go with them.
       await removeModuleVectors(tx, workspaceId, 'evidence');
       await tx.delete(sourceNote).where(eq(sourceNote.workspaceId, workspaceId));

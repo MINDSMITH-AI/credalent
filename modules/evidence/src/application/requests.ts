@@ -283,7 +283,10 @@ export function requestUseCases(ports: RequestPorts) {
       // refuse (request_status) and the close rolls back, to be tried again; hold the job (`holdOpen`) through the
       // candidate job resolver if pilots close jobs while sending. A request email queued just before a close still
       // leaves: its message carries no job for the worker's re-check.
-      assertJobOpen(await candidateJob(ctx, found.candidateId, found.jobId));
+      const candidateOn = await candidateJob(ctx, found.candidateId, found.jobId);
+      assertJobOpen(candidateOn);
+      // A draft can reach someone not assessed yet through a duplicate merge (AIV-P2-160).
+      if (candidateOn?.held) throw new EvidenceError('not_assessed');
       const hadListedProfile = found.listedProfile !== null;
       if (!canMove(found.status, 'sent', 'user')) throw new EvidenceError('request_status');
       if (send.withoutListedProfile && found.listedProfile) {
@@ -373,6 +376,9 @@ export function requestUseCases(ports: RequestPorts) {
       await authorize(ctx, 'candidate.create', job ?? undefined);
       // A closed job asks nobody for anything (AIV-P1-478).
       assertJobOpen(job);
+      // The draft asks about what the work does not show, so the assessment comes first (AIV-P2-160).
+      // SAFETY: mutation check: dropped this refusal -> held-applications.test.ts "Interview and evidence request" failed
+      if (job?.held) throw new EvidenceError('not_assessed');
       const rubric = (await approvedRubric?.(ctx.tx, ctx.workspaceId, input.jobId)) ?? null;
       // SAFETY: the ask text is the approved rubric's line for a competency on it, never anything the client sent.
       const asked =

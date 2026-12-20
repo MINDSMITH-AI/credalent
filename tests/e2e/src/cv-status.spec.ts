@@ -16,7 +16,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-165 §7 and §11, AIV-P1-134, AIV-P1-156, AIV-P1-136, AIV-P1-167: eight CVs added to "Senior AI Engineer" in this
@@ -332,9 +332,9 @@ test('Scenario: each unscored profile says why and what to do: refused CV, refus
   await expectAccessible(page);
 });
 
-// AIV-P1-496 (follow-up, #1532): "Run first pass" for one candidate whose CV is read and who has none. Last in this
+// AIV-P1-496 (follow-up, #1532): "Assess fully" for one candidate whose CV is read and who has none. Last in this
 // serial file: D's CV was waiting for the AI allowance above, and the other seven people stay as the counts above read.
-test('Scenario: A CV that is read and not assessed can have its first pass run, after a preview that changes nothing', async ({
+test('Scenario: A CV that is read and not assessed can be assessed fully, after a preview that changes nothing', async ({
   page,
 }) => {
   const db = createDb(databaseUrl, { max: 1 });
@@ -349,13 +349,32 @@ test('Scenario: A CV that is read and not assessed can have its first pass run, 
     await createWorkspaces(db, createAudit(db)).withWorkspace({ userId: creatorId }, workspaceId, (ctx) =>
       ctx.tx.execute(sql`update evidence.cv_parse set status = 'parsed' where source_id = ${sources['D']}`),
     );
+    // AIV-P2-161: held, D's profile says so, and "Request evidence" opens the "Assess fully" preview instead of a draft.
+    const hold = (held: boolean) =>
+      createWorkspaces(db, createAudit(db)).withWorkspace({ userId: creatorId }, workspaceId, (ctx) =>
+        ctx.tx.execute(sql`update intake.application set held = ${held}
+          where person_id = ${ids['D']} and job_id = ${jobId}`),
+      );
+    await hold(true);
+    await openRanking(page);
+    await page.goto(`/app/candidates/${ids['D']}?job=${jobId}`);
+    await expect(page.getByText('Not assessed yet. Only the CV has been read.').first()).toBeVisible();
+    const ask = page.getByRole('button', { name: 'Request evidence', exact: true }).first();
+    await hydrated(ask);
+    await ask.click();
+    const first = page.getByRole('dialog', { name: /^Assess 1 person fully for this job/ });
+    await expect(first).toContainText('must be assessed first: the request asks');
+    await expectAccessible(page);
+    await first.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await hold(false);
     await openRanking(page);
     // Only D is read and not assessed (the others failed, were refused or are being read, or are scored).
-    const run = page.getByRole('button', { name: /^Run first pass for / });
+    const run = page.getByRole('button', { name: /^Assess fully: / });
     await expect(run).toHaveCount(1);
     await run.focus();
     await page.keyboard.press('Enter');
-    const preview = page.getByRole('dialog', { name: /^Run the first pass on / });
+    const preview = page.getByRole('dialog', { name: /^Assess 1 person fully for this job/ });
     await expect(preview.getByText('Nothing changes until you confirm.')).toBeVisible();
     // One primary button in the view: the preview's Confirm.
     await expect(page.locator('button.bg-action:visible')).toHaveCount(1);
@@ -374,10 +393,10 @@ test('Scenario: A CV that is read and not assessed can have its first pass run, 
     // Confirm, by keyboard: exactly one request for D, and the row says so.
     await run.focus();
     await page.keyboard.press('Enter');
-    await preview.getByRole('button', { name: 'Run first pass' }).focus();
+    await preview.getByRole('button', { name: 'Assess fully' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByText('First pass started. The row updates when it is done.')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Run first pass for / })).toHaveCount(0);
+    await expect(page.getByText('Assessment started. The row updates when it is done.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Assess fully: / })).toHaveCount(0);
     expect(await queuedForD()).toBe(1);
   } finally {
     await db.$client.end();

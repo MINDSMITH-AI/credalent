@@ -224,7 +224,7 @@ test('Scenario: A hiring owner sees the status, not the file', async ({ page }) 
     await signIn(page, { email: recruiter });
     await page.goto('/app/inbox');
     const row = page
-      .getByRole('region', { name: 'New applications, strongest first pass first' })
+      .getByRole('region', { name: 'New applications, strongest first' })
       .getByRole('listitem')
       .filter({ has: page.getByText('Lukas Schmidt', { exact: true }) });
     await page.getByRole('button', { name: 'Show details for Lukas Schmidt' }).click();

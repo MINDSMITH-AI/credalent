@@ -296,6 +296,8 @@ async function readAndAssessCvs(workspaceId: string, adminId: string, jobId: str
         evidence: await evidence.listEvidenceForCandidate(ctx, personId, jobId),
       });
     }
+    // The recruiter's "Assess fully" (AIV-P2-160): uploaded CVs are held until then, and no tool releases them.
+    await ctx.tx.execute(sql`update intake.application set held = false where job_id = ${jobId}`);
   });
 }
 

@@ -303,10 +303,14 @@ describe('Scenario: Seeding a fresh database', () => {
       from evidence.item i join evidence.source s on s.id = i.source_id join candidates.person p on p.id = i.candidate_id
       where i.workspace_id = ${workspaceId} and s.label <> 'Work sample' group by p.display_name order by p.display_name`);
     expect([...rows]).toEqual([
+      // AIV-P2-160: the held arrivals' CV skills, claims only.
+      { name: 'Anna Schmidt', items: '1', strong: '0', synthetic: true },
       { name: 'Arjun Menon', items: '5', strong: '1', synthetic: true },
+      { name: 'Fatima Al Hammadi', items: '2', strong: '0', synthetic: true },
       { name: 'Huda Al Mansoori', items: '6', strong: '2', synthetic: true },
       { name: 'Rana Malik', items: '4', strong: '1', synthetic: true },
       { name: 'Sara Al Qahtani', items: '6', strong: '2', synthetic: true },
+      { name: 'Sneha Kulkarni', items: '1', strong: '0', synthetic: true },
     ]);
     const [source] = await admin.execute<{ check_method: string; checked: string }>(sql`select check_method,
       to_char(checked_at at time zone 'UTC', 'YYYY-MM-DD') as checked from evidence.source
@@ -439,7 +443,7 @@ describe('Scenario: Seeding a fresh database', () => {
         from intake.application where workspace_id = ${workspaceId} group by stage order by stage`);
       expect([...stages]).toEqual([
         { stage: 'interview', n: '5' },
-        { stage: 'new', n: '35' },
+        { stage: 'new', n: '38' },
       ]);
       expect(await count(sql`select count(*) as n from notifications.outbox`)).toBe(0);
     });
@@ -532,7 +536,7 @@ describe('Scenario: Seeding a fresh database', () => {
     expect(await count(sql`select count(*) as n from decisions.pack_member where workspace_id = ${workspaceId}`)).toBe(
       12,
     );
-    expect(await count(sql`select count(*) as n from intake.application where workspace_id = ${workspaceId}`)).toBe(40);
+    expect(await count(sql`select count(*) as n from intake.application where workspace_id = ${workspaceId}`)).toBe(43);
     expect(await count(sql`select count(*) as n from interviews.interview where workspace_id = ${workspaceId}`)).toBe(
       5,
     );
@@ -574,13 +578,21 @@ describe('Scenario: Seeding a fresh database', () => {
       ['Karim Nasser', pm, 2, 'scheduled', '21 Nov 11:00', 'cpo.payments@example.com', ['Prioritisation']],
     ]);
     // The applications reuse the cast's people: still 24, and no arrival carries a batch for the worker to read.
-    // Forty: ten ranked on each of the four approved jobs (the five interviews' and the four assessed Senior AI
+    // Forty-three: three held arrivals (AIV-P2-160), and forty: ten ranked on each of the four approved jobs (the five interviews' and the four assessed Senior AI
     // Engineer candidates' among them, AIV-P2-089, AIV-P2-026).
-    expect(await count(sql`select count(*) as n from intake.application where workspace_id = ${workspaceId}`)).toBe(40);
+    expect(await count(sql`select count(*) as n from intake.application where workspace_id = ${workspaceId}`)).toBe(43);
     expect(
       await count(sql`select count(*) as n from intake.application_source where workspace_id = ${workspaceId}
         and batch_id is null`),
-    ).toBe(40);
+    ).toBe(43);
+    // AIV-P2-160: only the three arrivals nobody has picked are held, and none of them has an assessment on that job.
+    expect(
+      await count(sql`select count(*) as n from intake.application where workspace_id = ${workspaceId} and held`),
+    ).toBe(3);
+    expect(
+      await count(sql`select count(*) as n from intake.application a join assessment.result r
+        on r.candidate_id = a.person_id and r.job_id = a.job_id where a.workspace_id = ${workspaceId} and a.held`),
+    ).toBe(0);
     expect(await count(sql`select count(*) as n from candidates.person where workspace_id = ${workspaceId}`)).toBe(24);
   });
 
@@ -1085,8 +1097,8 @@ describe('Scenario: Seeding a fresh database', () => {
         expect(await left(t)).toBe(0);
       expect(await count(sql`select count(*) as n from candidates.person where workspace_id = ${reseeded}`)).toBe(24);
       expect(await count(sql`select count(*) as n from jobs.job where workspace_id = ${reseeded}`)).toBe(10);
-      expect(await count(sql`select count(*) as n from evidence.item where workspace_id = ${reseeded}`)).toBe(127);
-      expect(await count(sql`select count(*) as n from intake.application where workspace_id = ${reseeded}`)).toBe(40);
+      expect(await count(sql`select count(*) as n from evidence.item where workspace_id = ${reseeded}`)).toBe(131);
+      expect(await count(sql`select count(*) as n from intake.application where workspace_id = ${reseeded}`)).toBe(43);
       expect(await count(sql`select count(*) as n from assessment.result where workspace_id = ${reseeded}`)).toBe(40);
       expect(await count(sql`select count(*) as n from decisions.pack_member where workspace_id = ${reseeded}`)).toBe(
         12,

@@ -26,6 +26,7 @@ export async function chooseForInterview(input: unknown): Promise<ChooseResult> 
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof IntakeError && error.code === 'job_not_found') notFound();
     if (error instanceof IntakeError && error.code === 'not_on_job') return { ok: false, error: 'notOnJob' };
+    if (error instanceof IntakeError && error.code === 'not_assessed') return { ok: false, error: 'notAssessed' };
     if (error instanceof IntakeError || error instanceof InterviewError) return { ok: false, error: 'refused' };
     log.error(
       { area: 'candidates', 'error.type': error instanceof Error ? error.name : 'unknown' },

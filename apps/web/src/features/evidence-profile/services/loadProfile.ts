@@ -19,7 +19,7 @@ import { glanceStatus } from '@/features/ranking/domain/glance.ts';
 import { clientName, inActiveWorkspace, workspaceSteps } from '@/server/workspace';
 import { cvFacts } from '../domain/cvFacts.ts';
 import { messageHref } from '@/features/message-candidates/domain/message.ts';
-import { cvView, IN_PROGRESS, type CvView } from '../domain/cvStatus.ts';
+import { cvView, inProgressCv, type CvView } from '../domain/cvStatus.ts';
 import { duplicateNotes, type DuplicateNote } from '../domain/duplicates.ts';
 import { evidenceCards, sourceNotes, type SourceNoteView } from '../domain/evidenceCards.ts';
 import { filesReadOf } from '../domain/filesRead.ts';
@@ -28,7 +28,7 @@ import { needRows } from '../domain/needs.ts';
 import type { Fit, ProfileData } from '../domain/profile.ts';
 import { addedLinkState, unreadCvLinks, type AddedLink } from '../domain/workLinks.ts';
 
-const notInProgress = (cv: CvView | null) => (cv && !IN_PROGRESS.includes(cv.state) ? cv : null);
+const notInProgress = (cv: CvView | null) => (cv && !inProgressCv(cv) ? cv : null);
 
 const ids = z.object({ candidateId: z.uuid(), jobId: z.uuid() });
 
@@ -174,6 +174,7 @@ export async function loadProfile(
       stage: applicant.stage,
       ...(interview && { interview }),
       archived: Boolean(applicant.archivedAt),
+      ...(applicant.held && { held: true as const }),
       canArchive: seesFiles,
       fileName,
       // Decided here from the member's role, not in the browser (AGENTS.md 1.3); the candidates module checks it again.
@@ -197,7 +198,11 @@ export async function loadProfile(
     const none = { resultId: null, explanation: null, competencies: [], needs: [], notes: [], cvFacts: null };
     const cv = (rubricApproved: boolean) => {
       if (!status) return null;
-      const view = cvView({ ...status, cvReceived: applicant.cvReceived }, { jobId: job, rubricApproved }, seesFiles);
+      const view = cvView(
+        { ...status, cvReceived: applicant.cvReceived, held: applicant.held },
+        { jobId: job, rubricApproved },
+        seesFiles,
+      );
       // "Ask for another CV" (AIV-P1-468): the message to this applicant, for those who may write to candidates.
       return view.state === 'unreadable' && seesFiles
         ? { ...view, anotherCv: messageHref(job, { selected: [applicant.applicationId] }) }

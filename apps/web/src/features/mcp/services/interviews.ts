@@ -315,6 +315,8 @@ async function shownChoice(ctx: WorkspaceContext, input: ChooseArgs) {
   if (applicant.stage === 'interview') throw new McpRefusal('mcp.choose.already', { candidate });
   // A hiring owner's recorded decision (Round 2 shortlist, not advanced) is never reversed by a new choice (AIV-P2-012).
   if (chosenOrDecided(applicant.stage)) throw new McpRefusal('mcp.choose.decided', { candidate });
+  // Not assessed yet (AIV-P2-160): the preview refuses as the confirm would.
+  if (applicant.held) throw new McpRefusal('mcp.choose.notAssessed', { candidate });
   const first = (await getInterviews().getRoundPlan(ctx, input.jobId))?.rounds[0];
   if (!first) throw new McpRefusal('mcp.choose.noRounds');
   const slot = input.startsAt
@@ -326,6 +328,7 @@ async function shownChoice(ctx: WorkspaceContext, input: ChooseArgs) {
 const INTAKE_REFUSALS: Record<string, McpRefusal['key']> = {
   reason_required: 'mcp.choose.reasonRequired',
   not_on_job: 'mcp.notOnJob',
+  not_assessed: 'mcp.choose.notAssessed',
 };
 
 /**
@@ -376,7 +379,7 @@ export const chooseForInterview = mcpWriteTool(
         );
       } catch (error) {
         const key = error instanceof IntakeError && INTAKE_REFUSALS[error.code];
-        if (key) throw new McpRefusal(key);
+        if (key) throw new McpRefusal(key, { candidate });
         throw error;
       }
       const [chosen] = result.chosen;

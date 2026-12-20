@@ -170,6 +170,7 @@ beforeAll(async () => {
   );
   evidence = createEvidence(workspaces, audit, () => NOW);
   handler = createApplicationReceivedHandler({
+    personHeld: async () => false,
     readArrival: async (...args) => {
       if (failNextArrival) {
         failNextArrival = false;

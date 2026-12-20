@@ -1,7 +1,7 @@
 import type { RankingRow, RankingSkill } from '@credalent/assessment';
 import type { Interview, InterviewStatus } from '@credalent/interviews';
 import type { ApplicationListItem, RemovalReason, Stage } from '@credalent/intake';
-import { IN_PROGRESS, type CvView, type RetryTarget } from '@/features/evidence-profile/domain/cvStatus.ts';
+import { inProgressCv, type CvView, type RetryTarget } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { RowDuplicates } from './duplicates.ts';
 import { glanceStatus, type Glance } from './glance.ts';
 import { suggestion, type Suggestion } from './simple.ts';
@@ -95,10 +95,14 @@ export type CandidateRow = {
   /** Not yet scored: where the CV is, so the row says why (AIV-P1-165 §7). */
   cv?: CvView;
   /**
-   * Not scored, its CV read and the job open, for an admin or recruiter: what "Run first pass" runs (AIV-P1-496; the
-   * server decides who gets it, AGENTS.md 1.3).
+   * Not scored and the job open, for an admin or recruiter: what "Assess fully" runs (AIV-P2-161; the server decides who
+   * gets it, AGENTS.md 1.3).
    */
-  firstPass?: { candidateId: string; jobId: string };
+  assess?: { candidateId: string; jobId: string };
+  /** Held (AIV-P2-160): not assessed yet, only the CV has been read. */
+  held?: true;
+  /** A held person's must-haves as their CV mentions them (AIV-P2-159): a claim, never a score. */
+  mentions?: { name: string; mention: 'mentioned' | 'not_mentioned' | 'cannot_tell' }[];
   /** Scored, for an admin or recruiter: what "Re-assess" re-runs (the server decides who gets it, AGENTS.md 1.3). */
   reassess?: RetryTarget;
   /**
@@ -130,7 +134,7 @@ export const scoredAtOf = (rows: CandidateRow[]) => (target: RetryTarget) =>
 
 /** Rows whose CV is being read or assessed: "Assessing N CVs", and the page refreshes itself meanwhile. */
 export const inProgress = (rows: CandidateRow[]) =>
-  rows.filter((row) => !row.score && row.cv && IN_PROGRESS.includes(row.cv.state)).length;
+  rows.filter((row) => !row.score && row.cv && inProgressCv(row.cv)).length;
 
 /** An application's current interview, as a row shows it: plain data, the time as ISO. */
 export type RowInterview = {
@@ -257,6 +261,7 @@ export function toCandidateRows(
       stage: a.stage,
       ...(dup && { duplicates: dup }),
       ...(a.archivedAt && { archived: true as const }),
+      ...(a.held && { held: true as const }),
       // `by` is the member's id until the page names them (loadRanking).
       ...(a.removal && { removal: a.removal }),
     };

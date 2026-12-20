@@ -105,6 +105,7 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof EvidenceError && error.code === 'nothing_to_request') return { status: 'nothing' };
+    if (error instanceof EvidenceError && error.code === 'not_assessed') return { status: 'notAssessed' };
     // A candidate not on this job for the member (another workspace's id, or a job not granted): the 403 page.
     if (error instanceof EvidenceError && error.code === 'not_found') forbidden();
     // A competency not on the job's approved rubric: "That did not go through. Nothing was sent." (AIV-P1-455).
@@ -225,6 +226,7 @@ export async function sendEvidenceRequests(input: SendInput): Promise<SendOutcom
     if (error instanceof ForbiddenError) forbidden();
     // Two sends racing for one draft: the second finds it sent and sends nothing.
     if (error instanceof EvidenceError && error.code === 'request_status') return { status: 'alreadySent' };
+    if (error instanceof EvidenceError && error.code === 'not_assessed') return { status: 'notAssessed' };
     failed('evidence request send failed', error);
     return { status: 'failed' };
   }

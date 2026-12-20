@@ -68,6 +68,8 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
   } catch (error) {
     if (error instanceof EvidenceError && error.code === 'nothing_to_request')
       throw new McpRefusal('mcp.evidenceRequest.nothing', { candidate });
+    if (error instanceof EvidenceError && error.code === 'not_assessed')
+      throw new McpRefusal('mcp.evidenceRequest.notAssessed', { candidate });
     throw error;
   }
   if (request.status !== 'draft') throw new McpRefusal('mcp.evidenceRequest.alreadySent', { candidate, link });

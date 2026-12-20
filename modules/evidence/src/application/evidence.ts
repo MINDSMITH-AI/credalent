@@ -129,12 +129,12 @@ export type EvidenceStore = {
 };
 
 /** The job the candidate applied to as the context may see it, or null (the intake module's `createCandidateJobResolver`). */
-/** `stage` lets a command that adds or contacts refuse a closed job (AIV-P1-478); a read ignores it. */
+/** `stage` lets a command that adds or contacts refuse a closed job (AIV-P1-478); `held` (AIV-P2-160) refuses a request. */
 export type CandidateJob = (
   ctx: WorkspaceContext,
   candidateId: string,
   jobId: string,
-) => Promise<(JobResource & { stage?: string }) | null>;
+) => Promise<(JobResource & { stage?: string; held?: boolean }) | null>;
 
 export type Ports = {
   storeFor(tx: Tx): EvidenceStore;

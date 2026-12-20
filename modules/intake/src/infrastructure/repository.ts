@@ -16,12 +16,22 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
+import { enqueue } from '@credalent/db/outbox';
 import { z } from 'zod';
+import { ApplicationReleasedV1 } from '../contracts/index.ts';
 import type { IntakeStore } from '../application/applications.ts';
 import type { SheetStore } from '../application/sheetImports.ts';
 import type { UploadLinkStore } from '../application/uploadLinks.ts';
 import { assertMayMove, NOT_YET_ASSESSED, type Source, type Stage } from '../domain/application.ts';
-import { application, applicationSource, importBatch, sheetImport, uploadLink } from './schema.ts';
+import { application, applicationSource, importBatch, outbox, sheetImport, uploadLink } from './schema.ts';
+
+/** Marks one application held (AIV-P2-160), for the demo seed only. */
+export async function holdApplication(tx: Tx, workspaceId: string, applicationId: string): Promise<void> {
+  await tx
+    .update(application)
+    .set({ held: true })
+    .where(and(eq(application.workspaceId, workspaceId), eq(application.id, applicationId)));
+}
 
 /**
  * The intake store over a workspace-scoped transaction. The `workspace_id` filter here is the first layer; row-level
@@ -213,6 +223,31 @@ export function intakeStore(tx: Tx): IntakeStore {
         );
       return row ?? null;
     },
+    async release(workspaceId, applicationId) {
+      const released = await tx
+        .update(application)
+        .set({ held: false })
+        .where(
+          and(
+            eq(application.workspaceId, workspaceId),
+            eq(application.id, applicationId),
+            eq(application.held, true),
+            notInArray(application.stage, ['removed', 'withdrawn']),
+          ),
+        )
+        .returning({ id: application.id });
+      return released.length === 1;
+    },
+    async personHeld(workspaceId, personId) {
+      const rows = await tx
+        .select({ held: application.held, stage: application.stage })
+        .from(application)
+        .where(and(eq(application.workspaceId, workspaceId), eq(application.personId, personId)))
+        // Id order, as `applicationsToTriage` updates them, so a move of two of them never deadlocks with this.
+        .orderBy(application.id)
+        .for('share');
+      return rows.some((r) => r.held) && !rows.some((r) => !r.held && live(r.stage));
+    },
     async moveStage(workspaceId, applicationId, from, to, by, removal) {
       assertMayMove(to, by);
       // A removal records where the application came from (AIV-P1-465); leaving `removed` clears it. The check
@@ -278,6 +313,7 @@ export function intakeStore(tx: Tx): IntakeStore {
           applicationId: application.id,
           personId: application.personId,
           stage: application.stage,
+          held: application.held,
           receivedAt: application.receivedAt,
           removedBy: application.removedBy,
           removedAt: application.removedAt,
@@ -318,6 +354,7 @@ export function intakeStore(tx: Tx): IntakeStore {
         .select({
           jobId: application.jobId,
           applicationId: application.id,
+          held: application.held,
           personId: application.personId,
           submittedToClientAt: application.submittedToClientAt,
           source: applicationSource.source,
@@ -449,16 +486,6 @@ export const applicationPeople = (tx: Tx, workspaceId: string, jobId: string) =>
     .from(application)
     .where(and(eq(application.workspaceId, workspaceId), eq(application.jobId, jobId)));
 
-/** The people who applied to a job, for the worker (AIV-P1-027), in id order as above. */
-export const candidatesForJob = async (tx: Tx, workspaceId: string, jobId: string) =>
-  (
-    await tx
-      .select({ personId: application.personId })
-      .from(application)
-      .where(and(eq(application.workspaceId, workspaceId), eq(application.jobId, jobId), hasSource))
-      .orderBy(application.personId)
-  ).map((r) => r.personId);
-
 /** `candidatesForJob` for several jobs in one read, by job id; a job with none is absent (AIV-P1-574). */
 export const candidatesForJobs = async (tx: Tx, workspaceId: string, jobIds: readonly string[]) => {
   const rows = await tx
@@ -497,12 +524,17 @@ export const submittedToClient = async (tx: Tx, workspaceId: string, personId: s
       )
   ).length > 0;
 
+/** Still on the job: neither removed from it nor withdrawn. */
+const live = (stage: Stage) => stage !== 'removed' && stage !== 'withdrawn';
+
 /** What a duplicate merge moved for one person (AIV-P1-018), stored with the merge and read back for its undo. */
 const movedSchema = z.strictObject({
   /** Applications now the survivor's. */
   applicationIds: z.array(z.uuid()),
   /** The sources those applications held when they moved; absent on merges stored before it, whose undo moves them whole. */
   applicationSourceIds: z.array(z.uuid()).optional(),
+  /** Survivor applications this merge released (AIV-P2-160), held again by its undo; absent on older merges. */
+  releasedIds: z.array(z.uuid()).default([]),
   /** Sources moved into the survivor's application for a job both applied to, each with the application it left. */
   sources: z.array(z.strictObject({ id: z.uuid(), from: z.uuid() })),
 });
@@ -550,18 +582,22 @@ export const applicationRecords = {
   async move(tx: Tx, workspaceId: string, fromId: string, toId: string) {
     const ofPerson = (personId: string) =>
       tx
-        .select({ id: application.id, jobId: application.jobId })
+        .select({ id: application.id, jobId: application.jobId, held: application.held, stage: application.stage })
         .from(application)
         .where(and(eq(application.workspaceId, workspaceId), eq(application.personId, personId)))
         .orderBy(asc(application.id))
         .for('update');
-    const survivors = new Map((await ofPerson(toId)).map((a) => [a.jobId, a.id]));
+    const targets = await ofPerson(toId);
+    const survivors = new Map(targets.map((a) => [a.jobId, a.id]));
+    let anyHeld = targets.some((a) => a.held);
     const moved: z.infer<typeof movedSchema> & { applicationSourceIds: string[] } = {
       applicationIds: [],
       applicationSourceIds: [],
+      releasedIds: [],
       sources: [],
     };
     for (const app of await ofPerson(fromId)) {
+      anyHeld ||= app.held;
       const into = survivors.get(app.jobId);
       if (!into) {
         await tx
@@ -582,6 +618,23 @@ export const applicationRecords = {
         .where(and(eq(applicationSource.workspaceId, workspaceId), eq(applicationSource.applicationId, app.id)))
         .returning({ id: applicationSource.id });
       moved.sources.push(...sources.map((s) => ({ id: s.id, from: app.id })));
+      // Already assessed on the merged side stays assessed (AIV-P2-160); one removed or withdrawn releases nobody.
+      // SAFETY: mutation check: dropped this release -> held-applications.test.ts "duplicate merge" failed
+      if (!app.held && live(app.stage) && (await intakeStore(tx).release(workspaceId, into)))
+        moved.releasedIds.push(into);
+    }
+    // A survivor no longer held may have links kept from before, on either record, which no later release would reach:
+    // the event queues them (and maps that job), once the merge has committed.
+    // SAFETY: mutation check: dropped this enqueue -> held-applications.test.ts "duplicate merge" failed
+    if (anyHeld && !(await intakeStore(tx).personHeld(workspaceId, toId))) {
+      const released = (await ofPerson(toId)).find((a) => !a.held && live(a.stage));
+      if (released)
+        await enqueue(tx, outbox, ApplicationReleasedV1, {
+          workspaceId,
+          payload: { applicationId: released.id, candidateId: toId, jobId: released.jobId },
+          dedupeKey: `release:${released.id}:${uuidv7()}`,
+          occurredAt: new Date(),
+        });
     }
     return { moved, count: moved.applicationIds.length + new Set(moved.sources.map((s) => s.from)).size };
   },
@@ -608,7 +661,7 @@ export const applicationRecords = {
                 inArray(application.id, moved.applicationIds),
               ),
             )
-            .returning({ id: application.id, jobId: application.jobId });
+            .returning({ id: application.id, jobId: application.jobId, held: application.held });
     const later =
       back.length === 0 || !moved.applicationSourceIds
         ? []
@@ -631,8 +684,9 @@ export const applicationRecords = {
             )
             .orderBy(asc(applicationSource.receivedAt), asc(applicationSource.id));
     for (const source of later) {
-      const jobId = back.find((a) => a.id === source.applicationId)?.jobId;
-      if (!jobId) continue;
+      const from = back.find((a) => a.id === source.applicationId);
+      if (!from) continue;
+      const { jobId, held } = from;
       const theirs = await intakeStore(tx).insertOrGetApplication({
         id: uuidv7(),
         workspaceId,
@@ -641,6 +695,7 @@ export const applicationRecords = {
         stage: 'new',
         receivedAt: source.receivedAt,
         submittedToClientAt: null,
+        held,
       });
       await tx
         .update(applicationSource)
@@ -652,6 +707,13 @@ export const applicationRecords = {
         .update(applicationSource)
         .set({ applicationId: from })
         .where(and(eq(applicationSource.workspaceId, workspaceId), eq(applicationSource.id, id)));
+    // Held again as before the merge (AIV-P2-160), so the reassessment its undo starts does no full work for them.
+    // shortcut: also when a person assessed them since; keep the flag if pilots undo merges after assessing.
+    if (moved.releasedIds.length > 0)
+      await tx
+        .update(application)
+        .set({ held: true })
+        .where(and(eq(application.workspaceId, workspaceId), inArray(application.id, moved.releasedIds)));
   },
 };
 
@@ -710,3 +772,42 @@ export function sheetStore(tx: Tx): SheetStore {
     },
   };
 }
+
+/**
+ * The jobs whose evidence is worked on (AIV-P2-160): `jobsForCandidate` without held applications, for the worker's
+ * fan-outs, so nobody held is mapped, scored or re-read.
+ */
+// SAFETY: mutation check: dropped `eq(application.held, false)` here -> held-applications.test.ts "arrives by" failed
+export const releasedJobsForCandidate = async (tx: Tx, workspaceId: string, personId: string) =>
+  (
+    await tx
+      .select({ jobId: application.jobId })
+      .from(application)
+      .where(
+        and(
+          eq(application.workspaceId, workspaceId),
+          eq(application.personId, personId),
+          eq(application.held, false),
+          hasSource,
+        ),
+      )
+      .orderBy(application.jobId)
+  ).map((r) => r.jobId);
+
+/** The people who applied to a job, held applications aside (AIV-P2-160), for the worker, in id order as above. */
+// SAFETY: mutation check: dropped `eq(application.held, false)` here -> held-applications.test.ts "guide approved" failed
+export const releasedCandidatesForJob = async (tx: Tx, workspaceId: string, jobId: string) =>
+  (
+    await tx
+      .select({ personId: application.personId })
+      .from(application)
+      .where(
+        and(
+          eq(application.workspaceId, workspaceId),
+          eq(application.jobId, jobId),
+          eq(application.held, false),
+          hasSource,
+        ),
+      )
+      .orderBy(application.personId)
+  ).map((r) => r.personId);

@@ -152,6 +152,7 @@ describe('Migrations', () => {
         'github_proof_state',
         'inbox',
         'item',
+        'kept_read',
         'link_read',
         'mapping',
         'mapping_failure',

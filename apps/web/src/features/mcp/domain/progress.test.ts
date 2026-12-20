@@ -32,6 +32,13 @@ describe('countProgress', () => {
     expect(countProgress(2, [cv('parsed', 'failed'), cv('parsed')], 2, 0).stillAssessing).toBe(0);
   });
 
+  // AIV-P2-161. SAFETY: mutation check: dropped `- notAssessed` -> this test failed
+  it('a held person is not assessed yet, never still being assessed', () => {
+    const held = { candidateId: 'fatima', ...cv('parsed') };
+    const p = countProgress(2, [held, cv('parsed')], 0, 0, new Set(['fatima']));
+    expect(p).toMatchObject({ notAssessed: 1, stillAssessing: 1 });
+  });
+
   it('passes the received, assessed and pending-read counts through', () => {
     expect(countProgress(12, [], 9, 3)).toMatchObject({ received: 12, assessed: 9, evidenceStillCollecting: 3 });
   });

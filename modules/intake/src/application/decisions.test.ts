@@ -32,6 +32,7 @@ function setup(stages: Record<string, Stage>, decisions: RecordedDecision[], can
         stage,
         receivedAt: new Date(),
         submittedToClientAt: null,
+        held: false,
       },
     ]),
   );

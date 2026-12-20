@@ -227,6 +227,7 @@ async function consume(envelopes: Envelope[]): Promise<string[]> {
   const github = { appId: '1000001', installationId: '2000002', privateKey: privateKeyPem, apiUrl: API };
   const handlers = [
     ...createFileReadHandlers({
+      personHeld: async () => false,
       documentIntelligence: { endpoint: DI, token: async () => 'synthetic-entra-token', wait: async () => undefined },
       ai: createAiClient({
         provider: fakeProvider({

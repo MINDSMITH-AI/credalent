@@ -51,7 +51,7 @@ export function mappingStore(tx: Tx): MappingStore {
           set: { failedAt: at, reason },
         });
     },
-    async clearFailure(workspaceId, candidateId, jobId, reason) {
+    async clearFailure(workspaceId, candidateId, jobId, reasons) {
       const deleted = await tx
         .delete(mappingFailure)
         .where(
@@ -59,7 +59,7 @@ export function mappingStore(tx: Tx): MappingStore {
             eq(mappingFailure.workspaceId, workspaceId),
             eq(mappingFailure.candidateId, candidateId),
             eq(mappingFailure.jobId, jobId),
-            reason && eq(mappingFailure.reason, reason),
+            reasons && inArray(mappingFailure.reason, [...reasons]),
           ),
         )
         .returning({ candidateId: mappingFailure.candidateId });

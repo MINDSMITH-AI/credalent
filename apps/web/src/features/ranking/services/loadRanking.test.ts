@@ -76,7 +76,7 @@ const unnamed = (n: number) => ({
 const cv = (status: string, fileId: string | null = null) => ({ sourceId: `s-${status}`, fileId, status });
 
 // AIV-P1-496: a CV read (p2), one still being read (p3) and a removed application (p4).
-const arrangeFirstPass = () => {
+const arrangeAssess = () => {
   fake.list.mockResolvedValue([sara, unnamed(2), unnamed(3), { ...unnamed(4), stage: 'removed' }]);
   fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: VERSION, rows: [ranked] });
   fake.rubric.mockResolvedValue(rubric(VERSION));
@@ -86,10 +86,10 @@ const arrangeFirstPass = () => {
     { candidateId: 'p4', cv: cv('parsed'), mappingFailed: null },
   ]);
 };
-const firstPassTargets = async () => {
+const assessTargets = async () => {
   const data = await loadRanking(JOB);
   if (!data || data === 'notFound') throw new Error('no ranking');
-  return data.rows.flatMap((row) => row.firstPass ?? []);
+  return data.rows.flatMap((row) => row.assess ?? []);
 };
 
 describe('loadRanking: each row says its own status while CVs are read (AIV-P1-165 §7)', () => {
@@ -184,22 +184,22 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
   // AIV-P1-496: "Run first pass" is the CV read and not assessed yet, on an open job, for who may act.
   describe('Run first pass', () => {
     it('is offered for a CV read with no first pass: not for a scored row, a CV still being read or a removed one', async () => {
-      arrangeFirstPass();
-      expect(await firstPassTargets()).toEqual([{ candidateId: 'p2', jobId: JOB }]);
+      arrangeAssess();
+      expect(await assessTargets()).toEqual([{ candidateId: 'p2', jobId: JOB }]);
     });
 
     // SAFETY: mutation check: dropped `open &&` from the firstPass condition -> this test failed (a closed job offered it)
     it('is not offered on a closed job', async () => {
-      arrangeFirstPass();
+      arrangeAssess();
       fake.job.mockResolvedValueOnce({ title: 'Senior AI Engineer', stage: 'closed' });
-      expect(await firstPassTargets()).toEqual([]);
+      expect(await assessTargets()).toEqual([]);
     });
 
     // SAFETY: mutation check: dropped `mayReassess &&` from the firstPass condition -> this test failed
     it.each(['hiring_owner', 'interviewer'])('is not offered to a %s', async (role) => {
-      arrangeFirstPass();
+      arrangeAssess();
       ctx.role = role;
-      expect(await firstPassTargets()).toEqual([]);
+      expect(await assessTargets()).toEqual([]);
     });
   });
 

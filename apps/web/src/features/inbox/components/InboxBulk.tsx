@@ -106,21 +106,13 @@ export function InboxBulkBar({ bulk, shown }: { bulk: InboxBulkView; shown: read
  * "Assess all N" (R-Inbox's header button): opens the bulk preview for the people the view shows, up to the bulk limit.
  * It moves nobody: Confirm in the preview does, and everyone is listed first (AGENTS.md 1.5).
  */
-export function AssessAll({
-  rows,
-  bulk,
-  primary,
-}: {
-  rows: readonly InboxRow[];
-  bulk: InboxBulkView;
-  primary: boolean;
-}) {
+export function AssessAll({ rows, bulk }: { rows: readonly InboxRow[]; bulk: InboxBulkView }) {
   const t = useTranslations('inbox.bulk');
   if (rows.length === 0) return null;
   const tooMany = rows.length > MAX_MOVE;
   return (
     <Button
-      variant={primary ? 'primary' : 'secondary'}
+      variant="primary"
       disabled={tooMany}
       onClick={() =>
         bulk.onPreview(

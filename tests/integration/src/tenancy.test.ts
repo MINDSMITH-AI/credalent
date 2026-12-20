@@ -902,6 +902,9 @@ async function seed(
     await ctx.tx
       .execute(sql`insert into evidence.profile_expansion (workspace_id, id, candidate_id, login, synthetic, status)
       values (${workspaceId}, ${expansionId}, ${personId}, 'maria-credalent-example', true, 'pending')`);
+    // A read kept for a held person (evidence.kept_read, AIV-P2-160).
+    await ctx.tx.execute(sql`insert into evidence.kept_read (workspace_id, candidate_id, kind, address, input, kept_at)
+      values (${workspaceId}, ${personId}, 'link', 'https://maria.credalent.example/case', '{}', now())`);
     // That profile asked for on the request, with an answer (evidence.request_profile_item, AIV-P1-210).
     await ctx.tx.execute(sql`insert into evidence.request_profile_item (workspace_id, request_id, expansion_id, link)
       values (${workspaceId}, ${draft.id}, ${expansionId}, 'https://code.credalent.example/maria/rag-eval')`);

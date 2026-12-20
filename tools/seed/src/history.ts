@@ -97,6 +97,16 @@ export const COHORTS: CastCohort[] = [
 ];
 
 /**
+ * AIV-P2-160: Inbox arrivals nobody has picked yet, so the demo shows the light check: only what their CV lists, no
+ * score. Each on a job their ranked applications above are not on, so no seeded figure changes.
+ */
+export const HELD_ARRIVALS: { name: string; job: string; skills: string[] }[] = [
+  { name: 'Fatima Al Hammadi', job: 'QA Automation Engineer', skills: ['Test automation design', 'Playwright'] },
+  { name: 'Sneha Kulkarni', job: 'QA Automation Engineer', skills: ['Test strategy and risk'] },
+  { name: 'Anna Schmidt', job: 'Staff Backend Engineer', skills: ['System design in production'] },
+];
+
+/**
  * Four decision packs already decided, so time to decision reads "6 days from 4 decisions" (4, 6, 6 and 8 days from
  * ready to decided, median 6), and nine members, 7 advanced and 2 declined, none on hold, so shortlist acceptance reads
  * "7 of 9". Recorded by the recruiter (AIV-P1-217). The "Round 2 shortlist" of PACK stays undecided: "1 decision pack is

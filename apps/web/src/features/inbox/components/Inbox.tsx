@@ -13,14 +13,14 @@
 //   chips are not drawn: the app has no such rule, the Mix and the suggested next step say it (AGENTS.md 1.5, 1.7);
 //   a claim is hatched and counts zero (AGENTS.md 1.6);
 // - "Assess all N" (InboxBulk's AssessAll) previews everyone in the open view, up to the bulk limit (over it, the
-//   button says so), and moves nobody until the person confirms; "Run first pass on N" stays the page's one primary
-//   while anyone waits for a first pass;
+//   button says so), and moves nobody until the person confirms; it is the page's one primary; a row not assessed yet
+//   has "Assess fully", through the same preview (AIV-P2-161);
 // - The Source filter (AIV-P3-018) is not on the R-Inbox artboard: a labelled Select at the end of the toolbar, shown once two sources are in the Inbox;
 // - "Applied via link" and the like are the person's sources in words; the assistant strip shows only for a member
 //   who may ask (`onAsk`);
 // - the Note reads "First pass only. A full assessment collects evidence for every competency.", not "all six": the
-//   count is the job's, not always six;
-// - AIV-P1-465 (Remove from job), AIV-P1-023 (the bulk bar, "Save for later"), AIV-P1-333 (Run first pass) and
+//   count is the job's, not always six (it now reads "The must-haves only. Assess fully ...", AIV-P2-161);
+// - AIV-P1-465 (Remove from job), AIV-P1-023 (the bulk bar, "Save for later") and
 //   AIV-P1-466 (Request evidence preview) are drawn by no artboard and keep their places above the list;
 // - AIV-P2-159: a row with no first pass says what its CV mentions ("1 of 3 must-haves mentioned in CV", each by name
 //   in the details), "Reading CV" or "CV needs a look": no artboard draws it;
@@ -46,9 +46,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { rowsInView, shownViews, type InboxData, type InboxRow, type View } from '../domain/inbox.ts';
 import type { InboxBulkView } from '../domain/bulk.ts';
-import type { FirstPassView } from '../domain/firstPass.ts';
 import { InboxBulk, InboxBulkBar } from './InboxBulk.tsx';
-import { InboxFirstPass } from './InboxFirstPass.tsx';
 import { InboxRowItem } from './InboxRowItem.tsx';
 
 export type InboxView =
@@ -75,7 +73,6 @@ export type InboxView =
 export function Inbox({
   view,
   bulk,
-  firstPass,
   removePreview,
   request,
   onAsk,
@@ -83,7 +80,6 @@ export function Inbox({
 }: {
   view: InboxView;
   bulk?: InboxBulkView;
-  firstPass?: FirstPassView;
   /** "Remove from job" (AIV-P1-465): its preview and outcome, rendered by the app beside the bulk bar's. */
   removePreview?: ReactNode;
   /**
@@ -116,7 +112,6 @@ export function Inbox({
           confirmNote={t('agent.confirmNote')}
         />
       )}
-      {firstPass && <InboxFirstPass firstPass={firstPass} />}
       {removePreview}
       {request?.preview}
       {bulk && <InboxBulk bulk={bulk} />}
@@ -222,6 +217,7 @@ export function Inbox({
                       )
                     }
                     onRequest={request?.onOpen}
+                    onAssess={bulk && ((r) => bulk.onPreview('assessing', [r.personId]))}
                   />
                 </li>
               ))}
