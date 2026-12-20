@@ -297,6 +297,7 @@ const INBOX_MOVE_REASON = {
   assessing: 'Assess fully, from the Inbox',
   in_pool: 'Saved for later, from the Inbox',
 };
+const ASSESS_FULLY_REASON = 'Assess fully';
 
 /** Off the job (AIV-P1-465): a reason from the list; "Other" needs its text, checked after trimming. */
 const removeFromJobInputSchema = z.strictObject({
@@ -616,6 +617,17 @@ export function applicationUseCases({
     return { applicationId: application.id, personId, sourceId: source.id, created: application.id === id };
   }
 
+  /** The people's applications to those jobs, authorised; a person with none is left to the caller to refuse. */
+  async function targeted(ctx: WorkspaceContext, targets: readonly { candidateId: string; jobId: string }[]) {
+    const ids: string[] = [];
+    for (const { candidateId, jobId } of targets) {
+      const found = await storeFor(ctx.tx).findForPersonAndJob(ctx.workspaceId, candidateId, jobId);
+      if (found) ids.push(found.id);
+    }
+    // SAFETY: mutation check: replaced applicationsToTriage with a plain read -> held-applications.test.ts "Refused roles" failed
+    return applicationsToTriage(ctx, ids);
+  }
+
   return {
     /**
      * The one release command (AIV-P2-160): admins and recruiters on each job; audited; idempotent. A person with no
@@ -625,13 +637,43 @@ export function applicationUseCases({
       ctx: WorkspaceContext,
       targets: readonly { candidateId: string; jobId: string }[],
     ): Promise<{ released: number }> {
-      const ids: string[] = [];
-      for (const { candidateId, jobId } of targets) {
-        const found = await storeFor(ctx.tx).findForPersonAndJob(ctx.workspaceId, candidateId, jobId);
-        if (found) ids.push(found.id);
+      const released = await releaseHeld(ctx, await targeted(ctx, targets));
+      for (const application of released) await auditReleased(ctx, application);
+      return { released: released.length };
+    },
+
+    /**
+     * "Assess fully" from the ranking or a profile (AIV-P2-161): `release`, and whoever is still in the Inbox moves to
+     * `assessing`, as `moveFromInbox` does. One command, so every audit entry comes after every write.
+     */
+    async assessFully(
+      ctx: WorkspaceContext,
+      targets: readonly { candidateId: string; jobId: string }[],
+    ): Promise<{ released: number }> {
+      const store = storeFor(ctx.tx);
+      const applications = await targeted(ctx, targets);
+      const changes: StageChange[] = [];
+      for (const application of applications) {
+        const moved =
+          NOT_YET_ASSESSED.includes(application.stage) &&
+          (await store.moveStage(ctx.workspaceId, application.id, application.stage, 'assessing', {
+            kind: 'user',
+            userId: ctx.userId,
+            reason: ASSESS_FULLY_REASON,
+          }));
+        if (!moved) continue;
+        changes.push({
+          applicationId: application.id,
+          personId: application.personId,
+          jobId: application.jobId,
+          from: application.stage,
+          to: 'assessing',
+          reason: ASSESS_FULLY_REASON,
+        });
       }
-      // SAFETY: mutation check: replaced applicationsToTriage with a plain read -> held-applications.test.ts "Refused roles" failed
-      const released = await releaseHeld(ctx, await applicationsToTriage(ctx, ids));
+      const released = await releaseHeld(ctx, applications);
+      // The last statements before commit (AGENTS.md 3.6).
+      for (const change of changes) await auditStageChanged(ctx, change);
       for (const application of released) await auditReleased(ctx, application);
       return { released: released.length };
     },

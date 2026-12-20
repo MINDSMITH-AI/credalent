@@ -605,6 +605,31 @@ describe('Scenario: Release with evidence mapping off', () => {
   });
 });
 
+describe('Scenario: "Assess fully" from the ranking moves and releases in one command', () => {
+  // SAFETY: mutation check: dropped the move in intake's assessFully -> this test failed (the stage stayed `new`)
+  it('moves the Inbox one, releases both, queues each once; a second confirm does nothing', async () => {
+    const fresh = await arrive('Omar Haddad', { links: [PORTFOLIO] });
+    const saved = await arrive('Huda Saleh', { fileIds: [await cv()] });
+    await drain();
+    await as(w1, (ctx) => intake.moveFromInbox(ctx, { applicationIds: [saved.applicationId], to: 'in_pool' }));
+    const targets = [fresh, saved].map(({ personId }) => ({ candidateId: personId, jobId: job }));
+
+    expect(await as(w1, (ctx) => intake.assessFully(ctx, targets))).toEqual({ released: 2 });
+    expect(await held(fresh.applicationId)).toEqual({ held: false, stage: 'assessing' });
+    expect(await held(saved.applicationId)).toEqual({ held: false, stage: 'in_pool' });
+    await drain();
+    for (const { personId } of [fresh, saved]) {
+      expect(await releaseAudits(personId)).toHaveLength(1);
+      expect(await requested('EvidenceMappingRequested.v1', personId)).toBe(1);
+    }
+    expect(await reads(fresh.personId)).toEqual({ ...NONE, link: 1 });
+
+    expect(await as(w1, (ctx) => intake.assessFully(ctx, targets))).toEqual({ released: 0 });
+    await drain();
+    expect(await releaseAudits(fresh.personId)).toHaveLength(1);
+  });
+});
+
 describe('Scenario: A closed job starts nothing', () => {
   it('releasing someone held on a closed job is refused, and nothing is queued or audited', async () => {
     const { personId, applicationId } = await arrive('Yusuf Demir', { links: [PORTFOLIO] }, 'recruiter', otherJob);

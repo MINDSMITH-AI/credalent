@@ -17,8 +17,7 @@ const assessment = vi.hoisted(() => ({
 }));
 const intake = vi.hoisted(() => ({
   listApplicationsOfPeople: vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []),
-  release: vi.fn(),
-  moveFromInbox: vi.fn(),
+  assessFully: vi.fn(),
   listApplicationsForJob: vi.fn(async (): Promise<unknown[]> => []),
 }));
 vi.mock('@/server/intake', () => ({ getIntake: () => intake }));
@@ -53,7 +52,7 @@ describe('the "Assess fully" action', () => {
     const info = vi.spyOn(log, 'info');
     try {
       expect(await assessFully({ targets })).toEqual({ ok: true });
-      expect(intake.release).not.toHaveBeenCalled();
+      expect(intake.assessFully).not.toHaveBeenCalled();
       expect(evidence.runFirstPass).toHaveBeenCalledExactlyOnceWith(ctx, targets);
       expect(info.mock.calls).toEqual([
         [{ area: 'candidates', 'credalent.intake.applications': 2 }, 'assessment queued'],
@@ -63,32 +62,21 @@ describe('the "Assess fully" action', () => {
     }
   });
 
-  it('moves someone still in the Inbox to full assessment; anyone past it is only released', async () => {
-    intake.listApplicationsForJob.mockResolvedValueOnce([
-      { applicationId: 'omar-app', personId: OMAR, stage: 'new' },
-      { applicationId: 'huda-app', personId: HUDA, stage: 'in_pool' },
-    ]);
-    expect(await assessFully({ targets })).toEqual({ ok: true });
-    expect(intake.moveFromInbox).toHaveBeenCalledExactlyOnceWith(ctx, {
-      applicationIds: ['omar-app'],
-      to: 'assessing',
-    });
-  });
-
-  it('queues a held person once: released, and never asked of evidence too', async () => {
+  // AGENTS.md 3.6: one use case writes, so its audit entry is last.
+  it('queues a held person once: intake alone, never evidence too', async () => {
     intake.listApplicationsForJob.mockResolvedValueOnce([
       { applicationId: 'omar-app', personId: OMAR, stage: 'new', held: true },
       { applicationId: 'huda-app', personId: HUDA, stage: 'assessing' },
     ]);
     expect(await assessFully({ targets })).toEqual({ ok: true });
-    expect(intake.release).toHaveBeenCalledExactlyOnceWith(ctx, [{ candidateId: OMAR, jobId: JOB }]);
-    expect(evidence.runFirstPass).toHaveBeenCalledExactlyOnceWith(ctx, [{ candidateId: HUDA, jobId: JOB }]);
+    expect(intake.assessFully).toHaveBeenCalledExactlyOnceWith(ctx, [{ candidateId: OMAR, jobId: JOB }]);
+    expect(evidence.runFirstPass).not.toHaveBeenCalled();
   });
 
   // Intake refuses to release anyone on a closed job (AIV-P1-478); nothing is half done.
   it('a job closed since the preview is refused', async () => {
     intake.listApplicationsForJob.mockResolvedValueOnce([{ applicationId: 'omar-app', personId: OMAR, held: true }]);
-    intake.release.mockRejectedValueOnce(new JobClosedError());
+    intake.assessFully.mockRejectedValueOnce(new JobClosedError());
     expect(await assessFully({ targets })).toEqual({ ok: false, error: 'refused' });
   });
 
