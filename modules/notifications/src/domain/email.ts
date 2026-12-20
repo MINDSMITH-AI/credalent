@@ -408,6 +408,19 @@ export const recruiterMessageData = z.strictObject({ ...writtenByRecruiter, body
 export type RecruiterMessageData = z.infer<typeof recruiterMessageData>;
 
 /**
+ * An invitation to another job for someone who applied themselves (AIV-P2-023): the recruiter's message, confirmed in
+ * the preview, and the link to the page where they accept or decline.
+ */
+export const jobInvitationData = z.strictObject({
+  jobTitle: z.string().min(1),
+  message: z.string().trim().min(1).max(2000),
+  expiresAt: z.date(),
+  link: z.url({ protocol: /^https?$/ }),
+  deleteUrl,
+});
+export type JobInvitationData = z.infer<typeof jobInvitationData>;
+
+/**
  * A website visitor's "Tell us the role you need" (AIV-P5-014), to Credalent's team inbox only, never a workspace: the
  * visitor's own words, which the team reads and replies to. Only `queueTeamEmail` queues it (ADR-022).
  */
@@ -448,6 +461,7 @@ export const TEMPLATES = {
   'decision-advance': decisionAdvanceData,
   'decision-not-advanced': decisionNotAdvancedData,
   'recruiter-message': recruiterMessageData,
+  'job-invitation': jobInvitationData,
   'role-family-request': roleFamilyRequestData,
   'listing-moderated': listingModeratedData,
 } as const;

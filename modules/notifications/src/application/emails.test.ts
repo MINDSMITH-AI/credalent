@@ -436,6 +436,19 @@ describe('stillDue: the send-time check (AIV-P2-075)', () => {
     expect(await stillDue(reads({ decision: 'advance', stage: 'not_advanced' }), ctx.tx, row)).toBe(false);
   });
 
+  // SAFETY: mutation check: required an application for job-invitation too -> this test failed (never sent)
+  it.each([
+    ['no application yet', {}, true],
+    ['an application already there', { stage: 'assessing' }, true],
+    ['a withdrawn application', { stage: 'withdrawn' }, false],
+    ['a removed application', { stage: 'removed' }, false],
+    ['its job closed', { jobStage: 'closed' }, false],
+    ['a deletion request', { person: false }, false],
+  ])('a job invitation with %s is due: %s (AIV-P2-023)', async (_case, over, due) => {
+    const row = scheduled(SARA, 'job-invitation');
+    expect(await stillDue(reads({ stage: null, ...over }), ctx.tx, row)).toBe(due);
+  });
+
   it('another email about an application needs only the application standing, not a decision', async () => {
     const r = reads({ decision: null, stage: 'assessing' });
     expect(await stillDue(r, ctx.tx, scheduled(SARA, 'application-received'))).toBe(true);

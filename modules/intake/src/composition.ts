@@ -3,7 +3,8 @@ import type { AuditContract } from '@credalent/audit';
 import type { CandidatesContract } from '@credalent/candidates';
 import type { Handler } from '@credalent/db/consumer';
 import { enqueue, type EventDefinition } from '@credalent/db/outbox';
-import type { Tx } from '@credalent/db';
+import type { Db, Tx } from '@credalent/db';
+import { withWorkspace } from '@credalent/db/with-workspace';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { assertJobOpen, type JobsContract } from '@credalent/jobs';
 import type { Action, JobResource, WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
@@ -16,6 +17,14 @@ import {
 } from './application/applications.ts';
 import { applyDecisions, type DecisionStagePorts } from './application/decisions.ts';
 import { advanceSheetImport, sheetImportUseCases, type SheetWorkerPorts } from './application/sheetImports.ts';
+import {
+  invitationPageUseCases,
+  invitationUseCases,
+  type InvitationPage,
+  type InvitationPagePorts,
+  type InvitationRow,
+} from './application/invitations.ts';
+import { INVITATION_CONSENT_VERSION } from './domain/invitation.ts';
 import { uploadLinkUseCases } from './application/uploadLinks.ts';
 import {
   ApplicationReceivedV1,
@@ -33,6 +42,7 @@ import {
   findApplication,
   holdApplication,
   intakeStore,
+  invitationStore,
   jobsForCandidate,
   releasedCandidatesForJob,
   releasedJobsForCandidate,
@@ -41,10 +51,26 @@ import {
   uploadLinkStore,
 } from './infrastructure/repository.ts';
 import { readSheetCells } from './infrastructure/sheetFile.ts';
-import { withdrawable } from './domain/application.ts';
+import { withdrawable, type Application } from './domain/application.ts';
 import { inbox, outbox } from './infrastructure/schema.ts';
 
 export { intakeErasure as personErasure, personFileIds } from './infrastructure/erasure.ts';
+
+const publishReleased = (tx: Tx, application: Application, at: Date) =>
+  enqueue(tx, outbox, ApplicationReleasedV1, {
+    workspaceId: application.workspaceId,
+    payload: { applicationId: application.id, candidateId: application.personId, jobId: application.jobId },
+    // Per release: an undone merge holds it again, and a later release must queue again.
+    dedupeKey: `release:${application.id}:${at.getTime()}`,
+    occurredAt: at,
+  });
+
+/** The application, and the person as `candidateId` (ADR-025). */
+const releasedEntry = ({ id, jobId, personId }: Application) => ({
+  action: 'application.released' as const,
+  subject: { type: 'application', id },
+  after: { jobId, candidateId: personId },
+});
 
 /**
  * `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. `interviews` are what choosing for interview
@@ -63,6 +89,8 @@ export function createIntake(
   removal?: RemovalPorts,
   /** What "Add to job" calls (AIV-P2-156); without them its commands throw. */
   existing?: AddExistingPorts,
+  /** Who may be invited to another job (AIV-P2-023); without it the invitation calls throw. */
+  invitee?: InvitationPagePorts['invitee'],
 ): IntakeContract {
   const jobResource = async (ctx: WorkspaceContext, jobId: string) => {
     const job = await jobs.getJob(ctx, jobId);
@@ -82,14 +110,7 @@ export function createIntake(
         dedupeKey: `application-source:${source.id}`,
         occurredAt: source.receivedAt,
       }),
-    publishApplicationReleased: (tx, application, at) =>
-      enqueue(tx, outbox, ApplicationReleasedV1, {
-        workspaceId: application.workspaceId,
-        payload: { applicationId: application.id, candidateId: application.personId, jobId: application.jobId },
-        // Per release: an undone merge holds it again, and a later release must queue again.
-        dedupeKey: `release:${application.id}:${at.getTime()}`,
-        occurredAt: at,
-      }),
+    publishApplicationReleased: publishReleased,
     auditReleased: (ctx, application) =>
       audit.record(
         { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
@@ -191,7 +212,72 @@ export function createIntake(
     newId: () => uuidv7(),
     now,
   });
-  return { ...applications, ...sheets, ...uploadLinks };
+  const invitations = invitationUseCases({
+    storeFor: intakeStore,
+    invitationsFor: invitationStore,
+    invitee: (scope, personId) => {
+      if (!invitee) throw new Error('Invitations are not wired in this app');
+      return invitee(scope, personId);
+    },
+    authorize,
+    job: async (ctx, jobId) => await jobs.getJob(ctx, jobId),
+    audit: (ctx, action, invitation) =>
+      audit.record(
+        { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+        { action, ...invitationEntry(invitation) },
+      ),
+    newId: () => uuidv7(),
+    now,
+  });
+  return { ...applications, ...sheets, ...uploadLinks, ...invitations };
+}
+
+/** The person as `candidateId` (ADR-025), the job for its trail; no name, message or token (AGENTS.md 1.2). */
+const invitationEntry = ({ id, jobId, personId, expiresAt }: InvitationRow, applicationId?: string) => ({
+  subject: { type: 'job_invitation', id },
+  after: {
+    jobId,
+    candidateId: personId,
+    expiresAt: expiresAt.toISOString(),
+    ...(applicationId && { applicationId, consentVersion: INVITATION_CONSENT_VERSION }),
+  },
+});
+
+/**
+ * The public page behind an invitation to a job (AIV-P2-023): no session; the link's token is the only credential, and
+ * everything is read and written in its workspace's scoped transaction. `readJob` is the jobs composition's
+ * `readJobAsSystem`; `invitee` is wired by the app from the candidates and decisions modules.
+ */
+export function createInvitationPage(config: {
+  db: Db;
+  readJob: (tx: Tx, workspaceId: string, jobId: string) => Promise<{ title: string; stage: string } | null>;
+  workspace: InvitationPagePorts['workspace'];
+  invitee: InvitationPagePorts['invitee'];
+  audit: Pick<AuditContract, 'record'>;
+  now?: () => Date;
+}): InvitationPage {
+  const now = config.now ?? (() => new Date());
+  return invitationPageUseCases({
+    storeFor: intakeStore,
+    invitationsFor: invitationStore,
+    inWorkspace: (workspaceId, work) => withWorkspace(config.db, workspaceId, work),
+    workspace: config.workspace,
+    job: ({ tx, workspaceId }, jobId) => config.readJob(tx, workspaceId, jobId),
+    invitee: config.invitee,
+    publishReleased,
+    auditReleased: ({ tx, workspaceId }, application) =>
+      config.audit.record(
+        { tx, workspaceId, actor: { type: 'candidate', id: application.personId } },
+        releasedEntry(application),
+      ),
+    audit: ({ tx, workspaceId }, action, invitation, applicationId) =>
+      config.audit.record(
+        { tx, workspaceId, actor: { type: 'candidate', id: invitation.personId } },
+        { action, ...invitationEntry(invitation, applicationId) },
+      ),
+    newId: () => uuidv7(),
+    now,
+  });
 }
 
 /**

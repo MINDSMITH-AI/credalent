@@ -2,7 +2,8 @@
 
 /**
  * Where an application came from, as the Inbox shows it; `recruiter` is a link a member added (AIV-P1-076),
- * `spreadsheet` a row of an imported CSV or Excel file (AIV-P1-103).
+ * `spreadsheet` a row of an imported CSV or Excel file (AIV-P1-103), `invited` an accepted invitation to another job
+ * (AIV-P2-023): only the invited person's own acceptance records it, never a member.
  */
 export const SOURCES = [
   'linkedin',
@@ -12,6 +13,7 @@ export const SOURCES = [
   'whatsapp',
   'recruiter',
   'spreadsheet',
+  'invited',
 ] as const;
 export type Source = (typeof SOURCES)[number];
 
@@ -257,6 +259,10 @@ const MESSAGES = {
   already_applied: 'This person has already applied to this job',
   link_exists: 'This link is already on the candidate’s evidence',
   link_not_readable: 'Add this candidate’s CV again to confirm it before adding a link',
+  not_invitable: 'This person cannot be invited to a job',
+  application_removed: 'This person was removed from this job. Restore them to the job instead of inviting them',
+  application_withdrawn: 'This person withdrew from this job, so they cannot be invited to it again',
+  invitation_already_sent: 'An invitation to this job was just made for this person',
 } as const;
 
 export type IntakeErrorCode = keyof typeof MESSAGES;

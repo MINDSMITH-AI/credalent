@@ -512,6 +512,10 @@ async function seed(
     // A CV upload link (intake.upload_links, AIV-P1-231) and a connector write's preview
     // (workspaces.connector_confirmations, AIV-P1-230), as the MCP tools issue them.
     await intake.issueUploadLink(ctx, job.id);
+    // An invitation to a job (intake.job_invitations, AIV-P2-023), as the module stores it.
+    await ctx.tx.execute(sql`insert into intake.job_invitations (id, workspace_id, person_id, job_id, token_hash,
+      created_by, created_at, expires_at) values (gen_random_uuid(), ${workspaceId}, ${personId}, ${job.id},
+      encode(sha256(${`${job.id}-invite`}::bytea), 'hex'), ${ctx.userId}, now(), now())`);
     await workspaces.prepareConfirmation(ctx, 'create_job_draft', { title: 'Platform Engineer' });
     // A Round 1 interview with a time, so its InterviewScheduled.v1 is in the outbox (interviews.*, AIV-P2-001).
     const approved = await createApprovedRubricReads().approvedRubric(ctx.tx, workspaceId, job.id);

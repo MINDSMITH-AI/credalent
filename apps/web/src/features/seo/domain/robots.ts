@@ -4,6 +4,7 @@
 const disallowed = [
   '/app',
   '/i/',
+  '/invited/',
   '/l/',
   '/pick/',
   '/r/',

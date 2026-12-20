@@ -22,6 +22,7 @@ import { decisionAdvance, decisionNotAdvanced } from './Decision.tsx';
 import { deletionCode } from './DeletionCode.tsx';
 import { packResults } from './PackResults.tsx';
 import { packReminder, packShared } from './PackShared.tsx';
+import { jobInvitation } from './JobInvitation.tsx';
 import { recruiterMessage } from './RecruiterMessage.tsx';
 import { roleFamilyRequest } from './RoleFamilyRequest.tsx';
 import { rubricApproval, rubricApproved, rubricReturned } from './Rubric.tsx';
@@ -98,6 +99,7 @@ const TEMPLATES: {
   'decision-advance': decisionAdvance,
   'decision-not-advanced': decisionNotAdvanced,
   'recruiter-message': recruiterMessage,
+  'job-invitation': jobInvitation,
   'role-family-request': roleFamilyRequest,
   'listing-moderated': listingModerated,
 };
@@ -129,6 +131,7 @@ const REASONS = {
   'decision-advance': 'emails.layout.reasonCandidate',
   'decision-not-advanced': 'emails.layout.reasonCandidate',
   'recruiter-message': 'emails.layout.reasonCandidate',
+  'job-invitation': 'emails.layout.reasonCandidate',
   'role-family-request': 'emails.layout.reasonTeam',
   'listing-moderated': 'emails.layout.reasonListing',
 } as const satisfies Record<TemplateName, string>;

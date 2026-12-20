@@ -44,6 +44,7 @@ const routes: Entry[] = [
   at('/pick/[token]', 'public', `/pick/${DEAD_TOKEN}`),
   at('/i/[token]', 'public', `/i/${DEAD_TOKEN}`),
   at('/t/[token]', 'public', `/t/${DEAD_TOKEN}`),
+  at('/invited/[token]', 'public', `/invited/${DEAD_TOKEN}`),
   at('/app/interviews', 'recruiter', '/app/interviews'),
   at('/app/jobs/[jobId]/interviews', 'recruiter', (i) => `/app/jobs/${i.jobId}/interviews`),
   at('/app/interviews/[interviewId]', 'recruiter', (i) => `/app/interviews/${i.interviewId}`),

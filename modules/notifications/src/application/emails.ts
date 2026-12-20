@@ -320,7 +320,8 @@ const ANNOUNCES: Partial<Record<TemplateName, string>> = {
  * Whether an email may still go when the worker sends it (AIV-P2-075): one about a candidate's application goes only
  * while the person is on file and has not asked for their data to be deleted, the application exists and is not withdrawn, its
  * job is not closed (AIV-P1-517: one held for "tomorrow" stays unsent after a close), and, for a decision email, its decision
- * is still the one recorded. An email about no application is always due.
+ * is still the one recorded. An invitation to a job (AIV-P2-023) is the one email about an application that need not exist
+ * yet; it stays unsent for a withdrawn or removed one. An email about no application is always due.
  */
 // shortcut: a candidate merged into another after the email was queued is skipped (the application moved to the
 // survivor); follow the merge (candidates' survivingPersonAsSystem) if a pilot recruiter meets it.
@@ -329,7 +330,8 @@ export async function stillDue(reads: RecheckReads, tx: Tx, row: MessageRow): Pr
   if (!candidateId || !jobId) return true;
   if (!(await reads.person(tx, workspaceId, candidateId))) return false;
   const stage = await reads.stage(tx, workspaceId, candidateId, jobId);
-  if (stage === null || stage === 'withdrawn') return false;
+  const invitation = row.template === 'job-invitation';
+  if (stage === 'withdrawn' || (stage === null && !invitation) || (stage === 'removed' && invitation)) return false;
   if ((await reads.jobStage(tx, workspaceId, jobId)) === 'closed') return false;
   // The column holds only TEMPLATES' names: queueEmail refuses any other before writing.
   const announced = ANNOUNCES[row.template as TemplateName];

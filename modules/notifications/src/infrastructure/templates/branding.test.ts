@@ -67,6 +67,13 @@ const DATA: { [T in TemplateName]: TemplateData[T] } = {
     link,
     deleteUrl,
   },
+  'job-invitation': {
+    jobTitle: 'Senior AI Engineer',
+    message: 'Hi Huda, a role has opened.',
+    expiresAt: at,
+    link,
+    deleteUrl: link,
+  },
   'interview-time-picked': { jobTitle: 'Senior AI Engineer', round: 1, scheduledAt: at, link },
   'scorecard-reminder': { jobTitle: 'Senior AI Engineer', round: 1, scheduledAt: at, competencies: 4, link },
   'scorecard-overdue': { jobTitle: 'Senior AI Engineer', round: 1, scheduledAt: at, link },

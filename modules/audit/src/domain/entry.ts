@@ -215,6 +215,11 @@ export const ACTIONS = [
   'job.shown',
   // AIV-P1-670: the PDF or Word file a new job's description was read from is kept with the job.
   'job.source_file_attached',
+  // AIV-P2-023: an invitation to another job, sent or copied, and the person's answer. Each carries `after.jobId`.
+  'application.invite_sent',
+  'application.invite_link_created',
+  'application.invite_accepted',
+  'application.invite_declined',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -248,6 +253,10 @@ export const JOB_TRAIL_ACTIONS = [
   'interview.scheduled',
   'interview.rescheduled',
   'interview.interviewer_added',
+  'application.invite_sent',
+  'application.invite_link_created',
+  'application.invite_accepted',
+  'application.invite_declined',
   'connector.tool_called',
 ] as const satisfies readonly Action[];
 export type JobTrailAction = (typeof JOB_TRAIL_ACTIONS)[number];
