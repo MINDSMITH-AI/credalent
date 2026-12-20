@@ -4962,7 +4962,8 @@
     "mode": {
       "label": "What to upload",
       "cv": "CV files",
-      "sheet": "CSV / Excel"
+      "sheet": "CSV / Excel",
+      "held": "To import a CSV or Excel file, add these CVs or remove them first."
     },
     "review": "Review files",
     "readyToAdd": "{count, plural, one {# CV ready to add} other {# CVs ready to add}}",

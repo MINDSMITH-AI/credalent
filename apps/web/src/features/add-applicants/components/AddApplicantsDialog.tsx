@@ -42,7 +42,7 @@ import {
 // - the dialog keeps the one shared width (owner, 7 Dec 2026), narrower than the mock;
 // - "CSV / Excel" uploads here; matching the columns and checking the rows stay on the sheet's own page, whose table
 //   needs the width. Source cards and the confirmation belong to CVs only: a sheet's source is "Spreadsheet" and it is
-//   confirmed on that page;
+//   confirmed on that page. The switch is held while a CV waits to be added, or a sheet is on its way, with a line why;
 // - AIV-P1-111: an uploading file has its own bar; "Remove" takes a ready or refused file off the list and focus moves
 //   to the next one, or to the list; past 200 per save, one line says how many were left out;
 // - after a save, with nothing new waiting, the one primary button is "Go to ranking".
@@ -112,6 +112,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
   const tc = useTranslations();
   const hintId = useId();
   const reviewId = useId();
+  const heldId = useId();
   const { result, rows, sheet } = props;
   const sheetMode = props.mode === 'sheet' && sheet !== undefined;
   const refusal = result && !result.ok ? result.error : props.checkError;
@@ -194,6 +195,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
             <TabRadioGroup
               legend={t('mode.label')}
               disabled={switchHeld}
+              {...(switchHeld && !sheetMode && { 'aria-describedby': heldId })}
               options={[
                 {
                   value: 'cv',
@@ -217,6 +219,11 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
               value={props.mode}
               onValueChange={props.onModeChange}
             />
+          )}
+          {sheet && switchHeld && !sheetMode && (
+            <p id={heldId} className="text-meta text-text-2">
+              {t('mode.held')}
+            </p>
           )}
           <div className="w-full">
             {sheetMode ? (

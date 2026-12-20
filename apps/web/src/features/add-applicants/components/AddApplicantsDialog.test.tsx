@@ -270,6 +270,7 @@ describe('The sheet tab and the switch', () => {
 
   it('holds the switch while a CV waits to be added, not for refused files only', () => {
     show({ unsavedCount: 6, failedCount: 2 });
+    expect(screen.getByText('To import a CSV or Excel file, add these CVs or remove them first.')).toBeTruthy();
     expect(screen.getByRole('radiogroup', { name: 'What to upload' })).toHaveProperty('disabled', true);
     cleanup();
     show({ rows: rows.slice(4), unsavedCount: 2, failedCount: 2, readyCount: 0 });
