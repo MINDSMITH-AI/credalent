@@ -7,6 +7,7 @@ import type { ArchiveBlock } from '../domain/archive.ts';
 import type { DuplicateReport, MergePreview } from '../application/merge.ts';
 import type { AddNoteInput } from '../application/notes.ts';
 import type {
+  ConsiderablePerson,
   CorrectNameInput,
   FindOrCreatePersonInput,
   FindOrCreatePersonResult,
@@ -33,6 +34,7 @@ export type { ArchiveInput, ArchiveResult, LiveProcessReads } from '../applicati
 export type { Note } from '../domain/note.ts';
 export type { AddNoteInput } from '../application/notes.ts';
 export type {
+  ConsiderablePerson,
   CorrectNameInput,
   FindOrCreatePersonInput,
   FindOrCreatePersonResult,
@@ -112,6 +114,11 @@ export interface CandidatesContract {
   getPeople(ctx: WorkspaceContext, personIds: readonly string[]): Promise<Map<string, Person>>;
   /** `contactEmails` for several people, by the id as asked, in a fixed number of reads. Access as `contactEmails`. */
   contactEmailsOf(ctx: WorkspaceContext, personIds: readonly string[]): Promise<Map<string, string[]>>;
+  /**
+   * Who may be considered for a job (AIV-P2-155), oldest first: every person not merged away and with no deletion
+   * request (their own or a merged record's), archived ones marked. Admins and recruiters.
+   */
+  listConsiderable(ctx: WorkspaceContext): Promise<ConsiderablePerson[]>;
   /** Every person not merged into another, oldest first. Admins and recruiters. */
   listPeople(ctx: WorkspaceContext): Promise<Person[]>;
   /**

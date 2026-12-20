@@ -389,6 +389,15 @@ export interface EvidenceContract {
     of: ReadonlyMap<string, { candidateIds: readonly string[]; mustHaves: readonly MustHaveTerms[] }>,
   ): Promise<Map<string, Map<string, CvMentions>>>;
   /**
+   * Of `people` (each with the ids of their records), those whose CV lists skills while no term of `competencies`
+   * matches any of their stored excerpts (AIV-P2-155). No model call, nothing stored. Admins and recruiters only.
+   */
+  listNoRelatedSkills(
+    ctx: WorkspaceContext,
+    people: ReadonlyMap<string, readonly string[]>,
+    competencies: readonly MustHaveTerms[],
+  ): Promise<Set<string>>;
+  /**
    * The top-bar search's Evidence group (AIV-P1-162): at most five items nearest in meaning to the
    * query, from this workspace only, each with its own excerpt, source label, provenance and the item its job's profile
    * shows for it (`anchorItemId`). A hit is kept only for a candidate of `applications`, once `candidate.view` on that

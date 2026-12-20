@@ -14,11 +14,12 @@ import { explainUseCases, type ExplainPorts } from './application/explain.ts';
 import { feedbackUseCases, type FeedbackPorts } from './application/feedback.ts';
 import { draftGuide, type GuidePorts } from './application/guide.ts';
 import { firstPassUseCases, type FirstPassPorts } from './application/firstPass.ts';
+import { matchingUseCases, type MatchingPorts } from './application/matching.ts';
 import { questionUseCases, type QuestionPorts } from './application/questions.ts';
 import { scoreChangeUseCases, type ScoreChangePorts } from './application/scoreChange.ts';
 import { tradeoffUseCases, type TradeoffPorts } from './application/tradeoffs.ts';
 import { assessForJob, type WorkerPorts } from './application/worker.ts';
-import type { AssessmentContract, QualitySignals } from './contracts/index.ts';
+import type { AssessmentContract, MatchingContract, QualitySignals } from './contracts/index.ts';
 import { feedbackStore } from './infrastructure/feedback.ts';
 import { qualityCounts } from './infrastructure/quality.ts';
 import { calibrationStore, draftSeal } from './infrastructure/calibration.ts';
@@ -177,6 +178,17 @@ export function createAssessment(
         },
   };
 }
+
+/** Who can be added to a job from the workspace's candidates (AIV-P2-155), over the other modules' contracts. */
+export const createMatching = (
+  workspaces: Pick<WorkspacesContract, 'authorize'>,
+  modules: Pick<MatchingPorts, 'jobs' | 'evidence' | 'candidates' | 'intake' | 'decisions'>,
+): MatchingContract =>
+  matchingUseCases({
+    ...modules,
+    storeFor: assessmentStore,
+    authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
+  });
 
 /**
  * One stored assessment by id, as the system in a workspace-scoped transaction with no member: for the decision pack's

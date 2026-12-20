@@ -16,7 +16,7 @@ import {
   type SourceDescription,
   isCandidatesWord,
 } from '../domain/evidence.ts';
-import { matchMentions, type CvMentions, type MustHaveTerms } from '../domain/mentions.ts';
+import { matchMentions, noRelatedSkills, type CvMentions, type MustHaveTerms } from '../domain/mentions.ts';
 import { referenceLinks, referenceSchema, type StructuredReference, type ReferenceView } from '../domain/reference.ts';
 import { referenceTargets, referenceViews } from './references.ts';
 import type { Comparison, Resolution } from '../domain/corroboration.ts';
@@ -57,6 +57,11 @@ export type CitedExcerpt = {
 export type EvidenceStore = {
   /** The text of every item from a CV of these people, and whose it is (AIV-P2-159). */
   cvClaims(workspaceId: string, candidateIds: readonly string[]): Promise<{ candidateId: string; excerpt: string }[]>;
+  /** Every item's text and limit of these people, from any source (AIV-P2-155). */
+  excerpts(
+    workspaceId: string,
+    candidateIds: readonly string[],
+  ): Promise<{ candidateId: string; excerpt: string; limit: string }[]>;
   insertReference(workspaceId: string, sourceId: string, details: StructuredReference): Promise<void>;
   references(
     workspaceId: string,
@@ -569,6 +574,29 @@ export function evidenceUseCases({
             }),
           ),
         ]),
+      );
+    },
+
+    async listNoRelatedSkills(
+      ctx: WorkspaceContext,
+      people: ReadonlyMap<string, readonly string[]>,
+      competencies: readonly MustHaveTerms[],
+    ): Promise<Set<string>> {
+      // SAFETY: no job named on purpose, as listCvMentionsForJobs: a job-scoped role is refused (AGENTS.md 1.3).
+      await authorize(ctx, 'candidate.view');
+      const items = Map.groupBy(
+        await storeFor(ctx.tx).excerpts(ctx.workspaceId, [...people.values()].flat()),
+        (i) => i.candidateId,
+      );
+      return new Set(
+        [...people].flatMap(([personId, ids]) =>
+          noRelatedSkills(
+            competencies,
+            ids.flatMap((id) => items.get(id) ?? []),
+          )
+            ? [personId]
+            : [],
+        ),
       );
     },
 

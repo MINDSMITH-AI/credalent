@@ -145,7 +145,7 @@ export function jobStore(tx: Tx): JobStore {
         .leftJoin(rubricVersion, approvedOf)
         .where(and(jobWhere(workspaceId), anyOf(job.id, jobIds)));
     },
-    async mustHaves(workspaceId, jobIds) {
+    async competencyTerms(workspaceId, jobIds, type) {
       if (jobIds.length === 0) return { competencies: [], skills: [] };
       const competencies = await tx
         .select({
@@ -161,7 +161,7 @@ export function jobStore(tx: Tx): JobStore {
           competency,
           and(eq(competency.workspaceId, rubricVersion.workspaceId), eq(competency.rubricVersionId, rubricVersion.id)),
         )
-        .where(and(jobWhere(workspaceId), anyOf(job.id, jobIds), eq(competency.type, 'mandatory')))
+        .where(and(jobWhere(workspaceId), anyOf(job.id, jobIds), type && eq(competency.type, type)))
         .orderBy(asc(competency.position));
       const versionIds = [...new Set(competencies.map((c) => c.versionId))];
       const skills = versionIds.length

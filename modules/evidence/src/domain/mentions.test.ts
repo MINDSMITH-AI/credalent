@@ -1,5 +1,6 @@
+import { CV_SKILL_LIMIT } from './cv.ts';
 import { describe, expect, it } from 'vitest';
-import { matchMentions } from './mentions.ts';
+import { matchMentions, noRelatedSkills } from './mentions.ts';
 
 // AIV-P2-159 "What matches". Synthetic text only.
 const one = (skills: string[], cv: string, name = 'Delivery', evidenceExpected = 'A document') =>
@@ -31,5 +32,24 @@ describe('matchMentions', () => {
         ['REST', 'Assured'],
       )[0]?.mention,
     ).toBe('not_mentioned');
+  });
+});
+
+const skill = (excerpt: string) => ({ excerpt, limit: CV_SKILL_LIMIT });
+const line = (excerpt: string) => ({ excerpt, limit: 'CV statement only.' });
+
+describe('AIV-P2-155: no related skills', () => {
+  const guide = [{ id: 'c1', name: 'Test automation', evidenceExpected: 'Playwright tests', skills: [] }];
+  it('leaves out only listed skills with nothing related anywhere in the evidence', () => {
+    expect(noRelatedSkills(guide, [skill('Figma')])).toBe(true);
+    expect(noRelatedSkills(guide, [skill('Figma'), line('Wrote Playwright suites.')])).toBe(false);
+    expect(noRelatedSkills(guide, [skill('Playwright')])).toBe(false);
+  });
+
+  it('leaves nobody out with no listed skill, or a guide that names no skill', () => {
+    expect(noRelatedSkills(guide, [line('Led a team.')])).toBe(false);
+    expect(noRelatedSkills(guide, [])).toBe(false);
+    const wordless = [{ id: 'c2', name: 'Communication', evidenceExpected: 'A document', skills: [] }];
+    expect(noRelatedSkills(wordless, [skill('Figma')])).toBe(false);
   });
 });
