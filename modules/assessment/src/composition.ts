@@ -299,9 +299,12 @@ const workerPorts = (config: WorkerConfig): WorkerPorts => ({
   ai: config.ai,
   identifiersOf: config.identifiersOf,
   submittedToClient: config.applications.submittedToClient,
-  matchOnly: async (tx, workspaceId, jobId, candidateId) =>
-    (await matchStore(tx).check(workspaceId, jobId, candidateId)) !== null &&
-    !(await config.applications.candidatesForJob(tx, workspaceId, jobId)).includes(candidateId),
+  matched: async (tx, workspaceId, jobId, candidateId) => {
+    if ((await matchStore(tx).check(workspaceId, jobId, candidateId)) === null) return null;
+    return (await config.applications.candidatesForJob(tx, workspaceId, jobId)).includes(candidateId)
+      ? 'added'
+      : 'only';
+  },
   newId: () => uuidv7(),
   now: config.now ?? (() => new Date()),
 });

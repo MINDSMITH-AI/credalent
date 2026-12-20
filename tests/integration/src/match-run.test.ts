@@ -72,6 +72,8 @@ let backend: string;
 const ids: Record<string, string> = {};
 let modelCalls = 0;
 let budgetLeft = Infinity;
+/** First passes asked of the model ("What it rests on"). */
+let firstPassCalls = 0;
 /** Whether runs have used their share of today's budget. */
 let shareSpent = false;
 /** A candidate whose mapping the model can never answer. */
@@ -203,7 +205,9 @@ beforeAll(async () => {
     applications: applicationRecords,
     evidence: createEvidenceRecords(() => NOW),
   });
-  intake = createIntake(workspaces, candidates, jobs, displayNamesInWorkspace, audit, () => NOW);
+  intake = createIntake(workspaces, candidates, jobs, displayNamesInWorkspace, audit, () => NOW, undefined, undefined, {
+    eligiblePeople: async (ctx, jobId) => (await matching.listEligible(ctx, jobId)).eligible,
+  });
   evidence = createEvidence(workspaces, audit, () => NOW);
   assessment = createAssessment(
     workspaces,
@@ -291,6 +295,19 @@ beforeAll(async () => {
       applications: createApplicationReads(),
       match: { evidence: matchEvidence, jobOpen, candidatesForJobs: createApplicationReads().candidatesForJobs },
       identifiersOf: async () => undefined as never,
+      ai: {
+        generateStructured: (async (request: { sources: { id: string; text: string }[] }) => {
+          firstPassCalls += 1;
+          const [source] = request.sources;
+          return {
+            restsOn: {
+              text: 'Rests on the work shown.',
+              claim: false,
+              citations: [{ sourceId: source?.id, quote: source?.text.slice(0, 20), start: 0, end: 20 }],
+            },
+          };
+        }) as never,
+      },
       now: () => NOW,
     }),
   ];
@@ -536,6 +553,61 @@ describe('Scenario: The budget runs out', { timeout: 300_000 }, () => {
     expect(done.checked + done.notChecked.could_not_read).toBe(143);
     expect(modelCalls - calls).toBe(done.checked);
     expect(done.run).toMatchObject({ active: false, stopped: null });
+  });
+});
+
+// SAFETY: mutation check: ran the model for an unchanged matched result (assessment's worker.ts) -> this failed
+describe('Scenario: Adding someone with a match result (AIV-P2-156)', { timeout: 300_000 }, () => {
+  it('makes no model call and keeps the backed score the match showed', async () => {
+    budgetLeft = Infinity;
+    const candidateId = await person('Maya Haddad');
+    await asAyesha((ctx) =>
+      evidence.recordEvidence(ctx, {
+        candidateId,
+        source: {
+          kind: 'document',
+          label: 'Test plan',
+          url: null,
+          blobFileId: null,
+          capturedAt: NOW,
+          checkedAt: null,
+          checkMethod: null,
+        },
+        items: [
+          {
+            excerpt: 'Wrote the release test plan the team follows.',
+            excerptSpan: null,
+            provenance: 'submitted',
+            strength: 'medium',
+            limit: 'Their own work, with no second source.',
+          },
+        ],
+        synthetic: true,
+      }),
+    );
+    await drain();
+    await start(qa);
+    await drain();
+    const matched = (await view(qa)).results.find((r) => r.candidateId === candidateId);
+    expect(matched).toBeDefined();
+    const calls = modelCalls;
+
+    const batchId = '0190d4a2-0000-7000-8000-0000000210b1';
+    const added = await asAyesha((ctx) =>
+      intake.addExistingToJob(ctx, {
+        jobId: qa,
+        personIds: [candidateId],
+        rightToProcessConfirmed: true,
+        wordingKey: 'import.rightToProcess.v1',
+        batchId,
+      }),
+    );
+    expect(added.added).toEqual([candidateId]);
+    await drain();
+
+    expect({ mapping: modelCalls - calls, firstPass: firstPassCalls }).toEqual({ mapping: 0, firstPass: 0 });
+    const ranking = await asAyesha((ctx) => assessment.listRanking(ctx, qa));
+    expect(ranking).toMatchObject({ rows: [{ candidateId, backedScore: matched?.backedScore }] });
   });
 });
 

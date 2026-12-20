@@ -28,9 +28,8 @@ import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 // Where the app differs from the ticket's illustrative Gherkin:
 //  - My desk reads "N things need you today" (Simple mode, AIV-P1-266), not "4 things waiting on you"; "queues and pace"
 //    are now the "What needs you today" cards, and "step in on a quiet request" is the "waiting on evidence" card.
-//  - Matching earlier candidates to a new job is not built (AIV-P2-021, AIV-P2-153); the invite-with-preview
-//    step from a match joins this journey with AIV-P2-023 (#137). The invitation with
-//    its preview is the interview invitation, which Hala Saleh gets when her Round 1 is scheduled.
+//  - "Find candidates for a job" (AIV-P2-153) is its own scenario below: the worker does not run here, so the match
+//    result is assessed by the test, as the run would store it.
 // Serial: the assistant's move changes Sara's interviews after the desk and invitation steps have read them.
 test.describe.configure({ mode: 'serial' });
 
@@ -271,6 +270,123 @@ test('Scenario: Ask the assistant on the ranking, answered from the recorded fix
     'href',
     new RegExp(`^/app/candidates/${demoSara}\\?job=${job}#evidence-[0-9a-f-]{36}$`),
   );
+});
+
+// AIV-P2-153 and AIV-P2-156: from a new job's Ranking to the matches, one added after the preview, then ranked. By
+// keyboard. Its two jobs are its own, so nothing the other scenarios read moves.
+test('Scenario: J4 find candidates for a job', async ({ page }) => {
+  test.setTimeout(120_000);
+  const db = createDb(databaseUrl, { max: 1 });
+  let qa = '';
+  try {
+    const audit = createAudit(db);
+    const workspaces = createWorkspaces(db, audit);
+    const jobs = createJobs(workspaces, audit);
+    const applied = createCandidateJobResolver(jobs);
+    const intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit);
+    const evidence = createEvidence(workspaces, audit, undefined, applied);
+    const assessment = createAssessment(workspaces, audit, jobs, undefined, applied);
+    const { approvedRubric } = createApprovedRubricReads();
+    const userId = await syntheticUser(db, recruiter);
+    await workspaces.withWorkspace({ userId }, workspaceId, async (ctx) => {
+      const approved = async (title: string) => {
+        const job = await jobs.createJob(ctx, {
+          title,
+          jobType: 'qa_test_automation',
+          description: `${title}, synthetic e2e job for the J4 journey.`,
+          synthetic: true,
+        });
+        const saved = await jobs.saveRubric(ctx, job.id, {
+          successStatement: 'Ships reliable releases.',
+          competencies: [competency('Test automation', 60, 3), competency('Test strategy', 40, 3)],
+        });
+        const sent = await jobs.submitRubric(ctx, saved.id);
+        await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
+        return job.id;
+      };
+      const earlier = await approved('Staff Backend Engineer');
+      qa = await approved('QA Automation Engineer');
+      const { personId } = await receiveConfirmed(intake, ctx, {
+        jobId: earlier,
+        person: {
+          displayName: 'Noura Al Ketbi',
+          identifiers: [{ type: 'email', value: `noura.al.ketbi+${Date.now()}@example.com` }],
+          synthetic: true,
+        },
+        source: 'linkedin',
+        fileIds: [crypto.randomUUID()],
+      });
+      const rubric = await approvedRubric(ctx.tx, workspaceId, qa);
+      if (!rubric) throw new Error('The rubric was not approved.');
+      await evidence.recordEvidence(ctx, {
+        candidateId: personId,
+        source: {
+          kind: 'repository',
+          label: 'checkout-suite',
+          url: 'https://code.credalent.example/noura/checkout-suite',
+          blobFileId: null,
+          capturedAt: new Date(),
+          checkedAt: new Date(),
+          checkMethod: 'Commit history',
+        },
+        items: [
+          {
+            excerpt: 'authored 212 of 240 commits',
+            excerptSpan: null,
+            provenance: 'corroborated',
+            strength: 'strong',
+            limit: 'Shows the code, not its use.',
+            competencies: rubric.competencies.map((c) => ({ jobId: qa, competencyId: c.id, level: 3 })),
+          },
+        ],
+        synthetic: true,
+      });
+      await assessment.assessCandidate(ctx, {
+        candidateId: personId,
+        jobId: qa,
+        rubric: { versionId: rubric.id, competencies: rubric.competencies },
+        evidence: await evidence.listEvidenceForCandidate(ctx, personId, qa),
+      });
+    });
+  } finally {
+    await db.$client.end();
+  }
+
+  await signIn(page, { email: recruiter });
+  await expect(page).toHaveURL(/\/app$/);
+  await page.goto(`/app/jobs/${qa}/candidates`);
+  await page.getByRole('link', { name: 'Add from your candidates' }).press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/app/jobs/${qa}/add-from-candidates$`), { timeout: 30_000 });
+  const table = page.getByRole('table');
+  await expect(table.getByRole('link', { name: 'Noura Al Ketbi' })).toBeVisible();
+  await expect(table).toContainText('2 of 2 competencies have evidence');
+  await expect(table).toContainText('backed by evidence');
+  await expect(table.getByRole('link', { name: /checkout-suite/ })).toHaveAttribute(
+    'href',
+    'https://code.credalent.example/noura/checkout-suite',
+  );
+  await expectAccessible(page);
+
+  const tick = page.getByRole('checkbox', { name: 'Select Noura Al Ketbi' });
+  await expect(async () => {
+    await tick.press('Space');
+    await expect(tick).toBeChecked({ timeout: 1000 });
+  }).toPass();
+  await page
+    .getByRole('region', { name: 'Selected people' })
+    .getByRole('button', { name: 'Add to job' })
+    .press('Enter');
+  const preview = page.getByRole('dialog', { name: 'Preview: add to job' });
+  await expect(preview).toContainText('Add 1 person to QA Automation Engineer.');
+  const confirm = preview.getByRole('button', { name: 'Add to job' });
+  await expect(confirm).toBeDisabled();
+  await expectAccessible(page);
+  await preview.getByRole('checkbox').press('Space');
+  await confirm.press('Enter');
+  await expect(page.getByText('1 person added to the job.')).toBeVisible();
+
+  await page.goto(`/app/jobs/${qa}/candidates`);
+  await expect(page.getByRole('table').getByRole('link', { name: 'Noura Al Ketbi' })).toBeVisible();
 });
 
 // AIV-P2-133, the pilot gate's evidence (#148): last, so the pack and its decision change nothing the journey reads.

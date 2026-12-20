@@ -10,13 +10,13 @@ import { loadJob } from './loadJob.ts';
  * decided here too: the browser keeps the page's title over the not-found page's own otherwise, once it has hydrated.
  */
 export const jobPageMetadata =
-  (page: JobPage | 'description' | 'compare' | 'message') =>
+  (page: JobPage | 'description' | 'compare' | 'message' | 'addFromCandidates') =>
   async ({ params }: { params: Promise<{ jobId: string }> }): Promise<Metadata> => {
     const t = await getTranslations(defaultLocale, defaultTimeZone);
     const loaded = await loadJob((await params).jobId);
     if (loaded && 'missing' in loaded) return loaded.missing === 'forbidden' ? noAccessMetadata() : notFound();
     const stage =
-      page === 'description' || page === 'compare' || page === 'message'
+      page === 'description' || page === 'compare' || page === 'message' || page === 'addFromCandidates'
         ? t(`jobHeader.${page}Page`)
         : t(`jobHeader.stages.${page}`);
     return { title: loaded ? `${stage} · ${loaded.header.job.title}` : stage };
