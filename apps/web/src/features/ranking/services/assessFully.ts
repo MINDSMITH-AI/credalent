@@ -2,6 +2,7 @@
 
 import { EvidenceError } from '@credalent/evidence';
 import { IntakeError, MAX_INBOX_MOVE } from '@credalent/intake';
+import { JobClosedError } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
@@ -9,7 +10,6 @@ import { forbidden, unstable_rethrow } from 'next/navigation';
 import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
-import { getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { assessSchema, type AssessResult } from '../domain/assessFully.ts';
 import { offJob } from '../domain/ranking.ts';
@@ -55,8 +55,6 @@ export async function assessFully(input: unknown): Promise<AssessResult> {
       const held: typeof todo = [];
       for (const jobId of done.keys()) {
         const onJob = await getIntake().listApplicationsForJob(ctx, jobId);
-        // A closed job takes nothing new (AIV-P1-478); intake's release does not check it.
-        if ((await getJobs().getJob(ctx, jobId))?.stage === 'closed') throw new EvidenceError('not_found');
         held.push(
           ...todo.filter((t) => t.jobId === jobId && onJob.some((a) => a.personId === t.candidateId && a.held)),
         );
@@ -80,8 +78,10 @@ export async function assessFully(input: unknown): Promise<AssessResult> {
     });
   } catch (error) {
     unstable_rethrow(error);
+    // JobClosedError is a ForbiddenError: a closed job is a refused run, not the 403 page.
+    if (error instanceof EvidenceError || error instanceof IntakeError || error instanceof JobClosedError)
+      return { ok: false, error: 'refused' };
     if (error instanceof ForbiddenError) forbidden();
-    if (error instanceof EvidenceError || error instanceof IntakeError) return { ok: false, error: 'refused' };
     log.error({ area: 'candidates', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'assess failed');
     return { ok: false, error: 'failed' };
   }

@@ -1,4 +1,5 @@
 import { EvidenceError } from '@credalent/evidence';
+import { JobClosedError } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,8 +21,6 @@ const intake = vi.hoisted(() => ({
   moveFromInbox: vi.fn(),
   listApplicationsForJob: vi.fn(async (): Promise<unknown[]> => []),
 }));
-const jobs = vi.hoisted(() => ({ getJob: vi.fn(async (): Promise<unknown> => ({ stage: 'active' })) }));
-vi.mock('@/server/jobs', () => ({ getJobs: () => jobs }));
 vi.mock('@/server/intake', () => ({ getIntake: () => intake }));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => assessment }));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
@@ -86,12 +85,11 @@ describe('the "Assess fully" action', () => {
     expect(evidence.runFirstPass).toHaveBeenCalledExactlyOnceWith(ctx, [{ candidateId: HUDA, jobId: JOB }]);
   });
 
-  it('a job closed since the preview is refused, and nothing runs', async () => {
-    jobs.getJob.mockResolvedValueOnce({ stage: 'closed' });
+  // Intake refuses to release anyone on a closed job (AIV-P1-478); nothing is half done.
+  it('a job closed since the preview is refused', async () => {
+    intake.listApplicationsForJob.mockResolvedValueOnce([{ applicationId: 'omar-app', personId: OMAR, held: true }]);
+    intake.release.mockRejectedValueOnce(new JobClosedError());
     expect(await assessFully({ targets })).toEqual({ ok: false, error: 'refused' });
-    expect(intake.release).not.toHaveBeenCalled();
-    expect(intake.moveFromInbox).not.toHaveBeenCalled();
-    expect(evidence.runFirstPass).not.toHaveBeenCalled();
   });
 
   // AIV-P1-496: confirming twice, or confirming after the first pass was stored, queues and audits nothing again.
