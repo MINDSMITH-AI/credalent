@@ -8,6 +8,7 @@ import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import {
   createCandidates,
+  displayNamesInWorkspace,
   createContactRecorder,
   nameUnnamedPerson,
   readPersonAsSystem,
@@ -29,6 +30,8 @@ import {
   createProfileExpansionHandler,
   EVIDENCE_QUEUE,
 } from '@credalent/evidence/composition';
+import { createApplicationReads, createIntake } from '@credalent/intake/composition';
+import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import { FileCleanV1, FileRejectedV1, type FilesContract } from '@credalent/files';
 import {
   createCleanFileReader,
@@ -249,8 +252,8 @@ async function consume(envelopes: Envelope[]): Promise<string[]> {
       github,
       scheduler,
       now: () => NOW,
-      jobsForCandidate: async () => (askedRubric ? ['0190d4a2-0000-7000-8000-00000000b001'] : []),
-      approvedRubric: async () => askedRubric,
+      jobsForCandidate: createApplicationReads().jobsForCandidate,
+      approvedRubric: createApprovedRubricReads().approvedRubric,
     }),
     createLinkReadHandler({
       fetchPage: async () => ({
@@ -273,8 +276,6 @@ async function consume(envelopes: Envelope[]): Promise<string[]> {
   return settled;
 }
 
-/** The approved rubric of the job the next applicant applied to; null: no job. */
-let askedRubric: Awaited<ReturnType<Parameters<typeof createProfileExpansionHandler>[0]['approvedRubric']>> = null;
 const profileEnvelopes: Envelope[] = [];
 /** Relays the outbox and delivers until nothing more is sent: the parse queues the expansion, the expansion the reads. */
 async function drain() {
@@ -613,17 +614,68 @@ describe('Feature: Read the repositories behind a GitHub profile link in a CV', 
     ]).toEqual([]);
   });
 
-  it('Scenario: a job that asks for Kubernetes puts an older Kubernetes repository first (AIV-P2)', async () => {
+  it('Scenario: only the skills of the jobs she applied to choose, and the description is not kept (AIV-P2-158)', async () => {
+    const audit = createAudit(app);
+    const jobs = createJobs(workspaces, audit, () => NOW);
+    const intake = createIntake(workspaces, candidates, jobs, displayNamesInWorkspace, audit, () => NOW);
+    const approvedJob = (skill: string) =>
+      as(w1, async (ctx) => {
+        const { id } = await jobs.createJob(ctx, {
+          title: `${skill} engineer`,
+          jobType: 'ai_llm_engineering',
+          description: 'Synthetic.',
+          synthetic: true,
+          hiringOwnerUserId: ALEX,
+        });
+        const saved = await jobs.saveRubric(ctx, id, {
+          successStatement: 'Ships reliable features.',
+          competencies: [
+            {
+              name: `${skill} operations`,
+              evidenceExpected: 'A repository',
+              weightPercent: 100,
+              levelNeeded: 3,
+              type: 'mandatory',
+              origin: 'from_description',
+            },
+          ],
+        });
+        const sent = await jobs.submitRubric(ctx, saved.id);
+        await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
+        return id;
+      });
+    const applied = await approvedJob('Kubernetes');
+    await approvedJob('Terraform');
+    // The same email as `apply` uses, so both are one person.
+    await as(w1, (ctx) =>
+      intake.receiveApplication(ctx, {
+        jobId: applied,
+        person: {
+          displayName: 'Priya Nair',
+          identifiers: [{ type: 'email', value: 'priya.nair.applicant@example.com' }],
+          synthetic: true,
+        },
+        source: 'careers_page',
+      }),
+    );
     const login = 'priya-credalent-example';
     users.set(login, {
       type: 'User',
-      repos: [...active('recent', 6), { name: 'cluster-tools', description: 'Kubernetes operators', day: 1 }],
+      repos: [
+        ...active('recent', 6),
+        { name: 'infra', description: 'Terraform modules', day: 2 },
+        { name: 'cluster-tools', description: 'Kubernetes operators for the payments cluster', day: 1 },
+      ],
     });
-    askedRubric = {
-      id: '0190d4a2-0000-7000-8000-00000000b002',
-      competencies: [{ id: 'c1', name: 'Kubernetes operations', evidenceExpected: 'A repository', weightPercent: 100 }],
-    };
-    const priya = await apply('Priya Nair', [`Code: github.com/${login}`]).finally(() => (askedRubric = null));
+    const spy = vi.spyOn(log, 'info');
+    const priya = await apply('Priya Nair', [`Code: github.com/${login}`]);
+
     expect(names(await readsOf(priya))).toEqual(['cluster-tools', 'recent-1', 'recent-2', 'recent-3', 'recent-4']);
+    const kept = await withWorkspace(app, w1, async (tx) => [
+      ...(await tx.execute(sql`select * from evidence.repository_read where candidate_id = ${priya}`)),
+      ...(await tx.execute(sql`select * from evidence.source where candidate_id = ${priya}`)),
+    ]);
+    expect(JSON.stringify([kept, spy.mock.calls])).not.toContain('payments cluster');
+    spy.mockRestore();
   });
 });

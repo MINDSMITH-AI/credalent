@@ -233,12 +233,12 @@ const ownedRepo = (name: string, day: number, over: Partial<OwnedRepository> = {
 });
 
 describe('chooseProfileRepositories (AIV-P1-112)', () => {
-  it('keeps own, public, active, non-empty repositories, newest push first with nothing wanted', () => {
+  it('keeps own, public, active, non-empty repositories, newest push first when none matches', () => {
     expect(
       chooseProfileRepositories(
         [
           ownedRepo('older', 3),
-          ownedRepo('forked', 20, { fork: true }),
+          ownedRepo('forked', 20, { fork: true, description: 'Python' }),
           ownedRepo('archived', 19, { archived: true }),
           ownedRepo('private', 18, { private: true }),
           ownedRepo('empty', 17, { size: 0 }),
@@ -246,9 +246,23 @@ describe('chooseProfileRepositories (AIV-P1-112)', () => {
           ownedRepo('newest', 9),
           ownedRepo('not a repository name', 8),
         ],
-        new Set(),
+        new Set([canonicalize('python')]),
       ),
     ).toEqual(['newest', 'older']);
+  });
+
+  it('matches a two-word skill written with hyphens or underscores in a name or topic', () => {
+    const wanted = new Set(['GitHub Actions', 'React Native'].map(canonicalize));
+    expect(
+      chooseProfileRepositories(
+        [
+          ownedRepo('notes', 20),
+          ownedRepo('mobile', 3, { topics: ['react-native'] }),
+          ownedRepo('github_actions_demo', 2),
+        ],
+        wanted,
+      ),
+    ).toEqual(['mobile', 'github_actions_demo', 'notes']);
   });
 
   // SAFETY: mutation check: sorted by push date alone -> this test failed (notes first)

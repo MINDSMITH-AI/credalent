@@ -351,11 +351,16 @@ export type OwnedRepository = {
 
 const REPOSITORY_NAME = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/;
 
-/** How many of the job's skills (canonical names) the repository's own description of itself names. */
-const relevance = (r: OwnedRepository, wanted: ReadonlySet<string>) =>
-  [...extractSkills([r.name, r.description, r.language, ...r.topics].join(' '))].filter((s) =>
-    wanted.has(canonicalize(s)),
-  ).length;
+/** How many of the job's skills (canonical names) the repository's own description of itself names (AIV-P2-158). */
+const relevance = (r: OwnedRepository, wanted: ReadonlySet<string>) => {
+  // Names and topics cannot hold spaces, so "github-actions" is read hyphenated and as two words.
+  const labels = [r.name, ...r.topics].join(' ');
+  const named = [
+    ...extractSkills([labels, r.description, r.language].join(' ')),
+    ...extractSkills(labels.replace(/[-_]/g, ' ')),
+  ];
+  return new Set(named.map(canonicalize).filter((s) => wanted.has(s))).size;
+};
 
 /**
  * A profile's own public work (no fork, no archived, no empty or private repository): the ones naming more of the
