@@ -8,7 +8,7 @@ import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone } from '@credalent/i18n';
 import { log } from '@credalent/observability';
 import type { Branding, JobResource, WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
-import { and, count, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import {
   cancelScheduled,
   queueEmail,
@@ -151,7 +151,8 @@ export type CandidateEmail = {
   /** The job it was about; null on a row written without one. */
   jobId: string | null;
   at: Date;
-  status: MessageStatus;
+  /** Never `held`: a held email (AIV-P2-163) went to no one, so no candidate's list holds it. */
+  status: Exclude<MessageStatus, 'held'>;
   /** Not sent before this time: a scheduled send (AIV-P2-075); null for one sent at once. */
   sendAfter: Date | null;
 };
@@ -166,12 +167,15 @@ const candidateEmail = {
   candidateId: message.candidateId,
 };
 // The column holds only TEMPLATES' names: queueEmail refuses any other before writing.
-const asEmail = (row: Omit<CandidateEmail, 'template'> & { template: string }): CandidateEmail => ({
+const asEmail = (
+  row: Omit<CandidateEmail, 'template' | 'status'> & { template: string; status: MessageStatus },
+): CandidateEmail => ({
   messageId: row.messageId,
   template: row.template as TemplateName,
   jobId: row.jobId,
   at: row.at,
-  status: row.status,
+  // Both reads leave held rows out (`ne(message.status, 'held')`).
+  status: row.status as CandidateEmail['status'],
   sendAfter: row.sendAfter,
 });
 
@@ -184,7 +188,11 @@ export async function emailsForCandidate(ctx: { tx: Tx; workspaceId: string }, c
   const rows = await ctx.tx
     .select(candidateEmail)
     .from(message)
-    .where(and(eq(message.workspaceId, ctx.workspaceId), eq(message.candidateId, candidateId)))
+    // A held email (AIV-P2-163) was never sent to anyone: the candidate's timeline lists what went or will go.
+    // SAFETY: mutation check: `ne(message.status, 'held')` removed -> "A link-sent request is reminded and then goes quiet (AIV-P2-163)" failed
+    .where(
+      and(eq(message.workspaceId, ctx.workspaceId), eq(message.candidateId, candidateId), ne(message.status, 'held')),
+    )
     .orderBy(desc(message.createdAt));
   return rows.map(asEmail);
 }
@@ -207,6 +215,7 @@ export async function emailsByCause(
         eq(message.workspaceId, ctx.workspaceId),
         eq(message.causedBy, causedBy),
         inArray(message.template, [...templates]),
+        ne(message.status, 'held'),
       ),
     );
   return new Map(rows.flatMap((r) => (r.candidateId ? [[r.candidateId, asEmail(r)] as const] : [])));

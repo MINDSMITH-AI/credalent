@@ -255,7 +255,16 @@ describe('Scenario: The matrix for Senior AI Engineer', () => {
 
   it("lists each candidate's open request for admins and recruiters only", async () => {
     expect(await as(RANA, demo, (ctx) => evidence.listOpenRequests(ctx, sae))).toEqual([
-      { id: expect.any(String), candidateId: sara, status: 'draft', sentAt: null, followUpsSent: 0 },
+      // AIV-P2-163: the status chip's state and the link's expiry (none for a draft) come with it.
+      {
+        id: expect.any(String),
+        candidateId: sara,
+        status: 'draft',
+        sentAt: null,
+        followUpsSent: 0,
+        state: 'draft',
+        expiresAt: null,
+      },
     ]);
     await expect(as(HEAD, demo, (ctx) => evidence.listOpenRequests(ctx, sae))).rejects.toBeInstanceOf(ForbiddenError);
   });

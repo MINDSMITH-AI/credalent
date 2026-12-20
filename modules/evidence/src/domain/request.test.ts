@@ -15,6 +15,7 @@ import {
   openClaims,
   portalOpen,
   REQUEST_STATUSES,
+  requestState,
   splitProfileAnswer,
   spreadAnswers,
   submissionsOf,
@@ -495,5 +496,39 @@ describe('AIV-P1-689: a readable request, ordered by weight, with no employment 
       ...work.map((excerpt, i) => ({ ...item(`w${i}`, 'claim', `c-${i}`), excerpt })),
     ]);
     expect(claims.map((c) => c.claim)).toEqual(work);
+  });
+});
+
+describe('requestState: the one status chip (AIV-P2-163)', () => {
+  const SENT = new Date('2026-12-20T09:00:00.000Z');
+  const EXPIRES = new Date(SENT.getTime() + 30 * 86_400_000);
+  const before = new Date(EXPIRES.getTime() - 1);
+  const email = { status: 'sent', sentChannel: 'email' } as const;
+  it('a draft, an answer and a close are what they are, whatever the link', () => {
+    expect(requestState({ status: 'draft', sentChannel: 'email' }, null, SENT)).toBe('draft');
+    expect(requestState({ status: 'closed', sentChannel: 'link' }, EXPIRES, EXPIRES)).toBe('closed');
+    // Answered before the link ran out, read after: still Answered, never Expired.
+    expect(requestState({ status: 'answered', sentChannel: 'link' }, EXPIRES, new Date('2027-01-20'))).toBe('answered');
+  });
+  it('a sent request says how it went: by email or by link', () => {
+    expect(requestState(email, EXPIRES, SENT)).toBe('sentByEmail');
+    expect(requestState({ status: 'sent', sentChannel: 'link' }, EXPIRES, SENT)).toBe('sentByLink');
+    expect(requestState({ status: 'opened', sentChannel: 'link' }, EXPIRES, before)).toBe('opened');
+    expect(requestState({ status: 'quiet', sentChannel: 'email' }, EXPIRES, before)).toBe('quiet');
+  });
+  it('Expired from the moment the link stops opening (expires_at), never a millisecond before', () => {
+    for (const status of ['sent', 'opened', 'quiet'] as const) {
+      expect(requestState({ status, sentChannel: 'link' }, EXPIRES, before)).not.toBe('expired');
+      expect(requestState({ status, sentChannel: 'link' }, EXPIRES, EXPIRES)).toBe('expired');
+      expect(portalOpen(status, EXPIRES, EXPIRES)).toBe(false);
+    }
+    expect(requestState(email, EXPIRES, new Date('2027-01-20'))).toBe('expired');
+  });
+  it('Not delivered while still sent, before Expired; once opened the failure no longer shows', () => {
+    expect(requestState({ ...email, deliveryFailure: 'bounced' }, EXPIRES, SENT)).toBe('notDelivered');
+    expect(requestState({ ...email, deliveryFailure: 'failed' }, EXPIRES, EXPIRES)).toBe('notDelivered');
+    expect(requestState({ status: 'opened', sentChannel: 'email', deliveryFailure: 'bounced' }, EXPIRES, SENT)).toBe(
+      'opened',
+    );
   });
 });

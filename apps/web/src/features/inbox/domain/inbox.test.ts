@@ -96,6 +96,15 @@ describe('Scenario: Header and views', () => {
   });
 
   // AIV-P1-276. SAFETY: mutation check: kept answered rows in "Needs evidence" -> this test failed
+  it('a row carries its open request status chip on the job shown, and none without one (AIV-P2-163)', () => {
+    const data = toInbox(
+      [QA, { ...AI, requests: new Map([['p-paolo', 'sentByLink' as const]]) }, BACKEND],
+      worthYourTime,
+    );
+    expect(data.rows.find((row) => row.personId === 'p-paolo')?.request).toBe('sentByLink');
+    expect(data.rows.filter((row) => row.request !== undefined)).toHaveLength(1);
+  });
+
   it('someone who answered the request reviews the answer: out of "Needs evidence", no longer asked again', () => {
     const answered = toInbox([QA, { ...AI, answered: new Set(['p-paolo']) }, BACKEND], worthYourTime);
     const paolo = answered.rows.find((row) => row.personId === 'p-paolo');

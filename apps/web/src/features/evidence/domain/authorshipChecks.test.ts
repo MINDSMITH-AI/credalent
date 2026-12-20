@@ -45,11 +45,11 @@ describe('the walk-through action', () => {
   it('is offered for a private or deleted repository with no request sent, and for a draft', () => {
     expect(canAskLive(row('check_live'))).toBe(true);
     expect(canAskLive(row('check_live', { status: 'none' }))).toBe(true);
-    expect(canAskLive(row('check_live', { status: 'draft', sentAt: null }))).toBe(true);
+    expect(canAskLive(row('check_live', { status: 'draft', sentAt: null, state: 'draft' }))).toBe(true);
   });
 
   it('is replaced by the stored request state once one was sent', () => {
-    const sent = { status: 'sent', sentAt: '2026-12-08T09:00:00.000Z' } as const;
+    const sent = { status: 'sent', sentAt: '2026-12-08T09:00:00.000Z', state: 'sentByEmail' } as const;
     expect(canAskLive(row('check_live', sent))).toBe(false);
     expect(sentRequest(sent)).toEqual(sent);
   });
@@ -57,7 +57,9 @@ describe('the walk-through action', () => {
   // AIV-P1-459: a repository with no commit matched counts for nothing until the candidate shows the work live.
   it('is offered for a repository with no commit matched to the candidate', () => {
     expect(canAskLive(row('unmatched'))).toBe(true);
-    expect(canAskLive(row('unmatched', { status: 'sent', sentAt: '2026-12-08T09:00:00.000Z' }))).toBe(false);
+    expect(
+      canAskLive(row('unmatched', { status: 'sent', sentAt: '2026-12-08T09:00:00.000Z', state: 'sentByEmail' })),
+    ).toBe(false);
   });
 
   it('is never offered for any other outcome', () => {
@@ -75,7 +77,7 @@ describe('authorshipGroups', () => {
   it('groups the reads by candidate in order, counting the walkthroughs still to ask for', () => {
     const groups = authorshipGroups([
       at('maria', 'unmatched'),
-      at('daniel', 'check_live', { status: 'sent', sentAt: null }),
+      at('daniel', 'check_live', { status: 'sent', sentAt: null, state: 'sentByEmail' }),
       at('maria', 'check_live'),
       at('maria', 'own'),
     ]);

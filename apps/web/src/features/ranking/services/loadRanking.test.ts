@@ -21,6 +21,7 @@ const fake = vi.hoisted(() => ({
   job: vi.fn(async (): Promise<{ title: string; stage?: string }> => ({ title: 'Senior AI Engineer' })),
   packs: vi.fn(async (): Promise<unknown[]> => []),
   statuses: vi.fn(async (_ctx: unknown, _jobId: string, _ids: string[]): Promise<unknown[]> => []),
+  requests: vi.fn(async (_ctx: unknown, _jobId: string): Promise<unknown[]> => []),
   fileNames: vi.fn(async (_ctx: unknown, _ids: string[]) => new Map<string, string>()),
   user: vi.fn(async (id: string) => (id === 'u-ayesha' ? { displayName: 'Ayesha Perera' } : null)),
 }));
@@ -35,7 +36,10 @@ vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: 
 vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listRanking: fake.ranking }) }));
 vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listPacks: fake.packs }) }));
 // AIV-P1-165: each applicant's CV state and file name; none unless a test sets them.
-vi.mock('@/server/evidence', () => ({ getEvidence: () => ({ listCvStatuses: fake.statuses }) }));
+// AIV-P2-163: each open request's status chip; none unless a test sets them.
+vi.mock('@/server/evidence', () => ({
+  getEvidence: () => ({ listCvStatuses: fake.statuses, listOpenRequests: fake.requests }),
+}));
 vi.mock('@/server/files', () => ({ getFiles: () => ({ files: { fileNames: fake.fileNames } }) }));
 // AIV-P2-007: each application's current round; none unless a test sets them.
 vi.mock('@/server/interviews', () => ({ getInterviews: () => ({ listInterviews: fake.interviews }) }));
@@ -448,6 +452,27 @@ describe('loadRanking', () => {
     expect(data !== 'notFound' && data?.packs).toEqual([{ id: 'k1', name: 'Round 2 shortlist', candidateIds: ['p1'] }]);
     expect(data !== 'notFound' && data?.rows[0]?.inPack).toBe(true);
     expect(fake.packs).toHaveBeenCalledWith(ctx, JOB);
+  });
+
+  it('gives each row its open request status chip, only for members who request evidence (AIV-P2-163)', async () => {
+    fake.list.mockResolvedValue([sara]);
+    fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: VERSION, rows: [ranked] });
+    fake.rubric.mockResolvedValue(rubric(VERSION));
+    fake.requests.mockResolvedValue([{ candidateId: 'p1', state: 'expired' }]);
+    const data = await loadRanking(JOB);
+    expect(data !== 'notFound' && data?.rows[0]?.request).toBe('expired');
+    expect(fake.requests).toHaveBeenCalledWith(ctx, JOB);
+    // On a closed job (no bulk actions) a recruiter still sees the chip: it acts on nothing.
+    fake.job.mockResolvedValueOnce({ title: 'Senior AI Engineer', stage: 'closed' });
+    const closed = await loadRanking(JOB);
+    expect(closed !== 'notFound' && closed?.bulkActions).toEqual([]);
+    expect(closed !== 'notFound' && closed?.rows[0]?.request).toBe('expired');
+    // A hiring owner reads no requests (`evidence_request.view` is admins' and recruiters'): no chip, no read.
+    fake.requests.mockClear();
+    ctx.role = 'hiring_owner';
+    const owner = await loadRanking(JOB);
+    expect(owner !== 'notFound' && owner?.rows[0]?.request).toBeUndefined();
+    expect(fake.requests).not.toHaveBeenCalled();
   });
 
   it("gives each row its application's current interview round, read from the member's interviews (AIV-P2-007)", async () => {

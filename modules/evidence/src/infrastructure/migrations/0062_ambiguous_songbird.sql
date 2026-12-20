@@ -1,0 +1,2 @@
+ALTER TABLE "evidence"."request" DROP CONSTRAINT "request_sent_channel_check";--> statement-breakpoint
+ALTER TABLE "evidence"."request" ADD CONSTRAINT "request_sent_channel_check" CHECK ("evidence"."request"."sent_channel" in ('email', 'link'));

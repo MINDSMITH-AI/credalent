@@ -46,19 +46,6 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
         throw error;
       });
     const requests = open !== null;
-    // Sent requests whose email did not arrive (AIV-P1-497): admins and recruiters only, as the desk's list.
-    const undelivered = new Set(
-      (
-        await getEvidence()
-          .listUndeliveredRequests(ctx)
-          .catch((error: unknown) => {
-            if (error instanceof ForbiddenError) return [];
-            throw error;
-          })
-      )
-        .filter((r) => r.jobId === jobId)
-        .map((r) => r.requestId),
-    );
     // The ranking's figures for the next step and the request wording (AIV-P1-278); the same authorisation as above.
     // shortcut: a second ranking read beside evidenceByCompetency's; carry backedScore and missingCritical on its rows
     // if the Evidence page's load time matters.
@@ -98,7 +85,7 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
           needsMet:
             (figures.get(row.candidateId)?.backedScore ?? 0) > 0 &&
             figures.get(row.candidateId)?.missingCritical.length === 0,
-          ...(open && { request: requestLine(open, row.candidateId, undelivered) }),
+          ...(open && { request: requestLine(open, row.candidateId) }),
         })),
     };
   });

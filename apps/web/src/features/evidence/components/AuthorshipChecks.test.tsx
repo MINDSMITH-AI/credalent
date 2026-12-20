@@ -119,6 +119,7 @@ describe('AuthorshipChecks', () => {
         line('Daniel Novak', 'support-search', 'check_live', null, {
           status: 'sent',
           sentAt: '2026-12-08T06:00:00.000Z',
+          state: 'sentByEmail',
         }),
       ],
       vi.fn(),

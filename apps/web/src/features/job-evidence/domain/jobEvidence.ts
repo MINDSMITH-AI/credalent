@@ -1,4 +1,4 @@
-import type { OpenRequestStatus, Strength } from '@credalent/evidence';
+import type { OpenRequestStatus, RequestState, Strength } from '@credalent/evidence';
 import type { readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { EvidenceCard } from '@/features/evidence-profile/domain/evidenceCards.ts';
 
@@ -16,8 +16,11 @@ export type EvidenceColumn = { competencyId: string; name: string; needed: numbe
 /** Where the candidate's open evidence request stands; `none` with no open request ("Not sent" or "Not needed"). */
 export type RequestLine =
   | { status: 'none' }
-  /** `undelivered`: the email bounced or failed (AIV-P1-497), so it is counted apart from "waiting". */
-  | { status: Exclude<OpenRequestStatus['status'], 'closed'>; sentAt: string | null; undelivered?: true };
+  /**
+   * `state`: the one status chip's (AIV-P2-163); `notDelivered`, the email bounced or failed (AIV-P1-497), is counted
+   * apart from "waiting".
+   */
+  | { status: Exclude<OpenRequestStatus['status'], 'closed'>; sentAt: string | null; state: RequestState };
 
 /**
  * One ranked candidate, in ranking order: a strength word per competency id (null: nothing cited), and the request
@@ -125,18 +128,10 @@ const backed = (strength: Strength | null | undefined) =>
   strength === 'strong' || strength === 'medium' || strength === 'supporting';
 
 /** The candidate's request line from the job's open requests: the send time as ISO, for the viewer's time zone. */
-export function requestLine(
-  requests: readonly OpenRequestStatus[],
-  candidateId: string,
-  undelivered: ReadonlySet<string> = new Set(),
-): RequestLine {
+export function requestLine(requests: readonly OpenRequestStatus[], candidateId: string): RequestLine {
   const open = requests.find((r) => r.candidateId === candidateId && r.status !== 'closed');
   if (!open || open.status === 'closed') return { status: 'none' };
-  return {
-    status: open.status,
-    sentAt: open.sentAt?.toISOString() ?? null,
-    ...(undelivered.has(open.id) && { undelivered: true as const }),
-  };
+  return { status: open.status, sentAt: open.sentAt?.toISOString() ?? null, state: open.state };
 }
 
 /**
@@ -194,7 +189,7 @@ export function requestGroup(row: Pick<EvidenceRow, 'request'>): Exclude<Evidenc
   if (!status) return null;
   if (status === 'none' || status === 'draft') return 'notAsked';
   if (status === 'answered') return 'replied';
-  return row.request && 'undelivered' in row.request ? 'undelivered' : 'waiting';
+  return row.request && 'state' in row.request && row.request.state === 'notDelivered' ? 'undelivered' : 'waiting';
 }
 
 /** Every row with its numbers, the biggest gap first; equal gaps keep the ranking's order (stable sort). */

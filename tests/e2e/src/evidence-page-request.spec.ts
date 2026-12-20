@@ -240,11 +240,11 @@ test('Scenario: Preview, then send: cancel, preview again, "Send 3 requests"', a
   // The page re-reads the requests: nothing is ticked, so no bulk button, and no instruction (AIV-P1-333).
   await expect(page.getByRole('button', { name: /^Request evidence \(\d/ })).toHaveCount(0);
   await expect(page.getByText(/Evidence tab first/)).toHaveCount(0);
-  // The three rows now read "Waiting for reply" and lose their checkbox: nobody can be asked twice.
+  // The three rows now read "Sent by email" (the status chip, AIV-P2-163) and lose their checkbox: nobody is asked twice.
   const rows = page.getByRole('list', { name: 'Evidence by candidate, biggest gap first' }).getByRole('listitem');
   await expect(rows).toHaveCount(3);
   for (const row of await rows.all()) {
-    await expect(row).toContainText('Waiting for reply');
+    await expect(row).toContainText('Sent by email');
     await expect(row.getByRole('checkbox')).toHaveCount(0);
   }
   await expectAccessible(page);

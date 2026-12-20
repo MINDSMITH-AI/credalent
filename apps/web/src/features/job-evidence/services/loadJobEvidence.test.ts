@@ -15,7 +15,6 @@ const fake = vi.hoisted(() => ({
   rubric: vi.fn(),
   list: vi.fn(),
   requests: vi.fn(),
-  undelivered: vi.fn(),
   cvs: vi.fn(),
 }));
 vi.mock('@/server/workspace', () => ({
@@ -32,7 +31,6 @@ vi.mock('@/server/evidence', () => ({
   getEvidence: () => ({
     listOpenRequests: fake.requests,
     listCvStatuses: fake.cvs,
-    listUndeliveredRequests: fake.undelivered,
   }),
 }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.list }) }));
@@ -68,9 +66,14 @@ const ready = () => {
   });
   fake.list.mockResolvedValue([{ personId: 'sara', displayName: 'Sara Al Qahtani' }]);
   fake.requests.mockResolvedValue([
-    { id: 'q1', candidateId: 'sara', status: 'sent', sentAt: new Date('2026-11-18T06:00:00.000Z') },
+    {
+      id: 'q1',
+      candidateId: 'sara',
+      status: 'sent',
+      sentAt: new Date('2026-11-18T06:00:00.000Z'),
+      state: 'sentByEmail',
+    },
   ]);
-  fake.undelivered.mockResolvedValue([]);
   fake.cvs.mockResolvedValue([]);
 };
 
@@ -101,24 +104,23 @@ describe('loadJobEvidence', () => {
           cells: { arabic: 'claim', llm: 'strong' },
           nothingBacked: false,
           needsMet: false,
-          request: { status: 'sent', sentAt: '2026-11-18T06:00:00.000Z' },
+          request: { status: 'sent', sentAt: '2026-11-18T06:00:00.000Z', state: 'sentByEmail' },
         },
       ],
     });
   });
 
-  it('marks a sent request whose email did not arrive, only for this job (AIV-P1-497)', async () => {
+  it('carries the request status chip the evidence module derived: Not delivered, Expired (AIV-P2-163)', async () => {
     ready();
-    fake.undelivered.mockResolvedValue([
-      { requestId: 'q1', jobId: JOB },
-      { requestId: 'q9', jobId: 'another-job' },
-    ]);
-    const data = await loadJobEvidence(JOB);
-    expect(data !== null && data !== 'notFound' && data.status === 'ready' && data.rows[0]?.request).toEqual({
-      status: 'sent',
-      sentAt: '2026-11-18T06:00:00.000Z',
-      undelivered: true,
-    });
+    for (const state of ['notDelivered', 'expired'] as const) {
+      fake.requests.mockResolvedValue([{ id: 'q1', candidateId: 'sara', status: 'sent', sentAt: null, state }]);
+      const data = await loadJobEvidence(JOB);
+      expect(data !== null && data !== 'notFound' && data.status === 'ready' && data.rows[0]?.request).toEqual({
+        status: 'sent',
+        sentAt: null,
+        state,
+      });
+    }
   });
 
   // AIV-P1-468: the job never says every CV was read when one gave nothing to read.

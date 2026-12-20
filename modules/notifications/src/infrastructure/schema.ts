@@ -55,7 +55,7 @@ export const message = notifications
     (t) => [
       check(
         'message_status_check',
-        sql`${t.status} in ('queued', 'sending', 'sent', 'failed', 'bounced', 'cancelled')`,
+        sql`${t.status} in ('queued', 'sending', 'sent', 'failed', 'bounced', 'cancelled', 'held')`,
       ),
       // One ACS message id names one row.
       uniqueIndex('message_provider_message_id_key').on(t.providerMessageId),

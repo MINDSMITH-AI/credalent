@@ -230,7 +230,8 @@ test.describe.serial('a merged record’s email', () => {
     const panel = page.getByRole('dialog', { name: `Evidence request to ${SARA}` });
     await expect(panel).toContainText('Sent by you (link copied)');
     await expect(panel).toContainText('No email on file for this candidate.');
-    expect(await stored()).toMatchObject({ status: 'sent', channel: 'link', followUps: 0, emails: 0 });
+    // AIV-P2-163: a link request keeps the follow-up policy; with no email on file it only goes Quiet on schedule.
+    expect(await stored()).toMatchObject({ status: 'sent', channel: 'link', followUps: 2, emails: 0 });
     // The restored second record holds the address as its own again.
     const restored = await asCreator(async (ctx, { candidates }) => {
       const people = await candidates.listPeople(ctx);

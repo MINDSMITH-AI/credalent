@@ -142,7 +142,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     "people": 3394,
   },
   "inbox": {
-    "all": "862944ef68c3ede5",
+    "all": "dbb7d61aaa7f1ec7",
     "first": [
       {
         "answered": false,

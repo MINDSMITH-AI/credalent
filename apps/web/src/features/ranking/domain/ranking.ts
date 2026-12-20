@@ -1,4 +1,5 @@
 import type { RankingRow, RankingSkill } from '@credalent/assessment';
+import type { RequestState } from '@credalent/evidence';
 import type { Interview, InterviewStatus } from '@credalent/interviews';
 import type { ApplicationListItem, RemovalReason, Stage } from '@credalent/intake';
 import { inProgressCv, type CvView, type RetryTarget } from '@/features/evidence-profile/domain/cvStatus.ts';
@@ -90,6 +91,8 @@ export type CandidateRow = {
   removal?: { at: Date; by: string | null; reason: RemovalReason; note: string | null };
   /** In an undecided decision pack of this job (AIV-P2-010): the next action reads "In shortlist pack". */
   inPack?: true;
+  /** Their open evidence request's status chip (AIV-P2-163), for members who read requests; absent with none. */
+  request?: RequestState;
   /** The application's current interview round (AIV-P2-007): the stage reads "Round 1 on 20 Nov", "Round 1 complete". */
   interview?: RowInterview;
   /** Not yet scored: where the CV is, so the row says why (AIV-P1-165 §7). */
