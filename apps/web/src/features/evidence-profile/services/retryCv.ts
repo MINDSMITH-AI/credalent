@@ -26,7 +26,9 @@ export async function retryCv(input: unknown): Promise<RetryResult> {
     result = await inActiveWorkspace(async (ctx) => {
       // Reading a CV again is the light read every arrival gets; the other two start the full work (AIV-P2-160).
       if (target.kind === 'cv') return getEvidence().retryCvParse(ctx, target.sourceId);
-      await getIntake().release(ctx, [{ candidateId: target.candidateId, jobId: target.jobId }]);
+      const { released } = await getIntake().release(ctx, [{ candidateId: target.candidateId, jobId: target.jobId }]);
+      // Someone held has no failure to clear, and the release itself queues the mapping.
+      if (released > 0) return true;
       return target.kind === 'mapping'
         ? getEvidence().retryMapping(ctx, target.candidateId, target.jobId)
         : getEvidence().reassess(ctx, target.candidateId, target.jobId);

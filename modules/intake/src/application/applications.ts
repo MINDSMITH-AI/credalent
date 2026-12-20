@@ -476,7 +476,8 @@ export function applicationUseCases({
   async function applicationsToTriage(ctx: WorkspaceContext, ids: string[]): Promise<Application[]> {
     const store = storeFor(ctx.tx);
     const applications: Application[] = [];
-    for (const id of new Set(ids)) {
+    // Id order, the order `personHeld` locks them in (AIV-P2-160).
+    for (const id of [...new Set(ids)].toSorted()) {
       const application = await store.findApplication(ctx.workspaceId, id);
       if (!application) throw new IntakeError('application_not_found');
       applications.push(application);

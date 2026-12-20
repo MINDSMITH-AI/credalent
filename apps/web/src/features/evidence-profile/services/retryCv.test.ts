@@ -12,7 +12,7 @@ const JOB = '0190d4a2-0000-7000-9000-000000001031';
 const ctx = {};
 const evidence = vi.hoisted(() => ({ retryCvParse: vi.fn(), retryMapping: vi.fn(), reassess: vi.fn() }));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
-const intake = vi.hoisted(() => ({ release: vi.fn() }));
+const intake = vi.hoisted(() => ({ release: vi.fn(async () => ({ released: 0 })) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => intake }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: object) => unknown) => ({ value: await fn(ctx) }),
@@ -55,6 +55,12 @@ describe('the CV "Try again" action', () => {
   it("a failed assessment re-runs that candidate's for that job only", async () => {
     expect(await retryCv({ kind: 'mapping', candidateId: CANDIDATE, jobId: JOB })).toEqual({ ok: true });
     expect(evidence.retryMapping).toHaveBeenCalledWith(ctx, CANDIDATE, JOB);
+  });
+
+  it('a held person is released, which queues the work itself: no failure to clear (AIV-P2-160)', async () => {
+    intake.release.mockResolvedValueOnce({ released: 1 });
+    expect(await retryCv({ kind: 'mapping', candidateId: CANDIDATE, jobId: JOB })).toEqual({ ok: true });
+    expect(evidence.retryMapping).not.toHaveBeenCalled();
   });
 
   it('"Re-assess" on a scored row re-runs that candidate\'s assessment for that job only', async () => {

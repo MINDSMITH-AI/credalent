@@ -37,6 +37,7 @@ import {
 import type { FilesContract } from '@credalent/files';
 import { ApplicationReleasedV1, type IntakeContract, type ReceiveApplicationInput } from '@credalent/intake';
 import {
+  applicationRecords,
   createApplicationReads,
   createCandidateJobResolver,
   createIntake,
@@ -514,6 +515,18 @@ describe('Scenario: People already assessed are unchanged', () => {
     await drain();
     expect(mappingCalls).toBe(calls + 1);
     expect(await results(personId)).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('Scenario: People already assessed are unchanged by a duplicate merge', () => {
+  it('merging an assessed record into a held one of the same job leaves the person released', async () => {
+    const survivor = await arrive('Hana Saleh');
+    const assessed = await as(w1, (ctx) =>
+      intake.receiveApplication(ctx, { jobId: job, person: person('Hana S Duplicate'), source: 'recruiter' }),
+    );
+    await drain();
+    await as(w1, (ctx) => applicationRecords.move(ctx.tx, w1, assessed.personId, survivor.personId));
+    expect(await held(survivor.applicationId)).toMatchObject({ held: false });
   });
 });
 

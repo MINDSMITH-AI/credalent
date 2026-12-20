@@ -233,6 +233,8 @@ export function intakeStore(tx: Tx): IntakeStore {
         .select({ held: application.held, stage: application.stage })
         .from(application)
         .where(and(eq(application.workspaceId, workspaceId), eq(application.personId, personId)))
+        // Id order, as `applicationsToTriage` updates them, so a move of two of them never deadlocks with this.
+        .orderBy(application.id)
         .for('share');
       return rows.some((r) => r.held) && !rows.some((r) => !r.held && r.stage !== 'removed' && r.stage !== 'withdrawn');
     },
@@ -565,7 +567,7 @@ export const applicationRecords = {
   async move(tx: Tx, workspaceId: string, fromId: string, toId: string) {
     const ofPerson = (personId: string) =>
       tx
-        .select({ id: application.id, jobId: application.jobId })
+        .select({ id: application.id, jobId: application.jobId, held: application.held })
         .from(application)
         .where(and(eq(application.workspaceId, workspaceId), eq(application.personId, personId)))
         .orderBy(asc(application.id))
@@ -597,6 +599,9 @@ export const applicationRecords = {
         .where(and(eq(applicationSource.workspaceId, workspaceId), eq(applicationSource.applicationId, app.id)))
         .returning({ id: applicationSource.id });
       moved.sources.push(...sources.map((s) => ({ id: s.id, from: app.id })));
+      // Already assessed on the merged side stays assessed (AIV-P2-160); an undo leaves it released.
+      // SAFETY: mutation check: dropped this release -> held-applications.test.ts "merge" failed
+      if (!app.held) await intakeStore(tx).release(workspaceId, into);
     }
     return { moved, count: moved.applicationIds.length + new Set(moved.sources.map((s) => s.from)).size };
   },
