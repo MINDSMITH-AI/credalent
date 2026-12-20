@@ -22,6 +22,7 @@ The canvas's "Recruiter journey" page redraws the recruiter screens in Credalent
 | [`R-EvidenceRequest.dc.html`](artboards/R-EvidenceRequest.dc.html) | 4.3 Request evidence                                               | `/app/candidates/[candidateId] (request)`         | 7         |
 | [`R-Portal.dc.html`](artboards/R-Portal.dc.html)                   | 4.4 Candidate upload page                                          | `/r/[token]`                                      | 7         |
 | [`R-Ranking.dc.html`](artboards/R-Ranking.dc.html)                 | 5.1 Ranking                                                        | `/app/jobs/[jobId]/candidates`                    | 5         |
+| No artboard                                                        | Add from your candidates (AIV-P2-153)                              | `/app/jobs/[jobId]/add-from-candidates`           | 5         |
 | [`R-Candidate.dc.html`](artboards/R-Candidate.dc.html)             | 5.2 Candidate evidence profile (theme only: the 5.2c layout stays) | `/app/candidates/[candidateId]?job=`              | 6         |
 | [`R-Compare.dc.html`](artboards/R-Compare.dc.html)                 | 5.3 Compare candidates                                             | `/app/jobs/[jobId]/compare` (built, AIV-P1-513)   | 8         |
 | [`R-Calibrate.dc.html`](artboards/R-Calibrate.dc.html)             | 5.4 Calibrate                                                      | `/app/jobs/[jobId]/calibrate` (built, AIV-P1-513) | 8         |

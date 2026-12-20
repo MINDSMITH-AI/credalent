@@ -36,7 +36,7 @@ Not user-visible. Repository rules, toolchain, migrations, CI, Azure dev environ
 
 1. My desk: waiting on you (oldest first), waiting on others (Credalent chases), jobs by pace, monthly target with observed and projected values.
 2. Candidates across all jobs, one row per person.
-3. Earlier candidates (Candidates, "All people", filtered to Saved for later, Applied directly or Hired). Planned (AIV-P2-021, AIV-P2-153, AIV-P2-023): on a new job, check them against its rubric, add the ones the team uploaded and invite those who applied themselves, each with a preview.
+3. Earlier candidates (Candidates, "All people", filtered to Saved for later, Applied directly or Hired). On a job with an approved scoring guide, Ranking's "Add from your candidates" checks them against it and lists them by backed score, with their cited evidence; the recruiter adds the ones the team uploaded (AIV-P2-156) and invites those who applied themselves (AIV-P2-023), each after a preview.
 4. Value dashboard: interviews per completed hire (north star), supporting metrics, each with its basis and next step; "not yet available" until a hire completes.
 5. Credalent assistant on every page: page-aware suggestions, answers cite evidence, any change is a preview awaiting confirmation.
 

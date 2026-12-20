@@ -14,12 +14,22 @@ import { Matches } from './Matches.tsx';
 // controller with fake server actions. Synthetic cast only.
 const { refresh, actions } = vi.hoisted(() => ({
   refresh: vi.fn(),
-  actions: { previewAddToJob: vi.fn(), addToJob: vi.fn(), startMatch: vi.fn() },
+  actions: {
+    previewAddToJob: vi.fn(),
+    addToJob: vi.fn(),
+    startMatch: vi.fn(),
+    previewInvite: vi.fn(),
+    sendInvite: vi.fn(),
+  },
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('@/features/ranking/services/addToJob.ts', () => ({
   previewAddToJob: actions.previewAddToJob,
   addToJob: actions.addToJob,
+}));
+vi.mock('@/features/invitations/services/invite.ts', () => ({
+  previewInvite: actions.previewInvite,
+  sendInvite: actions.sendInvite,
 }));
 vi.mock('@/features/ranking/services/startMatch.ts', () => ({ startMatch: actions.startMatch }));
 
@@ -101,6 +111,11 @@ const show = (value = data(), deps = services()) => {
   return { ...wrap(<Matches data={value} />), deps: actions };
 };
 
+const openInvite = async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'Invite to this job: Imran Qureshi' }));
+  return screen.findByRole('dialog', { name: 'Preview: invite Imran Qureshi to QA Automation Engineer' });
+};
+
 describe('Add from your candidates', () => {
   it('lists each result with its evidence, score and source, and marks old evidence', async () => {
     const { container, deps } = show();
@@ -161,6 +176,7 @@ describe('Add from your candidates', () => {
     const { deps } = show();
     expect(screen.queryByRole('checkbox', { name: 'Select Imran Qureshi' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add to job: Imran Qureshi' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Invite to this job: Hala Saleh' })).toBeNull();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Hala Saleh' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Noura Al Ketbi' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add to job' }));
@@ -197,6 +213,72 @@ describe('Add from your candidates', () => {
     expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
+  const MESSAGE =
+    'Hi Imran, a QA Automation Engineer role has opened that fits work you showed us earlier. Would you like to be considered? Your earlier evidence carries over, so there is nothing to resend.';
+  const invitation = (channel: 'email' | 'link') => {
+    actions.previewInvite.mockResolvedValue({
+      ok: true,
+      name: 'Imran Qureshi',
+      jobTitle: 'QA Automation Engineer',
+      message: MESSAGE,
+      channel,
+      replaces: false,
+      invitationId: 'i1',
+    });
+  };
+
+  // SAFETY: mutation check: called sendInvite from onOpen -> this test failed (the preview sent)
+  it('invites someone who applied only after the preview; Cancel sends nothing', async () => {
+    invitation('email');
+    actions.sendInvite.mockResolvedValue({ ok: true, channel: 'email' });
+    show();
+    let dialog = await openInvite();
+    expect(within(dialog).getByText('Not sent yet')).toBeTruthy();
+    expect((within(dialog).getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement).value).toBe(MESSAGE);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(actions.sendInvite).not.toHaveBeenCalled();
+    dialog = await openInvite();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
+    expect(actions.sendInvite).toHaveBeenCalledExactlyOnceWith({
+      personId: 'p3',
+      jobId: 'j1',
+      message: MESSAGE,
+      channel: 'email',
+      invitationId: 'i1',
+    });
+    expect(await screen.findByText('Invitation sent.')).toBeTruthy();
+  });
+
+  it('with email off, creates a link shown once to copy', async () => {
+    invitation('link');
+    actions.sendInvite.mockResolvedValue({
+      ok: true,
+      channel: 'link',
+      link: 'https://app.credalent.example/invited/t',
+      message: MESSAGE,
+    });
+    show();
+    await userEvent.click(within(await openInvite()).getByRole('button', { name: 'Create link' }));
+    const copy = await screen.findByRole('dialog', { name: 'Copy the invitation' });
+    expect((within(copy).getByRole('textbox', { name: 'Link' }) as HTMLInputElement).value).toBe(
+      'https://app.credalent.example/invited/t',
+    );
+    await userEvent.click(within(copy).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a failed send says nothing was sent and offers "Try again"', async () => {
+    invitation('email');
+    actions.sendInvite.mockResolvedValue({ ok: false, error: 'failed' });
+    show();
+    const dialog = await openInvite();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
+      'We could not send the invitation. Nothing was sent.',
+    );
+    expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
   it('shows ten a page', async () => {
     show(data({ rows: Array.from({ length: 12 }, (_, i) => row(`x${i}`, `Sample Person ${i}`)) }));
     expect(screen.queryByRole('link', { name: 'Sample Person 10' })).toBeNull();
@@ -220,7 +302,7 @@ describe('Add from your candidates', () => {
     cleanup();
     const onRetry = vi.fn();
     wrap(<MatchList state={{ status: 'error', onRetry }} />);
-    expect(screen.getByRole('alert').textContent).toBe('We could not load your matches.');
+    expect(screen.getByRole('alert').textContent).toBe('We could not load your matches. Try again.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledOnce();
     cleanup();

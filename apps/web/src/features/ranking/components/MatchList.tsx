@@ -17,6 +17,7 @@ import {
 } from '@credalent/ui';
 import { MAX_ADD_EXISTING } from '@credalent/intake';
 import type { Route } from 'next';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { PAGE_SIZE, type MatchData, type MatchesView, type MatchRow } from '../domain/matches.ts';
 import { MatchAddPreview } from './MatchAddPreview.tsx';
@@ -26,7 +27,14 @@ export type MatchListState =
   | { status: 'loading' }
   | { status: 'error'; onRetry: () => void }
   | { status: 'noGuide' }
-  | { status: 'ready'; data: MatchData; view: MatchesView };
+  | {
+      status: 'ready';
+      data: MatchData;
+      view: MatchesView;
+      /** "Invite to this role" for someone who applied themselves (AIV-P2-023); its preview is `inviting`. */
+      onInvite: (personId: string) => void;
+      inviting: ReactNode;
+    };
 
 const personHref = (personId: string) => `/app/candidates/${personId}` as Route;
 
@@ -107,7 +115,10 @@ function LeftOut({ leftOut }: { leftOut: MatchData['leftOut'] }) {
   );
 }
 
-function useColumns(onAdd?: (ids: readonly string[]) => void): DataTableColumn<MatchRow>[] {
+function useColumns(
+  onAdd?: (ids: readonly string[]) => void,
+  onInvite?: (personId: string) => void,
+): DataTableColumn<MatchRow>[] {
   const t = useTranslations('matches');
   return [
     {
@@ -148,25 +159,35 @@ function useColumns(onAdd?: (ids: readonly string[]) => void): DataTableColumn<M
       id: 'actions',
       header: t('columns.actions'),
       actions: true,
-      cell: (row) =>
-        onAdd && !row.applied ? (
+      cell: (row) => {
+        const action = row.applied ? onInvite : onAdd && ((personId: string) => void onAdd([personId]));
+        return action ? (
           <Button
             size="compact"
             aria-haspopup="dialog"
-            aria-label={t('addFor', { name: row.name })}
-            onClick={() => onAdd([row.personId])}
+            aria-label={t(row.applied ? 'inviteFor' : 'addFor', { name: row.name })}
+            onClick={() => action(row.personId)}
           >
-            {t('addToJob')}
+            {t(row.applied ? 'invite' : 'addToJob')}
           </Button>
-        ) : null,
+        ) : null;
+      },
     },
   ];
 }
 
-function Table({ data, view }: { data?: MatchData; view?: MatchesView }) {
+function Table({
+  data,
+  view,
+  onInvite,
+}: {
+  data?: MatchData;
+  view?: MatchesView;
+  onInvite?: (personId: string) => void;
+}) {
   const t = useTranslations('matches');
   const onAdd = data?.open ? view?.onAdd : undefined;
-  const columns = useColumns(onAdd);
+  const columns = useColumns(onAdd, data?.open ? onInvite : undefined);
   const count = view?.selectedIds.length ?? 0;
   const from = view ? view.page * PAGE_SIZE + 1 : 0;
   return (
@@ -254,7 +275,7 @@ function Progress({ data, view }: { data: MatchData; view: MatchesView }) {
   );
 }
 
-function Ready({ data, view }: { data: MatchData; view: MatchesView }) {
+function Ready({ data, view, onInvite, inviting }: Extract<MatchListState, { status: 'ready' }>) {
   const t = useTranslations('matches');
   const held = {
     notAdvanced: data.rows.filter((r) => r.notAdvanced).length,
@@ -279,7 +300,8 @@ function Ready({ data, view }: { data: MatchData; view: MatchesView }) {
         <LeftOut leftOut={data.leftOut} />
       </div>
       <MatchAddPreview view={view} jobTitle={data.jobTitle} />
-      <Table data={data} view={view} />
+      {inviting}
+      <Table data={data} view={view} onInvite={onInvite} />
     </>
   );
 }
@@ -301,7 +323,7 @@ export function MatchList({ state }: { state: MatchListState }) {
           </div>
         </Card>
       )}
-      {state.status === 'ready' && <Ready data={state.data} view={state.view} />}
+      {state.status === 'ready' && <Ready {...state} />}
     </div>
   );
 }

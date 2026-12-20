@@ -8112,7 +8112,39 @@
   },
   "invitations": {
     "message": "Hi {name}, a {jobTitle} role has opened that fits work you showed us earlier. Would you like to be considered? Your earlier evidence carries over, so there is nothing to resend.",
-    "messageUnnamed": "Hello, a {jobTitle} role has opened that fits work you showed us earlier. Would you like to be considered? Your earlier evidence carries over, so there is nothing to resend."
+    "messageUnnamed": "Hello, a {jobTitle} role has opened that fits work you showed us earlier. Would you like to be considered? Your earlier evidence carries over, so there is nothing to resend.",
+    "invite": {
+      "title": "Preview: invite {name} to {job}",
+      "loadingTitle": "Preview: invitation to {job}",
+      "loading": "Preparing the invitation…",
+      "notSent": "Not sent yet",
+      "notCreated": "No link yet. Email is off or there is no address, so you send it yourself.",
+      "replaces": "An earlier invitation to this job stops working once this one is made.",
+      "message": "Message",
+      "send": "Send invitation",
+      "sending": "Sending…",
+      "createLink": "Create link",
+      "creating": "Creating…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "retry": "Try again",
+      "sent": "Invitation sent.",
+      "copyTitle": "Copy the invitation",
+      "once": "This link is shown only once. Copy it and the message before you close this.",
+      "link": "Link",
+      "copy": "Copy message and link",
+      "copied": "Copied.",
+      "errors": {
+        "not_invitable": "This person cannot be invited to this job. Nothing was sent.",
+        "removed": "This person was removed from this job. Restore them instead. Nothing was sent.",
+        "withdrawn": "This person withdrew from this job. Nothing was sent.",
+        "closed": "This job is closed. Nothing was sent.",
+        "changed": "Something changed since the preview. Close it and open it again. Nothing was sent.",
+        "already_sent": "This invitation was already made.",
+        "failed": "We could not send the invitation. Nothing was sent.",
+        "previewFailed": "We could not prepare the invitation. Nothing was sent."
+      }
+    }
   },
   "pickTime": {
     "pageTitle": "Choose an interview time",
@@ -8875,13 +8907,13 @@
   },
   "matches": {
     "title": "Add from your candidates",
-    "caption": "Your candidates checked against this job, highest backed score first",
+    "caption": "Your candidates checked against this job, highest score first",
     "noGuide": "Matches appear after the scoring guide is approved.",
     "nobody": "None of your candidates can be added to this job.",
     "noResults": "No results yet.",
     "allHidden": "Everyone checked is hidden. Turn on a “Show” box above to list them.",
-    "loading": "Loading your matches",
-    "error": "We could not load your matches.",
+    "loading": "Loading your matches…",
+    "error": "We could not load your matches. Try again.",
     "retry": "Try again",
     "applied": "Applied directly",
     "uploaded": "Uploaded by your team",
@@ -8938,7 +8970,7 @@
       "checked": "Checked {checked, number} of {eligible, number}.",
       "left": "{count, number} not yet checked.",
       "couldNotRead": "{count, number} could not be read.",
-      "running": "Checking now.",
+      "running": "Checking now…",
       "budget": "Today’s AI budget is used up, so the rest were not checked.",
       "startFailed": "We could not start checking. Nothing changed.",
       "checkRest": "Check the rest"
@@ -8960,7 +8992,7 @@
       "summary": "{count, plural, one {Add # person to {job}. They join the ranking with their evidence. Nothing is sent to them.} other {Add # people to {job}. They join the ranking with their evidence. Nothing is sent to them.}}",
       "notAddable": "{count, plural, one {# person cannot be added and is left out.} other {# people cannot be added and are left out.}}",
       "nobody": "Nobody selected can be added to this job.",
-      "loading": "Reading who can be added",
+      "loading": "Reading who can be added…",
       "previewFailed": "We could not prepare the preview. Nothing changed.",
       "confirm": "Add to job",
       "pending": "Adding…",
@@ -8970,6 +9002,8 @@
       "failed": "We could not add them. Nothing changed.",
       "done": "{count, plural, one {# person added to the job.} other {# people added to the job.}}",
       "notAdded": "{count, plural, one {# person was not added.} other {# people were not added.}}"
-    }
+    },
+    "invite": "Invite to this job",
+    "inviteFor": "Invite to this job: {name}"
   }
 }
