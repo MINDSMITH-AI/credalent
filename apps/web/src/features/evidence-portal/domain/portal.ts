@@ -1,4 +1,11 @@
-import type { PortalAnswer, PortalView } from '@credalent/evidence';
+import {
+  hasAnswer,
+  MAX_QUESTIONS,
+  questionAnswerSchema,
+  type PortalAnswer,
+  type PortalView,
+  type QuestionAnswer,
+} from '@credalent/evidence';
 import { UPLOAD_LIMITS } from '@credalent/files';
 import { z } from 'zod';
 import type { BrandingView } from '@/features/branding/domain/branding.ts';
@@ -39,6 +46,8 @@ const answer = z.strictObject({
 export const saveInput = z.strictObject({
   token: portalToken,
   answers: z.array(answer).max(20),
+  /** The answers to the recruiter's own questions (AIV-P2-163). */
+  questions: z.array(questionAnswerSchema).max(MAX_QUESTIONS).default([]),
   send: z.boolean(),
 });
 
@@ -52,8 +61,8 @@ export const linkingSaveInput = saveInput.extend({ send: z.literal(true), linkCo
 export const PORTAL_MAX_BYTES = UPLOAD_LIMITS.portal.maxBytes;
 
 /**
- * Files one link may upload: 2 per item, pooled across the request (2 × items in all), so a link cannot fill storage;
- * a file replaced still counts.
+ * Files one link may upload: 2 per item and per file or work-sample question (AIV-P2-163), pooled across the request,
+ * so a link cannot fill storage; a file replaced still counts.
  */
 export const PORTAL_FILES_PER_ITEM = 2;
 
@@ -97,7 +106,22 @@ export type ItemState = {
   tooLarge: boolean;
 };
 
-export type Phase = 'editing' | 'saving' | 'sending' | SaveResult;
+/** One question's fields in the browser (AIV-P2-163). `number` is the field's text. */
+export type QuestionState = {
+  text: string;
+  number: string;
+  yes: boolean | null;
+  choices: string[];
+  link: string;
+  declined: boolean;
+  aiUse: string;
+  fileId: string | null;
+  upload: DirectUpload;
+  tooLarge: boolean;
+};
+
+/** `questionsMissing`: a required question is unanswered, said before anything is sent. */
+export type Phase = 'editing' | 'saving' | 'sending' | 'questionsMissing' | SaveResult;
 
 /** The portal's view model: answering a link (`preview` false), or a recruiter's preview, which submits nothing. */
 export type PortalModel = {
@@ -108,6 +132,9 @@ export type PortalModel = {
   linkConsent: boolean | null;
   onLinkConsent: (agreed: boolean) => void;
   items: Record<string, ItemState>;
+  questions: Record<string, QuestionState>;
+  onQuestion: (questionId: string, patch: Partial<QuestionState>) => void;
+  onQuestionFile: (questionId: string, file: File) => void;
   phase: Phase;
   accept: string;
   onLink: (competencyId: string, link: string) => void;
@@ -151,3 +178,59 @@ export const answersOf = (items: Record<string, ItemState>): PortalAnswer[] =>
       note: s.note.trim() || null,
     }))
     .filter((a) => a.link !== null || a.fileId !== null || a.interview || a.note !== null);
+
+/** The questions' fields as the saved answers left them (AIV-P2-163). */
+export const initialQuestions = (page: PortalView): Record<string, QuestionState> =>
+  Object.fromEntries(
+    page.questions.map(({ id }) => {
+      const saved = page.questionAnswers.find((a) => a.questionId === id);
+      return [
+        id,
+        {
+          text: saved?.text ?? '',
+          number: saved?.number === null || saved?.number === undefined ? '' : String(saved.number),
+          yes: saved?.yes ?? null,
+          choices: saved?.choices ?? [],
+          link: saved?.link ?? '',
+          declined: saved?.declined ?? false,
+          aiUse: saved?.aiUse ?? '',
+          fileId: saved?.fileId ?? null,
+          upload: { phase: 'idle' },
+          tooLarge: false,
+        },
+      ];
+    }),
+  );
+
+/**
+ * The question answers to save: one per question that has anything; "I cannot do this" alone, with nothing else. A
+ * number field that does not read as a number is sent as none.
+ */
+export const questionAnswersOf = (questions: Record<string, QuestionState>): QuestionAnswer[] =>
+  Object.entries(questions).flatMap(([questionId, s]): QuestionAnswer[] => {
+    const number = s.number.trim() === '' ? null : Number(s.number);
+    const built: QuestionAnswer = s.declined
+      ? {
+          questionId,
+          text: null,
+          number: null,
+          yes: null,
+          choices: null,
+          fileId: null,
+          link: null,
+          declined: true,
+          aiUse: null,
+        }
+      : {
+          questionId,
+          text: s.text.trim() || null,
+          number: number !== null && Number.isFinite(number) ? number : null,
+          yes: s.yes,
+          choices: s.choices.length ? s.choices : null,
+          fileId: s.fileId,
+          link: s.link.trim() || null,
+          declined: false,
+          aiUse: s.aiUse.trim() || null,
+        };
+    return hasAnswer(built) ? [built] : [];
+  });

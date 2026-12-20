@@ -1,7 +1,15 @@
 'use server';
 
 import { CandidateError } from '@credalent/candidates';
-import { EvidenceError, inAskOrder, portalPath, REISSUABLE, type RequestSend } from '@credalent/evidence';
+import {
+  claimGroups,
+  EvidenceError,
+  inAskOrder,
+  portalPath,
+  questionsSchema,
+  REISSUABLE,
+  type RequestSend,
+} from '@credalent/evidence';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
@@ -32,6 +40,13 @@ import {
   type SendInput,
   type SendOutcome,
 } from '../domain/request.ts';
+import {
+  questionError,
+  saveQuestionsInput,
+  saveWordingInput,
+  type SaveQuestionsOutcome,
+  type SaveWordingOutcome,
+} from '../domain/questions.ts';
 
 const failed = (area: string, error: unknown) =>
   // The name only: an error's detail could repeat a claim or the message (AGENTS.md 1.2).
@@ -79,12 +94,29 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
         ? { status: 'linkSent', requestId }
         : { status: 'alreadySent' };
     const { request, drafted } = await evidence.draftRequestMessage(workspaceSteps(), requestId);
-    // The asks' names and order (AIV-P1-455), from the approved rubric: read only now the evidence module has authorised
-    // the job.
-    const rubric =
-      (await inActiveWorkspace((ctx) => getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId)))?.value
-        ?.competencies ?? [];
-    const { claims, asks, links } = requestItems(inAskOrder(request.items, rubric), rubric);
+    // The asks' names and order (AIV-P1-455), from the approved rubric, and the draft's own questions (AIV-P2-163): read
+    // only now the evidence module has authorised the job.
+    const read = await inActiveWorkspace(async (ctx) => ({
+      rubric: (await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId))?.competencies ?? [],
+      questions: await evidence.listRequestQuestions(ctx, requestId),
+    }));
+    const rubric = read?.value.rubric ?? [];
+    const ordered = inAskOrder(request.items, rubric);
+    const { claims, asks, links } = requestItems(ordered, rubric);
+    // Each claim or ask as the upload page shows it, keyed as the page keys it (its first competency).
+    const items = claimGroups(ordered).flatMap(({ competencyIds, itemId, claim, sourceId, wording }) =>
+      sourceId === null
+        ? [
+            {
+              key: competencyIds[0] as string,
+              kind: itemId === null ? ('ask' as const) : ('claim' as const),
+              name: rubric.find((c) => c.id === competencyIds[0])?.name ?? null,
+              text: wording ?? claim,
+              worded: wording !== null,
+            },
+          ]
+        : [],
+    );
     const listedProfile = request.listedProfile !== null;
     const confirmLogin = !!request.loginSourceId;
     return {
@@ -99,6 +131,9 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
         listedProfile,
         confirmLogin,
         noEmail: opened.value.noEmail,
+        items,
+        questions: read?.value.questions ?? [],
+        competencies: rubric.map((c) => ({ id: c.id, name: c.name })),
       },
     };
   } catch (error) {
@@ -129,6 +164,59 @@ export async function saveEvidenceRequestMessage(input: unknown): Promise<SaveOu
     if (error instanceof ForbiddenError) forbidden();
     failed('evidence request edit failed', error);
     return { ok: false };
+  }
+}
+
+/**
+ * A person's questions for a draft (AIV-P2-163), the whole list in its order: checked here against the evidence module's
+ * schema, so a refusal names its rule, and again by the module, which also checks a work sample's competency against
+ * the approved rubric and audits the change (ids only). Nothing is sent. Admins and recruiters; anyone else gets the 403
+ * page and nothing is stored.
+ */
+export async function saveEvidenceRequestQuestions(input: unknown): Promise<SaveQuestionsOutcome> {
+  const parsed = saveQuestionsInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: 'failed' };
+  const questions = questionsSchema.safeParse(parsed.data.questions);
+  // The first rule broken, by its code: never the value (AGENTS.md 1.2).
+  if (!questions.success) return { ok: false, error: questionError(questions.error.issues[0]?.message) };
+  try {
+    const result = await inActiveWorkspace((ctx) =>
+      getEvidence().saveRequestQuestions(ctx, parsed.data.requestId, questions.data),
+    );
+    if (!result) forbidden();
+    return { ok: true, questions: questions.data };
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof ForbiddenError) forbidden();
+    if (error instanceof EvidenceError && error.code === 'not_on_rubric') return { ok: false, error: 'not_on_rubric' };
+    if (error instanceof EvidenceError && error.code === 'request_status') return { ok: false, error: 'alreadySent' };
+    failed('evidence request questions not saved', error);
+    return { ok: false, error: 'failed' };
+  }
+}
+
+/**
+ * A person's wording of one claim or ask on a draft (AIV-P2-163), shown on the upload page in place of its text;
+ * audited by the evidence module with the item ids only. Nothing is sent. Admins and recruiters; anyone else gets the
+ * 403 page.
+ */
+export async function saveEvidenceRequestItemWording(input: unknown): Promise<SaveWordingOutcome> {
+  const parsed = saveWordingInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: 'wording' };
+  const { requestId, competencyId, wording } = parsed.data;
+  try {
+    const result = await inActiveWorkspace((ctx) =>
+      getEvidence().saveRequestItemWording(ctx, requestId, competencyId, wording),
+    );
+    if (!result) forbidden();
+    return { ok: true, wording: wording.trim() };
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof ForbiddenError) forbidden();
+    if (error instanceof EvidenceError && error.code === 'item_wording') return { ok: false, error: 'wording' };
+    if (error instanceof EvidenceError && error.code === 'request_status') return { ok: false, error: 'alreadySent' };
+    failed('evidence request item wording not saved', error);
+    return { ok: false, error: 'failed' };
   }
 }
 

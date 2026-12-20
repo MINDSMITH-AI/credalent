@@ -249,7 +249,10 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   });
 
   // SAFETY: mutation check: removed the facts-not-ranking check -> this test failed
-  it('a scoring, mapping or AI file, or a file calling @credalent/ai, naming the practical facts store is reported (AIV-P2-163)', () => {
+  // SAFETY: mutation check: dropped `|portalSubmissions` from the question store's `home.barred` -> this test failed (the ingest missing)
+  // SAFETY: mutation check: dropped `|requests|search` from the question store's `home.barred` -> this test failed (requests.ts, an AI caller, missing)
+  // SAFETY: mutation check: put the leading \b back on `[Qq]uestionAnswers?` -> this test failed (contract.ts, the contract's getQuestionAnswers, missing)
+  it("a scoring, mapping or AI file, or a file calling @credalent/ai, naming a protected facts store is reported; evidence's own portal and question store are not (AIV-P2-163)", () => {
     expect(
       findViolations(fixture('facts-not-ranking'))
         .filter((v) => v.rule === 'facts-not-ranking')
@@ -257,9 +260,16 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
         .toSorted(),
     ).toEqual([
       'apps/web/src/server/aiFacts.ts',
+      'modules/assessment/src/application/questions.ts',
       'modules/assessment/src/application/rank.ts',
+      'modules/assistant/src/application/answer.ts',
+      'modules/assistant/src/application/contract.ts',
       'modules/assistant/src/band.ts',
       'modules/evidence/src/application/map.ts',
+      'modules/evidence/src/application/mapping.ts',
+      'modules/evidence/src/application/portalSubmissions.ts',
+      'modules/evidence/src/application/requests.ts',
+      'packages/ai/src/questions.ts',
       'packages/ai/src/x.ts',
     ]);
   });

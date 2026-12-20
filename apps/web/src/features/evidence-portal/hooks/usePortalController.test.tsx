@@ -16,6 +16,8 @@ const page: PortalView = {
   answers: [],
   answered: false,
   confirmLogin: true,
+  questions: [],
+  questionAnswers: [],
   login: null,
 };
 const services = () => {
@@ -28,7 +30,7 @@ it('saves the draft without a login before requesting sign-in', async () => {
   const prove = vi.fn(async () => 'unavailable' as const);
   const { result } = renderHook(() => usePortalController(TOKEN, page, { services: s, prove }));
   await act(async () => result.current.onProve());
-  expect(s.savePortalAnswers).toHaveBeenCalledWith({ token: TOKEN, answers: [], send: false });
+  expect(s.savePortalAnswers).toHaveBeenCalledWith({ token: TOKEN, answers: [], questions: [], send: false });
   expect(s.savePortalAnswers).toHaveBeenCalledBefore(prove);
   expect(prove).toHaveBeenCalledWith(TOKEN);
   expect(result.current.proofMessage).toBe('unavailable');

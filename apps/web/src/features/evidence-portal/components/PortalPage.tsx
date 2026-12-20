@@ -34,6 +34,7 @@ import {
   type PortalModel,
   type SentModel,
 } from '../domain/portal.ts';
+import { QuestionCard } from './PortalQuestions.tsx';
 
 // AIV-P1-041, AIV-P1-512: the candidate upload page, ported from the Credalent Blue artboard
 // (docs/01-design/artboards/R-Portal.dc.html). The workspace's accent sets the primary button and links through
@@ -87,6 +88,9 @@ import {
 // - a signed-in candidate on an emailed link is asked, above the buttons, whether to link the answer to their account
 //   (AIV-P3-013), which the artboard does not draw; opened from My applications, the page sits inside the candidate site,
 //   whose header replaces this one.
+// - AIV-P2-163: the recruiter's own questions and a work sample follow the items, each in the item card's layout
+//   (PortalQuestions.tsx lists its deviations); an item the recruiter reworded reads as the job's words ("What would show
+//   it:"), never quoted as hers.
 
 /** The artboard's 760 px reading column, inside the header's gutters and `PageContainer`'s (AIV-P1-530). */
 const column = 'mx-auto w-full max-w-190';
@@ -257,6 +261,13 @@ export function PortalPage({
             return state ? <Item key={item.competencyId} n={i + 1} item={item} state={state} model={model} /> : null;
           })}
           {page.confirmLogin && <LoginItem n={page.items.length + 1} model={model} />}
+          {page.questions.map((question, i) => {
+            const state = model.questions[question.id];
+            const n = page.items.length + (page.confirmLogin ? 1 : 0) + i + 1;
+            return state ? (
+              <QuestionCard key={question.id} n={n} question={question} state={state} model={model} />
+            ) : null;
+          })}
           <Note>{t('confidential')}</Note>
           <Note lead={t('noPenaltyLead')}>{t('noPenalty')}</Note>
           {model.linkConsent !== null && (
@@ -286,7 +297,8 @@ export function PortalPage({
 export function PortalSent({ page, model, branding }: { page: Page; model: SentModel; branding: BrandingView | null }) {
   const t = useTranslations('portal');
   const { phase } = model;
-  const deleted = phase === 'deleted' || (page.answers.length === 0 && !page.login);
+  const deleted =
+    phase === 'deleted' || (page.answers.length === 0 && page.questionAnswers.length === 0 && !page.login);
   const problem = phase === 'failed' || phase === 'limited' || phase === 'gone';
   return (
     <PortalFrame header={t('header', { jobTitle: page.jobTitle })} branding={branding}>
@@ -508,7 +520,12 @@ function Actions({ model }: { model: PortalModel }) {
   const t = useTranslations('portal');
   const { phase } = model;
   const problem =
-    phase === 'incomplete' || phase === 'invalid' || phase === 'failed' || phase === 'limited' || phase === 'gone';
+    phase === 'incomplete' ||
+    phase === 'invalid' ||
+    phase === 'failed' ||
+    phase === 'limited' ||
+    phase === 'gone' ||
+    phase === 'questionsMissing';
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
@@ -526,7 +543,13 @@ function Actions({ model }: { model: PortalModel }) {
         {problem && (
           <span className="flex items-start gap-1.5 text-err-text">
             <InfoIcon />
-            {t(phase === 'gone' && model.account ? 'goneAccount' : phase)}
+            {t(
+              phase === 'questionsMissing'
+                ? 'questions.missing'
+                : phase === 'gone' && model.account
+                  ? 'goneAccount'
+                  : phase,
+            )}
           </span>
         )}
       </output>

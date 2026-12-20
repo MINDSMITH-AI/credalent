@@ -30,6 +30,7 @@ import { REFERENCE_ROLES, PROVENANCES, SOURCE_KINDS, STRENGTHS } from '../domain
 import { DUPLICATE_RESOLUTIONS } from '../domain/fingerprint.ts';
 import { GAP_KINDS, MAPPING_FAILURE_REASONS, type RunSource, type StoredChange } from '../domain/mapping.ts';
 import { PROFILE_EXPANSION_STATUSES, REPOSITORY_READ_STATUSES, REPOSITORY_VIAS } from '../domain/repository.ts';
+import { AI_POLICIES, QUESTION_TYPES } from '../domain/questions.ts';
 import {
   DEFAULT_FOLLOW_UP,
   DELIVERY_FAILURES,
@@ -527,9 +528,16 @@ export const requestItem = evidence
       itemId: uuid('item_id'),
       sourceId: uuid('source_id'),
       claim: text().notNull(),
+      // A person's wording of a claim or ask on the draft (AIV-P2-163): the upload page shows it in place of `claim`.
+      wording: text(),
     },
     (t) => [
       primaryKey({ name: 'request_item_pkey', columns: [t.workspaceId, t.requestId, t.competencyId] }),
+      // WORDING_MAX (domain/questions.ts), trimmed; never on a link item, whose address is the candidate's.
+      check(
+        'request_item_wording_check',
+        sql`${t.wording} is null or (${t.kind} <> 'link' and length(${t.wording}) between 1 and 500 and ${t.wording} = btrim(${t.wording}))`,
+      ),
       // Must list exactly REQUEST_ITEM_KINDS (domain/request.ts); changing it needs a new migration.
       check('request_item_kind_check', sql`${t.kind} in ('claim', 'ask', 'link')`),
       check(
@@ -622,6 +630,119 @@ export const requestAnswer = evidence
         sql`${t.note} is null or (length(${t.note}) between 1 and 2000 and ${t.note} = btrim(${t.note}))`,
       ),
       tenantPolicy('request_answer_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// A recruiter's own question on an evidence request, or a work sample for one competency of the approved rubric
+// (AIV-P2-163). Not keyed on a competency: never evidence. Changed only while the request is a draft, so the row a sent
+// request holds is the question as the candidate was sent it (the work sample's task snapshot).
+export const requestQuestion = evidence
+  .table(
+    'request_question',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      requestId: uuid('request_id').notNull(),
+      id: uuid().notNull(),
+      position: smallint().notNull(),
+      type: text({ enum: QUESTION_TYPES }).notNull(),
+      label: text().notNull(),
+      help: text(),
+      required: boolean().notNull(),
+      options: text().array(),
+      // A work sample's competency (the jobs module's opaque id), task, suggested minutes and AI-use policy.
+      competencyId: uuid('competency_id'),
+      task: text(),
+      minutes: smallint(),
+      aiPolicy: text('ai_policy', { enum: AI_POLICIES }),
+    },
+    (t) => [
+      primaryKey({ name: 'request_question_pkey', columns: [t.workspaceId, t.requestId, t.id] }),
+      unique('request_question_position_key').on(t.workspaceId, t.requestId, t.position),
+      foreignKey({
+        name: 'request_question_request_fk',
+        columns: [t.workspaceId, t.requestId],
+        foreignColumns: [request.workspaceId, request.id],
+      }).onDelete('cascade'),
+      // Mirrors questionSchema (domain/questions.ts): MAX_QUESTIONS, the types, LABEL_MAX (WORK_TITLE_MAX for a work
+      // sample), HELP_MAX, OPTIONS_MIN to OPTIONS_MAX, WORK_TASK_MAX, WORK_MINUTES and AI_POLICIES.
+      // shortcut: an option's 80-character cap is the schema's only; a check cannot read array elements without a function.
+      check('request_question_position_check', sql`${t.position} between 0 and 14`),
+      check(
+        'request_question_type_check',
+        sql`${t.type} in ('short_text', 'long_text', 'single_choice', 'multiple_choice', 'number', 'yes_no', 'file', 'link', 'work_sample')`,
+      ),
+      check(
+        'request_question_label_check',
+        sql`${t.label} = btrim(${t.label}) and length(${t.label}) between 1 and (case when ${t.type} = 'work_sample' then 120 else 200 end)`,
+      ),
+      check(
+        'request_question_help_check',
+        sql`${t.help} is null or (${t.type} <> 'work_sample' and length(${t.help}) between 1 and 500)`,
+      ),
+      check(
+        'request_question_options_check',
+        sql`(${t.type} in ('single_choice', 'multiple_choice')) = (${t.options} is not null) and (${t.options} is null or cardinality(${t.options}) between 2 and 10)`,
+      ),
+      check(
+        'request_question_work_sample_check',
+        sql`(${t.type} = 'work_sample') = (${t.competencyId} is not null) and (${t.type} = 'work_sample') = (${t.task} is not null) and (${t.type} = 'work_sample') = (${t.minutes} is not null) and (${t.type} = 'work_sample') = (${t.aiPolicy} is not null) and (${t.task} is null or length(${t.task}) between 1 and 1500) and (${t.minutes} is null or ${t.minutes} in (15, 30, 45)) and (${t.aiPolicy} is null or ${t.aiPolicy} in ('allowed_with_disclosure', 'not_allowed'))`,
+      ),
+      tenantPolicy('request_question_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// The candidate's answer to one question (AIV-P2-163): text, a number, yes or no, chosen options, a clean `portal` file
+// of the files module (an opaque id), a link, a work sample's AI-use disclosure, or "I cannot do this" (`declined`).
+// Never evidence: nothing that reads, maps or scores evidence reads this table (architecture rule facts-not-ranking),
+// and the ingest of an answered request (portalSubmissions.ts) never reads it. Candidate personal data.
+// Named apart from request_answer, the competency items' answers, which the ingest turns into evidence.
+export const requestQuestionAnswer = evidence
+  .table(
+    'request_question_answer',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      requestId: uuid('request_id').notNull(),
+      questionId: uuid('question_id').notNull(),
+      text: text(),
+      number: doublePrecision(),
+      yesNo: boolean('yes_no'),
+      choices: text().array(),
+      fileId: uuid('file_id'),
+      link: text(),
+      declined: boolean().notNull().default(false),
+      aiUse: text('ai_use'),
+      updatedAt: timestamp('updated_at', tz).notNull(),
+    },
+    (t) => [
+      primaryKey({ name: 'request_question_answer_pkey', columns: [t.workspaceId, t.requestId, t.questionId] }),
+      foreignKey({
+        name: 'request_question_answer_question_fk',
+        columns: [t.workspaceId, t.requestId, t.questionId],
+        foreignColumns: [requestQuestion.workspaceId, requestQuestion.requestId, requestQuestion.id],
+      }).onDelete('cascade'),
+      // Mirrors questionAnswerSchema: ANSWER_MAX.work_sample, OPTIONS_MAX, the link's form, DISCLOSURE_MAX.
+      check('request_question_answer_text_check', sql`${t.text} is null or length(${t.text}) between 1 and 20000`),
+      check(
+        'request_question_answer_number_check',
+        sql`${t.number} is null or ${t.number} not in ('NaN', 'Infinity', '-Infinity')`,
+      ),
+      check(
+        'request_question_answer_choices_check',
+        sql`${t.choices} is null or cardinality(${t.choices}) between 1 and 10`,
+      ),
+      check(
+        'request_question_answer_link_check',
+        sql`${t.link} is null or (length(${t.link}) <= 2048 and ${t.link} ~ '^https?://')`,
+      ),
+      check('request_question_answer_ai_use_check', sql`${t.aiUse} is null or length(${t.aiUse}) between 1 and 2000`),
+      // An answer gives something, or declines and gives nothing.
+      check(
+        'request_question_answer_value_check',
+        sql`${t.declined} = (num_nonnulls(${t.text}, ${t.number}, ${t.yesNo}, ${t.choices}, ${t.fileId}, ${t.link}, ${t.aiUse}) = 0)`,
+      ),
+      tenantPolicy('request_question_answer_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

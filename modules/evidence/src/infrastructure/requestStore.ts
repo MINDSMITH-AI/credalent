@@ -30,6 +30,7 @@ export function requestStore(tx: Tx): RequestStore {
         itemId: requestItem.itemId,
         claim: requestItem.claim,
         sourceId: requestItem.sourceId,
+        wording: requestItem.wording,
         url: linkRead.url,
       })
       .from(requestItem)
@@ -40,8 +41,10 @@ export function requestStore(tx: Tx): RequestStore {
       )
       .where(and(eq(requestItem.workspaceId, row.workspaceId), eq(requestItem.requestId, row.id)))
       .orderBy(asc(requestItem.competencyId));
-    const items = rows.map(({ competencyId, itemId, claim, sourceId, url }): OpenClaim =>
-      sourceId === null ? { competencyId, itemId, claim } : { competencyId, itemId, claim: url ?? '', sourceId },
+    const items = rows.map(({ competencyId, itemId, claim, sourceId, wording, url }): OpenClaim =>
+      sourceId === null
+        ? { competencyId, itemId, claim, ...(wording !== null && { wording }) }
+        : { competencyId, itemId, claim: url ?? '', sourceId },
     );
     const [listedProfile] = await tx
       .select({ expansionId: requestProfileItem.expansionId, login: profileExpansion.login })
@@ -240,6 +243,21 @@ export function requestStore(tx: Tx): RequestStore {
         .where(and(eq(request.workspaceId, workspaceId), eq(request.id, requestId), eq(request.status, 'draft')))
         .returning({ id: request.id });
       return changed.length === 1;
+    },
+    async setWording(workspaceId, requestId, competencyIds, wording) {
+      const changed = await tx
+        .update(requestItem)
+        .set({ wording })
+        .where(
+          and(
+            eq(requestItem.workspaceId, workspaceId),
+            eq(requestItem.requestId, requestId),
+            inArray(requestItem.competencyId, competencyIds),
+            ne(requestItem.kind, 'link'),
+          ),
+        )
+        .returning({ competencyId: requestItem.competencyId });
+      return changed.length;
     },
     async setMessage(workspaceId, requestId, message) {
       const changed = await tx

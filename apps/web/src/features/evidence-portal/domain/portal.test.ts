@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NOTE_MAX as MODULE_NOTE_MAX } from '@credalent/evidence';
-import { answersOf, initialItems, NOTE_MAX, portalToken, saveInput } from './portal.ts';
+import { answersOf, initialItems, NOTE_MAX, portalToken, questionAnswersOf, saveInput } from './portal.ts';
 
 // AIV-P1-041: the portal's fields and the input its actions accept. Synthetic values only.
 const C1 = '0190d4a2-0000-7000-8000-0000000c0e01';
@@ -35,6 +35,8 @@ const page = {
   answered: false,
   confirmLogin: false,
   login: null,
+  questions: [],
+  questionAnswers: [],
 };
 
 /** One answer with `note`, through the action's schema (AIV-P1-286). */
@@ -105,4 +107,44 @@ describe('the portal fields', () => {
 
 it.each(['maria-credalent-example', '-maria', '', null])('never accepts a login as a portal answer (%j)', (login) => {
   expect(saveInput.safeParse({ token, answers: [], send: true, login }).success).toBe(false);
+});
+
+describe('questionAnswersOf (AIV-P2-163)', () => {
+  const blank = {
+    text: '',
+    number: '',
+    yes: null,
+    choices: [],
+    link: '',
+    declined: false,
+    aiUse: '',
+    fileId: null,
+    upload: { phase: 'idle' as const },
+    tooLarge: false,
+  };
+  it('sends one answer per question with anything in it; "I cannot do this" alone; an unreadable number as none', () => {
+    expect(
+      questionAnswersOf({
+        a: { ...blank, text: '  Gulf  ' },
+        b: { ...blank },
+        c: { ...blank, text: 'dropped', declined: true },
+        d: { ...blank, number: 'twelve' },
+        e: { ...blank, number: '12.5' },
+      }),
+    ).toEqual([
+      expect.objectContaining({ questionId: 'a', text: 'Gulf', declined: false }),
+      {
+        questionId: 'c',
+        text: null,
+        number: null,
+        yes: null,
+        choices: null,
+        fileId: null,
+        link: null,
+        declined: true,
+        aiUse: null,
+      },
+      expect.objectContaining({ questionId: 'e', number: 12.5 }),
+    ]);
+  });
 });

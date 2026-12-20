@@ -31,6 +31,8 @@ import type {
 } from '../application/requests.ts';
 import type { portalUseCases } from '../application/portal.ts';
 import type { AnsweredRequest, RequestAnswers } from '../application/portalSubmissions.ts';
+import type { QuestionAnswers } from '../application/questions.ts';
+import type { RequestQuestion } from '../domain/questions.ts';
 import type {
   AuthorshipCheckView,
   RepositoryReadView,
@@ -140,6 +142,28 @@ export type {
 } from '../domain/request.ts';
 export type { MyRequest, PortalKey, PortalScope, PortalView, SaveOutcome } from '../application/portal.ts';
 export type { AnsweredRequest, RequestAnswers } from '../application/portalSubmissions.ts';
+export type { QuestionAnswers } from '../application/questions.ts';
+export {
+  AI_POLICIES,
+  ANSWER_MAX,
+  DISCLOSURE_MAX,
+  HELP_MAX,
+  hasAnswer,
+  LABEL_MAX,
+  MAX_QUESTIONS,
+  OPTION_MAX,
+  OPTIONS_MAX,
+  QUESTION_TYPES,
+  questionAnswerSchema,
+  questionSchema,
+  questionsSchema,
+  requiredAnswered,
+  WORDING_MAX,
+  WORK_MINUTES,
+  WORK_TASK_MAX,
+  WORK_TITLE_MAX,
+} from '../domain/questions.ts';
+export type { AiPolicy, QuestionAnswer, QuestionType, RequestQuestion } from '../domain/questions.ts';
 /** The candidate upload portal (AIV-P1-041), built by `createEvidencePortal` in the composition. */
 export type EvidencePortal = ReturnType<typeof portalUseCases>;
 
@@ -751,4 +775,31 @@ export interface EvidenceContract {
    * only for admins and recruiters.
    */
   getRequestAnswers(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<RequestAnswers | null>;
+  /** A request's own questions and work sample (AIV-P2-163), in order: the preview's editor. Admins and recruiters. */
+  listRequestQuestions(ctx: WorkspaceContext, requestId: string): Promise<RequestQuestion[]>;
+  /**
+   * A person's questions for a draft (AIV-P2-163), the whole list in its order (`questionsSchema`: at most 15, each
+   * within its limits, else `EvidenceError('questions')`; a work sample for a competency off the approved rubric is
+   * `not_on_rubric`). Nothing is sent. Audited `evidence_request.edited` with ids and counts, never text, last. Admins
+   * and recruiters; anyone else is refused. Throws `request_status` unless a draft.
+   */
+  saveRequestQuestions(ctx: WorkspaceContext, requestId: string, questions: unknown): Promise<void>;
+  /**
+   * A person's wording of one claim or competency ask on a draft (AIV-P2-163), keyed as the upload page keys the item:
+   * the page shows it in place of the item's text. `request_item` for a link item or an id the draft does not hold,
+   * `item_wording` off 1 to 500 characters. Audited `evidence_request.edited` with item ids only, last. Admins and
+   * recruiters. Throws `request_status` unless a draft.
+   */
+  saveRequestItemWording(
+    ctx: WorkspaceContext,
+    requestId: string,
+    competencyId: string,
+    wording: string,
+  ): Promise<void>;
+  /**
+   * "You told us" (AIV-P2-163): the questions of the candidate's newest sent request for the job and her answers, null
+   * when none asked one. Never evidence, never scored. Every role granted the job; file ids and links only for a member
+   * who may open raw files (AGENTS.md 1.9).
+   */
+  getQuestionAnswers(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<QuestionAnswers | null>;
 }

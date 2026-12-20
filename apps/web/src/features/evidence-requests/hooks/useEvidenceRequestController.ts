@@ -14,6 +14,7 @@ import {
 } from '../domain/request.ts';
 import * as clipboard from '../services/clipboard.ts';
 import * as actions from '../services/evidenceRequest.ts';
+import { useRequestFormController, type FormServices } from './useRequestFormController.ts';
 
 /**
  * Who a request is for: the candidate's person id and display name, and the one competency it asks about when opened
@@ -49,6 +50,7 @@ export function useEvidenceRequestController(
     'openEvidenceRequest' | 'saveEvidenceRequestMessage' | 'sendEvidenceRequests' | 'reissueEvidenceRequestLink'
   > &
     typeof clipboard = { ...actions, ...clipboard },
+  formServices: FormServices = actions,
 ): RequestPreviewView & {
   /** `job`: the job of this opening, where a page lists several jobs (the Inbox, AIV-P1-466); else the hook's. */
   onOpen: (candidates: Candidate[], job?: { jobId: string; jobTitle: string }) => Promise<void>;
@@ -80,6 +82,9 @@ export function useEvidenceRequestController(
   // A ref, not state: two presses in one tick both see the state from before, and would race for the same draft.
   const drafting = useRef(false);
   const text: MessageText = (key, values) => t(key, values);
+  // One person's draft as a form (AIV-P2-163): its items' wording and the recruiter's own questions.
+  const requestForm = useRequestFormController(formServices);
+  const [single, setSingle] = useState(false);
   const toPerson = (draft: DraftPreview, name: string | null, title = job.jobTitle): PreviewPerson => {
     const message = composeMessage(
       text,
@@ -125,6 +130,7 @@ export function useEvidenceRequestController(
     refusedName,
     link,
     copied,
+    ...(single && status === 'ready' && { form: requestForm }),
     async onOpen(candidates, forJob) {
       if (drafting.current) return;
       drafting.current = true;
@@ -140,6 +146,7 @@ export function useEvidenceRequestController(
       setNoEmail(false);
       setRefusedName(null);
       setOpened((n) => n + 1);
+      setSingle(false);
       const at = ++current.current;
       setSkipped([]);
       // One draft per candidate. shortcut: one server action per person, which the router runs one after another, each
@@ -200,6 +207,8 @@ export function useEvidenceRequestController(
       }
       if (outcome.status !== 'ready') return setStatus(outcome.status);
       setNoEmail(outcome.draft.noEmail === true);
+      requestForm.load(outcome.draft);
+      setSingle(true);
       setPeople([toPerson(outcome.draft, name, openTitle)]);
       setStatus('ready');
     },

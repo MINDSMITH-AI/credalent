@@ -253,6 +253,9 @@ describe('Feature: Candidate evidence upload portal', () => {
         // The heavier competency first, not the stored order (AIV-P1-689).
       ].toReversed(),
       answers: [],
+      // AIV-P2-163: no question of the recruiter's own on this request.
+      questions: [],
+      questionAnswers: [],
       answered: false,
       confirmLogin: false,
       login: null,

@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+import type { RequestQuestion } from '@credalent/evidence';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useRequestFormController, type FormServices } from './useRequestFormController.ts';
+
+// AIV-P2-163: one person's draft as a form. The server's checks and the audit are proven against PostgreSQL in
+// tests/integration/src/request-questions.test.ts.
+const REQUEST = '0190d4a2-0000-7000-8000-0000000000d1';
+const services = (over: Partial<FormServices> = {}): FormServices => ({
+  saveEvidenceRequestQuestions: vi.fn(async ({ questions }: { questions: unknown[] }) => ({
+    ok: true as const,
+    questions: questions as RequestQuestion[],
+  })) as unknown as FormServices['saveEvidenceRequestQuestions'],
+  saveEvidenceRequestItemWording: vi.fn(async ({ wording }: { wording: string }) => ({
+    ok: true as const,
+    wording: wording.trim(),
+  })) as unknown as FormServices['saveEvidenceRequestItemWording'],
+  ...over,
+});
+afterEach(cleanup);
+
+/** The controller with real fields registered, as the editor renders them (no UI library in hooks/). */
+function Fields({
+  services: s,
+  onReady,
+}: {
+  services: FormServices;
+  onReady: (form: ReturnType<typeof useRequestFormController>) => void;
+}) {
+  const form = useRequestFormController(s);
+  onReady(form);
+  const { register } = form.editor.form;
+  return form.editor.editing ? (
+    <>
+      <select aria-label="Type" {...register('type')}>
+        <option value="short_text">short</option>
+        <option value="work_sample">work</option>
+      </select>
+      <select aria-label="Competency" {...register('competencyId')}>
+        <option value="">none</option>
+        <option value="0190d4a2-0000-7000-8000-0000000c0e01">LLM</option>
+      </select>
+      <input aria-label="Label" {...register('label')} />
+      <textarea aria-label="Task" {...register('task')} />
+    </>
+  ) : null;
+}
+
+const items = [{ key: 'c1', kind: 'ask' as const, name: 'LLM evaluation', text: 'An eval.', worded: false }];
+
+describe('useRequestFormController', () => {
+  it('a work sample written in the fields is saved on the draft as the whole list, with 30 minutes by default', async () => {
+    const s = services();
+    let form: ReturnType<typeof useRequestFormController> | undefined;
+    render(<Fields services={s} onReady={(f) => (form = f)} />);
+    act(() => form?.load({ requestId: REQUEST, items, questions: [], competencies: [] }));
+    act(() => form?.editor.onAdd());
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'work_sample' } });
+    fireEvent.change(screen.getByLabelText('Competency'), {
+      target: { value: '0190d4a2-0000-7000-8000-0000000c0e01' },
+    });
+    fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Design an eval for a merchant assistant' } });
+    fireEvent.change(screen.getByLabelText('Task'), { target: { value: 'Write the first ten cases.' } });
+    await act(async () => form?.editor.form.onSubmit());
+    await vi.waitFor(() => expect(form?.editor.status).toBe('saved'));
+    expect(s.saveEvidenceRequestQuestions).toHaveBeenCalledWith({
+      requestId: REQUEST,
+      questions: [
+        expect.objectContaining({
+          type: 'work_sample',
+          label: 'Design an eval for a merchant assistant',
+          minutes: 30,
+          aiPolicy: 'allowed_with_disclosure',
+          options: [],
+          help: null,
+        }),
+      ],
+    });
+    expect(form?.editor.editing).toBeNull();
+    expect(form?.editor.questions).toHaveLength(1);
+  });
+
+  it('an empty question is refused in the form, and nothing is saved', async () => {
+    const s = services();
+    const { result } = renderHook(() => useRequestFormController(s));
+    act(() => result.current.load({ requestId: REQUEST }));
+    act(() => result.current.editor.onAdd());
+    await act(async () => result.current.editor.form.onSubmit());
+    await vi.waitFor(() => expect(result.current.editor.form.errors.label?.message).toBe('label_required'));
+    expect(s.saveEvidenceRequestQuestions).not.toHaveBeenCalled();
+  });
+
+  it("the server's refusal is shown by its code, and the list stays as it was", async () => {
+    const q = { id: crypto.randomUUID(), label: 'Q' } as RequestQuestion;
+    const s = services({
+      saveEvidenceRequestQuestions: vi.fn(async () => ({ ok: false as const, error: 'questions_max' as const })),
+    });
+    const { result } = renderHook(() => useRequestFormController(s));
+    act(() => result.current.load({ requestId: REQUEST, questions: [q] }));
+    await act(async () => result.current.editor.onRemove(q.id));
+    expect(result.current.editor.status).toBe('questions_max');
+    expect(result.current.editor.questions).toEqual([q]);
+  });
+
+  it('a reworded item is saved, and shows its new words as the candidate will see them', async () => {
+    const s = services();
+    const { result } = renderHook(() => useRequestFormController(s));
+    act(() => result.current.load({ requestId: REQUEST, items }));
+    act(() => result.current.wording.onEdit('c1', 'An eval.'));
+    act(() => result.current.wording.onChange('  A link to your eval set. '));
+    await act(async () => result.current.wording.onSave());
+    expect(s.saveEvidenceRequestItemWording).toHaveBeenCalledWith({
+      requestId: REQUEST,
+      competencyId: 'c1',
+      wording: '  A link to your eval set. ',
+    });
+    expect(result.current.items).toEqual([{ ...items[0], text: 'A link to your eval set.', worded: true }]);
+    expect(result.current.wording.status).toBe('saved');
+  });
+});

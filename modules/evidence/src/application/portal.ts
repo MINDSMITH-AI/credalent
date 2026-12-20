@@ -1,6 +1,13 @@
 import type { NewEntry } from '@credalent/audit';
 import type { Tx } from '@credalent/db';
 import { EvidenceError } from '../domain/evidence.ts';
+import {
+  FILE_TYPES,
+  questionAnswersFor,
+  requiredAnswered,
+  type QuestionAnswer,
+  type RequestQuestion,
+} from '../domain/questions.ts';
 import { isGitHubLogin } from '../domain/repository.ts';
 import {
   answeredAll,
@@ -14,6 +21,7 @@ import {
 } from '../domain/request.ts';
 import type { Ports } from './evidence.ts';
 import type { PortalSubmissionStore } from './portalSubmissions.ts';
+import type { RequestQuestionStore } from './questions.ts';
 import { recordRequestOutcome, type EvidenceRequestView, type OutcomePorts } from './requests.ts';
 
 /** What the portal page shows for one request, and nothing else: no recruiter, score or other candidate. */
@@ -27,7 +35,8 @@ export type PortalView = {
    * claim's first competency, and saved for all of them. The listed-profile item (AIV-P1-210), last when the request
    * has one, is `listedProfile`: keyed (`competencyId` and `itemId`) by its expansion id, with no names, and its claim
    * the GitHub login the CV lists. A competency ask (AIV-P1-455) is `ask`: keyed `itemId` by its competency id, its
-   * claim the rubric's "Evidence expected" line, never her words.
+   * claim the rubric's "Evidence expected" line, never her words. An item a person reworded on the draft (AIV-P2-163)
+   * is `ask` too, its `claim` that wording: the workspace's words, never quoted back as hers.
    */
   items: {
     competencyId: string;
@@ -41,6 +50,12 @@ export type PortalView = {
   }[];
   /** What the candidate saved so far. */
   answers: PortalAnswer[];
+  /**
+   * The recruiter's own questions and work sample (AIV-P2-163), after the items, with a work sample's competency named;
+   * and what she saved for them. Never evidence.
+   */
+  questions: (RequestQuestion & { competencyName: string | null })[];
+  questionAnswers: QuestionAnswer[];
   /** The sign-in ask and the proven login, never an old typed answer. */
   confirmLogin: boolean;
   login: string | null;
@@ -103,6 +118,8 @@ export type PortalPorts = OutcomePorts & {
   /** Runs `work` in the workspace's row-level security scope. */
   inWorkspace<T>(workspaceId: string, work: (tx: Tx) => Promise<T>): Promise<T>;
   answerStoreFor(tx: Tx): AnswerStore;
+  /** The request's questions and their answers (AIV-P2-163): kept apart from `answerStoreFor`, which the ingest reads. */
+  requestQuestionStoreFor(tx: Tx): RequestQuestionStore;
   /** True only for a clean `portal` file uploaded through this request's link. */
   cleanPortalFile(tx: Tx, workspaceId: string, requestId: string, fileId: string): Promise<boolean>;
   /** False for a workspace that takes no new work (suspended, pending, rejected), read as the system in `tx`. */
@@ -187,20 +204,25 @@ export function portalUseCases(p: PortalPorts) {
     request: EvidenceRequestView,
     answers: PortalAnswer[],
     answered = false,
+    questionAnswers: QuestionAnswer[] = [],
   ): Promise<PortalView> {
     const { jobTitle, candidateName, competencyNames, competencies } = await p.describe(tx, request);
     // The asks in the order the recruiter's preview showed them (AIV-P1-466).
     const items = claimGroups(inAskOrder(request.items, competencies)).map(
-      ({ competencyIds, itemId, claim, sourceId }) => ({
+      ({ competencyIds, itemId, claim, sourceId, wording }) => ({
         competencyId: competencyIds[0] as string,
         itemId: itemId ?? (competencyIds[0] as string),
         names: competencyIds.flatMap((id) => competencyNames.get(id) ?? []),
-        claim,
+        claim: wording ?? claim,
         listedProfile: false,
-        ask: itemId === null && sourceId === null,
+        ask: (itemId === null && sourceId === null) || wording !== null,
         link: sourceId !== null,
       }),
     );
+    const questions = (await p.requestQuestionStoreFor(tx).list(request.workspaceId, request.id)).map((q) => ({
+      ...q,
+      competencyName: (q.competencyId && competencyNames.get(q.competencyId)) || null,
+    }));
     const listed = request.listedProfile;
     if (listed)
       items.push({
@@ -217,6 +239,8 @@ export function portalUseCases(p: PortalPorts) {
       candidateName,
       items,
       answers,
+      questions,
+      questionAnswers,
       answered,
       confirmLogin: !!request.loginSourceId,
       login: await p.provenLogin(tx, request),
@@ -307,14 +331,22 @@ export function portalUseCases(p: PortalPorts) {
             // Another view recorded it first: the compare-and-set changed nothing, so there is nothing to undo.
             if (!(error instanceof EvidenceError && error.code === 'request_status')) throw error;
           });
-        return viewOf(tx, request, await answersOf(tx, workspaceId, request.id));
+        const questionAnswers = await p.requestQuestionStoreFor(tx).answers(workspaceId, request.id);
+        return viewOf(tx, request, await answersOf(tx, workspaceId, request.id), false, questionAnswers);
       });
       if (opened && opened !== 'answered') return opened.value;
       // Sent already (answered, or since closed): the page as sent, or nothing for any other link.
       const sent = await scoped(
         key,
         false,
-        async ({ tx, workspaceId, request }) => viewOf(tx, request, await answersOf(tx, workspaceId, request.id), true),
+        async ({ tx, workspaceId, request }) =>
+          viewOf(
+            tx,
+            request,
+            await answersOf(tx, workspaceId, request.id),
+            true,
+            await p.requestQuestionStoreFor(tx).answers(workspaceId, request.id),
+          ),
         'answered',
       );
       return sent === 'answered' ? null : (sent?.value ?? null);
@@ -337,11 +369,16 @@ export function portalUseCases(p: PortalPorts) {
           const store = p.submissionStoreFor(tx);
           const sources = await store.sourcesOf(workspaceId, request.id);
           const answers = await answersOf(tx, workspaceId, request.id);
+          const questions = p.requestQuestionStoreFor(tx);
+          const questionAnswers = (await questions.answers(workspaceId, request.id)).length;
           const { otherRequestLines, jobIds } = await store.deleteSources(workspaceId, sources);
+          // The question answers' files too (AIV-P2-163): every upload through this link is a `portal` file of it.
           const files = await p.deletePortalFiles(tx, workspaceId, request.id);
           // Nothing left (deleted already): nothing to change, re-assess or audit again.
-          if (!sources.length && !files && !answers.length && !request.confirmedLogin) return 'deleted' as const;
+          if (!sources.length && !files && !answers.length && !questionAnswers && !request.confirmedLogin)
+            return 'deleted' as const;
           await p.answerStoreFor(tx).replace(workspaceId, request.id, [], p.now());
+          await questions.replaceAnswers(workspaceId, request.id, [], p.now());
           await p.answerStoreFor(tx).setListedProfileAnswer(workspaceId, request.id, null, p.now());
           const unproven = request.loginSourceId ? await p.proofStore(tx, workspaceId, request.id).remove() : [];
           await p.requestStoreFor(tx).setConfirmedLogin(workspaceId, request.id, null);
@@ -354,7 +391,7 @@ export function portalUseCases(p: PortalPorts) {
           await p.audit(tx, workspaceId, candidateId, {
             action: 'evidence_request.submission_deleted',
             subject: { type: 'evidence_request', id: request.id },
-            after: { sources: sources.length, files, answers: answers.length, otherRequestLines },
+            after: { sources: sources.length, files, answers: answers.length, questionAnswers, otherRequestLines },
           });
           return 'deleted' as const;
         },
@@ -367,7 +404,8 @@ export function portalUseCases(p: PortalPorts) {
      * Saves the answers against the link ("Save and finish later"), or with `send` sends them: then every item needs
      * a link, a file, a note (AIV-P1-286) or the interview choice (`incomplete` otherwise, and nothing is saved), and the request is
      * recorded as answered, so the link opens nothing after. `invalid` for an item or file that is not this request's,
-     * a GitHub proof is accepted only from the callback, never in the answers;
+     * a GitHub proof is accepted only from the callback, never in the answers; the question answers (AIV-P2-163) are
+     * checked against their questions (`invalid` otherwise) and every required one is needed to send (`incomplete`);
      * `answered` when it was sent already, a second tab's send among them: nothing is overwritten. `onSent` runs in the
      * same transaction once it is recorded as answered (AIV-P3-013: the account's consent and link), never on a save.
      */
@@ -375,21 +413,31 @@ export function portalUseCases(p: PortalPorts) {
       key: PortalKey,
       answers: PortalAnswer[],
       send: boolean,
-
       onSent?: (scope: PortalScope) => Promise<void>,
+      /** The answers to the recruiter's questions (AIV-P2-163); required ones are needed to send. */
+      questionAnswers: QuestionAnswer[] = [],
     ): Promise<SaveOutcome | null> {
       const saved = await scoped(key, true, async (scope): Promise<SaveOutcome> => {
         const done = await checked(scope, answers);
         if (!done) return 'invalid';
+        const questionsStore = p.requestQuestionStoreFor(scope.tx);
+        const questions = await questionsStore.list(scope.workspaceId, scope.request.id);
+        const given = questionAnswersFor(questions, questionAnswers);
+        if (!given) return 'invalid';
+        for (const { fileId } of given)
+          if (fileId !== null && !(await p.cleanPortalFile(scope.tx, scope.workspaceId, scope.request.id, fileId)))
+            return 'invalid';
         const { kept, profile } = done;
         const listed = scope.request.listedProfile;
         const items = [...scope.request.items, ...(listed ? [{ competencyId: listed.expansionId }] : [])];
         if (send && !answeredAll(items, [...kept, ...(profile ? [profile] : [])])) return 'incomplete';
+        if (send && !requiredAnswered(questions, given)) return 'incomplete';
         const needsProof = p.canProve && !!scope.request.loginSourceId;
         if (send && needsProof && !(await p.provenLogin(scope.tx, scope.request))) return 'incomplete';
         const store = p.answerStoreFor(scope.tx);
         await store.replace(scope.workspaceId, scope.request.id, kept, p.now());
         await store.setListedProfileAnswer(scope.workspaceId, scope.request.id, profile, p.now());
+        await questionsStore.replaceAnswers(scope.workspaceId, scope.request.id, given, p.now());
 
         if (!send) return 'saved';
         await recordRequestOutcome(p, scope.tx, scope.workspaceId, scope.request.id, 'answered');
@@ -411,11 +459,11 @@ export function portalUseCases(p: PortalPorts) {
       if (request.status === 'answered') return { id: request.id, state: 'sent', count: 0, names: [] };
       const expiresAt = await store.linkExpiry(workspaceId, request.id);
       if (!expiresAt || !portalOpen(request.status, expiresAt, p.now())) return null;
-      const { items, confirmLogin } = await viewOf(tx, request, []);
+      const { items, confirmLogin, questions } = await viewOf(tx, request, []);
       return {
         id: request.id,
         state: 'waiting',
-        count: items.length + (confirmLogin ? 1 : 0),
+        count: items.length + (confirmLogin ? 1 : 0) + questions.length,
         names: [...new Set(items.flatMap((i) => i.names))],
       };
     },
@@ -425,5 +473,14 @@ export function portalUseCases(p: PortalPorts) {
      * answers and no outcome recorded (AIV-P1-038, "See what Sara will see").
      */
     previewOf: (tx: Tx, request: EvidenceRequestView) => viewOf(tx, request, []),
+
+    /**
+     * How many things on the request take a file (AIV-P2-163): its items and its file and work-sample questions. The
+     * web app caps a link's uploads at so many per thing, so a link cannot fill storage.
+     */
+    async fileSlots({ tx, workspaceId, request }: PortalScope): Promise<number> {
+      const questions = await p.requestQuestionStoreFor(tx).list(workspaceId, request.id);
+      return request.items.length + questions.filter((q) => FILE_TYPES.includes(q.type)).length;
+    },
   };
 }

@@ -27,6 +27,7 @@ import {
   type PreviewPerson,
   type RequestPreviewView,
 } from '../domain/request.ts';
+import { ItemWording, QuestionEditor, WordingStatus } from './RequestForm.tsx';
 
 // AIV-P1-512 (Credalent Blue, docs/01-design/artboards/R-EvidenceRequest.dc.html): the preview is the shared
 // PreviewConfirmCard dialog on the five pages that open it (every table and row action opens a dialog, owner,
@@ -82,6 +83,10 @@ import {
 //   repository down: it cannot be left out, and the message gains one line asking for it.
 // - AIV-P1-455, AIV-P1-466: a competency ask lists as "Nothing is on file for {competency} yet: {evidence expected}",
 //   after the claims; the message asks for it in the rubric's words, unquoted, so a draft of asks alone needs no rewrite.
+// - AIV-P2-163: one person's preview is a form the artboard does not draw: each claim or ask has "Edit wording" (the
+//   upload page shows the person's wording in its place), and "Your questions" adds the recruiter's own questions and a
+//   work sample (RequestForm.tsx lists those deviations). Every change is saved on the draft; nothing is sent until the
+//   confirm.
 
 export function EvidenceRequestPreview({ view }: { view: RequestPreviewView }) {
   const t = useTranslations('evidenceRequests');
@@ -220,6 +225,7 @@ function Card({ view }: { view: RequestPreviewView }) {
         ))}
       </ul>
       {one && <Items person={one} view={view} />}
+      {one && view.form && <QuestionEditor editor={view.form.editor} />}
       <Note className="mt-3">
         {one ? (
           <>
@@ -333,20 +339,31 @@ function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewVi
   const t = useTranslations('evidenceRequests');
   const id = useId();
   const { claims, asks, links, listedProfile, confirmLogin } = person;
+  const { form } = view;
   return (
     <section aria-labelledby={id} className="mt-3 flex flex-col gap-1.5">
       <h3 id={id} className="text-meta font-bold text-text">
         {t('items.title')}
       </h3>
       <ol className="flex list-decimal flex-col gap-1 ps-5 text-body">
-        {claims.map((text, i) => (
-          <li key={i}>{t('message.quoted', { text })}</li>
-        ))}
-        {asks.map((ask, i) => (
-          <li key={`ask-${i}`}>
-            {t('items.nothingOnFile', { competency: ask.name ?? t('items.thisCompetency'), expected: ask.expected })}
-          </li>
-        ))}
+        {/* AIV-P2-163: each claim and ask as the upload page words it, with "Edit wording". */}
+        {form
+          ? form.items.map((item, i) => (
+              <li key={item.key}>
+                <ItemWording n={i + 1} item={item} wording={form.wording} />
+              </li>
+            ))
+          : [
+              ...claims.map((text, i) => <li key={i}>{t('message.quoted', { text })}</li>),
+              ...asks.map((ask, i) => (
+                <li key={`ask-${i}`}>
+                  {t('items.nothingOnFile', {
+                    competency: ask.name ?? t('items.thisCompetency'),
+                    expected: ask.expected,
+                  })}
+                </li>
+              )),
+            ]}
         {links.map((url, i) => (
           <li key={`link-${i}`}>
             {/* A CV link is the recruiter's to see here, never in the message (AIV-P1-500); the item is always sent. */}
@@ -373,6 +390,7 @@ function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewVi
       {listedProfile !== null && claims.length + asks.length + links.length > 0 && (
         <p className="text-meta text-text-2">{t('items.leaveOut')}</p>
       )}
+      {form && <WordingStatus wording={form.wording} />}
     </section>
   );
 }

@@ -6354,6 +6354,25 @@
         "empty": "the page has no text",
         "unknown": "the page could not be opened"
       }
+    },
+    "toldUs": {
+      "title": "You told us",
+      "lead": "Not checked by Credalent, never part of the score backed by evidence.",
+      "waiting": "Waiting for an answer, sent {sent, date, fullDate}",
+      "none": "No answer",
+      "yes": "Yes",
+      "no": "No",
+      "file": "A file",
+      "inspect": "Inspect",
+      "inspectWhat": "the answer to “{label}”, opens in a new tab",
+      "workSample": "Work sample · Waiting for review",
+      "declined": "I cannot do this: {named, select, yes {{competency} is} other {it is}} a gap to close, never a reason not to take them forward",
+      "aiUse": "AI use they described: {text}",
+      "readAnswer": "Read the answer",
+      "failed": "We could not load what the candidate told us. Try again.",
+      "retry": "Try again",
+      "link": "A link",
+      "workSampleFor": "Work sample for {competency}"
     }
   },
   "aiFeedback": {
@@ -7548,6 +7567,97 @@
         "sendAgain": "Send again",
         "tryAgain": "Try again"
       }
+    },
+    "form": {
+      "items": {
+        "quoted": "“{text}”",
+        "askOf": "Nothing is on file for {name} yet: {text}",
+        "worded": "Reworded by you",
+        "edit": "Edit wording",
+        "editOf": "Edit the wording of item {n}",
+        "label": "Wording the candidate sees for item {n}",
+        "save": "Save wording",
+        "cancel": "Cancel",
+        "saved": "Wording saved. Nothing was sent.",
+        "errors": {
+          "wording": "Write the wording in 1 to 500 characters.",
+          "alreadySent": "This request was sent already. Nothing was changed.",
+          "failed": "That did not go through. Nothing was sent."
+        }
+      },
+      "questions": {
+        "title": "Your questions",
+        "hint": "Optional, up to {max}. The answers show on the profile under “You told us”: not checked by Credalent, never part of the score backed by evidence.",
+        "row": "{n}. {label}",
+        "meta": "{type} · {required, select, yes {Required} other {Optional}}{timed, select, yes { · Suggested time: {minutes} minutes} other {}}",
+        "add": "Add a question",
+        "newTitle": "New question",
+        "editTitle": "Edit question",
+        "type": "Type",
+        "types": {
+          "short_text": "Short answer",
+          "long_text": "Long answer",
+          "single_choice": "One choice",
+          "multiple_choice": "Several choices",
+          "number": "Number",
+          "yes_no": "Yes or no",
+          "file": "File",
+          "link": "Link",
+          "work_sample": "Work sample"
+        },
+        "label": "Question",
+        "titleLabel": "Title",
+        "help": "Help text (optional)",
+        "options": "Options",
+        "option": "Option {n}",
+        "addOption": "Add an option",
+        "removeOption": "Remove option {n}",
+        "competency": "Competency",
+        "chooseCompetency": "Choose a competency",
+        "task": "Task",
+        "minutes": "Suggested time",
+        "minutesValue": "{minutes} minutes",
+        "aiPolicy": "AI use",
+        "aiPolicies": {
+          "allowed_with_disclosure": "AI use: allowed. Tell us what you used it for.",
+          "not_allowed": "AI use: not allowed for this task."
+        },
+        "workSampleNote": "Keep it short and about this job. Never ask for unpaid production work or another employer’s code.",
+        "required": "Required",
+        "save": "Save question",
+        "cancel": "Cancel",
+        "edit": "Edit",
+        "editOf": "Edit question {n}",
+        "moveUp": "Move up",
+        "moveUpOf": "Move question {n} up",
+        "moveDown": "Move down",
+        "moveDownOf": "Move question {n} down",
+        "remove": "Remove",
+        "removeOf": "Remove question {n}",
+        "saved": "Questions saved. Nothing was sent.",
+        "errors": {
+          "questions_max": "A request holds at most 15 questions.",
+          "question_ids": "That did not go through. Nothing was sent.",
+          "type": "Choose a type from the list.",
+          "label_required": "Write the question.",
+          "label_max": "Keep the question to 200 characters.",
+          "help_max": "Keep the help text to 500 characters.",
+          "option_required": "Write the option or remove it.",
+          "option_max": "Keep each option to 80 characters.",
+          "options_max": "Give at most 10 options.",
+          "options_min": "Give at least 2 options.",
+          "options_unique": "Give each option once.",
+          "competency": "Choose a competency from the job’s approved scoring guide.",
+          "task_required": "Write the task the candidate will see.",
+          "task_max": "Keep the task to 1,500 characters.",
+          "minutes": "Choose 15, 30 or 45 minutes.",
+          "ai_policy": "Choose whether AI use is allowed.",
+          "title_max": "Keep the title to 120 characters.",
+          "not_on_rubric": "This competency is not in the job’s approved scoring guide.",
+          "alreadySent": "This request was sent already. Nothing was changed.",
+          "failed": "That did not go through. Nothing was sent."
+        }
+      }
     }
   },
   "portal": {
@@ -7638,6 +7748,28 @@
       "private": "Only the hiring team sees it",
       "region": "Stored in the UAE",
       "delete": "You can ask for it to be deleted"
+    },
+    "questions": {
+      "title": "{n}. {label}",
+      "required": "Required",
+      "optional": "Optional",
+      "answer": "Your answer",
+      "chooseOne": "Choose one",
+      "chooseAny": "Choose any that apply",
+      "yes": "Yes",
+      "no": "No",
+      "workSample": "Work sample for {competency}",
+      "workSampleUnnamed": "Work sample",
+      "suggested": "Suggested time: {minutes} minutes",
+      "aiPolicies": {
+        "allowed_with_disclosure": "AI use: allowed. Tell us what you used it for.",
+        "not_allowed": "AI use: not allowed for this task."
+      },
+      "workAnswer": "Your answer (optional if you upload a file)",
+      "aiUse": "Which AI did you use, and for what?",
+      "cannotDo": "I cannot do this",
+      "cannotDoNote": "Choosing this costs you nothing. It is a gap to close, never a reason not to take you forward.",
+      "missing": "Answer every question marked Required, then send."
     }
   },
   "assistant": {
