@@ -9,6 +9,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { test, expect } from './csp.ts';
+import { tabWith } from './interviewTabs.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { hydrated } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview, syntheticUser } from './workspaces.ts';
@@ -379,9 +380,8 @@ test('Scenario: Records are never removed', async ({ page }) => {
   await open(page, '?show=list');
   const table = page.getByRole('table', { name: 'Interviews' });
   for (const name of ['Priya Nair', 'Daniel Novak', 'Arjun Menon', 'Anjali Iyer', 'Karim Nasser'])
-    await expect(table).toContainText(name);
-  await page.locator('label').filter({ hasText: 'Completed' }).click();
-  for (const name of ['Sara Al Qahtani', 'Omar Al Suwaidi']) await expect(table).toContainText(name);
+    await expect(await tabWith(page, name)).toBeVisible();
+  for (const name of ['Sara Al Qahtani', 'Omar Al Suwaidi']) await expect(await tabWith(page, name)).toBeVisible();
   await page.locator('label').filter({ hasText: 'Cancelled' }).click();
   await expect(table).toContainText('Hessa Al Mazrouei');
 });

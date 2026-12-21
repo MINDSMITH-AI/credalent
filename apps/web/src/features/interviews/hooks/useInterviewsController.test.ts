@@ -1,29 +1,32 @@
 // @vitest-environment jsdom
 import { renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { InterviewsData } from '../domain/interviews.ts';
 import { useInterviewsController } from './useInterviewsController.ts';
 
-// AIV-P1-321 "A person with a completed round is listed in the job's Interviews": with nothing ongoing the list opens on
-// Completed, so Sara's held Round 1 is on screen and the step count matches the list.
-const data = (ongoing: number, completed: number) =>
-  ({
-    ongoing: Array.from({ length: ongoing }, () => ({})),
-    completed: Array.from({ length: completed }, () => ({})),
-    cancelled: [],
-    people: [],
-    jobs: [],
-  }) as unknown as InterviewsData;
-const opened = (ongoing: number, completed: number) =>
-  renderHook(() => useInterviewsController(data(ongoing, completed))).result.current.view;
+const row = (status: string, today = false) => ({ status, today });
+const data = (ongoing: object[], completed: object[]) =>
+  ({ ongoing, completed, cancelled: [], people: 0, jobs: 0 }) as unknown as InterviewsData;
+const open = (scope: 'all' | 'job', ongoing: object[], completed: object[], tab: null | 'completed' = null) => {
+  const onTab = vi.fn();
+  const { result } = renderHook(() =>
+    useInterviewsController(data(ongoing, completed), { scope, tab, defaultTab: 'completed', onTab }),
+  );
+  return { view: result.current, onTab };
+};
 
-describe("Scenario: A person with a completed round is listed in the job's Interviews", () => {
-  it('opens on Completed when nothing is ongoing and a round was held', () => {
-    expect(opened(0, 1)).toBe('completed');
+// AIV-P1-713: a job's tab has no Today; the open tab is the URL's, else the default (AIV-P1-321: Completed when held).
+describe('useInterviewsController', () => {
+  it('opens the default tab, and the URL tab when there is one', () => {
+    expect(open('all', [], [row('completed')]).view.view).toBe('completed');
+    expect(open('all', [row('scheduled', true)], [], 'completed').view.view).toBe('completed');
   });
-
-  it('opens on Ongoing when something is ongoing, or nothing was held', () => {
-    expect(opened(2, 1)).toBe('ongoing');
-    expect(opened(0, 0)).toBe('ongoing');
+  it('draws Today on the global page only, and counts each tab', () => {
+    const rows = [row('scheduled', true), row('to_schedule')];
+    expect(open('all', rows, []).view.tabs).toContain('today');
+    const job = open('job', rows, []).view;
+    expect(job.tabs).not.toContain('today');
+    expect(job.counts.upcoming).toBe(1);
+    expect(job.counts['to-schedule']).toBe(1);
   });
 });

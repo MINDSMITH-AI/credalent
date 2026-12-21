@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { signIn } from './auth.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { chooseFromMenu, expectAccessible, interviewMore } from './gallery.ts';
+import { tabWith } from './interviewTabs.ts';
 import { expectRefused } from './refused.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
@@ -20,22 +21,17 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Interviews' })).toBeVisible();
   // In #content: while the page streams in, loading.tsx's copy of the header is still in the document, hidden.
   await expect(page.locator('#content').getByText(/^This week: /)).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'Ongoing 4' })).toBeChecked();
+  // Four ongoing across Today, Upcoming and Scorecards due (which tab depends on the day), one completed.
+  await expect(page.getByRole('radio', { name: 'Scorecards due 1' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Completed 1' })).toBeVisible();
-  // What is under way leads the list; then what is coming, soonest first; then the overdue scorecard.
-  const table = page.getByRole('table', { name: 'Interviews' });
-  await expect(table.locator('tbody tr td:first-child')).toHaveText([
-    /^Daniel Novak/,
-    /^Priya Nair/,
-    /^Arjun Menon/,
-    /^Huda Al Mansoori/,
-  ]);
+  for (const name of ['Daniel Novak', 'Priya Nair', 'Arjun Menon', 'Huda Al Mansoori'])
+    await expect(await tabWith(page, name)).toBeVisible();
   // The status words sit in the Status column beside the chip (AIV-P1-694).
-  await expect(row(page, 'Huda Al Mansoori').getByRole('cell').nth(4)).toHaveText(
+  await expect((await tabWith(page, 'Huda Al Mansoori')).getByRole('cell').nth(5)).toHaveText(
     /^Scorecard dueOverdue by \d+ days?$/,
   );
   await expect(
-    row(page, 'Arjun Menon').getByRole('button', { name: 'Start interview with Arjun Menon' }),
+    (await tabWith(page, 'Arjun Menon')).getByRole('button', { name: 'Start interview with Arjun Menon' }),
   ).toBeVisible();
   // SAFETY: mutation check: restored guideReadyFor "Open the interview guide for {name}" -> this test failed with
   // label-content-name-mismatch
@@ -44,7 +40,7 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
   // It is in the row's "More actions" menu (AIV-P1-694).
   await chooseFromMenu(
     page,
-    interviewMore(row(page, 'Arjun Menon'), 'Arjun Menon'),
+    interviewMore(await tabWith(page, 'Arjun Menon'), 'Arjun Menon'),
     'Guide ready: open the interview guide for Arjun Menon',
   );
   await expect(page).toHaveURL(/\/app\/interviews\/[0-9a-f-]{36}$/);
@@ -70,15 +66,16 @@ test('Scenario: Scorecards due match on the sidebar, Interviews and the desk', a
 test('Scenario: Completed tab and summary, by keyboard', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/interviews?show=list');
-  await page.getByRole('radio', { name: 'Ongoing 4' }).focus();
+  await page.getByRole('radio', { name: /^Scorecards due/ }).check({ force: true });
+  await page.getByRole('radio', { name: /^Scorecards due/ }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: 'Completed 1' })).toBeChecked();
   const table = page.getByRole('table', { name: 'Interviews' });
   await expect(table.locator('tbody tr')).toHaveCount(1);
   const cells = row(page, 'Sara Al Qahtani').getByRole('cell');
-  await expect(cells.nth(4)).toHaveText('Completed');
+  await expect(cells.nth(5)).toHaveText('Completed');
   // AIV-P2-096: AP plans interviews, and the job's plan has a Round 2.
-  await expect(cells.nth(6).getByRole('button', { name: 'Plan Round 2 for Sara Al Qahtani' })).toBeVisible();
+  await expect(cells.nth(7).getByRole('button', { name: 'Plan Round 2 for Sara Al Qahtani' })).toBeVisible();
   // The count states its basis (AGENTS.md 1.7).
   await expect(page.getByText('1 interview completed with 1 person across 1 job so far.')).toContainText('Observed');
 });
@@ -87,7 +84,7 @@ test('Scenario: Empty state', async ({ page }) => {
   await signIn(page, { email: 'nadia@example.com' });
   await page.goto('/app/interviews?show=list');
   await expect(page.getByText(EMPTY)).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'Ongoing 0' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Today 0' })).toBeChecked();
   await expect(page.getByText(/so far\.$/)).toHaveCount(0);
   // No ongoing interview: the sidebar shows no count.
   await expect(
