@@ -204,7 +204,8 @@ export function ProfileLive({
           : null,
         focusRequestEvidence: openRequest,
         requestedAt: requestStatus?.requestedAt ?? null,
-        requestState: requestStatus?.state ?? null,
+        // A read-only viewer (hiring owner) gets the chip alone, with no next step to take (AIV-P2-163).
+        requestState: requestStatus?.readOnly ? null : (requestStatus?.state ?? null),
         // One competency's ask (AIV-P1-455): the same preview, asking for that competency.
         requestCompetency: profile.canRequestEvidence
           ? profile.held

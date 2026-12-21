@@ -114,6 +114,7 @@ export function GlanceSummary({
   const firstName = firstNameOf(name) ?? name;
   // What the open request needs next, as its chip says (AIV-P2-165); else "Evidence requested 12 Dec. Waiting for
   // Fatima.", in the viewer's time zone (AGENTS.md 3.9).
+  // shortcut: no "reviewed" state exists, so the answered line stays until the request is closed or replaced; upgrade when one does.
   const waiting =
     requestState === 'answered'
       ? t.rich('evidenceProfile.simple.answered', {

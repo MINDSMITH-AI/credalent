@@ -208,6 +208,7 @@ function Answer({
               key={o}
               label={o}
               disabled={disabled}
+              aria-invalid={missing ? true : undefined}
               checked={state.choices.includes(o)}
               onChange={(event) =>
                 set({
