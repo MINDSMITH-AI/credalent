@@ -244,7 +244,7 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
   it.each([
     ['nothing_to_request', 'Nothing rests on a claim for Sara Al Qahtani on this job, so there is nothing to request.'],
     ['not_assessed', 'Sara Al Qahtani is not assessed yet. Assess them fully in Credalent first.'],
-  ] as const)('a send refused as %s says why, and nothing is sent', async (code, said) => {
+  ] as const)('a send refused as %s says why', async (code, said) => {
     const preview = await call(input);
     evidence.sendRequests.mockRejectedValueOnce(new EvidenceError(code));
     expect(text(await call({ ...input, confirmationId: confirmationOf(preview) }))).toContain(said);
