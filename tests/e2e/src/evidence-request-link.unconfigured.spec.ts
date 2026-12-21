@@ -152,7 +152,8 @@ test('Scenario: Confirming creates the request and shows the link once, and the 
   await expect(panel.getByText('Message copied.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(MESSAGE);
   await expectAccessible(page);
-  // Sent by the person: nothing queued now. AIV-P2-163: a link request keeps the follow-up policy (the default is 2).
+  // AIV-P2-163: a link request keeps the workspace's follow-up policy (2 in Demo); with sending off nothing is sealed,
+  // so no reminder is emailed and it goes Quiet on schedule.
   expect(await stored(maria.candidateId, maria.jobId)).toEqual({
     status: 'sent',
     channel: 'link',
