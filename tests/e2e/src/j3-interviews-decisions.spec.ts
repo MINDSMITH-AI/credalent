@@ -297,6 +297,8 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await page.getByRole('radiogroup', { name: 'Next-stage recommendation' }).getByRole('radio').first().check();
 
   // Submit: the scorecard is logged and the ranking shows the new score.
+  // AIV-P1-716: submitting is its own stage, after the ratings are in.
+  await page.getByLabel('Review and submit').check();
   await page.getByRole('button', { name: 'Submit scorecard' }).click();
   await page.getByRole('button', { name: 'Confirm and submit' }).click();
   const confirmed = page.getByRole('status').filter({

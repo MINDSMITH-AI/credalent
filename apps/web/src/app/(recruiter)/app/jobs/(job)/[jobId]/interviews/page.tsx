@@ -3,6 +3,7 @@ import { buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { parseJobTab } from '@/features/interviews/domain/interviews.ts';
 import { loadInterviews } from '@/features/interviews/services/loadInterviews.ts';
 import { loadRoundPlan } from '@/features/round-plan/services/loadRoundPlan.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
@@ -18,8 +19,9 @@ export const generateMetadata = jobPageMetadata('interviews');
 // Deviation: no artboard draws a job's Interviews tab; it reuses the Interviews list (Interviews.dc.html), above the
 // job's interview rounds (AIV-P2-096) folded to one line with "Edit rounds" (AIV-P1-292), which every member who sees
 // the job reads and admins and recruiters change.
-export default async function JobInterviewsPage({ params }: PageProps<'/app/jobs/[jobId]/interviews'>) {
+export default async function JobInterviewsPage({ params, searchParams }: PageProps<'/app/jobs/[jobId]/interviews'>) {
   const { jobId } = await params;
+  const tab = parseJobTab((await searchParams).tab);
   const [t, data] = await Promise.all([getTranslations(defaultLocale, defaultTimeZone), loadInterviews(jobId)]);
   const plan = data && (await loadRoundPlan(jobId));
   if (!data || !plan) notFound();
@@ -27,6 +29,7 @@ export default async function JobInterviewsPage({ params }: PageProps<'/app/jobs
     <div className="flex flex-col gap-6">
       <InterviewsClient
         {...data}
+        tab={tab}
         showJob={false}
         empty={
           <div className="flex flex-col items-start gap-4">

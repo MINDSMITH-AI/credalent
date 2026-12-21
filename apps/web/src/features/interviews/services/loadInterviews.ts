@@ -243,12 +243,23 @@ async function interviewerOptions(ctx: WorkspaceContext, jobIds: string[]) {
  * job's Interviews tab (AIV-P1-165 §12), whose layout has already checked the member may see the job.
  */
 // shortcut: reads every interview the member may see, then keeps one job's; filter by job in the contract past ~500.
-export async function loadInterviews(jobId?: string, now = new Date()): Promise<InterviewsData | null> {
+export async function loadInterviews(
+  jobId?: string,
+  now = new Date(),
+  /** `?job=` on the Interviews page: narrows the calendar and list to one job the member may see; dropped otherwise. */
+  onlyJob?: string | null,
+): Promise<InterviewsData | null> {
   const result = await inActiveWorkspace(async (ctx) => {
+    // SAFETY: a job the member cannot see is dropped, never filtered on: the jobs contract answers for their grants.
+    const only =
+      onlyJob && (await getJobs().listJobs(ctx)).some((j) => j.id === onlyJob.toLowerCase())
+        ? onlyJob.toLowerCase()
+        : undefined;
     const list = async (filter: InterviewFilter) => {
       const interviews = await getInterviews().listInterviews(ctx, filter);
       // The id comes from the URL, in either case; the stored ones are lower case.
-      return jobId ? interviews.filter((i) => i.jobId === jobId.toLowerCase()) : interviews;
+      const wanted = jobId?.toLowerCase() ?? only;
+      return wanted ? interviews.filter((i) => i.jobId === wanted) : interviews;
     };
     const completed = await list('completed');
     const guides = await getInterviews().guideStatuses(ctx);

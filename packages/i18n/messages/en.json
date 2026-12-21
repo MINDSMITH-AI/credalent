@@ -6983,7 +6983,8 @@
         "not_allowed": "AI use: not allowed for this task."
       },
       "probes": "Probes",
-      "noLiveTask": "No live task for this competency"
+      "noLiveTask": "No live task for this competency",
+      "none": "No guide yet. You can still rate each competency and take notes."
     },
     "question": "Question {number}",
     "marks": {
@@ -7131,7 +7132,73 @@
     "unassessed": "Unassessed",
     "yourCall": "You record the outcome. Submitting is logged.",
     "clearMark": "Clear mark",
-    "clearMarkFor": "Clear mark: {question}"
+    "clearMarkFor": "Clear mark: {question}",
+    "resumeLive": "Resume video interview",
+    "questionOf": "Question {number} of {of}",
+    "answerGuide": "What a strong or weak answer shows",
+    "viewEvidence": "View supporting evidence",
+    "status": {
+      "label": "Status: {status}",
+      "open": "Open",
+      "submitted": "Submitted"
+    },
+    "tabs": {
+      "label": "Scorecard sections",
+      "guide": "Interview guide",
+      "questions": "My questions",
+      "notes": "Meeting notes",
+      "notesShort": "Notes",
+      "review": "Review and submit",
+      "reviewShort": "Review"
+    },
+    "list": {
+      "title": "Competencies",
+      "rated": "Rated",
+      "open": "Not rated yet",
+      "untested": "Not tested",
+      "left": "{count, plural, =0 {All questions covered} one {# question left} other {# questions left}}"
+    },
+    "nav": {
+      "previous": "Previous",
+      "next": "Next",
+      "position": "Competency {n} of {of}"
+    },
+    "summary": {
+      "title": "This scorecard",
+      "left": "{count, plural, =0 {Nothing left to rate} one {# competency left to rate} other {# competencies left to rate}}",
+      "scoreHidden": "Score impact hidden during the interview",
+      "viewScore": "View score impact",
+      "review": "Review scorecard",
+      "impact": "Score impact"
+    },
+    "tools": {
+      "title": "Tools",
+      "addLiveTask": "+ Add live task",
+      "transcript": "Upload transcript",
+      "guide": "Scoring guide",
+      "audit": "Audit history"
+    },
+    "notes": {
+      "none": "There is no transcript or notes for this interview."
+    },
+    "review": {
+      "about": "{name} · {job} · {round}",
+      "assessed": "{rated} of {of} competencies assessed",
+      "questions": "{covered} of {of} questions asked and answered · {left} not asked or not answered",
+      "gaps": "{count, plural, one {# competency has thin evidence} other {# competencies have thin evidence}}: {names}. A gap to close, not a reason to reject.",
+      "unrated": "{count, plural, one {# competency not rated} other {# competencies not rated}}",
+      "observations": "Observations",
+      "scoreTitle": "Evidence score",
+      "edit": "Edit",
+      "editFor": "Edit {name}",
+      "what": "Submitting saves your ratings and updates the evidence. It does not advance or reject anyone.",
+      "openRanking": "Open ranking",
+      "back": {
+        "jobs": "Back to {job}",
+        "interviews": "Back to Interviews",
+        "candidates": "Back to {name}"
+      }
+    }
   },
   "interviewSummary": {
     "excerptSource": "Interview transcript",

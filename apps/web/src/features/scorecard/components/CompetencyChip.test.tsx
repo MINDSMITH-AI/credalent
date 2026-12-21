@@ -4,7 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { EvidenceCard } from '@/features/evidence-profile/domain/evidenceCards.ts';
-import { CompetencyChip, CompetencyEvidence } from './Scorecard.tsx';
+import { CompetencyChip, CompetencyEvidence } from './CompetencyEvidence.tsx';
 
 // AIV-P1-514: what the round tests, always an icon and a word (status colour never alone). Synthetic data only.
 let intl: Awaited<ReturnType<typeof intlConfig>>;

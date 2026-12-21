@@ -3,8 +3,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Choices, type Look } from './RadioGroup.tsx';
 
-/** `count` is a word where a number would mislead, e.g. "Not yet available" for a source not built (AGENTS.md 1.7). */
-export type FilterTab = { value: string; label: ReactNode; count: number | string };
+/** `count` is optional; it is a word where a number would mislead, e.g. "Not yet available" for a source not built (AGENTS.md 1.7). */
+export type FilterTab = { value: string; label: ReactNode; count?: number | string };
 
 export type FilterTabsProps = {
   /** Names the group for assistive technology, from i18n, e.g. "Filter applications". */
@@ -59,10 +59,15 @@ export function FilterTabs({ label, tabs, value, onValueChange, bare }: FilterTa
           value: tab.value,
           label: (
             <>
-              {tab.label}{' '}
-              <span className="rounded-full bg-surface-subtle px-1.5 text-meta tabular-nums text-text-2">
-                {tab.count}
-              </span>
+              {tab.label}
+              {tab.count !== undefined && (
+                <>
+                  {' '}
+                  <span className="rounded-full bg-surface-subtle px-1.5 text-meta tabular-nums text-text-2">
+                    {tab.count}
+                  </span>
+                </>
+              )}
             </>
           ),
         }))}

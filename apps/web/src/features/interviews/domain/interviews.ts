@@ -143,6 +143,15 @@ export type PanelView = {
 
 export const VIEWS = ['ongoing', 'completed', 'cancelled'] as const;
 export type InterviewView = (typeof VIEWS)[number];
+/** A job's Interviews tab names a summary tab with `?tab=` (AIV-P1-E23); anything else is the default. */
+export const JOB_TABS = ['to-schedule', 'upcoming', 'scorecards-due', 'completed'] as const;
+export type JobTab = (typeof JOB_TABS)[number];
+export const parseJobTab = (value: unknown): JobTab | null => JOB_TABS.find((tab) => tab === value) ?? null;
+/** `?job=` on the Interviews page: an opaque job id, or nothing. The server still checks the member may see the job. */
+export const parseJobFilter = (value: unknown): string | null => {
+  const parsed = z.uuid().safeParse(value);
+  return parsed.success ? parsed.data.toLowerCase() : null;
+};
 export const parseView = (value: unknown): InterviewView => VIEWS.find((view) => view === value) ?? 'ongoing';
 
 /** "Start interview": the controller hook builds it and the list only renders it. */

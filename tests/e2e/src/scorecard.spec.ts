@@ -187,6 +187,8 @@ test('Scenario: Opened from a job, the scorecard keeps that job and returns to i
 test('Scenario: Submit waits for a preview of the ratings, and says why', async ({ page }) => {
   await signIn(page, { email: AP });
   await openScorecard(page);
+  // AIV-P1-716: submitting is its own stage, after the ratings are in.
+  await page.getByLabel('Review and submit').check();
   const submit = page.getByRole('button', { name: 'Submit scorecard' });
   // No preview, no submit (AGENTS.md 1.5): what a submit applies is what was shown (AIV-P2-006).
   await expect(page.getByText(WAITS)).toBeVisible();

@@ -440,6 +440,8 @@ for (const theme of cases) {
 
     // The interviewer submits as usual: the preview first, then the unrated competency asks before anything is sent.
     await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
+    // AIV-P1-716: submitting is its own stage, after the ratings are in.
+    await page.getByLabel('Review and submit').check();
     const submit = page.getByRole('button', { name: 'Submit scorecard' });
     await submit.focus();
     await page.keyboard.press('Enter');

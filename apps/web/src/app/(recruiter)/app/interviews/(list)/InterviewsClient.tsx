@@ -8,6 +8,7 @@ import { atNow } from '@/features/interviews/domain/calendar.ts';
 import {
   inListOrder,
   stampRow,
+  type JobTab,
   type InterviewRow,
   type InterviewsData,
 } from '@/features/interviews/domain/interviews.ts';
@@ -34,8 +35,9 @@ export function InterviewsClient({
   empty,
   withCalendar,
   showJob,
+  tab,
   ...read
-}: InterviewsData & { empty?: ReactNode; withCalendar?: boolean; showJob?: boolean }) {
+}: InterviewsData & { empty?: ReactNode; withCalendar?: boolean; showJob?: boolean; tab?: JobTab | null }) {
   const timeZone = useTimeZone();
   const clock = useNow(read.now);
   // Each row's scorecard link carries where this page is, so the scorecard returns here (AIV-P1-710).
@@ -118,7 +120,7 @@ export function InterviewsClient({
         )}
         <InterviewsList
           view={{
-            ...useInterviewsController(data),
+            ...useInterviewsController(data, tab),
             schedule: canSchedule,
             // Who may schedule may set the link (AIV-P1-197); the interviews module decides again.
             meetingLink: data.interviewers && meetingLink,

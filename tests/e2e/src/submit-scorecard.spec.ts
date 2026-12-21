@@ -156,6 +156,8 @@ test('Scenario: Submitting applies the change, by keyboard, after a failed try, 
   await page.goto(`/app/interviews/${interviewId}`);
 
   // Scenario: Rate only what was tested (AIV-P1-165 §12). With nothing rated, the scorecard says nothing yet.
+  // AIV-P1-716: submitting is its own stage, after the ratings are in.
+  await page.getByLabel('Review and submit').check();
   const submit = page.getByRole('button', { name: 'Submit scorecard' });
   const rateOne = page.getByText(
     'Rate at least one competency before submitting, or mark its questions Not asked or Not answered. Leave the rest unrated: they stay gaps.',

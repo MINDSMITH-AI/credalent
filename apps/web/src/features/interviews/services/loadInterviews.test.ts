@@ -142,6 +142,29 @@ describe('loadInterviews', () => {
     expect((await loadInterviews('J-AI'))?.ongoing.map((row) => row.id)).toEqual(['i1']);
   });
 
+  it('`?job=` narrows the page to a job the member may see, and drops one they may not (AIV-P1-E23)', async () => {
+    inWorkspace();
+    // The contracts answer for the member's grants: only j-ai is theirs.
+    const mine = interview({ id: 'i1', jobId: 'j-ai' });
+    const other = interview({ id: 'i2', jobId: 'j-pm', applicationId: 'a-karim', candidateId: 'p-karim' });
+    fake.jobs.mockResolvedValue([
+      { id: 'j-ai', title: 'Senior AI Engineer' },
+      { id: 'j-pm', title: 'Product Manager' },
+    ]);
+    fake.list.mockImplementation(async (_ctx, filter) => (filter === 'ongoing' ? [mine, other] : []));
+    fake.job.mockResolvedValue({ title: 'Senior AI Engineer' });
+    fake.applicants.mockResolvedValue([]);
+    fake.rubric.mockResolvedValue(null);
+
+    expect((await loadInterviews(undefined, new Date(), 'J-PM'))?.ongoing.map((row) => row.id)).toEqual(['i2']);
+    // An id the member has no grant for is dropped: the page shows what they may see, nothing of that job filtered on.
+    // SAFETY: mutation check: filtered on the id without asking the jobs contract -> this test failed (an empty page)
+    expect((await loadInterviews(undefined, new Date(), 'j-secret'))?.ongoing.map((row) => row.id)).toEqual([
+      'i1',
+      'i2',
+    ]);
+  });
+
   it('names each interview from the modules that own the names, on the viewer’s day', async () => {
     // 09:00 on 18 Nov in the Gulf: the Interviews artboard's "today".
     vi.useFakeTimers({ now: new Date('2026-11-18T05:00:00Z') });
