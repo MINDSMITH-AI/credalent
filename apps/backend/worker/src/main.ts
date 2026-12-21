@@ -164,9 +164,10 @@ const { createDb, isReachable, POOLS } = await import('@credalent/db');
 const { createConsumer, decide, limiter } = await import('@credalent/db/consumer');
 const { createRelay } = await import('@credalent/db/relay');
 const { dbFields, log } = await import('@credalent/observability');
-const { acknowledgeUnhandled, createScheduler, openReceiver, subscribe, systemConsumer, toMessage, UNHANDLED_QUEUE } =
+const { acknowledgeUnhandled, createScheduler, openReceiver, subscribe, systemConsumer, UNHANDLED_QUEUE } =
   await import('./serviceBus.ts');
 const { createLiveness } = await import('./liveness.ts');
+const { createOutboxBus } = await import('./outboxBus.ts');
 const { createPersonErasureHandlers } = await import('./erasure.ts');
 
 // The module schemas with an outbox table, and each event type's queue (the consuming module's). A publishing module's
@@ -313,18 +314,17 @@ const relayDb = createDb(env.RELAY_DATABASE_URL, {
 });
 // Two identities: Data Sender for the relay's, Data Receiver for the app's (infra/modules/messaging.bicep).
 // One quick try per send: the relay retries with its own back-off, and a long SDK retry would hold the claimed rows.
-const relayBus = new ServiceBusClient(env.AZURE_SERVICE_BUS_NAMESPACE, credentialFor(env.RELAY_CLIENT_ID), {
-  retryOptions: { maxRetries: 0, timeoutInMs: 10_000 },
-});
+const relayCredential = credentialFor(env.RELAY_CLIENT_ID);
+const outboxBus = createOutboxBus(
+  () =>
+    new ServiceBusClient(env.AZURE_SERVICE_BUS_NAMESPACE, relayCredential, {
+      retryOptions: { maxRetries: 0, timeoutInMs: 10_000 },
+    }),
+);
 const appCredential = credentialFor(env.AZURE_CLIENT_ID);
 const appBus = new ServiceBusClient(env.AZURE_SERVICE_BUS_NAMESPACE, appCredential);
 
-const senders = new Map<string, ReturnType<typeof relayBus.createSender>>();
-const senderFor = (queue: string) => {
-  let sender = senders.get(queue);
-  if (!sender) senders.set(queue, (sender = relayBus.createSender(queue)));
-  return sender;
-};
+const senderFor = outboxBus.senderFor;
 
 const { identifiersOf } = await import('./identifiers.ts');
 
@@ -698,7 +698,7 @@ const consumers = Object.entries(CONSUMERS).map(([queue, handlers]) => {
 });
 
 // Liveness: the event loop still ticks and both pools still answer within minutes; either failing restarts the container.
-const liveness = createLiveness({ now: Date.now, pools: [appDb, sideDb] });
+const liveness = createLiveness({ now: Date.now, pools: [appDb, sideDb], outboxUnhealthy: outboxBus.unhealthy });
 setInterval(liveness.beat, 1000).unref();
 
 // Internal port only (no ingress): Container Apps probes.
@@ -711,7 +711,11 @@ const health = createServer((request, response) => {
   }
   if (request.url !== '/ready') return response.writeHead(404).end();
   void Promise.all([isReachable(sideDb, 2000), isReachable(relayDb, 2000)]).then(([app, relay]) => {
-    const failing = [...(app ? [] : ['postgres']), ...(relay ? [] : ['postgres-relay'])];
+    const failing = [
+      ...(app ? [] : ['postgres']),
+      ...(relay ? [] : ['postgres-relay']),
+      ...(outboxBus.unhealthy() ? ['outbox'] : []),
+    ];
     response
       .writeHead(failing.length ? 503 : 200, { 'content-type': 'application/json' })
       .end(JSON.stringify(failing.length ? { status: 'unavailable', failing } : { status: 'ok' }));
@@ -722,7 +726,7 @@ const relayOnce = createRelay({
   db: relayDb,
   schemas: OUTBOXES,
   queueFor: (type) => QUEUES[type],
-  send: (queue, envelope) => senderFor(queue).sendMessages(toMessage(envelope), { abortSignal: stop.signal }),
+  send: (queue, envelope) => outboxBus.send(queue, envelope, stop.signal),
   now,
   signal: stop.signal,
 });
@@ -820,8 +824,7 @@ await Promise.all(receiving.map(({ subscription }) => subscription.close()));
 await Promise.all(consumers.map(({ consumer }) => consumer.drain()));
 await Promise.all(receiving.map(({ receiver }) => receiver.close()));
 // The relay pass in progress finished above, so every claimed row is marked sent or scheduled for retry.
-await Promise.all([...senders.values()].map((sender) => sender.close()));
-await Promise.all([relayBus.close(), appBus.close()]);
+await Promise.all([outboxBus.close(), appBus.close()]);
 await Promise.all([appDb.$client.end(), sideDb.$client.end(), relayDb.$client.end()]);
 health.close();
 log.info('worker stopped');

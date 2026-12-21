@@ -75,7 +75,12 @@ export function createRelay({ db, schemas, queueFor, send, now, batchSize = 50, 
                 return true;
               } catch (error) {
                 span.setStatus({ code: SpanStatusCode.ERROR });
-                log.warn({ err: error, 'outbox.event_id': row.id }, 'outbox send failed');
+                const code = (error as { code?: unknown }).code;
+                // The SDK's code only: its message can carry the endpoint or payload (AGENTS.md 1.2).
+                log.warn(
+                  { code: typeof code === 'string' ? code : 'unknown', 'outbox.event_id': row.id },
+                  'outbox send failed',
+                );
                 return false;
               } finally {
                 span.end();
