@@ -146,7 +146,7 @@ test('Scenario: Submitting before the interview asks first; the calendar and the
     .getByLabel('What you saw or heard')
     .fill(NOTE);
   // AIV-P1-716: submitting is its own stage, after the ratings are in.
-  await page.getByLabel(/^Review and submit/).check();
+  await page.getByRole('radio', { name: /^Review and submit/ }).check();
   await expect(page.getByText('From 55 to 75 of 100 backed by evidence.')).toBeVisible();
   const early = page
     .getByRole('alert')
@@ -182,5 +182,7 @@ test('Scenario: Submitting before the interview asks first; the calendar and the
 
   // The scorecard's source line carries the Gulf day, as the audit trail does.
   await page.goto(`/app/interviews/${interviewId}`);
+  // The source line is in the evidence fold of a competency that cites it: open the fold, then read it.
+  await page.getByRole('button', { name: 'View supporting evidence' }).click();
   await expect(page.getByText(`Interviewer's scorecard, ${gulfDay()}`).first()).toBeVisible();
 });

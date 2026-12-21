@@ -7188,7 +7188,7 @@
       "gaps": "{count, plural, one {# competency has thin evidence} other {# competencies have thin evidence}}: {names}. A gap to close, not a reason to reject.",
       "unrated": "{count, plural, one {# competency not rated} other {# competencies not rated}}",
       "observations": "Observations",
-      "scoreTitle": "Evidence score",
+      "scoreTitle": "Score on the evidence",
       "edit": "Edit",
       "editFor": "Edit {name}",
       "what": "Submitting saves your ratings and updates the evidence. It does not advance or reject anyone.",

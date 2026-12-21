@@ -175,9 +175,9 @@ const isPreview = (body: string | null) => (body ?? '').includes('"ratings"');
  * guide with the chosen rating focused again, so the keyboard sequence goes on.
  */
 async function inReview(page: Page, read: () => Promise<void>) {
-  await page.getByLabel(/^Review and submit/).check();
+  await page.getByRole('radio', { name: /^Review and submit/ }).check();
   await read();
-  await page.getByLabel(/^Interview guide/).check();
+  await page.getByRole('radio', { name: /^Interview guide/ }).check();
   const chosen = page
     .getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ })
     .getByRole('radio', { checked: true });
@@ -277,11 +277,11 @@ test('Scenario Outline: each rating previews its change, by keyboard, applying n
   await page.reload();
   await expect(radio(page, 'Strongly shown')).toBeChecked();
   // No score in the header while interviewing; the review stage holds the one on file.
-  await page.getByLabel(/^Review and submit/).check();
+  await page.getByRole('radio', { name: /^Review and submit/ }).check();
   await expect(
     page.getByRole('img', { name: '55 of 100 backed by evidence · up to 75 if claims hold' }).first(),
   ).toBeVisible();
-  await page.getByLabel(/^Interview guide/).check();
+  await page.getByRole('radio', { name: /^Interview guide/ }).check();
   expect(await rankedRow(page)).toBe(ranked);
   expect(await auditEntries()).toBe(audits);
 

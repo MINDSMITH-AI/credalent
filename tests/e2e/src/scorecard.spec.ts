@@ -29,7 +29,7 @@ const choose = (page: Page, name: string) =>
     .getByRole('navigation', { name: 'Competencies' })
     .getByRole('button', { name: new RegExp(`^${name}`) })
     .click();
-const openTab = (page: Page, name: string) => page.getByLabel(new RegExp(`^${name}`)).check();
+const openTab = (page: Page, name: string) => page.getByRole('radio', { name: new RegExp(`^${name}`) }).check();
 const card = (page: Page, name: string) => page.getByRole('region', { name: new RegExp(`^${name}`) });
 // The competency's name is a visually hidden span in the legend, which the browser's accessible name sets off with a space.
 const rating = (page: Page, name: string) =>
