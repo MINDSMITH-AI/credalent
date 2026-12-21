@@ -111,7 +111,9 @@ export const panelChangeSchema = z
     removeInvitationId: z.uuid().optional(),
     reason: z.string().trim().min(1).max(PANEL_REASON_MAX),
   })
-  .refine((input) => !(input.invitationId && input.removeInvitationId), { path: ['removeInvitationId'] });
+  .refine((input) => !(input.removeInvitationId && (input.invitationId || input.interviewerUserId)), {
+    path: ['removeInvitationId'],
+  });
 export type WaitingGuest = { invitationId: string; name: string };
 export type PanelError = 'onPanel' | 'notOnJob' | 'changed' | 'panelLast' | 'failed';
 export type PanelChangeResult = { ok: true } | { ok: false; error: PanelError };

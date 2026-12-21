@@ -40,7 +40,9 @@ async function onAccepted(ctx: WorkspaceContext, invitation: Invitation): Promis
   // A guest interviewer put on a round before accepting joins it now (AIV-P1-486).
   if (invitation.role === 'interviewer')
     await getInterviews().activatePendingInterviewers(ctx, invitation.id, async (interviewId, addedBy) => {
-      // Best effort: a missing sender or a failed queue never fails the acceptance (AIV-P1-E19). Ids only in the log.
+      // A missing sender or interviewer never fails the acceptance (AIV-P1-E19). Ids only in the log.
+      // shortcut: a SQL error inside the queue aborts the accept's transaction anyway (no savepoint), and an added-by
+      // member who has since left sends nothing; wrap it in a savepoint if either shows up.
       try {
         await queueInterviewerEmail(ctx, interviewId, addedBy);
       } catch (error) {

@@ -203,7 +203,10 @@ export function createInterviews(
     pendingGuest: async (ctx, invitationId, job) =>
       (await workspaces.listJobInterviewers(ctx, job)).guests.some((g) => g.id === invitationId),
     openGuestIds: async (ctx, job) => (await workspaces.listJobInterviewers(ctx, job)).guests.map((g) => g.id),
-    jobIsOpen: async (ctx, jobId) => (await jobs.getJob(ctx, jobId))?.stage !== 'closed',
+    jobIsOpen: async (ctx, jobId) => {
+      const job = await jobs.getJob(ctx, jobId);
+      return !!job && job.stage !== 'closed';
+    },
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
     jobOpen: async (ctx, jobId) => assertJobOpen(await jobs.getJob(ctx, jobId)),
     ...(decisions?.interviewGaps && { interviewGaps: decisions.interviewGaps }),
