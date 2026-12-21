@@ -1500,6 +1500,9 @@ describe('Feature: Read the links behind CV link text (AIV-P1-704)', () => {
     });
     expect(broken.view?.status).toBe('parsed');
     expect(await queuedFor(broken.candidateId)).toEqual({ reads: [], events: 0 });
+  });
+});
+
 const audits = async (sourceId: string) =>
   withWorkspace(app, w1, async (tx) => [
     ...(await tx.execute(
