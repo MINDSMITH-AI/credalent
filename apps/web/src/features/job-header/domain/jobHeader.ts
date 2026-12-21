@@ -7,6 +7,8 @@ import {
   type Seniority,
   type JobFacts as StatedFacts,
 } from '@credalent/jobs';
+import type { InterviewStatus } from '@credalent/interviews';
+import { scorecardDue } from '@/features/interviews/domain/interviews.ts';
 import type { OwnerChange } from './hiringOwner.ts';
 
 /**
@@ -84,11 +86,30 @@ export type JobFacts = {
 export const allSharedDecided = (packs: readonly { status: string }[]) =>
   packs.some((p) => p.status === 'decided') && !packs.some((p) => p.status === 'ready');
 
-/** A job's facts as read (`loadJobFacts`). */
-export type ReadFacts = Omit<JobFacts, 'approved'>;
+/**
+ * A job's interview counts for the viewer (AIV-P1-711): people still to schedule, booked interviews to come, and the
+ * viewer's own scorecards due (the one rule of the sidebar, Interviews and My desk, `scorecardDue`).
+ */
+export type InterviewCounts = { toSchedule: number; upcoming: number; scorecardsDue: number };
+
+/** A job's facts as read (`loadJobFacts`). `interviews` is null for a job with no interview, so no count is invented. */
+export type ReadFacts = Omit<JobFacts, 'approved'> & { interviews: InterviewCounts | null };
+
+export function interviewCounts(
+  interviews: readonly { status: InterviewStatus; interviewerUserId: string; scheduledAt: Date | null }[],
+  viewerId: string,
+): InterviewCounts | null {
+  if (!interviews.length) return null;
+  const count = (keep: (i: (typeof interviews)[number]) => boolean) => interviews.filter(keep).length;
+  return {
+    toSchedule: count((i) => i.status === 'to_schedule'),
+    upcoming: count((i) => i.status === 'scheduled'),
+    scorecardsDue: count((i) => scorecardDue(i, viewerId)),
+  };
+}
 
 /** The stages that cannot work before the scoring guide is approved; the others are open before approval. */
-const LOCKED_BEFORE_APPROVAL: readonly JobPage[] = ['evidence', 'candidates', 'calibrate', 'pack'];
+export const LOCKED_BEFORE_APPROVAL: readonly JobPage[] = ['evidence', 'candidates', 'calibrate', 'pack'];
 
 /**
  * Each step's state from the job's facts (AIV-P1-279, AIV-P1-479). Before approval the scoring guide is Now, Add CVs and

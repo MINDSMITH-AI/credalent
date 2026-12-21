@@ -47,6 +47,7 @@ const job = (more: Partial<JobRow>): JobRow => ({
   assessed: 6,
   backed: 4,
   shortlisted: 3,
+  interviews: null,
   client: 'Meridian Digital',
   workMode: 'on_site',
   ...more,
@@ -95,8 +96,18 @@ describe('AIV-P1-670 Scenario: The Jobs list shows cards in three tabs', () => {
     const c = card('Senior AI Engineer');
     expect(c.getByText('Open')).toBeTruthy();
     expect(c.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Meridian Digital', 'Dubai', 'On-site']);
-    expect(c.getAllByRole('term').map((t) => t.textContent)).toEqual(['CVs added', 'Assessed', 'Shortlisted']);
-    expect(c.getAllByRole('definition').map((d) => d.textContent)).toEqual(['6', '6', '3']);
+    expect(
+      c
+        .getAllByRole('term')
+        .slice(0, 3)
+        .map((t) => t.textContent),
+    ).toEqual(['CVs added', 'Assessed', 'Shortlisted']);
+    expect(
+      c
+        .getAllByRole('definition')
+        .slice(0, 3)
+        .map((d) => d.textContent),
+    ).toEqual(['6', '6', '3']);
     expect(c.getByText('Observed')).toBeTruthy();
     const links = c.getAllByRole('link');
     expect(links.map((l) => l.textContent)).toEqual(['Senior AI Engineer', 'See shortlist']);
@@ -107,8 +118,9 @@ describe('AIV-P1-670 Scenario: The Jobs list shows cards in three tabs', () => {
     show(ready([job({ ...draft })]));
     const c = card('Product Manager, Payments');
     expect(c.getByText('Draft')).toBeTruthy();
-    expect(c.getAllByText('Not yet available')).toHaveLength(3);
-    expect(c.getAllByText('–')).toHaveLength(3);
+    // The three figures, awaiting review and the three interview counts.
+    expect(c.getAllByText('Not yet available')).toHaveLength(7);
+    expect(c.getAllByText('–')).toHaveLength(7);
     expect(c.queryByText('Observed')).toBeNull();
     expect(c.getByText('Competencies drafted, not saved yet.')).toBeTruthy();
     expect(c.getByRole('link', { name: 'Finish job' }).getAttribute('href')).toBe('/app/jobs/j3/rubric');
@@ -117,7 +129,12 @@ describe('AIV-P1-670 Scenario: The Jobs list shows cards in three tabs', () => {
   it('an open job with no CVs shows "0 0 0", "No CVs yet." and "Add CVs" to those who may import', () => {
     show(ready([job({ imported: 0, assessed: 0, shortlisted: 0 })]), true);
     const c = card('Senior AI Engineer');
-    expect(c.getAllByRole('definition').map((d) => d.textContent)).toEqual(['0', '0', '0']);
+    expect(
+      c
+        .getAllByRole('definition')
+        .slice(0, 3)
+        .map((d) => d.textContent),
+    ).toEqual(['0', '0', '0']);
     expect(c.getByText('No CVs yet.')).toBeTruthy();
     expect(c.getByRole('link', { name: 'Add CVs' }).getAttribute('href')).toBe('/app/jobs/j1/import');
   });
@@ -142,6 +159,33 @@ describe('AIV-P1-670 Scenario: The Jobs list shows cards in three tabs', () => {
   it('a closed job is under its own status word', () => {
     show(ready([job({ stage: 'closed' })], { filter: 'closed' }));
     expect(card('Senior AI Engineer').getByText('Closed')).toBeTruthy();
+  });
+});
+
+describe('AIV-P1-711: interview counts and the one next action', () => {
+  const interviews = { toSchedule: 2, upcoming: 3, scorecardsDue: 1 };
+
+  it('shows the counts, links each to the job\'s Interviews tab, and offers "Open scorecard" as the one action', () => {
+    show(ready([job({ interviews })]), true);
+    const c = card('Senior AI Engineer');
+    expect(c.getByText('Awaiting review')).toBeTruthy();
+    expect(c.getByRole('link', { name: '2 To schedule' }).getAttribute('href')).toBe(
+      '/app/jobs/j1/interviews?tab=to-schedule',
+    );
+    expect(c.getByRole('link', { name: '1 Scorecards due' }).getAttribute('href')).toBe(
+      '/app/jobs/j1/interviews?tab=scorecards-due',
+    );
+    expect(c.getByRole('link', { name: 'Open scorecard' }).getAttribute('href')).toBe(
+      '/app/jobs/j1/interviews?tab=scorecards-due',
+    );
+    expect(c.queryByRole('link', { name: 'See shortlist' })).toBeNull();
+  });
+
+  it('a job with no interview reads "Not yet available" for each interview count, never 0', () => {
+    show(ready([job({})]));
+    const c = card('Senior AI Engineer');
+    expect(c.getAllByText('Not yet available')).toHaveLength(3);
+    expect(c.getByText('Awaiting review').parentElement?.textContent).toContain('3');
   });
 });
 

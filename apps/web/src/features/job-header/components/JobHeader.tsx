@@ -88,6 +88,8 @@ export function JobHeader({
   ownerAction,
   addCvs,
   jobActions,
+  switcher,
+  notice = null,
   invitedOwner = null,
 }: {
   view: JobHeaderView;
@@ -107,6 +109,10 @@ export function JobHeader({
    * the actions check it again. Deviation: the artboards draw no job menu, so they are plain icon buttons.
    */
   jobActions?: ReactNode;
+  /** "Switch job" (AIV-P1-712), for every role: it lists only the jobs the member may see. */
+  switcher?: ReactNode;
+  /** Why a switch landed on the nearest open step instead of the one asked for (AIV-P1-712); null with none. */
+  notice?: string | null;
 }) {
   const t = useTranslations();
   const owner = view.hiringOwner
@@ -170,7 +176,11 @@ export function JobHeader({
             </div>
             {/* Where the job stands is a line of state, never beside the buttons (AIV-P1-694). */}
             <div className="flex flex-wrap items-center gap-2">
-              {view.closed && <StatusBadge status="informational" label={t('jobHeader.closed')} />}
+              {/* The job's status in the Jobs list's words (AIV-P1-711): Open, Draft or Closed. */}
+              <StatusBadge
+                status={view.closed ? 'informational' : view.rubric.approved ? 'supported' : 'needsValidation'}
+                label={t(`jobsList.status.${view.closed ? 'closed' : view.rubric.approved ? 'open' : 'draft'}`)}
+              />
               {/* Every open listed job: the days stop public applications, nothing else (AIV-P3-017). */}
               {view.published && !view.hidden && view.applications && <ApplicationsBadge notice={view.applications} />}
               <StatusBadge
@@ -182,11 +192,17 @@ export function JobHeader({
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {switcher}
             {current && ADD_CVS_PAGES.includes(current) && addCvs}
             {jobActions}
           </div>
         }
       />
+      {notice && (
+        <output className="block">
+          <Note className="max-w-none">{notice}</Note>
+        </output>
+      )}
       {/* AIV-P1-478: every tab says the job is closed; "Reopen job" is the header's own action, for admins and recruiters. */}
       {view.closed && (
         <output className="block">

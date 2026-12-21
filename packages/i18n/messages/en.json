@@ -1927,6 +1927,7 @@
     "observed": "Observed",
     "evidenceFound": "Evidence found: {backed} of {assessed}",
     "notYetAvailable": "Not yet available",
+    "dash": "–",
     "loading": "Loading jobs…",
     "intro": "Each job ranks its candidates on evidence of real work.",
     "filters": {
@@ -1950,6 +1951,12 @@
       "assessed": "Assessed",
       "shortlisted": "Shortlisted"
     },
+    "interviews": {
+      "awaiting": "Awaiting review",
+      "to-schedule": "To schedule",
+      "upcoming": "Upcoming",
+      "scorecards-due": "Scorecards due"
+    },
     "summary": {
       "draft": "Competencies drafted, not saved yet.",
       "noCvs": "No CVs yet.",
@@ -1960,7 +1967,9 @@
     "action": {
       "finish": "Finish job",
       "addCvs": "Add CVs",
-      "shortlist": "See shortlist"
+      "shortlist": "See shortlist",
+      "openScorecard": "Open scorecard",
+      "schedule": "Schedule interviews"
     },
     "empty": {
       "active": "No open jobs. Add a job to start.",
@@ -3757,6 +3766,18 @@
     "lateSend": "Applications for this job closed on {day, date, fullDate}. Your application was not sent."
   },
   "jobHeader": {
+    "switch": {
+      "button": "Switch job",
+      "title": "Switch job",
+      "hint": "You stay on the same step when the other job has it open.",
+      "search": "Search jobs",
+      "close": "Close",
+      "found": "{count, plural, =0 {No jobs found} one {# job found} other {# jobs found}}",
+      "none": "No job matches. Check the title.",
+      "current": "This job",
+      "status": { "open": "Open", "draft": "Draft", "closed": "Closed" },
+      "locked": "{step} starts once the scoring guide is approved."
+    },
     "stagesLabel": "Stages of this job",
     "hiringOwner": "Hiring owner: {name}",
     "invitedOwner": "Hiring owner: invited {name}, not yet accepted",
@@ -6532,6 +6553,7 @@
     "summaryJob": "{count, plural, one {# interview} other {# interviews}} completed with {people, plural, one {# person} other {# people}} so far.",
     "observed": "Observed",
     "empty": "No interviews yet.",
+    "openJobCalendar": "Open the calendar for this job",
     "emptyJob": "No candidate is invited to interview yet.",
     "goToRanking": "Go to ranking",
     "emptyOngoing": "No ongoing interviews.",

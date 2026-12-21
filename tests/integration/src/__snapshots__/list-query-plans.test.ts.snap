@@ -620,7 +620,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     "you": {},
   },
   "jobs": {
-    "all": "fa77649c5116cfc1",
+    "all": "15ea270a8ad1fbbe",
     "header": {
       "add": null,
       "intro": "Each job ranks its candidates on evidence of real work.",
@@ -638,6 +638,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "f11d81ba-ed24-41a9-8920-40cba882fed2",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 5,
+          "upcoming": 10,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -659,6 +664,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "6421f2db-e88a-421a-8275-df3b51d1947d",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 5,
+          "upcoming": 10,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -680,6 +690,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "622d0bd5-4e40-418b-878c-5334ffc09347",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 5,
+          "upcoming": 10,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -701,6 +716,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "e824a752-6175-4e96-8ae7-0367973a955b",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 5,
+          "upcoming": 10,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -722,6 +742,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "551d7724-c546-4aef-861f-8e81e7fa4c2c",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 5,
+          "upcoming": 10,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -743,6 +768,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "6e6d1680-01d8-4ed0-8139-fc1dc2569360",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 5,
+          "upcoming": 10,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -764,6 +794,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "bc7315b6-9f01-414b-8c49-e6e7130cde3b",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 5,
+          "upcoming": 10,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -785,6 +820,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "c605f4a0-9db9-45b5-8091-618c6c0b4e64",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 5,
+          "upcoming": 10,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -822,7 +862,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     "you": {},
   },
   "jobs": {
-    "all": "efb8ecbfc4b0ecbf",
+    "all": "137de3a3120530bb",
     "header": {
       "add": null,
       "intro": "Each job ranks its candidates on evidence of real work.",
@@ -836,6 +876,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "f11d81ba-ed24-41a9-8920-40cba882fed2",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 0,
+          "upcoming": 1,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -853,6 +898,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "6421f2db-e88a-421a-8275-df3b51d1947d",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 0,
+          "upcoming": 1,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -870,6 +920,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "622d0bd5-4e40-418b-878c-5334ffc09347",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 0,
+          "upcoming": 1,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -887,6 +942,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "e824a752-6175-4e96-8ae7-0367973a955b",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 0,
+          "upcoming": 1,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -904,6 +964,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "551d7724-c546-4aef-861f-8e81e7fa4c2c",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 0,
+          "upcoming": 1,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -921,6 +986,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "6e6d1680-01d8-4ed0-8139-fc1dc2569360",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 0,
+          "upcoming": 1,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -938,6 +1008,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "bc7315b6-9f01-414b-8c49-e6e7130cde3b",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 0,
+          "upcoming": 1,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -955,6 +1030,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": null,
         "id": "c605f4a0-9db9-45b5-8091-618c6c0b4e64",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 0,
+          "upcoming": 1,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -1226,7 +1306,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     },
   },
   "jobs": {
-    "all": "73db2e179d41ece6",
+    "all": "361e5d4fbf8ded7a",
     "header": {
       "add": "Add a job",
       "intro": "Each job ranks its candidates on evidence of real work.",
@@ -1241,6 +1321,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": "Client 0",
         "id": "b857e495-b136-4e0e-8f2e-e30b2f200195",
         "imported": 99,
+        "interviews": null,
         "location": null,
         "rubric": {
           "approved": false,
@@ -1258,6 +1339,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": "Client 3",
         "id": "1462abef-8c3a-4142-84e3-eba3897f938d",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 0,
+          "upcoming": 15,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -1279,6 +1365,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": "Client 6",
         "id": "f11d81ba-ed24-41a9-8920-40cba882fed2",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 5,
+          "upcoming": 10,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -1300,6 +1391,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": "Client 9",
         "id": "964c0641-1430-474a-8885-6bd0c08c2995",
         "imported": 105,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 5,
+          "upcoming": 10,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -1321,6 +1417,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": "Client 2",
         "id": "6421f2db-e88a-421a-8275-df3b51d1947d",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 5,
+          "upcoming": 10,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -1338,6 +1439,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": "Client 5",
         "id": "71e09984-a6d7-43f8-8496-0f0c33c38d60",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 0,
+          "upcoming": 15,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -1359,6 +1465,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": "Client 8",
         "id": "4cb27382-cfec-46b5-820f-f16d3d088523",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 0,
+          "upcoming": 0,
+        },
         "location": null,
         "rubric": {
           "approved": true,
@@ -1380,6 +1491,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "client": "Client 1",
         "id": "0f3cc23e-cfec-4235-8988-f505b0d62bce",
         "imported": 99,
+        "interviews": {
+          "scorecardsDue": 0,
+          "toSchedule": 5,
+          "upcoming": 10,
+        },
         "location": null,
         "rubric": {
           "approved": true,
