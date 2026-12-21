@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ReferencePanel, GitHubChecks } from './ReferencePanel.tsx';
 
@@ -43,49 +44,75 @@ const unprovenChecks: Checks = [
   { sourceId: 's1', repository: 'eval-harness', loginCapped: true },
   { sourceId: 's2', repository: 'rag-notebook', loginCapped: true },
 ];
-async function renderCard(checks: Checks, name: string | null, onRequest = vi.fn()) {
-  render(
+const readBoth = ['eval-harness', 'rag-notebook'];
+async function renderCard(checks: Checks, name: string | null, read: string[] = readBoth, onRequest = vi.fn()) {
+  const view = render(
     <IntlProvider {...await intlConfig('en', 'Asia/Dubai')}>
-      <GitHubChecks checks={checks} name={name} onRequest={onRequest} />
+      <GitHubChecks checks={checks} read={read} name={name} onRequest={onRequest} />
     </IntlProvider>,
   );
-  return onRequest;
+  return { onRequest, container: view.container };
 }
 
 it('says the repositories were read and authorship is unproven, once, with one action', async () => {
-  const onRequest = await renderCard(unprovenChecks, 'Fatima Al Hammadi');
+  const { onRequest } = await renderCard(unprovenChecks, 'Fatima Al Hammadi');
   expect(screen.getByText(/2 repositories read: eval-harness, rag-notebook/)).toBeTruthy();
-  expect(screen.getAllByText(/Authorship is unproven until they sign in with GitHub/)).toHaveLength(1);
-  expect(screen.getByText(/not credited yet, so the score counts only what is inspected/)).toBeTruthy();
+  expect(screen.getAllByText(/Authorship of the repositories the CV links is unproven/)).toHaveLength(1);
+  expect(screen.getByText(/not credited yet, so the backed score counts only what is inspected/)).toBeTruthy();
   expect(screen.queryByText('GitHub account not confirmed')).toBeNull();
   expect(screen.getByText('Observed')).toBeTruthy();
-  expect(screen.getByText('Not yet available')).toBeTruthy();
-  await userEvent.click(screen.getByRole('button', { name: 'Request evidence of GitHub account ownership' }));
+  expect(screen.getByText('Credited commits: not yet available')).toBeTruthy();
+  // The visible text is the accessible name (WCAG 2.5.3).
+  await userEvent.click(screen.getByRole('button', { name: 'Ask Fatima to sign in with GitHub' }));
   expect(onRequest).toHaveBeenCalledOnce();
-  expect(screen.getByText('Ask Fatima to sign in with GitHub')).toBeTruthy();
+});
+it('counts the repositories read, not the flagged ones', async () => {
+  await renderCard(unprovenChecks.slice(0, 1), 'Fatima', ['eval-harness', 'rag-notebook', 'dotfiles']);
+  expect(screen.getByText(/3 repositories read: eval-harness, rag-notebook, dotfiles/)).toBeTruthy();
 });
 it('falls back when no first name is known', async () => {
   await renderCard(unprovenChecks, null);
-  expect(screen.getByText('Ask the candidate to sign in with GitHub')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Ask the candidate to sign in with GitHub' })).toBeTruthy();
 });
 it('shows the proven line and no ask or unproven line', async () => {
   await renderCard(
     [{ sourceId: 's1', repository: 'eval-harness', provenAt: new Date('2026-12-05T23:00:00Z') }],
     'Fatima',
+    ['eval-harness'],
   );
+  expect(screen.getByText(/1 repository read: eval-harness/)).toBeTruthy();
   expect(screen.getByText('Account confirmed by GitHub sign-in, 6 Dec')).toBeTruthy();
   expect(screen.queryByRole('button')).toBeNull();
-  expect(screen.queryByText(/Authorship is unproven/)).toBeNull();
+  expect(screen.queryByText(/is unproven/)).toBeNull();
 });
 it('shows the differs line', async () => {
   await renderCard([{ sourceId: 's1', repository: 'rag-notebook', proofDiffers: true }], 'Fatima');
   expect(screen.getByText('Confirmed account differs from the profile on the CV')).toBeTruthy();
 });
-it('does not claim a read when none was, and states the basis as not yet available', async () => {
-  await renderCard([], 'Fatima');
-  expect(screen.getByText('No repository linked from the CV has been read')).toBeTruthy();
-  expect(screen.queryByText(/repositor(y|ies) read:/)).toBeNull();
-  expect(screen.getByText('Not yet available')).toBeTruthy();
+it('mixed: one repository proven, one unproven and differing, shows all three lines and the ask', async () => {
+  await renderCard(
+    [
+      { sourceId: 's1', repository: 'eval-harness', provenAt: new Date('2026-12-05T23:00:00Z') },
+      { sourceId: 's2', repository: 'rag-notebook', loginCapped: true, proofDiffers: true },
+    ],
+    'Fatima',
+  );
+  expect(screen.getByText('Account confirmed by GitHub sign-in, 6 Dec')).toBeTruthy();
+  expect(screen.getByText('Confirmed account differs from the profile on the CV')).toBeTruthy();
+  expect(screen.getAllByText(/is unproven/)).toHaveLength(1);
+  expect(screen.getAllByRole('button')).toHaveLength(1);
+});
+it('says nothing was read when no repository was read', async () => {
+  await renderCard([{ sourceId: 's1', repository: 'rag-notebook', proofDiffers: true }], 'Fatima', []);
+  expect(screen.queryByText(/read:/)).toBeNull();
+});
+it('is reachable and operable by keyboard, and passes axe', async () => {
+  const { onRequest, container } = await renderCard(unprovenChecks, 'Fatima');
+  await userEvent.tab();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ask Fatima to sign in with GitHub' }));
+  await userEvent.keyboard('{Enter}');
+  expect(onRequest).toHaveBeenCalledOnce();
+  expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
 });
 it('only presents: the checks, with their loginCapped flags, are not changed by rendering', async () => {
   const checks: Checks = structuredClone(unprovenChecks);

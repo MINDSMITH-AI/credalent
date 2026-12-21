@@ -162,10 +162,14 @@ export async function loadProfile(
       .map(({ codeSelection: _paths, ...c }) => c);
     // Not authorised itself: `getJob` and `listRanking` above authorised this job for the member (as loadRanking does).
     const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, job);
+    const readRepositories = checks
+      .filter((c) => !['fork', 'check_live', 'checking'].includes(c.check.outcome))
+      .map((c) => c.repository);
     const filesRead = filesReadOf(checks, new Map(rubric?.competencies.map((c) => [c.id, c.name] as const)));
     const base = {
       ...(references.length && { references }),
       ...(githubChecks.length && { githubChecks }),
+      ...(readRepositories.length && { readRepositories }),
       ...(filesRead.length && { filesRead }),
       jobId: job,
       jobTitle: found.title,

@@ -7363,11 +7363,10 @@
     "proven": "Account confirmed by GitHub sign-in, {at, date, dayMonth}",
     "differs": "Confirmed account differs from the profile on the CV",
     "read": "{count, plural, one {# repository read} other {# repositories read}}: {names}",
-    "noneRead": "No repository linked from the CV has been read",
-    "unproven": "Authorship is unproven until they sign in with GitHub. Their commits are not credited yet, so the score counts only what is inspected.",
+    "unproven": "Authorship of the repositories the CV links is unproven until they sign in with GitHub. Their commits are not credited yet, so the backed score counts only what is inspected.",
+    "creditedBasis": "Credited commits: not yet available",
     "ask": "Ask {firstName} to sign in with GitHub",
-    "askUnnamed": "Ask the candidate to sign in with GitHub",
-    "requestLabel": "Request evidence of GitHub account ownership"
+    "askUnnamed": "Ask the candidate to sign in with GitHub"
   },
   "filesRead": {
     "title": "Files read",

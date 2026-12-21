@@ -415,7 +415,12 @@ export function CandidateProfile({
               />
             )}
             {view.githubChecks && (
-              <GitHubChecks checks={view.githubChecks} name={view.name} onRequest={actions?.requestEvidence} />
+              <GitHubChecks
+                checks={view.githubChecks}
+                read={view.readRepositories ?? []}
+                name={view.name}
+                onRequest={actions?.requestEvidence}
+              />
             )}
             {view.filesRead && <FilesRead repositories={view.filesRead} />}
             {(view.referenceHref || view.references) && <ReferencePanel view={view} />}
