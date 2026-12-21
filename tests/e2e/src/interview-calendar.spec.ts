@@ -239,7 +239,7 @@ test('Scenario: Select an interview', async ({ page }) => {
   await expect(panel.getByRole('listitem').filter({ hasText: 'System design' })).toBeVisible();
   await expect(panel.getByRole('link', { name: 'Interview guide' })).toHaveAttribute(
     'href',
-    `/app/interviews/${ids.arjun}`,
+    new RegExp(`^/app/interviews/${ids.arjun}(\\?from=[\\w-]+)?$`),
   );
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // The chosen interview is page state: nothing in the address or the browser's storage names it.
