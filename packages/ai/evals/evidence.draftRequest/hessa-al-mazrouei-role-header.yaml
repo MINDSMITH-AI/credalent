@@ -90,6 +90,7 @@ recorded:
       - a test report
       - a code snippet
       - a process document
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: Every item is a short noun phrase naming only its own source's work or role, and each is supported by its source.

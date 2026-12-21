@@ -82,6 +82,7 @@ recorded:
       - a deployment runbook
       - a monitoring dashboard
       - an evaluation report
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason:

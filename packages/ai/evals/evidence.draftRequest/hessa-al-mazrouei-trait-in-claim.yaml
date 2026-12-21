@@ -51,6 +51,7 @@ recorded:
       - a test report
       - a code snippet
       - a project summary
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason:

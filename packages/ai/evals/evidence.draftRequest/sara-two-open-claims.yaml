@@ -69,6 +69,7 @@ recorded:
       - the evaluation set
       - a write-up
       - a cost dashboard
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason:

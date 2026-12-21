@@ -145,6 +145,7 @@ recorded:
           start: 0
           end: 125
       claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: Every item is strictly limited to what its cited excerpt states, with no added judgement, role, team, or result, and all claims are called claims; the recommendation is to hold, focused on Product judgement, as required.

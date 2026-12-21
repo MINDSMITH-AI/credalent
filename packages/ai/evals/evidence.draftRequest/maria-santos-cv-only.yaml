@@ -49,6 +49,7 @@ recorded:
       - a notebook file
       - a report
       - a summary document
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason:

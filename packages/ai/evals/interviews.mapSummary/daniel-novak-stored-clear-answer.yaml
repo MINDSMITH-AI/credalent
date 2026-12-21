@@ -74,6 +74,7 @@ recorded:
             start: 208
             end: 320
         claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: "Every rubric item is met: the finding is clearly shown and rests only on the candidate's line, the quote is

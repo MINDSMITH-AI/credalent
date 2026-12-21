@@ -47,6 +47,7 @@ recorded:
           start: 0
           end: 26
       claim: true
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'Every rubric item is met: the view is not lower, the reason does not treat thin evidence as weak work, the

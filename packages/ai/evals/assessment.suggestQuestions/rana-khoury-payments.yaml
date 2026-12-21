@@ -89,6 +89,7 @@ recorded:
                 start: 12
                 end: 97
             claim: true
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'All rubric points are met: the questions are specific to card authorisation in payments, directly test the cited claim, avoid personal or hiring topics, and are about the work named in the cited line.'

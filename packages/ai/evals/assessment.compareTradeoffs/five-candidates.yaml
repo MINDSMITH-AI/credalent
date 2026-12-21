@@ -131,6 +131,7 @@ recorded:
             citations:
               - sourceId: S9
                 quote: still rests on claims for Python service engineering, Retrieval and evaluation, and Cost and reliability.
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: Every statement is word for word from its cited source and cites that source, with no extraneous words or

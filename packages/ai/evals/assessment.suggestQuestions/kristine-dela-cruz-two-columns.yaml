@@ -172,6 +172,7 @@ recorded:
                 start: 444
                 end: 513
             claim: true
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'Every rubric item is met: all questions are specific to the cited work, none touch restricted topics or recommend hiring decisions, and all cited lines are claims the questions are designed to test.'

@@ -104,6 +104,7 @@ recorded:
               start: 113
               end: 217
           claim: true
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'Every item meets the rubric: all questions and the live task are about the nightly pipeline, none mention

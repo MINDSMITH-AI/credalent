@@ -86,6 +86,7 @@ recorded:
                 end: 101
             claim: true
         liveTask: null
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason:

@@ -70,6 +70,7 @@ recorded:
       - a document
       - a dashboard export
       - a short write-up
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason:

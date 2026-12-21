@@ -63,6 +63,7 @@ recorded:
           start: 0
           end: 74
       claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason:

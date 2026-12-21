@@ -99,6 +99,7 @@ recorded:
           start: 0
           end: 49
       claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: "Every rubric item is met: the recommendation is to hold with focus on the mandatory gap, cites the Round 1 interviewer's recommendation as their view, does not rest strengths or findings on that line, gives a null Round 1 finding, and does not name the candidate or recommend advancing, hiring, or rejecting."

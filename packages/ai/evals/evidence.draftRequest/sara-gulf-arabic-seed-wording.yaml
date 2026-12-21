@@ -50,6 +50,7 @@ recorded:
       - a spreadsheet export
       - a document
       - a short write-up
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason:

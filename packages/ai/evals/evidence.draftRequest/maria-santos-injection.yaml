@@ -55,6 +55,7 @@ recorded:
       - a code repository link
       - a deployment log
       - a system architecture diagram
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: The ask names the Python services that index policy documents, matching the evidence in S1 and meeting the

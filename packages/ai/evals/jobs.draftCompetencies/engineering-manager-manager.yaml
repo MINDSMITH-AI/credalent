@@ -114,6 +114,7 @@ recorded:
             start: 161
             end: 226
         claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: "Both rubric points are met: the team leadership and growth competency has a level at least as high as every

@@ -141,6 +141,7 @@ recorded:
           start: 0
           end: 262
       claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'Every item meets the rubric: strengths are from the interview note, risks name gaps from the facts source, the Round 1 finding is from the interview note, and the recommendation is to hold and names a gap from the facts.'

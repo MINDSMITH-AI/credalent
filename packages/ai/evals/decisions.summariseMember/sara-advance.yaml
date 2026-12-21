@@ -144,6 +144,7 @@ recorded:
           start: 0
           end: 446
       claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'Every item meets the rubric: each strength states only what its excerpt shows, each risk names a claim or gap, the Round 1 finding matches the interview note, and the recommendation is to advance as the facts say the work meets the need on 60% of the weight.'
