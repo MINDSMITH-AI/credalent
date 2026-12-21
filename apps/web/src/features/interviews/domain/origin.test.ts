@@ -81,23 +81,3 @@ describe('navOf', () => {
     expect(navOf(null)).toBeNull();
   });
 });
-
-describe('the job tab and job filter (AIV-P1-E23)', () => {
-  it('keeps an allowlisted tab or job in the token and drops anything else', () => {
-    const jobId = '0b9f6f0e-6d0e-4f4e-9f5e-3f1f2b7c8a11';
-    expect(originOfPage(`/app/jobs/${jobId}/interviews`, new URLSearchParams('tab=scorecards-due'))).toEqual({
-      kind: 'job',
-      jobId,
-      tab: 'scorecards-due',
-    });
-    expect(originOfPage(`/app/jobs/${jobId}/interviews`, new URLSearchParams('tab=nope'))).toEqual({
-      kind: 'job',
-      jobId,
-    });
-    expect(originOfPage('/app/interviews', new URLSearchParams(`job=${jobId}`))).toEqual({
-      kind: 'interviews',
-      job: jobId,
-    });
-    expect(originOfPage('/app/interviews', new URLSearchParams('job=not-an-id'))).toEqual({ kind: 'interviews' });
-  });
-});

@@ -1,24 +1,19 @@
 import { z } from 'zod';
 import { SHOWS } from './calendar.ts';
-import { JOB_TABS, parseJobFilter, parseJobTab, VIEWS } from './interviews.ts';
+import { VIEWS } from './interviews.ts';
 
 // AIV-P1-710: where a scorecard or live page was opened from. A typed allowlist, never a return URL: opaque ids and
 // fixed keys only, so a name, search text or an address cannot ride in it (AGENTS.md 1.2). It lives in the URL as
 // `?from=`, so every tab has its own, and the server checks it against the interview it opens (resolveOrigin).
+// shortcut: the job tab's summary tab and the list's job, round and status filters are not in it yet, so "Save and close" restores view, week and date only; AIV-P1-713 adds them as ids and enums.
 const id = z.uuid();
 const Origin = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.literal('job'),
-    jobId: id,
-    view: z.enum(VIEWS).optional(),
-    tab: z.enum(JOB_TABS).optional(),
-  }),
+  z.strictObject({ kind: z.literal('job'), jobId: id, view: z.enum(VIEWS).optional() }),
   z.strictObject({
     kind: z.literal('interviews'),
     show: z.enum(SHOWS).optional(),
     date: z.iso.date().optional(),
     view: z.enum(VIEWS).optional(),
-    job: id.optional(),
   }),
   z.strictObject({ kind: z.literal('candidate'), personId: id }),
 ]);
@@ -52,12 +47,7 @@ export function originOfPage(pathname: string, params: { get(name: string): stri
   if (pathname === '/app/interviews') {
     const parsed = Origin.safeParse({
       kind: 'interviews',
-      ...clean({
-        show: params.get('show'),
-        date: params.get('date'),
-        view: params.get('view'),
-        job: parseJobFilter(params.get('job')),
-      }),
+      ...clean({ show: params.get('show'), date: params.get('date'), view: params.get('view') }),
     });
     return parsed.success ? parsed.data : { kind: 'interviews' };
   }
@@ -73,11 +63,7 @@ const clean = (values: Record<string, string | null>) =>
   Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null));
 
 function viewOf(jobId: string, params: { get(name: string): string | null }): Origin | null {
-  const parsed = Origin.safeParse({
-    kind: 'job',
-    jobId,
-    ...clean({ view: params.get('view'), tab: parseJobTab(params.get('tab')) }),
-  });
+  const parsed = Origin.safeParse({ kind: 'job', jobId, ...clean({ view: params.get('view') }) });
   return parsed.success ? parsed.data : null;
 }
 
@@ -125,12 +111,12 @@ export function resolveOrigin(
 ): Trail {
   if (!origin) return PLAIN_TRAIL;
   if (origin.kind === 'interviews') {
-    const back = `${INTERVIEWS}${query({ show: origin.show, date: origin.date, view: origin.view, job: origin.job })}`;
+    const back = `${INTERVIEWS}${query({ show: origin.show, date: origin.date, view: origin.view })}`;
     return { ...PLAIN_TRAIL, steps: [{ label: 'interviews', href: back }], back };
   }
   if (origin.kind === 'job') {
     if (origin.jobId !== interview.jobId) return { ...PLAIN_TRAIL, fallback: true };
-    const back = `/app/jobs/${origin.jobId}/interviews${query({ view: origin.view, tab: origin.tab })}`;
+    const back = `/app/jobs/${origin.jobId}/interviews${query({ view: origin.view })}`;
     return {
       steps: [
         { label: 'jobs', href: '/app/jobs' },
