@@ -91,7 +91,7 @@ const show = (
   linkCandidates = false,
   retry?: CvRetryView,
   more: Partial<
-    Pick<Parameters<typeof CandidateProfile>[0], 'actions' | 'rename' | 'onArchive' | 'children' | 'ask'>
+    Pick<Parameters<typeof CandidateProfile>[0], 'actions' | 'rename' | 'onArchive' | 'children' | 'ask' | 'glance'>
   > = {},
 ) =>
   render(
@@ -283,6 +283,27 @@ describe('Scenario: One primary action and next / previous (AIV-P1-165 §11, AIV
     await userEvent.click(screen.getByRole('button', { name: 'Request evidence' }));
     expect(request).toHaveBeenCalledOnce();
     expect(invite).not.toHaveBeenCalled();
+  });
+
+  // AIV-P2-165: an answer waiting to be reviewed is no reason to lead with "Request evidence" again.
+  // SAFETY: mutation check: dropped `requestState !== 'answered'` from nothingBacked -> this test failed (Request evidence was primary)
+  it.each([
+    [null, true],
+    ['answered', false],
+  ] as const)('nothing backed, request %s: "Request evidence" primary %s', (requestState, primary) => {
+    const row = {
+      id: 'a-1',
+      personId: 'p-1',
+      name: 'Maria Santos',
+      stage: 'new',
+      score: null,
+      noEvidence: true,
+    } as const;
+    show(ready(scored), false, undefined, {
+      glance: { row, rows: [row] },
+      actions: actions({ requestEvidence: vi.fn(), requestState }),
+    });
+    expect(screen.getByRole('button', { name: 'Request evidence' }).className.includes('bg-action')).toBe(primary);
   });
 
   it('a member with no action to take sees neither button', () => {

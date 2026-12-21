@@ -62,6 +62,8 @@ const model = (over: Partial<PortalModel> = {}): PortalModel => ({
   factsErrors: {},
   onFacts: vi.fn(),
   phase: 'editing',
+  missing: { items: [], questions: [] },
+  formRef: { current: null },
   accept: '.pdf',
   onLink: vi.fn(),
   onInterview: vi.fn(),
@@ -80,6 +82,26 @@ const show = (m: PortalModel, p = page) =>
       <PortalPage page={p} model={m} />
     </IntlProvider>,
   );
+
+// AIV-P2-165: WCAG 2.2 3.3.1, each missing field is named at the field, not only under the button.
+describe('the portal page: a send with an item left empty', () => {
+  // SAFETY: mutation check: dropped `aria-invalid={missing || undefined}` on the item's link -> this test failed
+  it('marks the item’s link field invalid, described by its own error line', () => {
+    show(model({ phase: 'incomplete', missing: { items: [C1], questions: [] } }));
+    const link = screen.getByRole('textbox', { name: 'Link to the work' });
+    expect(link.getAttribute('aria-invalid')).toBe('true');
+    const error = document.getElementById(link.getAttribute('aria-describedby') ?? '');
+    expect(error?.textContent).toBe(
+      'Add a link, a file or a note, or tick that you would rather walk through it in the interview.',
+    );
+    expect(error?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('marks nothing before a send', () => {
+    show(model({}));
+    expect(screen.getByRole('textbox', { name: 'Link to the work' }).hasAttribute('aria-invalid')).toBe(false);
+  });
+});
 
 describe('the portal page', () => {
   it('heads the page with the shared Logo, linking home (AIV-P1-451)', () => {

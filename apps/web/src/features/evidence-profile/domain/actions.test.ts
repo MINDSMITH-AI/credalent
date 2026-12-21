@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { interviewAction, neighbours, offers } from './actions.ts';
+import { interviewAction, neighbours, nextStepState, offers } from './actions.ts';
 
 // AIV-P1-165 §11, §12 and AIV-P1-264: what the summary offers, Previous / Next and "Start interview".
 const JOB = '0190d4a2-0000-7000-9000-000000001031';
@@ -66,5 +66,15 @@ describe('interviewAction', () => {
     expect(interviewAction(undefined)).toBeNull();
     expect(interviewAction({ interview: { id: 'i1', status: 'completed' } })).toBeNull();
     expect(interviewAction({ interview: { id: 'i1', status: 'cancelled' } })).toBeNull();
+  });
+});
+
+describe('nextStepState', () => {
+  // SAFETY: mutation check: dropped the readOnly test -> "a read-only viewer gets no next step" failed
+  it('a read-only viewer gets no next step; anyone else gets the state', () => {
+    expect(nextStepState({ state: 'answered', readOnly: true })).toBeNull();
+    expect(nextStepState({ state: 'answered', readOnly: false })).toBe('answered');
+    expect(nextStepState(undefined)).toBeNull();
+    expect(nextStepState({ state: null, readOnly: false })).toBeNull();
   });
 });
