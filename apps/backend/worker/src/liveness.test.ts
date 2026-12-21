@@ -55,3 +55,14 @@ describe('worker liveness', () => {
     expect(live.failing()).toEqual([]);
   });
 });
+
+describe('worker liveness, outbox (AIV-P1-706)', () => {
+  // SAFETY: mutation check: dropped the outboxUnhealthy line from createLiveness.failing -> this test failed
+  it('fails while the outbox is unhealthy and recovers with it', () => {
+    let bad = true;
+    const live = createLiveness({ now: () => 0, pools, reachable: async () => true, outboxUnhealthy: () => bad });
+    expect(live.failing()).toEqual(['outbox']);
+    bad = false;
+    expect(live.failing()).toEqual([]);
+  });
+});

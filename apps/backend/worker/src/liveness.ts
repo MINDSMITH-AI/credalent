@@ -15,6 +15,8 @@ export function createLiveness(opts: {
   pools: readonly Db[];
   /** Replaceable in a test. */
   reachable?: (db: Db, ms: number) => Promise<boolean>;
+  /** True after repeated failed outbox sends: the Service Bus link did not heal (AIV-P1-706). */
+  outboxUnhealthy?: () => boolean;
 }) {
   const reachable = opts.reachable ?? isReachable;
   let lastBeat = opts.now();
@@ -28,6 +30,7 @@ export function createLiveness(opts: {
       void Promise.all(opts.pools.map((pool) => reachable(pool, MAX_POOL_STALL_MS))).then(
         (answers) => answers.every(Boolean) && (answeredAt = opts.now()),
       );
+      if (opts.outboxUnhealthy?.()) failing.push('outbox');
       if (opts.now() - answeredAt > MAX_POOL_STALL_MS) failing.push('consumer-pool');
       return failing;
     },
