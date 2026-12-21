@@ -64,9 +64,9 @@ export type BlobStore = {
   uploadUrl(path: string, expiresOn: Date): Promise<string>;
   /**
    * A URL that may read the one blob at `path` until `expiresOn`, and nothing else; the answer is an attachment of
-   * `contentType`, so the browser saves it and never renders it.
+   * `contentType`, so the browser saves it and never renders it, under `downloadName` when given (never the uploaded name).
    */
-  readUrl(path: string, expiresOn: Date, contentType: string): Promise<string>;
+  readUrl(path: string, expiresOn: Date, contentType: string, downloadName?: string): Promise<string>;
   /**
    * The blob's size and stored content type, and its bytes when it is no bigger than `maxBytes` (null data otherwise,
    * so an oversized upload is never loaded into memory); null when there is no such blob.
@@ -325,10 +325,33 @@ export function filesUseCases(p: Ports) {
       // SAFETY: only a clean file leaves storage; pending, infected and rejected files read as not found.
       if (file?.status !== 'clean') return null;
       const expiresAt = new Date(p.now().getTime() + READ_LINK_TTL_MS);
-      const url = await p.blobs.readUrl(file.blobPath, expiresAt, file.contentType);
+      // A CV is saved as `cv.pdf` or `cv.docx`: its uploaded name can name the candidate (AIV-P1-707).
+      const isCv = file.purpose === 'cv';
+      const url = await p.blobs.readUrl(
+        file.blobPath,
+        expiresAt,
+        file.contentType,
+        isCv ? `cv.${file.contentType === 'application/pdf' ? 'pdf' : 'docx'}` : undefined,
+      );
       // SAFETY: no link leaves without its audit entry: a failed write rolls back and the link is never returned.
-      await p.audit(ctx, { action: 'file.link_issued', subject: { type: 'file', id: file.id } });
+      await p.audit(ctx, {
+        action: 'file.link_issued',
+        subject: { type: 'file', id: file.id },
+        ...(isCv && { note: 'cv.download' }),
+      });
       return { url, expiresAt };
+    },
+
+    // SAFETY: mutation check: removed `await p.authorize(ctx, 'file.download')` from downloadStates -> the interviewer integration test failed
+    // shortcut: one lookup per id; a candidate has a handful of CVs. Batch the read if a list ever asks for many.
+    async downloadStates(ctx: WorkspaceContext, fileIds: string[]): Promise<Map<string, FileStatus>> {
+      await p.authorize(ctx, 'file.download');
+      const states = new Map<string, FileStatus>();
+      for (const id of fileIds) {
+        const file = await p.storeFor(ctx.tx).find({ workspaceId: ctx.workspaceId }, id);
+        if (file) states.set(id, file.status);
+      }
+      return states;
     },
 
     /** Applies one Defender scan result to the file its blob URL names; a URL naming no file is ignored. */

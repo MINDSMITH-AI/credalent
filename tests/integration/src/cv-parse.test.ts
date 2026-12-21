@@ -1033,6 +1033,31 @@ describe('Feature: Retry a CV that failed to parse (AIV-P1-134)', () => {
     expect(await parseRequests(maria.sourceId)).toHaveLength(before.length);
   });
 
+  // SAFETY: mutation check: removed `await authorize(ctx, 'file.download')` from listCandidateCvs -> both rows failed (resolved)
+  it.each([
+    ['Hassan Barakat, the hiring owner', HASSAN],
+    ['an interviewer', LINA],
+  ])('Scenario (AIV-P1-707): %s lists no stored CV', async (_who, userId) => {
+    await expect(asUser(userId, w1, (ctx) => evidence.listCandidateCvs(ctx, maria.candidateId))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+  });
+
+  it("Scenario (AIV-P1-707): a recruiter lists the candidate's stored CVs with their status; another workspace lists none", async () => {
+    const mine = await as(w1, (ctx) => evidence.listCandidateCvs(ctx, maria.candidateId));
+    expect(mine).toMatchObject([{ sourceId: maria.sourceId, status: 'failed' }]);
+    expect(mine[0]?.fileId).toEqual(expect.any(String));
+    expect(await as(w2, (ctx) => evidence.listCandidateCvs(ctx, maria.candidateId))).toEqual([]);
+  });
+
+  // SAFETY: mutation check: set the cv_parse row-level security policy to true -> this test failed (w2 listed w1's CV)
+  it("row-level security alone hides a candidate's CVs from another workspace's read, as listForCandidate runs it (no repository filter)", async () => {
+    const seen = await withWorkspace(app, w2, async (tx) => [
+      ...(await tx.execute(sql`select source_id from evidence.cv_parse where candidate_id = ${maria.candidateId}`)),
+    ]);
+    expect(seen).toEqual([]);
+  });
+
   it('Scenario: an admin of another workspace gets not found, and nothing is queued', async () => {
     const before = await parseRequests(maria.sourceId);
     await expect(as(w2, (ctx) => evidence.retryCvParse(ctx, maria.sourceId))).rejects.toMatchObject({
