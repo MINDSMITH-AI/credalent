@@ -79,6 +79,68 @@ describe('usePortalController: linking the account', () => {
   });
 });
 
+// AIV-P2-165: a send with something missing names each part at its field before anything is sent.
+describe('usePortalController: what is missing at a send', () => {
+  const C1 = '0190d4a2-0000-7000-8000-0000000c0e01';
+  const asking: PortalView = {
+    ...page,
+    confirmLogin: false,
+    items: [
+      {
+        competencyId: C1,
+        itemId: 'i1',
+        names: ['Cost'],
+        claim: 'Cut cost.',
+        listedProfile: false,
+        ask: false,
+        link: false,
+      },
+    ],
+    questions: [
+      {
+        id: 'q1',
+        type: 'short_text',
+        label: 'Which Gulf Arabic dialects have you evaluated?',
+        help: null,
+        required: true,
+        options: [],
+        competencyId: null,
+        task: null,
+        minutes: null,
+        aiPolicy: null,
+        competencyName: null,
+      },
+    ],
+  };
+
+  // SAFETY: mutation check: skipped the `missingOf` check in submit -> this test failed (the send went to the server)
+  it('marks nothing until a send; then the empty item and the required question, cleared as each is given', async () => {
+    const s = services();
+    const { result } = renderHook(() => usePortalController(TOKEN, asking, { services: s }));
+    expect(result.current.missing).toEqual({ items: [], questions: [] });
+    await act(async () => result.current.onSend());
+    expect(result.current.phase).toBe('incomplete');
+    expect(result.current.missing).toEqual({ items: [C1], questions: ['q1'] });
+    expect(s.savePortalAnswers).not.toHaveBeenCalled();
+    act(() => result.current.onInterview(C1, true));
+    expect(result.current.missing).toEqual({ items: [], questions: ['q1'] });
+    await act(async () => result.current.onSend());
+    expect(result.current.phase).toBe('questionsMissing');
+    act(() => result.current.onQuestion('q1', { text: 'Gulf' }));
+    await act(async () => result.current.onSend());
+    expect(result.current.missing).toEqual({ items: [], questions: [] });
+    expect(s.savePortalAnswers).toHaveBeenCalledOnce();
+  });
+
+  it('"Save and finish later" marks nothing', async () => {
+    const s = services();
+    const { result } = renderHook(() => usePortalController(TOKEN, asking, { services: s }));
+    await act(async () => result.current.onSave());
+    expect(result.current.missing).toEqual({ items: [], questions: [] });
+    expect(s.savePortalAnswers).toHaveBeenCalledOnce();
+  });
+});
+
 // AIV-P2-163: the request form's "Practical facts" block.
 describe('usePortalController: the practical facts block', () => {
   const asked = { ...page, confirmLogin: false, facts: ['notice' as const] };

@@ -1,4 +1,5 @@
 import { chosenOrDecided, type Stage } from '@credalent/intake';
+import type { RequestState } from '@credalent/evidence';
 import type { InterviewStatus } from '@credalent/interviews';
 import { profileHref } from './profile.ts';
 
@@ -73,6 +74,11 @@ export type ProfileActions = {
    * "Request evidence" is not the primary button. ISO; absent or null with none waiting.
    */
   requestedAt?: string | null;
+  /**
+   * The open request's status chip state (AIV-P2-163): At a glance says an answer waits to be reviewed, or that the
+   * email was not delivered (AIV-P2-165). Absent or null with no open request.
+   */
+  requestState?: RequestState | null;
   /** Per competency nothing backs (AIV-P1-455): its request preview, asking for that competency; absent when not offered. */
   requestCompetency?: ((competencyId: string) => void) | null;
   /** Beside a CV link that could not be read (AIV-P1-500): its request preview, asking for the work behind that link. */

@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   Checkbox,
+  FieldError,
   FilePicker,
   Input,
   Label,
@@ -94,6 +95,8 @@ import { QuestionCard } from './PortalQuestions.tsx';
 // - AIV-P2-163: the recruiter's own questions and a work sample follow the items, each in the item card's layout
 //   (PortalQuestions.tsx lists its deviations); an item the recruiter reworded reads as the job's words ("What would show
 //   it:"), never quoted as hers.
+// - AIV-P2-165: a send with something missing moves focus to the first missing field, and each is marked invalid with its
+//   own error line (WCAG 2.2 3.3.1, DESIGN.md forms); the line under the button stays as the summary.
 
 /** The artboard's 760 px reading column, inside the header's gutters and `PageContainer`'s (AIV-P1-530). */
 const column = 'mx-auto w-full max-w-190';
@@ -259,6 +262,7 @@ export function PortalPage({
       </div>
       {!sent && (
         <form
+          ref={model.formRef}
           className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault();
@@ -393,6 +397,8 @@ function Item({
           : null;
   const error = state.tooLarge ? t('portal.tooLarge') : upload.phase === 'error' ? t(`files.${upload.message}`) : null;
   const claim = item.listedProfile ? t('portal.listedProfile.claim', { login: item.claim }) : item.claim;
+  // Nothing given at a send (AIV-P2-165): the link field, the item's first, carries the mark and the error line.
+  const missing = model.missing.items.includes(item.competencyId);
   return (
     <Card as="section" aria-labelledby={`${id}-title`} contentClassName="flex flex-col gap-3.5">
       <div className="flex items-center gap-3">
@@ -450,9 +456,16 @@ function Item({
           placeholder={t('portal.linkPlaceholder')}
           className="min-h-11"
           disabled={disabled}
+          aria-invalid={missing || undefined}
+          aria-describedby={missing ? `${id}-missing` : undefined}
           value={state.link}
           onChange={(event) => model.onLink(item.competencyId, event.target.value)}
         />
+        {missing && (
+          <FieldError id={`${id}-missing`}>
+            {t(item.listedProfile ? 'portal.listedProfile.missing' : 'portal.itemMissing')}
+          </FieldError>
+        )}
       </div>
       {!item.listedProfile && (
         <div className="flex flex-col gap-1.5">

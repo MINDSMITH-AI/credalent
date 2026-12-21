@@ -19,7 +19,11 @@
 // - AIV-P1-466: with a request sent and waiting for the candidate, the line that would ask for one reads "Evidence
 //   requested 12 Dec. Waiting for Fatima." and "Request evidence" is no longer the primary button; the board draws no
 //   waiting state.
+// - AIV-P2-165: the same line follows the request's status chip: "Fatima answered your evidence request. Review the
+//   answers." (a link to them) once answered, and "The evidence request to Priya was not delivered. Check the address and
+//   send again." once its email bounced; never "Request evidence" while an answer waits.
 
+import type { RequestState } from '@credalent/evidence';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Button, Card, CheckIcon, Chip, Kpi, ReviewBadge, Ring, Stat, ValueBasis, type MenuItem } from '@credalent/ui';
 import { ArrowLeftRight } from 'lucide-react';
@@ -74,6 +78,13 @@ export function compareItem(
   };
 }
 
+/** "Review the answers" in the headline (AIV-P2-165): the answers block on the same page. */
+const answersLink = (chunks: ReactNode) => (
+  <a href="#answers" className="rounded-xs underline underline-offset-2">
+    {chunks}
+  </a>
+);
+
 /** The summary lines that tell the person to request evidence: a request already waiting replaces them (AIV-P1-466). */
 const ASKS_FOR_EVIDENCE: readonly string[] = ['verifyFirst', 'moreEvidence'];
 
@@ -84,6 +95,7 @@ export function GlanceSummary({
   cvFacts,
   actions,
   requestedAt = null,
+  requestState = null,
 }: {
   /** The candidate's ranking row; null or unscored while the assessment is not ready. */
   row: CandidateRow | null;
@@ -94,16 +106,27 @@ export function GlanceSummary({
   actions: ReactNode;
   /** A request sent and still waiting for the candidate (AIV-P1-466), ISO: the summary says so instead of asking again. */
   requestedAt?: string | null | undefined;
+  /** The open request's status chip state (AIV-P2-163): an answer or an undelivered email replaces the waiting line. */
+  requestState?: RequestState | null | undefined;
 }) {
   const t = useTranslations();
   const format = useFormatter();
-  // "Evidence requested 12 Dec. Waiting for Fatima.", in the viewer's time zone (AGENTS.md 3.9).
+  const firstName = firstNameOf(name) ?? name;
+  // What the open request needs next, as its chip says (AIV-P2-165); else "Evidence requested 12 Dec. Waiting for
+  // Fatima.", in the viewer's time zone (AGENTS.md 3.9).
   const waiting =
-    requestedAt &&
-    t('evidenceProfile.simple.waiting', {
-      date: format.dateTime(new Date(requestedAt), { day: 'numeric', month: 'short' }),
-      firstName: firstNameOf(name) ?? name,
-    });
+    requestState === 'answered'
+      ? t.rich('evidenceProfile.simple.answered', {
+          firstName,
+          link: answersLink,
+        })
+      : requestState === 'notDelivered'
+        ? t('evidenceProfile.simple.notDelivered', { firstName })
+        : requestedAt &&
+          t('evidenceProfile.simple.waiting', {
+            date: format.dateTime(new Date(requestedAt), { day: 'numeric', month: 'short' }),
+            firstName,
+          });
   const score = row?.score ?? null;
   // A recorded decision is the headline: no suggestion to act on, and no "waiting" line (AIV-P1-689).
   const decided = row?.stage === 'round2_shortlist' || row?.stage === 'not_advanced' ? row.stage : null;
