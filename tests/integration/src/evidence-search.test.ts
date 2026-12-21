@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAiClient, fakeProvider, type AiProvider } from '@credalent/ai';
-import { createSearchIndex } from '@credalent/ai/search';
+import { createSearchIndex, ownerIdsInTx } from '@credalent/ai/search';
 import { createAudit } from '@credalent/audit/composition';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import {
@@ -28,11 +28,12 @@ import { createCandidateJobResolver, createIntake } from '@credalent/intake/comp
 import type { JobsContract } from '@credalent/jobs';
 import { createJobs } from '@credalent/jobs/composition';
 import type { Role, WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
-import { createWorkspaces } from '@credalent/workspaces/composition';
+import { createWorkspaceDirectory, createWorkspaces } from '@credalent/workspaces/composition';
 import { MockEmbeddingModelV4 } from 'ai/test';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { receiveConfirmed } from './confirmedBatch.ts';
+import { deferred, untilLockWait } from './lockWait.ts';
 
 // AIV-P1-162 acceptance scenarios: evidence indexed by the worker job `evidence.search.index` (through the real
 // consumer, from the EvidenceRecorded.v1 row the write committed) and found through the evidence contract, on
@@ -574,22 +575,6 @@ describe('Scenario: Workspace isolation', () => {
 });
 
 // AIV-P1-575: search vectors of deleted evidence are never written after the deletion, and the orphans left are removed.
-const deferred = <T = void>() => {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => (resolve = r));
-  return { promise, resolve };
-};
-/** Resolves once some backend waits on a row lock, so a test never sleeps for a race. */
-const untilLockWait = async () => {
-  for (let i = 0; i < 200; i++) {
-    const [row] = await admin.execute<{ n: number }>(
-      sql`select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()`,
-    );
-    if (Number(row?.n) > 0) return;
-    await new Promise((r) => setTimeout(r, 25));
-  }
-  throw new Error('no backend waited on a lock');
-};
 const recordOnly = async (candidateId: string, label: string) => {
   const { sourceId, itemIds } = await as(AYESHA, meridian, (ctx) =>
     evidence.recordEvidence(
@@ -608,14 +593,23 @@ const lockAndDelete = (id: string, held: () => void, release: Promise<void>) =>
     await tx.execute(sql`delete from evidence.item where id = ${id}`);
   });
 
+const orphanIn = (workspaceId: string) =>
+  withWorkspace(app, workspaceId, (tx) =>
+    tx.execute(
+      sql`insert into search.chunk (id, workspace_id, owner_module, owner_id, chunk_index, start_offset, end_offset, text_hash, embedding, created_at)
+        values (gen_random_uuid(), ${workspaceId}, 'evidence', gen_random_uuid(), 0, 0, 10, 'h', array_fill(0, array[3072])::halfvec, now())`,
+    ),
+  );
+const vectorsIn = async (workspaceId: string) =>
+  (await withWorkspace(app, workspaceId, (tx) => ownerIdsInTx(tx, workspaceId, 'evidence'))).length;
+
 describe('Scenario: Deleted evidence leaves no search data behind', () => {
   // SAFETY: mutation check: removed the guard check from indexDocument's write transaction -> this test failed (a chunk stayed)
   it('an item deleted while its text is being embedded gets no vector, and the job ends without an error', async () => {
     const { id, event } = await recordOnly(sara, 'Embedding race');
     const started = deferred();
-    embedGate = { started: started.resolve, release: deferred().promise };
     const gate = deferred();
-    embedGate.release = gate.promise;
+    embedGate = { started: started.resolve, release: gate.promise };
     const job = deliver(event);
     await started.promise;
     await deleteItem(id);
@@ -625,7 +619,7 @@ describe('Scenario: Deleted evidence leaves no search data behind', () => {
     expect(await chunksOf(meridian, id)).toBe(0);
   });
 
-  // SAFETY: mutation check: holdItems read the item with no `for key share` -> this test and the erasure one below failed (a chunk stayed)
+  // SAFETY: mutation check: holdItems read the item with no `for key share` -> this test failed (a chunk stayed)
   it('a deletion that is under way (its item locked, not committed) makes the write wait, then write nothing', async () => {
     const { id, event } = await recordOnly(sara, 'Write race');
     const held = deferred();
@@ -633,7 +627,7 @@ describe('Scenario: Deleted evidence leaves no search data behind', () => {
     const deleting = lockAndDelete(id, held.resolve, release.promise);
     await held.promise;
     const job = deliver(event);
-    await untilLockWait();
+    await untilLockWait(admin);
     release.resolve();
     await deleting;
     expect(await job).toBe('complete');
@@ -662,28 +656,65 @@ describe('Scenario: Deleted evidence leaves no search data behind', () => {
     );
     await held.promise;
     const erasing = withWorkspace(app, meridian, (tx) => personErasure.erase(tx, meridian, sara));
-    await untilLockWait();
+    await untilLockWait(admin);
     release.resolve();
     await Promise.all([writing, erasing]);
     expect(await chunksOf(meridian, id)).toBe(0);
     expect(await chunksOf(meridian, hessaItem)).toBe(hessaBefore);
   });
 
-  it('removes vectors whose item is gone, in every workspace, keeps live ones, and removes nothing the second time', async () => {
-    const vector = sql`array_fill(0, array[3072])::halfvec`;
-    for (const workspaceId of [meridian, gulf])
-      await withWorkspace(app, workspaceId, (tx) =>
-        tx.execute(
-          sql`insert into search.chunk (id, workspace_id, owner_module, owner_id, chunk_index, start_offset, end_offset, text_hash, embedding, created_at)
-            values (gen_random_uuid(), ${workspaceId}, 'evidence', gen_random_uuid(), 0, 0, 10, 'h', ${vector}, now())`,
-        ),
-      );
+  it('removes vectors whose item is gone in every workspace, suspended or not, keeps live ones, and removes nothing the second time', async () => {
+    await orphanIn(meridian);
+    await orphanIn(gulf);
+    await admin.execute(sql`update workspaces.workspace set status = 'suspended' where id = ${gulf}`);
+    // The worker command's wiring: every workspace the directory lists, whatever its status.
+    const listed = (await createWorkspaceDirectory(app).listStatuses()).map((w) => w.id);
+    expect(listed).toContain(gulf);
     const live = [await chunksOf(meridian, hessaItem), await chunksOf(gulf, gulfItem)];
     expect(live).toEqual([1, 1]);
-    const cleanup = createSearchOrphanCleanup({ db: app, workspaceIds: async () => [meridian, gulf] });
-    // SAFETY: mutation check: the clean-up removed every owner, with no lookup of existing items -> this test failed (Hessa chunk gone)
-    expect(await cleanup()).toEqual({ workspaces: 2, vectors: 2 });
+    const cleanup = createSearchOrphanCleanup({ db: app, workspaceIds: async () => listed });
+    // SAFETY: mutation check: the clean-up removed every owner, with no lookup of existing items -> this test failed (Hessa's chunk gone)
+    expect(await cleanup()).toEqual({ workspaces: listed.length, vectors: 2 });
     expect([await chunksOf(meridian, hessaItem), await chunksOf(gulf, gulfItem)]).toEqual(live);
-    expect(await cleanup()).toEqual({ workspaces: 2, vectors: 0 });
+    expect(await cleanup()).toEqual({ workspaces: listed.length, vectors: 0 });
+    await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${gulf}`);
+  });
+
+  // SAFETY: mutation check: the item lookup read before the vector owners (swapped) -> this test failed (the new item's chunk was removed)
+  it('an item recorded and indexed while the clean-up starts keeps its vectors', async () => {
+    const [template] = await admin.execute<{ id: string }>(sql`select id from evidence.item where id = ${hessaItem}`);
+    const fresh = crypto.randomUUID();
+    const cleanup = createSearchOrphanCleanup({ db: app, workspaceIds: async () => [meridian] });
+    let running: Promise<{ vectors: number }> | undefined;
+    await admin.transaction(async (tx) => {
+      await tx.execute(sql`lock table search.chunk in access exclusive mode`);
+      running = cleanup();
+      await untilLockWait(app);
+      // Committed after the clean-up has begun: the item and its chunk appear together.
+      await tx.execute(
+        sql`create temp table fresh_item on commit drop as select * from evidence.item where id = ${template?.id ?? ''}`,
+      );
+      await tx.execute(sql`update fresh_item set id = ${fresh}`);
+      await tx.execute(sql`insert into evidence.item select * from fresh_item`);
+      await tx.execute(
+        sql`insert into search.chunk (id, workspace_id, owner_module, owner_id, chunk_index, start_offset, end_offset, text_hash, embedding, created_at)
+          values (gen_random_uuid(), ${meridian}, 'evidence', ${fresh}, 0, 0, 10, 'h', array_fill(0, array[3072])::halfvec, now())`,
+      );
+    });
+    expect((await running)?.vectors).toBe(0);
+    expect(await chunksOf(meridian, fresh)).toBe(1);
+  });
+
+  // SAFETY: mutation check: ALTER TABLE search.chunk DISABLE ROW LEVEL SECURITY -> this test failed (Meridian's owner was listed from Gulf's scope)
+  it("a clean-up of Gulf Talent Partners only never reads or removes Meridian's orphan", async () => {
+    await orphanIn(meridian);
+    const before = await vectorsIn(meridian);
+    // The repository's filter names Meridian, but the scope is Gulf's: row-level security alone returns nothing.
+    expect(await withWorkspace(app, gulf, (tx) => ownerIdsInTx(tx, meridian, 'evidence'))).toEqual([]);
+    expect(await createSearchOrphanCleanup({ db: app, workspaceIds: async () => [gulf] })()).toEqual({
+      workspaces: 1,
+      vectors: 0,
+    });
+    expect(await vectorsIn(meridian)).toBe(before);
   });
 });

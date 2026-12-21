@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { createAiClient, fakeProvider } from '@credalent/ai';
+import { createAiClient, fakeProvider, type AiProvider } from '@credalent/ai';
+import { createSearchIndex } from '@credalent/ai/search';
 import type { AssessmentContract } from '@credalent/assessment';
 import { createAssessment, createAssessmentHandlers } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
@@ -22,6 +23,7 @@ import {
   createEvidenceMappingHandlers,
   createEvidencePortal,
   createFileReadHandlers,
+  createEvidenceSearchHandler,
   createRequestAnsweredHandler,
   readEvidenceForJobAsSystem,
 } from '@credalent/evidence/composition';
@@ -36,10 +38,12 @@ import {
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createAiTokenBudget, createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { MockEmbeddingModelV4 } from 'ai/test';
 import { sql } from 'drizzle-orm';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { deferred, untilLockWait } from './lockWait.ts';
 import { failUnmocked } from './unmocked.ts';
 
 // AIV-P1-042 acceptance scenarios against real PostgreSQL as aivera_app: what Sara sends on the upload portal becomes
@@ -1694,5 +1698,151 @@ describe('Feature: Deleting what she sent takes what a referee confirmed about i
     expect(await backs()).toEqual([LLM, COST].toSorted());
     expect(await portal.deleteSubmission(request.token)).toBe('deleted');
     expect(await backs()).toEqual([LLM]);
+  });
+});
+
+// AIV-P1-575: "Delete what I sent" against the search index job writing vectors of the same note, in both orders. The
+// real deletion (`portal.deleteSubmission`) and the real job handler run; only the model's embedding is held.
+let hold: { started: () => void; release: Promise<void> } | null = null;
+const provider: AiProvider = {
+  ...fakeProvider(),
+  embeddingModel: (deployment) => {
+    const model = fakeProvider().embeddingModel(deployment) as MockEmbeddingModelV4;
+    return new MockEmbeddingModelV4({
+      provider: 'fake',
+      modelId: deployment,
+      doEmbed: async (options) => {
+        if (hold) {
+          hold.started();
+          await hold.release;
+        }
+        return model.doEmbed(options);
+      },
+    });
+  },
+};
+const ai = createAiClient({
+  provider,
+  budget: { spentToday: async () => ({ spent: 0, limit: 10_000_000 }), add: async () => {} },
+  sleep: async () => {},
+});
+const indexJob = () =>
+  createConsumer({
+    db: app,
+    queue: 'evidence',
+    handlers: [createEvidenceSearchHandler({ db: app, ai, readPerson: readPersonAsSystem, now: () => NOW })],
+    now: () => NOW,
+    signal: AbortSignal.abort(),
+  });
+/** Delivers the indexing job as Service Bus would, and says how the consumer settled it. */
+async function deliver(envelope: Envelope) {
+  let settled = '';
+  await indexJob().handle({
+    body: envelope,
+    deliveryCount: 1,
+    complete: async () => void (settled = 'complete'),
+    abandon: async () => void (settled = 'abandon'),
+    deadLetter: async (reason) => void (settled = `deadLetter: ${reason}`),
+  });
+  return settled;
+}
+const chunks = (itemIds: string[]) =>
+  rows<{ n: number }>(
+    w1,
+    sql`select count(*)::int as n from search.chunk where owner_module = 'evidence' and owner_id in (${sql.join(
+      itemIds.map((id) => sql`${id}`),
+      sql`, `,
+    )})`,
+  ).then((r) => Number(r[0]?.n));
+
+/** A candidate who answered one competency with a note: her answer's source, its items and its EvidenceRecorded.v1. */
+async function noteSubmission(displayName: string, email: string) {
+  const person = await as(
+    w1,
+    async (ctx) =>
+      (
+        await candidates.findOrCreatePerson(ctx, {
+          displayName,
+          identifiers: [{ type: 'email', value: email }],
+          synthetic: true,
+        })
+      ).personId,
+  );
+  await as(w1, (ctx) => evidence.recordEvidence(ctx, claims(person)));
+  await pump();
+  const request = await sent(person);
+  expect(
+    await portal.saveAnswers(
+      request.token,
+      [
+        { competencyId: COST, link: null, fileId: null, interview: false, note: NOTE },
+        { competencyId: ARABIC, link: null, fileId: null, interview: true },
+      ],
+      true,
+    ),
+  ).toBe('sent');
+  await pump();
+  const [source] = await portalSources(person);
+  const itemIds = (
+    await rows<{ id: string }>(w1, sql`select id from evidence.item where source_id = ${source?.id ?? ''}`)
+  ).map((r) => r.id);
+  // A note's own source publishes no EvidenceRecorded.v1 here, so the job's input is built as the write would.
+  const event: Envelope = {
+    id: crypto.randomUUID(),
+    type: 'EvidenceRecorded.v1',
+    workspaceId: w1,
+    occurredAt: NOW.toISOString(),
+    payload: { candidateId: person, sourceId: source?.id, itemIds },
+    correlationId: null,
+  };
+  expect(itemIds.length).toBeGreaterThan(0);
+  return { token: request.token, itemIds, event };
+}
+
+describe('Scenario: Deleting what she sent while its search vectors are being made (AIV-P1-575)', () => {
+  // SAFETY: mutation check: removed the guard check from indexDocument's write transaction -> both tests in this describe failed (the first: her vectors stayed)
+  it('a note deleted while its text is being embedded: no vector is written, the job ends without error, the page says it is gone', async () => {
+    const { token, itemIds, event } = await noteSubmission('Ravi Menon', 'ravi.menon@example.com');
+    const started = deferred();
+    const gate = deferred();
+    hold = { started: started.resolve, release: gate.promise };
+    const job = deliver(event);
+    await started.promise;
+    expect(await portal.deleteSubmission(token)).toBe('deleted');
+    hold = null;
+    gate.resolve();
+    expect(await job).toBe('complete');
+    expect(await chunks(itemIds)).toBe(0);
+    expect((await portal.openPortal(token))?.answers).toEqual([]);
+  });
+
+  // SAFETY: mutation check: removed the `for('update')` item lock (the SAFETY select) from deleteSources -> both tests in this describe failed (the first: her vectors stayed)
+  it('a note deleted while its vectors are being written: the deletion waits, then removes what was written', async () => {
+    const { token, itemIds } = await noteSubmission('Noor Haddad', 'noor.haddad@example.com');
+    const held = deferred();
+    const release = deferred();
+    const [itemId = ''] = itemIds;
+    // The job's write transaction holds her item as `holdItems` does (key share) and has not committed.
+    const writing = createSearchIndex({ db: app, ai, now: () => NOW }).indexDocument(
+      w1,
+      'evidence',
+      itemId,
+      NOTE,
+      { names: [], emails: [], phones: [] },
+      async (tx) => {
+        await tx.execute(sql`select 1 from evidence.item where id = ${itemId} for key share`);
+        held.resolve();
+        await release.promise;
+        return true;
+      },
+    );
+    await held.promise;
+    const deleting = portal.deleteSubmission(token);
+    await untilLockWait(admin);
+    release.resolve();
+    await writing;
+    expect(await deleting).toBe('deleted');
+    expect(await chunks(itemIds)).toBe(0);
+    expect((await portal.openPortal(token))?.answers).toEqual([]);
   });
 });

@@ -55,6 +55,8 @@ export type CitedExcerpt = {
 
 /** The store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type EvidenceStore = {
+  /** Which of these item ids exist in the workspace (the search clean-up, AIV-P1-575). */
+  existingItemIds(workspaceId: string, itemIds: readonly string[]): Promise<string[]>;
   /** The text of every item from a CV of these people, and whose it is (AIV-P2-159). */
   cvClaims(workspaceId: string, candidateIds: readonly string[]): Promise<{ candidateId: string; excerpt: string }[]>;
   /** Every item's text and limit of these people, from any source (AIV-P2-155). */

@@ -3,9 +3,10 @@
 // Every text and query is redacted here before it is embedded (ADR-006 point 7, AIV-P1-162), as generateStructured does.
 import { createHash } from 'node:crypto';
 import type { Db, Tx } from '@credalent/db';
+import { anyOf } from '@credalent/db/any-of';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withWorkspace } from '@credalent/db/with-workspace';
-import { and, cosineDistance, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, cosineDistance, eq, lt, sql } from 'drizzle-orm';
 import type { AiClient } from './client.ts';
 import { redactSources, type Identifiers } from './identifiers.ts';
 import { chunk } from './infrastructure/schema.ts';
@@ -86,9 +87,7 @@ export async function removeOwnersInTx(
   if (!ownerIds.length) return 0;
   const removed = await tx
     .delete(chunk)
-    .where(
-      and(eq(chunk.workspaceId, workspaceId), eq(chunk.ownerModule, ownerModule), inArray(chunk.ownerId, ownerIds)),
-    )
+    .where(and(eq(chunk.workspaceId, workspaceId), eq(chunk.ownerModule, ownerModule), anyOf(chunk.ownerId, ownerIds)))
     .returning({ id: chunk.id });
   return removed.length;
 }

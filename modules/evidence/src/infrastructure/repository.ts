@@ -33,6 +33,14 @@ import {
  */
 export function evidenceStore(tx: Tx): EvidenceStore {
   return {
+    async existingItemIds(workspaceId, itemIds) {
+      if (itemIds.length === 0) return [];
+      const found = await tx
+        .select({ id: item.id })
+        .from(item)
+        .where(and(eq(item.workspaceId, workspaceId), anyOf(item.id, itemIds)));
+      return found.map((r) => r.id);
+    },
     async insertReference(workspaceId, sourceId, { calledOn: _day, ...reference }) {
       await tx.insert(referenceDetail).values({ workspaceId, sourceId, ...reference });
     },
