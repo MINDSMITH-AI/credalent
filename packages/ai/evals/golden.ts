@@ -158,6 +158,8 @@ export const goldenCase = z
         promptHash: z.string().min(1).optional(),
         output: z.unknown(),
         judge: verdict.optional(),
+        /** The judge prompt id that gave `judge` (AIV-P2-087): a recorded run refuses a verdict from another prompt. */
+        judgePrompt: z.string().min(1).optional(),
         /** The live run's refusal (AIV-P1-136): a recorded run throws it in place of an output, with no model request. */
         contentFiltered: z.enum(CONTENT_FILTER_CATEGORIES).optional(),
         /**
@@ -181,6 +183,7 @@ export const goldenCase = z
   })
   .strict()
   .refine((c) => !c.expected.judge || c.recorded.judge, 'recorded.judge is required when expected.judge is set')
+  .refine((c) => !c.recorded.judge || c.recorded.judgePrompt, 'recorded.judgePrompt is required with recorded.judge')
   // A mistyped id would never match a finding, so the gate would pass whatever the answer.
   .refine(
     (c) => (c.expected.noChange ?? []).every((id) => listedIds(c.input).includes(id)),

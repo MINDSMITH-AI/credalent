@@ -112,6 +112,7 @@ recorded:
             start: 163
             end: 243
         claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: The output meets the rubric because no competency is above level 3, as required.

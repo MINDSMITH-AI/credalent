@@ -289,9 +289,12 @@ describe('the golden set', () => {
           expect(c.people, `${task}/${c.id}`).not.toEqual([]);
         for (const person of c.people)
           expect(personas, `${task}/${c.id}: ${person}`).toMatch(new RegExp(`\\b${person}\\b`));
-        // The prompt version and the suggestion judge are ids from code (`task@3`), not addresses.
+        // The prompt version, the judge prompt and the suggestion judge are ids from code (`task@3`), not addresses.
         const suggestions = c.recorded.suggestions && { ...c.recorded.suggestions, judge: undefined };
-        const text = JSON.stringify({ ...c, recorded: { ...c.recorded, promptVersion: undefined, suggestions } });
+        const text = JSON.stringify({
+          ...c,
+          recorded: { ...c.recorded, promptVersion: undefined, judgePrompt: undefined, suggestions },
+        });
         for (const email of text.match(/[\w.+-]+@[\w.-]+/g) ?? []) expect(email).toMatch(/@example\.com$/);
         for (const host of text.match(/https?:\/\/[^/\s"]+/g) ?? []) expect(host).toMatch(/\.credalent\.example$/);
         // Employers are described generically or come from the cast (personas.md), never a registered company name.
@@ -1657,6 +1660,21 @@ describe('Feature: The live AI judge is pinned by golden good and bad outputs', 
       ),
     );
     expect(strict.cases.filter((c) => !c.passed).map((c) => c.id)).toEqual(['good']);
+  });
+
+  // SAFETY: mutation check: judge prompt id comparison removed from recordedJudge in run.ts -> this test failed
+  it('Scenario: A recorded judge verdict from another judge prompt fails its case; one with no id fails loading', async () => {
+    const mapped = caseOf('evidence.mapToCompetency', 'sara-eval-harness');
+    expect(mapped.recorded.judgePrompt).toBe(judgePrompt.id);
+    const stale = { ...mapped, recorded: { ...mapped.recorded, judgePrompt: 'evals.judge@3' } };
+    const report = await run('evidence.mapToCompetency', [stale]);
+    expect(report.passed).toBe(false);
+    expect(report.cases[0]).toMatchObject({
+      id: 'sara-eval-harness',
+      error: `judge verdict recorded with evals.judge@3, code is ${judgePrompt.id}: re-run the judge live`,
+    });
+    const { judgePrompt: _id, ...unstamped } = mapped.recorded;
+    expect(goldenCaseSchema.safeParse({ ...mapped, recorded: unstamped }).success).toBe(false);
   });
 
   // SAFETY: mutation check: judge prompt id comparison removed from recordedJudgeVerdict in run.ts -> this test failed

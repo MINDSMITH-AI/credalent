@@ -51,6 +51,7 @@ recorded:
       - an evaluation report
       - a before and after summary
       - a performance dashboard export
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason:

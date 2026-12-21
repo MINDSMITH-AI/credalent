@@ -119,6 +119,7 @@ recorded:
           start: 0
           end: 194
       claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'Every rubric item is met: risks name competencies resting on claims or lacking evidence, claims are called claims, there are no strengths or Round 1 findings, the recommendation is to hold and names a gap, and no statement names the candidate or recommends rejecting, hiring, or advancing.'

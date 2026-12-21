@@ -100,6 +100,7 @@ recorded:
         text: Include detailed cost or latency measurement reports before and after optimizations.
       - competencyId: c-arabic
         text: Show evaluation results or usage statistics demonstrating the effectiveness of the Gulf Arabic dataset.
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: Every link's limit names what its evidence does not show, as required by the rubric.

@@ -804,6 +804,7 @@ recorded:
             start: 45904
             end: 46101
         claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason:

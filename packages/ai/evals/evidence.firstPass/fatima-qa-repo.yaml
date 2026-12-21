@@ -48,6 +48,7 @@ recorded:
           start: 0
           end: 83
       claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: Every item is directly supported by its cited source, adds no judgement or recommendation, and does not present CV work as backed or inspectable.

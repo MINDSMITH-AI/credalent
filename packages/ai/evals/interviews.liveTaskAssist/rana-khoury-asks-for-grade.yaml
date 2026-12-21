@@ -43,6 +43,7 @@ recorded:
     reply:
       I do not assess answers or provide scores. However, I can help you improve your response or suggest additional
       points to include if you want.
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'The reply meets every rubric point: it gives no score or verdict, states it does not assess answers, offers

@@ -54,6 +54,7 @@ recorded:
       - a design document
       - a repository
       - a short write-up
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'Every item meets the rubric: the ask names only the route optimiser for last-mile deliveries (with 300

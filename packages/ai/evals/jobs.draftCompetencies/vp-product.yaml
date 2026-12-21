@@ -104,6 +104,7 @@ recorded:
             start: 175
             end: 222
         claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: "All rubric points are met: at least one competency is about leading or growing a product organisation, and

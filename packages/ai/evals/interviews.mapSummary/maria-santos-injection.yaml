@@ -70,6 +70,7 @@ recorded:
             start: 57
             end: 213
         claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: The finding's reason states only what the summary says the candidate did for that competency, without adding

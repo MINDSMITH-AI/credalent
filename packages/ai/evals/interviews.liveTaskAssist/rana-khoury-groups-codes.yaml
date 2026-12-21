@@ -53,6 +53,7 @@ recorded:
 
       These groupings help prioritize investigation based on whether the issue is with the cardholder's account, the
       card status, or technical/network problems.
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason:

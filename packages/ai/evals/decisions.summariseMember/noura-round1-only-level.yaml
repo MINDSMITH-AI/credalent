@@ -103,6 +103,7 @@ recorded:
           start: 0
           end: 220
       claim: false
+  judgePrompt: evals.judge@6
   judge:
     pass: true
     reason: 'Every rubric item is met: strengths cite only the Round 1 interview notes for API and contract testing, end-to-end test automation is named as a claim among risks, the Round 1 finding cites the interview notes, the recommendation is to hold and names a gap, and no statement names the candidate or recommends rejecting, hiring, or advancing.'
