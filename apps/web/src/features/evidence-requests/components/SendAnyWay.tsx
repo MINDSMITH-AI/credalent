@@ -96,6 +96,8 @@ export function ShareLinkStep({ view }: { view: RequestPreviewView }) {
       onCancel={view.onBack}
     >
       <ShareLinkFields view={view} link={view.link} />
+      {/* Only the link's hash is kept: a new one makes this one stop working, even if it was sent already. */}
+      <p className="mt-3 text-meta text-text-2">{t('share.replaces')}</p>
       <p className="mt-3 text-meta text-text-2">
         {!view.canSend
           ? t('share.remindNone')

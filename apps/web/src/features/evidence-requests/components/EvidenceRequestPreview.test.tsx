@@ -380,7 +380,7 @@ describe('Feature: Send evidence requests after the preview', () => {
     const { rerender } = show(v);
     await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('Not sent That did not go through, so nothing was sent or queued.');
+    expect(alert.textContent).toBe('Not sent That did not go through. Try again: a request is never sent twice.');
     expect(alert.querySelector('svg')).toBeTruthy();
     rerender(
       <IntlProvider {...intl}>

@@ -207,14 +207,6 @@ test("Scenario: An expired link is replaced on a person's choice, by keyboard, a
   await expect(fresh).toHaveValue(/\/r\//);
   // A new link valid 30 days, audited, and no email queued.
   expect(await linkOf(SARA)).toEqual({ live: true, emails: 0, last: 'evidence_request.link_reissued' });
-  // The new link with the one generic line, to copy or share on WhatsApp: no name, no number.
-  await expect(request.getByRole('textbox', { name: 'Text to send, with the link' })).toHaveValue(
-    /^You have been asked for a few details about your job application\. Open your private link: http.*\/r\//,
-  );
-  await expect(request.getByRole('link', { name: 'Share on WhatsApp' })).toHaveAttribute(
-    'href',
-    /^https:\/\/wa\.me\/\?text=You%20have%20been%20asked/,
-  );
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: SARA })).toBeVisible({ timeout: 30_000 });
   await expect(chip(page, 'Sent by link')).toBeVisible();

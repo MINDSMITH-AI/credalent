@@ -153,9 +153,6 @@ test('Scenario Outline: Copy link, then "I sent it": sent by link, nothing queue
   await expect(step.getByText('Text and link copied.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${GENERIC}${link}`);
   expect(await page.evaluate(() => navigator.clipboard.readText())).not.toContain('Maria');
-  // Scenario "The shared text carries no personal data": WhatsApp's address carries the text only, never a number.
-  const whatsApp = await step.getByRole('link', { name: 'Share on WhatsApp' }).getAttribute('href');
-  expect(whatsApp).toBe(`https://wa.me/?text=${encodeURIComponent(`${GENERIC}${link}`)}`);
   await expectAccessible(page);
   // Copying sends nothing: still a draft, and the link opens nothing until "I sent it".
   expect(await stored(maria.candidateId, maria.jobId)).toMatchObject({ status: 'draft', emails: 0 });

@@ -298,6 +298,20 @@ describe('useEvidenceRequestController', () => {
     expect(result.current.link).toBeNull();
   });
 
+  it('Scenario Outline row "Share on WhatsApp, then I sent it": sent by the link shared, nothing copied', async () => {
+    const services = linkServices();
+    const props = { jobId: 'job', jobTitle: 'Senior AI Engineer', canSend: true, policy };
+    const { result } = renderHook(() => useEvidenceRequestController(props, services as never), { wrapper });
+    await act(() => result.current.onOpen(SARA));
+    await act(() => result.current.onShareLink('whatsapp'));
+    await act(() => result.current.onSentIt());
+    expect(services.copyText).not.toHaveBeenCalled();
+    expect(services.sendEvidenceRequests).toHaveBeenCalledWith(
+      expect.objectContaining({ requests: [expect.objectContaining({ portalToken: 'tok_abc' })] }),
+    );
+    expect(result.current.status).toBe('sent');
+  });
+
   it('a link that could not be made says why and leaves the preview; a refused "I sent it" stays on the link', async () => {
     const services = linkServices();
     const props = { jobId: 'job', jobTitle: 'Senior AI Engineer', canSend: false, policy };

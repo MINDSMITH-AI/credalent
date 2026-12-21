@@ -54,13 +54,15 @@ export async function loadRequestStatus(candidateId: string, jobId: string): Pro
 export async function loadRequestState(candidateId: string, jobId: string): Promise<ProfileRequestStatus> {
   const parsed = openInput.safeParse({ candidateId, jobId });
   if (!parsed.success) return none;
-  try {
-    const result = await inActiveWorkspace((ctx) =>
-      getEvidence().getRequestState(ctx, parsed.data.candidateId, parsed.data.jobId),
-    );
-    return { ...none, state: result?.value ?? null, readOnly: true };
-  } catch (error) {
-    if (error instanceof ForbiddenError) return none;
-    throw error;
-  }
+  const result = await inActiveWorkspace((ctx) =>
+    getEvidence()
+      .getRequestState(ctx, parsed.data.candidateId, parsed.data.jobId)
+      // Caught inside: past `inActiveWorkspace` a refusal is the 403 page, and an interviewer must keep the profile.
+      // SAFETY: mutation check: removed this catch (the refusal left inActiveWorkspace) -> loadRequestStatus.test.ts "an interviewer keeps the profile" failed
+      .catch((error: unknown) => {
+        if (error instanceof ForbiddenError) return null;
+        throw error;
+      }),
+  );
+  return result?.value ? { ...none, state: result.value, readOnly: true } : none;
 }

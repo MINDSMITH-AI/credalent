@@ -234,7 +234,7 @@ test('Scenario: A request is Sent only when its email went: "Not sent" with "Try
   });
   await card.getByRole('button', { name: 'Send request' }).click();
   const alert = card.getByRole('alert');
-  await expect(alert).toHaveText('Not sent That did not go through, so nothing was sent or queued.');
+  await expect(alert).toHaveText('Not sent That did not go through. Try again: a request is never sent twice.');
   expect(await stored(PRIYA)).toEqual({ status: 'draft', channel: 'email', emails: [] });
   await expectAccessible(page);
   await page.unrouteAll();

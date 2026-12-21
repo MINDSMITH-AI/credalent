@@ -272,7 +272,7 @@ const send = workspaceAction(
       if (portalToken !== undefined) {
         // "I sent it" (AIV-P2-163): the person sent the link they copied or shared. Credalent emails nothing now; with
         // sending on and an address on file its reminders are sealed with that link (`held`), so they reach her.
-        const sealReminders = queue(true);
+        const sealReminders = followUp ? queue(true) : undefined;
         sends.push({ ...choice, channel: 'link', portalToken, ...(sealReminders && { sealReminders }) });
         continue;
       }
