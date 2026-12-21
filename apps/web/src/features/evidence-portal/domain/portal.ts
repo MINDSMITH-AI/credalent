@@ -2,6 +2,7 @@ import {
   hasAnswer,
   MAX_QUESTIONS,
   questionAnswerSchema,
+  requiredAnswered,
   type FactAsk,
   type PortalAnswer,
   type PortalView,
@@ -151,6 +152,10 @@ export type QuestionState = {
  */
 export type Phase = 'editing' | 'saving' | 'sending' | 'questionsMissing' | 'factsInvalid' | SaveResult;
 
+/** What still blocks a send (AIV-P2-165), by id: the items with nothing given and the required questions unanswered. */
+export type Missing = { items: string[]; questions: string[] };
+export const NOTHING_MISSING: Missing = { items: [], questions: [] };
+
 /** The portal's view model: answering a link (`preview` false), or a recruiter's preview, which submits nothing. */
 export type PortalModel = {
   preview: boolean;
@@ -168,6 +173,10 @@ export type PortalModel = {
   factsErrors: DetailsErrors;
   onFacts: (facts: FactsDraft) => void;
   phase: Phase;
+  /** Marked at their fields once a send found them missing, and cleared as each is given (WCAG 3.3.1, AIV-P2-165). */
+  missing: Missing;
+  /** The form, so a refused send can move focus to its first invalid field. */
+  formRef: { current: HTMLFormElement | null };
   accept: string;
   onLink: (competencyId: string, link: string) => void;
   onInterview: (competencyId: string, interview: boolean) => void;
@@ -210,6 +219,23 @@ export const answersOf = (items: Record<string, ItemState>): PortalAnswer[] =>
       note: s.note.trim() || null,
     }))
     .filter((a) => a.link !== null || a.fileId !== null || a.interview || a.note !== null);
+
+/**
+ * What still blocks a send, as the server's `incomplete` checks it (`answeredAll`, `requiredAnswered`): an item needs a
+ * link, a file, a note or the interview choice; a required question needs a value of its type or "I cannot do this".
+ */
+export function missingOf(
+  page: Pick<PortalView, 'items' | 'questions'>,
+  items: Record<string, ItemState>,
+  questions: Record<string, QuestionState>,
+): Missing {
+  const answered = new Set(answersOf(items).map((a) => a.competencyId));
+  const given = questionAnswersOf(questions);
+  return {
+    items: page.items.map((i) => i.competencyId).filter((id) => !answered.has(id)),
+    questions: page.questions.filter((q) => !requiredAnswered([q], given)).map((q) => q.id),
+  };
+}
 
 /** The questions' fields as the saved answers left them (AIV-P2-163). */
 export const initialQuestions = (page: PortalView): Record<string, QuestionState> =>

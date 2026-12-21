@@ -145,15 +145,26 @@ describe('salaryAgainstBand', () => {
     ).toBe('within');
   });
 
-  it('no band, no period, an hourly or daily band is not comparable; a huge band does not overflow', () => {
+  it('no period, an hourly or daily band is not comparable; a huge band does not overflow', () => {
     const salary = {
       salary: { minMinor: 3_500_000, maxMinor: 4_000_000, currency: 'AED' as const },
       negotiable: false,
     };
-    expect(salaryAgainstBand(salary, null)).toBe('not_comparable');
     expect(salaryAgainstBand(salary, { maxMinor: 4_500_000, currency: 'AED' })).toBe('not_comparable');
     for (const period of ['hour', 'day']) expect(salaryAgainstBand(salary, { ...band, period })).toBe('not_comparable');
     expect(salaryAgainstBand(salary, { ...band, maxMinor: Number.MAX_SAFE_INTEGER })).toBe('within');
+  });
+
+  // AIV-P2-165: a job with no band is not "Not comparable", which means a band in another currency or period.
+  // SAFETY: mutation check: dropped the `!band` branch -> this test failed ('not_comparable' for both)
+  it('a job with no band reads no band; a salary not given still reads not given', () => {
+    const salary = {
+      salary: { minMinor: 3_500_000, maxMinor: 4_000_000, currency: 'AED' as const },
+      negotiable: false,
+    };
+    expect(salaryAgainstBand(salary, null)).toBe('no_band');
+    expect(salaryAgainstBand(salary, undefined)).toBe('no_band');
+    expect(salaryAgainstBand(null, null)).toBe('not_given');
   });
 });
 

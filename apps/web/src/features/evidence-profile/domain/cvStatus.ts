@@ -30,6 +30,8 @@ export const retrySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('cv'), sourceId: z.uuid() }),
   z.strictObject({ kind: z.literal('mapping'), candidateId: z.uuid(), jobId: z.uuid() }),
   z.strictObject({ kind: z.literal('reassess'), candidateId: z.uuid(), jobId: z.uuid() }),
+  // "Re-read CV and links" (AIV-P1-703): reads a parsed CV's file again and queues its links.
+  z.strictObject({ kind: z.literal('reread'), candidateId: z.uuid(), jobId: z.uuid() }),
 ]);
 export type RetryTarget = z.infer<typeof retrySchema>;
 export type RetryResult = { ok: true } | { ok: false; error: 'invalid' | 'refused' | 'failed' };

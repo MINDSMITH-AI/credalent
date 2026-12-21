@@ -51,7 +51,16 @@ const show = (q: Question, s = state(), over: Partial<PortalModel> = {}) => {
         n={3}
         question={q}
         state={s}
-        model={{ preview: false, accept: '.pdf', onQuestion, onQuestionFile: vi.fn(), ...over } as PortalModel}
+        model={
+          {
+            preview: false,
+            accept: '.pdf',
+            onQuestion,
+            onQuestionFile: vi.fn(),
+            missing: { items: [], questions: [] },
+            ...over,
+          } as PortalModel
+        }
       />
     </IntlProvider>,
   );
@@ -104,6 +113,28 @@ describe('QuestionCard', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'I cannot do this' }));
     expect(onQuestion).toHaveBeenCalledWith('q1', { declined: true });
     expect(screen.getByText(/costs you nothing/)).toBeTruthy();
+  });
+
+  // AIV-P2-165: WCAG 2.2 3.3.1, a required question left unanswered at a send is named at its own field.
+  // SAFETY: mutation check: dropped `{...invalid}` on the short answer -> this test failed
+  it('a missing required answer is marked invalid with its own error line; a file question says it in the picker', () => {
+    const missing = { items: [], questions: ['q1'] };
+    show(question({}), state(), { missing });
+    const field = screen.getByLabelText('Your answer');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'This question is required. Answer it to send.',
+    );
+    cleanup();
+    show(question({ type: 'yes_no', label: 'Can you start in January?' }), state(), { missing });
+    expect(screen.getByRole('radiogroup').getAttribute('aria-invalid')).toBe('true');
+    cleanup();
+    show(question({ type: 'multiple_choice', options: ['Gulf', 'Levantine'] }), state(), { missing });
+    for (const box of screen.getAllByRole('checkbox')) expect(box.getAttribute('aria-invalid')).toBe('true');
+    cleanup();
+    show(question({ type: 'file', label: 'Your portfolio' }), state(), { missing });
+    expect(screen.getByRole('alert').textContent).toBe('This question is required. Answer it to send.');
+    expect(screen.getByRole('button', { name: 'Upload a file' }).getAttribute('aria-describedby')).toContain('error');
   });
 
   it('declined, the work sample takes no answer; in the recruiter preview nothing can be typed', () => {

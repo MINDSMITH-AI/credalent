@@ -1,11 +1,13 @@
-import { requiredAnswered, type PortalView } from '@credalent/evidence';
-import { useRef, useState } from 'react';
+import type { PortalView } from '@credalent/evidence';
+import { useEffect, useRef, useState } from 'react';
 import { uploadDefaults, uploadFile } from '@/features/files';
 import { acceptFor } from '@/features/files/domain/files.ts';
 import {
   answersOf,
   initialItems,
   initialQuestions,
+  missingOf,
+  NOTHING_MISSING,
   PORTAL_MAX_BYTES,
   questionAnswersOf,
   type ItemState,
@@ -55,6 +57,19 @@ export function usePortalController(
   const [phase, setPhase] = useState<Phase>('editing');
   const [message, setMessage] = useState(proofMessage);
   const [linkConsent, setLinkConsent] = useState(false);
+  // Once a send found something missing, each missing field is marked until it is given (AIV-P2-165).
+  const [checked, setChecked] = useState(false);
+  const [focusTick, setFocusTick] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (focusTick === 0) return;
+    // The first invalid field, or the first control of a marked group (a choice, a file), in the page's order.
+    const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]');
+    (first?.matches('input, textarea, select, button')
+      ? first
+      : first?.querySelector<HTMLElement>('input:not([hidden]), textarea, select, button')
+    )?.focus();
+  }, [focusTick]);
   // The latest upload per item: an older one's results are dropped when a newer file is chosen.
   const runs = useRef(new Map<string, number>());
   const busy = useRef(false);
@@ -96,12 +111,20 @@ export function usePortalController(
     // A ref, not state: two presses in one tick both see the state from before.
     if (!token || busy.current) return;
     const given = questionAnswersOf(questions);
-    // Said at once: the server refuses it too (`incomplete`), but could not say which part.
-    if (send && !requiredAnswered(page.questions, given)) return setPhase('questionsMissing');
+    // Said at once, at each field: the server refuses it too (`incomplete`), but could not say which part.
+    const gaps = send ? missingOf(page, items, questions) : NOTHING_MISSING;
+    if (gaps.items.length > 0 || gaps.questions.length > 0) {
+      setChecked(true);
+      setFocusTick((n) => n + 1);
+      return setPhase(gaps.items.length > 0 ? 'incomplete' : 'questionsMissing');
+    }
     // The block's answers go only with the send, as hers (AIV-P2-163).
     const details = send && page.facts.length > 0 ? detailsOf(facts) : null;
     setFactsErrors(details?.errors ?? {});
-    if (details?.errors) return setPhase('factsInvalid');
+    if (details?.errors) {
+      setFocusTick((n) => n + 1);
+      return setPhase('factsInvalid');
+    }
     busy.current = true;
     setPhase(send ? 'sending' : 'saving');
     const input = {
@@ -140,6 +163,8 @@ export function usePortalController(
     factsErrors,
     onFacts: setFacts,
     phase,
+    missing: checked ? missingOf(page, items, questions) : NOTHING_MISSING,
+    formRef,
     accept: acceptFor('portal'),
     onLink: (id, link) => update(id, { link }),
     onInterview: (id, interview) => update(id, { interview }),

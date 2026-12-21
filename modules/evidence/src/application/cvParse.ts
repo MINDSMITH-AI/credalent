@@ -64,7 +64,13 @@ export type DocumentIntelligencePort = {
   analyze(data: Buffer, contentType: string): Promise<CvLayout>;
 };
 
-export type CvParse = { workspaceId: string; sourceId: string; candidateId: string; status: CvParseStatus };
+export type CvParse = {
+  workspaceId: string;
+  sourceId: string;
+  candidateId: string;
+  status: CvParseStatus;
+  reread: boolean;
+};
 
 /** Over one workspace-scoped transaction; every method filters by `workspaceId`. */
 export type CvParseStore = {
@@ -78,6 +84,8 @@ export type CvParseStore = {
   pendingForFile(workspaceId: string, fileId: string): Promise<string[]>;
   /** Sets the status only while pending, waiting or failed; false when another delivery finished it first. */
   finish(workspaceId: string, sourceId: string, status: Exclude<CvParseStatus, 'pending'>): Promise<boolean>;
+  /** Sets a `parsed` parse back to pending as asked for `at`; false when it is not parsed (or not this workspace's). */
+  reread(workspaceId: string, sourceId: string, at: Date): Promise<boolean>;
   /** Records how many of the CV's work links were past the cap and not read (AIV-P1-470). */
   setLinksNotRead(workspaceId: string, sourceId: string, count: number): Promise<void>;
   /**
@@ -103,6 +111,8 @@ export type CvParseStore = {
   listForCandidate(workspaceId: string, candidateId: string): Promise<CandidateCv[]>;
   /** How many of the candidates' repository, document and link reads are still pending (AIV-P1-246). */
   pendingReads(workspaceId: string, candidateIds: string[]): Promise<number>;
+  /** Whether the source already has claims: a full parse then adds no second set (AIV-P1-703). */
+  hasItems(workspaceId: string, sourceId: string): Promise<boolean>;
   insertItems(items: EvidenceItem[], notes: SourceNote[]): Promise<void>;
   notes(workspaceId: string, sourceId: string): Promise<SourceNote[]>;
 };
@@ -328,6 +338,36 @@ export function cvParseUseCases(
     },
 
     /**
+     * "Re-read CV and links" (AIV-P1-703): sets the candidate's newest parsed CV back to pending and writes
+     * `CvParseRequested.v1` for the same source. The worker then reads the file again and queues its links through the
+     * guarded queues, once each; claims and score stay. Admins and recruiters, on the candidate's job. Audited
+     * (`cv.reread`) as the last statement. `EvidenceError('not_found')` for a job they never applied to,
+     * `cv_not_found` with no CV, `not_retryable` unless the CV is parsed (a second request while it runs writes nothing).
+     */
+    async rereadCv(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<void> {
+      const job = await candidateJob(ctx, candidateId, jobId);
+      if (!job) throw new EvidenceError('not_found');
+      await authorize(ctx, 'candidate.create', job);
+      const store = cvStoreFor(ctx.tx);
+      const [cv] = await store.newestPerCandidate(ctx.workspaceId, [candidateId]);
+      if (!cv) throw new EvidenceError('cv_not_found');
+      const at = now();
+      if (!(await store.reread(ctx.workspaceId, cv.sourceId, at))) throw new EvidenceError('not_retryable');
+      await ports.publishParseRequested(
+        ctx.tx,
+        { id: cv.sourceId, workspaceId: ctx.workspaceId, candidateId, createdAt: at },
+        `cv-parse:${cv.sourceId}:reread:${newId()}`,
+      );
+      await audit(ctx, {
+        action: 'cv.reread',
+        note: 'Re-read CV and links',
+        subject: { type: 'source', id: cv.sourceId },
+        before: { status: 'parsed' },
+        after: { status: 'pending', jobId },
+      });
+    },
+
+    /**
      * A person asks for a candidate's evidence to be assessed again for the job after mapping failed for good
      * (AIV-P1-165): ends the failure and queues `EvidenceMappingRequested.v1` for that candidate and job only. Audited
      * as the last statement. A `refused` failure is not retryable (AIV-P1-167): the content filter would refuse the same
@@ -505,10 +545,12 @@ export async function parseCv(
   if (file === 'pending') return null;
   // `waiting` (the budget) is no outcome yet: the parse runs again tomorrow.
   const end = async (
-    status: Exclude<CvParseStatus, 'pending'>,
+    requested: Exclude<CvParseStatus, 'pending'>,
     outcome: Parameters<typeof parseOutcome>[0] | null = 'unreadable',
   ) => {
     if (outcome) parseOutcome(outcome);
+    // A re-read that cannot read the file leaves the CV as it was: its claims and score stand (AIV-P1-703).
+    const status = found.parse.reread ? 'parsed' : requested;
     // A `waiting` parse is stored in a plain step, so the handler's reschedule comes before the message is claimed.
     const store = status === 'waiting' ? steps.read : steps.write;
     return (await store((tx) => cvStoreFor(tx).finish(workspaceId, sourceId, status)))
@@ -531,6 +573,52 @@ export async function parseCv(
   const behind = await readLinks(file.data);
 
   const instructions = detectUnusualContent(layout.content);
+  // Every link the CV lists, by the same guarded queues as a first parse; each queue reads a link once per candidate, so
+  // a re-read (AIV-P1-703) queues only what is new, and a held person's links are kept, not fetched (AIV-P2-160).
+  const queueLinks = async (tx: Tx, hidden: ReturnType<typeof hiddenText>) => {
+    // A repository the CV links is read like an application's link. No login and no emails: CV contact is unverified, so
+    // it never makes commits count as the candidate's (the read then says authorship is unclear).
+    // A link a reader cannot see queues nothing (AIV-P1-119): a hidden line never makes the system fetch anything.
+    // Links behind words (a PDF annotation, a DOCX hyperlink) are appended to the text and read by the same functions
+    // (AIV-P1-704): the same caps, de-duplication, https rule and exclusions.
+    const excluded = [...instructions, ...hidden];
+    const linkText = [
+      layout.content,
+      ...linksBehindText(behind, layout, excluded, (w) => detectUnusualContent(w).length > 0),
+    ].join('\n');
+    for (const url of repositoryLinks(linkText, excluded))
+      await queueRead(tx, workspaceId, {
+        candidateId: source.candidateId,
+        url,
+        githubLogin: null,
+        emails: [],
+        synthetic: source.synthetic,
+      });
+    // Any other work link (a portfolio, a case study, GitLab) goes to the guarded link reader (AIV-P1-470), at most 5, CV
+    // order; social profiles and mail links are not work. Hidden or AI-aimed text queues nothing, as above.
+    const work = cvWorkLinks(linkText, excluded);
+    for (const url of work.links)
+      await queueLink(tx, workspaceId, {
+        candidateId: source.candidateId,
+        url,
+        label: LINK_LABEL,
+        synthetic: source.synthetic,
+        via: 'cv',
+      });
+    if (work.notRead > 0) await cvStoreFor(tx).setLinksNotRead(workspaceId, sourceId, work.notRead);
+    // A profile the CV links is expanded on the worker, never fetched here; its repositories stay "Authorship unclear".
+    for (const login of profileLogins(linkText, excluded))
+      await queueProfile(tx, workspaceId, { candidateId: source.candidateId, login, synthetic: source.synthetic });
+  };
+  // A CV a person asked to read again is read for its links only (AIV-P1-703): no second model call, no second set of
+  // claims, no new mapping, so the score cannot move.
+  if (found.parse.reread)
+    return steps.write(async (tx) => {
+      if (!(await cvStoreFor(tx).finish(workspaceId, sourceId, 'parsed'))) return null;
+      parseOutcome('ok');
+      await queueLinks(tx, hiddenText(layout));
+      return { status: 'parsed' as const, notes: 0, candidateId: source.candidateId };
+    });
   const applicant = await steps.read((tx) => readPerson(tx, workspaceId, source.candidateId));
   if (!applicant) throw new Error('applicant not found for the CV parse');
   // The placeholder redacts nothing, so an unnamed applicant's CV goes to the model only once its name is known (AIV-P1-090).
@@ -582,41 +670,12 @@ export async function parseCv(
   return steps.write(async (tx) => {
     if (!(await cvStoreFor(tx).finish(workspaceId, sourceId, 'parsed'))) return null;
     parseOutcome('ok');
+    // SAFETY: a source with claims never gets a second set, whatever asked for this parse (AIV-P1-703).
+    if (await cvStoreFor(tx).hasItems(workspaceId, sourceId))
+      return { status: 'parsed' as const, notes: 0, candidateId: source.candidateId };
     await cvStoreFor(tx).insertItems(items, notes);
     await recordContact(tx, workspaceId, source.candidateId, contact);
-    // A repository the CV links is read like an application's link. No login and no emails: CV contact is unverified, so
-    // it never makes commits count as the candidate's (the read then says authorship is unclear).
-    // A link a reader cannot see queues nothing (AIV-P1-119): a hidden line never makes the system fetch anything.
-    // Links behind words (a PDF annotation, a DOCX hyperlink) are appended to the text and read by the same functions
-    // (AIV-P1-704): the same caps, de-duplication, https rule and exclusions.
-    const excluded = [...instructions, ...hidden];
-    const linkText = [
-      layout.content,
-      ...linksBehindText(behind, layout, excluded, (w) => detectUnusualContent(w).length > 0),
-    ].join('\n');
-    for (const url of repositoryLinks(linkText, excluded))
-      await queueRead(tx, workspaceId, {
-        candidateId: source.candidateId,
-        url,
-        githubLogin: null,
-        emails: [],
-        synthetic: source.synthetic,
-      });
-    // Any other work link (a portfolio, a case study, GitLab) goes to the guarded link reader (AIV-P1-470), at most 5, CV
-    // order; social profiles and mail links are not work. Hidden or AI-aimed text queues nothing, as above.
-    const work = cvWorkLinks(linkText, excluded);
-    for (const url of work.links)
-      await queueLink(tx, workspaceId, {
-        candidateId: source.candidateId,
-        url,
-        label: LINK_LABEL,
-        synthetic: source.synthetic,
-        via: 'cv',
-      });
-    if (work.notRead > 0) await cvStoreFor(tx).setLinksNotRead(workspaceId, sourceId, work.notRead);
-    // A profile the CV links is expanded on the worker, never fetched here; its repositories stay "Authorship unclear".
-    for (const login of profileLogins(linkText, excluded))
-      await queueProfile(tx, workspaceId, { candidateId: source.candidateId, login, synthetic: source.synthetic });
+    await queueLinks(tx, hidden);
     // A parsed CV is always mapped (AIV-P1-468): the mapping reads its text, so one that yields no claim statement is
     // still read against each job's competencies, and is never left "Not yet scored" with no result at all.
     await publishRecorded(

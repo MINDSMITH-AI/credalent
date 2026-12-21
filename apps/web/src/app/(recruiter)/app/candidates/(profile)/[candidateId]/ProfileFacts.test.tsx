@@ -84,6 +84,7 @@ describe('PracticalFactsPanel', () => {
     ['above_negotiable', 'Above the band, negotiable'],
     ['above', 'Above the band'],
     ['not_comparable', 'Not comparable'],
+    ['no_band', 'No salary band set for this job'],
     ['not_given', 'Not given'],
   ] as const)('the band view %s reads "%s"', (band, words) => {
     show(data({ facts: { ...STORED, noticeDays: 0 }, band }));

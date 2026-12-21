@@ -673,6 +673,13 @@
       "when": 1797780386670,
       "tag": "0095_application_facts_action",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1797854048566,
+      "tag": "0096_cv_reread_action",
+      "breakpoints": true
     }
   ]
 }
