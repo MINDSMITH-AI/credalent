@@ -223,6 +223,8 @@ const region = (page: Page, name: string) => page.getByRole('region', { name });
 
     // The scorecard page's Audit trail: the same history, with who made each change.
     await page.goto(`/app/interviews/${interviewId}`);
+    // AIV-P1-715: the audit trail is the "Audit history" fold in the scorecard's summary.
+    await page.getByRole('button', { name: 'Audit history' }).click();
     const trail = region(page, 'Audit trail');
     await expect(trail.getByRole('listitem').first()).toContainText(
       /· \d{1,2} [A-Z][a-z]+ \d{4}, \d{2}:\d{2} \([^)]+\) · by you/,
