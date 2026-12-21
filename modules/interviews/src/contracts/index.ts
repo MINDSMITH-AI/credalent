@@ -447,14 +447,31 @@ export interface InterviewsContract {
   ): Promise<{ interviewId: string }>;
   /**
    * The guest interviewers who are on these interviews' rounds but have not accepted yet (AIV-P1-486), by interview id,
-   * as invitation ids: for admins and recruiters on each job; an interview they cannot schedule is absent.
+   * as invitation ids: for admins and recruiters on each job; an interview they cannot schedule is absent. A row whose
+   * invitation was revoked or has expired is removed here and not listed (AIV-P1-E19).
    */
   listPendingInterviewers(ctx: WorkspaceContext, interviewIds: string[]): Promise<Record<string, string[]>>;
   /**
    * Called as a guest accepts their invitation, in the accept's transaction (AIV-P1-486): each round they were put on that
-   * is still scheduled and to come gets an interview of their own; the waiting rows are removed. Audited per round.
+   * is still scheduled and to come, on a job still open, gets an interview of their own; the waiting rows are removed.
+   * `alongside` queues the guest's email for each new interview (with who put them on the round), before the audit entry,
+   * which is written per round last.
    */
-  activatePendingInterviewers(ctx: WorkspaceContext, invitationId: string): Promise<void>;
+  activatePendingInterviewers(
+    ctx: WorkspaceContext,
+    invitationId: string,
+    alongside?: (interviewId: string, addedBy: string) => Promise<void>,
+  ): Promise<void>;
+  /**
+   * Admins and recruiters on the job (AIV-P1-E19): takes a guest who has not accepted yet off the round of this interview.
+   * Throws `pending_not_found`. Audited with the reason, by invitation id.
+   */
+  removePendingInterviewer(
+    ctx: WorkspaceContext,
+    interviewId: string,
+    invitationId: string,
+    reason: string,
+  ): Promise<void>;
   /**
    * Admins and recruiters on the job (AIV-P1-281): "not taking part": cancels one interviewer's interview of a round
    * with others, so the round completes on theirs. Throws `panel_last`, `status_move`. Audited with the reason.
