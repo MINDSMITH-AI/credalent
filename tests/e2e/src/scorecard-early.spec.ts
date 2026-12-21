@@ -137,8 +137,6 @@ test('Scenario: Submitting before the interview asks first; the calendar and the
 }) => {
   await signIn(page, { email: creator });
   await page.goto(`/app/interviews/${interviewId}`);
-  // AIV-P1-716: submitting is its own stage, after the ratings are in.
-  await page.getByLabel('Review and submit').check();
   const submit = page.getByRole('button', { name: 'Submit scorecard' });
   const ratings = page.getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ });
   await ratings.getByRole('radio', { name: 'Clearly shown' }).focus();
@@ -147,6 +145,8 @@ test('Scenario: Submitting before the interview asks first; the calendar and the
     .getByRole('region', { name: /^Retrieval and evaluation/ })
     .getByLabel('What you saw or heard')
     .fill(NOTE);
+  // AIV-P1-716: submitting is its own stage, after the ratings are in.
+  await page.getByLabel(/^Review and submit/).check();
   await expect(page.getByText('From 55 to 75 of 100 backed by evidence.')).toBeVisible();
   const early = page
     .getByRole('alert')

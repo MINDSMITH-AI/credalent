@@ -64,7 +64,9 @@ describe('readTranscript', () => {
   });
 
   it('a .docx that is not a zip is not read', async () => {
-    await expect(readTranscript(new File(['not a zip'], 'round-1.docx'))).resolves.toEqual({ error: 'failed' });
+    await expect(readTranscript(new File(['not a zip'], 'round-1.docx'))).resolves.toEqual({
+      error: 'file_unreadable',
+    });
   });
 
   it('reads an hour-long Teams export: a file far over 240 KB whose speaker text fits 60,000 characters', async () => {

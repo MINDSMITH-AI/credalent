@@ -54,6 +54,7 @@ export const SUMMARY_ERROR_KEYS = [
   'transcript_too_long',
   'transcript_purged',
   'summary_pending',
+  'file_unreadable',
   'failed',
 ] as const;
 export type SummaryErrorKey = (typeof SUMMARY_ERROR_KEYS)[number];

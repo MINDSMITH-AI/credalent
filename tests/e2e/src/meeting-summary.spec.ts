@@ -328,6 +328,8 @@ for (const theme of cases) {
     test.setTimeout(120_000);
     await signIn(page, { email: creator });
     await page.goto(`/app/interviews/${interviewOf.get(theme)}`);
+    // AIV-P1-715: the summary and transcript are the Meeting notes tab.
+    await page.getByLabel(/^Meeting notes/).check();
     await expect(panel(page).getByRole('heading', { level: 2, name: 'Meeting summary' })).toBeVisible();
 
     // Scenario Outline: Input limits: an empty box analyses nothing.
@@ -427,11 +429,16 @@ for (const theme of cases) {
     await expect(
       panel(page).getByText('The scorecard is filled from the summary. Check each rating and note.'),
     ).toBeVisible();
+    await page.getByLabel(/^Interview guide/).check();
     const retrieval = card(page, 'Retrieval and evaluation');
     await expect(retrieval.getByRole('radio', { name: 'Clearly shown' })).toBeChecked();
     await expect(retrieval.getByLabel('What you saw or heard')).toHaveValue(
       theme === 'plain' ? `“${QUOTE}”` : `00:12 · “${QUOTE}”`,
     );
+    await page
+      .getByRole('navigation', { name: 'Competencies' })
+      .getByRole('button', { name: /^Cost and reliability/ })
+      .click();
     await expect(card(page, 'Cost and reliability').getByRole('radio', { checked: true })).toHaveCount(0);
     await expectAccessible(page);
     const filled = await rankedRow(page, theme);
@@ -439,9 +446,9 @@ for (const theme of cases) {
     await filled.tab.close();
 
     // The interviewer submits as usual: the preview first, then the unrated competency asks before anything is sent.
+    // AIV-P1-716: the preview and submitting are the review stage, after the ratings are in.
+    await page.getByLabel(/^Review and submit/).check();
     await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
-    // AIV-P1-716: submitting is its own stage, after the ratings are in.
-    await page.getByLabel('Review and submit').check();
     const submit = page.getByRole('button', { name: 'Submit scorecard' });
     await submit.focus();
     await page.keyboard.press('Enter');
@@ -465,6 +472,7 @@ test('Scenario: a recruiter sees the summary panel beside a scorecard they canno
 }) => {
   await signIn(page, { email: recruiter });
   await page.goto(`/app/interviews/${interviewOf.get('recruiter')}`);
+  await page.getByLabel(/^Meeting notes/).check();
   await expect(page.getByRole('heading', { name: 'Meeting summary' })).toBeVisible();
   await expect(page.getByText('You can read this scorecard but not change it.', { exact: false })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Submit scorecard' })).toHaveCount(0);

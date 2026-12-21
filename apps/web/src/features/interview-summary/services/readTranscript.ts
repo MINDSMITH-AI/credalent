@@ -12,12 +12,12 @@ export async function readTranscript(
   if (file.size > TRANSCRIPT_MAX_BYTES) return { error: 'summary_too_long' };
   if (/\.docx$/i.test(file.name)) {
     const xml = await docxDocument(file).catch(() => null);
-    if (xml === null) return { error: 'failed' };
+    if (xml === null) return { error: 'file_unreadable' };
     const cues = docxParagraphsToCues(documentXmlParagraphs(xml));
     return { text: cuesToText(cues), cues };
   }
   const read = await file.text().catch(() => null);
-  if (read === null) return { error: 'failed' };
+  if (read === null) return { error: 'file_unreadable' };
   if (/\.vtt$/i.test(file.name) || read.startsWith('WEBVTT')) return { text: vttToText(read), cues: vttToCues(read) };
   return { text: read, cues: null };
 }

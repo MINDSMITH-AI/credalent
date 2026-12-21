@@ -170,12 +170,27 @@ const radio = (page: Page, name: string) =>
 /** The preview's server action carries the ratings; the draft's autosave carries a draft. */
 const isPreview = (body: string | null) => (body ?? '').includes('"ratings"');
 
-/** The panel's heading, strength line and score line, the score line in the polite live region. */
-async function expectEffect(page: Page, heading: string, strength: string, score: string) {
-  await expect(effect(page).locator('[aria-live="polite"]')).toHaveText(score);
-  await expect(effect(page).getByText(heading, { exact: true })).toBeVisible();
-  await expect(effect(page).getByText(strength, { exact: true })).toBeVisible();
+/**
+ * The preview is drawn on the review stage (AIV-P1-716), hidden while interviewing: read it there, then return to the
+ * guide with the chosen rating focused again, so the keyboard sequence goes on.
+ */
+async function inReview(page: Page, read: () => Promise<void>) {
+  await page.getByLabel(/^Review and submit/).check();
+  await read();
+  await page.getByLabel(/^Interview guide/).check();
+  const chosen = page
+    .getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ })
+    .getByRole('radio', { checked: true });
+  if (await chosen.count()) await chosen.focus();
 }
+
+/** The panel's heading, strength line and score line, the score line in the polite live region. */
+const expectEffect = (page: Page, heading: string, strength: string, score: string) =>
+  inReview(page, async () => {
+    await expect(effect(page).locator('[aria-live="polite"]')).toHaveText(score);
+    await expect(effect(page).getByText(heading, { exact: true })).toBeVisible();
+    await expect(effect(page).getByText(strength, { exact: true })).toBeVisible();
+  });
 
 test('Scenario Outline: each rating previews its change, by keyboard, applying nothing, axe clean', async ({
   page,
@@ -190,9 +205,11 @@ test('Scenario Outline: each rating previews its change, by keyboard, applying n
   await page.goto(`/app/interviews/${interviewId}`);
 
   // Scenario: Before any rating.
-  await expect(
-    effect(page).getByText('Rate Retrieval and evaluation to preview how the score would change.'),
-  ).toBeVisible();
+  await inReview(page, () =>
+    expect(
+      effect(page).getByText('Rate Retrieval and evaluation to preview how the score would change.'),
+    ).toBeVisible(),
+  );
 
   // Scenario Outline: Rating previews the change, by keyboard: Space rates, the arrow keys move the rating.
   await radio(page, 'Partly shown').focus();
@@ -210,12 +227,14 @@ test('Scenario Outline: each rating previews its change, by keyboard, applying n
     'Retrieval and evaluation: Supporting to Medium.',
     'From 55 to 75 of 100 backed by evidence.',
   );
-  await expect(effect(page).getByText('Before: Observed')).toBeVisible();
-  // AIV-P1-472: the marker the submitted result carries; AIV-P1-514's rings, "now" and "after".
-  await expect(effect(page).getByText('After: Observed')).toBeVisible();
-  await expect(effect(page).getByRole('img', { name: '55 of 100 backed by evidence now' })).toBeVisible();
-  await expect(effect(page).getByRole('img', { name: '75 of 100 backed by evidence after' })).toBeVisible();
-  await expectAccessible(page);
+  await inReview(page, async () => {
+    await expect(effect(page).getByText('Before: Observed')).toBeVisible();
+    // AIV-P1-472: the marker the submitted result carries; AIV-P1-514's rings, "now" and "after".
+    await expect(effect(page).getByText('After: Observed')).toBeVisible();
+    await expect(effect(page).getByRole('img', { name: '55 of 100 backed by evidence now' })).toBeVisible();
+    await expect(effect(page).getByRole('img', { name: '75 of 100 backed by evidence after' })).toBeVisible();
+    await expectAccessible(page);
+  });
   // Strongly shown reads as Clearly shown, so wait for its own answer.
   const strongly = page.waitForResponse(
     (r) => isPreview(r.request().postData()) && /strongly_shown/.test(r.request().postData() ?? ''),
@@ -237,9 +256,13 @@ test('Scenario Outline: each rating previews its change, by keyboard, applying n
     'Stays at 55 of 100 backed by evidence.',
   );
   // AIV-P1-274, "The preview says what would lift a Not shown".
-  await expect(
-    effect(page).getByText('Retrieval and evaluation counts as a claim until a later round or new evidence shows it.'),
-  ).toBeVisible();
+  await inReview(page, () =>
+    expect(
+      effect(page).getByText(
+        'Retrieval and evaluation counts as a claim until a later round or new evidence shows it.',
+      ),
+    ).toBeVisible(),
+  );
 
   // Scenario: Preview applies nothing: rated Strongly shown, reloaded without submitting.
   const draftSaved = page.waitForResponse(
@@ -247,11 +270,18 @@ test('Scenario Outline: each rating previews its change, by keyboard, applying n
   );
   await page.keyboard.press('ArrowLeft');
   await expect(radio(page, 'Strongly shown')).toBeChecked();
-  await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
+  await inReview(page, () =>
+    expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.'),
+  );
   await draftSaved;
   await page.reload();
   await expect(radio(page, 'Strongly shown')).toBeChecked();
-  await expect(page.getByRole('list', { name: 'Interview rounds' })).toContainText('55 of 100 backed by evidence');
+  // No score in the header while interviewing; the review stage holds the one on file.
+  await page.getByLabel(/^Review and submit/).check();
+  await expect(
+    page.getByRole('img', { name: '55 of 100 backed by evidence · up to 75 if claims hold' }).first(),
+  ).toBeVisible();
+  await page.getByLabel(/^Interview guide/).check();
   expect(await rankedRow(page)).toBe(ranked);
   expect(await auditEntries()).toBe(audits);
 
@@ -261,8 +291,10 @@ test('Scenario Outline: each rating previews its change, by keyboard, applying n
   );
   await radio(page, 'Clearly shown').focus();
   await page.keyboard.press('Space');
-  await expect(effect(page).locator('[aria-live="polite"]')).toHaveText(
-    'Preview unavailable. Your rating is kept and will be applied when you submit.',
-  );
   await expect(radio(page, 'Clearly shown')).toBeChecked();
+  await inReview(page, () =>
+    expect(effect(page).locator('[aria-live="polite"]')).toHaveText(
+      'Preview unavailable. Your rating is kept and will be applied when you submit.',
+    ),
+  );
 });

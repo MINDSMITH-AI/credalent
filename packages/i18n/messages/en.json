@@ -7057,7 +7057,7 @@
       "already": "Already submitted",
       "changed": "The assessment changed since this preview. Check the new preview, then submit again.",
       "incomplete": "Not submitted: {count, plural, =0 {rate at least one competency and write a note for each rating, then submit again} other {# to fix}}",
-      "failed": "Not submitted. Your ratings are saved. Try again.",
+      "failed": "Could not submit. Your ratings are saved.",
       "notAssessed": "Not submitted. {name} has no assessment to change yet.",
       "rubricChanged": "Not submitted. The job’s scoring guide changed after this interview was planned.",
       "notHeld": "Not submitted. This interview has not been held yet.",
@@ -7198,7 +7198,9 @@
         "interviews": "Back to Interviews",
         "candidates": "Back to {name}"
       }
-    }
+    },
+    "noAccess": "You do not have access to this interview.",
+    "assessedAt": "{at, date, weekday} {at, date, dayMonth}"
   },
   "interviewSummary": {
     "excerptSource": "Interview transcript",
@@ -7251,7 +7253,8 @@
       "transcript_empty": "The transcript has no lines to keep.",
       "transcript_too_long": "Shorten the transcript to 60,000 characters or fewer.",
       "transcript_purged": "Transcript deleted after 30 days",
-      "failed": "That did not go through."
+      "failed": "That did not go through.",
+      "file_unreadable": "Could not read the file"
     }
   },
   "jobEvidence": {

@@ -122,11 +122,14 @@ function Rounds({ view, submitted }: { view: Ready; submitted: boolean }) {
           <span className="font-bold text-text">{t('scorecard.assessed')}</span>
           <span className="flex flex-wrap items-center gap-2 text-meta text-text-2">
             {view.assessed
-              ? t('scorecard.assessedOn', {
-                  at: new Date(view.assessed.at),
-                  // One notation (AIV-P1-328): "68 of 100 backed by evidence · up to 84 if claims hold".
-                  score: formatScore(t, scoreOf(view.assessed)).caption,
-                })
+              ? submitted
+                ? t('scorecard.assessedOn', {
+                    at: new Date(view.assessed.at),
+                    // One notation (AIV-P1-328): "68 of 100 backed by evidence · up to 84 if claims hold".
+                    score: formatScore(t, scoreOf(view.assessed)).caption,
+                  })
+                : // No number while interviewing: it would steer the questions (AIV-P1-714); the review has it.
+                  t('scorecard.assessedAt', { at: new Date(view.assessed.at) })
               : t('scorecard.notAssessedYet')}
             {view.assessed ? (
               <ValueBasis basis="observed" label={t('ranking.observed')} />

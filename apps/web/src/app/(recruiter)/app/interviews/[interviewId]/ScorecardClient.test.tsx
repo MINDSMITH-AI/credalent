@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScorecardState } from '@/features/scorecard/components/ScorecardState.tsx';
@@ -33,9 +33,6 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-// AIV-P1-714: the tabs keep every panel mounted, so a query reaches a panel that is not shown; a test that checks what
-// is shown says so (`shown`).
-configure({ defaultHidden: true });
 beforeEach(() => {
   fake.save.mockResolvedValue(true);
   fake.preview.mockResolvedValue(null);
@@ -148,8 +145,16 @@ const show = (over: Partial<ScorecardData> = {}) =>
     </IntlProvider>,
   );
 
+// A panel that is not shown is out of the accessibility tree: a test opens the tab it reads, as a person does.
+const openTab = (name: string) => {
+  const tab = screen.getByRole('radio', { name: new RegExp(`^${name}`) }) as HTMLInputElement;
+  if (!tab.checked) fireEvent.click(tab);
+};
+const review = () => openTab('Review and submit');
+const notes = () => openTab('Meeting notes');
 // Only the current competency is drawn (AIV-P1-714): opening one is a click on its row of the list.
 const card = (name: string) => {
+  openTab('Interview guide');
   if (!screen.queryByRole('region', { name: new RegExp(`^${name}`) }))
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }));
   return screen.getByRole('region', { name: new RegExp(`^${name}`) });
@@ -193,7 +198,7 @@ describe('Scenario: Scorecard shows what to test', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual([
-      'Evidence assessedThu 12 Nov · 55 of 100 backed by evidence · up to 70 if claims holdObserved',
+      'Evidence assessedThu 12 NovObserved',
       'Round 1Current round',
       'Round 2If shortlisted',
       'Round 3If shortlisted',
@@ -292,7 +297,7 @@ describe('Scenario: No AI or overall judgement of the person', () => {
       screen
         .getAllByRole('radiogroup')
         .filter((g) => !/^Question \d/.test(g.textContent ?? '') && !g.textContent?.startsWith('Scorecard sections')),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
   });
 });
 
@@ -313,7 +318,7 @@ describe('Scenario: Rate and note', () => {
     expect(sent.draft.competencies[1]).toMatchObject({ rating: null, note: '' });
     expect(fake.push).toHaveBeenCalledWith('/app/interviews');
     // The assessment line is as it was: saving a draft changes no score.
-    expect(screen.getByText('Thu 12 Nov · 55 of 100 backed by evidence · up to 70 if claims hold')).toBeTruthy();
+    expect(screen.getByText('Thu 12 Nov')).toBeTruthy();
   });
 
   it('a draft that could not be saved says so and stays on the page', async () => {
@@ -452,6 +457,7 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
     const user = userEvent.setup();
     show();
     expect(screen.queryByText(BLOCKED)).toBeNull();
+    review();
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     expect(screen.getByRole('alert').textContent).toBe(BLOCKED);
     expect(fake.submit).not.toHaveBeenCalled();
@@ -536,6 +542,7 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
     expect(screen.getByText(INCOMPLETE)).toBeTruthy();
     expect(fake.submit).not.toHaveBeenCalled();
     // AIV-P1-288: the summary under the button takes the focus back to the note.
+    review();
     const fixes = screen.getByRole('list', { name: 'To fix before submitting' });
     (document.activeElement as HTMLElement).blur();
     await user.click(
@@ -548,6 +555,7 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
 
     await user.type(note, 'Asked how she measured retrieval quality; she gave no recall figures');
     // Nothing left to fix: the list goes, and the line still says how to finish.
+    review();
     expect(screen.queryByRole('list', { name: 'To fix before submitting' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     await user.click(screen.getByRole('button', { name: 'Submit anyway' }));
@@ -567,6 +575,7 @@ describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
   it('the scale sits beside the rating, with what "Not shown" does always visible', () => {
     show();
     const scale = within(document.getElementById('rating-scale') as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'What each answer does' }));
     const lines = scale.getAllByRole('term').map((dt) => `${dt.textContent} ${dt.nextElementSibling?.textContent}`);
     expect(lines).toEqual([
       'Strongly shown: adds Medium interview evidence, the most one interviewer’s word can add. Strong needs a second, independent source.',
@@ -595,6 +604,7 @@ describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
 
   it('source links read in the body face, and "Your own questions" appears once', () => {
     show();
+    fireEvent.click(screen.getByRole('button', { name: 'View supporting evidence' }));
     for (const sources of screen.getAllByRole('list', { name: 'Sources' }))
       expect(sources.className).not.toContain('font-mono');
     cleanup();
@@ -651,6 +661,7 @@ describe('Scenario: Recommendation is not a decision', () => {
   it('a recommendation is one field of the draft', async () => {
     const user = userEvent.setup();
     show();
+    review();
     const group = screen.getByRole('radiogroup', { name: 'Next-stage recommendation' });
     expect(
       within(group)
@@ -713,7 +724,10 @@ const summary = (status: 'proposed' | 'filled') => ({
 });
 const noteOf = (name: string) =>
   (within(card(name)).getByLabelText('What you saw or heard') as HTMLTextAreaElement).value;
-const primary = (name: string) => screen.getByRole('button', { name }).className.includes('bg-action');
+const primary = (name: string, open = review) => {
+  open();
+  return screen.getByRole('button', { name }).className.includes('bg-action');
+};
 const withSummary = (status: 'proposed' | 'filled', over: Partial<ScorecardData> = {}) =>
   render(
     <IntlProvider {...intl}>
@@ -726,7 +740,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
   it('"Submit scorecard" is not a primary button while the preview card is open, so the view has one', () => {
     withSummary('proposed');
     expect(primary('Submit scorecard')).toBe(false);
-    expect(primary('Fill the scorecard')).toBe(true);
+    expect(primary('Fill the scorecard', notes)).toBe(true);
     cleanup();
     withSummary('filled');
     expect(primary('Submit scorecard')).toBe(true);
@@ -738,6 +752,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
     const filling = Promise.withResolvers<{ panel: ReturnType<typeof summary>; draft: null }>();
     fake.fill.mockReturnValue(filling.promise);
     withSummary('proposed');
+    notes();
     await user.click(screen.getByRole('button', { name: 'Fill the scorecard' }));
     const start = screen.getByRole('button', { name: 'Start video interview' }) as HTMLButtonElement;
     const close = screen.getByRole('button', { name: 'Save and close' }) as HTMLButtonElement;
@@ -752,6 +767,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
   // for the interviewer, with a scorecard they cannot change.
   it('is shown whenever the server gives the summary, also with a read-only scorecard, and not without one', () => {
     withSummary('proposed', { canEdit: false });
+    notes();
     expect(screen.getByRole('heading', { name: 'Meeting summary' })).toBeTruthy();
     cleanup();
     render(
@@ -773,6 +789,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
         />
       </IntlProvider>,
     );
+    notes();
     expect((screen.getByRole('checkbox', { name: /Retrieval and evaluation/ }) as HTMLInputElement).checked).toBe(
       false,
     );
@@ -795,6 +812,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
     });
     withSummary('proposed', { draft: { ...draft, competencies: [first, own] } });
     // Cost and reliability is already rated: unticked by default, so the fill leaves it alone.
+    notes();
     expect(
       (screen.getByRole('checkbox', { name: 'Fill this competency: Cost and reliability' }) as HTMLInputElement)
         .checked,
@@ -826,8 +844,10 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
 // AIV-P2-005, AIV-P1-514: "Score if you submit now", with the assessment’s preview faked as it answers for Daniel (55, Supporting).
 const EMPTY = 'Rate Retrieval and evaluation to preview how the score would change.';
 const UNAVAILABLE = 'Preview unavailable. Your rating is kept and will be applied when you submit.';
-const effectCard = () =>
-  screen.getByRole('heading', { level: 2, name: 'Score if you submit now' }).parentElement as HTMLElement;
+const effectCard = () => {
+  review();
+  return screen.getByRole('heading', { level: 2, name: 'Score if you submit now' }).parentElement as HTMLElement;
+};
 const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 const state = (strength: string | null, provenLevel = 0) => ({ strength, provenLevel });
 const answer = (from: ReturnType<typeof state>, to: ReturnType<typeof state>, score: [number, number]) => ({
@@ -922,6 +942,7 @@ describe('Scenario Outline: Rating previews the change', () => {
     const group = rating('Retrieval and evaluation');
     await user.click(within(group).getByRole('radio', { name: 'Clearly shown' }));
     await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
+    openTab('Interview guide');
     await user.click(within(group).getByRole('radio', { name: 'Not shown' }));
     expect(within(effectCard()).getByText('Previewing…')).toBeTruthy();
     expect(within(effectCard()).queryByText('Evidence strengthened')).toBeNull();
@@ -1020,6 +1041,7 @@ describe('Scenario: Submitting applies the change', () => {
     show();
     for (const name of ['Retrieval and evaluation', 'Cost and reliability'])
       for (const button of within(card(name)).getAllByRole('radio', { name: 'Not asked' })) await user.click(button);
+    review();
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText('Scorecard submitted. Daniel Novak’s assessment is unchanged.')).toBeTruthy();
@@ -1027,7 +1049,7 @@ describe('Scenario: Submitting applies the change', () => {
   });
 });
 
-const FAILED = 'Not submitted. Your ratings are saved. Try again.';
+const FAILED = 'Could not submit. Your ratings are saved.';
 
 describe('Scenario: Double submit, and a submit that fails', () => {
   it('"already" says "Already submitted" as submitted, with the ranking, and Submit stays disabled', async () => {
@@ -1089,6 +1111,7 @@ describe('a submitted scorecard', () => {
     show({ canEdit: false, submitted: true });
     expect(screen.getByText('This scorecard is submitted. It can no longer change.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Submit scorecard' })).toBeNull();
+    review();
     expect(screen.getByRole('link', { name: 'See the ranking' })).toBeTruthy();
     // Reopened, not just submitted here: no confirmation is announced again.
     expect(screen.queryByText('Already submitted')).toBeNull();
@@ -1103,6 +1126,7 @@ describe('waiting for the preview (AIV-P2-006)', () => {
     const user = userEvent.setup();
     show();
     await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
+    review();
     const submit = screen.getByRole('button', { name: 'Submit scorecard' }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     expect(screen.getByText('Submitting waits for the preview of your ratings.').id).toBe(
@@ -1301,6 +1325,7 @@ describe('Scenario: Review and submit (AIV-P1-716)', () => {
 
   it('after submitting it offers the way back and the ranking, and changes no stage', () => {
     show({ submitted: true, canEdit: false });
+    review();
     expect(screen.getByRole('link', { name: 'Back to Interviews' }).getAttribute('href')).toBe('/app/interviews');
     expect(screen.getByRole('link', { name: 'Open ranking' }).getAttribute('href')).toBe('/app/jobs/j-ai/candidates');
   });

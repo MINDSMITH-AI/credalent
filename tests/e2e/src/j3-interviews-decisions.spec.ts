@@ -269,6 +269,8 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
     await expect(clearly).toBeChecked({ timeout: 500 });
   }).toPass();
   await card.getByLabel('What you saw or heard').fill('Walked through the 200-question set he built');
+  // AIV-P1-716: the preview is drawn on the review stage; the guide shows no score while interviewing.
+  await page.getByLabel(/^Review and submit/).check();
   await expect(effect.locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
   // AIV-P1-472: the marker the submitted result carries, never "Projection"; the scorecard's own limit.
   await expect(effect.getByText('After: Observed')).toBeVisible();
@@ -276,29 +278,26 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await expect(effect.getByRole('img', { name: '75 of 100 backed by evidence after' })).toBeVisible();
   await expect(effect).toContainText('One interviewer saw this in the interview. Not checked by a second source.');
 
-  // AIV-P1-473: every competency of the guide can be rated: the others, collapsed, with the same scale.
-  const others = page.getByRole('button', { name: 'Other competencies in this job' });
-  await expect(others).toHaveAttribute('aria-expanded', 'false');
-  await expect(async () => {
-    await others.click();
-    await expect(others).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
-  }).toPass();
+  // AIV-P1-473: every competency of the guide can be rated: the others are listed under their own heading, one at a time.
+  await page.getByLabel(/^Interview guide/).check();
+  const list = page.getByRole('navigation', { name: 'Competencies' });
+  await expect(list.getByRole('heading', { level: 3, name: 'Other competencies in this job' })).toBeVisible();
+  await expect(list.getByRole('button', { name: /^Python service engineering/ })).toBeVisible();
+  await list.getByRole('button', { name: /^Cost and reliability/ }).click();
   const cost = page.getByRole('region', { name: /^Cost and reliability/ });
   const notShown = page
     .getByRole('radiogroup', { name: /^Your assessment ?: Cost and reliability$/ })
     .getByRole('radio', { name: 'Not shown' });
-  await expect(page.getByRole('radiogroup', { name: /^Your assessment ?: Python service engineering$/ })).toBeVisible();
   await notShown.focus();
   await page.keyboard.press('Space');
   await expect(notShown).toBeChecked();
   await cost.getByLabel('What you saw or heard').fill('Asked about the March incident; could not name what failed.');
   // A Not shown on a competency with nothing on file moves nothing: the score stays the shown one's.
+  await page.getByLabel(/^Review and submit/).check();
   await expect(effect.locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
   await page.getByRole('radiogroup', { name: 'Next-stage recommendation' }).getByRole('radio').first().check();
 
   // Submit: the scorecard is logged and the ranking shows the new score.
-  // AIV-P1-716: submitting is its own stage, after the ratings are in.
-  await page.getByLabel('Review and submit').check();
   await page.getByRole('button', { name: 'Submit scorecard' }).click();
   await page.getByRole('button', { name: 'Confirm and submit' }).click();
   const confirmed = page.getByRole('status').filter({
