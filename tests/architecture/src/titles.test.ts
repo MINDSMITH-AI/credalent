@@ -13,7 +13,9 @@ const walk = (dir: string): string[] =>
 const files = walk(app);
 const pages = files.filter((f) => f.endsWith('/page.tsx'));
 const hasTitle = (f: string) =>
-  /export (?:async function generateMetadata|const (?:generateMetadata|metadata))\b/.test(readFileSync(f, 'utf8'));
+  /export (?:async function generateMetadata|const (?:generateMetadata|metadata)|\{ generateMetadata \} from)\b/.test(
+    readFileSync(f, 'utf8'),
+  );
 const rel = (f: string) => relative(app, f);
 
 /** Redirect-only pages, and token links whose title must not name the record (AIV-P1-336, AGENTS.md 1.2). */
