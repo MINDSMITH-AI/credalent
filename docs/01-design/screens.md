@@ -29,6 +29,12 @@ The canvas's "Recruiter journey" page redraws the recruiter screens in Credalent
 | [`R-Interviews.dc.html`](artboards/R-Interviews.dc.html)           | 6.1 Interviews                                                     | `/app/interviews`                                 | 9         |
 | [`R-Scorecard.dc.html`](artboards/R-Scorecard.dc.html)             | 6.2 Interview scorecard                                            | `/app/interviews/[interviewId]`                   | 9         |
 | [`R-Live.dc.html`](artboards/R-Live.dc.html)                       | 6.2b Live interview                                                | `/app/interviews/[interviewId]/live`              | 9         |
+| [`RX-Jobs.dc.html`](artboards/RX-Jobs.dc.html)                     | Proposal: Jobs landing (replaces R-Jobs once approved)             | `/app/jobs`                                       | 9         |
+| [`RX-JobInterviews.dc.html`](artboards/RX-JobInterviews.dc.html)   | Proposal: job header, job switcher, a job's Interviews tab         | `/app/jobs/[jobId]/interviews`                    | 9         |
+| [`RX-Interviews.dc.html`](artboards/RX-Interviews.dc.html)         | Proposal: global Interviews, calendar and list                     | `/app/interviews`                                 | 9         |
+| [`RX-Schedule.dc.html`](artboards/RX-Schedule.dc.html)             | Proposal: schedule from a job or from the global page              | `/app/interviews`, `/app/jobs/[jobId]/interviews` | 9         |
+| [`RX-Scorecard.dc.html`](artboards/RX-Scorecard.dc.html)           | Proposal: scorecard (guide, meeting notes, review, completed)      | `/app/interviews/[interviewId]`                   | 9         |
+| [`RX-ScorecardLive.dc.html`](artboards/RX-ScorecardLive.dc.html)   | Proposal: live interview with origin-aware return                  | `/app/interviews/[interviewId]/live`              | 9         |
 | [`R-Pack.dc.html`](artboards/R-Pack.dc.html)                       | 6.3 Decision pack                                                  | `/app/jobs/[jobId]/pack`                          | 10        |
 | [`K-Shortlist.dc.html`](artboards/K-Shortlist.dc.html)             | 6.4 Client view of the shortlist                                   | `/share/[token]`                                  | 10        |
 | [`R-Message.dc.html`](artboards/R-Message.dc.html)                 | 6.5 Message candidates                                             | `/app/jobs/[jobId]/message`                       | 10        |
