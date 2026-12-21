@@ -74,7 +74,7 @@ function Chosen({
         <span className="text-meta text-text-2">
           {c('job', { job: first.job, round: first.roundName ?? t('roundNumber', { n: first.round }) })}
         </span>
-        <Link href={jobHref(first.jobId)} className="text-meta font-bold text-action underline">
+        <Link href={jobHref(first.jobId)} className="text-meta font-bold text-action-text underline">
           {t('filters.openJobFor', { job: first.job })}
         </Link>
         <Match row={first} />

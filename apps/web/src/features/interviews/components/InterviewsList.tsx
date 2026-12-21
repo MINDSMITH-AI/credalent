@@ -365,7 +365,7 @@ function CandidateCell({ row }: { row: InterviewRow }) {
 /** The job's title, a link to its workspace (AIV-P1-713); the column is left out on a job's own tab. */
 function JobCell({ row }: { row: InterviewRow }) {
   return (
-    <Link href={jobInterviewsPath(row.jobId) as Route} className="text-action underline">
+    <Link href={jobInterviewsPath(row.jobId) as Route} className="text-action-text underline">
       {row.job}
     </Link>
   );

@@ -66,7 +66,7 @@ test('Scenario: Scorecards due match on the sidebar, Interviews and the desk', a
 test('Scenario: Completed tab and summary, by keyboard', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/interviews?show=list');
-  await page.getByRole('radio', { name: /^Scorecards due/ }).check({ force: true });
+  await tabWith(page, 'Huda Al Mansoori');
   await page.getByRole('radio', { name: /^Scorecards due/ }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: 'Completed 1' })).toBeChecked();
@@ -84,7 +84,7 @@ test('Scenario: Empty state', async ({ page }) => {
   await signIn(page, { email: 'nadia@example.com' });
   await page.goto('/app/interviews?show=list');
   await expect(page.getByText(EMPTY)).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'Today 0' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'All 0' })).toBeChecked();
   await expect(page.getByText(/so far\.$/)).toHaveCount(0);
   // No ongoing interview: the sidebar shows no count.
   await expect(
@@ -137,5 +137,5 @@ test('Scenario: A refused "Start interview" shows the No access page; allowed, i
   await start();
   await expect(page.getByRole('heading', { level: 1, name: 'Round 1 scorecard: Arjun Menon' })).toBeVisible();
   await page.goto('/app/interviews?show=list');
-  await expect(row(page, 'Arjun Menon').getByRole('cell').nth(4)).toHaveText('In progress');
+  await expect(row(page, 'Arjun Menon').getByRole('cell').nth(5)).toHaveText('In progress');
 });

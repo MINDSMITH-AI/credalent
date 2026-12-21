@@ -6484,6 +6484,7 @@
     "moreActions": "More actions",
     "moreActionsFor": "More actions for the interview with {name}",
     "views": {
+      "all": "All",
       "ongoing": "Ongoing",
       "completed": "Completed",
       "cancelled": "Cancelled",

@@ -63,8 +63,10 @@ describe('splitTabs', () => {
     expect(by['to-schedule'].map((r) => r.id)).toEqual(['c']);
     expect(by['scorecards-due'].map((r) => r.id)).toEqual(['e', 'd']);
     expect(by.completed.map((r) => r.id)).toEqual(['g']);
-    expect(firstTab(by)).toBe('today');
-    expect(firstTab(splitTabs({ ongoing: [], completed: [], cancelled: [] }))).toBe('today');
+    expect(firstTab(by)).toBe('all');
+    expect(by.all).toHaveLength(6);
+    expect(firstTab(splitTabs({ ongoing: [], completed: [], cancelled: [] }))).toBe('all');
+    expect(firstTab(splitTabs({ ongoing: [], completed: by.completed, cancelled: [] }))).toBe('completed');
   });
 });
 

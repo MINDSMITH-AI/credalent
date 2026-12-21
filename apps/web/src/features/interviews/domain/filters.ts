@@ -7,7 +7,7 @@ import type { InterviewRow } from './interviews.ts';
 // (AGENTS.md 1.2), so `Filters` has no field for it and `applyFilters` takes it apart.
 
 /** The tab values are the URL's too (`?tab=scorecards-due`). */
-export const TABS = ['today', 'upcoming', 'to-schedule', 'scorecards-due', 'completed', 'cancelled'] as const;
+export const TABS = ['all', 'today', 'upcoming', 'to-schedule', 'scorecards-due', 'completed', 'cancelled'] as const;
 export type Tab = (typeof TABS)[number];
 /** A job's own tab has no "Today": what is on today reads Upcoming there. */
 export const JOB_TABS = ['to-schedule', 'upcoming', 'scorecards-due', 'completed', 'cancelled'] as const;
@@ -68,6 +68,7 @@ type Lists = { ongoing: InterviewRow[]; completed: InterviewRow[]; cancelled: In
 /** Every tab's rows; the most overdue scorecard comes first so it is easy to find. */
 export function splitTabs({ ongoing, completed, cancelled }: Lists, scope: Scope = 'all'): Record<Tab, InterviewRow[]> {
   const out: Record<Tab, InterviewRow[]> = {
+    all: ongoing,
     today: [],
     upcoming: [],
     'to-schedule': [],
@@ -80,9 +81,13 @@ export function splitTabs({ ongoing, completed, cancelled }: Lists, scope: Scope
   return out;
 }
 
-/** The tab to open on: the first with rows, in the order a day is worked. */
+/** The tab to open on: a job's first with rows; the global page's All, or Completed when nothing is ongoing (AIV-P1-321). */
 export const firstTab = (by: Record<Tab, InterviewRow[]>, scope: Scope = 'all'): Tab =>
-  tabsOf(scope).find((tab) => by[tab].length > 0) ?? (scope === 'job' ? 'to-schedule' : 'today');
+  scope === 'job'
+    ? (JOB_TABS.find((tab) => by[tab].length > 0) ?? 'to-schedule')
+    : by.all.length === 0 && by.completed.length > 0
+      ? 'completed'
+      : 'all';
 
 /** The tabs drawn: Cancelled only once there is one. */
 export const shownTabs = (by: Record<Tab, InterviewRow[]>, scope: Scope = 'all') =>

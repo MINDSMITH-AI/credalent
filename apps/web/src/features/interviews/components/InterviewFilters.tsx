@@ -96,7 +96,7 @@ export function InterviewFilters({
           <Link
             href={jobHref(job.value)}
             aria-label={t('filters.openJobFor', { job: job.label })}
-            className="font-bold text-action underline"
+            className="font-bold text-action-text underline"
           >
             {t('filters.openJob')}
           </Link>
