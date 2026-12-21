@@ -344,6 +344,13 @@
       "when": 1797672706119,
       "tag": "0048_job_facts",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797896062691,
+      "tag": "0049_catalogue_base",
+      "breakpoints": true
     }
   ]
 }

@@ -11,7 +11,8 @@
     "lint": "oxlint --deny-warnings .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "catalogue:v1": "node src/catalogue-v1.ts"
+    "catalogue:v1": "node src/catalogue-v1.ts",
+    "catalogue:base": "node src/catalogue-base.ts"
   },
   "dependencies": {
     "@credalent/assessment": "workspace:*",
