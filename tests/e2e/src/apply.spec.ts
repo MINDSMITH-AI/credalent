@@ -76,7 +76,7 @@ test('Scenario: Apply, create an account, come back to the same job and send by 
   await page.keyboard.type('https://work.credalent.example/evals');
   // "Practical details (optional)" (AIV-P2-163): every field may be passed over.
   await page.keyboard.press('Tab');
-  await expect(page.getByLabel('From')).toBeFocused();
+  await expect(page.getByLabel('From', { exact: true })).toBeFocused();
   for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
   await expect(page.getByLabel('Notice period, in days')).toBeFocused();
   for (let i = 0; i < 8; i++) await page.keyboard.press('Tab');

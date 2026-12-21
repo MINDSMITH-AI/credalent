@@ -13,8 +13,20 @@ export async function generateMetadata(): Promise<Metadata> {
 // Only the strings the portal reads cross to the browser: a public page carries none of the product's other copy.
 export default async function PortalLayout({ children }: { children: ReactNode }) {
   const { messages, ...intl } = await intlConfig(defaultLocale, defaultTimeZone);
-  const { portal, files, shell, deleteData, pickTime, jobInvite, interviewJoin, liveTaskPage, branding, access } =
-    messages;
+  const {
+    portal,
+    files,
+    shell,
+    deleteData,
+    pickTime,
+    jobInvite,
+    interviewJoin,
+    liveTaskPage,
+    branding,
+    access,
+    applicationFacts,
+    candidate,
+  } = messages;
   return (
     <RootIntl
       {...intl}
@@ -32,6 +44,9 @@ export default async function PortalLayout({ children }: { children: ReactNode }
         access: { linkTitle: access.linkTitle, linkBody: access.linkBody },
         // The workspace's header on the upload page (AIV-P2-079): its logo's name and "powered by Credalent".
         branding: { logo: { alt: branding.logo.alt }, preview: { poweredBy: branding.preview.poweredBy } },
+        // The request form's "Practical facts" block (AIV-P2-163): its field labels and why each is asked.
+        applicationFacts,
+        candidate: { details: candidate.details },
       }}
     >
       {children}
