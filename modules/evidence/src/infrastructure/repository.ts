@@ -127,7 +127,7 @@ export function evidenceStore(tx: Tx): EvidenceStore {
         });
       return { level: before?.level ?? null, candidateId: found.candidateId };
     },
-    async list(workspaceId, { candidateId, candidateIds, itemId, itemIds, unmapped, skillInputs }, jobId) {
+    async list(workspaceId, { candidateId, candidateIds, itemId, itemIds, unmapped }, jobId) {
       // For a job, a mapped item counts only from the candidate's newest mapping run for it (AIV-P1-027).
       const newestRun = (job: string) =>
         tx
@@ -143,16 +143,7 @@ export function evidenceStore(tx: Tx): EvidenceStore {
           .orderBy(desc(mapping.createdAt), desc(mapping.id))
           .limit(1);
       const rows = await tx
-        .select({
-          item,
-          source,
-          selection: repositoryRead.codeSelection,
-          authored: repositoryRead.authoredCommits,
-          total: repositoryRead.totalCommits,
-          generated: repositoryRead.generatedOnlyCommits,
-          via: repositoryRead.via,
-          linkVia: linkRead.via,
-        })
+        .select({ item, source, via: repositoryRead.via, linkVia: linkRead.via })
         .from(item)
         .innerJoin(source, and(eq(source.workspaceId, item.workspaceId), eq(source.id, item.sourceId)))
         // At most one read per source (its primary key); a source with none was not read from a repository link.
@@ -215,43 +206,15 @@ export function evidenceStore(tx: Tx): EvidenceStore {
             or(inArray(comparison.itemId, ids), inArray(comparison.otherItemId, ids)),
           ),
         );
-      return rows.map(
-        ({
-          item: { mappingId: run, ...own },
-          selection,
-          authored,
-          total,
-          generated,
-          source: src,
-          via: repositoryVia,
-          linkVia,
-        }) => ({
-          ...own,
-          ...shownAs(own, comparisons),
-          ...(skillInputs &&
-            selection &&
-            run === null &&
-            own.createdAt.getTime() === src.checkedAt?.getTime() &&
-            own.excerptSpan &&
-            total &&
-            authored &&
-            authored > (generated ?? 0) &&
-            selection.competencies.some((c) => c.read.includes(own.excerptSpan ?? '')) && {
-              skillCode: {
-                commit: selection.commitSha,
-                competencyIds: selection.competencies
-                  .filter((c) => c.read.includes(own.excerptSpan ?? ''))
-                  .map((c) => c.competencyId),
-                strength: (authored - (generated ?? 0)) / total >= 0.25 ? ('medium' as const) : ('supporting' as const),
-              },
-            }),
-          openContradiction: openContradictions(own.id, comparisons).length > 0,
-          source: { ...src, via: repositoryVia ?? linkVia },
-          competencies: links
-            .filter((l) => l.itemId === own.id)
-            .map((l) => ({ jobId: l.jobId, competencyId: l.competencyId, level: l.level })),
-        }),
-      );
+      return rows.map(({ item: { mappingId: _run, ...own }, source: src, via: repositoryVia, linkVia }) => ({
+        ...own,
+        ...shownAs(own, comparisons),
+        openContradiction: openContradictions(own.id, comparisons).length > 0,
+        source: { ...src, via: repositoryVia ?? linkVia },
+        competencies: links
+          .filter((l) => l.itemId === own.id)
+          .map((l) => ({ jobId: l.jobId, competencyId: l.competencyId, level: l.level })),
+      }));
     },
     async fingerprints(workspaceId, candidateId) {
       // Serialises comparisons per workspace until commit, so two copies recorded at once still see each other.

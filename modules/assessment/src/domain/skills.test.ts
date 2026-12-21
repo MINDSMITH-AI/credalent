@@ -65,6 +65,7 @@ describe('Policy 3 skill assessment', () => {
     expect(scoreSkills('v', [], [], 'same')).toBeNull();
     expect(score()).toMatchObject({ backedScore: null, upperBound: null, covered: 0, confidence: null });
   });
+  // SAFETY: mutation check: counted claims as submitted -> claims never contribute failed
   it('claims never contribute to backed proficiency at any level', () => {
     for (const level of [1, 2, 3, 4, 5]) {
       const cv = { ...claim, level };
@@ -82,5 +83,49 @@ describe('Policy 3 skill assessment', () => {
   });
   it('one CV line widens only one requirement', () => {
     expect(score(claim, { ...claim, competencyId: code.competencyId })?.upperBound).toBe(60);
+  });
+});
+
+// SAFETY: mutation check: removed origin check -> deduplicates related failed
+it('deduplicates related origins and repeated excerpts, preserving all citations', () => {
+  const original = { ...code, origin: 0, quoteKey: 'work' };
+  const row = score(
+    original,
+    { ...original, itemId: 'second', quoteKey: 'work again' },
+    { ...original, itemId: 'third', origin: 1 },
+  )?.rows[0];
+  expect(row?.evidenceCount).toBe(1);
+  expect(row?.citations).toHaveLength(3);
+});
+// SAFETY: mutation check: removed independence guard -> only independent failed
+it('only independent work for this skill and level can confirm a document', () => {
+  const document = { ...code, origin: 1, quoteKey: 'diagram', document: true };
+  const other = { ...code, itemId: 'repo', quoteKey: 'implementation', origin: 2, independent: true, commit: 'head' };
+  for (const evidence of [
+    { ...other, competencyId: 'platform:docker' },
+    { ...other, independent: false },
+    { ...other, level: 1 },
+    { ...other, origin: 1 },
+    { ...other, quoteKey: 'diagram' },
+    { ...other, provenance: 'claim' as const },
+  ]) {
+    expect(score(document, evidence)?.rows[0]?.citations[0]?.backed).toBe(false);
+  }
+  expect(score(document, other)?.rows[0]?.citations[0]?.provenance).toBe('corroborated');
+});
+it('expert needs corroboration from a second repository and distinct work', () => {
+  const first = {
+    ...code,
+    origin: 1,
+    quoteKey: 'first',
+    level: 5,
+    strength: 'strong' as const,
+    commit: 'a',
+    independent: true,
+  };
+  expect(score(first)?.rows[0]?.level).toBe(4);
+  expect(score(first, { ...first, itemId: 'other', origin: 2, quoteKey: 'second', commit: 'b' })).toMatchObject({
+    confidence: 'High',
+    covered: 1,
   });
 });

@@ -7,6 +7,8 @@ export type SkillFinding = EvidenceLink & {
   end: number;
   commit?: string;
   origin?: number;
+  independent?: boolean;
+  document?: boolean;
   quoteKey?: string;
 };
 export const skillId = (s: ApprovedSkill) => s.source + ':' + s.skillKey;
@@ -40,9 +42,27 @@ export function scoreSkills(
     levelNeeded: s.levelNeeded,
     type: s.type,
   }));
+  // A second origin must show the same skill and level. Repeated claims never vouch for each other.
+  const settled = findings.map((f): SkillFinding => {
+    if (f.provenance !== 'submitted') return f;
+    const confirmed = findings.some(
+      (g) =>
+        g.competencyId === f.competencyId &&
+        g.independent &&
+        g.provenance === 'submitted' &&
+        g.strength !== 'supporting' &&
+        g.level >= f.level &&
+        g.origin !== f.origin &&
+        g.commit !== f.commit &&
+        g.quoteKey !== f.quoteKey,
+    );
+    if (confirmed) return { ...f, provenance: 'corroborated' };
+    if (f.document) return { ...f, provenance: 'claim', strength: 'claim' };
+    return f.strength === 'strong' ? { ...f, strength: 'medium', level: Math.min(f.level, 4) } : f;
+  });
   // One contribution per origin or repeated quotation per skill. Retain all source pointers for review.
   const unique: SkillFinding[] = [];
-  for (const f of findings.toSorted(
+  for (const f of settled.toSorted(
     (a, b) => Number(counts(b)) - Number(counts(a)) || b.level - a.level || a.itemId.localeCompare(b.itemId),
   )) {
     if (
@@ -60,7 +80,7 @@ export function scoreSkills(
   const rows = skills.map((s, i) => {
     const c = result.competencies[i];
     if (!c) throw new Error('Missing skill assessment');
-    const own = findings.filter((f) => f.competencyId === c.competencyId);
+    const own = settled.filter((f) => f.competencyId === c.competencyId);
     const level = c.proven.level || null;
     const status = level === null ? 'unverified' : level >= c.levelNeeded ? 'met' : 'below';
     return {

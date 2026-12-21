@@ -39,7 +39,12 @@ import {
  */
 export type EvidenceItemView = EvidenceItem & {
   /** Only the latest selected raw file, scoped again against approved competency ids by the worker. */
-  skillCode?: { commit: string; competencyIds: string[]; strength: 'supporting' | 'medium' };
+  skillCode?: {
+    commit: string;
+    competencyIds: string[];
+    strength: 'supporting' | 'medium' | 'strong';
+    independent: boolean;
+  };
   source: EvidenceSource & { via: RepositoryVia | LinkVia | null };
   competencies: CompetencyLink[];
   /** A contradiction on the item no person has resolved yet: "Contradiction: check" (AIV-P1-275). Absent reads false. */
@@ -96,7 +101,6 @@ export type EvidenceStore = {
       itemId?: string;
       itemIds?: readonly string[];
       unmapped?: boolean;
-      skillInputs?: boolean;
     },
     jobId: string | null,
   ): Promise<EvidenceItemView[]>;

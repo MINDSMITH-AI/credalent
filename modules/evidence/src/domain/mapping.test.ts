@@ -1188,3 +1188,24 @@ const guardTwo = (links: ModelLink[]) =>
 const sha256 = (input: string) => createHash('sha256').update(input).digest('hex');
 const quote = (text: string, q: string) => ({ quote: q, start: text.indexOf(q), end: text.indexOf(q) + q.length });
 const fingerprint = (text: string, rubric = 'v1', prompt = 'map@3') => sourceFingerprint(sha256, text, rubric, prompt);
+
+it('a skill requiring implementation cannot be backed by author counts or a path alone', () => {
+  const path = 'tests/example.spec.ts';
+  const history = 'authored 52 of 130 commits';
+  const text = 'expect(result).toEqual(expected)';
+  const source = { ...repo(), ...sourceText('suite', [history], [], [{ path, text, document: false }]) };
+  const guarded = guardLinks({
+    competencyIds: [PYTHON],
+    implementationRequired: new Set([PYTHON]),
+    sources: [source],
+    grades: [],
+    links: [history, path, text].map((part) =>
+      link({ competencyId: PYTHON, quote: part, start: source.text.indexOf(part), level: 2 }),
+    ),
+  });
+  expect(guarded.links.map((l) => [l.provenance, l.level])).toEqual([
+    ['claim', 2],
+    ['claim', 2],
+    ['submitted', 2],
+  ]);
+});

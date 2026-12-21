@@ -77,7 +77,7 @@ export type MapSource = {
   /** Spans of the grade lines that say the scan found nothing or could not tell: quoting one is no evidence at all. */
   noEvidenceSpans: { start: number; end: number }[];
   /** Spans of a repository's test files (AIV-P1-186): code, and comments in the candidate's own words. */
-  fileSpans: { start: number; end: number }[];
+  fileSpans: { start: number; end: number; path?: string }[];
   /** Each skill-grade line by skill (`blockEnd`: the end of its file citations): for the skill's competencies only. */
   gradeLines: { skill: string; quote: string; start: number; end: number; blockEnd: number }[];
 };
@@ -246,7 +246,9 @@ export function guardLinks(input: {
         (source.kind === 'repository'
           ? (source.authorship !== null &&
               input.implementationRequired?.has(link.competencyId) &&
-              !source.fileSpans.some((f) => f.start <= citation.start && citation.end <= f.end)) ||
+              !source.fileSpans.some(
+                (f) => f.start + (f.path ? f.path.length + 2 : 0) <= citation.start && citation.end <= f.end,
+              )) ||
             source.gradeLines.some((l) => citation.start < l.blockEnd && l.start < citation.end) ||
             overlaps(source.declarationSpans, citation.start, citation.end) ||
             (link.label === 'claim' && overlaps(source.fileSpans, citation.start, citation.end))

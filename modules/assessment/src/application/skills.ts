@@ -75,10 +75,10 @@ export async function assessSkills(
     const claim =
       cv ||
       !!resolveSkill(quote, skills) ||
-      (!code && (i.source.kind !== 'document' || i.provenance !== 'corroborated'));
-    const strength = claim ? 'claim' : (code?.strength ?? 'medium');
+      (!code && (i.source.kind !== 'document' || i.provenance !== 'corroborated' || i.strength === 'claim'));
+    const strength = claim ? 'claim' : (code?.strength ?? i.strength);
     const cap = claim ? 5 : LEVEL_CAP[strength];
-    const key = JSON.stringify([id, i.id]);
+    const key = JSON.stringify([id, i.id, start, end]);
     if (seen.has(key)) return;
     seen.add(key);
     findings.push({
@@ -90,7 +90,8 @@ export async function assessSkills(
       end,
       origin: origins.findIndex((group) => group.includes(i.sourceId)),
       quoteKey: normaliseAlias(quote),
-      ...(code && { commit: code.commit }),
+      ...(code && { commit: code.commit, independent: code.independent }),
+      ...(i.source.kind === 'document' && { document: true }),
       provenance: claim ? 'claim' : 'submitted',
       strength,
       ...(cv && { cvLine: i.excerpt.trim() }),

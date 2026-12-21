@@ -73,7 +73,7 @@ export function SkillAssessment({
                         source: source?.name ?? t('skillAssessment.citation', { number: i + 1 }),
                       });
                       return (
-                        <p key={c.itemId}>
+                        <p key={c.itemId + ':' + c.start}>
                           {shown.has(c.itemId) ? (
                             <a
                               className="inline-flex min-h-11 items-center text-action underline"

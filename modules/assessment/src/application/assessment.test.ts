@@ -440,6 +440,7 @@ describe('a CV line counted once on the ranking', () => {
   });
 });
 
+// SAFETY: mutation check: added skill score to ranking -> skill score never changes failed
 it('skill score never changes the competency score or default rank', () => {
   const low = {
     ...work('sara', 1, 1, 1),
