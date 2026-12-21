@@ -1,5 +1,4 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import type { Metadata } from 'next';
 import { forbidden, notFound } from 'next/navigation';
 import { ChooseJob } from '@/features/evidence-profile/components/ChooseJob.tsx';
 import { interviewAction, neighbours, offers } from '@/features/evidence-profile/domain/actions.ts';
@@ -13,7 +12,6 @@ import { loadRequestState, loadRequestStatus } from '@/features/evidence-request
 import { loadFollowUpPolicy } from '@/features/evidence-requests/services/loadFollowUpPolicy.ts';
 import { liveRows } from '@/features/ranking/domain/ranking.ts';
 import { loadRanking } from '@/features/ranking/services/loadRanking.ts';
-import { noAccessMetadata } from '@/features/status-page/components/InAppNotFound.tsx';
 import { mayOpen } from '@/features/shell/services/request.ts';
 import { outboundOn } from '@/server/notifications';
 import { cache, Suspense } from 'react';
@@ -30,21 +28,7 @@ import { ProfileQuestions } from './ProfileQuestions.tsx';
 const profileOnce = cache(loadProfile);
 const rolesOnce = cache(loadRoles);
 
-// The title names the page, never the person: it reaches the browser's history (AGENTS.md 1.2). A 404 is decided here
-// too, from the same cached reads as the page: Next keeps this title over the not-found page's own otherwise.
-export const generateMetadata = async ({
-  params,
-  searchParams,
-}: PageProps<'/app/candidates/[candidateId]'>): Promise<Metadata> => {
-  const { candidateId } = await params;
-  const { job } = await searchParams;
-  if (typeof job === 'string') {
-    const profile = await profileOnce(candidateId, job);
-    if (profile === 'notFound') notFound();
-    if (profile === 'forbidden') return noAccessMetadata();
-  } else if (!z.uuid().safeParse(candidateId).success || (await rolesOnce(candidateId))?.jobs.length === 0) notFound();
-  return { title: (await getTranslations(defaultLocale, defaultTimeZone))('candidateProfile.title') };
-};
+export { generateMetadata } from './metadata.ts';
 
 // The top of the candidate evidence profile for one job (AIV-P1-043), at /app/candidates/[candidateId]?job=[jobId].
 // No requireScreen('candidates'): that section is the all-candidates list (AIV-P1-048), for admins and recruiters only.
