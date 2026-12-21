@@ -13,6 +13,7 @@ import {
   readPersonAsSystem,
 } from '@credalent/candidates/composition';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { pdf } from '@credalent/documents/fixtures';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createConsumer, MAX_DELIVERIES, type Delivery, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
@@ -301,13 +302,15 @@ async function parse(
   name: string,
   layout: string[][] | object | 'unavailable' | number,
   completion: string,
-  opts: { clean?: boolean; bytes?: string; candidateId?: string; docx?: boolean } = {},
+  opts: { clean?: boolean; bytes?: string; pdf?: Uint8Array; candidateId?: string; docx?: boolean } = {},
 ) {
   const candidateId = opts.candidateId ?? (await person(name));
   const marker = randomUUID();
   layouts.set(marker, Array.isArray(layout) ? layoutOf(layout) : layout);
   const bytes = opts.bytes ?? (opts.docx ? `PK\x03\x04 ${marker} synthetic` : `%PDF-1.7 ${marker} synthetic`);
-  const fileId = await upload(Buffer.from(bytes), opts.clean ?? true, opts.docx ? DOCX : 'application/pdf');
+  // A real PDF follows the marker line the mock reads; pdf.js repairs the shifted offsets.
+  const body = opts.pdf ? Buffer.concat([Buffer.from(`${bytes}\n`), opts.pdf]) : Buffer.from(bytes);
+  const fileId = await upload(body, opts.clean ?? true, opts.docx ? DOCX : 'application/pdf');
   const { sourceId } = await as(w1, (ctx) => evidence.requestCvParse(ctx, { candidateId, fileId, synthetic: true }));
   const settled = await relayAndConsume(completion);
   return { candidateId, fileId, sourceId, settled, ...(await read(candidateId, sourceId)) };
@@ -1430,6 +1433,47 @@ describe('Feature: Read the work links in a CV (AIV-P1-470)', () => {
     );
     expect((await linkReads(tarek.candidateId)).map((r) => r.url)).toEqual(links.slice(0, 5));
     expect(await notRead(tarek.sourceId)).toBe(3);
+  });
+});
+
+// The layout's row n is the 11 pt line 72n pt from the top of an 842 pt page; a PDF box is measured from the bottom.
+const rowBox = (row: number): [number, number, number, number] => [72, 842 - 72 * row - 11, 144, 842 - 72 * row];
+
+describe('Feature: Read the links behind CV link text (AIV-P1-704)', () => {
+  const REPO = 'https://github.com/fatima-credalent-example/payments-api';
+  const PORTFOLIO = 'https://portfolio.credalent.example/fatima';
+  // SAFETY: mutation check: dropped the hidden and address checks in linksBehindText -> the unsafe and empty links were queued
+  it('Scenario: a repository behind "GitHub" is queued once, though the CV also prints it; unsafe and empty links are not', async () => {
+    const fatima = await parse(
+      'Fatima Al Hammadi',
+      [['Fatima Al Hammadi', 'GitHub', `Code: ${REPO}`, 'Portfolio', 'Email', 'Admin']],
+      answer({}),
+      {
+        pdf: pdf([
+          {
+            lines: [[72, 770, 'GitHub']],
+            links: [
+              [...rowBox(1), REPO],
+              [...rowBox(3), PORTFOLIO],
+              [...rowBox(4), 'mailto:fatima@example.com'],
+              [...rowBox(5), 'https://10.0.0.5/admin'],
+              [100, 100, 100, 100, 'https://empty.credalent.example/'],
+            ],
+          },
+        ]),
+      },
+    );
+    expect(fatima.view?.status).toBe('parsed');
+    expect((await queuedFor(fatima.candidateId)).reads).toEqual([REPO]);
+    expect((await linkReads(fatima.candidateId)).map((r) => r.url)).toEqual([PORTFOLIO]);
+  });
+
+  it('Scenario: a PDF whose annotation table cannot be read still parses from its text', async () => {
+    const broken = await parse('Hessa Al Mazrouei', [['Hessa Al Mazrouei', 'GitHub']], answer({}), {
+      pdf: new TextEncoder().encode('1 0 obj << /Annots [ broken'),
+    });
+    expect(broken.view?.status).toBe('parsed');
+    expect(await queuedFor(broken.candidateId)).toEqual({ reads: [], events: 0 });
   });
 });
 

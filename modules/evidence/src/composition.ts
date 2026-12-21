@@ -23,6 +23,7 @@ import { PermanentFailure, type Handler, type Scheduler, type Steps } from '@cre
 import type { Db, Tx } from '@credalent/db';
 import { enqueue, newEnvelope, type Envelope, type EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
+import { readDocumentLinks } from '@credalent/documents';
 import { ApplicationReceivedV1, ApplicationReleasedV1 } from '@credalent/intake';
 import { readOrKeep, type HoldPorts } from './application/keptReads.ts';
 import { keptReadStore } from './infrastructure/keptReadStore.ts';
@@ -1562,6 +1563,7 @@ export function createFileReadHandlers(config: {
         readQueues(now).profile(tx, workspaceId, input),
       ),
     documentIntelligence: createDocumentIntelligence(config.documentIntelligence),
+    readLinks: readDocumentLinks,
     // Every stored CV claim is a slice of the CV text at its citation's offsets, so no placeholder reaches a recruiter.
     extract: async (workspaceId, _candidateId, sourceId, text, names, applicant) =>
       config.ai.generateStructured({

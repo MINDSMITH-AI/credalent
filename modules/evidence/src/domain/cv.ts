@@ -180,8 +180,8 @@ export type SourceNote = {
   createdAt: Date;
 };
 
-const end = (s: Span) => s.offset + s.length;
-const overlaps = (a: { start: number; end: number }, b: { start: number; end: number }) =>
+export const end = (s: Span) => s.offset + s.length;
+export const overlaps = (a: { start: number; end: number }, b: { start: number; end: number }) =>
   a.start < b.end && b.start < a.end;
 
 /** The page the offset falls on, or null. */

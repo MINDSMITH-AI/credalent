@@ -29,6 +29,7 @@ import {
   PARSE_GIVE_UP_MS,
   type SourceNote,
 } from '../domain/cv.ts';
+import { linksBehindText, type CvLink } from '../domain/cvLinks.ts';
 import { EvidenceError, type EvidenceItem, type EvidenceSource } from '../domain/evidence.ts';
 import { LINK_LABEL, type LinkVia } from '../domain/link.ts';
 import type { MappingFailureReason } from '../domain/mapping.ts';
@@ -403,6 +404,8 @@ export type ParsePorts = Pick<CvPorts, 'cvStoreFor' | 'newId' | 'now'> &
       fileId: string,
     ): Promise<{ purpose: string; contentType: string; data: Buffer } | 'pending' | 'rejected'>;
     documentIntelligence: DocumentIntelligencePort;
+    /** The links behind the file's words (AIV-P1-704); none when the file's link table cannot be read. Never throws. */
+    readLinks(data: Buffer): Promise<CvLink[]>;
     /**
      * `parseCvRequest` of @credalent/ai on the CV text as the one `cv` source, checked by the citation contract, with
      * the applicant's identifiers (AIV-P1-080). Called with no transaction open.
@@ -466,6 +469,7 @@ export async function parseCv(
     publishRecorded,
     fetchCleanFile,
     documentIntelligence,
+    readLinks,
     extract,
     readPerson,
     nameApplicant,
@@ -506,6 +510,8 @@ export async function parseCv(
     throw error;
   }
   if (!layout.content.trim()) return end('unreadable');
+  // Before the paid extraction; never throws, an unreadable link table gives none.
+  const behind = await readLinks(file.data);
 
   const instructions = detectUnusualContent(layout.content);
   const applicant = await steps.read((tx) => readPerson(tx, workspaceId, source.candidateId));
@@ -564,7 +570,14 @@ export async function parseCv(
     // A repository the CV links is read like an application's link. No login and no emails: CV contact is unverified, so
     // it never makes commits count as the candidate's (the read then says authorship is unclear).
     // A link a reader cannot see queues nothing (AIV-P1-119): a hidden line never makes the system fetch anything.
-    for (const url of repositoryLinks(layout.content, [...instructions, ...hidden]))
+    // Links behind words (a PDF annotation, a DOCX hyperlink) are appended to the text and read by the same functions
+    // (AIV-P1-704): the same caps, de-duplication, https rule and exclusions.
+    const excluded = [...instructions, ...hidden];
+    const linkText = [
+      layout.content,
+      ...linksBehindText(behind, layout, excluded, (w) => detectUnusualContent(w).length > 0),
+    ].join('\n');
+    for (const url of repositoryLinks(linkText, excluded))
       await queueRead(tx, workspaceId, {
         candidateId: source.candidateId,
         url,
@@ -574,7 +587,7 @@ export async function parseCv(
       });
     // Any other work link (a portfolio, a case study, GitLab) goes to the guarded link reader (AIV-P1-470), at most 5, CV
     // order; social profiles and mail links are not work. Hidden or AI-aimed text queues nothing, as above.
-    const work = cvWorkLinks(layout.content, [...instructions, ...hidden]);
+    const work = cvWorkLinks(linkText, excluded);
     for (const url of work.links)
       await queueLink(tx, workspaceId, {
         candidateId: source.candidateId,
@@ -585,7 +598,7 @@ export async function parseCv(
       });
     if (work.notRead > 0) await cvStoreFor(tx).setLinksNotRead(workspaceId, sourceId, work.notRead);
     // A profile the CV links is expanded on the worker, never fetched here; its repositories stay "Authorship unclear".
-    for (const login of profileLogins(layout.content, [...instructions, ...hidden]))
+    for (const login of profileLogins(linkText, excluded))
       await queueProfile(tx, workspaceId, { candidateId: source.candidateId, login, synthetic: source.synthetic });
     // A parsed CV is always mapped (AIV-P1-468): the mapping reads its text, so one that yields no claim statement is
     // still read against each job's competencies, and is never left "Not yet scored" with no result at all.

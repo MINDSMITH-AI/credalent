@@ -2,7 +2,9 @@
 import { strToU8, zipSync } from 'fflate';
 
 export type Line = [x: number, y: number, text: string];
-export type Page = { lines: Line[]; image?: boolean };
+/** A link annotation: its box in points from the bottom left, and where it points. */
+export type LinkAnnotation = [x0: number, y0: number, x1: number, y1: number, url: string];
+export type Page = { lines: Line[]; image?: boolean; links?: LinkAnnotation[] };
 
 /** A tiny A4 PDF: Helvetica lines at points from the bottom left, and an optional one-pixel image. */
 export function pdf(pages: Page[]): Uint8Array {
@@ -10,14 +12,17 @@ export function pdf(pages: Page[]): Uint8Array {
   objects.push(
     '<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\nstream\nA\nendstream',
   );
-  const kids = pages.map(({ lines, image }) => {
+  const kids = pages.map(({ lines, image, links = [] }) => {
     const text = lines
       .map(([x, y, line]) => `BT /F1 10 Tf ${x} ${y} Td (${line.replace(/[\\()]/g, '\\$&')}) Tj ET`)
       .join('\n');
     const content = image ? `${text}\nq 100 0 0 100 300 300 cm /Im1 Do Q` : text;
     objects.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+    const annots = links.length
+      ? ` /Annots [${links.map(([a, b, c, d, url]) => `<< /Type /Annot /Subtype /Link /Rect [${a} ${b} ${c} ${d}] /Border [0 0 0] /A << /S /URI /URI (${url}) >> >>`).join(' ')}]`
+      : '';
     objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${objects.length} 0 R /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]${annots} /Contents ${objects.length} 0 R /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> >>`,
     );
     return `${objects.length} 0 R`;
   });
@@ -37,9 +42,16 @@ export function pdf(pages: Page[]): Uint8Array {
 
 export const paragraph = (text: string) => `<w:p><w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
 
-/** A DOCX of the given body XML, with an optional header's XML. */
-export function docx(body: string, header?: string): Uint8Array {
+/** A DOCX of the given body XML, with an optional header's XML and external hyperlink relationships. */
+export function docx(body: string, header?: string, links: [id: string, url: string][] = []): Uint8Array {
   return zipSync({
+    ...(links.length
+      ? {
+          'word/_rels/document.xml.rels': strToU8(
+            `<?xml version="1.0"?><Relationships>${links.map(([id, url]) => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${url}" TargetMode="External"/>`).join('')}</Relationships>`,
+          ),
+        }
+      : {}),
     'word/document.xml': strToU8(`<?xml version="1.0"?><w:document><w:body>${body}</w:body></w:document>`),
     ...(header ? { 'word/header1.xml': strToU8(`<?xml version="1.0"?><w:hdr>${header}</w:hdr>`) } : {}),
   });
