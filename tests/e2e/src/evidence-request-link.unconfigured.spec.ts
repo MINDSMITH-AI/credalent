@@ -152,11 +152,11 @@ test('Scenario: Confirming creates the request and shows the link once, and the 
   await expect(panel.getByText('Message copied.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(MESSAGE);
   await expectAccessible(page);
-  // Sent by the person: nothing queued, and no automatic follow-up (follow-ups are emails).
+  // Sent by the person: nothing queued now. AIV-P2-163: a link request keeps the follow-up policy (the default is 2).
   expect(await stored(maria.candidateId, maria.jobId)).toEqual({
     status: 'sent',
     channel: 'link',
-    followUps: 0,
+    followUps: 2,
     emails: 0,
   });
 
