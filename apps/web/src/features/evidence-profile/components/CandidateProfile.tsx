@@ -61,7 +61,7 @@ import Link from 'next/link';
 import { AiFeedback, type FeedbackTarget, type FeedbackView } from '@/features/ai-feedback';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { StageLine } from '@/features/ranking';
-import type { CandidateRow } from '@/features/ranking/domain/ranking.ts';
+import { rankOf, type CandidateRow } from '@/features/ranking/domain/ranking.ts';
 import { ARCHIVE_SHOWN } from '@/features/people/domain/archive.ts';
 import type { ProfileActions } from '../domain/actions.ts';
 import type { CvRetryView, CvView } from '../domain/cvStatus.ts';
@@ -111,7 +111,7 @@ import { ScoreTimeline } from './ScoreTimeline.tsx';
 // - "Roles without an approved rubric are not assessed." says "Jobs": the catalogue never calls a job a role
 //   (packages/i18n/test/copy.test.ts);
 // - "her" and "she" are "their" and "they": a person's gender is not recorded (ticket: pronoun-neutral copy);
-// - "rank 1 of 64" counts the candidates the ranking lists (assessed on the approved rubric version), as the ranked table does;
+// - "#1 of 64" ("Tied #7–19 of 64" in a shared claims-only band, AIV-P2-164) counts the candidates the ranking lists (assessed on the approved rubric version), as the ranked table does;
 // - a cited phrase is highlighted under its statement with its source's label, not inside the sentence: statements
 //   cite an evidence item's quoted words (AIV-P1-033). It links to that item on its evidence card (AIV-P1-045), the
 //   first card that cites it when it backs two competencies, and stays plain text if no card cites the item;
@@ -380,6 +380,7 @@ export function CandidateProfile({
           actions={
             actions && (
               <GlanceActions
+                assess={actions.assess}
                 invite={actions.invite}
                 shortlist={actions.shortlist}
                 requestEvidence={actions.requestEvidence}
@@ -581,6 +582,7 @@ function FitBlock({
   retry: CvRetryView | undefined;
 }) {
   const t = useTranslations();
+  const tRank = useTranslations('ranking');
   if (fit.status === 'awaiting_rubric')
     return (
       <>
@@ -596,13 +598,17 @@ function FitBlock({
         <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
       </p>
     );
-  // "68 of 100 backed by evidence · up to 84 if their two open claims hold · at the needed level on 4 of 6 competencies · rank 1 of 64"
+  // "68 of 100 backed by evidence · up to 84 if their two open claims hold · at the needed level on 4 of 6 competencies · #1 of 64"
   const line = (backed: number, upTo?: number) =>
     [
       t('score.backed', { backed }),
       upTo !== undefined && t('candidateProfile.upTo', { upTo, claims: fit.openClaims }),
       t('candidateProfile.meetsNeed', { meets: fit.meetsNeed, count: fit.competencyCount }),
-      !fit.removed && t('candidateProfile.rank', { rank: fit.rank, ranked: fit.ranked, notAssessed: fit.notAssessed }),
+      !fit.removed &&
+        t('candidateProfile.rank', {
+          position: rankOf(tRank, { ...fit, claimsOnly: fit.backedScore === 0 }, fit.ranked),
+          notAssessed: fit.notAssessed,
+        }),
     ]
       .filter(Boolean)
       .join(' · ');

@@ -34,7 +34,9 @@ export type Fit =
       RankingRow,
       'rank' | 'backedScore' | 'upperBound' | 'meetsNeed' | 'competencyCount'
     > & {
-        /** How many candidates the job's ranking lists: "rank 1 of N". */
+        /** A shared claims-only band's last position, as `tiedRank` gives it: "Tied #7–19 of N" (AIV-P2-164). */
+        tiedTo?: number;
+        /** How many candidates the job's ranking lists: "#1 of N". */
         ranked: number;
         /** Of those, the people with no assessment yet: "· 3 not assessed yet" (AIV-P1-488). */
         notAssessed: number;

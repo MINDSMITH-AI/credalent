@@ -70,7 +70,7 @@ export type InboxView =
       onPageChange: (page: number) => void;
     };
 
-/** New applications, one row per person, strongest first pass first. Nobody is rejected or hidden (AGENTS.md 1.5). */
+/** New applications, one row per person: not assessed yet first, then the strongest first pass. Nobody is rejected or hidden (AGENTS.md 1.5). */
 export function Inbox({
   view,
   bulk,

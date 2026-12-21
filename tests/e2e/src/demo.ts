@@ -90,10 +90,10 @@ export async function seededRanking() {
   return { listed, notAssessed: listed - (counts?.assessed ?? 0) };
 }
 
-/** The fit line's "rank N of M · K not assessed yet" (see `seededRanking`). */
+/** The fit line's "#N of M · K not assessed yet" (see `seededRanking`); Demo's seeded scores share no band. */
 export async function seededRank(rank: number) {
   const { listed, notAssessed } = await seededRanking();
-  return t('candidateProfile.rank', { rank, ranked: listed, notAssessed });
+  return t('candidateProfile.rank', { position: t('ranking.rankOf', { rank, total: listed }), notAssessed });
 }
 
 /**

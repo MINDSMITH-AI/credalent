@@ -118,7 +118,7 @@ test('Scenario: Apply, create an account, come back to the same job and send by 
   await signIn(recruiter, { email: EMPLOYER });
   await recruiter.goto('/app/inbox');
   const row = recruiter
-    .getByRole('region', { name: 'New applications, strongest first' })
+    .getByRole('region', { name: 'New applications: not assessed yet first, then the strongest first pass' })
     .getByRole('listitem')
     .filter({ has: recruiter.getByText(name, { exact: true }) });
   await recruiter.getByRole('button', { name: `Show details for ${name}` }).click();
@@ -203,7 +203,7 @@ test('AIV-P3-018 Scenario: A LinkedIn-tagged link keeps its source through sign-
   await signIn(recruiter, { email: EMPLOYER });
   await recruiter.goto('/app/inbox');
   const row = recruiter
-    .getByRole('region', { name: 'New applications, strongest first' })
+    .getByRole('region', { name: 'New applications: not assessed yet first, then the strongest first pass' })
     .getByRole('listitem')
     .filter({ has: recruiter.getByText(name, { exact: true }) });
   await recruiter.getByRole('button', { name: `Show details for ${name}` }).click();
