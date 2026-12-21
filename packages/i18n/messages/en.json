@@ -7214,7 +7214,6 @@
         "candidates": "Back to {name}"
       }
     },
-    "noAccess": "You do not have access to this interview.",
     "assessedAt": "{at, date, weekday} {at, date, dayMonth}"
   },
   "interviewSummary": {

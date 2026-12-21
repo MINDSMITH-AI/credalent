@@ -175,9 +175,15 @@ const isPreview = (body: string | null) => (body ?? '').includes('"ratings"');
  * guide with the chosen rating focused again, so the keyboard sequence goes on.
  */
 async function inReview(page: Page, read: () => Promise<void>) {
-  await page.getByRole('radio', { name: /^Review and submit/ }).check();
+  await page
+    .getByRole('radiogroup', { name: 'Scorecard sections' })
+    .getByText(/^Review and submit/)
+    .click();
   await read();
-  await page.getByRole('radio', { name: /^Interview guide/ }).check();
+  await page
+    .getByRole('radiogroup', { name: 'Scorecard sections' })
+    .getByText(/^Interview guide/)
+    .click();
   const chosen = page
     .getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ })
     .getByRole('radio', { checked: true });
@@ -277,11 +283,17 @@ test('Scenario Outline: each rating previews its change, by keyboard, applying n
   await page.reload();
   await expect(radio(page, 'Strongly shown')).toBeChecked();
   // No score in the header while interviewing; the review stage holds the one on file.
-  await page.getByRole('radio', { name: /^Review and submit/ }).check();
+  await page
+    .getByRole('radiogroup', { name: 'Scorecard sections' })
+    .getByText(/^Review and submit/)
+    .click();
   await expect(
     page.getByRole('img', { name: '55 of 100 backed by evidence · up to 75 if claims hold' }).first(),
   ).toBeVisible();
-  await page.getByRole('radio', { name: /^Interview guide/ }).check();
+  await page
+    .getByRole('radiogroup', { name: 'Scorecard sections' })
+    .getByText(/^Interview guide/)
+    .click();
   expect(await rankedRow(page)).toBe(ranked);
   expect(await auditEntries()).toBe(audits);
 

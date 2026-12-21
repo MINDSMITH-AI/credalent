@@ -29,7 +29,11 @@ const choose = (page: Page, name: string) =>
     .getByRole('navigation', { name: 'Competencies' })
     .getByRole('button', { name: new RegExp(`^${name}`) })
     .click();
-const openTab = (page: Page, name: string) => page.getByRole('radio', { name: new RegExp(`^${name}`) }).check();
+const openTab = (page: Page, name: string) =>
+  page
+    .getByRole('radiogroup', { name: 'Scorecard sections' })
+    .getByText(new RegExp(`^${name}`))
+    .click();
 const card = (page: Page, name: string) => page.getByRole('region', { name: new RegExp(`^${name}`) });
 // The competency's name is a visually hidden span in the legend, which the browser's accessible name sets off with a space.
 const rating = (page: Page, name: string) =>
@@ -117,7 +121,8 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
   const clearly = retrieval.getByRole('radio', { name: 'Clearly shown' });
   await expect(clearly).toBeChecked();
   await expect(clearly).toBeFocused();
-  // Tab moves on to the note.
+  // Tab moves on past "What each answer does" (the fold beside the rating) to the note.
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   const note = card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard');
   await expect(note).toBeFocused();

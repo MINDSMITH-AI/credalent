@@ -149,7 +149,11 @@ const effect = (page: Page) =>
   page.getByRole('heading', { level: 2, name: 'Score if you submit now' }).locator('xpath=..');
 const card = (page: Page, name: string) => page.getByRole('region', { name: new RegExp(`^${name}`) });
 // AIV-P1-714: the tabs hold the guide and the review; one competency is drawn at a time, chosen from the list.
-const tab = (page: Page, name: string) => page.getByRole('radio', { name: new RegExp(`^${name}`) }).check();
+const tab = (page: Page, name: string) =>
+  page
+    .getByRole('radiogroup', { name: 'Scorecard sections' })
+    .getByText(new RegExp(`^${name}`))
+    .click();
 const choose = (page: Page, name: string) =>
   page
     .getByRole('navigation', { name: 'Competencies' })

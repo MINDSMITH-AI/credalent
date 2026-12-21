@@ -146,7 +146,10 @@ test('Scenario: Submitting before the interview asks first; the calendar and the
     .getByLabel('What you saw or heard')
     .fill(NOTE);
   // AIV-P1-716: submitting is its own stage, after the ratings are in.
-  await page.getByRole('radio', { name: /^Review and submit/ }).check();
+  await page
+    .getByRole('radiogroup', { name: 'Scorecard sections' })
+    .getByText(/^Review and submit/)
+    .click();
   await expect(page.getByText('From 55 to 75 of 100 backed by evidence.')).toBeVisible();
   const early = page
     .getByRole('alert')
