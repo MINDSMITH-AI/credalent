@@ -216,9 +216,8 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
       await tx.delete(sourceNote).where(and(inWorkspace(sourceNote), inArray(sourceNote.sourceId, sourceIds)));
       await tx.delete(documentRead).where(and(inWorkspace(documentRead), inArray(documentRead.sourceId, sourceIds)));
       await tx.delete(linkRead).where(and(inWorkspace(linkRead), inArray(linkRead.sourceId, made)));
-      // Same transaction as the item delete: a failure rolls both back, so no embedding of deleted text stays.
-      // shortcut: the search index job embeds outside these locks, so a vector being made during the deletion can be
-      // written after it; #1646 (AIV-P1-575) closes that.
+      // Same transaction as the item delete: a failure rolls both back, so no embedding of deleted text stays. The items
+      // are locked above, so a vector write that holds one finishes first and a later one finds it gone (AIV-P1-575).
       await removeOwnersInTx(tx, workspaceId, SEARCH_OWNER, items);
       await tx.delete(item).where(and(inWorkspace(item), inArray(item.sourceId, sourceIds)));
       if (items.length) for (const jobId of await relinkReferences(workspaceId, items)) jobIds.add(jobId);

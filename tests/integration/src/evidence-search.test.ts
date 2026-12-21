@@ -17,7 +17,12 @@ import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { createConsumer, type Delivery } from '@credalent/db/consumer';
 import type { Envelope } from '@credalent/db/outbox';
 import type { EvidenceContract, EvidenceSearchInput, RecordEvidenceInput } from '@credalent/evidence';
-import { createEvidence, createEvidenceSearchHandler } from '@credalent/evidence/composition';
+import {
+  createEvidence,
+  createEvidenceSearchHandler,
+  createSearchOrphanCleanup,
+  personErasure,
+} from '@credalent/evidence/composition';
 import type { IntakeContract } from '@credalent/intake';
 import { createCandidateJobResolver, createIntake } from '@credalent/intake/composition';
 import type { JobsContract } from '@credalent/jobs';
@@ -67,6 +72,8 @@ let gulfItem: string;
 const embedded: string[] = [];
 let modelDown = false;
 let budgetSpent = false;
+/** When set, the fake model waits on it (and says it has started) so a test can act while an embedding is in flight. */
+let embedGate: { started: () => void; release: Promise<void> } | null = null;
 const provider: AiProvider = {
   ...fakeProvider(),
   embeddingModel: (deployment) => {
@@ -77,6 +84,10 @@ const provider: AiProvider = {
       doEmbed: async (options) => {
         if (modelDown) throw new Error('model unavailable');
         embedded.push(...options.values);
+        if (embedGate) {
+          embedGate.started();
+          await embedGate.release;
+        }
         return model.doEmbed(options);
       },
     });
@@ -559,5 +570,120 @@ describe('Scenario: Workspace isolation', () => {
     );
     expect([...vectors].map((r) => r.w)).toEqual([meridian]);
     expect(await chunksOf(gulf, gulfItem)).toBe(1);
+  });
+});
+
+// AIV-P1-575: search vectors of deleted evidence are never written after the deletion, and the orphans left are removed.
+const deferred = <T = void>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+};
+/** Resolves once some backend waits on a row lock, so a test never sleeps for a race. */
+const untilLockWait = async () => {
+  for (let i = 0; i < 200; i++) {
+    const [row] = await admin.execute<{ n: number }>(
+      sql`select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()`,
+    );
+    if (Number(row?.n) > 0) return;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  throw new Error('no backend waited on a lock');
+};
+const recordOnly = async (candidateId: string, label: string) => {
+  const { sourceId, itemIds } = await as(AYESHA, meridian, (ctx) =>
+    evidence.recordEvidence(
+      ctx,
+      item(candidateId, { kind: 'document', label }, `${label} write-up of an evaluation harness.`),
+    ),
+  );
+  return { id: itemIds[0] ?? '', event: await recordedEvent(meridian, sourceId) };
+};
+const deleteItem = (id: string) => admin.execute(sql`delete from evidence.item where id = ${id}`);
+const lockAndDelete = (id: string, held: () => void, release: Promise<void>) =>
+  withWorkspace(app, meridian, async (tx) => {
+    await tx.execute(sql`select 1 from evidence.item where id = ${id} for update`);
+    held();
+    await release;
+    await tx.execute(sql`delete from evidence.item where id = ${id}`);
+  });
+
+describe('Scenario: Deleted evidence leaves no search data behind', () => {
+  // SAFETY: mutation check: removed the guard check from indexDocument's write transaction -> this test failed (a chunk stayed)
+  it('an item deleted while its text is being embedded gets no vector, and the job ends without an error', async () => {
+    const { id, event } = await recordOnly(sara, 'Embedding race');
+    const started = deferred();
+    embedGate = { started: started.resolve, release: deferred().promise };
+    const gate = deferred();
+    embedGate.release = gate.promise;
+    const job = deliver(event);
+    await started.promise;
+    await deleteItem(id);
+    embedGate = null;
+    gate.resolve();
+    expect(await job).toBe('complete');
+    expect(await chunksOf(meridian, id)).toBe(0);
+  });
+
+  // SAFETY: mutation check: holdItems read the item with no `for key share` -> this test and the erasure one below failed (a chunk stayed)
+  it('a deletion that is under way (its item locked, not committed) makes the write wait, then write nothing', async () => {
+    const { id, event } = await recordOnly(sara, 'Write race');
+    const held = deferred();
+    const release = deferred();
+    const deleting = lockAndDelete(id, held.resolve, release.promise);
+    await held.promise;
+    const job = deliver(event);
+    await untilLockWait();
+    release.resolve();
+    await deleting;
+    expect(await job).toBe('complete');
+    expect(await chunksOf(meridian, id)).toBe(0);
+  });
+
+  // SAFETY: mutation check: removeOwnersInTx put back before the item delete in the erasure -> this test failed (a chunk stayed)
+  it("erasing Sara while her item's vectors are being written leaves none of hers and keeps Hessa's", async () => {
+    const { id } = await recordOnly(sara, 'Erasure race');
+    const hessaBefore = await chunksOf(meridian, hessaItem);
+    const held = deferred();
+    const release = deferred();
+    // The write transaction holds the item (key share) and has not committed.
+    const writing = index.indexDocument(
+      meridian,
+      'evidence',
+      id,
+      'Erasure race text',
+      { names: [], emails: [], phones: [] },
+      (tx) =>
+        tx.execute(sql`select 1 from evidence.item where id = ${id} for key share`).then(async () => {
+          held.resolve();
+          await release.promise;
+          return true;
+        }),
+    );
+    await held.promise;
+    const erasing = withWorkspace(app, meridian, (tx) => personErasure.erase(tx, meridian, sara));
+    await untilLockWait();
+    release.resolve();
+    await Promise.all([writing, erasing]);
+    expect(await chunksOf(meridian, id)).toBe(0);
+    expect(await chunksOf(meridian, hessaItem)).toBe(hessaBefore);
+  });
+
+  it('removes vectors whose item is gone, in every workspace, keeps live ones, and removes nothing the second time', async () => {
+    const vector = sql`array_fill(0, array[3072])::halfvec`;
+    for (const workspaceId of [meridian, gulf])
+      await withWorkspace(app, workspaceId, (tx) =>
+        tx.execute(
+          sql`insert into search.chunk (id, workspace_id, owner_module, owner_id, chunk_index, start_offset, end_offset, text_hash, embedding, created_at)
+            values (gen_random_uuid(), ${workspaceId}, 'evidence', gen_random_uuid(), 0, 0, 10, 'h', ${vector}, now())`,
+        ),
+      );
+    const live = [await chunksOf(meridian, hessaItem), await chunksOf(gulf, gulfItem)];
+    expect(live).toEqual([1, 1]);
+    const cleanup = createSearchOrphanCleanup({ db: app, workspaceIds: async () => [meridian, gulf] });
+    // SAFETY: mutation check: the clean-up removed every owner, with no lookup of existing items -> this test failed (Hessa chunk gone)
+    expect(await cleanup()).toEqual({ workspaces: 2, vectors: 2 });
+    expect([await chunksOf(meridian, hessaItem), await chunksOf(gulf, gulfItem)]).toEqual(live);
+    expect(await cleanup()).toEqual({ workspaces: 2, vectors: 0 });
   });
 });

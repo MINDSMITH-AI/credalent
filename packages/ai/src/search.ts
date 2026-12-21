@@ -67,19 +67,30 @@ export async function removeModuleVectors(tx: Tx, workspaceId: string, ownerModu
   await tx.delete(chunk).where(and(eq(chunk.workspaceId, workspaceId), eq(chunk.ownerModule, ownerModule)));
 }
 
+/** Every owner id this module holds vectors for, in the caller's workspace-scoped transaction (the orphan clean-up). */
+export async function ownerIdsInTx(tx: Tx, workspaceId: string, ownerModule: string): Promise<string[]> {
+  const rows = await tx
+    .selectDistinct({ ownerId: chunk.ownerId })
+    .from(chunk)
+    .where(and(eq(chunk.workspaceId, workspaceId), eq(chunk.ownerModule, ownerModule)));
+  return rows.map((r) => r.ownerId);
+}
+
 /** Deletes the vectors of these owners, in the caller's workspace-scoped transaction (erasure, AIV-P1-405). */
 export async function removeOwnersInTx(
   tx: Tx,
   workspaceId: string,
   ownerModule: string,
   ownerIds: string[],
-): Promise<void> {
-  if (!ownerIds.length) return;
-  await tx
+): Promise<number> {
+  if (!ownerIds.length) return 0;
+  const removed = await tx
     .delete(chunk)
     .where(
       and(eq(chunk.workspaceId, workspaceId), eq(chunk.ownerModule, ownerModule), inArray(chunk.ownerId, ownerIds)),
-    );
+    )
+    .returning({ id: chunk.id });
+  return removed.length;
 }
 
 export function createSearchIndex({ db, ai, now }: { db: Db; ai: Pick<AiClient, 'embed'>; now: () => Date }) {
@@ -91,6 +102,8 @@ export function createSearchIndex({ db, ai, now }: { db: Db; ai: Pick<AiClient, 
      * Redacts the candidate's `identifiers` (as strictly as a CV: their name, every email, phone and protected trait),
      * then chunks, embeds and replaces the owner's vectors. A chunk whose hash the owner already has reuses its vector.
      * Every embed runs before the write, so a failure (AiUnavailable) changes nothing and the caller retries later.
+     * `guard` runs first in the write transaction, on it: the owner locks its record there, and when it returns false
+     * (the record is gone, AIV-P1-575) nothing is written. The owner's module reads its own tables, never this package.
      */
     async indexDocument(
       workspaceId: string,
@@ -98,7 +111,8 @@ export function createSearchIndex({ db, ai, now }: { db: Db; ai: Pick<AiClient, 
       ownerId: string,
       text: string,
       identifiers: Identifiers,
-    ): Promise<void> {
+      guard?: (tx: Tx) => Promise<boolean>,
+    ): Promise<boolean> {
       const [redacted] = redactSources([{ id: ownerId, kind: 'cv', text }], identifiers, false).sources;
       const chunks = chunkText(redacted?.text ?? '');
       const known = new Map(
@@ -130,9 +144,11 @@ export function createSearchIndex({ db, ai, now }: { db: Db; ai: Pick<AiClient, 
       }
       // Two concurrent indexings of one owner: the later insert hits chunk_owner_index and throws, so its caller
       // (a queue handler) retries it after the first commits.
-      await withWorkspace(db, workspaceId, async (tx) => {
+      return withWorkspace(db, workspaceId, async (tx) => {
+        if (guard && !(await guard(tx))) return false;
         await tx.delete(chunk).where(ofOwner(workspaceId, ownerModule, ownerId));
         if (rows.length) await tx.insert(chunk).values(rows);
+        return true;
       });
     },
 

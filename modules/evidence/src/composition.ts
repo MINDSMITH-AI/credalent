@@ -30,7 +30,8 @@ import { RubricApprovedV1 } from '@credalent/jobs';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { FileCleanV1, FileRejectedV1 } from '@credalent/files';
 import { annotateSpan, log, withSpan } from '@credalent/observability';
-import { eq, sql } from 'drizzle-orm';
+import { anyOf } from '@credalent/db/any-of';
+import { and, eq, sql } from 'drizzle-orm';
 import { budgetResetAt } from './domain/budget.ts';
 import { servedBy } from './domain/mapping.ts';
 import { followUpPolicy } from './domain/request.ts';
@@ -103,13 +104,14 @@ import { repositoryReadStore, onGitHubProof } from './infrastructure/repositoryR
 import { answerStore, requestStore } from './infrastructure/requestStore.ts';
 import { requestQuestionStore } from './infrastructure/requestQuestionStore.ts';
 import { questionUseCases } from './application/questions.ts';
-import { inbox, outbox, portalToken } from './infrastructure/schema.ts';
+import { inbox, item, outbox, portalToken } from './infrastructure/schema.ts';
+import { SEARCH_OWNER } from './application/search.ts';
 
 import { portalUseCases, type PortalPorts } from './application/portal.ts';
 import { ingestAnswered, portalSubmissionUseCases } from './application/portalSubmissions.ts';
 import { portalSubmissionStore } from './infrastructure/portalSubmissionStore.ts';
 import { indexEvidence, searchUseCases, type EvidenceSearch } from './application/search.ts';
-import { createSearchIndex } from '@credalent/ai/search';
+import { createSearchIndex, ownerIdsInTx, removeOwnersInTx } from '@credalent/ai/search';
 
 export { evidenceErasure as personErasure, personFileIds } from './infrastructure/erasure.ts';
 
@@ -898,6 +900,38 @@ export function createRepositoryRereadJob(config: {
 }
 
 /**
+ * The one-off clean-up of search vectors whose evidence item is gone (AIV-P1-575), run by the owner after the guarded
+ * write is live everywhere: per workspace, in its own transaction under RLS. The vector owners are read before the
+ * items, so an item recorded in between is never taken for an orphan. Idempotent; returns counts only.
+ */
+export function createSearchOrphanCleanup(config: {
+  db: Db;
+  /** Every workspace's id, whatever its status. */
+  workspaceIds(): Promise<string[]>;
+}): () => Promise<{ workspaces: number; vectors: number }> {
+  return async () => {
+    const ids = await config.workspaceIds();
+    let vectors = 0;
+    for (const workspaceId of ids)
+      vectors += await withWorkspace(config.db, workspaceId, async (tx) => {
+        const owners = await ownerIdsInTx(tx, workspaceId, SEARCH_OWNER);
+        if (!owners.length) return 0;
+        const live = new Set(
+          (
+            await tx
+              .select({ id: item.id })
+              .from(item)
+              .where(and(eq(item.workspaceId, workspaceId), anyOf(item.id, owners)))
+          ).map((r) => r.id),
+        );
+        const orphans = owners.filter((id) => !live.has(id));
+        return removeOwnersInTx(tx, workspaceId, SEARCH_OWNER, orphans);
+      });
+    return { workspaces: ids.length, vectors };
+  };
+}
+
+/**
  * The worker job `evidence.github.profile-expand` on the evidence queue (AIV-P1-112): lists a CV's GitHub profile and
  * queues an ordinary repository read for its best few own repositories. An unavailable reader app marks it pending
  * for that reason and reschedules it in 15 minutes. A rate limit reschedules it for just after the
@@ -1419,6 +1453,7 @@ export function createEvidenceSearchHandler(config: {
         : undefined;
     },
     indexDocument: index.indexDocument,
+    holdItem: (tx: Tx, workspaceId: string, itemId: string) => mappingStore(tx).holdItems(workspaceId, [itemId]),
   };
   return {
     event: EvidenceRecordedV1,
