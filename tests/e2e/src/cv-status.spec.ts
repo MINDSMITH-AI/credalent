@@ -150,6 +150,8 @@ test.beforeAll(async () => {
         prompt_version, model, changes, uncited_link_count, created_at) select gen_random_uuid(), ${workspaceId},
         ${ids['Sara']}, ${jobId}, id, 'evidence.mapToCompetency@4', 'gpt-4.1-mini', '[]'::jsonb, 1, now()
         from jobs.rubric_version where job_id = ${jobId} and status = 'approved'`);
+      // Sara's CV was parsed before link reading existed: "Re-read CV and links" is offered on her row (AIV-P1-703).
+      await cvAt(m.evidence, ctx, 'Sara', 'parsed');
       await cvAt(m.evidence, ctx, 'A', 'pending');
       await cvAt(m.evidence, ctx, 'B', 'unreadable');
       await cvAt(m.evidence, ctx, 'C', 'failed');
@@ -296,6 +298,41 @@ test('Scenario: "Re-assess" on a scored row, by keyboard, queues a new assessmen
           where type = 'EvidenceMappingRequested.v1' and payload->>'jobId' = ${jobId}`),
     );
     expect(queued.map((r) => r['candidate'])).toEqual([ids['Sara']]);
+  } finally {
+    await db.$client.end();
+  }
+});
+
+test('Scenario: "Re-read CV and links" previews first, then reads that candidate\'s CV again (AIV-P1-703)', async ({
+  page,
+}) => {
+  await openRanking(page);
+  const name = 'Sara Al Qahtani';
+  const menu = row(page, name).getByRole('button', { name: `More actions for ${name}` });
+  await expect(async () => {
+    await menu.focus();
+    await page.keyboard.press('Enter');
+    await expect(row(page, name).getByRole('menuitem', { name: `Re-read ${name}’s CV and links` })).toBeVisible({
+      timeout: 1000,
+    });
+  }).toPass();
+  await row(page, name)
+    .getByRole('menuitem', { name: `Re-read ${name}’s CV and links` })
+    .focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: `Re-read ${name}’s CV and its links` });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Re-read' }).click();
+  await expect(row(page, name).getByText(/^CV read again\./)).toBeVisible();
+
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const parses = await createWorkspaces(db, createAudit(db)).withWorkspace(
+      { userId: creatorId },
+      workspaceId,
+      (ctx) => ctx.tx.execute(sql`select status from evidence.cv_parse where candidate_id = ${ids['Sara']}`),
+    );
+    expect(parses.map((r) => r['status'])).toEqual(['pending']);
   } finally {
     await db.$client.end();
   }

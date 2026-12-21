@@ -1,14 +1,17 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { IconButton, Menu, type MenuItem } from '@credalent/ui';
-import { ArrowRight, FolderPlus, RefreshCw, RotateCcw, UserMinus } from 'lucide-react';
+import { IconButton, Menu, PreviewConfirmCard, type MenuItem } from '@credalent/ui';
+import { ArrowRight, FileSearch, FolderPlus, RefreshCw, RotateCcw, UserMinus } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { useState } from 'react';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
 import { useNextStep } from './NextActionCell.tsx';
 
+// AIV-P1-703 deviation: "Re-read CV and links" is on the ranking row only, not the Candidate profile, and its preview
+// and outcome carry no link counts (the CV text is only readable by the worker).
 // AIV-P1-465 deviation: no artboard draws Remove from job or Restore to job here; placed as the ticket says until the canvas does.
 // AIV-P1-477 deviation: nor "Add to decision pack", which opens the bulk bar's own preview for the one row.
 /**
@@ -46,6 +49,8 @@ export function RowMenu({
   const tRemove = useTranslations('removeFromJob');
   const name = labelName(row, t('unnamed'), t('nameNotRead'));
   const target = row.reassess;
+  const reread = row.reread;
+  const [asking, setAsking] = useState(false);
   const problem = target && retry?.problemFor(target);
   const icon = 'size-4';
   const step = useNextStep(row, jobId);
@@ -92,6 +97,19 @@ export function RowMenu({
           },
         ]
       : []),
+    // SAFETY: only opens the preview; the read is asked for on its Confirm (AGENTS.md 1.5, AIV-P1-703).
+    ...(reread && retry
+      ? [
+          {
+            id: 'reread',
+            label: t('reread.action'),
+            name: t('reread.actionFor', { name }),
+            icon: <FileSearch className={icon} />,
+            disabled: retry.pending,
+            onSelect: () => setAsking(true),
+          },
+        ]
+      : []),
     // SAFETY: only opens the preview; nothing changes until a person confirms (AGENTS.md 1.5).
     ...(onAddToPack
       ? [
@@ -128,6 +146,7 @@ export function RowMenu({
             label={t('rowMenu.tooltip', {
               reassess: String(Boolean(target && retry)),
               pack: String(Boolean(onAddToPack)),
+              reread: String(Boolean(reread && retry)),
               remove: String(Boolean(onRemove)),
             })}
             aria-label={t('rowMenu.label', { name })}
@@ -142,6 +161,32 @@ export function RowMenu({
         }
         items={items}
       />
+      {reread && retry && (
+        <PreviewConfirmCard
+          open={asking}
+          onOpenChange={setAsking}
+          closeLabel={t('close')}
+          title={t('reread.preview', { name })}
+          consequence={t('reread.consequence')}
+          confirmLabel={t('reread.confirm')}
+          pendingLabel={t('reread.pending')}
+          cancelLabel={t('reread.cancel')}
+          errorMessage={t('reread.failed')}
+          onConfirm={() => {
+            retry.onRetry(reread);
+            setAsking(false);
+          }}
+          onCancel={() => setAsking(false)}
+        >
+          <p className="text-body text-text">{t('reread.body')}</p>
+        </PreviewConfirmCard>
+      )}
+      {reread && retry?.queuedFor(reread) && <output className="text-meta text-text-2">{t('reread.queued')}</output>}
+      {reread && retry?.problemFor(reread) && (
+        <output className="text-meta text-text-2">
+          {t(retry.problemFor(reread) === 'refused' ? 'reread.refused' : 'reread.failed')}
+        </output>
+      )}
       {problem && <output className="text-meta text-text-2">{t(`reassessProblem.${problem}`)}</output>}
       {target && retry?.queuedFor(target) && <output className="text-meta text-text-2">{t('reassessQueued')}</output>}
     </div>
