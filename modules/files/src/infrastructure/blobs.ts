@@ -78,10 +78,10 @@ export function createBlobStore({
       sasUrl(path, expiresOn, UPLOAD_TTL_MS, { permissions: BlobSASPermissions.parse('c') }),
     // Read that one blob: no write, list, delete or any other blob. Saved, never rendered, and no name (it can name
     // the candidate), as the download route answers.
-    readUrl: (path, expiresOn, contentType) =>
+    readUrl: (path, expiresOn, contentType, downloadName) =>
       sasUrl(path, expiresOn, READ_LINK_TTL_MS, {
         permissions: BlobSASPermissions.parse('r'),
-        contentDisposition: 'attachment',
+        contentDisposition: downloadName ? `attachment; filename="${downloadName}"` : 'attachment',
         contentType,
       }),
     async read(path, maxBytes) {

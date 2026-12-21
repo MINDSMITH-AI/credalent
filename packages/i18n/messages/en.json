@@ -1805,6 +1805,13 @@
     "cv": {
       "reading": "Reading CV…",
       "needs_look": "CV needs a look",
+      "basis": "Score: not yet available",
+      "retry": "Try again",
+      "retryFor": "Try again to read the CV of {name}",
+      "retryProblem": {
+        "refused": "This CV is no longer waiting for a retry.",
+        "failed": "That did not work. Try again in a moment."
+      },
       "mentions": "{mentioned} of {total} must-haves mentioned in CV",
       "claimNote": "What the CV says, not yet checked. No score until assessed."
     },
@@ -7362,9 +7369,25 @@
     "title": "GitHub account",
     "proven": "Account confirmed by GitHub sign-in, {at, date, dayMonth}",
     "differs": "Confirmed account differs from the profile on the CV",
-    "gap": "GitHub account not confirmed",
-    "request": "Request evidence",
-    "requestLabel": "Request evidence of GitHub account ownership"
+    "read": "{count, plural, one {# repository read} other {# repositories read}}: {names}",
+    "unproven": "Who wrote the repositories the CV links is not confirmed until they sign in with GitHub. Their commits are not credited yet, so the score counts only the work that was inspected.",
+    "creditedBasis": "Credited commits: not yet available",
+    "ask": "Ask {firstName} to sign in with GitHub",
+    "askUnnamed": "Ask the candidate to sign in with GitHub"
+  },
+  "cvCard": {
+    "title": "CV",
+    "cameIn": "Came in {date}",
+    "download": "Download CV",
+    "downloadFor": "Download CV that came in {date}",
+    "waiting": "CV not available to download yet",
+    "unavailable": "CV not available to download",
+    "read": {
+      "read": "Read",
+      "reading": "Being read",
+      "notRead": "Not read yet",
+      "unreadable": "Could not be read"
+    }
   },
   "filesRead": {
     "title": "Files read",

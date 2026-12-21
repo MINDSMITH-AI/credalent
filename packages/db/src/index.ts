@@ -1,6 +1,7 @@
 export { createDb, DbQueryError, isReachable, POOLS, PoolTimeoutError } from './client.ts';
 export type { Db, Tx } from './client.ts';
 export { withCandidateAccount, withWorkspace } from './withWorkspace.ts';
+export { errorCode } from './errorCode.ts';
 export { uuidv7 } from './uuidv7.ts';
 export { migrateModules } from './migrate.ts';
 export { MODULES, migrationsFolder } from './modules.ts';

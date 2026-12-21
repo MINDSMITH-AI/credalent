@@ -3,6 +3,7 @@ import { context, propagation, ROOT_CONTEXT, SpanStatusCode, trace } from '@open
 import { and, asc, eq, inArray, isNull, lte } from 'drizzle-orm';
 import { pgSchema } from 'drizzle-orm/pg-core';
 import type { Db } from './client.ts';
+import { errorCode } from './errorCode.ts';
 import { outboxTable, type Envelope } from './outbox.ts';
 
 export type RelayPorts = {
@@ -75,7 +76,10 @@ export function createRelay({ db, schemas, queueFor, send, now, batchSize = 50, 
                 return true;
               } catch (error) {
                 span.setStatus({ code: SpanStatusCode.ERROR });
-                log.warn({ err: error, 'outbox.event_id': row.id }, 'outbox send failed');
+                // A refused send is logged once per change by the worker's bus (apps/backend/worker/src/outboxBus.ts); an unmapped
+                // type never reaches a send, so it is logged here. Code only: the message can carry values (AGENTS.md 1.2).
+                if (!queue)
+                  log.warn({ code: errorCode(error), 'outbox.event_id': row.id }, 'outbox event has no queue');
                 return false;
               } finally {
                 span.end();

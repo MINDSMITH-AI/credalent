@@ -47,6 +47,7 @@ import type { ReactNode } from 'react';
 import { rowsInView, shownViews, type InboxData, type InboxRow, type View } from '../domain/inbox.ts';
 import type { InboxBulkView } from '../domain/bulk.ts';
 import { InboxBulk, InboxBulkBar } from './InboxBulk.tsx';
+import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { InboxRowItem } from './InboxRowItem.tsx';
 
 export type InboxView =
@@ -77,6 +78,7 @@ export function Inbox({
   request,
   onAsk,
   onAddCvs,
+  retry,
 }: {
   view: InboxView;
   bulk?: InboxBulkView;
@@ -91,6 +93,8 @@ export function Inbox({
   onAsk?: ((question: string) => void) | null | undefined;
   /** "Add CVs from this chat" on the strip: opens Add CVs, which previews and waits for a confirmation. */
   onAddCvs?: (() => void) | undefined;
+  /** "Try again" on a row whose CV failed to read (AIV-P1-134); absent for roles that may not retry: no button. */
+  retry?: CvRetryView | undefined;
 }) {
   const t = useTranslations('inbox');
   const te = useTranslations('errors');
@@ -218,6 +222,7 @@ export function Inbox({
                     }
                     onRequest={request?.onOpen}
                     onAssess={bulk && ((r) => bulk.onPreview('assessing', [r.personId]))}
+                    retry={retry}
                   />
                 </li>
               ))}

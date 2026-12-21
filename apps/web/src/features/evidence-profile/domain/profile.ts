@@ -4,6 +4,7 @@ import type { ListedProfile, AuthorshipCheckView, ReferenceView } from '@credale
 import type { Stage } from '@credalent/intake';
 import type { Glance } from '@/features/ranking/domain/glance.ts';
 import type { CvFacts } from './cvFacts.ts';
+import type { CvDownload } from './cvDownloads.ts';
 import type { CvView } from './cvStatus.ts';
 import type { EvidenceCard, SourceNoteView } from './evidenceCards.ts';
 import type { FilesRead } from './filesRead.ts';
@@ -76,7 +77,11 @@ export type ProfileData = {
   competencies: EvidenceCard[];
   references?: ReferenceView[];
   referenceHref?: string;
+  /** Repositories whose commits were read (not forks, not unreachable, not still being checked): the GitHub card's count. */
+  readRepositories?: string[];
   githubChecks?: Pick<AuthorshipCheckView, 'sourceId' | 'repository' | 'provenAt' | 'loginCapped' | 'proofDiffers'>[];
+  /** Each stored CV, for "Download CV" (admins and recruiters, AIV-P1-707); absent for a job-scoped member and with none. */
+  cvDownloads?: CvDownload[];
   /** The candidate's own files read per repository, for the job's competencies with code anchors (AIV-P1-193). */
   filesRead?: FilesRead[];
   /** "Against what the job needs" (AIV-P1-044), in the cards' order; empty with no result on the approved version. */

@@ -141,7 +141,7 @@ describe('Scenario: Opening an uploaded file (AIV-P1-045)', () => {
       url: `https://blob.credalent.example/evidence/w/${W}/${F}?sig=test`,
       expiresAt,
     });
-    expect(blobs.readUrl).toHaveBeenCalledWith(`evidence/w/${W}/${F}`, expiresAt, 'application/pdf');
+    expect(blobs.readUrl).toHaveBeenCalledWith(`evidence/w/${W}/${F}`, expiresAt, 'application/pdf', undefined);
     expect(audit.mock.calls).toEqual([[ctx, { action: 'file.link_issued', subject: { type: 'file', id: F } }]]);
     expect(audit.mock.invocationCallOrder[0]).toBeGreaterThan(blobs.readUrl.mock.invocationCallOrder[0] ?? Infinity);
   });
@@ -171,6 +171,33 @@ describe('Scenario: Opening an uploaded file (AIV-P1-045)', () => {
     expect(store.find).not.toHaveBeenCalled();
     expect(blobs.readUrl).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
+  });
+});
+
+describe('Scenario: Downloading a CV (AIV-P1-707)', () => {
+  it.each([
+    ['application/pdf', 'cv.pdf'],
+    ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'cv.docx'],
+  ])('a %s CV saves as %s and its audit entry says cv.download', async (contentType, name) => {
+    const { useCases, blobs, audit, store } = await clean();
+    store.find.mockResolvedValueOnce({
+      ...(await store.find()),
+      purpose: 'cv',
+      contentType,
+      fileName: 'fatima-al-hammadi.pdf',
+    });
+    await useCases.issueReadLink(ctx, F);
+    expect(blobs.readUrl).toHaveBeenLastCalledWith(expect.any(String), expect.any(Date), contentType, name);
+    expect(audit.mock.calls).toEqual([
+      [ctx, { action: 'file.link_issued', subject: { type: 'file', id: F }, note: 'cv.download' }],
+    ]);
+  });
+
+  it('downloadStates reports each file by its scan status and leaves a missing one out, for admins and recruiters only', async () => {
+    const { useCases, store, authorize } = await clean();
+    store.find.mockResolvedValueOnce(null as never);
+    expect([...(await useCases.downloadStates(ctx, ['gone', F]))]).toEqual([[F, 'clean']]);
+    expect(authorize).toHaveBeenLastCalledWith(expect.anything(), 'file.download');
   });
 });
 

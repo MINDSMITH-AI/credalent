@@ -2,7 +2,7 @@
 import type { EventDefinition } from '@credalent/db/outbox';
 import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
-import type { CvParseView, CvStatusView, RequestCvParseInput } from '../application/cvParse.ts';
+import type { CandidateCv, CvParseView, CvStatusView, RequestCvParseInput } from '../application/cvParse.ts';
 import type { ListedProfile, WorkLinkRead } from '../application/profileExpansion.ts';
 import type { DocumentReadView, RequestDocumentReadInput } from '../application/documentRead.ts';
 import type { LinkReadView, RequestLinkReadInput } from '../application/linkRead.ts';
@@ -105,7 +105,7 @@ export type {
   SentRequest,
   UndeliveredRequest,
 } from '../application/requests.ts';
-export type { CvParseView, CvStatusView, RequestCvParseInput } from '../application/cvParse.ts';
+export type { CandidateCv, CvParseView, CvStatusView, RequestCvParseInput } from '../application/cvParse.ts';
 export type { ListedProfile, ListedProfileClaim, WorkLinkRead } from '../application/profileExpansion.ts';
 export { CV_PARSE_STATUSES, NOTE_REASONS } from '../domain/cv.ts';
 export type { DocumentReadView, RequestDocumentReadInput } from '../application/documentRead.ts';
@@ -582,6 +582,11 @@ export interface EvidenceContract {
    * role with a grant on the job; a job-scoped member is refused unless every candidate applied to a job they may see.
    */
   listCvStatuses(ctx: WorkspaceContext, jobId: string, candidateIds: string[]): Promise<CvStatusView[]>;
+  /**
+   * Every CV stored for the candidate, newest first (AIV-P1-707): the profile's CV card offers "Download CV" for each.
+   * `file.download`: admins and recruiters; a job-scoped role is refused (`ForbiddenError`, AGENTS.md 1.9). Writes nothing.
+   */
+  listCandidateCvs(ctx: WorkspaceContext, candidateId: string): Promise<CandidateCv[]>;
   /**
    * `listCvStatuses` for the candidates given of each job, by job id, in one read (AIV-P1-574). Admins and recruiters
    * only: `ForbiddenError` for a job-scoped role.

@@ -19,6 +19,7 @@ import { glanceStatus } from '@/features/ranking/domain/glance.ts';
 import { clientName, inActiveWorkspace, workspaceSteps } from '@/server/workspace';
 import { cvFacts } from '../domain/cvFacts.ts';
 import { messageHref } from '@/features/message-candidates/domain/message.ts';
+import { cvDownloads } from '../domain/cvDownloads.ts';
 import { cvView, inProgressCv, type CvView } from '../domain/cvStatus.ts';
 import { duplicateNotes, type DuplicateNote } from '../domain/duplicates.ts';
 import { evidenceCards, sourceNotes, type SourceNoteView } from '../domain/evidenceCards.ts';
@@ -150,6 +151,11 @@ export async function loadProfile(
     const [status] = await getEvidence().listCvStatuses(ctx, job, [candidateId]);
     const fileId = applicant.displayName === UNNAMED_APPLICANT && seesFiles ? status?.cv?.fileId : null;
     const fileName = (fileId && (await getFiles()?.files.fileNames(ctx, [fileId]))?.get(fileId)) || null;
+    // SAFETY: the card and the way to the raw file are for those the file route serves (AGENTS.md 1.9, `file.download`).
+    const storedCvs = seesFiles ? await getEvidence().listCandidateCvs(ctx, candidateId) : [];
+    const fileIds = storedCvs.flatMap((c) => (c.fileId ? [c.fileId] : []));
+    const cvFiles = fileIds.length ? ((await getFiles()?.files.downloadStates(ctx, fileIds)) ?? new Map()) : new Map();
+    const downloads = cvDownloads(storedCvs, cvFiles);
     const uncitedLinkCount = (await getEvidence().getEvidenceMapping(ctx, candidateId, job))?.uncitedLinkCount ?? 0;
     const listedProfiles = await getEvidence().listListedProfiles(ctx, candidateId, job);
     const unavailableRepositories = await getEvidence().listUnavailableRepositoryReads(ctx, candidateId, job);
@@ -162,11 +168,16 @@ export async function loadProfile(
       .map(({ codeSelection: _paths, ...c }) => c);
     // Not authorised itself: `getJob` and `listRanking` above authorised this job for the member (as loadRanking does).
     const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, job);
+    const readRepositories = checks
+      .filter((c) => !['fork', 'check_live', 'checking'].includes(c.check.outcome))
+      .map((c) => c.repository);
     const filesRead = filesReadOf(checks, new Map(rubric?.competencies.map((c) => [c.id, c.name] as const)));
     const base = {
       ...(references.length && { references }),
       ...(githubChecks.length && { githubChecks }),
+      ...(readRepositories.length && { readRepositories }),
       ...(filesRead.length && { filesRead }),
+      ...(downloads.length && { cvDownloads: downloads }),
       jobId: job,
       jobTitle: found.title,
       client: await clientName(ctx, found.clientId),

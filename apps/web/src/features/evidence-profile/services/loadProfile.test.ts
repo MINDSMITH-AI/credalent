@@ -29,6 +29,8 @@ const fake = vi.hoisted(() => ({
   workLinks: vi.fn(),
   user: vi.fn(),
   fileNames: vi.fn(),
+  storedCvs: vi.fn(),
+  downloadStates: vi.fn(),
   flags: vi.fn(),
   describe: vi.fn(),
   person: vi.fn(),
@@ -62,6 +64,7 @@ vi.mock('@/server/evidence', () => ({
     listEvidenceForCandidate: fake.evidence,
     getCvParse: fake.cvParse,
     listCvStatuses: fake.statuses,
+    listCandidateCvs: fake.storedCvs,
     getEvidenceMapping: fake.mapping,
     listReferences: fake.references,
     listAuthorshipChecks: fake.checks,
@@ -74,7 +77,9 @@ vi.mock('@/server/evidence', () => ({
 }));
 vi.mock('@/features/application-state', () => ({ currentInterviewsOf: fake.interviews }));
 vi.mock('@/server/people', () => ({ getCandidates: () => ({ getPerson: fake.person }) }));
-vi.mock('@/server/files', () => ({ getFiles: () => (fake.storage ? { files: { fileNames: fake.fileNames } } : null) }));
+vi.mock('@/server/files', () => ({
+  getFiles: () => (fake.storage ? { files: { fileNames: fake.fileNames, downloadStates: fake.downloadStates } } : null),
+}));
 vi.mock('@/server/intake', () => ({
   getIntake: () => ({ listApplicationsForJob: fake.list, listAddedLinks: fake.added }),
 }));
@@ -180,6 +185,8 @@ beforeEach(() => {
   fake.added.mockResolvedValue([]);
   fake.workLinks.mockResolvedValue([]);
   fake.fileNames.mockResolvedValue(new Map());
+  fake.storedCvs.mockResolvedValue([]);
+  fake.downloadStates.mockResolvedValue(new Map());
   fake.flags.mockResolvedValue([]);
 });
 afterEach(() => {
@@ -273,6 +280,25 @@ describe('loadProfile: the CV while it is read (AIV-P1-165 §7, §11)', () => {
       expect(fake.fileNames).not.toHaveBeenCalled();
     },
   );
+
+  // SAFETY: mutation check: seesFiles ignored for the CV card (always read) -> the hiring owner and interviewer cases failed
+  it('Scenario: the CV card lists each stored CV for a recruiter; a hiring owner or interviewer is given none and nothing is read', async () => {
+    unscored();
+    const stored = { sourceId: 's-cv', fileId: FILE, status: 'parsed', addedAt: new Date('2026-12-01T08:00:00Z') };
+    fake.storedCvs.mockResolvedValue([stored]);
+    fake.downloadStates.mockResolvedValue(new Map([[FILE, 'clean']]));
+    expect(await loadProfile(SARA, JOB)).toMatchObject({
+      cvDownloads: [
+        { sourceId: 's-cv', fileId: FILE, read: 'read', file: 'ready', addedAt: '2026-12-01T08:00:00.000Z' },
+      ],
+    });
+    for (const role of ['hiring_owner', 'interviewer']) {
+      ctx.role = role;
+      expect(await loadProfile(SARA, JOB)).not.toHaveProperty('cvDownloads');
+    }
+    expect(fake.storedCvs).toHaveBeenCalledTimes(1);
+    expect(fake.downloadStates).toHaveBeenCalledTimes(1);
+  });
 
   // SAFETY: mutation check: set canRateAi true for every role -> this test failed
   it('everyone on the job but an interviewer may give AI feedback (AIV-P1-126)', async () => {
