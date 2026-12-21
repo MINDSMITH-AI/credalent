@@ -439,3 +439,15 @@ describe('a CV line counted once on the ranking', () => {
     expect(fresh.competencies.find((c) => c.competencyId === 'c-python')?.claimItemIds).toEqual(['i2']);
   });
 });
+
+it('skill score never changes the competency score or default rank', () => {
+  const low = {
+    ...work('sara', 1, 1, 1),
+    skillScore: { fingerprint: 'a', rows: [], covered: 0, backedScore: 100, upperBound: 100, confidence: null },
+  };
+  const high = work('daniel', 3, 3, 2);
+  expect(rank([low, high], RUBRIC.versionId).map((r) => [r.candidateId, r.backedScore])).toEqual([
+    ['daniel', high.backedScore],
+    ['sara', low.backedScore],
+  ]);
+});

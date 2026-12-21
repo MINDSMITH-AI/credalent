@@ -38,6 +38,7 @@ import {
  * (AIV-P1-112), or `cv` for a link written in the CV (AIV-P1-470): provenance for the source chip (AIV-P1-118), never read by assessment or ranking.
  */
 export type EvidenceItemView = EvidenceItem & {
+  codeCommit?: string;
   source: EvidenceSource & { via: RepositoryVia | LinkVia | null };
   competencies: CompetencyLink[];
   /** A contradiction on the item no person has resolved yet: "Contradiction: check" (AIV-P1-275). Absent reads false. */

@@ -326,13 +326,13 @@ export const isStale = (
 
 /**
  * pending until the worker has run the expansion; `not_expandable` for an organisation or a profile GitHub does not have;
- * `expanded` with 0 queued also means the candidate's 5 repositories were already used (or none qualified).
+ * `expanded` with 0 queued also means the candidate's 2 repositories were already used (or none qualified).
  */
 export const PROFILE_EXPANSION_STATUSES = ['pending', 'expanded', 'not_expandable'] as const;
 export type ProfileExpansionStatus = (typeof PROFILE_EXPANSION_STATUSES)[number];
 
 /** The most repositories read from the profiles of one candidate, all together. */
-export const PROFILE_REPOSITORY_CAP = 5;
+export const PROFILE_REPOSITORY_CAP = 2;
 
 /** A repository GitHub lists for a user, as the reader sees it. */
 export type OwnedRepository = {

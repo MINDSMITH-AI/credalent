@@ -405,6 +405,7 @@ export const missingOptions = (rows: CandidateRow[]) => [...new Set(rows.flatMap
 /** Columns the Columns menu can hide; "#" and "Candidate" always show. */
 export const HIDEABLE_COLUMNS = [
   'score',
+  'skillFit',
   'upTo',
   'stage',
   'verified',
@@ -423,6 +424,7 @@ export type HideableColumn = (typeof HIDEABLE_COLUMNS)[number];
  */
 export const HIDDEN_BY_DEFAULT: readonly HideableColumn[] = [
   'upTo',
+  'skillFit',
   'verified',
   'suggestion',
   'confidence',

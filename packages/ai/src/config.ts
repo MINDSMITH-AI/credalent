@@ -42,6 +42,7 @@ export const generateTasks = {
   // A group of skills for each of up to 14 competencies: cited matches and proposals, a few suggestions each (AIV-P1-558, AIV-P1-696).
   'jobs.proposeSkills': { deployment: 'gpt-main', timeoutMs: 60_000, maxOutputTokens: 4_000, temperature: 0 },
   // Up to 40 cited links and 3 checks for one candidate's sources (AIV-P1-027).
+  'evidence.mapToSkill': { deployment: 'gpt-main', timeoutMs: 60_000, maxOutputTokens: 8000, temperature: 0 },
   'evidence.mapToCompetency': { deployment: 'gpt-main', timeoutMs: 60_000, maxOutputTokens: 6_000, temperature: 0 },
   // A CV's statements, skills and roles, each with a quote: long, and as repeatable as the model allows (AIV-P1-025).
   'evidence.parseCv': { deployment: 'gpt-main', timeoutMs: 90_000, maxOutputTokens: 8_000, temperature: 0 },

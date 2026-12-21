@@ -577,6 +577,7 @@ export type ApprovedRubricPort = (
 ) => Promise<{
   id: string;
   competencies: {
+    skillNames?: string[];
     id: string;
     name: string;
     evidenceExpected: string;

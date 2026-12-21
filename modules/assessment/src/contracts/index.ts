@@ -96,6 +96,7 @@ export interface QualitySignals {
  * Every call takes the request context from `WorkspacesContract.withWorkspace` and runs in its scoped transaction, so
  * the workspace id never comes from client input (ADR-005). Refusals throw `ForbiddenError`.
  */
+export type { SkillScore } from '../domain/skills.ts';
 export interface AssessmentContract {
   /**
    * Scores the candidate for the job from the approved rubric version and their evidence: the backed score (claims

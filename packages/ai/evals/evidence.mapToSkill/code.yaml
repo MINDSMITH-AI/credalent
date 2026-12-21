@@ -1,0 +1,84 @@
+# Synthetic expected answer for offline regression.
+id: code
+people: [Sara Al Qahtani]
+covers:
+  - strong-normal
+input:
+  skills:
+    - id: azure
+      name: Azure OpenAI
+      aliases:
+        - AOAI
+      levels:
+        - Basic
+        - Developing
+        - Proficient
+        - Advanced
+        - Expert
+      ambiguous: []
+    - id: js
+      name: LangChain.js
+      aliases: []
+      levels:
+        - Basic
+        - Developing
+        - Proficient
+        - Advanced
+        - Expert
+      ambiguous: []
+    - id: py
+      name: LangChain
+      aliases: []
+      levels:
+        - Basic
+        - Developing
+        - Proficient
+        - Advanced
+        - Expert
+      ambiguous: []
+    - id: spring-a
+      name: Spring Framework
+      aliases:
+        - Spring
+      levels:
+        - Basic
+        - Developing
+        - Proficient
+        - Advanced
+        - Expert
+      ambiguous:
+        - Spring
+    - id: spring-b
+      name: Spring Boot
+      aliases:
+        - Spring
+      levels:
+        - Basic
+        - Developing
+        - Proficient
+        - Advanced
+        - Expert
+      ambiguous:
+        - Spring
+sources:
+  - id: S1
+    kind: repo
+    text: from langchain import chains
+expected:
+  match:
+    links[*].skillId:
+      - py
+recorded:
+  promptVersion: evidence.mapToSkill@1
+  output:
+    links:
+      - skillId: py
+        level: 1
+        confidence: 0.9
+        citations:
+          - sourceId: S1
+            quote: from langchain import chains
+            start: 0
+            end: 28
+        claim: false
+  promptHash: a6b52b7b2f06

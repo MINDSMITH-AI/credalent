@@ -776,7 +776,7 @@ const rubricsOf = (config: RubricReads) => async (tx: Tx, workspaceId: string, c
     if (!rubric) continue;
     testing ||= isTestingRubric(rubric.competencies);
     const guides = await config.rubricGuides(tx, workspaceId, jobId);
-    const asked = askedSkills(rubric.competencies.filter((c) => guides.get(c.id)?.anchors));
+    const asked = askedSkills(rubric.competencies.filter((c) => c.skillNames?.length || guides.get(c.id)?.anchors));
     if (asked.length) anchored.push(asked);
   }
   return { testing, anchored };

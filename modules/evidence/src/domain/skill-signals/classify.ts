@@ -772,10 +772,10 @@ export type TargetSkill = { competencyId: string; skill: string; implied: boolea
  * competency.
  */
 export function targetSkills(
-  competencies: readonly { id: string; name: string; evidenceExpected: string }[],
+  competencies: readonly { skillNames?: readonly string[]; id: string; name: string; evidenceExpected: string }[],
 ): TargetSkill[] {
-  return competencies.flatMap(({ id, name, evidenceExpected }) => {
-    const text = `${name}\n${evidenceExpected}`;
+  return competencies.flatMap(({ id, name, evidenceExpected, skillNames }) => {
+    const text = [name, evidenceExpected, ...(skillNames ?? [])].join('\n');
     return [
       ...[...extractSkills(text)].map((skill) => ({ competencyId: id, skill, implied: false })),
       ...[...impliedSkills(text)].map((skill) => ({ competencyId: id, skill, implied: true })),

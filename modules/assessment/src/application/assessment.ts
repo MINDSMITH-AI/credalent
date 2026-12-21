@@ -20,6 +20,8 @@ import { provenByInterview, withInterviewChanges, type InterviewChange, type Rat
 import type { InterviewChangeRow } from './scoreChange.ts';
 
 export type StoredAssessment = Assessment & {
+  policyVersion?: number | null;
+  skillScore?: import('../domain/skills.ts').SkillScore | null;
   id: string;
   workspaceId: string;
   candidateId: string;
@@ -73,6 +75,7 @@ export type AssessmentStore = {
 
 /** One candidate in a job's ranking: their latest result on the job's approved rubric version. */
 export type RankingRow = {
+  skillFit?: { backed: number; upTo: number; covered: number; total: number };
   /** The candidates module's opaque person id. */
   candidateId: string;
   /** 1-based, computed at read. */
@@ -308,6 +311,7 @@ export async function recordAssessment(
   scope: Scope,
   input: AssessCandidateInput,
   beforeAudit?: (stored: StoredAssessment) => Promise<void>,
+  skillScore: StoredAssessment['skillScore'] = null,
 ): Promise<{ stored: StoredAssessment; changed: boolean }> {
   const store = storeFor(scope.tx);
   // Taken again, harmlessly, after the worker's lock before its evidence read (assessForJob).
@@ -327,12 +331,19 @@ export async function recordAssessment(
     ),
   );
   const previous = await store.latest(scope.workspaceId, input.candidateId, input.jobId);
-  if (previous && sameResult(pickAssessment(previous), next)) {
+  if (
+    previous &&
+    previous.policyVersion === 3 &&
+    canonical(previous.skillScore ?? null) === canonical(skillScore) &&
+    sameResult(pickAssessment(previous), next)
+  ) {
     await beforeAudit?.(previous);
     return { stored: previous, changed: false };
   }
   const row: StoredAssessment = {
     ...next,
+    policyVersion: 3,
+    skillScore,
     id: newId(),
     workspaceId: scope.workspaceId,
     candidateId: input.candidateId,
@@ -415,6 +426,16 @@ export function rank(
         candidateId: r.candidateId,
         rank: i + 1,
         notYetScored: !scored,
+        ...(r.skillScore &&
+          r.skillScore.backedScore !== null &&
+          r.skillScore.upperBound !== null && {
+            skillFit: {
+              backed: r.skillScore.backedScore,
+              upTo: r.skillScore.upperBound,
+              covered: r.skillScore.covered,
+              total: r.skillScore.rows.length,
+            },
+          }),
         backedScore: scored ? r.backedScore : 0,
         upperBound: scored ? r.upperBound : 0,
         verifiedScore: scored ? verifiedScore(r) : null,

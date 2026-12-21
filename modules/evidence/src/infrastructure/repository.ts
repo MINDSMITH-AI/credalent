@@ -143,7 +143,13 @@ export function evidenceStore(tx: Tx): EvidenceStore {
           .orderBy(desc(mapping.createdAt), desc(mapping.id))
           .limit(1);
       const rows = await tx
-        .select({ item, source, via: repositoryRead.via, linkVia: linkRead.via })
+        .select({
+          item,
+          source,
+          selection: repositoryRead.codeSelection,
+          via: repositoryRead.via,
+          linkVia: linkRead.via,
+        })
         .from(item)
         .innerJoin(source, and(eq(source.workspaceId, item.workspaceId), eq(source.id, item.sourceId)))
         // At most one read per source (its primary key); a source with none was not read from a repository link.
@@ -206,9 +212,14 @@ export function evidenceStore(tx: Tx): EvidenceStore {
             or(inArray(comparison.itemId, ids), inArray(comparison.otherItemId, ids)),
           ),
         );
-      return rows.map(({ item: { mappingId: _run, ...own }, source: src, via: repositoryVia, linkVia }) => ({
+      return rows.map(({ item: { mappingId: _run, ...own }, selection, source: src, via: repositoryVia, linkVia }) => ({
         ...own,
         ...shownAs(own, comparisons),
+        ...(selection &&
+          own.excerptSpan &&
+          selection.competencies.some((c) => c.read.includes(own.excerptSpan ?? '')) && {
+            codeCommit: selection.commitSha,
+          }),
         openContradiction: openContradictions(own.id, comparisons).length > 0,
         source: { ...src, via: repositoryVia ?? linkVia },
         competencies: links

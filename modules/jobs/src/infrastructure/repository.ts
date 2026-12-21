@@ -557,7 +557,9 @@ export async function approvedRubric(
   jobId: string,
 ): Promise<{
   id: string;
+  skills?: import('../domain/rubric-skills.ts').ApprovedSkill[];
   competencies: (Pick<Competency, 'name' | 'evidenceExpected' | 'weightPercent' | 'levelNeeded' | 'type'> & {
+    skillNames?: string[];
     id: string;
     /** The candidate-facing wording (AIV-P1-374), or null; only the candidate site reads it. */
     candidateEvidence: string | null;
@@ -675,5 +677,27 @@ async function readApproved(tx: Tx, workspaceId: string, jobId: string) {
     .from(competency)
     .where(and(eq(competency.workspaceId, workspaceId), eq(competency.rubricVersionId, version.id)))
     .orderBy(asc(competency.position));
-  return { id: version.id, competencies };
+  const required = await jobStore(tx).skills(workspaceId, version.id);
+  if (!required.length) return { id: version.id, competencies };
+  const skills = required.map(({ snapshot, ...r }) => {
+    if (!snapshot) throw new Error('Missing approved skill snapshot');
+    return {
+      ...r,
+      name: snapshot.name,
+      ...(snapshot.evaluation ?? {
+        aliases: [],
+        levels: Array.from({ length: 5 }, (_, i) => (i + 1 === r.levelNeeded ? snapshot.levelText : null)),
+        ambiguous: [],
+        links: [],
+      }),
+    };
+  });
+  return {
+    id: version.id,
+    skills,
+    competencies: competencies.map((c) => ({
+      ...c,
+      skillNames: skills.filter((s) => s.competencies.includes(c.name)).map((s) => s.name),
+    })),
+  };
 }

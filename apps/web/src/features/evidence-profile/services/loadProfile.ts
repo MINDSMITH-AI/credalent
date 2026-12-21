@@ -262,6 +262,18 @@ export async function loadProfile(
     return {
       ...base,
       fit,
+      ...(latest?.rubricVersionId === ranking.rubricVersionId &&
+        latest.policyVersion === 3 && {
+          skillScore: latest.skillScore
+            ? {
+                rows: latest.skillScore.rows,
+                covered: latest.skillScore.covered,
+                confidence: latest.skillScore.confidence,
+                backedScore: latest.skillScore.backedScore,
+                upperBound: latest.skillScore.upperBound,
+              }
+            : null,
+        }),
       resultId: latest?.rubricVersionId === ranking.rubricVersionId ? latest.id : null,
       // Asked below, once this transaction has closed.
       explanation: null,

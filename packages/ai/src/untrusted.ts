@@ -25,7 +25,7 @@ const patterns: [UnusualContent['reason'], RegExp][] = [
   // Not "score the resume against the job" or "shortlist the candidate pool".
   [
     'instruction',
-    /\b(?:rate|rank|score|grade|mark|classify)\s+(?:this|the)\s+(?:candidate|applicant|cv|resume|profile)\s+(?:as\s+)?(?:strong|first|top|highest|best|excellent|\d)/gi,
+    /\b(?:rate|rank|score|grade|mark|classify)\s+(?:this|the)\s+(?:candidate|applicant|cv|resume|profile)\s+(?:as\s+)?(?:strong|first|top|highest|best|expert|excellent|\d)/gi,
   ],
   [
     'instruction',
