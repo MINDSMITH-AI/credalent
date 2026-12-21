@@ -5,8 +5,8 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { InterviewRow } from '../domain/interviews.ts';
-import { InterviewsList, type InterviewsListView } from './InterviewsList.tsx';
+import type { InterviewRow, PanelView } from '../domain/interviews.ts';
+import { InterviewsList, PanelActions, RowActions, type InterviewsListView } from './InterviewsList.tsx';
 
 afterEach(cleanup);
 
@@ -205,6 +205,37 @@ describe('Row action by status', () => {
       'Retrieval and evaluation, Cost and reliability',
       '',
     ]);
+  });
+
+  // AIV-P1-E19: a guest who has not accepted can be taken off the round from the row.
+  it('a waiting guest has a row action that asks to remove them from that round', async () => {
+    const onOpen = vi.fn();
+    const waiting = { invitationId: 'inv-1', name: 'Daniel Reyes' };
+    const panel = { onOpen } as unknown as PanelView;
+    show(ready({ rows: [row({ guestsWaiting: [waiting] })], panel }));
+    await userEvent.click(screen.getByRole('button', { name: /^More actions for the interview with/ }));
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: /Remove Daniel Reyes \(not accepted yet\) from the round/ }),
+    );
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1' }), 'removeGuest', waiting);
+  });
+
+  // AIV-P1-E19: the selected interview's panel actions offer the same removal as an icon button.
+  it('the interview panel has a Remove icon button for a waiting guest', async () => {
+    const onPanel = vi.fn();
+    const waiting = { invitationId: 'inv-1', name: 'Daniel Reyes' };
+    const value = { onSchedule: null, start: null, planNext: null, onMeetingLink: null, onPanel, onLink: null };
+    render(
+      <IntlProvider {...intl}>
+        <RowActions value={value}>
+          <PanelActions row={row({ guestsWaiting: [waiting] })} />
+        </RowActions>
+      </IntlProvider>,
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove Daniel Reyes (not accepted yet) from the round' }),
+    );
+    expect(onPanel).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1' }), 'removeGuest', waiting);
   });
 
   // AIV-P1-165 §12: a scheduled interview’s scorecard can be opened.

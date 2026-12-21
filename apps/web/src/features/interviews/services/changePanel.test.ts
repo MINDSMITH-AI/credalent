@@ -7,7 +7,7 @@ import { changePanel } from './changePanel.ts';
 // audit entries are proven against PostgreSQL in tests/integration/src/interviews.test.ts. Synthetic cast.
 const INTERVIEW = '0190d4a2-0000-7000-9000-000000000060';
 const DANIEL = '0190d4a2-0000-7000-8000-00000000da11';
-const interviews = { addInterviewer: vi.fn(), withdrawInterviewer: vi.fn() };
+const interviews = { addInterviewer: vi.fn(), withdrawInterviewer: vi.fn(), removePendingInterviewer: vi.fn() };
 vi.mock('@/server/interviews', () => ({ getInterviews: () => interviews }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (ctx: object) => unknown) => ({ value: await fn({}) }),
@@ -51,6 +51,22 @@ describe('changePanel', () => {
       expect.any(Function),
     );
     expect(interviewerEmail).toHaveBeenCalledWith({}, 'added-1');
+  });
+
+  // AIV-P1-E19: a guest who has not accepted is taken off the round, not "not taking part".
+  it('removes a waiting guest with the reason, and maps a guest no longer waiting to the reload message', async () => {
+    const removeInvitationId = '0190d4a2-0000-7000-8000-00000000da12';
+    interviews.removePendingInterviewer.mockResolvedValueOnce(undefined);
+    expect(await changePanel({ interviewId: INTERVIEW, removeInvitationId, reason: 'Wrong person' })).toEqual({
+      ok: true,
+    });
+    expect(interviews.removePendingInterviewer).toHaveBeenCalledWith({}, INTERVIEW, removeInvitationId, 'Wrong person');
+    expect(interviews.withdrawInterviewer).not.toHaveBeenCalled();
+    interviews.removePendingInterviewer.mockRejectedValueOnce(new InterviewError('pending_not_found'));
+    expect(await changePanel({ interviewId: INTERVIEW, removeInvitationId, reason: 'Again' })).toEqual({
+      ok: false,
+      error: 'changed',
+    });
   });
 
   it('marks the interviewer not taking part when no one is named', async () => {

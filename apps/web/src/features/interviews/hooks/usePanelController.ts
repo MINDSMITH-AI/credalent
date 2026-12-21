@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { panelChangeSchema, type InterviewRow, type PanelError, type PanelView } from '../domain/interviews.ts';
+import {
+  panelChangeSchema,
+  type InterviewRow,
+  type PanelError,
+  type PanelView,
+  type WaitingGuest,
+} from '../domain/interviews.ts';
 import type { InterviewerOption } from '../domain/schedule.ts';
 import { changePanel } from '../services/changePanel.ts';
 
@@ -9,7 +15,8 @@ import { changePanel } from '../services/changePanel.ts';
  */
 export function usePanelController(interviewers: InterviewerOption[] = [], services = { changePanel }): PanelView {
   const [row, setRow] = useState<InterviewRow | null>(null);
-  const [mode, setMode] = useState<'add' | 'withdraw'>('add');
+  const [mode, setMode] = useState<PanelView['mode']>('add');
+  const [guest, setGuest] = useState<WaitingGuest | null>(null);
   const [interviewerUserId, setInterviewer] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<PanelError | null>(null);
@@ -20,14 +27,17 @@ export function usePanelController(interviewers: InterviewerOption[] = [], servi
       (interviewers.some((o) => o.pending && o.value === interviewerUserId)
         ? { invitationId: interviewerUserId }
         : { interviewerUserId })),
+    ...(mode === 'removeGuest' && guest && { removeInvitationId: guest.invitationId }),
     reason,
   };
   return {
     row,
     mode,
-    onOpen(opened, next) {
+    guest,
+    onOpen(opened, next, waiting) {
       setRow(opened);
       setMode(next);
+      setGuest(waiting ?? null);
       setInterviewer('');
       setReason('');
       setError(null);
@@ -37,7 +47,7 @@ export function usePanelController(interviewers: InterviewerOption[] = [], servi
     onInterviewerChange: setInterviewer,
     reason,
     onReasonChange: setReason,
-    canConfirm: !!input && panelChangeSchema.safeParse(input).success && (mode === 'withdraw' || !!interviewerUserId),
+    canConfirm: !!input && panelChangeSchema.safeParse(input).success && (mode !== 'add' || !!interviewerUserId),
     error,
     async onConfirm() {
       if (!input) return;

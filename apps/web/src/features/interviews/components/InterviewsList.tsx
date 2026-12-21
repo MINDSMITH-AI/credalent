@@ -542,6 +542,16 @@ function useRowItems(row: InterviewRow): Item[] {
       icon: icon(UserMinus),
       onSelect: () => onPanel(row, 'withdraw'),
     });
+  // AIV-P1-E19: a guest who has not accepted is taken off the round, as a row action beside "Not taking part".
+  if (onPanel)
+    for (const { invitationId, name: guest } of row.guestsWaiting ?? [])
+      items.push({
+        id: `remove-${invitationId}`,
+        label: t('panel.removeGuest', { name: guest }),
+        name: t('panel.removeGuest', { name: guest }),
+        icon: icon(UserMinus),
+        onSelect: () => onPanel(row, 'removeGuest', { invitationId, name: guest }),
+      });
   return items;
 }
 
@@ -654,6 +664,16 @@ export function PanelActions({ row, starts, many }: { row: InterviewRow; starts?
           aria-label={t('panel.withdrawFor', { interviewer, name })}
         />
       )}
+      {onPanel &&
+        row.guestsWaiting?.map(({ invitationId, name: guest }) => (
+          <IconButton
+            key={invitationId}
+            label={t('panel.removeGuest', { name: guest })}
+            icon={<UserMinus aria-hidden="true" className="size-4" />}
+            onClick={() => onPanel(row, 'removeGuest', { invitationId, name: guest })}
+            aria-label={t('panel.removeGuest', { name: guest })}
+          />
+        ))}
     </>
   );
 }
