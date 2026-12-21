@@ -6486,9 +6486,31 @@
     "views": {
       "ongoing": "Ongoing",
       "completed": "Completed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "today": "Today",
+      "upcoming": "Upcoming",
+      "to_schedule": "To schedule",
+      "due": "Scorecards due"
+    },
+    "filters": {
+      "label": "Filter the interviews",
+      "job": "Job",
+      "allJobs": "All jobs",
+      "interviewer": "Interviewer",
+      "allInterviewers": "All interviewers",
+      "round": "Round",
+      "allRounds": "All rounds",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "search": "Search candidates",
+      "clear": "Clear filters",
+      "filteredTo": "Filtered to {job}. This is not the job workspace.",
+      "openJob": "Open job workspace",
+      "openJobFor": "Open the job workspace for {job}",
+      "noMatch": "No interviews match these filters."
     },
     "columns": {
+      "job": "Job",
       "candidate": "Candidate",
       "round": "Round",
       "interviewer": "Interviewer",
@@ -6596,6 +6618,9 @@
       "moveNoContactYet": "{count, plural, one {The interviewer gets} other {Each interviewer gets}} an updated calendar file. The candidate is not told: you can send an invitation with the new time next.",
       "inviteTitle": "Invitation for {round}",
       "titleNobody": "Schedule an interview",
+      "job": "Job",
+      "chooseJob": "Choose a job",
+      "noShortlist": "Choose candidates on Ranking first.",
       "choosePerson": "Choose who to schedule",
       "person": "{name} · {job} · {round}",
       "nobody": "Everyone invited to interview has a time."

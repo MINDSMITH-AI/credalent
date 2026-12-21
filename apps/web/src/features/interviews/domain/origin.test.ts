@@ -44,6 +44,37 @@ describe('originOfPage', () => {
   });
 });
 
+describe('the global list filters in the origin (AIV-P1-713)', () => {
+  it('carries the tab and the job, interviewer, round and status filters back to the same list', () => {
+    const params = new URLSearchParams({
+      tab: 'due',
+      job: JOB,
+      interviewer: OTHER,
+      round: '1',
+      status: 'scorecard_due',
+    });
+    const origin = originOfPage('/app/interviews', params);
+    expect(origin).toEqual({
+      kind: 'interviews',
+      tab: 'due',
+      job: JOB,
+      interviewer: OTHER,
+      round: 1,
+      status: 'scorecard_due',
+    });
+    expect(resolveOrigin(origin, interview).back).toBe(
+      `/app/interviews?tab=due&job=${JOB}&interviewer=${OTHER}&round=1&status=scorecard_due`,
+    );
+  });
+  // SAFETY: mutation check: allowed any string for `job` -> 'refuses a name as a filter' failed.
+  it('refuses a name as a filter, so a search or a candidate name cannot ride in the token', () => {
+    expect(parseOrigin(token({ kind: 'interviews', job: 'Senior AI Engineer' }))).toBeNull();
+    expect(parseOrigin(token({ kind: 'interviews', search: 'Sara' }))).toBeNull();
+    const params = new URLSearchParams({ job: 'Senior AI Engineer', search: 'Sara', round: '1' });
+    expect(originOfPage('/app/interviews', params)).toEqual({ kind: 'interviews', round: 1 });
+  });
+});
+
 describe('resolveOrigin', () => {
   it('returns to the job the recruiter came from and keeps Jobs lit', () => {
     const trail = resolveOrigin({ kind: 'job', jobId: JOB, view: 'completed' }, interview);

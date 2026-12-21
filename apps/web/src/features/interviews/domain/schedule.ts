@@ -101,6 +101,9 @@ export type ScheduleView = {
   /** The people to choose from, while the dialog was opened that way; null otherwise. */
   people: InterviewRow[] | null;
   onPersonChange: (interviewId: string) => void;
+  /** The job chosen first among `people` (AIV-P1-717); '' until one is. With a single job it is that job, fixed. */
+  jobId: string;
+  onJobChange: (jobId: string) => void;
   /** "Send invitation" on a booked interview (AIV-P1-311): straight to the candidate's preview, with no time to save. */
   onInvite: (row: InterviewRow) => void;
   inviting: boolean;

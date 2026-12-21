@@ -78,6 +78,7 @@ export function useScheduleController(
   const guests = new Set(interviewers.filter((option) => option.pending).map((option) => option.value));
   const interviewerCount = !row ? savedFor : row.scheduledAt ? (row.panel?.of ?? 1) : 1 + others.length;
   const [people, setPeople] = useState<InterviewRow[] | null>(null);
+  const [jobId, setJobId] = useState('');
   const [picked, setPicked] = useState<PickedTime>();
   const [inviting, setInviting] = useState(false);
   const shut = () => {
@@ -131,6 +132,8 @@ export function useScheduleController(
     },
     onPick(choices, at) {
       setPeople(choices);
+      // One job among them is the job: preselected, nothing to choose (AIV-P1-717); several, the recruiter chooses first.
+      setJobId(new Set(choices.map((choice) => choice.jobId)).size === 1 ? (choices[0]?.jobId ?? '') : '');
       setPicked(at);
       setDone(null);
       setRow(null);
@@ -145,6 +148,11 @@ export function useScheduleController(
     },
     inviting,
     people,
+    jobId,
+    onJobChange(id) {
+      setJobId(id);
+      setRow(null);
+    },
     onPersonChange(id) {
       const chosen = people?.find((each) => each.id === id);
       if (chosen) fill(chosen, picked);

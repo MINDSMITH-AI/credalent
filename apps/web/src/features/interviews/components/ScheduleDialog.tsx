@@ -16,7 +16,10 @@
 import { useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { MEETING_URL_MAX } from '@credalent/interviews';
 import { Button, Checkbox, Dialog, DialogFooter, Input, Label, Select, Note } from '@credalent/ui';
+import type { Route } from 'next';
+import Link from 'next/link';
 import { useId, type ReactNode } from 'react';
+import { jobChoices, peopleOf } from '../domain/eligible.ts';
 import { interviewersFor, type ScheduleView } from '../domain/schedule.ts';
 import { InterviewLinkPanel } from './InterviewLinkPanel.tsx';
 import { InvitationPreview } from './InvitationPreview.tsx';
@@ -61,26 +64,59 @@ export function ScheduleDialog({
         // AIV-P1-311: opened from "Schedule interview" or an empty time, so who it is for comes first.
         <div className="mb-4 flex flex-col gap-1">
           {view.people.length === 0 ? (
-            <p>{t('schedule.nobody')}</p>
+            <>
+              <p>{t('schedule.nobody')}</p>
+              {/* AIV-P1-717: nobody is chosen for interview yet; the jobs list leads to each job's Ranking. */}
+              <p>{t('schedule.noShortlist')}</p>
+              <Link href={'/app/jobs' as Route} className="font-bold text-action underline">
+                {t('goToRanking')}
+              </Link>
+            </>
           ) : (
             <>
-              <Label htmlFor={`${id}-person`}>{t('columns.candidate')}</Label>
-              <Select
-                id={`${id}-person`}
-                value={row?.id ?? ''}
-                onChange={(event) => view.onPersonChange(event.target.value)}
-              >
-                <option value="">{t('schedule.choosePerson')}</option>
-                {view.people.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {t('schedule.person', {
-                      name: person.candidate ?? t('unnamed'),
-                      job: person.job,
-                      round: person.roundName ?? t('roundNumber', { n: person.round }),
-                    })}
-                  </option>
-                ))}
-              </Select>
+              {/* AIV-P1-717: the job first. One job is fixed text; several are chosen, and only then who and which round. */}
+              {jobChoices(view.people).length === 1 ? (
+                <p className="text-body">
+                  <span className="font-bold">{t('schedule.job')}</span> {jobChoices(view.people)[0]?.label}
+                </p>
+              ) : (
+                <>
+                  <Label htmlFor={`${id}-job`}>{t('schedule.job')}</Label>
+                  <Select
+                    id={`${id}-job`}
+                    value={view.jobId}
+                    onChange={(event) => view.onJobChange(event.target.value)}
+                  >
+                    <option value="">{t('schedule.chooseJob')}</option>
+                    {jobChoices(view.people).map((job) => (
+                      <option key={job.value} value={job.value}>
+                        {job.label}
+                      </option>
+                    ))}
+                  </Select>
+                </>
+              )}
+              {view.jobId && (
+                <>
+                  <Label htmlFor={`${id}-person`}>{t('columns.candidate')}</Label>
+                  <Select
+                    id={`${id}-person`}
+                    value={row?.id ?? ''}
+                    onChange={(event) => view.onPersonChange(event.target.value)}
+                  >
+                    <option value="">{t('schedule.choosePerson')}</option>
+                    {peopleOf(view.people, view.jobId).map((person) => (
+                      <option key={person.id} value={person.id}>
+                        {t('schedule.person', {
+                          name: person.candidate ?? t('unnamed'),
+                          job: person.job,
+                          round: person.roundName ?? t('roundNumber', { n: person.round }),
+                        })}
+                      </option>
+                    ))}
+                  </Select>
+                </>
+              )}
             </>
           )}
         </div>

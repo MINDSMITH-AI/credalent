@@ -247,6 +247,21 @@ test('Scenario: Select an interview', async ({ page }) => {
   expect(storage + page.url()).not.toMatch(/Arjun|Menon|[0-9a-f]{8}-[0-9a-f]{4}-/);
 });
 
+test('Scenario: Filters never leave the page (AIV-P1-713)', async ({ page }) => {
+  await signIn(page, { email: ayesha });
+  await open(page, '?show=list');
+  await page.getByRole('combobox', { name: 'Round' }).click();
+  await page.getByRole('option', { name: 'Round 1' }).click();
+  await page.getByRole('searchbox', { name: 'Search candidates' }).fill('Priya');
+  // The round is a fixed value in the address; the name is page state only.
+  expect(page.url()).toContain('round=1');
+  const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+  expect(storage + page.url()).not.toMatch(/Priya|Nair/);
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Search candidates' })).toHaveValue('');
+  expect(page.url()).not.toContain('round=');
+});
+
 test('"Send invitation" opens the confirmed preview for a booked interview, and "Not now" sends nothing', async ({
   page,
 }) => {

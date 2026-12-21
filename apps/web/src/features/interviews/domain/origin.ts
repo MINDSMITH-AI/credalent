@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SHOWS } from './calendar.ts';
+import { FiltersSchema, parseFilters, TABS } from './filters.ts';
 import { VIEWS } from './interviews.ts';
 
 // AIV-P1-710: where a scorecard or live page was opened from. A typed allowlist, never a return URL: opaque ids and
@@ -13,6 +14,9 @@ const Origin = z.discriminatedUnion('kind', [
     show: z.enum(SHOWS).optional(),
     date: z.iso.date().optional(),
     view: z.enum(VIEWS).optional(),
+    // AIV-P1-713: the list's tab and its filters, ids and fixed values only. The candidate search is never in here.
+    tab: z.enum(TABS).optional(),
+    ...FiltersSchema.shape,
   }),
   z.strictObject({ kind: z.literal('candidate'), personId: id }),
 ]);
@@ -46,7 +50,13 @@ export function originOfPage(pathname: string, params: { get(name: string): stri
   if (pathname === '/app/interviews') {
     const parsed = Origin.safeParse({
       kind: 'interviews',
-      ...clean({ show: params.get('show'), date: params.get('date'), view: params.get('view') }),
+      ...clean({
+        show: params.get('show'),
+        date: params.get('date'),
+        view: params.get('view'),
+        tab: params.get('tab'),
+      }),
+      ...parseFilters(params),
     });
     return parsed.success ? parsed.data : { kind: 'interviews' };
   }
@@ -110,7 +120,8 @@ export function resolveOrigin(
 ): Trail {
   if (!origin) return PLAIN_TRAIL;
   if (origin.kind === 'interviews') {
-    const back = `${INTERVIEWS}${query({ show: origin.show, date: origin.date, view: origin.view })}`;
+    const { show, date, view, tab, job, interviewer, round, status } = origin;
+    const back = `${INTERVIEWS}${query({ show, date, view, tab, job, interviewer, round: round?.toString(), status })}`;
     return { ...PLAIN_TRAIL, steps: [{ label: 'interviews', href: back }], back };
   }
   if (origin.kind === 'job') {
