@@ -38,22 +38,57 @@ it('shows the relationship and answers without notes, and labels back-channel ca
   expect(screen.getByText('Did not confirm: Built a Gulf Arabic eval set')).toBeTruthy();
   expect(screen.queryByRole('link')).toBeNull();
 });
-it('names proven and mismatched sources separately, with one action for the unproven account', async () => {
-  const onRequest = vi.fn();
+type Checks = Parameters<typeof GitHubChecks>[0]['checks'];
+const unprovenChecks: Checks = [
+  { sourceId: 's1', repository: 'eval-harness', loginCapped: true },
+  { sourceId: 's2', repository: 'rag-notebook', loginCapped: true },
+];
+async function renderCard(checks: Checks, name: string | null, onRequest = vi.fn()) {
   render(
     <IntlProvider {...await intlConfig('en', 'Asia/Dubai')}>
-      <GitHubChecks
-        checks={[
-          { sourceId: 's1', repository: 'eval-harness', provenAt: new Date('2026-12-05T23:00:00Z') },
-          { sourceId: 's2', repository: 'rag-notebook', loginCapped: true, proofDiffers: true },
-        ]}
-        onRequest={onRequest}
-      />
+      <GitHubChecks checks={checks} name={name} onRequest={onRequest} />
     </IntlProvider>,
   );
-  expect(screen.getByText('Account confirmed by GitHub sign-in, 6 Dec')).toBeTruthy();
-  expect(screen.getByText('Confirmed account differs from the profile on the CV')).toBeTruthy();
-  expect(screen.getByText('GitHub account not confirmed')).toBeTruthy();
+  return onRequest;
+}
+
+it('says the repositories were read and authorship is unproven, once, with one action', async () => {
+  const onRequest = await renderCard(unprovenChecks, 'Fatima Al Hammadi');
+  expect(screen.getByText(/2 repositories read: eval-harness, rag-notebook/)).toBeTruthy();
+  expect(screen.getAllByText(/Authorship is unproven until they sign in with GitHub/)).toHaveLength(1);
+  expect(screen.getByText(/not credited yet, so the score counts only what is inspected/)).toBeTruthy();
+  expect(screen.queryByText('GitHub account not confirmed')).toBeNull();
+  expect(screen.getByText('Observed')).toBeTruthy();
+  expect(screen.getByText('Not yet available')).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Request evidence of GitHub account ownership' }));
   expect(onRequest).toHaveBeenCalledOnce();
+  expect(screen.getByText('Ask Fatima to sign in with GitHub')).toBeTruthy();
+});
+it('falls back when no first name is known', async () => {
+  await renderCard(unprovenChecks, null);
+  expect(screen.getByText('Ask the candidate to sign in with GitHub')).toBeTruthy();
+});
+it('shows the proven line and no ask or unproven line', async () => {
+  await renderCard(
+    [{ sourceId: 's1', repository: 'eval-harness', provenAt: new Date('2026-12-05T23:00:00Z') }],
+    'Fatima',
+  );
+  expect(screen.getByText('Account confirmed by GitHub sign-in, 6 Dec')).toBeTruthy();
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.queryByText(/Authorship is unproven/)).toBeNull();
+});
+it('shows the differs line', async () => {
+  await renderCard([{ sourceId: 's1', repository: 'rag-notebook', proofDiffers: true }], 'Fatima');
+  expect(screen.getByText('Confirmed account differs from the profile on the CV')).toBeTruthy();
+});
+it('does not claim a read when none was, and states the basis as not yet available', async () => {
+  await renderCard([], 'Fatima');
+  expect(screen.getByText('No repository linked from the CV has been read')).toBeTruthy();
+  expect(screen.queryByText(/repositor(y|ies) read:/)).toBeNull();
+  expect(screen.getByText('Not yet available')).toBeTruthy();
+});
+it('only presents: the checks, with their loginCapped flags, are not changed by rendering', async () => {
+  const checks: Checks = structuredClone(unprovenChecks);
+  await renderCard(checks, 'Fatima');
+  expect(checks).toEqual(unprovenChecks);
 });
