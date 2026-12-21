@@ -77,6 +77,7 @@ export function Inbox({
   request,
   onAsk,
   onAddCvs,
+  onRetryCv,
 }: {
   view: InboxView;
   bulk?: InboxBulkView;
@@ -91,6 +92,8 @@ export function Inbox({
   onAsk?: ((question: string) => void) | null | undefined;
   /** "Add CVs from this chat" on the strip: opens Add CVs, which previews and waits for a confirmation. */
   onAddCvs?: (() => void) | undefined;
+  /** "Try again" on a row whose CV failed to read, made by the app (AIV-P1-134). */
+  onRetryCv?: ((sourceId: string) => void) | undefined;
 }) {
   const t = useTranslations('inbox');
   const te = useTranslations('errors');
@@ -218,6 +221,7 @@ export function Inbox({
                     }
                     onRequest={request?.onOpen}
                     onAssess={bulk && ((r) => bulk.onPreview('assessing', [r.personId]))}
+                    onRetryCv={onRetryCv}
                   />
                 </li>
               ))}

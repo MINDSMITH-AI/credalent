@@ -488,9 +488,22 @@ describe('Inbox CV mentions', () => {
     expect(rowOf('Fatima Al Hammadi').textContent).not.toMatch(/backed|of 100/);
   });
 
+  it('offers "Try again" on a CV that failed to read, for that CV only', async () => {
+    const onRetryCv = vi.fn();
+    const failed = [unassessed('p-anna', 'Anna Schmidt', { status: 'needs_look', retrySourceId: 'src-1' })];
+    show(<Inbox view={ready({ data: { rows: failed, worth: [] }, rows: failed, total: 1 })} onRetryCv={onRetryCv} />);
+    await userEvent.click(
+      within(rowOf('Anna Schmidt')).getByRole('button', { name: 'Try again to read the CV of Anna Schmidt' }),
+    );
+    expect(onRetryCv).toHaveBeenCalledWith('src-1');
+    expect(within(rowOf('Anna Schmidt')).getByText('Score: not yet available')).toBeTruthy();
+  });
+
   it('says a CV is still being read or needs a look, marking no must-have, and cannot tell with no term', () => {
     show(<Inbox view={ready({ data: { rows: list, worth: [] }, rows: list, total: list.length })} />);
     expect(within(rowOf('Mark Reyes')).getByText('Reading CV…')).toBeTruthy();
+    expect(within(rowOf('Mark Reyes')).getByText('Score: not yet available')).toBeTruthy();
+    expect(within(rowOf('Mark Reyes')).queryByRole('button', { name: /Try again/ })).toBeNull();
     expect(within(rowOf('Anna Schmidt')).getByText('CV needs a look')).toBeTruthy();
     for (const name of ['Mark Reyes', 'Anna Schmidt']) expect(rowOf(name).textContent).not.toContain('mentioned in CV');
     expect(within(rowOf('Youssef Aziz')).getByText('Cannot tell from the CV')).toBeTruthy();

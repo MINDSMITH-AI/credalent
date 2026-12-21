@@ -33,7 +33,8 @@ export type RowFirstPass =
  */
 export type RowCv =
   | { status: 'reading' }
-  | { status: 'needs_look' }
+  /** `retrySourceId`: the CV whose read failed, for "Try again" (AIV-P1-134); absent when a retry would be refused. */
+  | { status: 'needs_look'; retrySourceId?: string }
   | { status: 'mentions'; mustHaves: { name: string; mention: 'mentioned' | 'not_mentioned' | 'cannot_tell' }[] };
 
 export type InboxRow = {

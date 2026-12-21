@@ -12,6 +12,7 @@ import { useEvidenceRequestController } from '@/features/evidence-requests/hooks
 import { Inbox } from '@/features/inbox/components/Inbox.tsx';
 import { AssessAll } from '@/features/inbox/components/InboxBulk.tsx';
 import type { InboxData } from '@/features/inbox/domain/inbox.ts';
+import { useCvRetryController, useLiveRefresh } from '@/features/evidence-profile';
 import { useInboxBulkController } from '@/features/inbox/hooks/useInboxBulkController.ts';
 import { useInboxController } from '@/features/inbox/hooks/useInboxController.ts';
 import { RemoveFromJob, useRemoveFromJobController } from '@/features/remove-from-job';
@@ -44,6 +45,9 @@ export function InboxClient({
     onSent: router.refresh,
   });
   const bulk = useInboxBulkController(data.rows);
+  // A CV being read turns its row into the person: the page re-reads until none is waiting (AIV-P1-705).
+  useLiveRefresh(data.rows.some((row) => row.cv?.status === 'reading'));
+  const retry = useCvRetryController();
   const removal = useRemoveFromJobController();
   // "Add CVs from this chat": CVs are added to a job, so it asks which; that job's Add CVs previews and confirms.
   const [choosing, setChoosing] = useState(false);
@@ -100,6 +104,7 @@ export function InboxClient({
         view={{ ...view, onViewChange, onSourceChange }}
         bulk={bulkView}
         onAsk={onAsk}
+        onRetryCv={(sourceId) => retry.onRetry({ kind: 'cv', sourceId })}
         onAddCvs={
           jobs.length > 0
             ? () => {
