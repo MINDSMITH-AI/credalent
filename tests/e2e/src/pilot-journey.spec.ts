@@ -273,12 +273,22 @@ test('The whole pilot path, with axe clean, and nothing is sent', async ({ page 
     await expect(clearly).toBeChecked({ timeout: 500 });
   }).toPass();
   await page.getByLabel(t('scorecard.note')).first().fill('Walked through the eval set he built');
+  // One competency rated of the job’s scoring guide: the rest stay gaps once the person confirms it (AIV-P1-172).
+  const competencies = await page
+    .getByRole('navigation', { name: t('scorecard.list.title') })
+    .getByRole('list')
+    .first()
+    .getByRole('button')
+    .count();
+  expect(competencies).toBeGreaterThan(1);
+  // Submitting is the review stage (AIV-P1-716).
+  await page
+    .getByRole('radiogroup', { name: t('scorecard.tabs.label') })
+    .getByText(t('scorecard.tabs.review'))
+    .click();
   const submit = page.getByRole('button', { name: t('scorecard.submit') });
   // The autosave disables Submit while it saves.
   await expect(submit).toBeEnabled();
-  // One competency rated of the job’s scoring guide: the rest stay gaps once the person confirms it (AIV-P1-172).
-  const competencies = await page.getByRole('radiogroup', { name: /^Your assessment/ }).count();
-  expect(competencies).toBeGreaterThan(1);
   await submit.click();
   await expect(page.getByRole('alert').filter({ hasText: t('scorecard.unrated.submitAnyway') })).toContainText(
     t('scorecard.unrated.ask', { count: competencies - 1, of: competencies }),

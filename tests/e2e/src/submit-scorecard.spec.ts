@@ -148,6 +148,17 @@ test.beforeAll(async () => {
 const effect = (page: Page) =>
   page.getByRole('heading', { level: 2, name: 'Score if you submit now' }).locator('xpath=..');
 const card = (page: Page, name: string) => page.getByRole('region', { name: new RegExp(`^${name}`) });
+// AIV-P1-714: the tabs hold the guide and the review; one competency is drawn at a time, chosen from the list.
+const tab = (page: Page, name: string) =>
+  page
+    .getByRole('radiogroup', { name: 'Scorecard sections' })
+    .getByText(new RegExp(`^${name}`))
+    .click();
+const choose = (page: Page, name: string) =>
+  page
+    .getByRole('navigation', { name: 'Competencies' })
+    .getByRole('button', { name: new RegExp(`^${name}`) })
+    .click();
 /** The submit's server action carries the preview id; the preview's carries ratings, the autosave a draft. */
 const isSubmit = (body: string | null) => (body ?? '').includes('"previewId"');
 
@@ -156,6 +167,8 @@ test('Scenario: Submitting applies the change, by keyboard, after a failed try, 
   await page.goto(`/app/interviews/${interviewId}`);
 
   // Scenario: Rate only what was tested (AIV-P1-165 §12). With nothing rated, the scorecard says nothing yet.
+  // AIV-P1-716: submitting is its own stage, after the ratings are in.
+  await tab(page, 'Review and submit');
   const submit = page.getByRole('button', { name: 'Submit scorecard' });
   const rateOne = page.getByText(
     'Rate at least one competency before submitting, or mark its questions Not asked or Not answered. Leave the rest unrated: they stay gaps.',
@@ -171,8 +184,10 @@ test('Scenario: Submitting applies the change, by keyboard, after a failed try, 
   // focus, and nothing is submitted.
   const ratings = page.getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ });
   const note = card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard');
+  await tab(page, 'Interview guide');
   await ratings.getByRole('radio', { name: 'Not shown' }).focus();
   await page.keyboard.press('Space');
+  await tab(page, 'Review and submit');
   await expect(effect(page).getByText('Evidence weakened')).toBeVisible();
   await expect(submit).toBeEnabled();
   await submit.focus();
@@ -182,8 +197,9 @@ test('Scenario: Submitting applies the change, by keyboard, after a failed try, 
   await expect(note).toBeFocused();
   await expect(note).toHaveAttribute('aria-describedby', new RegExp(`${await noNote.getAttribute('id')}`));
   // AIV-P1-288: the line under the button counts what to fix, and its summary takes the focus back to the note.
-  await expect(page.getByText('Not submitted: 1 to fix')).toBeVisible();
   await expect(note).toBeInViewport();
+  await tab(page, 'Review and submit');
+  await expect(page.getByText('Not submitted: 1 to fix')).toBeVisible();
   const fix = page
     .getByRole('list', { name: 'To fix before submitting' })
     .getByRole('button', { name: 'Retrieval and evaluation: write what you saw or heard' });
@@ -200,6 +216,8 @@ test('Scenario: Submitting applies the change, by keyboard, after a failed try, 
   await radio.focus();
   await page.keyboard.press('Space');
   await note.fill(NOTE);
+  await choose(page, 'Cost and reliability');
+  await tab(page, 'Review and submit');
   await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
   await expect(rateOne).toHaveCount(0);
   await expect(
@@ -243,7 +261,7 @@ test('Scenario: Submitting applies the change, by keyboard, after a failed try, 
   await expect(ask.getByRole('button', { name: 'Submit anyway' })).toBeFocused();
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Confirm and submit' }).click();
-  await expect(page.getByText('Not submitted. Your ratings are saved. Try again.')).toBeVisible();
+  await expect(page.getByText('Could not submit. Your ratings are saved.')).toBeVisible();
   await expect(submit).toBeEnabled();
 
   // Scenario: Submitting applies the change: tried again.

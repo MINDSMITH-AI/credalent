@@ -2,7 +2,7 @@ import { createAudit } from '@credalent/audit/composition';
 import { createDb } from '@credalent/db/client';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql, type SQL } from 'drizzle-orm';
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
@@ -83,10 +83,18 @@ test.beforeAll(async () => {
 // The panel asks every 5 seconds and the page saves every 15: each scenario waits on both.
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
+/** "+ Add live task" opens the panel (AIV-P1-715); it is already open once a task was revealed. */
+async function openLiveTask(page: Page, panel: Locator) {
+  const add = page.getByRole('button', { name: '+ Add live task' });
+  await expect(add.or(panel)).toBeVisible();
+  if (await add.isVisible()) await add.click();
+}
+
 /** Opens the scorecard, previews the guide's task, and reveals it with `policy`: the link the panel shows. */
 async function reveal(page: Page, name: Name, policy: string) {
   await page.goto(`/app/interviews/${id(name)}`);
   const panel = page.getByRole('region', { name: 'Live task' });
+  await openLiveTask(page, panel);
   const button = panel.getByRole('button', { name: /^Reveal task\s?: Debugging$/ });
   await hydrated(button);
   // Keyboard: the button takes Enter.
@@ -316,6 +324,7 @@ test('Scenario: A variant is previewed before it is revealed', async ({ page, co
   await signIn(page, { email: creator });
   await page.goto(`/app/interviews/${id(name)}`);
   const panel = page.getByRole('region', { name: 'Live task' });
+  await openLiveTask(page, panel);
   const button = panel.getByRole('button', { name: /^Reveal task\s?: Debugging$/ });
   await hydrated(button);
   await button.click();

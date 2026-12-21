@@ -247,3 +247,19 @@ export const sendState = (consent: ScorecardData['consent']) => ({
   agreed: consent?.challenges === true,
   longer: consent?.extraTime === true,
 });
+
+export type Tab = 'guide' | 'questions' | 'notes' | 'review';
+
+/** What the scorecard shows now (`useScorecardLayout`): the tab, the current competency and "+ Add live task" (AIV-P1-714). */
+export type Layout = {
+  /** Under 1100 px: one column with "My questions" as its own tab. */
+  narrow: boolean;
+  tab: Tab;
+  setTab: (tab: Tab) => void;
+  currentId: string | null;
+  setCurrentId: (competencyId: string) => void;
+  taskOpen: boolean;
+  openTask: () => void;
+  /** Shows a competency's note and moves the focus to it. */
+  openNote: (competencyId: string) => void;
+};

@@ -36,7 +36,10 @@ import { ConsentLines, ConsentWording } from '@/features/interview-consent';
 import { PLAIN_TRAIL, type Trail } from '@/features/interviews/domain/origin.ts';
 import { liveCoverage, othersOf } from '../domain/scorecard.ts';
 import { trailItems } from './trailItems.tsx';
-import { Competency, CompetencyChip, CompetencyEvidence, RatingScale, type ScorecardView } from './Scorecard.tsx';
+import { Competency } from './Competency.tsx';
+import { CompetencyChip, CompetencyEvidence } from './CompetencyEvidence.tsx';
+import { RatingScale } from './RatingScale.tsx';
+import type { ScorecardView } from './Scorecard.tsx';
 
 type Ready = Extract<ScorecardView, { status: 'ready' }>;
 
@@ -177,7 +180,7 @@ export function LiveInterview({
             <Panel section eyebrow={t('scorecard.live.eyebrow', { round })} title={name} action={end}>
               {shown && t('scorecard.live.question', { n: at + 1, of: own.length, name: shown.name })}
             </Panel>
-            {shown && <Competency competency={shown} view={view} withEvidence={false} />}
+            {shown && <Competency competency={shown} view={view} withEvidence={false} withScale={false} />}
             {own.length > 1 && (
               <Card flush as="section" aria-label={t('scorecard.live.others')}>
                 {own.map((competency, i) =>
@@ -204,7 +207,13 @@ export function LiveInterview({
                         </>
                       }
                     >
-                      <Competency competency={competency} view={view} withEvidence={false} withChip={false} />
+                      <Competency
+                        competency={competency}
+                        view={view}
+                        withEvidence={false}
+                        withChip={false}
+                        withScale={false}
+                      />
                     </Accordion>
                   ),
                 )}

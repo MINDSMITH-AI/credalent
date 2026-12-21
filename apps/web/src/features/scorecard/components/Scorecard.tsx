@@ -1,49 +1,24 @@
 'use client';
-// Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", "evidence score", provenance in
-// plain words, "N of 100"), not the artboard's terms.
-
-import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import {
-  MARKS,
-  NOTE_MAX,
-  notAssessed,
-  RATINGS,
-  RECOMMENDATIONS,
-  type Mark,
-  type Rating,
-  type Recommendation,
-  type ScorecardDraft,
-} from '@credalent/interviews';
-import {
-  Accordion,
-  Agent,
-  Breadcrumb,
-  Button,
-  Card,
-  CheckIcon,
-  Chip,
-  ClockIcon,
-  Empty,
-  EvidenceHighlight,
-  Label,
-  PageHeader,
-  PreviewConfirmCard,
-  RadioGroup,
-  SegmentedControl,
-  SuccessBanner,
-  Textarea,
-  ValueBasis,
-} from '@credalent/ui';
-import type { Route } from 'next';
-import Link from 'next/link';
-import { TriangleAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { PLAIN_TRAIL as PLAIN, type Trail } from '@/features/interviews/domain/origin.ts';
-import { trailItems } from './trailItems.tsx';
-import { FindingLines, LimitLine, Standing, type Finding } from '@/features/evidence-profile';
-import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
-import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domain/scorecard.ts';
-
+// AIV-P1-714, AIV-P1-715, AIV-P1-716: RX-Scorecard.dc.html (the redesign proposal beside R-Scorecard). A compact header
+// (candidate, job link, round, time and zone, interviewer, status, save status, "Save and close", the video button for
+// video rounds), the rounds as one quiet line, and tabs: Interview guide, Meeting notes, Review and submit. On a wide
+// screen the guide is three zones (the competency list, the current competency, a sticky summary); under 1100 px it is
+// one column with tabs Interview guide, My questions, Notes and Review, and a competency dropdown. Deviations:
+// - the artboard's question model (Credalent suggested vs Interviewer question, follow-up, "Ask my own question", the
+//   "Add your question" dialog, the library) is a proposal and not built here (AIV-P1-719, owner decision); questions
+//   are the guide's, each with its strong and weak answer in one fold;
+// - the rating stays per competency, with the note under it ("Observations" in the artboard), not per question;
+// - the summary's "View score impact" opens "Review and submit", where the one live preview is drawn; no number shows
+//   while interviewing (AGENTS.md 1.5), and the review shows the current and the proposed backed score;
+// - the live task is "+ Add live task" in the summary and opens the existing panel below the competency; the
+//   transcript and meeting summary are the Meeting notes tab; the audit trail is a fold in the summary;
+// - "My questions" on a narrow screen holds the questions, rating and note; "Interview guide" the evidence and the
+//   competency; the artboard's per-question own-question list waits for AIV-P1-719;
+// - the artboard's 2,000 and 20,000 character limits and the 30-day retention are illustrative; the product's own
+//   limits (the note's 1,000, the summary panel's) apply, and the wording of the privacy text is the panel's;
+// - copy follows the product's plain words ("Not shown", "Clearly shown") where the artboard abbreviates.
+// Earlier ports below (R-Scorecard, Interview artboards) still hold for the rules they record; their layout
+// (round cards, the scale card, two columns, the slots `children`, `effect`) is replaced by the above.
 // AIV-P1-514: R-Scorecard.dc.html (Credalent Blue): the head, the assistant strip, then two columns: the
 // competencies (each with "Claim to test" or "Unassessed", its questions, what to look for, the rating segments and the
 // note) and, beside them, "Score if you submit now" (ScoreEffect) over "Your recommendation" with "You record the
@@ -174,34 +149,32 @@ export type ScorecardView =
   | { status: 'error'; onRetry: () => void }
   | ({ status: 'ready' } & ScorecardData & ScorecardHandlers);
 
-const svg = (path: ReactNode, strokeWidth = 2) => (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 24 24"
-    className="size-3.5 flex-none"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    {path}
-  </svg>
-);
-const tick = <CheckIcon className="size-3.5 flex-none" />;
-const claimIcon = <ClockIcon className="size-3.5 flex-none" />;
-const unassessedIcon = svg(<circle cx="12" cy="12" r="9" strokeDasharray="3 3" />);
-const linkIcon = svg(
-  <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
-);
+import { useTranslations } from '@credalent/i18n/react';
+import { type Mark, type Rating, type Recommendation, type ScorecardDraft } from '@credalent/interviews';
+import { Agent, Button, FilterTabs } from '@credalent/ui';
+import type { ReactNode } from 'react';
+import { PLAIN_TRAIL as PLAIN, type Trail } from '@/features/interviews/domain/origin.ts';
+import type { Finding } from '@/features/evidence-profile';
+import type { ScoreFigures } from '@/features/ranking/domain/score.ts';
+import type { Layout, ScorecardData, SubmitOutcome, Tab } from '../domain/scorecard.ts';
+import { Competency } from './Competency.tsx';
+import { CompetencyList } from './CompetencyList.tsx';
+import { ReviewStage } from './ReviewStage.tsx';
+import { ScorecardHeader } from './ScorecardHeader.tsx';
+import { SummaryZone } from './SummaryZone.tsx';
+
+export type Ready = Extract<ScorecardView, { status: 'ready' }>;
 
 /** The outcomes after which the scorecard is submitted. */
 const DONE: readonly (SubmitOutcome | 'submitting')[] = ['updated', 'unchanged', 'already'];
 
 export function Scorecard({
   view,
-  children,
+  layout,
+  meeting,
+  liveTask,
   effect,
+  proposed = null,
   audit,
   confirmBody,
   quietSubmit = false,
@@ -211,18 +184,24 @@ export function Scorecard({
   findings = new Map(),
   canAsk = false,
 }: {
-  view: ScorecardView;
+  view: Ready;
+  /** The tab and competency shown (`useScorecardLayout`). */
+  layout: Layout;
   /** The member may ask Credalent (useAskAssistant is not null): the assistant strip shows. */
   canAsk?: boolean;
   /** Each competency's Not shown findings from the score history (AIV-P1-473). */
   findings?: ReadonlyMap<string, readonly Finding[]>;
-  /** The meeting-summary panel: the first field of the form (AIV-P1-387). */
-  children?: ReactNode;
-  /** "Score if you submit now" (AIV-P2-005, AIV-P1-514), in the right column. */
+  /** The Meeting notes tab: the meeting-summary panel (AIV-P1-115); absent for a member who may not act on it. */
+  meeting?: ReactNode;
+  /** The live task panel, opened by "+ Add live task" (AIV-P1-715), or at once when tasks exist (`layout.taskOpen`). */
+  liveTask?: ReactNode;
+  /** "Score if you submit now" (AIV-P2-005), drawn in the review stage. */
   effect?: ReactNode;
+  /** The backed score the ready preview gives; null until there is one. */
+  proposed?: ScoreFigures | null;
   /** What the submit's preview card shows: the evidence the ratings add. */
   confirmBody?: ReactNode;
-  /** "Audit trail" (AIV-P1-046), under "Your recommendation". */
+  /** "Audit history" (AIV-P1-046), a fold in the summary. */
   audit?: ReactNode;
   /** A preview card with its own primary button is open beside the form. */
   quietSubmit?: boolean;
@@ -234,93 +213,41 @@ export function Scorecard({
   leaveBlocked?: boolean;
 }) {
   const t = useTranslations();
-  const timeZone = useTimeZone();
-  if (view.status !== 'ready')
-    return (
-      <>
-        <PageHeader
-          breadcrumb={<Breadcrumb label={t('breadcrumb.label')} items={[t('shell.nav.interviews')]} />}
-          title={t('scorecard.pageTitle')}
-        />
-        {view.status === 'loading' ? (
-          <Card loading loadingLabel={t('scorecard.loading')} />
-        ) : (
-          <Card flush>
-            <Empty
-              level={2}
-              title={t('errors.title')}
-              error={{
-                icon: <TriangleAlert aria-hidden="true" className="size-5" />,
-                retryLabel: t('errors.retry'),
-                onRetry: view.onRetry,
-                lost: t('errors.nothingLost'),
-              }}
-            />
-          </Card>
-        )}
-      </>
-    );
-  const name = view.candidate ?? t('interviews.unnamed');
-  const round = view.roundName ?? t('interviews.roundNumber', { n: view.round });
-  const others = view.competencies.filter((c) => c.other);
+  const { narrow, tab, setTab, currentId, setCurrentId, taskOpen, openTask, openNote } = layout;
+  const ready = view;
+  const competencies = ready.competencies;
+  const current = competencies.find((c) => c.competencyId === currentId) ?? competencies[0];
   // Just submitted here (announced); `view.submitted` alone is a scorecard reopened after its submit.
-  const done = view.outcome !== null && DONE.includes(view.outcome);
-  const submitted = view.submitted || done;
-  const ranking = (
-    // rankingHref builds the path from an opaque id, which typed routes cannot check.
-    <Link href={view.rankingHref as Route} className="underline underline-offset-2">
-      {t('scorecard.seeRanking')}
-    </Link>
-  );
-  const at = view.scheduledAt && new Date(view.scheduledAt);
-  const subtitle = [
-    view.job,
-    at
-      ? t(view.today ? 'interviews.when.today' : 'interviews.when.at', { at, zone: zoneLabel(timeZone) })
-      : t('interviews.when.none'),
-    view.interviewer === null ? t('scorecard.interviewerYou') : t('scorecard.interviewer', { name: view.interviewer }),
-  ].join(' · ');
+  const done = ready.outcome !== null && DONE.includes(ready.outcome);
+  const submitted = ready.submitted || done;
+  const index = current ? competencies.indexOf(current) : -1;
+  const wideTab: Tab = tab === 'questions' ? 'guide' : tab;
+  const rated = ready.draft.competencies.filter((c) => c.rating).length;
+  const tabs = narrow
+    ? [
+        { value: 'guide', label: t('scorecard.tabs.guide') },
+        { value: 'questions', label: t('scorecard.tabs.questions') },
+        { value: 'notes', label: t('scorecard.tabs.notesShort') },
+        { value: 'review', label: t('scorecard.tabs.reviewShort') },
+      ]
+    : [
+        { value: 'guide', label: t('scorecard.tabs.guide'), count: `${rated}/${ready.draft.competencies.length}` },
+        { value: 'notes', label: t('scorecard.tabs.notes') },
+        { value: 'review', label: t('scorecard.tabs.review') },
+      ];
+  const showGuide = tab === 'guide' || tab === 'questions';
+  // Narrow: "Interview guide" is the competency and its evidence, "My questions" its questions, rating and note.
+  const part = (which: 'guide' | 'questions') => (narrow && tab !== which ? 'hidden' : '');
   return (
     <>
-      <PageHeader
-        breadcrumb={
-          <Breadcrumb
-            label={t('breadcrumb.label')}
-            items={[
-              ...trailItems(trail, {
-                jobs: t('shell.nav.jobs'),
-                interviews: t('shell.nav.interviews'),
-                candidates: t('shell.nav.candidates'),
-                job: view.job,
-                candidate: name,
-              }),
-              t('scorecard.crumb', { name, round }),
-            ]}
-          />
-        }
-        title={t('scorecard.title', { name, round })}
-        description={subtitle}
-        actions={
-          view.canEdit && (
-            <div className="flex flex-wrap items-center gap-3">
-              {/* Stays mounted so the change of its text is announced. */}
-              <output className="text-meta text-text-2">
-                {view.saving === 'idle' ? '' : t(`scorecard.${view.saving}`)}
-              </output>
-              {liveHref && !submitted && (
-                // A button, not a link: the live page reads the draft, so it is saved first.
-                <Button disabled={view.saving === 'saving' || leaveBlocked} onClick={() => view.onSaveAndGo(liveHref)}>
-                  {t('scorecard.startLive')}
-                </Button>
-              )}
-              <Button disabled={view.saving === 'saving' || leaveBlocked} onClick={view.onSaveAndClose}>
-                {t('scorecard.saveAndClose')}
-              </Button>
-            </div>
-          )
-        }
+      <ScorecardHeader
+        view={ready}
+        trail={trail}
+        submitted={submitted}
+        liveHref={liveHref}
+        leaveBlocked={leaveBlocked}
       />
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         {/* The assistant strip, for who may ask (AIV-P1-514): it names the tool and suggests nothing. */}
         {canAsk && (
           <Agent
@@ -332,595 +259,107 @@ export function Scorecard({
         )}
         {/* The job or person the link named is not this interview's, so Interviews stands in (AIV-P1-710). */}
         {trail.fallback && <p className="text-meta text-text-2">{t('scorecard.originGone')}</p>}
-        {!view.canEdit && (
+        {!ready.canEdit && (
           <p className="text-body text-text">
-            {t(view.submitted ? 'scorecard.submittedReadOnly' : 'scorecard.readOnly')}
+            {t(ready.submitted ? 'scorecard.submittedReadOnly' : 'scorecard.readOnly')}
           </p>
         )}
         {/* SAFETY: whoever may not see the link learns only that one is saved (AIV-P1-197). */}
-        {!view.meetingUrl && view.meetingTool && (
+        {!ready.meetingUrl && ready.meetingTool && (
           <p className="text-meta text-text-2">
-            {t('scorecard.linkSaved', { tool: t(`interviews.meetingTool.${view.meetingTool}`) })}
+            {t('scorecard.linkSaved', { tool: t(`interviews.meetingTool.${ready.meetingTool}`) })}
           </p>
         )}
-        <Rounds view={view} submitted={submitted} />
-        {view.guide && (
-          <p className="text-body text-text-2">
-            {view.guide.status === 'ready'
-              ? t('scorecard.guide.generated', { round: view.round, gaps: view.guide.gaps })
-              : t(view.guide.status === 'no_gaps' ? 'scorecard.guide.noGaps' : 'scorecard.guide.failed')}
-          </p>
-        )}
-        <div className="grid items-start gap-5 min-[1100px]:grid-cols-[minmax(0,1.76fr)_minmax(0,1fr)]">
-          <div className="flex min-w-0 flex-col gap-5">
-            {/* The scale and the summary first; the recommendation and "Submit scorecard" after the competencies. */}
-            <RatingScale />
-            {children}
-            {view.competencies
-              .filter((c) => !c.other)
-              .map((competency) => (
-                <Competency key={competency.competencyId} competency={competency} view={view} findings={findings} />
-              ))}
-            {others.length > 0 && (
-              <Card>
-                <Accordion
-                  title={t('scorecard.others')}
-                  // Opened when one is rated or needs its note: a closed panel hides the field a refused submit focuses.
-                  defaultOpen={others.some((c) =>
-                    view.draft.competencies.some((d) => d.competencyId === c.competencyId && d.rating),
-                  )}
-                  {...(view.noNote.some((id) => others.some((c) => c.competencyId === id)) && { open: true })}
-                >
-                  <div className="flex flex-col gap-6 pt-3">
-                    <p className="text-meta text-text-2">{t('scorecard.othersHint')}</p>
-                    {others.map((competency) => (
-                      <Competency
-                        key={competency.competencyId}
-                        competency={competency}
-                        view={view}
-                        findings={findings}
-                      />
-                    ))}
-                  </div>
-                </Accordion>
-              </Card>
-            )}
-          </div>
-          {/* The score and the recommendation stay in view beside a long list of competencies (AIV-P1-690). */}
-          <div className="flex min-w-0 flex-col gap-5 min-[1100px]:sticky min-[1100px]:top-[calc(var(--sticky-offset)+1rem)] min-[1100px]:max-h-[calc(100dvh-var(--sticky-offset)-2rem)] min-[1100px]:overflow-y-auto min-[1100px]:px-1">
-            {effect}
-            <Card>
-              <section aria-labelledby="recommendation-title" className="flex flex-col gap-3">
-                <h2 id="recommendation-title" className="font-display text-section text-text">
-                  {t('scorecard.recommendation')}
-                </h2>
-                <RadioGroup
-                  legend={t('scorecard.recommendationGroup')}
-                  options={RECOMMENDATIONS.map((value) => ({
-                    value,
-                    label: t(`scorecard.recommendations.${value}`, { round: view.round }),
-                  }))}
-                  value={view.draft.recommendation ?? ''}
-                  onValueChange={(value) => view.onRecommend(value as Recommendation)}
-                  disabled={!view.canEdit}
+        <FilterTabs
+          label={t('scorecard.tabs.label')}
+          tabs={tabs}
+          value={narrow ? tab : wideTab}
+          onValueChange={(value) => setTab(value as Tab)}
+        />
+        <div hidden={!showGuide} className="flex flex-col gap-4">
+          {ready.guide && (
+            <p className="text-body text-text-2">
+              {ready.guide.status === 'ready'
+                ? t('scorecard.guide.generated', { round: ready.round, gaps: ready.guide.gaps })
+                : t(ready.guide.status === 'no_gaps' ? 'scorecard.guide.noGaps' : 'scorecard.guide.failed')}
+            </p>
+          )}
+          {!ready.guide && <p className="text-body text-text-2">{t('scorecard.guide.none')}</p>}
+          <div className="grid items-start gap-5 min-[1100px]:grid-cols-[250px_minmax(0,1fr)_300px]">
+            <div>
+              {current && (
+                <CompetencyList
+                  competencies={competencies}
+                  draft={ready.draft}
+                  currentId={current.competencyId}
+                  narrow={narrow}
+                  onSelect={setCurrentId}
                 />
-                {view.canEdit && (
-                  <>
-                    {/* A person records the outcome; submitting is audited and moves no stage (AGENTS.md 1.5). */}
-                    <p className="text-meta text-text-2">{t('scorecard.yourCall')}</p>
-                    <div>
-                      <Button
-                        variant={quietSubmit || view.confirming ? 'secondary' : 'primary'}
-                        // Stays enabled while the card is open: it is where Escape returns focus (WCAG 2.4.3).
-                        id="submit-scorecard"
-                        disabled={
-                          view.saving === 'saving' ||
-                          view.outcome === 'submitting' ||
-                          submitted ||
-                          view.previewBlock !== null
-                        }
-                        {...(view.previewBlock && { 'aria-describedby': 'submit-waits' })}
-                        onClick={view.onSubmit}
-                      >
-                        {t('scorecard.submit')}
-                      </Button>
-                    </div>
-                    {view.blocked && (
-                      <p role="alert" className="text-body font-normal text-text">
-                        {t('scorecard.rateOrMark')}
-                      </p>
-                    )}
-                    {view.early && (
-                      // Nothing is submitted until "Submit now": the interview has not happened yet (AIV-P1-487).
-                      <div
-                        role="alert"
-                        className="flex flex-col gap-2.5 rounded-control border border-border-strong p-3"
-                      >
-                        <p className="text-body font-normal text-text">
-                          {t('scorecard.early.ask', { at: new Date(view.early), zone: zoneLabel(timeZone) })}
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          <Button variant="secondary" onClick={view.onNotYet}>
-                            {t('scorecard.early.notYet')}
-                          </Button>
-                          <Button variant="ghost" onClick={view.onSubmitNow}>
-                            {t('scorecard.early.submitNow')}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                    {view.unrated && (
-                      // Nothing is submitted until "Submit anyway": an unrated competency stays a gap (AIV-P1-172).
-                      <div
-                        role="alert"
-                        className="flex flex-col gap-2.5 rounded-control border border-border-strong p-3"
-                      >
-                        <p className="text-body font-normal text-text">{t('scorecard.unrated.ask', view.unrated)}</p>
-                        <div className="flex flex-wrap gap-2">
-                          <Button variant="secondary" onClick={view.onRateThem}>
-                            {t('scorecard.unrated.rateThem')}
-                          </Button>
-                          <Button variant="ghost" onClick={view.onSubmitAnyway}>
-                            {t('scorecard.unrated.submitAnyway')}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                    {/* The preview of what this adds, in the shared dialog; only its Confirm sends anything (AGENTS.md 1.5, AIV-P1-387). */}
-                    <PreviewConfirmCard
-                      open={view.confirming}
-                      onOpenChange={() => {}}
-                      closeLabel={t('scorecard.confirm.close')}
-                      title={t('scorecard.confirm.title')}
-                      confirmLabel={t('scorecard.confirm.confirm')}
-                      pendingLabel={t('scorecard.confirm.pending')}
-                      cancelLabel={t('scorecard.confirm.cancel')}
-                      errorMessage={t('scorecard.confirm.failed')}
-                      consequence={t('scorecard.confirm.consequence')}
-                      onConfirm={view.onConfirm}
-                      onCancel={view.onCancelConfirm}
-                      onCloseAutoFocus={(event) => {
-                        // "Submit anyway" is gone by now, so focus goes back to Submit.
-                        event.preventDefault();
-                        document.getElementById('submit-scorecard')?.focus();
-                      }}
-                    >
-                      <div className="flex flex-col gap-3">
-                        <span className="font-bold">{t('scorecard.confirm.adds')}</span>
-                        {confirmBody}
-                      </div>
-                    </PreviewConfirmCard>
-                    {view.previewBlock && (
-                      <p id="submit-waits" className="text-meta text-text">
-                        {t(`scorecard.waits.${view.previewBlock}`)}
-                      </p>
-                    )}
-                  </>
-                )}
-                {/* Both stay mounted, outside the editable state the submit ends, so a result is announced. */}
-                <output className="text-body font-normal text-text">
-                  {view.outcome && !done && t(`scorecard.outcome.${view.outcome}`, { name, count: view.noNote.length })}
-                </output>
-                {view.outcome === 'incomplete' && view.noNote.length > 0 && <ErrorSummary view={view} />}
-                <SuccessBanner>
-                  {done && view.outcome && (
-                    <>
-                      {t(`scorecard.outcome.${view.outcome}`, { name })} {ranking}
-                    </>
-                  )}
-                </SuccessBanner>
-                {view.submitted && !done && <div className="text-body">{ranking}</div>}
-              </section>
-            </Card>
-            {audit}
+              )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-4">
+              {current && (
+                <Competency
+                  key={current.competencyId}
+                  competency={current}
+                  view={ready}
+                  findings={findings}
+                  hide={narrow ? (tab === 'questions' ? 'evidence' : 'questions') : null}
+                />
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button
+                  variant="secondary"
+                  disabled={index <= 0}
+                  onClick={() => setCurrentId(competencies[index - 1]?.competencyId ?? '')}
+                >
+                  {t('scorecard.nav.previous')}
+                </Button>
+                <span className="text-meta text-text-2">
+                  {t('scorecard.nav.position', { n: index + 1, of: competencies.length })}
+                </span>
+                <Button
+                  variant="secondary"
+                  disabled={index < 0 || index >= competencies.length - 1}
+                  onClick={() => setCurrentId(competencies[index + 1]?.competencyId ?? '')}
+                >
+                  {t('scorecard.nav.next')}
+                </Button>
+              </div>
+              {taskOpen && liveTask}
+            </div>
+            <div className={`${part('guide')} min-[1100px]:sticky min-[1100px]:top-[calc(var(--sticky-offset)+1rem)]`}>
+              <SummaryZone
+                view={ready}
+                audit={audit}
+                tools={{
+                  addLiveTask: liveTask && !taskOpen ? openTask : null,
+                  transcript: meeting ? () => setTab('notes') : null,
+                }}
+                onViewScore={() => setTab('review')}
+                onReview={() => setTab('review')}
+              />
+            </div>
           </div>
+        </div>
+        {/* Mounted while hidden, so the draft, the previews and the panels keep their state between tabs. */}
+        <div hidden={tab !== 'notes'}>
+          {meeting ?? <p className="text-body text-text-2">{t('scorecard.notes.none')}</p>}
+        </div>
+        <div hidden={tab !== 'review'}>
+          <ReviewStage
+            view={ready}
+            trail={trail}
+            submitted={submitted}
+            done={done}
+            proposed={proposed}
+            effect={effect}
+            confirmBody={confirmBody}
+            quietSubmit={quietSubmit}
+            onEdit={openNote}
+          />
         </div>
       </div>
-    </>
-  );
-}
-
-type Ready = Extract<ScorecardView, { status: 'ready' }>;
-
-/**
- * What each answer does, defined once for every competency (AIV-P1-387; was four lines under each, AIV-P1-288). The
- * effects are the assessment's rule (RATING_TARGET). Strongly shown reads as Medium: one interviewer's word is never a
- * second source (AGENTS.md 1.6).
- */
-export function RatingScale() {
-  const t = useTranslations();
-  const line = (label: string, effect: string) => (
-    <div key={label}>
-      <dt className="font-bold text-text">{t('scorecard.ratingLabel', { rating: label })}</dt>
-      <dd>{effect}</dd>
-    </div>
-  );
-  return (
-    <Card>
-      <section aria-labelledby="rating-scale-title" className="flex flex-col gap-2.5">
-        <h2 id="rating-scale-title" className="font-display text-section text-text">
-          {t('scorecard.scale.title')}
-        </h2>
-        <div id="rating-scale" className="flex max-w-[72ch] flex-col gap-1 text-meta text-text-2">
-          <p className="font-bold text-text">{t('scorecard.scale.ratings')}</p>
-          <dl className="flex flex-col gap-1">
-            {RATINGS.toReversed().map((r) => line(t(`scorecard.ratings.${r}`), t(`scorecard.ratingEffects.${r}`)))}
-          </dl>
-          <p className="mt-1.5 font-bold text-text">{t('scorecard.scale.marks')}</p>
-          <dl className="flex flex-col gap-1">
-            {MARKS.map((m) => line(t(`scorecard.marks.${m}`), t(`scorecard.markEffects.${m}`)))}
-          </dl>
-        </div>
-      </section>
-    </Card>
-  );
-}
-
-function Rounds({ view, submitted }: { view: Ready; submitted: boolean }) {
-  const t = useTranslations();
-  const step = 'flex flex-[1_1_200px] items-center gap-2.5 rounded-control border px-3.5 py-2.5';
-  const dot = 'grid size-6 flex-none place-items-center rounded-full';
-  const current = view.round - 1;
-  // A plan never drops a round with interviews, but one planned before plans existed may sit past a shorter plan.
-  const plan = view.plan.length >= view.round ? view.plan : [...view.plan, view.roundName];
-  return (
-    <ol aria-label={t('scorecard.rounds')} className="flex flex-wrap gap-3">
-      <li className={`${step} border-border bg-surface`}>
-        <span className={`${dot} ${view.assessed ? 'bg-action text-on-action' : 'border border-border-strong'}`}>
-          {view.assessed && tick}
-        </span>
-        <span className="flex flex-col">
-          <span className="font-bold text-text">{t('scorecard.assessed')}</span>
-          <span className="flex flex-wrap items-center gap-2 text-meta text-text-2">
-            {view.assessed
-              ? t('scorecard.assessedOn', {
-                  at: new Date(view.assessed.at),
-                  // One notation (AIV-P1-328): "68 of 100 backed by evidence · up to 84 if claims hold".
-                  score: formatScore(t, scoreOf(view.assessed)).caption,
-                })
-              : t('scorecard.notAssessedYet')}
-            {view.assessed ? (
-              <ValueBasis basis="observed" label={t('ranking.observed')} />
-            ) : (
-              <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
-            )}
-          </span>
-        </span>
-      </li>
-      {plan.map((name, i) => {
-        // This interview's round, once its scorecard is in, is done for this candidate (AIV-P1-279).
-        const done = i === current && submitted;
-        return (
-          <li
-            key={i}
-            aria-current={i === current ? 'step' : undefined}
-            className={`${step} ${i === current ? 'border-action bg-surface-subtle' : 'border-border bg-surface'}`}
-          >
-            <span className={`${dot} ${done ? 'bg-action text-on-action' : 'border border-border-strong'}`}>
-              {done && tick}
-            </span>
-            <span className="flex flex-col">
-              <span className="font-bold text-text">{name ?? t('interviews.roundNumber', { n: i + 1 })}</span>
-              <span className="text-meta text-text-2">
-                {t(
-                  done
-                    ? 'scorecard.roundDone'
-                    : i === current
-                      ? 'scorecard.current'
-                      : i < current
-                        ? 'scorecard.earlier'
-                        : 'scorecard.later',
-                )}
-              </span>
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-/** Moves the focus to a field and brings it into view (AIV-P1-288); jsdom has no scrollIntoView. */
-const focusNow = (element: HTMLElement | null) => {
-  element?.focus();
-  element?.scrollIntoView?.({ block: 'center' });
-};
-
-/**
- * A refused submit's fixes (AIV-P1-288): each rated competency with no note, as a button that takes the focus to its
- * note; and that the draft is saved, beside the error rather than instead of it.
- */
-function ErrorSummary({ view }: { view: Ready }) {
-  const t = useTranslations();
-  const names = new Map(view.competencies.map((c) => [c.competencyId, c.name]));
-  return (
-    <Card tone="inset" contentClassName="flex flex-col gap-2">
-      <ul aria-label={t('scorecard.toFix')} className="flex flex-col gap-2">
-        {view.noNote.map((id) => (
-          <li key={id}>
-            <button
-              type="button"
-              className="inline-flex min-h-11 items-center text-start text-body text-text underline underline-offset-2"
-              onClick={() => focusNow(document.getElementById(`note-${id}`))}
-            >
-              {t('scorecard.fixNote', { name: names.get(id) ?? '' })}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {view.saving === 'saved' && <p className="text-meta text-text-2">{t('scorecard.saved')}</p>}
-    </Card>
-  );
-}
-
-export function Competency({
-  competency,
-  view,
-  findings = new Map(),
-  withEvidence = true,
-  withChip = true,
-}: {
-  competency: ScorecardCompetency;
-  view: Ready;
-  findings?: ReadonlyMap<string, readonly Finding[]>;
-  /** The live page shows the evidence beside the question, as "Evidence so far" (AIV-P1-514). */
-  withEvidence?: boolean;
-  /** Off where the row above the card already shows the chip (the live page's other questions). */
-  withChip?: boolean;
-}) {
-  const t = useTranslations();
-  const { competencyId: id, name, evidence } = competency;
-  const found = findings.get(id) ?? [];
-  const draft = view.draft.competencies.find((c) => c.competencyId === id);
-  if (!draft) return null;
-  const untested = notAssessed(draft);
-  const noNote = view.noNote.includes(id);
-  return (
-    <Card>
-      <section aria-labelledby={`competency-${id}`} className="flex flex-col gap-3.5">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {/* Focusable, so the live page can move the focus here when it changes question (AIV-P1-514). */}
-          <h2 id={`competency-${id}`} tabIndex={-1} className="flex-[1_1_220px] font-display text-section text-text">
-            {name}{' '}
-            <span className="font-sans text-meta font-normal text-text-2 tabular-nums">
-              {t('candidateProfile.weight', { weight: competency.weightPercent })}
-            </span>
-          </h2>
-          {withChip && <CompetencyChip competency={competency} />}
-          {evidence?.lead && <Standing {...evidence.lead} />}
-        </div>
-        {withEvidence && (
-          <CompetencyEvidence competency={competency} findings={found} upTo={view.assessed?.upperBound ?? null} />
-        )}
-        {competency.description && (
-          <p className="flex max-w-[72ch] flex-col gap-0.5 text-body text-text">
-            <span className="text-meta font-bold">{t('scorecard.guide.forCandidate')}</span>
-            {competency.description}
-          </p>
-        )}
-        <div className="flex flex-col gap-1.5">
-          <span className="text-meta font-bold text-text">{t('scorecard.questions')}</span>
-          {competency.questions.length === 0 && (
-            <p className="text-meta text-text-2">
-              {t('scorecard.noQuestions')}{' '}
-              {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
-              <Link href={view.profileHref as Route} className="underline underline-offset-2 hover:text-text">
-                {t('scorecard.suggestOnProfile')}
-              </Link>
-            </p>
-          )}
-          <ol
-            className={`flex max-w-[72ch] flex-col gap-3 text-body text-text ${competency.questions.length > 0 ? 'list-decimal ps-4.5' : ''}`}
-          >
-            {draft.questions.map((question, i) => {
-              const suggested = competency.questions[i];
-              return (
-                // The model may repeat a question, and questions are never reordered.
-                <li key={`${i}:${question.text}`} className="flex flex-col gap-1">
-                  {question.text && <span className="text-card">{question.text}</span>}
-                  {suggested && (
-                    <>
-                      <span className="text-meta text-text-2">
-                        <strong className="font-bold text-text">{t('suggestedQuestions.strong')}</strong>{' '}
-                        {suggested.strongAnswer}
-                      </span>
-                      <span className="text-meta text-text-2">
-                        <strong className="font-bold text-text">{t('suggestedQuestions.weak')}</strong>{' '}
-                        {suggested.weakAnswer}
-                      </span>
-                    </>
-                  )}
-                  <SegmentedControl
-                    // The legend is the visible label of the interviewer's own questions, and read only for the rest.
-                    legend={question.text ? t('scorecard.question', { number: i + 1 }) : t('scorecard.ownQuestions')}
-                    {...(question.text && { className: '[&>legend]:sr-only' })}
-                    options={MARKS.map((mark) => ({ value: mark, label: t(`scorecard.marks.${mark}`) }))}
-                    value={question.mark ?? ''}
-                    onValueChange={(value) => view.onMark(id, i, value as Mark)}
-                    disabled={!view.canEdit}
-                  />
-                  {/* A radio cannot be unchecked: the way back to "no mark" (the controller clears on the same mark). */}
-                  {view.canEdit && question.mark !== null && (
-                    <Button
-                      variant="ghost"
-                      className="self-start"
-                      aria-label={t('scorecard.clearMarkFor', {
-                        question: question.text
-                          ? t('scorecard.question', { number: i + 1 })
-                          : t('scorecard.ownQuestions'),
-                      })}
-                      onClick={() => question.mark && view.onMark(id, i, question.mark)}
-                    >
-                      {t('scorecard.clearMark')}
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-        {/* A ready guide's live task (AIV-P2-003); the Live task panel above reveals it to the candidate (AIV-P2-055). */}
-        {view.guide?.status === 'ready' &&
-          (competency.liveTask ? (
-            <div className="flex max-w-[72ch] flex-col gap-1 text-body text-text">
-              <span className="text-meta font-bold">{t('scorecard.guide.liveTask')}</span>
-              <span>{competency.liveTask.scenario}</span>
-              <span className="text-meta text-text-2">
-                {t('scorecard.guide.taskMeta', {
-                  minutes: competency.liveTask.minutes,
-                  policy: t(`scorecard.guide.aiPolicy.${competency.liveTask.aiPolicy}`),
-                })}
-              </span>
-              <span className="text-meta text-text-2">
-                <strong className="font-bold text-text">{t('scorecard.guide.probes')}</strong>{' '}
-                {competency.liveTask.quotes.map((quote) => `“${quote}”`).join(' ')}
-              </span>
-            </div>
-          ) : (
-            <p className="text-meta text-text-2">{t('scorecard.guide.noLiveTask')}</p>
-          ))}
-        <div className="-mx-4 flex flex-col gap-2 border-t border-border px-4 pt-3.5">
-          <SegmentedControl
-            legend={
-              <>
-                {t('scorecard.assessment')}
-                <span className="sr-only">{`: ${name}`}</span>
-              </>
-            }
-            options={RATINGS.map((value) => ({ value, label: t(`scorecard.ratings.${value}`) }))}
-            // SAFETY: a competency that was not tested shows no rating and takes none (AGENTS.md 1.6).
-            value={untested ? '' : (draft.rating ?? '')}
-            onValueChange={(value) => view.onRate(id, value as Rating)}
-            disabled={untested || !view.canEdit}
-            aria-describedby={untested ? `untested-${id} rating-scale` : 'rating-scale'}
-          />
-          {untested && (
-            <p id={`untested-${id}`} className="text-body font-normal text-text">
-              {t('scorecard.notAssessed')}
-            </p>
-          )}
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`note-${id}`}>{t('scorecard.note')}</Label>
-            <Textarea
-              id={`note-${id}`}
-              // A submit refused for this note moves the focus to it; the ref runs when it becomes this note's.
-              ref={view.focusNote === id ? focusNow : undefined}
-              aria-invalid={noNote}
-              aria-describedby={noNote ? `no-note-${id} note-count-${id}` : `note-count-${id}`}
-              rows={2}
-              maxLength={NOTE_MAX}
-              className="resize-y"
-              placeholder={t('scorecard.notePlaceholder')}
-              value={draft.note}
-              disabled={!view.canEdit}
-              onChange={(event) => view.onNote(id, event.target.value)}
-            />
-            <p id={`note-count-${id}`} className="text-meta text-text-2 tabular-nums">
-              {t('scorecard.noteCount', { count: draft.note.length, max: NOTE_MAX })}
-            </p>
-            {noNote && (
-              <p id={`no-note-${id}`} role="alert" className="text-body font-normal text-text">
-                {/* Not shown lowers the evidence: its note says what was asked and what was missing (AIV-P1-274). */}
-                {t(draft.rating === 'not_shown' ? 'scorecard.addNoteNotShown' : 'scorecard.addNote')}
-              </p>
-            )}
-          </div>
-        </div>
-      </section>
-    </Card>
-  );
-}
-
-/**
- * What the latest assessment cites for a competency: its interview findings, each cited item's own words (only what the
- * proven level rests on highlighted), the limit and the sources. On the scorecard's card, and the live page's "Evidence
- * so far" (AIV-P1-514).
- */
-/**
- * What the round tests, as a chip with its icon and word (AIV-P1-514): "Claim to test" for a competency that rests on
- * claims only, "Unassessed" for one with no evidence at all; nothing for one with evidence behind it.
- */
-export function CompetencyChip({ competency: { evidence } }: { competency: Pick<ScorecardCompetency, 'evidence'> }) {
-  const t = useTranslations();
-  if (evidence?.claimOnly)
-    return (
-      <Chip tone="warn" icon={claimIcon}>
-        {t('scorecard.claimToTest')}
-      </Chip>
-    );
-  if (!evidence || evidence.items.length === 0) return <Chip icon={unassessedIcon}>{t('scorecard.unassessed')}</Chip>;
-  return null;
-}
-
-export function CompetencyEvidence({
-  competency: { evidence },
-  findings: found = [],
-  upTo = null,
-}: {
-  competency: ScorecardCompetency;
-  findings?: readonly Finding[];
-  upTo?: number | null;
-}) {
-  const t = useTranslations();
-  return (
-    <>
-      {found.length > 0 && <FindingLines findings={found} claims={evidence?.claims ?? false} upTo={upTo} />}
-      {!evidence || evidence.items.length === 0 ? (
-        <p className="text-body text-text-2">{t('candidateProfile.noEvidence')}</p>
-      ) : (
-        <ul className="flex max-w-[72ch] flex-col gap-1.5 text-body text-text">
-          {evidence.items.map((item) => (
-            <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {/* SAFETY: the highlighter marks only what the proven level rests on; a claim stays plain (AGENTS.md 1.6). */}
-              <span>
-                {item.highlighted ? (
-                  <EvidenceHighlight
-                    text={item.excerpt}
-                    citations={[{ start: 0, end: item.excerpt.length, sourceId: item.id }]}
-                    markLabel={t('candidateProfile.markLabel')}
-                    source={item.source ?? ''}
-                  />
-                ) : (
-                  item.excerpt
-                )}
-              </span>
-              {/* SAFETY: an item weaker than the row's lead says so itself; it never reads under the lead's tag. */}
-              {item.own && <Standing {...item.own} under={evidence.lead} />}
-            </li>
-          ))}
-        </ul>
-      )}
-      {evidence && <LimitLine card={evidence} />}
-      {evidence && evidence.sources.length > 0 && (
-        <ul
-          aria-label={t('candidateProfile.sources')}
-          className="flex flex-wrap gap-x-4.5 gap-y-1.5 text-meta text-text-2"
-        >
-          {evidence.sources.map((chip) => (
-            <li key={chip.key} className="inline-flex items-center gap-1.5">
-              {linkIcon}
-              <span>
-                {chip.kind === 'check' ? (
-                  t('candidateProfile.checked', { method: chip.method, at: chip.at })
-                ) : chip.kind === 'text' ? (
-                  chip.text
-                ) : (
-                  <a
-                    // A file opens through the route that issues its 5-minute link and audits the access; the id is opaque.
-                    href={chip.kind === 'link' ? chip.url : `/api/files/${chip.fileId}/link`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline underline-offset-2 hover:text-text"
-                  >
-                    {chip.text}
-                    <span className="sr-only"> {t('candidateProfile.newTab')}</span>
-                  </a>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
     </>
   );
 }

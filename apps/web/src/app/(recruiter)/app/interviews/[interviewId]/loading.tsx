@@ -1,5 +1,5 @@
-import { Scorecard } from '@/features/scorecard/components/Scorecard.tsx';
+import { ScorecardState } from '@/features/scorecard/components/ScorecardState.tsx';
 
 export default function ScorecardLoading() {
-  return <Scorecard view={{ status: 'loading' }} />;
+  return <ScorecardState view={{ status: 'loading' }} />;
 }

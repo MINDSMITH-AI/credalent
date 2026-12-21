@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Scorecard } from '@/features/scorecard/components/Scorecard.tsx';
+import { ScorecardState } from '@/features/scorecard/components/ScorecardState.tsx';
 import { startingDraft, type ScorecardCompetency, type ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
 import { AskAssistantProvider } from '@/features/assistant';
 import { encodeOrigin, resolveOrigin } from '@/features/interviews/domain/origin.ts';
@@ -145,7 +145,20 @@ const show = (over: Partial<ScorecardData> = {}) =>
     </IntlProvider>,
   );
 
-const card = (name: string) => screen.getByRole('region', { name: new RegExp(`^${name}`) });
+// A panel that is not shown is out of the accessibility tree: a test opens the tab it reads, as a person does.
+const openTab = (name: string) => {
+  const tab = screen.getByRole('radio', { name: new RegExp(`^${name}`) }) as HTMLInputElement;
+  if (!tab.checked) fireEvent.click(tab);
+};
+const review = () => openTab('Review and submit');
+const notes = () => openTab('Meeting notes');
+// Only the current competency is drawn (AIV-P1-714): opening one is a click on its row of the list.
+const card = (name: string) => {
+  openTab('Interview guide');
+  if (!screen.queryByRole('region', { name: new RegExp(`^${name}`) }))
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }));
+  return screen.getByRole('region', { name: new RegExp(`^${name}`) });
+};
 const rating = (name: string) => within(card(name)).getByRole('radiogroup', { name: `Your assessment: ${name}` });
 
 describe('The assistant strip (AIV-P1-514)', () => {
@@ -170,7 +183,12 @@ describe('Scenario: Scorecard shows what to test', () => {
     show();
     expect(screen.getByRole('heading', { level: 1, name: 'Round 1 scorecard: Daniel Novak' })).toBeTruthy();
     // AIV-P1-165 §12: plain words; no "structured screen", "evidence defence" or "panel" anywhere on the page.
-    expect(screen.getByText('Senior AI Engineer · Today, 14:00 Gulf time · Interviewer: You')).toBeTruthy();
+    expect(document.body.textContent).toContain(
+      'Senior AI Engineer · Today, 14:00 Gulf time · Interviewer: You · Status: Open',
+    );
+    expect(screen.getByRole('link', { name: 'Senior AI Engineer' }).getAttribute('href')).toBe(
+      '/app/jobs/33333333-3333-4333-8333-333333333333/candidates',
+    );
     expect(document.body.textContent).not.toMatch(/structured screen|evidence defence|panel/i);
     expect(
       within(card('Retrieval and evaluation')).getByLabelText('What you saw or heard').getAttribute('placeholder'),
@@ -180,7 +198,7 @@ describe('Scenario: Scorecard shows what to test', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual([
-      'Evidence assessedThu 12 Nov · 55 of 100 backed by evidence · up to 70 if claims holdObserved',
+      'Evidence assessedThu 12 NovObserved',
       'Round 1Current round',
       'Round 2If shortlisted',
       'Round 3If shortlisted',
@@ -274,8 +292,12 @@ describe('Scenario: No AI or overall judgement of the person', () => {
   it('shows no overall score, interview summary, communication, English, confidence, attitude or soft-skill score', () => {
     const { container } = show();
     expect(container.textContent).not.toMatch(/overall|summary|communication|english|confidence|attitude|soft.skill/i);
-    // The only radio groups are one rating per competency, the recommendation and each question's mark.
-    expect(screen.getAllByRole('radiogroup').filter((g) => !/^Question \d/.test(g.textContent ?? ''))).toHaveLength(3);
+    // The only radio groups are the tabs, the one competency's rating, the recommendation and each question's mark.
+    expect(
+      screen
+        .getAllByRole('radiogroup')
+        .filter((g) => !/^Question \d/.test(g.textContent ?? '') && !g.textContent?.startsWith('Scorecard sections')),
+    ).toHaveLength(1);
   });
 });
 
@@ -296,7 +318,7 @@ describe('Scenario: Rate and note', () => {
     expect(sent.draft.competencies[1]).toMatchObject({ rating: null, note: '' });
     expect(fake.push).toHaveBeenCalledWith('/app/interviews');
     // The assessment line is as it was: saving a draft changes no score.
-    expect(screen.getByText('Thu 12 Nov · 55 of 100 backed by evidence · up to 70 if claims hold')).toBeTruthy();
+    expect(screen.getByText('Thu 12 Nov')).toBeTruthy();
   });
 
   it('a draft that could not be saved says so and stays on the page', async () => {
@@ -311,7 +333,8 @@ describe('Scenario: Rate and note', () => {
   it('saves by itself a moment after a change', async () => {
     vi.useFakeTimers();
     show();
-    act(() => within(rating('Cost and reliability')).getAllByRole('radio')[1]?.click());
+    const cost = within(rating('Cost and reliability')).getAllByRole('radio')[1];
+    act(() => cost?.click());
     expect(fake.save).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(1500));
     expect(fake.save).toHaveBeenCalledTimes(1);
@@ -409,10 +432,9 @@ describe('Scenario: Every competency can be rated', () => {
     fake.preview.mockResolvedValue(RATED['Clearly shown']);
     const user = userEvent.setup();
     show({ competencies: all, draft: startingDraft(all, null) });
-    const others = screen.getByRole('button', { name: 'Other competencies in this job' });
-    expect(others.getAttribute('aria-expanded')).toBe('false');
+    // Listed under their own heading, and drawn only once chosen.
+    expect(screen.getByRole('heading', { level: 3, name: 'Other competencies in this job' })).toBeTruthy();
     expect(screen.queryByRole('radiogroup', { name: 'Your assessment: Python service engineering' })).toBeNull();
-    await user.click(others);
     for (const label of ['Not shown', 'Partly shown', 'Clearly shown', 'Strongly shown'])
       expect(within(rating('Python service engineering')).getByRole('radio', { name: label })).toBeTruthy();
     // The round's own two are rated; the other one, left unrated, changes nothing and is never asked about.
@@ -422,7 +444,7 @@ describe('Scenario: Every competency can be rated', () => {
     }
     await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
-    expect(screen.queryByText(/not rated/)).toBeNull();
+    expect(screen.queryByText(/is not rated|are not rated/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText(UPDATED)).toBeTruthy();
     const saved = fake.save.mock.calls.at(-1)?.[0] as { draft: ScorecardData['draft'] };
@@ -435,6 +457,7 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
     const user = userEvent.setup();
     show();
     expect(screen.queryByText(BLOCKED)).toBeNull();
+    review();
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     expect(screen.getByRole('alert').textContent).toBe(BLOCKED);
     expect(fake.submit).not.toHaveBeenCalled();
@@ -458,7 +481,7 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
     );
     expect(fake.submit).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Rate them' }));
-    expect(screen.queryByText(/not rated/)).toBeNull();
+    expect(screen.queryByText(/is not rated|are not rated/)).toBeNull();
     expect(fake.submit).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     await user.click(screen.getByRole('button', { name: 'Submit anyway' }));
@@ -519,6 +542,7 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
     expect(screen.getByText(INCOMPLETE)).toBeTruthy();
     expect(fake.submit).not.toHaveBeenCalled();
     // AIV-P1-288: the summary under the button takes the focus back to the note.
+    review();
     const fixes = screen.getByRole('list', { name: 'To fix before submitting' });
     (document.activeElement as HTMLElement).blur();
     await user.click(
@@ -531,6 +555,7 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
 
     await user.type(note, 'Asked how she measured retrieval quality; she gave no recall figures');
     // Nothing left to fix: the list goes, and the line still says how to finish.
+    review();
     expect(screen.queryByRole('list', { name: 'To fix before submitting' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     await user.click(screen.getByRole('button', { name: 'Submit anyway' }));
@@ -547,12 +572,11 @@ const INCOMPLETE = 'Not submitted: 1 to fix';
 const UPDATED = 'Scorecard submitted and logged. Daniel Novak’s assessment has been updated.';
 
 describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
-  it('the scale is one card at the top, not under each competency, and describes every option', () => {
+  it('the scale sits beside the rating, with what "Not shown" does always visible', () => {
     show();
-    const scale = screen.getByRole('region', { name: 'What each answer does' });
-    const lines = within(scale)
-      .getAllByRole('term')
-      .map((dt) => `${dt.textContent} ${dt.nextElementSibling?.textContent}`);
+    const scale = within(document.getElementById('rating-scale') as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'What each answer does' }));
+    const lines = scale.getAllByRole('term').map((dt) => `${dt.textContent} ${dt.nextElementSibling?.textContent}`);
     expect(lines).toEqual([
       'Strongly shown: adds Medium interview evidence, the most one interviewer’s word can add. Strong needs a second, independent source.',
       'Clearly shown: adds Medium interview evidence, at the level the job needs.',
@@ -562,29 +586,32 @@ describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
       'Not asked: Adds nothing and leaves a gap to close.',
       'Not answered: Adds nothing and leaves a gap to close.',
     ]);
-    for (const name of ['Retrieval and evaluation', 'Cost and reliability'])
-      expect(within(card(name)).queryByText(/adds Medium interview evidence/)).toBeNull();
-    // Each rating group is described by the one scale.
-    expect(document.querySelectorAll('[aria-describedby~="rating-scale"]')).toHaveLength(2);
+    // Before the person commits to a rating, "Not shown" says it lowers the evidence: outside the closed fold.
+    const consequence = document.getElementById('rating-not-shown') as HTMLElement;
+    expect(consequence.textContent).toMatch(/no longer counts/);
+    expect(consequence.closest('[hidden]')).toBeNull();
+    expect(document.querySelectorAll('[aria-describedby~="rating-scale"]')).toHaveLength(1);
   });
 
-  it('the meeting summary comes before the competencies, and Submit after them', () => {
+  it('the meeting summary is its own tab, after the guide and before Submit', () => {
     withSummary('filled');
     const body = document.body.textContent ?? '';
     const at = body.indexOf.bind(body);
-    expect(at('Meeting summary')).toBeGreaterThanOrEqual(0);
-    expect(at('Meeting summary')).toBeLessThan(at('Retrieval and evaluation'));
-    expect(at('Cost and reliability')).toBeLessThan(at('Submit scorecard'));
+    // The summary is the Meeting notes tab, between the guide and the review.
+    expect(at('Retrieval and evaluation')).toBeLessThan(at('Meeting summary'));
+    expect(at('Meeting summary')).toBeLessThan(at('Submit scorecard'));
   });
 
   it('source links read in the body face, and "Your own questions" appears once', () => {
     show();
+    fireEvent.click(screen.getByRole('button', { name: 'View supporting evidence' }));
     for (const sources of screen.getAllByRole('list', { name: 'Sources' }))
       expect(sources.className).not.toContain('font-mono');
     cleanup();
     const [retrieval, cost] = competencies;
     const bare = [retrieval, { ...cost, questions: [] }] as ScorecardCompetency[];
     show({ competencies: bare, draft: startingDraft(bare, null) });
+    card('Cost and reliability');
     expect(screen.getAllByText('Your own questions on this competency')).toHaveLength(1);
   });
 
@@ -622,12 +649,11 @@ describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
 });
 
 describe('Scenario: Recommendation panel stays in view (AIV-P1-690)', () => {
-  it('its column is sticky beside the competencies from 1100 px and scrolls inside itself', () => {
+  it('its summary is sticky beside the competency from 1100 px', () => {
     show();
-    const column = screen.getByRole('radiogroup', { name: 'Next-stage recommendation' }).closest('.flex.min-w-0');
-    expect(column?.className.split(' ')).toEqual(
-      expect.arrayContaining(['min-[1100px]:sticky', 'min-[1100px]:overflow-y-auto']),
-    );
+    // The summary column stays in view beside the competency (the review is a stage of its own).
+    const column = screen.getByRole('heading', { name: 'This scorecard' }).closest('[class*="min-[1100px]:sticky"]');
+    expect(column).not.toBeNull();
   });
 });
 
@@ -635,6 +661,7 @@ describe('Scenario: Recommendation is not a decision', () => {
   it('a recommendation is one field of the draft', async () => {
     const user = userEvent.setup();
     show();
+    review();
     const group = screen.getByRole('radiogroup', { name: 'Next-stage recommendation' });
     expect(
       within(group)
@@ -655,8 +682,18 @@ describe('a member who may not change the scorecard', () => {
     expect(screen.getByText(/^You can read this scorecard but not change it\./)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save and close' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Submit scorecard' })).toBeNull();
-    for (const group of screen.getAllByRole('radiogroup')) expect((group as HTMLFieldSetElement).disabled).toBe(true);
-    for (const button of screen.queryAllByRole('button')) expect((button as HTMLButtonElement).disabled).toBe(true);
+    // The tabs only move around the page.
+    for (const group of screen
+      .getAllByRole('radiogroup')
+      .filter((g) => !g.textContent?.startsWith('Scorecard sections')))
+      expect((group as HTMLFieldSetElement).disabled).toBe(true);
+    // Navigation (the list, Previous and Next, folds) stays open to read a scorecard; nothing that changes it does.
+    for (const button of screen
+      .queryAllByRole('button')
+      .filter(
+        (b) => !b.hasAttribute('aria-expanded') && !b.closest('nav') && !/^(Previous|Next)$/.test(b.textContent ?? ''),
+      ))
+      expect((button as HTMLButtonElement).disabled).toBe(true);
     for (const note of screen.getAllByLabelText('What you saw or heard'))
       expect((note as HTMLTextAreaElement).disabled).toBe(true);
   });
@@ -685,7 +722,12 @@ const summary = (status: 'proposed' | 'filled') => ({
   canRateAi: false,
   summary: { summaryId: 's-1', status, unusual: false, proposals: status === 'proposed' ? PROPOSALS : [], rated: [] },
 });
-const primary = (name: string) => screen.getByRole('button', { name }).className.includes('bg-action');
+const noteOf = (name: string) =>
+  (within(card(name)).getByLabelText('What you saw or heard') as HTMLTextAreaElement).value;
+const primary = (name: string, open = review) => {
+  open();
+  return screen.getByRole('button', { name }).className.includes('bg-action');
+};
 const withSummary = (status: 'proposed' | 'filled', over: Partial<ScorecardData> = {}) =>
   render(
     <IntlProvider {...intl}>
@@ -698,7 +740,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
   it('"Submit scorecard" is not a primary button while the preview card is open, so the view has one', () => {
     withSummary('proposed');
     expect(primary('Submit scorecard')).toBe(false);
-    expect(primary('Fill the scorecard')).toBe(true);
+    expect(primary('Fill the scorecard', notes)).toBe(true);
     cleanup();
     withSummary('filled');
     expect(primary('Submit scorecard')).toBe(true);
@@ -710,6 +752,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
     const filling = Promise.withResolvers<{ panel: ReturnType<typeof summary>; draft: null }>();
     fake.fill.mockReturnValue(filling.promise);
     withSummary('proposed');
+    notes();
     await user.click(screen.getByRole('button', { name: 'Fill the scorecard' }));
     const start = screen.getByRole('button', { name: 'Start video interview' }) as HTMLButtonElement;
     const close = screen.getByRole('button', { name: 'Save and close' }) as HTMLButtonElement;
@@ -724,6 +767,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
   // for the interviewer, with a scorecard they cannot change.
   it('is shown whenever the server gives the summary, also with a read-only scorecard, and not without one', () => {
     withSummary('proposed', { canEdit: false });
+    notes();
     expect(screen.getByRole('heading', { name: 'Meeting summary' })).toBeTruthy();
     cleanup();
     render(
@@ -745,6 +789,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
         />
       </IntlProvider>,
     );
+    notes();
     expect((screen.getByRole('checkbox', { name: /Retrieval and evaluation/ }) as HTMLInputElement).checked).toBe(
       false,
     );
@@ -767,6 +812,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
     });
     withSummary('proposed', { draft: { ...draft, competencies: [first, own] } });
     // Cost and reliability is already rated: unticked by default, so the fill leaves it alone.
+    notes();
     expect(
       (screen.getByRole('checkbox', { name: 'Fill this competency: Cost and reliability' }) as HTMLInputElement)
         .checked,
@@ -783,8 +829,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
           .checked,
       ).toBe(true),
     );
-    const notes = screen.getAllByLabelText('What you saw or heard') as HTMLTextAreaElement[];
-    expect(notes.map((n) => n.value)).toEqual([filledNote, 'My own note.']);
+    expect([noteOf('Retrieval and evaluation'), noteOf('Cost and reliability')]).toEqual([filledNote, 'My own note.']);
     expect(
       (within(rating('Cost and reliability')).getByRole('radio', { name: 'Strongly shown' }) as HTMLInputElement)
         .checked,
@@ -799,8 +844,10 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
 // AIV-P2-005, AIV-P1-514: "Score if you submit now", with the assessment’s preview faked as it answers for Daniel (55, Supporting).
 const EMPTY = 'Rate Retrieval and evaluation to preview how the score would change.';
 const UNAVAILABLE = 'Preview unavailable. Your rating is kept and will be applied when you submit.';
-const effectCard = () =>
-  screen.getByRole('heading', { level: 2, name: 'Score if you submit now' }).parentElement as HTMLElement;
+const effectCard = () => {
+  review();
+  return screen.getByRole('heading', { level: 2, name: 'Score if you submit now' }).parentElement as HTMLElement;
+};
 const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 const state = (strength: string | null, provenLevel = 0) => ({ strength, provenLevel });
 const answer = (from: ReturnType<typeof state>, to: ReturnType<typeof state>, score: [number, number]) => ({
@@ -895,6 +942,7 @@ describe('Scenario Outline: Rating previews the change', () => {
     const group = rating('Retrieval and evaluation');
     await user.click(within(group).getByRole('radio', { name: 'Clearly shown' }));
     await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
+    openTab('Interview guide');
     await user.click(within(group).getByRole('radio', { name: 'Not shown' }));
     expect(within(effectCard()).getByText('Previewing…')).toBeTruthy();
     expect(within(effectCard()).queryByText('Evidence strengthened')).toBeNull();
@@ -956,6 +1004,8 @@ async function ready(user: ReturnType<typeof userEvent.setup>, note = NOTE) {
   for (const button of within(card('Cost and reliability')).getAllByRole('radio', { name: 'Not asked' }))
     await user.click(button);
   await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
+  // Submitting is a stage of its own, and focus returns to its button only once the stage is shown.
+  await user.click(screen.getByRole('radio', { name: 'Review and submit' }));
 }
 
 describe('Scenario: Submitting applies the change', () => {
@@ -991,6 +1041,7 @@ describe('Scenario: Submitting applies the change', () => {
     show();
     for (const name of ['Retrieval and evaluation', 'Cost and reliability'])
       for (const button of within(card(name)).getAllByRole('radio', { name: 'Not asked' })) await user.click(button);
+    review();
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText('Scorecard submitted. Daniel Novak’s assessment is unchanged.')).toBeTruthy();
@@ -998,7 +1049,7 @@ describe('Scenario: Submitting applies the change', () => {
   });
 });
 
-const FAILED = 'Not submitted. Your ratings are saved. Try again.';
+const FAILED = 'Could not submit. Your ratings are saved.';
 
 describe('Scenario: Double submit, and a submit that fails', () => {
   it('"already" says "Already submitted" as submitted, with the ranking, and Submit stays disabled', async () => {
@@ -1060,6 +1111,7 @@ describe('a submitted scorecard', () => {
     show({ canEdit: false, submitted: true });
     expect(screen.getByText('This scorecard is submitted. It can no longer change.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Submit scorecard' })).toBeNull();
+    review();
     expect(screen.getByRole('link', { name: 'See the ranking' })).toBeTruthy();
     // Reopened, not just submitted here: no confirmation is announced again.
     expect(screen.queryByText('Already submitted')).toBeNull();
@@ -1074,6 +1126,7 @@ describe('waiting for the preview (AIV-P2-006)', () => {
     const user = userEvent.setup();
     show();
     await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
+    review();
     const submit = screen.getByRole('button', { name: 'Submit scorecard' }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     expect(screen.getByText('Submitting waits for the preview of your ratings.').id).toBe(
@@ -1121,7 +1174,7 @@ describe('the page while it loads (AIV-P1-202)', () => {
   it('draws the shared header with its breadcrumb before the data arrives', () => {
     render(
       <IntlProvider {...intl}>
-        <Scorecard view={{ status: 'loading' }} />
+        <ScorecardState view={{ status: 'loading' }} />
       </IntlProvider>,
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Interview scorecard' })).toBeTruthy();
@@ -1131,7 +1184,7 @@ describe('the page while it loads (AIV-P1-202)', () => {
   it('draws it when the read fails too', () => {
     render(
       <IntlProvider {...intl}>
-        <Scorecard view={{ status: 'error', onRetry: vi.fn() }} />
+        <ScorecardState view={{ status: 'error', onRetry: vi.fn() }} />
       </IntlProvider>,
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Interview scorecard' })).toBeTruthy();
@@ -1173,6 +1226,123 @@ describe('Scenario: The scorecard returns to where it was opened from (AIV-P1-71
     await waitFor(() =>
       expect(fake.push).toHaveBeenCalledWith(`/app/interviews/${d.interviewId}/live?from=${encodeOrigin(origin)}`),
     );
+  });
+});
+
+// AIV-P1-714, AIV-P1-715, AIV-P1-716: the compact header, the tabs and the three zones.
+describe('Scenario: A shorter, focused interview scorecard (AIV-P1-714)', () => {
+  it('the first question comes before the summary, the score and every tool, at the top of the guide', () => {
+    show();
+    const body = document.body.textContent ?? '';
+    const first = body.indexOf('How was the 71% measured');
+    expect(first).toBeGreaterThan(0);
+    for (const later of ['Score impact hidden', 'Tools', 'Score if you submit now'])
+      expect(first, later).toBeLessThan(body.indexOf(later));
+    // One competency at a time: the other's questions are not drawn.
+    expect(body).not.toContain('In the March incident');
+    expect(screen.getByText('Question 1 of 2')).toBeTruthy();
+  });
+
+  it('the list shows each competency with its weight, completion, evidence gap and questions left', () => {
+    show();
+    const list = within(screen.getByRole('navigation', { name: 'Competencies' }));
+    expect(list.getByRole('button', { name: /^Retrieval and evaluation/ }).textContent).toContain('weight 20%');
+    expect(list.getByRole('button', { name: /^Retrieval and evaluation/ }).textContent).toContain('2 questions left');
+    expect(list.getByRole('button', { name: /^Retrieval and evaluation/ }).textContent).toContain('Claim to test');
+    expect(list.getByRole('button', { name: /^Retrieval and evaluation/ }).getAttribute('aria-current')).toBe('true');
+  });
+
+  it('the score stays hidden while interviewing, and "View score impact" opens the review', async () => {
+    const user = userEvent.setup();
+    show();
+    expect(screen.getByText('Score impact hidden during the interview')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'View score impact' }));
+    expect((screen.getByRole('radio', { name: 'Review and submit' }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('says "No guide yet" and still lets the interviewer rate and take notes', () => {
+    show({ guide: null });
+    expect(screen.getByText(/^No guide yet\./)).toBeTruthy();
+    expect(within(rating('Retrieval and evaluation')).getAllByRole('radio')).toHaveLength(4);
+  });
+
+  it('on a narrow screen it is one column with a competency dropdown and the tabs Interview guide, My questions, Notes, Review', () => {
+    const match = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    vi.stubGlobal('matchMedia', () => match);
+    try {
+      show();
+      expect(
+        within(screen.getByRole('radiogroup', { name: 'Scorecard sections' }))
+          .getAllByRole('radio')
+          .map((r) => r.parentElement?.textContent),
+      ).toEqual(['Interview guide', 'My questions', 'Notes', 'Review']);
+      expect(screen.getByRole('combobox', { name: 'Competencies' })).toBeTruthy();
+      expect(screen.queryByRole('navigation', { name: 'Competencies' })).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('Next and Previous move between competencies', async () => {
+    const user = userEvent.setup();
+    show();
+    expect((screen.getByRole('button', { name: 'Previous' }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('region', { name: /^Cost and reliability/ })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('a Video round offers "Resume video interview" once something is rated', async () => {
+    const user = userEvent.setup();
+    show();
+    expect(screen.getByRole('button', { name: 'Start video interview' })).toBeTruthy();
+    await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Partly shown' }));
+    expect(screen.getByRole('button', { name: 'Resume video interview' })).toBeTruthy();
+    cleanup();
+    show({ video: false });
+    expect(screen.queryByRole('button', { name: /video interview/ })).toBeNull();
+  });
+});
+
+describe('Scenario: Review and submit (AIV-P1-716)', () => {
+  it('lists what is assessed, covered and not rated, with an Edit link to the competency', async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Partly shown' }));
+    await user.click(screen.getByRole('radio', { name: 'Review and submit' }));
+    expect(screen.getByText('1 of 2 competencies assessed')).toBeTruthy();
+    expect(screen.getByText('0 of 4 questions asked and answered · 4 not asked or not answered')).toBeTruthy();
+    expect(screen.getByText(/^1 competency not rated/)).toBeTruthy();
+    // Thin evidence is a gap to close, not a reason to reject.
+    expect(screen.getByText(/A gap to close, not a reason to reject\.$/)).toBeTruthy();
+    expect(
+      screen.getByText('Submitting saves your ratings and updates the evidence. It does not advance or reject anyone.'),
+    ).toBeTruthy();
+    await user.click(screen.getAllByRole('button', { name: 'Edit Cost and reliability' })[0] as HTMLElement);
+    expect(screen.getByRole('region', { name: /^Cost and reliability/ })).toBeTruthy();
+    expect(document.activeElement?.id).toBe(`note-${COST}`);
+  });
+
+  it('after submitting it offers the way back and the ranking, and changes no stage', () => {
+    show({ submitted: true, canEdit: false });
+    review();
+    expect(screen.getByRole('link', { name: 'Back to Interviews' }).getAttribute('href')).toBe('/app/interviews');
+    expect(screen.getByRole('link', { name: 'Open ranking' }).getAttribute('href')).toBe('/app/jobs/j-ai/candidates');
+  });
+});
+
+describe('Scenario: Add a live task on demand (AIV-P1-715)', () => {
+  it('reserves no live task panel until "+ Add live task" is chosen', async () => {
+    const user = userEvent.setup();
+    render(
+      <IntlProvider {...intl}>
+        <ScorecardClient data={data()} liveTasks={[]} />
+      </IntlProvider>,
+    );
+    expect(screen.queryByRole('heading', { name: 'Live task' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: '+ Add live task' }));
+    expect(screen.getByRole('heading', { name: 'Live task' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '+ Add live task' })).toBeNull();
   });
 });
 

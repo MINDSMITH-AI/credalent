@@ -12,6 +12,7 @@ import { Scorecard } from '@/features/scorecard/components/Scorecard.tsx';
 import { EffectLines, ScoreEffect } from '@/features/scorecard/components/ScoreEffect.tsx';
 import type { ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
 import { useScoreEffectController } from '@/features/scorecard/hooks/useScoreEffectController.ts';
+import { useScorecardLayout } from '@/features/scorecard/hooks/useScorecardLayout.ts';
 import { useScorecardController } from '@/features/scorecard/hooks/useScorecardController.ts';
 import { LiveTaskClient } from './LiveTaskClient.tsx';
 import { MeetingSummaryClient } from './MeetingSummaryClient.tsx';
@@ -48,6 +49,7 @@ export function ScorecardClient({
   const scorecard = useScorecardController(data, trail?.back);
   const canAsk = useAskAssistant() !== null;
   const effect = useScoreEffectController(data, scorecard.draft);
+  const layout = useScorecardLayout({ refused: scorecard.focusNote, liveTasks: liveTasks?.length ?? 0 });
   const [first] = data.competencies;
   // Who holds the scorecard knows its ratings from the form; a recruiter, who never gets the draft, from the server's
   // ids of what the interviewer rated (AIV-P2-106).
@@ -62,6 +64,7 @@ export function ScorecardClient({
   );
   return (
     <Scorecard
+      layout={layout}
       view={{
         status: 'ready',
         ...data,
@@ -89,18 +92,28 @@ export function ScorecardClient({
         history &&
         history.length > 0 && <ScoreHistory steps={history} title={t('auditTitle')} headingId="audit-trail" withActor />
       }
-    >
-      {liveTasks && <LiveTaskClient data={data} tasks={liveTasks} onPreviewOpen={setTaskPreviewOpen} />}
-      {/* loadSummary is null for who may not act on the summary; a recruiter may, for the interviewer (AIV-P2-106). */}
-      {summary && (
-        <MeetingSummaryClient
-          data={summary}
-          // A recruiter's fill lands in the interviewer's draft, which never reaches this read-only form.
-          scorecard={{ rated, onFilled: data.canEdit ? scorecard.onFilled : () => {} }}
-          onProposalsOpen={setProposalsOpen}
-          onBusy={setSummaryBusy}
-        />
-      )}
-    </Scorecard>
+      proposed={
+        effect.status === 'ready'
+          ? {
+              backed: effect.backedScore.to,
+              // Claims count zero in the backed score; the ceiling only holds (AGENTS.md 1.6).
+              upTo: Math.max(effect.backedScore.to, data.assessed?.upperBound ?? 0),
+            }
+          : null
+      }
+      liveTask={liveTasks && <LiveTaskClient data={data} tasks={liveTasks} onPreviewOpen={setTaskPreviewOpen} />}
+      // loadSummary is null for who may not act on the summary; a recruiter may, for the interviewer (AIV-P2-106).
+      meeting={
+        summary && (
+          <MeetingSummaryClient
+            data={summary}
+            // A recruiter's fill lands in the interviewer's draft, which never reaches this read-only form.
+            scorecard={{ rated, onFilled: data.canEdit ? scorecard.onFilled : () => {} }}
+            onProposalsOpen={setProposalsOpen}
+            onBusy={setSummaryBusy}
+          />
+        )
+      }
+    />
   );
 }
