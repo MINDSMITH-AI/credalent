@@ -104,10 +104,10 @@ export function JobsList({
         </Card>
       ) : (
         <>
-          {/* Each card spans five rows of this grid (its subgrid), so cards side by side share title, tags, figures and footer rows. */}
+          {/* Each card spans six rows of this grid (its subgrid), so cards side by side share title, tags, figures and footer rows. */}
           <ul aria-label={t('caption')} className="grid grid-cols-[repeat(auto-fit,minmax(20rem,1fr))] gap-4">
             {view.rows.map((row) => (
-              <li key={row.id} className="row-span-5 grid grid-rows-subgrid *:min-w-0">
+              <li key={row.id} className="row-span-6 grid grid-rows-subgrid *:min-w-0">
                 <JobCard row={row} canImport={canImport} />
               </li>
             ))}

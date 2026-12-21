@@ -180,3 +180,25 @@ test('Scenario: A hiring owner sees the same stepper on a granted job', async ({
   expect(refused?.status()).toBe(403);
   await expect(page.getByText('403', { exact: true })).toBeVisible();
 });
+
+// AIV-P1-712: the switcher keeps the step, and falls back with a reason where the destination is locked.
+test('Scenario: Switching jobs keeps the step and explains a fall back', async ({ page }) => {
+  await signIn(page, { email: AP });
+  const id = await openJob(page, 'Senior AI Engineer');
+  await page.goto(`/app/jobs/${id}/interviews`);
+  await page.getByRole('button', { name: 'Switch job' }).click();
+  await page.getByRole('combobox', { name: 'Search jobs' }).fill('Product Designer');
+  await page.keyboard.press('Enter');
+  // Its scoring guide is a draft: Interviews is open before approval, so the step is kept.
+  await expect(page).toHaveURL(/\/app\/jobs\/[0-9a-f-]+\/interviews$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Senior Product Designer' })).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'Stages of this job' }).getByRole('link', { current: 'page' }),
+  ).toContainText('Interviews');
+  // From Evidence, which a draft locks, it lands on the scoring guide and says why.
+  await page.goto(`/app/jobs/${id}/evidence`);
+  await page.getByRole('button', { name: 'Switch job' }).click();
+  await page.getByRole('option', { name: /Senior Product Designer/ }).click();
+  await expect(page).toHaveURL(/\/rubric\?locked=evidence$/);
+  await expect(page.getByText('Evidence starts once the scoring guide is approved.')).toBeVisible();
+});

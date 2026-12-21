@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   actionOf,
+  awaitingOf,
+  interviewsHref,
   filterCounts,
   filterJobs,
   funnelOf,
@@ -24,6 +26,7 @@ const row = (title: string, more: Partial<JobRow>): JobRow => ({
   assessed: 0,
   backed: 0,
   shortlisted: 0,
+  interviews: null,
   client: null,
   workMode: null,
   ...more,
@@ -106,7 +109,11 @@ describe('AIV-P1-670: the card', () => {
       stage: 'collecting_evidence',
       workPattern: 'hybrid',
     };
-    const made = toJobRow(job as never, { imported: 1, assessed: 0, backed: 0, shortlisted: 0 }, 'Meridian Digital');
+    const made = toJobRow(
+      job as never,
+      { imported: 1, assessed: 0, backed: 0, shortlisted: 0, interviews: null },
+      'Meridian Digital',
+    );
     expect(made).toMatchObject({ workMode: 'hybrid', client: 'Meridian Digital', location: 'Dubai' });
   });
 });
@@ -121,5 +128,26 @@ describe('Rubric label and job link', () => {
   it('opens the scoring guide until one is approved, then the ranked candidates', () => {
     expect(jobHref(row('j', draft))).toBe('/app/jobs/j/rubric');
     expect(jobHref(row('j', {}))).toBe('/app/jobs/j/candidates');
+  });
+});
+
+describe('AIV-P1-711: interview counts and the one next action', () => {
+  const counts = { toSchedule: 2, upcoming: 3, scorecardsDue: 1 };
+  it('a scorecard due is the next action, then people to schedule (for those who may), then the shortlist', () => {
+    expect(actionOf(row('j', { interviews: counts, imported: 3 }), true)).toBe('openScorecard');
+    expect(actionOf(row('j', { interviews: { ...counts, scorecardsDue: 0 }, imported: 3 }), true)).toBe('schedule');
+    expect(actionOf(row('j', { interviews: { ...counts, scorecardsDue: 0 }, imported: 3 }), false)).toBe('shortlist');
+    expect(actionOf(row('j', { interviews: counts }), true)).toBe('openScorecard');
+  });
+
+  it('awaiting review is assessed minus shortlisted, and not available before approval or without shortlist access', () => {
+    expect(awaitingOf(row('j', { assessed: 64, shortlisted: 4 }))).toBe(60);
+    expect(awaitingOf(row('j', { assessed: 2, shortlisted: 5 }))).toBe(0);
+    expect(awaitingOf(row('j', { ...draft, assessed: 0 }))).toBeNull();
+    expect(awaitingOf(row('j', { assessed: 6, shortlisted: null }))).toBeNull();
+  });
+
+  it("a count links to the job's Interviews tab with its summary tab", () => {
+    expect(interviewsHref('j', 'toSchedule')).toBe('/app/jobs/j/interviews?tab=toSchedule');
   });
 });

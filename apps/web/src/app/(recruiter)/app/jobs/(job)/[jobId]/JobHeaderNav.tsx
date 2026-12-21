@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
+import { useSearchParams } from 'next/navigation';
 import type { ApplicationLinksView } from '@/features/application-links';
 import { AddApplicantsDialog, useAddApplicantsController } from '@/features/add-applicants';
 import { ApplyLinkPopover } from '@/features/job-header/components/ApplyLinkPopover.tsx';
@@ -14,6 +15,9 @@ import { useApplyLinkController } from '@/features/job-header/hooks/useApplyLink
 import { useChangeOwnerController } from '@/features/job-header/hooks/useChangeOwnerController.ts';
 import { useCloseJobController } from '@/features/job-header/hooks/useCloseJobController.ts';
 import { factsToValues } from '@/features/job-new/domain/jobFacts.ts';
+import { JobSwitcher } from '@/features/job-header/components/JobSwitcher.tsx';
+import { lockedStep, type SwitchJob } from '@/features/job-header/domain/switcher.ts';
+import { useJobSwitcherController } from '@/features/job-header/hooks/useJobSwitcherController.ts';
 import { useEditDetailsController } from '@/features/job-header/hooks/useEditDetailsController.ts';
 import { useCurrentJobPage, useOnDescriptionPage } from '@/features/job-header/hooks/useCurrentJobPage.ts';
 
@@ -24,6 +28,7 @@ export function JobHeaderNav({
   applyLinks,
   hired,
   invitedOwner,
+  switcherJobs,
 }: {
   view: JobHeaderView;
   canImport: boolean;
@@ -31,6 +36,8 @@ export function JobHeaderNav({
   applyLinks: ApplicationLinksView | null;
   hired: boolean;
   invitedOwner: InvitedOwner | null;
+  /** The jobs the member may switch to, this one included (AIV-P1-712). */
+  switcherJobs: SwitchJob[];
 }) {
   const t = useTranslations('jobHeader');
   const job = view.title;
@@ -66,6 +73,9 @@ export function JobHeaderNav({
   const applyLink = useApplyLinkController(view.jobId, saved, view.hidden, applyLinks?.direct ?? null);
   const current = useCurrentJobPage();
   const onDescription = useOnDescriptionPage();
+  const switcher = useJobSwitcherController(view.jobId, switcherJobs);
+  // A switch that fell back says why once; only for a job whose guide is really not approved, whatever the address says.
+  const locked = lockedStep(useSearchParams().get('locked'));
   const changeOwner = view.ownerChange && (
     <ChangeHiringOwner
       view={owner}
@@ -81,6 +91,8 @@ export function JobHeaderNav({
       onDescription={onDescription}
       {...(open && { onEditDescription: () => details.onOpenChange(true) })}
       invitedOwner={invitedOwner?.name ?? null}
+      switcher={switcherJobs.length > 0 && <JobSwitcher view={switcher} jobId={view.jobId} />}
+      notice={locked && !view.rubric.approved ? t('switch.locked', { step: t(`stages.${locked}`) }) : null}
       // Adding CVs, editing, closing and exporting are all for admins and recruiters (`candidate.create`,
       // `job.edit_details`, `job.change_stage`, `audit.export`); each checks its own again on the server.
       jobActions={
