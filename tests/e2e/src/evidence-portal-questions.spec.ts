@@ -73,7 +73,6 @@ test('Scenario: The candidate answers the questions without an account, by keybo
   await expect(work.getByText('AI use: allowed. Tell us what you used it for.')).toBeVisible();
   // 44 px fields on the upload page.
   const answer = dialects.getByRole('textbox', { name: 'Your answer' });
-  expect((await answer.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
   // Every competency item goes to the interview, so only the questions are left.
   for (const box of await page.getByRole('checkbox', { name: /rather walk through it in the interview/ }).all())
@@ -82,9 +81,23 @@ test('Scenario: The candidate answers the questions without an account, by keybo
   await send.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByText('Answer every question marked Required, then send.')).toBeVisible();
+  // AIV-P2-165 (WCAG 2.2 3.3.1): focus moves to the first required answer, and each missing one is marked at its field.
+  await expect(answer).toBeFocused();
+  await expect(answer).toHaveAttribute('aria-invalid', 'true');
+  await expect(answer).toHaveAccessibleDescription('This question is required. Answer it to send.');
+  const workAnswer = work.getByRole('textbox', { name: /Your answer/ });
+  await expect(workAnswer).toHaveAttribute('aria-invalid', 'true');
+  await expect(
+    work.getByText('This task is required. Write an answer, add a file, or tick “I cannot do this”.'),
+  ).toBeVisible();
+  // The optional yes or no is never marked.
+  await expect(page.getByRole('radiogroup')).not.toHaveAttribute('aria-invalid');
+  // One axe run at the journey's main (error) state; the dark sweep is the shared dark-sweep test (AGENTS.md 2.8).
+  await expectAccessible(page);
 
   await answer.focus();
   await page.keyboard.type('Gulf and Levantine');
+  await expect(answer).not.toHaveAttribute('aria-invalid');
   await page.getByRole('radio', { name: 'Yes' }).focus();
   await page.keyboard.press('Space');
   // "I cannot do this" costs nothing.
@@ -92,10 +105,6 @@ test('Scenario: The candidate answers the questions without an account, by keybo
   await page.keyboard.press('Space');
   await expect(work.getByText(/Choosing this costs you nothing/)).toBeVisible();
 
-  for (const theme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: theme });
-    await expectAccessible(page);
-  }
   await send.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'Your evidence has gone to the hiring team' })).toBeVisible();

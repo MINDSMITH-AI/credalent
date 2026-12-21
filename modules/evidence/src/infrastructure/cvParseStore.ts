@@ -64,7 +64,11 @@ export function cvParseStore(tx: Tx): CvParseStore {
     async finish(workspaceId, sourceId, status) {
       const updated = await tx
         .update(cvParse)
-        .set({ status })
+        // A re-read that ends failed (its last delivery gave up) leaves the CV parsed: its claims and score stand.
+        .set({
+          status: sql`case when ${cvParse.reread} and ${status} = 'failed' then 'parsed' else ${status} end`,
+          reread: false,
+        })
         .where(
           and(
             eq(cvParse.workspaceId, workspaceId),
@@ -74,6 +78,22 @@ export function cvParseStore(tx: Tx): CvParseStore {
         )
         .returning({ sourceId: cvParse.sourceId });
       return updated.length > 0;
+    },
+    async hasItems(workspaceId, sourceId) {
+      const [row] = await tx
+        .select({ id: item.id })
+        .from(item)
+        .where(and(eq(item.workspaceId, workspaceId), eq(item.sourceId, sourceId)))
+        .limit(1);
+      return !!row;
+    },
+    async reread(workspaceId, sourceId, at) {
+      const rows = await tx
+        .update(cvParse)
+        .set({ status: 'pending', requestedAt: at, reread: true })
+        .where(and(eq(cvParse.workspaceId, workspaceId), eq(cvParse.sourceId, sourceId), eq(cvParse.status, 'parsed')))
+        .returning({ sourceId: cvParse.sourceId });
+      return rows.length > 0;
     },
     async setLinksNotRead(workspaceId, sourceId, linksNotRead) {
       await tx

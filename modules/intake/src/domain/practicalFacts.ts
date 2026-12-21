@@ -112,12 +112,12 @@ export function nextSources(
 }
 
 /** How a salary expectation reads against the job's band. A view for a person: never a score, never hides anyone. */
-export type SalaryView = 'within' | 'above_negotiable' | 'above' | 'not_comparable' | 'not_given';
+export type SalaryView = 'within' | 'above_negotiable' | 'above' | 'not_comparable' | 'no_band' | 'not_given';
 
 /**
  * The salary expectation against the job's band (`jobFacts.salary`): within when the expectation's minimum is at or
  * below the band's maximum. A yearly band is compared at one twelfth, in integers (the minimum times 12 against it);
- * another currency, no band, or a band with no period or one other than month or year is not comparable.
+ * another currency, or a band with no period or one other than month or year is not comparable; a job with no band says so.
  */
 export function salaryAgainstBand(
   facts: Pick<PracticalFacts, 'salary' | 'negotiable'> | null,
@@ -125,7 +125,8 @@ export function salaryAgainstBand(
 ): SalaryView {
   const salary = facts?.salary;
   if (!salary) return 'not_given';
-  if (!band || band.currency !== salary.currency) return 'not_comparable';
+  if (!band) return 'no_band';
+  if (band.currency !== salary.currency) return 'not_comparable';
   const perYear = band.period === 'month' ? 12n : band.period === 'year' ? 1n : null;
   if (perYear === null) return 'not_comparable';
   // BigInt: a band amount may be any safe integer, and twelve times one is not.

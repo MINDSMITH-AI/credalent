@@ -5916,6 +5916,19 @@
     "noEvidence": "No evidence to score yet",
     "reassess": "Re-assess",
     "reassessFor": "Re-assess {name}’s evidence",
+    "reread": {
+      "action": "Re-read CV and links",
+      "actionFor": "Re-read {name}’s CV and links",
+      "preview": "Re-read {name}’s CV and its links",
+      "body": "The CV is read again from the stored file, and any repository, profile or work link it lists that has not been read yet is queued. The earlier score is kept until new evidence is cited.",
+      "confirm": "Re-read",
+      "pending": "Asking…",
+      "cancel": "Cancel",
+      "consequence": "The earlier score is kept until new evidence is cited.",
+      "refused": "This CV cannot be read again now. It may already be being read.",
+      "queued": "CV read again. Any new links are queued as it finishes.",
+      "failed": "Credalent could not read this CV. Try again later."
+    },
     "reassessQueued": "Assessing the evidence again… The score changes only if the evidence now shows something different.",
     "reassessProblem": {
       "refused": "This could not be re-assessed. Reload the page.",
@@ -6052,7 +6065,7 @@
     },
     "rowMenu": {
       "label": "More actions for {name}",
-      "tooltip": "More actions: next step{reassess, select, true {, Re-assess} other {}}{pack, select, true {, Add to decision pack} other {}}{remove, select, true {, Remove from job} other {}}",
+      "tooltip": "More actions: next step{reassess, select, true {, Re-assess} other {}}{pack, select, true {, Add to decision pack} other {}}{reread, select, true {, Re-read CV and links} other {}}{remove, select, true {, Remove from job} other {}}",
       "addToPack": "Add to decision pack",
       "addToPackFor": "Add {name} to a decision pack"
     },
@@ -6128,6 +6141,8 @@
       "proof": "The evidence behind it",
       "detail": "Full detail",
       "waiting": "Evidence requested {date}. Waiting for {firstName}.",
+      "answered": "{firstName} answered your evidence request. <link>Review the answers</link>.",
+      "notDelivered": "The evidence request to {firstName} was not delivered. Check the address and send again.",
       "decided": {
         "round2_shortlist": "{name} is on the Round 2 shortlist, by a recorded decision.",
         "not_advanced": "{name} was not advanced, by a recorded decision."
@@ -7831,7 +7846,8 @@
     "listedProfile": {
       "title": "{n}. A public repository of your own work",
       "claim": "GitHub profile github.com/{login}",
-      "note": "Your CV lists a GitHub profile we could not open. A link to a public repository of your own work would show it."
+      "note": "Your CV lists a GitHub profile we could not open. A link to a public repository of your own work would show it.",
+      "missing": "Add a link, or tick that you would rather walk through it in the interview."
     },
     "linkItem": {
       "title": "{n}. A link in your CV we could not open",
@@ -7854,6 +7870,7 @@
     "saving": "Saving…",
     "saved": "Saved. Open the link in the email again to finish.",
     "incomplete": "For each item, add a link, a file or a note, or tick that you would rather walk through it in the interview.",
+    "itemMissing": "Add a link, a file or a note, or tick that you would rather walk through it in the interview.",
     "invalid": "Something here could not be used. Check that each link starts with https:// and try again.",
     "deleteFailed": "We could not delete this yet. Nothing was changed. Try again.",
     "failed": "That did not go through. Try again in a moment.",
@@ -7928,7 +7945,9 @@
       "aiUse": "Which AI did you use, and for what?",
       "cannotDo": "I cannot do this",
       "cannotDoNote": "Choosing this costs you nothing. It is a gap to close, never a reason not to take you forward.",
-      "missing": "Answer every question marked Required, then send."
+      "missing": "Answer every question marked Required, then send.",
+      "missingOne": "This question is required. Answer it to send.",
+      "missingWork": "This task is required. Write an answer, add a file, or tick “I cannot do this”."
     }
   },
   "assistant": {
@@ -9370,6 +9389,7 @@
       "above_negotiable": "Above the band, negotiable",
       "above": "Above the band",
       "not_comparable": "Not comparable",
+      "no_band": "No salary band set for this job",
       "not_given": "Not given"
     },
     "sources": {

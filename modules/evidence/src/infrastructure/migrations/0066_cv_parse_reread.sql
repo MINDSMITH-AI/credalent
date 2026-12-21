@@ -1,0 +1,1 @@
+ALTER TABLE "evidence"."cv_parse" ADD COLUMN "reread" boolean DEFAULT false NOT NULL;

@@ -293,6 +293,8 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
             ...(request && { request }),
             ...cv,
             ...reassess,
+            ...((row.score || row.held) &&
+              mayReassess && { reread: { kind: 'reread' as const, candidateId: row.personId, jobId } }),
             ...assess,
             ...(mentioned && { mentions: mentioned }),
             ...removal,
