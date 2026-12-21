@@ -2,7 +2,8 @@ import type { PracticalFacts } from '@credalent/intake';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { errorKeys, factsDraft, factsDraftSchema, type FactsDraft, type FactsView } from '../domain/practicalFacts.ts';
+import { factsDraft, type FactsDraft } from '@/features/candidate-apply/domain/practicalDetails.ts';
+import { errorKeys, factsDraftSchema, type FactsView } from '../domain/practicalFacts.ts';
 import * as actions from '../services/practicalFacts.ts';
 
 /**

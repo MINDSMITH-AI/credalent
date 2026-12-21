@@ -477,6 +477,8 @@ const sendPorts = (found: EvidenceRequestView, removeListedProfile = vi.fn(async
     audit: vi.fn(),
     newToken: () => ({ token: 't', hash: 'h' }),
     now: () => new Date('2026-11-20T09:00:00.000Z'),
+    // No recruiter questions (AIV-P2-163): leaving out the only item leaves nothing to send.
+    hasQuestions: async () => false,
   }),
 });
 const create = (

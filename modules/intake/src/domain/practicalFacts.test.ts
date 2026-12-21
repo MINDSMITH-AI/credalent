@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   changedFactFields,
+  givenFacts,
   nextSources,
   NO_PRACTICAL_FACTS,
   practicalFactsSchema,
@@ -153,5 +154,21 @@ describe('salaryAgainstBand', () => {
     expect(salaryAgainstBand(salary, { maxMinor: 4_500_000, currency: 'AED' })).toBe('not_comparable');
     for (const period of ['hour', 'day']) expect(salaryAgainstBand(salary, { ...band, period })).toBe('not_comparable');
     expect(salaryAgainstBand(salary, { ...band, maxMinor: Number.MAX_SAFE_INTEGER })).toBe('within');
+  });
+});
+
+describe('givenFacts', () => {
+  it('lays only what the candidate gave over what is recorded: an empty field never clears a value', () => {
+    const recorded = { ...NO_PRACTICAL_FACTS, noticeDays: 30, shifts: ['day' as const] };
+    expect(givenFacts(recorded, { ...NO_PRACTICAL_FACTS, location: 'Dubai' })).toEqual({
+      ...recorded,
+      location: 'Dubai',
+    });
+    expect(givenFacts(recorded, { ...NO_PRACTICAL_FACTS, noticeDays: 0, shifts: ['night'] })).toEqual({
+      ...recorded,
+      noticeDays: 0,
+      shifts: ['night'],
+    });
+    expect(givenFacts(recorded, NO_PRACTICAL_FACTS)).toEqual(recorded);
   });
 });

@@ -154,6 +154,17 @@ export function competencyAsks(
  */
 export type ListedProfileItem = { expansionId: string; login: string };
 
+/**
+ * Whether a request asks about the candidate's work (AIV-P2-160, AIV-P2-163): a claim, a competency ask, a CV link, the
+ * listed profile or the GitHub login to confirm, each of which can move a score. A request holding only the recruiter's
+ * questions and the "Practical facts" block asks about nothing that scores, so it may go to someone held.
+ */
+export const asksAboutWork = (request: {
+  items: readonly unknown[];
+  listedProfile: ListedProfileItem | null;
+  loginSourceId?: string | null;
+}) => request.items.length > 0 || request.listedProfile !== null || !!request.loginSourceId;
+
 // What may follow a role line that still names only a job held: "to Present" and month names, then punctuation, years
 // and "at <Employer>". Anything else may be work, so it is asked about (AIV-P1-689).
 const DATE_WORDS =

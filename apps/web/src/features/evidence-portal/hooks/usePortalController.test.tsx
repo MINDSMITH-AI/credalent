@@ -18,6 +18,7 @@ const page: PortalView = {
   confirmLogin: true,
   questions: [],
   questionAnswers: [],
+  facts: [],
   login: null,
 };
 const services = () => {
@@ -75,5 +76,39 @@ describe('usePortalController: linking the account', () => {
   it('a guest is not asked', () => {
     const { result } = renderHook(() => usePortalController(TOKEN, page, { services: services() }));
     expect(result.current.linkConsent).toBeNull();
+  });
+});
+
+// AIV-P2-163: the request form's "Practical facts" block.
+describe('usePortalController: the practical facts block', () => {
+  const asked = { ...page, confirmLogin: false, facts: ['notice' as const] };
+
+  it('sends the facts only with "Send to the hiring team", never with "Save and finish later"', async () => {
+    const s = services();
+    const { result } = renderHook(() => usePortalController(TOKEN, asked, { services: s }));
+    act(() => result.current.onFacts({ ...result.current.facts, noticeDays: '30' }));
+    await act(async () => result.current.onSave());
+    expect(s.savePortalAnswers).toHaveBeenLastCalledWith({ token: TOKEN, answers: [], questions: [], send: false });
+    await act(async () => result.current.onSend());
+    expect(s.savePortalAnswers).toHaveBeenLastCalledWith(
+      expect.objectContaining({ send: true, facts: expect.objectContaining({ noticeDays: 30 }) }),
+    );
+  });
+
+  it('a fact breaking its rule is named at its field and nothing is sent', async () => {
+    const s = services();
+    const { result } = renderHook(() => usePortalController(TOKEN, asked, { services: s }));
+    act(() => result.current.onFacts({ ...result.current.facts, noticeDays: '200' }));
+    await act(async () => result.current.onSend());
+    expect(result.current.phase).toBe('factsInvalid');
+    expect(result.current.factsErrors).toEqual({ noticeDays: 'applicationFacts.notice.range' });
+    expect(s.savePortalAnswers).not.toHaveBeenCalled();
+  });
+
+  it('a request with no block sends no facts', async () => {
+    const s = services();
+    const { result } = renderHook(() => usePortalController(TOKEN, { ...page, confirmLogin: false }, { services: s }));
+    await act(async () => result.current.onSend());
+    expect(s.savePortalAnswers).toHaveBeenLastCalledWith({ token: TOKEN, answers: [], questions: [], send: true });
   });
 });

@@ -102,3 +102,50 @@ describe('the CV picker', () => {
     expect([result.current.file, result.current.upload]).toEqual([null, { phase: 'idle' }]);
   });
 });
+
+// AIV-P2-163: "Practical details (optional)".
+const signedIn = (sendApplication: (input: unknown) => Promise<{ ok: true }>) =>
+  renderHook(() =>
+    useApplyController(
+      'qa-lead',
+      'sara@example.com',
+      { fullName: 'Sara', location: 'Dubai, UAE' },
+      services({ sendApplication }),
+    ),
+  );
+
+describe('practical details', () => {
+  // "Where you are based" (Dubai, UAE) stays the person's location: only the section's own fields become facts.
+  it('go with the application as facts; empty fields as not given', async () => {
+    const sendApplication = vi.fn(async (_input: unknown) => ({ ok: true }) as const);
+    const { result } = signedIn(sendApplication);
+    act(() => result.current.onDetails({ ...result.current.details, noticeDays: '60' }));
+    act(() => result.current.onConsent(true));
+    await act(async () => result.current.onSend());
+    expect(sendApplication).toHaveBeenCalledWith(
+      expect.objectContaining({
+        facts: {
+          salary: null,
+          negotiable: null,
+          noticeDays: 60,
+          rightToWork: null,
+          location: null,
+          canWorkFromJobLocation: null,
+          shifts: [],
+        },
+      }),
+    );
+  });
+
+  it('a detail breaking its rule is named at its field, and nothing is sent', async () => {
+    const sendApplication = vi.fn(async (_input: unknown) => ({ ok: true }) as const);
+    const { result } = signedIn(sendApplication);
+    act(() =>
+      result.current.onDetails({ ...result.current.details, salary: { min: '40000', max: '', currency: 'AED' } }),
+    );
+    act(() => result.current.onConsent(true));
+    await act(async () => result.current.onSend());
+    expect(result.current.detailsErrors).toEqual({ salary: 'applicationFacts.salary.amount' });
+    expect(sendApplication).not.toHaveBeenCalled();
+  });
+});

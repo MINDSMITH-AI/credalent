@@ -256,6 +256,8 @@ describe('Feature: Candidate evidence upload portal', () => {
       // AIV-P2-163: no question of the recruiter's own on this request.
       questions: [],
       questionAnswers: [],
+      // No "Practical facts" block on this request (AIV-P2-163).
+      facts: [],
       answered: false,
       confirmLogin: false,
       login: null,

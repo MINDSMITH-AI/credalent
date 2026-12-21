@@ -80,3 +80,28 @@ describe('Assess fully', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 });
+
+// AIV-P2-163: a request for someone held may still be only questions and practical facts.
+const render2 = (v: AssessFullyView, askOwn?: () => void) =>
+  render(
+    <IntlProvider {...intl}>
+      <AssessPreview view={v} {...(askOwn && { askOwn })} />
+    </IntlProvider>,
+  );
+
+describe('Assess fully before a request: "Ask your own questions instead"', () => {
+  it('opened for a request, it offers a request of only questions and facts, and assesses nothing for it', async () => {
+    const v = view({ preview: { targets: [fatima], why: 'request' } });
+    const askOwn = vi.fn();
+    render2(v, askOwn);
+    expect(screen.getByText(/nothing in them is scored/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Ask your own questions instead' }));
+    expect(askOwn).toHaveBeenCalledOnce();
+    expect(v.onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('opened for an interview, it does not', () => {
+    render2(view({ preview: { targets: [fatima], why: 'interview' } }), vi.fn());
+    expect(screen.queryByRole('button', { name: 'Ask your own questions instead' })).toBeNull();
+  });
+});

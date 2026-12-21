@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
+import type { FactAsk } from '@credalent/evidence';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ACCENTS, type BrandingView } from '@/features/branding/domain/branding.ts';
+import { NO_DETAILS } from '@/features/candidate-apply/domain/practicalDetails.ts';
 import type { ItemState, PortalModel, SentModel } from '../domain/portal.ts';
 import { PortalGone, PortalPage, PortalSent } from './PortalPage.tsx';
 
@@ -36,6 +38,7 @@ const page = {
   login: null,
   questions: [],
   questionAnswers: [],
+  facts: [] as FactAsk[],
 };
 const item = (over: Partial<ItemState> = {}): ItemState => ({
   link: '',
@@ -55,6 +58,9 @@ const model = (over: Partial<PortalModel> = {}): PortalModel => ({
   questions: {},
   onQuestion: vi.fn(),
   onQuestionFile: vi.fn(),
+  facts: NO_DETAILS,
+  factsErrors: {},
+  onFacts: vi.fn(),
   phase: 'editing',
   accept: '.pdf',
   onLink: vi.fn(),
@@ -351,5 +357,26 @@ describe('the portal page: a competency ask', () => {
     );
     expect(slot.textContent).not.toContain('What you told us:');
     expect(slot.querySelector('mark')).toBeNull();
+  });
+});
+
+// AIV-P2-163: the request form's "Practical facts" block on the upload page.
+describe('the portal page: practical facts', () => {
+  it('a page of only the facts block has its own heading and lead, and asks only the parts asked', () => {
+    show(model({ items: {} }), { ...page, items: [], facts: ['notice', 'rightToWork'] });
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Youssef, a few questions about your application' }),
+    ).toBeTruthy();
+    expect(screen.getByText(/They are never scored/)).toBeTruthy();
+    const block = within(screen.getByRole('region', { name: /1\. Practical details/ }));
+    expect(block.getByLabelText('Notice period, in days')).toBeTruthy();
+    expect(block.getByLabelText('Right to work where the job is')).toBeTruthy();
+    expect(block.queryByText('Salary expectation, a month')).toBeNull();
+    expect(block.queryByText('Shifts you can work')).toBeNull();
+  });
+
+  it('a fact breaking its rule is said under the buttons too, and nothing was sent', () => {
+    show(model({ phase: 'factsInvalid' }), { ...page, facts: ['notice'] });
+    expect(screen.getByText('Check the practical details: a field breaks its rule. Nothing was sent.')).toBeTruthy();
   });
 });

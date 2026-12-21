@@ -42,6 +42,7 @@ import {
   createIntake,
   readApplicationSourceAsSystem,
   readApplicationStageAsSystem,
+  recordCandidateFactsAsSystem,
 } from '@credalent/intake/composition';
 import { readInterviewStatesAsSystem } from '@credalent/interviews/composition';
 import type { ApplyReads, Competency, JobsContract } from '@credalent/jobs';
@@ -552,6 +553,50 @@ describe('Feature: Apply for a job', () => {
       ),
     ).rejects.toThrow('boom');
     expect(await Promise.all(tables.map(count))).toEqual(before);
+  });
+
+  // SAFETY: mutation check: dropped `await ports.recordFacts?.(…)` from submitApplication -> this test failed (no facts row)
+  it('Scenario: Practical facts are set on the apply page: what she gave is hers, in the application’s transaction', async () => {
+    const audit = createAudit(app, () => NOW);
+    const given = {
+      salary: null,
+      negotiable: null,
+      noticeDays: 60,
+      rightToWork: null,
+      location: null,
+      canWorkFromJobLocation: null,
+      shifts: [],
+    };
+    const withFacts: ApplyPorts<WorkspaceContext> = {
+      ...ports(),
+      recordFacts: (ctx, { personId }) =>
+        recordCandidateFactsAsSystem(ctx.tx, ctx.workspaceId, { personId, jobId: sae }, given, audit, () => NOW),
+    };
+    const signedIn = accountFor('maria.santos@example.com');
+    const { applicationId, personId } = await apply(sae, { name: 'Maria Santos' }, signedIn, withFacts);
+    const stored = await as((ctx) => intake.getPracticalFacts(ctx, applicationId));
+    expect(stored).toMatchObject({ noticeDays: 60, salary: null, rightToWork: null, shifts: [] });
+    expect(stored?.sources).toEqual({ noticeDays: { source: 'candidate', by: personId, at: NOW.toISOString() } });
+    // Both audit entries come last, as the candidate: the facts by field name only, then the application.
+    const entries = await audit.listFor(w1, { type: 'application', id: applicationId });
+    expect(entries.map((e) => [e.action, e.actor, e.after])).toEqual([
+      [
+        'application.facts.updated',
+        { type: 'candidate', id: personId },
+        { jobId: sae, source: 'candidate', fields: 'noticeDays' },
+      ],
+      ['application.received', { type: 'candidate', id: personId }, { jobId: sae, source: 'careers_page' }],
+    ]);
+    expect(JSON.stringify(entries)).not.toMatch(/\b60\b/);
+    // The final audit failing rolls the facts back with the application.
+    const before = await count('intake.practical_facts');
+    await expect(
+      apply(sae, { name: 'Omar Rahman' }, accountFor('omar.rahman.facts@example.com'), {
+        ...withFacts,
+        audit: { record: () => Promise.reject(new Error('boom')) },
+      }),
+    ).rejects.toThrow('boom');
+    expect(await count('intake.practical_facts')).toBe(before);
   });
 
   // SAFETY: mutation check: removed the restore of app.candidate_account_id after the work -> this test failed (the account's scope stayed set)

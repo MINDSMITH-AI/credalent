@@ -8,6 +8,7 @@ import {
   prepareEvidenceRequestLink,
   reissueEvidenceRequestLink,
   resendEvidenceRequest,
+  saveEvidenceRequestFacts,
   saveEvidenceRequestItemWording,
   saveEvidenceRequestMessage,
   saveEvidenceRequestQuestions,
@@ -31,6 +32,7 @@ const evidence = vi.hoisted(() => ({
   saveRequestMessage: vi.fn(),
   saveRequestQuestions: vi.fn(),
   saveRequestItemWording: vi.fn(),
+  saveRequestFacts: vi.fn(),
   sendRequests: vi.fn(),
   reissuePortalLink: vi.fn(),
   prepareLink: vi.fn(),
@@ -170,6 +172,7 @@ describe('openEvidenceRequest', () => {
         items: [{ key: 'c1', kind: 'claim', name: null, text: 'Cut the cost per request by 40%.', worded: false }],
         questions: [],
         competencies: [{ id: 'c2', name: 'Retrieval and evaluation' }],
+        facts: [],
       },
     });
     expect(evidence.createDraftRequest).toHaveBeenCalledWith(ctx, { candidateId: CANDIDATE, jobId: JOB });
@@ -403,6 +406,59 @@ describe('saveEvidenceRequestItemWording (AIV-P2-163)', () => {
     await expect(
       saveEvidenceRequestItemWording({ requestId: REQUEST, competencyId: QUESTION.id, wording: 'x' }),
     ).rejects.toThrow('403');
+  });
+});
+
+describe('the "Practical facts" block and questions-only drafts (AIV-P2-163)', () => {
+  it('saves the parts chosen through the evidence module, in the block order', async () => {
+    expect(await saveEvidenceRequestFacts({ requestId: REQUEST, facts: ['shifts', 'notice'] })).toEqual({
+      ok: true,
+      facts: ['notice', 'shifts'],
+    });
+    expect(evidence.saveRequestFacts).toHaveBeenCalledWith(ctx, REQUEST, ['shifts', 'notice']);
+  });
+
+  it('refuses a part off the list before the module, and answers a sent request and a 403 as the other edits do', async () => {
+    expect(await saveEvidenceRequestFacts({ requestId: REQUEST, facts: ['nationality'] })).toEqual({
+      ok: false,
+      error: 'failed',
+    });
+    expect(evidence.saveRequestFacts).not.toHaveBeenCalled();
+    evidence.saveRequestFacts.mockRejectedValueOnce(new EvidenceError('request_status'));
+    expect(await saveEvidenceRequestFacts({ requestId: REQUEST, facts: ['notice'] })).toEqual({
+      ok: false,
+      error: 'alreadySent',
+    });
+    evidence.saveRequestFacts.mockRejectedValueOnce(new ForbiddenError());
+    await expect(saveEvidenceRequestFacts({ requestId: REQUEST, facts: ['notice'] })).rejects.toThrow('403');
+  });
+
+  it('"Ask your own questions" opens a draft of only questions and facts, also for someone held', async () => {
+    const empty = { ...draft, items: [], factsAsked: ['notice'] };
+    evidence.getOpenRequest.mockResolvedValue(null);
+    evidence.createDraftRequest.mockResolvedValue(empty);
+    evidence.draftRequestMessage.mockResolvedValue({ request: empty, drafted: null });
+    expect(await openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB, questionsOnly: true })).toMatchObject({
+      status: 'ready',
+      draft: { claims: [], asks: [], items: [], facts: ['notice'] },
+    });
+    expect(evidence.createDraftRequest).toHaveBeenCalledWith(ctx, {
+      candidateId: CANDIDATE,
+      jobId: JOB,
+      questionsOnly: true,
+    });
+  });
+
+  it('a draft that asks nothing is refused at the send as "nothing", and nothing is sent', async () => {
+    evidence.getRequest.mockResolvedValue({ ...draft, candidateId: CANDIDATE, jobId: JOB });
+    evidence.sendRequests.mockRejectedValueOnce(new EvidenceError('nothing_to_request'));
+    expect(
+      await sendEvidenceRequests({
+        requests: [{ requestId: REQUEST, message: 'Hi Sara, a few questions.' }],
+        followUp: false,
+        reason: 'Synthetic: questions only',
+      }),
+    ).toEqual({ status: 'nothing' });
   });
 });
 
@@ -671,6 +727,8 @@ describe('prepareEvidenceRequestLink (AIV-P2-163)', () => {
     expect(await prepareEvidenceRequestLink({ requestId: REQUEST })).toEqual({ status: 'alreadySent' });
     evidence.prepareLink.mockRejectedValueOnce(new EvidenceError('not_assessed'));
     expect(await prepareEvidenceRequestLink({ requestId: REQUEST })).toEqual({ status: 'notAssessed' });
+    evidence.prepareLink.mockRejectedValueOnce(new EvidenceError('nothing_to_request'));
+    expect(await prepareEvidenceRequestLink({ requestId: REQUEST })).toEqual({ status: 'nothing' });
     evidence.prepareLink.mockRejectedValueOnce(new Error('boom'));
     expect(await prepareEvidenceRequestLink({ requestId: REQUEST })).toEqual({ status: 'failed' });
     expect(await prepareEvidenceRequestLink({ requestId: 'r1' })).toEqual({ status: 'failed' });

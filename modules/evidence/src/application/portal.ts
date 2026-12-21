@@ -5,6 +5,7 @@ import {
   FILE_TYPES,
   questionAnswersFor,
   requiredAnswered,
+  type FactAsk,
   type QuestionAnswer,
   type RequestQuestion,
 } from '../domain/questions.ts';
@@ -56,6 +57,11 @@ export type PortalView = {
    */
   questions: (RequestQuestion & { competencyName: string | null })[];
   questionAnswers: QuestionAnswer[];
+  /**
+   * The parts of the "Practical facts" block the request asks (AIV-P2-163), after the questions; none, no block. Her
+   * answers are sent with the send to the application's practical facts (the app, through intake), never kept here.
+   */
+  facts: FactAsk[];
   /** The sign-in ask and the proven login, never an old typed answer. */
   confirmLogin: boolean;
   login: string | null;
@@ -241,6 +247,7 @@ export function portalUseCases(p: PortalPorts) {
       answers,
       questions,
       questionAnswers,
+      facts: request.factsAsked ?? [],
       answered,
       confirmLogin: !!request.loginSourceId,
       login: await p.provenLogin(tx, request),

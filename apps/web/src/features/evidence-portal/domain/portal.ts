@@ -2,10 +2,13 @@ import {
   hasAnswer,
   MAX_QUESTIONS,
   questionAnswerSchema,
+  type FactAsk,
   type PortalAnswer,
   type PortalView,
   type QuestionAnswer,
 } from '@credalent/evidence';
+import { practicalFactsSchema, type FactField, type PracticalFacts } from '@credalent/intake';
+import type { DetailsErrors, FactsDraft } from '@/features/candidate-apply/domain/practicalDetails.ts';
 import { UPLOAD_LIMITS } from '@credalent/files';
 import { z } from 'zod';
 import type { BrandingView } from '@/features/branding/domain/branding.ts';
@@ -48,8 +51,30 @@ export const saveInput = z.strictObject({
   answers: z.array(answer).max(20),
   /** The answers to the recruiter's own questions (AIV-P2-163). */
   questions: z.array(questionAnswerSchema).max(MAX_QUESTIONS).default([]),
+  /** The "Practical facts" block's answers (AIV-P2-163): written as hers only with `send`, only the parts asked. */
+  facts: practicalFactsSchema.optional(),
   send: z.boolean(),
 });
+
+/** Each part of the "Practical facts" block and the facts it asks (AIV-P2-163). */
+const ASKED: Record<FactAsk, FactField[]> = {
+  salary: ['salary', 'negotiable'],
+  notice: ['noticeDays'],
+  rightToWork: ['rightToWork'],
+  location: ['location', 'canWorkFromJobLocation'],
+  shifts: ['shifts'],
+};
+
+/** The facts with every field the request did not ask left not given, so only what it asked can be written. */
+export const onlyAsked = (facts: PracticalFacts, asks: readonly FactAsk[]): PracticalFacts => {
+  const asked = new Set(asks.flatMap((a) => ASKED[a]));
+  return Object.fromEntries(
+    Object.entries(facts).map(([field, value]) => [
+      field,
+      asked.has(field as FactField) ? value : field === 'shifts' ? [] : null,
+    ]),
+  ) as PracticalFacts;
+};
 
 /** The same answers to one of the signed-in candidate's own requests (AIV-P3-013): its id stands where the token does. */
 export const accountSaveInput = saveInput.extend({ token: z.uuid() });
@@ -120,8 +145,11 @@ export type QuestionState = {
   tooLarge: boolean;
 };
 
-/** `questionsMissing`: a required question is unanswered, said before anything is sent. */
-export type Phase = 'editing' | 'saving' | 'sending' | 'questionsMissing' | SaveResult;
+/**
+ * `questionsMissing`: a required question is unanswered, said before anything is sent; `factsInvalid`: a practical fact
+ * breaks its rule (AIV-P2-163), named at its field.
+ */
+export type Phase = 'editing' | 'saving' | 'sending' | 'questionsMissing' | 'factsInvalid' | SaveResult;
 
 /** The portal's view model: answering a link (`preview` false), or a recruiter's preview, which submits nothing. */
 export type PortalModel = {
@@ -135,6 +163,10 @@ export type PortalModel = {
   questions: Record<string, QuestionState>;
   onQuestion: (questionId: string, patch: Partial<QuestionState>) => void;
   onQuestionFile: (questionId: string, file: File) => void;
+  /** The "Practical facts" block as typed (AIV-P2-163), and each refused field's message key. */
+  facts: FactsDraft;
+  factsErrors: DetailsErrors;
+  onFacts: (facts: FactsDraft) => void;
   phase: Phase;
   accept: string;
   onLink: (competencyId: string, link: string) => void;

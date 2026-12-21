@@ -552,3 +552,32 @@ describe('Feature: The bulk preview names who has no email and names its own but
     );
   });
 });
+
+// AIV-P2-163: a request of only the recruiter's questions and practical facts, also for someone held.
+describe('Feature: Questions and practical facts only', () => {
+  it('Scenario: a person refused a draft about the work is offered "Ask your own questions"', async () => {
+    const onOpen = vi.fn();
+    show(view([], { status: 'notAssessed', askOwn: { name: 'Karim Nasser', onOpen } }));
+    expect(screen.getByText('Assess Karim Nasser fully first to ask about competencies.')).toBeTruthy();
+    expect(screen.getByText(/nothing in them is scored/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Ask your own questions' }));
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('without that offer (a bulk opening), the dialog only closes', () => {
+    show(view([], { status: 'notAssessed' }));
+    expect(screen.getByText('Assess this candidate fully first to ask about competencies.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ask your own questions' })).toBeNull();
+  });
+
+  it('a draft with nothing about the work says so, and that nothing in it is scored', () => {
+    show(view([person('Karim Nasser', 'Hi Karim,', { claims: [], competencies: 0 })]));
+    expect(document.body.textContent).toContain(
+      'Asks only your own questions and practical facts: nothing in it is scored.',
+    );
+    expect(document.body.textContent).toContain(
+      'Nothing about their work: only your own questions and the practical facts below.',
+    );
+    expect(document.body.textContent).not.toContain('public repository');
+  });
+});

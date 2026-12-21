@@ -26,6 +26,7 @@ import {
   type PreviewPerson,
   type RequestPreviewView,
 } from '../domain/request.ts';
+import { FactsBlock } from './FactsBlock.tsx';
 import { ItemWording, QuestionEditor, WordingStatus } from './RequestForm.tsx';
 import { RequestStatusChip } from './RequestStatusChip.tsx';
 import { NewLinkPanel, SendAnyWay, SendAnyWayNotes, ShareLinkStep } from './SendAnyWay.tsx';
@@ -85,6 +86,8 @@ import { NewLinkPanel, SendAnyWay, SendAnyWayNotes, ShareLinkStep } from './Send
 //   repository down: it cannot be left out, and the message gains one line asking for it.
 // - AIV-P1-455, AIV-P1-466: a competency ask lists as "Nothing is on file for {competency} yet: {evidence expected}",
 //   after the claims; the message asks for it in the rubric's words, unquoted, so a draft of asks alone needs no rewrite.
+// - AIV-P2-163: the "Practical facts" block (FactsBlock.tsx) follows the questions, and a person refused a draft about
+//   the work (nothing on file, or held) is offered "Ask your own questions"; neither is drawn.
 // - AIV-P2-163: one person's preview is a form the artboard does not draw: each claim or ask has "Edit wording" (the
 //   upload page shows the person's wording in its place), and "Your questions" adds the recruiter's own questions and a
 //   work sample (RequestForm.tsx lists those deviations). Every change is saved on the draft; nothing is sent until the
@@ -147,8 +150,19 @@ export function EvidenceRequestPreview({ view }: { view: RequestPreviewView }) {
         status !== 'drafting' && (
           // In a dialog too, so nothing is drawn above the table (AIV-P1-681).
           <Dialog open onOpenChange={(open) => !open && view.onCancel()} title={t('open')} closeLabel={t('link.close')}>
-            <p className="text-body text-text">{t(status === 'failed' ? 'openFailed' : status)}</p>
+            <p className="text-body text-text">
+              {status === 'notAssessed'
+                ? t('notAssessed', { named: view.askOwn?.name ? 'yes' : 'no', name: view.askOwn?.name ?? '' })
+                : t(status === 'failed' ? 'openFailed' : status)}
+            </p>
+            {/* AIV-P2-163: what scores nothing may still be asked, of someone held too. */}
+            {view.askOwn && <p className="text-body text-text-2">{t('askOwnHint')}</p>}
             <DialogFooter>
+              {view.askOwn && (
+                <Button variant="primary" onClick={view.askOwn.onOpen}>
+                  {t('askOwn')}
+                </Button>
+              )}
               <Button onClick={view.onCancel}>{t('link.close')}</Button>
             </DialogFooter>
           </Dialog>
@@ -183,7 +197,16 @@ function Card({ view }: { view: RequestPreviewView }) {
               count: one.competencies,
               asks: one.asks.length,
               links: one.links.length,
-              profileOnly: one.competencies === 0 && one.asks.length === 0 && one.links.length === 0 ? 'yes' : 'no',
+              profileOnly:
+                one.listedProfile !== null && one.competencies === 0 && one.asks.length === 0 && one.links.length === 0
+                  ? 'yes'
+                  : 'no',
+              questionsOnly:
+                one.competencies + one.asks.length + one.links.length === 0 &&
+                one.listedProfile === null &&
+                !one.confirmLogin
+                  ? 'yes'
+                  : 'no',
             })
           : !view.canSend
             ? t('consequenceOff')
@@ -244,6 +267,7 @@ function Card({ view }: { view: RequestPreviewView }) {
       </ul>
       {one && <Items person={one} view={view} />}
       {one && view.form && <QuestionEditor editor={view.form.editor} />}
+      {one && view.form && <FactsBlock facts={view.form.facts} />}
       <Note className="mt-3">
         {one ? (
           <>
@@ -406,6 +430,10 @@ function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewVi
         )}
         {confirmLogin && <li>{t('items.confirmLogin')}</li>}
       </ol>
+      {/* A draft of only questions and practical facts (AIV-P2-163). */}
+      {claims.length + asks.length + links.length === 0 && listedProfile === null && !confirmLogin && (
+        <p className="text-meta text-text-2">{t('items.none')}</p>
+      )}
       {listedProfile !== null && claims.length + asks.length + links.length > 0 && (
         <p className="text-meta text-text-2">{t('items.leaveOut')}</p>
       )}

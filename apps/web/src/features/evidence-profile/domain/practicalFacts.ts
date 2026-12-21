@@ -3,12 +3,11 @@ import {
   type FactField,
   type PracticalFacts,
   type SalaryView,
-  type Shift,
   type StoredPracticalFacts,
 } from '@credalent/intake';
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
 import { z } from 'zod';
-import { numberOf, salaryOf } from '@/features/decision-pack/domain/pack.ts';
+import { factsOfDraft, type FactsDraft } from '@/features/candidate-apply/domain/practicalDetails.ts';
 
 // AIV-P2-163: the "Practical facts" panel on the profile. Pure; the intake module holds the rules, the job scope and the
 // audit. Practical facts are for a person: nothing here reaches the score, the ranking or the AI.
@@ -25,47 +24,6 @@ export type PracticalFactsData = {
   /** Admins and recruiters (`candidate.create`); intake checks it again. */
   canEdit: boolean;
 };
-
-/** The dialog's fields as typed: amounts in major units ("35000"), yes or no as "yes", "no" or "" (not given). */
-export type FactsDraft = {
-  salary: { min: string; max: string; currency: 'AED' | 'SAR' };
-  negotiable: '' | 'yes' | 'no';
-  noticeDays: string;
-  rightToWork: '' | 'yes' | 'needs_sponsorship';
-  location: string;
-  canWorkFromJobLocation: '' | 'yes' | 'no';
-  shifts: Shift[];
-};
-
-const yesNoDraft = (value: boolean | null) => (value === null ? '' : value ? 'yes' : 'no');
-const yesNoOf = (typed: string) => (typed === '' ? null : typed === 'yes');
-
-/** The stored facts as the dialog shows them, empty where not given. */
-export const factsDraft = (facts: PracticalFacts | null): FactsDraft => ({
-  salary: {
-    min: facts?.salary ? String(facts.salary.minMinor / 100) : '',
-    max: facts?.salary ? String(facts.salary.maxMinor / 100) : '',
-    currency: facts?.salary?.currency ?? 'AED',
-  },
-  negotiable: yesNoDraft(facts?.negotiable ?? null),
-  noticeDays: facts?.noticeDays?.toString() ?? '',
-  rightToWork: facts?.rightToWork ?? '',
-  location: facts?.location ?? '',
-  canWorkFromJobLocation: yesNoDraft(facts?.canWorkFromJobLocation ?? null),
-  shifts: facts?.shifts ?? [],
-});
-
-/** What the dialog sends: both amounts empty is no salary expectation; one alone is refused by the schema. */
-export const factsOfDraft = (draft: FactsDraft) => ({
-  salary: salaryOf(draft.salary.min, draft.salary.max, draft.salary.currency),
-  negotiable: yesNoOf(draft.negotiable),
-  noticeDays: numberOf(draft.noticeDays),
-  rightToWork: draft.rightToWork === '' ? null : draft.rightToWork,
-  location: draft.location,
-  canWorkFromJobLocation: yesNoOf(draft.canWorkFromJobLocation),
-  // React Hook Form gives one checkbox's value as a string and none as false.
-  shifts: ([] as unknown[]).concat(draft.shifts || []),
-});
 
 /** The dialog's resolver: the draft as typed, then the intake schema the server checks again (AGENTS.md 3.7). */
 export const factsDraftSchema = z

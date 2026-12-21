@@ -34,6 +34,7 @@ import {
   type PortalModel,
   type SentModel,
 } from '../domain/portal.ts';
+import { PortalFacts } from './PortalFacts.tsx';
 import { QuestionCard } from './PortalQuestions.tsx';
 
 // AIV-P1-041, AIV-P1-512: the candidate upload page, ported from the Credalent Blue artboard
@@ -88,6 +89,8 @@ import { QuestionCard } from './PortalQuestions.tsx';
 // - a signed-in candidate on an emailed link is asked, above the buttons, whether to link the answer to their account
 //   (AIV-P3-013), which the artboard does not draw; opened from My applications, the page sits inside the candidate site,
 //   whose header replaces this one.
+// - AIV-P2-163: the "Practical facts" block follows the questions (PortalFacts.tsx lists its deviations); a page of
+//   only questions and facts has its own heading and lead, since nothing on it is weighed as evidence;
 // - AIV-P2-163: the recruiter's own questions and a work sample follow the items, each in the item card's layout
 //   (PortalQuestions.tsx lists its deviations); an item the recruiter reworded reads as the job's words ("What would show
 //   it:"), never quoted as hers.
@@ -228,6 +231,8 @@ export function PortalPage({
   // The recruiter's preview sits under the job's own H1 (AIV-P1-694).
   const Heading = model.preview ? 'h2' : 'h1';
   const sent = model.phase === 'sent' || model.phase === 'linkCode' || model.phase === 'linkRefused';
+  // Only the recruiter's questions and practical facts (AIV-P2-163): nothing on the page is weighed as evidence.
+  const questionsOnly = page.items.length === 0 && !page.confirmLogin;
   return (
     <PortalFrame
       header={t('header', { jobTitle: page.jobTitle })}
@@ -238,15 +243,19 @@ export function PortalPage({
       {model.preview && <Note>{t('previewNote', { named, firstName })}</Note>}
       <div className="flex flex-col gap-3">
         <Heading className={model.preview ? portalTitleInApp : portalTitle}>
-          {t('heading', {
-            named,
-            firstName,
-            count: page.items.length + (page.confirmLogin ? 1 : 0),
-            // Only competency asks (AIV-P1-466): nothing here is something she told us.
-            told: page.items.every((item) => item.ask || item.link) ? 'no' : 'yes',
-          })}
+          {questionsOnly
+            ? t('headingQuestions', { named, firstName })
+            : t('heading', {
+                named,
+                firstName,
+                count: page.items.length + (page.confirmLogin ? 1 : 0),
+                // Only competency asks (AIV-P1-466): nothing here is something she told us.
+                told: page.items.every((item) => item.ask || item.link) ? 'no' : 'yes',
+              })}
         </Heading>
-        <p className="max-w-[62ch] text-lead leading-6 text-text-2">{t('lead', { jobTitle: page.jobTitle })}</p>
+        <p className="max-w-[62ch] text-lead leading-6 text-text-2">
+          {t(questionsOnly ? 'leadQuestions' : 'lead', { jobTitle: page.jobTitle })}
+        </p>
       </div>
       {!sent && (
         <form
@@ -268,6 +277,13 @@ export function PortalPage({
               <QuestionCard key={question.id} n={n} question={question} state={state} model={model} />
             ) : null;
           })}
+          {page.facts.length > 0 && (
+            <PortalFacts
+              n={page.items.length + (page.confirmLogin ? 1 : 0) + page.questions.length + 1}
+              asks={page.facts}
+              model={model}
+            />
+          )}
           <Note>{t('confidential')}</Note>
           <Note lead={t('noPenaltyLead')}>{t('noPenalty')}</Note>
           {model.linkConsent !== null && (
@@ -525,7 +541,8 @@ function Actions({ model }: { model: PortalModel }) {
     phase === 'failed' ||
     phase === 'limited' ||
     phase === 'gone' ||
-    phase === 'questionsMissing';
+    phase === 'questionsMissing' ||
+    phase === 'factsInvalid';
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
@@ -546,9 +563,11 @@ function Actions({ model }: { model: PortalModel }) {
             {t(
               phase === 'questionsMissing'
                 ? 'questions.missing'
-                : phase === 'gone' && model.account
-                  ? 'goneAccount'
-                  : phase,
+                : phase === 'factsInvalid'
+                  ? 'facts.invalid'
+                  : phase === 'gone' && model.account
+                    ? 'goneAccount'
+                    : phase,
             )}
           </span>
         )}

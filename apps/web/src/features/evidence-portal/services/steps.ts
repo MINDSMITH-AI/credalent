@@ -1,13 +1,17 @@
 import 'server-only';
 import type { PortalAnswer, PortalKey, PortalScope, QuestionAnswer } from '@credalent/evidence';
+import { createAudit } from '@credalent/audit/composition';
 import { FileError, type FileStatus } from '@credalent/files';
+import type { PracticalFacts } from '@credalent/intake';
+import { recordCandidateFactsAsSystem } from '@credalent/intake/composition';
 import { log } from '@credalent/observability';
 import type { Route } from 'next';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import { fileIdSchema, uploadRequestSchema, type RequestUploadResult } from '@/features/files/domain/files.ts';
 import { authorizeGitHub, githubSettings } from '@/server/githubProof';
+import { getDb } from '@/server/db';
 import { getPortal, getPortalUploads } from '@/server/portal';
-import { PORTAL_FILES_PER_ITEM, type SaveResult } from '../domain/portal.ts';
+import { onlyAsked, PORTAL_FILES_PER_ITEM, type SaveResult } from '../domain/portal.ts';
 import { portalAllowed } from './limit.ts';
 
 // The portal's steps for a request already resolved on the server: by the emailed link's token (portal.ts, AIV-P1-041), or
@@ -26,16 +30,41 @@ export async function beginGitHubProof(resolve: Resolve, returnKey: string) {
   redirect((await authorizeGitHub(settings, state, returnKey)) as Route);
 }
 
-type Answers = { answers: PortalAnswer[]; send: boolean; questions?: QuestionAnswer[] };
+type Answers = {
+  answers: PortalAnswer[];
+  send: boolean;
+  questions?: QuestionAnswer[];
+  facts?: PracticalFacts | undefined;
+};
 
-/** `onSent` runs in the transaction that records the send, so it commits with it or not at all. */
+/**
+ * `onSent` runs in the transaction that records the send, so it commits with it or not at all. So do the "Practical
+ * facts" block's answers (AIV-P2-163): written to her application as her own, only the parts the request asks, after
+ * `onSent`, so their audit entry is the last write (AGENTS.md 3.6); the evidence module never sees them.
+ */
 export async function saveAnswers(
   key: PortalKey,
-  { answers, send, questions = [] }: Answers,
+  { answers, send, questions = [], facts }: Answers,
   onSent?: (scope: PortalScope) => Promise<void>,
 ): Promise<SaveResult> {
+  const withFacts = async (scope: PortalScope) => {
+    await onSent?.(scope);
+    const asked = scope.request.factsAsked ?? [];
+    // SAFETY: "From the candidate" only here, through the link's own request (AIV-P2-163).
+    // shortcut: the request's person id is used as it is; after a duplicate merge it may name the merged-away record,
+    // whose application is gone, and the facts are then not written. Resolve the surviving person if pilots merge
+    // people with a request waiting.
+    if (facts && asked.length > 0)
+      await recordCandidateFactsAsSystem(
+        scope.tx,
+        scope.workspaceId,
+        { personId: scope.request.candidateId, jobId: scope.request.jobId },
+        onlyAsked(facts, asked),
+        createAudit(getDb()),
+      );
+  };
   try {
-    return (await getPortal().saveAnswers(key, answers, send, onSent, questions)) ?? 'gone';
+    return (await getPortal().saveAnswers(key, answers, send, withFacts, questions)) ?? 'gone';
   } catch (error) {
     unstable_rethrow(error);
     failed('portal answers not saved', error);

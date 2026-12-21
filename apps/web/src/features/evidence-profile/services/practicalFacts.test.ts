@@ -43,7 +43,7 @@ beforeEach(() => {
 describe('setPracticalFacts', () => {
   it('saves the facts as the recruiter’s, through the intake contract', async () => {
     expect(await setPracticalFacts({ applicationId: APPLICATION, facts: FACTS })).toEqual({ ok: true });
-    expect(intake.setPracticalFacts).toHaveBeenCalledWith({}, APPLICATION, FACTS, 'recruiter');
+    expect(intake.setPracticalFacts).toHaveBeenCalledWith({}, APPLICATION, FACTS);
   });
 
   it.each([

@@ -8,6 +8,8 @@ import { badLink, countWord, formatSize, LOCATION_MAX, type ApplyModel } from '.
 import { NAME_MAX } from '@credalent/candidates';
 import { dayAsDate, type ApplyCompetency } from '@credalent/jobs';
 import { candidateEvidenceText } from '@/features/public-jobs/domain/jobs-list.ts';
+import { FACT_PARTS } from '../domain/practicalDetails.ts';
+import { PracticalDetails } from './PracticalDetails.tsx';
 
 // AIV-P3-008: the apply form, ported from the CApply artboards (docs/01-design/artboards/CApply.dc.html to CApply5):
 // one template, with the job's title and its two heaviest competencies as props. Deviations:
@@ -26,7 +28,10 @@ import { candidateEvidenceText } from '@/features/public-jobs/domain/jobs-list.t
 // - the sent state keeps the breadcrumb and heading but drops the lead, which describes the form it replaces;
 // - the heading uses the product type token (text-title), not the artboard's 32 px;
 // - the sent copy names the job's own competency count in words (the artboard says "six"); the email is the
-//   account's verified one and is read-only.
+//   account's verified one and is read-only;
+// - "Practical details (optional)" (AIV-P2-163) is not drawn: a card after "Show your work", every field optional and
+//   saying why it is asked (PracticalDetails.tsx). Its location is its own field ("Where you would work from"), apart from
+//   "Where you are based" in "About you", so nothing typed there becomes a practical fact.
 
 type Props = {
   title: string;
@@ -232,6 +237,22 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
             </div>
           ))}
           {errors.workLinks && <Message id={`${id}-links-error`}>{t(`errors.${errors.workLinks}`)}</Message>}
+        </Card>
+        <Card as="section" aria-labelledby={`${id}-details`} contentClassName="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 id={`${id}-details`} className={sectionTitle}>
+              {t('details')} <Optional />
+            </h2>
+            <p className="text-text-2">{t('detailsIntro')}</p>
+          </div>
+          <PracticalDetails
+            id={`${id}-facts`}
+            draft={model.details}
+            errors={model.detailsErrors}
+            onChange={model.onDetails}
+            asks={FACT_PARTS}
+            disabled={sending}
+          />
         </Card>
         <div className="flex flex-col gap-1.5">
           <Checkbox

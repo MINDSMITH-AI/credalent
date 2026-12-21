@@ -130,10 +130,10 @@ const RESOLVE_CALL = /\b(?:resolveActiveWorkspace|listOwnMemberships)\(/;
 // reads them either. One entry per store, so the request form's question answers join here as one more pattern.
 // An entry with `home` is a store that lives in one of those units: there only the `barred` files may not name it.
 const FACTS_NOT_RANKING: { names: RegExp; home?: { unit: string; barred: RegExp } }[] = [
-  // An application's practical facts (intake.practical_facts).
+  // An application's practical facts (intake.practical_facts), and the candidate's own write of them (layer c).
   {
     names:
-      /\b(?:get|list|set)PracticalFacts\b|practical_facts|\bpracticalFacts(?:Store|UseCases|Schema)?\b|\bStoredPracticalFacts\b|\bsalaryAgainstBand\b/,
+      /\b(?:get|list|set)PracticalFacts\b|practical_facts|\bpracticalFacts(?:Store|UseCases|Schema)?\b|\bStoredPracticalFacts\b|\bsalaryAgainstBand\b|\brecordCandidateFacts(?:AsSystem)?\b/,
   },
   // A request's question answers (evidence.request_question_answer, infrastructure/requestQuestionStore.ts). In the
   // evidence module only its mapping, readers, the ingest of an answered request and its AI callers (the request

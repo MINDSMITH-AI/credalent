@@ -15,7 +15,13 @@ import {
   type RecordEvidenceInput,
   type RequestQuestion,
 } from '@credalent/evidence';
-import { createEvidence, createEvidencePortal, createRequestAnsweredHandler } from '@credalent/evidence/composition';
+import {
+  createEvidence,
+  createEvidencePortal,
+  createRequestAnsweredHandler,
+  personErasure,
+  personFileIds,
+} from '@credalent/evidence/composition';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { sql, type SQL } from 'drizzle-orm';
@@ -541,5 +547,27 @@ describe('Feature: One evidence request form: the recruiter questions and the wo
           values (${w1}, ${request.id}, ${q?.id ?? ''}, 'x', true, now())`,
       ),
     ).rejects.toThrow();
+  });
+  // SAFETY: mutation check: dropped the question answers' query from personFileIds -> this test failed (the question file not listed)
+  it("erasure lists the files she gave for the recruiter's questions, so they are deleted, and deletes the answers", async () => {
+    const request = await draft(w2);
+    const file = question({ type: 'file', label: 'Your eval report, if you have one' });
+    await as(w2, (ctx) => evidence.saveRequestQuestions(ctx, request.id, [file]));
+    const token = await send(w2, request.id);
+    const asked = (await portal.openPortal(token))?.questions[0]?.id ?? '';
+    expect(
+      await portal.saveAnswers(
+        token,
+        (await portal.openPortal(token))?.items.map((i) => itemAnswer(i.competencyId, { interview: true })) ?? [],
+        true,
+        undefined,
+        [answer(asked, { fileId: QUESTION_FILE })],
+      ),
+    ).toBe('sent');
+    // The files participant deletes what this lists, before evidence's own rows go.
+    expect(await withWorkspace(app, w2, (tx) => personFileIds(tx, w2, SARA))).toContain(QUESTION_FILE);
+    await withWorkspace(app, w2, (tx) => personErasure.erase(tx, w2, SARA));
+    expect(await rows(w2, sql`select 1 from evidence.request_question_answer`)).toHaveLength(0);
+    expect(await withWorkspace(app, w2, (tx) => personFileIds(tx, w2, SARA))).toEqual([]);
   });
 });

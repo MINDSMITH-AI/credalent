@@ -349,6 +349,8 @@ export function createEvidence(
     ...requestUseCases({
       ...ports,
       ...outcomePorts(now),
+      hasQuestions: async (tx, workspaceId, requestId) =>
+        (await requestQuestionStore(tx).list(workspaceId, requestId)).length > 0,
       mappingStoreFor: mappingStore,
       profileStoreFor: profileExpansionStore,
       linkStoreFor: linkReadStore,

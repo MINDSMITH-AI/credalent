@@ -30,7 +30,7 @@ import { REFERENCE_ROLES, PROVENANCES, SOURCE_KINDS, STRENGTHS } from '../domain
 import { DUPLICATE_RESOLUTIONS } from '../domain/fingerprint.ts';
 import { GAP_KINDS, MAPPING_FAILURE_REASONS, type RunSource, type StoredChange } from '../domain/mapping.ts';
 import { PROFILE_EXPANSION_STATUSES, REPOSITORY_READ_STATUSES, REPOSITORY_VIAS } from '../domain/repository.ts';
-import { AI_POLICIES, QUESTION_TYPES } from '../domain/questions.ts';
+import { AI_POLICIES, QUESTION_TYPES, type FactAsk } from '../domain/questions.ts';
 import {
   DEFAULT_FOLLOW_UP,
   DELIVERY_FAILURES,
@@ -477,6 +477,13 @@ export const request = evidence
       // candidate to confirm (AIV-P1-187), and the login she confirmed: her own claim, which never lifts the cap.
       loginSourceId: uuid('login_source_id'),
       confirmedLogin: text('confirmed_login'),
+      // Which parts of the "Practical facts" block the request asks (AIV-P2-163): names only, never a value. Her answers
+      // go to intake's practical facts when she sends, so this module never holds them.
+      factsAsked: text('facts_asked')
+        .array()
+        .$type<FactAsk[]>()
+        .notNull()
+        .default(sql`'{}'::text[]`),
     },
     (t) => [
       // Slow-list indexes (owner, 17 Dec 2026): a job's open requests (openForJobs, Inbox and My desk).
@@ -506,6 +513,11 @@ export const request = evidence
       check(
         'request_confirmed_login_check',
         sql`${t.confirmedLogin} is null or (${t.loginSourceId} is not null and ${t.confirmedLogin} ~ '^[a-z0-9]([a-z0-9]|-[a-z0-9]){0,38}$' and length(${t.confirmedLogin}) <= 39)`,
+      ),
+      // Must list exactly FACT_ASKS (domain/questions.ts).
+      check(
+        'request_facts_asked_check',
+        sql`${t.factsAsked} <@ array['salary', 'notice', 'rightToWork', 'location', 'shifts']::text[]`,
       ),
       tenantPolicy('request_tenant_isolation', t.workspaceId),
     ],

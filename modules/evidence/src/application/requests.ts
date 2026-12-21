@@ -4,7 +4,9 @@ import type { Action, InWorkspace, JobResource, WorkspaceContext } from '@credal
 import { assertJobOpen } from '@credalent/jobs';
 import { auditReasonSchema, type NewEntry } from '@credalent/audit';
 import { EvidenceError } from '../domain/evidence.ts';
+import type { FactAsk } from '../domain/questions.ts';
 import {
+  asksAboutWork,
   canMove,
   DEFAULT_FOLLOW_UP,
   claimGroups,
@@ -57,6 +59,8 @@ export type EvidenceRequest = {
    */
   loginSourceId?: string | null;
   confirmedLogin?: string | null;
+  /** The parts of the "Practical facts" block it asks (AIV-P2-163): names only; none or absent, no block. */
+  factsAsked?: FactAsk[];
 };
 
 /** A sent request whose email was not delivered (AIV-P1-170), for My desk: ids, the failure and the message sent. */
@@ -208,6 +212,8 @@ export type RequestStore = {
     competencyIds: readonly string[],
     wording: string,
   ): Promise<number>;
+  /** Sets which parts of the "Practical facts" block a request asks (AIV-P2-163). The caller holds the draft's row. */
+  setFactsAsked(workspaceId: string, requestId: string, asks: readonly FactAsk[]): Promise<void>;
   /** Saves the message on a draft; false when the request is no longer a draft. */
   setMessage(workspaceId: string, requestId: string, message: string): Promise<boolean>;
   /**
@@ -259,6 +265,8 @@ export type RequestPorts = {
   linkStoreFor(tx: Tx): Pick<LinkReadStore, 'find'>;
   /** The candidate's application for the job, as the intake resolver sees it for the member; null when none. */
   candidateJob: CandidateJob;
+  /** Whether a request holds any of the recruiter's own questions (AIV-P2-163): a send needs something to ask. */
+  hasQuestions(tx: Tx, workspaceId: string, requestId: string): Promise<boolean>;
   /**
    * The job's approved rubric (the jobs module's read), for competency asks (AIV-P1-455, AIV-P1-466). Absent, no ask is
    * drafted and a request for one competency is refused: fails closed.
@@ -290,6 +298,7 @@ export function requestUseCases(ports: RequestPorts) {
     approvedRubric,
     candidateJob,
     linkStoreFor,
+    hasQuestions,
   } = ports;
 
   const loadDraft = async (ctx: WorkspaceContext, requestId: string) => {
@@ -302,6 +311,26 @@ export function requestUseCases(ports: RequestPorts) {
     const found = await requestStoreFor(ctx.tx).get(ctx.workspaceId, requestId);
     if (!found) throw new EvidenceError('request_not_found');
     return found;
+  };
+
+  /** What a send may ask, checked by the send and before "Copy link" makes a link the person could send (AIV-P2-163). */
+  const assertAsks = async (
+    ctx: WorkspaceContext,
+    requestId: string,
+    request: Awaited<ReturnType<typeof load>>,
+    held: boolean | undefined,
+  ) => {
+    // Someone held (AIV-P2-160), or not assessed yet through a duplicate merge, may get only what scores nothing: the
+    // recruiter's questions and the "Practical facts" block (AIV-P2-163).
+    // SAFETY: mutation check: dropped this refusal -> evidence-request-facts.test.ts "a request asking about the work is refused at the send for someone held" failed
+    if (held && asksAboutWork(request)) throw new EvidenceError('not_assessed');
+    // Nothing to ask (the listed profile left out of a request with nothing else, an empty questions-only draft).
+    if (
+      !asksAboutWork(request) &&
+      !request.factsAsked?.length &&
+      !(await hasQuestions(ctx.tx, ctx.workspaceId, requestId))
+    )
+      throw new EvidenceError('nothing_to_request');
   };
 
   const sendAll = async (ctx: WorkspaceContext, sends: RequestSend[]): Promise<SentRequest[]> => {
@@ -323,15 +352,14 @@ export function requestUseCases(ports: RequestPorts) {
       // leaves: its message carries no job for the worker's re-check.
       const candidateOn = await candidateJob(ctx, found.candidateId, found.jobId);
       assertJobOpen(candidateOn);
-      // A draft can reach someone not assessed yet through a duplicate merge (AIV-P2-160).
-      if (candidateOn?.held) throw new EvidenceError('not_assessed');
       const hadListedProfile = found.listedProfile !== null;
       if (!canMove(found.status, 'sent', 'user')) throw new EvidenceError('request_status');
+      // Checked on the request as it would go: without the listed profile when the person left it out.
+      const outgoing = send.withoutListedProfile ? { ...found, listedProfile: null } : found;
+      await assertAsks(ctx, requestId, outgoing, candidateOn?.held);
       if (send.withoutListedProfile && found.listedProfile) {
-        // Its only item: leaving it out leaves nothing to send.
-        if (found.items.length === 0 && !found.loginSourceId) throw new EvidenceError('nothing_to_request');
         await requests.removeListedProfile(ctx.workspaceId, requestId);
-        found = { ...found, listedProfile: null };
+        found = outgoing;
       }
       const sentAt = now();
       // A link `prepareLink` made for this draft is the one the person copied: it stays, with its days from the send.
@@ -405,6 +433,45 @@ export function requestUseCases(ports: RequestPorts) {
     return byJob;
   };
 
+  const newRequest = (ctx: WorkspaceContext, candidateId: string, jobId: string, loginSourceId: string | null) =>
+    ({
+      id: newId(),
+      workspaceId: ctx.workspaceId,
+      candidateId,
+      jobId,
+      requestedBy: ctx.userId,
+      message: null,
+      status: 'draft',
+      followUpAfterDays: DEFAULT_FOLLOW_UP.afterDays,
+      followUpMaxCount: DEFAULT_FOLLOW_UP.maxCount,
+      followUpsSent: 0,
+      sentAt: null,
+      sentChannel: 'email',
+      createdAt: now(),
+      loginSourceId,
+    }) satisfies EvidenceRequest;
+
+  /**
+   * A draft with nothing about the work in it (AIV-P2-163), for the recruiter's own questions and the "Practical facts"
+   * block: the candidate's open request when there is one, else a new empty draft. Nothing in it scores, so it is open
+   * to someone held (AIV-P2-160); the send refuses it until it asks something.
+   */
+  const questionsOnlyDraft = async (ctx: WorkspaceContext, candidateId: string, jobId: string, onJob: boolean) => {
+    // SAFETY: only for a candidate on the job, as for asks: another workspace's id drafts nothing (AGENTS.md 1.3, 1.4).
+    if (!onJob) throw new EvidenceError('not_found');
+    const requests = requestStoreFor(ctx.tx);
+    const open = await requests.getOpen(ctx.workspaceId, candidateId, jobId);
+    if (open) return open;
+    const request = newRequest(ctx, candidateId, jobId, null);
+    await requests.insert(request, [], null);
+    await audit(ctx, {
+      action: 'evidence_request.created',
+      subject: { type: 'evidence_request', id: request.id },
+      after: { candidateId, jobId, items: 0, questionsOnly: true },
+    });
+    return { ...request, items: [], listedProfile: null };
+  };
+
   return {
     /**
      * A draft naming the candidate's open claims for the job or, with none, a competency ask for each competency of the
@@ -414,19 +481,22 @@ export function requestUseCases(ports: RequestPorts) {
      * for the job (audited `evidence_request.edited`; nothing changes, nor is audited, when it already asks about it); a
      * request already sent is returned unchanged. With `linkSourceId` (AIV-P1-500) it adds the link item for a CV link
      * that could not be read, the same way (one per source per request); `link_not_requestable` for any other source.
-     * Throws `EvidenceError('not_on_rubric')` for a competency not on the
+     * With `questionsOnly` (AIV-P2-163) it returns the open request, or makes an empty draft for the recruiter's own
+     * questions and the "Practical facts" block, also for someone held. Throws `not_assessed` for someone held otherwise
+     * (AIV-P2-160), `EvidenceError('not_on_rubric')` for a competency not on the
      * approved rubric, `nothing_to_request` "Nothing rests on a claim for this job" and creates nothing when there is
      * nothing to ask, and `open_request` when the candidate already has an open request for the job.
      */
     async createDraftRequest(
       ctx: WorkspaceContext,
-      input: { candidateId: string; jobId: string; competencyId?: string; linkSourceId?: string },
+      input: { candidateId: string; jobId: string; competencyId?: string; linkSourceId?: string; questionsOnly?: true },
     ): Promise<EvidenceRequestView> {
       // The candidate's application for the job (the intake resolver): a job-scoped member is checked on it.
       const job = await candidateJob(ctx, input.candidateId, input.jobId);
       await authorize(ctx, 'candidate.create', job ?? undefined);
       // A closed job asks nobody for anything (AIV-P1-478).
       assertJobOpen(job);
+      if (input.questionsOnly) return questionsOnlyDraft(ctx, input.candidateId, input.jobId, job !== null);
       // The draft asks about what the work does not show, so the assessment comes first (AIV-P2-160).
       // SAFETY: mutation check: dropped this refusal -> held-applications.test.ts "Interview and evidence request" failed
       if (job?.held) throw new EvidenceError('not_assessed');
@@ -491,22 +561,7 @@ export function requestUseCases(ports: RequestPorts) {
       const loginSourceId = await requests.loginCappedSource(ctx.workspaceId, input.candidateId);
       if (items.length === 0 && !listed && !loginSourceId) throw new EvidenceError('nothing_to_request');
       const listedProfile = listed ? { expansionId: listed.id, login: listed.login } : null;
-      const request: EvidenceRequest = {
-        id: newId(),
-        workspaceId: ctx.workspaceId,
-        candidateId: input.candidateId,
-        jobId: input.jobId,
-        requestedBy: ctx.userId,
-        message: null,
-        status: 'draft',
-        followUpAfterDays: DEFAULT_FOLLOW_UP.afterDays,
-        followUpMaxCount: DEFAULT_FOLLOW_UP.maxCount,
-        followUpsSent: 0,
-        sentAt: null,
-        sentChannel: 'email',
-        createdAt: now(),
-        loginSourceId,
-      };
+      const request = newRequest(ctx, input.candidateId, input.jobId, loginSourceId);
       await requests.insert(request, items, listedProfile?.expansionId ?? null);
       await audit(ctx, {
         action: 'evidence_request.created',
@@ -556,7 +611,8 @@ export function requestUseCases(ports: RequestPorts) {
      * stored), for the person to send themselves. The draft stays a draft, so the link opens nothing (the portal opens
      * only a sent request) until the person confirms "I sent it", which sends it by `sendRequests` with this token; a
      * second call replaces the link. Nothing is sent, queued or audited: the send is. Admins and recruiters. Throws
-     * `EvidenceError('request_status')` unless a draft, `not_assessed` for a held person, and refuses a closed job.
+     * `EvidenceError('request_status')` unless a draft, `not_assessed` when it asks a held person about the work,
+     * `nothing_to_request` when it asks nothing, and refuses a closed job.
      */
     async prepareLink(ctx: WorkspaceContext, requestId: string): Promise<SentRequest> {
       await authorize(ctx, 'candidate.create');
@@ -564,7 +620,7 @@ export function requestUseCases(ports: RequestPorts) {
       // As the send checks them, so a link the person shares can be sent.
       const candidateOn = await candidateJob(ctx, found.candidateId, found.jobId);
       assertJobOpen(candidateOn);
-      if (candidateOn?.held) throw new EvidenceError('not_assessed');
+      await assertAsks(ctx, requestId, found, candidateOn?.held);
       const requests = requestStoreFor(ctx.tx);
       const current = await requests.tokenHash(ctx.workspaceId, requestId);
       const at = now();
