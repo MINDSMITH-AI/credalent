@@ -7711,6 +7711,7 @@
       "failed": {
         "alreadySent": "This request was sent already. No link was made.",
         "notAssessed": "Assess them fully first. No link was made.",
+        "nothing": "Add a question or the practical facts first. No link was made.",
         "failed": "That did not go through. No link was made."
       },
       "replaces": "Sent it already? Choose “I sent it”. Going back and making a new link stops this one working."

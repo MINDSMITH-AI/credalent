@@ -152,7 +152,8 @@ export type SendOutcome =
 export const prepareInput = z.object({ requestId: z.uuid() });
 /** `token` comes back with "I sent it", so the request goes by the link the person sent; never stored in the browser. */
 export type PrepareOutcome =
-  { status: 'prepared'; path: string; token: string } | { status: 'alreadySent' | 'notAssessed' | 'failed' };
+  | { status: 'prepared'; path: string; token: string }
+  | { status: 'alreadySent' | 'notAssessed' | 'nothing' | 'failed' };
 
 /**
  * The text "Copy link" copies and "Share on WhatsApp" carries (AIV-P2-163): the one generic line and the link, never a

@@ -370,6 +370,8 @@ export async function prepareEvidenceRequestLink(input: { requestId: string }): 
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof EvidenceError && error.code === 'request_status') return { status: 'alreadySent' };
     if (error instanceof EvidenceError && error.code === 'not_assessed') return { status: 'notAssessed' };
+    // A questions-only draft with no question and no practical facts: no link to a page that asks nothing.
+    if (error instanceof EvidenceError && error.code === 'nothing_to_request') return { status: 'nothing' };
     failed('evidence request link not made', error);
     return { status: 'failed' };
   }

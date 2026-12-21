@@ -276,7 +276,7 @@ describe('Feature: Practical facts in the request form, and the held-applicant r
     expect(corrected?.sources.rightToWork?.source).toBe('candidate');
   });
 
-  // SAFETY: mutation check: dropped `if (candidateOn?.held && asksAboutWork(outgoing))` in sendAll -> this test failed (sent)
+  // SAFETY: mutation check: dropped `if (held && asksAboutWork(request))` in assertAsks -> this test failed (sent)
   it('a request asking about the work is refused at the send for someone held, and nothing is sent or audited', async () => {
     await closeOpen();
     await hold(false);
@@ -286,6 +286,8 @@ describe('Feature: Practical facts in the request form, and the held-applicant r
     await hold(true);
     const before = (await auditOf(draft.id)).length;
     await expect(sendIt(draft.id)).rejects.toMatchObject({ code: 'not_assessed' });
+    // Nor is a link made for it to send any way (AIV-P2-163 layer d2).
+    await expect(as((ctx) => evidence.prepareLink(ctx, draft.id))).rejects.toMatchObject({ code: 'not_assessed' });
     expect((await as((ctx) => evidence.getRequest(ctx, draft.id)))?.status).toBe('draft');
     expect(await auditOf(draft.id)).toHaveLength(before);
     // Adding a competency ask to it is refused too.
@@ -324,5 +326,36 @@ describe('Feature: Practical facts in the request form, and the held-applicant r
     await expect(
       rows(sql`update evidence.request set facts_asked = array['nationality'] where id = ${open?.id ?? ''}`),
     ).rejects.toThrow();
+  });
+
+  // SAFETY: mutation check: restored `if (candidateOn?.held) throw not_assessed` in prepareLink -> this test failed (not_assessed); dropped assertAsks there -> it failed (a link for a request asking nothing)
+  it("a held person's questions-only request goes by a copied link too, and a link is never made for one asking nothing", async () => {
+    await closeOpen();
+    await hold(true);
+    const draft = await as((ctx) =>
+      evidence.createDraftRequest(ctx, { candidateId: karim.personId, jobId: job, questionsOnly: true }),
+    );
+    await expect(as((ctx) => evidence.prepareLink(ctx, draft.id))).rejects.toMatchObject({
+      code: 'nothing_to_request',
+    });
+    await as((ctx) => evidence.saveRequestFacts(ctx, draft.id, ['notice']));
+    const { portalToken } = await as((ctx) => evidence.prepareLink(ctx, draft.id));
+    await as((ctx) =>
+      evidence.sendRequests(ctx, [
+        {
+          requestId: draft.id,
+          message: 'Hi Karim.',
+          reason: 'Synthetic: practical facts',
+          followUp: false,
+          channel: 'link',
+          portalToken,
+        },
+      ]),
+    );
+    expect(await as((ctx) => evidence.getRequest(ctx, draft.id))).toMatchObject({
+      status: 'sent',
+      sentChannel: 'link',
+    });
+    expect(await portal.openPortal(portalToken)).toMatchObject({ items: [], facts: ['notice'] });
   });
 });

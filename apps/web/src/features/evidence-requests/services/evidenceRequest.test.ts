@@ -727,6 +727,8 @@ describe('prepareEvidenceRequestLink (AIV-P2-163)', () => {
     expect(await prepareEvidenceRequestLink({ requestId: REQUEST })).toEqual({ status: 'alreadySent' });
     evidence.prepareLink.mockRejectedValueOnce(new EvidenceError('not_assessed'));
     expect(await prepareEvidenceRequestLink({ requestId: REQUEST })).toEqual({ status: 'notAssessed' });
+    evidence.prepareLink.mockRejectedValueOnce(new EvidenceError('nothing_to_request'));
+    expect(await prepareEvidenceRequestLink({ requestId: REQUEST })).toEqual({ status: 'nothing' });
     evidence.prepareLink.mockRejectedValueOnce(new Error('boom'));
     expect(await prepareEvidenceRequestLink({ requestId: REQUEST })).toEqual({ status: 'failed' });
     expect(await prepareEvidenceRequestLink({ requestId: 'r1' })).toEqual({ status: 'failed' });

@@ -313,6 +313,26 @@ export function requestUseCases(ports: RequestPorts) {
     return found;
   };
 
+  /** What a send may ask, checked by the send and before "Copy link" makes a link the person could send (AIV-P2-163). */
+  const assertAsks = async (
+    ctx: WorkspaceContext,
+    requestId: string,
+    request: Awaited<ReturnType<typeof load>>,
+    held: boolean | undefined,
+  ) => {
+    // Someone held (AIV-P2-160), or not assessed yet through a duplicate merge, may get only what scores nothing: the
+    // recruiter's questions and the "Practical facts" block (AIV-P2-163).
+    // SAFETY: mutation check: dropped this refusal -> evidence-request-facts.test.ts "a request asking about the work is refused at the send for someone held" failed
+    if (held && asksAboutWork(request)) throw new EvidenceError('not_assessed');
+    // Nothing to ask (the listed profile left out of a request with nothing else, an empty questions-only draft).
+    if (
+      !asksAboutWork(request) &&
+      !request.factsAsked?.length &&
+      !(await hasQuestions(ctx.tx, ctx.workspaceId, requestId))
+    )
+      throw new EvidenceError('nothing_to_request');
+  };
+
   const sendAll = async (ctx: WorkspaceContext, sends: RequestSend[]): Promise<SentRequest[]> => {
     await authorize(ctx, 'candidate.create');
     const requests = requestStoreFor(ctx.tx);
@@ -336,17 +356,7 @@ export function requestUseCases(ports: RequestPorts) {
       if (!canMove(found.status, 'sent', 'user')) throw new EvidenceError('request_status');
       // Checked on the request as it would go: without the listed profile when the person left it out.
       const outgoing = send.withoutListedProfile ? { ...found, listedProfile: null } : found;
-      // Someone held (AIV-P2-160), or not assessed yet through a duplicate merge, may get only what scores nothing: the
-      // recruiter's questions and the "Practical facts" block (AIV-P2-163).
-      // SAFETY: mutation check: dropped this refusal -> evidence-request-facts.test.ts "a request asking about the work is refused at the send for someone held" failed
-      if (candidateOn?.held && asksAboutWork(outgoing)) throw new EvidenceError('not_assessed');
-      // Nothing to ask (the listed profile left out of a request with nothing else, an empty questions-only draft).
-      if (
-        !asksAboutWork(outgoing) &&
-        !found.factsAsked?.length &&
-        !(await hasQuestions(ctx.tx, ctx.workspaceId, requestId))
-      )
-        throw new EvidenceError('nothing_to_request');
+      await assertAsks(ctx, requestId, outgoing, candidateOn?.held);
       if (send.withoutListedProfile && found.listedProfile) {
         await requests.removeListedProfile(ctx.workspaceId, requestId);
         found = outgoing;
@@ -601,7 +611,8 @@ export function requestUseCases(ports: RequestPorts) {
      * stored), for the person to send themselves. The draft stays a draft, so the link opens nothing (the portal opens
      * only a sent request) until the person confirms "I sent it", which sends it by `sendRequests` with this token; a
      * second call replaces the link. Nothing is sent, queued or audited: the send is. Admins and recruiters. Throws
-     * `EvidenceError('request_status')` unless a draft, `not_assessed` for a held person, and refuses a closed job.
+     * `EvidenceError('request_status')` unless a draft, `not_assessed` when it asks a held person about the work,
+     * `nothing_to_request` when it asks nothing, and refuses a closed job.
      */
     async prepareLink(ctx: WorkspaceContext, requestId: string): Promise<SentRequest> {
       await authorize(ctx, 'candidate.create');
@@ -609,7 +620,7 @@ export function requestUseCases(ports: RequestPorts) {
       // As the send checks them, so a link the person shares can be sent.
       const candidateOn = await candidateJob(ctx, found.candidateId, found.jobId);
       assertJobOpen(candidateOn);
-      if (candidateOn?.held) throw new EvidenceError('not_assessed');
+      await assertAsks(ctx, requestId, found, candidateOn?.held);
       const requests = requestStoreFor(ctx.tx);
       const current = await requests.tokenHash(ctx.workspaceId, requestId);
       const at = now();
