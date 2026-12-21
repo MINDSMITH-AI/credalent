@@ -73,11 +73,8 @@ test('Scenario: Choosing to discuss in the interview, by keyboard only: that ite
       'Add a link, a file or a note, or tick that you would rather walk through it in the interview.',
     );
   }
-  for (const theme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: theme });
-    await expectAccessible(page);
-  }
-  await page.emulateMedia({ colorScheme: 'light' });
+  // One axe run at the journey's main (error) state; the dark sweep is the shared dark-sweep test (AGENTS.md 2.8).
+  await expectAccessible(page);
   const arabic = item(page, ARABIC_CLAIM);
   await arabic.getByRole('checkbox').focus();
   await page.keyboard.press('Space');

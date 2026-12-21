@@ -174,3 +174,42 @@ describe('usePortalController: the practical facts block', () => {
     expect(s.savePortalAnswers).toHaveBeenLastCalledWith({ token: TOKEN, answers: [], questions: [], send: true });
   });
 });
+
+const withForm = (result: { current: { formRef: { current: HTMLFormElement | null } } }) => {
+  const form = document.createElement('form');
+  form.innerHTML = '<input id="ok" /><input id="bad" aria-invalid="true" />';
+  document.body.append(form);
+  (result.current.formRef as { current: HTMLFormElement | null }).current = form;
+  return form;
+};
+// AIV-P2-165 (WCAG 2.2 3.3.1): a refused send moves focus to the first marked field, including a practical fact.
+describe('usePortalController: focus after a refused send', () => {
+  // SAFETY: mutation check: removed the setFocusTick call in the factsInvalid branch -> "a fact breaking its rule" failed
+  it.each([
+    ['an item left empty', { ...page, confirmLogin: false, facts: [] as PortalView['facts'] }, undefined],
+    ['a fact breaking its rule', { ...page, confirmLogin: false, facts: ['notice' as const] }, '200'],
+  ])('%s: focus goes to the first invalid field', async (_name, view, noticeDays) => {
+    const items =
+      view.facts.length > 0
+        ? []
+        : [
+            {
+              competencyId: 'c1',
+              itemId: 'i1',
+              names: ['X'],
+              claim: 'c',
+              listedProfile: false,
+              ask: false,
+              link: false,
+            },
+          ];
+    const { result } = renderHook(() =>
+      usePortalController(TOKEN, { ...view, items } as PortalView, { services: services() }),
+    );
+    const form = withForm(result);
+    if (noticeDays) act(() => result.current.onFacts({ ...result.current.facts, noticeDays }));
+    await act(async () => result.current.onSend());
+    expect(document.activeElement?.id).toBe('bad');
+    form.remove();
+  });
+});

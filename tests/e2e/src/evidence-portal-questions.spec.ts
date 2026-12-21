@@ -93,11 +93,8 @@ test('Scenario: The candidate answers the questions without an account, by keybo
   ).toBeVisible();
   // The optional yes or no is never marked.
   await expect(page.getByRole('radiogroup')).not.toHaveAttribute('aria-invalid');
-  for (const theme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: theme });
-    await expectAccessible(page);
-  }
-  await page.emulateMedia({ colorScheme: 'light' });
+  // One axe run at the journey's main (error) state; the dark sweep is the shared dark-sweep test (AGENTS.md 2.8).
+  await expectAccessible(page);
 
   await answer.focus();
   await page.keyboard.type('Gulf and Levantine');

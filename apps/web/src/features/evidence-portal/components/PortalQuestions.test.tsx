@@ -129,6 +129,9 @@ describe('QuestionCard', () => {
     show(question({ type: 'yes_no', label: 'Can you start in January?' }), state(), { missing });
     expect(screen.getByRole('radiogroup').getAttribute('aria-invalid')).toBe('true');
     cleanup();
+    show(question({ type: 'multiple_choice', options: ['Gulf', 'Levantine'] }), state(), { missing });
+    for (const box of screen.getAllByRole('checkbox')) expect(box.getAttribute('aria-invalid')).toBe('true');
+    cleanup();
     show(question({ type: 'file', label: 'Your portfolio' }), state(), { missing });
     expect(screen.getByRole('alert').textContent).toBe('This question is required. Answer it to send.');
     expect(screen.getByRole('button', { name: 'Upload a file' }).getAttribute('aria-describedby')).toContain('error');
