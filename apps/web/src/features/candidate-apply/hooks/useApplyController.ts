@@ -9,7 +9,7 @@ import {
   type ApplyPhase,
   type ApplyPrefill,
 } from '../domain/apply.ts';
-import { detailsOf, NO_DETAILS, withBasedIn, type DetailsErrors, type FactsDraft } from '../domain/practicalDetails.ts';
+import { detailsOf, NO_DETAILS, type DetailsErrors, type FactsDraft } from '../domain/practicalDetails.ts';
 import * as actions from '../services/apply.ts';
 
 /**
@@ -51,8 +51,7 @@ export function useApplyController(
 
   async function send() {
     const found = applyErrors(input);
-    // Where she is based is asked once, in "About you" (AIV-P2-163).
-    const given = detailsOf(withBasedIn(details, values.location));
+    const given = detailsOf(details);
     setErrors(found ?? {});
     setDetailsErrors(given.errors ?? {});
     setFailure(null);

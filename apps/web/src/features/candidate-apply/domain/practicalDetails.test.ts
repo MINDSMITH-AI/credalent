@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detailsOf, NO_DETAILS, withBasedIn } from './practicalDetails.ts';
+import { detailsOf, NO_DETAILS } from './practicalDetails.ts';
 
 // AIV-P2-163: "Practical details (optional)" as the candidate types them, checked by intake's schema. Synthetic values.
 describe('detailsOf', () => {
@@ -44,12 +44,5 @@ describe('detailsOf', () => {
     });
     expect(errors).toEqual({ salary: 'applicationFacts.salary.range', noticeDays: 'applicationFacts.notice.range' });
     expect(JSON.stringify(errors)).not.toMatch(/48000|35000|200/);
-  });
-});
-
-describe('withBasedIn', () => {
-  it('takes "Where you are based" as the location, unless it is longer than the facts allow', () => {
-    expect(withBasedIn(NO_DETAILS, ' Dubai, UAE ').location).toBe('Dubai, UAE');
-    expect(withBasedIn(NO_DETAILS, 'x'.repeat(81)).location).toBe('');
   });
 });

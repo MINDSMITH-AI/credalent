@@ -41,7 +41,8 @@ describe('saveAnswers', () => {
   });
 
   // SAFETY: mutation check: wrote `facts` in place of `onlyAsked(facts, asked)` -> this test failed (salary written)
-  it('AIV-P2-163: on the send, the block writes only the facts the request asks, as hers, then runs onSent', async () => {
+  // SAFETY: mutation check: recorded the facts before onSent -> this test failed (the facts' audit not the last write)
+  it('AIV-P2-163: on the send, onSent runs, then the block writes only the facts the request asks, as hers', async () => {
     const facts = {
       salary: { minMinor: 3_500_000, maxMinor: 4_000_000, currency: 'AED' as const },
       negotiable: false,
@@ -70,6 +71,7 @@ describe('saveAnswers', () => {
       expect.anything(),
     );
     expect(onSent).toHaveBeenCalledWith(scope);
+    expect(onSent).toHaveBeenCalledBefore(intake.recordCandidateFactsAsSystem);
   });
 
   it('AIV-P2-163: a request with no block writes no facts, whatever the browser sent', async () => {

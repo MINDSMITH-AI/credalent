@@ -276,7 +276,7 @@ describe('Feature: Practical facts in the request form, and the held-applicant r
     expect(corrected?.sources.rightToWork?.source).toBe('candidate');
   });
 
-  // SAFETY: mutation check: dropped `if (candidateOn?.held && asksAboutWork(found))` in sendAll -> this test failed (sent)
+  // SAFETY: mutation check: dropped `if (candidateOn?.held && asksAboutWork(outgoing))` in sendAll -> this test failed (sent)
   it('a request asking about the work is refused at the send for someone held, and nothing is sent or audited', async () => {
     await closeOpen();
     await hold(false);
@@ -304,6 +304,16 @@ describe('Feature: Practical facts in the request form, and the held-applicant r
     );
     expect(await auditOf(id)).toEqual(before);
     expect((await as((ctx) => evidence.getRequest(ctx, id)))?.factsAsked).toEqual([]);
+  });
+
+  // SAFETY: mutation check: dropped `if (!onJob) throw new EvidenceError('not_found')` in questionsOnlyDraft -> this test failed (a draft for an unknown id)
+  it('a questions-only draft is only for someone on the job: an id not on it drafts and audits nothing', async () => {
+    const stranger = '0190d4a2-0000-7000-8000-00000000ffff';
+    await expect(
+      as((ctx) => evidence.createDraftRequest(ctx, { candidateId: stranger, jobId: job, questionsOnly: true })),
+    ).rejects.toMatchObject({ code: 'not_found' });
+    expect(await rows(sql`select 1 from evidence.request where candidate_id = ${stranger}`)).toHaveLength(0);
+    expect(await rows(sql`select 1 from audit.entry where after->>'candidateId' = ${stranger}`)).toHaveLength(0);
   });
 
   it('a part off the list is refused by the module and by the database', async () => {

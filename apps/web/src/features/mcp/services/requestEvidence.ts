@@ -171,6 +171,11 @@ export const requestEvidence = mcpWriteTool(
         // Two sends racing for one draft: the second finds it sent and sends nothing.
         if (error instanceof EvidenceError && error.code === 'request_status')
           throw new McpRefusal('mcp.evidenceRequest.alreadySent', { candidate: shown.candidate, link: shown.link });
+        // An open draft made in Credalent that asks nothing, or asks about the work of someone held (AIV-P2-163).
+        if (error instanceof EvidenceError && error.code === 'nothing_to_request')
+          throw new McpRefusal('mcp.evidenceRequest.nothing', { candidate: shown.candidate });
+        if (error instanceof EvidenceError && error.code === 'not_assessed')
+          throw new McpRefusal('mcp.evidenceRequest.notAssessed', { candidate: shown.candidate });
         throw error;
       }
       return requestEvidenceResult(t, shown, true);

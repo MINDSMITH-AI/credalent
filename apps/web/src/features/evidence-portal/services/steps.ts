@@ -39,8 +39,8 @@ type Answers = {
 
 /**
  * `onSent` runs in the transaction that records the send, so it commits with it or not at all. So do the "Practical
- * facts" block's answers (AIV-P2-163): written to her application as her own, only the parts the request asks, before
- * `onSent`; the evidence module never sees them.
+ * facts" block's answers (AIV-P2-163): written to her application as her own, only the parts the request asks, after
+ * `onSent`, so their audit entry is the last write (AGENTS.md 3.6); the evidence module never sees them.
  */
 export async function saveAnswers(
   key: PortalKey,
@@ -48,8 +48,12 @@ export async function saveAnswers(
   onSent?: (scope: PortalScope) => Promise<void>,
 ): Promise<SaveResult> {
   const withFacts = async (scope: PortalScope) => {
+    await onSent?.(scope);
     const asked = scope.request.factsAsked ?? [];
     // SAFETY: "From the candidate" only here, through the link's own request (AIV-P2-163).
+    // shortcut: the request's person id is used as it is; after a duplicate merge it may name the merged-away record,
+    // whose application is gone, and the facts are then not written. Resolve the surviving person if pilots merge
+    // people with a request waiting.
     if (facts && asked.length > 0)
       await recordCandidateFactsAsSystem(
         scope.tx,
@@ -58,7 +62,6 @@ export async function saveAnswers(
         onlyAsked(facts, asked),
         createAudit(getDb()),
       );
-    await onSent?.(scope);
   };
   try {
     return (await getPortal().saveAnswers(key, answers, send, withFacts, questions)) ?? 'gone';

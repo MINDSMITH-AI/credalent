@@ -30,7 +30,6 @@ export function PracticalDetails({
   errors,
   onChange,
   asks,
-  askLocation = true,
   disabled,
 }: {
   id: string;
@@ -39,8 +38,6 @@ export function PracticalDetails({
   onChange: (draft: FactsDraft) => void;
   /** The parts to show, in this order of the form. */
   asks: readonly FactAsk[];
-  /** False on the apply page, which asks where she is based in "About you". */
-  askLocation?: boolean;
   disabled?: boolean;
 }) {
   const t = useTranslations('candidate.details');
@@ -161,25 +158,19 @@ export function PracticalDetails({
       )}
       {asks.includes('location') && (
         <>
-          {askLocation && (
-            <Field label={t('location')} help={t('locationWhy')} error={error('location')}>
-              {(control) => (
-                <Input
-                  {...control}
-                  autoComplete="address-level2"
-                  disabled={disabled}
-                  maxLength={LOCATION_MAX}
-                  value={draft.location}
-                  onChange={(e) => set('location', e.target.value)}
-                />
-              )}
-            </Field>
-          )}
-          <Field
-            label={t('canWorkFromJobLocation')}
-            help={askLocation ? undefined : t('locationWhy')}
-            error={error('canWorkFromJobLocation')}
-          >
+          <Field label={t('location')} help={t('locationWhy')} error={error('location')}>
+            {(control) => (
+              <Input
+                {...control}
+                autoComplete="address-level2"
+                disabled={disabled}
+                maxLength={LOCATION_MAX}
+                value={draft.location}
+                onChange={(e) => set('location', e.target.value)}
+              />
+            )}
+          </Field>
+          <Field label={t('canWorkFromJobLocation')} error={error('canWorkFromJobLocation')}>
             {(control) => (
               <Select
                 {...control}
@@ -194,7 +185,10 @@ export function PracticalDetails({
         </>
       )}
       {asks.includes('shifts') && (
-        <fieldset className="flex flex-col gap-1" aria-describedby={`${id}-shifts-why`}>
+        <fieldset
+          className="flex flex-col gap-1"
+          aria-describedby={`${id}-shifts-why${errors.shifts ? ` ${id}-shifts-error` : ''}`}
+        >
           <legend className="text-label text-text">{t('shifts')}</legend>
           <p id={`${id}-shifts-why`} className="text-meta text-text-2">
             {t('shiftsWhy')}

@@ -30,7 +30,8 @@ import { PracticalDetails } from './PracticalDetails.tsx';
 // - the sent copy names the job's own competency count in words (the artboard says "six"); the email is the
 //   account's verified one and is read-only;
 // - "Practical details (optional)" (AIV-P2-163) is not drawn: a card after "Show your work", every field optional and
-//   saying why it is asked; "Where you are based" in "About you" is its location (PracticalDetails.tsx).
+//   saying why it is asked (PracticalDetails.tsx). Its location is its own field ("Where you would work from"), apart from
+//   "Where you are based" in "About you", so nothing typed there becomes a practical fact.
 
 type Props = {
   title: string;
@@ -250,7 +251,6 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
             errors={model.detailsErrors}
             onChange={model.onDetails}
             asks={FACT_PARTS}
-            askLocation={false}
             disabled={sending}
           />
         </Card>

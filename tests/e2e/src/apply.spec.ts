@@ -79,7 +79,7 @@ test('Scenario: Apply, create an account, come back to the same job and send by 
   await expect(page.getByLabel('From')).toBeFocused();
   for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
   await expect(page.getByLabel('Notice period, in days')).toBeFocused();
-  for (let i = 0; i < 7; i++) await page.keyboard.press('Tab');
+  for (let i = 0; i < 8; i++) await page.keyboard.press('Tab');
   await expect(consent(page)).toBeFocused();
   await page.keyboard.press('Space');
   await expect(consent(page)).toBeChecked();

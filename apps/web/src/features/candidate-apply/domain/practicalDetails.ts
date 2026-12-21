@@ -1,4 +1,4 @@
-import { LOCATION_MAX, practicalFactsSchema, type PracticalFacts } from '@credalent/intake';
+import { practicalFactsSchema, type PracticalFacts } from '@credalent/intake';
 import { factsDraft, factsOfDraft, type FactsDraft } from '@/features/evidence-profile/domain/practicalFacts.ts';
 
 // AIV-P2-163: "Practical details (optional)" as the candidate gives them, on the apply page and in the request form's
@@ -26,12 +26,3 @@ export function detailsOf(
   }
   return { facts: null, errors };
 }
-
-/**
- * The apply page asks where she is based once, in "About you": that answer is the facts' location too, unless it is
- * longer than the facts allow, when the facts' location stays not given.
- */
-export const withBasedIn = (draft: FactsDraft, basedIn: string): FactsDraft => ({
-  ...draft,
-  location: basedIn.trim().length <= LOCATION_MAX ? basedIn.trim() : '',
-});

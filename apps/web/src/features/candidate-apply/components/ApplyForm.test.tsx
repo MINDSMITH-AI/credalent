@@ -213,7 +213,8 @@ describe('ApplyForm: practical details', () => {
     expect(details.getByText(/never change how your work is scored/)).toBeDefined();
     expect(details.getByLabelText('Notice period, in days')).toBeDefined();
     expect(details.getByText('So the team can plan a start date. 0 means you can start now.')).toBeDefined();
-    // "Where you are based" is asked once, in "About you".
+    // Its own location field, apart from "Where you are based" in "About you".
+    expect(details.getByLabelText('Where you would work from')).toBeDefined();
     expect(details.queryByLabelText('Where you are based')).toBeNull();
     expect(document.body.textContent).not.toMatch(/\b(?:nationality|gender|marital|photo)\b/i);
   });

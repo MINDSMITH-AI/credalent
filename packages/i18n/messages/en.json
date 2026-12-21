@@ -425,7 +425,7 @@
       "salaryWhy": "So the team knows whether the job’s pay can work for you. A monthly range.",
       "noticeWhy": "So the team can plan a start date. 0 means you can start now.",
       "rightToWorkWhy": "So the team knows whether the job needs visa sponsorship for you.",
-      "location": "Where you are based",
+      "location": "Where you would work from",
       "locationWhy": "So the team knows whether you can work where the job is.",
       "canWorkFromJobLocation": "Can you work from the job’s location?",
       "shifts": "Shifts you can work",

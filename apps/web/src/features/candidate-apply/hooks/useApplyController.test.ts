@@ -115,7 +115,8 @@ const signedIn = (sendApplication: (input: unknown) => Promise<{ ok: true }>) =>
   );
 
 describe('practical details', () => {
-  it('go with the application as facts, with "Where you are based" as the location; empty fields as not given', async () => {
+  // "Where you are based" (Dubai, UAE) stays the person's location: only the section's own fields become facts.
+  it('go with the application as facts; empty fields as not given', async () => {
     const sendApplication = vi.fn(async (_input: unknown) => ({ ok: true }) as const);
     const { result } = signedIn(sendApplication);
     act(() => result.current.onDetails({ ...result.current.details, noticeDays: '60' }));
@@ -128,7 +129,7 @@ describe('practical details', () => {
           negotiable: null,
           noticeDays: 60,
           rightToWork: null,
-          location: 'Dubai, UAE',
+          location: null,
           canWorkFromJobLocation: null,
           shifts: [],
         },
