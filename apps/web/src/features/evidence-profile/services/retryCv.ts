@@ -26,6 +26,7 @@ export async function retryCv(input: unknown): Promise<RetryResult> {
     result = await inActiveWorkspace(async (ctx) => {
       // Reading a CV again is the light read every arrival gets; the other two start the full work (AIV-P2-160).
       if (target.kind === 'cv') return getEvidence().retryCvParse(ctx, target.sourceId);
+      if (target.kind === 'reread') return getEvidence().rereadCv(ctx, target.candidateId, target.jobId);
       const { released } = await getIntake().release(ctx, [{ candidateId: target.candidateId, jobId: target.jobId }]);
       // Someone held has no failure to clear, and the release itself queues the mapping.
       if (released > 0) return true;
@@ -36,7 +37,7 @@ export async function retryCv(input: unknown): Promise<RetryResult> {
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
-    if (error instanceof EvidenceError && error.code === 'cv_not_found') notFound();
+    if (error instanceof EvidenceError && error.code === 'cv_not_found' && target.kind !== 'reread') notFound();
     if (error instanceof EvidenceError) return { ok: false, error: 'refused' };
     log.error({ area: 'candidates', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'cv retry failed');
     return { ok: false, error: 'failed' };

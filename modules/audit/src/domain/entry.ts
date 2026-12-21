@@ -222,6 +222,7 @@ export const ACTIONS = [
   'application.invite_link_created',
   'application.invite_accepted',
   'application.invite_declined',
+  'cv.reread',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

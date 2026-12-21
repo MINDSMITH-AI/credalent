@@ -950,6 +950,8 @@ export const cvParse = evidence
       requestedAt: timestamp('requested_at', tz).notNull().defaultNow(),
       // The CV's work links past MAX_CV_WORK_LINKS, not read (AIV-P1-470): "3 more links in the CV were not read".
       linksNotRead: integer('links_not_read').notNull().default(0),
+      // A person asked for the parsed CV to be read again (AIV-P1-703): only its links are read, claims and score stay.
+      reread: boolean('reread').notNull().default(false),
     },
     (t) => [
       // Slow-list indexes (owner, 17 Dec 2026): the newest parse per candidate (newestPerCandidate, Inbox and My desk).

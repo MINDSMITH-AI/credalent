@@ -5916,6 +5916,19 @@
     "noEvidence": "No evidence to score yet",
     "reassess": "Re-assess",
     "reassessFor": "Re-assess {name}’s evidence",
+    "reread": {
+      "action": "Re-read CV and links",
+      "actionFor": "Re-read {name}’s CV and links",
+      "preview": "Re-read {name}’s CV and its links",
+      "body": "The CV is read again from the stored file, and any repository, profile or work link it lists that has not been read yet is queued. The earlier score is kept until new evidence is cited.",
+      "confirm": "Re-read",
+      "pending": "Asking…",
+      "cancel": "Cancel",
+      "consequence": "The earlier score is kept until new evidence is cited.",
+      "refused": "This CV cannot be read again now. It may already be being read.",
+      "queued": "CV read again. Any new links are queued as it finishes.",
+      "failed": "Credalent could not read this CV. Try again later."
+    },
     "reassessQueued": "Assessing the evidence again… The score changes only if the evidence now shows something different.",
     "reassessProblem": {
       "refused": "This could not be re-assessed. Reload the page.",
@@ -6052,7 +6065,7 @@
     },
     "rowMenu": {
       "label": "More actions for {name}",
-      "tooltip": "More actions: next step{reassess, select, true {, Re-assess} other {}}{pack, select, true {, Add to decision pack} other {}}{remove, select, true {, Remove from job} other {}}",
+      "tooltip": "More actions: next step{reassess, select, true {, Re-assess} other {}}{pack, select, true {, Add to decision pack} other {}}{reread, select, true {, Re-read CV and links} other {}}{remove, select, true {, Remove from job} other {}}",
       "addToPack": "Add to decision pack",
       "addToPackFor": "Add {name} to a decision pack"
     },
