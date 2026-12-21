@@ -74,12 +74,26 @@ test('Scenario: Apply, create an account, come back to the same job and send by 
   await page.keyboard.type('https://github.com/example/llm-eval-harness');
   await page.keyboard.press('Tab');
   await page.keyboard.type('https://work.credalent.example/evals');
-  // "Practical details (optional)" (AIV-P2-163): every field may be passed over.
+  // "Practical details (optional)" (AIV-P2-163): every field in reading order, each may be passed over.
+  const details = page.getByRole('region', { name: /4\. Practical details/ });
+  const salary = details.getByRole('group', { name: 'Salary expectation, a month' });
+  for (const field of [
+    salary.getByLabel('From', { exact: true }),
+    salary.getByLabel('To', { exact: true }),
+    salary.getByLabel('Currency', { exact: true }),
+    details.getByLabel('Negotiable', { exact: true }),
+    details.getByLabel('Notice period, in days'),
+    details.getByLabel('Right to work where the job is'),
+    details.getByLabel('Where you would work from'),
+    details.getByLabel('Can you work from the job’s location?'),
+    ...['Day', 'Evening', 'Night', 'Weekend'].map((shift) =>
+      details.getByRole('checkbox', { name: shift, exact: true }),
+    ),
+  ]) {
+    await page.keyboard.press('Tab');
+    await expect(field).toBeFocused();
+  }
   await page.keyboard.press('Tab');
-  await expect(page.getByLabel('From', { exact: true })).toBeFocused();
-  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
-  await expect(page.getByLabel('Notice period, in days')).toBeFocused();
-  for (let i = 0; i < 8; i++) await page.keyboard.press('Tab');
   await expect(consent(page)).toBeFocused();
   await page.keyboard.press('Space');
   await expect(consent(page)).toBeChecked();
