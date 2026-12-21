@@ -554,6 +554,14 @@ export interface EvidenceContract {
    */
   retryCvParse(ctx: WorkspaceContext, sourceId: string): Promise<void>;
   /**
+   * "Re-read CV and links" (AIV-P1-703): the candidate's newest parsed CV goes back to pending and
+   * `CvParseRequested.v1` is written for the same source; the worker reads the file again and queues its repository,
+   * profile and work links once each (a held person's are kept), without new claims or a new score. Admins and
+   * recruiters, on the candidate's job. Audited (`cv.reread`). `EvidenceError('not_found')` for a job they never applied to,
+   * `cv_not_found` with no CV, `not_retryable` unless the CV is parsed (so a second request while it runs writes nothing).
+   */
+  rereadCv(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<void>;
+  /**
    * Assesses a candidate's evidence for the job again after its mapping failed for good (AIV-P1-165): queues
    * `EvidenceMappingRequested.v1` for that candidate and job only. Admins and recruiters. Audited (`evidence.retried`).
    * Throws `EvidenceError('not_retryable')` when no failure is recorded (so a second retry writes nothing).
