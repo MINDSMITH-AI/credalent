@@ -29,7 +29,9 @@ const SARA = 'Sara Al Qahtani';
 const fit = async () => fitLine(SARA, await seededRank(1));
 /** Maria's fit line up to her rank: other specs assess people in "Demo", so her rank may move. */
 const mariaFit = async () =>
-  new RegExp(`^${await fitLine('Maria Santos')} · rank \\d+ of \\d+( · \\d+ not assessed yet)?$`);
+  new RegExp(
+    `^${await fitLine('Maria Santos')} · (?:#\\d+ of \\d+|Tied #\\d+–\\d+ of \\d+|Claims only)( · \\d+ not assessed yet)?$`,
+  );
 
 let creator: string;
 let unassessed: string; // the profile's path in this spec's own workspace
@@ -621,7 +623,7 @@ test(`Scenarios: Sara at a glance: summary, needs, why, ask and proof, by keyboa
   await expect(summary).not.toContainText(`${score.backed}%`);
   // One denominator with the ranking: everyone it lists, and who is not assessed yet (AIV-P1-488, was AIV-P1-325's scored-only count).
   const { listed, notAssessed } = await seededRanking();
-  await expect(summary).toContainText(t('evidenceProfile.simple.rankOf', { rank: 1, total: listed }));
+  await expect(summary).toContainText(t('ranking.rankOf', { rank: 1, total: listed }));
   if (notAssessed > 0)
     await expect(summary).toContainText(t('evidenceProfile.simple.rankNotAssessed', { count: notAssessed }));
   await expect(summary.getByText('Interview', { exact: true })).toBeVisible();

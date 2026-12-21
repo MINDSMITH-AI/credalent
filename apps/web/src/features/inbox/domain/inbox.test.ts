@@ -131,16 +131,21 @@ describe('Scenario: A row shows what the first pass rests on', () => {
 
 describe('Scenario: Strongest first, nobody rejected', () => {
   // SAFETY: mutation check: sorted `stronger` by backed ascending -> this test failed
-  it('orders everyone by must-haves backed, highest first, and keeps everyone, without a first pass last', () => {
-    expect(names('everyone')).toEqual([
+  it('orders the first passes by must-haves backed, highest first, and keeps everyone', () => {
+    expect(names('everyone').slice(1)).toEqual([
       'Fatima Al Hammadi',
       'Mark Reyes',
       'Anna Schmidt',
       'Youssef Aziz',
       'Paolo Garcia',
-      'Sneha Iyer',
     ]);
-    expect(inbox.rows.at(-1)?.firstPass).toEqual({ status: 'pending' });
+  });
+
+  // AIV-P2-164: the Inbox is a to-do list; a CV not assessed yet never pages below the first passes.
+  // mutation check: sorted the rows by `stronger` instead of `inboxOrder` -> this test failed (Sneha last)
+  it('lists someone not assessed yet first, above every first pass', () => {
+    expect(names('everyone')[0]).toBe('Sneha Iyer');
+    expect(inbox.rows[0]?.firstPass).toEqual({ status: 'pending' });
   });
 
   it('breaks a tie by the latest arrival', () => {
@@ -280,9 +285,9 @@ describe('CV mentions order the unassessed', () => {
     ]),
   };
 
-  it('keeps an assessed row as it is and lists everyone', () => {
+  it('lists the unassessed first, by mentions then newest, then the assessed row as it is, and everyone', () => {
     const { rows } = toInbox([job], worthYourTime);
-    expect(rows.map((r) => r.personId)).toEqual(['p-fatima', 'p-mark', 'p-sneha', 'p-youssef']);
-    expect(rows[0]?.cv).toBeUndefined();
+    expect(rows.map((r) => r.personId)).toEqual(['p-mark', 'p-sneha', 'p-youssef', 'p-fatima']);
+    expect(rows.at(-1)?.cv).toBeUndefined();
   });
 });

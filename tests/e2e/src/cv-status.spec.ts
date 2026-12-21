@@ -404,6 +404,14 @@ test('Scenario: A CV that is read and not assessed can be assessed fully, after 
     await expectAccessible(page);
     await first.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    // AIV-P2-164: "Assess fully" is the held profile's one primary button and opens the same preview; Cancel queues nothing.
+    const assessD = page.getByRole('button', { name: 'Assess fully', exact: true });
+    await assessD.focus();
+    await page.keyboard.press('Enter');
+    await expect(first).toBeVisible();
+    await first.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(await queuedForD()).toBe(0);
     await hold(false);
     await openRanking(page);
     // Only D is read and not assessed (the others failed, were refused or are being read, or are scored).

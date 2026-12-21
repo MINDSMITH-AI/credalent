@@ -3,7 +3,10 @@ import type { ApplicationListItem, Stage } from '@credalent/intake';
 import { describe, expect, it } from 'vitest';
 import type { Interview } from '@credalent/interviews';
 import {
+  bandPositions,
   currentInterviews,
+  rankOf,
+  tiedRank,
   HIDDEN_BY_DEFAULT,
   HIDEABLE_COLUMNS,
   NO_FILTERS,
@@ -461,5 +464,41 @@ describe('stageLineIsStage (AIV-P1-689)', () => {
     ['removed', afterRound1, true],
   ] as const)('%s with %o reads the stage: %s', (stage, interview, expected) => {
     expect(stageLineIsStage({ stage, interview })).toBe(expected);
+  });
+});
+
+// AIV-P2-164 (B6): one position, worded one way, on every profile place.
+const sayRank = (key: 'rankOf' | 'rankOfTied' | 'claimsOnly', v: { rank: number; tiedTo: number; total: number }) =>
+  key === 'claimsOnly'
+    ? 'Claims only'
+    : key === 'rankOf'
+      ? `#${v.rank} of ${v.total}`
+      : `Tied #${v.rank}–${v.tiedTo} of ${v.total}`;
+
+describe('rankOf', () => {
+  const shared = { from: 30, to: 39, width: 10, measured: new Date('2026-12-04T12:00:00.000Z') };
+  // Positions 7 to 19 share the claims-only band 30–39; position 20 is alone in the band below.
+  const positions = [
+    ...Array.from({ length: 6 }, (_, i) => ({ rank: i + 1, band: null })),
+    ...Array.from({ length: 13 }, (_, i) => ({ rank: i + 7, band: shared })),
+    { rank: 20, band: { ...shared, from: 20, to: 29 } },
+  ];
+  const bands = bandPositions(positions);
+  const placeOf = (i: number) => tiedRank(positions[i] as (typeof positions)[number], bands);
+
+  // mutation check: passed `row` instead of `tiedRank(row, bands)` -> this test failed ("#14 of 22")
+  it('states a shared band as its positions, never a place inside it', () => {
+    expect(rankOf(sayRank, placeOf(13), 22)).toBe('Tied #7–19 of 22');
+  });
+
+  it('states a position nobody shares as itself', () => {
+    expect(rankOf(sayRank, placeOf(0), 22)).toBe('#1 of 22');
+    expect(rankOf(sayRank, placeOf(19), 22)).toBe('#20 of 22');
+  });
+
+  // mutation check: dropped the claimsOnly branch -> this test failed ("#20 of 22")
+  it('states a claims-only row alone in its band as claims only, never a rank (AGENTS.md 1.6)', () => {
+    expect(rankOf(sayRank, { ...placeOf(19), claimsOnly: true }, 22)).toBe('Claims only');
+    expect(rankOf(sayRank, { ...placeOf(13), claimsOnly: true }, 22)).toBe('Tied #7–19 of 22');
   });
 });

@@ -696,7 +696,7 @@ describe('CandidateProfile states', () => {
 
   it('a scored candidate with no explanation says none is available yet', () => {
     show(ready(scored));
-    expect(screen.getByText(/rank 1 of 8/)).toBeTruthy();
+    expect(screen.getByText(/#1 of 8/)).toBeTruthy();
     expect(screen.getByText('No explanation is available yet.')).toBeTruthy();
   });
 
@@ -714,7 +714,7 @@ describe('CandidateProfile states', () => {
 
   it('AIV-P1-421: an explanation that could not be had says "Explanation unavailable, try again"; the fit still shows', () => {
     show(ready(scored, 'unavailable'));
-    expect(screen.getByText(/rank 1 of 8/)).toBeTruthy();
+    expect(screen.getByText(/#1 of 8/)).toBeTruthy();
     expect(screen.getByText('Explanation unavailable, try again')).toBeTruthy();
   });
 });

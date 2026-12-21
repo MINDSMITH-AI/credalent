@@ -1787,9 +1787,9 @@
       "submitted": "Already submitted",
       "everyone": "Everyone"
     },
-    "caption": "New applications, strongest first",
+    "caption": "New applications: not assessed yet first, then the strongest first pass",
     "title": "Inbox",
-    "description": "{count, plural, one {# new application} other {# new applications}}. One person per row. The bar shows the must-haves.",
+    "description": "{count, plural, one {# new application} other {# new applications}}. One person per row: not assessed yet first, then the strongest first pass. The bar shows the must-haves.",
     "listTitle": "{view} · {count}",
     "showDetails": "Show details for {name}",
     "mustHaves": "Must-haves",
@@ -5790,6 +5790,8 @@
     },
     "howOrdered": "How this is ordered",
     "tied": "Tied #{from}–{to}",
+    "rankOf": "#{rank} of {total}",
+    "rankOfTied": "Tied #{rank}–{tiedTo} of {total}",
     "claimsOnly": "Claims only",
     "allZero": {
       "tag": "Not verified",
@@ -6131,7 +6133,6 @@
       "compareWith": "Compare with #{first} and #{second}",
       "compareWithOne": "Compare with #{first}",
       "summary": "At a glance",
-      "rankOf": "#{rank} of {total}",
       "rankNotAssessed": "{count} not assessed yet",
       "line": {
         "interviewTop": "Interview {name}. Strongest match, and most of it is confirmed by a second source.",
@@ -6185,7 +6186,7 @@
     "fitTitle": "Fit for {job}",
     "upTo": "up to {upTo} if {claims, plural, =0 {claims hold} =1 {their one open claim holds} =2 {their two open claims hold} other {their # open claims hold}}",
     "meetsNeed": "at the needed level on {meets} of {count} competencies",
-    "rank": "rank {rank} of {ranked}{notAssessed, plural, =0 {} other { · {notAssessed} not assessed yet}}",
+    "rank": "{position}{notAssessed, plural, =0 {} other { · {notAssessed} not assessed yet}}",
     "awaitingRubric": "Jobs without an approved scoring guide are not assessed.",
     "whyTitle": "Why they are ranked here",
     "withoutAi": "Summary written from the evidence",
@@ -6343,10 +6344,8 @@
     "roles": {
       "title": "Across your jobs",
       "intro": "Applied to {applied} of {total} jobs.",
-      "best": "· best fit, rank {rank} of {ranked}",
-      "rank": "· rank {rank} of {ranked}",
-      "tied": "· tied rank {rank}–{tiedTo} of {ranked}",
-      "claimsOnly": "· claims only",
+      "best": "· best fit, {position}",
+      "rank": "· {position}",
       "othersNotAssessed": "· {count} not assessed yet",
       "notAssessed": "Not assessed: scoring guide not approved"
     },
