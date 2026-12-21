@@ -7,6 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { Scorecard } from '@/features/scorecard/components/Scorecard.tsx';
 import { startingDraft, type ScorecardCompetency, type ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
 import { AskAssistantProvider } from '@/features/assistant';
+import { encodeOrigin, resolveOrigin } from '@/features/interviews/domain/origin.ts';
 import { ScorecardClient } from './ScorecardClient.tsx';
 
 // AIV-P2-004: the scorecard form with its controller, the server action and the router faked. Daniel Novak’s Round 1
@@ -112,6 +113,8 @@ const competencies: ScorecardCompetency[] = [
 ];
 
 const data = (over: Partial<ScorecardData> = {}): ScorecardData => ({
+  jobId: '33333333-3333-4333-8333-333333333333',
+  candidateId: '44444444-4444-4444-8444-444444444444',
   interviewId: '0190d4a2-0000-7000-9000-000000000060',
   candidate: 'Daniel Novak',
   job: 'Senior AI Engineer',
@@ -1145,5 +1148,30 @@ describe('the meeting link (AIV-P1-197)', () => {
     show({ meetingUrl: 'https://teams.live.com/meet/9300000000000', meetingTool: 'teams' });
     expect(screen.queryByText('Teams meeting link saved')).toBeNull();
     expect(document.body.innerHTML).not.toContain('teams.live.com');
+  });
+});
+
+describe('Scenario: The scorecard returns to where it was opened from (AIV-P1-710)', () => {
+  it('opened from a job: its breadcrumb names the job, "Save and close" returns to the job\'s Interviews tab, and the live page keeps the origin', async () => {
+    const d = data();
+    const origin = { kind: 'job', jobId: d.jobId } as const;
+    const trail = resolveOrigin(origin, { ...d, profileHref: '/p' });
+    render(
+      <IntlProvider {...intl}>
+        <ScorecardClient data={d} trail={trail} from={encodeOrigin(origin)} />
+      </IntlProvider>,
+    );
+    const crumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    expect(crumbs.getByRole('link', { name: 'Jobs' }).getAttribute('href')).toBe('/app/jobs');
+    expect(crumbs.getByRole('link', { name: 'Interviews' }).getAttribute('href')).toBe(
+      `/app/jobs/${d.jobId}/interviews`,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save and close' }));
+    await waitFor(() => expect(fake.push).toHaveBeenCalledWith(`/app/jobs/${d.jobId}/interviews`));
+    fake.push.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Start video interview' }));
+    await waitFor(() =>
+      expect(fake.push).toHaveBeenCalledWith(`/app/interviews/${d.interviewId}/live?from=${encodeOrigin(origin)}`),
+    );
   });
 });

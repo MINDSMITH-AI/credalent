@@ -11,6 +11,7 @@ import { refusedToNoAccess } from '@/server/noAccess';
 import { inActiveWorkspace } from '@/server/workspace';
 import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { scorecardHref } from '../domain/interviews.ts';
+import { encodeOrigin, parseOrigin } from '../domain/origin.ts';
 
 /**
  * "Start interview" (AIV-P1-165 §12): marks the interview started and opens its scorecard. The interviews module
@@ -19,7 +20,7 @@ import { scorecardHref } from '../domain/interviews.ts';
  * and another workspace's interview, gets the 403 page; a malformed id is not found. It contacts nobody and changes no
  * stage or score (AGENTS.md 1.5). Logs the opaque id only.
  */
-export async function startInterview(interviewId: unknown): Promise<never> {
+export async function startInterview(interviewId: unknown, from?: unknown): Promise<never> {
   const id = z.uuid().safeParse(interviewId);
   if (!id.success) notFound();
   try {
@@ -37,5 +38,7 @@ export async function startInterview(interviewId: unknown): Promise<never> {
     if (!(error instanceof InterviewError)) throw error;
   }
   // scorecardHref builds the path from the interview id, which typed routes cannot check.
-  redirect(scorecardHref(id.data) as Route);
+  // The origin is parsed and re-encoded, never passed on as given (AIV-P1-710).
+  const origin = parseOrigin(from);
+  redirect(scorecardHref(id.data, origin ? encodeOrigin(origin) : undefined) as Route);
 }

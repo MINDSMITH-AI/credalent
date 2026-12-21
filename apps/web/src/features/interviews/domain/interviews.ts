@@ -10,6 +10,8 @@ import type { OfferState } from './timeOffer.ts';
 /** One row of the Interviews list (AIV-P2-002): names for people to read, joined on the server from opaque ids. */
 export type InterviewRow = {
   id: string;
+  /** The origin token the page stamps on its rows, so the scorecard returns here (AIV-P1-710). */
+  from?: string;
   /** Null: the person has no name yet. */
   candidate: string | null;
   job: string;
@@ -144,7 +146,7 @@ export type InterviewView = (typeof VIEWS)[number];
 export const parseView = (value: unknown): InterviewView => VIEWS.find((view) => view === value) ?? 'ongoing';
 
 /** "Start interview": the controller hook builds it and the list only renders it. */
-export type StartView = { pending: boolean; onStart: (interviewId: string) => void };
+export type StartView = { pending: boolean; onStart: (interviewId: string, from?: string) => void };
 
 /** What "Plan the next round" did, as the list says it (AIV-P2-096). */
 export type PlanNextOutcome =
@@ -198,8 +200,9 @@ export type InterviewsData = Record<InterviewView, InterviewRow[]> & {
   canCopy: boolean;
 };
 
-/** The scorecard page of one interview (AIV-P2-004). */
-export const scorecardHref = (interviewId: string) => `/app/interviews/${interviewId}`;
+/** The scorecard page of one interview (AIV-P2-004); `from` is the origin token the page opened it from (AIV-P1-710). */
+export const scorecardHref = (interviewId: string, from?: string) =>
+  `/app/interviews/${interviewId}${from ? `?from=${from}` : ''}`;
 
 export type RowAction =
   | { kind: 'openScorecard'; href: string }
@@ -217,16 +220,25 @@ export type RowAction =
  * those who may), the scorecard once the interview has started or its time has passed, nothing once completed.
  */
 export function rowAction(
-  { id, status, dueDays, guide }: Pick<InterviewRow, 'id' | 'status' | 'dueDays'> & { guide?: InterviewRow['guide'] },
+  {
+    id,
+    from,
+    status,
+    dueDays,
+    guide,
+  }: Pick<InterviewRow, 'id' | 'status' | 'dueDays'> & {
+    guide?: InterviewRow['guide'];
+    from?: string;
+  },
   canSchedule = false,
 ): RowAction {
   if (status === 'to_schedule') return canSchedule ? { kind: 'schedule' } : null;
-  if (status === 'in_progress') return { kind: 'openScorecard', href: scorecardHref(id) };
+  if (status === 'in_progress') return { kind: 'openScorecard', href: scorecardHref(id, from) };
   // A scheduled interview whose time has passed reads as due, so this is how its scorecard is reached.
-  if (status === 'scorecard_due') return { kind: 'scorecardDue', days: dueDays ?? 0, href: scorecardHref(id) };
+  if (status === 'scorecard_due') return { kind: 'scorecardDue', days: dueDays ?? 0, href: scorecardHref(id, from) };
   // "Guide ready" opens the guide on the scorecard page; claimed only once one is stored (AGENTS.md 1.6).
-  if (status === 'scheduled' && guide === 'failed') return { kind: 'guideFailed', href: scorecardHref(id) };
-  if (status === 'scheduled' && guide) return { kind: 'guideReady', href: scorecardHref(id) };
+  if (status === 'scheduled' && guide === 'failed') return { kind: 'guideFailed', href: scorecardHref(id, from) };
+  if (status === 'scheduled' && guide) return { kind: 'guideReady', href: scorecardHref(id, from) };
   if (status === 'scheduled') return { kind: 'noGuide' };
   return null;
 }
@@ -263,3 +275,6 @@ export function sameDay(a: Date, b: Date, timeZone: string) {
   const day = new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' });
   return day.format(a) === day.format(b);
 }
+
+/** A row whose scorecard links carry the origin token of the page that lists it (AIV-P1-710). */
+export const stampRow = <R extends InterviewRow>(row: R, from: string): R => ({ ...row, from });

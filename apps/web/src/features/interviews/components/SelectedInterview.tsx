@@ -191,7 +191,7 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
         {live && join}
         {entry.status !== 'completed' && (
           // scorecardHref builds the path from the interview id, which typed routes cannot check.
-          <Link href={scorecardHref(row.id) as Route} className={buttonClassName('secondary')}>
+          <Link href={scorecardHref(row.id, row.from) as Route} className={buttonClassName('secondary')}>
             {entry.status === 'scorecard_due'
               ? c('fill')
               : !live && row.guide && row.guide !== 'failed'

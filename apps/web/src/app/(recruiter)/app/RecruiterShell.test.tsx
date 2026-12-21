@@ -9,7 +9,11 @@ import { RecruiterShell } from './RecruiterShell.tsx';
 
 let pathname = '/app';
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ push }) }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => pathname,
+  useRouter: () => ({ push }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 // AIV-P1-049, AIV-P1-162: the search actions, faked; their reads and logging are tested in features/search/services.
 const search = vi.fn();
 const searchEvidence = vi.fn();

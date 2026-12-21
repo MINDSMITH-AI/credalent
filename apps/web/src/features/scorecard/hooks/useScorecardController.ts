@@ -26,7 +26,7 @@ const AUTOSAVE_MS = 1500;
  */
 // One object in useState, not React Hook Form: the form's rules are the interviews module's pure functions over the
 // draft, the same ones the server runs, and React Hook Form is not a dependency of this app (AGENTS.md 4, 6.1).
-export function useScorecardController(data: ScorecardData) {
+export function useScorecardController(data: ScorecardData, back = '/app/interviews') {
   const router = useRouter();
   const [draft, setDraft] = useState(data.draft);
   const [saving, setSaving] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
@@ -125,7 +125,7 @@ export function useScorecardController(data: ScorecardData) {
           return from ? { ...c, rating: from.rating, note: from.note } : c;
         }),
       }),
-    onSaveAndClose: () => saveAndGo('/app/interviews'),
+    onSaveAndClose: () => saveAndGo(back),
     /** Saves, then opens `href` (AIV-P1-196): the next page reads the draft, so the last change is in it first. */
     onSaveAndGo: saveAndGo,
     /** "N of M competencies are not rated. Submit anyway?" while it waits for the person; null otherwise. */

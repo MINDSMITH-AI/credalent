@@ -459,7 +459,7 @@ function useRowItems(row: InterviewRow): Item[] {
       name: t('startFor', { name }),
       icon: icon(Play),
       disabled: start.pending,
-      onSelect: () => start.onStart(row.id),
+      onSelect: () => start.onStart(row.id, row.from),
     });
   }
   if (items.length === 0 && row.nextRound && planNext) {
@@ -617,7 +617,7 @@ export function PanelActions({ row, starts, many }: { row: InterviewRow; starts?
           label={t('start')}
           icon={<Play aria-hidden="true" className="size-4" />}
           disabled={start.pending}
-          onClick={() => start.onStart(row.id)}
+          onClick={() => start.onStart(row.id, row.from)}
           aria-label={t('startFor', { name })}
         />
       )}
@@ -700,7 +700,7 @@ export function RowAction({ row }: { row: InterviewRow }) {
       label={t('start')}
       icon={<Play aria-hidden="true" className="size-4" />}
       disabled={start.pending}
-      onClick={() => start.onStart(row.id)}
+      onClick={() => start.onStart(row.id, row.from)}
       aria-label={t('startFor', { name })}
     />
   );

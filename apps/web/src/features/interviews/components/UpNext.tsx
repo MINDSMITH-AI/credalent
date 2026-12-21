@@ -79,7 +79,7 @@ export function UpNext({
         )}
       </div>
       {/* scorecardHref builds the path from an opaque id, which typed routes cannot check. */}
-      <Link href={scorecardHref(first.id) as Route} className={buttonClassName('secondary')}>
+      <Link href={scorecardHref(first.id, first.from) as Route} className={buttonClassName('secondary')}>
         {c('next.scorecard')}
       </Link>
       {call?.meetingUrl && call.meetingTool && (

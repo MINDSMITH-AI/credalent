@@ -2,6 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { useMemo, useState } from 'react';
+import { withOrigin, type Trail } from '@/features/interviews/domain/origin.ts';
 import { useAskAssistant } from '@/features/assistant';
 import { ScoreHistory } from '@/features/evidence-profile/components/ScoreHistory.tsx';
 import { findingsOf, type HistoryView } from '@/features/evidence-profile/domain/history.ts';
@@ -27,19 +28,24 @@ export function ScorecardClient({
   summary = null,
   history = null,
   liveTasks = null,
+  trail,
+  from,
 }: {
   data: ScorecardData;
   summary?: SummaryPanel | null;
   history?: HistoryView | null;
   /** The revealed live tasks, for who holds the scorecard; null for anyone else, who gets no panel. */
   liveTasks?: LiveTaskView[] | null;
+  /** Where the page was opened from, resolved on the server (AIV-P1-710), and its token for the live page. */
+  trail?: Trail;
+  from?: string;
 }) {
   const t = useTranslations('scorecard');
   const [proposalsOpen, setProposalsOpen] = useState(summary?.summary?.status === 'proposed');
   const [taskPreviewOpen, setTaskPreviewOpen] = useState(false);
   // A fill still running would land after leaving: the live page could autosave its older copy over it.
   const [summaryBusy, setSummaryBusy] = useState(false);
-  const scorecard = useScorecardController(data);
+  const scorecard = useScorecardController(data, trail?.back);
   const canAsk = useAskAssistant() !== null;
   const effect = useScoreEffectController(data, scorecard.draft);
   const [first] = data.competencies;
@@ -69,7 +75,8 @@ export function ScorecardClient({
       canAsk={canAsk}
       leaveBlocked={summaryBusy}
       findings={findingsOf(history)}
-      {...(data.video && { liveHref: `/app/interviews/${data.interviewId}/live` })}
+      {...(trail && { trail })}
+      {...(data.video && { liveHref: withOrigin(`/app/interviews/${data.interviewId}/live`, from) })}
       effect={data.canEdit && first && <ScoreEffect state={effect} first={first.name} />}
       confirmBody={
         effect.status === 'ready' ? (

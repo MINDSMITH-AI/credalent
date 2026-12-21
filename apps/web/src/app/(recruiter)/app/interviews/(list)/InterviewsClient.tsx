@@ -5,10 +5,16 @@ import { CalendarSection, ShowControl } from '@/features/interviews/components/C
 import { InterviewsList } from '@/features/interviews/components/InterviewsList.tsx';
 import { TimeOfferActions, TimeOfferDialog } from '@/features/interviews/components/TimeOffer.tsx';
 import { atNow } from '@/features/interviews/domain/calendar.ts';
-import { inListOrder, type InterviewsData } from '@/features/interviews/domain/interviews.ts';
+import {
+  inListOrder,
+  stampRow,
+  type InterviewRow,
+  type InterviewsData,
+} from '@/features/interviews/domain/interviews.ts';
 import { useInterviewCalendarController } from '@/features/interviews/hooks/useInterviewCalendarController.ts';
 import { useInterviewsController } from '@/features/interviews/hooks/useInterviewsController.ts';
 import { useMeetingLinkController } from '@/features/interviews/hooks/useMeetingLinkController.ts';
+import { useOriginToken } from '@/features/interviews/hooks/useOriginToken.ts';
 import { useNow } from '@/features/interviews/hooks/useNow.ts';
 import { usePanelController } from '@/features/interviews/hooks/usePanelController.ts';
 import { usePlanNextController } from '@/features/interviews/hooks/usePlanNextController.ts';
@@ -32,7 +38,15 @@ export function InterviewsClient({
 }: InterviewsData & { empty?: ReactNode; withCalendar?: boolean; showJob?: boolean }) {
   const timeZone = useTimeZone();
   const clock = useNow(read.now);
-  const data = { ...read, ongoing: inListOrder(atNow(read.ongoing, clock.now, timeZone)) };
+  // Each row's scorecard link carries where this page is, so the scorecard returns here (AIV-P1-710).
+  const from = useOriginToken();
+  const stamp = <R extends InterviewRow>(rows: R[]) => (from ? rows.map((row) => stampRow(row, from)) : rows);
+  const data = {
+    ...read,
+    ongoing: inListOrder(atNow(stamp(read.ongoing), clock.now, timeZone)),
+    completed: stamp(read.completed),
+    cancelled: stamp(read.cancelled),
+  };
   // The calendar shows the list's own rows, so it shows no more than the list (AIV-P1-305).
   const calendar = useInterviewCalendarController(
     [...data.ongoing, ...data.completed, ...data.cancelled],

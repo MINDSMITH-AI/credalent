@@ -24,6 +24,7 @@ import { useDuplicateController } from '@/features/evidence-profile/hooks/useDup
 import { clearHashTarget, useHashTarget } from '@/features/evidence-profile/hooks/useHashTarget.ts';
 import { useNameController } from '@/features/evidence-profile/hooks/useNameController.ts';
 import { scorecardHref } from '@/features/interviews/domain/interviews.ts';
+import { useOriginToken } from '@/features/interviews/hooks/useOriginToken.ts';
 import { useStartController } from '@/features/interviews/hooks/useStartController.ts';
 import { AddToPack } from '@/features/ranking/components/AddToPack.tsx';
 import { AssessPreview } from '@/features/ranking/components/AssessFully.tsx';
@@ -112,6 +113,8 @@ export function ProfileLive({
     nothing,
   );
   const start = useStartController();
+  // The scorecard returns to this profile (AIV-P1-710).
+  const from = useOriginToken();
   const feedback = useFeedbackController();
   const rename = useNameController({ candidateId, jobId }, profile.name ?? '');
   const resolve = useDuplicateController();
@@ -193,8 +196,8 @@ export function ProfileLive({
         interview:
           interview &&
           (interview.kind === 'start'
-            ? { kind: 'start', pending: start.pending, onStart: () => start.onStart(interview.interviewId) }
-            : { kind: 'open', href: scorecardHref(interview.interviewId) }),
+            ? { kind: 'start', pending: start.pending, onStart: () => start.onStart(interview.interviewId, from) }
+            : { kind: 'open', href: scorecardHref(interview.interviewId, from) }),
         previous: next.previous,
         next: next.next,
         requestEvidence: profile.canRequestEvidence

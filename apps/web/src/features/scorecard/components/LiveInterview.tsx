@@ -33,7 +33,9 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ConsentLines, ConsentWording } from '@/features/interview-consent';
+import { PLAIN_TRAIL, type Trail } from '@/features/interviews/domain/origin.ts';
 import { liveCoverage, othersOf } from '../domain/scorecard.ts';
+import { trailItems } from './trailItems.tsx';
 import { Competency, CompetencyChip, CompetencyEvidence, RatingScale, type ScorecardView } from './Scorecard.tsx';
 
 type Ready = Extract<ScorecardView, { status: 'ready' }>;
@@ -41,6 +43,7 @@ type Ready = Extract<ScorecardView, { status: 'ready' }>;
 export function LiveInterview({
   view,
   scorecardHref,
+  trail = PLAIN_TRAIL,
   current,
   onCurrent,
   effect,
@@ -52,6 +55,8 @@ export function LiveInterview({
   /** The member may ask Credalent: the assistant strip shows (AIV-P1-514). */
   canAsk?: boolean;
   scorecardHref: string;
+  /** Where the page was opened from (AIV-P1-710). */
+  trail?: Trail;
   /** The question being asked: an index into the round's own competencies. */
   current: number;
   onCurrent: (index: number) => void;
@@ -102,9 +107,13 @@ export function LiveInterview({
           <Breadcrumb
             label={t('breadcrumb.label')}
             items={[
-              <Link key="interviews" href={'/app/interviews' as Route}>
-                {t('shell.nav.interviews')}
-              </Link>,
+              ...trailItems(trail, {
+                jobs: t('shell.nav.jobs'),
+                interviews: t('shell.nav.interviews'),
+                candidates: t('shell.nav.candidates'),
+                job: view.job,
+                candidate: name,
+              }),
               <Link key="scorecard" href={scorecard}>
                 {t('scorecard.crumb', { name, round })}
               </Link>,
