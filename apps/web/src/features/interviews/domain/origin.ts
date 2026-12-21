@@ -6,6 +6,7 @@ import { VIEWS } from './interviews.ts';
 // AIV-P1-710: where a scorecard or live page was opened from. A typed allowlist, never a return URL: opaque ids and
 // fixed keys only, so a name, search text or an address cannot ride in it (AGENTS.md 1.2). It lives in the URL as
 // `?from=`, so every tab has its own, and the server checks it against the interview it opens (resolveOrigin).
+// shortcut: the job tab's summary tab and the list's job, round and status filters are not in it yet, so "Save and close" restores view, week and date only; AIV-P1-713 adds them as ids and enums.
 const id = z.uuid();
 const Origin = z.discriminatedUnion('kind', [
   z.strictObject({
