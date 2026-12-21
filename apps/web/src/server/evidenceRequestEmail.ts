@@ -7,7 +7,8 @@ import type { getNotifications } from './notifications';
 /**
  * The candidate's evidence request email for the request being sent, to `to`, with the message the person confirmed,
  * queued in the action's transaction (AIV-P1-039, "Send again" AIV-P1-170, and the assistant's request_evidence,
- * AIV-P1-235). Here, not in the feature, so the feature's client-facing API never pulls the evidence module into a
+ * AIV-P1-235). `hold` (AIV-P2-163): sealed for its reminders only, never sent itself, for a request the person sent by a
+ * link. Here, not in the feature, so the feature's client-facing API never pulls the evidence module into a
  * browser bundle.
  */
 export const requestEmail =
@@ -16,6 +17,7 @@ export const requestEmail =
     email: NonNullable<ReturnType<typeof getNotifications>>,
     sender: Sender,
     to: { address: string; candidateId: string; jobTitle: string; message: string },
+    hold = false,
   ): QueueRequestEmail =>
   ({ request, portalToken }) =>
     email.notifications.queueEmail(
@@ -31,5 +33,6 @@ export const requestEmail =
           link: `${email.origin}${portalPath(portalToken)}`,
           deleteUrl: email.notifications.deleteUrl(ctx.workspaceId, to.candidateId),
         },
+        hold,
       },
     );

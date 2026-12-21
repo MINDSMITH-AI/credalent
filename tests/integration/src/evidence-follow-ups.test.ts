@@ -39,6 +39,8 @@ const HUDA = '0190d4a2-0000-7000-8000-00000000c007';
 const SAMIR = '0190d4a2-0000-7000-8000-00000000c011';
 // AIV-P2-163: an applicant sent a copied link who has an email on file.
 const NADIA = '0190d4a2-0000-7000-8000-00000000c012';
+// AIV-P2-163: an applicant whose recruiter copied the link, sent it on WhatsApp and confirmed "I sent it".
+const ANJALI = '0190d4a2-0000-7000-8000-00000000c021';
 const JOB = '0190d4a2-0000-7000-8000-000000000b01';
 const COST = '0190d4a2-0000-7000-8000-0000000c0e02';
 const SENT_ON = new Date('2026-11-10T09:00:00.000Z');
@@ -95,9 +97,11 @@ const requestEmail =
 
 /**
  * A request a person sent on 10 Nov: by email with their follow-up choice, or as a copied link (`link`: no email on
- * file or outbound off; `linkWithEmail`: an email on file, its reminders sealed, AIV-P2-163).
+ * file or outbound off; `linkWithEmail`: an email on file, its reminders sealed, AIV-P2-163; `sentIt`: the same, by the
+ * link "Copy link" made before the person confirmed "I sent it", whose token is kept in `sealedWith`).
  */
-const send = async (candidateId: string, how: { followUp: boolean } | 'link' | 'linkWithEmail') => {
+const sealedWith: string[] = [];
+const send = async (candidateId: string, how: { followUp: boolean } | 'link' | 'linkWithEmail' | 'sentIt') => {
   await as((ctx) =>
     evidence.recordEvidence(ctx, {
       candidateId,
@@ -125,7 +129,26 @@ const send = async (candidateId: string, how: { followUp: boolean } | 'link' | '
   );
   const draft = await as((ctx) => evidence.createDraftRequest(ctx, { candidateId, jobId: JOB }));
   const message = 'Hi, could you share a dashboard export?';
-  if (how === 'link' || how === 'linkWithEmail')
+  if (how === 'sentIt') {
+    const { portalToken } = await as((ctx) => evidence.prepareLink(ctx, draft.id));
+    await as((ctx) =>
+      evidence.sendRequests(ctx, [
+        {
+          requestId: draft.id,
+          message,
+          reason: 'Synthetic: missing evidence',
+          followUp: true,
+          channel: 'link',
+          portalToken,
+          sealReminders: (sent) => {
+            sealedWith.push(sent.portalToken);
+            return requestEmail(ctx, candidateId, message, true)(sent);
+          },
+        },
+      ]),
+    );
+    sealedWith.push(portalToken);
+  } else if (how === 'link' || how === 'linkWithEmail')
     await as((ctx) =>
       evidence.sendRequests(ctx, [
         {
@@ -379,6 +402,28 @@ describe('Feature: Automatic follow-ups and quiet candidates (AIV-P1-040)', () =
     expect(await as((ctx) => evidence.getOpenRequest(ctx, NADIA, JOB))).toMatchObject({ state: 'expired' });
     clock = new Date(clock.getTime() - 1);
     expect(await as((ctx) => evidence.getOpenRequest(ctx, NADIA, JOB))).toMatchObject({ state: 'quiet' });
+  });
+
+  // Scenario "A link-sent request is reminded and then goes quiet", through "Copy link" and "I sent it" (AIV-P2-163).
+  it('Scenario: Copy link, then "I sent it", with an email on file: reminded twice with the link she was sent, then Quiet', async () => {
+    clock = SENT_ON;
+    sealedWith.length = 0;
+    const id = await send(ANJALI, 'sentIt');
+    // The held email's reminders carry the very link the person copied and sent.
+    const [sealed, copied] = sealedWith;
+    expect(sealed).toBe(copied);
+    expect(await queuedEvents(id)).toBe(0);
+    await deliver(sentEvent(id, ANJALI));
+    await fire(slotsOf(id)[0]);
+    await fire(slotsOf(id)[1]);
+    expect(await reminders(id)).toBe(2);
+    expect(await queuedEvents(id)).toBe(2);
+    await fire(slotsOf(id)[2]);
+    expect(await as((ctx) => evidence.getOpenRequest(ctx, ANJALI, JOB))).toMatchObject({
+      status: 'quiet',
+      sentChannel: 'link',
+      state: 'quiet',
+    });
   });
 
   // SAFETY: mutation check: `eq(request.followUpsSent, slot - 1)` removed from markFollowUp -> this test failed (2 reminders)

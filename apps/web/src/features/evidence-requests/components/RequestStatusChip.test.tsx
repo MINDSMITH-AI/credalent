@@ -5,6 +5,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RequestStatusChip, type RequestChipState } from './RequestStatusChip.tsx';
+import { RequestStatusLine } from './RequestStatusLine.tsx';
 
 // AIV-P2-163: the one evidence request status chip, every state an icon and a word, never colour alone.
 afterEach(cleanup);
@@ -62,5 +63,24 @@ describe('RequestStatusChip', () => {
   it('a state with no next step shows none, even when an action is passed', () => {
     show({ state: 'answered', action: { onClick: vi.fn() } });
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  // AIV-P2-163: a hiring owner granted the job sees where the request stands and acts on nothing.
+  it('read-only, the profile line shows the chip alone: no next step, no delivery detail', () => {
+    render(
+      <IntlProvider {...intl}>
+        <RequestStatusLine state="notDelivered" failure="bounced" readOnly onNewLink={vi.fn()} />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('Not delivered')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    cleanup();
+    render(
+      <IntlProvider {...intl}>
+        <RequestStatusLine state="expired" failure={null} readOnly onNewLink={vi.fn()} />
+      </IntlProvider>,
+    );
+    expect(screen.queryByRole('button', { name: 'Make a new link' })).toBeNull();
   });
 });

@@ -11,9 +11,9 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible } from './gallery.ts';
 
-// AIV-P1-204, J2 step 6 with outbound email off, as on dev and in the pilot (the "unconfigured" app): AP creates Maria
-// Santos's evidence request from her profile and copies the upload-page link to send herself; the candidate answers
-// through it. Maria has one open claim (a CV line) on Senior AI Engineer in AP's workspace "Demo" (seed.ts), and no
+// AIV-P1-204, J2 step 6 with outbound email off, as on dev and in the pilot (the "unconfigured" app): AP copies Maria
+// Santos's upload-page link from her profile, sends it herself and confirms "I sent it" (AIV-P2-163); the candidate
+// answers through it. Maria has one open claim (a CV line) on Senior AI Engineer in AP's workspace "Demo" (seed.ts), and no
 // other spec makes a request for her. This app has no fake model, so the template stands in and is rewritten first.
 const AP = 'ap@example.com';
 const MARIA = 'Maria Santos';
@@ -21,6 +21,8 @@ const MESSAGE = 'Hi Maria, could you share a link to the merchant help assistant
 const CLAIM = 'Shipped a merchant help assistant used by 300 merchants.';
 // AIV-P1-346: a dead link is a 404 with one neutral line, whatever the reason.
 const GONE = 'Ask the person who sent it for a new link.';
+// AIV-P2-163: the one generic line copied and shared with the link; it names no one.
+const GENERIC = 'You have been asked for a few details about your job application. Open your private link: ';
 
 /** Runs `work` as AP in Demo, on its own connection. */
 async function asAp<T>(work: (ctx: WorkspaceContext, evidence: EvidenceContract) => Promise<T>) {
@@ -95,8 +97,8 @@ const stored = (candidateId: string, jobId: string) =>
     return { status: row?.status, channel: row?.channel, followUps: row?.followUps, emails: emails?.n };
   });
 
-/** Opens the request preview from Maria's profile, rewrites the template and creates the request by keyboard. */
-async function createByLink(page: Page, { candidateId, jobId }: { candidateId: string; jobId: string }) {
+/** Opens the request preview from Maria's profile, rewrites the template and copies its link by keyboard. */
+async function copyLink(page: Page, { candidateId, jobId }: { candidateId: string; jobId: string }) {
   await page.goto(`/app/candidates/${candidateId}?job=${jobId}`);
   // The header's button; Maria's listed GitHub profile claim carries its own (AIV-P1-179).
   await page.getByRole('button', { name: 'Request evidence', exact: true }).first().click();
@@ -116,21 +118,29 @@ async function createByLink(page: Page, { candidateId, jobId }: { candidateId: s
   await expect(card.getByRole('textbox', { name: 'Message' })).not.toHaveValue(/GitHub profile we could not open/);
   await card.getByRole('textbox', { name: 'Message' }).fill(MESSAGE);
   await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Missing backlog evidence');
-  const confirm = card.getByRole('button', { name: 'Create request and copy link' });
+  // AIV-P1-286: why it goes by link.
+  await expect(card).toContainText('Sending email is off here.');
+  const confirm = card.getByRole('button', { name: 'Copy link' });
   await confirm.focus();
   await page.keyboard.press('Enter');
-  const panel = page.getByRole('dialog', { name: `Evidence request to ${MARIA}` });
-  await expect(panel).toContainText('Sent by you (link copied)');
-  // AIV-P1-286: why it went by link.
-  await expect(panel).toContainText('Sending email is off here.');
-  await expect(panel).toContainText(`Shown once. Send it to ${MARIA} yourself. Credalent has not emailed it.`);
-  const link = await panel.getByRole('textbox', { name: 'Link to the upload page' }).inputValue();
+  const step = page.getByRole('dialog', { name: `Send the link to ${MARIA} yourself` });
+  const link = await step.getByRole('textbox', { name: 'Link to the upload page' }).inputValue();
   expect(new URL(link).pathname).toMatch(/^\/r\/[A-Za-z0-9_-]{43,}$/);
-  await expect(panel.getByRole('textbox', { name: 'Message to send with it' })).toHaveValue(MESSAGE);
-  return { panel, link };
+  // Scenario "The shared text carries no personal data": the generic line and the link, never her name or the message.
+  await expect(step.getByRole('textbox', { name: 'Text to send, with the link' })).toHaveValue(`${GENERIC}${link}`);
+  return { step, link };
 }
 
-test('Scenario: Confirming creates the request and shows the link once, and the candidate answers through it', async ({
+/** "I sent it": the request is sent by the link shown. */
+async function sentIt(page: Page, step: Awaited<ReturnType<typeof copyLink>>['step']) {
+  await step.getByRole('button', { name: 'I sent it' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Evidence request sent' })).toContainText(
+    `Evidence request sent to ${MARIA}.`,
+  );
+}
+
+test('Scenario Outline: Copy link, then "I sent it": sent by link, nothing queued, and the candidate answers through it', async ({
   page,
   context,
   browser,
@@ -138,22 +148,23 @@ test('Scenario: Confirming creates the request and shows the link once, and the 
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const maria = await freshMaria();
   await signIn(page, { email: AP });
-  const { panel, link } = await createByLink(page, maria);
-  // Keyboard path to both Copy buttons: the link field has focus, then its Copy, then the message and its Copy.
-  await page.keyboard.press('Tab');
-  await expect(panel.getByRole('button', { name: 'Copy the link' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(panel.getByText('Link copied.')).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
-  await expect(panel.getByRole('button', { name: 'Copy the message' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(panel.getByText('Message copied.')).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(MESSAGE);
+  const { step, link } = await copyLink(page, maria);
+  // "Copy link" copied the generic text and the link at once.
+  await expect(step.getByText('Text and link copied.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${GENERIC}${link}`);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).not.toContain('Maria');
   await expectAccessible(page);
-  // AIV-P2-163: a link request keeps the workspace's follow-up policy (2 in Demo); with sending off nothing is sealed,
-  // so no reminder is emailed and it goes Quiet on schedule.
+  // Copying sends nothing: still a draft, and the link opens nothing until "I sent it".
+  expect(await stored(maria.candidateId, maria.jobId)).toMatchObject({ status: 'draft', emails: 0 });
+  const early = await browser.newPage();
+  try {
+    await early.goto(link);
+    await expect(early.getByText(GONE)).toBeVisible();
+  } finally {
+    await early.close();
+  }
+  await sentIt(page, step);
+  // Sent by the person: nothing queued; the workspace's follow-up policy is kept, and with sending off it goes Quiet.
   expect(await stored(maria.candidateId, maria.jobId)).toEqual({
     status: 'sent',
     channel: 'link',
@@ -196,14 +207,13 @@ test('Scenario: A lost link is replaced, never shown again: the old link opens n
 }) => {
   const maria = await freshMaria();
   await signIn(page, { email: AP });
-  const { panel, link: lost } = await createByLink(page, maria);
-  // The footer's Close, not the dialog's × of the same name.
-  await panel.locator('[data-dialog-footer]').getByRole('button', { name: 'Close' }).click();
-  await expect(panel).toHaveCount(0);
+  const { step, link: lost } = await copyLink(page, maria);
+  await sentIt(page, step);
 
   await page.getByRole('button', { name: 'Request evidence', exact: true }).first().click();
-  await expect(page.getByText('Sent by you (link copied)')).toBeVisible();
-  await expect(page.getByText('Follow up yourself: Credalent does not chase a link you sent.')).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: `Evidence request to ${MARIA}` }).getByText('Sent by link', { exact: true }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Make a new link' }).click();
   const card = page.getByRole('dialog', { name: `Preview: a new upload-page link for ${MARIA}` });
   await card.getByRole('button', { name: 'Make a new link' }).click();

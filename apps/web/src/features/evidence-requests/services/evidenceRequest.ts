@@ -4,6 +4,8 @@ import { CandidateError } from '@credalent/candidates';
 import {
   claimGroups,
   EvidenceError,
+  type EvidenceRequestView,
+  type RequestStateView,
   inAskOrder,
   portalPath,
   questionsSchema,
@@ -23,6 +25,7 @@ import { getCandidates } from '@/server/people';
 import { inActiveWorkspace, workspaceAction, workspaceSteps } from '@/server/workspace';
 import {
   openInput,
+  prepareInput,
   reissueInput,
   requestItems,
   resendInput,
@@ -30,10 +33,9 @@ import {
   sendInput,
   sendsTemplateUnedited,
   templateAsk,
-  type LinkReason,
-  type Linked,
   type MessageText,
   type OpenOutcome,
+  type PrepareOutcome,
   type ReissueOutcome,
   type ResendOutcome,
   type SaveOutcome,
@@ -68,30 +70,32 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
   try {
     const evidence = getEvidence();
     const opened = await inActiveWorkspace(async (ctx) => {
-      return {
-        // As the send decides it: no email on her record or one merged into it means a copied link (AIV-P1-286,
-        // AIV-P1-296). Read first, so a new draft's audit entry stays the last statement (AGENTS.md 3.6).
-        noEmail: !(await getCandidates().contactEmails(ctx, candidateId))[0],
-        // One competency's ask, or one unreadable CV link's item (AIV-P1-500), joins the open draft, or starts one; a
-        // sent request comes back unchanged (AIV-P1-455).
-        request:
-          competencyId || linkSourceId
+      // As the send decides it: no email on her record or one merged into it means a copied link (AIV-P1-286,
+      // AIV-P1-296). Read first, so a new draft's audit entry stays the last statement (AGENTS.md 3.6).
+      const noEmail = !(await getCandidates().contactEmails(ctx, candidateId))[0];
+      const open = await evidence.getOpenRequest(ctx, candidateId, jobId);
+      // A sent request comes back as it is, with its status chip (AIV-P1-455, AIV-P2-163). One competency's ask, or one
+      // unreadable CV link's item (AIV-P1-500), joins the open draft, or starts one.
+      const request: EvidenceRequestView & Partial<RequestStateView> =
+        open && open.status !== 'draft'
+          ? open
+          : competencyId || linkSourceId
             ? await evidence.createDraftRequest(ctx, {
                 candidateId,
                 jobId,
                 ...(competencyId && { competencyId }),
                 ...(linkSourceId && { linkSourceId }),
               })
-            : ((await evidence.getOpenRequest(ctx, candidateId, jobId)) ??
-              (await evidence.createDraftRequest(ctx, { candidateId, jobId }))),
-      };
+            : (open ?? (await evidence.createDraftRequest(ctx, { candidateId, jobId })));
+      return { noEmail, request };
     });
     if (!opened) forbidden();
-    const { status, sentChannel, id: requestId } = opened.value.request;
+    const { status, sentChannel, id: requestId, state } = opened.value.request;
     if (status !== 'draft')
-      // A copied link still waiting for the candidate can be replaced (AIV-P1-204); anything else was sent already.
-      return sentChannel === 'link' && REISSUABLE.includes(status)
-        ? { status: 'linkSent', requestId }
+      // A link still waiting for the candidate can be replaced (AIV-P1-204), and an emailed one's once it expired
+      // (AIV-P2-163); anything else was sent already.
+      return state && REISSUABLE.includes(status) && (sentChannel === 'link' || state === 'expired')
+        ? { status: 'linkSent', requestId, state }
         : { status: 'alreadySent' };
     const { request, drafted } = await evidence.draftRequestMessage(workspaceSteps(), requestId);
     // The asks' names and order (AIV-P1-455), from the approved rubric, and the draft's own questions (AIV-P2-163): read
@@ -223,7 +227,7 @@ export async function saveEvidenceRequestItemWording(input: unknown): Promise<Sa
 /** Thrown inside the send's transaction, so a refusal of any one request rolls back every request sent before it. */
 class Refused extends Error {
   // The message is the status alone; a `noEmail` refusal carries its opaque request id, never a name (AGENTS.md 1.2).
-  readonly result: Exclude<SendOutcome, { status: 'sent' } | Linked>;
+  readonly result: Exclude<SendOutcome, { status: 'sent' }>;
   constructor(result: Refused['result']) {
     super(result.status);
     this.result = result;
@@ -234,16 +238,12 @@ const send = workspaceAction(
   'candidate.create',
   async (ctx, { requests, followUp, reason: note }: SendInput): Promise<SendOutcome> => {
     const email = getNotifications();
-    // Sending is off here (OUTBOUND, AIV-P1-165): one request is created and its link returned for the person to send
-    // themselves (AIV-P1-204); the bulk preview stays disabled, so a bulk send here is refused.
-    if (!email && requests.length !== 1) throw new Refused({ status: 'failed' });
     // The same strings the preview composed the template from, so the server sees what the person saw.
     const t = await getTranslations(defaultLocale, defaultTimeZone);
     const text: MessageText = (key, values) => t(`evidenceRequests.message.${key}`, values);
     const sender = await senderFor(ctx);
     const sends: RequestSend[] = [];
-    let reason: LinkReason | null = email ? null : 'off';
-    for (const { requestId, message, withoutListedProfile = false } of requests) {
+    for (const { requestId, message, withoutListedProfile = false, portalToken } of requests) {
       const request = await getEvidence().getRequest(ctx, requestId);
       if (!request) throw new Refused({ status: 'failed' });
       if (request.status !== 'draft') throw new Refused({ status: 'alreadySent' });
@@ -255,41 +255,36 @@ const send = workspaceAction(
       const { claims } = requestItems(request.items, []);
       if (sendsTemplateUnedited(message, templateAsk(text, job.title, claims)))
         throw new Refused({ status: 'unedited' });
-      if (!email) {
-        sends.push({ requestId, message, followUp, reason: note, withoutListedProfile, channel: 'link' });
-        continue;
-      }
       // shortcut: the first email on record (hers, then a merged record's, AIV-P1-296); let the recruiter choose when a
       // pilot candidate has several.
       const [to] = await getCandidates().contactEmails(ctx, person.id);
-      // One request to a candidate with no email goes by a link to copy, saying why (AIV-P1-286); a bulk send cannot.
-      if (!to && requests.length === 1) {
-        reason = 'noEmail';
-        sends.push({ requestId, message, followUp, reason: note, withoutListedProfile, channel: 'link' });
+      const queue = (hold: boolean) =>
+        email && to
+          ? requestEmail(
+              ctx,
+              email,
+              sender,
+              { address: to, candidateId: person.id, jobTitle: job.title, message },
+              hold,
+            )
+          : undefined;
+      const choice = { requestId, message, followUp, reason: note, withoutListedProfile };
+      if (portalToken !== undefined) {
+        // "I sent it" (AIV-P2-163): the person sent the link they copied or shared. Credalent emails nothing now; with
+        // sending on and an address on file its reminders are sealed with that link (`held`), so they reach her.
+        const sealReminders = followUp ? queue(true) : undefined;
+        sends.push({ ...choice, channel: 'link', portalToken, ...(sealReminders && { sealReminders }) });
         continue;
       }
-      if (!to) throw new Refused({ status: 'noEmail', requestId });
-      sends.push({
-        requestId,
-        message,
-        followUp,
-        reason: note,
-        withoutListedProfile,
-        channel: 'email',
-        queueEmail: requestEmail(ctx, email, sender, {
-          address: to,
-          candidateId: person.id,
-          jobTitle: job.title,
-          message,
-        }),
-      });
+      // Credalent emails it only with sending on (OUTBOUND, AIV-P1-165) and an address on file; else the person sends
+      // the link themselves, which the preview offered instead.
+      const queueEmail = queue(false);
+      if (!email) throw new Refused({ status: 'failed' });
+      if (!queueEmail) throw new Refused({ status: 'noEmail', requestId });
+      sends.push({ ...choice, channel: 'email', queueEmail });
     }
     // One call, so every audit entry comes after every request's writes (AGENTS.md 3.6).
-    const sent = await getEvidence().sendRequests(ctx, sends);
-    const [linked] = sent;
-    // The token leaves the server once, in this answer to the person who sent it; never logged (AGENTS.md 1.2).
-    if (reason && linked)
-      return { status: 'linked', path: portalPath(linked.portalToken), message: requests[0]?.message ?? '', reason };
+    await getEvidence().sendRequests(ctx, sends);
     return { status: 'sent', count: requests.length };
   },
   { input: sendInput },
@@ -298,9 +293,10 @@ const send = workspaceAction(
 /**
  * "Send request" / "Send N requests" (AIV-P1-039), only from a person's confirm in the preview (AGENTS.md 1.5): each
  * draft is sent with the message shown, its email queued through the outbox in the same transaction, and audited by the
- * evidence module. All or none: one refusal sends nothing. A draft already sent (a double click, a retry) is never sent
- * again. Admins and recruiters; anyone else gets the 403 page and nothing is queued. With sending off (AIV-P1-204) the
- * one draft is created as sent by the person, nothing is queued, and its link is returned once to copy.
+ * evidence module. All or none: one refusal sends nothing, and a queue that fails saves nothing, so the request reads
+ * "Not sent" and "Try again" sends it (AIV-P2-163). A draft already sent (a double click, a retry) is never sent again.
+ * Admins and recruiters; anyone else gets the 403 page and nothing is queued. "I sent it" (AIV-P2-163) sends a request
+ * by the link the person copied or shared (`portalToken`), and nothing is emailed.
  */
 export async function sendEvidenceRequests(input: SendInput): Promise<SendOutcome> {
   try {
@@ -320,19 +316,65 @@ export async function sendEvidenceRequests(input: SendInput): Promise<SendOutcom
   }
 }
 
+const prepare = workspaceAction(
+  'candidate.create',
+  async (ctx, { requestId }: { requestId: string }): Promise<PrepareOutcome> => {
+    const { portalToken } = await getEvidence().prepareLink(ctx, requestId);
+    // The token leaves the server once, in this answer to the person who asked; never logged (AGENTS.md 1.2).
+    return { status: 'prepared', path: portalPath(portalToken), token: portalToken };
+  },
+  { input: prepareInput },
+);
+
+/**
+ * "Copy link" and "Share on WhatsApp" (AIV-P2-163): the draft's upload-page link, for the person to send themselves.
+ * Nothing is sent: the draft stays a draft and its link opens nothing until the person confirms "I sent it"
+ * (`sendEvidenceRequests` with the token); asking again replaces the link. Admins and recruiters; anyone else gets the
+ * 403 page.
+ */
+export async function prepareEvidenceRequestLink(input: { requestId: string }): Promise<PrepareOutcome> {
+  try {
+    return await prepare(input);
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof ForbiddenError) forbidden();
+    if (error instanceof EvidenceError && error.code === 'request_status') return { status: 'alreadySent' };
+    if (error instanceof EvidenceError && error.code === 'not_assessed') return { status: 'notAssessed' };
+    failed('evidence request link not made', error);
+    return { status: 'failed' };
+  }
+}
+
 const reissue = workspaceAction(
   'candidate.create',
   async (ctx, { requestId }: { requestId: string }): Promise<ReissueOutcome> => {
-    const { request, portalToken } = await getEvidence().reissuePortalLink(ctx, requestId);
-    return { status: 'linked', path: portalPath(portalToken), message: request.message ?? '' };
+    const email = getNotifications();
+    const request = await getEvidence().getRequest(ctx, requestId);
+    if (!request) return { status: 'failed' };
+    const job = await getJobs().getJob(ctx, request.jobId);
+    const [to] = await getCandidates().contactEmails(ctx, request.candidateId);
+    // Its reminders still to come go with the new link (AIV-P2-163), sealed as a held email: nothing is sent now.
+    const sealReminders =
+      email && to && job && request.message
+        ? requestEmail(
+            ctx,
+            email,
+            await senderFor(ctx),
+            { address: to, candidateId: request.candidateId, jobTitle: job.title, message: request.message },
+            true,
+          )
+        : undefined;
+    const { portalToken } = await getEvidence().reissuePortalLink(ctx, requestId, sealReminders);
+    return { status: 'linked', path: portalPath(portalToken) };
   },
   { input: reissueInput },
 );
 
 /**
- * "Make a new link" (AIV-P1-204), only from a person's confirm: a copied-link request still waiting gets a new link,
- * shown once; the old one opens nothing. Audited by the evidence module. Admins and recruiters; anyone else gets the
- * 403 page. Another workspace's request, an emailed one or a racing second press changes nothing.
+ * "Make a new link" (AIV-P1-204), only from a person's confirm: a link request still waiting, or an emailed one whose
+ * link expired (AIV-P2-163), gets a new link, shown once for the person to send; the old one opens nothing. Audited by
+ * the evidence module. Admins and recruiters; anyone else gets the 403 page. Another workspace's request, an emailed
+ * one whose link still opens or a racing second press changes nothing.
  */
 export async function reissueEvidenceRequestLink(input: { requestId: string }): Promise<ReissueOutcome> {
   try {

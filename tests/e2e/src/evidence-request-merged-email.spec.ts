@@ -19,7 +19,7 @@ import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-296, a step of J2: Sara Al Qahtani applied first with a CV and no email; her address came on a second record
 // that merged into hers automatically ("1 duplicate merged"), as in seed.ts. While the merge stands her request is
-// emailed with follow-ups; once an admin undoes it, it goes by a copied link with "No email on file for this
+// emailed with follow-ups; once an admin undoes it, it goes by a copied link (AIV-P2-163: "Copy link", then "I sent it") with "No email on file for this
 // candidate.". A workspace of its own, so the undo moves nobody another spec reads. No fixture answers the draft, so the
 // template stands in and is rewritten first. The recipient address is sealed in the queued row; the services' unit
 // tests (evidenceRequest.test.ts) and tests/integration/src/duplicates.test.ts prove which address it is.
@@ -222,15 +222,21 @@ test.describe.serial('a merged record’s email', () => {
     await signIn(page, { email: creator });
     const { card } = await openPreview(page);
     await expect(card.getByRole('button', { name: 'Send request' })).toHaveCount(0);
+    await expect(card).toContainText('No email on file for this candidate.');
     await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Missing backlog evidence');
-    const confirm = card.getByRole('button', { name: 'Create request and copy link' });
+    // AIV-P2-163: the confirm is "Copy link", and only "I sent it" sends it by that link.
+    const confirm = card.getByRole('button', { name: 'Copy link' });
     await expect(confirm).toBeEnabled();
     await confirm.focus();
     await page.keyboard.press('Enter');
-    const panel = page.getByRole('dialog', { name: `Evidence request to ${SARA}` });
-    await expect(panel).toContainText('Sent by you (link copied)');
-    await expect(panel).toContainText('No email on file for this candidate.');
-    // AIV-P2-163: a link request keeps the follow-up policy; with no email on file it only goes Quiet on schedule.
+    const step = page.getByRole('dialog', { name: `Send the link to ${SARA} yourself` });
+    await expect(step).toContainText('Credalent cannot email them, so no reminder goes.');
+    expect(await stored()).toMatchObject({ status: 'draft', emails: 0 });
+    await step.getByRole('button', { name: 'I sent it' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Evidence request sent' })).toContainText(
+      `Evidence request sent to ${SARA}.`,
+    );
+    // A link request keeps the follow-up policy; with no email on file it only goes Quiet on schedule.
     expect(await stored()).toMatchObject({ status: 'sent', channel: 'link', followUps: 2, emails: 0 });
     // The restored second record holds the address as its own again.
     const restored = await asCreator(async (ctx, { candidates }) => {

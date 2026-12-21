@@ -55,7 +55,16 @@ const useCases = (over: Partial<RequestPorts>) =>
     logDraftFailed: vi.fn(),
     // The workspace follows up after 3 days, at most once (AIV-P1-107): not the draft's default.
     followUpSettings: async () => ({ afterDays: 3, maxCount: 1 }),
+    hashToken: (token) => `hash:${token}`,
     ...over,
+    // A draft has no link yet and a sent one's has not expired, unless a test's store says so (AIV-P2-163).
+    ...(over.requestStoreFor && {
+      requestStoreFor: (tx) => ({
+        tokenHash: async () => null,
+        linkExpiry: async () => null,
+        ...over.requestStoreFor?.(tx),
+      }),
+    }),
   } as RequestPorts);
 
 describe('draftRequestMessage', () => {

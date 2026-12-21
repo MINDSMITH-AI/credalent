@@ -3,10 +3,10 @@ import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { useRef, useState } from 'react';
 import {
   composeMessage,
+  shareText,
   templateAsk,
   type Addressee,
   type DraftPreview,
-  type Linked,
   type MessageText,
   type OpenOutcome,
   type PreviewPerson,
@@ -26,8 +26,10 @@ export type Candidate = { candidateId: string; name: Addressee['name']; competen
  * "Request evidence" for one candidate, or for several selected on the ranking (AIV-P1-036), on one job (AIV-P1-038):
  * opening drafts the message and shows it as a preview;
  * an edit is saved on the draft when the field loses focus; Cancel closes it. Only the preview's Send sends, with the
- * message as shown and the follow-up choice (AIV-P1-039). With sending off, the same confirm creates the request and
- * shows its link and message once to copy; a copied-link request still waiting offers "Make a new link" (AIV-P1-204).
+ * message as shown and the follow-up choice (AIV-P1-039). "Copy link" and "Share on WhatsApp" (AIV-P2-163) show one
+ * person's link with the generic text to send it with, and only "I sent it" sends the request by that link; with sending
+ * off or no email on file they are the only way. A link request still waiting, or an emailed one whose link expired,
+ * offers "Make a new link" (AIV-P1-204).
  */
 export function useEvidenceRequestController(
   {
@@ -47,7 +49,11 @@ export function useEvidenceRequestController(
   },
   services: Pick<
     typeof actions,
-    'openEvidenceRequest' | 'saveEvidenceRequestMessage' | 'sendEvidenceRequests' | 'reissueEvidenceRequestLink'
+    | 'openEvidenceRequest'
+    | 'saveEvidenceRequestMessage'
+    | 'sendEvidenceRequests'
+    | 'reissueEvidenceRequestLink'
+    | 'prepareEvidenceRequestLink'
   > &
     typeof clipboard = { ...actions, ...clipboard },
   formServices: FormServices = actions,
@@ -57,6 +63,7 @@ export function useEvidenceRequestController(
 } {
   const t = useTranslations('evidenceRequests.message');
   const defaultReason = useTranslations('evidenceRequests')('defaultReason');
+  const share = useTranslations('evidenceRequests.share');
   const format = useFormatter();
   const [status, setStatus] = useState<RequestPreviewView['status']>('idle');
   const [people, setPeople] = useState<RequestPreviewView['people']>([]);
@@ -69,6 +76,10 @@ export function useEvidenceRequestController(
   const [refusedName, setRefusedName] = useState<string | null>(null);
   const [link, setLink] = useState<RequestPreviewView['link']>(null);
   const [copied, setCopied] = useState<RequestPreviewView['copied']>(null);
+  const [requestState, setRequestState] = useState<RequestPreviewView['requestState']>(null);
+  const [shareError, setShareError] = useState<RequestPreviewView['shareError']>(null);
+  // The shown link's token, which "I sent it" sends back: in memory only, never browser storage (AGENTS.md 1.2).
+  const token = useRef<string | null>(null);
   const [opening, setOpening] = useState<{ jobId: string; jobTitle: string } | null>(null);
   const job = opening ?? { jobId, jobTitle };
   // One candidate with no email on file (AIV-P1-286): the preview offers the copied link, as the send then makes.
@@ -108,11 +119,22 @@ export function useEvidenceRequestController(
       templateAsk: draft.drafted ? null : templateAsk(text, title, draft.claims),
     };
   };
-  const showLink = ({ path, message, reason }: Omit<Linked, 'status'>) => {
+  // SAFETY: the text is the generic line and the link alone, never the person's name, address or message (AGENTS.md 1.2).
+  const showLink = (path: string, how: 'copy' | 'whatsapp', next: 'linked' | 'shareLink') => {
+    const url = services.absoluteUrl(path);
+    const shown = { url, text: shareText(share, url), how };
     setCopied(null);
-    setLink({ url: services.absoluteUrl(path), message, ...(reason && { reason }) });
-    setStatus('linked');
+    setLink(shown);
+    setStatus(next);
+    return shown;
   };
+  const copy = async (value: string) =>
+    setCopied(
+      await services.copyText(value).then(
+        () => 'link' as const,
+        () => 'failed' as const,
+      ),
+    );
 
   return {
     jobId: job.jobId,
@@ -122,6 +144,9 @@ export function useEvidenceRequestController(
     saved,
     opened,
     canSend: canSend && !noEmail,
+    linkReason: !single ? null : !canSend ? 'off' : noEmail ? 'noEmail' : null,
+    requestState,
+    shareError,
     followUp,
     reason: auditReason,
     onReasonChange: setAuditReason,
@@ -143,6 +168,9 @@ export function useEvidenceRequestController(
       // Filled in like the other previews' reasons, so Send is never off for a field below the fold (AIV-P1-689).
       setAuditReason(defaultReason);
       setLink(null);
+      token.current = null;
+      setShareError(null);
+      setRequestState(null);
       setNoEmail(false);
       setRefusedName(null);
       setOpened((n) => n + 1);
@@ -187,6 +215,7 @@ export function useEvidenceRequestController(
       const name = candidates[0]?.name ?? null;
       if (outcome.status === 'linkSent') {
         setLinkRequestId(outcome.requestId);
+        setRequestState(outcome.state);
         // Who the new link is for: its preview and panel name them.
         setPeople([
           {
@@ -239,7 +268,6 @@ export function useEvidenceRequestController(
         onSent?.();
         return setStatus('sent');
       }
-      if (outcome.status === 'linked') return showLink(outcome);
       // The name is joined here from the people shown: the server returns the opaque request id only (AGENTS.md 1.2).
       if (outcome.status === 'noEmail')
         setRefusedName(people.find((p) => p.requestId === outcome.requestId)?.name ?? null);
@@ -254,20 +282,65 @@ export function useEvidenceRequestController(
         .reissueEvidenceRequestLink({ requestId: linkRequestId })
         .catch(() => ({ status: 'failed' as const }));
       if (outcome.status !== 'linked') throw new Error(outcome.status);
-      showLink(outcome);
+      showLink(outcome.path, 'copy', 'linked');
     },
-    async onCopy(what) {
-      if (!link) return;
-      const done = await services.copyText(what === 'link' ? link.url : link.message).then(
-        () => what,
-        () => 'failed' as const,
-      );
-      setCopied(done);
+    async onShareLink(how) {
+      const [person] = people;
+      if (!person) throw new Error('failed');
+      setShareError(null);
+      const outcome = await services
+        .prepareEvidenceRequestLink({ requestId: person.requestId })
+        .catch(() => ({ status: 'failed' as const }));
+      if (outcome.status !== 'prepared') {
+        setShareError(outcome.status);
+        throw new Error(outcome.status);
+      }
+      token.current = outcome.token;
+      const shown = showLink(outcome.path, how, 'shareLink');
+      if (how === 'copy') await copy(shown.text);
+    },
+    async onSentIt() {
+      const [person] = people;
+      if (!person || !token.current) throw new Error('failed');
+      setSendError(null);
+      const outcome = await services
+        .sendEvidenceRequests({
+          requests: [
+            {
+              requestId: person.requestId,
+              message: person.message,
+              portalToken: token.current,
+              ...(person.listedProfile === false && { withoutListedProfile: true }),
+            },
+          ],
+          followUp,
+          reason: auditReason,
+        })
+        .catch(() => ({ status: 'failed' as const }));
+      if (outcome.status !== 'sent') {
+        setSendError(outcome.status);
+        throw new Error(outcome.status);
+      }
+      token.current = null;
+      setLink(null);
+      onSent?.();
+      setStatus('sent');
+    },
+    onBack() {
+      // The link shown opens nothing while the request is a draft; a new "Copy link" replaces it.
+      token.current = null;
+      setLink(null);
+      setSendError(null);
+      setStatus('ready');
+    },
+    async onCopy() {
+      if (link) await copy(link.text);
     },
     onCancel() {
       current.current++;
       // A draft still on its way is dropped when it lands, so the next press may open again at once.
       drafting.current = false;
+      token.current = null;
       setLink(null);
       setStatus('idle');
     },

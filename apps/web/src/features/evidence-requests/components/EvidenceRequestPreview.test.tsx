@@ -39,6 +39,9 @@ const view = (people: PreviewPerson[], over: Partial<RequestPreviewView> = {}): 
   saved: null,
   opened: 1,
   canSend: true,
+  linkReason: null,
+  requestState: null,
+  shareError: null,
   followUp: true,
   policy: { afterDays: 2, maxCount: 2 },
   sendError: null,
@@ -48,6 +51,9 @@ const view = (people: PreviewPerson[], over: Partial<RequestPreviewView> = {}): 
   onReissuePreview: vi.fn(),
   onReissue: vi.fn(async () => undefined),
   onCopy: vi.fn(async () => undefined),
+  onShareLink: vi.fn(async () => undefined),
+  onSentIt: vi.fn(async () => undefined),
+  onBack: vi.fn(),
   onMessageChange: vi.fn(),
   onMessageBlur: vi.fn(),
   onFollowUpChange: vi.fn(),
@@ -130,7 +136,8 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     expect(link.getAttribute('href')).toBe('/app/jobs/job-sae/requests/r-Sara Al Qahtani/preview');
     // The dialog's own × close button has no text, so it is not part of the order.
     const order = [...document.querySelectorAll('button, a')].map((e) => e.textContent).filter(Boolean);
-    expect(order).toEqual(['Send request', 'See what Sara will see', 'Cancel']);
+    // AIV-P2-163: "Copy link" and "Share on WhatsApp" sit beside it, before Cancel.
+    expect(order).toEqual(['Send request', 'See what Sara will see', 'Copy link', 'Share on WhatsApp', 'Cancel']);
   });
 
   it('Scenario: Sara’s preview: not sent yet, her drafted message editable, and a link to copy where sending is off', async () => {
@@ -144,6 +151,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     expect(card.textContent).toContain(
       'Covers the 2 competencies that rest on claims. The candidate sees only this message.',
     );
+    expect(within(card).getByRole('button', { name: 'Copy link' })).toBeTruthy();
     await userEvent.type(field, '!');
     expect(v.onMessageChange).toHaveBeenCalledWith('r-Sara Al Qahtani', 'Hi Sara,!');
     await userEvent.tab();
@@ -355,7 +363,6 @@ describe('Feature: Send evidence requests after the preview', () => {
   it.each([
     ['alreadySent', 'This request was sent already. Nothing was sent again.'],
     ['noEmail', 'There is no email address on file for this candidate. Nothing was sent.'],
-    ['failed', 'That did not go through.'],
   ] as const)('a refused send (%s) says why, and Send can be pressed again', async (sendError, text) => {
     const v = view([person('Sara Al Qahtani', 'Hi Sara,')], {
       sendError,
@@ -365,92 +372,150 @@ describe('Feature: Send evidence requests after the preview', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
     expect((await screen.findByRole('alert')).textContent).toBe(text);
   });
+
+  // Scenario "A request is Sent only when its email was queued": nothing was saved, so it reads Not sent, and tries again.
+  it('Scenario: A send that did not go through reads "Not sent" with its icon, and the confirm reads "Try again"', async () => {
+    const onSend = vi.fn(async () => Promise.reject(new Error('failed')));
+    const v = view([person('Sara Al Qahtani', 'Hi Sara,')], { onSend });
+    const { rerender } = show(v);
+    await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Not sent That did not go through. Try again: a request is never sent twice.');
+    expect(alert.querySelector('svg')).toBeTruthy();
+    rerender(
+      <IntlProvider {...intl}>
+        <EvidenceRequestPreview view={{ ...v, sendError: 'failed' }} />
+      </IntlProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onSend).toHaveBeenCalledTimes(2);
+  });
 });
 
-describe('Feature: Send an evidence request yourself when Credalent’s email is off (AIV-P1-204)', () => {
+describe('Feature: Send an evidence request any way: by email, or by a link you copy or share (AIV-P1-204, AIV-P2-163)', () => {
   const sara = person('Sara Al Qahtani', 'Hi Sara, could you share the cost dashboard?');
+  const TEXT =
+    'You have been asked for a few details about your job application. Open your private link: http://localhost/r/tok_abc';
+  const link = { url: 'http://localhost/r/tok_abc', text: TEXT, how: 'copy' as const };
 
-  it('Scenario: The preview offers to copy a link instead of a disabled send', async () => {
-    const v = view([sara], { canSend: false });
+  it('Scenario: Without email, the confirm is "Copy link", with "Share on WhatsApp" beside it, and says why', async () => {
+    const v = view([sara], { canSend: false, linkReason: 'off' });
     show(v);
     const card = screen.getByRole('dialog', { name: 'Preview: evidence request to Sara Al Qahtani' });
-    const confirm = within(card).getByRole<HTMLButtonElement>('button', { name: 'Create request and copy link' });
+    const confirm = within(card).getByRole<HTMLButtonElement>('button', { name: 'Copy link' });
     expect(confirm.disabled).toBe(false);
     expect(card.textContent).toContain('Credalent does not email it');
+    expect(card.textContent).toContain('Sending email is off here.');
     expect(within(card).queryByRole('button', { name: 'Send request' })).toBeNull();
-    // Credalent sends nothing, so it offers no automatic follow-up.
+    // Credalent cannot email the reminders, so it offers no follow-up choice.
     expect(within(card).queryByRole('checkbox')).toBeNull();
     await userEvent.click(confirm);
-    expect(v.onSend).toHaveBeenCalledOnce();
+    expect(v.onShareLink).toHaveBeenCalledWith('copy');
+    await userEvent.click(within(card).getByRole('button', { name: 'Share on WhatsApp' }));
+    expect(v.onShareLink).toHaveBeenLastCalledWith('whatsapp');
+    expect(v.onSend).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['noEmail', 'No email on file for this candidate.'],
+    ['off', 'Sending email is off here.'],
+  ] as const)('Scenario: The preview says why Credalent cannot email it (%s, AIV-P1-286)', (linkReason, why) => {
+    show(view([sara], { canSend: false, linkReason }));
+    expect(screen.getByText(why)).toBeTruthy();
+  });
+
+  it('a link that could not be made says why', () => {
+    show(view([sara], { shareError: 'notAssessed' }));
+    expect(screen.getByText('Assess them fully first. No link was made.').tagName).toBe('OUTPUT');
   });
 
   // SAFETY: mutation check: dropped `|| unedited` from confirmDisabled in EvidenceRequestPreview.tsx -> this test failed
-  it('the unedited template cannot be created by link either, and the bulk preview stays disabled', () => {
+  it('the unedited template cannot go by link either, and the bulk preview stays disabled', () => {
     const ask = '(1) “Cut cost by 40%.”';
     show(
-      view([person('Sara Al Qahtani', `Hello,\n${ask}`, { source: 'template', templateAsk: ask })], { canSend: false }),
+      view([person('Sara Al Qahtani', `Hello,\n${ask}`, { source: 'template', templateAsk: ask })], { canSend: true }),
     );
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Create request and copy link' }).disabled).toBe(true);
+    for (const name of ['Send request', 'Copy link', 'Share on WhatsApp'])
+      expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
     cleanup();
     show(view([sara, person('Arjun Menon', 'Hi Arjun,')], { canSend: false }));
-    // The bulk preview is unchanged (AIV-P1-107): "Send 2 requests", disabled, saying why.
+    // The bulk preview is unchanged (AIV-P1-107): "Send 2 requests", disabled, saying why, and no link to share.
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send 2 requests' }).disabled).toBe(true);
     expect(screen.getByText(/Sending is not switched on yet/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
   });
 
-  it('Scenario: Confirming creates the request and shows the link once, each with a Copy button', async () => {
-    const link = { url: 'http://localhost/r/tok_abc', message: 'Hi Sara, could you share the cost dashboard?' };
-    const v = view([sara], { canSend: false, status: 'linked', link });
+  it('Scenario: The link step: the generic text and link, Copy and WhatsApp, and only "I sent it" sends it', async () => {
+    const v = view([sara], { status: 'shareLink', link });
     const { rerender } = show(v);
+    const card = screen.getByRole('dialog', { name: 'Send the link to Sara Al Qahtani yourself' });
+    expect(within(card).getByRole<HTMLInputElement>('textbox', { name: 'Link to the upload page' }).value).toBe(
+      link.url,
+    );
+    expect(within(card).getByRole<HTMLTextAreaElement>('textbox', { name: 'Text to send, with the link' }).value).toBe(
+      TEXT,
+    );
+    // Scenario "The shared text carries no personal data": the address is wa.me with the text only, no number.
+    const whatsApp = within(card).getByRole<HTMLAnchorElement>('link', { name: 'Share on WhatsApp' });
+    expect(whatsApp.href).toBe(`https://wa.me/?text=${encodeURIComponent(TEXT)}`);
+    expect(whatsApp.target).toBe('_blank');
+    expect(whatsApp.rel).toBe('noopener noreferrer');
+    expect(card.textContent).not.toMatch(/Sara,|cost dashboard/);
+    expect(card.textContent).toContain(
+      'If they do not answer, Credalent reminds them by email after 2 days, at most twice, then shows Quiet.',
+    );
+    await userEvent.click(within(card).getByRole('button', { name: 'Copy the text and link' }));
+    expect(v.onCopy).toHaveBeenCalledOnce();
+    expect(v.onSentIt).not.toHaveBeenCalled();
+    rerender(
+      <IntlProvider {...intl}>
+        <EvidenceRequestPreview view={{ ...v, copied: 'link' }} />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('Text and link copied.').tagName).toBe('OUTPUT');
+    await userEvent.click(screen.getByRole('button', { name: 'I sent it' }));
+    expect(v.onSentIt).toHaveBeenCalledOnce();
+  });
+
+  it('the link step: Back sends nothing; WhatsApp chosen has focus; with no email no reminder is promised', async () => {
+    const v = view([sara], { status: 'shareLink', link: { ...link, how: 'whatsapp' }, canSend: false });
+    show(v);
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Share on WhatsApp' }));
+    expect(
+      screen.getByText(
+        'Credalent cannot email them, so no reminder goes. If they do not answer, the request shows Quiet.',
+      ),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(v.onBack).toHaveBeenCalledOnce();
+    expect(v.onSentIt).not.toHaveBeenCalled();
+  });
+
+  it('Scenario: A new link is shown once with the generic text, and Close', async () => {
+    const v = view([sara], { status: 'linked', link });
+    show(v);
     const panel = screen.getByRole('dialog', { name: 'Evidence request to Sara Al Qahtani' });
-    expect(panel.textContent).toContain('Sent by you (link copied)');
     expect(panel.textContent).toContain(
       'Shown once. Send it to Sara Al Qahtani yourself. Credalent has not emailed it.',
     );
-    expect(panel.textContent).toContain('Follow up yourself: Credalent does not chase a link you sent.');
-    const field = within(panel).getByRole<HTMLInputElement>('textbox', { name: 'Link to the upload page' });
-    expect(field.value).toBe(link.url);
-    expect(document.activeElement).toBe(field);
-    expect(within(panel).getByRole<HTMLTextAreaElement>('textbox', { name: 'Message to send with it' }).value).toBe(
-      link.message,
+    expect(within(panel).getByRole<HTMLInputElement>('textbox', { name: 'Link to the upload page' }).value).toBe(
+      link.url,
     );
-    // Keyboard path to both Copy buttons.
-    await userEvent.tab();
+    expect(within(panel).queryByRole('button', { name: 'I sent it' })).toBeNull();
+    // Keyboard path: Copy is reached by Tab and pressed with Enter.
+    within(panel).getByRole('button', { name: 'Copy the text and link' }).focus();
     await userEvent.keyboard('{Enter}');
-    expect(v.onCopy).toHaveBeenLastCalledWith('link');
-    await userEvent.click(within(panel).getByRole('button', { name: 'Copy the message' }));
-    expect(v.onCopy).toHaveBeenLastCalledWith('message');
-    rerender(
-      <IntlProvider {...intl}>
-        <EvidenceRequestPreview view={{ ...v, copied: 'message' }} />
-      </IntlProvider>,
-    );
-    expect(screen.getByText('Message copied.').tagName).toBe('OUTPUT');
-    // Two ways out: the footer's Close (with text) and the dialog's × (no text).
+    expect(v.onCopy).toHaveBeenCalledOnce();
     await userEvent.click(
       screen.getAllByRole('button', { name: 'Close' }).find((b) => b.textContent === 'Close') as HTMLElement,
     );
     expect(v.onCancel).toHaveBeenCalledOnce();
   });
 
-  it.each([
-    ['noEmail', 'No email on file for this candidate.'],
-    ['off', 'Sending email is off here.'],
-  ] as const)('Scenario: A copied link says why (%s, AIV-P1-286)', (reason, why) => {
-    const link = { url: 'http://localhost/r/tok_abc', message: 'Hi Sara, could you share the cost dashboard?', reason };
-    show(view([sara], { canSend: reason === 'noEmail', status: 'linked', link }));
-    const panel = screen.getByRole('dialog', { name: 'Evidence request to Sara Al Qahtani' });
-    expect(within(panel).getByText(why)).toBeTruthy();
-    expect(within(panel).getByRole<HTMLInputElement>('textbox', { name: 'Link to the upload page' }).value).toBe(
-      link.url,
-    );
-  });
-
-  it('Scenario: A lost link is replaced: "Make a new link" opens a preview, and only its confirm replaces it', async () => {
-    const v = view([sara], { canSend: false, status: 'linkSent' });
+  it('Scenario: An expired link is replaced on a person\'s choice: its chip, "Make a new link", then only its confirm', async () => {
+    const v = view([sara], { status: 'linkSent', requestState: 'expired' });
     const { rerender } = show(v);
-    expect(screen.getByText('Sent by you (link copied)')).toBeTruthy();
-    expect(screen.getByText('Follow up yourself: Credalent does not chase a link you sent.')).toBeTruthy();
+    expect(screen.getByText('Expired')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Make a new link' }));
     expect(v.onReissuePreview).toHaveBeenCalledOnce();
     expect(v.onReissue).not.toHaveBeenCalled();

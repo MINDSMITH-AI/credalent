@@ -1,4 +1,4 @@
-import type { FollowUpPolicy, OpenClaim, RequestQuestion } from '@credalent/evidence';
+import type { FollowUpPolicy, OpenClaim, RequestQuestion, RequestState } from '@credalent/evidence';
 import type { QuestionEditorView, WordingView } from './questions.ts';
 import { auditReasonSchema } from '@credalent/audit';
 import { z } from 'zod';
@@ -92,8 +92,11 @@ export type DraftPreview = {
 
 export type OpenOutcome =
   | { status: 'ready'; draft: DraftPreview }
-  /** A request the person sent by a copied link, still waiting for the candidate (AIV-P1-204). */
-  | { status: 'linkSent'; requestId: string }
+  /**
+   * A request still waiting whose link "Make a new link" may replace (AIV-P1-204): sent by a copied link, or by email
+   * with its link expired (AIV-P2-163); `state` is its status chip's.
+   */
+  | { status: 'linkSent'; requestId: string; state: RequestState }
   /** `notAssessed` (AIV-P2-160): a held person is assessed fully first. */
   | { status: 'nothing' | 'notAssessed' | 'alreadySent' | 'failed' };
 export type SaveOutcome = { ok: boolean };
@@ -107,6 +110,14 @@ export const sendInput = z.object({
         message: z.string().trim().min(1).max(MESSAGE_MAX),
         /** The person left the listed-profile item out (AIV-P1-210). */
         withoutListedProfile: z.boolean().optional(),
+        /**
+         * "I sent it" (AIV-P2-163): the token of the link `prepareEvidenceRequestLink` made, which the person copied or
+         * shared; the request goes by that link and Credalent emails nothing. Absent, Credalent emails it.
+         */
+        portalToken: z
+          .string()
+          .regex(/^[\w-]{43,128}$/)
+          .optional(),
       }),
     )
     .min(1)
@@ -116,30 +127,36 @@ export const sendInput = z.object({
   reason: auditReasonSchema,
 });
 export type SendInput = z.infer<typeof sendInput>;
-/**
- * The candidate's upload-page link, shown once (AIV-P1-204): `path` is `portalPath(token)`, the opaque token only, and
- * `message` the one the person confirmed, for them to send it themselves.
- */
-export type Linked = {
-  status: 'linked';
-  path: string;
-  message: string;
-  /** Why it went by link (AIV-P1-286): sending is off here, or the candidate has no email on file; none on a new link. */
-  reason?: LinkReason;
-};
+/** A new upload-page link, shown once (AIV-P1-204): `path` is `portalPath(token)`, the opaque token only. */
+export type Linked = { status: 'linked'; path: string };
+/** Why Credalent cannot email it (AIV-P1-286): sending is off here, or the candidate has no email on file. */
 export type LinkReason = 'off' | 'noEmail';
 /**
- * Sent, all of them; or, with sending off, one request created and its link to copy; or none, with why: one was sent
- * already, still the unedited template, or has no email. `noEmail` carries that person's opaque request id only, so
- * the preview names them from what it already shows (AIV-P1-213); never a name (AGENTS.md 1.2).
+ * Sent, all of them; or none, with why: one was sent already, still the unedited template, has no email, or nothing
+ * went through ("Not sent", AIV-P2-163: nothing was saved or queued, so "Try again" sends it). `noEmail` carries that
+ * person's opaque request id only, so the preview names them from what it already shows (AIV-P1-213); never a name
+ * (AGENTS.md 1.2).
  */
 export type SendOutcome =
   | { status: 'sent'; count: number }
-  | Linked
   | { status: 'alreadySent' | 'notAssessed' | 'unedited' | 'failed' }
   | { status: 'noEmail'; requestId: string };
 
-/** "Make a new link" for a request sent by a copied link (AIV-P1-204). */
+/** "Copy link" or "Share on WhatsApp" on a draft (AIV-P2-163): its link, which opens nothing until "I sent it". */
+export const prepareInput = z.object({ requestId: z.uuid() });
+/** `token` comes back with "I sent it", so the request goes by the link the person sent; never stored in the browser. */
+export type PrepareOutcome =
+  { status: 'prepared'; path: string; token: string } | { status: 'alreadySent' | 'notAssessed' | 'failed' };
+
+/**
+ * The text "Copy link" copies and "Share on WhatsApp" carries (AIV-P2-163): the one generic line and the link, never a
+ * name, an address or the message, since a share address carries its text in the query string (AGENTS.md 1.2).
+ */
+export const shareText = (t: (key: 'text', values: { link: string }) => string, link: string) => t('text', { link });
+/** WhatsApp's share address with the text only, never a phone number: the person picks the contact in WhatsApp. */
+export const whatsAppUrl = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+
+/** "Make a new link" for a waiting link request, or an emailed one whose link expired (AIV-P1-204, AIV-P2-163). */
 export const reissueInput = z.object({ requestId: z.uuid() });
 export type ReissueOutcome = Linked | { status: 'failed' };
 /** "Send again" for a request whose email was not delivered (AIV-P1-170); `alreadySent`: nothing was undelivered. */
@@ -176,7 +193,10 @@ export type SkippedOutcome = Exclude<OpenOutcome['status'], 'ready'>;
 export type RequestPreviewView = {
   /** The job the request is for: "See what Sara will see" opens its preview of the upload page. */
   jobId: string;
-  /** `linkSent`: a copied-link request waiting; `reissue`: its "Make a new link" preview; `linked`: the link shown once. */
+  /**
+   * `linkSent`: a request waiting whose link may be replaced; `reissue`: its "Make a new link" preview; `linked`: the new
+   * link shown once; `shareLink`: a draft's link to copy or share, sent once the person confirms "I sent it".
+   */
   status:
     | 'idle'
     | 'drafting'
@@ -188,16 +208,29 @@ export type RequestPreviewView = {
     | 'sent'
     | 'linkSent'
     | 'reissue'
-    | 'linked';
+    | 'linked'
+    | 'shareLink';
   people: PreviewPerson[];
   /** Selected people the bulk preview leaves out, and why: "Not included: Arjun Menon (asked already)". */
   skipped: { name: string | null; outcome: SkippedOutcome }[];
-  /** Whether sending is switched on here (OUTBOUND, AIV-P1-165); off, the person creates the request and copies its link. */
+  /**
+   * Whether Credalent can email it: sending is switched on here (OUTBOUND, AIV-P1-165) and, for one person, an address
+   * is on file. Off, the person sends the link themselves (AIV-P1-204, AIV-P2-163).
+   */
   canSend: boolean;
-  /** The link and message to copy, shown once after "Create request and copy link" or "Make a new link"; else null. */
-  link: { url: string; message: string; reason?: LinkReason } | null;
-  /** What was copied last, for its "Copied" line; null before a copy. */
-  copied: 'link' | 'message' | 'failed' | null;
+  /** Why one person's request cannot be emailed (AIV-P1-286); null when it can, and in a bulk preview. */
+  linkReason: LinkReason | null;
+  /**
+   * The link and the generic text to copy or share (`shareText`), with how the person chose to send it: shown with "I
+   * sent it" for a draft, or once after "Make a new link"; else null.
+   */
+  link: { url: string; text: string; how: 'copy' | 'whatsapp' } | null;
+  /** What the last copy did, for its "Copied" line; null before a copy. */
+  copied: 'link' | 'failed' | null;
+  /** The waiting request's status chip (`linkSent`); null otherwise. */
+  requestState: RequestState | null;
+  /** Why the last "Copy link" or "Share on WhatsApp" made no link; null before one, or when it did. */
+  shareError: Exclude<PrepareOutcome['status'], 'prepared'> | null;
   /** "Follow up automatically" on the workspace's policy (`policy`): on unless the person unticks it. */
   followUp: boolean;
   /** "Reason, recorded in the audit log" (AIV-P1-517): Send waits for it. */
@@ -225,7 +258,17 @@ export type RequestPreviewView = {
   onReissuePreview: () => void;
   /** Replaces the link; rejects when nothing changed, so the preview says so. */
   onReissue: () => Promise<void>;
-  onCopy: (what: 'link' | 'message') => Promise<void>;
+  /**
+   * "Copy link" or "Share on WhatsApp" (AIV-P2-163): makes the draft's link and shows it with "I sent it"; "Copy link"
+   * also copies the text. Rejects when no link was made, so the preview says so (`shareError`).
+   */
+  onShareLink: (how: 'copy' | 'whatsapp') => Promise<void>;
+  /** "I sent it": sends the request by the link shown; rejects when nothing was sent, so the preview says so. */
+  onSentIt: () => Promise<void>;
+  /** Back from the link to the preview: nothing was sent, and the link opens nothing. */
+  onBack: () => void;
+  /** Copies the link's text (`shareText`). */
+  onCopy: () => Promise<void>;
   onCancel: () => void;
   /**
    * One person's draft as a form (AIV-P2-163): each claim's or ask's wording as the upload page shows it, and the

@@ -9,7 +9,7 @@ import { loadNotes } from '@/features/evidence-profile/services/loadNotes.ts';
 import { loadPracticalFacts } from '@/features/evidence-profile/services/loadPracticalFacts.ts';
 import { loadProfile } from '@/features/evidence-profile/services/loadProfile.ts';
 import { loadProbes, loadQuestions } from '@/features/evidence-profile/services/loadQuestions.ts';
-import { loadRequestStatus } from '@/features/evidence-requests/services/loadRequestStatus.ts';
+import { loadRequestState, loadRequestStatus } from '@/features/evidence-requests/services/loadRequestStatus.ts';
 import { loadFollowUpPolicy } from '@/features/evidence-requests/services/loadFollowUpPolicy.ts';
 import { liveRows } from '@/features/ranking/domain/ranking.ts';
 import { loadRanking } from '@/features/ranking/services/loadRanking.ts';
@@ -135,8 +135,11 @@ export default async function CandidateProfilePage({
         </>
       }
       // "Not delivered" (AIV-P1-170) and the candidate-confirmed login (AIV-P1-187): only for the members who send
-      // requests, whom the evidence module authorises.
-      requestStatus={profile.canRequestEvidence ? await loadRequestStatus(candidateId, profile.jobId) : undefined}
+      // requests, whom the evidence module authorises; a hiring owner sees the chip alone (AIV-P2-163).
+      requestStatus={await (profile.canRequestEvidence ? loadRequestStatus : loadRequestState)(
+        candidateId,
+        profile.jobId,
+      )}
       facts={
         facts && (
           // Keyed by the application: another job's profile starts its dialog from that application's facts.
