@@ -46,7 +46,8 @@ export function useCvRetryController(scoredAt?: (target: RetryTarget) => number 
         setProblem(
           result.ok ? null : { key: retryKey(target), error: result.error === 'refused' ? 'refused' : 'failed' },
         );
-        if (target.kind === 'reassess') setQueued(result.ok ? { target, scoredAt: scoredAt?.(target) } : null);
+        if (target.kind === 'reassess' || target.kind === 'reread')
+          setQueued(result.ok ? { target, scoredAt: scoredAt?.(target) } : null);
         router.refresh();
       }),
   };

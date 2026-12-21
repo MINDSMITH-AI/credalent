@@ -10,7 +10,12 @@ const SOURCE = '0190d4a2-0000-7000-8000-0000000000c1';
 const CANDIDATE = '0190d4a2-0000-7000-8000-0000000000a1';
 const JOB = '0190d4a2-0000-7000-9000-000000001031';
 const ctx = {};
-const evidence = vi.hoisted(() => ({ retryCvParse: vi.fn(), retryMapping: vi.fn(), reassess: vi.fn() }));
+const evidence = vi.hoisted(() => ({
+  retryCvParse: vi.fn(),
+  retryMapping: vi.fn(),
+  reassess: vi.fn(),
+  rereadCv: vi.fn(),
+}));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
 const intake = vi.hoisted(() => ({ release: vi.fn(async () => ({ released: 0 })) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => intake }));
@@ -68,6 +73,12 @@ describe('the CV "Try again" action', () => {
     expect(evidence.reassess).toHaveBeenCalledWith(ctx, CANDIDATE, JOB);
     expect(intake.release).toHaveBeenCalledWith(ctx, [{ candidateId: CANDIDATE, jobId: JOB }]);
     expect(evidence.retryMapping).not.toHaveBeenCalled();
+  });
+
+  it('"Re-read CV and links" asks evidence for that candidate and job only, and releases nobody (AIV-P1-703)', async () => {
+    expect(await retryCv({ kind: 'reread', candidateId: CANDIDATE, jobId: JOB })).toEqual({ ok: true });
+    expect(evidence.rereadCv).toHaveBeenCalledWith(ctx, CANDIDATE, JOB);
+    expect(intake.release).not.toHaveBeenCalled();
   });
 
   it.each([

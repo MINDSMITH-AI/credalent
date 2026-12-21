@@ -63,10 +63,18 @@ test('Scenario: Choosing to discuss in the interview, by keyboard only: that ite
   await expect(page.getByRole('main')).toContainText(
     'For each item, add a link, a file or a note, or tick that you would rather walk through it in the interview.',
   );
+  // AIV-P2-165 (WCAG 2.2 3.3.1): focus moves to the first empty item's link, and each empty item is marked at its field.
+  const firstLink = page.getByRole('textbox', { name: 'Link to the work' }).first();
+  await expect(firstLink).toBeFocused();
+  await expect(firstLink).toHaveAttribute('aria-invalid', 'true');
+  // One axe run at the journey's main (error) state; the dark sweep is the shared dark-sweep test (AGENTS.md 2.8).
+  await expectAccessible(page);
   const arabic = item(page, ARABIC_CLAIM);
   await arabic.getByRole('checkbox').focus();
   await page.keyboard.press('Space');
   await expect(arabic.getByRole('checkbox')).toBeChecked();
+  // Given, its mark clears; the other stays until it is given.
+  await expect(arabic.getByRole('textbox', { name: 'Link to the work' })).not.toHaveAttribute('aria-invalid');
   await item(page, COST_CLAIM).getByRole('textbox', { name: 'Link to the work' }).focus();
   await page.keyboard.type('https://work.credalent.example/youssef/cost-per-request');
   await send.focus();

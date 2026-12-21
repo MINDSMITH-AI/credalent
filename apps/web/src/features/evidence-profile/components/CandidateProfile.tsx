@@ -376,6 +376,7 @@ export function CandidateProfile({
           name={name}
           cvFacts={view.cvFacts}
           requestedAt={actions?.requestedAt}
+          requestState={actions?.requestState}
           actions={
             actions && (
               <GlanceActions
@@ -385,8 +386,12 @@ export function CandidateProfile({
                 focusRequestEvidence={actions.focusRequestEvidence}
                 removal={removal}
                 // A candidate with no evidence to score has nothing backed either: Request evidence leads (AIV-P1-325),
-                // unless a request already waits for them (AIV-P1-466).
-                nothingBacked={!actions.requestedAt && (glance.row?.noEvidence === true || score?.backedScore === 0)}
+                // unless a request already waits for them (AIV-P1-466) or their answer waits to be reviewed (AIV-P2-165).
+                nothingBacked={
+                  !actions.requestedAt &&
+                  actions.requestState !== 'answered' &&
+                  (glance.row?.noEvidence === true || score?.backedScore === 0)
+                }
               />
             )
           }

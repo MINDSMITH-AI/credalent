@@ -252,11 +252,21 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
   });
 
   it('Scenario: Model unavailable: the template is labelled as such, editable, still a preview', () => {
-    show(view([person('Sara Al Qahtani', 'Hello,', { source: 'template' })]));
+    const ask = 'For Senior AI Engineer, could you share work that shows:\n(1) "Cut the cost per request by 40%."';
+    show(view([person('Sara Al Qahtani', `Hello,\n${ask}`, { source: 'template', templateAsk: ask })]));
     const field = screen.getByRole('textbox', { name: 'Message' });
     expect(field.getAttribute('aria-describedby')).toBeTruthy();
     expect(screen.getByText(/could not draft this message/)).toBeTruthy();
     expect(screen.queryByText('Message, drafted by Credalent')).toBeNull();
+  });
+
+  // AIV-P2-165: "Ask your own questions" quotes no claim, so there is nothing to rewrite and it is sendable.
+  // SAFETY: mutation check: dropped `templateAsk !== null` from the note's condition -> this test failed (the note showed)
+  it('Scenario: A questions-only draft shows no "could not draft" hint and can be sent', () => {
+    show(view([person('Maria Santos', 'Hi Maria,', { source: 'template', claims: [], competencies: 0 })]));
+    expect(screen.queryByText(/could not draft this message/)).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Message' }).getAttribute('aria-describedby')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send request' }).hasAttribute('disabled')).toBe(false);
   });
 
   it('drafting is announced, never drawn above the table, and the opener keeps focus', () => {

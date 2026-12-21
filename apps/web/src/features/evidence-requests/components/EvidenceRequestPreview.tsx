@@ -350,8 +350,11 @@ function Message({ person, label, view }: { person: PreviewPerson; label: string
   const t = useTranslations('evidenceRequests');
   const id = useId();
   const noteId = useId();
-  // The note stays while the template's quoted claims stand, a saved greeting-only edit included.
-  const noted = person.source === 'template' || sendsTemplateUnedited(person.message, person.templateAsk);
+  // The note stays while the template's quoted claims stand, a saved greeting-only edit included; a message with no
+  // claim to quote (questions and facts only, AIV-P2-165) has nothing to rewrite and gets none.
+  const noted =
+    person.templateAsk !== null &&
+    (person.source === 'template' || sendsTemplateUnedited(person.message, person.templateAsk));
   return (
     <li className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
