@@ -99,6 +99,8 @@ export type CvParseStore = {
       linksNotRead: number;
     }[]
   >;
+  /** Every CV source of the candidate, newest first, with its file id and parse status (AIV-P1-707). */
+  listForCandidate(workspaceId: string, candidateId: string): Promise<CandidateCv[]>;
   /** How many of the candidates' repository, document and link reads are still pending (AIV-P1-246). */
   pendingReads(workspaceId: string, candidateIds: string[]): Promise<number>;
   insertItems(items: EvidenceItem[], notes: SourceNote[]): Promise<void>;
@@ -128,6 +130,9 @@ export type CvStatusView = {
   /** Mapped, and nothing links to the job's competencies (AIV-P1-468): read, but found nothing that speaks to them. */
   nothingFound: boolean;
 };
+
+/** One stored CV of a candidate (AIV-P1-707): opaque ids, its read status and when it came in. */
+export type CandidateCv = { sourceId: string; fileId: string | null; status: CvParseStatus; addedAt: Date };
 
 export type RequestCvParseInput = {
   candidateId: string;
@@ -367,6 +372,18 @@ export function cvParseUseCases(
     async countPendingReads(ctx: WorkspaceContext, jobId: string, candidateIds: string[]): Promise<number> {
       await authorizeCandidates(ctx, jobId, candidateIds);
       return cvStoreFor(ctx.tx).pendingReads(ctx.workspaceId, candidateIds);
+    },
+
+    /**
+     * Each stored CV of the candidate (AIV-P1-707), for the profile's CV card. `file.download`: admins and recruiters,
+     * the members who may open the file; a pending parse past the give-up limit reads as failed, as on the ranking.
+     */
+    async listCandidateCvs(ctx: WorkspaceContext, candidateId: string): Promise<CandidateCv[]> {
+      await authorize(ctx, 'file.download');
+      const staleBefore = now().getTime() - PARSE_GIVE_UP_MS;
+      return (await cvStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, candidateId)).map((cv) =>
+        cv.status === 'pending' && cv.addedAt.getTime() < staleBefore ? { ...cv, status: 'failed' as const } : cv,
+      );
     },
 
     async getCvParse(ctx: WorkspaceContext, sourceId: string): Promise<CvParseView | null> {

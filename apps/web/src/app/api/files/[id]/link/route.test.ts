@@ -21,8 +21,8 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const get = (id: string) =>
-  GET(new Request(`https://credalent.example/api/files/${id}/link`), { params: Promise.resolve({ id }) });
+const get = (id: string, headers: Record<string, string> = {}) =>
+  GET(new Request(`https://credalent.example/api/files/${id}/link`, { headers }), { params: Promise.resolve({ id }) });
 
 beforeEach(() => {
   configured = true;
@@ -65,6 +65,17 @@ describe('GET /api/files/[id]/link', () => {
   it('with no active workspace the answer is the 403 page, never a link', async () => {
     member = false;
     await expect(get(FILE_ID)).rejects.toBeInstanceOf(Forbidden);
+    expect(issueReadLink).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: the script check removed (always forbidden()) -> the fetch case failed (a thrown page, not JSON)
+  it('Scenario: a fetch is refused with a JSON 403, a page navigation keeps the 403 page', async () => {
+    member = false;
+    for (const headers of [{ accept: 'application/json' }, { 'sec-fetch-mode': 'cors' }]) {
+      const response = await get(FILE_ID, headers);
+      expect([response.status, await response.json()]).toEqual([403, { error: 'forbidden' }]);
+    }
+    await expect(get(FILE_ID, { accept: 'text/html', 'sec-fetch-mode': 'navigate' })).rejects.toBeInstanceOf(Forbidden);
     expect(issueReadLink).not.toHaveBeenCalled();
   });
 

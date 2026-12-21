@@ -83,6 +83,11 @@ export interface FilesContract {
    */
   issueReadLink(ctx: WorkspaceContext, fileId: string): Promise<ReadLink | null>;
   /**
+   * The scan status of each of these files of the workspace, for a "Download" action to be offered or not (AIV-P1-707);
+   * a missing file is left out. `file.download`: admins and recruiters. Writes nothing.
+   */
+  downloadStates(ctx: WorkspaceContext, fileIds: string[]): Promise<Map<string, FileStatus>>;
+  /**
    * The worker's handler for one Defender for Storage scan result (an Event Grid event): "No threats found" settles the
    * file clean, "Malicious" infected; a result for a blob outside quarantine is ignored. Throws `ZodError` on a body
    * that is not a scan result (dead-letter it), and any other error to be retried.

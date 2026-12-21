@@ -337,6 +337,27 @@ describe('Scenario: Opening an uploaded file (AIV-P1-045)', () => {
     expect(await linkEntries(fileId)).toEqual([]);
   });
 
+  it('Scenario: Downloading a CV: the link saves as cv.pdf, never the uploaded name, and the entry says cv.download', async () => {
+    const { fileId, blobUri } = await upload(w1, 'cv', pdfOf(4096));
+    await files.handleScanResult(scanResult(blobUri, 'No threats found'));
+    const link = await as(ALEX, w1, (ctx) => files.issueReadLink(ctx, fileId));
+    const response = await fetch(link?.url ?? '');
+    expect(response.headers.get('content-disposition')).toBe('attachment; filename="cv.pdf"');
+    const [entry] = await linkEntries(fileId);
+    expect(entry).toMatchObject({ note: 'cv.download', subject: { type: 'file', id: fileId } });
+    expect(JSON.stringify(entry)).not.toContain('eval-set-sample');
+    expect(await as(ALEX, w1, (ctx) => files.downloadStates(ctx, [fileId]))).toEqual(new Map([[fileId, 'clean']]));
+    await expect(as(LINA, w1, (ctx) => files.downloadStates(ctx, [fileId]))).rejects.toBeInstanceOf(ForbiddenError);
+    expect((await as(OMAR, w2, (ctx) => files.downloadStates(ctx, [fileId]))).size).toBe(0);
+  });
+
+  // SAFETY: mutation check: set the files.file row-level security policy to true -> this test failed (w2 read w1's row)
+  it("row-level security alone hides a workspace's file from another's read, as downloadStates' lookup runs it (no repository filter)", async () => {
+    const fileId = await cleanFile();
+    expect(await row(w2, fileId)).toBeUndefined();
+    expect(await row(w1, fileId)).toMatchObject({ status: 'clean' });
+  });
+
   it("another workspace's file, and a file not yet clean, get no link and no audit entry", async () => {
     const theirs = await cleanFile(w2);
     expect(await as(ALEX, w1, (ctx) => files.issueReadLink(ctx, theirs))).toBeNull();

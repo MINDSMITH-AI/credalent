@@ -7375,6 +7375,20 @@
     "ask": "Ask {firstName} to sign in with GitHub",
     "askUnnamed": "Ask the candidate to sign in with GitHub"
   },
+  "cvCard": {
+    "title": "CV",
+    "cameIn": "Came in {date}",
+    "download": "Download CV",
+    "downloadFor": "Download CV that came in {date}",
+    "waiting": "CV not available to download yet",
+    "unavailable": "CV not available to download",
+    "read": {
+      "read": "Read",
+      "reading": "Being read",
+      "notRead": "Not read yet",
+      "unreadable": "Could not be read"
+    }
+  },
   "filesRead": {
     "title": "Files read",
     "summary": "Files read: {read} of {eligible} eligible, at commit {commit}",

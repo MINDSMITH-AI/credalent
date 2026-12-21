@@ -116,6 +116,19 @@ export function cvParseStore(tx: Tx): CvParseStore {
         .orderBy(cvParse.candidateId, desc(cvParse.sourceId));
       return rows;
     },
+    async listForCandidate(workspaceId, candidateId) {
+      return tx
+        .select({
+          sourceId: cvParse.sourceId,
+          fileId: source.blobFileId,
+          status: cvParse.status,
+          addedAt: source.createdAt,
+        })
+        .from(cvParse)
+        .innerJoin(source, and(eq(source.workspaceId, cvParse.workspaceId), eq(source.id, cvParse.sourceId)))
+        .where(and(eq(cvParse.workspaceId, workspaceId), eq(cvParse.candidateId, candidateId)))
+        .orderBy(desc(cvParse.sourceId));
+    },
     async pendingReads(workspaceId, candidateIds) {
       if (!candidateIds.length) return 0;
       const pending = (table: typeof repositoryRead | typeof documentRead | typeof linkRead) =>
