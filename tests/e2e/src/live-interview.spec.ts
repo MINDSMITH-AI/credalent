@@ -104,7 +104,7 @@ test('Scenario: Start the live page from the scorecard, and come back by keyboar
   await page.goto(`/app/interviews/${interviewId}`);
   await page.getByRole('button', { name: 'Start video interview' }).click();
 
-  await expect(page).toHaveURL(`/app/interviews/${interviewId}/live`);
+  await expect(page).toHaveURL(new RegExp(`/app/interviews/${interviewId}/live(\\?from=[\\w-]+)?$`));
   await expect(page.getByRole('heading', { level: 1, name: 'Live interview' })).toBeVisible();
   await expect(page.getByText(/^No meeting link yet\./)).toBeVisible();
   await expect(page.getByText(/^\d of 2 competencies rated$/)).toBeVisible();

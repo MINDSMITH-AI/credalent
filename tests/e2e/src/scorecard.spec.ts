@@ -127,7 +127,8 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
   const save = page.getByRole('button', { name: 'Save and close' });
   await save.focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/app\/interviews$/);
+  // AIV-P1-710: opened from the list, it returns to that list view.
+  await expect(page).toHaveURL(/\/app\/interviews\?show=list$/);
   // Nothing moved: his interview is still in progress and still listed.
   await page.goto('/app/interviews?show=list');
   await expect(page.getByRole('row').filter({ hasText: 'Daniel Novak' }).getByRole('cell').nth(4)).toHaveText(
@@ -154,6 +155,29 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
   await expect(ranked).toContainText('Round 1 in progress');
   const daniel = await seededScore('Daniel Novak');
   await expect(ranked).toContainText(scoreText(daniel).cell);
+});
+
+test('Scenario: Opened from a job, the scorecard keeps that job and returns to its Interviews tab (AIV-P1-710)', async ({
+  page,
+}) => {
+  await signIn(page, { email: AP });
+  await page.goto('/app/jobs');
+  await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
+  await page.getByRole('link', { name: /^5\. Interviews/ }).click();
+  await expect(page).toHaveURL(/\/app\/jobs\/[^/]+\/interviews/);
+  const tab = new URL(page.url()).pathname;
+  await page.getByRole('row').filter({ hasText: 'Daniel Novak' }).getByRole('link', { name: 'Open scorecard' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Round 1 scorecard: Daniel Novak' })).toBeVisible();
+  const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
+  await expect(crumbs.getByRole('link', { name: 'Jobs' })).toBeVisible();
+  await expect(crumbs.getByRole('link', { name: 'Interviews' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Jobs' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Save and close' }).click();
+  await expect(page).toHaveURL(new RegExp(`${tab}`));
 });
 
 // A document Daniel sent after his assessment is not scored yet (seed.ts: the worker never runs here), so the

@@ -7,9 +7,9 @@ export function useStartController(): StartView {
   const [pending, start] = useTransition();
   return {
     pending,
-    onStart: (interviewId) =>
+    onStart: (interviewId, from) =>
       start(async () => {
-        await startInterview(interviewId);
+        await startInterview(interviewId, from);
       }),
   };
 }

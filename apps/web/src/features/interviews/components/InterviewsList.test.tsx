@@ -245,7 +245,7 @@ describe('Row action by status', () => {
     const unscheduled = row({ id: 'i7', candidate: 'Omar Al Suwaidi', scheduledAt: null, status: 'to_schedule' });
     show(ready({ rows: [mine, unscheduled, karim], start: { pending: false, onStart } }));
     await userEvent.click(screen.getByRole('button', { name: 'Start interview with Maria Santos' }));
-    expect(onStart).toHaveBeenCalledWith('i6');
+    expect(onStart).toHaveBeenCalledWith('i6', undefined);
     expect(screen.getByRole('button', { name: 'Start interview with Omar Al Suwaidi' })).toBeTruthy();
     // SAFETY: mutation check: `startable` offered it to any member -> this assertion failed (Karim’s interview is
     // another interviewer’s, and this member does not plan interviews).

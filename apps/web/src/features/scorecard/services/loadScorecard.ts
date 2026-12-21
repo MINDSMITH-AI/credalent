@@ -91,6 +91,8 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
     });
     return {
       interviewId,
+      jobId,
+      candidateId,
       candidate: row.candidate,
       job: row.job,
       round: row.round,

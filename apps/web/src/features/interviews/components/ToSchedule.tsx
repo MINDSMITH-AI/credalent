@@ -141,7 +141,7 @@ function Due({ row, onSelect }: { row: InterviewRow; onSelect: (id: string) => v
       </Chip>
       {/* scorecardHref builds the path from an opaque id, which typed routes cannot check. */}
       <Link
-        href={scorecardHref(row.id) as Route}
+        href={scorecardHref(row.id, row.from) as Route}
         aria-label={c('openFor', { name })}
         className={buttonClassName('secondary', 'compact')}
       >
@@ -226,7 +226,7 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
                   label={t('start')}
                   icon={<Play aria-hidden="true" className="size-4" />}
                   disabled={start.pending}
-                  onClick={() => start.onStart(row.id)}
+                  onClick={() => start.onStart(row.id, row.from)}
                   aria-label={t('startFor', { name })}
                 />
               )}

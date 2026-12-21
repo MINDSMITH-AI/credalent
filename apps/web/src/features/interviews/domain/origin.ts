@@ -1,0 +1,141 @@
+import { z } from 'zod';
+import { SHOWS } from './calendar.ts';
+import { VIEWS } from './interviews.ts';
+
+// AIV-P1-710: where a scorecard or live page was opened from. A typed allowlist, never a return URL: opaque ids and
+// fixed keys only, so a name, search text or an address cannot ride in it (AGENTS.md 1.2). It lives in the URL as
+// `?from=`, so every tab has its own, and the server checks it against the interview it opens (resolveOrigin).
+// shortcut: the job tab's summary tab and the list's job, round and status filters are not in it yet, so "Save and close" restores view, week and date only; AIV-P1-713 adds them as ids and enums.
+const id = z.uuid();
+const Origin = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('job'), jobId: id, view: z.enum(VIEWS).optional() }),
+  z.strictObject({
+    kind: z.literal('interviews'),
+    show: z.enum(SHOWS).optional(),
+    date: z.iso.date().optional(),
+    view: z.enum(VIEWS).optional(),
+  }),
+  z.strictObject({ kind: z.literal('candidate'), personId: id }),
+]);
+export type Origin = z.infer<typeof Origin>;
+
+/** A token is at most this long; anything longer is ignored. */
+const MAX = 400;
+
+export const FROM = 'from';
+
+export function encodeOrigin(origin: Origin): string {
+  return btoa(JSON.stringify(origin)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+
+/** The origin a token holds, or null for anything that is not exactly one (bad base64, shape, extra key, too long). */
+export function parseOrigin(token: unknown): Origin | null {
+  if (typeof token !== 'string' || token.length > MAX || !/^[\w-]+$/.test(token)) return null;
+  try {
+    const padded = token.replaceAll('-', '+').replaceAll('_', '/');
+    const parsed = Origin.safeParse(JSON.parse(atob(padded.padEnd(Math.ceil(padded.length / 4) * 4, '='))));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The origin of the page a member is on, from its path and query; null where no scorecard link carries one. */
+export function originOfPage(pathname: string, params: { get(name: string): string | null }): Origin | null {
+  const job = /^\/app\/jobs\/([^/]+)\/interviews$/.exec(pathname);
+  if (job) return viewOf(job[1] ?? '', params);
+  if (pathname === '/app/interviews') {
+    const parsed = Origin.safeParse({
+      kind: 'interviews',
+      ...clean({ show: params.get('show'), date: params.get('date'), view: params.get('view') }),
+    });
+    return parsed.success ? parsed.data : { kind: 'interviews' };
+  }
+  const person = /^\/app\/candidates\/([^/]+)$/.exec(pathname);
+  if (person) {
+    const parsed = Origin.safeParse({ kind: 'candidate', personId: person[1] });
+    return parsed.success ? parsed.data : null;
+  }
+  return null;
+}
+
+const clean = (values: Record<string, string | null>) =>
+  Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null));
+
+function viewOf(jobId: string, params: { get(name: string): string | null }): Origin | null {
+  const parsed = Origin.safeParse({ kind: 'job', jobId, ...clean({ view: params.get('view') }) });
+  return parsed.success ? parsed.data : null;
+}
+
+/** The scorecard or live path with its origin; the path unchanged with none. */
+export const withOrigin = (path: string, origin: Origin | string | null | undefined) =>
+  origin ? `${path}?${FROM}=${typeof origin === 'string' ? origin : encodeOrigin(origin)}` : path;
+
+/** The sidebar section an origin keeps highlighted, or null for the page's own. */
+export const navOf = (origin: Origin | null): 'jobs' | 'candidates' | null =>
+  origin?.kind === 'job' ? 'jobs' : origin?.kind === 'candidate' ? 'candidates' : null;
+
+/** One step of a breadcrumb: the label is looked up where it is drawn (a job's or a person's name is the page's own). */
+export type TrailStep = { label: 'jobs' | 'job' | 'interviews' | 'candidates' | 'candidate'; href: string };
+export type Trail = {
+  /** The steps above the page, nearest the root first. */
+  steps: TrailStep[];
+  /** Where "Save and close" and the back links go. */
+  back: string;
+  nav: 'jobs' | 'interviews' | 'candidates';
+  /** The origin named a job or person this interview is not of, so the plain Interviews list stands in. */
+  fallback: boolean;
+};
+
+const INTERVIEWS = '/app/interviews';
+export const PLAIN_TRAIL: Trail = {
+  steps: [{ label: 'interviews', href: INTERVIEWS }],
+  back: INTERVIEWS,
+  nav: 'interviews',
+  fallback: false,
+};
+
+const query = (values: Record<string, string | undefined>) => {
+  const search = new URLSearchParams(Object.entries(values).filter((e): e is [string, string] => e[1] !== undefined));
+  return search.size ? `?${search}` : '';
+};
+
+/**
+ * Where the page opened from `origin` leads back to (AIV-P1-710). Checked against the interview the server has just
+ * loaded for this member, so an origin names only the job and person this interview is of; anything else, and no
+ * origin at all, is the plain Interviews list. The links come from here, never from the URL.
+ */
+export function resolveOrigin(
+  origin: Origin | null,
+  interview: { jobId: string; candidateId: string; profileHref: string },
+): Trail {
+  if (!origin) return PLAIN_TRAIL;
+  if (origin.kind === 'interviews') {
+    const back = `${INTERVIEWS}${query({ show: origin.show, date: origin.date, view: origin.view })}`;
+    return { ...PLAIN_TRAIL, steps: [{ label: 'interviews', href: back }], back };
+  }
+  if (origin.kind === 'job') {
+    if (origin.jobId !== interview.jobId) return { ...PLAIN_TRAIL, fallback: true };
+    const back = `/app/jobs/${origin.jobId}/interviews${query({ view: origin.view })}`;
+    return {
+      steps: [
+        { label: 'jobs', href: '/app/jobs' },
+        { label: 'job', href: `/app/jobs/${origin.jobId}/candidates` },
+        { label: 'interviews', href: back },
+      ],
+      back,
+      nav: 'jobs',
+      fallback: false,
+    };
+  }
+  if (origin.personId !== interview.candidateId) return { ...PLAIN_TRAIL, fallback: true };
+  return {
+    steps: [
+      { label: 'candidates', href: '/app/candidates' },
+      { label: 'candidate', href: interview.profileHref },
+    ],
+    back: interview.profileHref,
+    nav: 'candidates',
+    fallback: false,
+  };
+}

@@ -38,6 +38,8 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { PLAIN_TRAIL as PLAIN, type Trail } from '@/features/interviews/domain/origin.ts';
+import { trailItems } from './trailItems.tsx';
 import { FindingLines, LimitLine, Standing, type Finding } from '@/features/evidence-profile';
 import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
 import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domain/scorecard.ts';
@@ -193,7 +195,6 @@ const linkIcon = svg(
   <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
 );
 
-const INTERVIEWS = '/app/interviews' as Route;
 /** The outcomes after which the scorecard is submitted. */
 const DONE: readonly (SubmitOutcome | 'submitting')[] = ['updated', 'unchanged', 'already'];
 
@@ -205,6 +206,7 @@ export function Scorecard({
   confirmBody,
   quietSubmit = false,
   liveHref,
+  trail = PLAIN,
   leaveBlocked = false,
   findings = new Map(),
   canAsk = false,
@@ -226,6 +228,8 @@ export function Scorecard({
   quietSubmit?: boolean;
   /** The live interview page (AIV-P1-196), for a video round still open; absent otherwise. */
   liveHref?: string;
+  /** Where the page was opened from (AIV-P1-710): its breadcrumb steps; "Save and close" goes to its `back`. */
+  trail?: Trail;
   /** A sibling panel is still changing the draft (a meeting-summary fill): leaving waits for it. */
   leaveBlocked?: boolean;
 }) {
@@ -283,9 +287,13 @@ export function Scorecard({
           <Breadcrumb
             label={t('breadcrumb.label')}
             items={[
-              <Link key="interviews" href={INTERVIEWS}>
-                {t('shell.nav.interviews')}
-              </Link>,
+              ...trailItems(trail, {
+                jobs: t('shell.nav.jobs'),
+                interviews: t('shell.nav.interviews'),
+                candidates: t('shell.nav.candidates'),
+                job: view.job,
+                candidate: name,
+              }),
               t('scorecard.crumb', { name, round }),
             ]}
           />
@@ -322,6 +330,8 @@ export function Scorecard({
             actions={[t('mcp.titles.get_interview_links')]}
           />
         )}
+        {/* The job or person the link named is not this interview's, so Interviews stands in (AIV-P1-710). */}
+        {trail.fallback && <p className="text-meta text-text-2">{t('scorecard.originGone')}</p>}
         {!view.canEdit && (
           <p className="text-body text-text">
             {t(view.submitted ? 'scorecard.submittedReadOnly' : 'scorecard.readOnly')}

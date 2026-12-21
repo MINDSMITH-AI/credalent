@@ -154,6 +154,9 @@ export type ScorecardCompetency = {
 
 export type ScorecardData = {
   interviewId: string;
+  /** Opaque ids of the job and person, which an origin must match (AIV-P1-710). */
+  jobId: string;
+  candidateId: string;
   /** Null: the person has no name yet. */
   candidate: string | null;
   job: string;

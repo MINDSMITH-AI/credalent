@@ -239,7 +239,7 @@ test('Scenario: Select an interview', async ({ page }) => {
   await expect(panel.getByRole('listitem').filter({ hasText: 'System design' })).toBeVisible();
   await expect(panel.getByRole('link', { name: 'Interview guide' })).toHaveAttribute(
     'href',
-    `/app/interviews/${ids.arjun}`,
+    new RegExp(`^/app/interviews/${ids.arjun}(\\?from=[\\w-]+)?$`),
   );
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // The chosen interview is page state: nothing in the address or the browser's storage names it.
@@ -533,6 +533,6 @@ test('Starting an interview from "More actions" opens its scorecard', async ({ p
   await entry(page, 'Priya Nair').click();
   await selected(page).getByText('More actions').click();
   await selected(page).getByRole('button', { name: 'Start interview with Priya Nair' }).click();
-  await expect(page).toHaveURL(new RegExp(`/app/interviews/${ids.priya}$`));
+  await expect(page).toHaveURL(new RegExp(`/app/interviews/${ids.priya}(\\?from=[\\w-]+)?$`));
   expect((await stored(ids.priya))?.['status']).toBe('in_progress');
 });

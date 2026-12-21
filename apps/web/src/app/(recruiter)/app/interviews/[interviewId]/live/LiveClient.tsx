@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { withOrigin, type Trail } from '@/features/interviews/domain/origin.ts';
 import { useAskAssistant } from '@/features/assistant';
 import type { LiveTaskView } from '@/features/live-task/domain/liveTask.ts';
 import { LiveInterview } from '@/features/scorecard/components/LiveInterview.tsx';
@@ -17,12 +18,16 @@ import { LiveTaskClient } from '../LiveTaskClient.tsx';
 export function LiveClient({
   data,
   liveTasks = null,
+  trail,
+  from,
 }: {
   data: ScorecardData;
   /** The interview's live tasks, for who holds the scorecard (AIV-P2-102); null for anyone else: no section. */
   liveTasks?: LiveTaskView[] | null;
+  trail?: Trail;
+  from?: string;
 }) {
-  const scorecard = useScorecardController(data);
+  const scorecard = useScorecardController(data, trail?.back);
   const effect = useScoreEffectController(data, scorecard.draft);
   const [current, setCurrent] = useState(0);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -32,7 +37,8 @@ export function LiveClient({
   return (
     <LiveInterview
       view={{ status: 'ready', ...data, ...scorecard, previewBlock: null, onSubmit: () => undefined }}
-      scorecardHref={`/app/interviews/${data.interviewId}`}
+      scorecardHref={withOrigin(`/app/interviews/${data.interviewId}`, from)}
+      {...(trail && { trail })}
       current={current}
       onCurrent={setCurrent}
       canAsk={canAsk}
