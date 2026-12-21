@@ -135,8 +135,9 @@ export function ProfileLive({
   const addLink = useAddWorkLinkController(profile.applicationId);
   const { row, interview } = next;
   const assess = useAssessFullyController();
-  // AIV-P2-161: interview and evidence request wait for the assessment, so they open its preview and say why.
-  const assessFirst = (why: AssessWhy) => () => {
+  // AIV-P2-161: interview and evidence request wait for the assessment, so they open its preview and say why; "Assess
+  // fully" itself opens it with no why (AIV-P2-164).
+  const assessFirst = (why?: AssessWhy) => () => {
     choose.onCancel();
     pack.onCancel();
     removal.onCancel();
@@ -182,6 +183,9 @@ export function ProfileLive({
       target={target}
       onTargetClosed={clearHashTarget}
       actions={{
+        // AIV-P2-164: someone held leads with "Assess fully"; "Choose for interview" stays, opening the same preview.
+        // `row.assess` is the ranking's: the server offers it to admins and recruiters on an open job only.
+        assess: profile.held && row?.assess && !assess.queued.has(candidateId) ? assessFirst() : null,
         invite:
           next.offers.invite && row
             ? profile.held

@@ -13,11 +13,25 @@ const views = (page: Page) => page.getByRole('radiogroup', { name: 'Views' });
 // AIV-P1-509: one Expandable row per person in the list card; its details open from "Show details for <name>".
 const personRow = (page: Page, name: string) =>
   page
-    .getByRole('region', { name: 'New applications, strongest first' })
+    .getByRole('region', { name: 'New applications: not assessed yet first, then the strongest first pass' })
     .getByRole('listitem')
     .filter({ has: page.getByText(name, { exact: true }) });
 const names = (page: Page) =>
-  page.getByRole('region', { name: 'New applications, strongest first' }).locator('li .min-w-0.flex-1 > .font-bold');
+  page
+    .getByRole('region', { name: 'New applications: not assessed yet first, then the strongest first pass' })
+    .locator('li .min-w-0.flex-1 > .font-bold');
+/**
+ * Everyone's page `n` (from page 1). AIV-P2-164: the 24 not assessed yet come first, so the seven first passes are on
+ * page 3 (Tarek, Fatima, Mark, Anna, Sneha, Paolo) and page 4 (Youssef).
+ */
+const toPage = async (page: Page, n: number) => {
+  const next = page.getByRole('button', { name: 'Next' });
+  await hydrated(next);
+  for (let i = 1; i < n; i++) {
+    await next.click();
+    await expect(page.getByText(`${i * 10 + 1}–${Math.min((i + 1) * 10, 31)} of 31`)).toBeVisible();
+  }
+};
 const openRow = async (page: Page, name: string) => {
   await page.getByRole('button', { name: `Show details for ${name}` }).click();
   return personRow(page, name);
@@ -48,6 +62,7 @@ test("Scenario: The sidebar Inbox badge is the Inbox's Everyone count", async ({
 test('Scenario: A row shows what the first pass rests on', async ({ page }) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox');
+  await toPage(page, 3);
   const fatima = await openRow(page, 'Fatima Al Hammadi');
   await expect(fatima).toContainText('LinkedIn');
   await expect(fatima).toContainText('Referral');
@@ -61,6 +76,7 @@ test('Scenario: A row shows what the first pass rests on', async ({ page }) => {
     /^\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/,
   );
   // Several jobs: one row, under the strongest first pass.
+  await page.getByRole('button', { name: 'Next' }).click();
   await expect(personRow(page, 'Youssef Aziz')).toHaveCount(1);
   await expect(personRow(page, 'Youssef Aziz')).toContainText('Staff Backend Engineer · 5 jobs · best fit shown');
 });
@@ -69,14 +85,16 @@ test('Scenario: A row shows what the first pass rests on', async ({ page }) => {
 test('Scenario: Several jobs, best fit shown, and already submitted: flags with icons and words', async ({ page }) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox');
+  await toPage(page, 3);
   const tarek = personRow(page, 'Tarek Mansour');
   await expect(tarek).toContainText('Staff Backend Engineer · 2 jobs · best fit shown');
   await expect(tarek.getByText('Applied to 2 jobs')).toBeVisible();
-  const youssef = personRow(page, 'Youssef Aziz');
-  await expect(youssef.getByText('Applied to 5 jobs')).toBeVisible();
   const anna = personRow(page, 'Anna Schmidt');
   await expect(anna.getByText('Already submitted, Tue 3 Nov')).toBeVisible();
   await expect(anna.getByRole('link', { name: 'Check before acting' })).toBeVisible();
+  await page.getByRole('button', { name: 'Next' }).click();
+  const youssef = personRow(page, 'Youssef Aziz');
+  await expect(youssef.getByText('Applied to 5 jobs')).toBeVisible();
   await views(page).locator('label', { hasText: 'Already submitted' }).click();
   await expect(names(page)).toHaveText(['Anna Schmidt']);
 });
@@ -85,6 +103,7 @@ test('Scenario: Several jobs, best fit shown, and already submitted: flags with 
 test('Scenario: A person in several jobs is the same number on the Inbox and on their profile', async ({ page }) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox');
+  await toPage(page, 4);
   const youssef = await openRow(page, 'Youssef Aziz');
   await expect(youssef.getByText('Applied to 5 jobs')).toBeVisible();
   // His row asks for evidence, so the profile is opened from the job's ranking, which names everyone who applied.
@@ -98,14 +117,20 @@ test('Scenario: A person in several jobs is the same number on the Inbox and on 
 test('Scenario: Same CV to five roles', async ({ page }) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox');
+  await toPage(page, 3);
+  // Tarek's two applications share a CV too, but his line cites evidence, so it stays as it is.
+  await expect(await openRow(page, 'Tarek Mansour')).not.toContainText('The same CV');
+  await page.getByRole('button', { name: 'Next' }).click();
   const youssef = await openRow(page, 'Youssef Aziz');
   await expect(youssef).toContainText('Staff Backend Engineer · 5 jobs · best fit shown');
   await expect(youssef).toContainText('The same CV sent to all five jobs. Nothing to inspect yet.');
-  // Tarek's two applications share a CV too, but his line cites evidence, so it stays as it is.
-  await expect(await openRow(page, 'Tarek Mansour')).not.toContainText('The same CV');
 });
 
-test('Scenario: Strongest first, nobody rejected: ten a page', async ({ page }) => {
+// AIV-P2-164 (B4): the Inbox is a to-do list, so the people not assessed yet lead, then the first passes, strongest
+// first; nobody is hidden (AGENTS.md 1.5). The order itself is unit-tested in inbox.test.ts.
+test('Scenario: Not assessed yet first, then the strongest first pass, nobody rejected: ten a page (axe, light and dark)', async ({
+  page,
+}) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox?view=needsEvidence');
   // Kept in the URL; back to Everyone by keyboard: one Tab stop, the arrow keys choose.
@@ -117,21 +142,30 @@ test('Scenario: Strongest first, nobody rejected: ten a page', async ({ page }) 
   await expect(page).toHaveURL(/\/app\/inbox$/);
 
   await expect(names(page)).toHaveCount(10);
-  await expect(names(page).first()).toHaveText(/Fatima Al Hammadi|Tarek Mansour/);
-  await expect(names(page).nth(5)).toHaveText('Paolo Garcia');
+  // The caption states the order's basis.
+  await expect(
+    page.getByText(/One person per row: not assessed yet first, then the strongest first pass\./),
+  ).toBeVisible();
+  // The newest arrival not assessed yet is on page 1, above every first pass (AIV-P2-159 orders by mentions, then newest).
+  await expect(names(page).first()).toHaveText('Synthetic applicant 05');
+  await expect(names(page).nth(1)).toHaveText('Synthetic applicant 24');
   await expect(page.getByText('1–10 of 31')).toBeVisible();
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click();
-  await expect(names(page)).toHaveCount(1);
+  await expectAccessible(page);
+  await toPage(page, 3);
+  await expect(names(page).nth(4)).toHaveText(/Fatima Al Hammadi|Tarek Mansour/);
+  await expect(names(page).nth(9)).toHaveText('Paolo Garcia');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(names(page)).toHaveText(['Youssef Aziz']);
   await expect(page.getByText('31–31 of 31')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
 });
 
 // AIV-P2-159: no first pass yet, so the row says which must-haves the CV mentions, with no score and no next step. It
-// sorts above the other unassessed people, right after the seven assessed ones.
+// sorts above the other unassessed people, who all come before the seven assessed ones (AIV-P2-164).
 test('Scenario: Mentions are shown with no score', async ({ page }) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox');
-  await expect(names(page).nth(7)).toHaveText('Synthetic applicant 05');
+  await expect(names(page).first()).toHaveText('Synthetic applicant 05');
   const row = personRow(page, 'Synthetic applicant 05');
   await expect(row).toContainText('1 of 3 must-haves mentioned in CV');
   await expect(row.getByRole('img')).toHaveCount(0);
@@ -256,14 +290,14 @@ test.describe('Inbox bulk actions', () => {
     const preview = (title: RegExp) => page.getByRole('dialog', { name: title });
 
     // Cancel changes nothing, and the selection stays.
-    await page.getByRole('checkbox', { name: 'Select Fatima Al Hammadi' }).check();
+    await page.getByRole('checkbox', { name: 'Select Synthetic applicant 21' }).check();
     await bar.getByRole('button', { name: 'Assess fully' }).click();
     await expect(bar.getByRole('button', { name: /reject|decline/i })).toHaveCount(0);
     await preview(/^Assess 1 person fully/)
       .getByRole('button', { name: 'Cancel' })
       .click();
-    await expect(page.getByRole('checkbox', { name: 'Select Fatima Al Hammadi' })).toBeChecked();
-    await page.getByRole('checkbox', { name: 'Select Fatima Al Hammadi' }).uncheck();
+    await expect(page.getByRole('checkbox', { name: 'Select Synthetic applicant 21' })).toBeChecked();
+    await page.getByRole('checkbox', { name: 'Select Synthetic applicant 21' }).uncheck();
     await expect(bar).toHaveCount(0);
 
     // Assess fully: both leave the Inbox once confirmed.

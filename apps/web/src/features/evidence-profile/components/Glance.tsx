@@ -9,7 +9,8 @@
 //   buttons are drawn for a surface, and the board's "Plan Round 2" is the interview's own action in the header;
 // - the board's fourth figure repeats the score the ring shows, so the tiles are the rank, the skills at the need and the
 //   share checked against real work (not yet available when no score rests on checked work);
-// - with a backed score of 0, "Request evidence" is the one primary button and comes first (AIV-P1-278);
+// - with a backed score of 0, "Request evidence" is the one primary button and comes first (AIV-P1-278); on a held
+//   person (not assessed yet) "Assess fully" is, and comes before it (AIV-P2-164);
 // - the CV facts are the CV's current position and the years its positions span, marked "From the CV, not verified"
 //   (CvFacts, AIV-P1-256): CV parsing stores no location or notice period, and a range is never turned into a count;
 // - no gendered pronouns (fairness X3): the headline names the candidate;
@@ -45,7 +46,7 @@ import type { ReactNode } from 'react';
 import { compareHref } from '@/features/compare/domain/compare.ts';
 import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
-import type { CandidateRow, Skill } from '@/features/ranking/domain/ranking.ts';
+import { rankOf, type CandidateRow, type Skill } from '@/features/ranking/domain/ranking.ts';
 import {
   assessedRows,
   gap,
@@ -122,6 +123,7 @@ export function GlanceSummary({
   requestState?: RequestState | null | undefined;
 }) {
   const t = useTranslations();
+  const tRank = useTranslations('ranking');
   const format = useFormatter();
   const firstName = firstNameOf(name) ?? name;
   // What the open request needs next, as its chip says (AIV-P2-165); else "Evidence requested 12 Dec. Waiting for
@@ -151,7 +153,7 @@ export function GlanceSummary({
     ? [
         [
           t('evidenceProfile.simple.rankLabel'),
-          t('evidenceProfile.simple.rankOf', { rank: score.rank, total: rows.length }),
+          rankOf(tRank, { ...score, claimsOnly: !!score.band }, rows.length),
           notAssessed > 0 ? t('evidenceProfile.simple.rankNotAssessed', { count: notAssessed }) : undefined,
         ],
         [
@@ -293,8 +295,9 @@ export function GlanceWhy({ skills }: { skills: readonly Skill[] }) {
   );
 }
 
-/** "Choose for interview" (the one primary button), "Add to shortlist" and "Request evidence": each opens a preview. */
+/** "Assess fully" on a held person, "Choose for interview", "Add to shortlist" and "Request evidence": each opens a preview; one is primary. */
 export function GlanceActions({
+  assess,
   invite,
   shortlist,
   requestEvidence,
@@ -302,6 +305,8 @@ export function GlanceActions({
   nothingBacked = false,
   removal,
 }: {
+  /** Held, not assessed yet (AIV-P2-164): "Assess fully" is the one primary button and comes first. */
+  assess?: (() => void) | null | undefined;
   invite: (() => void) | null;
   shortlist: (() => void) | null;
   requestEvidence: (() => void) | null;
@@ -312,9 +317,10 @@ export function GlanceActions({
   removal?: ReactNode;
 }) {
   const t = useTranslations();
+  const lead = assess ? 'assess' : nothingBacked ? 'request' : 'invite';
   const request = requestEvidence && (
     <Button
-      variant={nothingBacked ? 'primary' : 'secondary'}
+      variant={lead === 'request' ? 'primary' : 'secondary'}
       onClick={requestEvidence}
       // oxlint-disable-next-line jsx-a11y/no-autofocus -- My desk's "Step in" lands here on purpose; it opens nothing
       autoFocus={focusRequestEvidence}
@@ -324,14 +330,19 @@ export function GlanceActions({
   );
   return (
     <>
-      {nothingBacked && request}
+      {assess && (
+        <Button variant="primary" aria-haspopup="dialog" onClick={assess}>
+          {t('ranking.assess.run')}
+        </Button>
+      )}
+      {lead === 'request' && request}
       {invite && (
-        <Button variant={nothingBacked ? 'secondary' : 'primary'} onClick={invite}>
+        <Button variant={lead === 'invite' ? 'primary' : 'secondary'} onClick={invite}>
           {t('evidenceProfile.simple.invite')}
         </Button>
       )}
       {shortlist && <Button onClick={shortlist}>{t('evidenceProfile.simple.shortlist')}</Button>}
-      {!nothingBacked && request}
+      {lead !== 'request' && request}
       {removal}
     </>
   );

@@ -1,4 +1,5 @@
 import type { DeskJob, RubricState, WorkPattern } from '@credalent/jobs';
+import type { InterviewCounts } from '@/features/job-header/domain/jobHeader.ts';
 import type { ScoreFigures } from '@/features/ranking/domain/score.ts';
 
 /** A Jobs list row as the page hands it to the browser: plain data, only what the card shows (AIV-P1-670). */
@@ -11,6 +12,8 @@ export type JobRow = Pick<DeskJob, 'id' | 'title' | 'team' | 'location' | 'stage
   backed: number;
   /** The distinct people in the job's decision packs, which is the shortlist (AIV-P1-268); 0 with none; null for a viewer who may not read packs. */
   shortlisted: number | null;
+  /** The viewer's interview counts (AIV-P1-711); null when the job has no interview, so each reads "Not yet available". */
+  interviews: InterviewCounts | null;
   /** The agency client's name; null for the team's own job (AIV-P1-056). */
   client: string | null;
   workMode: WorkPattern | null;
@@ -23,7 +26,7 @@ export type JobRow = Pick<DeskJob, 'id' | 'title' | 'team' | 'location' | 'stage
 
 export const toJobRow = (
   job: DeskJob,
-  facts: Pick<JobRow, 'imported' | 'assessed' | 'backed' | 'shortlisted'>,
+  facts: Pick<JobRow, 'imported' | 'assessed' | 'backed' | 'shortlisted' | 'interviews'>,
   client: string | null,
   best?: ScoreFigures | null,
 ): JobRow => ({
@@ -90,11 +93,29 @@ export const statusOf = (row: Pick<JobRow, 'stage' | 'rubric'>): JobStatus =>
 export const funnelOf = (row: JobRow): [number, number, number | null] | null =>
   statusOf(row) === 'draft' ? null : [row.imported, row.assessed, row.shortlisted];
 
-/** The card's one action: where the job's next step is done. */
-export type CardAction = 'finish' | 'addCvs' | 'shortlist';
+/**
+ * "Awaiting review" (AIV-P1-711), basis: observed (AGENTS.md 1.7). People assessed on the approved guide who are on no
+ * decision pack yet, so it counts attention still owed, not a verdict on anyone. Null (not yet
+ * available, never 0) before a guide is approved and for a viewer who may not read shortlists.
+ */
+export const awaitingOf = (row: JobRow): number | null =>
+  row.rubric.approved && row.shortlisted !== null ? Math.max(0, row.assessed - row.shortlisted) : null;
+
+/**
+ * The summary tabs of a job's Interviews tab the card's counts link to (`?tab=`). The values are the ones the shared
+ * Interviews list reads (AIV-P1-713, PR #1803): to-schedule, upcoming, scorecards-due, completed.
+ */
+export const INTERVIEW_TABS = ['to-schedule', 'upcoming', 'scorecards-due'] as const;
+export type InterviewTab = (typeof INTERVIEW_TABS)[number];
+export const interviewsHref = (jobId: string, tab: InterviewTab) => `/app/jobs/${jobId}/interviews?tab=${tab}`;
+
+/** The card's one action: where the job's next step is done. A scorecard due comes first, then people to schedule. */
+export type CardAction = 'finish' | 'addCvs' | 'shortlist' | 'openScorecard' | 'schedule';
 export const actionOf = (row: JobRow, canImport: boolean): CardAction => {
   const status = statusOf(row);
   if (status === 'draft') return 'finish';
+  if (status === 'open' && row.interviews?.scorecardsDue) return 'openScorecard';
+  if (status === 'open' && canImport && row.interviews?.toSchedule) return 'schedule';
   return status === 'open' && row.imported === 0 && canImport ? 'addCvs' : 'shortlist';
 };
 

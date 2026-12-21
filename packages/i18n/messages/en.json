@@ -1787,9 +1787,9 @@
       "submitted": "Already submitted",
       "everyone": "Everyone"
     },
-    "caption": "New applications, strongest first",
+    "caption": "New applications: not assessed yet first, then the strongest first pass",
     "title": "Inbox",
-    "description": "{count, plural, one {# new application} other {# new applications}}. One person per row. The bar shows the must-haves.",
+    "description": "{count, plural, one {# new application} other {# new applications}}. One person per row: not assessed yet first, then the strongest first pass. The bar shows the must-haves.",
     "listTitle": "{view} · {count}",
     "showDetails": "Show details for {name}",
     "mustHaves": "Must-haves",
@@ -1927,6 +1927,7 @@
     "observed": "Observed",
     "evidenceFound": "Evidence found: {backed} of {assessed}",
     "notYetAvailable": "Not yet available",
+    "dash": "–",
     "loading": "Loading jobs…",
     "intro": "Each job ranks its candidates on evidence of real work.",
     "filters": {
@@ -1950,6 +1951,12 @@
       "assessed": "Assessed",
       "shortlisted": "Shortlisted"
     },
+    "interviews": {
+      "awaiting": "Awaiting review",
+      "to-schedule": "To schedule",
+      "upcoming": "Upcoming",
+      "scorecards-due": "Scorecards due"
+    },
     "summary": {
       "draft": "Competencies drafted, not saved yet.",
       "noCvs": "No CVs yet.",
@@ -1960,7 +1967,9 @@
     "action": {
       "finish": "Finish job",
       "addCvs": "Add CVs",
-      "shortlist": "See shortlist"
+      "shortlist": "See shortlist",
+      "openScorecard": "Open scorecard",
+      "schedule": "Schedule interviews"
     },
     "empty": {
       "active": "No open jobs. Add a job to start.",
@@ -3757,6 +3766,18 @@
     "lateSend": "Applications for this job closed on {day, date, fullDate}. Your application was not sent."
   },
   "jobHeader": {
+    "switch": {
+      "button": "Switch job",
+      "title": "Switch job",
+      "hint": "You stay on the same step when the other job has it open.",
+      "search": "Search jobs",
+      "close": "Close",
+      "found": "{count, plural, =0 {No jobs found} one {# job found} other {# jobs found}}",
+      "none": "No job matches. Check the title.",
+      "current": "This job",
+      "status": { "open": "Open", "draft": "Draft", "closed": "Closed" },
+      "locked": "{step} starts once the scoring guide is approved."
+    },
     "stagesLabel": "Stages of this job",
     "hiringOwner": "Hiring owner: {name}",
     "invitedOwner": "Hiring owner: invited {name}, not yet accepted",
@@ -5769,6 +5790,8 @@
     },
     "howOrdered": "How this is ordered",
     "tied": "Tied #{from}–{to}",
+    "rankOf": "#{rank} of {total}",
+    "rankOfTied": "Tied #{rank}–{tiedTo} of {total}",
     "claimsOnly": "Claims only",
     "allZero": {
       "tag": "Not verified",
@@ -6110,7 +6133,6 @@
       "compareWith": "Compare with #{first} and #{second}",
       "compareWithOne": "Compare with #{first}",
       "summary": "At a glance",
-      "rankOf": "#{rank} of {total}",
       "rankNotAssessed": "{count} not assessed yet",
       "line": {
         "interviewTop": "Interview {name}. Strongest match, and most of it is confirmed by a second source.",
@@ -6164,7 +6186,7 @@
     "fitTitle": "Fit for {job}",
     "upTo": "up to {upTo} if {claims, plural, =0 {claims hold} =1 {their one open claim holds} =2 {their two open claims hold} other {their # open claims hold}}",
     "meetsNeed": "at the needed level on {meets} of {count} competencies",
-    "rank": "rank {rank} of {ranked}{notAssessed, plural, =0 {} other { · {notAssessed} not assessed yet}}",
+    "rank": "{position}{notAssessed, plural, =0 {} other { · {notAssessed} not assessed yet}}",
     "awaitingRubric": "Jobs without an approved scoring guide are not assessed.",
     "whyTitle": "Why they are ranked here",
     "withoutAi": "Summary written from the evidence",
@@ -6322,10 +6344,8 @@
     "roles": {
       "title": "Across your jobs",
       "intro": "Applied to {applied} of {total} jobs.",
-      "best": "· best fit, rank {rank} of {ranked}",
-      "rank": "· rank {rank} of {ranked}",
-      "tied": "· tied rank {rank}–{tiedTo} of {ranked}",
-      "claimsOnly": "· claims only",
+      "best": "· best fit, {position}",
+      "rank": "· {position}",
       "othersNotAssessed": "· {count} not assessed yet",
       "notAssessed": "Not assessed: scoring guide not approved"
     },
@@ -6555,6 +6575,7 @@
     "summaryJob": "{count, plural, one {# interview} other {# interviews}} completed with {people, plural, one {# person} other {# people}} so far.",
     "observed": "Observed",
     "empty": "No interviews yet.",
+    "openJobCalendar": "Open the calendar for this job",
     "emptyJob": "No candidate is invited to interview yet.",
     "goToRanking": "Go to ranking",
     "emptyOngoing": "No ongoing interviews.",

@@ -144,6 +144,14 @@ describe('Scenario: The summary, reasons and proof of the top pick', () => {
     screen.getByText('2 not assessed yet');
   });
 
+  // AIV-P2-164 (B6): the tile states the band as the fit line and "Across your jobs" do, never its first position alone.
+  it('states a shared claims-only band as "Tied #7–19 of 22"', () => {
+    const base = rows[1] as CandidateRow;
+    const tied = { ...base, score: { ...(base.score as NonNullable<CandidateRow['score']>), rank: 7, tiedTo: 19 } };
+    show(<GlanceSummary row={tied} rows={rows} name="Fatima Al Hammadi" cvFacts={null} actions={null} />);
+    screen.getByText('Tied #7–19 of 21');
+  });
+
   it("another candidate's band names no top pick", () => {
     const fatima = rows[1] as CandidateRow;
     show(<GlanceSummary row={fatima} rows={rows} name="Fatima Al Hammadi" cvFacts={null} actions={null} />);
@@ -291,6 +299,19 @@ describe('Scenario: The headline says what the open request needs next', () => {
       />,
     );
     screen.getByRole('link', { name: 'Review the answers' });
+  });
+});
+
+// AIV-P2-164 (B10): someone held leads with "Assess fully"; "Choose for interview" stays, secondary.
+describe("Scenario: Assess fully is the held profile's primary action", () => {
+  // mutation check: kept `invite` primary when `assess` is given -> this test failed (two primary buttons)
+  it('makes "Assess fully" the one primary button, first, and "Choose for interview" secondary', () => {
+    show(<GlanceActions assess={() => {}} invite={() => {}} shortlist={null} requestEvidence={() => {}} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Assess fully', 'Choose for interview', 'Request evidence']);
+    expect(buttons.filter((b) => b.className.includes('text-on-action')).map((b) => b.textContent)).toEqual([
+      'Assess fully',
+    ]);
   });
 });
 

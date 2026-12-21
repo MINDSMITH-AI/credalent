@@ -197,7 +197,7 @@ afterEach(() => {
 
 describe('loadProfile: someone removed from the job (AIV-P1-465)', () => {
   // SAFETY: mutation check: read `ranking.rows` instead of `onJob` for the rank and total -> this test failed (rank 2 of 2)
-  it('another candidate removed above her: Sara reads rank 1 of 1, with her status line', async () => {
+  it('another candidate removed above her: Sara reads #1 of 1, with her status line', async () => {
     assessed();
     fake.list.mockResolvedValue([sara, { ...sara, applicationId: 'a2', personId: 'p0', stage: 'removed' }]);
     fake.ranking.mockResolvedValue({
@@ -211,6 +211,23 @@ describe('loadProfile: someone removed from the job (AIV-P1-465)', () => {
     const profile = await loadProfile(SARA, JOB);
     expect(profile).toMatchObject({ fit: { status: 'scored', rank: 1, ranked: 1 } });
     expect(profile && typeof profile === 'object' && 'fit' in profile && 'glance' in profile.fit).toBe(true);
+  });
+
+  // AIV-P2-164 (B6): the fit line reads the band's positions, as the header tile and "Across your jobs" do.
+  // mutation check: set `rank: row.rank` instead of `tiedRank(...)` -> this test failed (rank 2, no tiedTo)
+  it('a claims-only band shared with another reads its first and last positions', async () => {
+    assessed();
+    fake.list.mockResolvedValue([sara, { ...sara, applicationId: 'a2', personId: 'p0' }]);
+    const band = { from: 30, to: 39, width: 10, measured: new Date('2026-12-04T12:00:00.000Z') };
+    fake.ranking.mockResolvedValue({
+      status: 'ranked',
+      rubricVersionId: VERSION,
+      rows: [
+        { ...row, candidateId: 'p0', rank: 1, backedScore: 0, band },
+        { ...row, rank: 2, backedScore: 0, band },
+      ],
+    });
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ fit: { status: 'scored', rank: 1, tiedTo: 2, ranked: 2 } });
   });
 
   // SAFETY: mutation check: counted only the scored rows for `ranked` -> this test failed (1 instead of 4)

@@ -59,7 +59,12 @@ export function interviewAction(row: Pick<RankedRow, 'interview'> | undefined) {
 
 /** What the profile's header offers, as the page hands it to the browser. */
 export type ProfileActions = {
-  /** "Choose for interview", the one primary button, which opens the choose preview; null when not offered. */
+  /**
+   * Held, not assessed yet (AIV-P2-164): "Assess fully", then the one primary button, which opens its preview; absent
+   * or null otherwise. The server decides who gets it (AIV-P2-161).
+   */
+  assess?: (() => void) | null;
+  /** "Choose for interview", the primary button unless another leads, which opens the choose preview; null when not offered. */
   invite: (() => void) | null;
   /** "Add to shortlist", which opens the add-to-pack preview; null when not offered. */
   shortlist: (() => void) | null;

@@ -17,7 +17,20 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { formatScore } from '@/features/ranking/domain/score.ts';
-import { actionOf, funnelOf, jobHref, statusOf, summaryOf, type JobRow, type JobStatus } from '../domain/jobsList.ts';
+import {
+  actionOf,
+  type CardAction,
+  awaitingOf,
+  funnelOf,
+  INTERVIEW_TABS,
+  interviewsHref,
+  jobHref,
+  statusOf,
+  summaryOf,
+  type InterviewTab,
+  type JobRow,
+  type JobStatus,
+} from '../domain/jobsList.ts';
 
 const STATUS: Record<JobStatus, { tone: ChipTone; icon: typeof CircleCheck }> = {
   open: { tone: 'ok', icon: CircleCheck },
@@ -25,6 +38,20 @@ const STATUS: Record<JobStatus, { tone: ChipTone; icon: typeof CircleCheck }> = 
   closed: { tone: 'neutral', icon: Lock },
 };
 const FIGURES = ['cvs', 'assessed', 'shortlisted'] as const;
+// Each tab's count in the row's interview counts.
+const COUNT_OF = {
+  'to-schedule': 'toSchedule',
+  upcoming: 'upcoming',
+  'scorecards-due': 'scorecardsDue',
+} as const satisfies Record<InterviewTab, string>;
+// The card's one action: where it goes (AIV-P1-670, AIV-P1-711).
+const ACTION_HREF: Record<CardAction, (id: string) => string> = {
+  finish: (id) => jobPageHref(id, 'rubric'),
+  addCvs: (id) => jobPageHref(id, 'import'),
+  openScorecard: (id) => interviewsHref(id, 'scorecards-due'),
+  schedule: (id) => interviewsHref(id, 'to-schedule'),
+  shortlist: (id) => `/app/jobs/${id}/candidates`,
+};
 
 /** One job as its card: status, where it is, how far it has got, and the one thing to do next. */
 export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean }) {
@@ -37,8 +64,8 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
   return (
     <Card
       as="article"
-      className="row-span-5 grid grid-rows-subgrid"
-      contentClassName="row-span-5 grid grid-rows-subgrid gap-y-4"
+      className="row-span-6 grid grid-rows-subgrid"
+      contentClassName="row-span-6 grid grid-rows-subgrid gap-y-4"
     >
       <div className="flex items-start gap-3">
         <h2 className="min-w-0 flex-1 font-display text-section text-text">
@@ -69,7 +96,7 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
               <dd className="order-first text-card font-bold tabular-nums text-text">
                 {figures?.[i] ?? (
                   <>
-                    <span aria-hidden="true">{'–'}</span>
+                    <span aria-hidden="true">{t('dash')}</span>
                     <span className="sr-only">{t('notYetAvailable')}</span>
                   </>
                 )}
@@ -84,25 +111,56 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
           <p className="sr-only">{t('evidenceFound', { backed: row.backed, assessed: row.assessed })}</p>
         )}
       </div>
+      {/* Awaiting review is a plain figure; each interview count links to that job's Interviews tab (AIV-P1-711). */}
+      <dl className="grid grid-cols-2 gap-2 text-meta">
+        <Count label={t('interviews.awaiting')} value={awaitingOf(row)} />
+        {INTERVIEW_TABS.map((tab) => (
+          <Count
+            key={tab}
+            label={t(`interviews.${tab}`)}
+            value={row.interviews?.[COUNT_OF[tab]] ?? null}
+            href={interviewsHref(row.id, tab)}
+          />
+        ))}
+      </dl>
       <p className="min-h-5.5 text-body text-text-2">
         <Summary row={row} />
       </p>
       <div className="flex items-end justify-end">
-        <Link
-          href={
-            (action === 'finish'
-              ? jobPageHref(row.id, 'rubric')
-              : action === 'addCvs'
-                ? jobPageHref(row.id, 'import')
-                : `/app/jobs/${row.id}/candidates`) as Route
-          }
-          className={buttonClassName('secondary')}
-        >
+        <Link href={ACTION_HREF[action](row.id) as Route} className={buttonClassName('secondary')}>
           {t(`action.${action}`)}
           <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
       </div>
     </Card>
+  );
+}
+
+/** One labelled figure; null is "Not yet available", never 0 (AGENTS.md 1.7). */
+function Count({ label, value, href }: { label: string; value: number | null; href?: string }) {
+  const t = useTranslations('jobsList');
+  const text =
+    value === null ? (
+      <>
+        <span aria-hidden="true">{t('dash')}</span>
+        <span className="sr-only">{t('notYetAvailable')}</span>
+      </>
+    ) : (
+      value
+    );
+  return (
+    <div className="flex items-baseline gap-2">
+      <dd className="order-first font-bold tabular-nums text-text">
+        {href && value !== null ? (
+          <Link href={href as Route} className="underline underline-offset-2" aria-label={`${value} ${label}`}>
+            {text}
+          </Link>
+        ) : (
+          text
+        )}
+      </dd>
+      <dt className="text-text-2">{label}</dt>
+    </div>
   );
 }
 

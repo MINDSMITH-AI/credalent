@@ -1,5 +1,5 @@
 import 'server-only';
-import { listedCount, onJobRanking } from '@/features/ranking/domain/ranking.ts';
+import { bandPositions, listedCount, onJobRanking, tiedRank } from '@/features/ranking/domain/ranking.ts';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { parseRepositoryUrl, type EvidenceItemView, type WorkLinkRead } from '@credalent/evidence';
 import { personLabel } from '@credalent/identity';
@@ -246,7 +246,8 @@ export async function loadProfile(
       ? { status: 'not_scored' }
       : {
           status: 'scored',
-          rank: row.rank,
+          // The band's positions, as the ranking and "Across your jobs" state them (AIV-P2-164).
+          ...tiedRank(row, bandPositions(onJob)),
           backedScore: row.backedScore,
           upperBound: row.upperBound,
           meetsNeed: row.meetsNeed,
