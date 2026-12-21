@@ -101,20 +101,25 @@ export { PANEL_REASON_MAX };
  * A panel change (AIV-P1-281): with `interviewerUserId`, add them to the interview's round; without, the interview's
  * interviewer is not taking part. The dialog checks it before Confirm; the server action again.
  */
-export const panelChangeSchema = z.strictObject({
-  interviewId: z.uuid(),
-  interviewerUserId: z.uuid().optional(),
-  /** A guest who has not accepted yet (AIV-P1-486), instead of `interviewerUserId`. */
-  invitationId: z.uuid().optional(),
-  /** A guest who has not accepted yet is taken off the round (AIV-P1-E19). */
-  removeInvitationId: z.uuid().optional(),
-  reason: z.string().trim().min(1).max(PANEL_REASON_MAX),
-});
+export const panelChangeSchema = z
+  .strictObject({
+    interviewId: z.uuid(),
+    interviewerUserId: z.uuid().optional(),
+    /** A guest who has not accepted yet (AIV-P1-486), instead of `interviewerUserId`. */
+    invitationId: z.uuid().optional(),
+    /** A guest who has not accepted yet is taken off the round (AIV-P1-E19). */
+    removeInvitationId: z.uuid().optional(),
+    reason: z.string().trim().min(1).max(PANEL_REASON_MAX),
+  })
+  .refine((input) => !(input.invitationId && input.removeInvitationId), { path: ['removeInvitationId'] });
 export type WaitingGuest = { invitationId: string; name: string };
 export type PanelError = 'onPanel' | 'notOnJob' | 'changed' | 'panelLast' | 'failed';
 export type PanelChangeResult = { ok: true } | { ok: false; error: PanelError };
 
-/** "Add interviewer" or "Not taking part" on one row of a round (AIV-P1-281); the controller builds it. */
+/**
+ * "Add interviewer", "Not taking part" or, for a guest who has not accepted yet, "Remove" on one row of a round
+ * (AIV-P1-281, AIV-P1-E19); the controller builds it.
+ */
 export type PanelView = {
   row: InterviewRow | null;
   mode: 'add' | 'withdraw' | 'removeGuest';

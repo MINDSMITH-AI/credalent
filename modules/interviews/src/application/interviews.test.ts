@@ -87,6 +87,7 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     canInterview: async (_ctx, userId) => userId === LINA || userId === AYESHA,
     isSyntheticWorkspace: async () => false,
     jobOpen: async () => undefined,
+    jobIsOpen: async () => true,
     newId: () => id(61),
     now: () => NOW,
     ...over,

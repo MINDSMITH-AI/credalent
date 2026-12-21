@@ -28,7 +28,7 @@ export async function queueInterviewerEmail(
   await queueCalendarFile(ctx, {
     interview,
     jobTitle: job.title,
-    sender: await senderFor({ ...ctx, userId: fromUserId }),
+    sender: await senderFor(ctx, fromUserId),
   });
 }
 

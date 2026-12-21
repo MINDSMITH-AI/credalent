@@ -39,9 +39,17 @@ async function onAccepted(ctx: WorkspaceContext, invitation: Invitation): Promis
     await getIdentity().setDisplayName(ctx.userId, invitation.name, { tx: ctx.tx, onlyIfEmpty: true });
   // A guest interviewer put on a round before accepting joins it now (AIV-P1-486).
   if (invitation.role === 'interviewer')
-    await getInterviews().activatePendingInterviewers(ctx, invitation.id, (interviewId, addedBy) =>
-      queueInterviewerEmail(ctx, interviewId, addedBy),
-    );
+    await getInterviews().activatePendingInterviewers(ctx, invitation.id, async (interviewId, addedBy) => {
+      // Best effort: a missing sender or a failed queue never fails the acceptance (AIV-P1-E19). Ids only in the log.
+      try {
+        await queueInterviewerEmail(ctx, interviewId, addedBy);
+      } catch (error) {
+        log.warn(
+          { area: 'members', interviewId, 'error.type': error instanceof Error ? error.name : 'unknown' },
+          'guest round email not queued',
+        );
+      }
+    });
   const [jobId] = invitation.jobIds;
   if (!jobId || !invitesOwnerOf(invitation, jobId)) return;
   const assigned = await getJobs().assignInvitedOwner(ctx, jobId, {

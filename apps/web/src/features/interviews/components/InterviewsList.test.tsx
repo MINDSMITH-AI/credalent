@@ -208,13 +208,14 @@ describe('Row action by status', () => {
   });
 
   // AIV-P1-E19: a guest who has not accepted can be taken off the round from the row.
-  it('a waiting guest has a Remove button that asks to remove them from that round', async () => {
+  it('a waiting guest has a row action that asks to remove them from that round', async () => {
     const onOpen = vi.fn();
     const waiting = { invitationId: 'inv-1', name: 'Daniel Reyes' };
     const panel = { onOpen } as unknown as PanelView;
     show(ready({ rows: [row({ guestsWaiting: [waiting] })], panel }));
+    await userEvent.click(screen.getByRole('button', { name: /^More actions for the interview with/ }));
     await userEvent.click(
-      screen.getByRole('button', { name: 'Remove Daniel Reyes from the round, who has not accepted yet' }),
+      screen.getByRole('menuitem', { name: /Remove Daniel Reyes \(not accepted yet\) from the round/ }),
     );
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1' }), 'removeGuest', waiting);
   });

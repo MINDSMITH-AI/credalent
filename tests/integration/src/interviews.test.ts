@@ -1344,8 +1344,11 @@ describe('AIV-P1-486: a guest on a round before accepting', () => {
   });
 
   it('accepting joins the round with an interview of their own, audited, and nothing more of the job', async () => {
+    const told: [string, string][] = [];
     await workspaces.acceptInvitation({ userId: GUEST, email: EMAIL }, token, (ctx, accepted) =>
-      panel.activatePendingInterviewers(ctx, accepted.id),
+      panel.activatePendingInterviewers(ctx, accepted.id, async (joinedId, addedBy) => {
+        told.push([joinedId, addedBy]);
+      }),
     );
     const round = await roundOf();
     expect(round.map((i) => [i.interviewerUserId, i.status, i.scheduledAt])).toEqual([
@@ -1354,6 +1357,8 @@ describe('AIV-P1-486: a guest on a round before accepting', () => {
     ]);
     expect(await waiting()).toBe(0);
     const own = round.find((i) => i.interviewerUserId === GUEST)?.id ?? '';
+    // SAFETY: mutation check: removed the alongside loop from activatePendingInterviewers -> this test failed (the guest was never told)
+    expect(told).toEqual([[own, AYESHA]]);
     expect(await entries(own)).toContainEqual(
       expect.objectContaining({ action: 'interview.interviewer_added', actor: { type: 'user', id: GUEST } }),
     );
@@ -1407,7 +1412,7 @@ describe('AIV-P1-486: a guest on a round before accepting', () => {
     return invited;
   };
 
-  // SAFETY: mutation check: removed authorize from removePendingInterviewer -> this test failed (a recruiter without the job removed the guest)
+  // SAFETY: mutation check: removed authorize from removePendingInterviewer -> this test failed (an interviewer granted the job removed the guest)
   it('a waiting guest is removed from the round with a reason, audited by invitation id; only who schedules may', async () => {
     const { invitation } = await waitingGuest('remove-me@example.com');
     const before = await waiting();
@@ -1438,6 +1443,21 @@ describe('AIV-P1-486: a guest on a round before accepting', () => {
     const { invitation } = await waitingGuest('revoked@example.com');
     const before = await waiting();
     await as(AYESHA, w1, (ctx) => workspaces.revokeInvitation(ctx, invitation.id));
+    expect((await as(AYESHA, w1, (ctx) => panel.listPendingInterviewers(ctx, [first])))[first]).not.toContain(
+      invitation.id,
+    );
+    expect(await waiting()).toBe(before - 1);
+  });
+
+  // AIV-P1-E19: an invitation that has expired clears its row as a revoked one does.
+  it('an expired invitation clears its waiting row', async () => {
+    const { invitation } = await waitingGuest('expired@example.com');
+    const before = await waiting();
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(
+        sql`update workspaces.invitation set expires_at = now() - interval '1 day' where id = ${invitation.id}`,
+      ),
+    );
     expect((await as(AYESHA, w1, (ctx) => panel.listPendingInterviewers(ctx, [first])))[first]).not.toContain(
       invitation.id,
     );

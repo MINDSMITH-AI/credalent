@@ -37,6 +37,7 @@ vi.mock('@/server/auth', () => ({
   getSessionUserId: async () => 'u-huda',
   getIdentity: () => ({ getUser: fake.user, setDisplayName: fake.setName }),
 }));
+vi.mock('@credalent/observability', () => ({ log: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
@@ -116,6 +117,17 @@ describe('accepting an invitation', () => {
     fake.invitation = invitation({});
     await expect(join()).rejects.toThrow('NEXT_REDIRECT');
     expect(fake.activate).not.toHaveBeenCalled();
+  });
+
+  // AIV-P1-E19: the guest's round email is best effort; a sender that cannot be read never fails the acceptance.
+  it('a guest round email that cannot be queued does not fail the acceptance', async () => {
+    fake.invitation = invitation({ role: 'interviewer' });
+    fake.email.mockRejectedValueOnce(new Error('sender or workspace not found'));
+    fake.activate.mockImplementationOnce(async (...args: unknown[]) => {
+      await (args[2] as (i: string, a: string) => Promise<void>)('i-1', 'u-recruiter');
+    });
+    await expect(join()).rejects.toThrow('NEXT_REDIRECT');
+    expect(fake.email).toHaveBeenCalledOnce();
   });
 
   // AIV-P1-302: the module's acceptInvitation writes both the membership and its audit row.

@@ -356,7 +356,6 @@ function CandidateCell({ row }: { row: InterviewRow }) {
 
 function RoundCell({ row }: { row: InterviewRow }) {
   const t = useTranslations('interviews');
-  const { onPanel } = use(RowActions);
   return (
     <>
       <span className="whitespace-nowrap">{row.roundName ?? t('roundNumber', { n: row.round })}</span>
@@ -368,19 +367,8 @@ function RoundCell({ row }: { row: InterviewRow }) {
       )}
       {/* AIV-P1-486: a guest put on the round before accepting. */}
       {row.guestsWaiting?.map(({ invitationId, name }) => (
-        <span key={invitationId} className="flex items-center gap-1 text-meta text-text-2">
+        <span key={invitationId} className="block text-meta text-text-2">
           {t('panel.waiting', { name })}
-          {/* AIV-P1-E19: a guest who has not accepted can be taken off the round. */}
-          {onPanel && (
-            <Button
-              variant="ghost"
-              size="compact"
-              onClick={() => onPanel(row, 'removeGuest', { invitationId, name })}
-              aria-label={t('panel.removeGuestFor', { name })}
-            >
-              {t('panel.removeGuest')}
-            </Button>
-          )}
         </span>
       ))}
     </>
@@ -554,6 +542,16 @@ function useRowItems(row: InterviewRow): Item[] {
       icon: icon(UserMinus),
       onSelect: () => onPanel(row, 'withdraw'),
     });
+  // AIV-P1-E19: a guest who has not accepted is taken off the round, as a row action beside "Not taking part".
+  if (onPanel)
+    for (const { invitationId, name: guest } of row.guestsWaiting ?? [])
+      items.push({
+        id: `remove-${invitationId}`,
+        label: t('panel.removeGuest', { name: guest }),
+        name: t('panel.removeGuest', { name: guest }),
+        icon: icon(UserMinus),
+        onSelect: () => onPanel(row, 'removeGuest', { invitationId, name: guest }),
+      });
   return items;
 }
 
@@ -666,6 +664,16 @@ export function PanelActions({ row, starts, many }: { row: InterviewRow; starts?
           aria-label={t('panel.withdrawFor', { interviewer, name })}
         />
       )}
+      {onPanel &&
+        row.guestsWaiting?.map(({ invitationId, name: guest }) => (
+          <IconButton
+            key={invitationId}
+            label={t('panel.removeGuest', { name: guest })}
+            icon={<UserMinus aria-hidden="true" className="size-4" />}
+            onClick={() => onPanel(row, 'removeGuest', { invitationId, name: guest })}
+            aria-label={t('panel.removeGuest', { name: guest })}
+          />
+        ))}
     </>
   );
 }

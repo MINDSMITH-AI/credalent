@@ -159,6 +159,10 @@ export type Ports = {
    * contract's `listJobInterviewers`); undefined in an app that does not wire it: guests then cannot be put on a round.
    */
   pendingGuest?(ctx: WorkspaceContext, invitationId: string, job: JobResource): Promise<boolean>;
+  /** The ids of the job's guest invitations still open, in one read (AIV-P1-E19). Undefined: nothing is cleared. */
+  openGuestIds?(ctx: WorkspaceContext, job: JobResource): Promise<string[]>;
+  /** Whether the job still takes changes (not closed), without throwing, for a caller that skips instead of failing. */
+  jobIsOpen(ctx: WorkspaceContext, jobId: string): Promise<boolean>;
   isSyntheticWorkspace(ctx: WorkspaceContext): Promise<boolean>;
   /** Throws `JobClosedError` when the job is closed (the jobs contract's `assertJobOpen`, AIV-P1-478). */
   jobOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
@@ -400,17 +404,6 @@ export function interviewUseCases(ports: Ports) {
     const job = interview && (await jobResource(ctx, interview.jobId));
     if (!interview || !job) throw new InterviewError('interview_not_found');
     return { interview, job };
-  }
-
-  /** Whether the job still takes changes; only the jobs module's closed refusal counts, anything else is thrown. */
-  async function jobIsOpen(ctx: WorkspaceContext, jobId: string) {
-    try {
-      await ports.jobOpen(ctx, jobId);
-      return true;
-    } catch (error) {
-      if (error instanceof Error && error.name === 'JobClosedError') return false;
-      throw error;
-    }
   }
 
   /**
@@ -871,17 +864,17 @@ export function interviewUseCases(ports: Ports) {
     async listPendingInterviewers(ctx: WorkspaceContext, interviewIds: string[]): Promise<Record<string, string[]>> {
       const store = storeFor(ctx.tx);
       const found: Interview[] = [];
-      const seen = new Map<string, boolean>();
+      const seen = new Map<string, JobResource | null>();
       for (const id of new Set(interviewIds)) {
         const interview = await store.find(ctx.workspaceId, id);
         if (!interview) continue;
         if (!seen.has(interview.jobId)) {
           const job = await jobResource(ctx, interview.jobId);
-          let allowed = false;
+          let allowed: JobResource | null = null;
           if (job)
             try {
               await authorize(ctx, 'interview.schedule', job);
-              allowed = true;
+              allowed = job;
             } catch (error) {
               if (!(error instanceof ForbiddenError)) throw error;
             }
@@ -893,14 +886,20 @@ export function interviewUseCases(ports: Ports) {
         applicationIds: [...new Set(found.map((i) => i.applicationId))],
       });
       // A revoked or expired invitation is no longer a guest to wait for (AIV-P1-E19): its row goes. No audit entry: no
-      // person decided it (AGENTS.md 3.6); the invitation's own revoke or expiry is the record.
+      // person decided it (AGENTS.md 3.6); the invitation's own revoke or expiry is the record. The open guests are read
+      // once per job.
+      // shortcut: an invitation that expired and is reissued later has already lost its rows if the list was opened in
+      // between, so the recruiter adds the guest to the round again; track revoked and expired apart if that bites.
+      const openByJob = new Map<string, Set<string>>();
       const pending: typeof all = [];
       for (const row of all) {
-        const job = found.find((i) => i.applicationId === row.applicationId)?.jobId;
-        const resource = job && (await jobResource(ctx, job));
-        if (resource && ports.pendingGuest && !(await ports.pendingGuest(ctx, row.invitationId, resource))) {
+        const jobId = found.find((i) => i.applicationId === row.applicationId)?.jobId;
+        const job = jobId ? seen.get(jobId) : null;
+        if (job && ports.openGuestIds && !openByJob.has(job.jobId))
+          openByJob.set(job.jobId, new Set(await ports.openGuestIds(ctx, job)));
+        if (job && ports.openGuestIds && !openByJob.get(job.jobId)?.has(row.invitationId))
           await store.deletePending(ctx.workspaceId, row.id);
-        } else pending.push(row);
+        else pending.push(row);
       }
       return Object.fromEntries(
         found.map((i) => [
@@ -937,7 +936,7 @@ export function interviewUseCases(ports: Ports) {
         if (
           anchor &&
           job &&
-          (await jobIsOpen(ctx, job.jobId)) &&
+          (await ports.jobIsOpen(ctx, job.jobId)) &&
           !(await roundOf(ctx, anchor)).some((other) => other.interviewerUserId === ctx.userId)
         ) {
           const added = await addToRound(ctx, job, anchor, ctx.userId, true);
