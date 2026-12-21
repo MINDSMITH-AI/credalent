@@ -2,6 +2,8 @@
 
 import { IntlProvider } from '@credalent/i18n/react';
 import type { ComponentProps } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { navOf, parseOrigin } from '@/features/interviews/domain/origin.ts';
 import { AppShell, type AppShellProps } from '@/features/shell/components/AppShell.tsx';
 import type { Member, ThemeChoice } from '@/features/shell/domain/shell.ts';
 import { useShellController } from '@/features/shell/hooks/useShellController.ts';
@@ -27,6 +29,9 @@ type Props = Pick<
 export function RecruiterShell({ intl, theme, agentHidden, ...props }: Props) {
   const agent = useAgentBanner(agentHidden);
   const controller = useShellController(theme);
+  // A scorecard opened from a job or a person keeps that section lit (AIV-P1-710).
+  const from = useSearchParams().get('from');
+  const lit = /^\/app\/interviews\/[^/]+(\/live)?$/.test(usePathname()) ? navOf(parseOrigin(from)) : null;
   const search = useSearchController();
   const assistant = useAssistantController();
   const canAsk = props.member.capabilities.includes('recruiter');
@@ -46,6 +51,7 @@ export function RecruiterShell({ intl, theme, agentHidden, ...props }: Props) {
           <AppShell
             {...props}
             {...controller}
+            {...(lit && { activeId: lit })}
             signOutAction={signOut}
             search={<SearchPalette view={search} />}
             // AIV-P2-029: admins and recruiters ask; the server refuses anyone else (assistant.ask).

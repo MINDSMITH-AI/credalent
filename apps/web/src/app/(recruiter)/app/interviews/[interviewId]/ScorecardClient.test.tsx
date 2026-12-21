@@ -1175,3 +1175,21 @@ describe('Scenario: The scorecard returns to where it was opened from (AIV-P1-71
     );
   });
 });
+
+describe("Scenario G: an origin that is not this interview's (AIV-P1-710)", () => {
+  it('falls back to Interviews and says the job is no longer available, naming no job', async () => {
+    const d = data();
+    const trail = resolveOrigin(
+      { kind: 'job', jobId: '0190d4a2-0000-7000-9000-0000000000ff' },
+      { ...d, profileHref: '/p' },
+    );
+    render(
+      <IntlProvider {...intl}>
+        <ScorecardClient data={d} trail={trail} />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('That job is no longer available to you.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Save and close' }));
+    await waitFor(() => expect(fake.push).toHaveBeenCalledWith('/app/interviews'));
+  });
+});
