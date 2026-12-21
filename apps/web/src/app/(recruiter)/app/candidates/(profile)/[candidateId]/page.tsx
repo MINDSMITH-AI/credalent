@@ -25,7 +25,6 @@ import { ProfileLive, type ProfileNext } from './ProfileLive.tsx';
 import { ProfileNotes } from './ProfileNotes.tsx';
 import { ProfileQuestions } from './ProfileQuestions.tsx';
 
-const profileOnce = cache(loadProfile);
 const rolesOnce = cache(loadRoles);
 
 export { generateMetadata } from './metadata.ts';
@@ -54,7 +53,7 @@ export default async function CandidateProfilePage({
       />
     );
   }
-  const profile = await profileOnce(candidateId, job);
+  const profile = await loadProfile(candidateId, job);
   // No workspace: the recruiter layout shows the create-workspace page instead.
   if (!profile) return null;
   if (profile === 'forbidden') forbidden();
