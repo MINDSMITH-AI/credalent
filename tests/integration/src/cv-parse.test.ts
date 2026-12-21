@@ -1531,15 +1531,15 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
   // SAFETY: mutation check: removed authorize from rereadCv -> "cannot re-read" failed (resolved)
   it('Scenario: a CV parsed before link reading is read again, its links queued once, claims and score untouched', async () => {
     const fatima = await parse(
-      'Fatima Al Hammadi',
-      [['Fatima Al Hammadi', 'Built the e2e suite.']],
+      'Fatima Al Zaabi',
+      [['Fatima Al Zaabi', 'Built the e2e suite.']],
       answer({ statements: ['Built the e2e suite'] }),
     );
     expect(await linkReads(fatima.candidateId)).toEqual([]);
     expect((await queuedFor(fatima.candidateId)).reads).toEqual([]);
     // The same stored file now lists a repository and a portfolio link.
     const marker = [...layouts.keys()].at(-1) ?? '';
-    layouts.set(marker, layoutOf([['Fatima Al Hammadi', 'Built the e2e suite.', `Code: ${REPO}`, PORTFOLIO]]));
+    layouts.set(marker, layoutOf([['Fatima Al Zaabi', 'Built the e2e suite.', `Code: ${REPO}`, PORTFOLIO]]));
     const calls = models.length;
     const requests = (await parseRequests(fatima.sourceId)).length;
 
