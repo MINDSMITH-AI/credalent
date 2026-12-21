@@ -75,7 +75,6 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { createContext, use, useState, type ReactElement, type ReactNode } from 'react';
 import {
-  parseView,
   rowAction,
   startable,
   VIEWS,
@@ -85,6 +84,7 @@ import {
   type PlanNextView,
   type StartView,
 } from '../domain/interviews.ts';
+import { jobInterviewsPath } from '../domain/filters.ts';
 import type { MeetingLinkView } from '../domain/meetingLink.ts';
 import type { ScheduleView } from '../domain/schedule.ts';
 import { MeetingLinkDialog } from './MeetingLinkDialog.tsx';
@@ -96,10 +96,13 @@ export type InterviewsListView =
   | { status: 'error'; onRetry: () => void }
   | {
       status: 'ready';
-      view: InterviewView;
-      onViewChange: (view: InterviewView) => void;
+      /** The open tab: a job's tab is one of `VIEWS`; the global page's is one of its `tabs` (AIV-P1-713). */
+      view: string;
+      onViewChange: (view: string) => void;
       rows: InterviewRow[];
-      counts: Record<InterviewView, number>;
+      counts: Record<string, number>;
+      /** The tabs drawn, in order; missing: Ongoing, Completed and, once there is one, Cancelled. */
+      tabs?: readonly string[];
       /** People and jobs the completed interviews cover. */
       people: number;
       jobs: number;
@@ -133,6 +136,7 @@ const statuses: Record<InterviewStatus, { tone: ChipTone; icon: ReactNode }> = {
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const cells: (Omit<DataTableColumn<InterviewRow>, 'header'> & { id: keyof Messages['interviews']['columns'] })[] = [
   { id: 'candidate', cell: (row) => <CandidateCell row={row} /> },
+  { id: 'job', cell: (row) => <JobCell row={row} /> },
   { id: 'round', cell: (row) => <RoundCell row={row} />, nowrap: true },
   { id: 'interviewer', cell: (row) => <InterviewerCell row={row} />, nowrap: true },
   { id: 'when', cell: (row) => <WhenCell row={row} />, nowrap: true },
@@ -142,9 +146,6 @@ const cells: (Omit<DataTableColumn<InterviewRow>, 'header'> & { id: keyof Messag
 ];
 
 const PAGE = 10;
-
-/** False on a job's own tab, where the job's title under every name would only repeat the page's. */
-const ShowJob = createContext(true);
 
 /** The tabs and table, for the calendar's List view. */
 export const ListBody = createContext<ReactNode>(null);
@@ -174,6 +175,8 @@ export function InterviewsList({
   tabs = true,
   showJob = true,
   onScheduleClosed,
+  filters,
+  emptyFiltered,
 }: {
   view: InterviewsListView;
   empty?: ReactNode;
@@ -184,6 +187,10 @@ export function InterviewsList({
   /** False while the calendar (not its List) is on show: the status tabs belong to the list only. */
   tabs?: boolean;
   showJob?: boolean;
+  /** The global page's filters (AIV-P1-713), above the tabs. */
+  filters?: ReactNode;
+  /** In place of the table's empty text while filters hide every interview: says so and offers "Clear filters". */
+  emptyFiltered?: ReactNode;
   onScheduleClosed?: ((event: Event) => void) | undefined;
   /** "Invite a guest interviewer" in the Schedule dialog (AIV-P1-281). */
   guest?: ReactNode;
@@ -194,13 +201,13 @@ export function InterviewsList({
   const tc = useTranslations('tableCards');
   const tp = useTranslations('pager');
   // The page of rows, in the browser; a change of tab starts again at the first (AIV-P1-694).
-  const [paged, setPaged] = useState<{ view: InterviewView | null; page: number }>({ view: null, page: 0 });
+  const [paged, setPaged] = useState<{ view: string | null; page: number }>({ view: null, page: 0 });
   const ready = view.status === 'ready';
-  const total = ready ? view.counts.ongoing + view.counts.completed + view.counts.cancelled : 0;
+  const total = ready ? (view.counts.ongoing ?? 0) + (view.counts.completed ?? 0) + (view.counts.cancelled ?? 0) : 0;
   const schedule = ready ? view.schedule : null;
   const meetingLink = ready ? view.meetingLink : null;
   const panel = ready ? view.panel : null;
-  if (ready && total === 0 && empty) return empty;
+  if (ready && total === 0 && empty && !emptyFiltered) return empty;
   const shown = ready && tabs;
   const rows = ready ? view.rows : [];
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
@@ -214,13 +221,15 @@ export function InterviewsList({
             bare
             label={t('viewsLabel')}
             // "Cancelled" only once there is one: an interviewer marked not taking part (AIV-P1-281).
-            tabs={VIEWS.filter((value) => value !== 'cancelled' || view.counts.cancelled > 0).map((value) => ({
-              value,
-              label: t(`views.${value}`),
-              count: view.counts[value],
-            }))}
+            tabs={(view.tabs ?? VIEWS.filter((value) => value !== 'cancelled' || (view.counts.cancelled ?? 0) > 0)).map(
+              (value) => ({
+                value,
+                label: t(`views.${value as InterviewView}`),
+                count: view.counts[value] ?? 0,
+              }),
+            )}
             value={view.view}
-            onValueChange={(value) => view.onViewChange(parseView(value))}
+            onValueChange={view.onViewChange}
           />
         )
       }
@@ -231,7 +240,9 @@ export function InterviewsList({
     <div className="flex flex-col gap-6">
       <DataTable
         caption={t('caption')}
-        columns={cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }))}
+        columns={cells
+          .filter((column) => showJob || column.id !== 'job')
+          .map((column) => ({ ...column, header: t(`columns.${column.id}`) }))}
         stackBelow={{
           title: 'candidate',
           action: 'action',
@@ -242,7 +253,8 @@ export function InterviewsList({
         rows={rows.slice(page * PAGE, (page + 1) * PAGE)}
         getRowId={(row) => row.id}
         emptyMessage={
-          total === 0 ? t('empty') : t(ready && view.view === 'completed' ? 'emptyCompleted' : 'emptyOngoing')
+          emptyFiltered ??
+          (total === 0 ? t('empty') : t(ready && view.view === 'completed' ? 'emptyCompleted' : 'emptyOngoing'))
         }
         loading={view.status === 'loading'}
         loadingLabel={t('loading')}
@@ -269,10 +281,10 @@ export function InterviewsList({
           )
         }
       />
-      {ready && view.counts.completed > 0 && (
+      {ready && (view.counts.completed ?? 0) > 0 && (
         <p className="flex flex-wrap items-center gap-2 text-meta text-text-2">
           {t(showJob ? 'summary' : 'summaryJob', {
-            count: view.counts.completed,
+            count: view.counts.completed ?? 0,
             people: view.people,
             jobs: view.jobs,
           })}
@@ -282,48 +294,45 @@ export function InterviewsList({
     </div>
   );
   return (
-    <ShowJob value={showJob}>
-      <div className="flex flex-col gap-6">
-        {/* Mounted while empty, so what they say is announced; they take no room until then. */}
-        <div className="-mb-6 flex flex-col has-[svg]:mb-0">
-          {schedule && (
-            <SuccessBanner>
-              {schedule.done &&
-                t(
-                  `schedule.done.${schedule.canInvite && (schedule.done === 'scheduled' || schedule.done === 'moved') ? (`${schedule.done}Emailed` as const) : schedule.done}`,
-                  { count: schedule.interviewerCount },
-                )}
-            </SuccessBanner>
-          )}
-          {meetingLink && (
-            <SuccessBanner>{meetingLink.done && t(`meetingLink.done.${meetingLink.done}`)}</SuccessBanner>
-          )}
-        </div>
-        <RowActions
-          value={{
-            onSchedule: schedule?.onOpen ?? null,
-            start: ready ? view.start : null,
-            planNext: ready ? view.planNext : null,
-            onMeetingLink: meetingLink?.onOpen ?? null,
-            onPanel: panel?.onOpen ?? null,
-            // Where Credalent sends no email the recruiter sends the page link (AIV-P1-307); `onInvite` needs a booked time.
-            onLink: schedule && !schedule.canInvite && schedule.canCopy ? schedule.onInvite : null,
-          }}
-        >
-          {toolbar}
-          {calendar ? <ListBody value={list}>{calendar}</ListBody> : list}
-        </RowActions>
-        {schedule && <ScheduleDialog view={schedule} guest={guest} onCloseAutoFocus={onScheduleClosed} />}
-        {meetingLink && <MeetingLinkDialog view={meetingLink} />}
-        {panel && schedule && <PanelDialog view={panel} interviewers={schedule.interviewers} guest={panelGuest} />}
-        {/* "Plan the next round" (AIV-P2-096): stays mounted so its outcome is announced. */}
-        {ready && !calendar && (
-          <output className="text-meta text-text-2">
-            {view.planNext.outcome ? t(`planNextOutcome.${view.planNext.outcome}`) : ''}
-          </output>
+    <div className="flex flex-col gap-6">
+      {/* Mounted while empty, so what they say is announced; they take no room until then. */}
+      <div className="-mb-6 flex flex-col has-[svg]:mb-0">
+        {schedule && (
+          <SuccessBanner>
+            {schedule.done &&
+              t(
+                `schedule.done.${schedule.canInvite && (schedule.done === 'scheduled' || schedule.done === 'moved') ? (`${schedule.done}Emailed` as const) : schedule.done}`,
+                { count: schedule.interviewerCount },
+              )}
+          </SuccessBanner>
         )}
+        {meetingLink && <SuccessBanner>{meetingLink.done && t(`meetingLink.done.${meetingLink.done}`)}</SuccessBanner>}
       </div>
-    </ShowJob>
+      <RowActions
+        value={{
+          onSchedule: schedule?.onOpen ?? null,
+          start: ready ? view.start : null,
+          planNext: ready ? view.planNext : null,
+          onMeetingLink: meetingLink?.onOpen ?? null,
+          onPanel: panel?.onOpen ?? null,
+          // Where Credalent sends no email the recruiter sends the page link (AIV-P1-307); `onInvite` needs a booked time.
+          onLink: schedule && !schedule.canInvite && schedule.canCopy ? schedule.onInvite : null,
+        }}
+      >
+        {filters}
+        {toolbar}
+        {calendar ? <ListBody value={list}>{calendar}</ListBody> : list}
+      </RowActions>
+      {schedule && <ScheduleDialog view={schedule} guest={guest} onCloseAutoFocus={onScheduleClosed} />}
+      {meetingLink && <MeetingLinkDialog view={meetingLink} />}
+      {panel && schedule && <PanelDialog view={panel} interviewers={schedule.interviewers} guest={panelGuest} />}
+      {/* "Plan the next round" (AIV-P2-096): stays mounted so its outcome is announced. */}
+      {ready && !calendar && (
+        <output className="text-meta text-text-2">
+          {view.planNext.outcome ? t(`planNextOutcome.${view.planNext.outcome}`) : ''}
+        </output>
+      )}
+    </div>
   );
 }
 
@@ -334,7 +343,6 @@ function CandidateCell({ row }: { row: InterviewRow }) {
   return (
     <>
       <span className="font-bold">{row.candidate ?? t('unnamed')}</span>
-      {use(ShowJob) && <span className="block text-meta text-text-2">{row.job}</span>}
       {/* AIV-P1-282: "Huda Client will join · suits Tue 9 Dec 10:00–12:00 (Asia/Dubai)", from the shortlist link. */}
       {join && (
         <span className="block text-meta text-text">
@@ -351,6 +359,15 @@ function CandidateCell({ row }: { row: InterviewRow }) {
         </span>
       )}
     </>
+  );
+}
+
+/** The job's title, a link to its workspace (AIV-P1-713); the column is left out on a job's own tab. */
+function JobCell({ row }: { row: InterviewRow }) {
+  return (
+    <Link href={jobInterviewsPath(row.jobId) as Route} className="text-action-text underline">
+      {row.job}
+    </Link>
   );
 }
 

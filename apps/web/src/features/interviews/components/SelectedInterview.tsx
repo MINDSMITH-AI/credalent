@@ -18,6 +18,7 @@ import { scorecardHref, startable, type InterviewRow } from '../domain/interview
 import type { ScheduleView } from '../domain/schedule.ts';
 import { ArrowIcon, ClockIcon, LinkIcon, PeopleIcon, SearchIcon } from './CalendarIcons.tsx';
 import { PanelActions, RowActions } from './InterviewsList.tsx';
+import { jobHref } from './InterviewFilters.tsx';
 import { RemindMe } from './TimeOffer.tsx';
 
 /** The score in the one notation, "49 of 100, up to 60" (AIV-P1-328), for who may see it; nothing otherwise. */
@@ -73,6 +74,9 @@ function Chosen({
         <span className="text-meta text-text-2">
           {c('job', { job: first.job, round: first.roundName ?? t('roundNumber', { n: first.round }) })}
         </span>
+        <Link href={jobHref(first.jobId)} className="text-meta font-bold text-action-text underline">
+          {t('filters.openJobFor', { job: first.job })}
+        </Link>
         <Match row={first} />
       </div>
       <p className="flex gap-2 font-bold">

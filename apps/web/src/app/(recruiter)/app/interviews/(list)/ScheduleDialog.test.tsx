@@ -516,3 +516,81 @@ describe('Schedule dialog: copy the interview link when email is off (AIV-P1-307
     expect(screen.queryByRole('button', { name: /interview link/i })).toBeNull();
   });
 });
+
+// AIV-P1-717: from global Interviews the job is chosen first; candidates appear only after that.
+function Picker({ rows }: { rows: InterviewRow[] }) {
+  const view = useScheduleController([{ value: LINA, label: 'Lina Haddad', jobIds: ['j-ai', 'j-qa'] }]);
+  return (
+    <>
+      <button type="button" onClick={() => view.onPick(rows)}>
+        open
+      </button>
+      <InterviewsList
+        view={{
+          status: 'ready',
+          view: 'ongoing',
+          onViewChange: () => {},
+          rows: [],
+          counts: { ongoing: 0, completed: 0, cancelled: 0 },
+          people: 0,
+          jobs: 0,
+          schedule: view,
+          meetingLink: null,
+          start: { pending: false, onStart: () => {} },
+          planNext: { pending: false, outcome: null, interviewId: null, onPlan: () => {} },
+          panel: null,
+        }}
+      />
+    </>
+  );
+}
+
+describe('Scenario: From global Interviews, choose a job first', () => {
+  const qa: InterviewRow = {
+    ...daniel,
+    id: 'i-qa',
+    candidate: 'Sara Al Qahtani',
+    job: 'QA Automation Engineer',
+    jobId: 'j-qa',
+  };
+  it('offers no candidate before a job, then only that job’s', async () => {
+    const user = userEvent.setup();
+    render(
+      <IntlProvider {...intl}>
+        <Picker rows={[daniel, qa]} />
+      </IntlProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'open' }));
+    expect(screen.getByLabelText('Job')).toBeTruthy();
+    expect(screen.queryByLabelText('Candidate')).toBeNull();
+    await chooseOption(user, screen.getByLabelText('Job'), 'QA Automation Engineer');
+    await user.click(screen.getByLabelText('Candidate'));
+    expect(screen.getByRole('option', { name: /Sara Al Qahtani/ })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: /Daniel Novak/ })).toBeNull();
+  });
+
+  it('shows one job as fixed text', async () => {
+    const user = userEvent.setup();
+    render(
+      <IntlProvider {...intl}>
+        <Picker rows={[daniel]} />
+      </IntlProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'open' }));
+    expect(screen.queryByLabelText('Job')).toBeNull();
+    expect(screen.getByText('Senior AI Engineer')).toBeTruthy();
+    expect(screen.getByLabelText('Candidate')).toBeTruthy();
+  });
+
+  it('says to choose candidates on Ranking first when nobody is left', async () => {
+    const user = userEvent.setup();
+    render(
+      <IntlProvider {...intl}>
+        <Picker rows={[]} />
+      </IntlProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'open' }));
+    expect(screen.getByText('Choose candidates on Ranking first.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go to ranking' })).toBeTruthy();
+  });
+});
