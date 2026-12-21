@@ -39,6 +39,7 @@ const ALLOWED = [
   'msg',
   'area',
   'code',
+  'outbox.failures',
   'err.type',
   'err.stack',
   // The sign-in token's authentication method names (pwd, otp, mfa) and policy value, logged when no second factor shows (AIV-P1-396).

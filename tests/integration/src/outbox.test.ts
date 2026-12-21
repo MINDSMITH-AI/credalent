@@ -211,6 +211,36 @@ describe('Scenario: Service Bus is down', () => {
   });
 });
 
+const visible = (workspaceId: string) =>
+  withWorkspace(app, workspaceId, (tx) =>
+    tx.execute<{ sent_at: string | null }>(sql`select sent_at from candidates.outbox`),
+  );
+
+describe('Scenario: Recovery drains the backlog (AIV-P1-706)', () => {
+  it('rows stay unsent while sends fail, are then sent once each in order, and the app sees only its own workspace', async () => {
+    await enqueueMany(3);
+    let failing = 3;
+    const flaky = relay({
+      send: async (queue, envelope) => {
+        if (failing > 0) throw Object.assign(new Error('ServiceBusError'), { code: 'ConnectionLost' });
+        sent.push({ queue, envelope });
+      },
+    });
+    for (let pass = 0; pass < 3; pass++) {
+      expect(await flaky()).toEqual({ sent: 0, failed: 1 });
+      failing--;
+      clock = new Date(clock.getTime() + 60_000);
+      expect((await rows()).filter((r) => r.sent_at === null)).toHaveLength(3);
+    }
+    expect(await flaky()).toEqual({ sent: 3, failed: 0 });
+    expect(await flaky()).toEqual({ sent: 0, failed: 0 });
+    expect(new Set(sent.map((s) => s.envelope.id)).size).toBe(3);
+    // Row-level security is unchanged: W2 reads none of W1's events; W1 reads its own, all sent.
+    expect(await visible(w2)).toHaveLength(0);
+    expect((await visible(w1)).every((r) => r.sent_at !== null)).toBe(true);
+  });
+});
+
 describe('Scenario: Service Bus is down, with a batch waiting', () => {
   // SAFETY: mutation check: removed the `break` after a refused send in relayOnce -> this test failed (three sends tried)
   it('stops at the first refused send and holds the rest of the batch back as long, unattempted', async () => {

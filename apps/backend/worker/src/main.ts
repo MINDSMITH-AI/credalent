@@ -14,6 +14,8 @@ const env = z
     RELAY_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     AZURE_CLIENT_ID: z.string().optional(),
     RELAY_CLIENT_ID: z.string().optional(),
+    // Consecutive failed outbox sends before liveness and readiness report unhealthy (AIV-P1-706).
+    OUTBOX_UNHEALTHY_AFTER: z.coerce.number().int().min(1).default(5),
     // The fully qualified namespace, `<name>.servicebus.windows.net`; Entra sign-in only (infra/modules/messaging.bicep).
     AZURE_SERVICE_BUS_NAMESPACE: z.string().min(1),
     APPLICATIONINSIGHTS_CONNECTION_STRING: z.string().optional(),
@@ -320,11 +322,10 @@ const outboxBus = createOutboxBus(
     new ServiceBusClient(env.AZURE_SERVICE_BUS_NAMESPACE, relayCredential, {
       retryOptions: { maxRetries: 0, timeoutInMs: 10_000 },
     }),
+  env.OUTBOX_UNHEALTHY_AFTER,
 );
 const appCredential = credentialFor(env.AZURE_CLIENT_ID);
 const appBus = new ServiceBusClient(env.AZURE_SERVICE_BUS_NAMESPACE, appCredential);
-
-const senderFor = outboxBus.senderFor;
 
 const { identifiersOf } = await import('./identifiers.ts');
 
@@ -401,7 +402,7 @@ if (catalogueEval)
 const evidenceHandlers: NonNullable<(typeof CONSUMERS)[string]> = [];
 // Rate-limited reads and AI work held back by the daily budget are scheduled with the relay's sender: the worker-only
 // identity holding Data Sender (infra/modules/messaging.bicep); the app identity, shared with the web app, stays receive-only.
-const scheduler = createScheduler(senderFor);
+const scheduler = createScheduler(outboxBus.senderFor);
 // The meeting-summary analysis (AIV-P1-115, AIV-P2-097) proposes ratings a person may fill the scorecard draft with; it
 // applies nothing.
 // Names are read only to remove them from the summary before the model sees it.
@@ -710,6 +711,7 @@ const health = createServer((request, response) => {
       .end(JSON.stringify(failing.length ? { status: 'unavailable', failing } : { status: 'ok' }));
   }
   if (request.url !== '/ready') return response.writeHead(404).end();
+  // shortcut: this readiness branch (the outbox entry) has no test of its own, only createLiveness's does; cover it when the probes move out of main.ts.
   void Promise.all([isReachable(sideDb, 2000), isReachable(relayDb, 2000)]).then(([app, relay]) => {
     const failing = [
       ...(app ? [] : ['postgres']),
