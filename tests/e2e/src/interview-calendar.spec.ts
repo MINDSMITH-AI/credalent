@@ -304,11 +304,16 @@ test('Scenario: Schedule from anywhere: the header, an empty time, and dragging'
   // The header: nobody is known yet.
   await page.getByRole('button', { name: 'Schedule', exact: true }).click();
   await expect(dialog.getByRole('heading', { name: 'Schedule an interview' })).toBeVisible();
-  await expect(nativeOf(dialog.getByLabel('Candidate')).locator('option')).toHaveCount(3);
+  // AIV-P1-717: the job comes first; candidates appear only once one is chosen, and only that job's.
+  await expect(dialog.getByLabel('Candidate')).toHaveCount(0);
+  await expect(nativeOf(dialog.getByLabel('Job', { exact: true })).locator('option')).toHaveCount(3);
+  await choose(dialog.getByLabel('Job', { exact: true }), { label: PAYMENTS });
+  await expect(nativeOf(dialog.getByLabel('Candidate')).locator('option')).toHaveCount(2);
   await page.keyboard.press('Escape');
   // An empty time: the time is known, the person is not.
   const empty = await pointAt(page, 4, '11:00');
   await page.mouse.click(empty.x, empty.y);
+  await choose(dialog.getByLabel('Job', { exact: true }), { label: PAYMENTS });
   await choose(dialog.getByLabel('Candidate'), { label: `Anjali Iyer · ${PAYMENTS} · Round 1` });
   await expect(dialog.getByLabel('Date', { exact: true })).toHaveValue(day(4));
   await expect(dialog.getByLabel('Time (Gulf time)')).toHaveValue('11:00');
