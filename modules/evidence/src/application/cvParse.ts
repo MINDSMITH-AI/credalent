@@ -17,7 +17,6 @@ import {
   cvClaims,
   cvWorkLinks,
   hiddenText,
-  linksBehindText,
   looksLike,
   nameFromCv,
   mergeNotes,
@@ -25,12 +24,12 @@ import {
   profileLogins,
   repositoryLinks,
   type CvExtraction,
-  type CvLink,
   type CvLayout,
   type CvParseStatus,
   PARSE_GIVE_UP_MS,
   type SourceNote,
 } from '../domain/cv.ts';
+import { linksBehindText, type CvLink } from '../domain/cvLinks.ts';
 import { EvidenceError, type EvidenceItem, type EvidenceSource } from '../domain/evidence.ts';
 import { LINK_LABEL, type LinkVia } from '../domain/link.ts';
 import type { MappingFailureReason } from '../domain/mapping.ts';
@@ -511,6 +510,8 @@ export async function parseCv(
     throw error;
   }
   if (!layout.content.trim()) return end('unreadable');
+  // Before the paid extraction; never throws, an unreadable link table gives none.
+  const behind = await readLinks(file.data);
 
   const instructions = detectUnusualContent(layout.content);
   const applicant = await steps.read((tx) => readPerson(tx, workspaceId, source.candidateId));
@@ -542,7 +543,6 @@ export async function parseCv(
       );
     throw error;
   }
-  const behind = await readLinks(file.data);
   const { claims, contact } = cvClaims(extraction, layout, instructions);
   const createdAt = now();
   const base = { workspaceId, candidateId: source.candidateId, createdAt };

@@ -1,11 +1,12 @@
 import { detectUnusualContent } from '@credalent/ai';
+import { readDocumentLinks } from '@credalent/documents';
+import { docx } from '@credalent/documents/fixtures';
 import { describe, expect, it } from 'vitest';
 import {
   cvClaims,
   CV_ROLE_LIMIT,
   CV_SKILL_LIMIT,
   hiddenText,
-  linksBehindText,
   inSource,
   isSkillMention,
   looksLike,
@@ -19,8 +20,8 @@ import {
   restoreSkills,
   type CvExtraction,
   type CvLayout,
-  type CvLink,
 } from './cv.ts';
+import { linksBehindText, type CvLink } from './cvLinks.ts';
 
 // AIV-P1-025 unit tests. Synthetic CVs only (docs/00-product/personas.md).
 
@@ -781,8 +782,23 @@ describe('links behind words (AIV-P1-704)', () => {
     ).toEqual([]);
   });
 
+  it('drops a link whose page is not in the layout or is not measured in inches (fails closed)', () => {
+    // SAFETY: mutation check: made the unmatched page keep the link -> this test failed.
+    const pixels = { ...layout, pages: layout.pages.map((p) => ({ ...p, unit: 'pixel' })) };
+    const noPage = { ...over(REPO, 1), page: 9 };
+    expect(linksBehindText([noPage], layout, [], aimed)).toEqual([]);
+    expect(linksBehindText([over(REPO, 1)], pixels, [], aimed)).toEqual([]);
+  });
+
   it('keeps a DOCX link whose words are readable, even when the same words are also hidden elsewhere', () => {
     expect(read([{ url: REPO, page: null, box: null, text: 'GitHub', hidden: false }])).toEqual([REPO]);
+  });
+
+  it('reads a DOCX hyperlink through the reader into the same repository logic as a text link', async () => {
+    const body = '<w:p><w:hyperlink r:id="rId1"><w:r><w:t>GitHub</w:t></w:r></w:hyperlink></w:p>';
+    const links = await readDocumentLinks(docx(body, undefined, [['rId1', REPO]]));
+    const appended = [layout.content, ...read(links)].join('\n');
+    expect(repositoryLinks(appended, [])).toEqual([REPO]);
   });
 
   it('stops at the cap, in page order', () => {

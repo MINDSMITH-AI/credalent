@@ -1,3 +1,4 @@
+import { Worker } from 'node:worker_threads';
 import { describe, expect, it } from 'vitest';
 import { docx, pdf } from './fixtures.ts';
 import { readDocumentLinks } from './readLinks.ts';
@@ -7,6 +8,10 @@ const REPO = 'https://github.com/fatima-example/payments-api';
 
 const link = (id: string, props: string, text: string) =>
   `<w:p><w:hyperlink r:id="${id}"><w:r><w:rPr>${props}</w:rPr><w:t>${text}</w:t></w:r></w:hyperlink></w:p>`;
+
+const hang = () => new Worker('for (;;);', { eval: true });
+const hog = () =>
+  new Worker('const a = []; while (a.length < 10) a.push(new Uint8Array(64 << 20).fill(1)); for (;;);', { eval: true });
 
 describe('readDocumentLinks', () => {
   it('reads PDF link annotations in page order with their boxes, and marks an empty or off-page box hidden', async () => {
@@ -60,5 +65,13 @@ describe('readDocumentLinks', () => {
     const damaged = new TextEncoder().encode('%PDF-1.4\n1 0 obj << /Annots [ broken');
     expect(await readDocumentLinks(damaged)).toEqual([]);
     expect(await readDocumentLinks(new Uint8Array([1, 2, 3]))).toEqual([]);
+  });
+
+  it('gives no links for a worker that never answers, within the timeout', async () => {
+    expect(await readDocumentLinks(new Uint8Array(), hang, 200)).toEqual([]);
+  });
+
+  it('gives no links for a worker that fills memory outside the heap', async () => {
+    expect(await readDocumentLinks(new Uint8Array(), hog, 5_000)).toEqual([]);
   });
 });

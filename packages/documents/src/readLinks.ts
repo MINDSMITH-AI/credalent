@@ -3,10 +3,12 @@
 // cannot be read yields no links (the text parse stands alone); no error carries the file's content.
 import { XMLParser } from 'fast-xml-parser';
 import { strFromU8, unzipSync } from 'fflate';
+import { Worker } from 'node:worker_threads';
 import { getDocumentProxy } from 'unpdf';
+import { inThread, THREAD_MAX_HEAP_MB, THREAD_TIMEOUT_MS } from './thread.ts';
 
 /** Box in points from the page's top left. */
-export type LinkBox = { x0: number; y0: number; x1: number; y1: number };
+type LinkBox = { x0: number; y0: number; x1: number; y1: number };
 
 export type DocumentLink = {
   url: string;
@@ -22,6 +24,8 @@ export type DocumentLink = {
 // Bounds on a hostile file, as for readDocument.
 const MAX_PAGES = 10;
 const MAX_LINKS = 200;
+// Annotations looked at on one page: a hostile page can hold thousands.
+const MAX_ANNOTATIONS_PER_PAGE = 50;
 const MAX_UNZIPPED_BYTES = 5 * 1024 * 1024;
 /** Half-points: text under 4 pt is not meant to be read (as `hiddenText` in the evidence module). */
 const MIN_HALF_POINTS = 8;
@@ -33,7 +37,7 @@ async function pdfLinks(bytes: Uint8Array): Promise<DocumentLink[]> {
     for (let n = 1; n <= Math.min(pdf.numPages, MAX_PAGES); n += 1) {
       const page = await pdf.getPage(n);
       const view = page.getViewport({ scale: 1 });
-      for (const a of await page.getAnnotations()) {
+      for (const a of (await page.getAnnotations()).slice(0, MAX_ANNOTATIONS_PER_PAGE)) {
         const url: unknown = a.url ?? a.unsafeUrl;
         if (a.subtype !== 'Link' || typeof url !== 'string' || !Array.isArray(a.rect)) continue;
         const [rx0 = 0, ry0 = 0, rx1 = 0, ry1 = 0] = a.rect as number[];
@@ -101,6 +105,7 @@ function docxLinks(bytes: Uint8Array): DocumentLink[] {
             .join(''),
         )
         .join('');
+      // shortcut: only the run's own properties are read; a style that hides or whitens text (w:rStyle) is not followed, add it if a pilot CV hides a link that way.
       const hidden = inside.some(
         (c) =>
           tagOf(c) === 'w:vanish' ||
@@ -111,9 +116,10 @@ function docxLinks(bytes: Uint8Array): DocumentLink[] {
     });
 }
 
-/** The file's links, in page (or document) order; none when the file cannot be read. */
-export async function readDocumentLinks(bytes: Uint8Array): Promise<DocumentLink[]> {
+/** The links of `bytes`, in page (or document) order; none when the file cannot be read. Runs in the link worker. */
+export async function readLinksIn(bytes: Uint8Array): Promise<DocumentLink[]> {
   try {
+    // shortcut: the kind is read from the first 1 KiB, as in readDocument; a PDF header after 1 KiB of junk reads as no links, move both together if one appears.
     const head = strFromU8(bytes.subarray(0, 1024), true);
     if (head.includes('%PDF-')) return (await pdfLinks(bytes)).slice(0, MAX_LINKS);
     if (head.startsWith('PK\x03\x04')) return docxLinks(bytes).slice(0, MAX_LINKS);
@@ -121,4 +127,21 @@ export async function readDocumentLinks(bytes: Uint8Array): Promise<DocumentLink
     // A parser's message can quote the file: nothing of it leaves here.
   }
   return [];
+}
+
+/** `start` and `timeoutMs` are for the tests. Never throws: a timeout, too much memory or a crash gives no links. */
+export async function readDocumentLinks(
+  bytes: Uint8Array,
+  start: (bytes: Uint8Array) => Worker = (data) =>
+    new Worker(new URL('./linksWorker.ts', import.meta.url), {
+      workerData: { bytes: data },
+      resourceLimits: { maxOldGenerationSizeMb: THREAD_MAX_HEAP_MB },
+    }),
+  timeoutMs = THREAD_TIMEOUT_MS,
+): Promise<DocumentLink[]> {
+  try {
+    return await inThread<DocumentLink[]>(start(bytes), timeoutMs);
+  } catch {
+    return [];
+  }
 }
