@@ -7,6 +7,7 @@ export const CLIENT_NAMESPACES = [
   'access',
   'app',
   'applicationDates',
+  'applicationFacts',
   'branding',
   'candidate',
   'cvCheck',

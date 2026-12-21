@@ -5,17 +5,9 @@ import { z } from 'zod';
 // facts the candidate is asked; her answers go to the application's practical facts as hers, never scored, never sent
 // to the AI and never mapped (facts-not-ranking).
 
-/**
- * The block's parts, in the order the upload page asks them: the evidence module's FACT_ASKS (held equal by a test). A
- * copy, so the candidate apply page's bundle does not take in the evidence module's contracts for five names.
- */
-export const FACT_PARTS = [
-  'salary',
-  'notice',
-  'rightToWork',
-  'location',
-  'shifts',
-] as const satisfies readonly FactAsk[];
+import { FACT_PARTS } from '@/features/candidate-apply/domain/practicalDetails.ts';
+
+export { FACT_PARTS };
 
 /** "Save" of the block: the parts chosen, checked again by the evidence module (`factAsksSchema`). */
 export const saveFactsInput = z.strictObject({

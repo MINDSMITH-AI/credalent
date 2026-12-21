@@ -3,13 +3,7 @@
 import type { FactAsk } from '@credalent/evidence';
 import { useTranslations } from '@credalent/i18n/react';
 import { Checkbox, Field, FieldError, Input, Label, Select } from '@credalent/ui';
-import {
-  LOCATION_MAX,
-  NOTICE_MAX_DAYS,
-  RIGHT_TO_WORK,
-  SALARY_CURRENCIES,
-  SHIFTS,
-} from '@/features/evidence-profile/domain/practicalFacts.ts';
+import { LOCATION_MAX, NOTICE_MAX_DAYS, RIGHT_TO_WORK, SALARY_CURRENCIES, SHIFTS } from '@credalent/intake';
 import type { DetailsErrors, FactsDraft } from '../domain/practicalDetails.ts';
 
 // AIV-P2-163: the candidate's "Practical details (optional)": on the apply page (every part) and as the request form's

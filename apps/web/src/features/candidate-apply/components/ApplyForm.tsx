@@ -8,7 +8,7 @@ import { badLink, countWord, formatSize, LOCATION_MAX, type ApplyModel } from '.
 import { NAME_MAX } from '@credalent/candidates';
 import { dayAsDate, type ApplyCompetency } from '@credalent/jobs';
 import { candidateEvidenceText } from '@/features/public-jobs/domain/jobs-list.ts';
-import { FACT_PARTS } from '@/features/evidence-requests/domain/facts.ts';
+import { FACT_PARTS } from '../domain/practicalDetails.ts';
 import { PracticalDetails } from './PracticalDetails.tsx';
 
 // AIV-P3-008: the apply form, ported from the CApply artboards (docs/01-design/artboards/CApply.dc.html to CApply5):
