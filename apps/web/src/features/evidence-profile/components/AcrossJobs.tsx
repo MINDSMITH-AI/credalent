@@ -4,6 +4,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Card, ScoreWithUncertainty, ValueBasis } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { rankOf } from '@/features/ranking/domain/ranking.ts';
 import type { RolesView } from '../domain/history.ts';
 
 // AIV-P1-046: "Across your roles" of the Candidate artboard (docs/01-design/artboards/Candidate.dc.html): one person,
@@ -14,18 +15,18 @@ import type { RolesView } from '../domain/history.ts';
 // - each job's title links to the person's profile for that job, which the artboard does not draw;
 // - "3 of 6 competencies backed" reads "at the needed level on 3 of 6 competencies", the profile's own line: the
 //   ranking counts competencies at the job's need, not ones with any backing;
-// - "rank 1 of 64" counts the candidates the job's ranking lists, as the profile's fit line does; the numbers are the
+// - "#1 of 64" counts the candidates the job's ranking lists, as the profile's fit line does; the numbers are the
 //   formula's, not the artboard's illustrative 68 and 46 (owner decision, #404);
 // - a job without an approved rubric reads "Not assessed: scoring guide not approved" (plain words, AIV-P1-165 §15), and an applicant not yet scored "Not
 //   yet scored" with its basis, which the artboard does not draw (the ticket, AGENTS.md 1.7);
-// - "best fit" marks only a job where the backed score is highest and above 0, and a claims-only rank in a shared band
-//   reads "tied rank 3–5 of 21", as the ranking's "Tied #3–5", and alone in its band "claims only", as the ranking's
-//   "Claims only" (AIV-P1-277, AIV-P1-278): a claim never makes a best fit or a lead;
+// - "best fit" marks only a job where the backed score is highest and above 0 (AIV-P1-278): a claim never makes a best
+//   fit or a lead; the position is the profile's one wording (AIV-P2-164), "Tied #3–5 of 21" in a shared claims-only band;
 // - no "Not yet submitted to any client" chip: client submission tracking is AIV-P2-013;
 // - the padding is the shared Card's 16 px, not 20 px: @credalent/ui has no other.
 
 export function AcrossJobs({ roles }: { roles: RolesView }) {
   const t = useTranslations();
+  const tRank = useTranslations('ranking');
   return (
     <Card>
       <section aria-labelledby="roles" className="flex flex-col gap-3">
@@ -49,14 +50,9 @@ export function AcrossJobs({ roles }: { roles: RolesView }) {
                 {fit.status === 'scored' && (
                   <span className="font-normal text-text-2 tabular-nums">
                     {' '}
-                    {fit.tiedTo
-                      ? t('candidateProfile.roles.tied', { rank: fit.rank, tiedTo: fit.tiedTo, ranked: fit.ranked })
-                      : fit.backedScore === 0
-                        ? t('candidateProfile.roles.claimsOnly')
-                        : t(best ? 'candidateProfile.roles.best' : 'candidateProfile.roles.rank', {
-                            rank: fit.rank,
-                            ranked: fit.ranked,
-                          })}
+                    {t(best ? 'candidateProfile.roles.best' : 'candidateProfile.roles.rank', {
+                      position: rankOf(tRank, { ...fit, claimsOnly: fit.backedScore === 0 }, fit.ranked),
+                    })}
                     {fit.notAssessed > 0 &&
                       ` ${t('candidateProfile.roles.othersNotAssessed', { count: fit.notAssessed })}`}
                   </span>

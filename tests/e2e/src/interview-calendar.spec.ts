@@ -9,6 +9,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { test, expect } from './csp.ts';
+import { tabWith } from './interviewTabs.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { hydrated } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview, syntheticUser } from './workspaces.ts';
@@ -69,9 +70,14 @@ async function pointAt(page: Page, days: number, time: string) {
 
 /** Drags `what`, held by its middle, until its top is at a time on a day; a name is dropped where the pointer is. */
 async function drag(page: Page, what: Locator, days: number, time: string) {
+  // The dragged thing first, then the target: a page taller than the window (other fonts, the filter row) leaves a
+  // point outside it, where a press hits nothing. Both are checked to be on screen before the mouse moves.
+  await what.scrollIntoViewIfNeeded();
   const to = await pointAt(page, days, time);
   const from = await what.boundingBox();
   if (!from) throw new Error('nothing to drag');
+  const height = page.viewportSize()?.height ?? 0;
+  if (from.y + from.height / 2 > height || to.y > height) throw new Error('the drag is not on screen');
   const held = (await what.getAttribute('data-person')) ? 0 : from.height / 2;
   await page.mouse.move(from.x + from.width / 3, from.y + (held || 4));
   await page.mouse.down();
@@ -247,6 +253,21 @@ test('Scenario: Select an interview', async ({ page }) => {
   expect(storage + page.url()).not.toMatch(/Arjun|Menon|[0-9a-f]{8}-[0-9a-f]{4}-/);
 });
 
+test('Scenario: Filters never leave the page (AIV-P1-713)', async ({ page }) => {
+  await signIn(page, { email: ayesha });
+  await open(page, '?show=list');
+  await page.getByRole('combobox', { name: 'Round' }).click();
+  await page.getByRole('option', { name: 'Round 1' }).click();
+  await page.getByRole('searchbox', { name: 'Search candidates' }).fill('Priya');
+  // The round is a fixed value in the address; the name is page state only.
+  expect(page.url()).toContain('round=1');
+  const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+  expect(storage + page.url()).not.toMatch(/Priya|Nair/);
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Search candidates' })).toHaveValue('');
+  expect(page.url()).not.toContain('round=');
+});
+
 test('"Send invitation" opens the confirmed preview for a booked interview, and "Not now" sends nothing', async ({
   page,
 }) => {
@@ -288,11 +309,16 @@ test('Scenario: Schedule from anywhere: the header, an empty time, and dragging'
   // The header: nobody is known yet.
   await page.getByRole('button', { name: 'Schedule', exact: true }).click();
   await expect(dialog.getByRole('heading', { name: 'Schedule an interview' })).toBeVisible();
-  await expect(nativeOf(dialog.getByLabel('Candidate')).locator('option')).toHaveCount(3);
+  // AIV-P1-717: the job comes first; candidates appear only once one is chosen, and only that job's.
+  await expect(dialog.getByLabel('Candidate')).toHaveCount(0);
+  await expect(nativeOf(dialog.getByLabel('Job', { exact: true })).locator('option')).toHaveCount(3);
+  await choose(dialog.getByLabel('Job', { exact: true }), { label: PAYMENTS });
+  await expect(nativeOf(dialog.getByLabel('Candidate')).locator('option')).toHaveCount(2);
   await page.keyboard.press('Escape');
   // An empty time: the time is known, the person is not.
   const empty = await pointAt(page, 4, '11:00');
   await page.mouse.click(empty.x, empty.y);
+  await choose(dialog.getByLabel('Job', { exact: true }), { label: PAYMENTS });
   await choose(dialog.getByLabel('Candidate'), { label: `Anjali Iyer · ${PAYMENTS} · Round 1` });
   await expect(dialog.getByLabel('Date', { exact: true })).toHaveValue(day(4));
   await expect(dialog.getByLabel('Time (Gulf time)')).toHaveValue('11:00');
@@ -364,9 +390,8 @@ test('Scenario: Records are never removed', async ({ page }) => {
   await open(page, '?show=list');
   const table = page.getByRole('table', { name: 'Interviews' });
   for (const name of ['Priya Nair', 'Daniel Novak', 'Arjun Menon', 'Anjali Iyer', 'Karim Nasser'])
-    await expect(table).toContainText(name);
-  await page.locator('label').filter({ hasText: 'Completed' }).click();
-  for (const name of ['Sara Al Qahtani', 'Omar Al Suwaidi']) await expect(table).toContainText(name);
+    await expect(await tabWith(page, name)).toBeVisible();
+  for (const name of ['Sara Al Qahtani', 'Omar Al Suwaidi']) await expect(await tabWith(page, name)).toBeVisible();
   await page.locator('label').filter({ hasText: 'Cancelled' }).click();
   await expect(table).toContainText('Hessa Al Mazrouei');
 });

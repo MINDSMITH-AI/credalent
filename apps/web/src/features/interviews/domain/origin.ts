@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SHOWS } from './calendar.ts';
+import { FiltersSchema, JOB_TABS, parseFilters, TABS } from './filters.ts';
 import { VIEWS } from './interviews.ts';
 
 // AIV-P1-710: where a scorecard or live page was opened from. A typed allowlist, never a return URL: opaque ids and
@@ -8,12 +9,20 @@ import { VIEWS } from './interviews.ts';
 // shortcut: the job tab's summary tab and the list's job, round and status filters are not in it yet, so "Save and close" restores view, week and date only; AIV-P1-713 adds them as ids and enums.
 const id = z.uuid();
 const Origin = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('job'), jobId: id, view: z.enum(VIEWS).optional() }),
+  z.strictObject({
+    kind: z.literal('job'),
+    jobId: id,
+    view: z.enum(VIEWS).optional(),
+    tab: z.enum(JOB_TABS).optional(),
+  }),
   z.strictObject({
     kind: z.literal('interviews'),
     show: z.enum(SHOWS).optional(),
     date: z.iso.date().optional(),
     view: z.enum(VIEWS).optional(),
+    // AIV-P1-713: the list's tab and its filters, ids and fixed values only. The candidate search is never in here.
+    tab: z.enum(TABS).optional(),
+    ...FiltersSchema.shape,
   }),
   z.strictObject({ kind: z.literal('candidate'), personId: id }),
 ]);
@@ -45,11 +54,18 @@ export function originOfPage(pathname: string, params: { get(name: string): stri
   const job = /^\/app\/jobs\/([^/]+)\/interviews$/.exec(pathname);
   if (job) return viewOf(job[1] ?? '', params);
   if (pathname === '/app/interviews') {
-    const parsed = Origin.safeParse({
-      kind: 'interviews',
-      ...clean({ show: params.get('show'), date: params.get('date'), view: params.get('view') }),
-    });
-    return parsed.success ? parsed.data : { kind: 'interviews' };
+    return keepValid(
+      { kind: 'interviews' },
+      {
+        ...clean({
+          show: params.get('show'),
+          date: params.get('date'),
+          view: params.get('view'),
+          tab: params.get('tab'),
+        }),
+        ...parseFilters(params),
+      },
+    );
   }
   const person = /^\/app\/candidates\/([^/]+)$/.exec(pathname);
   if (person) {
@@ -62,9 +78,18 @@ export function originOfPage(pathname: string, params: { get(name: string): stri
 const clean = (values: Record<string, string | null>) =>
   Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null));
 
-function viewOf(jobId: string, params: { get(name: string): string | null }): Origin | null {
-  const parsed = Origin.safeParse({ kind: 'job', jobId, ...clean({ view: params.get('view') }) });
+/** `base` with each of `values` that is valid for it: one bad value drops that key only, never the whole origin. */
+function keepValid(base: Record<string, unknown>, values: Record<string, unknown>): Origin | null {
+  let kept = base;
+  for (const [key, value] of Object.entries(values)) {
+    if (Origin.safeParse({ ...kept, [key]: value }).success) kept = { ...kept, [key]: value };
+  }
+  const parsed = Origin.safeParse(kept);
   return parsed.success ? parsed.data : null;
+}
+
+function viewOf(jobId: string, params: { get(name: string): string | null }): Origin | null {
+  return keepValid({ kind: 'job', jobId }, clean({ view: params.get('view'), tab: params.get('tab') }));
 }
 
 /** The scorecard or live path with its origin; the path unchanged with none. */
@@ -111,12 +136,13 @@ export function resolveOrigin(
 ): Trail {
   if (!origin) return PLAIN_TRAIL;
   if (origin.kind === 'interviews') {
-    const back = `${INTERVIEWS}${query({ show: origin.show, date: origin.date, view: origin.view })}`;
+    const { show, date, view, tab, job, interviewer, round, status } = origin;
+    const back = `${INTERVIEWS}${query({ show, date, view, tab, job, interviewer, round: round?.toString(), status })}`;
     return { ...PLAIN_TRAIL, steps: [{ label: 'interviews', href: back }], back };
   }
   if (origin.kind === 'job') {
     if (origin.jobId !== interview.jobId) return { ...PLAIN_TRAIL, fallback: true };
-    const back = `/app/jobs/${origin.jobId}/interviews${query({ view: origin.view })}`;
+    const back = `/app/jobs/${origin.jobId}/interviews${query({ view: origin.view, tab: origin.tab })}`;
     return {
       steps: [
         { label: 'jobs', href: '/app/jobs' },

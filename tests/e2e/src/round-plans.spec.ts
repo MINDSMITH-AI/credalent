@@ -40,12 +40,17 @@ test.beforeAll(async () => {
   jobOf.set('refused', jobId);
 });
 
-/** The Interviews list's tabs, by keyboard: arrow keys move between them, as interviews.spec.ts does. */
-async function showTab(page: Page, to: 'Ongoing' | 'Completed') {
-  const checked = page.getByRole('radio', { name: /^(Ongoing|Completed)/, checked: true });
+/** A job's Interviews tabs by keyboard (AIV-P1-713): To schedule, Upcoming, Scorecards due, Completed; arrows move between them. */
+const TABS = ['To schedule', 'Upcoming', 'Scorecards due', 'Completed'];
+async function showTab(page: Page, to: 'To schedule' | 'Completed') {
+  const checked = page.getByRole('radio', { name: /^(To schedule|Upcoming|Scorecards due|Completed)/, checked: true });
   await hydrated(checked);
   await checked.focus();
-  await page.keyboard.press(to === 'Completed' ? 'ArrowRight' : 'ArrowLeft');
+  const label =
+    (await checked.getAttribute('aria-label')) ??
+    (await checked.evaluate((el) => el.closest('label')?.textContent ?? ''));
+  const steps = TABS.indexOf(to) - TABS.findIndex((tab) => label.startsWith(tab));
+  for (let i = 0; i < Math.abs(steps); i++) await page.keyboard.press(steps > 0 ? 'ArrowRight' : 'ArrowLeft');
   await expect(page.getByRole('radio', { name: new RegExp(`^${to}`) })).toBeChecked();
 }
 
@@ -129,7 +134,7 @@ test(`Scenario: Plan the job's rounds and the next round, by keyboard, axe clean
   await expect(page.getByRole('radio', { name: /^Completed/ })).toBeChecked();
   const plan = page.getByRole('button', { name: `Plan Technical for Priya Nair Plan` });
   await plan.click();
-  await showTab(page, 'Ongoing');
+  await showTab(page, 'To schedule');
   const row = page.getByRole('row').filter({ hasText: `Priya Nair Plan` });
   await expect(row.getByRole('cell').nth(1)).toHaveText('Technical');
   await expect(row.getByRole('cell').nth(4)).toHaveText('Not scheduled yet');
@@ -172,7 +177,6 @@ test('Scenario: A refused "Plan the next round" shows the No access page and pla
   await page.goto(`/app/jobs/${jobId}/interviews`);
   // Retried until React has hydrated: a tab chosen before that changes no list.
   await expect(async () => {
-    await page.getByRole('radio', { name: /^Ongoing/ }).check({ force: true });
     await showTab(page, 'Completed');
     await expect(plan).toBeVisible({ timeout: 1000 });
   }).toPass();

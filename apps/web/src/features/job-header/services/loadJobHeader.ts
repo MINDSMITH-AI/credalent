@@ -8,6 +8,7 @@ import { getJobs } from '@/server/jobs';
 import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { calibrationProgress } from '../domain/jobHeader.ts';
 import { loadJobFacts } from './jobFacts.ts';
+import { loadSwitcherJobs } from './loadSwitcher.ts';
 
 const jobId = z.uuid();
 
@@ -63,13 +64,16 @@ export async function loadJobHeader(id: string) {
       // The same facts as the Jobs list's (AIV-P1-283), in the same transaction.
       facts: header ? (await loadJobFacts(ctx, [header.job.id])).get(header.job.id) : undefined,
       hired,
+      // shortcut: the list is read with the job on every job page, so a job added in another tab shows after a reload; fetch it
+      // when the switcher opens if the extra read shows in the page's time.
+      switcher: header ? await loadSwitcherJobs(ctx) : [],
       members,
       invited,
       jobScoped,
     };
   });
   if (!result) return null;
-  const { header, calibration, client, facts, hired, members, invited, jobScoped } = result.value;
+  const { header, calibration, client, facts, hired, switcher, members, invited, jobScoped } = result.value;
   if (!header || !facts) return { missing: jobScoped ? ('forbidden' as const) : ('notFound' as const) };
   const owner = header.job.hiringOwnerUserId && (await getIdentity().getUser(header.job.hiringOwnerUserId));
   // shortcut: one identity read per hiring-owner member, as the members screen does; batch it with identity.
@@ -88,6 +92,7 @@ export async function loadJobHeader(id: string) {
     client,
     facts,
     hired,
+    switcher,
     ownerChange,
     hiringOwner: owner ? (owner.displayName ?? owner.email) : null,
     invitedOwner: invited

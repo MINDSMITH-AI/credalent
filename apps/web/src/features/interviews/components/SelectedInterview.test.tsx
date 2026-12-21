@@ -19,6 +19,7 @@ const row = (consent: InterviewRow['consent']) =>
     id: 'i1',
     candidate: 'Daniel Novak',
     job: 'Senior AI Engineer',
+    jobId: '0190d4a2-0000-7000-9000-00000000000a',
     round: 1,
     roundName: null,
     interviewer: null,
@@ -89,5 +90,15 @@ describe('A scorecard in before the interview time', () => {
   it('a booked interview still offers them', () => {
     show(null, false);
     expect(screen.getByRole('button', { name: /Reschedule/ })).toBeTruthy();
+  });
+});
+
+// AIV-P1-713: "its details link to the job workspace".
+describe('Scenario: Calendar details link to the job', () => {
+  it('links the selected interview to its job', () => {
+    show(undefined);
+    expect(
+      screen.getByRole('link', { name: 'Open the job workspace for Senior AI Engineer' }).getAttribute('href'),
+    ).toBe('/app/jobs/0190d4a2-0000-7000-9000-00000000000a/interviews');
   });
 });

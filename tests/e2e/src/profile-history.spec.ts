@@ -214,9 +214,9 @@ const region = (page: Page, name: string) => page.getByRole('region', { name });
     const jobs = region(page, 'Across your jobs');
     await expect(jobs).toContainText('Applied to 3 of 3 jobs.');
     const job = (title: string) => jobs.getByRole('listitem').filter({ hasText: title });
-    await expect(job('Senior AI Engineer')).toContainText('Senior AI Engineer · best fit, rank 1 of 1');
+    await expect(job('Senior AI Engineer')).toContainText('Senior AI Engineer · best fit, #1 of 1');
     await expect(job('Senior AI Engineer')).toContainText('75');
-    await expect(job('Staff Backend Engineer')).toContainText('Staff Backend Engineer · rank 1 of 1');
+    await expect(job('Staff Backend Engineer')).toContainText('Staff Backend Engineer · #1 of 1');
     await expect(job('Staff Backend Engineer')).not.toContainText('best fit');
     // Scenario: A role without an approved rubric.
     await expect(job('Senior Product Designer')).toContainText('Not assessed: scoring guide not approved');

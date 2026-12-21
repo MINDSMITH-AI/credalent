@@ -60,7 +60,13 @@ export default async function JobsPage() {
     return [
       toJobRow(
         { ...job, title: titles.get(job.id) ?? job.title },
-        { imported: read.imported, assessed: read.assessed, backed: read.backed, shortlisted },
+        {
+          imported: read.imported,
+          assessed: read.assessed,
+          backed: read.backed,
+          shortlisted,
+          interviews: read.interviews,
+        },
         clientName.get(job.clientId ?? '') ?? null,
         card?.best,
       ),

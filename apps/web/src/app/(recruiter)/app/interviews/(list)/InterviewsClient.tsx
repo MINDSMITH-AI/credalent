@@ -2,15 +2,24 @@
 
 import { PlusIcon } from '@/features/interviews/components/CalendarIcons.tsx';
 import { CalendarSection, ShowControl } from '@/features/interviews/components/CalendarSection.tsx';
+import { InterviewFilters, NoMatch } from '@/features/interviews/components/InterviewFilters.tsx';
 import { InterviewsList } from '@/features/interviews/components/InterviewsList.tsx';
 import { TimeOfferActions, TimeOfferDialog } from '@/features/interviews/components/TimeOffer.tsx';
 import { atNow } from '@/features/interviews/domain/calendar.ts';
+import {
+  applyFilters,
+  filterOptions,
+  firstTab,
+  knownFilters,
+  splitTabs,
+} from '@/features/interviews/domain/filters.ts';
 import {
   inListOrder,
   stampRow,
   type InterviewRow,
   type InterviewsData,
 } from '@/features/interviews/domain/interviews.ts';
+import { useInterviewFiltersController } from '@/features/interviews/hooks/useInterviewFiltersController.ts';
 import { useInterviewCalendarController } from '@/features/interviews/hooks/useInterviewCalendarController.ts';
 import { useInterviewsController } from '@/features/interviews/hooks/useInterviewsController.ts';
 import { useMeetingLinkController } from '@/features/interviews/hooks/useMeetingLinkController.ts';
@@ -41,11 +50,24 @@ export function InterviewsClient({
   // Each row's scorecard link carries where this page is, so the scorecard returns here (AIV-P1-710).
   const from = useOriginToken();
   const stamp = <R extends InterviewRow>(rows: R[]) => (from ? rows.map((row) => stampRow(row, from)) : rows);
-  const data = {
+  const all = {
     ...read,
     ongoing: inListOrder(atNow(stamp(read.ongoing), clock.now, timeZone)),
     completed: stamp(read.completed),
     cancelled: stamp(read.cancelled),
+  };
+  // The global page's tab and filters (AIV-P1-713); the calendar and the list both show only what they let through.
+  // A job's own tab shares the list and its tabs (Today folded into Upcoming) but has no job filter.
+  const scope = withCalendar ? 'all' : 'job';
+  const typed = useInterviewFiltersController(scope);
+  const options = filterOptions([...all.ongoing, ...all.completed, ...all.cancelled]);
+  // A job id that is not one of the member's own is dropped, so a made-up id shows nothing about any job.
+  const filter = { ...typed, filters: knownFilters(typed.filters, options.jobs) };
+  const data = {
+    ...all,
+    ongoing: applyFilters(all.ongoing, filter.filters, filter.search),
+    completed: applyFilters(all.completed, filter.filters, filter.search),
+    cancelled: applyFilters(all.cancelled, filter.filters, filter.search),
   };
   // The calendar shows the list's own rows, so it shows no more than the list (AIV-P1-305).
   const calendar = useInterviewCalendarController(
@@ -93,7 +115,10 @@ export function InterviewsClient({
           description={t(`interviews.calendar.${canSchedule ? 'summaryPeople' : 'summary'}`, counts)}
           actions={
             canSchedule && (
-              <Button variant="primary" onClick={() => schedule.onPick(toSchedule)}>
+              <Button
+                variant="primary"
+                onClick={() => schedule.onPick(all.ongoing.filter((row) => row.status === 'to_schedule'))}
+              >
                 <PlusIcon />
                 {t('interviews.calendar.schedule')}
               </Button>
@@ -118,7 +143,12 @@ export function InterviewsClient({
         )}
         <InterviewsList
           view={{
-            ...useInterviewsController(data),
+            ...useInterviewsController(data, {
+              scope,
+              tab: filter.tab,
+              defaultTab: firstTab(splitTabs(all, scope), scope),
+              onTab: filter.onTab,
+            }),
             schedule: canSchedule,
             // Who may schedule may set the link (AIV-P1-197); the interviews module decides again.
             meetingLink: data.interviewers && meetingLink,
@@ -128,6 +158,8 @@ export function InterviewsClient({
             planNext,
           }}
           empty={empty}
+          filters={<InterviewFilters view={filter} options={options} showJob={withCalendar === true} />}
+          {...(filter.active && { emptyFiltered: <NoMatch onClear={filter.onClear} /> })}
           {...(showJob === false && { showJob })}
           {...(withCalendar && {
             toolbarEnd: <ShowControl view={calendar} />,

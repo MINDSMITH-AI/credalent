@@ -2,8 +2,9 @@ import type { FirstPass, JobFirstPasses, NextStep, RestsOn } from '@credalent/as
 import type { RequestState } from '@credalent/evidence';
 import type { NewApplication, Source } from '@credalent/intake';
 
-// AIV-P1-021: the Inbox. New applications (intake stage new or first pass done), one row per person, strongest first pass first. The first
-// pass orders attention; nobody is rejected or hidden (AGENTS.md 1.5).
+// AIV-P1-021: the Inbox. New applications (intake stage new or first pass done), one row per person: people not assessed
+// yet first, then the strongest first pass first (AIV-P2-164). The order is attention only; nobody is rejected or hidden
+// (AGENTS.md 1.5).
 
 export const VIEWS = ['worth', 'needsEvidence', 'needsLook', 'severalJobs', 'submitted', 'everyone'] as const;
 export type View = (typeof VIEWS)[number];
@@ -116,6 +117,10 @@ const stronger = (a: InboxRow, b: InboxRow) =>
   mentionedCount(b) - mentionedCount(a) ||
   b.latest.getTime() - a.latest.getTime() ||
   a.personId.localeCompare(b.personId);
+// AIV-P2-164: the Inbox is a to-do list, so a CV that arrived and is not assessed yet (held, or its first pass still
+// running) comes before the first passes, never pages below them. A job still waiting for its guide stays last.
+const inboxOrder = (a: InboxRow, b: InboxRow) =>
+  Number(b.firstPass.status === 'pending') - Number(a.firstPass.status === 'pending') || stronger(a, b);
 const latestOf = (dates: (Date | null)[]) => {
   const times = dates.filter((d) => d !== null).map((d) => d.getTime());
   return times.length > 0 ? new Date(Math.max(...times)) : null;
@@ -147,7 +152,8 @@ const shown = (
 };
 
 /**
- * Folds each job's new applications into one row per person, under their strongest first pass, strongest first.
+ * Folds each job's new applications into one row per person, under their strongest first pass: not assessed yet first,
+ * then strongest first.
  * `worthYourTime` is the assessment contract's rule, passed in so this stays free of module code.
  */
 export function toInbox(
@@ -210,7 +216,7 @@ export function toInbox(
         needsLook: entries.some((e) => e.row.needsLook),
       };
     })
-    .toSorted(stronger);
+    .toSorted(inboxOrder);
   return {
     jobs: jobs.map(({ id, title }) => ({ id, title })),
     rows,
@@ -229,7 +235,7 @@ export const reviewsAnswer = (row: Pick<InboxRow, 'firstPass' | 'answered'>) => 
 /** A CV is still being read: the page refreshes until none is, so the row becomes the person (AIV-P1-705). */
 export const anyReading = (rows: readonly Pick<InboxRow, 'cv'>[]) => rows.some((row) => row.cv?.status === 'reading');
 
-/** The rows a view lists, strongest first pass first. */
+/** The rows a view lists, in the Inbox's order. */
 export function rowsInView(data: InboxData, view: View): InboxRow[] {
   switch (view) {
     case 'worth': {

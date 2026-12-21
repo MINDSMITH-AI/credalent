@@ -106,7 +106,9 @@ describe('Scenario: Ongoing interviews', () => {
   it('Daniel Novak’s row reads as the artboard does, with the signed-in member as "You"', () => {
     show(ready());
     expect(cellsOf('Daniel Novak')).toEqual([
-      'Daniel NovakSenior AI Engineer',
+      'Daniel Novak',
+      // AIV-P1-713: the job is its own column, a link to the job.
+      'Senior AI Engineer',
       // AIV-P1-165 §12: "Round 1", never "structured screen".
       'Round 1',
       'You',
@@ -120,7 +122,7 @@ describe('Scenario: Ongoing interviews', () => {
 
   it('Karim Nasser’s Round 2 names its interviewer and its time in the workspace time zone', () => {
     show(ready());
-    expect(cellsOf('Karim Nasser').slice(1, 5)).toEqual([
+    expect(cellsOf('Karim Nasser').slice(2, 6)).toEqual([
       'Round 2',
       'CPO, Payments',
       'Sat 21 Nov, 11:00 Gulf time',
@@ -144,12 +146,12 @@ describe('Row action by status', () => {
       '/app/interviews/i1',
     );
     // The in-progress and the overdue rows link; a scheduled row does not.
-    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(screen.getAllByRole('link', { name: /Open scorecard/ })).toHaveLength(2);
   });
 
   it('Scenario: Overdue scorecard: status "Scorecard due", the day alone and "Scorecard due, 2 days"', () => {
     show(ready());
-    expect(cellsOf('Anjali Iyer').slice(3)).toEqual([
+    expect(cellsOf('Anjali Iyer').slice(4)).toEqual([
       'Mon 16 Nov',
       'Scorecard dueOverdue by 2 days',
       'Working with engineering and design',
@@ -165,7 +167,7 @@ describe('Row action by status', () => {
   // SAFETY: mutation check: returned "Guide ready" for a scheduled row -> this test failed
   it('scheduled: never "Guide ready" while no guide exists (AIV-P2-003); it says "No guide yet"', () => {
     show(ready());
-    expect(cellsOf('Karim Nasser')[4]).toBe('ScheduledNo guide yet');
+    expect(cellsOf('Karim Nasser')[5]).toBe('ScheduledNo guide yet');
     expect(screen.queryByText('Guide ready')).toBeNull();
   });
 
@@ -173,14 +175,14 @@ describe('Row action by status', () => {
     show(ready({ rows: [daniel, { ...karim, guide: 'ready' }, anjali] }));
     const link = screen.getByRole('link', { name: 'Guide ready: open the interview guide for Karim Nasser' });
     expect(link.textContent).toBe('');
-    expect(cellsOf('Karim Nasser')[4]).toBe('ScheduledGuide ready');
+    expect(cellsOf('Karim Nasser')[5]).toBe('ScheduledGuide ready');
     expect(link.getAttribute('href')).toBe('/app/interviews/i2');
   });
 
   it('a guide that could not be generated says so and opens the scorecard', () => {
     show(ready({ rows: [{ ...karim, guide: 'failed' }] }));
     expect(screen.getByRole('link', { name: /Guide could not be generated for Karim Nasser/ })).toBeTruthy();
-    expect(cellsOf('Karim Nasser')[4]).toBe('ScheduledGuide could not be generated');
+    expect(cellsOf('Karim Nasser')[5]).toBe('ScheduledGuide could not be generated');
   });
 
   it('no time yet on another member’s interview, and completed: no action', () => {
@@ -194,13 +196,13 @@ describe('Row action by status', () => {
     });
     const done = row({ id: 'i5', candidate: 'Sara Al Qahtani', today: false, status: 'completed' });
     show(ready({ rows: [unscheduled, done] }));
-    expect(cellsOf('Omar Al Suwaidi').slice(3)).toEqual([
+    expect(cellsOf('Omar Al Suwaidi').slice(4)).toEqual([
       'No time yet',
       'Not scheduled yet',
       'Retrieval and evaluation, Cost and reliability',
       '',
     ]);
-    expect(cellsOf('Sara Al Qahtani').slice(4)).toEqual([
+    expect(cellsOf('Sara Al Qahtani').slice(5)).toEqual([
       'Completed',
       'Retrieval and evaluation, Cost and reliability',
       '',
@@ -428,5 +430,45 @@ describe('Scenario: A job tab does not repeat the job title', () => {
     showJob(false);
     expect(screen.queryByText('Senior Product Manager, Payments')).toBeNull();
     expect(screen.getByText('Daniel Novak')).toBeTruthy();
+  });
+});
+
+// AIV-P1-713: the Job column is a link to the job's workspace on the global list, and absent on a job's own tab.
+describe('Scenario: Job names link to the job', () => {
+  it('links each job title to its workspace', () => {
+    showJob(true);
+    const link = screen.getAllByRole('link', { name: 'Senior Product Manager, Payments' })[0];
+    expect(link?.getAttribute('href')).toMatch(/^\/app\/jobs\/[^/]+\/interviews$/);
+    expect(screen.getByRole('columnheader', { name: 'Job' })).toBeTruthy();
+    cleanup();
+    showJob(false);
+    expect(screen.queryByRole('columnheader', { name: 'Job' })).toBeNull();
+  });
+
+  it('draws the global tabs and the filters it is given', () => {
+    render(
+      <IntlProvider {...intl}>
+        <InterviewsList
+          view={ready({
+            view: 'scorecards-due',
+            tabs: ['today', 'upcoming', 'to-schedule', 'scorecards-due', 'completed'],
+            counts: {
+              ongoing: 5,
+              completed: 1,
+              cancelled: 0,
+              today: 1,
+              upcoming: 2,
+              'to-schedule': 1,
+              'scorecards-due': 1,
+            },
+          })}
+          filters={<p>filter bar</p>}
+        />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('filter bar')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Scorecards due 1' })).toHaveProperty('checked', true);
+    expect(screen.getByRole('radio', { name: 'To schedule 1' })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: /Cancelled/ })).toBeNull();
   });
 });

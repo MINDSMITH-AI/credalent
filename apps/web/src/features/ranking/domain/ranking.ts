@@ -359,6 +359,17 @@ export function tiedRank(
   return tie.to > tie.from ? { rank: tie.from, tiedTo: tie.to } : { rank };
 }
 
+/**
+ * The one wording of a position on every profile place (AIV-P2-164): "#3 of 22", "Tied #7–19 of 22" when a
+ * claims-only band shares it, and "Claims only" for a claims-only row alone in its band, never a rank that reads as a
+ * lead on claims (AIV-P1-277, AGENTS.md 1.6). `position` is `tiedRank`'s, never a row's raw place inside its band.
+ */
+export const rankOf = (
+  t: (key: 'rankOf' | 'rankOfTied' | 'claimsOnly', values: { rank: number; tiedTo: number; total: number }) => string,
+  { rank, tiedTo, claimsOnly }: { rank: number; tiedTo?: number | undefined; claimsOnly?: boolean | undefined },
+  total: number,
+) => t(tiedTo ? 'rankOfTied' : claimsOnly ? 'claimsOnly' : 'rankOf', { rank, tiedTo: tiedTo ?? rank, total });
+
 /** The rows on the job (AIV-P1-465): every view, count and chart reads these; "Stage: Removed" shows the removed. */
 export const liveRows = <T extends { stage: Stage }>(rows: readonly T[]) => rows.filter((row) => !offJob(row.stage));
 export const removedRows = <T extends { stage: Stage }>(rows: readonly T[]) =>

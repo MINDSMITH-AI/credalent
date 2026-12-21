@@ -98,7 +98,9 @@ const ready = (overrides: Partial<Extract<InboxView, { status: 'ready' }>> = {})
 });
 // A person's row is the list item whose name heads it (the bulk preview's own list is outside the list region).
 const rowOf = (name: string) =>
-  within(screen.getByRole('region', { name: 'New applications, strongest first' }))
+  within(
+    screen.getByRole('region', { name: 'New applications: not assessed yet first, then the strongest first pass' }),
+  )
     .getAllByRole('listitem')
     .find((li) => [...li.querySelectorAll('.font-bold')].some((el) => el.textContent === name)) as HTMLElement;
 

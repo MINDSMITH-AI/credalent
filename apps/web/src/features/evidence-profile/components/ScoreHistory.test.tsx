@@ -194,8 +194,8 @@ describe('AcrossJobs', () => {
     wrap(<AcrossJobs roles={roles} />);
     expect(screen.getByText('Applied to 3 of 5 jobs.')).toBeDefined();
     const [ai, backend, design] = screen.getAllByRole('listitem');
-    expect(ai?.textContent).toContain('Senior AI Engineer · best fit, rank 1 of 64');
-    expect(backend?.textContent).toContain('Staff Backend Engineer · rank 11 of 31');
+    expect(ai?.textContent).toContain('Senior AI Engineer · best fit, #1 of 64');
+    expect(backend?.textContent).toContain('Staff Backend Engineer · #11 of 31');
     expect(backend?.textContent).toContain('46');
     expect(backend?.textContent).toContain('up to 63 if claims hold');
     expect(screen.getByRole('link', { name: 'Staff Backend Engineer' }).getAttribute('href')).toBe(
@@ -233,8 +233,8 @@ describe('AcrossJobs', () => {
     expect(lukas.jobs.map((j) => j.best)).toEqual([false, false]);
     wrap(<AcrossJobs roles={lukas} />);
     const [qa, ai] = screen.getAllByRole('listitem');
-    expect(qa?.textContent).toContain('Senior QA Automation Engineer · claims only');
-    expect(ai?.textContent).toContain('Senior AI Engineer · tied rank 3–5 of 9 · 2 not assessed yet');
+    expect(qa?.textContent).toContain('Senior QA Automation Engineer · Claims only');
+    expect(ai?.textContent).toContain('Senior AI Engineer · Tied #3–5 of 9 · 2 not assessed yet');
     expect(qa?.textContent).not.toContain('not assessed yet');
     expect(screen.queryByText(/best fit/)).toBeNull();
   });
