@@ -94,6 +94,9 @@ export function knownFilters(filters: Filters, jobs: { value: string }[]): Filte
   return FiltersSchema.parse(Object.fromEntries(Object.entries(filters).filter(([key]) => key !== 'job')));
 }
 
+/** The job's Interviews tab, where "Open job workspace" and a row's job link go (RX-Interviews.dc.html). */
+export const jobInterviewsPath = (jobId: string) => `/app/jobs/${jobId}/interviews`;
+
 /** What the filter bar draws and calls: the controller's view model (hooks/useInterviewFiltersController). */
 export type InterviewFiltersView = {
   filters: Filters;

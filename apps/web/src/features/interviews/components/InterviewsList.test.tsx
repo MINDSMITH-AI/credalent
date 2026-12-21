@@ -438,7 +438,7 @@ describe('Scenario: Job names link to the job', () => {
   it('links each job title to its workspace', () => {
     showJob(true);
     const link = screen.getAllByRole('link', { name: 'Senior Product Manager, Payments' })[0];
-    expect(link?.getAttribute('href')).toMatch(/^\/app\/jobs\/[^/]+\/candidates$/);
+    expect(link?.getAttribute('href')).toMatch(/^\/app\/jobs\/[^/]+\/interviews$/);
     expect(screen.getByRole('columnheader', { name: 'Job' })).toBeTruthy();
     cleanup();
     showJob(false);

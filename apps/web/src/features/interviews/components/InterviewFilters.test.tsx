@@ -38,7 +38,7 @@ describe('InterviewFilters', () => {
     expect(screen.getByText(/Filtered to Senior AI Engineer/)).toBeTruthy();
     expect(
       screen.getByRole('link', { name: 'Open the job workspace for Senior AI Engineer' }).getAttribute('href'),
-    ).toBe(`/app/jobs/${JOB}/candidates`);
+    ).toBe(`/app/jobs/${JOB}/interviews`);
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(v.onClear).toHaveBeenCalled();
   });

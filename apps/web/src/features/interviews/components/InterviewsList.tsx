@@ -84,6 +84,7 @@ import {
   type PlanNextView,
   type StartView,
 } from '../domain/interviews.ts';
+import { jobInterviewsPath } from '../domain/filters.ts';
 import type { MeetingLinkView } from '../domain/meetingLink.ts';
 import type { ScheduleView } from '../domain/schedule.ts';
 import { MeetingLinkDialog } from './MeetingLinkDialog.tsx';
@@ -364,7 +365,7 @@ function CandidateCell({ row }: { row: InterviewRow }) {
 /** The job's title, a link to its workspace (AIV-P1-713); the column is left out on a job's own tab. */
 function JobCell({ row }: { row: InterviewRow }) {
   return (
-    <Link href={`/app/jobs/${row.jobId}/candidates` as Route} className="text-action underline">
+    <Link href={jobInterviewsPath(row.jobId) as Route} className="text-action underline">
       {row.job}
     </Link>
   );

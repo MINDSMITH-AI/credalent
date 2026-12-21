@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { SHOWS } from './calendar.ts';
-import { FiltersSchema, parseFilters, TABS } from './filters.ts';
+import { FiltersSchema, JOB_TABS, parseFilters, TABS } from './filters.ts';
 import { VIEWS } from './interviews.ts';
 
 // AIV-P1-710: where a scorecard or live page was opened from. A typed allowlist, never a return URL: opaque ids and
@@ -8,7 +8,12 @@ import { VIEWS } from './interviews.ts';
 // `?from=`, so every tab has its own, and the server checks it against the interview it opens (resolveOrigin).
 const id = z.uuid();
 const Origin = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('job'), jobId: id, view: z.enum(VIEWS).optional(), tab: z.enum(TABS).optional() }),
+  z.strictObject({
+    kind: z.literal('job'),
+    jobId: id,
+    view: z.enum(VIEWS).optional(),
+    tab: z.enum(JOB_TABS).optional(),
+  }),
   z.strictObject({
     kind: z.literal('interviews'),
     show: z.enum(SHOWS).optional(),

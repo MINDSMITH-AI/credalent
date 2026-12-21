@@ -1,17 +1,17 @@
 'use client';
 // AIV-P1-713: the global Interviews page's filters (RX-Interviews.dc.html). Deviations: no Date filter, because the
-// calendar's Today, Previous and Next and its date already move the day on show; the choices are only the jobs, rounds
+// calendar's Today, Previous and Next and its date already move the day on show; no "Show all jobs" button, "Clear filters" does it; no "All" tab, the tabs are Today, Upcoming, To schedule, Scorecards due, Completed and Cancelled; filter order is Job, Interviewer, Round, Status, and the status choices are the interview statuses; the choices are only the jobs, rounds
 // and interviewers among the member's own rows, so a job they cannot see is never offered.
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Input, Label, Select } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
-import { filterOptions, type InterviewFiltersView } from '../domain/filters.ts';
+import { filterOptions, jobInterviewsPath, type InterviewFiltersView } from '../domain/filters.ts';
 import { INTERVIEW_STATUSES } from '@credalent/interviews';
 
 /** The job's workspace: the same page the scorecard's trail names. */
-export const jobHref = (jobId: string) => `/app/jobs/${jobId}/candidates` as Route;
+export const jobHref = (jobId: string) => jobInterviewsPath(jobId) as Route;
 
 export function InterviewFilters({
   view,

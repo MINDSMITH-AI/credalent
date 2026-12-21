@@ -40,12 +40,18 @@ test.beforeAll(async () => {
   jobOf.set('refused', jobId);
 });
 
-/** A job's Interviews tabs (AIV-P1-713): To schedule, Upcoming, Scorecards due, Completed. */
+/** A job's Interviews tabs by keyboard (AIV-P1-713): To schedule, Upcoming, Scorecards due, Completed; arrows move between them. */
+const TABS = ['To schedule', 'Upcoming', 'Scorecards due', 'Completed'];
 async function showTab(page: Page, to: 'To schedule' | 'Completed') {
-  const tab = page.getByRole('radio', { name: new RegExp(`^${to}`) });
-  await hydrated(tab);
-  await tab.check({ force: true });
-  await expect(tab).toBeChecked();
+  const checked = page.getByRole('radio', { name: /^(To schedule|Upcoming|Scorecards due|Completed)/, checked: true });
+  await hydrated(checked);
+  await checked.focus();
+  const label =
+    (await checked.getAttribute('aria-label')) ??
+    (await checked.evaluate((el) => el.closest('label')?.textContent ?? ''));
+  const steps = TABS.indexOf(to) - TABS.findIndex((tab) => label.startsWith(tab));
+  for (let i = 0; i < Math.abs(steps); i++) await page.keyboard.press(steps > 0 ? 'ArrowRight' : 'ArrowLeft');
+  await expect(page.getByRole('radio', { name: new RegExp(`^${to}`) })).toBeChecked();
 }
 
 const round = (page: Page, n: number) =>
