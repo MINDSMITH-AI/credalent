@@ -14,11 +14,13 @@ import {
   PeopleIcon,
   ProvenanceTag,
   StatusBadge,
+  ValueBasis,
   Avatar,
 } from '@credalent/ui';
 import { TriangleAlert } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
+import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { RequestStatusChip } from '@/features/evidence-requests';
 import { mentionedCount, reviewsAnswer, type InboxRow } from '../domain/inbox.ts';
@@ -34,7 +36,7 @@ export function InboxRowItem({
   onSelect,
   onRequest,
   onAssess,
-  onRetryCv,
+  retry,
 }: {
   row: InboxRow;
   /** Null: no bulk bar, so no checkbox. */
@@ -43,8 +45,8 @@ export function InboxRowItem({
   onRequest: ((row: InboxRow) => void) | undefined;
   /** "Assess fully" for someone not assessed (AIV-P2-161): opens the bulk preview for them alone. */
   onAssess: ((row: InboxRow) => void) | undefined;
-  /** "Try again" on a CV that failed to read; absent: no button. */
-  onRetryCv?: ((sourceId: string) => void) | undefined;
+  /** "Try again" on a CV that failed to read; absent for roles that may not retry: no button. */
+  retry: CvRetryView | undefined;
 }) {
   const t = useTranslations('inbox');
   const ts = useTranslations('addApplicants.sources');
@@ -75,7 +77,7 @@ export function InboxRowItem({
             })}
           </span>
           <span className="mt-2 flex min-h-7 flex-wrap items-center gap-x-6 gap-y-2">
-            <Bar row={row} onRetryCv={onRetryCv} />
+            <Bar row={row} retry={retry} />
             <Flags row={row} />
           </span>
         </>
@@ -87,10 +89,10 @@ export function InboxRowItem({
   );
 }
 
-function Bar({ row, onRetryCv }: { row: InboxRow; onRetryCv: ((sourceId: string) => void) | undefined }) {
+function Bar({ row, retry }: { row: InboxRow; retry: CvRetryView | undefined }) {
   const t = useTranslations('inbox');
   const { firstPass } = row;
-  if (firstPass.status !== 'done') return <CvBar row={row} onRetryCv={onRetryCv} />;
+  if (firstPass.status !== 'done') return <CvBar row={row} retry={retry} />;
   const count = (status: string) => firstPass.mustHaves.filter((m) => m.status === status).length;
   const [backed, claim, unknown] = [count('backed'), count('claim'), count('none')];
   return (
@@ -107,7 +109,7 @@ function Bar({ row, onRetryCv }: { row: InboxRow; onRetryCv: ((sourceId: string)
 }
 
 /** No first pass yet: what the CV says (AIV-P2-159), else why there is no first pass. */
-function CvBar({ row, onRetryCv }: { row: InboxRow; onRetryCv: ((sourceId: string) => void) | undefined }) {
+function CvBar({ row, retry }: { row: InboxRow; retry: CvRetryView | undefined }) {
   const t = useTranslations('inbox');
   const { cv, firstPass } = row;
   // AGENTS.md 1.7: a CV still being read or in need of a look has no number, and says why.
@@ -115,7 +117,7 @@ function CvBar({ row, onRetryCv }: { row: InboxRow; onRetryCv: ((sourceId: strin
     return (
       <>
         <Chip icon={<ClockIcon />}>{t('cv.reading')}</Chip>
-        <span className="text-meta text-text-2">{t('cv.basis')}</span>
+        <ValueBasis basis="not-available" label={t('cv.basis')} />
       </>
     );
   if (cv?.status === 'needs_look')
@@ -124,15 +126,9 @@ function CvBar({ row, onRetryCv }: { row: InboxRow; onRetryCv: ((sourceId: strin
         <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" className="size-4" />}>
           {t('cv.needs_look')}
         </Chip>
-        <span className="text-meta text-text-2">{t('cv.basis')}</span>
-        {cv.retrySourceId && onRetryCv && (
-          <Button
-            variant="secondary"
-            aria-label={t('cv.retryFor', { name: row.name ?? t('bulk.unnamed') })}
-            onClick={() => onRetryCv(cv.retrySourceId as string)}
-          >
-            {t('cv.retry')}
-          </Button>
+        <ValueBasis basis="not-available" label={t('cv.basis')} />
+        {cv.retrySourceId && retry && (
+          <CvRetry sourceId={cv.retrySourceId} name={row.name ?? t('bulk.unnamed')} retry={retry} />
         )}
       </>
     );
@@ -144,6 +140,25 @@ function CvBar({ row, onRetryCv }: { row: InboxRow; onRetryCv: ((sourceId: strin
         ? t('mention.cannot_tell')
         : t('cv.mentions', { mentioned: mentionedCount(row), total: cv.mustHaves.length })}
     </Chip>
+  );
+}
+
+function CvRetry({ sourceId, name, retry }: { sourceId: string; name: string; retry: CvRetryView }) {
+  const t = useTranslations('inbox.cv');
+  const target = { kind: 'cv', sourceId } as const;
+  const problem = retry.problemFor(target);
+  return (
+    <>
+      <Button
+        variant="secondary"
+        disabled={retry.pending}
+        aria-label={t('retryFor', { name })}
+        onClick={() => retry.onRetry(target)}
+      >
+        {t('retry')}
+      </Button>
+      {problem && <output className="text-meta text-text-2">{t(`retryProblem.${problem}`)}</output>}
+    </>
   );
 }
 

@@ -1808,6 +1808,10 @@
       "basis": "Score: not yet available",
       "retry": "Try again",
       "retryFor": "Try again to read the CV of {name}",
+      "retryProblem": {
+        "refused": "This CV is no longer waiting for a retry.",
+        "failed": "That did not work. Try again in a moment."
+      },
       "mentions": "{mentioned} of {total} must-haves mentioned in CV",
       "claimNote": "What the CV says, not yet checked. No score until assessed."
     },

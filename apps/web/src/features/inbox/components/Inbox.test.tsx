@@ -5,6 +5,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { chooseOption, listedOptions } from '@credalent/ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { InboxData, InboxRow } from '../domain/inbox.ts';
 import type { InboxBulkView } from '../domain/bulk.ts';
 import { Inbox, type InboxView } from './Inbox.tsx';
@@ -466,6 +467,13 @@ const mentions = (...found: ('mentioned' | 'not_mentioned' | 'cannot_tell')[]): 
   mustHaves: found.map((mention, i) => ({ name: ['Playwright', 'Kubernetes'][i] ?? 'Communication', mention })),
 });
 
+const retryView = (over: Partial<CvRetryView> = {}): CvRetryView => ({
+  pending: false,
+  problemFor: () => null,
+  queuedFor: () => false,
+  onRetry: vi.fn(),
+  ...over,
+});
 // AIV-P2-159: a row with no first pass says what its CV mentions.
 describe('Inbox CV mentions', () => {
   const list = [
@@ -488,15 +496,45 @@ describe('Inbox CV mentions', () => {
     expect(rowOf('Fatima Al Hammadi').textContent).not.toMatch(/backed|of 100/);
   });
 
-  it('offers "Try again" on a CV that failed to read, for that CV only', async () => {
-    const onRetryCv = vi.fn();
-    const failed = [unassessed('p-anna', 'Anna Schmidt', { status: 'needs_look', retrySourceId: 'src-1' })];
-    show(<Inbox view={ready({ data: { rows: failed, worth: [] }, rows: failed, total: 1 })} onRetryCv={onRetryCv} />);
+  const failed = (name: string | null) => [
+    { ...unassessed('p-anna', 'Anna Schmidt', { status: 'needs_look', retrySourceId: 'src-1' }), name },
+  ];
+
+  it('offers "Try again" on a CV that failed to read, for that CV only, disabled while it runs', async () => {
+    const retry = retryView();
+    show(
+      <Inbox
+        view={ready({ data: { rows: failed('Anna Schmidt'), worth: [] }, rows: failed('Anna Schmidt'), total: 1 })}
+        retry={retry}
+      />,
+    );
     await userEvent.click(
       within(rowOf('Anna Schmidt')).getByRole('button', { name: 'Try again to read the CV of Anna Schmidt' }),
     );
-    expect(onRetryCv).toHaveBeenCalledWith('src-1');
+    expect(retry.onRetry).toHaveBeenCalledWith({ kind: 'cv', sourceId: 'src-1' });
     expect(within(rowOf('Anna Schmidt')).getByText('Score: not yet available')).toBeTruthy();
+  });
+
+  it('disables "Try again" while a retry runs and says when it did not work', () => {
+    const retry = retryView({ pending: true, problemFor: () => 'failed' });
+    show(
+      <Inbox
+        view={ready({ data: { rows: failed('Anna Schmidt'), worth: [] }, rows: failed('Anna Schmidt'), total: 1 })}
+        retry={retry}
+      />,
+    );
+    const anna = within(rowOf('Anna Schmidt'));
+    expect(anna.getByRole('button', { name: /Try again/ }).hasAttribute('disabled')).toBe(true);
+    expect(anna.getByText('That did not work. Try again in a moment.')).toBeTruthy();
+  });
+
+  it('names an unnamed row in the button label and draws no button for a role that may not retry', () => {
+    const view = ready({ data: { rows: failed(null), worth: [] }, rows: failed(null), total: 1 });
+    const { unmount } = show(<Inbox view={view} retry={retryView()} />);
+    expect(screen.getByRole('button', { name: 'Try again to read the CV of Name not read yet' })).toBeTruthy();
+    unmount();
+    show(<Inbox view={view} />);
+    expect(screen.queryByRole('button', { name: /Try again/ })).toBeNull();
   });
 
   it('says a CV is still being read or needs a look, marking no must-have, and cannot tell with no term', () => {
