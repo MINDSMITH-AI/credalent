@@ -187,12 +187,15 @@ export type IndexPorts = Pick<Ports, 'storeFor'> & {
     ownerId: string,
     text: string,
     identifiers: Identifiers,
-  ): Promise<void>;
+    guard: (tx: Tx) => Promise<boolean>,
+  ): Promise<boolean>;
+  /** Locks the item until commit; false when it is gone (a deletion won), so its vectors are not written (AIV-P1-575). */
+  holdItem(tx: Tx, workspaceId: string, itemId: string): Promise<boolean>;
 };
 
 /**
  * Indexes the recorded items for search: each item's source label and excerpt, under its candidate's identifiers.
- * Idempotent (unchanged text reuses its vectors), so a redelivery costs nothing. Returns how many were indexed.
+ * Idempotent (unchanged text reuses its vectors), so a redelivery costs nothing. Returns how many were written (an item deleted meanwhile is not counted).
  * Throws what `indexDocument` throws (AiUnavailable, BudgetExceeded) for the caller to retry or end. The index embeds and
  * writes with no transaction of this one's open (AIV-P1-552): `read` closes first.
  */
@@ -215,8 +218,16 @@ export async function indexEvidence(
   for (const item of items) {
     const own = identifiers.get(item.candidateId);
     if (!own) continue;
-    await ports.indexDocument(workspaceId, SEARCH_OWNER, item.id, `${item.source.label}\n${item.excerpt}`, own);
-    indexed++;
+    // A deleted item is skipped, not an error: the job ends and its other items are still indexed.
+    const written = await ports.indexDocument(
+      workspaceId,
+      SEARCH_OWNER,
+      item.id,
+      `${item.source.label}\n${item.excerpt}`,
+      own,
+      (tx) => ports.holdItem(tx, workspaceId, item.id),
+    );
+    if (written) indexed++;
   }
   return indexed;
 }

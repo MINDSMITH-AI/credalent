@@ -33,6 +33,14 @@ import {
  */
 export function evidenceStore(tx: Tx): EvidenceStore {
   return {
+    async existingItemIds(workspaceId, itemIds) {
+      if (itemIds.length === 0) return [];
+      const found = await tx
+        .select({ id: item.id })
+        .from(item)
+        .where(and(eq(item.workspaceId, workspaceId), anyOf(item.id, itemIds)));
+      return found.map((r) => r.id);
+    },
     async insertReference(workspaceId, sourceId, { calledOn: _day, ...reference }) {
       await tx.insert(referenceDetail).values({ workspaceId, sourceId, ...reference });
     },
@@ -323,13 +331,13 @@ export function evidenceStore(tx: Tx): EvidenceStore {
       await tx.delete(documentRead).where(eq(documentRead.workspaceId, workspaceId));
       await tx.delete(linkRead).where(eq(linkRead.workspaceId, workspaceId));
       await tx.delete(keptRead).where(eq(keptRead.workspaceId, workspaceId));
-      // The items' vectors (hashes and offsets, owned by the item ids) go with them.
-      await removeModuleVectors(tx, workspaceId, 'evidence');
       await tx.delete(sourceNote).where(eq(sourceNote.workspaceId, workspaceId));
       // Requests first: their items reference evidence items; the cascade takes request items and portal tokens.
       await tx.delete(request).where(eq(request.workspaceId, workspaceId));
       await tx.delete(comparison).where(eq(comparison.workspaceId, workspaceId));
       await tx.delete(item).where(eq(item.workspaceId, workspaceId));
+      // After the items, so a vector write holding one finishes first (AIV-P1-575).
+      await removeModuleVectors(tx, workspaceId, 'evidence');
       await tx.delete(evidenceGap).where(eq(evidenceGap.workspaceId, workspaceId));
       await tx.delete(mapping).where(eq(mapping.workspaceId, workspaceId));
       await tx.delete(source).where(eq(source.workspaceId, workspaceId));

@@ -108,8 +108,8 @@ import { inbox, outbox, portalToken } from './infrastructure/schema.ts';
 import { portalUseCases, type PortalPorts } from './application/portal.ts';
 import { ingestAnswered, portalSubmissionUseCases } from './application/portalSubmissions.ts';
 import { portalSubmissionStore } from './infrastructure/portalSubmissionStore.ts';
-import { indexEvidence, searchUseCases, type EvidenceSearch } from './application/search.ts';
-import { createSearchIndex } from '@credalent/ai/search';
+import { indexEvidence, SEARCH_OWNER, searchUseCases, type EvidenceSearch } from './application/search.ts';
+import { createSearchIndex, ownerIdsInTx, removeOwnersInTx } from '@credalent/ai/search';
 
 export { evidenceErasure as personErasure, personFileIds } from './infrastructure/erasure.ts';
 
@@ -898,6 +898,31 @@ export function createRepositoryRereadJob(config: {
 }
 
 /**
+ * The one-off clean-up of search vectors whose evidence item is gone (AIV-P1-575), run by the owner after the guarded
+ * write is live everywhere: per workspace, in its own transaction under RLS. The vector owners are read before the
+ * items, so an item recorded in between is never taken for an orphan. Idempotent; returns counts only.
+ */
+export function createSearchOrphanCleanup(config: {
+  db: Db;
+  /** Every workspace's id, whatever its status. */
+  workspaceIds(): Promise<string[]>;
+}): () => Promise<{ workspaces: number; vectors: number }> {
+  return async () => {
+    const ids = await config.workspaceIds();
+    let vectors = 0;
+    for (const workspaceId of ids)
+      vectors += await withWorkspace(config.db, workspaceId, async (tx) => {
+        const owners = await ownerIdsInTx(tx, workspaceId, SEARCH_OWNER);
+        if (!owners.length) return 0;
+        const live = new Set(await evidenceStore(tx).existingItemIds(workspaceId, owners));
+        const orphans = owners.filter((id) => !live.has(id));
+        return removeOwnersInTx(tx, workspaceId, SEARCH_OWNER, orphans);
+      });
+    return { workspaces: ids.length, vectors };
+  };
+}
+
+/**
  * The worker job `evidence.github.profile-expand` on the evidence queue (AIV-P1-112): lists a CV's GitHub profile and
  * queues an ordinary repository read for its best few own repositories. An unavailable reader app marks it pending
  * for that reason and reschedules it in 15 minutes. A rate limit reschedules it for just after the
@@ -1419,6 +1444,7 @@ export function createEvidenceSearchHandler(config: {
         : undefined;
     },
     indexDocument: index.indexDocument,
+    holdItem: (tx: Tx, workspaceId: string, itemId: string) => mappingStore(tx).holdItems(workspaceId, [itemId]),
   };
   return {
     event: EvidenceRecordedV1,
