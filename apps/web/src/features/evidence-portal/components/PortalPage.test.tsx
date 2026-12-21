@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { FactAsk } from '@credalent/evidence';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -37,7 +38,7 @@ const page = {
   login: null,
   questions: [],
   questionAnswers: [],
-  facts: [],
+  facts: [] as FactAsk[],
 };
 const item = (over: Partial<ItemState> = {}): ItemState => ({
   link: '',
