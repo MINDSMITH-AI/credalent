@@ -155,6 +155,7 @@ const MESSAGES = {
   // Panels (AIV-P1-281).
   already_on_panel: 'This person is already an interviewer in this round.',
   panel_last: 'This is the only interviewer left in the round.',
+  pending_not_found: 'This guest is no longer waiting on this round.',
   competency_not_in_interview: 'This competency is not in the scoring guide of this interview.',
   // The scorecard submit (AIV-P2-006).
   scorecard_submitted: 'Already submitted',

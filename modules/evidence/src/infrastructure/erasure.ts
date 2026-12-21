@@ -133,9 +133,6 @@ export const evidenceErasure: ErasureParticipant = {
       ['kept_read', keptRead],
     ] as const)
       await del(name, table, and(inWs(table), eq(table.candidateId, personId)));
-    // Same transaction as the items: a failure rolls both back, so no embedding of erased text stays (AIV-P1-405).
-    await removeOwnersInTx(tx, workspaceId, SEARCH_OWNER, items);
-    counts['search_owner'] = items.length;
     // A merge can leave their proof on a request that stayed with the other record: its state takes the proof with it.
     await del(
       'github_proof_state',
@@ -164,7 +161,20 @@ export const evidenceErasure: ErasureParticipant = {
         or(eq(comparison.candidateId, personId), anyOf(comparison.itemId, items), anyOf(comparison.otherItemId, items)),
       ),
     );
-    await del('item', item, and(inWs(item), eq(item.candidateId, personId)));
+    // After the items, by the ids the delete returns: a vector write holding an item (key share) finishes first, and one
+    // that starts later finds it gone (AIV-P1-575); an item recorded after `items` was read is covered too.
+    const erased = await tx
+      .delete(item)
+      .where(and(inWs(item), eq(item.candidateId, personId)))
+      .returning({ id: item.id });
+    counts['item'] = erased.length;
+    await removeOwnersInTx(
+      tx,
+      workspaceId,
+      SEARCH_OWNER,
+      erased.map((r) => r.id),
+    );
+    counts['search_owner'] = erased.length;
     if (mappings.length)
       await del('evidence_gap', evidenceGap, and(inWs(evidenceGap), inArray(evidenceGap.mappingId, mappings)));
     await del('mapping', mapping, and(inWs(mapping), eq(mapping.candidateId, personId)));

@@ -143,9 +143,11 @@ describe('indexEvidence', () => {
       {
         storeFor: () => store,
         identifiers: async (_tx, _w, candidateId) => (candidateId === 'p-sara' ? identifiers : undefined),
-        indexDocument: async (...args) => {
+        holdItem: async (_tx, _w, id) => id !== 'i-gone',
+        indexDocument: async (w, m, id, text, ids, guard) => {
           expect(open).toBe(false);
-          sent.push(args);
+          sent.push([w, m, id, text, ids]);
+          return guard({} as Tx);
         },
       },
       async (work) => {
@@ -161,6 +163,22 @@ describe('indexEvidence', () => {
     );
     expect(indexed).toBe(1);
     expect(sent).toEqual([['w1', 'evidence', 'i-sara', 'llm-eval-harness\ni-sara excerpt', identifiers]]);
+  });
+
+  it('passes a check for each item and does not count one deleted meanwhile (AIV-P1-575)', async () => {
+    const identifiers = { names: ['Sara Al Qahtani'], emails: [], phones: [] };
+    const indexed = await indexEvidence(
+      {
+        storeFor: () => ({ list: async () => [items[0], itemOf('i-gone', 'p-sara')] }) as unknown as EvidenceStore,
+        identifiers: async () => identifiers,
+        holdItem: async (_tx, _w, id) => id !== 'i-gone',
+        indexDocument: async (_w, _m, _id, _text, _ids, guard) => guard({} as Tx),
+      },
+      (work) => work({} as Tx),
+      'w1',
+      ['i-sara', 'i-gone'],
+    );
+    expect(indexed).toBe(1);
   });
 });
 

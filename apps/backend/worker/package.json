@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=../../../.env.local src/main.ts",
     "reread": "node --env-file-if-exists=../../../.env.local src/reread.ts",
+    "search-orphans": "node --env-file-if-exists=../../../.env.local src/searchOrphans.ts",
     "list-approved-jobs": "node --env-file-if-exists=../../../.env.local src/listJobs.ts",
     "backfill-verified": "node --env-file-if-exists=../../../.env.local src/reassess.ts backfill-verified",
     "rescore-capped": "node --env-file-if-exists=../../../.env.local src/reassess.ts rescore-capped",
