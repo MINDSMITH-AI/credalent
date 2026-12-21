@@ -76,6 +76,8 @@ export type ProfileData = {
   competencies: EvidenceCard[];
   references?: ReferenceView[];
   referenceHref?: string;
+  /** Repositories whose commits were read (not forks, not unreachable, not still being checked): the GitHub card's count. */
+  readRepositories?: string[];
   githubChecks?: Pick<AuthorshipCheckView, 'sourceId' | 'repository' | 'provenAt' | 'loginCapped' | 'proofDiffers'>[];
   /** The candidate's own files read per repository, for the job's competencies with code anchors (AIV-P1-193). */
   filesRead?: FilesRead[];

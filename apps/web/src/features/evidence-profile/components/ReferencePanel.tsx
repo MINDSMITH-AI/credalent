@@ -1,10 +1,13 @@
 'use client';
 
 // Deviations AIV-P2-111/112/116: CandidateNew has no account proof or structured references. Both sit under the cited work.
+// AIV-P1-708: Candidate.dc.html draws no GitHub account card at all, so the whole card is a deviation: it sits under the cited work
+// and says what was read and what authorship is still unproven (a functional need, AGENTS.md 1.6).
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Card } from '@credalent/ui';
+import { Button, buttonClassName, Card, ValueBasis } from '@credalent/ui';
 import Link from 'next/link';
 import type { Route } from 'next';
+import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import type { ProfileData } from '../domain/profile.ts';
 
 export function ReferencePanel({ view }: { view: Pick<ProfileData, 'referenceHref' | 'references'> }) {
@@ -43,26 +46,38 @@ export function ReferencePanel({ view }: { view: Pick<ProfileData, 'referenceHre
 
 export function GitHubChecks({
   checks,
+  read,
+  name,
   onRequest,
 }: {
   checks: NonNullable<ProfileData['githubChecks']>;
+  /** The repositories actually read for this job (not the flagged subset in `checks`). */
+  read: readonly string[];
+  name?: string | null | undefined;
   onRequest: (() => void) | null | undefined;
 }) {
   const t = useTranslations('githubProof');
+  const tRanking = useTranslations('ranking');
+  const firstName = firstNameOf(name ?? null);
+  const unproven = checks.some((c) => c.loginCapped);
+  const proven = checks.find((c) => c.provenAt);
   return (
     <Card as="section" level={2} title={t('title')} contentClassName="flex flex-col items-start gap-3">
-      {checks.map((c) => (
-        <div key={c.sourceId} className="text-body wrap-anywhere">
-          <strong>{c.repository}</strong>
-          {c.provenAt && <p>{t('proven', { at: c.provenAt })}</p>}
-          {c.proofDiffers && <p>{t('differs')}</p>}
-          {c.loginCapped && <p>{t('gap')}</p>}
-        </div>
-      ))}
-      {onRequest && checks.some((c) => c.loginCapped) && (
-        <Button onClick={onRequest} aria-label={t('requestLabel')}>
-          {t('request')}
-        </Button>
+      {read.length > 0 && (
+        <p className="text-body wrap-anywhere">
+          {t('read', { count: read.length, names: read.join(', ') })}{' '}
+          <ValueBasis basis="observed" label={tRanking('observed')} />
+        </p>
+      )}
+      {proven?.provenAt && <p className="text-body">{t('proven', { at: proven.provenAt })}</p>}
+      {checks.some((c) => c.proofDiffers) && <p className="text-body">{t('differs')}</p>}
+      {unproven && (
+        <p className="text-body">
+          {t('unproven')} <ValueBasis basis="not-available" label={t('creditedBasis')} />
+        </p>
+      )}
+      {onRequest && unproven && (
+        <Button onClick={onRequest}>{firstName ? t('ask', { firstName }) : t('askUnnamed')}</Button>
       )}
     </Card>
   );
