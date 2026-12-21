@@ -63,7 +63,10 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
       return new Map(
         unassessed(jobId).flatMap((id): [string, RowCv][] => {
           const status = statusOf.get(id);
-          if (status && needsPerson(status)) return [[id, { status: 'needs_look' }]];
+          if (status && needsPerson(status)) {
+            const failed = status.cv?.status === 'failed' ? status.cv.sourceId : undefined;
+            return [[id, { status: 'needs_look', ...(failed && { retrySourceId: failed }) }]];
+          }
           const read = status?.cv?.status;
           if (read === 'pending' || read === 'waiting') return [[id, { status: 'reading' }]];
           const found = mentions?.get(jobId)?.get(id);

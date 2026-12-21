@@ -33,7 +33,8 @@ export type RowFirstPass =
  */
 export type RowCv =
   | { status: 'reading' }
-  | { status: 'needs_look' }
+  /** `retrySourceId`: the CV whose read failed, for "Try again" (AIV-P1-134); absent when a retry would be refused. */
+  | { status: 'needs_look'; retrySourceId?: string }
   | { status: 'mentions'; mustHaves: { name: string; mention: 'mentioned' | 'not_mentioned' | 'cannot_tell' }[] };
 
 export type InboxRow = {
@@ -224,6 +225,9 @@ const asksForEvidence = (row: Pick<InboxRow, 'firstPass'>) =>
 
 /** AIV-P1-276: they answered the request, so the step is to review the answer, never to ask again. */
 export const reviewsAnswer = (row: Pick<InboxRow, 'firstPass' | 'answered'>) => row.answered && asksForEvidence(row);
+
+/** A CV is still being read: the page refreshes until none is, so the row becomes the person (AIV-P1-705). */
+export const anyReading = (rows: readonly Pick<InboxRow, 'cv'>[]) => rows.some((row) => row.cv?.status === 'reading');
 
 /** The rows a view lists, strongest first pass first. */
 export function rowsInView(data: InboxData, view: View): InboxRow[] {

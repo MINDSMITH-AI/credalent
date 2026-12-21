@@ -151,7 +151,7 @@ describe('loadInbox', () => {
   it('says what each unassessed CV mentions, reading and unreadable first, nothing with no CV', async () => {
     fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
     fake.jobs.mockResolvedValue([{ id: 'j-qa', title: 'QA Automation Engineer', stage: 'collecting_evidence' }]);
-    const people = ['p-fatima', 'p-parsed', 'p-reading', 'p-bad', 'p-seeded', 'p-none'];
+    const people = ['p-fatima', 'p-parsed', 'p-reading', 'p-bad', 'p-failed', 'p-seeded', 'p-none'];
     fake.list.mockResolvedValue(people.map(person));
     fake.firstPasses.mockResolvedValue(passed);
     fake.cvs.mockResolvedValueOnce(
@@ -160,8 +160,13 @@ describe('loadInbox', () => {
           ['p-parsed', 'parsed'],
           ['p-reading', 'pending'],
           ['p-bad', 'unreadable'],
+          ['p-failed', 'failed'],
         ] as const
-      ).map(([candidateId, status]) => ({ candidateId, cv: { status }, mappingFailed: null })),
+      ).map(([candidateId, status]) => ({
+        candidateId,
+        cv: { sourceId: `src-${candidateId}`, status },
+        mappingFailed: null,
+      })),
     );
     const mustHaves = [{ competencyId: 'c1', name: 'Test automation design', mention: 'not_mentioned' }];
     fake.terms.mockResolvedValue([{ id: 'c1' }] as never);
@@ -173,9 +178,16 @@ describe('loadInbox', () => {
       'p-parsed': 'mentions',
       'p-reading': 'reading',
       'p-bad': 'needs_look',
+      'p-failed': 'needs_look',
       'p-seeded': 'mentions',
     });
-    expect(Object.keys(Object.fromEntries(data?.rows.map((r) => [r.personId, 1]) ?? []))).toHaveLength(6);
+    expect(Object.keys(Object.fromEntries(data?.rows.map((r) => [r.personId, 1]) ?? []))).toHaveLength(7);
+    // Only a failed read offers "Try again"; an unreadable one would be refused.
+    expect(data?.rows.find((r) => r.personId === 'p-failed')?.cv).toEqual({
+      status: 'needs_look',
+      retrySourceId: 'src-p-failed',
+    });
+    expect(data?.rows.find((r) => r.personId === 'p-bad')?.cv).toEqual({ status: 'needs_look' });
     // Only those with no first pass are asked about, and the sidebar's count reads nothing of it.
     expect(fake.mentions.mock.calls[0]?.[2]).toEqual({ candidateIds: people.slice(1), mustHaves: [{ id: 'c1' }] });
     fake.mentions.mockClear();
