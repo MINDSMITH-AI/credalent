@@ -11,7 +11,12 @@ import { useAskAssistant } from '@/features/assistant';
 import { useCvRetryController, useLiveRefresh } from '@/features/evidence-profile';
 import type { HistoryView, RolesView } from '@/features/evidence-profile/domain/history.ts';
 import { CandidateProfile } from '@/features/evidence-profile/components/CandidateProfile.tsx';
-import type { interviewAction, neighbours, offers } from '@/features/evidence-profile/domain/actions.ts';
+import {
+  nextStepState,
+  type interviewAction,
+  type neighbours,
+  type offers,
+} from '@/features/evidence-profile/domain/actions.ts';
 import { inProgressCv } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { AddWorkLink } from '@/features/evidence/components/AddWorkLink.tsx';
 import { useAddWorkLinkController } from '@/features/evidence/hooks/useAddWorkLinkController.ts';
@@ -205,7 +210,7 @@ export function ProfileLive({
         focusRequestEvidence: openRequest,
         requestedAt: requestStatus?.requestedAt ?? null,
         // A read-only viewer (hiring owner) gets the chip alone, with no next step to take (AIV-P2-163).
-        requestState: requestStatus?.readOnly ? null : (requestStatus?.state ?? null),
+        requestState: nextStepState(requestStatus),
         // One competency's ask (AIV-P1-455): the same preview, asking for that competency.
         requestCompetency: profile.canRequestEvidence
           ? profile.held

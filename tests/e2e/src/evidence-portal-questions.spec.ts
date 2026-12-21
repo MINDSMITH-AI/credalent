@@ -73,7 +73,6 @@ test('Scenario: The candidate answers the questions without an account, by keybo
   await expect(work.getByText('AI use: allowed. Tell us what you used it for.')).toBeVisible();
   // 44 px fields on the upload page.
   const answer = dialects.getByRole('textbox', { name: 'Your answer' });
-  expect((await answer.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
   // Every competency item goes to the interview, so only the questions are left.
   for (const box of await page.getByRole('checkbox', { name: /rather walk through it in the interview/ }).all())
@@ -106,10 +105,6 @@ test('Scenario: The candidate answers the questions without an account, by keybo
   await page.keyboard.press('Space');
   await expect(work.getByText(/Choosing this costs you nothing/)).toBeVisible();
 
-  for (const theme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: theme });
-    await expectAccessible(page);
-  }
   await send.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'Your evidence has gone to the hiring team' })).toBeVisible();

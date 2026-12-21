@@ -25,7 +25,19 @@
 
 import type { RequestState } from '@credalent/evidence';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { Button, Card, CheckIcon, Chip, Kpi, ReviewBadge, Ring, Stat, ValueBasis, type MenuItem } from '@credalent/ui';
+import {
+  Button,
+  Card,
+  CheckIcon,
+  Chip,
+  Kpi,
+  Link as TextLink,
+  ReviewBadge,
+  Ring,
+  Stat,
+  ValueBasis,
+  type MenuItem,
+} from '@credalent/ui';
 import { ArrowLeftRight } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -80,9 +92,9 @@ export function compareItem(
 
 /** "Review the answers" in the headline (AIV-P2-165): the answers block on the same page. */
 const answersLink = (chunks: ReactNode) => (
-  <a href="#answers" className="rounded-xs underline underline-offset-2">
+  <TextLink href="#answers" className="underline underline-offset-2">
     {chunks}
-  </a>
+  </TextLink>
 );
 
 /** The summary lines that tell the person to request evidence: a request already waiting replaces them (AIV-P1-466). */

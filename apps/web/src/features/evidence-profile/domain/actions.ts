@@ -76,7 +76,7 @@ export type ProfileActions = {
   requestedAt?: string | null;
   /**
    * The open request's status chip state (AIV-P2-163): At a glance says an answer waits to be reviewed, or that the
-   * email was not delivered (AIV-P2-165). Absent or null with no open request.
+   * email was not delivered (AIV-P2-165). Absent or null with no open request, and for a read-only viewer (nothing for them to do).
    */
   requestState?: RequestState | null;
   /** Per competency nothing backs (AIV-P1-455): its request preview, asking for that competency; absent when not offered. */
@@ -86,3 +86,7 @@ export type ProfileActions = {
   previous: string | null;
   next: string | null;
 };
+
+/** The request state At a glance may act on: a read-only viewer (hiring owner) gets the chip alone, no next step (AIV-P2-163). */
+export const nextStepState = (status: { state: RequestState | null; readOnly?: boolean } | undefined) =>
+  status && !status.readOnly ? status.state : null;

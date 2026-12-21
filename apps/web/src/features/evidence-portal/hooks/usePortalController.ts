@@ -65,9 +65,9 @@ export function usePortalController(
     if (focusTick === 0) return;
     // The first invalid field, or the first control of a marked group (a choice, a file), in the page's order.
     const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]');
-    (first?.matches('input, textarea, button')
+    (first?.matches('input, textarea, select, button')
       ? first
-      : first?.querySelector<HTMLElement>('input:not([hidden]), textarea, button')
+      : first?.querySelector<HTMLElement>('input:not([hidden]), textarea, select, button')
     )?.focus();
   }, [focusTick]);
   // The latest upload per item: an older one's results are dropped when a newer file is chosen.
