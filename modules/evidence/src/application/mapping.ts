@@ -494,6 +494,9 @@ export async function mapEvidence(
   // shortcut: a request's competency ids are the rubric version's it was sent under; a portal source maps to nothing
   // after a re-approval that gives competencies new ids. Carry the ids across versions if pilot rubrics change mid-request.
   const guarded = guardLinks({
+    implementationRequired: new Set(
+      rubric.competencies.filter((c) => c.skillNames?.length || guides.get(c.id)?.anchors).map((c) => c.id),
+    ),
     requested: portal.requested,
     competencyIds,
     // A link citing a source that was not sent is discarded (`unknown_source`).

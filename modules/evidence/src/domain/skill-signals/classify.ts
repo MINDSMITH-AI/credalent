@@ -777,7 +777,11 @@ export function targetSkills(
   return competencies.flatMap(({ id, name, evidenceExpected, skillNames }) => {
     const text = [name, evidenceExpected, ...(skillNames ?? [])].join('\n');
     return [
-      ...[...extractSkills(text)].map((skill) => ({ competencyId: id, skill, implied: false })),
+      ...[...new Set([...extractSkills(text), ...(skillNames ?? []).map(canonicalize)])].map((skill) => ({
+        competencyId: id,
+        skill,
+        implied: false,
+      })),
       ...[...impliedSkills(text)].map((skill) => ({ competencyId: id, skill, implied: true })),
     ];
   });

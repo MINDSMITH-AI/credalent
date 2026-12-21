@@ -405,7 +405,7 @@ const outcomePorts = (now: () => Date): OutcomePorts => ({
  * the candidate's newest mapping run for it.
  */
 export const readEvidenceForJobAsSystem = (tx: Tx, workspaceId: string, candidateId: string, jobId: string) =>
-  evidenceStore(tx).list(workspaceId, { candidateId }, jobId);
+  evidenceStore(tx).list(workspaceId, { candidateId, skillInputs: true }, jobId);
 
 export { readInspectedItemIdsAsSystem } from './infrastructure/repository.ts';
 

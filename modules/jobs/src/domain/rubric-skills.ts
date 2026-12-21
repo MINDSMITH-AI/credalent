@@ -31,7 +31,7 @@ export type ApprovedSkill = SkillRequirement & {
   aliases: readonly string[];
   levels: readonly (string | null)[];
   ambiguous: readonly string[];
-  links: { competency: string; role: 'fundamental' | 'supporting'; importance: number }[];
+  links: { packKey?: string | null; competency: string; role: 'fundamental' | 'supporting'; importance: number }[];
 };
 export type SkillSnapshot = {
   evaluation?: Pick<ApprovedSkill, 'aliases' | 'levels' | 'ambiguous' | 'links'>;

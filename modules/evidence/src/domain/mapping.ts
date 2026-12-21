@@ -185,6 +185,7 @@ export function guardLinks(input: {
   sources: readonly MapSource[];
   grades: readonly MapGrade[];
   links: readonly ModelLink[];
+  implementationRequired?: ReadonlySet<string>;
   /** A portal submission's source id → the competencies its evidence request asked about (AIV-P1-042). */
   requested?: ReadonlyMap<string, ReadonlySet<string>>;
 }): { links: MappedLink[]; discarded: { competencyId: string; reason: DiscardReason }[]; capped: number } {
@@ -243,7 +244,10 @@ export function guardLinks(input: {
         cv ||
         source.claimOnly ||
         (source.kind === 'repository'
-          ? source.gradeLines.some((l) => citation.start < l.blockEnd && l.start < citation.end) ||
+          ? (source.authorship !== null &&
+              input.implementationRequired?.has(link.competencyId) &&
+              !source.fileSpans.some((f) => f.start <= citation.start && citation.end <= f.end)) ||
+            source.gradeLines.some((l) => citation.start < l.blockEnd && l.start < citation.end) ||
             overlaps(source.declarationSpans, citation.start, citation.end) ||
             (link.label === 'claim' && overlaps(source.fileSpans, citation.start, citation.end))
           : link.label === 'claim');

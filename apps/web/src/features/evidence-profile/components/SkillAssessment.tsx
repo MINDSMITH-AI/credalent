@@ -6,9 +6,11 @@ import { evidenceAnchor, type ProfileData } from '../domain/profile.ts';
 
 export function SkillAssessment({
   score,
+  sources,
   cards,
 }: {
   score: ProfileData['skillScore'];
+  sources?: ProfileData['skillSources'];
   cards: ProfileData['competencies'];
 }) {
   const t = useTranslations();
@@ -65,9 +67,10 @@ export function SkillAssessment({
                     <p>{r.requiredText}</p>
                     {r.required !== r.level && <p>{r.levelText}</p>}
                     {r.citations.map((c, i) => {
+                      const source = sources?.[c.itemId + ':' + c.start];
                       const label = t('skillAssessment.mapping', {
                         confidence: Math.round(100 * c.confidence),
-                        source: t('skillAssessment.citation', { number: i + 1 }),
+                        source: source?.name ?? t('skillAssessment.citation', { number: i + 1 }),
                       });
                       return (
                         <p key={c.itemId}>
@@ -81,6 +84,8 @@ export function SkillAssessment({
                           ) : (
                             label
                           )}{' '}
+                          {source?.quote && <q className="break-words">{source.quote}</q>}
+                          {source && <span className="block text-meta text-text-2">{source.limit}</span>}
                           {c.commit && <code className="break-all">{c.commit}</code>}
                         </p>
                       );

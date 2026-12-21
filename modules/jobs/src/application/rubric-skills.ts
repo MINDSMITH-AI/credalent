@@ -108,7 +108,7 @@ export async function snapshotSkills(
       found.source === 'platform'
         ? (catalogue.skills
             .find((s) => s.key === found.key)
-            ?.links.filter((l) => r.competencies.includes(l.competency)) ?? [])
+            ?.links.filter((l) => r.competencies.some((n) => nameKey(n) === nameKey(l.competency))) ?? [])
         : [];
     snapshots.set(r.skillKey, {
       ...snapshotOf(found, r.levelNeeded),

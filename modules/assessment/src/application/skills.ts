@@ -1,3 +1,4 @@
+import { normaliseAlias } from '@credalent/jobs';
 import { createHash } from 'node:crypto';
 import {
   detectUnusualContent,
@@ -7,7 +8,7 @@ import {
   MAX_SOURCE_CHARS,
   type Source,
 } from '@credalent/ai';
-import type { EvidenceItemView } from '@credalent/evidence';
+import { groupOrigins, LEVEL_CAP, type EvidenceItemView } from '@credalent/evidence';
 import type { Tx } from '@credalent/db';
 import { resolveSkill, scoreSkills, skillId, type SkillFinding } from '../domain/skills.ts';
 import type { FirstPassRubric } from './firstPass.ts';
@@ -24,28 +25,33 @@ export async function assessSkills(
 ) {
   const skills = rubric.skills;
   if (!skills?.length) return null;
+  const disputed = new Set(
+    evidence.filter((i) => i.openContradiction || i.provenance === 'contradictory').map((i) => i.sourceId),
+  );
   const items = evidence.filter(
     (i) =>
       i.workspaceId === workspaceId &&
       i.candidateId === candidateId &&
-      !i.openContradiction &&
-      i.provenance !== 'contradictory' &&
-      (i.source.kind === 'cv' ||
-        i.competencies.some((c) => c.jobId === jobId && rubric.competencies.some((r) => r.id === c.competencyId))) &&
-      (i.source.kind !== 'repository' || i.codeCommit) &&
+      !disputed.has(i.sourceId) &&
+      (i.source.kind === 'repository'
+        ? i.skillCode?.competencyIds.some((id) => rubric.competencies.some((c) => c.id === id))
+        : i.source.kind === 'cv' ||
+          i.competencies.some((c) => c.jobId === jobId && rubric.competencies.some((r) => r.id === c.competencyId))) &&
       !detectUnusualContent(i.excerpt).length,
   );
   const fingerprint = createHash('sha256')
     .update(
       JSON.stringify([
         MAP_TO_SKILL_VERSION,
+        Boolean(ports.ai),
         rubric.id,
-        items.map((i) => [i.id, i.strength, i.provenance, i.codeCommit, i.competencies]),
+        items.map((i) => [i.id, i.strength, i.provenance, i.skillCode, i.competencies]),
       ]),
     )
     .digest('hex');
   const last = await ports.storeFor(tx).latest(workspaceId, candidateId, jobId);
   if (last?.policyVersion === 3 && last.skillScore?.fingerprint === fingerprint) return last.skillScore;
+  const origins = groupOrigins([...new Map(items.map((i) => [i.sourceId, i.source])).values()]);
   const findings: SkillFinding[] = [];
   const seen = new Set<string>();
   const add = (i: EvidenceItemView, id: string, level: number, confidence: number, start: number, end: number) => {
@@ -57,21 +63,24 @@ export async function assessSkills(
         c.jobId === jobId &&
         rubric.competencies.some((r) => r.id === c.competencyId && skill.competencies.includes(r.name)),
     );
-    if (!cv && !related.length) return;
+    const code = i.skillCode;
+    if (
+      code &&
+      !rubric.competencies.some((r) => code.competencyIds.includes(r.id) && skill.competencies.includes(r.name))
+    )
+      return;
+    if (!cv && !code && !related.length) return;
+    const quote = i.excerpt.slice(start, end);
+    // A confirmed competency does not independently confirm every skill mentioned beside it.
+    const claim =
+      cv ||
+      !!resolveSkill(quote, skills) ||
+      (!code && (i.source.kind !== 'document' || i.provenance !== 'corroborated'));
+    const strength = claim ? 'claim' : (code?.strength ?? 'medium');
+    const cap = claim ? 5 : LEVEL_CAP[strength];
     const key = JSON.stringify([id, i.id]);
     if (seen.has(key)) return;
     seen.add(key);
-    const claim = cv || i.source.kind === 'reference_call';
-    const cap = claim
-      ? 5
-      : Math.min(
-          Math.max(...related.map((c) => c.level)),
-          i.strength === 'strong' && i.provenance === 'corroborated'
-            ? 5
-            : i.strength === 'medium' || i.strength === 'strong'
-              ? 4
-              : 2,
-        );
     findings.push({
       itemId: i.id,
       competencyId: id,
@@ -79,9 +88,11 @@ export async function assessSkills(
       confidence,
       start,
       end,
-      ...(i.codeCommit && { commit: i.codeCommit }),
-      provenance: claim ? 'claim' : i.provenance,
-      strength: claim ? 'claim' : i.strength,
+      origin: origins.findIndex((group) => group.includes(i.sourceId)),
+      quoteKey: normaliseAlias(quote),
+      ...(code && { commit: code.commit }),
+      provenance: claim ? 'claim' : 'submitted',
+      strength,
       ...(cv && { cvLine: i.excerpt.trim() }),
     });
   };
@@ -89,6 +100,7 @@ export async function assessSkills(
   let size = 0;
   for (const i of items) {
     const exact = resolveSkill(i.excerpt, skills);
+    if (skills.some((s) => s.ambiguous.some((a) => normaliseAlias(a) === normaliseAlias(i.excerpt)))) continue;
     if (i.source.kind === 'cv' && exact) {
       add(i, exact, 1, 1, 0, i.excerpt.length);
       continue;
@@ -100,7 +112,16 @@ export async function assessSkills(
     }
     batches.at(-1)?.push({
       id: i.id,
-      kind: i.source.kind === 'cv' ? 'cv' : i.source.kind === 'repository' ? 'repo' : 'document',
+      kind:
+        i.source.kind === 'cv'
+          ? 'cv'
+          : i.source.kind === 'repository'
+            ? 'repo'
+            : i.source.kind === 'reference_call'
+              ? 'reference'
+              : i.source.kind === 'interview_note'
+                ? 'interview'
+                : 'document',
       text: i.excerpt,
     });
     size += i.excerpt.length;
@@ -124,7 +145,7 @@ export async function assessSkills(
           const named = resolveSkill(c.quote, skills);
           if (
             (named && named !== l.skillId) ||
-            skills.some((s) => s.ambiguous.some((a) => a.toLowerCase() === c.quote.trim().toLowerCase()))
+            skills.some((s) => s.ambiguous.some((a) => normaliseAlias(a) === normaliseAlias(c.quote)))
           )
             continue;
           add(i, l.skillId, named ? 1 : l.level, l.confidence, c.start, c.end);

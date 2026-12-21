@@ -463,7 +463,7 @@ export function CandidateProfile({
               )}
             </div>
           </Card>
-          <SkillAssessment score={view.skillScore} cards={view.competencies} />
+          <SkillAssessment sources={view.skillSources} score={view.skillScore} cards={view.competencies} />
           {view.uncitedLinkCount > 0 && (
             <p className="flex max-w-[72ch] items-start gap-2 text-body text-text">
               <svg

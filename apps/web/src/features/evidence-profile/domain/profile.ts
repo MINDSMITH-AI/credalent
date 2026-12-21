@@ -48,6 +48,7 @@ export type Fit =
 
 /** The top of the candidate evidence profile (AIV-P1-043) as the page hands it to the browser: plain data. */
 export type ProfileData = {
+  skillSources?: Record<string, { name: string; limit: string; quote?: string }>;
   skillScore?: Omit<import('@credalent/assessment').SkillScore, 'fingerprint'> | null;
   jobId: string;
   jobTitle: string;

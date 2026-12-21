@@ -1,7 +1,14 @@
 import { normaliseAlias, type ApprovedSkill } from '@credalent/jobs';
 import { assess, counts, type EvidenceLink } from './assess.ts';
 
-export type SkillFinding = EvidenceLink & { confidence: number; start: number; end: number; commit?: string };
+export type SkillFinding = EvidenceLink & {
+  confidence: number;
+  start: number;
+  end: number;
+  commit?: string;
+  origin?: number;
+  quoteKey?: string;
+};
 export const skillId = (s: ApprovedSkill) => s.source + ':' + s.skillKey;
 
 export function resolveSkill(text: string, skills: readonly ApprovedSkill[]) {
@@ -33,7 +40,23 @@ export function scoreSkills(
     levelNeeded: s.levelNeeded,
     type: s.type,
   }));
-  const result = assess({ versionId, competencies }, findings);
+  // One contribution per origin or repeated quotation per skill. Retain all source pointers for review.
+  const unique: SkillFinding[] = [];
+  for (const f of findings.toSorted(
+    (a, b) => Number(counts(b)) - Number(counts(a)) || b.level - a.level || a.itemId.localeCompare(b.itemId),
+  )) {
+    if (
+      !unique.some(
+        (u) =>
+          u.competencyId === f.competencyId &&
+          (u.itemId === f.itemId ||
+            (u.origin !== undefined && u.origin === f.origin) ||
+            (u.quoteKey && u.quoteKey === f.quoteKey)),
+      )
+    )
+      unique.push(f);
+  }
+  const result = assess({ versionId, competencies }, unique);
   const rows = skills.map((s, i) => {
     const c = result.competencies[i];
     if (!c) throw new Error('Missing skill assessment');
@@ -50,6 +73,7 @@ export function scoreSkills(
       level,
       levelText: level ? (s.levels[level - 1] ?? null) : null,
       status,
+      evidenceCount: unique.filter((f) => f.competencyId === c.competencyId).length,
       claimed: c.claimedLevel || null,
       citations: own.map(({ itemId, start, end, commit, confidence, level: shown, strength, provenance }) => ({
         itemId,
