@@ -2658,7 +2658,7 @@
         "Diagnoses start-up, connection pool and transaction faults and leads major version upgrades.",
         "Sets shared starters and service conventions across teams and solves novel framework problems."
       ],
-      "aliases": ["Spring", "Spring Framework"]
+      "aliases": ["Spring"]
     },
     "kotlin": {
       "name": "Kotlin",
@@ -10328,6 +10328,33 @@
       {
         "skill": "python",
         "importance": 2,
+        "role": "supporting"
+      }
+    ],
+    "write_testable_acceptance_criteria": [
+      {
+        "skill": "user_story_writing",
+        "importance": 5,
+        "role": "fundamental"
+      },
+      {
+        "skill": "product_requirements",
+        "importance": 4,
+        "role": "fundamental"
+      },
+      {
+        "skill": "test_case_design",
+        "importance": 3,
+        "role": "supporting"
+      },
+      {
+        "skill": "requirements_elicitation",
+        "importance": 3,
+        "role": "supporting"
+      },
+      {
+        "skill": "non_functional_requirements",
+        "importance": 3,
         "role": "supporting"
       }
     ]
