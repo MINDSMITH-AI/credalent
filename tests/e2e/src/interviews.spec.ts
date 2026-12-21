@@ -43,7 +43,7 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
     interviewMore(await tabWith(page, 'Arjun Menon'), 'Arjun Menon'),
     'Guide ready: open the interview guide for Arjun Menon',
   );
-  await expect(page).toHaveURL(/\/app\/interviews\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/app\/interviews\/[0-9a-f-]{36}(\?from=[\w-]+)?$/);
   await expect(page.getByRole('main')).toContainText('Arjun Menon');
   await expect(page.getByText('No open gaps. Use the structured questions for this round.')).toBeVisible();
 });
@@ -98,7 +98,7 @@ test("Scenario: Another workspace's interviews are not reachable", async ({ page
   await signIn(page, { email: AP });
   await page.goto('/app/interviews?show=list');
   const theirs = await row(page, 'Daniel Novak').getByRole('link', { name: 'Open scorecard' }).getAttribute('href');
-  expect(theirs).toMatch(/^\/app\/interviews\/[0-9a-f-]{36}$/);
+  expect(theirs).toMatch(/^\/app\/interviews\/[0-9a-f-]{36}(\?from=[\w-]+)?$/);
   expect((await page.goto(theirs ?? ''))?.status()).toBe(200);
   await context.clearCookies({ name: '__Host-credalent-session' });
   await signIn(page, { email: 'nadia@example.com' });
