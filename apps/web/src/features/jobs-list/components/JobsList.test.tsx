@@ -170,13 +170,13 @@ describe('AIV-P1-711: interview counts and the one next action', () => {
     const c = card('Senior AI Engineer');
     expect(c.getByText('Awaiting review')).toBeTruthy();
     expect(c.getByRole('link', { name: '2 To schedule' }).getAttribute('href')).toBe(
-      '/app/jobs/j1/interviews?tab=toSchedule',
+      '/app/jobs/j1/interviews?tab=to-schedule',
     );
     expect(c.getByRole('link', { name: '1 Scorecards due' }).getAttribute('href')).toBe(
-      '/app/jobs/j1/interviews?tab=scorecardsDue',
+      '/app/jobs/j1/interviews?tab=scorecards-due',
     );
     expect(c.getByRole('link', { name: 'Open scorecard' }).getAttribute('href')).toBe(
-      '/app/jobs/j1/interviews?tab=scorecardsDue',
+      '/app/jobs/j1/interviews?tab=scorecards-due',
     );
     expect(c.queryByRole('link', { name: 'See shortlist' })).toBeNull();
   });

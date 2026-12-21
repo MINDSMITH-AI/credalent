@@ -4,6 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
+import { guardLeaving } from '@/features/forms';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { SwitchJob } from './domain/switcher.ts';
 import { useJobSwitcherController } from './hooks/useJobSwitcherController.ts';
@@ -78,6 +79,20 @@ describe('AIV-P1-712 Scenario: Switching keeps the section', () => {
     await user.click(screen.getByRole('button', { name: 'Switch job' }));
     await user.click(screen.getByRole('option', { name: /Senior Product Designer/ }));
     expect(navigated).toEqual(['/app/jobs/j3/rubric?locked=evidence']);
+  });
+});
+
+describe('AIV-P1-712 Scenario: Unsaved changes', () => {
+  it('a switch from a page with unsaved changes asks first and does not navigate', async () => {
+    const asked: string[] = [];
+    const stop = guardLeaving((href) => asked.push(href));
+    show();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Switch job' }));
+    await user.keyboard('{ArrowDown}{Enter}');
+    stop();
+    expect(asked).toEqual(['/app/jobs/j2/interviews']);
+    expect(navigated).toEqual([]);
   });
 });
 

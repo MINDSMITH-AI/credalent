@@ -1,3 +1,4 @@
+import type { InterviewStatus } from '@credalent/interviews';
 import type { Job, JobHeader, RubricVersion } from '@credalent/jobs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -9,6 +10,7 @@ import {
   latestRound,
   parseJobPage,
   type JobFacts,
+  interviewCounts,
 } from './jobHeader.ts';
 
 const job = { id: 'j1', title: 'Senior AI Engineer', team: 'Engineering', location: 'DIFC, Dubai' } as Job;
@@ -297,5 +299,20 @@ describe('calibrationProgress', () => {
     const f = { ...facts({ imported: 3, assessed: 3, backed: 3 }) };
     expect(jobSteps(f).calibrate).toBe('notStarted');
     expect(currentStep(f)).toBe('candidates');
+  });
+});
+
+describe('AIV-P1-711: interview counts', () => {
+  const at = new Date('2026-12-22T10:00:00Z');
+  const i = (status: InterviewStatus, who = 'me') => ({ status, interviewerUserId: who, scheduledAt: at });
+  it('counts only the interviews it is given, so a job the member may not see adds nothing', () => {
+    // SAFETY: mutation check: counts read the workspace's interviews instead of the contract's list for the member -> this test failed (another job's interviews were counted)
+    expect(interviewCounts([], 'me')).toBeNull();
+    expect(
+      interviewCounts(
+        [i('to_schedule'), i('scheduled'), i('scheduled'), i('scorecard_due'), i('scorecard_due', 'x')],
+        'me',
+      ),
+    ).toEqual({ toSchedule: 1, upcoming: 2, scorecardsDue: 1 });
   });
 });

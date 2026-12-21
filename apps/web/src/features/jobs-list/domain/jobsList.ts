@@ -94,14 +94,18 @@ export const funnelOf = (row: JobRow): [number, number, number | null] | null =>
   statusOf(row) === 'draft' ? null : [row.imported, row.assessed, row.shortlisted];
 
 /**
- * "Awaiting review" (AIV-P1-711): people assessed on the approved guide who are on no shortlist yet. Null (not yet
+ * "Awaiting review" (AIV-P1-711), basis: observed (AGENTS.md 1.7). People assessed on the approved guide who are on no
+ * decision pack yet, so it counts attention still owed, not a verdict on anyone. Null (not yet
  * available, never 0) before a guide is approved and for a viewer who may not read shortlists.
  */
 export const awaitingOf = (row: JobRow): number | null =>
   row.rubric.approved && row.shortlisted !== null ? Math.max(0, row.assessed - row.shortlisted) : null;
 
-/** The summary tabs of a job's Interviews tab the card's counts link to (`?tab=`). */
-export const INTERVIEW_TABS = ['toSchedule', 'upcoming', 'scorecardsDue'] as const;
+/**
+ * The summary tabs of a job's Interviews tab the card's counts link to (`?tab=`). The values are the ones the shared
+ * Interviews list reads (AIV-P1-713, PR #1803): to-schedule, upcoming, scorecards-due, completed.
+ */
+export const INTERVIEW_TABS = ['to-schedule', 'upcoming', 'scorecards-due'] as const;
 export type InterviewTab = (typeof INTERVIEW_TABS)[number];
 export const interviewsHref = (jobId: string, tab: InterviewTab) => `/app/jobs/${jobId}/interviews?tab=${tab}`;
 

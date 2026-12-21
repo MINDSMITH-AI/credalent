@@ -193,7 +193,7 @@ test('Scenario: Switching jobs keeps the step and explains a fall back', async (
   await expect(page).toHaveURL(/\/app\/jobs\/[0-9a-f-]+\/interviews$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Senior Product Designer' })).toBeVisible();
   await expect(
-    page.getByRole('navigation', { name: 'Stages of this job' }).getByRole('link', { current: 'page' }),
+    page.getByRole('navigation', { name: 'Stages of this job' }).locator('[aria-current="page"]'),
   ).toContainText('Interviews');
   // From Evidence, which a draft locks, it lands on the scoring guide and says why.
   await page.goto(`/app/jobs/${id}/evidence`);

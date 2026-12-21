@@ -64,6 +64,8 @@ export async function loadJobHeader(id: string) {
       // The same facts as the Jobs list's (AIV-P1-283), in the same transaction.
       facts: header ? (await loadJobFacts(ctx, [header.job.id])).get(header.job.id) : undefined,
       hired,
+      // shortcut: the list is read with the job on every job page, so a job added in another tab shows after a reload; fetch it
+      // when the switcher opens if the extra read shows in the page's time.
       switcher: header ? await loadSwitcherJobs(ctx) : [],
       members,
       invited,

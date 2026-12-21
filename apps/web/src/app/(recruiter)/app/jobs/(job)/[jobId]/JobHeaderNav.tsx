@@ -9,17 +9,17 @@ import { ChangeHiringOwner } from '@/features/job-header/components/ChangeHiring
 import { CloseJob } from '@/features/job-header/components/CloseJob.tsx';
 import { EditJobDetails } from '@/features/job-header/components/EditJobDetails.tsx';
 import { AddCvsButton, JobHeader } from '@/features/job-header/components/JobHeader.tsx';
+import { JobSwitcher } from '@/features/job-header/components/JobSwitcher.tsx';
 import { listingOf } from '@/features/job-header/domain/applyLink.ts';
 import { type InvitedOwner, type JobHeaderView } from '@/features/job-header/domain/jobHeader.ts';
+import { lockedStep, type SwitchJob } from '@/features/job-header/domain/switcher.ts';
 import { useApplyLinkController } from '@/features/job-header/hooks/useApplyLinkController.ts';
 import { useChangeOwnerController } from '@/features/job-header/hooks/useChangeOwnerController.ts';
 import { useCloseJobController } from '@/features/job-header/hooks/useCloseJobController.ts';
-import { factsToValues } from '@/features/job-new/domain/jobFacts.ts';
-import { JobSwitcher } from '@/features/job-header/components/JobSwitcher.tsx';
-import { lockedStep, type SwitchJob } from '@/features/job-header/domain/switcher.ts';
-import { useJobSwitcherController } from '@/features/job-header/hooks/useJobSwitcherController.ts';
-import { useEditDetailsController } from '@/features/job-header/hooks/useEditDetailsController.ts';
 import { useCurrentJobPage, useOnDescriptionPage } from '@/features/job-header/hooks/useCurrentJobPage.ts';
+import { useEditDetailsController } from '@/features/job-header/hooks/useEditDetailsController.ts';
+import { useJobSwitcherController } from '@/features/job-header/hooks/useJobSwitcherController.ts';
+import { factsToValues } from '@/features/job-new/domain/jobFacts.ts';
 
 /** `hired`: a hire is recorded on the job, which the close confirm's default reason says (AIV-P1-290). */
 export function JobHeaderNav({

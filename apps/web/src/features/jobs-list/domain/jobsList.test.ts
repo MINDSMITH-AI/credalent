@@ -148,6 +148,6 @@ describe('AIV-P1-711: interview counts and the one next action', () => {
   });
 
   it("a count links to the job's Interviews tab with its summary tab", () => {
-    expect(interviewsHref('j', 'toSchedule')).toBe('/app/jobs/j/interviews?tab=toSchedule');
+    expect(interviewsHref('j', 'to-schedule')).toBe('/app/jobs/j/interviews?tab=to-schedule');
   });
 });

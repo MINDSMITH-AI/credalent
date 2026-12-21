@@ -1927,6 +1927,7 @@
     "observed": "Observed",
     "evidenceFound": "Evidence found: {backed} of {assessed}",
     "notYetAvailable": "Not yet available",
+    "dash": "–",
     "loading": "Loading jobs…",
     "intro": "Each job ranks its candidates on evidence of real work.",
     "filters": {
@@ -1952,9 +1953,9 @@
     },
     "interviews": {
       "awaiting": "Awaiting review",
-      "toSchedule": "To schedule",
+      "to-schedule": "To schedule",
       "upcoming": "Upcoming",
-      "scorecardsDue": "Scorecards due"
+      "scorecards-due": "Scorecards due"
     },
     "summary": {
       "draft": "Competencies drafted, not saved yet.",

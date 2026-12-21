@@ -25,7 +25,7 @@ export default async function JobInterviewsPage({ params }: PageProps<'/app/jobs
   if (!data || !plan) notFound();
   return (
     <div className="flex flex-col gap-6">
-      {/* The job's week in the cross-job calendar, filtered to this job (AIV-P1-712). */}
+      {/* The job's week in the cross-job calendar; `job` is the filter the global Interviews page reads (AIV-P1-713, PR #1803). */}
       <Link
         href={`/app/interviews?show=week&job=${jobId}` as Route}
         className="self-start text-body text-action underline"
