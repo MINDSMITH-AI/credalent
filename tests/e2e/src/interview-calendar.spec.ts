@@ -70,9 +70,14 @@ async function pointAt(page: Page, days: number, time: string) {
 
 /** Drags `what`, held by its middle, until its top is at a time on a day; a name is dropped where the pointer is. */
 async function drag(page: Page, what: Locator, days: number, time: string) {
+  // The dragged thing first, then the target: a page taller than the window (other fonts, the filter row) leaves a
+  // point outside it, where a press hits nothing. Both are checked to be on screen before the mouse moves.
+  await what.scrollIntoViewIfNeeded();
   const to = await pointAt(page, days, time);
   const from = await what.boundingBox();
   if (!from) throw new Error('nothing to drag');
+  const height = page.viewportSize()?.height ?? 0;
+  if (from.y + from.height / 2 > height || to.y > height) throw new Error('the drag is not on screen');
   const held = (await what.getAttribute('data-person')) ? 0 : from.height / 2;
   await page.mouse.move(from.x + from.width / 3, from.y + (held || 4));
   await page.mouse.down();
