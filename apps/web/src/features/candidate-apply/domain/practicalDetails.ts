@@ -1,3 +1,4 @@
+import type { FactAsk } from '@credalent/evidence';
 import { practicalFactsSchema, type PracticalFacts, type Shift } from '@credalent/intake';
 
 // AIV-P2-163: practical facts as typed in a form: the candidate's "Practical details (optional)" on the apply page and
@@ -6,8 +7,17 @@ import { practicalFactsSchema, type PracticalFacts, type Shift } from '@credalen
 // nationality, age, gender or a photo. They live in this candidate feature so the candidate site takes in no recruiter
 // feature's code or messages (clientMessages.test.ts).
 
-/** The request form block's parts, in the order the upload page asks them: the evidence module's FACT_ASKS. */
-export const FACT_PARTS = ['salary', 'notice', 'rightToWork', 'location', 'shifts'] as const;
+/**
+ * The request form block's parts, in the order the upload page asks them: the evidence module's FACT_ASKS, held equal by
+ * evidence-requests/domain/facts.test.ts (a copy, since a value import would bring that module's contracts in).
+ */
+export const FACT_PARTS = [
+  'salary',
+  'notice',
+  'rightToWork',
+  'location',
+  'shifts',
+] as const satisfies readonly FactAsk[];
 
 // A typed number, null when empty; anything but plain digits ("1e3", "0x10") is NaN, which the schema refuses.
 const DECIMAL = /^-?\d+(?:\.\d+)?$/;

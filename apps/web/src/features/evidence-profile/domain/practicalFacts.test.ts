@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { errorKeys, factsDraft, factsDraftSchema, factsOfDraft, noneGiven, type FactsDraft } from './practicalFacts.ts';
+import { factsDraft, factsOfDraft, type FactsDraft } from '@/features/candidate-apply/domain/practicalDetails.ts';
+import { errorKeys, factsDraftSchema, noneGiven } from './practicalFacts.ts';
 
 // AIV-P2-163: the facts dialog's draft as typed, to what the server receives. Synthetic values only.
 const NO_PRACTICAL_FACTS = {

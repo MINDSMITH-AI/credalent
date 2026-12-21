@@ -1,6 +1,7 @@
 import { FACT_ASKS } from '@credalent/evidence';
 import { describe, expect, it } from 'vitest';
-import { FACT_PARTS, saveFactsInput, toggled } from './facts.ts';
+import { FACT_PARTS } from '@/features/candidate-apply/domain/practicalDetails.ts';
+import { saveFactsInput, toggled } from './facts.ts';
 
 // AIV-P2-163: the request form's "Practical facts" block. Names of facts only, never a value.
 describe('the "Practical facts" block', () => {

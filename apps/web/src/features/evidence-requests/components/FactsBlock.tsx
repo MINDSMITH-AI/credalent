@@ -3,7 +3,8 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Checkbox } from '@credalent/ui';
 import { useId } from 'react';
-import { FACT_PARTS, type FactsBlockView } from '../domain/facts.ts';
+import { FACT_PARTS } from '@/features/candidate-apply/domain/practicalDetails.ts';
+import type { FactsBlockView } from '../domain/facts.ts';
 
 // AIV-P2-163: the "Practical facts" block of one person's evidence request, inside the preview's PreviewConfirmCard.
 // Deviations: no artboard draws it (EEvidence.dc.html draws the email, R-EvidenceRequest.dc.html the request without

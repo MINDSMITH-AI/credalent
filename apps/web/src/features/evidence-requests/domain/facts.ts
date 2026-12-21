@@ -1,13 +1,10 @@
 import type { FactAsk } from '@credalent/evidence';
 import { z } from 'zod';
+import { FACT_PARTS } from '@/features/candidate-apply/domain/practicalDetails.ts';
 
 // AIV-P2-163: the "Practical facts" block a recruiter adds to an evidence request draft. Pure. The block names which
 // facts the candidate is asked; her answers go to the application's practical facts as hers, never scored, never sent
 // to the AI and never mapped (facts-not-ranking).
-
-import { FACT_PARTS } from '@/features/candidate-apply/domain/practicalDetails.ts';
-
-export { FACT_PARTS };
 
 /** "Save" of the block: the parts chosen, checked again by the evidence module (`factAsksSchema`). */
 export const saveFactsInput = z.strictObject({

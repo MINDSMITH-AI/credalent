@@ -240,6 +240,16 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
     expect(evidence.sendRequests).not.toHaveBeenCalled();
   });
 
+  // AIV-P2-163: an open draft made in Credalent may ask nothing, or ask about the work of someone held.
+  it.each([
+    ['nothing_to_request', 'Nothing rests on a claim for Sara Al Qahtani on this job, so there is nothing to request.'],
+    ['not_assessed', 'Sara Al Qahtani is not assessed yet. Assess them fully in Credalent first.'],
+  ] as const)('a send refused as %s says why, and nothing is sent', async (code, said) => {
+    const preview = await call(input);
+    evidence.sendRequests.mockRejectedValueOnce(new EvidenceError(code));
+    expect(text(await call({ ...input, confirmationId: confirmationOf(preview) }))).toContain(said);
+  });
+
   // SAFETY: mutation check: the emailOff refusal removed from `prepared` -> the "outbound email is off" row failed
   it.each([
     ['the workspace’s outbound email is off', () => (fake.outbound = false)],

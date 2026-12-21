@@ -7,9 +7,7 @@ import {
 } from '@credalent/intake';
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
 import { z } from 'zod';
-import { factsDraft, factsOfDraft, type FactsDraft } from '@/features/candidate-apply/domain/practicalDetails.ts';
-
-export { factsDraft, factsOfDraft, type FactsDraft };
+import { factsOfDraft, type FactsDraft } from '@/features/candidate-apply/domain/practicalDetails.ts';
 
 // AIV-P2-163: the "Practical facts" panel on the profile. Pure; the intake module holds the rules, the job scope and the
 // audit. Practical facts are for a person: nothing here reaches the score, the ranking or the AI.
