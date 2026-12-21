@@ -1816,7 +1816,7 @@ describe('Scenario: Deleting what she sent while its search vectors are being ma
     expect((await portal.openPortal(token))?.answers).toEqual([]);
   });
 
-  // SAFETY: mutation check: removed the `for('update')` item lock (the SAFETY select) from deleteSources -> both tests in this describe failed (the first: her vectors stayed)
+  // SAFETY: mutation check: removed the `for('update')` item lock (the SAFETY select) from deleteSources -> the write-first test failed (the delete-first test cannot: no write transaction exists yet)
   it('a note deleted while its vectors are being written: the deletion waits, then removes what was written', async () => {
     const { token, itemIds } = await noteSubmission('Noor Haddad', 'noor.haddad@example.com');
     const held = deferred();

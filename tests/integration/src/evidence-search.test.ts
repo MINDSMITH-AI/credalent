@@ -638,6 +638,15 @@ describe('Scenario: Deleted evidence leaves no search data behind', () => {
   it("erasing Sara while her item's vectors are being written leaves none of hers and keeps Hessa's", async () => {
     const { id } = await recordOnly(sara, 'Erasure race');
     const hessaBefore = await chunksOf(meridian, hessaItem);
+    const itemsOf = async (candidateId: string) =>
+      Number(
+        (
+          await admin.execute<{ n: number }>(
+            sql`select count(*)::int as n from evidence.item where candidate_id = ${candidateId}`,
+          )
+        )[0]?.n,
+      );
+    const hessaItems = await itemsOf(hessa);
     const held = deferred();
     const release = deferred();
     // The write transaction holds the item (key share) and has not committed.
@@ -661,6 +670,23 @@ describe('Scenario: Deleted evidence leaves no search data behind', () => {
     await Promise.all([writing, erasing]);
     expect(await chunksOf(meridian, id)).toBe(0);
     expect(await chunksOf(meridian, hessaItem)).toBe(hessaBefore);
+    expect(await itemsOf(sara)).toBe(0);
+    expect(await itemsOf(hessa)).toBe(hessaItems);
+  });
+
+  // SAFETY: mutation check: removed the guard check from indexDocument's write transaction -> this test failed (a chunk stayed)
+  it("erasing Sara while her item's text is being embedded leaves no vector, and the job ends without error", async () => {
+    const { id, event } = await recordOnly(sara, 'Erasure embed race');
+    const started = deferred();
+    const gate = deferred();
+    embedGate = { started: started.resolve, release: gate.promise };
+    const job = deliver(event);
+    await started.promise;
+    await withWorkspace(app, meridian, (tx) => personErasure.erase(tx, meridian, sara));
+    embedGate = null;
+    gate.resolve();
+    expect(await job).toBe('complete');
+    expect(await chunksOf(meridian, id)).toBe(0);
   });
 
   it('removes vectors whose item is gone in every workspace, suspended or not, keeps live ones, and removes nothing the second time', async () => {
