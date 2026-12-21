@@ -255,7 +255,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await page.goto('/app/interviews?show=list');
   await expect(page.getByRole('heading', { level: 1, name: 'Interviews' })).toBeVisible();
   await page.getByRole('row').filter({ hasText: 'Daniel Novak' }).getByRole('link', { name: 'Open scorecard' }).click();
-  await expect(page).toHaveURL(new RegExp(`/app/interviews/${interviewId}$`));
+  await expect(page).toHaveURL(new RegExp(`/app/interviews/${interviewId}(\\?from=[\\w-]+)?$`));
 
   // Rate "Retrieval and evaluation" Clearly shown: the preview moves the evidence score, and nothing is applied yet.
   const card = page.getByRole('region', { name: /^Retrieval and evaluation/ });
