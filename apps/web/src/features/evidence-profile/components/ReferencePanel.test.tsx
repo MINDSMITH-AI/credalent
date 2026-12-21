@@ -57,8 +57,8 @@ async function renderCard(checks: Checks, name: string | null, read: string[] = 
 it('says the repositories were read and authorship is unproven, once, with one action', async () => {
   const { onRequest } = await renderCard(unprovenChecks, 'Fatima Al Hammadi');
   expect(screen.getByText(/2 repositories read: eval-harness, rag-notebook/)).toBeTruthy();
-  expect(screen.getAllByText(/Authorship of the repositories the CV links is unproven/)).toHaveLength(1);
-  expect(screen.getByText(/not credited yet, so the backed score counts only what is inspected/)).toBeTruthy();
+  expect(screen.getAllByText(/Who wrote the repositories the CV links is not confirmed/)).toHaveLength(1);
+  expect(screen.getByText(/not credited yet, so the score counts only the work that was inspected/)).toBeTruthy();
   expect(screen.queryByText('GitHub account not confirmed')).toBeNull();
   expect(screen.getByText('Observed')).toBeTruthy();
   expect(screen.getByText('Credited commits: not yet available')).toBeTruthy();
@@ -83,7 +83,7 @@ it('shows the proven line and no ask or unproven line', async () => {
   expect(screen.getByText(/1 repository read: eval-harness/)).toBeTruthy();
   expect(screen.getByText('Account confirmed by GitHub sign-in, 6 Dec')).toBeTruthy();
   expect(screen.queryByRole('button')).toBeNull();
-  expect(screen.queryByText(/is unproven/)).toBeNull();
+  expect(screen.queryByText(/is not confirmed until/)).toBeNull();
 });
 it('shows the differs line', async () => {
   await renderCard([{ sourceId: 's1', repository: 'rag-notebook', proofDiffers: true }], 'Fatima');
@@ -99,7 +99,7 @@ it('mixed: one repository proven, one unproven and differing, shows all three li
   );
   expect(screen.getByText('Account confirmed by GitHub sign-in, 6 Dec')).toBeTruthy();
   expect(screen.getByText('Confirmed account differs from the profile on the CV')).toBeTruthy();
-  expect(screen.getAllByText(/is unproven/)).toHaveLength(1);
+  expect(screen.getAllByText(/is not confirmed until/)).toHaveLength(1);
   expect(screen.getAllByRole('button')).toHaveLength(1);
 });
 it('says nothing was read when no repository was read', async () => {
