@@ -435,6 +435,7 @@ describe('the "Practical facts" block and questions-only drafts (AIV-P2-163)', (
 
   it('"Ask your own questions" opens a draft of only questions and facts, also for someone held', async () => {
     const empty = { ...draft, items: [], factsAsked: ['notice'] };
+    evidence.getOpenRequest.mockResolvedValue(null);
     evidence.createDraftRequest.mockResolvedValue(empty);
     evidence.draftRequestMessage.mockResolvedValue({ request: empty, drafted: null });
     expect(await openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB, questionsOnly: true })).toMatchObject({
