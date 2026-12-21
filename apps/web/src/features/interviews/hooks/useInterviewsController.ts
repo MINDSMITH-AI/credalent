@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { parseTab, splitTabs, TABS, type Tab } from '../domain/filters.ts';
+import { parseTab, shownTabs, splitTabs, TABS, type Scope, type Tab } from '../domain/filters.ts';
 import type { InterviewsData, InterviewView } from '../domain/interviews.ts';
 
 /** The global page's tabs (AIV-P1-713): which is open (`tab`, else `defaultTab`) and how to change it. */
-type GlobalTabs = { tab: Tab | null; defaultTab: Tab; onTab: (tab: Tab) => void };
+type GlobalTabs = { scope: Scope; tab: Tab | null; defaultTab: Tab; onTab: (tab: Tab) => void };
 
 /**
  * The Interviews list: which tab is open, its rows and each tab's count. Both lists arrive whole from the server.
@@ -34,15 +34,15 @@ export function useInterviewsController(
       jobs,
     };
   }
-  const by = splitTabs({ ongoing, completed, cancelled });
+  const by = splitTabs({ ongoing, completed, cancelled }, global.scope);
   const open = global.tab ?? global.defaultTab;
   return {
     status: 'ready' as const,
     view: open as string,
-    onViewChange: (value: string) => global.onTab(parseTab(value) ?? 'today'),
+    onViewChange: (value: string) => global.onTab(parseTab(value, global.scope) ?? global.defaultTab),
     rows: by[open],
     counts: { ...counts, ...Object.fromEntries(TABS.map((tab) => [tab, by[tab].length])) },
-    tabs: TABS.filter((tab) => tab !== 'cancelled' || cancelled.length > 0) as readonly string[],
+    tabs: shownTabs(by, global.scope) as readonly string[],
     people,
     jobs,
   };

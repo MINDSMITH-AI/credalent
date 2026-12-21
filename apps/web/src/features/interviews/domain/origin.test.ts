@@ -47,7 +47,7 @@ describe('originOfPage', () => {
 describe('the global list filters in the origin (AIV-P1-713)', () => {
   it('carries the tab and the job, interviewer, round and status filters back to the same list', () => {
     const params = new URLSearchParams({
-      tab: 'due',
+      tab: 'scorecards-due',
       job: JOB,
       interviewer: OTHER,
       round: '1',
@@ -56,14 +56,14 @@ describe('the global list filters in the origin (AIV-P1-713)', () => {
     const origin = originOfPage('/app/interviews', params);
     expect(origin).toEqual({
       kind: 'interviews',
-      tab: 'due',
+      tab: 'scorecards-due',
       job: JOB,
       interviewer: OTHER,
       round: 1,
       status: 'scorecard_due',
     });
     expect(resolveOrigin(origin, interview).back).toBe(
-      `/app/interviews?tab=due&job=${JOB}&interviewer=${OTHER}&round=1&status=scorecard_due`,
+      `/app/interviews?tab=scorecards-due&job=${JOB}&interviewer=${OTHER}&round=1&status=scorecard_due`,
     );
   });
   // SAFETY: mutation check: allowed any string for `job` -> 'refuses a name as a filter' failed.
@@ -72,6 +72,27 @@ describe('the global list filters in the origin (AIV-P1-713)', () => {
     expect(parseOrigin(token({ kind: 'interviews', search: 'Sara' }))).toBeNull();
     const params = new URLSearchParams({ job: 'Senior AI Engineer', search: 'Sara', round: '1' });
     expect(originOfPage('/app/interviews', params)).toEqual({ kind: 'interviews', round: 1 });
+  });
+});
+
+describe('a bad value drops its own key only (AIV-P1-713)', () => {
+  it('keeps the rest of the origin when one value is bad', () => {
+    const params = new URLSearchParams({ show: 'week', tab: 'bogus', job: 'not-an-id', round: '1' });
+    expect(originOfPage('/app/interviews', params)).toEqual({ kind: 'interviews', show: 'week', round: 1 });
+  });
+  it('carries a job tab and drops an unknown one', () => {
+    expect(originOfPage(`/app/jobs/${JOB}/interviews`, new URLSearchParams({ tab: 'to-schedule' }))).toEqual({
+      kind: 'job',
+      jobId: JOB,
+      tab: 'to-schedule',
+    });
+    expect(originOfPage(`/app/jobs/${JOB}/interviews`, new URLSearchParams({ tab: 'bogus' }))).toEqual({
+      kind: 'job',
+      jobId: JOB,
+    });
+    expect(resolveOrigin({ kind: 'job', jobId: JOB, tab: 'completed' }, interview).back).toBe(
+      `/app/jobs/${JOB}/interviews?tab=completed`,
+    );
   });
 });
 

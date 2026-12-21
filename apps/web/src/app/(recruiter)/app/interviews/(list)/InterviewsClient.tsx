@@ -6,7 +6,13 @@ import { InterviewFilters, NoMatch } from '@/features/interviews/components/Inte
 import { InterviewsList } from '@/features/interviews/components/InterviewsList.tsx';
 import { TimeOfferActions, TimeOfferDialog } from '@/features/interviews/components/TimeOffer.tsx';
 import { atNow } from '@/features/interviews/domain/calendar.ts';
-import { applyFilters, filterOptions, firstTab, splitTabs } from '@/features/interviews/domain/filters.ts';
+import {
+  applyFilters,
+  filterOptions,
+  firstTab,
+  knownFilters,
+  splitTabs,
+} from '@/features/interviews/domain/filters.ts';
 import {
   inListOrder,
   stampRow,
@@ -51,16 +57,18 @@ export function InterviewsClient({
     cancelled: stamp(read.cancelled),
   };
   // The global page's tab and filters (AIV-P1-713); the calendar and the list both show only what they let through.
-  const filter = useInterviewFiltersController();
+  // A job's own tab shares the list and its tabs (Today folded into Upcoming) but has no job filter.
+  const scope = withCalendar ? 'all' : 'job';
+  const typed = useInterviewFiltersController(scope);
   const options = filterOptions([...all.ongoing, ...all.completed, ...all.cancelled]);
-  const data = withCalendar
-    ? {
-        ...all,
-        ongoing: applyFilters(all.ongoing, filter.filters, filter.search),
-        completed: applyFilters(all.completed, filter.filters, filter.search),
-        cancelled: applyFilters(all.cancelled, filter.filters, filter.search),
-      }
-    : all;
+  // A job id that is not one of the member's own is dropped, so a made-up id shows nothing about any job.
+  const filter = { ...typed, filters: knownFilters(typed.filters, options.jobs) };
+  const data = {
+    ...all,
+    ongoing: applyFilters(all.ongoing, filter.filters, filter.search),
+    completed: applyFilters(all.completed, filter.filters, filter.search),
+    cancelled: applyFilters(all.cancelled, filter.filters, filter.search),
+  };
   // The calendar shows the list's own rows, so it shows no more than the list (AIV-P1-305).
   const calendar = useInterviewCalendarController(
     [...data.ongoing, ...data.completed, ...data.cancelled],
@@ -135,10 +143,12 @@ export function InterviewsClient({
         )}
         <InterviewsList
           view={{
-            ...useInterviewsController(
-              data,
-              withCalendar ? { tab: filter.tab, defaultTab: firstTab(splitTabs(all)), onTab: filter.onTab } : undefined,
-            ),
+            ...useInterviewsController(data, {
+              scope,
+              tab: filter.tab,
+              defaultTab: firstTab(splitTabs(all, scope), scope),
+              onTab: filter.onTab,
+            }),
             schedule: canSchedule,
             // Who may schedule may set the link (AIV-P1-197); the interviews module decides again.
             meetingLink: data.interviewers && meetingLink,
@@ -148,10 +158,8 @@ export function InterviewsClient({
             planNext,
           }}
           empty={empty}
-          {...(withCalendar && {
-            filters: <InterviewFilters view={filter} options={options} />,
-            ...(filter.active && { emptyFiltered: <NoMatch onClear={filter.onClear} /> }),
-          })}
+          filters={<InterviewFilters view={filter} options={options} showJob={withCalendar === true} />}
+          {...(filter.active && { emptyFiltered: <NoMatch onClear={filter.onClear} /> })}
           {...(showJob === false && { showJob })}
           {...(withCalendar && {
             toolbarEnd: <ShowControl view={calendar} />,

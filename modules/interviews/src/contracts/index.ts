@@ -56,6 +56,7 @@ export {
   PANEL_REASON_MAX,
   scorecardDueDays,
 } from '../domain/interview.ts';
+export { STATUSES as INTERVIEW_STATUSES } from '../domain/interview.ts';
 export type { Interview, InterviewErrorCode, InterviewStatus, InterviewView } from '../domain/interview.ts';
 export type {
   CheckTimesInput,

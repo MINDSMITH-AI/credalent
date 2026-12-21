@@ -450,9 +450,17 @@ describe('Scenario: Job names link to the job', () => {
       <IntlProvider {...intl}>
         <InterviewsList
           view={ready({
-            view: 'due',
-            tabs: ['today', 'upcoming', 'to_schedule', 'due', 'completed'],
-            counts: { ongoing: 5, completed: 1, cancelled: 0, today: 1, upcoming: 2, to_schedule: 1, due: 1 },
+            view: 'scorecards-due',
+            tabs: ['today', 'upcoming', 'to-schedule', 'scorecards-due', 'completed'],
+            counts: {
+              ongoing: 5,
+              completed: 1,
+              cancelled: 0,
+              today: 1,
+              upcoming: 2,
+              'to-schedule': 1,
+              'scorecards-due': 1,
+            },
           })}
           filters={<p>filter bar</p>}
         />

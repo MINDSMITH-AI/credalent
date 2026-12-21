@@ -8,16 +8,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
 import { filterOptions, type InterviewFiltersView } from '../domain/filters.ts';
-import type { InterviewStatus } from '@credalent/interviews';
-
-const STATUSES: InterviewStatus[] = [
-  'to_schedule',
-  'scheduled',
-  'in_progress',
-  'scorecard_due',
-  'completed',
-  'cancelled',
-];
+import { INTERVIEW_STATUSES } from '@credalent/interviews';
 
 /** The job's workspace: the same page the scorecard's trail names. */
 export const jobHref = (jobId: string) => `/app/jobs/${jobId}/candidates` as Route;
@@ -25,29 +16,34 @@ export const jobHref = (jobId: string) => `/app/jobs/${jobId}/candidates` as Rou
 export function InterviewFilters({
   view,
   options,
+  showJob = true,
 }: {
   view: InterviewFiltersView;
   options: ReturnType<typeof filterOptions>;
+  /** False on a job's own tab: the job is the page's, so there is no job filter. */
+  showJob?: boolean;
 }) {
   const t = useTranslations('interviews');
   const id = useId();
   const { filters } = view;
-  const job = options.jobs.find((option) => option.value === filters.job);
+  const job = showJob && options.jobs.find((option) => option.value === filters.job);
   const choose = (key: 'job' | 'interviewer' | 'round' | 'status') => (event: { target: { value: string } }) =>
     view.onFilter(key, event.target.value);
   return (
     <search aria-label={t('filters.label')} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-4">
-        <Field id={`${id}-job`} label={t('filters.job')}>
-          <Select id={`${id}-job`} value={filters.job ?? ''} onChange={choose('job')}>
-            <option value="">{t('filters.allJobs')}</option>
-            {options.jobs.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {showJob && (
+          <Field id={`${id}-job`} label={t('filters.job')}>
+            <Select id={`${id}-job`} value={filters.job ?? ''} onChange={choose('job')}>
+              <option value="">{t('filters.allJobs')}</option>
+              {options.jobs.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <Field id={`${id}-interviewer`} label={t('filters.interviewer')}>
           <Select id={`${id}-interviewer`} value={filters.interviewer ?? ''} onChange={choose('interviewer')}>
             <option value="">{t('filters.allInterviewers')}</option>
@@ -71,7 +67,7 @@ export function InterviewFilters({
         <Field id={`${id}-status`} label={t('filters.status')}>
           <Select id={`${id}-status`} value={filters.status ?? ''} onChange={choose('status')}>
             <option value="">{t('filters.allStatuses')}</option>
-            {STATUSES.map((status) => (
+            {INTERVIEW_STATUSES.map((status) => (
               <option key={status} value={status}>
                 {t(`status.${status}`)}
               </option>

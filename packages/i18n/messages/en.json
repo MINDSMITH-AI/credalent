@@ -6489,8 +6489,8 @@
       "cancelled": "Cancelled",
       "today": "Today",
       "upcoming": "Upcoming",
-      "to_schedule": "To schedule",
-      "due": "Scorecards due"
+      "to-schedule": "To schedule",
+      "scorecards-due": "Scorecards due"
     },
     "filters": {
       "label": "Filter the interviews",

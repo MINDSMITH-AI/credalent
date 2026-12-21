@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFilters, filterOptions, firstTab, parseFilters, splitTabs } from './filters.ts';
+import { applyFilters, filterOptions, firstTab, knownFilters, parseFilters, parseTab, splitTabs } from './filters.ts';
 import type { InterviewRow } from './interviews.ts';
 
 const JOB_A = '0190d4a2-0000-7000-9000-00000000000a';
@@ -60,8 +60,8 @@ describe('splitTabs', () => {
     });
     expect(by.today.map((r) => r.id)).toEqual(['a', 'f']);
     expect(by.upcoming.map((r) => r.id)).toEqual(['b']);
-    expect(by.to_schedule.map((r) => r.id)).toEqual(['c']);
-    expect(by.due.map((r) => r.id)).toEqual(['e', 'd']);
+    expect(by['to-schedule'].map((r) => r.id)).toEqual(['c']);
+    expect(by['scorecards-due'].map((r) => r.id)).toEqual(['e', 'd']);
     expect(by.completed.map((r) => r.id)).toEqual(['g']);
     expect(firstTab(by)).toBe('today');
     expect(firstTab(splitTabs({ ongoing: [], completed: [], cancelled: [] }))).toBe('today');
@@ -74,5 +74,29 @@ describe('filterOptions', () => {
     expect(o.jobs.map((j) => j.label)).toEqual(['QA', 'Senior AI Engineer']);
     expect(o.rounds.map((r) => r.round)).toEqual([1, 2]);
     expect(o.interviewers).toHaveLength(1);
+  });
+});
+
+describe('knownFilters', () => {
+  // SAFETY: mutation check: returned the filters unchanged -> 'drops a job the member cannot see' failed.
+  it('drops a job the member cannot see or that does not exist, and keeps a known one', () => {
+    expect(knownFilters({ job: JOB_B, round: 1 }, [{ value: JOB_A }])).toEqual({ round: 1 });
+    expect(knownFilters({ job: JOB_A, round: 1 }, [{ value: JOB_A }])).toEqual({ job: JOB_A, round: 1 });
+  });
+});
+
+describe('the job tab (AIV-P1-713)', () => {
+  it('has no Today, reads what is on today as Upcoming, and falls back on an unknown tab', () => {
+    const lists = {
+      ongoing: [row({ id: 'a', today: true }), row({ id: 'c', status: 'to_schedule' })],
+      completed: [],
+      cancelled: [],
+    };
+    const by = splitTabs(lists, 'job');
+    expect(by.upcoming.map((r) => r.id)).toEqual(['a']);
+    expect(firstTab(by, 'job')).toBe('to-schedule');
+    expect(parseTab('today', 'job')).toBeNull();
+    expect(parseTab('scorecards-due', 'job')).toBe('scorecards-due');
+    expect(parseTab('bogus')).toBeNull();
   });
 });

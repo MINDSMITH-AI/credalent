@@ -8,7 +8,7 @@ import { VIEWS } from './interviews.ts';
 // `?from=`, so every tab has its own, and the server checks it against the interview it opens (resolveOrigin).
 const id = z.uuid();
 const Origin = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('job'), jobId: id, view: z.enum(VIEWS).optional() }),
+  z.strictObject({ kind: z.literal('job'), jobId: id, view: z.enum(VIEWS).optional(), tab: z.enum(TABS).optional() }),
   z.strictObject({
     kind: z.literal('interviews'),
     show: z.enum(SHOWS).optional(),
@@ -48,17 +48,18 @@ export function originOfPage(pathname: string, params: { get(name: string): stri
   const job = /^\/app\/jobs\/([^/]+)\/interviews$/.exec(pathname);
   if (job) return viewOf(job[1] ?? '', params);
   if (pathname === '/app/interviews') {
-    const parsed = Origin.safeParse({
-      kind: 'interviews',
-      ...clean({
-        show: params.get('show'),
-        date: params.get('date'),
-        view: params.get('view'),
-        tab: params.get('tab'),
-      }),
-      ...parseFilters(params),
-    });
-    return parsed.success ? parsed.data : { kind: 'interviews' };
+    return keepValid(
+      { kind: 'interviews' },
+      {
+        ...clean({
+          show: params.get('show'),
+          date: params.get('date'),
+          view: params.get('view'),
+          tab: params.get('tab'),
+        }),
+        ...parseFilters(params),
+      },
+    );
   }
   const person = /^\/app\/candidates\/([^/]+)$/.exec(pathname);
   if (person) {
@@ -71,9 +72,18 @@ export function originOfPage(pathname: string, params: { get(name: string): stri
 const clean = (values: Record<string, string | null>) =>
   Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null));
 
-function viewOf(jobId: string, params: { get(name: string): string | null }): Origin | null {
-  const parsed = Origin.safeParse({ kind: 'job', jobId, ...clean({ view: params.get('view') }) });
+/** `base` with each of `values` that is valid for it: one bad value drops that key only, never the whole origin. */
+function keepValid(base: Record<string, unknown>, values: Record<string, unknown>): Origin | null {
+  let kept = base;
+  for (const [key, value] of Object.entries(values)) {
+    if (Origin.safeParse({ ...kept, [key]: value }).success) kept = { ...kept, [key]: value };
+  }
+  const parsed = Origin.safeParse(kept);
   return parsed.success ? parsed.data : null;
+}
+
+function viewOf(jobId: string, params: { get(name: string): string | null }): Origin | null {
+  return keepValid({ kind: 'job', jobId }, clean({ view: params.get('view'), tab: params.get('tab') }));
 }
 
 /** The scorecard or live path with its origin; the path unchanged with none. */
@@ -126,7 +136,7 @@ export function resolveOrigin(
   }
   if (origin.kind === 'job') {
     if (origin.jobId !== interview.jobId) return { ...PLAIN_TRAIL, fallback: true };
-    const back = `/app/jobs/${origin.jobId}/interviews${query({ view: origin.view })}`;
+    const back = `/app/jobs/${origin.jobId}/interviews${query({ view: origin.view, tab: origin.tab })}`;
     return {
       steps: [
         { label: 'jobs', href: '/app/jobs' },

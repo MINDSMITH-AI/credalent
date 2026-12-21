@@ -35,10 +35,10 @@ describe('useInterviewFiltersController', () => {
   it('keeps the tab while the filters clear', () => {
     const { result } = renderHook(() => useInterviewFiltersController());
     act(() => {
-      result.current.onTab('due');
+      result.current.onTab('scorecards-due');
       result.current.onFilter('status', 'scorecard_due');
       result.current.onClear();
     });
-    expect(window.location.search).toBe('?tab=due');
+    expect(window.location.search).toBe('?tab=scorecards-due');
   });
 });
