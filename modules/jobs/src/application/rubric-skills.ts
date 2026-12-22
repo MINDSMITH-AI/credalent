@@ -1,4 +1,5 @@
 import type { WorkspaceContext } from '@credalent/workspaces';
+import { normaliseAlias } from '../domain/skills.ts';
 import { nameKey, type CatalogueVersion } from '../domain/catalogue.ts';
 import { JobError, type Competency, type RubricVersion } from '../domain/job.ts';
 import {
@@ -96,7 +97,23 @@ export async function snapshotSkills(
   for (const r of required) {
     const found = skills.find((s) => s.key === r.skillKey && s.source === r.source);
     if (!found) throw new JobError('skill_unknown');
-    snapshots.set(r.skillKey, snapshotOf(found, r.levelNeeded));
+    const others = new Set(
+      skills
+        .filter((s) => s.offered && s !== found)
+        .flatMap((s) => [s.name, ...s.aliases])
+        .map(normaliseAlias),
+    );
+    const ambiguous = [found.name, ...found.aliases].filter((n) => others.has(normaliseAlias(n)));
+    const links =
+      found.source === 'platform'
+        ? (catalogue.skills
+            .find((s) => s.key === found.key)
+            ?.links.filter((l) => r.competencies.some((n) => nameKey(n) === nameKey(l.competency))) ?? [])
+        : [];
+    snapshots.set(r.skillKey, {
+      ...snapshotOf(found, r.levelNeeded),
+      evaluation: { aliases: found.aliases, levels: found.levels, ambiguous, links },
+    });
   }
   await store.setSkillSnapshots(ctx.workspaceId, version.id, snapshots);
   return {

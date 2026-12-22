@@ -22,7 +22,7 @@ import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { cvDownloads } from '../domain/cvDownloads.ts';
 import { cvView, inProgressCv, type CvView } from '../domain/cvStatus.ts';
 import { duplicateNotes, type DuplicateNote } from '../domain/duplicates.ts';
-import { evidenceCards, sourceNotes, type SourceNoteView } from '../domain/evidenceCards.ts';
+import { citation, evidenceCards, sourceNotes, type SourceNoteView } from '../domain/evidenceCards.ts';
 import { filesReadOf } from '../domain/filesRead.ts';
 import { isReferable, referenceHref } from '../domain/references.ts';
 import { needRows } from '../domain/needs.ts';
@@ -263,6 +263,36 @@ export async function loadProfile(
     return {
       ...base,
       fit,
+      ...(latest?.rubricVersionId === ranking.rubricVersionId &&
+        latest.policyVersion === 3 && {
+          skillSources: Object.fromEntries(
+            (latest.skillScore?.rows ?? []).flatMap((r) =>
+              r.citations.flatMap((c) => {
+                const item = evidence.find((i) => i.id === c.itemId);
+                if (!item) return [];
+                return [
+                  [
+                    c.itemId + ':' + c.start,
+                    {
+                      name: citation(item.source, item.excerptSpan),
+                      limit: item.limit,
+                      ...(seesFiles && { quote: item.excerpt.slice(c.start, c.end) }),
+                    },
+                  ],
+                ];
+              }),
+            ),
+          ),
+          skillScore: latest.skillScore
+            ? {
+                rows: latest.skillScore.rows,
+                covered: latest.skillScore.covered,
+                confidence: latest.skillScore.confidence,
+                backedScore: latest.skillScore.backedScore,
+                upperBound: latest.skillScore.upperBound,
+              }
+            : null,
+        }),
       resultId: latest?.rubricVersionId === ranking.rubricVersionId ? latest.id : null,
       // Asked below, once this transaction has closed.
       explanation: null,

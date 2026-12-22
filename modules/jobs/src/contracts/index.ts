@@ -957,6 +957,7 @@ export interface ListingModeration {
  * only after assessment's `listRanking` authorised the job. Server-side only; never called with a workspace id from
  * client input.
  */
+export type { ApprovedSkill } from '../domain/rubric-skills.ts';
 export interface ApprovedRubricReads {
   approvedRubric(
     tx: Tx,
@@ -964,7 +965,9 @@ export interface ApprovedRubricReads {
     jobId: string,
   ): Promise<{
     id: string;
+    skills?: import('../domain/rubric-skills.ts').ApprovedSkill[];
     competencies: (Pick<Competency, 'name' | 'evidenceExpected' | 'weightPercent' | 'levelNeeded' | 'type'> & {
+      skillNames?: string[];
       id: string;
       /** The domain pack that seeded it (AIV-P1-064), or null; the first pass asks a QA job for automation code (AIV-P1-020). */
       packKey: string | null;

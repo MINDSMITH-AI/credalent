@@ -5,7 +5,7 @@ import type { Stage } from '@credalent/intake';
 // AIV-P1-496: the ranking's stage, missing-evidence and suggestion filters and its sort live in the address, so Back,
 // a reload and a shared link keep them. The search text never does: it is a candidate's name (AGENTS.md 1.2).
 
-export const SORT_COLUMNS = ['score', 'candidate', 'stage', 'upTo'] as const;
+export const SORT_COLUMNS = ['score', 'candidate', 'stage', 'upTo', 'skillFit'] as const;
 export type SortColumn = (typeof SORT_COLUMNS)[number];
 export type RankingSort = { column: SortColumn; direction: 'ascending' | 'descending' };
 
@@ -76,7 +76,9 @@ export function sortRows(rows: CandidateRow[], { column, direction }: RankingSor
         ? row.name || row.fileName || undefined
         : column === 'upTo'
           ? row.score?.upperBound
-          : row.score?.rank;
+          : column === 'skillFit'
+            ? row.score?.skillFit?.backed
+            : row.score?.rank;
   return rows.toSorted((a, b) => {
     // Claims-only rows in one band are tied and show no rank number: by name, A to Z (AIV-P1-692).
     const band = a.score?.band?.from;

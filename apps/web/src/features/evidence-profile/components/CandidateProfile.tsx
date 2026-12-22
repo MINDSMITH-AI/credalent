@@ -1,4 +1,5 @@
 'use client';
+// AIV-P1-563 adds a separate skill assessment to this artboard. The default rank stays competency-only.
 // Candidate profile redesign: the page is board 5.2c (docs/01-design/artboards/CandidateNew.dc.html): the header, the ink
 // band (Glance.tsx), "Against what the job needs" (AgainstNeed.tsx), "How the score got here" (ScoreTimeline.tsx), then
 // "Why", "Ask in the interview" and "Notes" beside "The evidence behind it" (EvidenceCards.tsx), each with its deviations.
@@ -79,6 +80,7 @@ import { CvStatusLine } from './CvStatusLine.tsx';
 import { EvidenceCards } from './EvidenceCards.tsx';
 import { compareItem, GlanceActions, GlanceSummary, GlanceWhy } from './Glance.tsx';
 import { ListedProfiles } from './ListedProfiles.tsx';
+import { SkillAssessment } from './SkillAssessment.tsx';
 import { ScoreTimeline } from './ScoreTimeline.tsx';
 
 // Deviation (AIV-P1-256, owner's word, 4 Dec 2026): the Fit card opens with one status line (the shared StatusBadge:
@@ -467,6 +469,7 @@ export function CandidateProfile({
               )}
             </div>
           </Card>
+          <SkillAssessment sources={view.skillSources} score={view.skillScore} cards={view.competencies} />
           {view.uncitedLinkCount > 0 && (
             <p className="flex max-w-[72ch] items-start gap-2 text-body text-text">
               <svg

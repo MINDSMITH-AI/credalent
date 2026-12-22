@@ -1,4 +1,5 @@
 'use client';
+// AIV-P1-563 adds a separate skill assessment to this artboard. The default rank stays competency-only.
 // AIV-P1-513: the comparison on its Credalent Blue artboard (docs/01-design/artboards/R-Compare.dc.html), keeping every
 // Simple mode S.5 decision (AIV-P1-265, docs/01-design/artboards/SimpleCompare.dc.html): title and subtitle, "Change
 // candidates" and the one primary send, the assistant strip, one column per candidate (Ring, name, "Top pick" or "Meets
@@ -60,6 +61,7 @@ import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { AddToPack, SuggestionBadge } from '@/features/ranking';
 import { packHref, type PackView } from '@/features/ranking/domain/pack.ts';
 import { rowName, type CandidateRow } from '@/features/ranking/domain/ranking.ts';
+import { SkillFit } from '@/features/ranking';
 import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
 import { verifiedPercent } from '@/features/ranking/domain/simple.ts';
 import {
@@ -281,6 +283,7 @@ function Head({ row, name, jobId, topPick }: { row: CandidateRow; name: string; 
           <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
         </span>
       )}
+      {score?.skillFit && <SkillFit score={score.skillFit} />}
       {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
       <Link
         href={profileHref(row.personId, jobId) as Route}

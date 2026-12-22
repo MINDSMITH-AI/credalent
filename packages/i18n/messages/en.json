@@ -5846,6 +5846,7 @@
       "rank": "#",
       "candidate": "Candidate",
       "score": "Score",
+      "skillFit": "Skill score",
       "upTo": "Up to",
       "stage": "Stage",
       "verified": "Second source",
@@ -6170,6 +6171,22 @@
         "not_advanced": "{name} was not advanced, by a recorded decision."
       }
     }
+  },
+  "skillAssessment": {
+    "title": "Skill score",
+    "coverage": "{covered} of {total} required skills backed",
+    "none": "Not assessed, no skill requirements set",
+    "pending": "Skill assessment not yet available",
+    "explanation": "This score measures the skills the job asks for. The competency score also considers the work and outcomes shown above. Only the competency score sets the default ranking.",
+    "needs": "{type, select, mandatory {Mandatory} other {Desirable}} · Required {level}",
+    "shown": "Demonstrated {level}",
+    "claim": "Claimed only",
+    "missing": "Insufficient evidence",
+    "status": "{status, select, met {Meets the required level} below {Below the required level} other {Unverified}}",
+    "mapping": "Mapping certainty {certainty}% · {source}",
+    "confidence": "Evidence reliability {value, select, High {high} Medium {medium} other {low}}",
+    "citation": "Source {number}",
+    "details": "Evidence and level descriptions"
   },
   "candidateProfile": {
     "chooseJob": {

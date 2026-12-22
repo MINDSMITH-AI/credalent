@@ -1,5 +1,11 @@
 # @credalent/assessment
 
+## Policy 3 (AIV-P1-562 and AIV-P1-563)
+
+The worker maps evidence to approved skills through `evidence.mapToSkill@1`. It persists item ids, quote offsets, strength, provenance, levels and mapping confidence with the immutable assessment. The evidence item owns the excerpt and its limit. Older results keep their original figures. A new assessment is explicit and audited.
+
+Skill coverage counts requirements with backed work. Each skill contributes once, capped at its required level. Use explicit skill weights when set. Otherwise use the highest linked importance, halving supporting links before comparison, with equal weight for unlinked skills. Claims can only widen the upper bound. Neither score is added to the other. Ranking uses competency fit unless the reader sorts the skill column.
+
 The scoring core (AIV-P1-030): a candidate's mapped evidence and a job's approved rubric version in, the backed score, the claim range and a level per competency out. Other code imports only `@credalent/assessment`; apps build it with `createAssessment(workspaces, audit, jobs, now, candidateJob, applicants, explain, scoreChange, questions)` from `@credalent/assessment/composition`, and the worker registers `createAssessmentHandlers` on the `assessment` queue.
 
 - **`assess(rubric, links)`** is pure and deterministic (`src/domain/assess.ts`). Per competency:

@@ -48,6 +48,7 @@ export type FirstPassStore = {
 
 /** The approved rubric version as the worker reads it (the jobs module's `approvedRubric`). */
 export type FirstPassRubric = {
+  skills?: readonly import('@credalent/jobs').ApprovedSkill[];
   id: string;
   competencies: readonly (RubricCompetency & { name: string; packKey: string | null })[];
 };

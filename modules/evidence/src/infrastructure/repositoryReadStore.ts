@@ -9,6 +9,7 @@ import type { RepositoryReadStore } from '../application/repositoryRead.ts';
 import { measuredLogin, parseRepositoryUrl, type RepositoryReadStatus } from '../domain/repository.ts';
 import { SKILL_SIGNALS_VERSION, type SkillSignal } from '../domain/skill-signals/classify.ts';
 import {
+  sourceNote,
   item,
   githubProof,
   githubProofState,
@@ -271,7 +272,8 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
         citations: citations.map((c) => ({ repositorySourceId: sourceId, ...c })),
       }));
     },
-    async insertItems(src, items, pulls) {
+    async insertItems(src, items, pulls, notes) {
+      if (notes?.length) await tx.insert(sourceNote).values(notes);
       if (src) await tx.insert(source).values(src);
       if (items.length) await tx.insert(item).values(items);
       if (pulls.length) await tx.insert(mergedPullRequest).values(pulls);

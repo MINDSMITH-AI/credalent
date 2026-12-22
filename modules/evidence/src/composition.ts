@@ -1,4 +1,7 @@
 // Builds the evidence module for an app (ADR-002: only apps import this).
+import { authorshipOf } from './application/repositoryRead.ts';
+import { isIndependent } from './domain/corroboration.ts';
+import { classifyAuthorship, parseRepositoryUrl, provenLogin, strengthCapOf } from './domain/repository.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   BudgetExceeded,
@@ -404,8 +407,49 @@ const outcomePorts = (now: () => Date): OutcomePorts => ({
  * member: what the assessment worker scores (AIV-P1-031). As `listEvidenceForCandidate`: only the job's links, from
  * the candidate's newest mapping run for it.
  */
-export const readEvidenceForJobAsSystem = (tx: Tx, workspaceId: string, candidateId: string, jobId: string) =>
-  evidenceStore(tx).list(workspaceId, { candidateId }, jobId);
+export const readEvidenceForJobAsSystem = async (tx: Tx, workspaceId: string, candidateId: string, jobId: string) => {
+  const items = await evidenceStore(tx).list(workspaceId, { candidateId }, jobId);
+  const files = items.filter(
+    (i) =>
+      i.source.kind === 'repository' &&
+      i.excerptSpan &&
+      i.createdAt.getTime() === i.source.checkedAt?.getTime() &&
+      !i.competencies.length,
+  );
+  if (!files.length) return items;
+  const store = repositoryReadStore(tx);
+  const reads = await store.listForCandidates(workspaceId, [candidateId]);
+  const proofs = await store.proofs(workspaceId, [candidateId]);
+  const logins = [
+    ...proofs.map((p) => p.login),
+    ...reads.flatMap((r) => (r.read.githubLogin ? [r.read.githubLogin] : [])),
+  ].map((l) => l.toLowerCase());
+  for (const { read, source } of reads) {
+    const selection = read.codeSelection;
+    const measured = authorshipOf(read);
+    if (!selection || !measured) continue;
+    const authorship = classifyAuthorship(measured);
+    if (authorship === 'unmatched') continue;
+    const loginProven = !!provenLogin(read, proofs);
+    const strength = strengthCapOf(authorship, loginProven);
+    if (strength === 'claim') continue;
+    const owner = parseRepositoryUrl(read.url)?.owner ?? null;
+    const independent =
+      !!owner &&
+      isIndependent(
+        { id: source.id, kind: 'repository', commitHistory: true, loginProven, via: read.via, owner, pullRequests: [] },
+        logins,
+      );
+    for (const file of files) {
+      if (file.sourceId !== source.id || file.createdAt.getTime() !== source.checkedAt?.getTime()) continue;
+      const competencyIds = selection.competencies
+        .filter((c) => c.read.includes(file.excerptSpan ?? ''))
+        .map((c) => c.competencyId);
+      if (competencyIds.length) file.skillCode = { commit: selection.commitSha, competencyIds, independent, strength };
+    }
+  }
+  return items;
+};
 
 export { readInspectedItemIdsAsSystem } from './infrastructure/repository.ts';
 
@@ -770,16 +814,18 @@ type RubricReads = {
 
 const rubricsOf = (config: RubricReads) => async (tx: Tx, workspaceId: string, candidateId: string) => {
   let testing = false;
+  let hasSkills = false;
   const anchored: { competencyId: string; skills: string[] }[][] = [];
   for (const jobId of await config.jobsForCandidate(tx, workspaceId, candidateId)) {
     const rubric = await config.approvedRubric(tx, workspaceId, jobId);
     if (!rubric) continue;
+    hasSkills ||= rubric.competencies.some((c) => c.skillNames?.length);
     testing ||= isTestingRubric(rubric.competencies);
     const guides = await config.rubricGuides(tx, workspaceId, jobId);
-    const asked = askedSkills(rubric.competencies.filter((c) => guides.get(c.id)?.anchors));
+    const asked = askedSkills(rubric.competencies.filter((c) => c.skillNames?.length || guides.get(c.id)?.anchors));
     if (asked.length) anchored.push(asked);
   }
-  return { testing, anchored };
+  return { testing, anchored, hasSkills };
 };
 
 /**

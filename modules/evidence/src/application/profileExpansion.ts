@@ -105,7 +105,7 @@ export async function expandProfile(
   const store = ports.profileStoreFor(tx);
   const first = await store.find(workspaceId, expansionId);
   if (first?.status !== 'pending') return null;
-  // Both profiles of one CV run at once on the worker; the 5-repository cap counts what the other committed.
+  // Both profiles of one CV run at once on the worker; the 2-repository cap counts what the other committed.
   await store.lockCandidate(workspaceId, first.candidateId);
   const found = await store.find(workspaceId, expansionId);
   if (found?.status !== 'pending') return null;

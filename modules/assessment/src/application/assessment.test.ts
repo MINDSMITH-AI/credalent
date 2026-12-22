@@ -1,3 +1,7 @@
+import { createAiClient, fakeProvider, memoryTokenBudget } from '@credalent/ai';
+import type { Tx } from '@credalent/db';
+import type { WorkerPorts } from './worker.ts';
+import { assessSkills } from './skills.ts';
 import type { EvidenceItemView } from '@credalent/evidence';
 import { describe, expect, it } from 'vitest';
 import { assess, type RubricInput } from '../domain/assess.ts';
@@ -437,5 +441,97 @@ describe('a CV line counted once on the ranking', () => {
       ['c-python', 0],
     ]);
     expect(fresh.competencies.find((c) => c.competencyId === 'c-python')?.claimItemIds).toEqual(['i2']);
+  });
+});
+
+// SAFETY: mutation check: added skill score to ranking -> skill score never changes failed
+it('skill score never changes the competency score or default rank', () => {
+  const low = {
+    ...work('sara', 1, 1, 1),
+    skillScore: { fingerprint: 'a', rows: [], covered: 0, backedScore: 100, upperBound: 100, confidence: null },
+  };
+  const high = work('daniel', 3, 3, 2);
+  expect(rank([low, high], RUBRIC.versionId).map((r) => [r.candidateId, r.backedScore])).toEqual([
+    ['daniel', high.backedScore],
+    ['sara', low.backedScore],
+  ]);
+});
+
+// SAFETY: mutation check: removed legacy grade exclusion -> assessment-only replay failed
+it('an assessment-only replay cannot revive an automatic scan grade', () => {
+  const item = cvItem('grade', 'c-python', 5, 'medium');
+  const old = {
+    ...item,
+    source: { ...item.source, kind: 'repository' as const },
+    limit:
+      "Measured from the repository's code by the skill scan: it shows use of the skill, not how well it was applied.",
+  };
+  const capped = {
+    ...old,
+    limit:
+      'Real work with clear authorship, not yet checked by a second source: Medium until an independent source confirms it.',
+    excerpt: 'Skill signal Python: STRONG (code_files)',
+  };
+  expect(toLinks('maria', JOB, [old, capped])).toEqual([]);
+  expect(toLinks('maria', JOB, [{ ...capped, excerpt: 'return ranked' }])).toHaveLength(1);
+});
+
+describe('skill mapping through the structured client', () => {
+  const item = cvItem('raw', 'c-python', 3, 'medium');
+  const file: EvidenceItemView = {
+    ...item,
+    source: { ...item.source, kind: 'repository' },
+    excerpt: 'Python\nreturn ranked',
+    skillCode: { competencyIds: ['c-python'], strength: 'medium', commit: 'abc', independent: false },
+  };
+  const run = (quote: string, skillId = 'platform:python', sourceId = 'S1') => {
+    const provider = fakeProvider({
+      completion: JSON.stringify({ links: [{ skillId, level: 2, confidence: 0.9, citations: [{ sourceId, quote }] }] }),
+    });
+    const ai = createAiClient({ provider, budget: memoryTokenBudget(), sleep: async () => {} });
+    const ports = {
+      ai,
+      storeFor: () => ({ latest: async () => null }),
+      identifiersOf: async () => ({ names: ['Maria Santos'], emails: [], phones: [] }),
+    } as unknown as WorkerPorts;
+    return assessSkills(
+      ports,
+      {} as Tx,
+      'w1',
+      JOB,
+      'maria',
+      {
+        id: RUBRIC.versionId,
+        competencies: RUBRIC.competencies.map((c) => ({ ...c, name: 'Backend', packKey: null })),
+        skills: [
+          {
+            source: 'platform',
+            skillKey: 'python',
+            name: 'Python',
+            ambiguous: [],
+            aliases: [],
+            levels: [],
+            levelNeeded: 4,
+            type: 'mandatory',
+            weightPercent: 100,
+            links: [],
+            competencies: ['Backend'],
+          },
+        ],
+      },
+      [file],
+    );
+  };
+  it('backs only the cited code at its demonstrated level', async () => {
+    expect(await run('return ranked')).toMatchObject({
+      backedScore: 50,
+      covered: 1,
+      rows: [{ level: 2, citations: [{ commit: 'abc', start: 7, end: 20, confidence: 0.9 }] }],
+    });
+    expect(await run('Python')).toMatchObject({ backedScore: 0, covered: 0 });
+  });
+  it('rejects an invented skill or source', async () => {
+    await expect(run('return ranked', 'unknown')).rejects.toThrow();
+    await expect(run('return ranked', 'platform:python', 'S99')).rejects.toThrow();
   });
 });

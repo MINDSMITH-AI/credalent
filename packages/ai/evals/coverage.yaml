@@ -209,6 +209,8 @@ cases:
     vp-product: [non-engineering]
 
 cells:
+  evidence.mapToSkill:
+    very-long-input: { gap: AIV-P1-562 }
   assessment.compareTradeoffs:
     contradiction: { gap: AIV-P1-537 }
     abstain: { gap: AIV-P1-537 }

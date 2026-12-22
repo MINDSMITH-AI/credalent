@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db';
-import type { EvidenceItemView, Strength } from '@credalent/evidence';
+import { legacyScanCredit, type EvidenceItemView, type Strength } from '@credalent/evidence';
 import { ForbiddenError, type Action, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
 import {
   assess,
@@ -20,6 +20,8 @@ import { provenByInterview, withInterviewChanges, type InterviewChange, type Rat
 import type { InterviewChangeRow } from './scoreChange.ts';
 
 export type StoredAssessment = Assessment & {
+  policyVersion?: number | null;
+  skillScore?: import('../domain/skills.ts').SkillScore | null;
   id: string;
   workspaceId: string;
   candidateId: string;
@@ -73,6 +75,7 @@ export type AssessmentStore = {
 
 /** One candidate in a job's ranking: their latest result on the job's approved rubric version. */
 export type RankingRow = {
+  skillFit?: { backed: number; upTo: number; covered: number; total: number };
   /** The candidates module's opaque person id. */
   candidateId: string;
   /** 1-based, computed at read. */
@@ -259,24 +262,28 @@ export type AssessCandidateInput = {
  */
 export function toLinks(candidateId: string, jobId: string, evidence: readonly EvidenceItemView[]): EvidenceLink[] {
   // Another candidate's item can never be cited in this candidate's score, whatever list the caller passed.
-  return evidence
-    .filter((item) => item.candidateId === candidateId)
-    .flatMap((item) =>
-      item.competencies
-        .filter((c) => c.jobId === jobId)
-        .map((c) => ({
-          itemId: item.id,
-          competencyId: c.competencyId,
-          level: c.level,
-          strength: item.strength,
-          provenance: item.provenance,
-          // The line's identity only (AIV-P1-285): which CV sentence it is, so one sentence is one claim. Compared for
-          // equality only, never read, stored or logged.
-          // shortcut: one line is one exact excerpt, so two overlapping quotes of one sentence each widen "up to"; key it by
-          // the CV span once mapping stores spans for CV lines (mapping.ts `excerptSpan` shortcut).
-          ...(item.source.kind === 'cv' && { cvLine: `${item.sourceId}\u0000${item.excerpt}` }),
-        })),
-    );
+  return (
+    evidence
+      .filter((item) => item.candidateId === candidateId)
+      // Policy 2 inserted these automatically. An assess-only replay has no new mapping to supersede them.
+      .filter((item) => item.source.kind !== 'repository' || !legacyScanCredit(item.limit, item.excerpt))
+      .flatMap((item) =>
+        item.competencies
+          .filter((c) => c.jobId === jobId)
+          .map((c) => ({
+            itemId: item.id,
+            competencyId: c.competencyId,
+            level: c.level,
+            strength: item.strength,
+            provenance: item.provenance,
+            // The line's identity only (AIV-P1-285): which CV sentence it is, so one sentence is one claim. Compared for
+            // equality only, never read, stored or logged.
+            // shortcut: one line is one exact excerpt, so two overlapping quotes of one sentence each widen "up to"; key it by
+            // the CV span once mapping stores spans for CV lines (mapping.ts `excerptSpan` shortcut).
+            ...(item.source.kind === 'cv' && { cvLine: `${item.sourceId}\u0000${item.excerpt}` }),
+          })),
+      )
+  );
 }
 
 // jsonb stores object keys in its own order, so compare with keys sorted.
@@ -308,6 +315,7 @@ export async function recordAssessment(
   scope: Scope,
   input: AssessCandidateInput,
   beforeAudit?: (stored: StoredAssessment) => Promise<void>,
+  skillScore: StoredAssessment['skillScore'] = null,
 ): Promise<{ stored: StoredAssessment; changed: boolean }> {
   const store = storeFor(scope.tx);
   // Taken again, harmlessly, after the worker's lock before its evidence read (assessForJob).
@@ -327,12 +335,19 @@ export async function recordAssessment(
     ),
   );
   const previous = await store.latest(scope.workspaceId, input.candidateId, input.jobId);
-  if (previous && sameResult(pickAssessment(previous), next)) {
+  if (
+    previous &&
+    previous.policyVersion === 3 &&
+    canonical(previous.skillScore ?? null) === canonical(skillScore) &&
+    sameResult(pickAssessment(previous), next)
+  ) {
     await beforeAudit?.(previous);
     return { stored: previous, changed: false };
   }
   const row: StoredAssessment = {
     ...next,
+    policyVersion: 3,
+    skillScore,
     id: newId(),
     workspaceId: scope.workspaceId,
     candidateId: input.candidateId,
@@ -415,6 +430,16 @@ export function rank(
         candidateId: r.candidateId,
         rank: i + 1,
         notYetScored: !scored,
+        ...(r.skillScore &&
+          r.skillScore.backedScore !== null &&
+          r.skillScore.upperBound !== null && {
+            skillFit: {
+              backed: r.skillScore.backedScore,
+              upTo: r.skillScore.upperBound,
+              covered: r.skillScore.covered,
+              total: r.skillScore.rows.length,
+            },
+          }),
         backedScore: scored ? r.backedScore : 0,
         upperBound: scored ? r.upperBound : 0,
         verifiedScore: scored ? verifiedScore(r) : null,
