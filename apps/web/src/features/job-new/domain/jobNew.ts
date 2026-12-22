@@ -198,9 +198,9 @@ export const descriptionPlaceholder = (intro: string, starters: readonly string[
 export const defaultJobType = (hiringFocus: string, catalogue: CatalogueContent): string =>
   offeredJobTypes(catalogue).some((t) => t.key === hiringFocus) ? hiringFocus : '';
 
-// shortcut: title keywords for the job types of catalogue version 1 and the leadership job types (AIV-P1-483), by key; a
-// job type an operator adds later is never guessed. Move the keywords into the catalogue when a new job type needs them
-// (ADR-013).
+// shortcut: title keywords for the job types of catalogue version 1, the leadership job types (AIV-P1-483) and the base
+// catalogue (AIV-P1-720), by key; a job type an operator adds later is never guessed. Move the keywords into the
+// catalogue when an operator's job type needs them (ADR-013).
 const TITLE_KEYWORDS: readonly (readonly [string, RegExp])[] = [
   // Leadership first: "Engineering Manager, Platform" leads people before it runs a platform.
   [
@@ -212,7 +212,43 @@ const TITLE_KEYWORDS: readonly (readonly [string, RegExp])[] = [
     /\b(engineering manager|head of engineering|director of engineering|engineering director)\b/,
   ],
   ['product_owner', /\bproduct owner\b/],
+  // The base catalogue's job types (AIV-P1-720), each before the wider type its words would otherwise reach, and each
+  // tied to a role so "Product Manager, Growth" or "Mobile Sales Executive" stay what they were. Where the catalogue
+  // does not offer one, the title falls through to the wider type below.
+  [
+    'security_engineering',
+    /\b((application |product |cloud |information |cyber ?)?security (engineer|architect|analyst|researcher|specialist)|appsec|devsecops|penetration tester)\b/,
+  ],
   ['qa_test_automation', /\b(qa|sdet|tester|testing|test|quality assurance)\b/],
+  ['ai_architecture', /\b(ai|ml|llm|genai) (solutions? )?architect\b/],
+  ['ai_product_management', /\bai product (manager|owner|lead)\b|\bproduct (manager|owner|lead)\b.*\bai\b/],
+  ['ai_agent_engineering', /\b(ai agents?|agentic|agent engineer)\b/],
+  ['ml_engineering_mlops', /\b(mlops|ml ops|machine learning engineer|ml engineer|ml platform)\b/],
+  ['solution_architecture', /\b(solutions?|software|enterprise|cloud|systems?|technical|integration) architect\b/],
+  ['data_engineering', /\b(data engineer|analytics engineer|data platform|etl)\b/],
+  ['data_analytics', /\b(data analyst|(business intelligence|bi) (analyst|developer|engineer)|insights? analyst)\b/],
+  ['ux_research', /\b(ux|user|design) research(er)?\b/],
+  ['technical_program_management', /\b(tpm|program(me)? manager)\b/],
+  ['project_delivery_management', /\b(project manager|delivery (manager|lead)|scrum master|agile coach)\b/],
+  ['business_analysis', /\bbusiness (systems )?analyst\b/],
+  ['solutions_engineering', /\b(solutions? (engineer|consultant)|sales engineer|pre[- ]?sales)\b/],
+  ['customer_success', /\bcustomer success\b/],
+  [
+    'customer_support',
+    /\b((customer|technical|product) support (engineer|specialist|agent|representative|analyst|lead|manager)|head of customer support|customer (service|care) (agent|representative|specialist|lead|manager)|help ?desk (agent|analyst|technician|specialist))\b/,
+  ],
+  ['product_marketing', /\b(product marketing|pmm)\b/],
+  [
+    'growth_marketing',
+    /\b(growth (marketer|marketing|hacker)|head of growth|performance marketing|demand generation|digital marketing|seo (specialist|manager|lead|analyst)|paid (media|social|search) (specialist|manager|lead))\b/,
+  ],
+  ['talent_acquisition', /\b(recruiter|recruiting|recruitment|talent acquisition|sourcer)\b/],
+  ['financial_planning_analysis', /\b(fp&a|financial (planning|analyst)|finance (manager|analyst|business partner))\b/],
+  ['mobile_engineering', /\b((mobile|ios|android) (engineer|developer)|flutter|react native)\b/],
+  ['cloud_platform_engineering', /\b((cloud|platform) engineer(ing)?|cloud platform|developer platform)\b/],
+  ['backend_engineering', /\b(back[- ]?end|api engineer)\b/],
+  ['frontend_engineering', /\b(front[- ]?end|ui engineer|web developer)\b/],
+  ['full_stack_engineering', /\bfull[- ]?stack\b/],
   ['ai_llm_engineering', /\b(ai|llm|genai|nlp|prompt)\b/],
   ['forward_deployed_engineering', /\b(forward[- ]deployed|solutions? engineer)\b/],
   // Reliability work before data: a "Data Reliability Engineer" runs services, not models (AIV-P1-687).

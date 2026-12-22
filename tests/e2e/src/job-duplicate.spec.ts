@@ -104,7 +104,7 @@ test('Scenario: An agency can start from an earlier job or rubric, from the keyb
   // The copy has no job fields: the job card opens behind "Edit job details", and the job type follows the title (AIV-P1-165).
   await page.getByRole('button', { name: 'Edit job details' }).click();
   await page.getByLabel('Job title').pressSequentially(title);
-  await expect(nativeOf(page.getByLabel('Job type'))).toHaveValue('software_engineering');
+  await expect(nativeOf(page.getByLabel('Job type'))).toHaveValue('backend_engineering');
   await choose(page.getByLabel('Team or client'), { label: 'Falcon Pay' });
   const rows = page.getByRole('table', { name: 'Drafted competencies' }).getByRole('row');
   for (const [i, c] of RUBRIC.entries()) {

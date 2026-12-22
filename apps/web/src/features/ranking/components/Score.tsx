@@ -26,3 +26,15 @@ export function Score({ score, compact = false }: { score: ScoreFigures | null; 
     />
   );
 }
+
+export function SkillFit({ score }: { score: import('../domain/ranking.ts').CandidateScore['skillFit'] }) {
+  const t = useTranslations('skillAssessment');
+  if (!score) return <span>{t('pending')}</span>;
+  return (
+    <span className="flex min-w-40 flex-col gap-1 text-meta text-text-2">
+      {t('title')}
+      <Score score={score} compact />
+      {t('coverage', score)}
+    </span>
+  );
+}

@@ -195,8 +195,9 @@ describe('Feature: Master data redesign with a competency catalogue', () => {
     rubricBefore = await as((ctx) => jobs.listRubricVersions(ctx, jobId));
   });
 
-  it('the seed: version 5 holds a competency for every starter, defaults totalling 100, five levels each', async () => {
-    expect(seeded.version).toBe(5);
+  it('the seed: version 6 holds a competency for every starter, defaults totalling 100, five levels each', async () => {
+    // Version 6 (0049, AIV-P1-720) adds the base catalogue on top of version 5's platform competencies.
+    expect(seeded.version).toBe(6);
     const byName = new Map(seeded.competencies.map((c) => [nameKey(c.name), c]));
     const byKey = new Map(seeded.competencies.map((c) => [c.key, c]));
     for (const t of offeredJobTypes(seeded)) {
@@ -423,11 +424,17 @@ describe('Feature: Master data redesign with a competency catalogue', () => {
     expect(await state()).toBe('published');
     expect(await outcome(setState('observability', 'archived'))).toBe('competency_in_use');
     expect(await outcome(setState('observability', 'deprecated'))).toBe('ok');
-    // Removed from the job type first, then archived.
+    // Removed from every job type that has it first, then archived: while one still has it, archiving is refused.
     await saveDefaults('devops_sre', [
       required('infrastructure_as_code', 40),
       required('incident_response', 30),
       required('automation_and_tooling', 30),
+    ]);
+    expect(await outcome(setState('observability', 'archived'))).toBe('competency_in_use');
+    await saveDefaults('cloud_platform_engineering', [
+      required('cloud_architecture', 40),
+      required('infrastructure_as_code', 30),
+      required('container_orchestration', 30),
     ]);
     expect(await outcome(setState('observability', 'archived'))).toBe('ok');
     expect(await state()).toBe('archived');

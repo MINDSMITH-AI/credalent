@@ -1003,3 +1003,77 @@ describe('AIV-P1-285: the one-off re-score after one CV line counts once', () =>
     expect((await resultsUnderRls(w2, sae)).length).toBe(0);
   });
 });
+
+it('stores policy 3 and one canonical skill snapshot under result RLS, even on replay', async () => {
+  const candidate = uuidv7();
+  const job = await as(ALEX, w1, (ctx) =>
+    jobs.createJob(ctx, {
+      title: 'Search engineer',
+      jobType: 'ai_llm_engineering',
+      description: 'Synthetic search engineering.',
+      synthetic: true,
+    }),
+  );
+  applications.set(candidate, [job.id]);
+  const draft = await as(ALEX, w1, (ctx) =>
+    jobs.saveRubric(ctx, job.id, {
+      successStatement: 'Ships.',
+      competencies: competencies([100]),
+      skills: [
+        {
+          source: 'platform',
+          skillKey: 'vector_search',
+          type: 'mandatory',
+          levelNeeded: 4,
+          weightPercent: 100,
+          competencies: ['Competency 1'],
+        },
+      ],
+    }),
+  );
+  await approve(w1, await as(ALEX, w1, (ctx) => jobs.submitRubric(ctx, draft.id)));
+  const [id] = await competencyIds(draft.id);
+  if (!id) throw new Error('Missing test competency');
+  await as(ALEX, w1, (ctx) =>
+    evidence.recordEvidence(ctx, {
+      candidateId: candidate,
+      synthetic: true,
+      source: {
+        kind: 'cv',
+        label: 'CV',
+        url: null,
+        blobFileId: null,
+        capturedAt: NOW,
+        checkedAt: null,
+        checkMethod: null,
+      },
+      items: [
+        {
+          excerpt: 'Vector search',
+          excerptSpan: null,
+          provenance: 'claim',
+          strength: 'claim',
+          limit: 'CV only.',
+          competencies: [{ jobId: job.id, competencyId: id, level: 1 }],
+        },
+      ],
+    }),
+  );
+  for (let n = 0; n < 2; n++) expect(await deliver(mapped(w1, candidate, job.id, draft.id))).toEqual(['complete']);
+  const rows = (workspace: string) =>
+    withWorkspace(app, workspace, (tx) =>
+      tx.execute(sql`select policy_version,skill_score from assessment.result where job_id=${job.id}`),
+    );
+  expect([...(await rows(w1))]).toMatchObject([
+    {
+      policy_version: 3,
+      skill_score: {
+        covered: 0,
+        backedScore: 0,
+        upperBound: 25,
+        rows: [{ name: 'Vector search', level: null, status: 'unverified' }],
+      },
+    },
+  ]);
+  expect([...(await rows(w2))]).toEqual([]);
+});

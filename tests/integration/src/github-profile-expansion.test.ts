@@ -405,11 +405,11 @@ describe('Feature: Read the repositories behind a GitHub profile link in a CV', 
     });
 
     // SAFETY: mutation check: removed the fork filter from chooseProfileRepositories -> this test failed (forked-1 queued)
-    // SAFETY: mutation check: removed the 5-repository cap from expandProfile -> this test failed (6 reads queued)
-    it('Scenario: the profile expands to the five most recently pushed own repositories', async () => {
+    // SAFETY: mutation check: removed the 2-repository cap from expandProfile -> this test failed (6 reads queued)
+    it('Scenario: the profile expands to the two most recently pushed own repositories', async () => {
       const reads = await readsOf(maria);
-      expect(names(reads)).toEqual(['active-1', 'active-2', 'active-3', 'active-4', 'active-5']);
-      expect(await expansionsOf(maria)).toEqual([{ status: 'expanded', queued: 5 }]);
+      expect(names(reads)).toEqual(['active-1', 'active-2']);
+      expect(await expansionsOf(maria)).toEqual([{ status: 'expanded', queued: 2 }]);
     });
 
     // SAFETY: mutation check: set githubLogin to the profile login in expandProfile -> this test failed (login set)
@@ -436,7 +436,7 @@ describe('Feature: Read the repositories behind a GitHub profile link in a CV', 
       if (!first) throw new Error('no expansion was requested');
       expect(new Set(await consume([{ ...first, id: randomUUID() }]))).toEqual(new Set(['complete']));
       expect(listCalls).toBe(before);
-      expect(await readsOf(maria)).toHaveLength(5);
+      expect(await readsOf(maria)).toHaveLength(2);
     });
 
     // SAFETY: mutation check: disabled row level security on evidence.profile_expansion -> this test failed (w2 read it)
@@ -452,9 +452,9 @@ describe('Feature: Read the repositories behind a GitHub profile link in a CV', 
       'Code: github.com/arjun-credalent-example and github.com/arjun-credalent-example/rag-1',
     ]);
     const reads = await readsOf(candidate);
-    expect(names(reads)).toEqual(['rag-1', 'rag-2', 'rag-3', 'rag-4', 'rag-5', 'rag-6']);
+    expect(names(reads)).toEqual(['rag-1', 'rag-2', 'rag-3']);
     expect(reads.filter((r) => r.via === null).map((r) => r.url.split('/').pop())).toEqual(['rag-1']);
-    expect(await expansionsOf(candidate)).toEqual([{ status: 'expanded', queued: 5 }]);
+    expect(await expansionsOf(candidate)).toEqual([{ status: 'expanded', queued: 2 }]);
   });
 
   describe('Scenario Outline: Profile links that are not expanded', () => {
@@ -501,7 +501,7 @@ describe('Feature: Read the repositories behind a GitHub profile link in a CV', 
 
   // SAFETY: mutation check: removed the 2-login cap from profileLogins -> this test failed (3 expansions stored)
   // SAFETY: mutation check: removed the per-candidate lock from expandProfile -> this test failed (10 reads queued)
-  it('Scenario: At most two profiles and five repositories per CV', async () => {
+  it('Scenario: At most two profiles and two repositories per CV', async () => {
     for (const login of ['priya', 'hessa', 'omar'])
       users.set(`${login}-credalent-example`, { type: 'User', repos: active(login, 6) });
     const listedBefore = listCalls;
@@ -510,7 +510,7 @@ describe('Feature: Read the repositories behind a GitHub profile link in a CV', 
       'Code: github.com/priya-credalent-example, github.com/hessa-credalent-example, github.com/omar-credalent-example',
     ]);
     expect(await expansionsOf(candidate)).toHaveLength(2);
-    expect(await readsOf(candidate)).toHaveLength(5);
+    expect(await readsOf(candidate)).toHaveLength(2);
     // The second profile found no room left and spent no GitHub call at all.
     expect([listCalls - listedBefore, userCalls - usersBefore]).toEqual([1, 1]);
   });
@@ -528,8 +528,8 @@ describe('Feature: Read the repositories behind a GitHub profile link in a CV', 
 
     rateLimitNext = false;
     expect(new Set(await consume(scheduled.map((s) => s.envelope)))).toEqual(new Set(['complete']));
-    expect(await expansionsOf(candidate)).toEqual([{ status: 'expanded', queued: 3 }]);
-    expect(await readsOf(candidate)).toHaveLength(3);
+    expect(await expansionsOf(candidate)).toEqual([{ status: 'expanded', queued: 2 }]);
+    expect(await readsOf(candidate)).toHaveLength(2);
   });
 
   it('AIV-P1-259: Scenario: an unavailable reader app leaves the profile pending with its reason, then reads it', async () => {
@@ -671,7 +671,7 @@ describe('Feature: Read the repositories behind a GitHub profile link in a CV', 
     const spy = vi.spyOn(log, 'info');
     const priya = await apply('Priya Nair', [`Code: github.com/${login}`]);
 
-    expect(names(await readsOf(priya))).toEqual(['cluster-tools', 'recent-1', 'recent-2', 'recent-3', 'recent-4']);
+    expect(names(await readsOf(priya))).toEqual(['cluster-tools', 'recent-1']);
     const kept = await withWorkspace(app, w1, async (tx) => [
       ...(await tx.execute(sql`select * from evidence.repository_read where candidate_id = ${priya}`)),
       ...(await tx.execute(sql`select * from evidence.source where candidate_id = ${priya}`)),

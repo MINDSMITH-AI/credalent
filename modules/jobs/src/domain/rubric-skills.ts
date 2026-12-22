@@ -26,7 +26,16 @@ export type SkillRequirement = {
 };
 
 /** The skill as it was when the rubric was approved: what an approved rubric shows, whatever master data says now. */
+export type ApprovedSkill = SkillRequirement & {
+  name: string;
+  aliases: readonly string[];
+  levels: readonly (string | null)[];
+  ambiguous: readonly string[];
+  links: { packKey?: string | null; competency: string; role: 'fundamental' | 'supporting'; importance: number }[];
+};
 export type SkillSnapshot = {
+  evaluation?: Pick<ApprovedSkill, 'aliases' | 'levels' | 'ambiguous' | 'links'>;
+
   name: string;
   category: SkillCategory;
   /** The description of the required level, '' when the skill has none for it. */

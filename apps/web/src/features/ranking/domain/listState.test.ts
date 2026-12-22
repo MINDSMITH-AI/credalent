@@ -114,3 +114,12 @@ describe('sorting the rows', () => {
     expect(ids(sortRows(rows, { column: 'stage', direction: 'ascending' }))).toEqual(['2', '4', '1', '3']);
   });
 });
+
+it('skill sorting is explicit, keeps missing scores last and leaves ranks intact', () => {
+  const first = row('a', 'Sara', 'interview', 50, 1);
+  const next = row('b', 'Daniel', 'interview', 40, 2);
+  if (!next.score) throw new Error('Missing test score');
+  next.score.skillFit = { backed: 60, upTo: 80, covered: 1, total: 2 };
+  expect(ids(sortRows([first, next], parseSort('-skillFit')))).toEqual(['b', 'a']);
+  expect(ids(sortRows([first, next], DEFAULT_SORT))).toEqual(['a', 'b']);
+});

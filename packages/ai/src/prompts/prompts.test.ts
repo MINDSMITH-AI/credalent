@@ -27,6 +27,7 @@ import {
   mapToCompetencySchema,
 } from './evidence.mapToCompetency.ts';
 import { draftRequestRequest, draftRequestSchema, namedWords } from './evidence.draftRequest.ts';
+import { mapToSkillRequest } from './evidence.mapToSkill.ts';
 import { firstPassRequest, firstPassSchema } from './evidence.firstPass.ts';
 import { extractDetailsRequest, extractDetailsSchema } from './jobs.extractDetails.ts';
 import { PROPOSE_SKILLS_SYSTEM, proposeSkillsRequest, proposeSkillsSchema } from './jobs.proposeSkills.ts';
@@ -140,6 +141,10 @@ const SCHEMAS: [string, z.ZodType][] = [
   ['jobs.proposeSkills', proposeSkillsSchema(['azure_openai'], 2)],
   ['evidence.parseCv', parseCvSchema],
   ['evidence.mapToCompetency', mapToCompetencySchema],
+  [
+    'evidence.mapToSkill',
+    mapToSkillRequest([{ id: 'python', name: 'Python', aliases: [], levels: [], ambiguous: [] }], []).schema,
+  ],
   ['evidence.compareExcerpts', compareExcerptsSchema],
   ['evidence.firstPass', firstPassSchema],
   ['evidence.draftRequest', draftRequestSchema([{ text: 'Built a set.' }, { text: 'Cut a cost.' }])],

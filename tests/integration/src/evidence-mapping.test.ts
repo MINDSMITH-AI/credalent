@@ -1761,8 +1761,8 @@ describe('Feature: Read a test plan and a sample of spec files for testing compe
   });
 });
 
-describe('Feature: A STRONG skill grade backs its competency with no model citation (AIV-P1-258)', () => {
-  it('Scenario: the grade line is stored as Candidate-submitted evidence for the graded competency', async () => {
+describe('Feature: Scan-only evidence (AIV-P1-562)', () => {
+  it('Scenario: two Python files cannot satisfy a competency without cited work', async () => {
     approved = { [JOB]: V1 };
     // Two Python code files in Sara's repository (clear authorship, her login): Python graded STRONG (code_files).
     await as(ALEX, w1, async (ctx) => {
@@ -1780,22 +1780,9 @@ describe('Feature: A STRONG skill grade backs its competency with no model citat
 
     const listed = await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, sara, JOB));
     const python = listed.filter((i) => i.competencies.some((c) => c.competencyId === PYTHON));
-    expect(python.map((i) => [i.competencies, i.excerpt, i.strength, i.provenance])).toEqual([
-      // AIV-P1-273, "One repository alone is stored Medium": the STRONG grade is the same single source, so it is
-      // stored Medium at level 4 (Medium's cap) until an independent source corroborates it.
-      [
-        [{ jobId: JOB, competencyId: PYTHON, level: 4 }],
-        'Skill signal Python: STRONG (code_files)',
-        'medium',
-        'submitted',
-      ],
-    ]);
-    expect(python[0]?.limit).toBe(
-      'Real work with clear authorship, not yet checked by a second source: Medium until an independent source confirms it.',
-    );
-    // Python is backed now, so it is no longer a gap.
+    expect(python).toEqual([]);
     const mapping = await as(ALEX, w1, (ctx) => evidence.getEvidenceMapping(ctx, sara, JOB));
-    expect(mapping?.gaps.map((g) => g.competencyId)).not.toContain(PYTHON);
+    expect(mapping?.gaps.map((g) => g.competencyId)).toContain(PYTHON);
   });
 });
 

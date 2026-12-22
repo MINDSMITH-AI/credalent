@@ -1,5 +1,6 @@
 import type { Tx } from '@credalent/db';
 import type { EvidenceItemView } from '@credalent/evidence';
+import { assessSkills } from './skills.ts';
 import { recordAssessment, type Ports, type ScoreCause } from './assessment.ts';
 import { runFirstPass, type FirstPassPorts, type FirstPassRubric } from './firstPass.ts';
 
@@ -64,6 +65,7 @@ export async function assessForJob(
               rubric: approved,
               evidence,
             }),
+      await assessSkills(ports, tx, workspaceId, jobId, candidateId, approved, evidence),
     );
   }
 }

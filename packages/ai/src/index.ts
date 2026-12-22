@@ -69,6 +69,7 @@ export {
   MAP_TO_COMPETENCY_VERSION,
   mapToCompetencyRequest,
 } from './prompts/evidence.mapToCompetency.ts';
+export { mapToSkillRequest, MAP_TO_SKILL_VERSION } from './prompts/evidence.mapToSkill.ts';
 export type { CompetencyGuideInput } from './prompts/evidence.mapToCompetency.ts';
 export {
   COMPARE_EXCERPTS_SYSTEM,

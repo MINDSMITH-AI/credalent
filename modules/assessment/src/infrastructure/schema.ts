@@ -38,6 +38,8 @@ export const result = assessment
       candidateId: uuid('candidate_id').notNull(),
       jobId: uuid('job_id').notNull(),
       rubricVersionId: uuid('rubric_version_id').notNull(),
+      policyVersion: smallint('policy_version'),
+      skillScore: jsonb('skill_score').$type<import('../domain/skills.ts').SkillScore>(),
       backedScore: smallint('backed_score').notNull(),
       upperBound: smallint('upper_bound').notNull(),
       meetsNeed: smallint('meets_need').notNull(),

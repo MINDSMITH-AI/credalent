@@ -1,4 +1,6 @@
-import { createAssessment } from '@credalent/assessment/composition';
+import { handleIn } from '@credalent/db/consumer';
+import { readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
+import { createAssessment, createAssessmentHandlers } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { withWorkspace } from '@credalent/db';
@@ -147,6 +149,7 @@ function modulesOf(db: ReturnType<typeof createDb>) {
   const applied = createCandidateJobResolver(jobs);
   return {
     workspaces,
+    audit,
     jobs,
     intake: createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit),
     evidence: createEvidence(workspaces, audit, undefined, applied),
@@ -209,7 +212,7 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   const stamp = Date.now();
   const creator = `ap+j2-${stamp}@example.com`;
   const { workspaceId, creatorUserId } = await approvedWorkspace(creator, `J2 ${stamp}`);
-  const { jobId, mariaId, cost, rubricId, competencies } = await asCreator(
+  const { jobId, mariaId, cost, rubricId } = await asCreator(
     creatorUserId,
     workspaceId,
     async ({ jobs, intake, evidence, assessment }, ctx) => {
@@ -221,6 +224,16 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
       });
       const saved = await jobs.saveRubric(ctx, job.id, {
         successStatement: 'Ships reliable AI features.',
+        skills: [
+          {
+            source: 'platform',
+            skillKey: 'azure_openai',
+            levelNeeded: 4,
+            weightPercent: 100,
+            type: 'mandatory',
+            competencies: ['Python service engineering'],
+          },
+        ],
         competencies: [competency('Python service engineering', 60), competency('Cost and reliability', 40)],
       });
       const sent = await jobs.submitRubric(ctx, saved.id);
@@ -344,13 +357,33 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   expect(answered?.status).toBe('answered');
 
   // shortcut: the worker's step is written here, not produced from her answer, because the harness runs no worker; upgrade when e2e starts one.
-  await asCreator(creatorUserId, workspaceId, async ({ evidence, assessment }, ctx) => {
+  await asCreator(creatorUserId, workspaceId, async ({ evidence, audit }, ctx) => {
     await evidence.recordEvidence(ctx, recordFor(jobId, mariaId, cost, 'submitted'));
-    await assessment.assessCandidate(ctx, {
-      candidateId: mariaId,
-      jobId,
-      rubric: { versionId: rubricId, competencies },
-      evidence: await evidence.listEvidenceForCandidate(ctx, mariaId, jobId),
+    const alias = recordFor(jobId, mariaId, cost, 'claim');
+    await evidence.recordEvidence(ctx, {
+      ...alias,
+      items: alias.items.map((i) => ({ ...i, excerpt: 'AOAI', competencies: [] })),
+    });
+    const handler = createAssessmentHandlers({
+      audit,
+      ...createApprovedRubricReads(),
+      evidenceForJob: readEvidenceForJobAsSystem,
+      applications: {
+        jobsForCandidate: async () => [jobId],
+        candidatesForJob: async () => [mariaId],
+        submittedToClient: async () => false,
+      },
+      identifiersOf: async () => null,
+    }).find((h) => h.event.type === 'EvidenceMapped.v1');
+    if (!handler) throw new Error('Missing assessment handler');
+    const payload = { candidateId: mariaId, jobId, rubricVersionId: rubricId, mappingId: crypto.randomUUID() };
+    await handleIn(handler, ctx.tx, payload, {
+      id: crypto.randomUUID(),
+      workspaceId,
+      occurredAt: new Date().toISOString(),
+      type: handler.event.type,
+      payload,
+      correlationId: null,
     });
   });
 
@@ -362,6 +395,11 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   await maria().getByRole('link', { name: 'Maria Santos', exact: true }).click();
   const card = await openCard(page, 'Cost and reliability');
   await expect(card.getByText('Sent by the candidate').first()).toBeVisible();
+  const skill = page.getByRole('region', { name: 'Skill score' });
+  await expect(skill.getByRole('heading', { name: 'Azure OpenAI' })).toBeVisible();
+  await expect(skill.getByRole('img')).toHaveAccessibleName('0 of 100 backed by evidence · up to 25 if claims hold');
+  await expect(skill.getByText(/Claimed only.*Unverified/)).toBeVisible();
+  await expectAccessible(page);
 });
 
 // AIV-P1-466 and AIV-P1-468, in a workspace of their own. Anjali Iyer's CV was read and its mapping linked nothing;
