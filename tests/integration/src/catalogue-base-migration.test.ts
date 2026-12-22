@@ -85,7 +85,10 @@ describe('Migration 0049 (AIV-P1-720)', () => {
         level_1, level_2, level_3, level_4, level_5)
       values (5, 'apache_kafka', 900, 'Kafka at our scale', 'tool', 'Our own wording.', 'a', 'b', 'c', 'd', 'e'),
         (5, 'our_grpc', 901, 'gRPC', 'technical', 'Our own wording.', 'a', 'b', 'c', 'd', 'e'),
-        (5, 'our_valkey', 902, 'Valkey', 'tool', 'Our own wording.', 'a', 'b', 'c', 'd', 'e')`);
+        (5, 'our_valkey', 902, 'Valkey', 'tool', 'Our own wording.', 'a', 'b', 'c', 'd', 'e'),
+        (5, 'our_power_bi', 903, 'Power-BI', 'tool', 'Our own wording.', 'a', 'b', 'c', 'd', 'e')`);
+    await migrator.execute(sql`insert into jobs.catalogue_family (version, key, position, label, state)
+      values (5, 'our_marketing', 90, '{"en":"Marketing"}'::jsonb, 'published')`);
     await migrator.execute(sql`insert into jobs.catalogue_competency (version, key, position, name, meaning, evidence,
         level_1, level_2, level_3, level_4, level_5, state)
       values (5, 'our_cloud', 900, 'cloud  Architecture', 'Ours.', 'Designs.', 'a', 'b', 'c', 'd', 'e', 'published'),
@@ -100,7 +103,12 @@ describe('Migration 0049 (AIV-P1-720)', () => {
         (select md5(string_agg(t::text, ',' order by t::text)) from jobs.catalogue_job_type t where version = 5) as "jobTypes",
         (select md5(string_agg(t::text, ',' order by t::text)) from jobs.catalogue_competency t where version = 5) as competencies`);
     const versionFive = await hash();
+    // As a long-lived database is: with statistics that know nothing of the version about to be written, so the planner
+    // takes it for one row. A first draft of 0049 had a query that then ran for 8 minutes; the migrate job has 10.
+    await migrator.execute(sql`analyze`);
+    const started = Date.now();
     migrateAll();
+    expect(Date.now() - started).toBeLessThan(60_000);
 
     // What was left out is in the reason the console's history shows: the two job types whose key or label is taken,
     // and the one whose competency is only a draft.
@@ -123,6 +131,13 @@ describe('Migration 0049 (AIV-P1-720)', () => {
         (select count(*)::int from jobs.catalogue_skill_alias where version = 6 and normalised = 'valkey') as "valkeyAlias",
         (select count(*)::int from jobs.catalogue_skill where version = 6 and key = 'redis') as redis`),
     ).toEqual({ base: 0, links: 2, valkeyAlias: 0, redis: 1 });
+    // A name that differs only in punctuation is the same skill, and the operator's family with a base label is used.
+    expect(
+      await one(sql`select (select count(*)::int from jobs.catalogue_skill where version = 6 and key = 'power_bi') as "powerBi",
+        (select count(*)::int from jobs.catalogue_skill_link where version = 6 and skill_key = 'our_power_bi') as links,
+        (select count(*)::int from jobs.catalogue_family where version = 6 and key = 'marketing') as "baseFamily",
+        (select family from jobs.catalogue_job_type where version = 6 and key = 'growth_marketing') as family`),
+    ).toEqual({ powerBi: 0, links: 2, baseFamily: 0, family: 'our_marketing' });
     // The operator's competency stands for the base one of the same name, or on the same key: job types and links use it.
     expect(
       await one(sql`select (select count(*)::int from jobs.catalogue_competency where version = 6 and key = 'cloud_architecture') as base,

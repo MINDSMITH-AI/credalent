@@ -387,6 +387,28 @@ describe('guessJobType (AIV-P1-720): the base catalogue job types, once the cata
     ['Product Designer', 'product_design'],
     ['Technical Writer', 'technical_writing_support'],
     ['Data Scientist', 'data_ml'],
+    // A word of a base job type inside another role's title does not take it.
+    ['Product Manager, Growth', 'product_management'],
+    ['Product Designer, Growth', 'product_design'],
+    ['Data Scientist, Growth', 'data_ml'],
+    ['Growth Engineer', 'software_engineering'],
+    ['Sales Growth Manager', 'sales'],
+    ['Product Manager, Mobile', 'product_management'],
+    ['Mobile Product Designer', 'product_design'],
+    ['Mobile Sales Executive', 'sales'],
+    ['iOS QA Engineer', 'qa_test_automation'],
+    ['Backend QA Automation Engineer', 'qa_test_automation'],
+    ['Test Architect', 'qa_test_automation'],
+    ['Product Manager, Customer Support', 'product_management'],
+    ['Sales Manager, Security', 'sales'],
+    ['Data Architect', 'data_ml'],
+    ['Penetration Tester', 'security_engineering'],
+    ['Customer Support Agent', 'customer_support'],
+    ['Product Manager, AI', 'ai_product_management'],
+    ['AI Product Manager', 'ai_product_management'],
+    ['AI Product Designer', 'ai_llm_engineering'],
+    ['Security Guard', null],
+    ['Landscape Architect', null],
   ])('%s is %s', (title, expected) => {
     expect(guessJobType(title, catalogue)).toBe(expected);
   });
