@@ -62,7 +62,7 @@ afterAll(async () => {
 });
 
 describe('Feature master (AIV-P5-039)', () => {
-  it('is seeded as the artboard draws it: 16 features in 7 groups, 2 add-ons, 28 routes (AIV-P2-176 added intake)', async () => {
+  it('is seeded: 16 features in 7 groups, 2 add-ons, 28 routes (AIV-P2-176 added intake)', async () => {
     const features = await master.list();
     expect(features).toHaveLength(16);
     expect(new Set(features.map((f) => f.group)).size).toBe(7);

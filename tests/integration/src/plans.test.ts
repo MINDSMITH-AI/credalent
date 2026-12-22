@@ -201,7 +201,7 @@ describe('Plans (AIV-P5-027)', () => {
   });
 
   // AIV-P2-176: a plan saved before the intake keys existed has no value for them, and nothing makes one up.
-  it('lists a plan saved before the intake features, with no value for them and its other values unchanged', async () => {
+  it('lists a plan with no value for the intake features, its other values unchanged', async () => {
     await insertWorkspace('Saved before intake', 0, 3);
     const id = await idOf('Saved before intake');
     await put(id, 'evidence.checks', 'number', 50, null, null);
