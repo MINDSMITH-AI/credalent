@@ -35,10 +35,14 @@ async function open(context: BrowserContext, paths: string[]) {
       for (let path = queue.shift(); path; path = queue.shift()) {
         // One page can hang under load (AIV-P1-573); a second load finds it compiled.
         const load = () => page.goto(path, { timeout: 120_000 });
-        await load().catch(() => {
-          console.warn(`warm.ts: ${path} did not load; trying once more`);
-          return load();
-        });
+        // The second load can itself be interrupted: a neighbouring page's compile reloads this one ("interrupted by
+        // another navigation" to the same URL, seen on our faster runner, AIV-P1-721). That reload is the load: wait for it.
+        await load()
+          .catch(() => {
+            console.warn(`warm.ts: ${path} did not load; trying once more`);
+            return load();
+          })
+          .catch(() => page.waitForLoadState('load', { timeout: 120_000 }));
       }
       await page.close();
     }),
