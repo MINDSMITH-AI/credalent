@@ -87,6 +87,10 @@ test('Scenario: Save with weights totalling 100, after editing a level and type,
     '–Not yet available',
     '–Not yet available',
     '–Not yet available',
+    '–Not yet available',
+    '–Not yet available',
+    '–Not yet available',
+    '–Not yet available',
   ]);
 });
 
