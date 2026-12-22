@@ -198,6 +198,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
       lucide-react:
         specifier: 1.88.0
         version: 1.88.0(@types/react@19.3.3)(react@19.3.1)
@@ -1353,6 +1356,9 @@ importers:
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.15.6)(postgres@4.2.0)
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
       oxlint:
         specifier: 1.97.0
         version: 1.97.0
@@ -5471,9 +5477,6 @@ packages:
 
   fecha@4.2.3:
     resolution: {integrity: sha512-OP2IUU6HeYKJi3i0z4A19kHMQoLVs4Hc+DPqqxI2h/DPZHTm/vjsfC6P0b4jCMy14XizLBqvndQ+UilD7707Jw==}
-
-  fflate@0.8.3:
-    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
   fflate@0.8.4:
     resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
@@ -10998,8 +11001,6 @@ snapshots:
 
   fecha@4.2.3: {}
 
-  fflate@0.8.3: {}
-
   fflate@0.8.4: {}
 
   figures@3.2.0:
@@ -12271,7 +12272,7 @@ snapshots:
 
   read-excel-file@9.3.24:
     dependencies:
-      fflate: 0.8.3
+      fflate: 0.8.4
       saxen: 11.2.0
       unzipper-esm: 0.13.3
       worker-f: 0.1.26

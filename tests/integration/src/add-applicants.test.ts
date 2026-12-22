@@ -300,6 +300,25 @@ describe('Scenario: A save of 200 CVs finishes in time (AIV-P1-111)', () => {
   }, 300_000);
 });
 
+// AIV-P2-166: the dialog sends 300 CVs as saves of 200 and 100, each a batch of its own.
+describe('Scenario: 300 CVs are added as two saves', () => {
+  it('both batches are recorded and audited, and the job counts all 300', async () => {
+    const uploaded = [];
+    for (let n = 0; n < 300; n++) uploaded.push((await upload(cvOf(8000 + n))).fileId);
+    const counts = async () => [
+      await count('intake.import_batches'),
+      await count("audit.entry where action = 'intake.batch_confirmed'"),
+      await as(ALEX, (ctx) => intake.countApplications(ctx, jobId)),
+    ];
+    const before = await counts();
+
+    await addApplicants(ALEX, 'email', uploaded.slice(0, 200));
+    await addApplicants(ALEX, 'email', uploaded.slice(200));
+
+    expect(await counts()).toEqual([2, 2, 300].map((more, i) => (before[i] ?? 0) + more));
+  }, 300_000);
+});
+
 describe('Scenario: Only clean files are linked to an application source', () => {
   // SAFETY: mutation check: findCleanUpload without its `status !== 'clean'` and hash checks -> this test failed (the pending file was filed)
   it('a file still pending its scan, or infected, is refused and nothing is filed', async () => {

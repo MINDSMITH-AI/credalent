@@ -27,6 +27,11 @@ const upload: AddCvsProps['upload'] = {
   onSelectCvs: () => {},
   rows: [],
   over: 0,
+  max: 1000,
+  onSelectFolder: () => {},
+  leftOut: [],
+  pickError: null,
+  opening: false,
   readyCount: 0,
   unsavedCount: 0,
   failedCount: 0,
@@ -101,7 +106,7 @@ const hrefs = {
 const show = (view: AddCvsView, props: Partial<AddCvsProps> = {}) =>
   render(
     <IntlProvider {...intl}>
-      <AddCvs view={view} hrefs={hrefs} onFiles={() => {}} upload={upload} {...props} />
+      <AddCvs view={view} hrefs={hrefs} onFiles={() => {}} onFolder={() => {}} upload={upload} {...props} />
     </IntlProvider>,
   );
 
@@ -117,7 +122,7 @@ describe('Add CVs, ported to R-Intake (AIV-P1-509, from AIV-P1-267)', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Drop CVs' })).toBeTruthy();
-    expect(screen.getByText('PDF or Word, up to 200 at once.')).toBeTruthy();
+    expect(screen.getByText('PDF or Word, or a zip or folder of them, up to 1,000 at once.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose files' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Import an export' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Choose a file' }).getAttribute('href')).toBe('/app/jobs/j1/import/sheet');
@@ -201,7 +206,7 @@ describe('Add CVs, ported to R-Intake (AIV-P1-509, from AIV-P1-267)', () => {
     expect(screen.getByText('Priya Nair')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See the results' }).getAttribute('href')).toBe('/app/jobs/j1/candidates');
     // Nothing on the page contacts, moves or rejects anyone: its one button opens the file dialog.
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Choose files']);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Choose files', 'Choose a folder']);
   });
 
   it('Scenario Outline: the scoring guide is not approved: CVs are taken in and scoring waits for it', () => {
@@ -225,7 +230,7 @@ describe('Add CVs, ported to R-Intake (AIV-P1-509, from AIV-P1-267)', () => {
     const { rerender } = show(reading, { upload: { ...upload, open: true } });
     rerender(
       <IntlProvider {...intl}>
-        <AddCvs view={reading} hrefs={hrefs} onFiles={() => {}} upload={upload} />
+        <AddCvs view={reading} hrefs={hrefs} onFiles={() => {}} onFolder={() => {}} upload={upload} />
       </IntlProvider>,
     );
     // Radix returns focus on a timer after the dialog unmounts.
@@ -274,6 +279,7 @@ describe('Scenario: "Add CVs from this chat" works and changes nothing without c
           view={base}
           hrefs={{ results: '/r' as Route, sheet: '/s' as Route, inbox: '/i' as Route, rubric: '/g' as Route }}
           onFiles={() => {}}
+          onFolder={() => {}}
           onAsk={onAsk}
           upload={{ ...upload, onOpenChange: (open) => calls.push(open), onSubmit: () => calls.push('submit') }}
         />

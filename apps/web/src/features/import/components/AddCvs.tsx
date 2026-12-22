@@ -14,8 +14,8 @@
 //   the hand-built bucket bar and legend are dropped: the Kpis state each count with its basis;
 // - "From your ATS", "Forward by email", "Use the 21 sample CVs" and "Keep it open" are not shown: no ATS connector, no
 //   inbound address and no sample set exist, and "Keep it open" waits for the owner to say what it means;
-// - the drop card reads "PDF or Word, up to 200 at once." with "Up to 10 MB each." at the button: the upload takes no
-//   zip or folder; the Add CVs dialog it opens states the limits again;
+// - the drop card reads "PDF or Word, or a zip or folder of them, up to 1,000 at once." with "Up to 10 MB each." at
+//   the button, and adds a "Choose a folder" button (AIV-P2-166); the Add CVs dialog it opens states the limits again;
 // - dropped or chosen files open the existing Add CVs dialog (AIV-P1-019, AIV-P1-102, AIV-P1-104): the source, the
 //   check before adding and the right-to-process confirmation stay, so nothing is added until the recruiter confirms;
 // - the upload icon sits on the subtle surface in ink, not on the highlighter, which marks cited evidence only
@@ -67,13 +67,14 @@ export type AddCvsProps = {
   hrefs: { results: Route; sheet: Route; inbox: Route; rubric: Route };
   /** Files dropped or chosen: the page opens the Add CVs dialog with them. */
   onFiles: (files: File[]) => void;
+  onFolder: ComponentProps<typeof AddApplicantsDialog>['onSelectFolder'];
   /** The Add CVs dialog's state, from its controller; it has no trigger of its own here. */
   upload: Omit<ComponentProps<typeof AddApplicantsDialog>, 'trigger' | 'onCloseAutoFocus'>;
   /** A suggestion of the assistant strip: opens Ask Credalent with that question. */
   onAsk?: ((question: string) => void) | null | undefined;
 };
 
-export function AddCvs({ view, hrefs, onFiles, upload, onAsk }: AddCvsProps) {
+export function AddCvs({ view, hrefs, onFiles, onFolder, upload, onAsk }: AddCvsProps) {
   const t = useTranslations('importPage.simple');
   const titles = useTranslations('mcp.titles');
   // Focus returns to "Choose files" when the dialog closes, else to the heading.
@@ -131,6 +132,7 @@ export function AddCvs({ view, hrefs, onFiles, upload, onAsk }: AddCvsProps) {
             buttonRef={chooser}
             dropText={t('drop')}
             onSelect={onFiles}
+            folder={{ label: t('chooseFolder'), onSelect: onFolder }}
           />
         </Card>
         <Card as="section" aria-labelledby="way-sheet" contentClassName="flex flex-col items-start gap-3">

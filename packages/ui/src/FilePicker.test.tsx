@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { FilePicker } from './FilePicker.tsx';
@@ -131,5 +131,64 @@ describe('the file-import zone', () => {
     fireEvent.drop(screen.getByText('Drop CVs here or'), { dataTransfer: { files } });
     expect(onSelect).toHaveBeenCalledWith(files);
     click.mockRestore();
+  });
+});
+
+// AIV-P2-166
+const file = (name: string) => new File(['x'], name);
+/** The platform's directory entries, as a drop gives them: a folder is read a batch at a time until an empty one. */
+const fileEntry = (path: string) => ({
+  isFile: true,
+  isDirectory: false,
+  fullPath: path,
+  file: (done: (f: File) => void) => done(file(path.slice(path.lastIndexOf('/') + 1))),
+});
+const folderEntry = (...batches: unknown[][]) => ({
+  isFile: false,
+  isDirectory: true,
+  createReader: () => ({ readEntries: (done: (e: unknown[]) => void) => done(batches.shift() ?? []) }),
+});
+const show = () => {
+  const onSelect = vi.fn();
+  const onFolder = vi.fn();
+  const { container } = render(
+    <FilePicker
+      {...props}
+      dropText="Drop here or"
+      multiple
+      onSelect={onSelect}
+      folder={{ label: 'Choose a folder', onSelect: onFolder }}
+    />,
+  );
+  const drop = (entries: unknown[], files: File[] = []) =>
+    fireEvent.drop(container.firstElementChild as Element, {
+      dataTransfer: { files, items: entries.map((entry) => ({ webkitGetAsEntry: () => entry })) },
+    });
+  return { drop, onSelect, onFolder };
+};
+
+describe('FilePicker with a folder', () => {
+  it('a dropped folder is walked through its subfolders, batch after batch', async () => {
+    const { drop, onSelect, onFolder } = show();
+    drop([folderEntry([fileEntry('/cvs/a.pdf')], [folderEntry([fileEntry('/cvs/sub/b.docx')])])]);
+    await waitFor(() => expect(onFolder).toHaveBeenCalled());
+    const [files] = onFolder.mock.calls[0] as [{ path: string }[]];
+    expect(files.map((f) => f.path)).toEqual(['cvs/a.pdf', 'cvs/sub/b.docx']);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('dropped files without a folder go as files', () => {
+    const { drop, onSelect, onFolder } = show();
+    const cv = file('a.pdf');
+    drop([fileEntry('/a.pdf')], [cv]);
+    expect(onSelect).toHaveBeenCalledWith([cv]);
+    expect(onFolder).not.toHaveBeenCalled();
+  });
+
+  it('a folder that cannot be read gives null', async () => {
+    const { drop, onFolder } = show();
+    const reader = { readEntries: (_: unknown, fail: (e: Error) => void) => fail(new Error('denied')) };
+    drop([{ isDirectory: true, createReader: () => reader }]);
+    await waitFor(() => expect(onFolder).toHaveBeenCalledWith(null));
   });
 });

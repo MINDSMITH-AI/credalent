@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { CvCheck, CvRow } from '../domain/addApplicants.ts';
@@ -35,6 +36,11 @@ const props: ComponentProps<typeof AddApplicantsDialog> = {
   onSelectCvs: () => {},
   rows,
   over: 0,
+  max: 1000,
+  onSelectFolder: () => {},
+  leftOut: [],
+  pickError: null,
+  opening: false,
   readyCount: 1,
   unsavedCount: 6,
   failedCount: 2,
@@ -145,10 +151,10 @@ describe('Add CVs list (AIV-P1-111)', () => {
     expect(screen.queryByRole('button', { name: 'Add CVs' })).toBeNull();
   });
 
-  it('past 200 per save, says how many were left out', () => {
-    show({ over: 10 });
+  it('past the list limit, says how many were left out', () => {
+    show({ over: 10, max: 200 });
     expect(screen.getByRole('alert').textContent).toBe(
-      '10 more CVs were not added: 200 per save. Add them in another save.',
+      '10 more CVs were not added: 200 at a time. Add them after these.',
     );
   });
 });
@@ -280,5 +286,50 @@ describe('The sheet tab and the switch', () => {
   it('badges a refused picture by its own type', () => {
     show({ rows: [{ key: 'p', name: 'photo-sample.png', upload: { phase: 'error', message: 'limits.cv' } }] });
     expect(screen.getByRole('listitem').textContent).toMatch(/^PNG/);
+  });
+});
+
+describe('A zip or a folder (AIV-P2-166)', () => {
+  it('lists what was left out with its reason, and passes axe', async () => {
+    const { baseElement } = show({
+      leftOut: [
+        { name: 'notes.txt', reason: 'type' },
+        { name: 'big.pdf', reason: 'size' },
+      ],
+    });
+    const list = screen.getByRole('region', { name: '2 files left out' });
+    expect([...list.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      'notes.txtPDF or Word only',
+      'big.pdf10 MB per file',
+    ]);
+    const { violations } = await axe.run(baseElement, {
+      rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it.each([
+    ['zipProtected', 'This zip is password protected.'],
+    ['zipDamaged', 'This zip could not be opened.'],
+    ['zipEmpty', 'No PDF or Word files in this zip.'],
+    ['tooMany', 'Add up to 1,000 CVs at a time.'],
+  ] as const)('says why a pick was refused: %s', (pickError, message) => {
+    show({ pickError, rows: [] });
+    expect(screen.getByRole('alert').textContent).toBe(message);
+  });
+
+  it('the folder button is reached and pressed by keyboard, and gives each file with its path', async () => {
+    const onSelectFolder = vi.fn();
+    show({ onSelectFolder, rows: [] });
+    const button = screen.getByRole('button', { name: 'Choose a folder' });
+    const input = button.nextElementSibling as HTMLInputElement;
+    const opened = vi.spyOn(input, 'click');
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(opened).toHaveBeenCalledOnce();
+    expect(input.hasAttribute('webkitdirectory')).toBe(true);
+    const file = new File(['x'], 'cv.pdf');
+    await userEvent.upload(input, file);
+    expect(onSelectFolder).toHaveBeenCalledWith([{ file, path: 'cv.pdf' }]);
   });
 });

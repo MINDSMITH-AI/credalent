@@ -1,3 +1,4 @@
+import { MAX_BATCH_ARRIVALS } from '@credalent/intake';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { uploadFile } from '@/features/files';
@@ -6,15 +7,18 @@ import { acceptFor, type DirectUpload } from '@/features/files/domain/files.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { saveFailure, type SaveFailure } from '@/features/shell/domain/saveFailure.ts';
 import {
+  inSaves,
   summariseCheck,
-  withinSave,
+  withinList,
   type AddApplicantsResult,
   type CheckCvsResult,
   type CvRow,
   type SheetPick,
   type UploadSource,
 } from '../domain/addApplicants.ts';
+import { MAX_PICK_CVS, sortFolder, type LeftOut, type Picked, type PickError } from '../domain/pickCvs.ts';
 import { addApplicants, checkCvs, discardCvs } from '../services/addApplicants.ts';
+import { isZip, openZip } from '../services/openZip.ts';
 
 // A few uploads at a time: each is a handful of server actions plus a status poll every 2 s, and Next.js runs a tab's
 // server actions one after another, so 30 at once would queue every other request of the tab behind them. One queue
@@ -29,11 +33,12 @@ const SERVICES = { addApplicants, checkCvs, discardCvs, uploadFile };
 /**
  * The Add CVs dialog for one job (AIV-P1-019, AIV-P1-165): several CVs per pick, each uploaded straight to Blob storage
  * through the files module and listed by its name with its own result, then the clean ones filed with the chosen
- * source in one save of up to 200. The file names stay in the browser for the list only. Each clean CV is checked
- * before it can be added (AIV-P1-102): duplicates, other jobs and earlier submissions to this client, and nothing is
- * added until the recruiter confirms.
+ * source in saves of up to 200. A pick may be a zip or a folder, opened in the browser (AIV-P2-166). The file names stay
+ * in the browser for the list only. Each clean CV is checked before it can be added (AIV-P1-102): duplicates, other jobs
+ * and earlier submissions to this client, and nothing is added until the recruiter confirms. `max` is how many CVs may
+ * wait on the list: a CV upload link takes one save only.
  */
-export function useAddApplicantsController(jobId: string, services = SERVICES) {
+export function useAddApplicantsController(jobId: string, services = SERVICES, max = MAX_PICK_CVS) {
   const router = useRouter();
   // The dialog's "CSV / Excel" tab: the sheet is uploaded here, then its own page takes over (mapping and check).
   const [mode, setMode] = useState<'cv' | 'sheet'>('cv');
@@ -52,6 +57,15 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
   const [source, setSource] = useState<UploadSource | null>(null);
   const [rows, setRows] = useState<CvRow[]>([]);
   const [over, setOver] = useState(0);
+  const [leftOut, setLeftOut] = useState<LeftOut[]>([]);
+  const [pickError, setPickError] = useState<PickError | null>(null);
+  // How many picks are still being opened.
+  const [opening, setOpening] = useState(0);
+  // The list as last drawn, for a zip that finishes opening after other changes to it.
+  const listed = useRef(rows);
+  useEffect(() => {
+    listed.current = rows;
+  });
   // Ticked once, it stays ticked for this dialog session, every save a batch of its own; reopened, it is unticked.
   const [confirmed, setConfirmed] = useState(false);
   const [result, setResult] = useState<AddApplicantsResult | null>(null);
@@ -64,8 +78,8 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
   const [round, setRound] = useState(0);
   // A refused or thrown check is not retried by itself; a new pick or reopening tries again.
   const [checkError, setCheckError] = useState<Exclude<CheckCvsResult, { ok: true }>['error'] | null>(null);
-  // The save's idempotency key, kept for exactly these files: a second confirm of them adds nobody (AIV-P1-102).
-  const batch = useRef<{ files: string; id: string } | null>(null);
+  // Each save's idempotency key, kept for exactly its files: a second confirm of them adds nobody (AIV-P1-102).
+  const batches = useRef(new Map<string, string>());
 
   const ready = rows.flatMap((r) =>
     r.upload.phase === 'done' && !r.added ? [{ key: r.key, fileId: r.upload.fileId }] : [],
@@ -81,7 +95,11 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
     const mine = session.current;
     checking.current = true;
     services
-      .checkCvs({ jobId, fileIds: uncheckedKey.slice(uncheckedKey.indexOf(':') + 1).split(',') })
+      // One call takes a save's worth; the next round takes the rest, and the list merges duplicates across them.
+      .checkCvs({
+        jobId,
+        fileIds: uncheckedKey.slice(uncheckedKey.indexOf(':') + 1).split(',', MAX_BATCH_ARRIVALS),
+      })
       .then((outcome) => {
         if (session.current !== mine) return;
         checking.current = false;
@@ -167,13 +185,42 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
       setSource(null);
       setRows([]);
       setOver(0);
+      setLeftOut([]);
+      setPickError(null);
+      setOpening(0);
       setConfirmed(false);
       setResult(null);
       setFailure(null);
       checking.current = false;
       setCheckError(null);
-      batch.current = null;
+      batches.current.clear();
     }
+  }
+
+  /** A new pick: what the last one left out or refused goes. */
+  function newPick() {
+    setOver(0);
+    setLeftOut([]);
+    setPickError(null);
+  }
+
+  /** Lists these files after the `current` rows and starts their uploads. */
+  function addFiles(files: File[], current: CvRow[]) {
+    const { take, over: left } = withinList(files, current, max);
+    const picked = take.map((file) => ({ key: String(keys.current++), file }));
+    const added: CvRow[] = picked.map(({ key, file }) => ({ key, name: file.name, upload: { phase: 'idle' } }));
+    // Also at once, so a second zip opened before the next render counts these.
+    listed.current = [...current, ...added];
+    setRows((list) => [...list, ...added]);
+    setOver(left);
+    enqueue(picked);
+  }
+
+  /** What a zip or folder gave: its CVs on the list, and what was left out under it. */
+  function addPicked(picked: Picked) {
+    setLeftOut((before) => [...before, ...picked.leftOut]);
+    if (picked.error) setPickError(picked.error);
+    if (picked.cvs.length) addFiles(picked.cvs, listed.current);
   }
 
   return {
@@ -183,14 +230,30 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
     onModeChange: (value: string) => setMode(value as 'cv' | 'sheet'),
     source: source ?? '',
     onSourceChange: (value: string) => setSource(value as UploadSource),
-    accept: acceptFor('cv'),
+    accept: `${acceptFor('cv')},.zip`,
+    max,
+    leftOut,
+    pickError,
+    opening: opening > 0,
     onSelectCvs(files: File[]) {
-      const { take, over: left } = withinSave(files, rows);
-      const picked = take.map((file) => ({ key: String(keys.current++), file }));
-      const listed: CvRow[] = picked.map(({ key, file }) => ({ key, name: file.name, upload: { phase: 'idle' } }));
-      setRows((list) => [...list, ...listed]);
-      setOver(left);
-      enqueue(picked);
+      newPick();
+      const direct = files.filter((file) => !isZip(file.name));
+      if (direct.length) addFiles(direct, rows);
+      const mine = session.current;
+      for (const zip of files.filter((file) => isZip(file.name))) {
+        setOpening((n) => n + 1);
+        void openZip(zip).then((picked) => {
+          // Closed meanwhile: nothing of it was uploaded.
+          if (session.current !== mine) return;
+          setOpening((n) => n - 1);
+          addPicked(picked);
+        });
+      }
+    },
+    /** A folder's files with their paths, or null when a dropped folder could not be read. */
+    onSelectFolder(files: { file: File; path: string }[] | null) {
+      newPick();
+      addPicked(files ? sortFolder(files) : { cvs: [], leftOut: [], error: 'folderUnreadable' });
     },
     // An upload that did not finish (the network, storage) goes again; the other rows keep their state (AIV-P1-267).
     onRetry(key: string) {
@@ -233,41 +296,66 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
       onSelectFile: sheet.onSelectFile,
     } as SheetPick | undefined,
     // After a save, with nothing new waiting, the one primary action is the ranking (AIV-P1-165).
-    rankingHref: rows.some((r) => r.added) && ready.length === 0 && !busy ? jobPageHref(jobId, 'candidates') : null,
+    rankingHref:
+      rows.some((r) => r.added) && ready.length === 0 && !busy && !opening ? jobPageHref(jobId, 'candidates') : null,
     onSubmit() {
       if (!source) return;
-      const files = ready.map((r) => r.fileId).join(',');
-      if (batch.current?.files !== files) batch.current = { files, id: crypto.randomUUID() };
-      const batchId = batch.current.id;
+      const saves = inSaves(ready).map((part) => {
+        const files = part.map((r) => r.fileId).join(',');
+        const batchId = batches.current.get(files) ?? crypto.randomUUID();
+        batches.current.set(files, batchId);
+        return { part, batchId };
+      });
+      const mine = session.current;
+      // She confirmed them all: closing the dialog meanwhile neither stops the later saves nor deletes their files.
+      for (const r of ready) unadded.current.delete(r.fileId);
       startTransition(async () => {
         setFailure(null);
-        let outcome;
-        try {
-          outcome = await services.addApplicants({
-            jobId,
-            rightToProcessConfirmed: true,
-            source,
-            fileIds: ready.map((r) => r.fileId),
-            batchId,
-          });
-        } catch (error) {
-          return setFailure(saveFailure(error));
+        const applications: Extract<AddApplicantsResult, { ok: true }>['applications'] = [];
+        for (const [i, { part, batchId }] of saves.entries()) {
+          let outcome: AddApplicantsResult | null = null;
+          let thrown: SaveFailure | null = null;
+          try {
+            outcome = await services.addApplicants({
+              jobId,
+              rightToProcessConfirmed: true,
+              source,
+              fileIds: part.map((r) => r.fileId),
+              batchId,
+            });
+          } catch (error) {
+            thrown = saveFailure(error);
+          }
+          const stillOpen = session.current === mine;
+          if (!outcome?.ok) {
+            // This save and the later ones stay listed for a retry, or go from storage with a closed dialog.
+            const unsent = saves.slice(i).flatMap((save) => save.part.map((r) => r.fileId));
+            if (!stillOpen) discard(unsent);
+            else {
+              for (const fileId of unsent) unadded.current.add(fileId);
+              if (thrown) setFailure(thrown);
+              else setResult(outcome);
+            }
+            break;
+          }
+          applications.push(...outcome.applications);
+          if (!stillOpen) continue;
+          // Intake answers in the order the CVs were sent.
+          const results = outcome.applications;
+          const added = new Map(
+            part.map((r, n) => [r.key, results[n]?.created === false ? 'sourceAdded' : 'created'] as const),
+          );
+          setRows((list) =>
+            list.map((r) => {
+              const outcomeOf = added.get(r.key);
+              return outcomeOf ? { ...r, added: outcomeOf } : r;
+            }),
+          );
+          // The total once, after the last save.
+          if (i === saves.length - 1) setResult({ ok: true, applications });
         }
-        setResult(outcome);
-        if (!outcome.ok) return;
-        for (const r of ready) unadded.current.delete(r.fileId);
-        // Intake answers in the order the CVs were sent.
-        const added = new Map(
-          ready.map((r, i) => [r.key, outcome.applications[i]?.created === false ? 'sourceAdded' : 'created'] as const),
-        );
-        setRows((list) =>
-          list.map((r) => {
-            const outcomeOf = added.get(r.key);
-            return outcomeOf ? { ...r, added: outcomeOf } : r;
-          }),
-        );
         // The job header's Add CVs count, and the ranking, read the new applicants (AIV-P1-101).
-        router.refresh();
+        if (applications.length) router.refresh();
       });
     },
   };

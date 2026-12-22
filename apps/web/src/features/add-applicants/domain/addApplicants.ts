@@ -23,7 +23,8 @@ export type UploadSource = (typeof SOURCE_OPTIONS)[number];
 export const RIGHT_TO_PROCESS_KEY = 'import.rightToProcess.v1';
 
 // One upload per CV; the same file twice would only add an empty second source. Up to 200 per save (AIV-P1-101, the
-// Import artboard's batch size; intake refuses more too); the files module limits each file, not a batch.
+// Import artboard's batch size; intake refuses more too; the dialog sends more as several saves, AIV-P2-166); the files
+// module limits each file, not a batch.
 const fileIds = z
   .array(z.uuid())
   .min(1)
@@ -127,13 +128,19 @@ export function summariseCheck(rows: readonly CvRow[]) {
 
 /**
  * The files of one pick that go on the list, in pick order: every file the limits refuse (listed with its reason) and
- * the files that fit while the next save, counting the rows already waiting for it, stays within 200. `over` is how
- * many were left out.
+ * the files that fit while the rows waiting to be added stay within `max`. `over` is how many were left out.
  */
-export function withinSave(files: File[], rows: CvRow[]): { take: File[]; over: number } {
-  let left = MAX_BATCH_ARRIVALS - rows.filter((r) => !r.added && r.upload.phase !== 'error').length;
+export function withinList(files: File[], rows: CvRow[], max: number): { take: File[]; over: number } {
+  let left = max - rows.filter((r) => !r.added && r.upload.phase !== 'error').length;
   const take = files.filter((file) => checkUpload(uploadRequestFor('cv', file)) !== null || left-- > 0);
   return { take, over: files.length - take.length };
+}
+
+/** More than a save holds (MAX_BATCH_ARRIVALS) goes as several saves, each a batch of its own (AIV-P2-166). */
+export function inSaves<T>(items: readonly T[]): T[][] {
+  const saves: T[][] = [];
+  for (let at = 0; at < items.length; at += MAX_BATCH_ARRIVALS) saves.push(items.slice(at, at + MAX_BATCH_ARRIVALS));
+  return saves;
 }
 
 /** The dialog's "CSV / Excel" tab: its one file (AIV-P1-103). */
