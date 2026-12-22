@@ -15,6 +15,7 @@ import {
   SuccessBanner,
   Textarea,
 } from '@credalent/ui';
+import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { useId } from 'react';
 import {
@@ -68,6 +69,9 @@ import { NewLinkPanel, SendAnyWay, SendAnyWayNotes, ShareLinkStep } from './Send
 // - shortcut: "My desk will tell you if anyone goes quiet" is the artboard's promise, but My desk does not list quiet
 //   requests until AIV-P2-017 consumes EvidenceRequestQuiet.v1; meanwhile the Evidence page's request line reads
 //   "no reply". Keep the copy only if the owner accepts it before AIV-P2-017 ships;
+// - one person's secondary actions read "Preview", "Copy link" and "WhatsApp", each with an icon, so the five actions
+//   fit one row at the shared dialog width (owner, 22 Dec 2026); their accessible names say the whole action, and the
+//   preview opens in a new tab so the dialog is not lost;
 // - the bulk preview leaves out "See what they will see": it shows each person's own message inline, and the upload
 //   page preview is one request's;
 // - "Sends by email from your address" reads "Sends by email, with replies to you": Credalent sends it, as the email
@@ -230,8 +234,19 @@ function Card({ view }: { view: RequestPreviewView }) {
       secondaryAction={
         one && (
           <>
-            <Link href={previewPath(view.jobId, one.requestId)} className={buttonClassName()}>
-              {t('seeWhat', { named: firstNameOf(one.name) ? 'yes' : 'no', firstName: firstNameOf(one.name) ?? '' })}
+            {/* A new tab: the dialog and its unsent draft stay as they were (AIV-P1-722). */}
+            <Link
+              href={previewPath(view.jobId, one.requestId)}
+              target="_blank"
+              rel="noopener"
+              className={buttonClassName()}
+              aria-label={t('seeWhat', {
+                named: firstNameOf(one.name) ? 'yes' : 'no',
+                firstName: firstNameOf(one.name) ?? '',
+              })}
+            >
+              <ExternalLink aria-hidden="true" className="size-4" />
+              {t('share.preview')}
             </Link>
             <SendAnyWay view={view} disabled={blocked} />
           </>

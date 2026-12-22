@@ -7680,7 +7680,7 @@
     "consequenceMany": "{names} each get a message naming only their own gaps, with a two-minute upload page. {followUp, select, on {Reminders after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}} Replies go to you.",
     "followUp": "Follow up automatically after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}",
     "send": "{count, plural, one {Send request} other {Send # requests}}",
-    "seeWhat": "{named, select, yes {See what {firstName} will see} other {See what they will see}}",
+    "seeWhat": "{named, select, yes {Preview: see what {firstName} will see, in a new tab} other {Preview: see what they will see, in a new tab}}",
     "sending": "Sending…",
     "cancel": "Cancel",
     "consequenceOff": "Sending is not switched on yet: nothing leaves Credalent.",
@@ -7895,6 +7895,8 @@
     "share": {
       "copyLink": "Copy link",
       "whatsApp": "Share on WhatsApp",
+      "whatsAppShort": "WhatsApp",
+      "preview": "Preview",
       "making": "Making the link…",
       "text": "You have been asked for a few details about your job application. Open your private link: {link}",
       "title": "Send the link to {name} yourself",
