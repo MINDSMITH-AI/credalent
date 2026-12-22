@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // AIV-P2-045: editing domain packs and their competencies in a catalogue draft (ADR-013 points 3 to 6, 11, 14), through
 // the jobs contract as server/operator.ts calls it, on real PostgreSQL. Synthetic operators and catalogue text only.
+// The published version is 6 and a new draft is 7: version 6 (0049, AIV-P1-720) adds the base catalogue.
 
 const repo = join(import.meta.dirname, '..', '..', '..');
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
@@ -35,7 +36,7 @@ const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
 
 const claims: DraftCompetencyInput = {
-  version: 6,
+  version: 7,
   revision: 0,
   packKey: 'insurance',
   position: null,
@@ -65,11 +66,11 @@ const outcome = (promise: Promise<unknown>) =>
     () => 'saved',
     (error: unknown) => (error instanceof CatalogueError ? error.code : Promise.reject(error)),
   );
-/** Every row of the published version (5, with code anchors since AIV-P1-190), to prove it did not change. */
+/** Every row of the published version (6 since AIV-P1-720), to prove it did not change. */
 const publishedRows = () =>
   admin.execute(sql`select (select json_agg(c order by pack_key, position) from jobs.catalogue_pack_competency c
-    where version = 5)::text as competencies, (select json_agg(p order by key) from jobs.catalogue_pack p
-    where version = 5)::text as packs`);
+    where version = 6)::text as competencies, (select json_agg(p order by key) from jobs.catalogue_pack p
+    where version = 6)::text as packs`);
 
 beforeAll(async () => {
   container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
@@ -97,8 +98,8 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
     await editor.openDraft(PIA);
     const { draft, published: live } = await editor.getEditor();
     // Never saved: its last edit is its opening (AIV-P2-051, the console home's "last edited").
-    expect(draft).toMatchObject({ version: 6, status: 'draft', revision: 0, revisedBy: null, revisedAt: NOW });
-    expect(live.version).toBe(5);
+    expect(draft).toMatchObject({ version: 7, status: 'draft', revision: 0, revisedBy: null, revisedAt: NOW });
+    expect(live.version).toBe(6);
     // Every entry is copied as it is, positions included, so each shows "Live".
     const entriesOf = (v: typeof live | null) => v && { jobTypes: v.jobTypes, regions: v.regions, packs: v.packs };
     expect(entriesOf(draft)).toEqual(entriesOf(live));
@@ -107,14 +108,14 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
     expect(entry).toMatchObject({
       action: 'catalogue.draft_opened',
       actorId: PIA,
-      after: { catalogueVersion: 6, publishedVersion: 5 },
+      after: { catalogueVersion: 7, publishedVersion: 6 },
     });
     expect(await outcome(editor.openDraft(THEO))).toBe('draft_open');
   });
 
-  it('Scenario: Adding a pack and a competency; recruiters still read version 5', async () => {
+  it('Scenario: Adding a pack and a competency; recruiters still read version 6', async () => {
     await editor.saveDraftPack(PIA, {
-      version: 6,
+      version: 7,
       revision: 0,
       previousKey: null,
       key: 'insurance',
@@ -135,20 +136,20 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
       [
         'catalogue.entry_added',
         PIA,
-        { catalogueVersion: 6, revision: 2, entry: 'competency', packKey: 'insurance', position: 0 },
+        { catalogueVersion: 7, revision: 2, entry: 'competency', packKey: 'insurance', position: 0 },
       ],
-      ['catalogue.entry_added', PIA, { catalogueVersion: 6, revision: 1, entry: 'pack', packKey: 'insurance' }],
+      ['catalogue.entry_added', PIA, { catalogueVersion: 7, revision: 1, entry: 'pack', packKey: 'insurance' }],
     ]);
-    // SAFETY: mutation check: readPublishedCatalogue read status 'draft' instead of 'published' -> this test failed (version 5)
+    // SAFETY: mutation check: readPublishedCatalogue read status 'draft' instead of 'published' -> this test failed (version 6)
     const recruiters = await createCatalogueReads(app).getPublishedCatalogue();
-    expect(recruiters.version).toBe(5);
+    expect(recruiters.version).toBe(6);
     expect(recruiters.packs.map((p) => p.key)).not.toContain('insurance');
     expect(await publishedRows()).toEqual(published);
   });
 
   it('a new pack may change its key, its competencies moving with it; a published key is fixed and never reused', async () => {
     await editor.saveDraftPack(PIA, {
-      version: 6,
+      version: 7,
       revision: 2,
       previousKey: 'insurance',
       key: 'insurtech',
@@ -157,7 +158,7 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
     expect((await draftPack('insurtech'))?.competencies.map((c) => c.name)).toEqual(['Claims processing systems']);
     expect(await draftPack('insurance')).toBeUndefined();
     await editor.saveDraftPack(PIA, {
-      version: 6,
+      version: 7,
       revision: 3,
       previousKey: 'insurtech',
       key: 'insurance',
@@ -165,17 +166,17 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
     });
     expect(
       await outcome(
-        editor.saveDraftPack(PIA, { version: 6, revision: 4, previousKey: 'telecom', key: 'telco', label: 'Telecom' }),
+        editor.saveDraftPack(PIA, { version: 7, revision: 4, previousKey: 'telecom', key: 'telco', label: 'Telecom' }),
       ),
     ).toBe('key_fixed');
     expect(
       await outcome(
-        editor.saveDraftPack(PIA, { version: 6, revision: 4, previousKey: null, key: 'telecom', label: 'Telecom' }),
+        editor.saveDraftPack(PIA, { version: 7, revision: 4, previousKey: null, key: 'telecom', label: 'Telecom' }),
       ),
     ).toBe('key_taken');
     // A published pack's label may change; its Arabic label, when it has one, is kept.
     await editor.saveDraftPack(PIA, {
-      version: 6,
+      version: 7,
       revision: 4,
       previousKey: 'telecom',
       key: 'telecom',
@@ -265,7 +266,7 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
     const ledger = payments?.competencies.find((c) => c.name === 'Ledger and double-entry accounting');
     expect(
       await editor.retireDraftEntry(THEO, {
-        version: 6,
+        version: 7,
         revision: await revision(),
         entry: 'competency',
         packKey: 'payments_fintech',
@@ -278,7 +279,7 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
     // A retired entry is neither edited nor retired again (and writes no second audit entry).
     const at = await revision();
     const retiredLedger = {
-      version: 6,
+      version: 7,
       revision: at,
       entry: 'competency',
       packKey: 'payments_fintech',
@@ -305,7 +306,7 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
     const newOne = (await draftPack('insurance'))?.competencies.at(-1);
     expect(
       await editor.retireDraftEntry(PIA, {
-        version: 6,
+        version: 7,
         revision: await revision(),
         entry: 'competency',
         packKey: 'insurance',
@@ -320,14 +321,14 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
   it('Scenario: A stale save is refused, not overwritten', async () => {
     const opened = await revision();
     await editor.saveDraftPack(THEO, {
-      version: 6,
+      version: 7,
       revision: opened,
       previousKey: 'insurance',
       key: 'insurance',
       label: 'Insurance',
     });
     const stale = editor.saveDraftPack(PIA, {
-      version: 6,
+      version: 7,
       revision: opened,
       previousKey: 'insurance',
       key: 'insurance',
@@ -339,7 +340,7 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
     expect(
       await outcome(
         editor.saveDraftPack(PIA, {
-          version: 7,
+          version: 8,
           revision: opened + 1,
           previousKey: 'insurance',
           key: 'insurance',
@@ -355,7 +356,7 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
     const failing = createCatalogueEditor(app, { recordPlatform: async () => Promise.reject(new Error('audit down')) });
     const before = await revision();
     await expect(
-      failing.saveDraftPack(PIA, { version: 6, revision: before, previousKey: null, key: 'gaming', label: 'Gaming' }),
+      failing.saveDraftPack(PIA, { version: 7, revision: before, previousKey: null, key: 'gaming', label: 'Gaming' }),
     ).rejects.toThrow('audit down');
     expect(await draftPack('gaming')).toBeUndefined();
     expect(await revision()).toBe(before);
@@ -364,7 +365,7 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
   it('a new pack is removed with its competencies; a published pack is retired', async () => {
     expect(
       await editor.retireDraftEntry(PIA, {
-        version: 6,
+        version: 7,
         revision: await revision(),
         entry: 'pack',
         packKey: 'insurance',
@@ -372,7 +373,7 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
     ).toBe('removed');
     expect(await draftPack('insurance')).toBeUndefined();
     expect(
-      await editor.retireDraftEntry(PIA, { version: 6, revision: await revision(), entry: 'pack', packKey: 'telecom' }),
+      await editor.retireDraftEntry(PIA, { version: 7, revision: await revision(), entry: 'pack', packKey: 'telecom' }),
     ).toBe('retired');
     expect((await draftPack('telecom'))?.state).toBe('archived');
     expect(

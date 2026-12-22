@@ -230,22 +230,22 @@ describe('Scenario: Aliases are unique per version and resolve to the skill', ()
     await editor.live.saveDraftSkill(PIA, {
       ...(await base()),
       ...skill({
-        key: 'spring_framework',
-        name: 'Spring Framework',
-        aliases: [{ alias: 'Spring', context: 'engineering' }],
+        key: 'mosaic_framework',
+        name: 'Mosaic Framework',
+        aliases: [{ alias: 'Mosaic', context: 'engineering' }],
       }),
     });
     await editor.live.saveDraftSkill(PIA, {
       ...(await base()),
       ...skill({
-        key: 'spring_planning',
-        name: 'Spring (season planning)',
-        aliases: [{ alias: 'Spring', context: 'sales' }],
+        key: 'mosaic_planning',
+        name: 'Mosaic (season planning)',
+        aliases: [{ alias: 'Mosaic', context: 'sales' }],
       }),
     });
     const list = await skills();
-    expect(resolveSkill(list, 'Spring')).toMatchObject({ kind: 'ambiguous' });
-    expect(resolveSkill(list, 'Spring', 'engineering')).toEqual({ kind: 'resolved', key: 'spring_framework' });
+    expect(resolveSkill(list, 'Mosaic')).toMatchObject({ kind: 'ambiguous' });
+    expect(resolveSkill(list, 'Mosaic', 'engineering')).toEqual({ kind: 'resolved', key: 'mosaic_framework' });
   });
 });
 

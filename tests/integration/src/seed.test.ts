@@ -846,8 +846,8 @@ describe('Scenario: Seeding a fresh database', () => {
           name: 'Idempotent payment APIs and retries',
           origin: 'domain_pack',
           pack_key: 'payments_fintech',
-          // Version 2 (code anchors), version 3 (five levels, AIV-P1-557), version 4 (the first skills, AIV-P1-558), version 5 (platform competencies, AIV-P1-683), then one version per leadership job type the seed publishes (AIV-P1-483).
-          pack_version: 8,
+          // Version 2 (code anchors), version 3 (five levels, AIV-P1-557), version 4 (the first skills, AIV-P1-558), version 5 (platform competencies, AIV-P1-683), version 6 (the base catalogue, 0049, AIV-P1-720), then one version per leadership job type the seed publishes (AIV-P1-483).
+          pack_version: 9,
         }),
       );
     });
@@ -878,7 +878,7 @@ describe('Scenario: Seeding a fresh database', () => {
       const rows = await competenciesOf(title);
       const packed = rows.filter((c) => c.origin === 'domain_pack');
       expect(packed.length).toBeGreaterThan(0);
-      expect(packed.every((c) => c.pack_key === pack && c.pack_version === 8)).toBe(true);
+      expect(packed.every((c) => c.pack_key === pack && c.pack_version === 9)).toBe(true);
       expect(packed.map((c) => c.name)).not.toContain(hint);
     });
 
