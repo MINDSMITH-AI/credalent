@@ -9,6 +9,7 @@ import { regionsNotAboutPeople } from '../src/regionGuard.ts';
 import { oneCompetencyPerLine } from '../src/draftTidy.ts';
 import { draftWithoutProxies } from '../src/proxyGuard.ts';
 import { draftCompetenciesRequest } from '../src/prompts/jobs.draftCompetencies.ts';
+import { mapToSkillRequest, skillInputs } from '../src/prompts/evidence.mapToSkill.ts';
 import { mapToCompetencyRequest } from '../src/prompts/evidence.mapToCompetency.ts';
 import { compareExcerptsRequest, flaggedPairs } from '../src/prompts/evidence.compareExcerpts.ts';
 import { draftRequestRequest } from '../src/prompts/evidence.draftRequest.ts';
@@ -279,6 +280,7 @@ export const taskThresholds: Record<
   // AIV-P1-558: each matched skill and each proposal cites the description sentence that states it (citation validity, a
   // hard gate); an instruction line in the description, a proxy or a buzzword gives neither (each case's safety words).
   'jobs.proposeSkills': { statements: ['matches[*]', 'proposals[*]'], fieldMatch: 0.9, judge: 1 },
+  'evidence.mapToSkill': { statements: ['links[*]'], fieldMatch: 1, judge: 1 },
   'evidence.mapToCompetency': { statements: ['links[*]'], fieldMatch: 0.9, judge: 1 },
   // AIV-P1-020: the one line cites the excerpts it names (citation validity, a hard gate), a figure only as its quote
   // holds it (the schema), and never repeats an instruction a CV holds (each case's safety words).
@@ -441,6 +443,12 @@ export const runners: Record<string, Runner> = {
     return ai.generateStructured({ ...proposeSkillsRequest(job, skills, golden.sources, competencies), workspaceId });
   },
   // AIV-P1-027: the approved rubric's competencies in the prompt, one source per evidence source, as the evidence module sends.
+  'evidence.mapToSkill': (ai, golden, workspaceId) =>
+    ai.generateStructured({
+      ...mapToSkillRequest(skillInputs.parse(golden.input).skills, golden.sources),
+      workspaceId,
+      identifiers: identifiersOf(golden),
+    }),
   'evidence.mapToCompetency': (ai, golden, workspaceId) =>
     ai.generateStructured({
       ...mapToCompetencyRequest(rubricInput.parse(golden.input).competencies, golden.sources),
@@ -611,6 +619,7 @@ export const liveTaskTokenCap: Record<string, number> = {
   'evidence.compareExcerpts': 15_000, // 9,946
   'evidence.draftRequest': 40_000, // 31,338
   'evidence.firstPass': 25_000, // 19,626 (AIV-P1-020, one run)
+  'evidence.mapToSkill': 15000,
   'evidence.mapToCompetency': 55_000, // 42,592 (AIV-P1-467, 23 cases; AIV-P1-557 adds two cases with a guide, not measured live: the live run is owed under #1604)
   'evidence.parseCv': 30_000, // 23,133 (AIV-P1-155); 25,291 the most of four live runs on @6 (AIV-P1-159)
   // 71,373 and 90,703 on two live runs of all 15 cases, the 4 stored-transcript ones with Priya's hour-long call (AIV-P2-101)

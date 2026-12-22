@@ -17,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // AIV-P2-048: the eval on a catalogue draft (ADR-013 point 12), on real PostgreSQL: the request through the jobs
 // contract as server/operator.ts calls it, the worker job through createConsumer with recorded answers (no model call).
 // Synthetic operators and catalogue text only.
+// The published version is 6 and a new draft is 7: version 6 (0049, AIV-P1-720) adds the base catalogue.
 
 const repo = join(import.meta.dirname, '..', '..', '..');
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
@@ -144,7 +145,7 @@ describe('Feature: Run the eval set on a catalogue draft', () => {
     expect(entry).toMatchObject({
       action: 'catalogue.eval_requested',
       actorId: PIA,
-      after: { catalogueVersion: 6, revision: revision + 1 },
+      after: { catalogueVersion: 7, revision: revision + 1 },
     });
     const envelope = await latestEnvelope();
     expect(envelope.workspaceId).toBe('0190d4a2-0000-7000-8000-0000000e7a1e');
@@ -161,7 +162,7 @@ describe('Feature: Run the eval set on a catalogue draft', () => {
 
   it('AIV-P2-135: past runs are listed with who asked, the draft version, result and tokens', async () => {
     expect(await editor.listEvalRuns()).toEqual([
-      { id: expect.any(String), version: 6, status: 'passed', requestedBy: PIA, requestedAt: NOW, tokens: TOKENS },
+      { id: expect.any(String), version: 7, status: 'passed', requestedBy: PIA, requestedAt: NOW, tokens: TOKENS },
     ]);
   });
 
@@ -209,7 +210,7 @@ describe('Feature: Run the eval set on a catalogue draft', () => {
   it('a run lost past its timeout no longer blocks a new one, and ends as an error', async () => {
     await admin.execute(sql`insert into jobs.catalogue_eval_run
       (id, version, content_hash, keys, status, requested_by, requested_at)
-      values ('f0000000-0000-7000-8000-000000000001', 6, ${'0'.repeat(64)}, '{"domains":[],"regions":[]}', 'running',
+      values ('f0000000-0000-7000-8000-000000000001', 7, ${'0'.repeat(64)}, '{"domains":[],"regions":[]}', 'running',
         ${PIA}, ${NOW.toISOString()})`);
     expect(await outcome(request())).toBe('eval_running');
     const later = createCatalogueEditor(app, audit, () => new Date(NOW.getTime() + 31 * 60_000));
@@ -225,7 +226,7 @@ describe('Feature: Run the eval set on a catalogue draft', () => {
     await expect(
       admin.execute(sql`insert into jobs.catalogue_eval_run
         (id, version, content_hash, keys, status, requested_by, requested_at)
-        values (gen_random_uuid(), 6, ${'0'.repeat(64)}, '{"domains":[],"regions":[]}', 'running', ${PIA}, now())`),
+        values (gen_random_uuid(), 7, ${'0'.repeat(64)}, '{"domains":[],"regions":[]}', 'running', ${PIA}, now())`),
     ).rejects.toThrow();
   });
 

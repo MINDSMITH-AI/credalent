@@ -1,4 +1,5 @@
 'use client';
+// AIV-P1-563 adds a separate skill assessment to this artboard. The default rank stays competency-only.
 // AIV-P1-034, ranking redesign (owner-approved, 15 Dec 2026): the one candidate review table. It replaces R-Ranking
 // 5.1's ranked list and the table that repeated it below (docs/01-design/artboards/R-Ranking.dc.html, Candidates.dc.html).
 // Cells: RankingCells.tsx; next step: NextActionCell.tsx (the row menu: RowMenu.tsx); toolbar: RankingToolbar.tsx; details: CandidateDetails.tsx.
@@ -96,6 +97,7 @@ import { Bulk } from './RankingBulk.tsx';
 import { ExportLink, RankingToolbar } from './RankingToolbar.tsx';
 import { RowMenu } from './RowMenu.tsx';
 import { StageLine } from './StageLine.tsx';
+import { SkillFit } from './Score.tsx';
 import { ScoreCell } from './ScoreCell.tsx';
 
 export type RankingTableView =
@@ -175,6 +177,7 @@ const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[
   { id: 'candidate', sortable: true, cell: (row) => <NameCell row={row} /> },
   { id: 'score', numeric: true, nowrap: true, sortable: true, cell: (row) => <ScoreCell row={row} /> },
   // The ceiling if every open claim holds, on its own column to sort by (AIV-P1-496); the score cell keeps its words.
+  { id: 'skillFit', numeric: true, sortable: true, cell: scored((s) => <SkillFit score={s.skillFit} />) },
   { id: 'upTo', numeric: true, nowrap: true, sortable: true, cell: scored((s) => s.upperBound) },
   { id: 'meetsNeed', cell: scored((s) => <MeetsNeedCell score={s} />) },
   { id: 'gap', cell: (row) => <GapCell row={row} /> },

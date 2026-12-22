@@ -41,6 +41,8 @@ const ready = (
   more: Partial<
     Pick<
       ProfileData,
+      | 'skillScore'
+      | 'skillSources'
       | 'competencies'
       | 'needs'
       | 'notes'
@@ -1066,4 +1068,57 @@ describe('Scenario: The assistant strip and the proof grid', () => {
     show(view());
     expect(document.querySelector('.lg\\:grid-cols-2')).toBeNull();
   });
+});
+
+it('separates skill level, coverage and citation confidence from fit', async () => {
+  show(
+    ready(scored, null, {
+      skillSources: { 'code:1': { name: 'src/search.py', limit: 'One inspected file.', quote: 'return ranked' } },
+      skillScore: {
+        covered: 1,
+        backedScore: 50,
+        upperBound: 75,
+        confidence: 'Low',
+        rows: [
+          {
+            id: 'python',
+            name: 'Python',
+            weightPercent: 100,
+            required: 4,
+            level: 2,
+            requiredText: 'Designs services',
+            levelText: 'Maintains a function',
+            status: 'below',
+            claimed: 3,
+            mandatory: true,
+            evidenceCount: 1,
+            citations: [
+              {
+                itemId: 'code',
+                start: 1,
+                end: 14,
+                level: 2,
+                confidence: 0.9,
+                provenance: 'submitted',
+                strength: 'medium',
+                backed: true,
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  const region = within(screen.getByRole('region', { name: 'Skill score' }));
+  region.getByRole('img', { name: '50 of 100 backed by evidence · up to 75 if claims hold' });
+  region.getByText(/Demonstrated Developing \(2 of 5\)/);
+  region.getByText(/1 of 1 required skills backed/);
+  const toggle = region.getByText('Evidence and level descriptions');
+  toggle.focus();
+  expect(document.activeElement).toBe(toggle);
+  await userEvent.setup().click(toggle);
+  expect(toggle.closest('details')?.open).toBe(true);
+  region.getByText(/Mapping certainty 90%/);
+  region.getByText('One inspected file.');
+  region.getByText('return ranked');
 });

@@ -1,0 +1,87 @@
+# Synthetic expected answer for offline regression.
+id: duplicate
+people: [Sara Al Qahtani]
+covers:
+  - claims-only-thin
+input:
+  skills:
+    - id: azure
+      name: Azure OpenAI
+      aliases:
+        - AOAI
+      levels:
+        - Basic
+        - Developing
+        - Proficient
+        - Advanced
+        - Expert
+      ambiguous: []
+    - id: js
+      name: LangChain.js
+      aliases: []
+      levels:
+        - Basic
+        - Developing
+        - Proficient
+        - Advanced
+        - Expert
+      ambiguous: []
+    - id: py
+      name: LangChain
+      aliases: []
+      levels:
+        - Basic
+        - Developing
+        - Proficient
+        - Advanced
+        - Expert
+      ambiguous: []
+    - id: spring-a
+      name: Spring Framework
+      aliases:
+        - Spring
+      levels:
+        - Basic
+        - Developing
+        - Proficient
+        - Advanced
+        - Expert
+      ambiguous:
+        - Spring
+    - id: spring-b
+      name: Spring Boot
+      aliases:
+        - Spring
+      levels:
+        - Basic
+        - Developing
+        - Proficient
+        - Advanced
+        - Expert
+      ambiguous:
+        - Spring
+sources:
+  - id: S1
+    kind: cv
+    text: Used LangChain.js
+  - id: S2
+    kind: repo
+    text: Used LangChain.js
+expected:
+  match:
+    links[*].skillId:
+      - js
+recorded:
+  promptVersion: evidence.mapToSkill@1
+  output:
+    links:
+      - skillId: js
+        level: 1
+        confidence: 0.9
+        citations:
+          - sourceId: S1
+            quote: LangChain.js
+            start: 5
+            end: 17
+        claim: true
+  promptHash: 8c2d49bb7129

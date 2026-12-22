@@ -4,7 +4,8 @@ import { uuidv7 } from '@credalent/db/uuidv7';
 import { log } from '@credalent/observability';
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { ApprovedRubricNames, JobStore } from '../application/jobs.ts';
-import { competencyGuide, type CatalogueVersion, type CompetencyGuide } from '../domain/catalogue.ts';
+import { normaliseAlias } from '../domain/skills.ts';
+import { nameKey, competencyGuide, type CatalogueVersion, type CompetencyGuide } from '../domain/catalogue.ts';
 import type { WorkspaceUse } from '../domain/catalogue-usage.ts';
 import type { Competency, Job, RubricStatus } from '../domain/job.ts';
 import type { Seniority } from '../domain/seniority.ts';
@@ -557,7 +558,9 @@ export async function approvedRubric(
   jobId: string,
 ): Promise<{
   id: string;
+  skills?: import('../domain/rubric-skills.ts').ApprovedSkill[];
   competencies: (Pick<Competency, 'name' | 'evidenceExpected' | 'weightPercent' | 'levelNeeded' | 'type'> & {
+    skillNames?: string[];
     id: string;
     /** The candidate-facing wording (AIV-P1-374), or null; only the candidate site reads it. */
     candidateEvidence: string | null;
@@ -651,7 +654,7 @@ export const jobHiringOwner = async (tx: Tx, workspaceId: string, jobId: string)
 
 async function readApproved(tx: Tx, workspaceId: string, jobId: string) {
   const [version] = await tx
-    .select({ id: rubricVersion.id })
+    .select({ id: rubricVersion.id, catalogue: rubricVersion.catalogueVersion })
     .from(rubricVersion)
     .where(
       and(
@@ -675,5 +678,48 @@ async function readApproved(tx: Tx, workspaceId: string, jobId: string) {
     .from(competency)
     .where(and(eq(competency.workspaceId, workspaceId), eq(competency.rubricVersionId, version.id)))
     .orderBy(asc(competency.position));
-  return { id: version.id, competencies };
+  const required = await jobStore(tx).skills(workspaceId, version.id);
+  if (!required.length) return { id: version.id, competencies };
+  // Older approvals pinned a catalogue version and only the required level. Never consult the live library.
+  const legacy =
+    version.catalogue !== null && required.some((r) => !r.snapshot?.evaluation && r.source === 'platform')
+      ? await readPublishedCatalogue(tx, version.catalogue)
+      : null;
+  const skills = required.map(({ snapshot, ...r }) => {
+    if (!snapshot) throw new Error('Missing approved skill snapshot');
+    const assigned = competencies.filter((c) => r.competencies.some((n) => nameKey(n) === nameKey(c.name)));
+    const prior = r.source === 'platform' ? legacy?.skills.find((s) => s.key === r.skillKey) : undefined;
+    const aliases = prior?.aliases.map((a) => a.alias) ?? [];
+    const others = new Set(
+      legacy?.skills
+        .filter((s) => s !== prior)
+        .flatMap((s) => [s.name, ...s.aliases.map((a) => a.alias)])
+        .map(normaliseAlias),
+    );
+    const evaluation = snapshot.evaluation ?? {
+      aliases,
+      levels: Array.from({ length: 5 }, (_, i) =>
+        i + 1 === r.levelNeeded ? snapshot.levelText : (prior?.levels[(i + 1) as keyof typeof prior.levels] ?? null),
+      ),
+      ambiguous: [snapshot.name, ...aliases].filter((n) => others.has(normaliseAlias(n))),
+      links: prior?.links ?? [],
+    };
+    return {
+      ...r,
+      competencies: assigned.map((c) => c.name),
+      name: snapshot.name,
+      ...evaluation,
+      links: evaluation.links.filter((l) =>
+        assigned.some((c) => nameKey(c.name) === nameKey(l.competency) && c.packKey === l.packKey),
+      ),
+    };
+  });
+  return {
+    id: version.id,
+    skills,
+    competencies: competencies.map((c) => ({
+      ...c,
+      skillNames: skills.filter((s) => s.competencies.includes(c.name)).map((s) => s.name),
+    })),
+  };
 }

@@ -39,8 +39,9 @@ test('Scenario: Every master data list is a card on the hub, each opening its ow
     page.getByRole('navigation', { name: 'Operations' }).getByRole('link', { name: 'Master data' }),
   ).toBeVisible();
   const cards = page.getByRole('main').getByRole('listitem');
-  // AIV-P1-483: the e2e setup publishes the three leadership job types (tools/seed/src/job-types.ts).
-  await expect(cards.filter({ has: page.getByRole('link', { name: 'Job types' }) })).toContainText('13 entries');
+  // AIV-P1-720: the base catalogue's 34 job types (migration 0049). AIV-P1-483: the e2e setup publishes the three
+  // leadership job types too (tools/seed/src/job-types.ts).
+  await expect(cards.filter({ has: page.getByRole('link', { name: 'Job types' }) })).toContainText('37 entries');
   await expect(cards.filter({ has: page.getByRole('link', { name: 'Industry kits' }) })).toContainText(
     /8 kits · \d+ competencies/,
   );
@@ -48,10 +49,10 @@ test('Scenario: Every master data list is a card on the hub, each opening its ow
   await page.getByRole('link', { name: 'Job types', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/ops\/master-data\/job-types$/);
-  // All 13 fit on one page of 50, so no pages show (the Skills scenario pages).
+  // All 37 fit on one page of 50, so no pages show (the Skills scenario pages).
   const jobTypes = page.getByRole('table', { name: 'Job types' }).locator('tbody tr');
-  await expect(jobTypes).toHaveCount(13);
-  await expect(page.getByText('1–13 of 13', { exact: true })).toBeVisible();
+  await expect(jobTypes).toHaveCount(37);
+  await expect(page.getByText('1–37 of 37', { exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Pages' })).toHaveCount(0);
   await page.getByRole('searchbox', { name: 'Search job types…' }).fill('software');
   await expect(entry(page, 'Software engineering')).toContainText('software_engineering');

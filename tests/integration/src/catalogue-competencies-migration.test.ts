@@ -10,7 +10,8 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // AIV-P1-683: migration 0047 publishes the platform competencies and each job type's defaults as a new version. Entries
-// are stored on the migrations up to 0046, then the full `db migrate` runs over them. Synthetic catalogue text only.
+// are stored on the migrations up to 0046, then the full `db migrate` runs over them. Version 6 (0049, AIV-P1-720) adds the
+// base catalogue on top, so what 0047 did is read from version 5. Synthetic catalogue text only.
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
 const migrations = join(repoRoot, 'modules', 'jobs', 'src', 'infrastructure', 'migrations');
@@ -79,7 +80,7 @@ describe('Migration 0047 (AIV-P1-683)', () => {
     migrateAll();
 
     const version = await one<{ version: number; status: string }>(
-      sql`select version, status from jobs.catalogue_version order by version desc limit 1`,
+      sql`select version, status from jobs.catalogue_version where version = 5`,
     );
     expect(version).toEqual({ version: 5, status: 'published' });
     const defaults = await migrator.execute<{ key: string; weight: number; level: number; type: string }>(

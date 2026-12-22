@@ -7,7 +7,6 @@ import {
   awaitDefence,
   CLAIM_LIMIT,
   findGaps,
-  GRADE_LIMIT,
   guardLinks,
   linksBySource,
   MAX_CHANGES,
@@ -318,7 +317,7 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
         expect(guard([quoting(both)], [source], nothing).links).toEqual([]);
       });
 
-      it('a STRONG grade line and the commit history still pass', () => {
+      it('a STRONG grade line remains a claim', () => {
         const docker = 'Skill signal Docker: STRONG (code_corroborated)';
         const { links, discarded } = guard(
           [quoting(docker, { competencyId: PYTHON }), quoting('authored 148 of 148 commits')],
@@ -327,7 +326,7 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
         );
         expect(discarded).toEqual([]);
         expect(links.map((l) => [l.competencyId, l.excerpt, l.strength])).toEqual([
-          [PYTHON, docker, 'strong'],
+          [PYTHON, docker, 'supporting'],
           [COST, 'authored 148 of 148 commits', 'strong'],
         ]);
       });
@@ -339,7 +338,7 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
         const stored = guard([quoting(docker, { level: 5 })], [source], grades).links.find(
           (l) => l.competencyId === COST,
         );
-        expect(stored).toMatchObject({ competencyId: COST, strength: 'supporting', level: 2, provenance: 'submitted' });
+        expect(stored).toMatchObject({ competencyId: COST, strength: 'supporting', level: 2, provenance: 'claim' });
       });
 
       // SAFETY: mutation check: `l.blockEnd` -> `l.end` in the grade-line cap -> this test failed (the Dockerfile
@@ -664,16 +663,13 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
       ]);
     });
 
-    it('a STRONG skill grade alone is Medium too: the scan is the same single source', () => {
+    it('a scan without implementation shows no proficiency', () => {
       const line = 'Skill signal Python: STRONG (code_corroborated)';
       const source = repo({
         gradeLines: [{ skill: 'Python', quote: line, start: 0, end: line.length, blockEnd: line.length }],
       });
       const { links } = guard([], [source], [grade('STRONG', 'code_corroborated')]);
-      expect(links.map((l) => [l.strength, l.level])).toEqual([['strong', 5]]);
-      expect(settleProvenance(links, [source], new Set()).map((l) => [l.strength, l.provenance, l.level])).toEqual([
-        ['medium', 'submitted', 4],
-      ]);
+      expect(settleProvenance(links, [source], new Set())).toEqual([]);
     });
 
     it('independently corroborated, the same link is Strong at its level, with its own limit', () => {
@@ -997,7 +993,7 @@ describe('Feature: Portal submissions become evidence (AIV-P1-042)', () => {
   });
 });
 
-describe('Feature: A STRONG skill grade backs its competency with no model citation (AIV-P1-258)', () => {
+describe('Feature: A scan cannot establish proficiency (AIV-P1-562)', () => {
   // A synthetic order-service: Python STRONG, Docker and Terraform PARTIAL, Kubernetes not found, Rust undetectable.
   const signals = sourceText(
     'order-service',
@@ -1020,34 +1016,11 @@ describe('Feature: A STRONG skill grade backs its competency with no model citat
     });
   const strong = [graded('STRONG', 'code_files', 'Python', PYTHON)];
 
-  // SAFETY: mutation check: the `fromGrades` links removed from guardLinks -> every row failed (no link);
-  // `lowest(link.strength, ceiling)` -> `link.strength` -> the shared and no-login rows failed (Strong stored)
-  it.each([
-    ['clear', true, 'strong', 5],
-    ['shared', true, 'medium', 4],
-    ['clear', false, 'medium', 4],
-  ] as const)(
-    'authorship %s (login %s): a Candidate-submitted %s link at level %i',
-    (authorship, hasLogin, strength, level) => {
-      const { links, discarded } = guard([], [source({ authorship, hasLogin })], strong);
-      expect(discarded).toEqual([]);
-      expect(links).toEqual([
-        expect.objectContaining({
-          competencyId: PYTHON,
-          excerpt: PYTHON_LINE,
-          start: signals.text.indexOf(PYTHON_LINE),
-          strength,
-          provenance: 'submitted',
-          level,
-          limit: GRADE_LIMIT,
-        }),
-      ]);
-    },
-  );
+  // SAFETY: mutation check: restored automatic grade links -> both authorship cases failed.
+  it.each(['clear', 'shared'] as const)('no automatic credit, even with %s authorship', (authorship) => {
+    expect(guard([], [source({ authorship })], strong).links).toEqual([]);
+  });
 
-  // SAFETY: mutation check: `g.grade === 'STRONG'` dropped from the fromGrades filter -> the PARTIAL rows failed (and
-  // the no-evidence rows were discarded, not ignored); `source?.authorship &&` dropped -> the unmeasured row failed;
-  // `source.authorship !== 'minor'` dropped -> the minor row failed (a Supporting origin from others' code)
   it.each([
     ['a PARTIAL (single code file) grade', [graded('PARTIAL', 'single_code_file', 'Docker', COST)], source()],
     ['a PARTIAL (declaration only) grade', [graded('PARTIAL', 'declaration_only', 'Terraform', COST)], source()],
@@ -1073,37 +1046,17 @@ describe('Feature: A STRONG skill grade backs its competency with no model citat
     expect(guard([], [source()], [graded('STRONG', 'code_files', 'Docker', COST)]).links).toEqual([]);
   });
 
-  // SAFETY: mutation check: grade links after model links (`[...input.links, ...fromGrades]`) -> all three rows failed
-  // (the model's weaker quote was kept and the STRONG grade backed less); the overlap test -> exact start -> the
-  // partial-quote row failed (two links on one line)
   it.each([
     [PYTHON_LINE, 'strong'],
     ['Python: STRONG', 'strong'],
     [PYTHON_LINE, 'supporting'],
-  ] as const)('the model quoting "%s" at %s keeps the one grade link, at Strong', (quote, strength) => {
+  ] as const)('the model quoting "%s" at %s cannot turn a signal into proficiency', (quote, strength) => {
     const model = link({ competencyId: PYTHON, quote, start: signals.text.indexOf(quote), strength, level: 2 });
     const { links } = guard([model], [source()], strong);
-    expect(links).toEqual([expect.objectContaining({ excerpt: PYTHON_LINE, strength: 'strong', level: 5 })]);
+    expect(links).toEqual([expect.objectContaining({ provenance: 'claim' })]);
   });
-
-  it('two competencies graded STRONG on the same skill each get the line', () => {
-    const both = [...strong, graded('STRONG', 'code_files', 'Python', RETRIEVAL)];
-    expect(guard([], [source()], both).links.map((l) => [l.competencyId, l.excerpt])).toEqual([
-      [PYTHON, PYTHON_LINE],
-      [RETRIEVAL, PYTHON_LINE],
-    ]);
-  });
-
-  it('a grade link on a source scoped to an evidence request backs only the competencies it asked about', () => {
-    const { links, discarded } = guardLinks({
-      competencyIds: COMPETENCIES,
-      sources: [source()],
-      grades: [...strong, graded('STRONG', 'code_files', 'Python', RETRIEVAL)],
-      links: [],
-      requested: new Map([['repo', new Set([RETRIEVAL])]]),
-    });
-    expect(links.map((l) => l.competencyId)).toEqual([RETRIEVAL]);
-    expect(discarded).toEqual([{ competencyId: PYTHON, reason: 'outside_request' }]);
+  it('two Python paths cannot satisfy two competencies', () => {
+    expect(guard([], [source()], [...strong, graded('STRONG', 'code_files', 'Python', RETRIEVAL)]).links).toEqual([]);
   });
 });
 
@@ -1235,3 +1188,33 @@ const guardTwo = (links: ModelLink[]) =>
 const sha256 = (input: string) => createHash('sha256').update(input).digest('hex');
 const quote = (text: string, q: string) => ({ quote: q, start: text.indexOf(q), end: text.indexOf(q) + q.length });
 const fingerprint = (text: string, rubric = 'v1', prompt = 'map@3') => sourceFingerprint(sha256, text, rubric, prompt);
+
+// SAFETY: mutation check: removed competency selection check -> skill requiring implementation failed
+it('a skill requiring implementation cannot be backed by author counts or a path alone', () => {
+  const path = 'tests/example.spec.ts';
+  const history = 'authored 52 of 130 commits';
+  const text = 'expect(result).toEqual(expected)';
+  const source = { ...repo(), ...sourceText('suite', [history], [], [{ path, text, document: false }]) };
+  const other = guardLinks({
+    competencyIds: [PYTHON],
+    implementationRequired: new Set([PYTHON]),
+    sources: [{ ...source, fileSpans: source.fileSpans.map((f) => ({ ...f, competencyIds: ['other'] })) }],
+    grades: [],
+    links: [link({ competencyId: PYTHON, quote: text, start: source.text.indexOf(text), level: 2 })],
+  });
+  expect(other.links[0]?.provenance).toBe('claim');
+  const guarded = guardLinks({
+    competencyIds: [PYTHON],
+    implementationRequired: new Set([PYTHON]),
+    sources: [{ ...source, fileSpans: source.fileSpans.map((f) => ({ ...f, competencyIds: [PYTHON] })) }],
+    grades: [],
+    links: [history, path, text].map((part) =>
+      link({ competencyId: PYTHON, quote: part, start: source.text.indexOf(part), level: 2 }),
+    ),
+  });
+  expect(guarded.links.map((l) => [l.provenance, l.level])).toEqual([
+    ['claim', 2],
+    ['claim', 2],
+    ['submitted', 2],
+  ]);
+});

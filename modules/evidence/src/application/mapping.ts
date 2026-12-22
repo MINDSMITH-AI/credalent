@@ -38,7 +38,7 @@ import {
   type RunSource,
   type StoredChange,
 } from '../domain/mapping.ts';
-import { classifyAuthorship, parseRepositoryUrl, provenLogin } from '../domain/repository.ts';
+import { README_LIMIT, classifyAuthorship, parseRepositoryUrl, provenLogin } from '../domain/repository.ts';
 import { isTestPlan } from '../domain/skill-signals/classify.ts';
 import { referenceTargets } from './references.ts';
 import type { EvidenceItemView, Ports } from './evidence.ts';
@@ -389,7 +389,11 @@ export async function mapEvidence(
     // could link it to a competency nobody confirmed and re-score with no preview or audit (AGENTS.md 1.5). An
     // interview note recorded with no link (the dev seed's "Round 1 notes") is mapped like any other source.
     // A skills-list token is a skill mention, not a claim to prove: never mapped (AIV-P1-172).
-    if ((i.source.kind !== 'interview_note' || i.competencies.length === 0) && !isSkillMention(i))
+    if (
+      (i.source.kind !== 'interview_note' || i.competencies.length === 0) &&
+      !isSkillMention(i) &&
+      i.limit !== README_LIMIT
+    )
       bySource.set(i.sourceId, [...(bySource.get(i.sourceId) ?? []), i]);
   const mapSources: MapSource[] = [];
   const originSources: OriginSource[] = [];
@@ -432,7 +436,12 @@ export async function mapEvidence(
       declarationSpans,
       documentSpans,
       noEvidenceSpans,
-      fileSpans,
+      fileSpans: fileSpans.map((f) => ({
+        ...f,
+        competencyIds:
+          read?.read.codeSelection?.competencies.filter((c) => c.read.includes(f.path)).map((c) => c.competencyId) ??
+          [],
+      })),
       gradeLines,
     });
     originSources.push({
@@ -494,6 +503,9 @@ export async function mapEvidence(
   // shortcut: a request's competency ids are the rubric version's it was sent under; a portal source maps to nothing
   // after a re-approval that gives competencies new ids. Carry the ids across versions if pilot rubrics change mid-request.
   const guarded = guardLinks({
+    implementationRequired: new Set(
+      rubric.competencies.filter((c) => c.skillNames?.length || guides.get(c.id)?.anchors).map((c) => c.id),
+    ),
     requested: portal.requested,
     competencyIds,
     // A link citing a source that was not sent is discarded (`unknown_source`).

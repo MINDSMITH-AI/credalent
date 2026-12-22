@@ -77,7 +77,7 @@ export type MapSource = {
   /** Spans of the grade lines that say the scan found nothing or could not tell: quoting one is no evidence at all. */
   noEvidenceSpans: { start: number; end: number }[];
   /** Spans of a repository's test files (AIV-P1-186): code, and comments in the candidate's own words. */
-  fileSpans: { start: number; end: number }[];
+  fileSpans: { start: number; end: number; path?: string; competencyIds?: readonly string[] }[];
   /** Each skill-grade line by skill (`blockEnd`: the end of its file citations): for the skill's competencies only. */
   gradeLines: { skill: string; quote: string; start: number; end: number; blockEnd: number }[];
 };
@@ -168,6 +168,11 @@ export function gradeCap(grade: SkillGrade, reason: GradeReason): Strength | nul
 export const GRADE_LIMIT =
   "Measured from the repository's code by the skill scan: it shows use of the skill, not how well it was applied.";
 
+// Before policy 3 a scan injected its own link. Corroboration could replace the original limit.
+export const legacyScanCredit = (limit: string, excerpt: string) =>
+  limit === GRADE_LIMIT ||
+  (limit === SECOND_SOURCE_LIMIT && /^Skill signal [^\n]+: STRONG \(code_(?:files|corroborated)\)$/.test(excerpt));
+
 const overlaps = (spans: readonly { start: number; end: number }[], start: number, end: number) =>
   spans.some((s) => start < s.end && s.start < end);
 
@@ -185,6 +190,7 @@ export function guardLinks(input: {
   sources: readonly MapSource[];
   grades: readonly MapGrade[];
   links: readonly ModelLink[];
+  implementationRequired?: ReadonlySet<string>;
   /** A portal submission's source id → the competencies its evidence request asked about (AIV-P1-042). */
   requested?: ReadonlyMap<string, ReadonlySet<string>>;
 }): { links: MappedLink[]; discarded: { competencyId: string; reason: DiscardReason }[]; capped: number } {
@@ -193,38 +199,8 @@ export function guardLinks(input: {
   const discarded: { competencyId: string; reason: DiscardReason }[] = [];
   // Counted once per link, however many CV lines it quotes.
   const cappedLinks = new Set<ModelLink>();
-  // SAFETY: a STRONG grade backs its competency with no model citation (owner decision 5 Dec 2026, AIV-P1-258): its
-  // line goes through every guard below like a model link at Strong, so the authorship and login caps still bound it.
-  // Only a repository whose authorship was measured: an upstream reached through a merged pull request is not her work.
-  // Not on minor authorship: the grade measures the whole repository, mostly others' code, and a Supporting link counts
-  // nothing alone, yet from someone else's repository it would be an independent origin that corroborates her own
-  // documents with no model or person involved (AGENTS.md 1.6). An unmatched one's grade link is dropped below with every
-  // other link of its source (AIV-P1-459). A source too long to send is filtered out by the caller before this runs, so
-  // its grades back nothing.
-  // shortcut: shared authorship on a repository she does not own is still an independent origin although the grade
-  // measures the whole repository (as a model link quoting the line already was); limit grade links there to clear
-  // authorship if pilot data shows corroboration resting on others' code.
-  const fromGrades = new Set<ModelLink>();
-  for (const g of input.grades) {
-    const source = sources.get(g.sourceId);
-    const measured = source?.authorship && source.authorship !== 'minor';
-    const line =
-      measured &&
-      g.grade === 'STRONG' &&
-      source.gradeLines.find((l) => l.skill === g.skill && l.quote.includes(': STRONG ('));
-    if (line)
-      fromGrades.add({
-        competencyId: g.competencyId,
-        strength: 'strong',
-        label: 'submitted',
-        level: LEVEL_CAP.strong,
-        limit: GRADE_LIMIT,
-        citations: [{ sourceId: g.sourceId, quote: line.quote, start: line.start, end: line.end }],
-      });
-  }
-  // Grade links first, so a model quote of the same line at a lower strength never cancels one.
-  const fromGradesKept = new Set<MappedLink>();
-  for (const link of [...fromGrades, ...input.links])
+  // AIV-P1-562: repository-wide scan grades select work to inspect, never proficiency.
+  for (const link of input.links)
     for (const citation of link.citations) {
       const discard = (reason: DiscardReason) => discarded.push({ competencyId: link.competencyId, reason });
       if (!input.competencyIds.includes(link.competencyId)) {
@@ -273,7 +249,16 @@ export function guardLinks(input: {
         cv ||
         source.claimOnly ||
         (source.kind === 'repository'
-          ? overlaps(source.declarationSpans, citation.start, citation.end) ||
+          ? (source.authorship !== null &&
+              input.implementationRequired?.has(link.competencyId) &&
+              !source.fileSpans.some(
+                (f) =>
+                  f.competencyIds?.includes(link.competencyId) &&
+                  f.start + (f.path ? f.path.length + 2 : 0) <= citation.start &&
+                  citation.end <= f.end,
+              )) ||
+            source.gradeLines.some((l) => citation.start < l.blockEnd && l.start < citation.end) ||
+            overlaps(source.declarationSpans, citation.start, citation.end) ||
             (link.label === 'claim' && overlaps(source.fileSpans, citation.start, citation.end))
           : link.label === 'claim');
       const caps: Strength[] = [];
@@ -304,10 +289,7 @@ export function guardLinks(input: {
       const ceiling = lowest(...caps, ...(claim ? (['supporting'] as const) : []));
       // A model quote of a grade line already backed, in whole or in part, is the same evidence: one link.
       const duplicate = kept.some(
-        (k) =>
-          k.competencyId === link.competencyId &&
-          k.sourceId === source.id &&
-          (fromGradesKept.has(k) ? k.start < citation.end && citation.start < k.end : k.start === citation.start),
+        (k) => k.competencyId === link.competencyId && k.sourceId === source.id && k.start === citation.start,
       );
       if (duplicate) continue;
       const stored: MappedLink = {
@@ -339,7 +321,6 @@ export function guardLinks(input: {
       };
       kept.push(stored);
       if (overRated) cappedLinks.add(link);
-      if (fromGrades.has(link)) fromGradesKept.add(stored);
     }
   return { links: kept, discarded, capped: cappedLinks.size };
 }

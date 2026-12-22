@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // AIV-P2-046: editing a pack's regional hints in a catalogue draft (ADR-013 points 6, 11, 16), through the jobs
 // contract as server/operator.ts calls it, on real PostgreSQL. Synthetic operators and catalogue text only.
+// The published version is 6 and a new draft is 7: version 6 (0049, AIV-P1-720) adds the base catalogue.
 
 const repo = join(import.meta.dirname, '..', '..', '..');
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
@@ -32,7 +33,7 @@ const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
 
 const fasah: DraftHintInput = {
-  version: 6,
+  version: 7,
   revision: 0,
   packKey: 'logistics_mobility',
   region: 'ksa',
@@ -64,10 +65,10 @@ const outcome = (promise: Promise<unknown>) =>
     () => 'saved',
     (error: unknown) => (error instanceof CatalogueError ? error.code : Promise.reject(error)),
   );
-/** Every hint row of the published version 5, so a test can prove the published version did not change. */
+/** Every hint row of the published version 6, so a test can prove the published version did not change. */
 const versionOneHints = () =>
   admin.execute(sql`select json_agg(h order by pack_key, region, position)::text as hints
-    from jobs.catalogue_regional_hint h where version = 5`);
+    from jobs.catalogue_regional_hint h where version = 6`);
 
 beforeAll(async () => {
   container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
@@ -108,7 +109,7 @@ describe('Feature: Edit regional hints in a catalogue draft', () => {
       action: 'catalogue.entry_added',
       actorId: THEO,
       after: {
-        catalogueVersion: 6,
+        catalogueVersion: 7,
         revision: 1,
         entry: 'regionalHint',
         packKey: 'logistics_mobility',
@@ -116,7 +117,7 @@ describe('Feature: Edit regional hints in a catalogue draft', () => {
         position: before.length,
       },
     });
-    // Recruiters still read version 5.
+    // Recruiters still read version 6.
     const recruiters = await createCatalogueReads(app).getPublishedCatalogue();
     expect(recruiters.packs.flatMap((p) => p.hints).map((h) => h.name)).not.toContain('FASAH customs integration');
     expect(await versionOneHints()).toEqual(published);
@@ -167,7 +168,7 @@ describe('Feature: Edit regional hints in a catalogue draft', () => {
     const [freeZone] = await hints('logistics_mobility', 'uae');
     expect(freeZone?.name).toBe('UAE customs and free-zone procedures');
     const target = {
-      version: 6,
+      version: 7,
       revision: await revision(),
       entry: 'regionalHint',
       packKey: 'logistics_mobility',
@@ -201,7 +202,7 @@ describe('Feature: Edit regional hints in a catalogue draft', () => {
     const added = (await hints('logistics_mobility', 'ksa')).at(-1);
     expect(
       await editor.retireDraftEntry(PIA, {
-        version: 6,
+        version: 7,
         revision: await revision(),
         entry: 'regionalHint',
         packKey: 'logistics_mobility',
@@ -224,7 +225,7 @@ describe('Feature: Edit regional hints in a catalogue draft', () => {
   // SAFETY: mutation check: saveDraftHint passed no kept job types to assertCompetencyFits -> this test failed (job_type)
   it('a retired job type stays on the hints that already had it; a new hint cannot take it', async () => {
     await editor.retireDraftEntry(PIA, {
-      version: 6,
+      version: 7,
       revision: await revision(),
       entry: 'jobType',
       jobTypeKey: 'software_engineering',
