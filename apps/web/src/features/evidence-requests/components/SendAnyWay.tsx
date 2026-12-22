@@ -21,6 +21,7 @@ import {
   PreviewConfirmCard,
   Textarea,
 } from '@credalent/ui';
+import { Copy, Share2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { whatsAppUrl, type RequestPreviewView } from '../domain/request.ts';
 
@@ -41,15 +42,18 @@ export function SendAnyWay({ view, disabled }: { view: RequestPreviewView; disab
       {/* Without email the confirm itself is "Copy link". */}
       {view.canSend && (
         <Button disabled={disabled} aria-busy={pending === 'copy' || undefined} onClick={() => void start('copy')}>
+          <Copy aria-hidden="true" className="size-4" />
           {label('copy', t('share.copyLink'))}
         </Button>
       )}
       <Button
         disabled={disabled}
         aria-busy={pending === 'whatsapp' || undefined}
+        aria-label={pending === 'whatsapp' ? undefined : t('share.whatsApp')}
         onClick={() => void start('whatsapp')}
       >
-        {label('whatsapp', t('share.whatsApp'))}
+        <Share2 aria-hidden="true" className="size-4" />
+        {label('whatsapp', t('share.whatsAppShort'))}
       </Button>
     </>
   );

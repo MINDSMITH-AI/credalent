@@ -267,20 +267,27 @@ test('Scenario: See what she will see (AIV-P1-038): the portal in preview mode w
   await page.getByRole('button', { name: 'Request evidence', exact: true }).click();
   const preview = page.getByRole('dialog', { name: 'Preview: evidence request to Sara Al Qahtani' });
   await expect(preview).toBeVisible();
-  await preview.getByRole('link', { name: 'See what Sara will see' }).focus();
+  const reason = preview.getByRole('textbox', { name: 'Reason, recorded in the audit log' });
+  await reason.fill('Checking the page before I send it.');
+  await preview.getByRole('link', { name: 'see what Sara will see' }).focus();
+  // A new tab, so the dialog and its unsent draft stay where the recruiter left them.
+  const opened = page.waitForEvent('popup');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/app\/jobs\/[0-9a-f-]{36}\/requests\/[0-9a-f-]{36}\/preview$/);
-  const requestId = page.url().split('/').at(-2) ?? '';
+  const tab = await opened;
+  await expect(tab).toHaveURL(/\/app\/jobs\/[0-9a-f-]{36}\/requests\/[0-9a-f-]{36}\/preview$/);
+  const requestId = tab.url().split('/').at(-2) ?? '';
   // In the app the job title is the one H1, so the portal's own title is an H2 here (AIV-P1-694).
-  await expect(page.getByRole('heading', { level: 1, name: 'Senior AI Engineer' })).toBeVisible();
+  await expect(tab.getByRole('heading', { level: 1, name: 'Senior AI Engineer' })).toBeVisible();
   await expect(
-    page.getByRole('heading', { level: 2, name: 'Sara, show us the work behind one thing you told us' }),
+    tab.getByRole('heading', { level: 2, name: 'Sara, show us the work behind one thing you told us' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('region').filter({ has: page.getByRole('textbox', { name: 'Link to the work' }) }),
+    tab.getByRole('region').filter({ has: tab.getByRole('textbox', { name: 'Link to the work' }) }),
   ).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Send to the hiring team' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Save and finish later' })).toHaveCount(0);
+  await expect(tab.getByRole('button', { name: 'Send to the hiring team' })).toHaveCount(0);
+  await expect(tab.getByRole('button', { name: 'Save and finish later' })).toHaveCount(0);
+  // The dialog is as she left it (AIV-P1-722).
+  await expect(reason).toHaveValue('Checking the page before I send it.');
   // Nothing is recorded: still a draft, never opened.
   expect(await statusOf(requestId)).toBe('draft');
 });
