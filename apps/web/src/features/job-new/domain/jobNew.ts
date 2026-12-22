@@ -303,10 +303,13 @@ export function detailsToValues(
   const company = details.company?.value.trim().toLowerCase();
   const client = company ? clients?.find((c) => c.label.trim().toLowerCase() === company) : undefined;
   const team = details.team?.value ?? (clients ? undefined : details.company?.value);
+  // Some days in the office, not all five, is hybrid; anything else stays as stated.
+  const days = details.facts?.officeDaysPerWeek;
+  const workMode = details.workMode?.value ?? (days && days < 5 ? ('hybrid' as const) : undefined);
   return {
     ...(details.title && { title: details.title.value }),
     ...(details.location && { location: details.location.value }),
-    ...(details.workMode && { workMode: details.workMode.value }),
+    ...(workMode && { workMode }),
     ...(client && { clientId: client.value }),
     ...(team && { team }),
     ...(details.seniority && {

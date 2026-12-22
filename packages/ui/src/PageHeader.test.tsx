@@ -24,7 +24,12 @@ describe('PageHeader', () => {
   it('draws a step heading as an H2 at the section size, never a second title', () => {
     render(<PageHeader step title="Compare candidates" />);
     expect(screen.getByRole('heading', { level: 2, name: 'Compare candidates' }).className).toBe(
-      'font-display text-section',
+      'wrap-anywhere font-display text-section',
     );
   });
+});
+
+it('breaks a title with no spaces, so it never widens the page (AIV-P1-E23)', () => {
+  render(<PageHeader title={'x'.repeat(200)} />);
+  expect(screen.getByRole('heading', { level: 1 }).className).toContain('wrap-anywhere');
 });

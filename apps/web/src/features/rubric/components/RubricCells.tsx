@@ -29,7 +29,7 @@ function CompetencyCell({ row }: { row: Row }) {
   // A competency added in edit mode is named here; one already agreed keeps its name and evidence.
   const naming = row.origin === 'added_by_recruiter';
   return (
-    <div className="flex min-w-48 flex-col gap-1">
+    <div className="flex min-w-40 flex-col gap-1">
       {naming ? (
         <>
           <Input
@@ -85,7 +85,7 @@ function WeightCell({ row }: { row: Row }) {
         max={100}
         aria-label={t('edit.weight', { name: label(row, t('edit.unnamed')) })}
         value={row.weightPercent || ''}
-        className="w-32 text-end tabular-nums"
+        className="w-20 min-w-20 text-end tabular-nums"
         onChange={(e) => editor.onChange(row.index, { weightPercent: Math.trunc(Number(e.target.value)) || 0 })}
       />
       <span aria-hidden="true" className="text-text-2">

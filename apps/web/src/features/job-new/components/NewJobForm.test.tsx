@@ -246,3 +246,16 @@ describe('Feature: Add a job says the pilot covers its job types (AIV-P1-154)', 
     );
   });
 });
+
+describe('AIV-P1-E23: an empty description', () => {
+  it('is marked at the box, with the reason read with it', () => {
+    show({
+      descriptionMissing: true,
+      labels: { ...labels, description: 'Job description', errors: { description: 'Paste the job description.' } },
+    } as Partial<ComponentProps<typeof NewJobForm>>);
+    const box = screen.getByLabelText('Job description');
+    expect(box.getAttribute('aria-invalid')).toBe('true');
+    const error = document.getElementById(box.getAttribute('aria-describedby')?.split(' ').at(-1) ?? '');
+    expect(error?.textContent).toBe('Paste the job description.');
+  });
+});

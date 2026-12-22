@@ -10,11 +10,13 @@ const push = vi.fn();
 const addJob = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 // The tab's kept draft, in memory (the browser storage itself is services/draftStorage.test.ts).
-const tab = vi.hoisted(() => ({ draft: null as unknown }));
+const tab = vi.hoisted(() => ({ draft: null as unknown, saved: null as unknown }));
 vi.mock('../services/draftStorage.ts', () => ({
   readDraft: (scope: string) => (scope === 'w1:u1' ? tab.draft : null),
   writeDraft: (_scope: string, draft: unknown) => void (tab.draft = draft),
-  clearDraft: () => void (tab.draft = null),
+  readSavedDraft: () => tab.saved,
+  writeSavedDraft: (_scope: string, draft: unknown) => void (tab.saved = draft),
+  clearDraft: () => void ((tab.draft = null), (tab.saved = null)),
 }));
 
 vi.mock('../services/addJob.ts', () => ({ addJob }));
@@ -56,6 +58,7 @@ const clickLink = (href: string) => {
 beforeEach(() => {
   vi.resetAllMocks();
   tab.draft = null;
+  tab.saved = null;
 });
 afterEach(cleanup);
 
@@ -122,8 +125,38 @@ describe('Add a job keeps unsaved work (AIV-P1-481)', () => {
     first.rerender();
     first.unmount();
     const next = parts(false);
-    const { result } = renderHook(() => useUnsavedJobController(next));
+    const { result, rerender } = renderHook((p) => useUnsavedJobController(p), { initialProps: next });
     expect(next.restoreValues).toHaveBeenCalledWith(values);
+    expect(result.current.draftSaved).toBe(true);
+    rerender({ ...next, values: { ...values, title: 'Changed since' } });
     expect(result.current.draftSaved).toBe(false);
+  });
+
+  // SAFETY: mutation check: guardLeaving always got setLeavingTo -> this test failed (the Leave dialog opened)
+  it('AIV-P1-E23: a draft just saved leaves without asking and is still there on coming back', () => {
+    const first = renderHook(() => useUnsavedJobController(parts(true)));
+    act(() => first.result.current.onSaveDraft());
+    act(() => {
+      clickLink('/app/jobs');
+    });
+    expect([first.result.current.leaving, push.mock.calls]).toEqual([false, [['/app/jobs']]]);
+    first.unmount();
+    const back = { ...parts(true), values: Object.fromEntries(Object.entries(values).toReversed()) as typeof values };
+    const { result } = renderHook(() => useUnsavedJobController(back));
+    expect(result.current.draftSaved).toBe(true);
+    expect(tab.draft).not.toBeNull();
+  });
+
+  // SAFETY: mutation check: onLeave always cleared the draft -> this test failed (nothing kept)
+  it('AIV-P1-E23: Leave after further typing goes back to the saved draft', () => {
+    const first = renderHook((p) => useUnsavedJobController(p), { initialProps: parts(true) });
+    act(() => first.result.current.onSaveDraft());
+    first.rerender({ ...parts(true), values: { ...values, title: 'Changed since' } });
+    act(() => {
+      clickLink('/app/jobs');
+    });
+    expect(first.result.current.leaving).toBe(true);
+    act(() => first.result.current.onLeave());
+    expect(tab.draft).toEqual({ values, ...kept });
   });
 });

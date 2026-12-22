@@ -23,8 +23,8 @@ import { readJobDescription } from '../services/readJobDescription.ts';
 /**
  * Add a job: the posted "Save job and rubric" action and its last result, the chosen job type (it drives the description
  * placeholder), the title as typed (step 2 names it), and Discard, shown once anything was typed (AIV-P1-382) and always
- * asking "Discard this job?" first. Until the recruiter picks a job type herself, the title she types picks it
- * (AIV-P1-165), from the job types `catalogue` offers. `detailsOpen`: she reopened the job fields that collapse once there
+ * asking "Discard this job?" first. With no job type yet (none preselected, picked or drafted), the title she types
+ * picks it (AIV-P1-165), from the job types `catalogue` offers. `detailsOpen`: she reopened the job fields that collapse once there
  * is a draft. A save moves to the saved job's scoring guide (AIV-P1-481), with one request id for the page, so a double
  * submit or a retry creates one job.
  */
@@ -69,7 +69,9 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
   // The track drives which levels the second select offers (AIV-P1-556); the level is read from the form.
   const [seniorityTrack, setSeniorityTrack] = useState(state.values.seniorityTrack);
   const [seniorityLevel, setSeniorityLevel] = useState(state.values.seniorityLevel);
-  const [typeChosen, setTypeChosen] = useState(false);
+  // A type already there (the workspace's, the recruiter's, a draft's) is never replaced by the title; only its own guess is.
+  const [typeKept, setTypeKept] = useState(state.values.jobType !== '');
+  const [descriptionMissing, setDescriptionMissing] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -134,7 +136,10 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
         setSeniorityTrack(read.values.seniorityTrack);
         setSeniorityLevel(read.values.seniorityLevel ?? '');
       }
-      if (result.status === 'drafted' && !typeChosen) setJobType(result.jobType);
+      if (result.status === 'drafted') {
+        if (!typeKept) setJobType(result.jobType);
+        setTypeKept(true);
+      }
     },
     state: shown,
     action,
@@ -142,12 +147,12 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
     jobType,
     onJobTypeChange: (key: string) => {
       setJobType(key);
-      setTypeChosen(true);
+      setTypeKept(true);
     },
     title,
     onTitleChange: (typed: string) => {
       setTitle(typed);
-      const guess = typeChosen ? null : guessJobType(typed, catalogue);
+      const guess = typeKept ? null : guessJobType(typed, catalogue);
       if (guess) setJobType(guess);
     },
     /** The required fields to fix, from the last save or `fromDraft`, each cleared once fixed (AIV-P1-482). */
@@ -171,9 +176,18 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
     detailsOpen,
     onDetailsOpenChange: setDetailsOpen,
     dirty,
+    /** "Draft competencies" with an empty box: says so beside it and returns false, so nothing is asked. */
+    checkDescription: (form: HTMLFormElement) => {
+      const missing = !formValues(new FormData(form)).description.trim();
+      setDescriptionMissing(missing);
+      if (missing) (form.elements.namedItem('description') as HTMLTextAreaElement | null)?.focus();
+      return !missing;
+    },
+    descriptionMissing,
     onInput: (form: HTMLFormElement) => {
       setDirty(true);
       const next = formValues(new FormData(form));
+      if (next.description.trim()) setDescriptionMissing(false);
       // An emptied or edited description no longer comes from the file that filled it: that file is not saved with the job.
       if (sourceFile.current && !stillFromFile(next.description, sourceFile.current.text)) sourceFile.current = null;
       setValues(next);
@@ -186,7 +200,7 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
       setTitle(kept.title);
       setSeniorityTrack(kept.seniorityTrack ?? '');
       setSeniorityLevel(kept.seniorityLevel ?? '');
-      setTypeChosen(true);
+      setTypeKept(true);
       setDirty(true);
     },
     onCancel: () => setDiscardOpen(true),

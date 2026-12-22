@@ -54,6 +54,8 @@ type RowHandlers = {
   /** Closes the row only when it passes (AIV-P1-482); otherwise it stays open with its field errors. */
   onDone: (id: string) => void;
   onChange: (id: string, change: Partial<DraftCompetency>) => void;
+  /** The name was left: its error may show from now. */
+  onTouch: (id: string) => void;
   onRemove: (id: string) => void;
   onRestore: (id: string) => void;
 };
@@ -99,6 +101,8 @@ type CompetencyDraftProps = RowHandlers & {
   total: number;
   /** A save was tried while the weights did not total 100. */
   totalRefused: boolean;
+  /** Adding or removing a competency just changed other weights (AIV-P1-289): the page says so. */
+  rebalanced: boolean;
   /** "Balance the others": the rows whose weight would change, while its preview asks; null otherwise. */
   balancing: readonly { name: string; from: number; to: number }[] | null;
   /** Opens the preview, or shows the weight to fix first. */
@@ -187,6 +191,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
     onEdit: props.onEdit,
     onDone: props.onDone,
     onChange: props.onChange,
+    onTouch: props.onTouch,
     onRemove: props.onRemove,
     onRestore: props.onRestore,
   };
@@ -506,6 +511,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
             </Button>
           </div>
         ))}
+      <output className="block text-meta text-text">{props.rebalanced && t('rebalanced')}</output>
       {props.totalRefused && (
         <p role="alert" className="text-meta font-bold text-err-text">
           {t('weightsMust')}
@@ -587,7 +593,7 @@ function CompetencyCell({ row }: { row: Row }) {
   if (row.editing)
     return (
       // The target of its number's link in "Your description" while it is edited, too (AIV-P1-697).
-      <div id={`competency-${row.id}`} tabIndex={-1} className="flex min-w-60 flex-col gap-2">
+      <div id={`competency-${row.id}`} tabIndex={-1} className="flex min-w-40 flex-col gap-2">
         <Input
           {...label(t('fields.name'))}
           ref={row.error?.weight && !row.error.name ? undefined : focusOnMount}
@@ -596,6 +602,7 @@ function CompetencyCell({ row }: { row: Row }) {
           aria-invalid={row.error?.name}
           aria-describedby={row.error?.name ? `${row.id}-name-error` : undefined}
           onChange={(e) => row.on.onChange(row.id, { name: e.target.value })}
+          onBlur={() => row.on.onTouch(row.id)}
         />
         {nameError}
         <Textarea
@@ -605,6 +612,8 @@ function CompetencyCell({ row }: { row: Row }) {
           maxLength={400}
           onChange={(e) => row.on.onChange(row.id, { evidenceExpected: e.target.value })}
         />
+        {/* Level and type are chosen here, not in their narrow columns, so the edit row fits a 1366 px screen. */}
+        <EditChoices row={row} />
       </div>
     );
   // An unticked suggestion is listed in full, to be added (AIV-P1-289); any other removed row is named as removed.
@@ -692,7 +701,7 @@ function WeightCell({ row }: { row: Row }) {
         inputMode="numeric"
         min={1}
         max={100}
-        className="w-20"
+        className="w-20 min-w-20"
         value={row.weightPercent}
         aria-invalid={row.error?.weight}
         aria-describedby={row.error?.weight ? `${row.id}-weight-error` : undefined}
@@ -704,49 +713,56 @@ function WeightCell({ row }: { row: Row }) {
 }
 
 function LevelCell({ row }: { row: Row }) {
-  const t = useTranslations('jobDraft');
   const tp = useTranslations('proficiency');
-  const label = useFieldLabel(row);
   if (row.removed) return null;
-  if (!row.editing) return tp('level', { level: row.levelNeeded });
-  return (
-    <Select
-      {...label(t('fields.level'))}
-      value={row.levelNeeded}
-      onChange={(e) => row.on.onChange(row.id, { levelNeeded: Number(e.target.value) })}
-    >
-      {LEVELS.map((level) => (
-        <option key={level} value={level}>
-          {tp('level', { level })}
-        </option>
-      ))}
-    </Select>
-  );
+  return tp('level', { level: row.levelNeeded });
 }
 
 function TypeCell({ row }: { row: Row }) {
   const t = useTranslations('jobDraft');
-  const label = useFieldLabel(row);
   if (row.removed) return null;
-  if (!row.editing) return t(`types.${row.type}`);
+  return t(`types.${row.type}`);
+}
+
+function EditChoices({ row }: { row: Row }) {
+  const t = useTranslations('jobDraft');
+  const tp = useTranslations('proficiency');
+  const label = useFieldLabel(row);
   return (
-    <>
-      <Select
-        {...label(t('fields.type'))}
-        value={row.type}
-        aria-describedby={row.refused ? `${row.id}-type-error` : undefined}
-        onChange={(e) => row.on.onChange(row.id, { type: e.target.value === 'desirable' ? 'desirable' : 'mandatory' })}
-      >
-        <option value="mandatory">{t('types.mandatory')}</option>
-        <option value="desirable">{t('types.desirable')}</option>
-      </Select>
-      {/* An alert, so the refusal is read out where the recruiter is. */}
-      {row.refused && (
-        <p id={`${row.id}-type-error`} role="alert" className="text-meta font-bold text-err-text">
-          {t('regionalDesirable')}
-        </p>
-      )}
-    </>
+    <div className="flex flex-wrap items-start gap-2">
+      <div className="min-w-40 flex-1">
+        <Select
+          {...label(t('fields.level'))}
+          value={row.levelNeeded}
+          onChange={(e) => row.on.onChange(row.id, { levelNeeded: Number(e.target.value) })}
+        >
+          {LEVELS.map((level) => (
+            <option key={level} value={level}>
+              {tp('level', { level })}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div className="min-w-32 flex-1">
+        <Select
+          {...label(t('fields.type'))}
+          value={row.type}
+          aria-describedby={row.refused ? `${row.id}-type-error` : undefined}
+          onChange={(e) =>
+            row.on.onChange(row.id, { type: e.target.value === 'desirable' ? 'desirable' : 'mandatory' })
+          }
+        >
+          <option value="mandatory">{t('types.mandatory')}</option>
+          <option value="desirable">{t('types.desirable')}</option>
+        </Select>
+        {/* An alert, so the refusal is read out where the recruiter is. */}
+        {row.refused && (
+          <p id={`${row.id}-type-error`} role="alert" className="text-meta font-bold text-err-text">
+            {t('regionalDesirable')}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 

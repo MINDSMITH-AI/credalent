@@ -1349,7 +1349,16 @@
   "jobFacts": {
     "legend": "Other details from the description",
     "private": "For your team. Candidates do not see these fields.",
-    "invalid": "Check these details: numbers in figures, a three-letter currency with any salary, the lower salary first, and each other fact as “Name: value”.",
+    "invalid": "Check these details: {fields}.",
+    "errors": {
+      "amount": "Enter a number, 0 or more, in figures.",
+      "order": "Enter an amount that is not below “Salary from”.",
+      "currency": "Enter a three-letter currency code in capitals, such as AED.",
+      "openings": "Enter a whole number from 1 to 1000.",
+      "officeDays": "Enter a whole number from 0 to 7.",
+      "lines": "Shorten this list: it has too many entries or one is too long.",
+      "other": "Write each fact on its own line, as Name: value."
+    },
     "employmentType": "Employment type",
     "salaryNotRead": "Could not read the salary from the description.",
     "salaryMin": "Salary from",
@@ -1437,6 +1446,7 @@
       "title": "Add a job title.",
       "jobType": "Choose a job type.",
       "seniority": "Choose a level for this track, or set the track to Not set.",
+      "description": "Paste the job description, or choose a file, to draft competencies.",
       "failed": "We could not save the job. Your edits are still here."
     },
     "catalogueError": "We could not load job types. Try again.",
@@ -1560,6 +1570,7 @@
     "restoreAction": "Restore",
     "weightsTotal": "Weights total {total}%",
     "weightsOff": "Weights total {total}% · Make it 100%",
+    "rebalanced": "Weights were rebalanced to total 100%. Check them before you save.",
     "balance": "Balance the others",
     "balanceTitle": "Balance the other weights?",
     "balanceRow": "{name}: {from}% to {to}%",

@@ -339,3 +339,32 @@ describe('Feature: Your description survives a refresh', () => {
     });
   });
 });
+
+const added = async () => {
+  draftCompetencies.mockResolvedValueOnce(drafted(GUIDE));
+  const view = renderHook(() => useCompetencyDraftController(CATALOGUE_V1));
+  await act(async () => view.result.current.onDraft(document.createElement('form')));
+  return view;
+};
+
+describe('AIV-P1-E23: new rows and rebalanced weights', () => {
+  // SAFETY: mutation check: errors read every row once checked -> this test failed (a new row had an error)
+  it('a new row has no name error until it is left or saved', async () => {
+    const view = await added();
+    act(() => void view.result.current.onSaving());
+    act(() => view.result.current.onAdd());
+    const id = view.result.current.editingId ?? '';
+    expect(view.result.current.errors[id]).toBeUndefined();
+    act(() => view.result.current.onTouch(id));
+    expect(view.result.current.errors[id]).toEqual({ name: true });
+  });
+
+  it('says so when adding a row changed the other weights', async () => {
+    const view = await added();
+    expect(view.result.current.rebalanced).toBe(false);
+    act(() => view.result.current.onAdd());
+    expect(view.result.current.rebalanced).toBe(true);
+    act(() => view.result.current.onChange(view.result.current.editingId ?? '', { name: 'Mentoring' }));
+    expect(view.result.current.rebalanced).toBe(false);
+  });
+});

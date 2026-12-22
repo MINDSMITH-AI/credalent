@@ -68,7 +68,7 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
       contentClassName="row-span-6 grid grid-rows-subgrid gap-y-4"
     >
       <div className="flex items-start gap-3">
-        <h2 className="min-w-0 flex-1 font-display text-section text-text">
+        <h2 className="min-w-0 flex-1 wrap-anywhere font-display text-section text-text">
           {/* jobHref builds the path from the job id, which typed routes cannot check. */}
           <Link href={jobHref(row) as Route} className="underline-offset-2 hover:underline">
             {row.title}

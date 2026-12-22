@@ -427,3 +427,17 @@ describe('guessJobType (AIV-P1-720): the base catalogue job types, once the cata
     expect(guessJobType('Senior Data Engineer', CATALOGUE_V1)).toBe('data_ml');
   });
 });
+
+describe('AIV-P1-E23: days in the office state hybrid', () => {
+  it.each([
+    [3, undefined, 'hybrid'],
+    [5, undefined, undefined],
+    [3, 'on_site', 'on_site'],
+  ] as const)('%s days, stated %s: %s', (days, stated, expected) => {
+    const details = {
+      facts: { officeDaysPerWeek: days },
+      ...(stated && { workMode: { value: stated } }),
+    } as unknown as Parameters<typeof detailsToValues>[0];
+    expect(detailsToValues(details, null).workMode).toBe(expected);
+  });
+});

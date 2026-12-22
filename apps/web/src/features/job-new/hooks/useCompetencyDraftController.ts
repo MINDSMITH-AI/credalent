@@ -61,9 +61,23 @@ export function useCompetencyDraftController(
   // A tick, removal or new row keeps the kept rows' weights at 100, holding the typed ones (AIV-P1-289); a typed weight
   // changes only its own row (AIV-P1-482).
   const setRows = (next: (current: DraftRow[]) => DraftRow[], held: readonly string[] = typed) => {
+    setRebalanced(false);
     setIndustryUndo(null);
     setRedraftNotice(null);
     setAllRows((current) => balanced(next(current), held));
+  };
+  const [rebalanced, setRebalanced] = useState(false);
+  // The recruiter's own change to the list: says so when it moved a weight that was already there (AIV-P1-E23).
+  const changeRows = (next: (current: DraftRow[]) => DraftRow[]) => {
+    const after = balanced(next(allRows), typed);
+    setRows(next);
+    setRebalanced(
+      after.some(
+        (row) =>
+          !row.removed &&
+          allRows.some((was) => was.id === row.id && !was.removed && was.weightPercent !== row.weightPercent),
+      ),
+    );
   };
   const [industry, setIndustry] = useState<string | null>(null);
   // The skills under each competency (AIV-P1-560, AIV-P1-670): the description's, then the recruiter's additions and removals.
@@ -83,6 +97,9 @@ export function useCompetencyDraftController(
   // Field errors show once a save was tried, and follow the edits from then on; for a row, once its Done was refused.
   const [checked, setChecked] = useState(false);
   const [doneTried, setDoneTried] = useState<ReadonlySet<string>>(() => new Set());
+  // Rows added since the last save try: no error until they are left or saved.
+  const [untouched, setUntouched] = useState<ReadonlySet<string>>(() => new Set());
+  const touch = (id: string) => setDoneTried((tried) => new Set(tried).add(id));
   // "Balance the others": the proposed weights, until the recruiter confirms or keeps hers (AIV-P1-482).
   const [balancing, setBalancing] = useState<ReturnType<typeof balanceProposal> | null>(null);
   // "Copy competencies from an earlier job" over rows already on the page asks first (AIV-P1-482).
@@ -169,11 +186,12 @@ export function useCompetencyDraftController(
     drafting,
     /** A description is being drafted from: "Your description" shows its loading state (AIV-P1-697). */
     reading,
-    errors: rowErrors(checked ? rows : rows.filter((row) => doneTried.has(row.id))),
+    errors: rowErrors(rows.filter((row) => doneTried.has(row.id) || (checked && !untouched.has(row.id)))),
     /** No competency is kept, after a save was tried. */
     emptyRubric: checked && rows.every((row) => row.removed),
     /** The kept weights' total; Save is refused until it is 100 (AIV-P1-482). */
     total,
+    rebalanced,
     /** A save was tried while the weights did not total 100. */
     totalRefused: checked && total !== 100 && rows.some((row) => !row.removed),
     /** "Balance the others": the rows whose weight would change, while the preview asks; null otherwise. */
@@ -285,6 +303,7 @@ export function useCompetencyDraftController(
     onSaving: () => {
       setResult((current) => (current.status === 'invalid' ? { status: 'idle' } : current));
       setChecked(true);
+      setUntouched(new Set());
       const [first] = Object.keys(rowErrors(rows));
       if (first) setEditingId(first);
       return !first && rows.some((row) => !row.removed) && total === 100;
@@ -293,10 +312,12 @@ export function useCompetencyDraftController(
     /** "Done" closes the row only when it passes: a name, and a weight from 1 to 100 (AIV-P1-482). */
     onDone: (id: string) => {
       const row = allRows.find((r) => r.id === id);
-      if (row && rowError(row)) return setDoneTried((tried) => new Set(tried).add(id));
+      if (row && rowError(row)) return touch(id);
       setEditingId(null);
     },
+    onTouch: touch,
     onChange: (id: string, change: Partial<DraftCompetency>) => {
+      setRebalanced(false);
       const row = allRows.find((r) => r.id === id);
       const next = row && changeRow(catalogue, row, change);
       setRefusedId(row && !next ? id : null);
@@ -309,7 +330,7 @@ export function useCompetencyDraftController(
     onIndustry: (key: string | null) => {
       setIndustry(key);
       // AIV-P1-289: the generic industry suggestion the pack replaces is hidden, so it leaves the guide too.
-      setRows((current) => {
+      changeRows((current) => {
         const next = withPack(current, pack(key));
         const shown = new Set(visibleRows(next, key).map((row) => row.id));
         return next.map((row) => (shown.has(row.id) ? row : { ...row, removed: true }));
@@ -321,18 +342,19 @@ export function useCompetencyDraftController(
       setIndustryUndo({ rows: allRows, industry, kept });
       setEditingId(null);
     },
-    onAddFromPack: (competency: DraftCompetency) => setRows((current) => [...current, withId(competency)]),
+    onAddFromPack: (competency: DraftCompetency) => changeRows((current) => [...current, withId(competency)]),
     /** Takes the competency out of the rubric; it stays on the page with Restore (AIV-P1-009). */
     onRemove: (id: string) => {
-      setRows((current) => current.map((row) => (row.id === id ? { ...row, removed: true } : row)));
+      changeRows((current) => current.map((row) => (row.id === id ? { ...row, removed: true } : row)));
       setRemovedId(id);
       if (editingId === id) setEditingId(null);
     },
     onRestore: (id: string) =>
-      setRows((current) => current.map((row) => (row.id === id ? { ...row, removed: false } : row))),
+      changeRows((current) => current.map((row) => (row.id === id ? { ...row, removed: false } : row))),
     onAdd: () => {
       const row = withId(blankCompetency());
-      setRows((current) => [...current, row]);
+      changeRows((current) => [...current, row]);
+      setUntouched((ids) => new Set(ids).add(row.id));
       setEditingId(row.id);
     },
     /** What the kept draft holds of the rows (AIV-P1-481). */
