@@ -32,6 +32,7 @@ import {
   strengthCapOf,
   README_LIMIT,
   TEST_FILE_LIMIT,
+  canClaimReadme,
   testFileExcerpt,
   type OwnedRepository,
   type RepositoryVia,
@@ -848,7 +849,7 @@ async function storeSource(
           reason: n.reason,
         });
       const description = fileRole(path) === 'readme';
-      if (description && !measured.hasSkills) return [];
+      if (description && !canClaimReadme(measured.hasSkills, classifyAuthorship(measured.authorship))) return [];
       const excerpt = testFileExcerpt(text, flagged);
       return excerpt === null
         ? []

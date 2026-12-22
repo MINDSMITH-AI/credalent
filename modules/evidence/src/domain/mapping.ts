@@ -168,6 +168,11 @@ export function gradeCap(grade: SkillGrade, reason: GradeReason): Strength | nul
 export const GRADE_LIMIT =
   "Measured from the repository's code by the skill scan: it shows use of the skill, not how well it was applied.";
 
+// Before policy 3 a scan injected its own link. Corroboration could replace the original limit.
+export const legacyScanCredit = (limit: string, excerpt: string) =>
+  limit === GRADE_LIMIT ||
+  (limit === SECOND_SOURCE_LIMIT && /^Skill signal [^\n]+: STRONG \(code_(?:files|corroborated)\)$/.test(excerpt));
+
 const overlaps = (spans: readonly { start: number; end: number }[], start: number, end: number) =>
   spans.some((s) => start < s.end && s.start < end);
 

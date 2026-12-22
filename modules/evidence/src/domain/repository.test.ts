@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SKILL_SIGNALS_VERSION } from './skill-signals/classify.ts';
 import {
   TEST_FILE_EXCERPT_CHARS,
+  canClaimReadme,
   testFileExcerpt,
   confirmedLoginOf,
   heldByLoginCap,
@@ -502,4 +503,11 @@ describe('mergedPullRequestExcerpt', () => {
       'Shows that a maintainer accepted the change and which kinds of files it touched; does not show how closely it was reviewed.',
     );
   });
+});
+
+// SAFETY: mutation check: removed authorship check -> unmatched README failed
+it('an unmatched README cannot widen the skill range', () => {
+  expect(canClaimReadme(true, 'unmatched')).toBe(false);
+  expect(canClaimReadme(false, 'clear')).toBe(false);
+  expect(canClaimReadme(true, 'shared')).toBe(true);
 });

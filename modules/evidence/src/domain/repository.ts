@@ -245,6 +245,8 @@ export const AUTHORSHIP_LIMIT =
 
 /** How much of a test plan or spec file an excerpt keeps (AIV-P1-186). */
 export const TEST_FILE_EXCERPT_CHARS = 4000;
+export const canClaimReadme = (hasSkills: boolean | undefined, authorship: AuthorshipClass) =>
+  hasSkills === true && authorship !== 'unmatched';
 export const README_LIMIT = 'A project description alone cannot demonstrate implementation or authorship.';
 export const TEST_FILE_LIMIT =
   "An excerpt of one file in the candidate's repository: shows what it says, not that the tests run or pass.";

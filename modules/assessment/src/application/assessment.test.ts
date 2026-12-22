@@ -1,3 +1,7 @@
+import { createAiClient, fakeProvider, memoryTokenBudget } from '@credalent/ai';
+import type { Tx } from '@credalent/db';
+import type { WorkerPorts } from './worker.ts';
+import { assessSkills } from './skills.ts';
 import type { EvidenceItemView } from '@credalent/evidence';
 import { describe, expect, it } from 'vitest';
 import { assess, type RubricInput } from '../domain/assess.ts';
@@ -462,5 +466,72 @@ it('an assessment-only replay cannot revive an automatic scan grade', () => {
     limit:
       "Measured from the repository's code by the skill scan: it shows use of the skill, not how well it was applied.",
   };
-  expect(toLinks('maria', JOB, [old])).toEqual([]);
+  const capped = {
+    ...old,
+    limit:
+      'Real work with clear authorship, not yet checked by a second source: Medium until an independent source confirms it.',
+    excerpt: 'Skill signal Python: STRONG (code_files)',
+  };
+  expect(toLinks('maria', JOB, [old, capped])).toEqual([]);
+  expect(toLinks('maria', JOB, [{ ...capped, excerpt: 'return ranked' }])).toHaveLength(1);
+});
+
+describe('skill mapping through the structured client', () => {
+  const item = cvItem('raw', 'c-python', 3, 'medium');
+  const file: EvidenceItemView = {
+    ...item,
+    source: { ...item.source, kind: 'repository' },
+    excerpt: 'Python\nreturn ranked',
+    skillCode: { competencyIds: ['c-python'], strength: 'medium', commit: 'abc', independent: false },
+  };
+  const run = (quote: string, skillId = 'platform:python', sourceId = 'S1') => {
+    const provider = fakeProvider({
+      completion: JSON.stringify({ links: [{ skillId, level: 2, confidence: 0.9, citations: [{ sourceId, quote }] }] }),
+    });
+    const ai = createAiClient({ provider, budget: memoryTokenBudget(), sleep: async () => {} });
+    const ports = {
+      ai,
+      storeFor: () => ({ latest: async () => null }),
+      identifiersOf: async () => ({ names: ['Maria Santos'], emails: [], phones: [] }),
+    } as unknown as WorkerPorts;
+    return assessSkills(
+      ports,
+      {} as Tx,
+      'w1',
+      JOB,
+      'maria',
+      {
+        id: RUBRIC.versionId,
+        competencies: RUBRIC.competencies.map((c) => ({ ...c, name: 'Backend', packKey: null })),
+        skills: [
+          {
+            source: 'platform',
+            skillKey: 'python',
+            name: 'Python',
+            ambiguous: [],
+            aliases: [],
+            levels: [],
+            levelNeeded: 4,
+            type: 'mandatory',
+            weightPercent: 100,
+            links: [],
+            competencies: ['Backend'],
+          },
+        ],
+      },
+      [file],
+    );
+  };
+  it('backs only the cited code at its demonstrated level', async () => {
+    expect(await run('return ranked')).toMatchObject({
+      backedScore: 50,
+      covered: 1,
+      rows: [{ level: 2, citations: [{ commit: 'abc', start: 7, end: 20, confidence: 0.9 }] }],
+    });
+    expect(await run('Python')).toMatchObject({ backedScore: 0, covered: 0 });
+  });
+  it('rejects an invented skill or source', async () => {
+    await expect(run('return ranked', 'unknown')).rejects.toThrow();
+    await expect(run('return ranked', 'platform:python', 'S99')).rejects.toThrow();
+  });
 });

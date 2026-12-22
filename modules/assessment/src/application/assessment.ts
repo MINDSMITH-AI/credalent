@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db';
-import { GRADE_LIMIT, type EvidenceItemView, type Strength } from '@credalent/evidence';
+import { legacyScanCredit, type EvidenceItemView, type Strength } from '@credalent/evidence';
 import { ForbiddenError, type Action, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
 import {
   assess,
@@ -266,7 +266,7 @@ export function toLinks(candidateId: string, jobId: string, evidence: readonly E
     evidence
       .filter((item) => item.candidateId === candidateId)
       // Policy 2 inserted these automatically. An assess-only replay has no new mapping to supersede them.
-      .filter((item) => item.source.kind !== 'repository' || item.limit !== GRADE_LIMIT)
+      .filter((item) => item.source.kind !== 'repository' || !legacyScanCredit(item.limit, item.excerpt))
       .flatMap((item) =>
         item.competencies
           .filter((c) => c.jobId === jobId)
