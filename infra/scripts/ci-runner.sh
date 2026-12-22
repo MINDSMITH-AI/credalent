@@ -39,6 +39,10 @@ if ! grep -q '^/swapfile ' /etc/fstab; then
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 swapon -a
+# One clock source only. Lima's guest agent already sets the VM's clock from the Mac every 10 seconds; with Ubuntu's NTP
+# service also on, the two pulled against each other and the clock stepped back about 240 ms every 10 seconds, which
+# failed integration tests that order rows by time (measured 22 Dec 2026).
+systemctl disable --now systemd-timesyncd 2> /dev/null || true
 EOF
 
 # A stranger's pull request to a public repository can name this runner and run its code here.
