@@ -58,4 +58,13 @@ describe('usePeopleController paging', () => {
     rerender();
     expect(result.current.page).toBe(1);
   });
+
+  it('searches the loaded people by name and starts again at page 1', () => {
+    query = '';
+    const { result } = renderHook(() => usePeopleController(data(21)));
+    act(() => result.current.onPage(2));
+    act(() => result.current.onQueryChange('person 2'));
+    // "Person 2" and "Person 20".
+    expect([result.current.total, result.current.page]).toEqual([2, 0]);
+  });
 });

@@ -19,7 +19,9 @@ export type ProfileView = {
   saved: string;
   value: string;
   onChange: (value: string) => void;
-  /** Shown once a save was tried with an empty or too long name. */
+  /** Leaving an empty name says so at once. */
+  onBlur: () => void;
+  /** Shown once the field was left empty, or a save was tried with an empty or too long name. */
   invalid: boolean;
   pending: boolean;
   failed: boolean;

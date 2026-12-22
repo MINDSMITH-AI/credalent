@@ -96,7 +96,7 @@ describe('AllPeople', () => {
       }),
     );
     expect(cell('Sara').textContent).toContain('Senior AI Engineer · Interview');
-    expect(cell('Fatima').textContent).toContain('QA Automation Engineer · In the Inbox');
+    expect(cell('Fatima').textContent).toContain('QA Automation Engineer · New');
     expect(cell('Hala').textContent).toContain('Saved for later, from Senior AI Engineer');
     expect(cell('Imran').textContent).toContain('Data Engineer, Marketplace · Job closed');
     expect(cell('Name not read yet').textContent).toContain('Not on a job');

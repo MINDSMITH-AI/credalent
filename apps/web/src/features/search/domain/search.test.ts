@@ -124,3 +124,13 @@ describe('Scenario: Find evidence by meaning (AIV-P1-162): the query words the h
       expect(evidenceMarks({ ...backed, provenance }, 'harness', 18)).toEqual({ title: [], excerpt: [] });
   });
 });
+
+const titled = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({ id: `j${i}`, title: `Engineer ${i}`, applicants: [] }));
+
+describe('searchResults cap', () => {
+  it('says when more matched than are listed', () => {
+    expect(searchResults('engineer', titled(6), hrefs).more).toBe(true);
+    expect(searchResults('engineer', titled(5), hrefs).more).toBeUndefined();
+  });
+});

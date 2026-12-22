@@ -1,7 +1,8 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { ROLES, type Role } from '@credalent/workspaces';
 import { Button, DialogClose, DialogFooter, Input, Label, Select } from '@credalent/ui';
-import type { InviteState, Option } from '../domain/members.ts';
+import { useState } from 'react';
+import { parseInviteForm, type InviteState, type Option } from '../domain/members.ts';
 import { InviteLinkPanel, type InviteLinkPanelProps } from './InviteLinkPanel.tsx';
 import { JobPicker } from './JobPicker.tsx';
 
@@ -27,6 +28,9 @@ type InviteFormProps = {
 export function InviteForm(props: InviteFormProps) {
   const { action, state, pending, role, onRoleChange, showPicker, jobs, clients, outbound, link } = props;
   const t = useTranslations('members');
+  // noValidate: the schema refuses a bad address here, in our words; the server checks the whole form again.
+  const [emailInvalid, setEmailInvalid] = useState(false);
+  const emailError = emailInvalid || state.error === 'email';
   return (
     <div className="flex flex-col gap-3">
       <output className="block text-body text-text">
@@ -36,7 +40,20 @@ export function InviteForm(props: InviteFormProps) {
       </output>
       {link && <InviteLinkPanel {...link} />}
       {/* Keyed on the result, so a refused submit shows what was typed and a sent one clears the form. */}
-      <form key={JSON.stringify(state)} action={action} className="flex flex-col gap-3">
+      <form
+        key={JSON.stringify(state)}
+        action={action}
+        noValidate
+        onSubmit={(event) => {
+          const checked = parseInviteForm(new FormData(event.currentTarget));
+          const invalid = 'error' in checked && checked.error === 'email';
+          setEmailInvalid(invalid);
+          if (!invalid) return;
+          event.preventDefault();
+          event.currentTarget.querySelector<HTMLInputElement>('#invite-email')?.focus();
+        }}
+        className="flex flex-col gap-3"
+      >
         <Label htmlFor="invite-email">{t('invite.email')}</Label>
         <Input
           id="invite-email"
@@ -46,9 +63,15 @@ export function InviteForm(props: InviteFormProps) {
           maxLength={254}
           autoComplete="off"
           defaultValue={state.values.email}
-          aria-invalid={state.error === 'email' || undefined}
-          aria-describedby={state.error === 'email' ? 'invite-error' : undefined}
+          aria-invalid={emailError || undefined}
+          aria-describedby={emailError ? 'invite-email-error' : undefined}
+          onChange={() => setEmailInvalid(false)}
         />
+        {emailError && (
+          <p id="invite-email-error" role="alert" className="text-meta text-err-text">
+            {t('invite.errors.email')}
+          </p>
+        )}
         <Label htmlFor="invite-name">
           {t('invite.name')} <span className="ms-1 font-normal text-text-2">{t('invite.optional')}</span>
         </Label>
@@ -98,7 +121,7 @@ export function InviteForm(props: InviteFormProps) {
         ) : (
           <p className="text-meta text-text-2">{t('invite.allJobs')}</p>
         )}
-        {state.error && (
+        {state.error && state.error !== 'email' && (
           <p id="invite-error" role="alert" className="text-body text-err-text">
             {t(`invite.errors.${state.error}`)}
           </p>

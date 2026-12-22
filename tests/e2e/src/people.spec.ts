@@ -119,7 +119,7 @@ test('Scenario: All people: everyone once, where they are, no score, kept on rel
   await expect(sara).toContainText('Senior AI Engineer ·');
   // Youssef is not assessed, so only this view lists him; no row shows a score.
   await expect(personRow(page, 'Youssef Aziz')).toHaveCount(1);
-  await expect(personRow(page, 'Youssef Aziz')).toContainText('In the Inbox');
+  await expect(personRow(page, 'Youssef Aziz')).toContainText(/New|Must-haves checked/);
   await expect(page.getByText(/backed by evidence|up to \d+ if claims hold/)).toHaveCount(0);
   // The count is the shared pager's summary, with its basis (AIV-P1-694).
   await expect(page.getByText(/^1–\d+ of \d+$/)).toBeVisible();

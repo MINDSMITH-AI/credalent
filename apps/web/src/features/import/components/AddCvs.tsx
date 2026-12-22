@@ -3,7 +3,7 @@
 // /app/jobs/[jobId]/import. Deviations, each for a rule, a missing back end or a later ticket:
 // - AIV-P1-509: the page's H2 stays "Add CVs" (the job step's one name, AIV-P1-337), not "Bring in candidates", under the
 //   job header's own H1, and its fourth step reads "Score against scoring guide" (the app never says rubric); the
-//   artboard's second line ("Three ways in...") sits under it;
+//   artboard's second line ("Three ways in...") sits under it without the count, as only two are cards here;
 // - "Share one link" is the Application links panel (AIV-P3-018) under these cards, not a card in the grid, with a direct
 //   and a LinkedIn link and the LinkedIn how-to; shown only while the job is published and the candidate site is open (the
 //   CV upload link is made from ChatGPT or Claude: get_cv_upload_link);

@@ -38,7 +38,7 @@ export function useInboxBulkController(
       to: preview.to,
       people: rows
         .filter((row) => preview.personIds.includes(row.personId))
-        .map((row) => ({ id: row.personId, name: row.name })),
+        .map((row) => ({ id: row.personId, name: row.name, jobTitle: row.jobTitle })),
     },
     opened,
     async onConfirm() {

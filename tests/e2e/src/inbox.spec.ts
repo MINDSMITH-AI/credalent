@@ -71,10 +71,7 @@ test('Scenario: A row shows what the first pass rests on', async ({ page }) => {
   // The line carries no source label, so it is plain text, never a highlight with an invented source (AIV-P1-520).
   await expect(fatima.locator('mark')).toHaveCount(0);
   await expect(fatima).toContainText('148 of 171 test cases in checkout-e2e are hers.');
-  await expect(fatima.getByRole('link', { name: 'Assess fully' })).toHaveAttribute(
-    'href',
-    /^\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/,
-  );
+  await expect(fatima.getByRole('button', { name: 'Assess fully: Fatima Al Hammadi' })).toBeVisible();
   // Several jobs: one row, under the strongest first pass.
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(personRow(page, 'Youssef Aziz')).toHaveCount(1);

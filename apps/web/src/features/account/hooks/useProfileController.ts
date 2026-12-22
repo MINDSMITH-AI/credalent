@@ -19,6 +19,9 @@ export function useProfileController(initial: string, services = actions): Profi
       setInvalid(false);
       setDone(false);
     },
+    onBlur() {
+      if (value.trim() === '') setInvalid(true);
+    },
     invalid,
     pending,
     failed,

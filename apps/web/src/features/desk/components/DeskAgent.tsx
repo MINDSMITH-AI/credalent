@@ -3,7 +3,8 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Agent } from '@credalent/ui';
 
-const QUESTIONS = ['decideFirst', 'chaseEvidence'] as const;
+// Only questions the desk's sources can answer: jobs, stages, scoring guides and coverage.
+const QUESTIONS = ['decideFirst', 'leastEvidence'] as const;
 
 /**
  * The assistant strip under My desk's head (R-Desk 2.1): each question opens Ask Credalent with it, through `onAsk`, which
