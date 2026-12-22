@@ -217,7 +217,7 @@ const TITLE_KEYWORDS: readonly (readonly [string, RegExp])[] = [
   // does not offer one, the title falls through to the wider type below.
   [
     'security_engineering',
-    /\b(security (engineer|architect|analyst|researcher|specialist)|(application|product|cloud|information|cyber) ?security|appsec|devsecops|penetration tester)\b/,
+    /\b((application |product |cloud |information |cyber ?)?security (engineer|architect|analyst|researcher|specialist)|appsec|devsecops|penetration tester)\b/,
   ],
   ['qa_test_automation', /\b(qa|sdet|tester|testing|test|quality assurance)\b/],
   ['ai_architecture', /\b(ai|ml|llm|genai) (solutions? )?architect\b/],
@@ -226,7 +226,7 @@ const TITLE_KEYWORDS: readonly (readonly [string, RegExp])[] = [
   ['ml_engineering_mlops', /\b(mlops|ml ops|machine learning engineer|ml engineer|ml platform)\b/],
   ['solution_architecture', /\b(solutions?|software|enterprise|cloud|systems?|technical|integration) architect\b/],
   ['data_engineering', /\b(data engineer|analytics engineer|data platform|etl)\b/],
-  ['data_analytics', /\b(data analyst|business intelligence|bi (analyst|developer)|insights? analyst)\b/],
+  ['data_analytics', /\b(data analyst|(business intelligence|bi) (analyst|developer|engineer)|insights? analyst)\b/],
   ['ux_research', /\b(ux|user|design) research(er)?\b/],
   ['technical_program_management', /\b(tpm|program(me)? manager)\b/],
   ['project_delivery_management', /\b(project manager|delivery (manager|lead)|scrum master|agile coach)\b/],
@@ -235,12 +235,12 @@ const TITLE_KEYWORDS: readonly (readonly [string, RegExp])[] = [
   ['customer_success', /\bcustomer success\b/],
   [
     'customer_support',
-    /\b((customer|technical|product) support (engineer|specialist|agent|representative|analyst|lead)|customer (service|care)|help ?desk)\b/,
+    /\b((customer|technical|product) support (engineer|specialist|agent|representative|analyst|lead|manager)|head of customer support|customer (service|care) (agent|representative|specialist|lead|manager)|help ?desk (agent|analyst|technician|specialist))\b/,
   ],
   ['product_marketing', /\b(product marketing|pmm)\b/],
   [
     'growth_marketing',
-    /\b(growth (marketer|marketing|hacker)|head of growth|performance marketing|demand generation|digital marketing|seo|paid (media|social|search))\b/,
+    /\b(growth (marketer|marketing|hacker)|head of growth|performance marketing|demand generation|digital marketing|seo (specialist|manager|lead|analyst)|paid (media|social|search) (specialist|manager|lead))\b/,
   ],
   ['talent_acquisition', /\b(recruiter|recruiting|recruitment|talent acquisition|sourcer)\b/],
   ['financial_planning_analysis', /\b(fp&a|financial (planning|analyst)|finance (manager|analyst|business partner))\b/],
