@@ -1,5 +1,7 @@
+import { API_KEY_NAME_MAX as MODULE_MAX } from '@credalent/identity';
 import { ForbiddenError, type Role, type WorkspaceContext } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { API_KEY_NAME_MAX } from '../domain/apiKeys.ts';
 import { createApiKey, revokeApiKey } from './apiKeys.ts';
 
 // AIV-P2-171: the server actions' own gate and audit, with the workspace context faked. Keys, row-level security and
@@ -57,6 +59,8 @@ beforeEach(() => {
 });
 
 describe('API key actions', () => {
+  it('the form and the module agree on the longest name', () => expect(API_KEY_NAME_MAX).toBe(MODULE_MAX));
+
   it('create returns the key and audits its id only, after the insert', async () => {
     expect(await createApiKey({ name: 'Careers ATS' })).toBe('synthetic-key-value');
     expect(fake.record).toHaveBeenCalledExactlyOnceWith(
