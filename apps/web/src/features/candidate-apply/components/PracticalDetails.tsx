@@ -66,20 +66,8 @@ export function PracticalDetails({
                   aria-invalid={errors.salary ? true : undefined}
                   aria-describedby={errors.salary ? `${id}-salary-error` : undefined}
                   value={draft.salary.min}
-                  onChange={(e) => set('salary', { ...draft.salary, min: e.target.value })}
-                />
-              </span>
-              <span className="flex min-w-28 flex-1 flex-col gap-1">
-                <Label htmlFor={`${id}-max`}>{facts('fields.salaryMax')}</Label>
-                <Input
-                  id={`${id}-max`}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  disabled={disabled}
-                  aria-invalid={errors.salary ? true : undefined}
-                  aria-describedby={errors.salary ? `${id}-salary-error` : undefined}
-                  value={draft.salary.max}
-                  onChange={(e) => set('salary', { ...draft.salary, max: e.target.value })}
+                  // One amount (AIV-P1-723), kept as both ends of the stored range; a range recorded earlier stays until it is retyped.
+                  onChange={(e) => set('salary', { ...draft.salary, min: e.target.value, max: e.target.value })}
                 />
               </span>
               <span className="flex min-w-28 flex-col gap-1">

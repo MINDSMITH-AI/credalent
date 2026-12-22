@@ -27,7 +27,9 @@ export function useMemberFactsController(
       setFailed(false);
     },
     form,
-    onFieldChange: (field, value) => setForm((now) => ({ ...now, [field]: value })),
+    // One salary amount (AIV-P1-723): typing it sets both ends; an untouched one keeps a range recorded earlier.
+    onFieldChange: (field, value) =>
+      setForm((now) => ({ ...now, [field]: value, ...(field === 'salaryMin' && { salaryMax: value }) })),
     errors,
     failed,
     pending,

@@ -164,6 +164,15 @@ describe('PackPreview: the client’s report as the hiring owner will see it (AI
     );
   });
 
+  it('Scenario: A single amount reads as one figure, with no "to" (AIV-P1-723)', async () => {
+    const [sara, ...rest] = preview.members;
+    if (!sara?.facts) throw new Error('the fixture has Sara’s facts');
+    const salary = { minMinor: 3_500_000, maxMinor: 3_500_000, currency: 'AED' as const };
+    show({ members: [{ ...sara, facts: { ...sara.facts, salary } }, ...rest] });
+    const region = await open('Sara Al Qahtani');
+    expect(region.textContent?.replaceAll('\u00a0', ' ')).toContain('Salary expectation AED 35,000 a month');
+  });
+
   // SAFETY: mutation check: Sources showed a claim's quote through EvidenceHighlight -> this test failed
   it('Scenario: Review shows the cited, highlighted evidence; a CV line stays a claim, never highlighted', async () => {
     show();

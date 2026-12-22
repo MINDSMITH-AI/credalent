@@ -118,7 +118,7 @@ export function MemberFacts({
       autoComplete="off"
       {...(inputMode ? { inputMode } : {})}
       aria-describedby={props.describedBy}
-      aria-invalid={view.errors[key === 'salaryMin' || key === 'salaryMax' ? 'salary' : key] ? true : undefined}
+      aria-invalid={view.errors[key === 'salaryMin' ? 'salary' : key] ? true : undefined}
       value={view.form[key]}
       onChange={(event) => view.onFieldChange(key, event.target.value)}
     />
@@ -161,10 +161,6 @@ export function MemberFacts({
               <span className="flex min-w-28 flex-1 flex-col gap-1">
                 <Label htmlFor={`${p.id}-min`}>{t('fields.salaryMin')}</Label>
                 {text('salaryMin', 12, { id: `${p.id}-min` }, 'decimal')}
-              </span>
-              <span className="flex min-w-28 flex-1 flex-col gap-1">
-                <Label htmlFor={`${p.id}-max`}>{t('fields.salaryMax')}</Label>
-                {text('salaryMax', 12, { id: `${p.id}-max` }, 'decimal')}
               </span>
               <span className="flex min-w-24 flex-col gap-1">
                 <Label htmlFor={`${p.id}-currency`}>{t('fields.currency')}</Label>
