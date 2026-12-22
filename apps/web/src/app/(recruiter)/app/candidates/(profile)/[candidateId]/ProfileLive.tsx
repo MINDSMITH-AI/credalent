@@ -69,6 +69,7 @@ export function ProfileLive({
   profile,
   candidateId,
   linkCandidates,
+  fromInbox,
   canSendEvidence,
   followUpPolicy,
   next,
@@ -84,6 +85,7 @@ export function ProfileLive({
   profile: ProfileData;
   candidateId: string;
   linkCandidates: boolean;
+  fromInbox: boolean;
   /** Whether sending is on here (OUTBOUND, AIV-P1-165): off, the request is created and its link copied (AIV-P1-204). */
   canSendEvidence: boolean;
   /** The workspace's follow-up policy, which the request preview states (AIV-P1-107). */
@@ -157,6 +159,7 @@ export function ProfileLive({
       view={{ status: 'ready', ...profile }}
       glance={{ row: next.row, rows: next.rows }}
       linkCandidates={linkCandidates}
+      fromInbox={fromInbox}
       history={history}
       roles={roles}
       notes={notes}

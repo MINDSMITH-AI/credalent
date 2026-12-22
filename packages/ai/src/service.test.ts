@@ -11,6 +11,7 @@ import { assistantAnswerRequest } from './prompts/assistant.answer.ts';
 import { fakeProvider } from './providers.ts';
 import {
   aiService,
+  warmAiService,
   aiServiceFromEnv,
   contractSchemas,
   fakeService as fakeAiService,
@@ -220,6 +221,30 @@ describe('aiService: the HTTP caller', () => {
     expect((await ask(ai)).statements[0]?.citations[0]?.sourceId).toBe('ev-1');
     const down = client(fakeAiService(fakeProvider({ fixtures: [{ when: 'Question:', status: 503 }] })));
     await expect(ask(down)).rejects.toThrow(AiUnavailable);
+  });
+
+  // AIV-P1-E23: the wake-up ahead of a question, so the first answer does not wait for a cold start.
+  it('wakes the service with one plain GET a minute: no token, no body, and never throws', async () => {
+    const env = { AI_SERVICE_URL: 'https://ai.internal.credalent.example/' };
+    const fetch = vi.fn(async () => {
+      throw new Error('service down');
+    });
+    let now = 1_000_000;
+    warmAiService({}, fetch, () => now);
+    expect(fetch).not.toHaveBeenCalled();
+    warmAiService(env, fetch, () => now);
+    warmAiService(env, fetch, () => now + 59_000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://ai.internal.credalent.example/healthz');
+    expect(init.method).toBeUndefined();
+    expect(init.headers).toBeUndefined();
+    expect(init.body).toBeUndefined();
+    now += 61_000;
+    warmAiService(env, fetch, () => now);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    // The rejected wake-up is swallowed: an unhandled rejection would fail this test run.
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
   it('is configured from both variables or neither', () => {

@@ -21,7 +21,7 @@
 // - 10 rows a page (AIV-P1-692) with Previous and Next under the table; the selection keeps rows on every
 //   page: "Select all N shown" ticks the page, "Select all N matching" every row the filters match, and the bar says how
 //   many selected are not on this page; "Clear selection" empties it;
-// - selection and the bulk bar (AIV-P1-036) use the shared DataTable and BulkActionBar: the bar floats over the foot of the
+// - selection and the bulk bar (AIV-P1-036) use the shared DataTable and BulkActionBar: the bar is docked at the foot of the
 //   window while rows are selected, so the table never moves (owner, 18 Dec 2026); a row's box is named "Select <name>"; only admins and recruiters
 //   select (the server decides); Compare takes 2 to 10 (AIV-P1-047), Request evidence up to 10 (MAX_REQUEST), each
 //   reading its reason when disabled; "Choose for interview" (AIV-P1-114), "Add to decision pack" (AIV-P2-010), "Request

@@ -169,7 +169,8 @@ describe('Scenario: A projection is labelled as an estimate', () => {
     for (let i = 0; i < 10; i++) await interview(w1, SENIOR_AI, i < 6);
     for (let i = 0; i < 9; i++) await interview(w1, PRODUCT, i < 3);
     const reading = await metric(ZAID, w1, 'interviews_per_completed_hire');
-    expect(reading.projection).toEqual({ basis: 'projection', value: 9.5, sample: { n: 19, of: 2 } });
+    // AIV-P1-E23: 9 of the 19 were held (6 and 3).
+    expect(reading.projection).toEqual({ basis: 'projection', value: 9.5, sample: { n: 19, of: 2, held: 9 } });
     expect(formatMetric('interviews_per_completed_hire', reading.projection)).toBe('9.5');
     expect(reading.actual.basis).toBe('not_yet_available');
   });

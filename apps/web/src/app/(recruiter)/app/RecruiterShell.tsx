@@ -29,9 +29,11 @@ type Props = Pick<
 export function RecruiterShell({ intl, theme, agentHidden, ...props }: Props) {
   const agent = useAgentBanner(agentHidden);
   const controller = useShellController(theme);
-  // A scorecard opened from a job or a person keeps that section lit (AIV-P1-710).
+  // A scorecard opened from a job or a person, and a profile opened from the Inbox, keep that section lit (AIV-P1-710).
   const from = useSearchParams().get('from');
-  const lit = /^\/app\/interviews\/[^/]+(\/live)?$/.test(usePathname()) ? navOf(parseOrigin(from)) : null;
+  const lit = /^\/app\/(interviews\/[^/]+(\/live)?|candidates\/[^/]+)$/.test(usePathname())
+    ? navOf(parseOrigin(from))
+    : null;
   const search = useSearchController();
   const assistant = useAssistantController();
   const canAsk = props.member.capabilities.includes('recruiter');

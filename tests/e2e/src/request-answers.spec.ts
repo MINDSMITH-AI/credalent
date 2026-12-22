@@ -232,7 +232,11 @@ test('Scenario: A hiring owner sees the status, not the file', async ({ page }) 
     await expect(row).toContainText(E2E_ANSWER);
     await expect(row.getByRole('link', { name: 'Request evidence' })).toHaveCount(0);
     const review = row.getByRole('link', { name: 'Answered your request: review the answer' });
-    await expect(review).toHaveAttribute('href', `/app/candidates/${lukas}?job=${jobId}#answers`);
+    // The link carries its origin as a fixed token (base64url of {"kind":"inbox"}), never a name or search text.
+    await expect(review).toHaveAttribute(
+      'href',
+      `/app/candidates/${lukas}?job=${jobId}&from=eyJraW5kIjoiaW5ib3gifQ#answers`,
+    );
     // Out of "Needs evidence": nothing there asks him again. The view is offered only while someone is in it
     // (AIV-P1-333), and other specs share the seed, so it may be gone; either way he is not in it.
     const views = page.getByRole('radiogroup', { name: 'Views' });
@@ -245,6 +249,10 @@ test('Scenario: A hiring owner sees the status, not the file', async ({ page }) 
     await review.focus();
     await page.keyboard.press('Enter');
     await expect(answersOf(page).getByRole('listitem')).toHaveCount(3);
+    // AIV-P1-E23: opened from the Inbox, the profile's breadcrumb leads back to it, not to the job's ranking.
+    const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
+    await expect(crumbs.getByRole('link', { name: 'Inbox' })).toHaveAttribute('href', '/app/inbox');
+    await expect(crumbs.getByRole('link', { name: /ranking/ })).toHaveCount(0);
     const e2e = page.getByRole('article', { name: 'End-to-end testing' });
     await e2e.getByRole('button', { name: 'Show the evidence for End-to-end testing' }).click();
     await expect(e2e.getByText(E2E_ANSWER)).toBeVisible();

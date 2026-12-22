@@ -12,6 +12,7 @@ import { loadRequestState, loadRequestStatus } from '@/features/evidence-request
 import { loadFollowUpPolicy } from '@/features/evidence-requests/services/loadFollowUpPolicy.ts';
 import { liveRows } from '@/features/ranking/domain/ranking.ts';
 import { loadRanking } from '@/features/ranking/services/loadRanking.ts';
+import { parseOrigin } from '@/features/interviews/domain/origin.ts';
 import { mayOpen } from '@/features/shell/services/request.ts';
 import { outboundOn } from '@/server/notifications';
 import { cache, Suspense } from 'react';
@@ -37,7 +38,7 @@ export default async function CandidateProfilePage({
   params,
   searchParams,
 }: PageProps<'/app/candidates/[candidateId]'>) {
-  const { job, request } = await searchParams;
+  const { job, request, from } = await searchParams;
   const { candidateId } = await params;
   // AIV-P1-495: no job in the address asks which one; loadRoles lists only the jobs the member may see, none is a 404.
   if (typeof job !== 'string') {
@@ -93,6 +94,8 @@ export default async function CandidateProfilePage({
       profile={profile}
       candidateId={candidateId}
       linkCandidates={await mayOpen('candidates')}
+      // The breadcrumb follows where the member came from (AIV-P1-E23): a typed token, never a return URL.
+      fromInbox={parseOrigin(from)?.kind === 'inbox' && (await mayOpen('inbox'))}
       canSendEvidence={outboundOn()}
       followUpPolicy={await loadFollowUpPolicy()}
       next={next}

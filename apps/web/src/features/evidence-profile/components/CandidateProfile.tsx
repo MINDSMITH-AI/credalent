@@ -105,7 +105,7 @@ import { ScoreTimeline } from './ScoreTimeline.tsx';
 //   candidate with an open interview, "Correct name" and the "On this page" links, none of which the artboard draws
 //   (AIV-P1-165 §8, §11, §12);
 // - "Candidates" in the breadcrumb links to Candidates (all jobs, AIV-P1-048) only for members who may open it (admins and
-//   recruiters); for a hiring owner or interviewer it stays text;
+//   recruiters); for a hiring owner or interviewer it stays text; opened from the Inbox, the trail is "Inbox / name";
 // - the subtitle is the job and the application's intake stage ("Senior AI Engineer · New"), not "Round 1 complete · in
 //   the Round 2 shortlist pack": rounds are AIV-P2-007 (#121) and the pack line AIV-P2-011 (#125);
 // - the feature folder is `evidence-profile`, not the ticket's `candidate-profile`: every `features/candidate-*` folder is
@@ -163,6 +163,7 @@ export type CandidateProfileView =
 export function CandidateProfile({
   view,
   linkCandidates = false,
+  fromInbox = false,
   retry,
   actions,
   rename,
@@ -188,6 +189,8 @@ export function CandidateProfile({
   glance?: GlanceData;
   /** The server's answer to whether this member may open Candidates (all jobs). */
   linkCandidates?: boolean;
+  /** Opened from the Inbox by a member who may open it: the breadcrumb leads back there, not to the job's ranking. */
+  fromInbox?: boolean;
   /** "Try again" on a CV that could not be read or assessed; offered only where the server put a retry on the CV. */
   retry?: CvRetryView | undefined;
   /** The primary action, the interview and Previous / Next (AIV-P1-165 §11, §12). */
@@ -262,20 +265,29 @@ export function CandidateProfile({
         breadcrumb={
           <Breadcrumb
             label={t('breadcrumb.label')}
-            items={[
-              linkCandidates ? (
-                <Link key="candidates" href="/app/candidates">
-                  {t('shell.nav.candidates')}
-                </Link>
-              ) : (
-                t('shell.nav.candidates')
-              ),
-              // jobPageHref builds the path from the job id, which typed routes cannot check.
-              <Link key="ranking" href={jobPageHref(view.jobId, 'candidates') as Route}>
-                {t('candidateProfile.backToRanking', { job: view.jobTitle })}
-              </Link>,
-              name,
-            ]}
+            items={
+              fromInbox
+                ? [
+                    <Link key="inbox" href="/app/inbox">
+                      {t('shell.nav.inbox')}
+                    </Link>,
+                    name,
+                  ]
+                : [
+                    linkCandidates ? (
+                      <Link key="candidates" href="/app/candidates">
+                        {t('shell.nav.candidates')}
+                      </Link>
+                    ) : (
+                      t('shell.nav.candidates')
+                    ),
+                    // jobPageHref builds the path from the job id, which typed routes cannot check.
+                    <Link key="ranking" href={jobPageHref(view.jobId, 'candidates') as Route}>
+                      {t('candidateProfile.backToRanking', { job: view.jobTitle })}
+                    </Link>,
+                    name,
+                  ]
+            }
           />
         }
         title={name}

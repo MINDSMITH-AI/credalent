@@ -15,7 +15,8 @@ export type MetricValue =
   | {
       basis: Exclude<Basis, 'not_yet_available'>;
       value: number;
-      sample?: { n: number; of: number };
+      /** `held`: how many of `n` interviews were already held, where the page says so (the North Star's projection). */
+      sample?: { n: number; of: number; held?: number };
       note?: MetricNote;
       /** A baseline the workspace entered: where it came from, in their words. */
       source?: string;
@@ -59,6 +60,8 @@ export type HireCounts = {
   jobsUnderWay: number;
   /** Interviews scheduled or held on those jobs. */
   interviewsOnJobsUnderWay: number;
+  /** Of those, the interviews already held (AIV-P1-E23); the rest were scheduled, a later cancelled one included. */
+  heldOnJobsUnderWay: number;
   /** Distinct applications with an interview held on jobs with a completed hire (AIV-P2-026). */
   candidatesOnHiredJobs: number;
   /** Distinct applications with an interview scheduled or held on jobs under way. */
@@ -112,7 +115,13 @@ export const METRICS: { [K in MetricKey]: Definition<K> } = {
     format: 'number',
     illustrativeBaseline: 18,
     actual: (c) => measured('observed', c.interviewsOnHiredJobs, c.hires),
-    projection: (c) => measured('projection', c.interviewsOnJobsUnderWay, c.jobsUnderWay),
+    // With how many were held, so the page can say the figure is not only what the Interviews page lists (AIV-P1-E23).
+    projection: (c) => {
+      const value = measured('projection', c.interviewsOnJobsUnderWay, c.jobsUnderWay);
+      return value.basis === 'projection' && value.sample
+        ? { ...value, sample: { ...value.sample, held: c.heldOnJobsUnderWay } }
+        : value;
+    },
   },
   // Submitted candidates the hiring manager agreed to interview: pack members decided `advance` / members decided.
   shortlist_acceptance_rate: {

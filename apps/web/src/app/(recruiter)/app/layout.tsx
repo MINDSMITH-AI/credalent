@@ -19,6 +19,7 @@ import { AuthPage, mintMark } from '@/features/sign-in/components/AuthPage.tsx';
 import { signOut } from '@/features/sign-in/services/signOut.ts';
 import { jobTypeChoices } from '@credalent/jobs';
 import { CATCH_ALL_FOCUS, companyFromEmail } from '@/features/workspace-signup/domain/signup.ts';
+import { warmAi } from '@/server/ai';
 import { getIdentity, getSessionUserId } from '@/server/auth';
 import { isPlatformOperator } from '@/server/operator';
 import { getCatalogue } from '@/server/jobs';
@@ -115,6 +116,9 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
     // AIV-P1-480: the sidebar's Settings shows a lock while an admin's session has no second factor.
     settingsLocked(),
   ]);
+  // Admins and recruiters may ask the assistant (RecruiterShell): wake its service as their page loads, so the first
+  // answer does not wait about 50 s for a cold start (AIV-P1-E23). Not awaited; at most one request a minute.
+  if (member.capabilities.includes('recruiter')) warmAi();
   return (
     <RecruiterShell
       intl={intl}

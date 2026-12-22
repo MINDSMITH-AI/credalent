@@ -2,11 +2,12 @@
 import type { Answer, ContextLine, PersonPath } from '@credalent/assistant';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAssistantController } from '@/features/assistant/hooks/useAssistantController.ts';
 import { AssistantPanel } from '@/features/assistant/components/AssistantPanel.tsx';
+import { SLOW_AFTER_MS } from '@/features/assistant/domain/assistant.ts';
 
 // Feature: Ask Credalent on every recruiter page (AIV-P2-029) and its previews (AIV-P2-030). Synthetic cast only.
 
@@ -117,6 +118,31 @@ describe('Scenario Outline: Each page has its own context and suggestions', () =
 });
 
 describe('Scenario: Asking a suggested question', () => {
+  // AIV-P1-E23: the assistant's service starts from nothing after a quiet spell (about 50 s on dev).
+  it('says the wait is expected once an answer is slow, then shows the answer', async () => {
+    pathname = `/app/jobs/${JOB}/candidates`;
+    const reply = Promise.withResolvers<Answer>();
+    services.askAssistant.mockImplementationOnce(() => reply.promise);
+    const drawer = await open();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await userEvent
+        .setup({ advanceTimers: vi.advanceTimersByTime })
+        .click(within(drawer).getByRole('button', { name: 'Why is the first candidate ranked above the second?' }));
+      expect(within(drawer).getByText('Thinking…')).toBeTruthy();
+      act(() => void vi.advanceTimersByTime(SLOW_AFTER_MS));
+      const slow = within(drawer).getByText(
+        'Still thinking. The first answer after a quiet spell can take up to a minute.',
+      );
+      expect(slow.closest('[aria-live="polite"]')).toBeTruthy();
+      reply.resolve({ status: 'unanswered' });
+      expect(await within(drawer).findByText('I could not answer that with sources.')).toBeTruthy();
+      expect(within(drawer).queryByText(/Still thinking/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows "Thinking…" to screen readers, then the answer with each citation a link to its evidence', async () => {
     pathname = `/app/jobs/${JOB}/candidates`;
     const reply = Promise.withResolvers<Answer>();

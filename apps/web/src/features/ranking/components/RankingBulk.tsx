@@ -2,7 +2,7 @@
 // The review table's bulk bar and selection scope (AIV-P1-036; split out of RankingTable.tsx in the ranking redesign,
 // deviations listed there): the selection keeps rows on every page, the bar says how many selected are not on this
 // page, "Select all N matching" ticks every row the filters match and "Clear selection" empties it. Both sit in the
-// floating bar, so ticking a row never moves the table (owner, 18 Dec 2026).
+// docked bar, so ticking a row never moves the table (owner, 18 Dec 2026).
 
 import { useTranslations } from '@credalent/i18n/react';
 import { BulkActionBar, Button } from '@credalent/ui';

@@ -66,12 +66,18 @@ export type PreviewState = {
   outcome: null | 'applied' | 'cancelled' | 'expired' | 'stale';
 };
 
+/** A warm answer takes a second or two; past this, the assistant is starting up (about 50 s, measured on dev). */
+export const SLOW_AFTER_MS = 8_000;
+
 /** One question and its answer as the drawer shows them. */
 export type Turn = {
   id: number;
   question: string;
-  /** `too_long`: over QUESTION_MAX, refused before it is sent. */
-  answer: Answer | 'thinking' | 'too_long';
+  /**
+   * `too_long`: over QUESTION_MAX, refused before it is sent. `waking`: still thinking after SLOW_AFTER_MS, which is
+   * the assistant starting after a quiet spell (AIV-P1-E23), so the drawer says the wait is expected.
+   */
+  answer: Answer | 'thinking' | 'waking' | 'too_long';
   previews: PreviewState[];
   skipped: Skipped[];
 };

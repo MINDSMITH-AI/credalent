@@ -36,6 +36,7 @@ export function insightsStore(tx: Tx): InsightsStore {
         .select({
           jobs: countDistinct(interview.jobId),
           n: count(),
+          held: sql<number>`count(*) filter (where ${interview.completedAt} is not null)::int`,
           candidates: countDistinct(interview.applicationId),
           byOwner: sql<number>`count(*) filter (where ${interview.byHiringOwner})::int`,
         })
@@ -47,6 +48,7 @@ export function insightsStore(tx: Tx): InsightsStore {
       interviewsOnHiredJobs: held?.n ?? 0,
       jobsUnderWay: underWay?.jobs ?? 0,
       interviewsOnJobsUnderWay: underWay?.n ?? 0,
+      heldOnJobsUnderWay: underWay?.held ?? 0,
       candidatesOnHiredJobs: held?.candidates ?? 0,
       candidatesOnJobsUnderWay: underWay?.candidates ?? 0,
       ownerInterviewsOnHiredJobs: held?.byOwner ?? 0,

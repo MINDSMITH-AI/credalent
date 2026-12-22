@@ -228,21 +228,21 @@ body:has([data-assistant-launcher]) {
     padding-block-end: 38rem;
     scroll-padding-block-end: 38rem;
   }
-  /* The open assistant window covers the end of the foot from lg up: the stuck bulk bar keeps clear of it. */
-  body:has([data-assistant-drawer][data-state='open']) [data-bulk-bar] {
-    margin-inline-end: 26rem;
-    max-width: calc(100% - 26rem);
-  }
 }
 /* AIV-P1-681: the open bulk bar sticks to the foot of the window. A row reached by keyboard scrolls clear of it at any
-   width (WCAG 2.4.11; 9rem covers a bar wrapped to two rows). It stays at the foot and keeps clear of the assistant's
-   corner icon sideways: lifted above the icon it sat over the middle rows of a short window. */
+   width (WCAG 2.4.11; 9rem covers a bar wrapped to two rows). AIV-P1-E23: it is docked across the table's width, so its
+   controls, not the bar, keep clear of the assistant's corner icon and, from lg up, of its open window, which covers the
+   end of the foot: a narrower bar left the rows' ends showing beside it. The rule for the open window comes last. */
 html:has([data-bulk-bar]) {
   scroll-padding-block-end: 9rem;
 }
 body:has([data-assistant-launcher]) [data-bulk-bar] {
-  margin-inline-end: 4rem;
-  max-width: calc(100% - 4rem);
+  padding-inline-end: 4rem;
+}
+@media (width >= 64rem) {
+  body:has([data-assistant-drawer][data-state='open']) [data-bulk-bar] {
+    padding-inline-end: 26rem;
+  }
 }
 
 /* AIV-P0-023 score bar (Credalent Blue .cr-score: solid score-fill is backed, the claim-a/claim-b hatch rests on a claim,

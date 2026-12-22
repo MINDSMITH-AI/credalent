@@ -5,6 +5,7 @@ import {
   createAiClient,
   fakeService,
   providerFromEnv,
+  warmAiService,
   type AiClient,
 } from '@credalent/ai';
 import { createAiTokenBudget } from '@credalent/workspaces/composition';
@@ -48,3 +49,6 @@ export const aiOrUnavailable = (
     assistLiveTask: async (input) => client().assistLiveTask(input),
   };
 };
+
+/** Wakes the AI service ahead of a question (AIV-P1-E23); nothing happens where none is configured. */
+export const warmAi = () => warmAiService(process.env);

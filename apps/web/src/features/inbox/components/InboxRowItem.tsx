@@ -22,9 +22,12 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
+import { encodeOrigin } from '@/features/interviews/domain/origin.ts';
 import { RequestStatusChip } from '@/features/evidence-requests';
 import { mentionedCount, reviewsAnswer, type InboxRow } from '../domain/inbox.ts';
 
+// The profile's breadcrumb leads back to the Inbox when it was opened from here (AIV-P1-E23).
+const FROM_INBOX = encodeOrigin({ kind: 'inbox' });
 const BADGE = { backed: 'supported', claim: 'needsValidation', none: 'informational' } as const;
 // A mention is the person's claim, so it never takes the supported badge (AGENTS.md 1.6).
 const MENTION = { mentioned: 'needsValidation', not_mentioned: 'informational', cannot_tell: 'informational' } as const;
@@ -214,7 +217,7 @@ function NextStep({
   return (
     // profileHref builds the path from opaque ids, which typed routes cannot check.
     <Link
-      href={`${profileHref(row.personId, row.jobId)}${review ? '#answers' : ''}` as Route}
+      href={`${profileHref(row.personId, row.jobId, FROM_INBOX)}${review ? '#answers' : ''}` as Route}
       className={buttonClassName('secondary')}
     >
       {review ? t('answered') : t(`nextSteps.${row.firstPass.nextStep}`)}

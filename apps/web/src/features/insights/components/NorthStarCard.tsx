@@ -127,7 +127,7 @@ export function NorthStarCard({
           <strong className="font-bold">{t('meaningLabel')}</strong>{' '}
           <span className="text-text-2">
             {note.key === 'projection'
-              ? `${t('projectionMeaning', { fraction: note.fraction })} ${t('restsOn', { interviews: note.interviews, jobs: note.jobs })}`
+              ? `${t('projectionMeaning', { fraction: note.fraction })} ${t('restsOn', { interviews: note.interviews, jobs: note.jobs, held: note.held })}`
               : note.key === 'counting'
                 ? t('counting', { state: note.state, jobs: note.jobs })
                 : t('noProjection')}{' '}

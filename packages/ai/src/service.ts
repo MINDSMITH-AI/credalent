@@ -114,3 +114,28 @@ export function aiServiceFromEnv(env: Record<string, string | undefined>): AiSer
   if (!url || !audience) throw new Error('Invalid configuration: set AI_SERVICE_URL and AI_SERVICE_AUDIENCE together');
   return aiService({ url: url.replace(/\/$/, ''), audience });
 }
+
+/** At most one wake-up a minute from each app process: the service stays up five minutes after its last request. */
+const WARM_EVERY_MS = 60_000;
+let warmedAt = 0;
+
+/**
+ * Wakes the service ahead of a question (AIV-P1-E23). It scales to zero where no one asks (ai-service.bicep), and its
+ * first answer then waited about 50 s for a replica (measured on dev, 22 Dec 2026); a recruiter page calls this, so the
+ * replica is up by the time they ask. `/healthz` is public and makes no model call: no token, no prompt, nothing
+ * charged. Never awaited and never throws; nothing happens with no service configured.
+ */
+export function warmAiService(
+  env: Record<string, string | undefined>,
+  send: typeof fetch = fetch,
+  now: () => number = Date.now,
+): void {
+  const url = env['AI_SERVICE_URL'];
+  if (!url || now() - warmedAt < WARM_EVERY_MS) return;
+  warmedAt = now();
+  // The platform holds the request until a replica is ready, so the wait is the cold start's: a failure is only a
+  // slower first answer, which the ask itself reports.
+  void send(`${url.replace(/\/$/, '')}/healthz`, { signal: AbortSignal.timeout(90_000) })
+    .then((response) => response.body?.cancel())
+    .catch(() => undefined);
+}
