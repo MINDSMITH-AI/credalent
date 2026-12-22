@@ -68,7 +68,7 @@ export function ScheduleDialog({
               {/* AIV-P1-717: nobody is chosen for interview yet; the jobs list leads to each job's Ranking. */}
               <p>{t('schedule.noShortlist')}</p>
               <Link href={'/app/jobs' as Route} className="font-bold text-action underline">
-                {t('goToRanking')}
+                {t('schedule.goToJobs')}
               </Link>
             </>
           ) : (

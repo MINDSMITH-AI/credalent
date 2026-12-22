@@ -62,6 +62,8 @@ export type ClientMember = ShortlistMember & {
  * The optional parts come from a stored pack view; the recruiter's draft preview (SendShortlist) has none.
  */
 export type ClientPage = {
+  /** The scoring guide's competencies, for a preview drawn before anyone is ticked. */
+  competencyCount?: number | undefined;
   workspace: string;
   accent: Accent;
   /** "Shortlist for Falcon Pay": the name the recruiter gave the client. */

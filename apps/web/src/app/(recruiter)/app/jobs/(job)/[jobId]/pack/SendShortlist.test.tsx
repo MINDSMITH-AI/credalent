@@ -176,6 +176,12 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     expect(fake.refresh).toHaveBeenCalled();
   });
 
+  it('"Preview as" with nobody ticked still counts the scoring guide\'s competencies, never 0', async () => {
+    show(page({ rows: ROWS.map((r) => ({ ...r, suggestion: 'maybe' as const })) }));
+    await userEvent.click(screen.getByRole('button', { name: 'Preview as Huda Client' }));
+    expect(screen.getByRole('dialog', { name: 'Preview as Huda Client' }).textContent).toContain('the 11 competencies');
+  });
+
   // AIV-P1-551: the card shows the invitation email as it leaves, rendered by the server from the real template.
   it('Scenario: The send card previews the branded email, desktop or mobile, and only Confirm sends', async () => {
     fake.send.mockResolvedValue({ status: 'sent', links: [] });

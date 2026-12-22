@@ -172,3 +172,12 @@ describe('Scenario: An empty workspace points to the demo workspace', () => {
     expect(document.body.textContent).not.toContain('demo workspace');
   });
 });
+
+describe('the rail shows the first four jobs', () => {
+  it('links the rest under "See all 6 jobs", so no job is out of reach', () => {
+    show(Array.from({ length: 6 }, (_, i) => ({ ...QA, jobId: `j${i}`, title: `Job ${i}` })));
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(4);
+    expect(href('See all 6 jobs')).toBe('/app/jobs');
+    expect(screen.getAllByText('Competencies backed by evidence')).toHaveLength(4);
+  });
+});

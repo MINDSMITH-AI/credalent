@@ -217,9 +217,7 @@ test('J4 "read the North Star before any hire": not yet available, every value w
   page,
 }) => {
   await openValue(page);
-  await expect(
-    page.getByText(/^1 active job, 1 scoring guide approved, no completed hires yet\. As of /),
-  ).toBeVisible();
+  await expect(page.getByText(/^1 open job, 0 drafts, no completed hires yet\. As of /)).toBeVisible();
   await expect(page.getByText('How values are labelled')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Interviews per hire: Not yet available' })).toBeVisible();
   await expect(
@@ -244,9 +242,9 @@ test('J4 "read the North Star before any hire": not yet available, every value w
   // AIV-P1-491: grouped under the job's title, with the summary linking to the first group.
   await expect(thin.getByRole('heading', { level: 3, name: 'Senior AI Engineer' })).toBeVisible();
   await expect(thin.getByRole('link', { name: /thin competenc(y|ies) across 1 job/ })).toBeVisible();
-  // AIV-P1-326: "Evidence found" is the Jobs list's count, 3 of 3 assessed with work behind a competency.
-  await expect(metric(page, 'Evidence found')).toContainText('3 of 3');
-  await expect(metric(page, 'Evidence found')).toContainText('Observed');
+  // AIV-P1-326: "People with evidence" is the Jobs list's count, 3 of 3 assessed with work behind a competency.
+  await expect(metric(page, 'People with evidence')).toContainText('3 of 3');
+  await expect(metric(page, 'People with evidence')).toContainText('Observed');
   // No Active jobs table: the header links to Jobs instead.
   await expect(page.getByRole('region', { name: 'Active jobs' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'See all jobs' })).toHaveAttribute('href', '/app/jobs');
@@ -355,5 +353,5 @@ test('J4 "record the hire and see Observed": the recruiter records Sara hired; w
   await openValue(page);
   await expect(page.getByText('1 hire, small sample. Observed.')).toBeVisible();
   await expect(northStar(page)).toContainText('11');
-  await expect(page.getByText(/^1 active job, 1 scoring guide approved, 1 completed hire\. As of /)).toBeVisible();
+  await expect(page.getByText(/^1 open job, 0 drafts, 1 completed hire\. As of /)).toBeVisible();
 });

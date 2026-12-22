@@ -6,6 +6,7 @@ import {
   filterCounts,
   filterJobs,
   funnelOf,
+  interviewCountsOf,
   jobHref,
   parseFilter,
   rubricLabel,
@@ -32,6 +33,13 @@ const row = (title: string, more: Partial<JobRow>): JobRow => ({
   ...more,
 });
 const draft = { stage: 'defining_rubric', rubric: { approved: false, latest: 'draft' } } as const;
+
+describe('interview counts on a card', () => {
+  it('reads 0 on an approved job with no interview, and not yet available before approval', () => {
+    expect(interviewCountsOf(row('a', {}))).toEqual({ toSchedule: 0, upcoming: 0, scorecardsDue: 0 });
+    expect(interviewCountsOf(row('a', draft))).toBeNull();
+  });
+});
 
 describe('AIV-P1-670: a job is in exactly one tab', () => {
   const rows = [
@@ -92,7 +100,13 @@ describe('AIV-P1-670: the card', () => {
   });
 
   it('builds the summary line from facts on the row, naming no one', () => {
-    expect(summaryOf(row('a', draft))).toEqual({ kind: 'draft' });
+    expect(summaryOf(row('a', draft))).toEqual({ kind: 'saved' });
+    for (const [latest, kind] of [
+      [null, 'draft'],
+      ['awaiting_approval', 'saved'],
+      ['returned', 'returned'],
+    ] as const)
+      expect(summaryOf(row('a', { ...draft, rubric: { approved: false, latest } }))).toEqual({ kind });
     expect(summaryOf(row('a', {}))).toEqual({ kind: 'noCvs' });
     expect(summaryOf(row('a', { imported: 3 }))).toEqual({ kind: 'notAssessed', count: 3 });
     const best = { backed: 82, upTo: 90 };

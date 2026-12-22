@@ -40,14 +40,14 @@ test("Scenario: Senior AI Engineer's stages", async ({ page }) => {
   // those steps take any count.
   await expect(stages(page)).toHaveText([
     '1. Scoring guide Done',
-    /^2\. Add CVs( · \d+)? (Now|Done)$/,
-    /^3\. Evidence( · \d+ assessed)? (Now|Done|In progress|Not started)$/,
+    /^2\. Add CVs( \d+ ·)? (Now|Done)$/,
+    /^3\. Evidence( \d+ assessed ·)? (Now|Done|In progress|Not started)$/,
     // Every step carries its number and its state word; Ranking is a view, so it is never Done (AIV-P1-479).
-    /^4\. Ranking( · \d+ ranked)? (Now|In progress|Not started)$/,
+    /^4\. Ranking( \d+ ranked ·)? (Now|In progress|Not started)$/,
     // Sara's Round 1 scorecard is in and Daniel's and Priya's are to come (seed.ts): the step names the latest round.
     // Calibrate left the bar (owner, 19 Dec 2026): "Calibrate with AI" is on Ranking.
-    /^5\. Interviews · Round \d (Now|Done|Not started)$/,
-    /^6\. Decision (Not started|Now|Done)$/,
+    /^5\. Interviews Round \d · (Now|Done|Not started)$/,
+    /^6\. Decision (Not started|Now|In progress|Done)$/,
   ]);
   await expectAccessible(page);
 });

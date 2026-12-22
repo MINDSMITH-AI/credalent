@@ -96,11 +96,11 @@ test('J1: drop a PDF job description, review what was read, draft, save, and fin
   await expect(card).toContainText('Draft');
   await expect(card).toContainText('Dubai');
   await expect(card).toContainText('On-site');
-  await expect(card).toContainText('Competencies drafted, not saved yet.');
+  await expect(card).toContainText('Scoring guide saved, not approved yet.');
   await expect(card.getByRole('term')).toHaveText([
     'CVs added',
     'Assessed',
-    'Shortlisted',
+    'In decision packs',
     'Awaiting review',
     'To schedule',
     'Upcoming',

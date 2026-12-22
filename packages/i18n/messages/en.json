@@ -1936,7 +1936,7 @@
       "returned": "Returned, needs changes"
     },
     "observed": "Observed",
-    "evidenceFound": "Evidence found: {backed} of {assessed}",
+    "evidenceFound": "People with evidence: {backed} of {assessed}",
     "notYetAvailable": "Not yet available",
     "dash": "–",
     "loading": "Loading jobs…",
@@ -1960,7 +1960,7 @@
     "funnel": {
       "cvs": "CVs added",
       "assessed": "Assessed",
-      "shortlisted": "Shortlisted"
+      "shortlisted": "In decision packs"
     },
     "interviews": {
       "awaiting": "Awaiting review",
@@ -1970,9 +1970,11 @@
     },
     "summary": {
       "draft": "Competencies drafted, not saved yet.",
+      "saved": "Scoring guide saved, not approved yet.",
+      "returned": "Scoring guide returned, needs changes.",
       "noCvs": "No CVs yet.",
       "notAssessed": "{count, plural, one {# CV added, not assessed yet.} other {# CVs added, not assessed yet.}}",
-      "top": "Top candidate scores {score}.",
+      "top": "Top candidate scores {score} backed by evidence.",
       "closed": "Closed."
     },
     "action": {
@@ -1985,7 +1987,7 @@
     "empty": {
       "active": "No open jobs. Add a job to start.",
       "drafts": "No drafts. Jobs you have not finished show here.",
-      "closed": "No closed jobs yet."
+      "closed": "A job you close moves here, with its record kept."
     },
     "emptyTitle": {
       "active": "No open jobs",
@@ -3897,7 +3899,6 @@
       "optional": "Optional",
       "agreed": "{agreed} of {of} agreed"
     },
-    "withDetail": "{name} · {detail}",
     "numbered": "{n}. {label}",
     "detail": {
       "import": "{count}",
@@ -4921,7 +4922,9 @@
       "pipeline": "Pipeline across your jobs",
       "pipelineCvs": "CVs received",
       "pipelineAssessed": "Assessed",
-      "evidenceByJob": "Evidence behind scores, by job",
+      "evidenceByJob": "Competencies backed, by job",
+      "mixTitle": "Competencies backed by evidence",
+      "allJobs": "See all {count, plural, one {# job} other {# jobs}}",
       "waitingTitle": "How long things have waited",
       "waitingUpTo2": "Up to 2 days",
       "waiting3to7": "3 to 7 days",
@@ -4957,10 +4960,10 @@
       "oldest": "{days, plural, =0 {Oldest arrived today} one {Oldest has waited # day} other {Oldest has waited # days}}",
       "nothing": "Nothing is waiting for you.",
       "seeTasks": "See what needs you",
-      "coverage": "Evidence behind scores",
+      "coverage": "Competencies backed",
       "coverageNone": "No one is assessed yet.",
       "assessed": "{count, plural, one {# assessed application} other {# assessed applications}}",
-      "backedShare": "of scores are backed by evidence",
+      "backedShare": "of competencies, across assessed candidates, are backed by evidence",
       "mix": "{backed} backed, {claim} claim, {unknown} unknown",
       "keyBacked": "Backed by evidence",
       "keyClaim": "Rests on a claim",
@@ -5991,7 +5994,7 @@
         "tied": "More than one candidate has the top score backed by evidence, so no one is named ahead. A claim counts 0."
       },
       "ofTotal": "{count} of {total}",
-      "backed": "Evidence-backed",
+      "backed": "Score points backed",
       "percent": "{value}%",
       "requestSelected": "Request evidence ({count})",
       "requestSelectedFor": "Request evidence from the {count, plural, one {# selected candidate} other {# selected candidates}}"
@@ -6114,7 +6117,7 @@
       "assessed": "Candidates assessed",
       "openClaims": "Open claims",
       "openClaimsDetail": "Competencies claimed above what the evidence shows. A claim counts 0.",
-      "sureDetail": "How much of the possible score evidence backs",
+      "sureDetail": "Of the score points possible if claims held, the share backed by evidence",
       "openProfile": "Open profile",
       "openProfileFor": "Open profile, {name}",
       "requestNeeded": "{total, plural, one {Request evidence from # who needs it} other {Request evidence from # who need it}}",
@@ -6685,7 +6688,8 @@
       "titleNobody": "Schedule an interview",
       "job": "Job",
       "chooseJob": "Choose a job",
-      "noShortlist": "Choose candidates on Ranking first.",
+      "noShortlist": "Nobody is chosen for interview yet. Choose candidates on a job’s Ranking first.",
+      "goToJobs": "Go to jobs",
       "choosePerson": "Choose who to schedule",
       "person": "{name} · {job} · {round}",
       "nobody": "Everyone invited to interview has a time."
@@ -7458,7 +7462,7 @@
     "footer": {
       "average": "Average across {count, plural, one {# candidate} other {# candidates}}",
       "coverage": "{value} CV coverage",
-      "backed": "{value} backed"
+      "backed": "{value} of scoring weight backed"
     }
   },
   "references": {
@@ -8335,7 +8339,7 @@
   },
   "value": {
     "loading": "Loading the value dashboard…",
-    "headline": "{activeJobs, plural, one {# active job} other {# active jobs}}, {approved, plural, one {# scoring guide approved} other {# scoring guides approved}}, {hires, plural, =0 {no completed hires yet} one {# completed hire} other {# completed hires}}. As of {date, date, fullDate}.",
+    "headline": "{open, plural, one {# open job} other {# open jobs}}, {drafts, plural, one {# draft} other {# drafts}}, {hires, plural, =0 {no completed hires yet} one {# completed hire} other {# completed hires}}. As of {date, date, fullDate}.",
     "seeJobs": "See all jobs",
     "addJob": "Add a job",
     "about": "about {value}",
@@ -8358,7 +8362,7 @@
       "none": "—",
       "meaningLabel": "What it means.",
       "projectionMeaning": "Current rounds point to {fraction, select, quarter {about a quarter of} third {about a third of} half {about half} two_thirds {about two thirds of} three_quarters {about three quarters of} same {about the same as} other {more than}} the typical interview load, but that is an estimate.",
-      "restsOn": "It rests on {interviews, plural, one {# interview} other {# interviews}} on {jobs, plural, one {# job} other {# jobs}} with rounds under way.",
+      "restsOn": "It rests on {interviews, plural, one {# interview} other {# interviews}} scheduled or held on {jobs, plural, one {# job} other {# jobs}} with no hire yet.",
       "counting": "{state, select, under_way {Interviews are under way} other {Interviews have been held}} on {jobs, plural, one {# job} other {# jobs}}. The projection appears once they are counted.",
       "noProjection": "No interviews are scheduled on an open job yet, so there is no projection.",
       "illustrative": "The baseline is an illustrative typical figure, not your own history.",
@@ -8384,7 +8388,7 @@
       "title": "Supporting metrics",
       "metrics": {
         "shortlist_acceptance_rate": "Shortlist acceptance rate",
-        "evidence_coverage": "Evidence found",
+        "evidence_coverage": "People with evidence",
         "time_to_decision": "Time to decision",
         "candidates_interviewed_per_completed_hire": "Candidates interviewed per completed hire",
         "hiring_manager_hours_per_hire": "Hiring owner hours per hire"

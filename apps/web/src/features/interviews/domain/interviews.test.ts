@@ -144,29 +144,17 @@ describe('scorecardDue (AIV-P1-489: one rule for the sidebar, Interviews and My 
   const mine = { interviewerUserId: 'u-me' };
   const at = '2026-12-10T10:00:00Z';
   // SAFETY: mutation check: counted every `in_progress` interview, timed ones included -> the running-at-its-time case failed
-  it('is due once the time has passed, or when started with no time, and only for the viewer', () => {
+  it('is due once the time has passed, whoever holds it of those listed, or when the viewer started theirs with no time', () => {
     expect(scorecardDue({ ...mine, status: 'scorecard_due', scheduledAt: at }, 'u-me')).toBe(true);
+    // As the Interviews page lists it under "Scorecards due" (a panel guest's included, AIV-P1-281).
+    expect(scorecardDue({ interviewerUserId: 'u-other', status: 'scorecard_due', scheduledAt: at }, 'u-me')).toBe(true);
     expect(scorecardDue({ ...mine, status: 'in_progress', scheduledAt: null }, 'u-me')).toBe(true);
-    expect(scorecardDue({ ...mine, status: 'scheduled', scheduledAt: at }, 'u-me')).toBe(false);
-    expect(scorecardDue({ ...mine, status: 'to_schedule', scheduledAt: null }, 'u-me')).toBe(false);
-    expect(scorecardDue({ interviewerUserId: 'u-other', status: 'scorecard_due', scheduledAt: at }, 'u-me')).toBe(
+    expect(scorecardDue({ interviewerUserId: 'u-other', status: 'in_progress', scheduledAt: null }, 'u-me')).toBe(
       false,
     );
-  });
-  // A panel guest has an interview of their own on the round (AIV-P1-281), so the one rule counts theirs for them only.
-  it('counts a panel guest’s own scorecard for the guest once, not for the primary interviewer, and not after it is in (AIV-P1-527)', () => {
-    const round = [
-      { interviewerUserId: 'u-primary', status: 'scorecard_due' as const, scheduledAt: at },
-      { interviewerUserId: 'u-guest', status: 'scorecard_due' as const, scheduledAt: at },
-    ];
-    expect(round.filter((i) => scorecardDue(i, 'u-guest'))).toHaveLength(1);
-    expect(round.filter((i) => scorecardDue(i, 'u-primary'))).toHaveLength(1);
-    expect(round.filter((i) => scorecardDue(i, 'u-guest'))[0]).toBe(round[1]);
-    const submitted = [
-      round[0] as (typeof round)[number],
-      { ...(round[1] as (typeof round)[number]), status: 'completed' as const },
-    ];
-    expect(submitted.filter((i) => scorecardDue(i, 'u-guest'))).toHaveLength(0);
+    expect(scorecardDue({ ...mine, status: 'scheduled', scheduledAt: at }, 'u-me')).toBe(false);
+    expect(scorecardDue({ ...mine, status: 'to_schedule', scheduledAt: null }, 'u-me')).toBe(false);
+    expect(scorecardDue({ ...mine, status: 'completed', scheduledAt: at }, 'u-me')).toBe(false);
   });
   it('is not due while the interview is running at its time ("Up next", not "Waiting on you")', () => {
     expect(scorecardDue({ ...mine, status: 'in_progress', scheduledAt: at }, 'u-me')).toBe(false);

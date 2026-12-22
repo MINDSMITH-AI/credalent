@@ -192,7 +192,7 @@ export function ClientPage({
             <H2 className="font-display text-section font-bold text-text">{ts('meaning')}</H2>
             <p>
               {ts.rich(page.interviewed ? 'matchWithInterviews' : 'match', {
-                skills: page.members[0]?.atLevel.of ?? 0,
+                skills: page.competencyCount ?? page.competencies?.length ?? page.members[0]?.atLevel.of ?? 0,
                 b: term,
               })}
             </p>

@@ -23,6 +23,7 @@ import {
   awaitingOf,
   funnelOf,
   INTERVIEW_TABS,
+  interviewCountsOf,
   interviewsHref,
   jobHref,
   statusOf,
@@ -118,8 +119,9 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
           <Count
             key={tab}
             label={t(`interviews.${tab}`)}
-            value={row.interviews?.[COUNT_OF[tab]] ?? null}
-            href={interviewsHref(row.id, tab)}
+            value={interviewCountsOf(row)?.[COUNT_OF[tab]] ?? null}
+            // A job with no interview reads a plain 0: there is nothing to open.
+            {...(row.interviews && { href: interviewsHref(row.id, tab) })}
           />
         ))}
       </dl>

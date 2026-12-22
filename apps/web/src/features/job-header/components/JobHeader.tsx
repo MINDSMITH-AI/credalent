@@ -131,9 +131,7 @@ export function JobHeader({
     // An agency job ends on its client (Import, Evidence and Calibrate artboards), in-house on the assessed count
     // (Rubric artboard); the artboards disagree, so open question 5 of AIV-P1-100 stands.
     view.client ? t('jobHeader.client', { name: view.client }) : t('jobHeader.assessed', { count: view.assessed }),
-    // The R-Rubric artboard's line under the H1 says what the page is for (AIV-P1-508).
-    current === 'rubric' && !onDescription && t('rubric.tagline'),
-  ].filter(Boolean);
+  ];
   const marked = onDescription ? null : current;
   const heading = onDescription ? t('jobHeader.descriptionPage') : current && t(`jobHeader.stages.${current}`);
   return (
@@ -174,13 +172,18 @@ export function JobHeader({
                 </Fragment>
               ))}
             </div>
+            {/* The R-Rubric artboard's line under the H1 (AIV-P1-508), on its own line so no separator dangles. */}
+            {current === 'rubric' && !onDescription && <p>{t('rubric.tagline')}</p>}
             {/* Where the job stands is a line of state, never beside the buttons (AIV-P1-694). */}
             <div className="flex flex-wrap items-center gap-2">
               {/* The job's status in the Jobs list's words (AIV-P1-711): Open, Draft or Closed. */}
-              <StatusBadge
-                status={view.closed ? 'informational' : view.rubric.approved ? 'supported' : 'needsValidation'}
-                label={t(`jobsList.status.${view.closed ? 'closed' : view.rubric.approved ? 'open' : 'draft'}`)}
-              />
+              {/* A draft job has one badge, its scoring guide's below, which already says "Draft". */}
+              {(view.closed || view.rubric.approved) && (
+                <StatusBadge
+                  status={view.closed ? 'informational' : 'supported'}
+                  label={t(`jobsList.status.${view.closed ? 'closed' : 'open'}`)}
+                />
+              )}
               {/* Every open listed job: the days stop public applications, nothing else (AIV-P3-017). */}
               {view.published && !view.hidden && view.applications && <ApplicationsBadge notice={view.applications} />}
               <StatusBadge
@@ -223,7 +226,7 @@ export function JobHeader({
               ? (round.name ?? t('interviews.roundNumber', { n: round.n }))
               : count > 0 && hasCount(page) && t(`jobHeader.detail.${page}`, { count });
             return (
-              <li key={page} className="flex h-14">
+              <li key={page} className="flex min-h-14">
                 <Link
                   href={jobPageHref(view.jobId, page) as Route}
                   aria-current={isCurrent ? 'page' : undefined}
@@ -245,16 +248,14 @@ export function JobHeader({
                       state === 'current' && <span className="size-2 rounded-full bg-on-action" />
                     )}
                   </span>
-                  {/* Two fixed lines at every width: name and count (cut short, never wrapped), then the state word. */}
+                  {/* The name, then the count and state; both wrap rather than cut a word off. */}
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className={`truncate ${isCurrent ? 'font-bold' : 'font-normal'}`}>
-                      {t('jobHeader.numbered', {
-                        n: index + 1,
-                        label: detail ? t('jobHeader.withDetail', { name, detail }) : name,
-                      })}
+                    <span className={isCurrent ? 'font-bold' : 'font-normal'}>
+                      {t('jobHeader.numbered', { n: index + 1, label: name })}
                     </span>
                     {/* The state in words, so it never rests on the icon or colour alone. */}{' '}
-                    <span className="truncate text-text-2">
+                    <span className="text-text-2">
+                      {detail && `${detail} · `}
                       {page === 'calibrate' && state !== 'locked'
                         ? view.calibration
                           ? t('jobHeader.calibrate.agreed', view.calibration)

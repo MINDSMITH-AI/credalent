@@ -379,22 +379,21 @@ describe('countOngoingInterviews (the sidebar count)', () => {
     expect(await countOngoingInterviews()).toEqual({ total: 2, due: 1 });
   });
 
-  it('counts in-progress scorecards of mine as due, and not another interviewer’s', async () => {
+  it('counts every overdue scorecard the page lists, whoever holds it, and my untimed started one', async () => {
     inWorkspace();
     fake.list.mockResolvedValue([
       interview({ status: 'in_progress' }),
       interview({ id: 'i2', status: 'scorecard_due', interviewerUserId: CPO }),
+      interview({ id: 'i3', status: 'in_progress', interviewerUserId: CPO }),
     ]);
-    expect(await countOngoingInterviews()).toEqual({ total: 2, due: 1 });
+    expect(await countOngoingInterviews()).toEqual({ total: 3, due: 2 });
   });
 
-  it('AIV-P1-527: a panel guest’s own overdue scorecard counts once for the guest, and not once it is submitted', async () => {
+  it('AIV-P1-527: a submitted scorecard is no longer counted', async () => {
     inWorkspace();
     const primary = interview({ id: 'p', status: 'scorecard_due', interviewerUserId: CPO });
-    fake.list.mockResolvedValue([primary, interview({ id: 'g', status: 'scorecard_due' })]);
-    expect(await countOngoingInterviews()).toEqual({ total: 2, due: 1 });
     fake.list.mockResolvedValue([primary, interview({ id: 'g', status: 'completed' })]);
-    expect(await countOngoingInterviews()).toEqual({ total: 2, due: 0 });
+    expect(await countOngoingInterviews()).toEqual({ total: 2, due: 1 });
   });
 
   it('a failed read gives no count, never a made-up one, and logs no detail of the error', async () => {

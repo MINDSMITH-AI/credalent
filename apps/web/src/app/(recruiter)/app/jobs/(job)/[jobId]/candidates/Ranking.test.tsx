@@ -1763,7 +1763,7 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
 
   it('Scenario: "How sure are we" reads 0 % backed while only claims stand, with its basis', () => {
     showRanking(tiedBands());
-    expect(glance().textContent).toContain('Evidence-backed0%');
+    expect(glance().textContent).toContain('Score points backed0%');
     // One basis for the four figures (AGENTS.md 1.7).
     expect(within(glance()).getAllByText('Observed')).toHaveLength(1);
   });
@@ -1866,7 +1866,7 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     expect(glance().textContent).toContain('Ready to interview3');
     expect(glance().textContent).toContain('Open claims0');
     // (82 + 75 + 75 + 75 + 64 + 28) backed of (92 + 85 + 85 + 85 + 74 + 38) possible.
-    expect(glance().textContent).toContain('Evidence-backed87%');
+    expect(glance().textContent).toContain('Score points backed87%');
     expect(rankedNames()).toEqual([
       'Priya Nair',
       'Daniel Novak',
@@ -1979,7 +1979,7 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
   it('Scenario: no one assessed yet shows the counts at 0 and the backed share as not yet available', () => {
     showRanking(six.slice(1));
     expect(glance().textContent).toContain('Candidates assessed0');
-    expect(glance().textContent).toContain('Evidence-backed—Not yet available');
+    expect(glance().textContent).toContain('Score points backed—Not yet available');
     expect(screen.getByRole('heading', { level: 2, name: 'No one is assessed yet' })).toBeTruthy();
     expect(within(table()).getByText('No one is assessed for this job yet.')).toBeTruthy();
   });
@@ -2172,7 +2172,7 @@ describe('The ranking lines up', () => {
       within(glance())
         .getAllByRole('term')
         .map((term) => term.textContent),
-    ).toEqual(['Candidates assessed', 'Ready to interview', 'Open claims', 'Evidence-backed']);
+    ).toEqual(['Candidates assessed', 'Ready to interview', 'Open claims', 'Score points backed']);
   });
 });
 

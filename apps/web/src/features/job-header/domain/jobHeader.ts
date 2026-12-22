@@ -88,7 +88,7 @@ export const allSharedDecided = (packs: readonly { status: string }[]) =>
 
 /**
  * A job's interview counts for the viewer (AIV-P1-711): people still to schedule, booked interviews to come, and the
- * viewer's own scorecards due (the one rule of the sidebar, Interviews and My desk, `scorecardDue`).
+ * scorecards due (`scorecardDue`, the rule of the sidebar and Interviews).
  */
 export type InterviewCounts = { toSchedule: number; upcoming: number; scorecardsDue: number };
 
@@ -155,7 +155,7 @@ export function jobSteps(f: JobFacts): Record<JobPage, StepState> {
         ? 'done'
         : page === now
           ? 'current'
-          : f.assessed > 0 && (page === 'evidence' || page === 'candidates')
+          : (f.assessed > 0 && (page === 'evidence' || page === 'candidates')) || (page === 'pack' && f.packReady)
             ? 'inProgress'
             : 'notStarted',
     ]),
