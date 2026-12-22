@@ -53,7 +53,7 @@ az keyvault secret set --vault-name <vault> --name candidate-auth-secret \
 
 1. Merge PR #1270 when its CI is green.
 2. Apply the infrastructure for each environment ([infra/README.md](../../infra/README.md)), so the web app gets `DELETE_LINK_KEYS`, `CANDIDATE_AUTH_SECRET` and, when set, `AUTH_ENTRA_MFA_ACR`. A release alone swaps only the image.
-3. `gh workflow run release --ref main`. It builds once, migrates and deploys dev, then test. The migrations add `identity.user.sessions_valid_after`, the grant's `workspace_id` and `scope`, the audit actions, `candidate_accounts.link_code` and `candidates.deletion_confirmation`. Each is forward-only and adds columns or tables only.
+3. `gh workflow run release --ref main -f promote=true`. It builds once, migrates and deploys dev, then test. The migrations add `identity.user.sessions_valid_after`, the grant's `workspace_id` and `scope`, the audit actions, `candidate_accounts.link_code` and `candidates.deletion_confirmation`. Each is forward-only and adds columns or tables only.
 4. Confirm the release's smoke steps passed (`/api/ready` on the public URL).
 5. The pilot, after approval: `gh workflow run deploy-pilot --ref main`. The pilot refuses to start without `delete-link-keys`, and without `candidate-auth-secret` when candidate sign-in is configured.
 

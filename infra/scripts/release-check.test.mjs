@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { changedApp, onMain, releaseDigests, testedRun } from './release-check.mjs';
 
 const sha = 'c'.repeat(40);
+const promote = 'release: promote';
 const hash = (n) => `sha256:${String(n).repeat(64)}`;
 const image = (app, n) => `ghcr.io/mindsmith-ai/credalent/${app}@${hash(n)}`;
 const release = {
@@ -57,9 +58,9 @@ test('a look-alike registry or a digest with trailing text is refused', () => {
 // SAFETY: mutation check: removed the conclusion === 'success' check from testedRun -> this test failed
 test('refuses anything test did not pass', () => {
   const runs = [
-    { sha: 'c2', conclusion: 'failure', id: 2 },
-    { sha: 'c3', conclusion: '', id: 3 },
-    { sha: 'c1', conclusion: 'success', id: 1 },
+    { title: promote, sha: 'c2', conclusion: 'failure', id: 2 },
+    { title: promote, sha: 'c3', conclusion: '', id: 3 },
+    { title: promote, sha: 'c1', conclusion: 'success', id: 1 },
   ];
   assert.throws(() => testedRun(runs, 'c2'), /^Error: no successful test stage for c2: not deployed$/);
   assert.throws(() => testedRun(runs, 'c3'), /no successful test stage for c3: not deployed/);
@@ -69,22 +70,31 @@ test('refuses anything test did not pass', () => {
 // SAFETY: mutation check: testedRun read every run instead of each commit's newest -> this test failed
 test("a commit's newest run decides", () => {
   const runs = [
-    { sha: 'c7', conclusion: 'failure', id: 72 },
-    { sha: 'c7', conclusion: 'success', id: 71 },
-    { sha: 'c6', conclusion: 'success', id: 61 },
+    { title: promote, sha: 'c7', conclusion: 'failure', id: 72 },
+    { title: promote, sha: 'c7', conclusion: 'success', id: 71 },
+    { title: promote, sha: 'c6', conclusion: 'success', id: 61 },
   ];
   assert.throws(() => testedRun(runs, 'c7'), /no successful test stage for c7: not deployed/);
-  assert.deepEqual(testedRun(runs), { sha: 'c6', conclusion: 'success', id: 61 });
+  assert.deepEqual(testedRun(runs), { title: promote, sha: 'c6', conclusion: 'success', id: 61 });
 });
 
 test('picks the newest passed commit and its run, or the one asked for', () => {
   const runs = [
-    { sha: 'c3', conclusion: 'failure', id: 3 },
-    { sha: 'c2', conclusion: 'success', id: 2 },
-    { sha: 'c1', conclusion: 'success', id: 1 },
+    { title: promote, sha: 'c3', conclusion: 'failure', id: 3 },
+    { title: promote, sha: 'c2', conclusion: 'success', id: 2 },
+    { title: promote, sha: 'c1', conclusion: 'success', id: 1 },
   ];
   assert.equal(testedRun(runs).id, 2);
   assert.equal(testedRun(runs, 'c1').id, 1);
+});
+
+// AIV-P1-721: a dev-only release concludes success without deploying test.
+// SAFETY: mutation check: removed the title filter from testedRun -> this test failed
+test('a dev-only release is never promotable, and does not hide an older promote run', () => {
+  const dev = { title: 'release: dev', sha: 'c9', conclusion: 'success', id: 9 };
+  assert.throws(() => testedRun([dev], 'c9'), /no successful test stage for c9: not deployed/);
+  const promoted = { title: promote, sha: 'c9', conclusion: 'success', id: 8 };
+  assert.equal(testedRun([dev, promoted]).id, 8);
 });
 
 // SAFETY: mutation check: onMain accepted any compare status -> this test failed

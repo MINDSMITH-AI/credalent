@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   journey:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     # Above the journey step's 70 minutes (twice the 25-minute spec for the retry, plus sign-in) and the setup.
     timeout-minutes: 90
     environment: test

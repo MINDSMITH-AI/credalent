@@ -1,12 +1,22 @@
 name: release
 # AIV-P1-122, ADR-017: a manual run from main (Actions > release > Run workflow, or `gh workflow run release --ref main`)
-# builds each image once, records its digest in release.json (a run artifact), then deploys those digests to dev and,
-# only if dev's smoke test passed, to test (deploy.yml). deploy-pilot.yml promotes the same digests. Nothing is rebuilt
-# after this run. Manual only (owner, 20 Nov and 4 Dec 2026): main merges many small PRs a day, so the owner chooses when.
+# builds each image once, records its digest in release.json (a run artifact) and deploys those digests to dev (deploy.yml).
+# With `-f promote=true` it also runs the whole Playwright suite and, only if that and dev's smoke test passed, deploys the
+# same digests to test and runs the test stage: test is the customer's environment, so it moves only on the owner's
+# word and never before the suite is green (AIV-P1-721, owner 22 Dec 2026). deploy-pilot.yml promotes the same digests,
+# from a promote run only (release-check.mjs reads the run name below). Nothing is rebuilt after this run. Manual only (owner, 20 Nov and 4 Dec 2026): main merges many small PRs a day, so the owner chooses when.
 # Every action is pinned to a commit SHA because the deploy jobs can mint Azure tokens. Until the owner sets the Azure
 # variables after the first Bicep apply (infra/README.md), only the images are built.
 on:
   workflow_dispatch:
+    inputs:
+      promote:
+        description: Also run the full e2e suite, deploy test and run the test stage
+        type: boolean
+        default: false
+
+# release-check.mjs tells a promote run from a dev-only one by this name: keep "release: promote" in step with it.
+run-name: "${{ inputs.promote && 'release: promote' || 'release: dev' }}"
 
 permissions:
   contents: read
@@ -42,11 +52,12 @@ jobs:
             exit 1
           fi
 
-  # The whole Playwright suite on this commit, once per release: pushes to main run only the smoke list on their pull
-  # request (pr.yml). It runs beside the build and the dev and test deploys, so they do not wait for it, and the
-  # promotable job requires it: a cross-feature break never reaches the pilot (AIV-P1-693, owner 19 Dec 2026).
+  # The whole Playwright suite on this commit, once per promotion: pushes to main run only the smoke list on their pull
+  # request (pr.yml). It runs beside the build and the dev deploy; the test deploy waits for it, so a cross-feature
+  # break reaches neither test nor the pilot (AIV-P1-693, owner 19 Dec 2026; AIV-P1-721).
   full-e2e:
     needs: gate
+    if: inputs.promote
     uses: ./.github/workflows/e2e.yml
     with:
       mode: full
@@ -118,9 +129,10 @@ jobs:
       contents: read
       id-token: write
 
-  # Test runs only what dev's smoke test passed. deploy-pilot.yml requires this run to conclude success (the promotable job).
+  # Test runs only what dev's smoke test and the full suite passed. deploy-pilot.yml requires this run to conclude success (the promotable job).
   deploy-test:
-    needs: [images, deploy-dev]
+    needs: [images, deploy-dev, full-e2e]
+    if: inputs.promote
     uses: ./.github/workflows/deploy.yml
     with:
       environment: test
@@ -226,11 +238,12 @@ jobs:
       - if: steps.stage.outcome == 'failure'
         run: exit 1
 
-  # deploy-pilot.yml promotes a commit only from a release run that concluded success. Skipped jobs do not fail a run, so this
-  # job does: the run passes only when test was deployed and every check after it passed.
+  # deploy-pilot.yml promotes a commit only from a promote run that concluded success. Skipped jobs do not fail a run, so this
+  # job does: the run passes only when test was deployed and every check after it passed. A dev-only run has no test stage
+  # to judge, so it skips this job and is never promotable (release-check.mjs).
   promotable:
     needs: [full-e2e, deploy-test, test-stage]
-    if: always()
+    if: always() && inputs.promote
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -252,7 +265,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The one place "Test stage failed" closes: only when the whole release passed. A failure the stage did not report
       # itself (a failed test deploy, a cancel) opens or updates it here; a run that never reached test (gate,
-      # images or dev failed), or one only the full suite failed, files nothing.
+      # images, dev or the full suite failed) files nothing.
       - if: always()
         env:
           OUTCOME: ${{ steps.check.outcome == 'success' && 'success' || ((needs.test-stage.result == 'failure' || needs.deploy-test.result == 'skipped' || (needs.full-e2e.result != 'success' && needs.test-stage.result == 'success')) && 'report' || 'failure') }}

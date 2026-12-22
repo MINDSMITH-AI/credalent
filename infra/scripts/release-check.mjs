@@ -32,10 +32,12 @@ export function changedApp(digests, registry) {
 }
 
 /**
- * runs: release runs newest first ({ sha, conclusion, id }). A run concludes success only when dev, test and every test-stage
- * check passed. A commit's newest run decides, so a later failed run makes it not promotable again.
+ * runs: release runs newest first ({ sha, conclusion, id, title }). Only a promote run (release.yml's run-name) reaches test:
+ * a dev-only run concludes success without a test stage and is ignored. A promote run concludes success only when dev, test
+ * and every test-stage check passed. A commit's newest promote run decides, so a later failed one makes it not promotable again.
  */
-export function testedRun(runs, wanted) {
+export function testedRun(all, wanted) {
+  const runs = all.filter((r) => r.title === 'release: promote');
   const newest = runs.filter((r, i) => runs.findIndex((e) => e.sha === r.sha) === i);
   const hit = newest.find((r) => r.conclusion === 'success' && (!wanted || r.sha === wanted));
   if (!hit) throw new Error(`no successful test stage for ${wanted || 'any commit'}: not deployed`);
@@ -53,11 +55,14 @@ const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' });
 function main([cmd, arg, sha]) {
   if (cmd === 'test-stage') {
     const fields = ['run', 'list', '--workflow', 'release', '--branch', 'main', '--limit', '200'];
-    const runs = JSON.parse(run('gh', [...fields, '--json', 'headSha,conclusion,databaseId'])).map((r) => ({
-      sha: r.headSha,
-      conclusion: r.conclusion,
-      id: r.databaseId,
-    }));
+    const runs = JSON.parse(run('gh', [...fields, '--json', 'headSha,conclusion,databaseId,displayTitle'])).map(
+      (r) => ({
+        title: r.displayTitle,
+        sha: r.headSha,
+        conclusion: r.conclusion,
+        id: r.databaseId,
+      }),
+    );
     const hit = testedRun(runs, arg);
     const repo = process.env.GITHUB_REPOSITORY;
     onMain(hit.sha, run('gh', ['api', `repos/${repo}/compare/${hit.sha}...main`, '--jq', '.status']).trim());
