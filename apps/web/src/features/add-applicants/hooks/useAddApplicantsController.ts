@@ -332,8 +332,12 @@ export function useAddApplicantsController(jobId: string, services = SERVICES, m
       const byFile = new Map(
         rows.flatMap((r) => (r.upload.phase === 'done' && !r.added ? [[r.upload.fileId, r] as const] : [])),
       );
-      // A save sent before goes again as it was; only files never sent are split anew.
-      attempted.current = attempted.current.filter((save) => save.fileIds.every((id) => byFile.has(id)));
+      // A save sent before goes again as it was; only files never sent are split anew. Where the list holds one save only
+      // (a CV upload link, used once), it is kept only while it is still everything ready, so no second save follows it.
+      const oneSave = max <= MAX_BATCH_ARRIVALS;
+      attempted.current = attempted.current.filter(
+        (save) => save.fileIds.every((id) => byFile.has(id)) && (!oneSave || save.fileIds.length === byFile.size),
+      );
       const sent = new Set(attempted.current.flatMap((save) => save.fileIds));
       const saves = [
         ...attempted.current,

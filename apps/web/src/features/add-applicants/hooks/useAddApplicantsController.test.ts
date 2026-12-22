@@ -367,6 +367,20 @@ describe('Scenario: Confirming twice adds once', () => {
   });
 });
 
+// SAFETY: mutation check: removed the one-save condition from the pinned saves -> this test failed (two saves)
+it('a list of one save (the upload link): after a failed save, a CV added since goes with it, in one save', async () => {
+  const add = vi.fn(async (input: { fileIds: string[] }) => saved(input.fileIds.length));
+  add.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  const { result } = setup(add, undefined, undefined, 200);
+  act(() => result.current.onSourceChange('email'));
+  act(() => result.current.onConfirmedChange(true));
+  await pick(result, [pdf(1)]);
+  await act(async () => result.current.onSubmit());
+  await pick(result, [pdf(2)]);
+  await act(async () => result.current.onSubmit());
+  expect(add.mock.calls.map(([input]) => input.fileIds.length)).toEqual([1, 2]);
+});
+
 // AIV-P1-267: "the upload fails: an error says which files did not upload, and Try again keeps the rest".
 describe('Scenario: Try again sends a file whose upload did not finish, and keeps the rest', () => {
   it('retries only that file; the others keep their state', async () => {
