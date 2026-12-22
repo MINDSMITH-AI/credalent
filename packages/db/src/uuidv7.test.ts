@@ -11,6 +11,13 @@ describe('uuidv7', () => {
     expect(uuidv7(1_000)).not.toBe(uuidv7(1_000));
   });
 
+  // SAFETY: mutation check: left the 12 bits after the time random -> this test failed
+  it('ids made in the same millisecond sort in the order they were made', () => {
+    const ids = Array.from({ length: 2000 }, () => uuidv7(5_000));
+    expect(ids.toSorted()).toEqual(ids);
+    expect(new Set(ids).size).toBe(2000);
+  });
+
   it('sorts by creation time', () => {
     expect(uuidv7(1_000) < uuidv7(2_000)).toBe(true);
   });
