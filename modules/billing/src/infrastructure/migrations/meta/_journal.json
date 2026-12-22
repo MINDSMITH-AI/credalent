@@ -71,6 +71,20 @@
       "when": 1796999671766,
       "tag": "0009_workspace_subscription",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797973839056,
+      "tag": "0010_feature_intake_group",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797973839410,
+      "tag": "0011_intake_feature_seed",
+      "breakpoints": true
     }
   ]
 }

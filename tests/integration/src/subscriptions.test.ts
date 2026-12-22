@@ -49,6 +49,9 @@ const urlFor = (role: string) =>
 
 const aed = (amountMinor: number) => ({ amountMinor, currency: 'AED' as const });
 const teamFeatures: PlanFeatures = {
+  'intake.email': { kind: 'on' },
+  'intake.outlook': { kind: 'off' },
+  'intake.cvs': { kind: 'number', value: 200 },
   'evidence.checks': { kind: 'number', value: 500 },
   'evidence.authorship': { kind: 'on' },
   'interviews.calendar': { kind: 'on' },

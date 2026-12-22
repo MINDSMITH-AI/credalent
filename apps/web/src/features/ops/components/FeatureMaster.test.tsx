@@ -21,6 +21,13 @@ const show = (node: ReactNode) => render(<IntlProvider {...intl}>{node}</IntlPro
 const features: Feature[] = [
   { key: 'core.members', label: 'Members', group: 'core', type: 'limit', routes: ['/settings/people'] },
   {
+    key: 'intake.cvs',
+    label: 'CVs read',
+    group: 'intake',
+    type: 'monthly_quota',
+    routes: ['/jobs/:id/import'],
+  },
+  {
     key: 'evidence.checks',
     label: 'Evidence checks',
     group: 'evidence',
@@ -42,7 +49,7 @@ describe('Scenario: The list shows the master', () => {
     show(<FeatureMaster rows={rows} add={<button type="button">Add a feature</button>} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Feature master' })).toBeTruthy();
     expect(screen.getByText('Add a feature')).toBeTruthy();
-    expect(screen.getByText('In 3 groups')).toBeTruthy();
+    expect(screen.getByText('In 4 groups')).toBeTruthy();
     expect(screen.getByText('Arabic interview guides', { selector: 'p > span' })).toBeTruthy();
     // The plan tile has no figure: "Not yet available", never a 0.
     expect(screen.getByText('plans use them').parentElement?.textContent).toContain('Not yet available');
@@ -59,6 +66,7 @@ describe('Scenario: The list shows the master', () => {
     expect(text).toContain('/jobs/:id/evidence');
     expect(text).toContain('POST /api/evidence/check');
     expect(within(table).getByRole('rowheader', { name: 'Evidence' })).toBeTruthy();
+    expect(within(table).getByRole('rowheader', { name: 'Intake' })).toBeTruthy();
     expect(within(table).getAllByText('Not yet available').length).toBeGreaterThan(0);
   });
 });

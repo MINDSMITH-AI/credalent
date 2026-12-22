@@ -18,6 +18,7 @@ async function teamOnSale(page: Page, name: string) {
   await page.getByLabel('Members included').fill('10');
   await page.getByLabel('Live jobs', { exact: true }).fill('5');
   await page.getByLabel('Extra member').fill('120');
+  await page.getByLabel('CVs read').fill('200');
   await page.getByLabel('Evidence checks').fill('500');
   await page.getByRole('button', { name: 'Preview pricing card' }).click();
   await page.getByRole('button', { name: 'Save as draft' }).click();
