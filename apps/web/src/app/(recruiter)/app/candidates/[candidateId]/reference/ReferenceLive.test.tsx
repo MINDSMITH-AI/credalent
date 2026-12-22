@@ -23,6 +23,7 @@ afterEach(() => {
 const data = {
   candidateId: '0190d4a2-0000-7000-8000-00000000c001',
   jobId: '0190d4a2-0000-7000-9000-000000001031',
+  name: 'Sara Al Qahtani',
   today: '2026-12-04',
   options: [
     { source: 'CV', id: '0190d4a2-0000-7000-8000-00000000a001', excerpt: 'Cut inference cost by 40%' },
@@ -103,4 +104,13 @@ it('leaves an untouched form without asking', async () => {
   await user.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(router.push).toHaveBeenCalled();
+});
+
+it('leads back to the candidate by name', () => {
+  draw();
+  const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+  expect(crumbs.textContent).toBe('Candidates/Sara Al Qahtani/Record a reference');
+  expect(screen.getByRole('link', { name: 'Sara Al Qahtani' }).getAttribute('href')).toBe(
+    `/app/candidates/${data.candidateId}?job=${data.jobId}`,
+  );
 });

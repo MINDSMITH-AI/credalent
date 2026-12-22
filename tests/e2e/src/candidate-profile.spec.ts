@@ -631,7 +631,7 @@ test(`Scenarios: Sara at a glance: summary, needs, why, ask and proof, by keyboa
     summary.getByText('Interview Sara Al Qahtani. Strongest match, and most of it is confirmed by a second source.'),
   ).toBeVisible();
   await expect(summary).toContainText(`confirmed by a second source${score.verifiedPercent}%`);
-  await expect(summary).toContainText(`skills at the need${score.meets}/${score.count}`);
+  await expect(summary).toContainText(`at the needed level${score.meets}/${score.count}`);
 
   const why = page.getByRole('region', { name: 'Why' });
   await expect(why.getByRole('listitem')).toHaveText([

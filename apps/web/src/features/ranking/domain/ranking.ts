@@ -380,8 +380,8 @@ export const FIRST_ROWS = 7;
 
 export type RankingFilters = {
   query: string;
-  /** '' is every stage ("Stage: all"). */
-  stage: Stage | '';
+  /** '' is every stage ("Stage: all"); a round key narrows to one interview line. */
+  stage: Stage | RoundKey | '';
   /** A competency name; '' is any ("Missing evidence: any"). */
   missing: string;
   /** Simple mode's bucket (AIV-P1-263); '' is "All". It narrows the list shown and changes no one. */
@@ -403,7 +403,7 @@ export function filterRows(rows: CandidateRow[], { query, stage, missing, sugges
     (row) =>
       // The file name stands in for an unread name in the search, as on the row's secondary line.
       (!q || (row.fileName ?? row.name ?? '').toLocaleLowerCase().includes(q)) &&
-      (!stage || row.stage === stage) &&
+      (!stage || row.stage === stage || roundKey(row) === stage) &&
       // A row with no evidence to score lacks every competency and needs evidence (AIV-P1-325).
       (!missing || row.noEvidence || (row.score !== null && lacks(row.score, missing))) &&
       (!bucket ||
@@ -411,8 +411,49 @@ export function filterRows(rows: CandidateRow[], { query, stage, missing, sugges
   );
 }
 
-/** The filters' choices: the stages and missing competencies the rows have, in first-seen (rank) order. */
-export const stageOptions = (rows: CandidateRow[]) => [...new Set(rows.map((row) => row.stage))];
+/** The pipeline order the Stage filter and sort follow; a new intake stage fails the type check here. */
+const PIPELINE: Record<Stage, number> = {
+  new: 0,
+  first_pass_done: 1,
+  assessing: 2,
+  interview: 3,
+  in_process: 4,
+  round2_shortlist: 5,
+  in_pool: 6,
+  not_advanced: 7,
+  withdrawn: 8,
+  removed: 9,
+};
+const ROUND_ORDER = ['to_schedule', 'scheduled', 'in_progress', 'scorecard_due', 'completed'] as const;
+
+/** The filter's value for a row that reads an interview line ("Round 1, scorecard due") instead of its stage. */
+export type RoundKey = `round:${number}:${(typeof ROUND_ORDER)[number]}`;
+export const roundKey = (row: Pick<CandidateRow, 'stage' | 'interview'>): RoundKey | null =>
+  stageLineIsStage(row) || !row.interview ? null : `round:${row.interview.round}:${row.interview.status}`;
+
+/** Where a row's shown line stands in the pipeline: Round 1 lines after "Chosen for interview", later rounds after the shortlist. */
+export function pipelinePosition(row: Pick<CandidateRow, 'stage' | 'interview'>): number {
+  const { interview } = row;
+  if (stageLineIsStage(row) || !interview) return PIPELINE[row.stage];
+  const after = interview.round > 1 ? PIPELINE.round2_shortlist : PIPELINE.interview;
+  return after + (interview.round * 10 + ROUND_ORDER.indexOf(interview.status) + 1) / 1000;
+}
+
+export type StageOption = { value: Stage } | { value: RoundKey; interview: RowInterview };
+
+/** The filter's choices: the stages the rows have and the interview lines they read, in pipeline order. */
+export function stageOptions(rows: CandidateRow[]): StageOption[] {
+  const found = new Map<string, { at: number; option: StageOption }>();
+  for (const row of rows) {
+    found.set(row.stage, { at: PIPELINE[row.stage], option: { value: row.stage } });
+    const value = roundKey(row);
+    if (value && row.interview)
+      found.set(value, { at: pipelinePosition(row), option: { value, interview: row.interview } });
+  }
+  return [...found.values()].toSorted((a, b) => a.at - b.at).map((f) => f.option);
+}
+
+/** The filter's choices: the missing competencies the rows have, in first-seen (rank) order. */
 export const missingOptions = (rows: CandidateRow[]) => [...new Set(rows.flatMap((row) => row.score?.missing ?? []))];
 
 /** Columns the Columns menu can hide; "#" and "Candidate" always show. */

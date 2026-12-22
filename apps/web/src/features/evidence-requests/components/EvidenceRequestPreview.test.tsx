@@ -169,7 +169,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
   it('Scenario: the note under the preview: "No automatic reminders." when follow-up is off (AIV-P1-512)', () => {
     const { rerender } = show(view([person('Sara Al Qahtani', 'Hi Sara,')]));
     const note =
-      'Nothing changes until you confirm, and nothing is sent. A reminder after 2 days, at most twice. Two minutes for the candidate. Declining costs nothing.';
+      'Nothing is sent until you confirm. Cancel keeps a draft, not sent: open it again with “Request evidence”. A reminder after 2 days, at most twice. Two minutes for the candidate. Declining costs nothing.';
     expect(screen.getByRole('dialog', { name: 'Preview: evidence request to Sara Al Qahtani' }).textContent).toContain(
       note,
     );
@@ -179,7 +179,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
       </IntlProvider>,
     );
     expect(screen.getByRole('dialog', { name: 'Preview: evidence request to Sara Al Qahtani' }).textContent).toContain(
-      'Nothing changes until you confirm, and nothing is sent. No automatic reminders.',
+      'Nothing is sent until you confirm. Cancel keeps a draft, not sent: open it again with “Request evidence”. No automatic reminders.',
     );
     rerender(
       <IntlProvider {...intl}>
@@ -188,7 +188,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     );
     // The bulk note says only the first sentence: the reminders are in its consequence line.
     expect(screen.getByRole('dialog', { name: 'Preview: evidence requests to 2 people' }).textContent).toContain(
-      'Nothing changes until you confirm. Nothing is sent before then.',
+      'Nothing is sent until you confirm. Cancel keeps each draft, not sent: open it again with “Request evidence”.',
     );
   });
 

@@ -40,7 +40,6 @@
 // - admins and recruiters see a row's duplicates as a chip, its actions in the details (AIV-P1-018; deviations in DuplicateActions.tsx);
 // - AIV-P2-140: an archived person's name carries the shared Archived chip.
 
-import type { Stage } from '@credalent/intake';
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Button,
@@ -74,6 +73,7 @@ import {
   type CandidateScore,
   type HideableColumn,
   type RankingFilters,
+  type StageOption,
 } from '../domain/ranking.ts';
 import type { CompareState } from '../domain/selection.ts';
 import type { Suggestion } from '../domain/simple.ts';
@@ -136,7 +136,7 @@ export type RankingTableView =
       counts: Record<Suggestion, number>;
       panelId: string | null;
       onPanelChange: (personId: string | null) => void;
-      stages: Stage[];
+      stages: StageOption[];
       missingChoices: string[];
       hidden: HideableColumn[];
       onToggleColumn: (column: HideableColumn) => void;
@@ -321,7 +321,7 @@ export function RankingTable({
         }),
       // A row assessed with nothing found says so with its "Re-assess" (AIV-P1-468).
       ...(column.id === 'score' && { cell: scoreCell(retry) }),
-      ...(column.id === 'gap' && { width: '12rem' }),
+      ...(column.id === 'gap' && { width: '10rem' }),
       // The ceiling is a figure read from the assessment: its basis is stated once, in the header (AGENTS.md 1.7).
       ...(column.id === 'upTo' && { basis: { kind: 'observed' as const, label: t('observed') }, width: '8rem' }),
       // The date column names the workspace time zone it shows (AGENTS.md 3.9).

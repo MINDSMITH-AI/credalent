@@ -1,3 +1,4 @@
+import { sortRows } from './listState.ts';
 import type { RankingRow } from '@credalent/assessment';
 import type { ApplicationListItem, Stage } from '@credalent/intake';
 import { describe, expect, it } from 'vitest';
@@ -49,7 +50,14 @@ const ranked = (n: number, rank: number, backed: number, upTo: number, missing: 
   upperBound: upTo,
   verifiedScore: null,
   // One skill bar per missing competency: an id the rubric no longer names ('gone') is left out.
-  skills: missing.map((competencyId) => ({ competencyId, weightPercent: 10, levelNeeded: 3, proven: 1, claimed: 2 })),
+  skills: missing.map((competencyId) => ({
+    competencyId,
+    weightPercent: 10,
+    levelNeeded: 3,
+    proven: 1,
+    claimed: 2,
+    points: 3,
+  })),
   meetsNeed: 3,
   competencyCount: 6,
   confidence: 'High',
@@ -147,7 +155,7 @@ describe('toCandidateRows', () => {
         confidence: 'High',
         missing: ['Product judgement'],
         investigate: ['Product judgement'],
-        skills: [{ name: 'Product judgement', weightPercent: 10, levelNeeded: 3, proven: 1, claimed: 2 }],
+        skills: [{ name: 'Product judgement', weightPercent: 10, levelNeeded: 3, proven: 1, claimed: 2, points: 3 }],
         band: null,
         assessedAt: at,
         // AIV-P1-256: the one status line, from the same ranking rows.
@@ -247,7 +255,7 @@ describe('filterRows', () => {
   });
 
   it('offers the stages and missing competencies the rows have, in rank order', () => {
-    expect(stageOptions(rows)).toEqual(['new', 'in_process']);
+    expect(stageOptions(rows)).toEqual([{ value: 'new' }, { value: 'in_process' }]);
     expect(missingOptions(rows)).toEqual(['Product judgement', 'Retrieval and evaluation']);
   });
 });
@@ -464,6 +472,42 @@ describe('stageLineIsStage (AIV-P1-689)', () => {
     ['removed', afterRound1, true],
   ] as const)('%s with %o reads the stage: %s', (stage, interview, expected) => {
     expect(stageLineIsStage({ stage, interview })).toBe(expected);
+  });
+});
+
+const roundOf = (status: 'scorecard_due' | 'scheduled', round = 1) =>
+  ({ id: 'i', round, roundName: null, status, scheduledAt: null, today: false }) as const;
+const staged = (id: string, stage: CandidateRow['stage'], i?: CandidateRow['interview']) =>
+  ({ id, personId: id, name: id, stage, score: null, ...(i && { interview: i }) }) as CandidateRow;
+
+describe('AIV-P1-E23: the Stage filter and sort follow what the rows read', () => {
+  const lines = [
+    staged('due', 'interview', roundOf('scorecard_due')),
+    staged('out', 'not_advanced'),
+    staged('new', 'new'),
+    staged('short', 'round2_shortlist'),
+  ];
+
+  it('offers the round a row reads, in pipeline order', () => {
+    expect(stageOptions(lines).map((o) => o.value)).toEqual([
+      'new',
+      'interview',
+      'round:1:scorecard_due',
+      'round2_shortlist',
+      'not_advanced',
+    ]);
+    const only = (stage: 'interview' | 'round:1:scorecard_due') =>
+      filterRows(lines, { ...NO_FILTERS, stage }).map((r) => r.id);
+    expect([only('round:1:scorecard_due'), only('interview')]).toEqual([['due'], ['due']]);
+  });
+
+  it('sorts by Stage in pipeline order, not by the stage key', () => {
+    expect(sortRows(lines, { column: 'stage', direction: 'ascending' }).map((r) => r.id)).toEqual([
+      'new',
+      'due',
+      'short',
+      'out',
+    ]);
   });
 });
 

@@ -60,9 +60,11 @@ export function SkillEvidence({
     );
   const card = evidence.cards.find((c) => c.competencyId === column.competencyId);
   const backing = card?.items.filter((i) => i.highlighted) ?? [];
-  const claims = card?.items.filter((i) => !i.highlighted && i.own?.provenance === 'claim') ?? [];
+  // An item with no `own` reads as the lead does, so a claim-only competency's lines are claims (AGENTS.md 1.6).
+  const isClaim = (i: { own: { provenance: string } | null }) => (i.own ?? card?.lead)?.provenance === 'claim';
+  const claims = card?.items.filter((i) => !i.highlighted && isClaim(i)) ?? [];
   // Inspected work that does not reach the needed level is not a claim: it has its own label.
-  const inspected = card?.items.filter((i) => !i.highlighted && i.own?.provenance !== 'claim') ?? [];
+  const inspected = card?.items.filter((i) => !i.highlighted && !isClaim(i)) ?? [];
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {card?.lead && (

@@ -252,7 +252,7 @@ export function DataTable<Row>({
           </tr>
           {details && (
             <tr>
-              <td colSpan={span} className="border-b border-border bg-surface-subtle p-5">
+              <td colSpan={span} className="border-b border-border bg-surface-subtle px-6 py-5">
                 {details}
               </td>
             </tr>

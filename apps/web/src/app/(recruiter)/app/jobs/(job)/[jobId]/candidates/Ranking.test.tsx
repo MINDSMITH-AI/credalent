@@ -435,7 +435,7 @@ describe('Scenario: Filter by missing evidence', () => {
         ...huda,
         score: huda.score && {
           ...huda.score,
-          skills: [{ name: 'Arabic NLP', proven: 1, claimed: 1, levelNeeded: 3, weightPercent: 10 }],
+          skills: [{ name: 'Arabic NLP', proven: 1, claimed: 1, levelNeeded: 3, weightPercent: 10, points: 3 }],
         },
       },
     ];
@@ -1812,6 +1812,7 @@ const skill = (name: string, proven: number, claimed: number, levelNeeded: numbe
   claimed,
   levelNeeded,
   weightPercent,
+  points: 0,
 });
 const simpleRow = (n: number, name: string, backed: number, verified: number, api: number): CandidateRow => {
   const row = scoredRow(n, name, backed, backed + 10, ['Test data']);
@@ -2394,6 +2395,8 @@ const scoredSkill = (name: string, weightPercent: number, proven: number, claime
   levelNeeded: 3,
   proven,
   claimed,
+  // What the module counts for it; the chip draws this, never its own sum.
+  points: Math.round((weightPercent * Math.min(proven, 3)) / 3),
 });
 
 // AIV-P1-692: a scored row stays one line; its duplicate and its competencies are behind the arrow.
@@ -2408,7 +2411,7 @@ describe('Feature: Uniform rows with details (AIV-P1-692)', () => {
     duplicates: { personId: 'p1', mergedCount: 1, undo: { id: 'm1', name: 'Omar H.' }, possible: [] } as never,
   };
 
-  // SAFETY: mutation check: points taken from the claimed level -> this test failed ("30 of 30" on a claim)
+  // SAFETY: mutation check: the chip drew `weightPercent` instead of the counted `points` -> this test failed ("30 of 30" on a claim)
   it('shows a chip in the closed row, and tags and Undo merge in the details; a claim is 0 of its weight', async () => {
     showRanking([row]);
     const closed = bodyRows()[0] as HTMLElement;
