@@ -28,7 +28,7 @@ export default async function JobInterviewsPage({ params }: PageProps<'/app/jobs
       {/* The job's week in the cross-job calendar; `job` is the filter the global Interviews page reads (AIV-P1-713, PR #1803). */}
       <Link
         href={`/app/interviews?show=week&job=${jobId}` as Route}
-        className="self-start text-body text-action underline"
+        className="self-start text-body text-brand-text underline underline-offset-2"
       >
         {t('interviews.openJobCalendar')}
       </Link>
