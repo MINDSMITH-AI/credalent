@@ -6146,8 +6146,8 @@
     "claim": "Claimed only",
     "missing": "Insufficient evidence",
     "status": "{status, select, met {Meets the required level} below {Below the required level} other {Unverified}}",
-    "mapping": "Mapping confidence {confidence}% · {source}",
-    "confidence": "Evidence confidence {value, select, High {high} Medium {medium} other {low}}",
+    "mapping": "Mapping certainty {certainty}% · {source}",
+    "confidence": "Evidence reliability {value, select, High {high} Medium {medium} other {low}}",
     "citation": "Source {number}",
     "details": "Evidence and level descriptions"
   },

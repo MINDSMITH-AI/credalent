@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db';
-import type { EvidenceItemView, Strength } from '@credalent/evidence';
+import { GRADE_LIMIT, type EvidenceItemView, type Strength } from '@credalent/evidence';
 import { ForbiddenError, type Action, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
 import {
   assess,
@@ -262,24 +262,28 @@ export type AssessCandidateInput = {
  */
 export function toLinks(candidateId: string, jobId: string, evidence: readonly EvidenceItemView[]): EvidenceLink[] {
   // Another candidate's item can never be cited in this candidate's score, whatever list the caller passed.
-  return evidence
-    .filter((item) => item.candidateId === candidateId)
-    .flatMap((item) =>
-      item.competencies
-        .filter((c) => c.jobId === jobId)
-        .map((c) => ({
-          itemId: item.id,
-          competencyId: c.competencyId,
-          level: c.level,
-          strength: item.strength,
-          provenance: item.provenance,
-          // The line's identity only (AIV-P1-285): which CV sentence it is, so one sentence is one claim. Compared for
-          // equality only, never read, stored or logged.
-          // shortcut: one line is one exact excerpt, so two overlapping quotes of one sentence each widen "up to"; key it by
-          // the CV span once mapping stores spans for CV lines (mapping.ts `excerptSpan` shortcut).
-          ...(item.source.kind === 'cv' && { cvLine: `${item.sourceId}\u0000${item.excerpt}` }),
-        })),
-    );
+  return (
+    evidence
+      .filter((item) => item.candidateId === candidateId)
+      // Policy 2 inserted these automatically. An assess-only replay has no new mapping to supersede them.
+      .filter((item) => item.source.kind !== 'repository' || item.limit !== GRADE_LIMIT)
+      .flatMap((item) =>
+        item.competencies
+          .filter((c) => c.jobId === jobId)
+          .map((c) => ({
+            itemId: item.id,
+            competencyId: c.competencyId,
+            level: c.level,
+            strength: item.strength,
+            provenance: item.provenance,
+            // The line's identity only (AIV-P1-285): which CV sentence it is, so one sentence is one claim. Compared for
+            // equality only, never read, stored or logged.
+            // shortcut: one line is one exact excerpt, so two overlapping quotes of one sentence each widen "up to"; key it by
+            // the CV span once mapping stores spans for CV lines (mapping.ts `excerptSpan` shortcut).
+            ...(item.source.kind === 'cv' && { cvLine: `${item.sourceId}\u0000${item.excerpt}` }),
+          })),
+      )
+  );
 }
 
 // jsonb stores object keys in its own order, so compare with keys sorted.

@@ -1,5 +1,6 @@
 export { groupOrigins } from '../domain/fingerprint.ts';
-export { LEVEL_CAP } from '../domain/mapping.ts';
+export { README_LIMIT } from '../domain/repository.ts';
+export { GRADE_LIMIT, LEVEL_CAP } from '../domain/mapping.ts';
 // The only public surface of @credalent/evidence (ADR-002).
 import type { EventDefinition } from '@credalent/db/outbox';
 import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';

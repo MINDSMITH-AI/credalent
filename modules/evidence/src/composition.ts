@@ -814,16 +814,18 @@ type RubricReads = {
 
 const rubricsOf = (config: RubricReads) => async (tx: Tx, workspaceId: string, candidateId: string) => {
   let testing = false;
+  let hasSkills = false;
   const anchored: { competencyId: string; skills: string[] }[][] = [];
   for (const jobId of await config.jobsForCandidate(tx, workspaceId, candidateId)) {
     const rubric = await config.approvedRubric(tx, workspaceId, jobId);
     if (!rubric) continue;
+    hasSkills ||= rubric.competencies.some((c) => c.skillNames?.length);
     testing ||= isTestingRubric(rubric.competencies);
     const guides = await config.rubricGuides(tx, workspaceId, jobId);
     const asked = askedSkills(rubric.competencies.filter((c) => c.skillNames?.length || guides.get(c.id)?.anchors));
     if (asked.length) anchored.push(asked);
   }
-  return { testing, anchored };
+  return { testing, anchored, hasSkills };
 };
 
 /**

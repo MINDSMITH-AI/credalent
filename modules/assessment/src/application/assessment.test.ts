@@ -452,3 +452,15 @@ it('skill score never changes the competency score or default rank', () => {
     ['sara', low.backedScore],
   ]);
 });
+
+// SAFETY: mutation check: removed legacy grade exclusion -> assessment-only replay failed
+it('an assessment-only replay cannot revive an automatic scan grade', () => {
+  const item = cvItem('grade', 'c-python', 5, 'medium');
+  const old = {
+    ...item,
+    source: { ...item.source, kind: 'repository' as const },
+    limit:
+      "Measured from the repository's code by the skill scan: it shows use of the skill, not how well it was applied.",
+  };
+  expect(toLinks('maria', JOB, [old])).toEqual([]);
+});

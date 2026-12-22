@@ -1189,15 +1189,24 @@ const sha256 = (input: string) => createHash('sha256').update(input).digest('hex
 const quote = (text: string, q: string) => ({ quote: q, start: text.indexOf(q), end: text.indexOf(q) + q.length });
 const fingerprint = (text: string, rubric = 'v1', prompt = 'map@3') => sourceFingerprint(sha256, text, rubric, prompt);
 
+// SAFETY: mutation check: removed competency selection check -> skill requiring implementation failed
 it('a skill requiring implementation cannot be backed by author counts or a path alone', () => {
   const path = 'tests/example.spec.ts';
   const history = 'authored 52 of 130 commits';
   const text = 'expect(result).toEqual(expected)';
   const source = { ...repo(), ...sourceText('suite', [history], [], [{ path, text, document: false }]) };
+  const other = guardLinks({
+    competencyIds: [PYTHON],
+    implementationRequired: new Set([PYTHON]),
+    sources: [{ ...source, fileSpans: source.fileSpans.map((f) => ({ ...f, competencyIds: ['other'] })) }],
+    grades: [],
+    links: [link({ competencyId: PYTHON, quote: text, start: source.text.indexOf(text), level: 2 })],
+  });
+  expect(other.links[0]?.provenance).toBe('claim');
   const guarded = guardLinks({
     competencyIds: [PYTHON],
     implementationRequired: new Set([PYTHON]),
-    sources: [source],
+    sources: [{ ...source, fileSpans: source.fileSpans.map((f) => ({ ...f, competencyIds: [PYTHON] })) }],
     grades: [],
     links: [history, path, text].map((part) =>
       link({ competencyId: PYTHON, quote: part, start: source.text.indexOf(part), level: 2 }),

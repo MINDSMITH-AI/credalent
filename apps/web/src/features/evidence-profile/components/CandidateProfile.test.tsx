@@ -1097,7 +1097,7 @@ it('separates skill level, coverage and citation confidence from fit', async () 
   expect(document.activeElement).toBe(toggle);
   await userEvent.setup().click(toggle);
   expect(toggle.closest('details')?.open).toBe(true);
-  region.getByText(/Mapping confidence 90%/);
+  region.getByText(/Mapping certainty 90%/);
   region.getByText('One inspected file.');
   region.getByText('return ranked');
 });

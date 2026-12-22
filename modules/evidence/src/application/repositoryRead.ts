@@ -30,6 +30,7 @@ import {
   normaliseLogin,
   parseRepositoryUrl,
   strengthCapOf,
+  README_LIMIT,
   TEST_FILE_LIMIT,
   testFileExcerpt,
   type OwnedRepository,
@@ -59,6 +60,7 @@ import {
   type SkillGrade,
   type SkillSignal,
   targetSkills,
+  fileRole,
 } from '../domain/skill-signals/classify.ts';
 import { AUTHORSHIP_COMMITS, ownFiles, selectCode, type CodeSelection } from '../domain/code-selection.ts';
 import { LINK_LABEL, MAX_LINK_LENGTH } from '../domain/link.ts';
@@ -231,7 +233,12 @@ export type RepositoryReadStore = {
   replaceGrades(workspaceId: string, sourceId: string, rubricVersionId: string, grades: SkillGradeRow[]): Promise<void>;
   listGrades(workspaceId: string, candidateId: string, rubricVersionId: string): Promise<SkillGradeView[]>;
   /** Inserts `source` (unless null), then its items and merged pull requests. */
-  insertItems(source: EvidenceSource | null, items: EvidenceItem[], pulls: MergedPullRequestRow[]): Promise<void>;
+  insertItems(
+    source: EvidenceSource | null,
+    items: EvidenceItem[],
+    pulls: MergedPullRequestRow[],
+    notes?: import('../domain/cv.ts').SourceNote[],
+  ): Promise<void>;
   /** "owner/name#12" for every merged pull request already recorded for the candidate. */
   knownPullRequests(workspaceId: string, candidateId: string): Promise<Set<string>>;
   /** Newest first. */
@@ -562,7 +569,7 @@ export function repositoryReadUseCases(ports: RepositoryPorts) {
  * its test plan is read (AIV-P1-186), and per job the competencies with code anchors, with the skills each asks for,
  * whose own files are chosen (AIV-P1-193). Per job, so one job's choice never depends on the candidate's other jobs.
  */
-type RubricAsks = { testing: boolean; anchored: { competencyId: string; skills: string[] }[][] };
+type RubricAsks = { hasSkills?: boolean; testing: boolean; anchored: { competencyId: string; skills: string[] }[][] };
 
 type WorkerPorts = Pick<RepositoryPorts, 'readStoreFor' | 'publishRecorded' | 'newId' | 'now'> & {
   github: GitHubPort;
@@ -826,12 +833,23 @@ async function storeSource(
     };
     // AIV-P1-186, AIV-P1-193: the test plan and each of the candidate's own files read are excerpts of this source,
     // cited by path, mapped with it; never whole.
-    // shortcut: text aimed at the AI is cut out but not kept as an "Unusual content" note for a person, as link and
-    // document reads keep it; store the notes once the repository source shows notes on the profile.
-    // shortcut: every file read carries TEST_FILE_LIMIT ("…not that the tests run or pass"), right while only QA
-    // competencies have code anchors; word a limit per kind of file when another job type's anchors are signed off.
+    const notes: import('../domain/cv.ts').SourceNote[] = [];
     const files = measured.files.flatMap(({ path, text }) => {
-      const excerpt = testFileExcerpt(text, detectUnusualContent(text));
+      const flagged = detectUnusualContent(text);
+      for (const n of flagged)
+        notes.push({
+          workspaceId,
+          sourceId,
+          candidateId: read.candidateId,
+          createdAt: checkedAt,
+          id: newId(),
+          excerpt: n.excerpt,
+          excerptSpan: path,
+          reason: n.reason,
+        });
+      const description = fileRole(path) === 'readme';
+      if (description && !measured.hasSkills) return [];
+      const excerpt = testFileExcerpt(text, flagged);
       return excerpt === null
         ? []
         : [
@@ -841,11 +859,12 @@ async function storeSource(
               excerpt,
               excerptSpan: path,
               strength: 'supporting' as const,
-              limit: TEST_FILE_LIMIT,
+              ...(description && { provenance: 'claim' as const }),
+              limit: description ? README_LIMIT : TEST_FILE_LIMIT,
             },
           ];
     });
-    await store.insertItems(null, [item, ...files], []);
+    await store.insertItems(null, [item, ...files], [], notes);
     // A re-read is a new event for the same source, so it needs its own key; the earlier item stays as history.
     // shortcut: a re-read appends an authorship item and both list under the source, beside the mapped copies of
     // AIV-P1-027 (which maps only the newest); the evidence-profile ticket must show only the newest per source.
@@ -962,10 +981,12 @@ async function readSkillSignals(
   ref: string,
   tree: Awaited<ReturnType<GitHubPort['tree']>>,
 ): Promise<{
+  descriptions: { path: string; text: string }[];
   signals: SkillSignal[];
   coverage: { filesInspected: number; coverageGap: CoverageGap | null };
   retryAt: Date | null;
 }> {
+  const descriptions: { path: string; text: string }[] = [];
   const { selected, capped, oversized } = selectFiles(tree.entries);
   const signals = pathSignals(tree.entries.map((e) => e.path));
   const gaps = new Set<CoverageGap>();
@@ -974,7 +995,10 @@ async function readSkillSignals(
     try {
       const text = await github.fileText(repo.owner, repo.name, path, ref);
       if (text === null) gaps.add('unreadable');
-      else signals.push(...fileSignals(path, text));
+      else if (fileRole(path) === 'readme') {
+        descriptions.push({ path, text });
+        signals.push(...fileSignals(path, testFileExcerpt(text, detectUnusualContent(text)) ?? ''));
+      } else signals.push(...fileSignals(path, text));
     } catch (error) {
       if (!(error instanceof GitHubRateLimited)) throw error;
       gaps.add('rate_limited');
@@ -986,6 +1010,7 @@ async function readSkillSignals(
   if (capped) gaps.add('file_cap');
   if (oversized.length) gaps.add('oversized_file');
   return {
+    descriptions,
     signals,
     coverage: {
       filesInspected: tree.entries.filter((e) => !isIgnoredPath(e.path)).length,
@@ -1090,7 +1115,8 @@ async function measure(
     authorship,
     signals: scan.signals,
     retryAt: scan.retryAt,
-    files: read.files,
+    hasSkills: rubrics.hasSkills,
+    files: [...read.files, ...scan.descriptions],
     planOversized: plan.oversized.length,
     filesRateLimited: read.rateLimited,
     read: {

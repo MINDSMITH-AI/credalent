@@ -69,7 +69,7 @@ export function SkillAssessment({
                     {r.citations.map((c, i) => {
                       const source = sources?.[c.itemId + ':' + c.start];
                       const label = t('skillAssessment.mapping', {
-                        confidence: Math.round(100 * c.confidence),
+                        certainty: Math.round(100 * c.confidence),
                         source: source?.name ?? t('skillAssessment.citation', { number: i + 1 }),
                       });
                       return (

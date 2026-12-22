@@ -139,7 +139,7 @@ const README = /^readme(?:\.(?:md|markdown|rst|txt))?$/i;
 
 type FileRole = 'readme' | 'manifest' | 'config';
 
-function fileRole(path: string): FileRole | null {
+export function fileRole(path: string): FileRole | null {
   const file = basename(path);
   if (MANIFESTS.has(file.toLowerCase())) return 'manifest';
   if (DOCKERFILE.test(file) || COMPOSE.test(file)) return 'config';

@@ -8,7 +8,7 @@ import {
   MAX_SOURCE_CHARS,
   type Source,
 } from '@credalent/ai';
-import { groupOrigins, LEVEL_CAP, type EvidenceItemView } from '@credalent/evidence';
+import { README_LIMIT, groupOrigins, LEVEL_CAP, type EvidenceItemView } from '@credalent/evidence';
 import type { Tx } from '@credalent/db';
 import { resolveSkill, scoreSkills, skillId, type SkillFinding } from '../domain/skills.ts';
 import type { FirstPassRubric } from './firstPass.ts';
@@ -34,7 +34,8 @@ export async function assessSkills(
       i.candidateId === candidateId &&
       !disputed.has(i.sourceId) &&
       (i.source.kind === 'repository'
-        ? i.skillCode?.competencyIds.some((id) => rubric.competencies.some((c) => c.id === id))
+        ? (i.limit === README_LIMIT && i.createdAt.getTime() === i.source.checkedAt?.getTime()) ||
+          i.skillCode?.competencyIds.some((id) => rubric.competencies.some((c) => c.id === id))
         : i.source.kind === 'cv' ||
           i.competencies.some((c) => c.jobId === jobId && rubric.competencies.some((r) => r.id === c.competencyId))) &&
       !detectUnusualContent(i.excerpt).length,
@@ -69,14 +70,14 @@ export async function assessSkills(
       !rubric.competencies.some((r) => code.competencyIds.includes(r.id) && skill.competencies.includes(r.name))
     )
       return;
-    if (!cv && !code && !related.length) return;
+    if (!cv && !code && i.limit !== README_LIMIT && !related.length) return;
     const quote = i.excerpt.slice(start, end);
     // A confirmed competency does not independently confirm every skill mentioned beside it.
     const claim =
       cv ||
       !!resolveSkill(quote, skills) ||
       (!code && (i.source.kind !== 'document' || i.provenance !== 'corroborated' || i.strength === 'claim'));
-    const strength = claim ? 'claim' : (code?.strength ?? i.strength);
+    const strength = claim ? 'claim' : (code?.strength ?? (i.strength === 'strong' ? 'medium' : i.strength));
     const cap = claim ? 5 : LEVEL_CAP[strength];
     const key = JSON.stringify([id, i.id, start, end]);
     if (seen.has(key)) return;
