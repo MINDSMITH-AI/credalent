@@ -127,6 +127,7 @@ describe('Scenario: The score is capped at the level the job needs (AIV-P1-271, 
     expect(pair(5, 2).competencies.map((c) => c.proven.level)).toEqual([5, 2]);
   });
 
+  // SAFETY: mutation check: scoresOf counted claimedLevel in the backed score -> this test failed (the claim scored 100)
   it('Scenario: A claim still counts zero and only widens the range, by its weight at most', () => {
     const claimed = pair(5, 5, 'claim');
     expect([claimed.backedScore, claimed.upperBound]).toEqual([0, 100]);
@@ -655,6 +656,21 @@ describe('AIV-P1-E23: the points each competency counts add up to the stored bac
 
   it('counts proven ÷ 5 for a result stored before the cap, so the parts still match its total', () => {
     expect(countedPoints(stored(rows, 63))).toEqual([25, 20, 9, 0, 9, 0]);
+  });
+
+  // SAFETY: mutation check: countedPoints topped up every part, not only those above 0 -> this test failed ([51, 1])
+  it('gives no left-over point to a competency with nothing proven, even when the stored score matches neither formula', () => {
+    expect(
+      countedPoints(
+        stored(
+          [
+            [50, 5, 5],
+            [50, 3, 0],
+          ],
+          60,
+        ),
+      ),
+    ).toEqual([51, 0]);
   });
 
   it('rounds the parts so they add up to the score', () => {

@@ -14,7 +14,7 @@
 //   the artboard's "Target" outline bar is drawn as a plain bar here (Vbar has one quiet tone);
 // - a failed Interviews per hire card is the shared Note (tone err, with its lead word) and a real "Try again" button that
 //   reads the desk again, not the Kpi's plain error text; the loading state draws one skeleton per card (DeskStatus);
-// - an admin or recruiter sees all three; anyone else sees "Ready for you" and "Evidence behind scores" only.
+// - an admin or recruiter sees all three; anyone else sees "Ready for you" and "Competencies backed" only.
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Chip, Note, Link as TextLink, Mix, Stat, ValueBasis, Vbar } from '@credalent/ui';

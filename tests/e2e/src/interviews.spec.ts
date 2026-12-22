@@ -48,8 +48,11 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
   await expect(page.getByText('No open gaps. Use the structured questions for this round.')).toBeVisible();
 });
 
-// AIV-P1-489 "Scorecards due match everywhere": the sidebar, the page's summary and "Waiting on you", and the desk.
-test('Scenario: Scorecards due match on the sidebar, Interviews and the desk', async ({ page }) => {
+// AIV-P1-489 "Scorecards due match everywhere": the sidebar, the page's summary and "Waiting on you", and the desk, which
+// shows the viewer's own (here they are all theirs).
+test('Scenario: Scorecards due match on the sidebar and Interviews, and the desk shows the viewer’s own', async ({
+  page,
+}) => {
   await signIn(page, { email: AP });
   await page.goto('/app/interviews');
   const nav = page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: /^Interviews/ });

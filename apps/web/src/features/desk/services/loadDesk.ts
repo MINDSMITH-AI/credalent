@@ -278,7 +278,10 @@ async function clientLinks(ctx: WorkspaceContext, titles: Titles) {
   return { received, waiting };
 }
 
-/** The member's own interviews whose scorecard is due or started: `scorecardDue`, the rule the sidebar and Interviews count by. */
+/**
+ * The member's own interviews whose scorecard is due or started (`scorecardDue`): the desk is what needs them. The
+ * sidebar, Interviews and the job cards count every one the member may see, so their figure can be higher.
+ */
 async function scorecards(
   ctx: WorkspaceContext,
   now: Date,

@@ -14,6 +14,7 @@ import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces
 import { assistantUseCases } from './application/assistant.ts';
 import type { EvidenceRead, InterviewRead } from './application/tools.ts';
 import type { AssistantContract } from './contracts/index.ts';
+import { jobCoverage } from './domain/coverage.ts';
 import { assistantStore } from './infrastructure/repository.ts';
 
 export type AssistantDeps = {
@@ -151,17 +152,12 @@ export function createAssistant(deps: AssistantDeps): AssistantContract {
           rubric: j.rubric.approved ? 'approved' : (j.rubric.latest ?? 'not started'),
         })),
       coverage: async (ctx, jobIds) => {
-        // The desk's own count (`coverageOf`): current applicants' competencies, proven above 0; a claim counts zero.
         const rankings = await assessment.listRankings(ctx, jobIds);
         const applied = await deps.intake.listApplicationsForJobs(ctx, jobIds);
         return new Map(
           jobIds.map((jobId) => {
-            const on = new Set((applied.get(jobId) ?? []).filter((a) => a.stage !== 'removed').map((a) => a.personId));
             const read = rankings[jobId];
-            const rows = read?.status === 'ranked' ? read.rows.filter((r) => on.has(r.candidateId)) : [];
-            const skills = rows.flatMap((r) => r.skills);
-            const backed = skills.filter((s) => s.proven > 0).length;
-            return [jobId, { backed, total: skills.length, assessed: rows.length }];
+            return [jobId, jobCoverage(applied.get(jobId) ?? [], read?.status === 'ranked' ? read.rows : [])];
           }),
         );
       },

@@ -163,7 +163,14 @@ describe('AIV-P1-670 Scenario: The Jobs list shows cards in three tabs', () => {
 });
 
 describe('AIV-P1-711: interview counts and the one next action', () => {
-  const interviews = { toSchedule: 2, upcoming: 3, scorecardsDue: 1 };
+  const interviews = { toSchedule: 2, upcoming: 3, scorecardsDue: 1, scorecardsToFill: 1 };
+
+  it("someone else's overdue scorecard shows in the count but is not the viewer's action", () => {
+    show(ready([job({ interviews: { ...interviews, scorecardsToFill: 0 } })]), true);
+    const c = card('Senior AI Engineer');
+    expect(c.getByRole('link', { name: '1 Scorecards due' })).toBeTruthy();
+    expect(c.queryByRole('link', { name: 'Open scorecard' })).toBeNull();
+  });
 
   it('shows the counts, links each to the job\'s Interviews tab, and offers "Open scorecard" as the one action', () => {
     show(ready([job({ interviews })]), true);

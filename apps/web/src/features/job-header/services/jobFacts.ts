@@ -37,7 +37,7 @@ export async function loadJobFacts(ctx: WorkspaceContext, jobIds: readonly strin
   const imported = await getIntake().countApplicationsForJobs(ctx, jobIds);
   for (const id of jobIds) {
     // The ranking lists the candidates assessed on the approved version who still apply (`countAssessed`'s count), so
-    // "N of M" never exceeds M; `listRankings` does not filter by applicants. "Evidence found" is `evidenceFound`'s,
+    // "N of M" never exceeds M; `listRankings` does not filter by applicants. "People with evidence" is `evidenceFound`'s,
     // as Value counts it (AIV-P1-326).
     // shortcut: these counts still include anyone removed from the job (AIV-P1-465), which the ranking page leaves out;
     // read the job's applicants here too if the stepper's figure and the ranking's heading must agree.
@@ -49,7 +49,7 @@ export async function loadJobFacts(ctx: WorkspaceContext, jobIds: readonly strin
       ...evidenceFound(rows),
       imported: imported.get(id) ?? 0,
       round: latestRound(interviews.get(id) ?? []),
-      interviews: interviewCounts(interviews.get(id) ?? [], ctx.userId),
+      interviews: interviewCounts(interviews.get(id) ?? [], ctx.userId, ctx.role === 'admin'),
       packReady: jobPacks.some((p) => p.status === 'ready'),
       decided: allSharedDecided(jobPacks),
     });

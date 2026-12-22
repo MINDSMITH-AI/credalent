@@ -108,20 +108,26 @@ export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review:
               excerpt: quoteOf(p.citations),
             })),
         );
-        const stated: FoundSkill[] = [
-          ...answer.matches.map((m) => ({
-            key: m.skill,
-            name: listed.find((s) => s.key === m.skill)?.name ?? m.skill,
-            competencies: m.competencies.map(nameOf),
-            quote: quoteOf(m.citations),
-          })),
-          ...answer.proposals.map((p) => ({
-            key: byName(p.name)?.key ?? null,
-            name: byName(p.name)?.name ?? asWords(p.name),
-            competencies: p.competencies.map(nameOf),
-            quote: quoteOf(p.citations),
-          })),
-        ];
+        const stated: FoundSkill[] = answer.matches.map((m) => ({
+          key: m.skill,
+          name: listed.find((s) => s.key === m.skill)?.name ?? m.skill,
+          competencies: m.competencies.map(nameOf),
+          quote: quoteOf(m.citations),
+        }));
+        // A proposal that is a listed skill already matched under a competency is not tagged there twice.
+        for (const p of answer.proposals) {
+          const known = byName(p.name);
+          const competencies = p.competencies
+            .map(nameOf)
+            .filter((c) => !known || !stated.some((f) => f.key === known.key && f.competencies.includes(c)));
+          if (competencies.length)
+            stated.push({
+              key: known?.key ?? null,
+              name: known?.name ?? asWords(p.name),
+              competencies,
+              quote: quoteOf(p.citations),
+            });
+        }
         // A suggestion the library knows by any of its names is that skill; one already in its competency's group adds
         // nothing, and a proxy (years, a degree, a school, an employer) is never offered.
         const found: FoundSkill[] = [...stated];

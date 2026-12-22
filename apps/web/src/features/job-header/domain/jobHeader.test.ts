@@ -314,12 +314,19 @@ describe('AIV-P1-711: interview counts', () => {
   const i = (status: InterviewStatus, who = 'me') => ({ status, interviewerUserId: who, scheduledAt: at });
   it('counts only the interviews it is given, so a job the member may not see adds nothing', () => {
     // SAFETY: mutation check: counts read the workspace's interviews instead of the contract's list for the member -> this test failed (another job's interviews were counted)
-    expect(interviewCounts([], 'me')).toBeNull();
+    expect(interviewCounts([], 'me', false)).toBeNull();
     expect(
       interviewCounts(
         [i('to_schedule'), i('scheduled'), i('scheduled'), i('scorecard_due'), i('scorecard_due', 'x')],
         'me',
+        false,
       ),
-    ).toEqual({ toSchedule: 1, upcoming: 2, scorecardsDue: 2 });
+    ).toEqual({ toSchedule: 1, upcoming: 2, scorecardsDue: 2, scorecardsToFill: 1 });
+  });
+
+  it("someone else's overdue scorecard is counted for anyone who sees it, and is to fill in only for an admin", () => {
+    const others = [i('scorecard_due', 'x')];
+    expect(interviewCounts(others, 'me', false)).toMatchObject({ scorecardsDue: 1, scorecardsToFill: 0 });
+    expect(interviewCounts(others, 'me', true)).toMatchObject({ scorecardsDue: 1, scorecardsToFill: 1 });
   });
 });

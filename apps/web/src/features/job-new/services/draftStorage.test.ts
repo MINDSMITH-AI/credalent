@@ -2,7 +2,7 @@
 import { factsToValues } from '../domain/jobFacts.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { KeptDraft } from '../domain/draft.ts';
-import { clearDraft, readDraft, writeDraft } from './draftStorage.ts';
+import { clearDraft, readDraft, readSavedDraft, writeDraft, writeSavedDraft } from './draftStorage.ts';
 
 // AIV-P1-481: Add a job kept in this tab through a refresh. Synthetic job text only.
 const draft: KeptDraft = {
@@ -49,6 +49,14 @@ describe('the kept Add a job draft', () => {
     expect(readDraft('w1:u1')).toEqual(draft);
     clearDraft('w1:u1');
     expect(readDraft('w1:u1')).toBeNull();
+  });
+
+  it('keeps what "Save draft" saved beside the copy made while typing, and clears both', () => {
+    writeSavedDraft('w1:u1', draft);
+    writeDraft('w1:u1', { ...draft, typed: [] });
+    expect(readSavedDraft('w1:u1')).toEqual(draft);
+    clearDraft('w1:u1');
+    expect([readSavedDraft('w1:u1'), readDraft('w1:u1')]).toEqual([null, null]);
   });
 
   // SAFETY: mutation check: the key dropped the scope -> this test failed (workspace B read workspace A's draft)

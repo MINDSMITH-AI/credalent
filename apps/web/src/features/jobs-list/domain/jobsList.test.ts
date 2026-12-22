@@ -36,7 +36,12 @@ const draft = { stage: 'defining_rubric', rubric: { approved: false, latest: 'dr
 
 describe('interview counts on a card', () => {
   it('reads 0 on an approved job with no interview, and not yet available before approval', () => {
-    expect(interviewCountsOf(row('a', {}))).toEqual({ toSchedule: 0, upcoming: 0, scorecardsDue: 0 });
+    expect(interviewCountsOf(row('a', {}))).toEqual({
+      toSchedule: 0,
+      upcoming: 0,
+      scorecardsDue: 0,
+      scorecardsToFill: 0,
+    });
     expect(interviewCountsOf(row('a', draft))).toBeNull();
   });
 });
@@ -146,11 +151,15 @@ describe('Rubric label and job link', () => {
 });
 
 describe('AIV-P1-711: interview counts and the one next action', () => {
-  const counts = { toSchedule: 2, upcoming: 3, scorecardsDue: 1 };
+  const counts = { toSchedule: 2, upcoming: 3, scorecardsDue: 1, scorecardsToFill: 1 };
   it('a scorecard due is the next action, then people to schedule (for those who may), then the shortlist', () => {
     expect(actionOf(row('j', { interviews: counts, imported: 3 }), true)).toBe('openScorecard');
-    expect(actionOf(row('j', { interviews: { ...counts, scorecardsDue: 0 }, imported: 3 }), true)).toBe('schedule');
-    expect(actionOf(row('j', { interviews: { ...counts, scorecardsDue: 0 }, imported: 3 }), false)).toBe('shortlist');
+    expect(
+      actionOf(row('j', { interviews: { ...counts, scorecardsDue: 0, scorecardsToFill: 0 }, imported: 3 }), true),
+    ).toBe('schedule');
+    expect(
+      actionOf(row('j', { interviews: { ...counts, scorecardsDue: 0, scorecardsToFill: 0 }, imported: 3 }), false),
+    ).toBe('shortlist');
     expect(actionOf(row('j', { interviews: counts }), true)).toBe('openScorecard');
   });
 

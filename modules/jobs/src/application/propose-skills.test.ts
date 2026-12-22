@@ -182,6 +182,18 @@ describe('Scenario: every competency gets its group of skills (AIV-P1-696)', () 
     ]);
   });
 
+  it('tags a proposed name that is a matched skill once per competency, adding only the new competency', async () => {
+    const { proposing } = setup({
+      ...answer,
+      proposals: [{ ...answer.proposals[0], name: 'AOAI', competencies: [1, 2] }],
+    });
+    const found = await proposing.proposeFromDescription(workspaceId, input, catalogue);
+    expect(found.skills.map((f) => [f.key, f.competencies])).toEqual([
+      ['azure_openai', ['Model integration']],
+      ['azure_openai', ['Search relevance']],
+    ]);
+  });
+
   it('offers suggestions to pick, the library skill when it knows the name by an alias, and none already stated', async () => {
     const { proposing } = setup({
       ...answer,

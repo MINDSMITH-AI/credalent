@@ -143,7 +143,8 @@ export function countedPoints(a: Pick<Assessment, 'competencies' | 'backedScore'
       : a.competencies.map((c) => (c.weightPercent * c.proven.level) / 5);
   const points = parts.map(Math.floor);
   const left = a.backedScore - points.reduce((sum, p) => sum + p, 0);
-  const byRemainder = parts.map((p, i) => [p % 1, i] as const).toSorted(([x], [y]) => y - x);
+  // SAFETY: only a competency with something proven takes a left-over point: a claim shows 0 (AGENTS.md 1.6).
+  const byRemainder = parts.flatMap((p, i) => (p > 0 ? [[p % 1, i] as const] : [])).toSorted(([x], [y]) => y - x);
   for (const [, i] of byRemainder.slice(0, Math.max(0, left))) points[i] = (points[i] ?? 0) + 1;
   return points;
 }
