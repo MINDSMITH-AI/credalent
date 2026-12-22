@@ -14,7 +14,7 @@ Each job reads `runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}`: with the var
 Needs Colima and a `gh` sign-in that administers the repository.
 
 ```sh
-sh infra/scripts/ci-runner.sh 1   # VM "ci-1" (4 cores, 8 GB, 100 GB), runner "mac-ci-1"
+sh infra/scripts/ci-runner.sh 1   # VM "ci-1" (4 cores, 10 GB and 8 GB of swap, 100 GB), runner "mac-ci-1"
 sh infra/scripts/ci-runner.sh 2   # a second one, so two jobs run side by side
 ```
 
