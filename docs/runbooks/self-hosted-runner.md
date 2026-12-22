@@ -20,7 +20,7 @@ sh infra/scripts/ci-runner.sh 2   # a second one, so two jobs run side by side
 
 The script refuses to register a runner while the repository is public: a stranger's pull request could name the runner and run code on the Mac. It still prepares the VM, so the run on switch day is short. The VM mounts no folder of the Mac. The runner runs as root inside it, because the browser jobs run in a container as root and leave files a different user could not clean.
 
-After a restart of the Mac: `colima start -p ci-1` (and `ci-2`); the runner starts with its VM. To remove one: `colima delete -p ci-1`, then delete the runner under Settings, Actions, Runners.
+After a restart of the Mac, run the same two commands again: the script starts the VM and the runner, and registers nothing twice. To remove one: `colima delete -p ci-1`, then delete the runner under Settings, Actions, Runners.
 
 ## Switch day (the owner, in one sitting)
 

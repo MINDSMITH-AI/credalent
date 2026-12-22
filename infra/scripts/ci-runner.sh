@@ -1,7 +1,8 @@
 #!/bin/sh
 # AIV-P1-721: one self-hosted GitHub Actions runner in its own Linux VM on this Mac (docs/runbooks/self-hosted-runner.md).
 # One runner per VM: jobs bind host ports (web-vitals' PostgreSQL on 5432) and build into one Docker daemon, so two runners
-# in one VM would collide. Run it again for the same number to finish or repair a runner; nothing is registered twice.
+# in one VM would collide. Run it again for the same number to finish a half-made runner, and after every restart of the
+# Mac: it starts the VM and the runner (the runner's disk is mounted too late for its service to start alone).
 # Usage: sh infra/scripts/ci-runner.sh <n>      n = 1, 2, ...  the VM is the Colima profile ci-<n>, the runner mac-ci-<n>
 set -eu
 
@@ -41,11 +42,15 @@ if [ "$(gh repo view "$repo" --json isPrivate --jq .isPrivate)" != true ]; then
 fi
 
 # On the VM's data disk (its root disk is 20 GB). Each step runs only if it has not: a rerun finishes a half-made runner.
-token=$(gh api -X POST "repos/$repo/actions/runners/registration-token" --jq .token)
+dir="/mnt/lima-colima-$profile/actions-runner"
+# The token only when there is something to register, and through a pipe: a sudo argument is written to the VM's auth log,
+# which a later job could read.
+if ! vm test -f "$dir/.runner"; then
+  gh api -X POST "repos/$repo/actions/runners/registration-token" --jq .token | vm sh -c 'umask 077; cat > /run/ci-runner-token'
+fi
 # As root: the e2e jobs run in a container as root and leave root-owned files in the workspace, which a runner under
 # another user cannot clean before its next job. The VM holds nothing but the runner.
-vm env VERSION="$version" SHA256="$sha256" URL="https://github.com/$repo" TOKEN="$token" NAME="mac-ci-$n" \
-  DIR="/mnt/lima-colima-$profile/actions-runner" sh -s << 'EOF'
+vm env VERSION="$version" SHA256="$sha256" URL="https://github.com/$repo" NAME="mac-ci-$n" DIR="$dir" sh -s << 'EOF'
 set -eu
 mkdir -p "$DIR" && cd "$DIR"
 if ! test -f .runner; then
@@ -54,7 +59,8 @@ if ! test -f .runner; then
   echo "$SHA256  $file" | sha256sum -c -
   tar xzf "$file" && rm "$file"
   ./bin/installdependencies.sh > /dev/null
-  RUNNER_ALLOW_RUNASROOT=1 ./config.sh --unattended --url "$URL" --token "$TOKEN" --name "$NAME" --replace
+  RUNNER_ALLOW_RUNASROOT=1 ./config.sh --unattended --url "$URL" --token "$(cat /run/ci-runner-token)" --name "$NAME" --replace
+  rm -f /run/ci-runner-token
 fi
 test -f .service || ./svc.sh install root
 ./svc.sh start > /dev/null

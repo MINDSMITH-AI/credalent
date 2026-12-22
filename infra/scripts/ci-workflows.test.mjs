@@ -27,10 +27,11 @@ test('the checks and browser suites run on the runner CI_RUNNER names', () => {
   assert.ok(jobs('ai-eval')['ai-eval'].includes(ours));
 });
 
-// SAFETY: mutation check: set deploy.yml's job to the CI_RUNNER expression -> this test failed
+// SAFETY: mutation check: set deploy.yml's job to runs-on: self-hosted -> this test failed
 test('no job that signs in to Azure or holds a sign-in secret can run on our runner', () => {
   for (const name of ['release', 'deploy', 'deploy-pilot', 'nightly-journey', 'dev-journeys'])
-    assert.ok(!workflow(name).includes('CI_RUNNER'), `${name}.yml`);
+    for (const line of workflow(name).match(/^ *runs-on:.*$/gm))
+      assert.equal(line.trim(), 'runs-on: ubuntu-latest', name);
   assert.ok(jobs('ai-eval')['ai-eval-live'].includes('runs-on: ubuntu-latest'));
 });
 
