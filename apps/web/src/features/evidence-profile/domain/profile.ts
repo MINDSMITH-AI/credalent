@@ -11,8 +11,12 @@ import type { FilesRead } from './filesRead.ts';
 import type { NeedRow } from './needs.ts';
 import type { AddedLink, CvLink } from './workLinks.ts';
 
-/** The profile's address: opaque ids only (AGENTS.md 1.2). The job is required: a profile is always for one job. */
-export const profileHref = (candidateId: string, jobId: string) => `/app/candidates/${candidateId}?job=${jobId}`;
+/**
+ * The profile's address: opaque ids only (AGENTS.md 1.2). The job is required: a profile is always for one job. `from`
+ * is the origin token of the page that links here (interviews' origin.ts), so the breadcrumb leads back to it.
+ */
+export const profileHref = (candidateId: string, jobId: string, from?: string) =>
+  `/app/candidates/${candidateId}?job=${jobId}${from ? `&from=${from}` : ''}`;
 
 /** The element id of a cited item on its evidence card, which a cited phrase in "Why they are ranked here" scrolls to. */
 export const evidenceAnchor = (itemId: string) => `evidence-${itemId}`;

@@ -25,6 +25,8 @@ const Origin = z.discriminatedUnion('kind', [
     ...FiltersSchema.shape,
   }),
   z.strictObject({ kind: z.literal('candidate'), personId: id }),
+  // AIV-P1-E23: a candidate profile opened from the Inbox, so its breadcrumb leads back there. A fixed key, no ids.
+  z.strictObject({ kind: z.literal('inbox') }),
 ]);
 export type Origin = z.infer<typeof Origin>;
 
@@ -97,8 +99,14 @@ export const withOrigin = (path: string, origin: Origin | string | null | undefi
   origin ? `${path}?${FROM}=${typeof origin === 'string' ? origin : encodeOrigin(origin)}` : path;
 
 /** The sidebar section an origin keeps highlighted, or null for the page's own. */
-export const navOf = (origin: Origin | null): 'jobs' | 'candidates' | null =>
-  origin?.kind === 'job' ? 'jobs' : origin?.kind === 'candidate' ? 'candidates' : null;
+export const navOf = (origin: Origin | null): 'jobs' | 'candidates' | 'inbox' | null =>
+  origin?.kind === 'job'
+    ? 'jobs'
+    : origin?.kind === 'candidate'
+      ? 'candidates'
+      : origin?.kind === 'inbox'
+        ? 'inbox'
+        : null;
 
 /** One step of a breadcrumb: the label is looked up where it is drawn (a job's or a person's name is the page's own). */
 export type TrailStep = { label: 'jobs' | 'job' | 'interviews' | 'candidates' | 'candidate'; href: string };
@@ -134,7 +142,8 @@ export function resolveOrigin(
   origin: Origin | null,
   interview: { jobId: string; candidateId: string; profileHref: string },
 ): Trail {
-  if (!origin) return PLAIN_TRAIL;
+  // No scorecard link carries the Inbox: it is the candidate profile's origin only.
+  if (!origin || origin.kind === 'inbox') return PLAIN_TRAIL;
   if (origin.kind === 'interviews') {
     const { show, date, view, tab, job, interviewer, round, status } = origin;
     const back = `${INTERVIEWS}${query({ show, date, view, tab, job, interviewer, round: round?.toString(), status })}`;

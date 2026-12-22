@@ -1,7 +1,7 @@
 import { QUESTION_MAX, type ContextLine } from '@credalent/assistant';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { afterConfirm, pageContextOf, type AssistantView, type Turn } from '../domain/assistant.ts';
+import { afterConfirm, pageContextOf, SLOW_AFTER_MS, type AssistantView, type Turn } from '../domain/assistant.ts';
 import * as actions from '../services/assistant.ts';
 import { jobParam } from '../services/location.ts';
 
@@ -53,9 +53,15 @@ export function useAssistantController(services: Services = actions): AssistantV
         { id, question, answer: tooLong ? 'too_long' : 'thinking', previews: [], skipped: [] },
       ]);
       if (tooLong) return;
+      // Still waiting after a few seconds: the drawer says why, instead of an unexplained "Thinking…".
+      const slow = setTimeout(
+        () => update(id, (t) => (t.answer === 'thinking' ? { ...t, answer: 'waking' } : t)),
+        SLOW_AFTER_MS,
+      );
       services
         .askAssistant({ context: current(), question })
         .catch(() => ({ status: 'unavailable' }) as const)
+        .finally(() => clearTimeout(slow))
         .then((answer) =>
           update(id, (t) => ({
             ...t,

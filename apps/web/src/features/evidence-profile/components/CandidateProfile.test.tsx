@@ -93,7 +93,10 @@ const show = (
   linkCandidates = false,
   retry?: CvRetryView,
   more: Partial<
-    Pick<Parameters<typeof CandidateProfile>[0], 'actions' | 'rename' | 'onArchive' | 'children' | 'ask' | 'glance'>
+    Pick<
+      Parameters<typeof CandidateProfile>[0],
+      'actions' | 'rename' | 'onArchive' | 'children' | 'ask' | 'glance' | 'fromInbox'
+    >
   > = {},
 ) =>
   render(
@@ -694,6 +697,14 @@ describe('CandidateProfile states', () => {
     expect(
       within(screen.getByRole('navigation', { name: 'Breadcrumb' })).queryByRole('link', { name: 'Candidates' }),
     ).toBeNull();
+  });
+
+  it('leads back to the Inbox, not the ranking, when it was opened from there (AIV-P1-E23)', () => {
+    show(ready(scored), true, undefined, { fromInbox: true });
+    const crumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    expect(crumbs.getByRole('link', { name: 'Inbox' }).getAttribute('href')).toBe('/app/inbox');
+    expect(crumbs.queryByRole('link', { name: /ranking/ })).toBeNull();
+    expect(crumbs.queryByRole('link', { name: 'Candidates' })).toBeNull();
   });
 
   it('a scored candidate with no explanation says none is available yet', () => {

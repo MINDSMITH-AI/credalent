@@ -20,6 +20,8 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
+// base64url of {"kind":"inbox"}: the origin token, written out so the link's exact address is pinned.
+const FROM_INBOX = 'eyJraW5kIjoiaW5ib3gifQ';
 const show = (node: React.ReactNode) => render(<IntlProvider {...intl}>{node}</IntlProvider>);
 
 const row = (personId: string, name: string, firstPass: InboxRow['firstPass']): InboxRow => ({
@@ -150,8 +152,9 @@ describe('Inbox', () => {
     // The citation carries no source label, so the line is plain text rather than a highlight with an invented source.
     expect(within(rowOf('Fatima Al Hammadi')).getByText(/148 of 171 test cases/)).toBeTruthy();
     expect(rowOf('Fatima Al Hammadi').querySelector('mark')).toBeNull();
+    // The link says it comes from the Inbox, as a fixed token, so the profile's breadcrumb leads back (AIV-P1-E23).
     expect(within(rowOf('Fatima Al Hammadi')).getByRole('link', { name: 'Assess fully' }).getAttribute('href')).toBe(
-      '/app/candidates/p-fatima?job=j-qa',
+      `/app/candidates/p-fatima?job=j-qa&from=${FROM_INBOX}`,
     );
     // SAFETY: mutation check: removed the `if (restsOn.claim)` branch -> this test failed (the claim was marked)
     expect(rowOf('Sneha Iyer').querySelector('mark')).toBeNull();
@@ -220,7 +223,7 @@ describe('Inbox', () => {
     const answered = { ...row('p-lukas', 'Lukas Schmidt', done(0, cvOnly)), answered: true };
     show(<Inbox view={ready({ rows: [answered] })} />);
     const link = within(rowOf('Lukas Schmidt')).getByRole('link', { name: 'Answered your request: review the answer' });
-    expect(link.getAttribute('href')).toBe('/app/candidates/p-lukas?job=j-qa#answers');
+    expect(link.getAttribute('href')).toBe(`/app/candidates/p-lukas?job=j-qa&from=${FROM_INBOX}#answers`);
     expect(within(rowOf('Lukas Schmidt')).queryByRole('link', { name: 'Request evidence' })).toBeNull();
   });
 

@@ -158,7 +158,9 @@ describe('Scenario: Selecting rows reveals the bulk-action bar', () => {
     expect(document.querySelector('[data-bulk-bar]')).toBeNull();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Youssef Aziz' }));
     const bar = screen.getByRole('region', { name: 'Bulk actions' });
-    expect(bar.className.split(' ')).toEqual(expect.arrayContaining(['sticky', 'bottom-4', 'z-30']));
+    // Docked (AIV-P1-E23): flush with the foot and as wide as the table, so no row shows beside or under it.
+    expect(bar.className.split(' ')).toEqual(expect.arrayContaining(['sticky', 'bottom-0', 'z-30']));
+    expect(bar.className.split(' ')).not.toContain('w-fit');
     expect(bar.hasAttribute('data-bulk-bar')).toBe(true);
     render(
       <BulkActionBar label="Other" selectedIds={['a1']} selectedLabel="1" actions={[]} onPreview={vi.fn()}>

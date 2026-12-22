@@ -65,8 +65,10 @@ resource service 'Microsoft.App/containerApps@2024-03-01' = {
           ]
         }
       ]
-      // shortcut: scales to zero in dev, so the first question after a quiet spell waits for a cold start (a few
-      // seconds, within the client's 60 s timeout); keep one replica in the pilot if that wait shows.
+      // shortcut: scales to zero, so a question to a stopped service waits for a cold start: about 50 s on dev
+      // (22 Dec 2026: 15 s to pull, 12 s to the first ready probe, 23 s for ingress), close to the client's 60 s
+      // timeout. The web app wakes it as a recruiter's page loads (warmAiService, AIV-P1-E23); set minReplicas to 1
+      // for the pilot if a first answer is still slow there (the owner's call: it costs an always-on replica).
       scale: { minReplicas: 0, maxReplicas: 2 }
     }
   }

@@ -42,9 +42,11 @@ export type BulkActionBarProps<P extends object> = {
 /**
  * Shows while rows are selected. Render it after the table: it sticks to the foot of the window while the table
  * scrolls past (owner, 18 Dec 2026), so ticking a row never moves the table and the actions stay in reach. In the
- * page's flow, it takes its own height, so nothing ends under it. Under the assistant's floating window and corner icon
- * and dialogs (z-30); styles.css lifts it above the icon and clear of the open window. The count is a live status, kept
- * mounted so each change is announced.
+ * page's flow, it takes its own height, so nothing ends under it. Docked, not floating (AIV-P1-E23): as wide as the
+ * table and flush with the foot of the window, so a row is either above it or out of sight; a floating bar left rows
+ * showing beside and under it whose checkboxes it covered. Under the assistant's floating window and corner icon and
+ * dialogs (z-30); styles.css keeps its controls clear of both. The count is a live status, kept mounted so each change
+ * is announced.
  */
 export function BulkActionBar<P extends object>({
   label,
@@ -64,7 +66,7 @@ export function BulkActionBar<P extends object>({
       data-bulk-bar={open || undefined}
       className={cx(
         open &&
-          'sticky bottom-4 z-30 mx-auto flex w-fit max-w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-border-strong bg-surface-raised p-3 shadow-pop print:hidden',
+          'sticky bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-t-card border border-b-0 border-border-strong bg-surface-raised p-3 shadow-pop print:hidden',
         open && className,
       )}
     >
@@ -72,7 +74,8 @@ export function BulkActionBar<P extends object>({
         {open ? [selectedLabel, hiddenLabel].filter(Boolean).join(' · ') : ''}
       </output>
       {open && (
-        <div className="flex flex-wrap gap-2">
+        // Beside the count and wrapping within what is left, so a full set of actions takes two lines, not three.
+        <div className="flex min-w-0 flex-1 flex-wrap gap-2">
           {actions.map((action) => (
             <Button key={action.id} disabled={action.disabled} onClick={() => onPreview(action.preview(selectedIds))}>
               {action.label}

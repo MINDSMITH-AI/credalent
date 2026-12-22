@@ -112,6 +112,8 @@ export type ProjectionNote =
       key: 'projection';
       fraction: NonNullable<ReturnType<typeof projectionFraction>>;
       interviews: number;
+      /** Of `interviews`, the ones already held; the rest are scheduled, as the Interviews page lists them (AIV-P1-E23). */
+      held: number;
       jobs: number;
     }
   | { key: 'counting'; state: 'under_way' | 'held'; jobs: number }
@@ -120,7 +122,13 @@ export type ProjectionNote =
 export function projectionNote(projection: MetricValue, baseline: MetricValue, rounds: Rounds): ProjectionNote {
   const fraction = projectionFraction(projection, baseline);
   if (fraction && projection.basis === 'projection' && projection.sample)
-    return { key: 'projection', fraction, interviews: projection.sample.n, jobs: projection.sample.of };
+    return {
+      key: 'projection',
+      fraction,
+      interviews: projection.sample.n,
+      held: projection.sample.held ?? 0,
+      jobs: projection.sample.of,
+    };
   if (rounds.underWay > 0) return { key: 'counting', state: 'under_way', jobs: rounds.underWay };
   if (rounds.held > 0) return { key: 'counting', state: 'held', jobs: rounds.held };
   return { key: 'none' };

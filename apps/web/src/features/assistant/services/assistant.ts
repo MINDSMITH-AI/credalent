@@ -4,6 +4,7 @@ import { AssistantError, type Answer, type ContextLine } from '@credalent/assist
 import { log } from '@credalent/observability';
 import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
+import { warmAi } from '@/server/ai';
 import { getAssistant } from '@/server/assistant';
 import { inActiveWorkspace } from '@/server/workspace';
 import type { ConfirmOutcome } from '../domain/assistant.ts';
@@ -20,7 +21,10 @@ const failed = (what: string, error: unknown) => {
 /** The context line's parts for the page; null with no workspace or when it cannot be read (the drawer says "this page"). */
 export async function describeAssistantContext(context: unknown): Promise<ContextLine | null> {
   try {
-    return (await inActiveWorkspace((ctx) => getAssistant().describeContext(ctx, context)))?.value ?? null;
+    const line = (await inActiveWorkspace((ctx) => getAssistant().describeContext(ctx, context)))?.value ?? null;
+    // The drawer has just opened for a member who may ask: wake the AI service while they type (AIV-P1-E23).
+    if (line) warmAi();
+    return line;
   } catch (error) {
     failed('assistant context', error);
     return null;

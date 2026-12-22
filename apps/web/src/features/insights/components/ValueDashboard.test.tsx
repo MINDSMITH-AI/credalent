@@ -105,7 +105,7 @@ describe('Feature: Interviews per hire (AIV-P2-025)', () => {
     );
     expect(
       screen.getByText(
-        'Current rounds point to about half the typical interview load, but that is an estimate. It rests on 1 interview scheduled or held on 1 job with no hire yet. The baseline is an illustrative typical figure, not your own history.',
+        'Current rounds point to about half the typical interview load, but that is an estimate. It rests on 1 interview on 1 job with no hire yet: 1 scheduled, 0 already held. The baseline is an illustrative typical figure, not your own history.',
       ),
     ).toBeTruthy();
     // An interviewer (no baseline view) is not offered "Add your baseline".

@@ -7,6 +7,7 @@ const noHires: HireCounts = {
   interviewsOnHiredJobs: 0,
   jobsUnderWay: 0,
   interviewsOnJobsUnderWay: 0,
+  heldOnJobsUnderWay: 0,
   candidatesOnHiredJobs: 0,
   candidatesOnJobsUnderWay: 0,
   ownerInterviewsOnHiredJobs: 0,
@@ -72,9 +73,10 @@ describe('Scenario: A baseline is never shown as the workspace result', () => {
 
 describe('Scenario: A projection is labelled as an estimate', () => {
   it('19 interviews across 2 jobs under way project 9.5', () => {
-    const counts = { ...noHires, jobsUnderWay: 2, interviewsOnJobsUnderWay: 19 };
+    const counts = { ...noHires, jobsUnderWay: 2, interviewsOnJobsUnderWay: 19, heldOnJobsUnderWay: 14 };
     const { projection, actual } = readMetric('interviews_per_completed_hire', counts, null);
-    expect(projection).toEqual({ basis: 'projection', value: 9.5, sample: { n: 19, of: 2 } });
+    // AIV-P1-E23: the sample says how many of the 19 were already held; the other 5 are scheduled.
+    expect(projection).toEqual({ basis: 'projection', value: 9.5, sample: { n: 19, of: 2, held: 14 } });
     expect(formatMetric('interviews_per_completed_hire', projection)).toBe('9.5');
     expect(actual.basis).toBe('not_yet_available');
   });

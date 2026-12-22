@@ -131,7 +131,7 @@ export {
   assistantAnswerRequest,
   assistantAnswerSchema,
 } from './prompts/assistant.answer.ts';
-export { aiServiceFromEnv, fakeService, type AiService } from './service.ts';
+export { aiServiceFromEnv, fakeService, warmAiService, type AiService } from './service.ts';
 export { draftWithoutProxies, isProxyLine, type GuardNote } from './proxyGuard.ts';
 export { britishSpelling, oneCompetencyPerLine } from './draftTidy.ts';
 export { regionsNotAboutPeople } from './regionGuard.ts';

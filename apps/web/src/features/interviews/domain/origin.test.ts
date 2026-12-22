@@ -18,6 +18,7 @@ describe('parseOrigin', () => {
     ['an external address', { kind: 'job', jobId: JOB, returnTo: 'https://evil.example' }],
     ['a name', { kind: 'candidate', personId: PERSON, name: 'Sara Al Qahtani' }],
     ['an unknown kind', { kind: 'admin' }],
+    ['an Inbox origin with search text', { kind: 'inbox', q: 'Sara' }],
     ['a job that is not an id', { kind: 'job', jobId: 'Senior AI Engineer' }],
     ['a date that is not one', { kind: 'interviews', date: 'next week' }],
   ])('refuses %s', (_, value) => {
@@ -115,6 +116,7 @@ describe('resolveOrigin', () => {
   });
   it('is the plain Interviews list with no origin', () => {
     expect(resolveOrigin(null, interview)).toEqual(PLAIN_TRAIL);
+    expect(resolveOrigin({ kind: 'inbox' }, interview)).toEqual(PLAIN_TRAIL);
   });
   // SAFETY: mutation check: removed the jobId comparison -> 'ignores a job or person this interview is not of' failed.
   it('ignores a job or person this interview is not of', () => {
@@ -129,6 +131,7 @@ describe('resolveOrigin', () => {
 describe('navOf', () => {
   it('lights the section the work was in', () => {
     expect(navOf({ kind: 'job', jobId: JOB })).toBe('jobs');
+    expect(navOf(parseOrigin(encodeOrigin({ kind: 'inbox' })))).toBe('inbox');
     expect(navOf({ kind: 'interviews' })).toBeNull();
     expect(navOf(null)).toBeNull();
   });

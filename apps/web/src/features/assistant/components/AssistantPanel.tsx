@@ -87,7 +87,7 @@ function TurnAnswer({ turn, view }: { turn: Turn; view: AssistantView }) {
   const t = useTranslations('assistant');
   const { answer } = turn;
   // Inside the list's live region, which announces it once.
-  if (answer === 'thinking') return <p className="text-body text-text-2">{t('thinking')}</p>;
+  if (answer === 'thinking' || answer === 'waking') return <p className="text-body text-text-2">{t(answer)}</p>;
   if (answer === 'too_long') return <p className="text-body text-text">{t('tooLong')}</p>;
   if (answer.status !== 'answered')
     return (
