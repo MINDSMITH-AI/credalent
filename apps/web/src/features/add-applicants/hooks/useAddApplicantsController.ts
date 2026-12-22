@@ -1,4 +1,4 @@
-import { MAX_BATCH_ARRIVALS } from '@credalent/intake';
+import { MAX_BATCH_ARRIVALS, saveBatchId } from '@credalent/intake';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { uploadFile } from '@/features/files';
@@ -83,6 +83,8 @@ export function useAddApplicantsController(jobId: string, services = SERVICES, m
   // The saves sent and not yet answered "added", each with its files and idempotency key: a retry sends them as they
   // were, so a second confirm of them adds nobody (AIV-P1-102).
   const attempted = useRef<{ fileIds: string[]; batchId: string }[]>([]);
+  // One add, however many saves and retries it takes: its batch ids share a prefix, so it is counted whole.
+  const addId = useRef<string | null>(null);
 
   const ready = rows.flatMap((r) =>
     r.upload.phase === 'done' && !r.added ? [{ key: r.key, fileId: r.upload.fileId }] : [],
@@ -199,6 +201,7 @@ export function useAddApplicantsController(jobId: string, services = SERVICES, m
       checking.current = false;
       setCheckError(null);
       attempted.current = [];
+      addId.current = null;
     }
   }
 
@@ -339,11 +342,12 @@ export function useAddApplicantsController(jobId: string, services = SERVICES, m
         (save) => save.fileIds.every((id) => byFile.has(id)) && (!oneSave || save.fileIds.length === byFile.size),
       );
       const sent = new Set(attempted.current.flatMap((save) => save.fileIds));
+      const add = (addId.current ??= crypto.randomUUID());
       const saves = [
         ...attempted.current,
         ...inSaves(ready.filter((r) => !sent.has(r.fileId))).map((part) => ({
           fileIds: part.map((r) => r.fileId),
-          batchId: crypto.randomUUID(),
+          batchId: saveBatchId(add, crypto.randomUUID()),
         })),
       ];
       const mine = session.current;
@@ -379,6 +383,8 @@ export function useAddApplicantsController(jobId: string, services = SERVICES, m
             break;
           }
           attempted.current = attempted.current.filter((other) => other !== save);
+          // All in: the next confirm is a new add.
+          if (i === saves.length - 1) addId.current = null;
           applications.push(...outcome.applications);
           if (!stillHere) continue;
           // Intake answers in the order the CVs were sent.

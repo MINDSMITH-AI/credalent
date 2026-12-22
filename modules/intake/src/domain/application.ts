@@ -114,6 +114,16 @@ export const CHOICE_REASON_MAX = 500;
 /** The most CVs one confirmed batch takes: "200 per save" (AIV-P1-101, AIV-P1-165), the Import artboard's batch size. */
 export const MAX_BATCH_ARRIVALS = 200;
 
+/** An add of more than MAX_BATCH_ARRIVALS CVs is several saves, whose batch ids share this many leading characters. */
+export const ADD_ID_PREFIX = 24;
+
+/**
+ * The batch id of one save of an add (AIV-P2-166): the add's prefix and the save's own tail, both random (v4) UUIDs, so
+ * the saves of one add can be read together with nothing more stored.
+ */
+export const saveBatchId = (addId: string, saveId: string) =>
+  addId.slice(0, ADD_ID_PREFIX) + saveId.slice(ADD_ID_PREFIX);
+
 /** How many existing people one "Add to job" takes (AIV-P2-156). */
 export const MAX_ADD_EXISTING = 50;
 

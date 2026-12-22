@@ -600,6 +600,8 @@ describe('A zip, a folder and more than one save (AIV-P2-166)', () => {
     const inputs = add.mock.calls.map(([input]) => input);
     expect(inputs.map((i) => i.fileIds.length)).toEqual([200, 100]);
     expect(new Set(inputs.map((i) => i.batchId)).size).toBe(2);
+    // One add: the intake module reads its saves together by this prefix.
+    expect(new Set(inputs.map((i) => i.batchId.slice(0, 24))).size).toBe(1);
     expect(inputs).toEqual(
       inputs.map(() => expect.objectContaining({ rightToProcessConfirmed: true, source: 'email' })),
     );

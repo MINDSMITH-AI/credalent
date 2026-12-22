@@ -10,7 +10,7 @@ import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import type { FilesContract } from '@credalent/files';
 import { createBlobStore, createFiles, type BlobStore } from '@credalent/files/composition';
-import { IntakeError, MAX_BATCH_ARRIVALS, type IntakeContract, type Source } from '@credalent/intake';
+import { IntakeError, MAX_BATCH_ARRIVALS, saveBatchId, type IntakeContract, type Source } from '@credalent/intake';
 import { createIntake } from '@credalent/intake/composition';
 import type { JobsContract } from '@credalent/jobs';
 import { createJobs } from '@credalent/jobs/composition';
@@ -83,7 +83,7 @@ async function upload(
 }
 
 /** The server action's steps, in its order: every file re-read and refused unless clean, then each one filed. */
-const addApplicants = (userId: string, source: Source, fileIds: string[], job = () => jobId) =>
+const addApplicants = (userId: string, source: Source, fileIds: string[], job = () => jobId, batchId?: string) =>
   as(userId, async (ctx) => {
     const cvs = [];
     for (const fileId of fileIds) {
@@ -95,6 +95,7 @@ const addApplicants = (userId: string, source: Source, fileIds: string[], job = 
       jobId: job(),
       rightToProcessConfirmed: true,
       wordingKey: 'import.rightToProcess.v1',
+      ...(batchId && { batchId }),
       arrivals: cvs.map((cv) => ({
         person: {
           displayName: 'Unnamed applicant',
@@ -312,10 +313,35 @@ describe('Scenario: 300 CVs are added as two saves', () => {
     ];
     const before = await counts();
 
-    await addApplicants(ALEX, 'email', uploaded.slice(0, 200));
-    await addApplicants(ALEX, 'email', uploaded.slice(200));
+    const addId = crypto.randomUUID();
+    const save = (userId: string, fileIds: string[]) =>
+      addApplicants(userId, 'email', fileIds, undefined, saveBatchId(addId, crypto.randomUUID()));
+    const latest = async () => {
+      const batch = await as(ALEX, (ctx) => intake.latestBatch(ctx, jobId));
+      return [batch?.cvs, batch?.personIds.length];
+    };
+
+    await save(ALEX, uploaded.slice(0, 200));
+    await save(ALEX, uploaded.slice(200));
+    // SAFETY: mutation check: latestBatch read the newest batch only -> this test failed (100, not 300)
+    expect(await latest()).toEqual([300, 300]);
 
     expect(await counts()).toEqual([2, 2, 300].map((more, i) => (before[i] ?? 0) + more));
+
+    // Another member's save is never counted into hers, whatever its id. The test clock stands still, so the newest of
+    // these is the one with the highest id.
+    const last = 'ffffffff-ffff-4fff-bfff-ffffffffffff';
+    await addApplicants(
+      SARA,
+      'email',
+      [(await upload(cvOf(8900), 'clean', SARA)).fileId],
+      undefined,
+      saveBatchId(addId, last),
+    );
+    expect(await latest()).toEqual([1, 1]);
+    // And her next add is its own.
+    await addApplicants(ALEX, 'email', [(await upload(cvOf(8901))).fileId], undefined, last);
+    expect(await latest()).toEqual([1, 1]);
   }, 300_000);
 });
 

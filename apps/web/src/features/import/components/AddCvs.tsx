@@ -154,7 +154,7 @@ export function AddCvs({ view, hrefs, onFiles, onFolder, upload, onAsk }: AddCvs
   );
 }
 
-/** The newest save's summary (AIV-P1-284), by the results page's duplicate rule; a possible duplicate merges nothing. */
+/** The newest add's summary (AIV-P1-284), by the results page's duplicate rule; a possible duplicate merges nothing. */
 function Batch({ batch, results }: { batch: BatchSummary; results: Route }) {
   const t = useTranslations('importPage.simple');
   const link = (chunks: ReactNode) => (
