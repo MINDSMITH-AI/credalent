@@ -24,6 +24,8 @@ After a restart of the Mac, run the same two commands again: the script starts t
 
 ## Switch day (the owner, in one sitting)
 
+Done on 22 Dec 2026: the repository is private, `mac-ci-1` and `mac-ci-2` are registered, `CI_RUNNER` is `self-hosted`, and the ruleset "Code scanning gates main" is off. The steps stay here for a rebuild on another machine.
+
 Private without the runner stops CI at 3,000 minutes; the runner without private is the unsafe combination. So:
 
 1. Confirm the Actions budget is $0 with "stop usage" on (Billing, Budgets and alerts). Then nothing can bill.
