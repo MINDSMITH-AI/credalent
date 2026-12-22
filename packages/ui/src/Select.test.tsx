@@ -33,6 +33,22 @@ const dialog = (open: boolean) => (
 );
 
 describe('Select', () => {
+  it('keeps a long chosen value on one line, in both selects', () => {
+    render(
+      <>
+        <Stage />
+        <ToolbarSelect
+          label="Level"
+          value="a"
+          options={[{ value: 'a', label: 'Advanced (4 of 5)' }]}
+          onValueChange={() => {}}
+        />
+      </>,
+    );
+    // Radix discards a className on Value, so the truncating element must be ours.
+    for (const button of screen.getAllByRole('combobox')) expect(button.querySelector('.truncate')).not.toBeNull();
+  });
+
   it('opens its list below the button, as wide as the button at least, and flips only when there is no room', async () => {
     render(<Stage />);
     await userEvent.click(screen.getByRole('combobox', { name: 'Stage' }));

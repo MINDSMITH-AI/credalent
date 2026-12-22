@@ -168,9 +168,10 @@ export function Select({
             } as unknown as FocusEvent<HTMLSelectElement>)
           }
         >
-          <SelectPrimitive.Value className="min-w-0 truncate" placeholder={label ?? ''}>
-            {label ?? ''}
-          </SelectPrimitive.Value>
+          {/* Radix drops className on Value, so the one-line rule sits on a wrapper. */}
+          <span className="min-w-0 truncate">
+            <SelectPrimitive.Value placeholder={label ?? ''}>{label ?? ''}</SelectPrimitive.Value>
+          </span>
           {chevron}
         </SelectPrimitive.Trigger>
         <SelectList options={options} />
