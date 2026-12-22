@@ -4917,7 +4917,7 @@
       "openCandidates": "Open candidates",
       "askProof": "Request evidence from {count}",
       "nextLabel": "{action}: {job}",
-      "jobs": "Jobs by pace",
+      "jobs": "Your jobs",
       "noJobs": "No open jobs yet.",
       "demoWorkspace": "See a filled job in the demo workspace {name}",
       "legend": "Suggestions",

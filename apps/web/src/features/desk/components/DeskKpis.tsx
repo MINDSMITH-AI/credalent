@@ -42,7 +42,7 @@ export function DeskKpis({ needsYou, oldest, coverage, hires, onRetry }: Props) 
   const notYet = basis('not_yet_available');
   const total = coverage ? coverage.backed + coverage.claim + coverage.unknown : 0;
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-4">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] items-start gap-4">
       <FigureCard
         label={t('ready')}
         value={String(needsYou)}
@@ -120,13 +120,13 @@ function FigureCard({
   action?: ReactNode;
 }) {
   return (
-    <Card level={2} title={label} className="flex flex-col" contentClassName="flex flex-1 flex-col gap-2">
+    <Card level={2} title={label} contentClassName="flex flex-col gap-2">
       {value !== null && <p className="text-metric text-text tabular-nums">{value}</p>}
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-meta text-text-2">
         {basis}
         <span>{detail}</span>
       </p>
-      {action && <div className="mt-auto pt-1 text-body">{action}</div>}
+      {action && <div className="pt-1 text-body">{action}</div>}
     </Card>
   );
 }

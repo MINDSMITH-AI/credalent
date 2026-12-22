@@ -1,7 +1,8 @@
 'use client';
 // AIV-P1-506: now "Jobs by pace", the Credalent Blue artboard R-Desk 2.1 (docs/01-design/artboards/R-Desk.dc.html): one
 // shared Card of rows, each a job with its Mix of backed, claim and unknown competency scores. Deviations: no "On pace" /
-// "Needs evidence" chip (Credalent holds no pace for a job, so none is invented); each row keeps its one next action,
+// "Needs evidence" chip (Credalent holds no pace for a job, so none is invented), and for the same reason the heading
+// reads "Your jobs", not "Jobs by pace" (owner, 22 Dec 2026); each row keeps its one next action,
 // highest score and suggestions legend from Simple mode (AIV-P1-266), and its bar is the artboard's Mix, not the colour
 // bar; the rows are not one big link, because the row holds its own action button; two open jobs of one title read
 // apart ("QA Automation Engineer · Payments platform", else the creation date) here and on every other desk row, which

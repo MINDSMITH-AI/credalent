@@ -184,7 +184,7 @@ async function openDesk(page: Page, email = creator) {
 const actionCards = (page: Page) => page.getByRole('region', { name: 'What needs you today' }).getByRole('listitem');
 const jobCard = (page: Page, title: string) =>
   page
-    .getByRole('region', { name: 'Jobs by pace' })
+    .getByRole('region', { name: 'Your jobs' })
     .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { level: 3, name: title }) });
 
@@ -224,8 +224,8 @@ test("Scenario: Faisal Client, granted only Dune's job, sees only Staff Backend 
 
 test('Scenario: Noor Panel, granted no job, sees no job card and no candidate', async ({ page }) => {
   await openDesk(page, noor);
-  // An interviewer sees the candidates they interview, not a job's whole field: no "Jobs by pace" at all.
-  await expect(page.getByRole('heading', { name: 'Jobs by pace' })).toHaveCount(0);
+  // An interviewer sees the candidates they interview, not a job's whole field: no "Your jobs" at all.
+  await expect(page.getByRole('heading', { name: 'Your jobs' })).toHaveCount(0);
   await expect(page.getByText(/^\w+day \d{1,2} \w+\. Nothing needs you today\.$/)).toBeVisible();
   for (const [name] of CAST) await expect(page.getByRole('main')).not.toContainText(name);
 });
