@@ -84,6 +84,8 @@ export function useAddApplicantsController(jobId: string, services = SERVICES, m
   // were, so a second confirm of them adds nobody (AIV-P1-102).
   const attempted = useRef<{ fileIds: string[]; batchId: string }[]>([]);
   // One add, however many saves and retries it takes: its batch ids share a prefix, so it is counted whole.
+  // shortcut: after a part-failed add, CVs picked instead of the failed ones in the same open dialog are counted with
+  // it in the page's summary line; give them their own add if recruiters read that line as the last pick only.
   const addId = useRef<string | null>(null);
 
   const ready = rows.flatMap((r) =>

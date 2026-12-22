@@ -36,7 +36,7 @@ export type AddCvsView = {
     best: { name: string | null; match: number } | null;
   } | null;
   /**
-   * The newest save of CVs (AIV-P1-284), null with none: its people, the CVs merged into one of them in the save, and
+   * The newest add of CVs (AIV-P1-284), null with none: its people, the CVs merged into one of them in the save, and
    * how many may be people already in this workspace (the results page's "Possible duplicate of", same rule).
    */
   batch: BatchSummary | null;

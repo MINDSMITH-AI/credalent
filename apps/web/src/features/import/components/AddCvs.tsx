@@ -36,7 +36,7 @@
 //   earlier page is gone: the Jobs list and the job header choose the job;
 // - while a job's scoring guide is not approved, a note says scoring starts once it is, with a link to it;
 // - the prototype's "Skip ahead to the result" is not built; the shell (navigation, search, assistant) is the app's;
-// - AIV-P1-284: a line the board does not draw sums up the newest save, "20 people · 2 merged in this batch · 3 possible
+// - AIV-P1-284: a line the board does not draw sums up the newest add, "20 people · 2 merged in this batch · 3 possible
 //   duplicates to check" (AIV-P1-474: each clause only when not zero), by the results page's duplicate rule, the
 //   count a link to the results page.
 
