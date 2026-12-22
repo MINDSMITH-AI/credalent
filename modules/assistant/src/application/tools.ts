@@ -58,7 +58,9 @@ export type ScorecardRead = InterviewRead & { recommendation: Recommendation };
 /** An application still on the job; `name` as intake lists it, for the recruiter only, never the model. */
 export type ApplicationRead = { applicationId: string; personId: string; name: string | null };
 export type PackRead = { id: string; name: string; jobId: string; candidateIds: string[] };
-export type DeskJobRead = { id: string; title: string; stage: string; rubric: string; coveragePercent: number | null };
+export type DeskJobRead = { id: string; title: string; stage: string; rubric: string };
+/** One job's competency scores of its assessed applicants: how many something proven backs, as My desk counts them. */
+export type CoverageRead = { backed: number; total: number; assessed: number };
 
 /** The reads the tools need, each through a module contract with the member's context (the composition wires them). */
 export type Reads = {
@@ -83,6 +85,7 @@ export type Reads = {
   interview(ctx: WorkspaceContext, interviewId: string): Promise<InterviewRead | null>;
   pack(ctx: WorkspaceContext, packId: string): Promise<PackRead | null>;
   deskJobs(ctx: WorkspaceContext): Promise<DeskJobRead[]>;
+  coverage(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, CoverageRead>>;
   /** New applications per open job: the Inbox's people. */
   inbox(ctx: WorkspaceContext): Promise<{ jobId: string; title: string; personIds: string[] }[]>;
 };
@@ -140,6 +143,8 @@ export const kindOf = (item: Pick<EvidenceRead, 'sourceKind' | 'provenance' | 'l
             ? 'reference'
             : 'document';
 
+const share = (c: { backed: number; total: number }) => `${Math.round((c.backed / c.total) * 100)}%`;
+
 /** Reads the page's sources; a job, candidate, pack or interview id the member may not see is refused with 403. */
 export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageContext, question: string) {
   const out: Gathered = {
@@ -190,7 +195,7 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
         id: `rubric:${rubric.id}`,
         kind: 'job_description',
         text: [
-          `Rubric v${rubric.version} for ${theJob.title}:`,
+          `Scoring guide v${rubric.version} for ${theJob.title}:`,
           ...rubric.competencies.map(
             (c) => `${c.name}: weight ${c.weightPercent}%, level needed ${c.levelNeeded} of 5, ${c.type}.`,
           ),
@@ -306,15 +311,37 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
         { label: `${j.title} · Inbox`, href: '/app/inbox' },
       );
   } else {
-    // getDeskQueues: every job the member may see, where it stands.
-    for (const j of await reads.deskJobs(ctx))
+    // getDeskQueues: every job the member may see, where it stands, with the coverage My desk shows for open ones.
+    const jobs = await reads.deskJobs(ctx);
+    const open = jobs.filter((j) => j.stage !== 'closed').map((j) => j.id);
+    const coverage = await reads.coverage(ctx, open);
+    for (const j of jobs) {
+      const c = coverage.get(j.id);
       add(
         {
           id: `job:${j.id}`,
           kind: 'document',
-          text: `${j.title}: stage ${j.stage.replaceAll('_', ' ')}, rubric ${j.rubric.replaceAll('_', ' ')}, evidence coverage ${j.coveragePercent === null ? 'not yet available' : `${j.coveragePercent}%`}.`,
+          text: `${j.title}: stage ${j.stage.replaceAll('_', ' ')}, scoring guide ${j.rubric.replaceAll('_', ' ')}, evidence coverage ${c?.total ? `${share(c)} of competency scores backed by evidence` : 'not yet available'}.`,
         },
         { label: j.title, href: `/app/jobs/${j.id}` },
+      );
+    }
+    const all = [...coverage.values()].reduce(
+      (sum, c) => ({
+        backed: sum.backed + c.backed,
+        total: sum.total + c.total,
+        assessed: sum.assessed + c.assessed,
+      }),
+      { backed: 0, total: 0, assessed: 0 },
+    );
+    if (all.total)
+      add(
+        {
+          id: 'coverage:open',
+          kind: 'document',
+          text: `Across open jobs, ${share(all)} of competency scores are backed by evidence (observed, ${all.assessed} assessed applications).`,
+        },
+        { label: 'My desk', href: '/app' },
       );
   }
   // SAFETY: anyone the question names gets a key too, on every page (one with no job reads no people otherwise), and

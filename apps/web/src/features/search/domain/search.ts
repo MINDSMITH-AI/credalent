@@ -24,7 +24,13 @@ export type EvidenceResult = {
   provenance: Provenance;
   href: string;
 };
-export type SearchResults = { jobs: JobResult[]; candidates: CandidateResult[]; evidence: EvidenceResult[] };
+export type SearchResults = {
+  jobs: JobResult[];
+  candidates: CandidateResult[];
+  evidence: EvidenceResult[];
+  /** More jobs or people matched than are listed. */
+  more?: boolean;
+};
 /** The Evidence group, searched on its own so a slow model never holds back Jobs and Candidates. */
 export type EvidenceFound = { evidence: EvidenceResult[]; unavailable: boolean };
 
@@ -46,11 +52,10 @@ export function searchResults(
     for (const { personId, displayName } of job.applicants)
       if (displayName && !candidates.has(personId) && matches(displayName, query))
         candidates.set(personId, { personId, name: displayName, job: job.title, href: hrefs.person(personId, job.id) });
+  const titled = jobs.filter((job) => matches(job.title, query));
   return {
-    jobs: jobs
-      .filter((job) => matches(job.title, query))
-      .slice(0, MAX_PER_GROUP)
-      .map((job) => ({ id: job.id, title: job.title, href: hrefs.job(job.id) })),
+    ...((titled.length > MAX_PER_GROUP || candidates.size > MAX_PER_GROUP) && { more: true }),
+    jobs: titled.slice(0, MAX_PER_GROUP).map((job) => ({ id: job.id, title: job.title, href: hrefs.job(job.id) })),
     candidates: [...candidates.values()].slice(0, MAX_PER_GROUP),
   };
 }

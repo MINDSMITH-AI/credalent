@@ -385,8 +385,8 @@ describe('Inbox bulk actions', () => {
   it('Scenario: Assess fully after a preview: says nothing is sent, lists everyone, and Cancel only closes it', async () => {
     const onCancel = vi.fn();
     const people = [
-      { id: 'p-fatima', name: 'Fatima Al Hammadi' },
-      { id: 'p-tarek', name: 'Tarek Mansour' },
+      { id: 'p-fatima', name: 'Fatima Al Hammadi', jobTitle: 'QA Automation Engineer' },
+      { id: 'p-tarek', name: 'Tarek Mansour', jobTitle: 'Staff Backend Engineer' },
     ];
     show(
       <Inbox
@@ -399,7 +399,8 @@ describe('Inbox bulk actions', () => {
         name: PREVIEW,
       }),
     ).toBeTruthy();
-    expect(screen.getByText('Tarek Mansour', { selector: 'li' })).toBeTruthy();
+    // Each person's job is listed with their name.
+    expect(screen.getByText('Tarek Mansour').closest('li')?.textContent).toBe('Tarek MansourStaff Backend Engineer');
     // SAFETY: mutation check: removed the preview's `consequence` -> this assertion failed
     const region = screen.getByRole('dialog', {
       name: PREVIEW,
@@ -410,7 +411,7 @@ describe('Inbox bulk actions', () => {
   });
 
   it('Scenario: Save for later: the preview says they are not contacted', () => {
-    const people = [{ id: 'p-mark', name: 'Mark Reyes' }];
+    const people = [{ id: 'p-mark', name: 'Mark Reyes', jobTitle: 'QA Automation Engineer' }];
     show(<Inbox view={ready()} bulk={bulk({ preview: { to: 'in_pool', people } })} />);
     expect(
       screen.getByRole('heading', {
@@ -443,6 +444,15 @@ describe('Inbox "Assess fully" on a row', () => {
     expect(onPreview).toHaveBeenCalledWith('assessing', ['p-fatima']);
     expect(onConfirm).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /first pass/i })).toBeNull();
+  });
+
+  it('a first pass that suggests it has the same button, not a link to the profile', async () => {
+    const onPreview = vi.fn();
+    const [fatima] = rows as [InboxRow];
+    show(<Inbox view={ready({ rows: [fatima] })} bulk={bulk({ onPreview })} />);
+    expect(screen.queryByRole('link', { name: 'Assess fully' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Assess fully: Fatima Al Hammadi' }));
+    expect(onPreview).toHaveBeenCalledWith('assessing', ['p-fatima']);
   });
 });
 

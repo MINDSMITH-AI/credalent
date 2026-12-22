@@ -43,7 +43,7 @@ export function InboxRowItem({
   selected: boolean | null;
   onSelect: (selected: boolean) => void;
   onRequest: ((row: InboxRow) => void) | undefined;
-  /** "Assess fully" for someone not assessed (AIV-P2-161): opens the bulk preview for them alone. */
+  /** "Assess fully" (AIV-P2-161, and on a first pass that suggests it): opens the bulk preview for them alone. */
   onAssess: ((row: InboxRow) => void) | undefined;
   /** "Try again" on a CV that failed to read; absent for roles that may not retry: no button. */
   retry: CvRetryView | undefined;
@@ -196,13 +196,14 @@ function NextStep({
   onRequest: ((row: InboxRow) => void) | undefined;
 }) {
   const t = useTranslations('inbox');
-  if (row.firstPass.status !== 'done')
+  const review = reviewsAnswer(row);
+  // A control named "Assess fully" opens that preview; it is never a link to somewhere else.
+  if (row.firstPass.status !== 'done' || (onAssess && !review && row.firstPass.nextStep === 'assess_fully'))
     return onAssess ? (
       <Button aria-label={t('assessFor', { name })} onClick={() => onAssess(row)}>
         {t('nextSteps.assess_fully')}
       </Button>
     ) : null;
-  const review = reviewsAnswer(row);
   // AIV-P1-466: asking for evidence opens its preview here; nothing is sent until the person confirms (AGENTS.md 1.5).
   if (onRequest && !review && row.firstPass.nextStep === 'request_evidence')
     return (

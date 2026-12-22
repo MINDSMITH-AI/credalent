@@ -18,7 +18,7 @@ import { Dialog, EvidenceHighlight, Input, Label, ProvenanceTag } from '@credale
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
-import { evidenceMarks, resultHrefs, type SearchView } from '../domain/search.ts';
+import { evidenceMarks, MAX_PER_GROUP, resultHrefs, type SearchView } from '../domain/search.ts';
 
 const icon = (
   <svg
@@ -64,6 +64,8 @@ export function SearchPalette({ view }: { view: SearchView }) {
   const evidenceUnavailable = view.evidenceStatus === 'unavailable';
   const query = view.query.trim();
   const found = resultHrefs(view.results).length;
+  // Evidence is cut at the same number per group and cannot say whether more matched, so a full group says "First" too.
+  const capped = view.results.more || evidence.length >= MAX_PER_GROUP;
   const announcement =
     view.status === 'searching'
       ? t('searching')
@@ -71,7 +73,7 @@ export function SearchPalette({ view }: { view: SearchView }) {
         ? t('error')
         : view.status === 'done'
           ? found > 0
-            ? t('found', { count: found })
+            ? t(capped ? 'firstFound' : 'found', { count: found })
             : view.evidenceStatus === 'searching'
               ? t('searching')
               : t('nothing', { query })
@@ -82,6 +84,8 @@ export function SearchPalette({ view }: { view: SearchView }) {
       onOpenChange={view.onOpenChange}
       title={t('title')}
       closeLabel={t('close')}
+      // Anchored near the top, not centred, so the box stays put while results come and go.
+      className="sm:mt-16 sm:max-h-[calc(100%-4rem)] sm:self-start"
       // Typing goes straight into the box, whether opened from the field or with "/".
       onOpenAutoFocus={(event) => {
         event.preventDefault();

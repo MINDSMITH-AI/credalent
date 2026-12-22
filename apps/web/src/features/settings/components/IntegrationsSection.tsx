@@ -38,6 +38,10 @@ export function IntegrationsSection({
       <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-0.5">
         <h3 className="text-body font-bold text-text">{tc('name')}</h3>
         <p className={note}>{tc('description')}</p>
+        {/* The same statement as the turn-on preview, so the row never says less than leaves (ADR-021 point 1). */}
+        <p className={note}>
+          {tc('leaves')} {tc('never')}
+        </p>
         {!canEdit && <p className={note}>{tc('readOnly')}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-3">

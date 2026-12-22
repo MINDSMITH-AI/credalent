@@ -56,8 +56,9 @@ test('Scenario: Your account profile is complete and accessible at 1280 px (ligh
   await expect(page).toHaveTitle(/^Your account/);
   expect(await page.title()).not.toContain(email);
   await expect(page.getByLabel('Display name')).toBeEditable();
-  await expect(page.getByLabel('Email')).toHaveValue(email);
-  await expect(page.getByLabel('Email')).not.toBeEditable();
+  // The read-only values are text, not fields.
+  await expect(page.getByRole('region', { name: 'Profile' }).getByText(email)).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Email' })).toHaveCount(0);
   await expectAccessible(page);
 });
 

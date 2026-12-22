@@ -14,6 +14,8 @@ import {
   type DataTableColumn,
   Toolbar,
   ToolbarSelect,
+  ToolbarSearch,
+  ValueBasis,
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -70,6 +72,9 @@ export type PeopleView =
       stage: StageGroup | null;
       /** The job's people before the tab and stage narrow them: the tab counts and the pipeline count these. */
       ofJob: PersonRow[];
+      /** The name searched for; it narrows the rows, never the counts. */
+      query: string;
+      onQueryChange: (query: string) => void;
       /** The shown page of the tab's and stage's people. */
       rows: PersonRow[];
       total: number;
@@ -140,6 +145,14 @@ export function People({
         end={
           <>
             {ready && people > 0 && (
+              <ToolbarSearch
+                label={t('searchLabel')}
+                autoComplete="off"
+                value={ready.query}
+                onChange={(event) => ready.onQueryChange(event.target.value)}
+              />
+            )}
+            {ready && people > 0 && (
               <ToolbarSelect
                 label={t('jobFilter')}
                 value={ready.job}
@@ -171,12 +184,16 @@ export function People({
         rows={ready?.rows ?? []}
         getRowId={(row) => row.personId}
         emptyMessage={
-          <span className="flex flex-col items-start gap-3">
-            {t('empty')}
-            <Link href="/app/jobs/new" className={buttonClassName('secondary')}>
-              {t('addJob')}
-            </Link>
-          </span>
+          ready?.query.trim() ? (
+            t('all.noMatch')
+          ) : (
+            <span className="flex flex-col items-start gap-3">
+              {t('empty')}
+              <Link href="/app/jobs/new" className={buttonClassName('secondary')}>
+                {t('addJob')}
+              </Link>
+            </span>
+          )
         }
         loading={view.status === 'loading'}
         loadingLabel={t('loading')}
@@ -220,6 +237,7 @@ function PeoplePipeline({ view }: { view: Extract<PeopleView, { status: 'ready' 
   if (view.tab !== 'all') keep.set('tab', view.tab);
   const kept = keep.size > 0 ? `&${keep}` : '';
   const current = view.stage ? STAGES.indexOf(view.stage) : undefined;
+  const basis = useTranslations('insights.basis');
   const stages = [
     ...STAGES.map((stage) => ({
       label: t(stage),
@@ -229,22 +247,25 @@ function PeoplePipeline({ view }: { view: Extract<PeopleView, { status: 'ready' 
     { label: t('hired'), count: '—', href: '/app/packs' },
   ];
   return (
-    <ol className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
-      {stages.map((stage, i) => (
-        <li key={stage.href} className="flex">
-          <Link
-            href={stage.href as Route}
-            aria-current={i === current ? 'step' : undefined}
-            className={`flex min-w-0 flex-1 flex-col gap-1 rounded-control px-4 py-3 no-underline ${i === current ? 'bg-brand-subtle text-brand-text' : 'bg-surface-subtle text-text-2'}`}
-          >
-            <b className={`font-bold tracking-tight tabular-nums text-section ${i === current ? '' : 'text-text'}`}>
-              {stage.count}
-            </b>
-            <span className="text-meta">{stage.label}</span>
-          </Link>
-        </li>
-      ))}
-    </ol>
+    <div className="flex flex-col items-start gap-2">
+      <ValueBasis basis="observed" label={basis('observed')} />
+      <ol className="grid w-full grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
+        {stages.map((stage, i) => (
+          <li key={stage.href} className="flex">
+            <Link
+              href={stage.href as Route}
+              aria-current={i === current ? 'step' : undefined}
+              className={`flex min-w-0 flex-1 flex-col gap-1 rounded-control px-4 py-3 no-underline ${i === current ? 'bg-brand-subtle text-brand-text' : 'bg-surface-subtle text-text-2'}`}
+            >
+              <b className={`font-bold tracking-tight tabular-nums text-section ${i === current ? '' : 'text-text'}`}>
+                {stage.count}
+              </b>
+              <span className="text-meta">{stage.label}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 

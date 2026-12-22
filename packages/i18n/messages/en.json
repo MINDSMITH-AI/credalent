@@ -1623,6 +1623,7 @@
     "evidenceUnavailable": "Evidence search is unavailable right now.",
     "searching": "Searching…",
     "found": "{count, plural, one {# result} other {# results}}",
+    "firstFound": "{count, plural, one {First # result} other {First # results}}",
     "nothing": "Nothing found for “{query}”.",
     "shortcutHint": "/ or ⌘K",
     "error": "Search failed. Try again."
@@ -1662,8 +1663,8 @@
         "latestArrival": "Latest arrival"
       },
       "stages": {
-        "new": "In the Inbox",
-        "first_pass_done": "In the Inbox",
+        "new": "New",
+        "first_pass_done": "Must-haves checked",
         "assessing": "Being assessed",
         "interview": "Interview",
         "in_process": "In process",
@@ -1759,12 +1760,13 @@
       "awaiting": "Awaiting evidence"
     },
     "jobFilter": "Job",
+    "searchLabel": "Search by name",
     "agent": {
       "prompt": "Ask Credalent, or let your agent do it",
       "waiting": "Who has been waiting longest?"
     },
     "pipeline": {
-      "applied": "Applied",
+      "applied": "New",
       "evidence": "Evidence",
       "interview": "Interview",
       "decision": "Decision",
@@ -3659,7 +3661,7 @@
     "title": "Integrations",
     "connector": {
       "name": "ChatGPT and Claude",
-      "description": "Recruiters use Credalent from ChatGPT or Claude. What leaves the UAE: job details, scores with their sources and evidence summaries. Never contact details, CVs or files.",
+      "description": "Recruiters use Credalent from ChatGPT or Claude.",
       "on": "On",
       "off": "Off",
       "turnOn": "Turn on",
@@ -3667,7 +3669,7 @@
       "readOnly": "Only an admin can turn this on or off.",
       "previewOn": "Preview: turn on ChatGPT and Claude for {workspace}",
       "previewOff": "Preview: turn off ChatGPT and Claude for {workspace}",
-      "leaves": "What leaves the UAE when a recruiter asks for it: job details, candidate names and stages, counts, scores with their sources, Credalent’s evidence summaries, interview times with the interviewer’s name, and messages Credalent drafted for a candidate.",
+      "leaves": "What leaves the UAE when a recruiter asks for it: job details, workspace and client names, candidate names and stages, counts, scores with their sources, Credalent’s evidence summaries, interview times with the interviewer’s name, and messages Credalent drafted for a candidate.",
       "never": "What never leaves: contact details, CVs, files, interview notes and scorecard comments.",
       "who": "Once on, every member of {workspace} can connect their own ChatGPT or Claude, and sees there only what they can see in Credalent.",
       "privacy": "Read the privacy policy",
@@ -3706,6 +3708,7 @@
       "title": "Profile",
       "displayName": "Display name",
       "invalid": "Enter a display name of up to 120 characters.",
+      "count": "{count, number} of {max, number} characters",
       "email": "Email",
       "emailHint": "You sign in with this email, so it cannot be changed here.",
       "timeZone": "Time zone",
@@ -4939,7 +4942,7 @@
     "agent": {
       "prompt": "Ask Credalent, or let your agent do it",
       "decideFirst": "What should I decide first?",
-      "chaseEvidence": "Chase open evidence requests"
+      "leastEvidence": "Which job has the least evidence behind its scores?"
     },
     "kpi": {
       "ready": "Ready for you",
@@ -5068,7 +5071,7 @@
       "title": "Add CVs",
       "drop": "Drop all the CVs here",
       "dropHint": "Up to 10 MB each.",
-      "subtitle": "Three ways in. They all end in the same inbox.",
+      "subtitle": "Add CVs here, or let candidates apply through the job link. All of them end in the same inbox.",
       "wayDrop": "Drop CVs",
       "wayDropHint": "PDF or Word, up to 200 at once.",
       "waySheet": "Import an export",
@@ -8859,6 +8862,7 @@
       "show": "Show the draft for {group}",
       "quote": "“{text}”",
       "write": "Write this message",
+      "notSelection": "{count, plural, one {These drafts come from recorded decisions, not from the # person you selected in the ranking. Your own message to that person is below.} other {These drafts come from recorded decisions, not from the # people you selected in the ranking. Your own message to them is below.}}",
       "hold": "Still deciding",
       "holdNote": "You recorded Hold for them. Credalent sends no email for a Hold: they hear from you when you decide.",
       "sendAll": "Send all {count}",

@@ -112,6 +112,7 @@ const assistantWith = (people?: AssistantDeps['candidates']['listPeople']): Assi
           assessedAt: NOW,
         })),
       }),
+      listRankings: async () => ({}),
       getLatestAssessment: async () => null,
       interviewGaps: async () => ['g1', 'g2'],
     },
