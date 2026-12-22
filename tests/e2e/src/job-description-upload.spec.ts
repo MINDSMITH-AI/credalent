@@ -97,7 +97,15 @@ test('J1: drop a PDF job description, review what was read, draft, save, and fin
   await expect(card).toContainText('Dubai');
   await expect(card).toContainText('On-site');
   await expect(card).toContainText('Competencies drafted, not saved yet.');
-  await expect(card.getByRole('term')).toHaveText(['CVs added', 'Assessed', 'Shortlisted']);
+  await expect(card.getByRole('term')).toHaveText([
+    'CVs added',
+    'Assessed',
+    'Shortlisted',
+    'Awaiting review',
+    'To schedule',
+    'Upcoming',
+    'Scorecards due',
+  ]);
   await expect(card.getByRole('link', { name: 'Finish job' })).toBeVisible();
   // One primary on the page: the card's action is secondary.
   await expect(page.getByRole('link', { name: 'Add a job' })).toBeVisible();

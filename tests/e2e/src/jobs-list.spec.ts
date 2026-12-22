@@ -21,13 +21,28 @@ test('Scenario: The seeded workspace draws a card per open job, in three tabs', 
   await expect(sae.getByText('Open', { exact: true })).toBeVisible();
   await expect(sae).toContainText('Engineering');
   await expect(sae).toContainText('DIFC, Dubai');
-  await expect(sae.getByRole('term')).toHaveText(['CVs added', 'Assessed', 'Shortlisted']);
+  // The three figures, then awaiting review and the interview counts (AIV-P1-711).
+  await expect(sae.getByRole('term')).toHaveText([
+    'CVs added',
+    'Assessed',
+    'Shortlisted',
+    'Awaiting review',
+    'To schedule',
+    'Upcoming',
+    'Scorecards due',
+  ]);
   await expect(sae.getByText('Observed', { exact: true })).toBeVisible();
-  await expect(sae.getByRole('link')).toHaveCount(2);
-  await expect(sae.getByRole('link', { name: 'See shortlist' })).toHaveAttribute(
+  // AIV-P1-711: seeded interviews exist on this job, so each interview count links to its Interviews tab. AP has a
+  // scorecard due there, which is the card's one next action ("Open scorecard") and goes to the same tab.
+  for (const tab of ['to-schedule', 'upcoming'])
+    await expect(sae.locator(`a[href$="/interviews?tab=${tab}"]`)).toHaveCount(1);
+  await expect(sae.locator('a[href$="/interviews?tab=scorecards-due"]')).toHaveCount(2);
+  await expect(sae.getByRole('link', { name: 'Open scorecard' })).toHaveAttribute(
     'href',
-    /\/app\/jobs\/[0-9a-f-]{36}\/candidates$/,
+    /\/app\/jobs\/[0-9a-f-]{36}\/interviews\?tab=scorecards-due$/,
   );
+  await expect(sae.getByRole('link', { name: 'See shortlist' })).toHaveCount(0);
+  await expect(sae.getByRole('link')).toHaveCount(5);
   await expectAccessible(page);
 });
 
@@ -40,8 +55,12 @@ test('Scenario: A job without an approved scoring guide is a draft: dashes, neve
   await expect(draft.getByText('Draft', { exact: true })).toBeVisible();
   await expect(draft).toContainText('Design');
   await expect(draft).toContainText('Abu Dhabi');
-  // Nothing is assessed before approval, and it says so (AGENTS.md 1.7).
+  // Nothing is assessed before approval, and it says so for every figure and count (AGENTS.md 1.7).
   await expect(draft.getByRole('definition')).toHaveText([
+    '–Not yet available',
+    '–Not yet available',
+    '–Not yet available',
+    '–Not yet available',
     '–Not yet available',
     '–Not yet available',
     '–Not yet available',
@@ -79,8 +98,9 @@ test('Scenario: A hiring owner sees only granted jobs, with the same stage and c
   await page.goto('/app/jobs');
   // Read once the row is drawn: read straight after the navigation it came back empty (run 48262049437).
   await expect(card(page, 'Senior AI Engineer')).toHaveCount(1);
-  // The three figures, the same for both.
-  const cells = (p: Page) => card(p, 'Senior AI Engineer').getByRole('definition').allTextContents();
+  // The three figures, the same for both; the interview counts are the viewer's own (scorecards due), so they are left out.
+  const cells = async (p: Page) =>
+    (await card(p, 'Senior AI Engineer').getByRole('definition').allTextContents()).slice(0, 3);
   const adminSees = await cells(page);
   await context.clearCookies({ name: '__Host-credalent-session' });
   await signIn(page, { email: 'head.engineering@example.com', name: 'Head of Engineering' });
