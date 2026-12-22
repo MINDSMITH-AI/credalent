@@ -317,3 +317,82 @@ describe('seniority on Add a job (AIV-P1-556)', () => {
     expect(unplaced).toEqual([]);
   });
 });
+
+describe('guessJobType (AIV-P1-720): the base catalogue job types, once the catalogue offers them', () => {
+  const [first] = CATALOGUE_V1.jobTypes;
+  if (!first) throw new Error('catalogue version 1 has no job type');
+  const catalogue = {
+    ...CATALOGUE_V1,
+    jobTypes: [
+      ...CATALOGUE_V1.jobTypes,
+      ...[
+        'security_engineering',
+        'ai_architecture',
+        'ai_product_management',
+        'ai_agent_engineering',
+        'ml_engineering_mlops',
+        'solution_architecture',
+        'data_engineering',
+        'data_analytics',
+        'ux_research',
+        'technical_program_management',
+        'project_delivery_management',
+        'business_analysis',
+        'solutions_engineering',
+        'customer_success',
+        'customer_support',
+        'product_marketing',
+        'growth_marketing',
+        'talent_acquisition',
+        'financial_planning_analysis',
+        'mobile_engineering',
+        'cloud_platform_engineering',
+        'backend_engineering',
+        'frontend_engineering',
+        'full_stack_engineering',
+      ].map((key) => ({ ...first, key })),
+    ],
+  };
+
+  it.each([
+    ['Senior Application Security Engineer', 'security_engineering'],
+    ['AI Solutions Architect', 'ai_architecture'],
+    ['Group Product Manager, AI Product', 'ai_product_management'],
+    ['Agentic Systems Engineer', 'ai_agent_engineering'],
+    ['MLOps Engineer', 'ml_engineering_mlops'],
+    ['Principal Solution Architect', 'solution_architecture'],
+    ['Senior Data Engineer', 'data_engineering'],
+    ['Data Analyst, Growth', 'data_analytics'],
+    ['UX Researcher', 'ux_research'],
+    ['Technical Program Manager', 'technical_program_management'],
+    ['Delivery Manager', 'project_delivery_management'],
+    ['Business Analyst', 'business_analysis'],
+    ['Solutions Engineer', 'solutions_engineering'],
+    ['Customer Success Manager', 'customer_success'],
+    ['Technical Support Engineer', 'customer_support'],
+    ['Product Marketing Manager', 'product_marketing'],
+    ['Growth Marketer', 'growth_marketing'],
+    ['Talent Acquisition Partner', 'talent_acquisition'],
+    ['FP&A Analyst', 'financial_planning_analysis'],
+    ['iOS Developer', 'mobile_engineering'],
+    ['Platform Engineer', 'cloud_platform_engineering'],
+    ['Staff Backend Engineer', 'backend_engineering'],
+    ['Front-end Developer', 'frontend_engineering'],
+    ['Full-stack Engineer', 'full_stack_engineering'],
+    // The narrower types still win, and the wider ones keep what is theirs.
+    ['Engineering Manager, Platform', 'devops_sre'],
+    ['Senior AI Engineer', 'ai_llm_engineering'],
+    ['Forward-deployed Engineer', 'forward_deployed_engineering'],
+    ['Senior Data Reliability Engineer', 'devops_sre'],
+    ['Product Designer', 'product_design'],
+    ['Technical Writer', 'technical_writing_support'],
+    ['Data Scientist', 'data_ml'],
+  ])('%s is %s', (title, expected) => {
+    expect(guessJobType(title, catalogue)).toBe(expected);
+  });
+
+  it('falls through to the wider type where the catalogue does not offer the narrower one', () => {
+    expect(guessJobType('Solutions Engineer', CATALOGUE_V1)).toBe('forward_deployed_engineering');
+    expect(guessJobType('Senior Data Engineer', CATALOGUE_V1)).toBe('data_ml');
+  });
+});

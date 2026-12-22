@@ -3100,7 +3100,7 @@
         "Designs data contracts and anomaly detection across sources and traces faults to their origin.",
         "Sets quality strategy and ownership across domains and solves checks for hard-to-verify data."
       ],
-      "aliases": ["Data validation", "Great Expectations", "Soda", "Data observability"]
+      "aliases": ["Data validation", "Great Expectations", "Data observability"]
     },
     "apache_spark": {
       "name": "Apache Spark",
@@ -3152,7 +3152,7 @@
         "Tests competing causal explanations with controls or experiments and states remaining doubt.",
         "Frames novel strategic questions into testable programmes and teaches teams to challenge them."
       ],
-      "aliases": ["Hypothesis testing", "Issue tree analysis"]
+      "aliases": ["Issue tree analysis"]
     },
     "experiment_design": {
       "name": "Experiment design",
@@ -4348,7 +4348,7 @@
         "Presents complex choices to senior stakeholders so they can decide, and handles challenge with evidence.",
         "Shapes the organisation's technical narrative and settles high-stakes debates through clear framing."
       ],
-      "aliases": ["Technical writing", "Stakeholder communication"]
+      "aliases": []
     },
     "platform_as_a_product": {
       "name": "Platform as a product",
@@ -4387,7 +4387,7 @@
         "Designs the catalogue model and ownership data across teams and drives adoption with measures.",
         "Sets portal strategy, including how engineers and AI agents discover and act on the estate."
       ],
-      "aliases": ["Backstage", "Port", "Cortex", "Internal developer portal"]
+      "aliases": ["Backstage", "Cortex", "Internal developer portal"]
     },
     "developer_experience_metrics": {
       "name": "Delivery and developer experience metrics",
@@ -4517,7 +4517,7 @@
         "Chains weaknesses across cloud, identity and applications and leads red team style engagements.",
         "Develops new attack techniques, including against AI systems, and sets the offensive testing programme."
       ],
-      "aliases": ["Pen testing", "Ethical hacking", "Burp Suite", "Red teaming"]
+      "aliases": ["Pen testing", "Ethical hacking", "Burp Suite"]
     },
     "api_security": {
       "name": "API security",
@@ -5076,7 +5076,7 @@
         "Designs role and attribute-based access across platforms with audit and break-glass paths.",
         "Sets the access model for the organisation and closes novel exposure paths, including AI tools."
       ],
-      "aliases": ["Row-level security", "Role-based access control"]
+      "aliases": ["Row-level security"]
     },
     "data_contracts": {
       "name": "Data contracts",
@@ -5128,7 +5128,7 @@
         "Designs the semantic layer across domains, handling grain, caching and access rules.",
         "Sets organisation-wide metric governance that serves dashboards, applications and AI agents."
       ],
-      "aliases": ["Semantic layer", "dbt Semantic Layer", "LookML modelling", "Cube"]
+      "aliases": ["Semantic layer", "dbt Semantic Layer", "LookML modelling"]
     },
     "power_bi": {
       "name": "Power BI",
@@ -5349,7 +5349,7 @@
         "Designs cross-team hierarchies, dependency views and reporting that need little manual upkeep.",
         "Sets tracking standards across the organisation and leads tool migrations and integrations."
       ],
-      "aliases": ["Azure Boards", "Linear", "Asana"]
+      "aliases": ["Azure Boards", "Asana"]
     },
     "cross_team_coordination": {
       "name": "Cross-team coordination",
@@ -5505,7 +5505,7 @@
         "Designs agent workflows with progress, approvals and undo, tested on failure cases with users.",
         "Defines shared AI interaction standards and creates patterns for new kinds of autonomy."
       ],
-      "aliases": ["AI UX", "Conversational design"]
+      "aliases": ["AI UX"]
     },
     "project_budgeting": {
       "name": "Project budgeting",
@@ -6207,7 +6207,7 @@
         "Handles conflicting, guarded or concerning references fairly and lets the person respond.",
         "Sets reference policy covering consent, evidence weight, privacy and fraud checks."
       ],
-      "aliases": ["Reference checks", "Referencing"]
+      "aliases": ["Reference checks"]
     },
     "hiring_compliance": {
       "name": "Hiring compliance",
