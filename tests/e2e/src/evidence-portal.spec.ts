@@ -267,6 +267,8 @@ test('Scenario: See what she will see (AIV-P1-038): the portal in preview mode w
   await page.getByRole('button', { name: 'Request evidence', exact: true }).click();
   const preview = page.getByRole('dialog', { name: 'Preview: evidence request to Sara Al Qahtani' });
   await expect(preview).toBeVisible();
+  const reason = preview.getByRole('textbox', { name: 'Reason, recorded in the audit log' });
+  await reason.fill('Checking the page before I send it.');
   await preview.getByRole('link', { name: 'see what Sara will see' }).focus();
   // A new tab, so the dialog and its unsent draft stay where the recruiter left them.
   const opened = page.waitForEvent('popup');
@@ -284,7 +286,8 @@ test('Scenario: See what she will see (AIV-P1-038): the portal in preview mode w
   ).toHaveCount(1);
   await expect(tab.getByRole('button', { name: 'Send to the hiring team' })).toHaveCount(0);
   await expect(tab.getByRole('button', { name: 'Save and finish later' })).toHaveCount(0);
-  await expect(preview).toBeVisible();
+  // The dialog is as she left it (AIV-P1-722).
+  await expect(reason).toHaveValue('Checking the page before I send it.');
   // Nothing is recorded: still a draft, never opened.
   expect(await statusOf(requestId)).toBe('draft');
 });

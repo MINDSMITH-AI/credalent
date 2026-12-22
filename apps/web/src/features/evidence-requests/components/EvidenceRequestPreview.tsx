@@ -238,6 +238,7 @@ function Card({ view }: { view: RequestPreviewView }) {
             <Link
               href={previewPath(view.jobId, one.requestId)}
               target="_blank"
+              rel="noopener"
               className={buttonClassName()}
               aria-label={t('seeWhat', {
                 named: firstNameOf(one.name) ? 'yes' : 'no',

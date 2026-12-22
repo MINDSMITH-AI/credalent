@@ -138,6 +138,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     expect(link.getAttribute('href')).toBe('/app/jobs/job-sae/requests/r-Sara Al Qahtani/preview');
     // A new tab: the dialog and its unsent draft stay open behind it.
     expect(link.target).toBe('_blank');
+    expect(link.rel).toBe('noopener');
     // The dialog's own × close button has no text, so it is not part of the order.
     const order = [...document.querySelectorAll('button, a')].map((e) => e.textContent).filter(Boolean);
     // Short words with an icon, so the five fit one row; "Share on WhatsApp" stays the button's name.
