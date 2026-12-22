@@ -2,12 +2,15 @@
 // AIV-P2-171: the "API keys" row under Settings, Integrations, in the pattern of the ChatGPT and Claude row above it.
 // Deviation: R-Settings.dc.html and Settings.dc.html draw no key row; its copy and states are the ticket's.
 
+import { API_KEY_NAME_MAX } from '@credalent/identity';
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Dialog, DialogFooter, Field, Input, PreviewConfirmCard } from '@credalent/ui';
 import { useRef } from 'react';
-import { API_KEY_NAME_MAX, type ApiKeyRow, type ApiKeysView } from '../domain/apiKeys.ts';
+import type { ApiKeyRow, ApiKeysView } from '../domain/apiKeys.ts';
 
 const note = 'text-meta text-text-2';
+// One function for every render, so React calls it on mount only and "Copy" keeps focus when "Copied." redraws.
+const focusOnMount = (input: HTMLInputElement | null) => input?.focus();
 
 export function ApiKeysSection({ view, rows, canEdit }: { view: ApiKeysView; rows: ApiKeyRow[]; canEdit: boolean }) {
   const t = useTranslations('integrations.apiKeys');
@@ -149,7 +152,7 @@ function CreatedKey({ view, created }: { view: ApiKeysView; created: string }) {
             {...control}
             readOnly
             // The form's submit button, which had focus, is gone.
-            ref={(input) => input?.focus()}
+            ref={focusOnMount}
             dir="ltr"
             className="font-mono"
             value={created}

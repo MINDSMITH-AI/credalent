@@ -66,6 +66,8 @@ describe('API keys row', () => {
     await user.click(screen.getByRole('button', { name: 'Copy' }));
     expect(fake.copyText).toHaveBeenCalledWith('synthetic-key-value');
     expect(await screen.findByText('Copied.')).toBeTruthy();
+    // SAFETY: mutation check: focused the key from an inline ref, re-run on every render -> this failed
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Copy' }));
     await user.click(screen.getByRole('button', { name: 'Done' }));
     expect(document.body.innerHTML).not.toContain('synthetic-key-value');
     await waitFor(() => expect(document.activeElement).toBe(open));

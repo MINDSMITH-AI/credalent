@@ -105,6 +105,8 @@ export const oauthClient = identity.table('oauth_client', {
 
 // Workspace API keys (AIV-P2-171): another system sends CVs with one. Workspace-owned, unlike the rest of this schema.
 // Only the key's SHA-256 is stored; a revoked key keeps its row.
+// shortcut: the synthetic purge leaves a purged demo workspace's keys behind; they open nothing, since the route that
+// accepts a key refuses a workspace that does not exist (AIV-P2-172). Delete them there if a purge must leave no row.
 export const apiKey = identity
   .table(
     'api_key',

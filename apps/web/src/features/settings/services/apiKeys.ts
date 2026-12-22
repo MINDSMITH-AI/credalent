@@ -11,11 +11,6 @@ import { workspaceAction } from '@/server/workspace';
 // AIV-P2-171: creating and revoking workspace API keys, admins only (`workspace.settings`). The audit entry is last and
 // names the key by its opaque id: never the key, its hash or the typed name.
 
-const actorOf = (ctx: { tx: unknown; workspaceId: string; userId: string }) => ({
-  workspaceId: ctx.workspaceId,
-  actor: { type: 'user' as const, id: ctx.userId },
-});
-
 /** Returns the new key, this once. */
 export const createApiKey = workspaceAction(
   'workspace.settings',
@@ -23,7 +18,7 @@ export const createApiKey = workspaceAction(
     const { id, key } = await getApiKeys().create(ctx.workspaceId, ctx.userId, name, ctx);
     revalidatePath('/app/settings');
     await getAudit().record(
-      { tx: ctx.tx, ...actorOf(ctx) },
+      { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
       { action: 'api_key.created', subject: { type: 'api_key', id } },
     );
     return key;
@@ -38,7 +33,7 @@ export const revokeApiKey = workspaceAction(
     if (!(await getApiKeys().revoke(ctx.workspaceId, keyId, ctx))) throw new ForbiddenError();
     revalidatePath('/app/settings');
     await getAudit().record(
-      { tx: ctx.tx, ...actorOf(ctx) },
+      { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
       { action: 'api_key.revoked', subject: { type: 'api_key', id: keyId } },
     );
   },

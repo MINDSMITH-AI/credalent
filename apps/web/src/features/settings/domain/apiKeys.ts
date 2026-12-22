@@ -1,6 +1,3 @@
-/** As `API_KEY_NAME_MAX` in @credalent/identity, whose entry a client bundle cannot import (apiKeys.test.ts). */
-export const API_KEY_NAME_MAX = 80;
-
 /** A live key as Settings lists it, its times already in the workspace's zone. Never the key or its hash. */
 export type ApiKeyRow = {
   id: string;

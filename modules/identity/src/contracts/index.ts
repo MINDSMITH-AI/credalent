@@ -130,7 +130,8 @@ export interface ApiKeyContract {
   revoke(workspaceId: string, id: string, within: { tx: Tx }): Promise<boolean>;
   /**
    * Which workspace a presented key belongs to, marking it used; null for an unknown or revoked one. It does not check
-   * the workspace's status: the caller refuses one that is not active.
+   * the workspace's status: the caller refuses one that is not active or no longer exists, and opens
+   * `withWorkspace(workspaceId)` for its own work.
    */
   resolve(key: string): Promise<{ keyId: string; workspaceId: string } | null>;
 }

@@ -126,6 +126,18 @@ describe('Scenario: Create and see once', () => {
   });
 });
 
+describe('Scenario: Empty and error states', () => {
+  it('a creation whose transaction fails, as a refused audit entry would, stores no key', async () => {
+    await expect(
+      as(OMAR, w1, async (ctx) => {
+        await keys.create(ctx.workspaceId, ctx.userId, 'Never stored', ctx);
+        throw new Error('audit down');
+      }),
+    ).rejects.toThrow('audit down');
+    expect([...(await admin.execute(sql`select 1 from identity.api_key where name = 'Never stored'`))]).toEqual([]);
+  });
+});
+
 describe('Scenario: Revoke', () => {
   // SAFETY: mutation check: removed `isNull(apiKey.revokedAt)` from `live` -> this test failed (the revoked key resolved)
   it('a key resolves to its workspace and is marked used; once revoked the next use is refused', async () => {
