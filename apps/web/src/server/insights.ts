@@ -11,7 +11,7 @@ import { getWorkspaces } from './workspace';
 
 /**
  * Every open job with an approved rubric, its competencies and its ranking's strength words (AIV-P2-026), for thin
- * evidence, and its "Evidence found" counted as the Jobs list counts it (`evidenceFound` over `listRanking`, AIV-P1-326).
+ * evidence, and its "People with evidence" counted as the Jobs list counts it (`evidenceFound` over `listRanking`, AIV-P1-326).
  * Jobs and assessment authorise their own reads in the member's transaction; the rubric is read only after
  * `evidenceByCompetency` authorised the job, and only when it is the version the ranking is on.
  */

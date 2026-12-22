@@ -139,6 +139,7 @@ export default async function NewJobPage() {
             title: t('jobNew.errors.title'),
             jobType: t('jobNew.errors.jobType'),
             seniority: t('jobNew.errors.seniority'),
+            description: t('jobNew.errors.description'),
             failed: t('jobNew.errors.failed'),
             saveFailed: t('access.saveFailed'),
             saveForbidden: t('access.saveForbidden'),

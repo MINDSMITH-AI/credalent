@@ -6,27 +6,36 @@ import { keptDraftSchema, type KeptDraft } from '../domain/draft.ts';
 
 const key = (scope: string) => `credalent.jobNew.draft:${scope}`;
 
-/** The kept draft, or null when there is none or it no longer reads as one. */
-export function readDraft(scope: string): KeptDraft | null {
+// What "Save draft" kept, beside the copy made while typing: Leave goes back to it (AIV-P1-E23).
+const savedKey = (scope: string) => `${key(scope)}:saved`;
+
+function read(at: string): KeptDraft | null {
   try {
-    const parsed = keptDraftSchema.safeParse(JSON.parse(sessionStorage.getItem(key(scope)) ?? 'null'));
+    const parsed = keptDraftSchema.safeParse(JSON.parse(sessionStorage.getItem(at) ?? 'null'));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }
 }
 
-export function writeDraft(scope: string, draft: KeptDraft): void {
+function write(at: string, draft: KeptDraft): void {
   try {
-    sessionStorage.setItem(key(scope), JSON.stringify(draft));
+    sessionStorage.setItem(at, JSON.stringify(draft));
   } catch {
     // Storage full or blocked: the page still works, only a refresh loses the draft.
   }
 }
 
+/** The kept draft, or null when there is none or it no longer reads as one. */
+export const readDraft = (scope: string) => read(key(scope));
+export const writeDraft = (scope: string, draft: KeptDraft) => write(key(scope), draft);
+export const readSavedDraft = (scope: string) => read(savedKey(scope));
+export const writeSavedDraft = (scope: string, draft: KeptDraft) => write(savedKey(scope), draft);
+
 export function clearDraft(scope: string): void {
   try {
     sessionStorage.removeItem(key(scope));
+    sessionStorage.removeItem(savedKey(scope));
   } catch {
     // Blocked storage holds nothing to clear.
   }

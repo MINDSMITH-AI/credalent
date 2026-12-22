@@ -10,15 +10,15 @@ const AP = 'ap@example.com';
 
 const northStar = (page: Page) => page.getByRole('region', { name: /Interviews per hire/ });
 
-/** The Jobs list's "Evidence found" figure, from each active card's "Evidence found: 3 of 11" line, summed. */
+/** The Jobs list's "People with evidence" figure, from each active card's "People with evidence: 3 of 11" line, summed. */
 async function evidenceFoundOnJobs(page: Page) {
   await page.goto('/app/jobs');
   await expect(page.getByRole('article').first()).toBeVisible();
   const cells = await page
     .getByRole('article')
-    .getByText(/^Evidence found: \d+ of \d+$/)
+    .getByText(/^People with evidence: \d+ of \d+$/)
     .allTextContents()
-    .then((all) => all.map((text) => text.replace('Evidence found: ', '')));
+    .then((all) => all.map((text) => text.replace('People with evidence: ', '')));
   return cells
     .map((text) => /^(\d+) of (\d+)$/.exec(text))
     .filter((m) => m !== null)
@@ -53,11 +53,11 @@ test('Scenarios: Value agrees with Interviews, Jobs and My desk', async ({ page 
     .filter({ has: page.getByText('Projection', { exact: true }) })
     .first();
   await expect(projection).toHaveText(/^Projection.*(Projection|Not yet available)$/);
-  // Scenario: Evidence found means one thing: the Jobs list's "N of M", Observed.
+  // Scenario: People with evidence means one thing: the Jobs list's "N of M", Observed.
   const evidence = page
     .getByRole('region', { name: 'Supporting metrics' })
     .locator('div.rounded-card')
-    .filter({ has: page.getByText('Evidence found', { exact: true }) });
+    .filter({ has: page.getByText('People with evidence', { exact: true }) });
   await expect(evidence).toContainText(`${found.n} of ${found.of}`);
   await expect(evidence).toContainText('Observed');
   // Scenario: Decisions list matches the Desk: the same cards, from the same source.

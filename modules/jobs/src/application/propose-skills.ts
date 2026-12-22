@@ -52,6 +52,10 @@ export type SkillsFound = {
 
 const NOTHING: SkillsFound = { skills: [], proposed: 0 };
 
+/** A name the model wrote as an id ("api_testing") as words ("Api testing"); any other name stays as written. */
+const asWords = (name: string) =>
+  /^[a-z0-9]+(_[a-z0-9]+)+$/.test(name) ? name[0]?.toUpperCase() + name.slice(1).replaceAll('_', ' ') : name;
+
 /**
  * The sentence a skill rests on: its first citation that is not a years, degree, school or employer line (AIV-P1-696), so a
  * left-out line never shows as a skill's source; none when every citation is one.
@@ -85,8 +89,9 @@ export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review:
       // Nothing drafted is nothing to give skills to.
       if (!input.competencies.length) return NOTHING;
       const nameOf = (n: number) => input.competencies[n - 1]?.name ?? '';
+      // By key too: the model sometimes answers a catalogue skill's id where a name belongs.
       const byName = (name: string) =>
-        listed.find((s) => [s.name, ...s.aliases].some((n) => nameKey(n) === nameKey(name)));
+        listed.find((s) => s.key === name || [s.name, ...s.aliases].some((n) => nameKey(n) === nameKey(name)));
       try {
         const answer = await ai.generateStructured({
           ...proposeSkillsRequest(input, listed, sources, input.competencies),
@@ -94,33 +99,41 @@ export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review:
           workspaceId,
         });
         const proposed = await review.proposeSkills(
-          answer.proposals.map((p) => ({
-            name: p.name,
-            categoryGuess: p.category,
-            // The sentence the proposal rests on, checked to be in the description: the queue's excerpt.
-            excerpt: quoteOf(p.citations),
-          })),
+          answer.proposals
+            .filter((p) => !byName(p.name))
+            .map((p) => ({
+              name: asWords(p.name),
+              categoryGuess: p.category,
+              // The sentence the proposal rests on, checked to be in the description: the queue's excerpt.
+              excerpt: quoteOf(p.citations),
+            })),
         );
-        const stated: FoundSkill[] = [
-          ...answer.matches.map((m) => ({
-            key: m.skill,
-            name: listed.find((s) => s.key === m.skill)?.name ?? m.skill,
-            competencies: m.competencies.map(nameOf),
-            quote: quoteOf(m.citations),
-          })),
-          ...answer.proposals.map((p) => ({
-            key: null,
-            name: p.name,
-            competencies: p.competencies.map(nameOf),
-            quote: quoteOf(p.citations),
-          })),
-        ];
+        const stated: FoundSkill[] = answer.matches.map((m) => ({
+          key: m.skill,
+          name: listed.find((s) => s.key === m.skill)?.name ?? m.skill,
+          competencies: m.competencies.map(nameOf),
+          quote: quoteOf(m.citations),
+        }));
+        // A proposal that is a listed skill already matched under a competency is not tagged there twice.
+        for (const p of answer.proposals) {
+          const known = byName(p.name);
+          const competencies = p.competencies
+            .map(nameOf)
+            .filter((c) => !known || !stated.some((f) => f.key === known.key && f.competencies.includes(c)));
+          if (competencies.length)
+            stated.push({
+              key: known?.key ?? null,
+              name: known?.name ?? asWords(p.name),
+              competencies,
+              quote: quoteOf(p.citations),
+            });
+        }
         // A suggestion the library knows by any of its names is that skill; one already in its competency's group adds
         // nothing, and a proxy (years, a degree, a school, an employer) is never offered.
         const found: FoundSkill[] = [...stated];
         for (const s of answer.suggestions) {
           const known = byName(s.skill);
-          const name = known?.name ?? s.skill;
+          const name = known?.name ?? asWords(s.skill);
           const competency = nameOf(s.competency);
           const already = found.some(
             (f) =>

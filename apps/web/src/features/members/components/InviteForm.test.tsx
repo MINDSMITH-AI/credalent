@@ -19,13 +19,13 @@ beforeAll(async () => {
 const URL = 'https://credalent.example/invite?token=0190d4a2-0000-7000-8000-000000000001.secret';
 // The form's `role` is a workspace role, not an ARIA one: passed in a spread so jsx-a11y does not read it as ARIA.
 const workspaceRole = { role: 'hiring_owner' } as const;
-const renderForm = (outbound: boolean, link: Parameters<typeof InviteForm>[0]['link'] = null) =>
+const renderForm = (outbound: boolean, link: Parameters<typeof InviteForm>[0]['link'] = null, action = vi.fn()) =>
   render(
     <IntlProvider {...intl}>
       {/* The form lives in its dialog: its Cancel is the dialog's close. */}
       <Dialog open title="Invite member" closeLabel="Close">
         <InviteForm
-          action={vi.fn()}
+          action={action}
           state={initialInviteState}
           pending={false}
           {...workspaceRole}
@@ -75,5 +75,19 @@ describe('Scenario: Creating an invitation shows a single-use link once', () => 
     await userEvent.click(screen.getByRole('button', { name: 'Copy' }));
     expect(onCopy).toHaveBeenCalledOnce();
     expect(screen.getByText('Link copied.')).toBeTruthy();
+  });
+});
+
+describe('Scenario: A malformed address is refused in the form', () => {
+  it('says so under the field and does not submit', async () => {
+    const action = vi.fn();
+    renderForm(true, null, action);
+    const email = screen.getByLabelText('Email');
+    await userEvent.type(email, 'not-an-email');
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
+    expect(screen.getByRole('alert').textContent).toBe('Enter an email address.');
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(email);
+    expect(action).not.toHaveBeenCalled();
   });
 });

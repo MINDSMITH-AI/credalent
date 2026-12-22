@@ -25,7 +25,7 @@ test('Scenario: The seeded workspace draws a card per open job, in three tabs', 
   await expect(sae.getByRole('term')).toHaveText([
     'CVs added',
     'Assessed',
-    'Shortlisted',
+    'In decision packs',
     'Awaiting review',
     'To schedule',
     'Upcoming',
@@ -65,14 +65,14 @@ test('Scenario: A job without an approved scoring guide is a draft: dashes, neve
     '–Not yet available',
     '–Not yet available',
   ]);
-  await expect(draft.getByText('Competencies drafted, not saved yet.')).toBeVisible();
+  await expect(draft.getByText('Scoring guide saved, not approved yet.')).toBeVisible();
   await expect(draft.getByRole('link', { name: 'Finish job' })).toHaveAttribute('href', /\/rubric$/);
 });
 
 test('Scenario: Each tab has a plain empty state', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/jobs?filter=closed');
-  await expect(page.getByText('No closed jobs yet.')).toBeVisible();
+  await expect(page.getByText('A job you close moves here, with its record kept.')).toBeVisible();
 });
 
 // mutation check: made the drafts filter match every row -> this test failed (the tab read "Drafts 5")

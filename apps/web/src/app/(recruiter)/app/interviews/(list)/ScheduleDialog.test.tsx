@@ -582,7 +582,7 @@ describe('Scenario: From global Interviews, choose a job first', () => {
     expect(screen.getByLabelText('Candidate')).toBeTruthy();
   });
 
-  it('says to choose candidates on Ranking first when nobody is left', async () => {
+  it('says nobody is chosen for interview yet when nobody is left', async () => {
     const user = userEvent.setup();
     render(
       <IntlProvider {...intl}>
@@ -590,7 +590,9 @@ describe('Scenario: From global Interviews, choose a job first', () => {
       </IntlProvider>,
     );
     await user.click(screen.getByRole('button', { name: 'open' }));
-    expect(screen.getByText('Choose candidates on Ranking first.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Go to ranking' })).toBeTruthy();
+    expect(
+      screen.getByText('Nobody is chosen for interview yet. Choose candidates on a job’s Ranking first.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go to jobs' }).getAttribute('href')).toBe('/app/jobs');
   });
 });

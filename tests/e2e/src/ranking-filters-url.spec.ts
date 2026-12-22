@@ -69,6 +69,8 @@ test('Scenario: Columns are sortable with aria-sort, by keyboard', async ({ page
   await page.getByRole('button', { name: 'Columns', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Up to' }).check();
   await page.keyboard.press('Escape');
+  // The closing popover hands focus back to its trigger a tick later; focusing the header before that loses the race.
+  await expect(page.getByRole('button', { name: 'Columns', exact: true })).toBeFocused();
   const upTo = table.getByRole('button', { name: 'Up to' });
   await expect(table.getByRole('columnheader', { name: 'Score' })).toHaveAttribute('aria-sort', 'descending');
   await upTo.focus();

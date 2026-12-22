@@ -254,6 +254,13 @@ describe('loadDesk per role', () => {
     expect(fake.rankings).not.toHaveBeenCalled();
   });
 
+  it("Scenario: another person's overdue scorecard is not on the desk, though the sidebar and Interviews count it", async () => {
+    setUp('admin');
+    fake.interviews.mockResolvedValue([{ interviewerUserId: OTHER, status: 'scorecard_due' }]);
+    expect(kinds((await loadDesk())?.you)).not.toContain('scorecard');
+    expect(fake.rows).toHaveBeenCalledWith(ctx, [], expect.any(Date));
+  });
+
   it('Scenario: a scorecard is due by the one rule: a scheduled interview today is not, and two jobs with one title are told apart (AIV-P1-489)', async () => {
     setUp('recruiter');
     fake.jobs.mockResolvedValue([

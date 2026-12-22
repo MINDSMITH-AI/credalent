@@ -28,22 +28,45 @@ const list = (value: string, by: RegExp) =>
 
 const number = (value: string) => (value.trim() ? Number(value.replaceAll(/[,\s]/g, '')) : undefined);
 
-/** The posted strings as the job stores them; null when they state nothing, `invalid` for one out of range. */
-export function factsFromValues(values: { [K in keyof FactValues]?: string | undefined }): JobFacts | null | 'invalid' {
+export type FactError = 'amount' | 'order' | 'currency' | 'openings' | 'officeDays' | 'lines' | 'other';
+export type FactErrors = Partial<Record<keyof FactValues, FactError>>;
+type Posted = { [K in keyof FactValues]?: string | undefined };
+
+/** The stored field each schema path is, and what to say when it is refused. */
+const ISSUES: Record<string, readonly [keyof FactValues, FactError]> = {
+  'salary.minMinor': ['salaryMin', 'amount'],
+  'salary.maxMinor': ['salaryMax', 'amount'],
+  'salary.currency': ['salaryCurrency', 'currency'],
+  openings: ['openings', 'openings'],
+  officeDaysPerWeek: ['officeDays', 'officeDays'],
+  languages: ['languages', 'lines'],
+  interviewRounds: ['interviewRounds', 'lines'],
+  other: ['otherFacts', 'other'],
+};
+
+const badAmount = (amount: number | undefined) => amount !== undefined && !(Number.isFinite(amount) && amount >= 0);
+
+function read(values: Posted): { facts: JobFacts | null } | { errors: FactErrors } {
   const at = (field: keyof FactValues) => values[field]?.trim() || undefined;
+  const errors: FactErrors = {};
   const min = number(values.salaryMin ?? '');
   const max = number(values.salaryMax ?? '');
   const currency = at('salaryCurrency') ?? '';
+  if (badAmount(min)) errors.salaryMin = 'amount';
+  if (badAmount(max)) errors.salaryMax = 'amount';
   let salary;
   if (min !== undefined || max !== undefined) {
-    if (!/^[A-Z]{3}$/.test(currency)) return 'invalid';
-    const per = minorPerMajor(currency);
-    salary = {
-      minMinor: Math.round((min ?? max ?? 0) * per),
-      maxMinor: Math.round((max ?? min ?? 0) * per),
-      currency,
-      ...(at('salaryPeriod') && { period: at('salaryPeriod') as SalaryPeriod }),
-    };
+    if (!/^[A-Z]{3}$/.test(currency)) errors.salaryCurrency = 'currency';
+    else {
+      const per = minorPerMajor(currency);
+      salary = {
+        minMinor: Math.round((min ?? max ?? 0) * per),
+        maxMinor: Math.round((max ?? min ?? 0) * per),
+        currency,
+        ...(at('salaryPeriod') && { period: at('salaryPeriod') as SalaryPeriod }),
+      };
+      if (min !== undefined && max !== undefined && min > max) errors.salaryMax ??= 'order';
+    }
   }
   const languages = list(values.languages ?? '', /[,\n]/);
   const interviewRounds = list(values.interviewRounds ?? '', /\n/);
@@ -63,8 +86,26 @@ export function factsFromValues(values: { [K in keyof FactValues]?: string | und
     interviewRounds: interviewRounds.length ? interviewRounds : undefined,
     other: other.length ? other : undefined,
   });
-  if (!parsed.success) return 'invalid';
-  return Object.values(parsed.data).some((v) => v !== undefined) ? parsed.data : null;
+  for (const { path } of parsed.success ? [] : parsed.error.issues) {
+    const issue = ISSUES[path.slice(0, path[0] === 'salary' ? 2 : 1).join('.')];
+    // The other fields are single lines the inputs cap, so only these can be refused.
+    // One salary figure fills both ends: only the box that was typed in is marked.
+    if (issue && values[issue[0]]?.trim()) errors[issue[0]] ??= issue[1];
+  }
+  if (Object.keys(errors).length || !parsed.success) return { errors };
+  return { facts: Object.values(parsed.data).some((v) => v !== undefined) ? parsed.data : null };
+}
+
+/** The fields to fix, each with why; empty when the values can be saved. */
+export function factErrors(values: Posted): FactErrors {
+  const result = read(values);
+  return 'errors' in result ? result.errors : {};
+}
+
+/** The posted strings as the job stores them; null when they state nothing, `invalid` for one out of range. */
+export function factsFromValues(values: Posted): JobFacts | null | 'invalid' {
+  const result = read(values);
+  return 'errors' in result ? 'invalid' : result.facts;
 }
 
 export function factsToValues(facts: JobFacts | null | undefined): FactValues {

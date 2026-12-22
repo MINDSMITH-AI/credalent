@@ -109,9 +109,9 @@ describe('sorting the rows', () => {
     expect(ids(sortRows(rows, { column: 'upTo', direction: 'ascending' }))).toEqual(['2', '1', '4', '3']);
   });
 
-  it('Name is alphabetical and Stage groups by stage, ties keeping their rank order', () => {
+  it('Name is alphabetical and Stage follows the pipeline, ties keeping their rank order', () => {
     expect(ids(sortRows(rows, { column: 'candidate', direction: 'ascending' }))).toEqual(['2', '4', '3', '1']);
-    expect(ids(sortRows(rows, { column: 'stage', direction: 'ascending' }))).toEqual(['2', '4', '1', '3']);
+    expect(ids(sortRows(rows, { column: 'stage', direction: 'ascending' }))).toEqual(['1', '3', '2', '4']);
   });
 });
 

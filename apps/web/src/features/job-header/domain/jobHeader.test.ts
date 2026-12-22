@@ -183,7 +183,7 @@ describe('jobSteps', () => {
     [
       "Round 1's scorecard to come and a pack shared",
       { ...backed, round: round1(false), packReady: true },
-      ['done', 'done', 'done', 'inProgress', 'notStarted', 'current', 'notStarted'],
+      ['done', 'done', 'done', 'inProgress', 'notStarted', 'current', 'inProgress'],
     ],
     [
       "Round 1's only scorecard submitted",
@@ -302,17 +302,31 @@ describe('calibrationProgress', () => {
   });
 });
 
+describe('the Decision step with packs', () => {
+  it('is In progress, never Not started, while a shared pack waits beside a decided one', () => {
+    const waiting = { ...none, approved: true, imported: 3, assessed: 3, packReady: true };
+    expect(jobSteps({ ...waiting, round: { n: 1, name: null, submitted: 0, done: false } }).pack).toBe('inProgress');
+  });
+});
+
 describe('AIV-P1-711: interview counts', () => {
   const at = new Date('2026-12-22T10:00:00Z');
   const i = (status: InterviewStatus, who = 'me') => ({ status, interviewerUserId: who, scheduledAt: at });
   it('counts only the interviews it is given, so a job the member may not see adds nothing', () => {
     // SAFETY: mutation check: counts read the workspace's interviews instead of the contract's list for the member -> this test failed (another job's interviews were counted)
-    expect(interviewCounts([], 'me')).toBeNull();
+    expect(interviewCounts([], 'me', false)).toBeNull();
     expect(
       interviewCounts(
         [i('to_schedule'), i('scheduled'), i('scheduled'), i('scorecard_due'), i('scorecard_due', 'x')],
         'me',
+        false,
       ),
-    ).toEqual({ toSchedule: 1, upcoming: 2, scorecardsDue: 1 });
+    ).toEqual({ toSchedule: 1, upcoming: 2, scorecardsDue: 2, scorecardsToFill: 1 });
+  });
+
+  it("someone else's overdue scorecard is counted for anyone who sees it, and is to fill in only for an admin", () => {
+    const others = [i('scorecard_due', 'x')];
+    expect(interviewCounts(others, 'me', false)).toMatchObject({ scorecardsDue: 1, scorecardsToFill: 0 });
+    expect(interviewCounts(others, 'me', true)).toMatchObject({ scorecardsDue: 1, scorecardsToFill: 1 });
   });
 });

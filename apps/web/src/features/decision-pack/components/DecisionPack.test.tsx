@@ -600,6 +600,11 @@ const withNote = (view: NoteView) =>
   );
 
 describe('DecisionPack: overview, note, links and access', () => {
+  it('a pack already named for its job says it once in the heading', () => {
+    show({ ...page(three()), name: 'Round 2 shortlist: Senior AI Engineer', job: 'Senior AI Engineer' });
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Round 2 shortlist: Senior AI Engineer');
+  });
+
   it('the overview reads the pack: job and client, prepared date and scoring guide version, candidates, progress and status', () => {
     show(page(three(), 'Falcon Pay'));
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Round 2 shortlist: Senior AI Engineer');

@@ -200,6 +200,10 @@ function Groups({ page, view, sender }: { page: MessagePage; view: MessageView; 
           )
         }
       />
+      {/* Opened from the ranking: these groups are the recorded decisions, not the people selected there. */}
+      {page.selection && (
+        <p className="px-6 pb-3 text-meta text-text-2">{t('groups.notSelection', { count: page.selection.length })}</p>
+      )}
       {row('advance')}
       {holding.length > 0 && (
         <Accordion

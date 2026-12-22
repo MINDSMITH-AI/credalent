@@ -24,6 +24,7 @@ const skill = (name: string, weightPercent: number, levelNeeded: number, proven:
   levelNeeded,
   proven,
   claimed,
+  points: 0,
 });
 // Priya Nair's 11 skills: "Test frameworks" is a level-5 claim on her CV with no item to inspect.
 const priyaSkills = [
@@ -93,7 +94,7 @@ const PRONOUNS = /\b(she|her|hers|he|him|his)\b/i;
 const unassessed = (n: number): CandidateRow => ({ ...row(`Applicant ${n}`, n, 0, 0), score: null });
 
 describe('Scenario: The summary, reasons and proof of the top pick', () => {
-  it('reads "82 of 100", "Top pick", "#1 of 21", "Interview" and the top pick line, then "72% confirmed by a second source" and "7/11 skills at the need"', () => {
+  it('reads "82 of 100", "Top pick", "#1 of 21", "Interview" and the top pick line, then "72% confirmed by a second source" and "7/11 at the needed level"', () => {
     show(<GlanceSummary row={priya} rows={rows} name="Priya Nair" cvFacts={null} actions={null} />);
     const summary = within(screen.getByRole('region', { name: 'At a glance' }));
     // One notation (AIV-P1-328): the backed score with its claim range, never "82%" (AGENTS.md 1.6).
@@ -113,7 +114,7 @@ describe('Scenario: The summary, reasons and proof of the top pick', () => {
     // Each figure is a Kpi: its label, then the figure with its "Observed" basis.
     const kpi = (label: string) => summary.getByText(label).parentElement as HTMLElement;
     expect(kpi('confirmed by a second source').textContent).toBe('confirmed by a second source72%Observed');
-    expect(kpi('skills at the need').textContent).toContain('7/11');
+    expect(kpi('at the needed level').textContent).toContain('7/11');
     expect(kpi('for this job').textContent).toContain('#1 of 21');
     // The Stat beside the ring: the claim range, never the backed score (the ring and caption carry the 82).
     summary.getByText('Up to 90');
@@ -150,6 +151,14 @@ describe('Scenario: The summary, reasons and proof of the top pick', () => {
     const tied = { ...base, score: { ...(base.score as NonNullable<CandidateRow['score']>), rank: 7, tiedTo: 19 } };
     show(<GlanceSummary row={tied} rows={rows} name="Fatima Al Hammadi" cvFacts={null} actions={null} />);
     screen.getByText('Tied #7–19 of 21');
+  });
+
+  it('never calls someone "Top pick" while the headline says too little is inspected', () => {
+    const base = rows[0] as CandidateRow;
+    const thin = { ...base, score: { ...(base.score as NonNullable<CandidateRow['score']>), backedScore: 30 } };
+    show(<GlanceSummary row={thin} rows={[thin]} name="Priya Nair" cvFacts={null} actions={null} />);
+    screen.getByText('Too little is inspected to tell yet. Request evidence from Priya Nair.');
+    expect(screen.queryByText('Top pick')).toBeNull();
   });
 
   it("another candidate's band names no top pick", () => {

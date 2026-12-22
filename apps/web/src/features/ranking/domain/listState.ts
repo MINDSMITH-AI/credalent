@@ -1,6 +1,5 @@
 import { SUGGESTIONS } from './simple.ts';
-import { NO_FILTERS, type CandidateRow, type RankingFilters } from './ranking.ts';
-import type { Stage } from '@credalent/intake';
+import { NO_FILTERS, pipelinePosition, type CandidateRow, type RankingFilters } from './ranking.ts';
 
 // AIV-P1-496: the ranking's stage, missing-evidence and suggestion filters and its sort live in the address, so Back,
 // a reload and a shared link keep them. The search text never does: it is a candidate's name (AGENTS.md 1.2).
@@ -35,11 +34,11 @@ export function parseListState(
   const missing = choices.missing.find((m) => m === params.get('missing'));
   const suggestion = SUGGESTIONS.find((s) => s === params.get('suggestion'));
   return {
-    // `stage` is one of the offered choices, which are Stages.
+    // `stage` is one of the offered choices, which are stages or round keys.
     filters: {
       ...NO_FILTERS,
       query,
-      stage: (stage as Stage | undefined) ?? '',
+      stage: (stage as RankingFilters['stage'] | undefined) ?? '',
       missing: missing ?? '',
       suggestion: suggestion ?? '',
     },
@@ -64,14 +63,13 @@ export function listParams(
  * The rows in the chosen order. The incoming rows are in rank order, so "Score" is that order (or its reverse). A row
  * with no figure for the column (not scored, or no name) goes last in either direction. Stable, so ties keep rank order.
  */
-// shortcut: Stage sorts by its key, not its shown label; give it the pipeline order if recruiters ask.
 export function sortRows(rows: CandidateRow[], { column, direction }: RankingSort): CandidateRow[] {
   // Rank 1 is the highest score, so "Score descending" is rank ascending.
   const sign = (direction === 'ascending' ? 1 : -1) * (column === 'score' ? -1 : 1);
   // A named row sorts by its name; an unread one by the file name shown in its place.
   const key = (row: CandidateRow): number | string | undefined =>
     column === 'stage'
-      ? row.stage
+      ? pipelinePosition(row)
       : column === 'candidate'
         ? row.name || row.fileName || undefined
         : column === 'upTo'

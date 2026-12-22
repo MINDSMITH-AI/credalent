@@ -38,7 +38,7 @@ export function ScoreCell({ row, retry }: { row: CandidateRow; retry?: CvRetryVi
     );
   // The score only (AIV-P1-332, AIV-P1-685): the cited reason is in the details, the actions in the row's menu.
   return (
-    <span className="flex w-56 flex-col *:gap-y-0">
+    <span className="flex w-44 flex-col *:gap-y-0">
       <Score compact score={scoreOf(row.score)} />
     </span>
   );

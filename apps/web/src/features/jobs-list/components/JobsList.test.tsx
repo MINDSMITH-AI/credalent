@@ -101,7 +101,7 @@ describe('AIV-P1-670 Scenario: The Jobs list shows cards in three tabs', () => {
         .getAllByRole('term')
         .slice(0, 3)
         .map((t) => t.textContent),
-    ).toEqual(['CVs added', 'Assessed', 'Shortlisted']);
+    ).toEqual(['CVs added', 'Assessed', 'In decision packs']);
     expect(
       c
         .getAllByRole('definition')
@@ -122,7 +122,7 @@ describe('AIV-P1-670 Scenario: The Jobs list shows cards in three tabs', () => {
     expect(c.getAllByText('Not yet available')).toHaveLength(7);
     expect(c.getAllByText('–')).toHaveLength(7);
     expect(c.queryByText('Observed')).toBeNull();
-    expect(c.getByText('Competencies drafted, not saved yet.')).toBeTruthy();
+    expect(c.getByText('Scoring guide saved, not approved yet.')).toBeTruthy();
     expect(c.getByRole('link', { name: 'Finish job' }).getAttribute('href')).toBe('/app/jobs/j3/rubric');
   });
 
@@ -139,9 +139,9 @@ describe('AIV-P1-670 Scenario: The Jobs list shows cards in three tabs', () => {
     expect(c.getByRole('link', { name: 'Add CVs' }).getAttribute('href')).toBe('/app/jobs/j1/import');
   });
 
-  it('an open card carries its one "Evidence found" figure, and a draft none', () => {
+  it('an open card carries its one "People with evidence" figure, and a draft none', () => {
     show(ready([job({}), job({ ...draft, id: 'j3' })]));
-    expect(screen.getAllByText('Evidence found: 4 of 6')).toHaveLength(1);
+    expect(screen.getAllByText('People with evidence: 4 of 6')).toHaveLength(1);
   });
 
   it('a viewer who may not read packs sees a dash and "Not yet available" for the shortlist, never 0', () => {
@@ -163,7 +163,14 @@ describe('AIV-P1-670 Scenario: The Jobs list shows cards in three tabs', () => {
 });
 
 describe('AIV-P1-711: interview counts and the one next action', () => {
-  const interviews = { toSchedule: 2, upcoming: 3, scorecardsDue: 1 };
+  const interviews = { toSchedule: 2, upcoming: 3, scorecardsDue: 1, scorecardsToFill: 1 };
+
+  it("someone else's overdue scorecard shows in the count but is not the viewer's action", () => {
+    show(ready([job({ interviews: { ...interviews, scorecardsToFill: 0 } })]), true);
+    const c = card('Senior AI Engineer');
+    expect(c.getByRole('link', { name: '1 Scorecards due' })).toBeTruthy();
+    expect(c.queryByRole('link', { name: 'Open scorecard' })).toBeNull();
+  });
 
   it('shows the counts, links each to the job\'s Interviews tab, and offers "Open scorecard" as the one action', () => {
     show(ready([job({ interviews })]), true);
@@ -181,10 +188,11 @@ describe('AIV-P1-711: interview counts and the one next action', () => {
     expect(c.queryByRole('link', { name: 'See shortlist' })).toBeNull();
   });
 
-  it('a job with no interview reads "Not yet available" for each interview count, never 0', () => {
+  it('an approved job with no interview reads 0 for each interview count, as its neighbours do', () => {
     show(ready([job({})]));
     const c = card('Senior AI Engineer');
-    expect(c.getAllByText('Not yet available')).toHaveLength(3);
+    expect(c.queryByText('Not yet available')).toBeNull();
+    expect(c.getByText('Scorecards due').parentElement?.textContent).toBe('0Scorecards due');
     expect(c.getByText('Awaiting review').parentElement?.textContent).toContain('3');
   });
 });
@@ -193,7 +201,7 @@ describe('Scenario: Each tab shows a plain empty state', () => {
   it.each([
     ['active', 'No open jobs. Add a job to start.'],
     ['drafts', 'No drafts. Jobs you have not finished show here.'],
-    ['closed', 'No closed jobs yet.'],
+    ['closed', 'A job you close moves here, with its record kept.'],
   ] as const)('the %s tab reads "%s"', (filter, message) => {
     show(ready([], { filter }));
     expect(screen.getByText(message)).toBeTruthy();

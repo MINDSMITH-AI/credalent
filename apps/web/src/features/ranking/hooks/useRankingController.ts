@@ -59,7 +59,11 @@ export function useRankingController({
     parseListState(
       params,
       {
-        stages: [...stageOptions(assessedRows(liveRows(allRows))), 'interview', ...(removedAny ? ['removed'] : [])],
+        stages: [
+          ...stageOptions(assessedRows(liveRows(allRows))).map((o) => o.value),
+          'interview',
+          ...(removedAny ? ['removed'] : []),
+        ],
         missing: competencies ?? missingOptions(liveRows(allRows)),
       },
       searches.get(jobId) ?? '',
@@ -132,7 +136,7 @@ export function useRankingController({
     onClearFilters: () => setListState({ filters: NO_FILTERS, sort }),
     sort,
     onSortChange: (next: RankingSort) => setListState({ filters, sort: next }),
-    stages: [...stageOptions(assessed), ...(removed.length > 0 ? (['removed'] as const) : [])],
+    stages: [...stageOptions(assessed), ...(removed.length > 0 ? [{ value: 'removed' as const }] : [])],
     // Every competency of the approved rubric, not only those someone misses (AIV-P1-278).
     missingChoices: competencies ?? missingOptions(rows),
     hidden,

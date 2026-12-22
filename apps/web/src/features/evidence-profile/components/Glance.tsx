@@ -7,8 +7,8 @@
 // - the ring and the "Top pick" word are not the highlighter: its exception list is frozen (AIV-P1-384, DESIGN.md);
 // - "Request evidence", "Choose for interview" and "Add to shortlist" sit under the band, not inside it: the shared
 //   buttons are drawn for a surface, and the board's "Plan Round 2" is the interview's own action in the header;
-// - the board's fourth figure repeats the score the ring shows, so the tiles are the rank, the skills at the need and the
-//   share checked against real work (not yet available when no score rests on checked work);
+// - the board's fourth figure repeats the score the ring shows, so the tiles are the rank, the skills at the needed level
+//   and the share confirmed by a second source (not yet available when no score rests on checked work);
 // - with a backed score of 0, "Request evidence" is the one primary button and comes first (AIV-P1-278); on a held
 //   person (not assessed yet) "Assess fully" is, and comes before it (AIV-P2-164);
 // - the CV facts are the CV's current position and the years its positions span, marked "From the CV, not verified"
@@ -166,6 +166,7 @@ export function GlanceSummary({
         ],
       ]
     : [];
+  const line = score ? suggestionLine(score, top) : null;
   const caption = score ? formatScore(t, scoreOf(score)).caption : '';
   return (
     <section aria-labelledby="glance" className="flex flex-col gap-4">
@@ -194,7 +195,8 @@ export function GlanceSummary({
           )}
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2.5">
             <p className="flex flex-wrap items-center gap-2">
-              {top && (
+              {/* "Too little is inspected" and "Top pick" never show together. */}
+              {top && line !== 'moreEvidence' && (
                 // The top pick is a Chip with its word: the highlighter exception list is frozen (AIV-P1-384).
                 <Chip tone="ink">{t('evidenceProfile.simple.topPick')}</Chip>
               )}
@@ -204,9 +206,9 @@ export function GlanceSummary({
             <p className="font-display text-title font-bold">
               {decided
                 ? t(`evidenceProfile.simple.decided.${decided}`, { name })
-                : waiting && ASKS_FOR_EVIDENCE.includes(suggestionLine(score, top))
+                : waiting && line && ASKS_FOR_EVIDENCE.includes(line)
                   ? waiting
-                  : t(`evidenceProfile.simple.line.${suggestionLine(score, top)}`, { name })}
+                  : t(`evidenceProfile.simple.line.${line ?? 'moreEvidence'}`, { name })}
             </p>
             {/* The ring already names the caption to assistive technology. */}
             <p aria-hidden="true" className="text-body text-on-panel-2">

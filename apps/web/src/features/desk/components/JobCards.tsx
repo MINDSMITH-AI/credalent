@@ -1,7 +1,8 @@
 'use client';
 // AIV-P1-506: now "Jobs by pace", the Credalent Blue artboard R-Desk 2.1 (docs/01-design/artboards/R-Desk.dc.html): one
 // shared Card of rows, each a job with its Mix of backed, claim and unknown competency scores. Deviations: no "On pace" /
-// "Needs evidence" chip (Credalent holds no pace for a job, so none is invented); each row keeps its one next action,
+// "Needs evidence" chip (Credalent holds no pace for a job, so none is invented), and for the same reason the heading
+// reads "Your jobs", not "Jobs by pace" (owner, 22 Dec 2026); each row keeps its one next action,
 // highest score and suggestions legend from Simple mode (AIV-P1-266), and its bar is the artboard's Mix, not the colour
 // bar; the rows are not one big link, because the row holds its own action button; two open jobs of one title read
 // apart ("QA Automation Engineer · Payments platform", else the creation date) here and on every other desk row, which
@@ -106,17 +107,23 @@ function Row({ job }: { job: JobCard }) {
       </div>
       <div className="flex flex-col gap-1">
         <span className="text-meta font-bold text-text-2">{t('best')}</span>
-        <Score score={job.best} />
+        {/* The caption always under the bar, never beside it on some cards. */}
+        <div className="*:flex-col *:items-start">
+          <Score score={job.best} />
+        </div>
       </div>
-      <Mix
-        backed={backed}
-        claim={claim}
-        unknown={unknown}
-        label={kpi('mix', { backed, claim, unknown })}
-        unavailableLabel={t('noBest')}
-      />
+      <div className="flex flex-col gap-1">
+        <span className="text-meta font-bold text-text-2">{t('mixTitle')}</span>
+        <Mix
+          backed={backed}
+          claim={claim}
+          unknown={unknown}
+          label={kpi('mix', { backed, claim, unknown })}
+          unavailableLabel={t('noBest')}
+        />
+      </div>
       <Legend counts={job.counts} />
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+      <div className="mt-auto flex flex-col items-start gap-2">
         <span className="inline-flex flex-wrap items-center gap-2 text-meta text-text-2">
           {t('toInterview', { interview: job.counts.interview, verify: job.counts.verifyFirst })}
           <ValueBasis basis="observed" label={observed} />
@@ -126,6 +133,9 @@ function Row({ job }: { job: JobCard }) {
     </li>
   );
 }
+
+// shortcut: the rail shows the first jobs only, so it ends near the lists beside it; rank by pace when a job holds one.
+const RAIL_JOBS = 4;
 
 /**
  * "Your jobs": one card per open job, in the jobs' order; "No open jobs yet." with none, and under it the demo workspace
@@ -164,10 +174,17 @@ export function JobCards({
           </Empty>
         ) : (
           <ul>
-            {jobs.map((job) => (
+            {jobs.slice(0, RAIL_JOBS).map((job) => (
               <Row key={job.jobId} job={job} />
             ))}
           </ul>
+        )}
+        {jobs.length > RAIL_JOBS && (
+          <p className="border-t border-border px-6 py-2">
+            <Link href="/app/jobs" className="inline-flex min-h-11 items-center font-bold underline underline-offset-2">
+              {t('allJobs', { count: jobs.length })}
+            </Link>
+          </p>
         )}
         {jobs.length === 0 && demo && (
           <form action={switchTo.bind(null, demo.workspaceId)} className="px-6 pb-6 text-center">

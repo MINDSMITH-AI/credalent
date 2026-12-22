@@ -435,7 +435,7 @@ describe('Scenario: Filter by missing evidence', () => {
         ...huda,
         score: huda.score && {
           ...huda.score,
-          skills: [{ name: 'Arabic NLP', proven: 1, claimed: 1, levelNeeded: 3, weightPercent: 10 }],
+          skills: [{ name: 'Arabic NLP', proven: 1, claimed: 1, levelNeeded: 3, weightPercent: 10, points: 3 }],
         },
       },
     ];
@@ -1763,7 +1763,7 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
 
   it('Scenario: "How sure are we" reads 0 % backed while only claims stand, with its basis', () => {
     showRanking(tiedBands());
-    expect(glance().textContent).toContain('Evidence-backed0%');
+    expect(glance().textContent).toContain('Score points backed0%');
     // One basis for the four figures (AGENTS.md 1.7).
     expect(within(glance()).getAllByText('Observed')).toHaveLength(1);
   });
@@ -1812,6 +1812,7 @@ const skill = (name: string, proven: number, claimed: number, levelNeeded: numbe
   claimed,
   levelNeeded,
   weightPercent,
+  points: 0,
 });
 const simpleRow = (n: number, name: string, backed: number, verified: number, api: number): CandidateRow => {
   const row = scoredRow(n, name, backed, backed + 10, ['Test data']);
@@ -1866,7 +1867,7 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     expect(glance().textContent).toContain('Ready to interview3');
     expect(glance().textContent).toContain('Open claims0');
     // (82 + 75 + 75 + 75 + 64 + 28) backed of (92 + 85 + 85 + 85 + 74 + 38) possible.
-    expect(glance().textContent).toContain('Evidence-backed87%');
+    expect(glance().textContent).toContain('Score points backed87%');
     expect(rankedNames()).toEqual([
       'Priya Nair',
       'Daniel Novak',
@@ -1979,7 +1980,7 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
   it('Scenario: no one assessed yet shows the counts at 0 and the backed share as not yet available', () => {
     showRanking(six.slice(1));
     expect(glance().textContent).toContain('Candidates assessed0');
-    expect(glance().textContent).toContain('Evidence-backed—Not yet available');
+    expect(glance().textContent).toContain('Score points backed—Not yet available');
     expect(screen.getByRole('heading', { level: 2, name: 'No one is assessed yet' })).toBeTruthy();
     expect(within(table()).getByText('No one is assessed for this job yet.')).toBeTruthy();
   });
@@ -2172,7 +2173,7 @@ describe('The ranking lines up', () => {
       within(glance())
         .getAllByRole('term')
         .map((term) => term.textContent),
-    ).toEqual(['Candidates assessed', 'Ready to interview', 'Open claims', 'Evidence-backed']);
+    ).toEqual(['Candidates assessed', 'Ready to interview', 'Open claims', 'Score points backed']);
   });
 });
 
@@ -2394,6 +2395,8 @@ const scoredSkill = (name: string, weightPercent: number, proven: number, claime
   levelNeeded: 3,
   proven,
   claimed,
+  // What the module counts for it; the chip draws this, never its own sum.
+  points: Math.round((weightPercent * Math.min(proven, 3)) / 3),
 });
 
 // AIV-P1-692: a scored row stays one line; its duplicate and its competencies are behind the arrow.
@@ -2408,7 +2411,7 @@ describe('Feature: Uniform rows with details (AIV-P1-692)', () => {
     duplicates: { personId: 'p1', mergedCount: 1, undo: { id: 'm1', name: 'Omar H.' }, possible: [] } as never,
   };
 
-  // SAFETY: mutation check: points taken from the claimed level -> this test failed ("30 of 30" on a claim)
+  // SAFETY: mutation check: the chip drew `weightPercent` instead of the counted `points` -> this test failed ("30 of 30" on a claim)
   it('shows a chip in the closed row, and tags and Undo merge in the details; a claim is 0 of its weight', async () => {
     showRanking([row]);
     const closed = bodyRows()[0] as HTMLElement;

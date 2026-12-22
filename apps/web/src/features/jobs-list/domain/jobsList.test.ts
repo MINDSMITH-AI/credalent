@@ -6,6 +6,7 @@ import {
   filterCounts,
   filterJobs,
   funnelOf,
+  interviewCountsOf,
   jobHref,
   parseFilter,
   rubricLabel,
@@ -32,6 +33,18 @@ const row = (title: string, more: Partial<JobRow>): JobRow => ({
   ...more,
 });
 const draft = { stage: 'defining_rubric', rubric: { approved: false, latest: 'draft' } } as const;
+
+describe('interview counts on a card', () => {
+  it('reads 0 on an approved job with no interview, and not yet available before approval', () => {
+    expect(interviewCountsOf(row('a', {}))).toEqual({
+      toSchedule: 0,
+      upcoming: 0,
+      scorecardsDue: 0,
+      scorecardsToFill: 0,
+    });
+    expect(interviewCountsOf(row('a', draft))).toBeNull();
+  });
+});
 
 describe('AIV-P1-670: a job is in exactly one tab', () => {
   const rows = [
@@ -92,7 +105,13 @@ describe('AIV-P1-670: the card', () => {
   });
 
   it('builds the summary line from facts on the row, naming no one', () => {
-    expect(summaryOf(row('a', draft))).toEqual({ kind: 'draft' });
+    expect(summaryOf(row('a', draft))).toEqual({ kind: 'saved' });
+    for (const [latest, kind] of [
+      [null, 'draft'],
+      ['awaiting_approval', 'saved'],
+      ['returned', 'returned'],
+    ] as const)
+      expect(summaryOf(row('a', { ...draft, rubric: { approved: false, latest } }))).toEqual({ kind });
     expect(summaryOf(row('a', {}))).toEqual({ kind: 'noCvs' });
     expect(summaryOf(row('a', { imported: 3 }))).toEqual({ kind: 'notAssessed', count: 3 });
     const best = { backed: 82, upTo: 90 };
@@ -132,11 +151,15 @@ describe('Rubric label and job link', () => {
 });
 
 describe('AIV-P1-711: interview counts and the one next action', () => {
-  const counts = { toSchedule: 2, upcoming: 3, scorecardsDue: 1 };
+  const counts = { toSchedule: 2, upcoming: 3, scorecardsDue: 1, scorecardsToFill: 1 };
   it('a scorecard due is the next action, then people to schedule (for those who may), then the shortlist', () => {
     expect(actionOf(row('j', { interviews: counts, imported: 3 }), true)).toBe('openScorecard');
-    expect(actionOf(row('j', { interviews: { ...counts, scorecardsDue: 0 }, imported: 3 }), true)).toBe('schedule');
-    expect(actionOf(row('j', { interviews: { ...counts, scorecardsDue: 0 }, imported: 3 }), false)).toBe('shortlist');
+    expect(
+      actionOf(row('j', { interviews: { ...counts, scorecardsDue: 0, scorecardsToFill: 0 }, imported: 3 }), true),
+    ).toBe('schedule');
+    expect(
+      actionOf(row('j', { interviews: { ...counts, scorecardsDue: 0, scorecardsToFill: 0 }, imported: 3 }), false),
+    ).toBe('shortlist');
     expect(actionOf(row('j', { interviews: counts }), true)).toBe('openScorecard');
   });
 

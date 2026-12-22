@@ -109,6 +109,7 @@ const skills = (at: 3 | 4 | 5, claims: Record<string, number> = {}): Skill[] =>
     levelNeeded: s[2],
     proven: s[at],
     claimed: claims[s[0]] ?? s[at],
+    points: 0,
   }));
 const row = (personId: string, rank: number, backedScore: number, verifiedScore: number | null, of: Skill[]) =>
   ({

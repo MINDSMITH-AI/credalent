@@ -36,14 +36,14 @@ const SEGMENT_STAGE = new Map<string | null, JobPage>([
 export const parseJobPage = (segment: string | null): JobPage | null =>
   SEGMENT_STAGE.get(segment) ?? JOB_PAGES.find((page) => page === segment) ?? null;
 
-/** The steps whose label carries a count ("Add CVs · 11"). */
+/** The steps whose label carries a count ("Add CVs 11"). */
 export const hasCount = (page: JobPage): page is 'import' | 'evidence' | 'candidates' | 'interviews' =>
   page === 'import' || page === 'evidence' || page === 'candidates' || page === 'interviews';
 
 export const jobPageHref = (jobId: string, page: JobPage) => `/app/jobs/${jobId}/${page}`;
 
 /**
- * "Evidence found" (AIV-P1-283, AIV-P1-326): the people a job's ranking lists, and of those the ones with a competency
+ * "People with evidence" (AIV-P1-283, AIV-P1-326): the people a job's ranking lists, and of those the ones with a competency
  * proven at level 1 or above (claims alone count zero, AGENTS.md 1.6). One rule for the job header, Jobs and Value.
  */
 export const evidenceFound = (rows: readonly { skills: readonly { proven: number }[] }[]) => ({
@@ -88,9 +88,10 @@ export const allSharedDecided = (packs: readonly { status: string }[]) =>
 
 /**
  * A job's interview counts for the viewer (AIV-P1-711): people still to schedule, booked interviews to come, and the
- * viewer's own scorecards due (the one rule of the sidebar, Interviews and My desk, `scorecardDue`).
+ * scorecards due (`scorecardDue`, the rule of the sidebar and Interviews). `scorecardsToFill` is the due ones the viewer
+ * can fill in: theirs, or any for an admin (the interviews module's `holdsScorecard`).
  */
-export type InterviewCounts = { toSchedule: number; upcoming: number; scorecardsDue: number };
+export type InterviewCounts = { toSchedule: number; upcoming: number; scorecardsDue: number; scorecardsToFill: number };
 
 /** A job's facts as read (`loadJobFacts`). `interviews` is null for a job with no interview, so no count is invented. */
 export type ReadFacts = Omit<JobFacts, 'approved'> & { interviews: InterviewCounts | null };
@@ -98,6 +99,7 @@ export type ReadFacts = Omit<JobFacts, 'approved'> & { interviews: InterviewCoun
 export function interviewCounts(
   interviews: readonly { status: InterviewStatus; interviewerUserId: string; scheduledAt: Date | null }[],
   viewerId: string,
+  viewerIsAdmin: boolean,
 ): InterviewCounts | null {
   if (!interviews.length) return null;
   const count = (keep: (i: (typeof interviews)[number]) => boolean) => interviews.filter(keep).length;
@@ -105,6 +107,7 @@ export function interviewCounts(
     toSchedule: count((i) => i.status === 'to_schedule'),
     upcoming: count((i) => i.status === 'scheduled'),
     scorecardsDue: count((i) => scorecardDue(i, viewerId)),
+    scorecardsToFill: count((i) => scorecardDue(i, viewerId) && (viewerIsAdmin || i.interviewerUserId === viewerId)),
   };
 }
 
@@ -155,7 +158,7 @@ export function jobSteps(f: JobFacts): Record<JobPage, StepState> {
         ? 'done'
         : page === now
           ? 'current'
-          : f.assessed > 0 && (page === 'evidence' || page === 'candidates')
+          : (f.assessed > 0 && (page === 'evidence' || page === 'candidates')) || (page === 'pack' && f.packReady)
             ? 'inProgress'
             : 'notStarted',
     ]),
@@ -243,8 +246,8 @@ export type JobHeaderView = {
   /** Calibrate's "N of 6 agreed" for the viewer; null reads "Optional" (AIV-P2-071). */
   calibration: CalibrationProgress | null;
   /**
-   * One line per step (AIV-P1-255). `count` is the step's detail ("Add CVs · 11"; 0 draws the name alone). `state` is
-   * `jobSteps`'s (AIV-P1-279). `round`: the Interviews step's detail is the job's latest round ("Interviews · Round 1").
+   * One line per step (AIV-P1-255). `count` is the step's detail ("Add CVs 11"; 0 draws the name alone). `state` is
+   * `jobSteps`'s (AIV-P1-279). `round`: the Interviews step's detail is the job's latest round ("Interviews Round 1").
    */
   stages: {
     page: JobPage;

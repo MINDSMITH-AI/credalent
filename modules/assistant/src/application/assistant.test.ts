@@ -86,6 +86,7 @@ function setup(overrides: Partial<Reads> = {}, interviews: InterviewRead[] = [])
     interview: async () => null,
     pack: async () => null,
     deskJobs: async () => [],
+    coverage: async () => new Map(),
     inbox: async () => [],
     ...overrides,
   };
@@ -669,5 +670,19 @@ describe("An interviewer's note is sent as the interviewer's, never as a claim (
     // labelled Claim only) stays the candidate's claim: told apart by who wrote it, never by its strength.
     for (const limit of ['A claim until a document or a second source supports it.', 'Round 1 notes'])
       expect(kindOf({ sourceKind: 'interview_note', provenance: 'claim', limit })).toBe('cv');
+  });
+});
+
+describe('Scenario: The desk answers from the coverage the page shows', () => {
+  it('gives the model each open job and the total, in the product words', async () => {
+    const t = setup({
+      deskJobs: async () => [{ id: JOB, title: 'Senior AI Engineer', stage: 'screening', rubric: 'approved' }],
+      coverage: async () => new Map([[JOB, { backed: 5, total: 8, assessed: 2 }]]),
+    });
+    await t.use(answer({})).ask(ctx, asked('What should I decide first?', { page: 'desk' }));
+    expect(sent(t)).toContain('scoring guide approved, evidence coverage 63% of competency scores backed by evidence');
+    expect(sent(t)).toContain(
+      'Across open jobs, 63% of competency scores are backed by evidence (observed, 2 assessed',
+    );
   });
 });

@@ -2,7 +2,7 @@
 // shared FilePicker (a real, keyboard-reachable "Choose a PDF or Word file" button, the limits line, a slim dashed row
 // where the artboard has one text line; the box is tall, min 20rem, so the description leads the page); a file that cannot be read gets one plain message with an icon and leaves the box as it was;
 // the box keeps the text of the file and stays editable.
-import { FilePicker, Label, Textarea } from '@credalent/ui';
+import { FieldError, FilePicker, Label, Textarea } from '@credalent/ui';
 
 type Props = {
   id: string;
@@ -12,6 +12,8 @@ type Props = {
   maxLength: number;
   /** Where the box's help sits, so a screen reader reads it with the box. */
   describedBy: string;
+  /** Why the box has to be filled, once a draft was asked with it empty. */
+  error?: string | null;
   labels: { label: string; drop: string; choose: string; limits: string; reading: string };
   /** One plain sentence when the last file could not be read; null otherwise. */
   message: string | null;
@@ -27,6 +29,7 @@ export function JobDescriptionBox({
   placeholder,
   maxLength,
   describedBy,
+  error,
   labels,
   message,
   reading,
@@ -43,8 +46,14 @@ export function JobDescriptionBox({
         maxLength={maxLength}
         defaultValue={defaultValue}
         placeholder={placeholder}
-        aria-describedby={describedBy}
+        aria-describedby={error ? `${describedBy} ${id}-error` : describedBy}
+        aria-invalid={error ? true : undefined}
       />
+      {error && (
+        <div role="alert">
+          <FieldError id={`${id}-error`}>{error}</FieldError>
+        </div>
+      )}
       <FilePicker
         label={labels.choose}
         hint={labels.limits}

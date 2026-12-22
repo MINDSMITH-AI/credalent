@@ -3,9 +3,12 @@
 // Deviation AIV-P2-116: no reference form is drawn on CandidateNew. Repeating claims use a page under DESIGN.md Forms.
 import { REFERENCE_ROLES, REFERENCE_ANSWERS, REFERENCE_LEVELS, REFERENCE_ORIGINS } from '@credalent/evidence';
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Field, FormFooter, Input, PageHeader, Select, Textarea } from '@credalent/ui';
+import { Breadcrumb, Button, Card, Field, FormFooter, Input, PageHeader, Select, Textarea } from '@credalent/ui';
 import { Trash2 } from 'lucide-react';
+import type { Route } from 'next';
+import Link from 'next/link';
 import { LeaveDialog } from '@/features/forms';
+import { profileHref } from '../domain/profile.ts';
 import type { ReferenceFormData, ReferenceFormView } from '../domain/references.ts';
 
 export function ReferenceForm({ data, view }: { data: ReferenceFormData; view: ReferenceFormView }) {
@@ -15,7 +18,24 @@ export function ReferenceForm({ data, view }: { data: ReferenceFormData; view: R
   const maxMonth = data.today.slice(0, 7);
   return (
     <>
-      <PageHeader title={t('record')} />
+      <PageHeader
+        title={t('record')}
+        breadcrumb={
+          <Breadcrumb
+            label={t('breadcrumb')}
+            items={[
+              <Link key="all" href="/app/candidates">
+                {t('candidates')}
+              </Link>,
+              // profileHref builds the path from opaque ids, which typed routes cannot check.
+              <Link key="one" href={profileHref(data.candidateId, data.jobId) as Route}>
+                {data.name ?? t('unnamed')}
+              </Link>,
+              t('record'),
+            ]}
+          />
+        }
+      />
       {data.options.length === 0 ? (
         <div className="flex flex-col items-start gap-5">
           <p>{t('empty')}</p>

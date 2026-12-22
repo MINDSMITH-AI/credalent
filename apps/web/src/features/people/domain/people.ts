@@ -157,5 +157,11 @@ export function stageGroup({ job: { row } }: PersonRow): StageGroup | null {
   }
 }
 
+/** The live view's search: by name, on what is already loaded, never in the URL (AGENTS.md 1.2). */
+export const onSearch = (rows: PersonRow[], query: string) => {
+  const needle = query.trim().toLocaleLowerCase();
+  return needle ? rows.filter((row) => row.job.row.name?.toLocaleLowerCase().includes(needle)) : rows;
+};
+
 export const onStage = (rows: PersonRow[], stage: StageGroup | null) =>
   stage ? rows.filter((row) => stageGroup(row) === stage) : rows;

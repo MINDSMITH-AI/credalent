@@ -252,16 +252,16 @@ export const startable = ({ status, interviewer }: Pick<InterviewRow, 'status' |
   (status === 'to_schedule' || status === 'scheduled') && (canSchedule || interviewer === null);
 
 /**
- * AIV-P1-489: a scorecard is due for the viewer when it is theirs and the interview's time has passed (`scorecard_due`), or
- * it was started with no time (`in_progress`, untimed). One that is running at its time is "Up next", not due. One rule for
- * the sidebar, Interviews and My desk.
+ * AIV-P1-489: a scorecard is due when the interview's time has passed (`scorecard_due`), whoever holds it of those the
+ * viewer may see, or the viewer started theirs with no time (`in_progress`, untimed). One running at its time is "Up
+ * next", not due. One rule for the sidebar, the job cards and Interviews; My desk passes only the viewer's own.
  */
 export const scorecardDue = (
   interview: { status: InterviewStatus; interviewerUserId: string; scheduledAt: string | null | Date },
   userId: string,
 ): boolean =>
-  interview.interviewerUserId === userId &&
-  (interview.status === 'scorecard_due' || (interview.status === 'in_progress' && !interview.scheduledAt));
+  interview.status === 'scorecard_due' ||
+  (interview.status === 'in_progress' && !interview.scheduledAt && interview.interviewerUserId === userId);
 
 // The Interviews artboard's order: what is under way, then what is coming, then scorecards overdue, then no time yet.
 const ORDER: InterviewStatus[] = ['in_progress', 'scheduled', 'scorecard_due', 'to_schedule'];

@@ -23,6 +23,7 @@ const skill = (name: string, weightPercent: number, levelNeeded: number, proven:
   levelNeeded,
   proven,
   claimed,
+  points: 0,
 });
 
 const row = (

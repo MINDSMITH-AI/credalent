@@ -108,9 +108,9 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
     const links = steps();
     expect(links.map((l) => l.textContent)).toEqual([
       '1. Scoring guide Done',
-      '2. Add CVs · 11 Done',
-      '3. Evidence · 10 assessed Now',
-      '4. Ranking · 10 ranked In progress',
+      '2. Add CVs 11 · Done',
+      '3. Evidence 10 assessed · Now',
+      '4. Ranking 10 ranked · In progress',
       '5. Interviews Not started',
       '6. Decision Not started',
     ]);
@@ -189,10 +189,10 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
     show(null, { backed: 10, round: { n: 1, name: null, submitted: 0, done: false } });
     expect(steps().map((l) => l.textContent)).toEqual([
       '1. Scoring guide Done',
-      '2. Add CVs · 11 Done',
-      '3. Evidence · 10 assessed Done',
-      '4. Ranking · 10 ranked In progress',
-      '5. Interviews · Round 1 Now',
+      '2. Add CVs 11 · Done',
+      '3. Evidence 10 assessed · Done',
+      '4. Ranking 10 ranked · In progress',
+      '5. Interviews Round 1 · Now',
       '6. Decision Not started',
     ]);
     expect(document.body.textContent).not.toMatch(/Current/);
@@ -200,7 +200,7 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
 
   it('AIV-P1-279: Interviews reads "Interviews · Round 1"; its only scorecard in, Round 1 is done and Decision is Now', () => {
     show(null, { backed: 10, round: { n: 1, name: null, submitted: 1, done: true } });
-    expect(steps()[4]?.textContent).toBe('5. Interviews · Round 1 Done');
+    expect(steps()[4]?.textContent).toBe('5. Interviews Round 1 · Done');
     expect(steps()[5]?.textContent).toBe('6. Decision Now');
   });
 
@@ -221,6 +221,7 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
     expect(steps()[2]?.querySelector('[data-state="locked"] svg')).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Stages of this job' }).textContent).not.toMatch(/version/i);
     expect(screen.getByText('Draft, needs approval')).toBeTruthy();
+    expect(screen.queryByText('Draft', { exact: true })).toBeNull();
   });
 
   it('an in-house job ends its subtitle on the assessed count, an agency job on its client', () => {
@@ -255,9 +256,10 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
     );
     expect(meta()).toBe(
       // The scoring guide step ends on what the page is for (R-Rubric artboard, AIV-P1-508).
-      'Engineering · DIFC, Dubai · Hiring owner: invited Huda Client, not yet accepted · 10 candidates assessed · ' +
-        'The scoring guide every candidate is scored against.',
+      'Engineering · DIFC, Dubai · Hiring owner: invited Huda Client, not yet accepted · 10 candidates assessed',
     );
+    // On its own line, so the meta line never ends on a separator; one badge for a draft job.
+    expect(screen.getByText('The scoring guide every candidate is scored against.').tagName).toBe('P');
   });
 });
 

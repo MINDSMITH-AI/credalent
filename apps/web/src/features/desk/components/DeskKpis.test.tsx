@@ -57,7 +57,7 @@ describe('Scenario: Interviews per hire shows its basis, or not yet available', 
   });
 });
 
-describe('Scenario: Evidence behind scores counts claims as zero', () => {
+describe('Scenario: Competencies backed counts claims as zero', () => {
   it('shares only the backed scores and names every count in the Mix', () => {
     show(null);
     expect(screen.getByText('60%')).toBeTruthy();

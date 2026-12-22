@@ -63,7 +63,12 @@ export async function loadValue(now: Date): Promise<ValueDashboard | null> {
     const underWay = await jobsWith('ongoing');
     const held = [...(await jobsWith('completed'))].filter((id) => !underWay.has(id));
     return {
-      headline: { activeJobs: open.length, approved: open.filter((job) => job.rubric.approved).length, asOf: now },
+      // As the Jobs list's tabs: open with an approved guide, else a draft.
+      headline: {
+        open: open.filter((job) => job.rubric.approved).length,
+        drafts: open.filter((job) => !job.rubric.approved).length,
+        asOf: now,
+      },
       waitingPacks,
       rounds: { underWay: underWay.size, held: held.length },
     };

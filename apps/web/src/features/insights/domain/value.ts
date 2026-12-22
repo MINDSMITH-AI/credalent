@@ -60,8 +60,8 @@ export type Metrics =
 
 /** The value dashboard as the server hands it to the browser: plain data. */
 export type ValueDashboard = {
-  /** "5 active jobs, 4 rubrics approved, no completed hires yet. As of 17 Nov 2026." */
-  headline: { activeJobs: number; approved: number; asOf: Date };
+  /** "4 open jobs, 1 draft, no completed hires yet. As of 17 Nov 2026." */
+  headline: { open: number; drafts: number; asOf: Date };
   metrics: Metrics;
   /** Undecided decision packs, oldest job first: the time to decision row's next step opens the first. */
   waitingPacks: { jobId: string; packId: string }[];

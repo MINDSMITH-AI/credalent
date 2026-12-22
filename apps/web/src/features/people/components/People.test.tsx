@@ -58,6 +58,8 @@ const view = (people: PeopleData, over: Partial<ReadyView> = {}): PeopleView => 
   tab: 'all',
   stage: null,
   ofJob: people.people,
+  query: '',
+  onQueryChange: vi.fn(),
   rows: people.people,
   total: people.people.length,
   page: 0,
@@ -179,8 +181,11 @@ describe('People', () => {
     expect(screen.getByRole('radio', { name: 'All 1' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Awaiting evidence 1' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Ready 0' })).toBeTruthy();
-    const pipeline = screen.getByText('Applied').closest('ol') as HTMLElement;
-    expect(within(pipeline).getByText('Applied').parentElement?.textContent).toContain('1');
+    const pipeline = screen.getByText('Hired · not yet available').closest('ol') as HTMLElement;
+    expect(within(pipeline).getByText('New').parentElement?.textContent).toContain('1');
+    // The counts carry their basis (AGENTS.md 1.7), and the list can be searched by name.
+    expect(screen.getByText('Observed')).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: 'Search by name' })).toBeTruthy();
     expect(within(pipeline).getByText('Hired · not yet available').parentElement?.textContent).toContain('—');
     expect(screen.getByRole('button', { name: 'Who has been waiting longest?' })).toBeTruthy();
   });

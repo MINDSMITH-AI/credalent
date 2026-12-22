@@ -130,6 +130,25 @@ const score = <C extends Weighted>(competencies: readonly C[], levelOf: (c: C) =
 export const uncappedScore = (a: Pick<Assessment, 'competencies'>): number =>
   a.competencies.reduce((sum, c) => sum + c.weightPercent * c.proven.level, 0) / 5;
 
+/**
+ * The points each competency counts in the stored backed score, in the result's order: whole numbers that add up to it
+ * (largest remainders). A result stored before the cap at the need (5 Dec 2026) and not yet re-scored counts
+ * `proven ÷ 5`, as its score does, so the parts never disagree with the total beside them.
+ */
+export function countedPoints(a: Pick<Assessment, 'competencies' | 'backedScore'>): number[] {
+  const capped = a.competencies.map((c) => sixtieths(c, c.proven.level) / 60);
+  const parts =
+    scoresOf(a).backedScore === a.backedScore || Math.round(uncappedScore(a)) !== a.backedScore
+      ? capped
+      : a.competencies.map((c) => (c.weightPercent * c.proven.level) / 5);
+  const points = parts.map(Math.floor);
+  const left = a.backedScore - points.reduce((sum, p) => sum + p, 0);
+  // SAFETY: only a competency with something proven takes a left-over point: a claim shows 0 (AGENTS.md 1.6).
+  const byRemainder = parts.flatMap((p, i) => (p > 0 ? [[p % 1, i] as const] : [])).toSorted(([x], [y]) => y - x);
+  for (const [, i] of byRemainder.slice(0, Math.max(0, left))) points[i] = (points[i] ?? 0) + 1;
+  return points;
+}
+
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The two scores of a result's competencies: what `assess` stores, and what a stored result is checked against. */

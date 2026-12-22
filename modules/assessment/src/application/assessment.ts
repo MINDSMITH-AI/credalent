@@ -4,6 +4,7 @@ import { ForbiddenError, type Action, type JobResource, type WorkspaceContext } 
 import {
   assess,
   uncappedScore,
+  countedPoints,
   verifiedScore,
   type Assessment,
   type Confidence,
@@ -115,6 +116,8 @@ export type RankingSkill = {
   levelNeeded: number;
   proven: number;
   claimed: number;
+  /** What it counts in the backed score (`countedPoints`); the rows' points add up to it. */
+  points: number;
   /** An interviewer's rating sets the proven level (`provenByInterview`, AIV-P1-471): "shown in interview", never "inspected". */
   interview?: true;
 };
@@ -415,13 +418,15 @@ export function rank(
         r.competencies,
         changes.filter((c) => c.candidateId === r.candidateId),
       );
-      const skills = r.competencies.map((c): RankingSkill => ({
+      const points = countedPoints(r);
+      const skills = r.competencies.map((c, at): RankingSkill => ({
         competencyId: c.competencyId,
         weightPercent: c.weightPercent,
         levelNeeded: c.levelNeeded,
         proven: c.proven.level,
         // The bar's "up to … from the CV" counts a CV line once (AIV-P1-285); the line stays cited on the profile.
         claimed: c.countedLevel ?? c.claimedLevel,
+        points: points[at] ?? 0,
         ...(shown.has(c.competencyId) && { interview: true }),
       }));
       const scored = cites(r);

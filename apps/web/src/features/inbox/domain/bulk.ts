@@ -44,7 +44,7 @@ export type InboxBulkView = {
   tooMany: (to: Move) => boolean;
   onPreview: (to: Move, personIds: readonly string[]) => void;
   /** The open preview: the move and the people selected when it opened. */
-  preview: { to: Move; people: { id: string; name: string | null }[] } | null;
+  preview: { to: Move; people: { id: string; name: string | null; jobTitle: string }[] } | null;
   opened: number;
   onConfirm: () => Promise<void>;
   onCancel: () => void;

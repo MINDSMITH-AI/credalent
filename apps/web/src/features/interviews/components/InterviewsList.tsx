@@ -630,66 +630,61 @@ export function PanelActions({ row, starts, many }: { row: InterviewRow; starts?
     <>
       {many && <span className="w-full text-meta font-bold text-text-2">{interviewer}</span>}
       {starts && start && (
-        <IconButton
-          label={t('start')}
-          icon={<Play aria-hidden="true" className="size-4" />}
+        <Button
           disabled={start.pending}
           onClick={() => start.onStart(row.id, row.from)}
           aria-label={t('startFor', { name })}
-        />
+        >
+          <Play aria-hidden="true" className="size-4" />
+          {t('start')}
+        </Button>
       )}
       {onMeetingLink && (
-        <IconButton
-          label={t(`meetingLink.${verb}`)}
-          icon={<Video aria-hidden="true" className="size-4" />}
-          onClick={() => onMeetingLink(row)}
-          aria-label={t(`meetingLink.${verb}For`, { name })}
-        />
+        <Button onClick={() => onMeetingLink(row)} aria-label={t(`meetingLink.${verb}For`, { name })}>
+          <Video aria-hidden="true" className="size-4" />
+          {t(`meetingLink.${verb}`)}
+        </Button>
       )}
       {/* AIV-P1-307: where Credalent sends no email, a booked interview's page link is made and copied by hand. */}
       {onLink && row.status === 'scheduled' && (
         <>
-          <IconButton
-            label={t(`linkRow.${row.linkOpen ? 'renew' : 'create'}`)}
-            icon={
-              row.linkOpen ? (
-                <RefreshCw aria-hidden="true" className="size-4" />
-              ) : (
-                <LinkIcon aria-hidden="true" className="size-4" />
-              )
-            }
+          <Button
             onClick={() => onLink(row)}
             aria-label={t(`linkRow.${row.linkOpen ? 'renewFor' : 'createFor'}`, { name })}
-          />
+          >
+            {row.linkOpen ? (
+              <RefreshCw aria-hidden="true" className="size-4" />
+            ) : (
+              <LinkIcon aria-hidden="true" className="size-4" />
+            )}
+            {t(`linkRow.${row.linkOpen ? 'renew' : 'create'}`)}
+          </Button>
           {row.linkOpen && <StatusBadge status="informational" label={t('linkRow.status')} />}
         </>
       )}
       {/* AIV-P1-281: a scheduled round takes more interviewers; one of several may be marked not taking part. */}
       {onPanel && row.status === 'scheduled' && (
-        <IconButton
-          label={t('panel.add')}
-          icon={<UserPlus aria-hidden="true" className="size-4" />}
-          onClick={() => onPanel(row, 'add')}
-          aria-label={t('panel.addFor', { name })}
-        />
+        <Button onClick={() => onPanel(row, 'add')} aria-label={t('panel.addFor', { name })}>
+          <UserPlus aria-hidden="true" className="size-4" />
+          {t('panel.add')}
+        </Button>
       )}
       {onPanel && row.panel && (
-        <IconButton
-          label={t('panel.withdraw')}
-          icon={<UserMinus aria-hidden="true" className="size-4" />}
-          onClick={() => onPanel(row, 'withdraw')}
-          aria-label={t('panel.withdrawFor', { interviewer, name })}
-        />
+        <Button onClick={() => onPanel(row, 'withdraw')} aria-label={t('panel.withdrawFor', { interviewer, name })}>
+          <UserMinus aria-hidden="true" className="size-4" />
+          {t('panel.withdraw')}
+        </Button>
       )}
       {onPanel &&
         row.guestsWaiting?.map(({ invitationId, name: guest }) => (
-          <IconButton
+          <Button
             key={invitationId}
-            label={t('panel.removeGuest', { name: guest })}
-            icon={<UserMinus aria-hidden="true" className="size-4" />}
             onClick={() => onPanel(row, 'removeGuest', { invitationId, name: guest })}
             aria-label={t('panel.removeGuest', { name: guest })}
-          />
+          >
+            <UserMinus aria-hidden="true" className="size-4" />
+            {t('panel.removeGuest', { name: guest })}
+          </Button>
         ))}
     </>
   );

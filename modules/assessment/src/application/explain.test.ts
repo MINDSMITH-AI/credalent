@@ -254,6 +254,26 @@ describe('The model is asked with no transaction open (AIV-P1-421)', () => {
   });
 });
 
+describe('AIV-P1-E23: a stored "independently checked" answer with no second source', () => {
+  // SAFETY: mutation check: returned the cached answer whatever `facts.counts.checked` -> this test failed (source "ai")
+  it('is not shown: the template says nothing was independently checked', async () => {
+    const { useCases, state } = setup(GOOD);
+    await useCases.explainRanking(run, 'sara', JOB);
+    const fresh = snapshot('r1');
+    state.latest = {
+      ...fresh,
+      competencies: fresh.competencies.map((c) => {
+        const stale = { ...c };
+        delete stale.verifiedLevel;
+        return stale;
+      }),
+    };
+    const explained = await useCases.explainRanking(run, 'sara', JOB);
+    expect(explained?.source).toBe('template');
+    expect(explained?.statements.map((s) => s.text).join(' ')).not.toMatch(/independent/i);
+  });
+});
+
 describe("Scenario: Sara's explanation", () => {
   it('says what the ticket says, with every number from the snapshot, and cites the source', async () => {
     const { useCases } = setup(GOOD);

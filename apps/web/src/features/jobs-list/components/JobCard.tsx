@@ -23,6 +23,7 @@ import {
   awaitingOf,
   funnelOf,
   INTERVIEW_TABS,
+  interviewCountsOf,
   interviewsHref,
   jobHref,
   statusOf,
@@ -68,7 +69,7 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
       contentClassName="row-span-6 grid grid-rows-subgrid gap-y-4"
     >
       <div className="flex items-start gap-3">
-        <h2 className="min-w-0 flex-1 font-display text-section text-text">
+        <h2 className="min-w-0 flex-1 wrap-anywhere font-display text-section text-text">
           {/* jobHref builds the path from the job id, which typed routes cannot check. */}
           <Link href={jobHref(row) as Route} className="underline-offset-2 hover:underline">
             {row.title}
@@ -106,7 +107,7 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
           ))}
         </dl>
         {figures && <ValueBasis basis="observed" label={t('observed')} />}
-        {/* The one "Evidence found" figure of the Value dashboard, for a screen reader and the value-agrees spec. */}
+        {/* The one "People with evidence" figure of the Value dashboard, for a screen reader and the value-agrees spec. */}
         {figures && row.assessed > 0 && (
           <p className="sr-only">{t('evidenceFound', { backed: row.backed, assessed: row.assessed })}</p>
         )}
@@ -118,8 +119,9 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
           <Count
             key={tab}
             label={t(`interviews.${tab}`)}
-            value={row.interviews?.[COUNT_OF[tab]] ?? null}
-            href={interviewsHref(row.id, tab)}
+            value={interviewCountsOf(row)?.[COUNT_OF[tab]] ?? null}
+            // A job with no interview reads a plain 0: there is nothing to open.
+            {...(row.interviews && { href: interviewsHref(row.id, tab) })}
           />
         ))}
       </dl>

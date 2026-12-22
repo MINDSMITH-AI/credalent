@@ -14,19 +14,20 @@ import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces
 import { assistantUseCases } from './application/assistant.ts';
 import type { EvidenceRead, InterviewRead } from './application/tools.ts';
 import type { AssistantContract } from './contracts/index.ts';
+import { jobCoverage } from './domain/coverage.ts';
 import { assistantStore } from './infrastructure/repository.ts';
 
 export type AssistantDeps = {
   workspaces: Pick<WorkspacesContract, 'authorize'>;
   jobs: Pick<JobsContract, 'getJob' | 'getApprovedRubric' | 'listJobs' | 'listJobsForDesk'>;
   approvedRubric: ApprovedRubricReads;
-  assessment: Pick<AssessmentContract, 'listRanking' | 'getLatestAssessment' | 'interviewGaps'>;
+  assessment: Pick<AssessmentContract, 'listRanking' | 'listRankings' | 'getLatestAssessment' | 'interviewGaps'>;
   evidence: Pick<
     EvidenceContract,
     'listEvidenceForCandidate' | 'getEvidenceItem' | 'getOpenRequest' | 'createDraftRequest'
   >;
   candidates: Pick<CandidatesContract, 'getPerson' | 'listPeople'>;
-  intake: Pick<IntakeContract, 'listNewApplications' | 'listApplicationsForJob'>;
+  intake: Pick<IntakeContract, 'listNewApplications' | 'listApplicationsForJob' | 'listApplicationsForJobs'>;
   interviews: Pick<
     InterviewsContract,
     'listInterviews' | 'getInterview' | 'planNextRound' | 'getRoundPlan' | 'submittedRecommendations'
@@ -149,8 +150,17 @@ export function createAssistant(deps: AssistantDeps): AssistantContract {
           title: j.title,
           stage: j.stage,
           rubric: j.rubric.approved ? 'approved' : (j.rubric.latest ?? 'not started'),
-          coveragePercent: j.coveragePercent,
         })),
+      coverage: async (ctx, jobIds) => {
+        const rankings = await assessment.listRankings(ctx, jobIds);
+        const applied = await deps.intake.listApplicationsForJobs(ctx, jobIds);
+        return new Map(
+          jobIds.map((jobId) => {
+            const read = rankings[jobId];
+            return [jobId, jobCoverage(applied.get(jobId) ?? [], read?.status === 'ranked' ? read.rows : [])];
+          }),
+        );
+      },
       inbox: async (ctx) => {
         const open = (await jobs.listJobs(ctx)).filter((j) => j.stage !== 'closed');
         const out = [];

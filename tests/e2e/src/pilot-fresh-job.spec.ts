@@ -247,8 +247,8 @@ test('Scenario: When every evidence score is 0, one plain banner says so, and ev
   }
 });
 
-// AIV-P1-510: with nothing backed, the summary names no leader and "Evidence-backed" reads 0 %.
-const SURE = 'Evidence-backed0%';
+// AIV-P1-510: with nothing backed, the summary names no leader and "Score points backed" reads 0 %.
+const SURE = 'Score points backed0%';
 
 // AIV-P1-278: with nothing backed, every page points to asking for evidence. Before the AIV-P1-277 test below, which
 // drafts requests: here nobody has one yet.

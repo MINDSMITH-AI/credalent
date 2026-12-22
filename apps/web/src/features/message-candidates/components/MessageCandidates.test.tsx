@@ -127,6 +127,18 @@ describe('Send all', () => {
   });
 });
 
+describe('Opened from the ranking', () => {
+  it('says the drafted groups come from decisions, not from the selection', () => {
+    draw(view(), { ...page(), selection: [sara, priya] });
+    expect(screen.getByText(/not from the 2 people you selected in the ranking/)).toBeTruthy();
+  });
+
+  it('says nothing about a selection when there is none', () => {
+    draw(view());
+    expect(screen.queryByText(/you selected in the ranking\./)).toBeNull();
+  });
+});
+
 describe('Still deciding', () => {
   it('sits between the two decision groups, as R-Message draws it', () => {
     draw(view());

@@ -91,6 +91,7 @@ function AddJob({
         )}
         // A new draft collapses the job fields again (AIV-P1-165).
         onDraft={(values) => {
+          if (!job.checkDescription(values)) return;
           job.onDetailsOpenChange(false);
           onDraft(values);
         }}

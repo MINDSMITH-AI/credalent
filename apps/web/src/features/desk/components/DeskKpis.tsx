@@ -4,17 +4,17 @@
 // - "Ready for you" is a count and its basis in a Card with a 20 px heading, like every card of the row (AIV-P1-694; the
 //   shared Kpi's label is not a heading), not the artboard's Ring: the Ring is a backed score, and a
 //   count of tasks must not read as one; its link goes to "Needs you" below, not "Start with <name>" (no name is read);
-// - "Evidence coverage" is titled "Evidence behind scores": the copy test bans the artboard's phrase in the recruiter
+// - "Evidence coverage" is titled "Competencies backed": the copy test bans the artboard's phrase in the recruiter
 //   app (AIV-P1-165). It counts a competency as backed only when something was proven; a claim counts zero and is the
 //   hatched part of the Mix (AGENTS.md 1.6); its chip counts the assessed applications on open jobs;
 // - the desk's coverage counts the competency scores of assessed applicants on open jobs, where the value page's
-//   "Evidence found" counts the top candidates' real work per competency: two different measures, not a mismatch;
+//   "People with evidence" counts the top candidates' real work per competency: two different measures, not a mismatch;
 // - "Interviews per hire" shows "Before" (baseline), "Now" (observed) and "Target" (the pilot pass line), each with its own basis marker (Baseline for Before and Target, never "Observed"; "about N"
 //   for an illustrative baseline), only when a hire has completed; before that, and when its read failed, the Kpi says "Not yet available" or why, never a figure;
 //   the artboard's "Target" outline bar is drawn as a plain bar here (Vbar has one quiet tone);
 // - a failed Interviews per hire card is the shared Note (tone err, with its lead word) and a real "Try again" button that
 //   reads the desk again, not the Kpi's plain error text; the loading state draws one skeleton per card (DeskStatus);
-// - an admin or recruiter sees all three; anyone else sees "Ready for you" and "Evidence behind scores" only.
+// - an admin or recruiter sees all three; anyone else sees "Ready for you" and "Competencies backed" only.
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Chip, Note, Link as TextLink, Mix, Stat, ValueBasis, Vbar } from '@credalent/ui';
@@ -42,7 +42,7 @@ export function DeskKpis({ needsYou, oldest, coverage, hires, onRetry }: Props) 
   const notYet = basis('not_yet_available');
   const total = coverage ? coverage.backed + coverage.claim + coverage.unknown : 0;
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-4">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] items-start gap-4">
       <FigureCard
         label={t('ready')}
         value={String(needsYou)}
@@ -120,13 +120,13 @@ function FigureCard({
   action?: ReactNode;
 }) {
   return (
-    <Card level={2} title={label} contentClassName="flex h-full flex-col gap-2">
+    <Card level={2} title={label} contentClassName="flex flex-col gap-2">
       {value !== null && <p className="text-metric text-text tabular-nums">{value}</p>}
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-meta text-text-2">
         {basis}
         <span>{detail}</span>
       </p>
-      {action && <div className="mt-auto pt-1 text-body">{action}</div>}
+      {action && <div className="pt-1 text-body">{action}</div>}
     </Card>
   );
 }

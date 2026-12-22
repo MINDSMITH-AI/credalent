@@ -111,7 +111,11 @@ describe('Add CVs, ported to R-Intake (AIV-P1-509, from AIV-P1-267)', () => {
   it('Scenario: Bring in candidates offers the ways in, and the assistant strip', async () => {
     const onAsk = vi.fn();
     show(base, { onAsk });
-    expect(screen.getByText('Three ways in. They all end in the same inbox.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Add CVs here, or let candidates apply through the job link. All of them end in the same inbox.',
+      ),
+    ).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Drop CVs' })).toBeTruthy();
     expect(screen.getByText('PDF or Word, up to 200 at once.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose files' })).toBeTruthy();

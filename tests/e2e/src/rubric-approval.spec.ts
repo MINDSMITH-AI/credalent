@@ -13,7 +13,7 @@ import { choose } from './choose.ts';
 
 const jobsRow = (page: Page, title: string) =>
   page.getByRole('article').filter({ has: page.getByRole('link', { name: title }) });
-// The approval's row, not the job's card in "Jobs by pace", which names the job too.
+// The approval's row, not the job's card in "Your jobs", which names the job too.
 const deskItem = (page: Page, title: string) =>
   page
     .getByRole('listitem')

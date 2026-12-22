@@ -19,7 +19,8 @@
 // - Re-drafting over edited competencies first shows the shared preview-confirm card listing what will be replaced
 //   (AIV-P2-064, AGENTS.md 1.5).
 // - "Save job and rubric" is drawn only once there is a draft to save (#677).
-// - The job type follows the title until the recruiter picks one; the artboard starts from a fixed job type (#677).
+// - A job type not set yet follows the title; one already there is never replaced (AIV-P1-E23). The artboard starts from a
+//   fixed job type (#677).
 // - "Save draft" keeps the half-made job in this browser tab only, until it is closed (the AIV-P1-481 keep, sessionStorage): no job record, nothing assessed;
 //   it is drawn once something was typed, and a plain line says where it is kept.
 // - "We restored what you typed." with "Start again", and "Leave without saving?", are not on the artboard: they keep a
@@ -127,6 +128,7 @@ type NewJobLabels = {
     title: string;
     jobType: string;
     seniority: string;
+    description: string;
     failed: string;
     saveFailed: string;
     saveForbidden: string;
@@ -153,6 +155,8 @@ type NewJobFormProps = {
   /** The plain message for a file that could not be read; null when the last one could. */
   fileMessage: string | null;
   reading: boolean;
+  /** "Draft competencies" was asked with an empty description. */
+  descriptionMissing?: boolean;
   /** "Save job and rubric": saves the job with rubric version 1 as a draft (AIV-P1-010). */
   action: (form: FormData) => void;
   pending: boolean;
@@ -331,7 +335,7 @@ export function NewJobForm(props: NewJobFormProps) {
             <input type="hidden" name="extract" value={props.extract ? '1' : ''} />
             {props.drafted && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <p tabIndex={-1} ref={focusOnMount} className="text-body font-bold text-text">
+                <p tabIndex={-1} ref={focusOnMount} className="min-w-0 wrap-anywhere text-body font-bold text-text">
                   {[props.title.trim(), chosen?.label].filter(Boolean).join(' · ')}
                 </p>
                 <Button
@@ -353,6 +357,7 @@ export function NewJobForm(props: NewJobFormProps) {
                 placeholder={descriptionPlaceholder(labels.placeholderIntro, chosen?.starters ?? [])}
                 maxLength={DESCRIPTION_MAX}
                 describedBy={id('description-hint')}
+                error={props.descriptionMissing ? labels.errors.description : null}
                 labels={{ label: labels.description, ...labels.paste }}
                 message={props.fileMessage}
                 reading={props.reading}

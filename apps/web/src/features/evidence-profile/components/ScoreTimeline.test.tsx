@@ -55,6 +55,13 @@ const STEPS: HistoryView = [
 ];
 
 describe('Scenario: How the score got here', () => {
+  it('one assessment shows its score and date, no change from itself', () => {
+    show(STEPS.slice(-1));
+    expect(screen.queryByText('55 → 55')).toBeNull();
+    expect(screen.queryByText('on one day')).toBeNull();
+    expect(screen.getAllByText('10 November 2026').length).toBeGreaterThan(1);
+  });
+
   it('runs from the first step to the last, with the span in days and the backed score only', () => {
     show(STEPS);
     expect(screen.getByRole('heading', { level: 2, name: 'How the score got here' })).toBeTruthy();

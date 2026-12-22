@@ -32,6 +32,8 @@ export type ReferenceFormData = {
   candidateId: string;
   jobId: string;
   today: string;
+  /** The candidate's name for the trail back; null while none is read. */
+  name: string | null;
   options: { id: string; excerpt: string; source: string }[];
 };
 
