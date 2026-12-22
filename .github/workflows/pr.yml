@@ -1,6 +1,6 @@
 name: pr
 # Where it runs: the runner the repository variable CI_RUNNER names (our own, docs/runbooks/self-hosted-runner.md), or
-# GitHub's when it is unset. The slow jobs wait for lint, typecheck and unit, so a failed push does not occupy it (AIV-P1-721).
+# GitHub's when it is unset. The slow jobs (integration, web-vitals, images) wait for lint, typecheck and unit, so a failed push does not occupy it (AIV-P1-721).
 # Required checks on main: "web" and "secrets" (ADR-007). Never weaken a step to get green (AGENTS.md 2.7).
 on:
   pull_request:
@@ -259,6 +259,14 @@ jobs:
         env:
           ADMIN_URL: postgres://aivera:local_dev_only@localhost:5432/aivera
           DATABASE_MIGRATOR_URL: postgres://aivera_migrator:local_dev_only@localhost:5432/aivera
+      # Our own runner has no Chrome and runs as root (docs/runbooks/self-hosted-runner.md): Playwright's Chromium, unsandboxed.
+      - name: chromium for lighthouse
+        if: runner.environment != 'github-hosted'
+        run: |
+          pnpm --filter @credalent/tests-e2e exec playwright install --with-deps chromium
+          chrome=$(pnpm --filter @credalent/tests-e2e exec node -p "require('@playwright/test').chromium.executablePath()")
+          test -x "$chrome"
+          { echo "CHROME_PATH=$chrome"; echo "LHCI_COLLECT__SETTINGS__CHROME_FLAGS=--no-sandbox"; } >> "$GITHUB_ENV"
       # Test-only values, as in tests/e2e/playwright.production.config.ts: the pages render, no provider is called.
       - name: web-vitals
         run: pnpm web-vitals
@@ -285,7 +293,6 @@ jobs:
   # The cross-workspace leak suite on its own, so a tenancy failure is named in the checks list (AIV-P0-012). It also
   # runs inside "integration"; make "tenancy" a required check (owner setting).
   tenancy:
-    needs: [lint, typecheck, unit]
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:

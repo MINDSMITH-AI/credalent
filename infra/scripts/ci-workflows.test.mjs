@@ -1,0 +1,69 @@
+// node --test infra/scripts (pr.yml): where each workflow job runs, and what a release must pass before test moves (AIV-P1-721).
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+const workflow = (name) => readFileSync(join(root, '.github/workflows', `${name}.yml`), 'utf8');
+/** The text of each job, by name: a job starts at a two-space key under "jobs:". */
+const jobs = (name) => {
+  const [, body] = workflow(name).split(/^jobs:\n/m);
+  return Object.fromEntries(
+    body
+      .split(/^(?= {2}[\w-]+:\n)/m)
+      .filter((block) => /^ {2}[\w-]+:\n/.test(block))
+      .map((block) => [/^ {2}([\w-]+):/.exec(block)[1], block]),
+  );
+};
+const ours = "runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}";
+
+test('the checks and browser suites run on the runner CI_RUNNER names', () => {
+  for (const name of ['pr', 'e2e', 'e2e-full'])
+    for (const [job, text] of Object.entries(jobs(name)))
+      assert.ok(text.includes(ours) || /\n {4}uses: /.test(text), `${name}.yml ${job}`);
+  assert.ok(jobs('ai-eval')['ai-eval'].includes(ours));
+});
+
+// SAFETY: mutation check: set deploy.yml's job to the CI_RUNNER expression -> this test failed
+test('no job that signs in to Azure or holds a sign-in secret can run on our runner', () => {
+  for (const name of ['release', 'deploy', 'deploy-pilot', 'nightly-journey', 'dev-journeys'])
+    assert.ok(!workflow(name).includes('CI_RUNNER'), `${name}.yml`);
+  assert.ok(jobs('ai-eval')['ai-eval-live'].includes('runs-on: ubuntu-latest'));
+});
+
+test('the slow pull request jobs wait for the cheap ones, and "web" still requires them', () => {
+  const pr = jobs('pr');
+  for (const job of ['integration', 'web-vitals', 'images'])
+    assert.ok(pr[job].includes('needs: [changes, lint, typecheck, unit]'), job);
+  assert.ok(pr.web.includes('needs: [changes, lint, typecheck, unit, infra, integration, web-vitals]'));
+});
+
+// SAFETY: mutation check: removed full-e2e from deploy-test's needs -> this test failed
+test('test is deployed only on promotion, after dev and the full e2e suite', () => {
+  const release = jobs('release');
+  assert.ok(release['deploy-test'].includes('needs: [images, deploy-dev, full-e2e]\n    if: inputs.promote\n'));
+  assert.ok(release['full-e2e'].includes('if: inputs.promote\n'));
+  assert.ok(release['test-stage'].includes('needs: [images, deploy-test]'));
+  assert.ok(release.promotable.includes('if: always() && inputs.promote\n'));
+  // release-check.mjs tells a promote run by this name.
+  assert.ok(workflow('release').includes(`run-name: "\${{ inputs.promote && 'release: promote' || 'release: dev' }}"`));
+});
+
+// SAFETY: mutation check: removed the isPrivate check from ci-runner.sh -> this test failed
+test('the setup script registers no runner while the repository is public', () => {
+  const bin = mkdtempSync(join(tmpdir(), 'ci-runner-'));
+  const log = join(bin, 'gh.log');
+  writeFileSync(join(bin, 'colima'), '#!/bin/sh\nexit 0\n');
+  writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$*" >> ${log}\ncase "$*" in *isPrivate*) echo false ;; esac\n`);
+  for (const stub of ['colima', 'gh']) chmodSync(join(bin, stub), 0o755);
+  const run = spawnSync('sh', [join(root, 'infra/scripts/ci-runner.sh'), '1'], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+  });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /is public: runner not registered/);
+  assert.ok(!readFileSync(log, 'utf8').includes('registration-token'));
+});

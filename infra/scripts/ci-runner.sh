@@ -13,18 +13,22 @@ sha256=e129f0ffb318df105d5bfe077981e1e064fda500be5e9f115574f490d0e21429
 profile="ci-$n"
 
 # --mount none: no folder of this Mac is visible in the VM, so a job cannot read or change the owner's files.
-colima status -p "$profile" > /dev/null 2>&1 || colima start -p "$profile" --cpus 4 --memory 8 --disk 60 --mount none
+# --activate=false: this Mac's Docker context stays on the owner's own Colima, which local tests use.
+colima status -p "$profile" > /dev/null 2>&1 ||
+  colima start -p "$profile" --cpus 4 --memory 8 --disk 100 --mount none --activate=false
 
 vm() { colima ssh -p "$profile" -- sudo "$@"; }
 
-# What the jobs expect of ubuntu-latest and the VM image lacks: jq and the Azure CLI (pr.yml "infra" builds the Bicep).
-# A weekly prune keeps images and build cache from filling the disk.
+# What the jobs expect of ubuntu-latest and the VM image lacks: jq, gh (notify-failure.mjs) and the Azure CLI (pr.yml
+# "infra" builds the Bicep). A weekly prune keeps images and build cache from filling the disk.
+# shortcut: no Docker Hub mirror in the VM (Colima rewrites the daemon settings on every start); the images stay cached on
+# this runner and Testcontainers names the mirror itself. Set it in the profile's colima.yaml if pulls are ever refused.
 vm sh -s << 'EOF'
 set -eu
 export DEBIAN_FRONTEND=noninteractive
-command -v jq > /dev/null && command -v az > /dev/null && command -v cron > /dev/null || {
+command -v jq > /dev/null && command -v gh > /dev/null && command -v az > /dev/null && command -v cron > /dev/null || {
   apt-get update -qq
-  apt-get install -y -qq jq curl ca-certificates cron > /dev/null
+  apt-get install -y -qq jq gh curl ca-certificates cron > /dev/null
   command -v az > /dev/null || curl -fsSL https://aka.ms/InstallAzureCLIDeb | bash > /dev/null
 }
 echo '0 3 * * 0 root docker system prune -af --filter until=168h' > /etc/cron.d/ci-prune
@@ -36,23 +40,24 @@ if [ "$(gh repo view "$repo" --json isPrivate --jq .isPrivate)" != true ]; then
   exit 1
 fi
 
-if vm test -f /opt/actions-runner/.runner; then
-  echo "mac-ci-$n is already registered"
-else
-  token=$(gh api -X POST "repos/$repo/actions/runners/registration-token" --jq .token)
-  # As root: the e2e jobs run in a container as root and leave root-owned files in the workspace, which a runner under
-  # another user cannot clean before its next job. The VM holds nothing but the runner.
-  vm env VERSION="$version" SHA256="$sha256" URL="https://github.com/$repo" TOKEN="$token" NAME="mac-ci-$n" sh -s << 'EOF'
+# On the VM's data disk (its root disk is 20 GB). Each step runs only if it has not: a rerun finishes a half-made runner.
+token=$(gh api -X POST "repos/$repo/actions/runners/registration-token" --jq .token)
+# As root: the e2e jobs run in a container as root and leave root-owned files in the workspace, which a runner under
+# another user cannot clean before its next job. The VM holds nothing but the runner.
+vm env VERSION="$version" SHA256="$sha256" URL="https://github.com/$repo" TOKEN="$token" NAME="mac-ci-$n" \
+  DIR="/mnt/lima-colima-$profile/actions-runner" sh -s << 'EOF'
 set -eu
-mkdir -p /opt/actions-runner && cd /opt/actions-runner
-file="actions-runner-linux-arm64-$VERSION.tar.gz"
-curl -fsSLO "https://github.com/actions/runner/releases/download/v$VERSION/$file"
-echo "$SHA256  $file" | sha256sum -c -
-tar xzf "$file" && rm "$file"
-./bin/installdependencies.sh > /dev/null
-RUNNER_ALLOW_RUNASROOT=1 ./config.sh --unattended --url "$URL" --token "$TOKEN" --name "$NAME" --replace
-./svc.sh install root
-EOF
+mkdir -p "$DIR" && cd "$DIR"
+if ! test -f .runner; then
+  file="actions-runner-linux-arm64-$VERSION.tar.gz"
+  curl -fsSLO "https://github.com/actions/runner/releases/download/v$VERSION/$file"
+  echo "$SHA256  $file" | sha256sum -c -
+  tar xzf "$file" && rm "$file"
+  ./bin/installdependencies.sh > /dev/null
+  RUNNER_ALLOW_RUNASROOT=1 ./config.sh --unattended --url "$URL" --token "$TOKEN" --name "$NAME" --replace
 fi
-vm sh -c 'cd /opt/actions-runner && ./svc.sh start' > /dev/null
-gh api "repos/$repo/actions/runners" --jq ".runners[] | select(.name == \"mac-ci-$n\") | \"\(.name): \(.status)\""
+test -f .service || ./svc.sh install root
+./svc.sh start > /dev/null
+EOF
+# Fails when GitHub does not list the runner (deleted there: remove the VM and run this again).
+gh api "repos/$repo/actions/runners" --jq ".runners[] | select(.name == \"mac-ci-$n\") | \"\(.name): \(.status)\"" | grep .

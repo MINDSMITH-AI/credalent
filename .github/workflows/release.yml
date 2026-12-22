@@ -268,7 +268,7 @@ jobs:
       # images, dev or the full suite failed) files nothing.
       - if: always()
         env:
-          OUTCOME: ${{ steps.check.outcome == 'success' && 'success' || ((needs.test-stage.result == 'failure' || needs.deploy-test.result == 'skipped' || (needs.full-e2e.result != 'success' && needs.test-stage.result == 'success')) && 'report' || 'failure') }}
+          OUTCOME: ${{ steps.check.outcome == 'success' && 'success' || ((needs.test-stage.result == 'failure' || needs.deploy-test.result == 'skipped') && 'report' || 'failure') }}
           GH_TOKEN: ${{ github.token }}
         run: >
           node infra/scripts/notify-failure.mjs --title "Test stage failed" --outcome "$OUTCOME"
