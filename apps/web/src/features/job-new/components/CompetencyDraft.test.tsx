@@ -72,6 +72,8 @@ const show = (result: DraftResult, over: Partial<ComponentProps<typeof Competenc
         onEdit={vi.fn()}
         onDone={vi.fn()}
         onChange={vi.fn()}
+        onTouch={vi.fn()}
+        rebalanced={false}
         onRemove={vi.fn()}
         onRestore={vi.fn()}
         {...over}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { factsFromValues, factsToValues } from './jobFacts.ts';
+import { factsFromValues, factsToValues, factErrors } from './jobFacts.ts';
 
 describe('the job details form (AIV-P1-687)', () => {
   const facts = {
@@ -26,5 +26,23 @@ describe('the job details form (AIV-P1-687)', () => {
     expect(factsFromValues({ salaryMin: '10', salaryCurrency: 'SAR' })).toEqual({
       salary: { minMinor: 1000, maxMinor: 1000, currency: 'SAR' },
     });
+  });
+});
+
+describe('AIV-P1-E23: each invalid value names its field', () => {
+  it.each([
+    [{ salaryMin: 'abc', salaryCurrency: 'SAR' }, { salaryMin: 'amount' }],
+    [{ salaryMin: '-5', salaryCurrency: 'SAR' }, { salaryMin: 'amount' }],
+    [{ salaryMin: '10', salaryMax: '5', salaryCurrency: 'SAR' }, { salaryMax: 'order' }],
+    [{ salaryMin: '10', salaryCurrency: '💰' }, { salaryCurrency: 'currency' }],
+    [{ salaryMin: '10' }, { salaryCurrency: 'currency' }],
+    [{ salaryMin: '10', salaryCurrency: 'ABC' }, { salaryCurrency: 'currency' }],
+    [
+      { openings: '0', officeDays: '9', otherFacts: 'no colon' },
+      { openings: 'openings', officeDays: 'officeDays', otherFacts: 'other' },
+    ],
+  ])('%o', (values, errors) => {
+    expect(factErrors(values)).toEqual(errors);
+    expect(factsFromValues(values)).toBe('invalid');
   });
 });

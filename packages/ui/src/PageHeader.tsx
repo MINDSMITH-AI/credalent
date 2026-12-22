@@ -28,7 +28,7 @@ export function PageHeader({ breadcrumb, title, description, actions, as = 'h1',
       >
         {/* Actions that would squeeze the title under 20rem go to their own line (a candidate's four, at 820 px). */}
         <div className="flex min-w-0 flex-col gap-1 md:flex-1 md:basis-80">
-          <Title className={step ? 'font-display text-section' : 'font-display text-title'}>{title}</Title>
+          <Title className={`wrap-anywhere font-display ${step ? 'text-section' : 'text-title'}`}>{title}</Title>
           {/* Full width, not a reading measure: a Jobs intro stays on one line (AIV-P1-525). */}
           {description && <div className="text-meta text-text-3">{description}</div>}
         </div>

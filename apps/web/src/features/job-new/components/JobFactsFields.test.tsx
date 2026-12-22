@@ -36,9 +36,22 @@ describe('Feature: the other stated details are editable (AIV-P1-687)', () => {
   });
 
   it('says what is invalid and what could not be read', () => {
-    show({ values: {}, invalid: true, salaryNotRead: true });
-    expect(screen.getByRole('alert').textContent).toContain('Check these details');
+    show({ values: { salaryCurrency: 'SAR', openings: '0' }, invalid: true, salaryNotRead: true });
+    expect(screen.getByRole('alert').textContent).toContain('Check these details: Openings.');
     expect(screen.getByText('Could not read the salary from the description.')).toBeTruthy();
+  });
+
+  it('marks each failing field with its own message, and drops it once the field is fixed (AIV-P1-E23)', async () => {
+    show({ values: { salaryMin: 'abc', salaryCurrency: 'SAR' }, invalid: true });
+    const min = screen.getByLabelText('Salary from');
+    expect(min.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toContain('Salary from');
+    expect(screen.getByLabelText('Currency').getAttribute('aria-invalid')).toBeNull();
+    const user = userEvent.setup();
+    await user.clear(min);
+    await user.type(min, '100');
+    expect(min.getAttribute('aria-invalid')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('is filled from the keyboard, in order', async () => {

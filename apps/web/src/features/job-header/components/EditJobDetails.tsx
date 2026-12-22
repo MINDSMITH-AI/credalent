@@ -7,6 +7,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
 import { JobFactsFields } from '@/features/job-new/index.ts';
+import { factErrors } from '@/features/job-new/domain/jobFacts.ts';
 import { DESCRIPTION_MAX, TEXT_MAX } from '@/features/job-new/domain/jobNew.ts';
 import { SENIORITY_LEVELS, SENIORITY_TRACKS, type EditDetailsView } from '../domain/editDetails.ts';
 import { jobPageHref } from '../domain/jobHeader.ts';
@@ -39,6 +40,9 @@ export function EditJobDetails({
   const tNew = useTranslations('jobNew');
   const tFacts = useTranslations('jobFacts');
   const track = SENIORITY_TRACKS.find((value) => value === view.values.seniorityTrack);
+  // The facts line goes as soon as the fields are fixed.
+  const badFacts = view.failed === 'facts' ? Object.keys(factErrors(view.values)) : [];
+  const failed = view.failed === 'facts' && badFacts.length === 0 ? null : view.failed;
   const id = useId();
   return (
     <Dialog
@@ -193,16 +197,16 @@ export function EditJobDetails({
           errorId={`${id}-failed`}
         />
         <DialogFooter>
-          {view.failed && (
+          {failed && (
             <p id={`${id}-failed`} role="alert" className="w-full text-meta text-err-text">
-              {view.failed === 'saveForbidden'
+              {failed === 'saveForbidden'
                 ? ta('saveForbidden')
-                : view.failed === 'daysOrder'
+                : failed === 'daysOrder'
                   ? tDays('orderError')
-                  : view.failed === 'seniority'
+                  : failed === 'seniority'
                     ? tNew('errors.seniority')
-                    : view.failed === 'facts'
-                      ? tFacts('invalid')
+                    : failed === 'facts'
+                      ? tFacts('invalid', { fields: badFacts.map((f) => tFacts(f as never)).join(', ') })
                       : t('failed')}
             </p>
           )}

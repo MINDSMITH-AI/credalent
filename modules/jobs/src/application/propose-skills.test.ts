@@ -248,6 +248,23 @@ describe('Scenario: every competency gets its group of skills (AIV-P1-696)', () 
     expect(found.skills.filter((f) => f.suggested).map((f) => f.name)).toEqual(['Azure OpenAI', 'Learning to rank']);
   });
 
+  it('shows names, never ids: a catalogue id is its skill, any other id is words (AIV-P1-E23)', async () => {
+    const { proposing } = setup({
+      ...answer,
+      matches: [],
+      proposals: [],
+      suggestions: [
+        { competency: 1, skill: 'azure_openai' },
+        { competency: 1, skill: 'post_incident_review' },
+      ],
+    });
+    const found = await proposing.proposeFromDescription(workspaceId, input, catalogue);
+    expect(found.skills.map((f) => [f.key, f.name])).toEqual([
+      ['azure_openai', 'Azure OpenAI'],
+      [null, 'Post incident review'],
+    ]);
+  });
+
   it('asks nothing when nothing was drafted', async () => {
     const { proposing, prompts } = setup(answer);
     expect(await proposing.proposeFromDescription(workspaceId, { ...input, competencies: [] }, catalogue)).toEqual({

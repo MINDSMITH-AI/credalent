@@ -123,6 +123,30 @@ describe('AIV-P1-165: the job type is guessed from the title', () => {
     act(() => result.current.onTitleChange('Senior AI Engineer'));
     expect(result.current.jobType).toBe('sales');
   });
+
+  // SAFETY: mutation check: typeKept started false -> this test failed (the title replaced the type)
+  it('AIV-P1-E23: a type already chosen for the recruiter is never replaced by a title', () => {
+    const { result } = renderHook(() => useNewJobController('backend_engineering', CATALOGUE_V1, 'w1:u1'));
+    act(() => result.current.onTitleChange('QA TEST 22 Dec 2026'));
+    expect(result.current.jobType).toBe('backend_engineering');
+  });
+
+  it('AIV-P1-E23: drafting with an empty description is refused at the box', () => {
+    const { result } = renderHook(() => useNewJobController('', CATALOGUE_V1, 'w1:u1'));
+    const element = document.createElement('form');
+    const box = document.createElement('textarea');
+    box.name = 'description';
+    box.value = '  ';
+    element.append(box);
+    let allowed = true;
+    act(() => {
+      allowed = result.current.checkDescription(element);
+    });
+    expect([allowed, result.current.descriptionMissing]).toEqual([false, true]);
+    box.value = 'Build APIs';
+    act(() => result.current.onInput(element));
+    expect(result.current.descriptionMissing).toBe(false);
+  });
 });
 
 describe('AIV-P1-165: Duplicate an earlier job or rubric', () => {

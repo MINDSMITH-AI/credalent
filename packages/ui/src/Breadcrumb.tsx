@@ -16,7 +16,11 @@ export function Breadcrumb({ label, items }: BreadcrumbProps) {
     <nav aria-label={label} className="text-meta text-text-2">
       <ol className="flex flex-wrap items-center gap-2 [&_a]:underline [&_a]:underline-offset-2 [&_a:hover]:text-text">
         {items.map((item, i) => (
-          <li key={i} className="flex items-center gap-2" aria-current={i === items.length - 1 ? 'page' : undefined}>
+          <li
+            key={i}
+            className="flex min-w-0 items-center gap-2 wrap-anywhere"
+            aria-current={i === items.length - 1 ? 'page' : undefined}
+          >
             {i > 0 && <span aria-hidden="true">{'/'}</span>}
             {item}
           </li>
