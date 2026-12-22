@@ -203,6 +203,8 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
             applicants: page.applicants,
             notAssessed: page.notAssessed,
             interviewed: chosen.some((m) => m.interview),
+            // The scoring guide's count, with nobody ticked too: every ranked row is scored on all of it.
+            competencyCount: page.rows[0]?.atLevel.of,
             answerBy: view.answerBy,
             recruiter: page.sender || null,
             note: view.note.trim() || null,

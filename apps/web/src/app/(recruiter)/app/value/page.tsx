@@ -28,8 +28,8 @@ export default async function ValuePage() {
     <PageLayout
       title={t('shell.nav.value')}
       description={t('value.headline', {
-        activeJobs: headline.activeJobs,
-        approved: headline.approved,
+        open: headline.open,
+        drafts: headline.drafts,
         hires: metrics.status === 'ready' ? hiresOf(metrics.northStar) : 0,
         date: headline.asOf,
       })}

@@ -471,7 +471,8 @@ export function AppShell({
           </form>
         </div>
       </nav>
-      <div className="lg:ms-60 print:ms-0">
+      {/* Room for the assistant's corner icon, so it covers no heading or button from 1024 px. */}
+      <div className={`lg:ms-60 print:ms-0 ${assistant ? 'lg:pe-10 print:pe-0' : ''}`}>
         <PageContainer as="main" id="content" data-page-shell tabIndex={-1}>
           {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
           {member?.workspace.status === 'suspended' && <Note className="max-w-none">{t('paused')}</Note>}

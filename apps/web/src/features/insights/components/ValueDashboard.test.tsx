@@ -105,7 +105,7 @@ describe('Feature: Interviews per hire (AIV-P2-025)', () => {
     );
     expect(
       screen.getByText(
-        'Current rounds point to about half the typical interview load, but that is an estimate. It rests on 1 interview on 1 job with rounds under way. The baseline is an illustrative typical figure, not your own history.',
+        'Current rounds point to about half the typical interview load, but that is an estimate. It rests on 1 interview scheduled or held on 1 job with no hire yet. The baseline is an illustrative typical figure, not your own history.',
       ),
     ).toBeTruthy();
     // An interviewer (no baseline view) is not offered "Add your baseline".
@@ -179,7 +179,7 @@ const cardOf = (name: string) => screen.getByText(name).closest('div.flex-col') 
 describe('Feature: Supporting metrics with basis and next step (AIV-P2-026)', () => {
   it.each([
     ['Shortlist acceptance rate', ['78%', '7 of 9'], ['Observed', 'Small sample'], 'Review the 2 declined'],
-    ['Evidence found', ['63%', '5 of 8'], ['Observed', 'Small sample'], 'Close 3 thin competencies'],
+    ['People with evidence', ['63%', '5 of 8'], ['Observed', 'Small sample'], 'Close 3 thin competencies'],
     ['Time to decision', ['6 days', '4 decisions'], ['Observed', 'No baseline recorded'], '1 decision pack is waiting'],
     [
       'Candidates interviewed per completed hire',
@@ -254,7 +254,7 @@ describe('Feature: Supporting metrics with basis and next step (AIV-P2-026)', ()
       next: { key: 'none' },
     };
     show(<SupportingMetrics view={{ status: 'ready', rows: [empty] }} />);
-    expect(cardOf('Evidence found').textContent).toContain('Not yet available');
+    expect(cardOf('People with evidence').textContent).toContain('Not yet available');
     expect(screen.queryByText(/^0/)).toBeNull();
   });
 
@@ -327,7 +327,7 @@ describe('Feature: The Value dashboard tells the same story as the rest of the a
   it('Scenario: No duplicate or contradictory metrics: every label and definition is its own, approximations read "about"', () => {
     show(<SupportingMetrics view={ready} />);
     const labels = screen.getAllByText(
-      /^(Shortlist acceptance|Evidence found|Time to decision|Candidates interviewed|Hiring owner hours)/,
+      /^(Shortlist acceptance|People with evidence|Time to decision|Candidates interviewed|Hiring owner hours)/,
     );
     expect(new Set(labels.map((l) => l.textContent)).size).toBe(supporting.length);
     expect(screen.queryByText('Interviews per hire')).toBeNull();

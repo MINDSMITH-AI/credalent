@@ -35,7 +35,7 @@ const show = (jobs: JobCard[]) =>
     </IntlProvider>,
   );
 
-describe('Scenario: Evidence behind scores, by job', () => {
+describe('Scenario: Competencies backed, by job', () => {
   // SAFETY: mutation check: the scored-jobs filter removed -> failed
   it('draws a bar for each job with something scored, links its title and says observed', () => {
     show([
