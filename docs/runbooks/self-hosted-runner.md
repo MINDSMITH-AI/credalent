@@ -14,7 +14,7 @@ Each job reads `runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}`: with the var
 Needs Colima and a `gh` sign-in that administers the repository.
 
 ```sh
-sh infra/scripts/ci-runner.sh 1   # VM "ci-1" (4 cores, 10 GB and 8 GB of swap, 100 GB), runner "mac-ci-1"
+sh infra/scripts/ci-runner.sh 1   # VM "ci-1" (4 cores, 10 GB and 4 GB of swap, 100 GB), runner "mac-ci-1"
 sh infra/scripts/ci-runner.sh 2   # a second one, so two jobs run side by side
 ```
 
@@ -45,5 +45,5 @@ Not available on a private repository under the Team plan: required reviewers on
 - Two runners share the Mac with local work. If pull requests queue for long, add a third VM or rent a Linux machine and run the same script's steps there.
 - A job waits up to 24 hours for a runner, then fails: the scheduled full e2e (Monday and Thursday, 03:00 UTC) runs when the Mac wakes.
 - The VM runs pull request code as root and is not rebuilt between jobs, so it must never hold a secret: that is why the nightly journey and `dev-journeys`, which sign in as the test recruiter, stay on GitHub's runners. Budget for them: the three GitHub-run workflows come to about 2,000 of the 3,000 included minutes a month at 76 releases; at $0 budget the rest of the month's releases stop if that is exceeded, so cut the nightly to weekdays before adding anything there.
-- The VM's clock follows the Mac's (Lima's guest agent); the script turns Ubuntu's NTP service off, because the two together stepped the clock backward every 10 seconds and failed tests that order rows by time. If time-ordered tests ever fail only on our runner, check `journalctl -u lima-guestagent | grep SyncTime` first.
+- The VM's clock follows the Mac's (Lima's guest agent); the script turns Ubuntu's NTP service off and resets the speed correction it leaves in the kernel, because the two together stepped the clock backward (240 ms every 10 seconds, then 100 ms every 200 seconds from the leftover correction) and failed tests that order rows by time. If time-ordered tests ever fail only on our runner, check `journalctl -u lima-guestagent | grep SyncTime` first.
 - No Docker Hub mirror in the VM: images stay cached on the runner, and Testcontainers names the mirror itself.

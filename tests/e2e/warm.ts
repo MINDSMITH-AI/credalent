@@ -42,7 +42,10 @@ async function open(context: BrowserContext, paths: string[]) {
             console.warn(`warm.ts: ${path} did not load; trying once more`);
             return load();
           })
-          .catch(() => page.waitForLoadState('load', { timeout: 120_000 }));
+          .catch((error: unknown) => {
+            if (!String(error).includes('interrupted by another navigation')) throw error;
+            return page.waitForLoadState('load', { timeout: 120_000 });
+          });
       }
       await page.close();
     }),

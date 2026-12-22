@@ -35,14 +35,18 @@ command -v jq > /dev/null && command -v gh > /dev/null && command -v az > /dev/n
 echo '0 3 * * 0 root docker system prune -af --filter until=168h' > /etc/cron.d/ci-prune
 # The e2e job (three dev servers and Chromium) peaked at 7 GB and was killed in an 8 GB VM with no swap (22 Dec 2026).
 if ! grep -q '^/swapfile ' /etc/fstab; then
-  fallocate -l 8G /swapfile && chmod 600 /swapfile && mkswap /swapfile > /dev/null
+  fallocate -l 4G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile > /dev/null
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 swapon -a
-# One clock source only. Lima's guest agent already sets the VM's clock from the Mac every 10 seconds; with Ubuntu's NTP
-# service also on, the two pulled against each other and the clock stepped back about 240 ms every 10 seconds, which
-# failed integration tests that order rows by time (measured 22 Dec 2026).
+# One clock source only. Lima's guest agent already sets the VM's clock from the Mac; with Ubuntu's NTP service also on,
+# the two pulled against each other and the clock stepped back about 240 ms every 10 seconds, which failed integration
+# tests that order rows by time (measured 22 Dec 2026). The service leaves its speed correction in the kernel (500 ppm
+# fast: a 100 ms step back every 200 seconds), so that is reset to zero too (adjtimex, ADJ_FREQUENCY).
 systemctl disable --now systemd-timesyncd 2> /dev/null || true
+python3 -c 'import ctypes; t = (ctypes.c_long * 40)(); t[0] = 2; ctypes.CDLL(None).adjtimex(t)'
 EOF
 
 # A stranger's pull request to a public repository can name this runner and run its code here.
