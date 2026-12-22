@@ -4,7 +4,7 @@ name: e2e
 #   mode smoke: one job, tests/e2e/smoke.txt (the pilot journey and its gates) plus the spec files the pull request
 #               changed. Every pull request push runs this (pr.yml "e2e-smoke").
 #   mode full:  every spec, in six jobs. Runs twice a week, on a pull request labelled "full-e2e" and before every
-#               release (e2e-full.yml, release.yml), not on every push.
+#               promotion to test (e2e-full.yml, release.yml), not on every push.
 # Each job has its own database, so "publish" runs without waiting for "gallery" (playwright.config.ts). A job's fixed
 # cost is about four minutes (containers, install, seed, route warm-up, three dev servers), so the gallery is four
 # jobs balanced by measured duration (shard-timings.json, AIV-P1-300): more shards only buy wall time. Refresh the file
@@ -31,7 +31,7 @@ env:
 jobs:
   e2e:
     name: e2e-shard (${{ matrix.name }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -88,7 +88,7 @@ jobs:
           if [ "$MODE" = smoke ]; then
             # --no-deps: "publish" would otherwise run the whole gallery first. shortcut: a pull request that changes only
             # product code runs the smoke list, not the specs of the feature it touched; the full run (twice a week, the
-            # "full-e2e" label, before a release) covers it. Upgrade with a path-to-spec map if a break slips through.
+            # "full-e2e" label, before a promotion to test) covers it. Upgrade with a path-to-spec map if a break slips through.
             files=$(grep -v '^#' tests/e2e/smoke.txt)
             # shellcheck disable=SC2086
             pnpm e2e --no-deps $files $SPECS
