@@ -268,7 +268,7 @@ test('Scenario: "Start interview" from the profile opens the scorecard', async (
   await openProfile(page, 'Priya Nair');
   await expect(page.getByRole('link', { name: 'Open scorecard' })).toHaveAttribute(
     'href',
-    /^\/app\/interviews\/[0-9a-f-]{36}$/,
+    /^\/app\/interviews\/[0-9a-f-]{36}(\?from=[\w-]+)?$/,
   );
   // Nothing is sent to anyone.
   expect(await messagesQueued()).toBe(queued);
