@@ -1,5 +1,5 @@
 name: pr
-# Where it runs: the runner the repository variable CI_RUNNER names (our own, docs/runbooks/self-hosted-runner.md), or
+# Where it runs: the runner the repository variable CI_RUNNER names (our own since 22 Dec 2026, docs/runbooks/self-hosted-runner.md), or
 # GitHub's when it is unset. The slow jobs (integration, web-vitals, images) wait for lint, typecheck and unit, so a failed push does not occupy it (AIV-P1-721).
 # Required checks on main: "web" and "secrets" (ADR-007). Never weaken a step to get green (AGENTS.md 2.7).
 on:

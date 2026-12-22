@@ -16,7 +16,7 @@ profile="ci-$n"
 # --mount none: no folder of this Mac is visible in the VM, so a job cannot read or change the owner's files.
 # --activate=false: this Mac's Docker context stays on the owner's own Colima, which local tests use.
 colima status -p "$profile" > /dev/null 2>&1 ||
-  colima start -p "$profile" --cpus 4 --memory 8 --disk 100 --mount none --activate=false
+  colima start -p "$profile" --cpus 4 --memory 10 --disk 100 --mount none --activate=false
 
 vm() { colima ssh -p "$profile" -- sudo "$@"; }
 
@@ -33,6 +33,20 @@ command -v jq > /dev/null && command -v gh > /dev/null && command -v az > /dev/n
   command -v az > /dev/null || curl -fsSL https://aka.ms/InstallAzureCLIDeb | bash > /dev/null
 }
 echo '0 3 * * 0 root docker system prune -af --filter until=168h' > /etc/cron.d/ci-prune
+# The e2e job (three dev servers and Chromium) peaked at 7 GB and was killed in an 8 GB VM with no swap (22 Dec 2026).
+if ! grep -q '^/swapfile ' /etc/fstab; then
+  fallocate -l 4G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile > /dev/null
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+swapon -a
+# One clock source only. Lima's guest agent already sets the VM's clock from the Mac; with Ubuntu's NTP service also on,
+# the two pulled against each other and the clock stepped back about 240 ms every 10 seconds, which failed integration
+# tests that order rows by time (measured 22 Dec 2026). The service leaves its speed correction in the kernel (500 ppm
+# fast: a 100 ms step back every 200 seconds), so that is reset to zero too (adjtimex, ADJ_FREQUENCY).
+systemctl disable --now systemd-timesyncd 2> /dev/null || true
+python3 -c 'import ctypes; t = (ctypes.c_long * 40)(); t[0] = 2; ctypes.CDLL(None).adjtimex(t)'
 EOF
 
 # A stranger's pull request to a public repository can name this runner and run its code here.
@@ -63,6 +77,10 @@ if ! test -f .runner; then
   rm -f /run/ci-runner-token
 fi
 test -f .service || ./svc.sh install root
+# One killed job process must not stop the runner for good: by default systemd stops the whole service on an OOM kill.
+unit="/etc/systemd/system/$(cat .service).d"
+mkdir -p "$unit" && printf '[Service]\nOOMPolicy=continue\nRestart=always\nRestartSec=5\n' > "$unit/keep-running.conf"
+systemctl daemon-reload
 ./svc.sh start > /dev/null
 EOF
 # Fails when GitHub does not list the runner (deleted there: remove the VM and run this again).
