@@ -3,9 +3,11 @@
 import type { Db } from '@credalent/db';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { randomBytes } from 'node:crypto';
+import { apiKeyUseCases } from './application/apiKeys.ts';
 import { identityUseCases } from './application/identity.ts';
 import { oauthUseCases } from './application/oauth.ts';
-import type { IdentityContract, OAuthContract } from './contracts/index.ts';
+import type { ApiKeyContract, IdentityContract, OAuthContract } from './contracts/index.ts';
+import { apiKeyStore } from './infrastructure/apiKeyRepository.ts';
 import { oauthStore } from './infrastructure/oauthRepository.ts';
 import { identityStore } from './infrastructure/repository.ts';
 
@@ -35,6 +37,17 @@ export function createOAuth(db: Db, { now = () => new Date() }: { now?: () => Da
   return oauthUseCases({
     inTransaction: (work) => db.transaction((tx) => work(oauthStore(tx))),
     storeFor: oauthStore,
+    newId: () => uuidv7(),
+    newSecret: () => randomBytes(32).toString('base64url'),
+    now,
+  });
+}
+
+/** Workspace API keys (AIV-P2-171): 32 random bytes each. */
+export function createApiKeys(db: Db, { now = () => new Date() }: { now?: () => Date } = {}): ApiKeyContract {
+  return apiKeyUseCases({
+    inTransaction: (work) => db.transaction((tx) => work(apiKeyStore(tx))),
+    storeFor: apiKeyStore,
     newId: () => uuidv7(),
     newSecret: () => randomBytes(32).toString('base64url'),
     now,

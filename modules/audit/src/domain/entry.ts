@@ -223,6 +223,9 @@ export const ACTIONS = [
   'application.invite_accepted',
   'application.invite_declined',
   'cv.reread',
+  // AIV-P2-171: a workspace admin created or revoked a workspace API key; the subject is the key's opaque id.
+  'api_key.created',
+  'api_key.revoked',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

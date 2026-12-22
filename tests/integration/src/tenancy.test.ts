@@ -24,6 +24,7 @@ import { createNotifications } from '@credalent/notifications/composition';
 import { createDb, DbQueryError, withCandidateAccount, withWorkspace, type Db, type Tx } from '@credalent/db';
 import type { DecisionsContract } from '@credalent/decisions';
 import { createDecisions } from '@credalent/decisions/composition';
+import { createApiKeys } from '@credalent/identity/composition';
 import { ForbiddenError, WorkspaceError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createAiTokenBudget, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -163,6 +164,17 @@ const isOwnMembershipPolicy = (p: { table: string; name: string; cmd: string; ro
   p.qual === tenantExpr('user_id', 'app.user_id');
 
 /**
+ * A presented API key's lookup by hash (AIV-P2-171): read-only, on identity.api_key only, for aivera_app, reaching the
+ * one row whose hash the transaction names (tests/integration/src/api-keys.test.ts). Expression matched exactly.
+ */
+const isApiKeyByHashPolicy = (p: { table: string; name: string; cmd: string; roles: string[]; qual: string | null }) =>
+  p.table === 'identity.api_key' &&
+  p.name === 'api_key_by_hash' &&
+  p.cmd === 'SELECT' &&
+  p.roles.join() === 'aivera_app' &&
+  p.qual === "(token_hash = NULLIF(current_setting('app.api_key_hash'::text, true), ''::text))";
+
+/**
  * Tables a candidate account may own instead of a workspace (ADR-009): a row's workspace_id is null exactly when its
  * account column is set (a check constraint, tests/integration/src/files.test.ts). Their one extra permissive policy
  * must be the account policy on that column, exactly as `candidateAccountPolicy` generates it.
@@ -299,7 +311,8 @@ async function isolationViolations(db: Db | Tx): Promise<string[]> {
         !isRelayPolicy(p) &&
         !isDeliveryReportPolicy(p) &&
         !isAccountOwner(p) &&
-        !isOwnMembershipPolicy(p),
+        !isOwnMembershipPolicy(p) &&
+        !isApiKeyByHashPolicy(p),
     ))
       violations.push(`${t.name}: permissive policy ${loose.name} does not compare with ${setting}`);
   }
@@ -527,6 +540,8 @@ async function seed(
       created_by, created_at, expires_at) values (gen_random_uuid(), ${workspaceId}, ${personId}, ${job.id},
       encode(sha256(${`${job.id}-invite`}::bytea), 'hex'), ${ctx.userId}, now(), now())`);
     await workspaces.prepareConfirmation(ctx, 'create_job_draft', { title: 'Platform Engineer' });
+    // A workspace API key (identity.api_key, AIV-P2-171).
+    await createApiKeys(app).create(workspaceId, ctx.userId, 'Careers ATS', { tx: ctx.tx });
     // A Round 1 interview with a time, so its InterviewScheduled.v1 is in the outbox (interviews.*, AIV-P2-001).
     const approved = await createApprovedRubricReads().approvedRubric(ctx.tx, workspaceId, job.id);
     const { interviewId } = await interviews.createInterview(ctx, {

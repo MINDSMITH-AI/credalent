@@ -58,6 +58,8 @@ const MATRIX: Record<Action, [string, string, string, string]> = {
   'rubric.edit': ['YYY', 'YYY', '---', '---'],
   'job.publish': ['YYY', 'YYY', '---', '---'],
   'workspace.settings': ['YYY', '---', '---', '---'],
+  // SAFETY: mutation check: added hiring_owner to api_key.view -> this matrix failed (AIV-P2-171)
+  'api_key.view': ['YYY', 'YYY', '---', '---'],
   'client.manage': ['YYY', 'YYY', '---', '---'],
   'job_access.manage': ['YYY', '---', '---', '---'],
   'job_access.view': ['YYY', 'YYY', '---', '---'],
@@ -185,6 +187,7 @@ describe('Scenario: Members of a suspended workspace can read but not start work
     'ranking.export',
     'insights.view',
     'file.download',
+    'api_key.view',
     'library.read',
     'member.self',
   ];

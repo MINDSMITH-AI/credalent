@@ -12,6 +12,9 @@ export const PERMISSIONS = {
   // Publishing lists the job on the candidate site (AIV-P1-015).
   'job.publish': { scope: 'job', roles: ['admin', 'recruiter'] },
   'workspace.settings': { scope: 'workspace', roles: ['admin'] },
+  // Seeing the workspace's API keys (names and dates, never a key, AIV-P2-171); only an admin creates or revokes one
+  // (`workspace.settings`).
+  'api_key.view': { reads: true, scope: 'workspace', roles: ['admin', 'recruiter'] },
   'client.manage': { scope: 'workspace', roles: ['admin', 'recruiter'] },
   'job_access.manage': { scope: 'workspace', roles: ['admin'] },
   'job_access.view': { reads: true, scope: 'workspace', roles: ['admin', 'recruiter'] },
