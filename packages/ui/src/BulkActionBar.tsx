@@ -74,8 +74,7 @@ export function BulkActionBar<P extends object>({
         {open ? [selectedLabel, hiddenLabel].filter(Boolean).join(' · ') : ''}
       </output>
       {open && (
-        // Beside the count and wrapping within what is left, so a full set of actions takes two lines, not three.
-        <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {actions.map((action) => (
             <Button key={action.id} disabled={action.disabled} onClick={() => onPreview(action.preview(selectedIds))}>
               {action.label}

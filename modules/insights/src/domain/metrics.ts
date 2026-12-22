@@ -60,7 +60,7 @@ export type HireCounts = {
   jobsUnderWay: number;
   /** Interviews scheduled or held on those jobs. */
   interviewsOnJobsUnderWay: number;
-  /** Of those, the interviews already held; the rest are scheduled (AIV-P1-E23). */
+  /** Of those, the interviews already held (AIV-P1-E23); the rest were scheduled, a later cancelled one included. */
   heldOnJobsUnderWay: number;
   /** Distinct applications with an interview held on jobs with a completed hire (AIV-P2-026). */
   candidatesOnHiredJobs: number;
@@ -115,7 +115,7 @@ export const METRICS: { [K in MetricKey]: Definition<K> } = {
     format: 'number',
     illustrativeBaseline: 18,
     actual: (c) => measured('observed', c.interviewsOnHiredJobs, c.hires),
-    // With how many were held, so the page can tell them from the ones still on the Interviews page (AIV-P1-E23).
+    // With how many were held, so the page can say the figure is not only what the Interviews page lists (AIV-P1-E23).
     projection: (c) => {
       const value = measured('projection', c.interviewsOnJobsUnderWay, c.jobsUnderWay);
       return value.basis === 'projection' && value.sample

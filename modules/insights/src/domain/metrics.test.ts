@@ -75,7 +75,7 @@ describe('Scenario: A projection is labelled as an estimate', () => {
   it('19 interviews across 2 jobs under way project 9.5', () => {
     const counts = { ...noHires, jobsUnderWay: 2, interviewsOnJobsUnderWay: 19, heldOnJobsUnderWay: 14 };
     const { projection, actual } = readMetric('interviews_per_completed_hire', counts, null);
-    // AIV-P1-E23: the sample says how many of the 19 were already held; the other 5 are scheduled.
+    // AIV-P1-E23: the sample says how many of the 19 were already held.
     expect(projection).toEqual({ basis: 'projection', value: 9.5, sample: { n: 19, of: 2, held: 14 } });
     expect(formatMetric('interviews_per_completed_hire', projection)).toBe('9.5');
     expect(actual.basis).toBe('not_yet_available');

@@ -105,7 +105,7 @@ import { ScoreTimeline } from './ScoreTimeline.tsx';
 //   candidate with an open interview, "Correct name" and the "On this page" links, none of which the artboard draws
 //   (AIV-P1-165 §8, §11, §12);
 // - "Candidates" in the breadcrumb links to Candidates (all jobs, AIV-P1-048) only for members who may open it (admins and
-//   recruiters); for a hiring owner or interviewer it stays text;
+//   recruiters); for a hiring owner or interviewer it stays text; opened from the Inbox, the trail is "Inbox / name";
 // - the subtitle is the job and the application's intake stage ("Senior AI Engineer · New"), not "Round 1 complete · in
 //   the Round 2 shortlist pack": rounds are AIV-P2-007 (#121) and the pack line AIV-P2-011 (#125);
 // - the feature folder is `evidence-profile`, not the ticket's `candidate-profile`: every `features/candidate-*` folder is

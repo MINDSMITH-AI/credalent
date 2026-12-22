@@ -3,7 +3,7 @@ import { SHOWS } from './calendar.ts';
 import { FiltersSchema, JOB_TABS, parseFilters, TABS } from './filters.ts';
 import { VIEWS } from './interviews.ts';
 
-// AIV-P1-710: where a scorecard or live page was opened from. A typed allowlist, never a return URL: opaque ids and
+// AIV-P1-710: where a scorecard or live page (and, from the Inbox, a candidate profile) was opened from. A typed allowlist, never a return URL: opaque ids and
 // fixed keys only, so a name, search text or an address cannot ride in it (AGENTS.md 1.2). It lives in the URL as
 // `?from=`, so every tab has its own, and the server checks it against the interview it opens (resolveOrigin).
 // shortcut: the job tab's summary tab and the list's job, round and status filters are not in it yet, so "Save and close" restores view, week and date only; AIV-P1-713 adds them as ids and enums.
@@ -26,6 +26,7 @@ const Origin = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('candidate'), personId: id }),
   // AIV-P1-E23: a candidate profile opened from the Inbox, so its breadcrumb leads back there. A fixed key, no ids.
+  // shortcut: the Inbox's view (`?view=`) is not in it, so the way back opens "Everyone"; add it as an enum if that costs people their place.
   z.strictObject({ kind: z.literal('inbox') }),
 ]);
 export type Origin = z.infer<typeof Origin>;

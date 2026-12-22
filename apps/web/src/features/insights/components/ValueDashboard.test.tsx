@@ -40,7 +40,7 @@ const obs = (value: number, n: number, of: number, small = false): MetricValue =
   sample: { n, of },
   ...(small && { note: 'small_sample' as const }),
 });
-const proj = (value: number): MetricValue => ({ basis: 'projection', value, sample: { n: 1, of: 1 } });
+const proj = (value: number): MetricValue => ({ basis: 'projection', value, sample: { n: 5, of: 2, held: 3 } });
 const rounds = { underWay: 1, held: 0 };
 const illustrative = (value: number): MetricValue => ({ basis: 'baseline', value, note: 'illustrative_baseline' });
 
@@ -105,7 +105,7 @@ describe('Feature: Interviews per hire (AIV-P2-025)', () => {
     );
     expect(
       screen.getByText(
-        'Current rounds point to about half the typical interview load, but that is an estimate. It rests on 1 interview on 1 job with no hire yet: 1 scheduled, 0 already held. The baseline is an illustrative typical figure, not your own history.',
+        'Current rounds point to about half the typical interview load, but that is an estimate. It rests on 5 interviews on 2 jobs with no hire yet, 3 of them already held. The baseline is an illustrative typical figure, not your own history.',
       ),
     ).toBeTruthy();
     // An interviewer (no baseline view) is not offered "Add your baseline".
