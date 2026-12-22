@@ -13,12 +13,13 @@ export async function loadReference(candidateId: string, jobId: unknown): Promis
   const result = await inActiveWorkspace(async (ctx) => {
     if (ctx.role !== 'admin' && ctx.role !== 'recruiter') forbidden();
     const job = parsed.data.jobId;
-    if (!(await getIntake().listApplicationsForJob(ctx, job)).some((a) => a.personId === candidateId)) notFound();
+    const application = (await getIntake().listApplicationsForJob(ctx, job)).find((a) => a.personId === candidateId);
+    if (!application) notFound();
     const evidence = await getEvidence().listEvidenceForCandidate(ctx, candidateId, job);
     const options = evidence
       .filter((i) => isReferable(i, job))
       .map((i) => ({ id: i.id, excerpt: i.excerpt, source: citation(i.source, i.excerptSpan) }));
-    return { ...parsed.data, options, today: new Date().toISOString().slice(0, 10) };
+    return { ...parsed.data, name: application.displayName, options, today: new Date().toISOString().slice(0, 10) };
   });
   if (!result) forbidden();
   return result.value;

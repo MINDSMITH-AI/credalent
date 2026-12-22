@@ -351,6 +351,29 @@ describe('EvidenceMatrix', () => {
     ).toBeTruthy();
   });
 
+  // SAFETY: mutation check: grouped by `i.own?.provenance` alone -> this test failed (the CV line read as inspected work)
+  it('a claim-only skill lists its CV line under the claims, never under inspected work', async () => {
+    const cards: EvidenceCard[] = [
+      {
+        competencyId: 'arabic',
+        name: 'Arabic and bilingual NLP',
+        weightPercent: 40,
+        lead: { strength: 'supporting', provenance: 'claim' },
+        // A line like the lead has no `own`.
+        items: [{ id: 'i2', excerpt: 'Bilingual search', source: 'CV, page 1', highlighted: false, own: null }],
+        sources: [],
+        claimOnly: true,
+        limits: [],
+        claims: true,
+      },
+    ];
+    show(view({ active: byId('sara'), evidence: { status: 'ready', cards } }));
+    await userEvent.click(screen.getByRole('button', { name: /Arabic and bilingual NLP/ }));
+    expect(screen.getByText('CV claims, counted zero')).toBeTruthy();
+    expect(screen.queryByText(/Inspected work/)).toBeNull();
+    expect(screen.getAllByText('Bilingual search')).toHaveLength(1);
+  });
+
   it('an opened skill loads, says nothing is on file, and offers a retry when the read failed', async () => {
     const onRetryRow = vi.fn();
     const { rerender } = show(view({ active: byId('omar'), evidence: { status: 'loading' } }));

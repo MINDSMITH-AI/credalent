@@ -98,7 +98,7 @@ test('Scenario: The recruiter builds the form and nothing is sent until she conf
   await card.getByRole('button', { name: 'Save question' }).click();
   await expect(card.getByText('2. Design an eval for a merchant assistant')).toBeVisible();
   await expect(card.getByText(/Suggested time: 30 minutes/)).toBeVisible();
-  await expect(card.getByText(/Nothing changes until you confirm/)).toBeVisible();
+  await expect(card.getByText(/Nothing is sent until you confirm/)).toBeVisible();
 
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });

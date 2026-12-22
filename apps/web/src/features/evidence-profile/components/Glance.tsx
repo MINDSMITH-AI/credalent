@@ -166,6 +166,7 @@ export function GlanceSummary({
         ],
       ]
     : [];
+  const line = score ? suggestionLine(score, top) : null;
   const caption = score ? formatScore(t, scoreOf(score)).caption : '';
   return (
     <section aria-labelledby="glance" className="flex flex-col gap-4">
@@ -194,7 +195,8 @@ export function GlanceSummary({
           )}
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2.5">
             <p className="flex flex-wrap items-center gap-2">
-              {top && (
+              {/* "Too little is inspected" and "Top pick" never show together. */}
+              {top && line !== 'moreEvidence' && (
                 // The top pick is a Chip with its word: the highlighter exception list is frozen (AIV-P1-384).
                 <Chip tone="ink">{t('evidenceProfile.simple.topPick')}</Chip>
               )}
@@ -204,9 +206,9 @@ export function GlanceSummary({
             <p className="font-display text-title font-bold">
               {decided
                 ? t(`evidenceProfile.simple.decided.${decided}`, { name })
-                : waiting && ASKS_FOR_EVIDENCE.includes(suggestionLine(score, top))
+                : waiting && line && ASKS_FOR_EVIDENCE.includes(line)
                   ? waiting
-                  : t(`evidenceProfile.simple.line.${suggestionLine(score, top)}`, { name })}
+                  : t(`evidenceProfile.simple.line.${line ?? 'moreEvidence'}`, { name })}
             </p>
             {/* The ring already names the caption to assistive technology. */}
             <p aria-hidden="true" className="text-body text-on-panel-2">

@@ -122,7 +122,7 @@ test('Scenario: The recruiter adds the block in the preview, and a held person g
     await facts.getByRole('checkbox', { name: 'Notice period' }).focus();
     await page.keyboard.press('Space');
     await expect(facts.getByText('Saved. Nothing was sent.')).toBeVisible();
-    await expect(card.getByText(/Nothing changes until you confirm/)).toBeVisible();
+    await expect(card.getByText(/Nothing is sent until you confirm/)).toBeVisible();
     await expectAccessibleInBothThemes(page);
     // Nothing is sent until the confirm.
     const draft = await asAp((ctx, evidence) => evidence.getOpenRequest(ctx, candidateId, jobId));

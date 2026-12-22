@@ -24,8 +24,10 @@ test('Scenario Outline: Every bulk preview on the ranking says "Nothing changes 
   for (const action of ['Choose for interview', 'Add to decision pack', 'Request evidence']) {
     await bar(page).getByRole('button', { name: action }).click();
     const card = page.getByRole('dialog', { name: /^Preview: / });
-    // One request-able person reads "...confirm, and nothing is sent.", several "...confirm. Nothing is sent...".
-    await expect(card).toContainText(/Nothing changes until you confirm[.,]/);
+    // An evidence request keeps a draft on Cancel, so it says what waits for the confirm: the send (AIV-P1-E23).
+    await expect(card).toContainText(
+      action === 'Request evidence' ? /Nothing is sent until you confirm\./ : /Nothing changes until you confirm[.,]/,
+    );
     await card.getByRole('button', { name: 'Cancel' }).click();
     await expect(card).toHaveCount(0);
   }

@@ -79,11 +79,14 @@ export function citedLead({ competencies }: Pick<Assessment, 'competencies'>): C
     : null;
 }
 
-/** Independently checked: a corroborated item among those the proven level cites (AGENTS.md 1.6). */
+/**
+ * Independently checked: the result says verified (`verifiedLevel`, the field the "confirmed by a second source" figure
+ * counts) and a corroborated item is among those the proven level cites (AGENTS.md 1.6).
+ */
 export const isChecked = (
   c: Assessment['competencies'][number],
   byId: ReadonlyMap<string, Pick<EvidenceItemView, 'provenance'>>,
-): boolean => c.proven.level > 0 && c.proven.itemIds.some((id) => byId.get(id)?.provenance === 'corroborated');
+): boolean => (c.verifiedLevel ?? 0) > 0 && c.proven.itemIds.some((id) => byId.get(id)?.provenance === 'corroborated');
 
 /**
  * Facts from the latest snapshot: the weight resting on independently checked work (a corroborated item among those the
@@ -164,6 +167,7 @@ export const fill = (text: string, values: Readonly<Record<string, string>>): st
 const HEAVIEST = /\b(?:heaviest|largest share|most weighted|biggest)\b/i;
 // Rule 1.6: nothing is called verified or proven (only a second independent source "checks"), and a claim is never
 // described as checked, backed or supported.
+export const SECOND_SOURCE = /\bindependent|\bsecond source/i;
 const OVERSTATES = /\bverif|\bproven\b|\bconfirm/i;
 const CLAIM_CREDIT = /\b(?:back(?:s|ed|ing)?|check(?:s|ed)?|support(?:s|ed)?)\b/i;
 
@@ -175,9 +179,11 @@ const CLAIM_CREDIT = /\b(?:back(?:s|ed|ing)?|check(?:s|ed)?|support(?:s|ed)?)\b/
  */
 // shortcut: a competency name the model writes out literally, instead of through its placeholder, is not checked here;
 // the live judge's rubric ("says only what its source shows") is the backstop. Check names against the rubric if it slips.
-export const statementAllowed = (raw: string, facts: Pick<Facts, 'heaviest'>): boolean => {
+export const statementAllowed = (raw: string, facts: Pick<Facts, 'heaviest' | 'counts'>): boolean => {
   const aboutClaims = /\{claim\w*\}/.test(raw);
   return (
+    // SAFETY: "independently checked" needs a second source in the facts (AGENTS.md 1.6).
+    !(facts.counts.checked === 0 && SECOND_SOURCE.test(raw)) &&
     !OVERSTATES.test(raw) &&
     !(HEAVIEST.test(raw) && (!facts.heaviest || aboutClaims)) &&
     !(aboutClaims && CLAIM_CREDIT.test(raw))

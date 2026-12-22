@@ -1,7 +1,7 @@
 import type { EvidenceItemView } from '@credalent/evidence';
 import { describe, expect, it } from 'vitest';
 import { assess, type EvidenceLink } from './assess.ts';
-import { citedLead, factsOf, templateStatements } from './explain.ts';
+import { citedLead, factsOf, statementAllowed, templateStatements } from './explain.ts';
 
 // AIV-P1-165 §9: what a ranking row's one-line reason cites, from the snapshot alone.
 const RUBRIC = {
@@ -111,6 +111,35 @@ const factsFor = (names: string[], provenance: EvidenceLink['provenance']) => {
   const items = ids.map((id) => itemView(`i-${id}`, provenance, 'repository', 'rag-service'));
   return factsOf(snapshot, new Map(ids.map((id, i) => [id, names[i] ?? ''])), items);
 };
+
+// SAFETY: mutation check: `isChecked` read the item's provenance alone -> this test failed; removed the SECOND_SOURCE
+// line from `statementAllowed` -> this test failed
+describe('AIV-P1-E23: "independently checked" needs a second source', () => {
+  it('a result with no verified level says nothing is independently checked', () => {
+    const rubric = {
+      versionId: 'rubric-v1',
+      competencies: [{ id: 'c0', weightPercent: 100, levelNeeded: 3, type: 'mandatory' as const }],
+    };
+    const fresh = assess(rubric, [link('i-c0', 'c0', 3, 'corroborated', 'supporting')]);
+    const stored = {
+      ...fresh,
+      competencies: fresh.competencies.map((c) => {
+        const stale = { ...c };
+        delete stale.verifiedLevel;
+        return stale;
+      }),
+    };
+    const items = [itemView('i-c0', 'corroborated', 'repository', 'rag-service')];
+    const facts = factsOf(stored, new Map([['c0', 'Retrieval']]), items);
+    expect(facts.counts.checked).toBe(0);
+    expect(
+      templateStatements(facts)
+        .map((s) => s.text)
+        .join(' '),
+    ).not.toMatch(/independent/i);
+    expect(statementAllowed('Independently checked work backs Retrieval.', facts)).toBe(false);
+  });
+});
 
 describe('Scenario Outline: A list of competency names reads as written', () => {
   // SAFETY: mutation check: the comma branch put back for a single name holding " and " (`names.length < 2 ||` dropped

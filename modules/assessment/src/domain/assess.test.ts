@@ -6,6 +6,8 @@ import {
   counts,
   sixtieths,
   uncappedScore,
+  countedPoints,
+  type Assessment,
   verifiedScore,
   withoutVerified,
   type EvidenceLink,
@@ -625,5 +627,46 @@ describe('Indicators never change a score', () => {
       })),
     };
     expect(assess(withIndicators, SARA)).toEqual(plain);
+  });
+});
+
+const stored = (rows: [weight: number, needed: number, proven: number][], backedScore: number) => ({
+  backedScore,
+  competencies: rows.map(([weightPercent, levelNeeded, level]) => ({
+    weightPercent,
+    levelNeeded,
+    proven: { level },
+  })) as Assessment['competencies'],
+});
+
+describe('AIV-P1-E23: the points each competency counts add up to the stored backed score', () => {
+  const rows: [number, number, number][] = [
+    [25, 5, 5],
+    [20, 5, 5],
+    [15, 3, 3],
+    [15, 3, 0],
+    [15, 3, 3],
+    [10, 3, 0],
+  ];
+
+  it('counts the level up to the need', () => {
+    expect(countedPoints(stored(rows, 75))).toEqual([25, 20, 15, 0, 15, 0]);
+  });
+
+  it('counts proven ÷ 5 for a result stored before the cap, so the parts still match its total', () => {
+    expect(countedPoints(stored(rows, 63))).toEqual([25, 20, 9, 0, 9, 0]);
+  });
+
+  it('rounds the parts so they add up to the score', () => {
+    const points = countedPoints(
+      stored(
+        [
+          [50, 3, 1],
+          [50, 3, 1],
+        ],
+        33,
+      ),
+    );
+    expect(points.reduce((a, b) => a + b, 0)).toBe(33);
   });
 });

@@ -26,6 +26,7 @@ import {
   fill,
   statementAllowed,
   FACTS_ID,
+  SECOND_SOURCE,
   templateStatements,
   type ExplainSource,
   type ExplanationStatement,
@@ -186,7 +187,6 @@ export function explainUseCases(ports: ExplainPorts) {
     const rubric = await approvedRubric(ctx.tx, ctx.workspaceId, jobId);
     if (rubric?.id !== snapshot.rubricVersionId) return { done: null };
     const cached = await explanationsFor(ctx.tx).get(ctx.workspaceId, snapshot.id, EXPLAIN_RANKING_VERSION);
-    if (cached) return { done: { resultId: snapshot.id, source: 'ai' as const, statements: cached } };
 
     // shortcut: evidence read after the snapshot, so an item recorded since is not yet in the snapshot's citations and
     // one cited by it but no longer listed is left out; the next snapshot catches up.
@@ -196,6 +196,14 @@ export function explainUseCases(ports: ExplainPorts) {
       await evidence(ctx, candidateId, jobId),
     );
     const template = { resultId: snapshot.id, source: 'template' as const, statements: templateStatements(facts) };
+    // SAFETY: a stored answer saying "independently checked" with no second source now is not shown (AGENTS.md 1.6).
+    if (cached)
+      return {
+        done:
+          facts.counts.checked === 0 && cached.some((s) => SECOND_SOURCE.test(s.text))
+            ? template
+            : { resultId: snapshot.id, source: 'ai' as const, statements: cached },
+      };
     if (facts.factsText === null) return { done: template };
     const shown: ExplainSource[] = [
       { id: FACTS_ID, label: 'Snapshot', kind: 'facts', text: facts.factsText },

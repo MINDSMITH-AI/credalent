@@ -34,7 +34,7 @@ const SKILLS: [string, number, number, number, number, number][] = [
 ];
 const ROWS = SKILLS.map(([name, weightPercent, needed]) => ({ competencyId: name, name, weightPercent, needed }));
 const skills = (at: 3 | 4 | 5): Skill[] =>
-  SKILLS.map((s) => ({ name: s[0], weightPercent: s[1], levelNeeded: s[2], proven: s[at], claimed: s[at] }));
+  SKILLS.map((s) => ({ name: s[0], weightPercent: s[1], levelNeeded: s[2], proven: s[at], claimed: s[at], points: 0 }));
 const candidate = (
   personId: string,
   name: string,

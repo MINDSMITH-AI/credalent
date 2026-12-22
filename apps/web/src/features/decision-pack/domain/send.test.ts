@@ -24,6 +24,7 @@ const skill = (name: string, weightPercent: number, proven: number, claimed = pr
   levelNeeded,
   proven,
   claimed,
+  points: 0,
   verifiedLevel: 0,
 });
 

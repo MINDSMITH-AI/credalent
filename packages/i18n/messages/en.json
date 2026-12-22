@@ -5935,6 +5935,13 @@
       "removed": "Removed"
     },
     "roundNumber": "Round {n}",
+    "roundFilter": {
+      "to_schedule": "{round}, not scheduled yet",
+      "scheduled": "{round} scheduled",
+      "in_progress": "{round} in progress",
+      "scorecard_due": "{round}, scorecard due",
+      "completed": "{round} complete"
+    },
     "roundLine": {
       "to_schedule": "{round}, not scheduled yet",
       "scheduled": "{round} on {at, date, weekday} {at, date, dayMonth}",
@@ -6164,7 +6171,7 @@
       "shortlist": "Add to shortlist",
       "verifiedLabel": "confirmed by a second source",
       "atNeed": "{meets}/{count}",
-      "atNeedLabel": "skills at the need",
+      "atNeedLabel": "at the needed level",
       "rankLabel": "for this job",
       "ofHundred": "of 100",
       "upToStat": "Up to {upTo}",
@@ -7470,6 +7477,9 @@
   },
   "references": {
     "title": "References",
+    "breadcrumb": "Breadcrumb",
+    "candidates": "Candidates",
+    "unnamed": "Unnamed candidate",
     "record": "Record a reference",
     "who": "Reference call",
     "guide": "Record only how they worked with the candidate. Never write their name or contact details.",
@@ -7743,9 +7753,9 @@
       "failed": "The email could not be delivered. Send it again from My desk.",
       "bounced": "The email bounced. Check the address on record, then send it again from My desk."
     },
-    "nothingSent": "Nothing changes until you confirm, and nothing is sent. {followUp, select, on {A reminder after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}}",
-    "nothingSentLink": "Nothing changes until you confirm, and Credalent sends nothing: you send the link.",
-    "nothingSentMany": "Nothing changes until you confirm. Nothing is sent before then.",
+    "nothingSent": "Nothing is sent until you confirm. Cancel keeps a draft, not sent: open it again with “Request evidence”. {followUp, select, on {A reminder after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}}",
+    "nothingSentLink": "Credalent sends nothing: you send the link. Cancel keeps a draft, not sent: open it again with “Request evidence”.",
+    "nothingSentMany": "Nothing is sent until you confirm. Cancel keeps each draft, not sent: open it again with “Request evidence”.",
     "twoMinutes": "Two minutes for the candidate. Declining costs nothing.",
     "kpi": {
       "now": "Open claims now",

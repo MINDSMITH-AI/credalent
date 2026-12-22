@@ -102,10 +102,13 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
             </h2>
           </div>
           <p className="flex items-baseline gap-2.5">
+            {/* One assessment has no change to draw: its score and date (no "63 → 63 on one day"). */}
             <span className="font-display text-title font-bold text-text tabular-nums">
-              {tTime('range', { from, to: last.to })}
+              {ordered.length === 1 ? last.to : tTime('range', { from, to: last.to })}
             </span>
-            <span className="text-meta text-text-2">{tTime('span', { days })}</span>
+            <span className="text-meta text-text-2">
+              {ordered.length === 1 ? tTime('on', { at: new Date(last.at) }) : tTime('span', { days })}
+            </span>
           </p>
         </div>
         {/* Chart and steps share one scroller. The padding keeps a step's focus ring clear of its clip. */}

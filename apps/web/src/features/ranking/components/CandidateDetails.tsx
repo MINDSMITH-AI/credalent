@@ -67,15 +67,16 @@ export function CandidateDetails({
           <p className="text-body font-bold text-text">{t('ranking.details.points')}</p>
           <ul aria-label={t('ranking.details.skills')} className="flex flex-wrap gap-2">
             {score.skills.map((s) => {
-              // SAFETY: points come from the proven level alone; a claim shows 0 of its weight (AGENTS.md 1.6).
-              const points = Math.round((s.weightPercent * Math.min(s.proven, s.levelNeeded)) / s.levelNeeded);
+              // SAFETY: the module's counted points (the backed score's parts): a claim shows 0 of its weight (AGENTS.md 1.6).
               const basis = s.proven > 0 ? 'backed' : s.claimed > 0 ? 'claimed' : 'nothing';
               return (
                 <li key={s.name}>
                   {/* Ink outline for backed points; the basis is said in words either way (AGENTS.md 1.6). */}
                   <Chip tone={basis === 'backed' ? 'ink' : 'neutral'}>
                     {s.name}{' '}
-                    <b className="tabular-nums">{t('ranking.details.of', { points, weight: s.weightPercent })}</b>{' '}
+                    <b className="tabular-nums">
+                      {t('ranking.details.of', { points: s.points, weight: s.weightPercent })}
+                    </b>{' '}
                     <span className="text-text-2">{t(`ranking.details.basis.${basis}`)}</span>
                   </Chip>
                 </li>

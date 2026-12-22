@@ -3,7 +3,6 @@
 // Deviations: AIV-P1-209: "Export CSV" is a plain link beside Columns, which no artboard draws; it always exports the
 // whole ranking, whatever the filters show.
 
-import type { Stage } from '@credalent/intake';
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Button,
@@ -16,7 +15,7 @@ import {
   buttonClassName,
 } from '@credalent/ui';
 import { Columns3 } from 'lucide-react';
-import { HIDEABLE_COLUMNS, type HideableColumn, type RankingFilters } from '../domain/ranking.ts';
+import { HIDEABLE_COLUMNS, type HideableColumn, type RankingFilters, type StageOption } from '../domain/ranking.ts';
 import { SUGGESTIONS, type Suggestion } from '../domain/simple.ts';
 
 export type ToolbarView = {
@@ -26,7 +25,7 @@ export type ToolbarView = {
   counts: Record<Suggestion, number>;
   filters: RankingFilters;
   onFiltersChange: (change: Partial<RankingFilters>) => void;
-  stages: Stage[];
+  stages: StageOption[];
   missingChoices: string[];
   hidden: HideableColumn[];
   onToggleColumn: (column: HideableColumn) => void;
@@ -88,9 +87,19 @@ export function RankingToolbar({ view }: { view: ToolbarView }) {
             value={filters.stage}
             options={[
               { value: '', label: t('stageAll') },
-              ...view.stages.map((stage) => ({ value: stage, label: t(`stages.${stage}`) })),
+              ...view.stages.map((option) => ({
+                value: option.value,
+                label:
+                  'interview' in option
+                    ? t(`roundFilter.${option.interview.status}`, {
+                        round: option.interview.roundName ?? t('roundNumber', { n: option.interview.round }),
+                      })
+                    : t(`stages.${option.value}`),
+              })),
             ]}
-            onValueChange={(value) => onFiltersChange({ stage: view.stages.find((s) => s === value) ?? '' })}
+            onValueChange={(value) =>
+              onFiltersChange({ stage: view.stages.find((s) => s.value === value)?.value ?? '' })
+            }
           />
           <ToolbarSelect
             label={t('missingFilter')}
