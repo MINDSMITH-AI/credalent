@@ -130,14 +130,19 @@ describe('Feature: Ask for a public repository when the GitHub profile on a CV c
 });
 
 describe('Feature: Drafted evidence request shown as a preview', () => {
-  it('Scenario: See what she will see: a link to the upload page in preview mode, between Send and Cancel', () => {
+  it('Scenario: See what she will see: a link that opens the upload page preview in a new tab, between Send and Cancel', () => {
     show(view([person('Sara Al Qahtani', 'Hi Sara,')]));
-    const link = screen.getByRole('link', { name: 'See what Sara will see' });
+    const link = screen.getByRole<HTMLAnchorElement>('link', {
+      name: 'Preview: see what Sara will see, in a new tab',
+    });
     expect(link.getAttribute('href')).toBe('/app/jobs/job-sae/requests/r-Sara Al Qahtani/preview');
+    // A new tab: the dialog and its unsent draft stay open behind it.
+    expect(link.target).toBe('_blank');
     // The dialog's own × close button has no text, so it is not part of the order.
     const order = [...document.querySelectorAll('button, a')].map((e) => e.textContent).filter(Boolean);
-    // AIV-P2-163: "Copy link" and "Share on WhatsApp" sit beside it, before Cancel.
-    expect(order).toEqual(['Send request', 'See what Sara will see', 'Copy link', 'Share on WhatsApp', 'Cancel']);
+    // Short words with an icon, so the five fit one row; "Share on WhatsApp" stays the button's name.
+    expect(order).toEqual(['Send request', 'Preview', 'Copy link', 'WhatsApp', 'Cancel']);
+    expect(screen.getByRole('button', { name: 'Share on WhatsApp' })).toBeTruthy();
   });
 
   it('Scenario: Sara’s preview: not sent yet, her drafted message editable, and a link to copy where sending is off', async () => {
