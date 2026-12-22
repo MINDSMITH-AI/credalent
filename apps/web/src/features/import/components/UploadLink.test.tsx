@@ -27,7 +27,7 @@ const upload: ComponentProps<typeof UploadLink>['upload'] = {
   max: 1000,
   onSelectFolder: () => {},
   leftOut: [],
-  pickError: null,
+  pickErrors: [],
   opening: false,
   readyCount: 0,
   unsavedCount: 0,

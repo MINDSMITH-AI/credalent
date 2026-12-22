@@ -14,7 +14,17 @@ export type LeftOutReason = 'type' | 'size';
 export type LeftOut = { name: string; reason: LeftOutReason };
 /** Why nothing was taken from a pick: a key under `addApplicants.pickErrors`. */
 export type PickError =
-  'zipProtected' | 'zipDamaged' | 'zipEmpty' | 'folderEmpty' | 'folderUnreadable' | 'tooMany' | 'tooLarge';
+  | 'zipNotLoaded'
+  | 'zipProtected'
+  | 'zipDamaged'
+  | 'zipEmpty'
+  | 'folderEmpty'
+  | 'folderUnreadable'
+  | 'tooMany'
+  | 'tooLarge';
+
+/** One refused zip or folder; `name` is the zip's, '' for a folder. */
+export type PickRefusal = { name: string; error: PickError };
 
 export const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 

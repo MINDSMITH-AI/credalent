@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { FilePicker } from './FilePicker.tsx';
@@ -171,8 +171,7 @@ describe('FilePicker with a folder', () => {
   it('a dropped folder is walked through its subfolders, batch after batch', async () => {
     const { drop, onSelect, onFolder } = show();
     drop([folderEntry([fileEntry('/cvs/a.pdf')], [folderEntry([fileEntry('/cvs/sub/b.docx')])])]);
-    await waitFor(() => expect(onFolder).toHaveBeenCalled());
-    const [files] = onFolder.mock.calls[0] as [{ path: string }[]];
+    const files: { path: string }[] = await onFolder.mock.calls[0]?.[0];
     expect(files.map((f) => f.path)).toEqual(['cvs/a.pdf', 'cvs/sub/b.docx']);
     expect(onSelect).not.toHaveBeenCalled();
   });
@@ -185,10 +184,10 @@ describe('FilePicker with a folder', () => {
     expect(onFolder).not.toHaveBeenCalled();
   });
 
-  it('a folder that cannot be read gives null', async () => {
+  it('a folder that cannot be read rejects', async () => {
     const { drop, onFolder } = show();
     const reader = { readEntries: (_: unknown, fail: (e: Error) => void) => fail(new Error('denied')) };
     drop([{ isDirectory: true, createReader: () => reader }]);
-    await waitFor(() => expect(onFolder).toHaveBeenCalledWith(null));
+    await expect(onFolder.mock.calls[0]?.[0]).rejects.toThrow('denied');
   });
 });

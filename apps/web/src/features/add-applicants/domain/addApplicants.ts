@@ -143,6 +143,19 @@ export function inSaves<T>(items: readonly T[]): T[][] {
   return saves;
 }
 
+/**
+ * The results to show for a save that committed and whose answer was lost: intake does not repeat them, so they follow
+ * the check before adding (a new application per person not yet on the job). No application id is known.
+ */
+export function alreadyFiled(part: readonly CvRow[]) {
+  const seen = new Set<string>();
+  return part.map(({ check }) => {
+    const created = !check?.onJob && !seen.has(check?.key ?? '');
+    if (check) seen.add(check.key);
+    return { applicationId: '', created };
+  });
+}
+
 /** The dialog's "CSV / Excel" tab: its one file (AIV-P1-103). */
 export type SheetPick = {
   accept: string;

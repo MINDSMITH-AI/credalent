@@ -350,7 +350,7 @@ describe('Scenario: Confirming twice adds once', () => {
       .fn<(input: { fileIds: string[]; batchId: string }) => Promise<ReturnType<typeof saved>>>()
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockResolvedValueOnce(saved(2));
+      .mockResolvedValue(saved(1));
     const { result } = setup(add as never);
     act(() => result.current.onSourceChange('email'));
     act(() => result.current.onConfirmedChange(true));
@@ -359,9 +359,11 @@ describe('Scenario: Confirming twice adds once', () => {
     await act(async () => result.current.onSubmit());
     await pick(result, [pdf(2)]);
     await act(async () => result.current.onSubmit());
-    const [first, second, third] = add.mock.calls.map(([input]) => input.batchId);
-    expect(first).toBe(second);
-    expect(third).not.toBe(first);
+    // The save sent before goes again as it was, and the new CV in a save of its own.
+    const [first, second, third, fourth] = add.mock.calls.map(([input]) => input);
+    expect([second, third]).toEqual([first, first]);
+    expect(fourth?.batchId).not.toBe(first?.batchId);
+    expect(fourth?.fileIds).toEqual([idOf('cv-sample-2.pdf')]);
   });
 });
 
@@ -511,6 +513,18 @@ async function ready(add: Mock<Save>, count = 300, checkCvs = checkOf()) {
   return hook;
 }
 
+/** A save that waits until the test lets it answer. */
+async function savingFirst() {
+  const held: (() => void)[] = [];
+  const add = vi.fn<Save>(async (input) => saved(input.fileIds.length));
+  add.mockImplementationOnce(
+    (input) => new Promise((resolve) => held.push(() => resolve(saved(input.fileIds.length)))),
+  );
+  const hook = await ready(add);
+  act(() => hook.result.current.onSubmit());
+  return { ...hook, add, answer: () => act(async () => held[0]?.()) };
+}
+
 describe('A zip, a folder and more than one save (AIV-P2-166)', () => {
   it('a zip: its CVs are listed, uploaded and checked, the rest left out; nothing is added', async () => {
     const { result, addApplicants } = setup(undefined, anyUpload);
@@ -525,10 +539,10 @@ describe('A zip, a folder and more than one save (AIV-P2-166)', () => {
     const { result } = setup();
     const upload = cleanUpload.mock.calls.length;
     await act(async () => result.current.onSelectCvs([zipOf(['notes.txt'])]));
-    await waitFor(() => expect(result.current.pickError).toBe('zipEmpty'));
+    await waitFor(() => expect(result.current.pickErrors).toEqual([{ name: 'sample.zip', error: 'zipEmpty' }]));
     expect([result.current.rows, cleanUpload.mock.calls.length]).toEqual([[], upload]);
     await pick(result, [pdf(1)]);
-    expect(result.current.pickError).toBeNull();
+    expect(result.current.pickErrors).toEqual([]);
   });
 
   it('a zip still opening when the dialog closes lists and uploads nothing', async () => {
@@ -543,11 +557,13 @@ describe('A zip, a folder and more than one save (AIV-P2-166)', () => {
   it('a folder: its CVs are listed and everything else left out', async () => {
     const { result } = setup();
     await act(async () =>
-      result.current.onSelectFolder([
-        { file: pdf(1), path: 'cvs/a/cv-sample-1.pdf' },
-        { file: png, path: 'cvs/photo-sample.png' },
-        { file: new File(['x'], '.DS_Store'), path: 'cvs/.DS_Store' },
-      ]),
+      result.current.onSelectFolder(
+        Promise.resolve([
+          { file: pdf(1), path: 'cvs/a/cv-sample-1.pdf' },
+          { file: png, path: 'cvs/photo-sample.png' },
+          { file: new File(['x'], '.DS_Store'), path: 'cvs/.DS_Store' },
+        ]),
+      ),
     );
     expect(result.current.rows.map((r) => r.name)).toEqual(['cv-sample-1.pdf']);
     expect(result.current.leftOut).toEqual([{ name: 'photo-sample.png', reason: 'type' }]);
@@ -592,17 +608,62 @@ describe('A zip, a folder and more than one save (AIV-P2-166)', () => {
     expect(result.current.rows.filter((r) => r.added)).toHaveLength(300);
   });
 
-  it('closed while saving: the later save still goes, and nothing confirmed is deleted', async () => {
-    const held: (() => void)[] = [];
-    const add = vi.fn<Save>(async (input) => saved(input.fileIds.length));
-    add.mockImplementationOnce(
-      (input) => new Promise((resolve) => held.push(() => resolve(saved(input.fileIds.length)))),
-    );
-    const { result, discardCvs } = await ready(add);
-    act(() => result.current.onSubmit());
+  it('cannot be closed while saving, so every save is seen', async () => {
+    const { result, add, answer } = await savingFirst();
     act(() => result.current.onOpenChange(false));
-    await act(async () => held[0]?.());
+    expect(result.current.open).toBe(true);
+    await answer();
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
+    act(() => result.current.onOpenChange(false));
+    expect(result.current.open).toBe(false);
+  });
+
+  it('the page left while saving: the later save still goes, and nothing confirmed is deleted', async () => {
+    const { add, answer, unmount, discardCvs } = await savingFirst();
+    unmount();
+    await answer();
     await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
     expect(discardCvs).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed the "alreadyAdded is in" line -> this test failed (the second save was never sent)
+  it('a save that committed and lost its answer: the retry counts it as added and sends the rest', async () => {
+    const add = vi.fn<Save>(async (input) => saved(input.fileIds.length));
+    add.mockRejectedValueOnce(new Error('offline'));
+    add.mockResolvedValueOnce({ ok: false, error: 'alreadyAdded' } as never);
+    const { result } = await ready(add);
+    await act(async () => result.current.onSubmit());
+    await act(async () => result.current.onSubmit());
+    const [first, again, rest] = add.mock.calls.map(([input]) => input);
+    expect(again).toEqual(first);
+    expect(rest?.fileIds).toHaveLength(100);
+    expect(result.current.rows.filter((r) => r.added)).toHaveLength(300);
+    expect(result.current.result?.ok && result.current.result.applications).toHaveLength(300);
+  });
+
+  it('a folder still being read when the dialog closes lists and uploads nothing', async () => {
+    const { result } = setup();
+    const uploads = cleanUpload.mock.calls.length;
+    const held: ((files: { file: File; path: string }[]) => void)[] = [];
+    act(() => result.current.onSelectFolder(new Promise((resolve) => held.push(resolve))));
+    act(() => result.current.onOpenChange(false));
+    await act(async () => held[0]?.([{ file: pdf(1), path: 'cvs/cv-sample-1.pdf' }]));
+    expect([result.current.rows, cleanUpload.mock.calls.length]).toEqual([[], uploads]);
+  });
+
+  it('a folder that cannot be read says so; a zip dropped beside a folder is opened', async () => {
+    const { result } = setup(undefined, anyUpload);
+    await act(async () => result.current.onSelectFolder(Promise.reject(new Error('denied'))));
+    expect(result.current.pickErrors).toEqual([{ name: '', error: 'folderUnreadable' }]);
+    await act(async () =>
+      result.current.onSelectFolder(
+        Promise.resolve([
+          { file: pdf(1), path: 'cvs/cv-sample-1.pdf' },
+          { file: zipOf(['cv-2.pdf']), path: 'sample.zip' },
+        ]),
+      ),
+    );
+    await waitFor(() => expect(result.current.rows.map((r) => r.name)).toEqual(['cv-sample-1.pdf', 'cv-2.pdf']));
+    expect(result.current.pickErrors).toEqual([]);
   });
 });

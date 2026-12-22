@@ -39,7 +39,7 @@ const props: ComponentProps<typeof AddApplicantsDialog> = {
   max: 1000,
   onSelectFolder: () => {},
   leftOut: [],
-  pickError: null,
+  pickErrors: [],
   opening: false,
   readyCount: 1,
   unsavedCount: 6,
@@ -314,8 +314,24 @@ describe('A zip or a folder (AIV-P2-166)', () => {
     ['zipEmpty', 'No PDF or Word files in this zip.'],
     ['tooMany', 'Add up to 1,000 CVs at a time.'],
   ] as const)('says why a pick was refused: %s', (pickError, message) => {
-    show({ pickError, rows: [] });
+    show({ pickErrors: [{ name: 'sample.zip', error: pickError }], rows: [] });
     expect(screen.getByRole('alert').textContent).toBe(message);
+  });
+
+  it('names each refused zip when there are several, and counts left-out files past 100', () => {
+    show({
+      pickErrors: [
+        { name: 'a.zip', error: 'zipProtected' },
+        { name: 'b.zip', error: 'zipDamaged' },
+      ],
+      leftOut: Array.from({ length: 103 }, (_, i) => ({ name: `notes-${i}.txt`, reason: 'type' as const })),
+      rows: [],
+    });
+    expect(screen.getByRole('alert').textContent).toBe(
+      'a.zip: This zip is password protected. b.zip: This zip could not be opened.',
+    );
+    expect(screen.getByRole('region', { name: '103 files left out' }).querySelectorAll('li')).toHaveLength(100);
+    expect(screen.getByText('and 3 more')).toBeTruthy();
   });
 
   it('the folder button is reached and pressed by keyboard, and gives each file with its path', async () => {
@@ -330,6 +346,6 @@ describe('A zip or a folder (AIV-P2-166)', () => {
     expect(input.hasAttribute('webkitdirectory')).toBe(true);
     const file = new File(['x'], 'cv.pdf');
     await userEvent.upload(input, file);
-    expect(onSelectFolder).toHaveBeenCalledWith([{ file, path: 'cv.pdf' }]);
+    expect(await onSelectFolder.mock.calls[0]?.[0]).toEqual([{ file, path: 'cv.pdf' }]);
   });
 });

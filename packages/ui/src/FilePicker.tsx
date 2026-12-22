@@ -41,9 +41,9 @@ export type FilePickerProps = {
   dropText?: string;
   /**
    * Also a whole folder (AIV-P2-166): a second button, and with `dropText` a dropped folder. Each file comes with its
-   * path from the folder's name down; null when a dropped folder could not be read.
+   * path from the folder's name down, handed over while still being read; a rejection means it could not be.
    */
-  folder?: { label: string; onSelect: (files: FolderFile[] | null) => void };
+  folder?: { label: string; onSelect: (reading: Promise<FolderFile[]>) => void };
   /** With `dropText`: the file-import dialog's large zone, with `label` as the link inside the sentence. */
   zone?: boolean;
   /** With `dropText`: one slim row (words, button, limits) instead of the tall centred zone, for a form where the file is secondary. */
@@ -134,7 +134,7 @@ export function FilePicker({
             ? [...(event.dataTransfer.items ?? [])].flatMap((item) => item.webkitGetAsEntry?.() ?? [])
             : [];
           if (folder && entries.some((entry) => entry.isDirectory)) {
-            void walk(entries).then(folder.onSelect, () => folder.onSelect(null));
+            folder.onSelect(walk(entries));
             return;
           }
           const files = [...event.dataTransfer.files];
@@ -217,7 +217,9 @@ export function FilePicker({
               const files = [...(event.currentTarget.files ?? [])];
               event.currentTarget.value = '';
               if (files.length > 0)
-                folder.onSelect(files.map((file) => ({ file, path: file.webkitRelativePath || file.name })));
+                folder.onSelect(
+                  Promise.resolve(files.map((file) => ({ file, path: file.webkitRelativePath || file.name }))),
+                );
             }}
           />
         </>

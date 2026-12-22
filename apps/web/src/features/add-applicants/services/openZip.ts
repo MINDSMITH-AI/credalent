@@ -51,8 +51,11 @@ const weight = (e: { size: number; originalSize: number }) => Math.max(e.size, e
 // report a freeze.
 export async function openZip(zip: File): Promise<Picked> {
   if (zip.size > MAX_PICK_BYTES) return refused('tooLarge');
+  // Offline, or a release since the page loaded: the zip is not at fault.
+  const fflate = await import('fflate').catch(() => null);
+  if (!fflate) return refused('zipNotLoaded');
+  const { unzipSync } = fflate;
   try {
-    const { unzipSync } = await import('fflate');
     const bytes = new Uint8Array(await zip.arrayBuffer());
     if (isEncrypted(bytes)) return refused('zipProtected');
     const leftOut: LeftOut[] = [];

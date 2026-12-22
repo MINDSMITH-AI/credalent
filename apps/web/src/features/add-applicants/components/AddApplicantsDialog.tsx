@@ -31,7 +31,10 @@ import {
   type summariseCheck,
   type UploadSource,
 } from '../domain/addApplicants.ts';
-import type { LeftOut, PickError } from '../domain/pickCvs.ts';
+import type { LeftOut, PickRefusal } from '../domain/pickCvs.ts';
+
+// A folder can leave out thousands: the rest are counted, not drawn.
+const LEFT_OUT_SHOWN = 100;
 
 // AIV-P1-019, AIV-P1-165: "Add CVs", built from the owner's mock of 20 Dec 2026 (the standard file-import dialog):
 // title and job, "Application source" cards, "CV files | CSV / Excel", the drop zone, "Review files", the confirmation,
@@ -63,11 +66,11 @@ export type AddApplicantsDialogProps = {
   over: number;
   /** The most CVs that may wait on the list. */
   max: number;
-  onSelectFolder: (files: { file: File; path: string }[] | null) => void;
+  onSelectFolder: (reading: Promise<{ file: File; path: string }[]>) => void;
   /** Files of a zip or folder that are not CVs to upload (AIV-P2-166). */
   leftOut: LeftOut[];
-  pickError: PickError | null;
-  /** A zip is being opened. */
+  pickErrors: PickRefusal[];
+  /** A zip or folder is being read. */
   opening: boolean;
   readyCount: number;
   /** Rows not yet added, and those of them that could not be used, for the status line (AIV-P1-111). */
@@ -141,7 +144,15 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
           ? t(refusal)
           : tf(refusal)
         : null;
-  const { check } = props;
+  const { check, pickErrors } = props;
+  const pickError =
+    pickErrors
+      .map(({ name, error: code }) => {
+        const why = t(`pickErrors.${code}`, { max: props.max });
+        // With several zips in one pick, each line says which.
+        return pickErrors.length > 1 ? t('pickErrorNamed', { name, why }) : why;
+      })
+      .join(' ') || null;
   const hint = !props.source ? t('sourceHint') : !props.confirmed ? t('confirmHint') : null;
   const allReady = props.unsavedCount > 0 && props.readyCount === props.unsavedCount;
   const added = rows.some((r) => r.added);
@@ -273,7 +284,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
                 onSelect={props.onSelectCvs}
                 folder={{ label: t('chooseFolder'), onSelect: props.onSelectFolder }}
                 status={props.opening ? t('opening') : null}
-                error={props.pickError && t(`pickErrors.${props.pickError}`)}
+                error={pickError}
                 disabled={props.pending}
               />
             )}
@@ -340,7 +351,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
               {t('leftOut', { count: props.leftOut.length })}
             </h3>
             <ul className="flex flex-col gap-1 text-meta text-text">
-              {props.leftOut.map((file, i) => (
+              {props.leftOut.slice(0, LEFT_OUT_SHOWN).map((file, i) => (
                 // Names repeat across folders, and the list only grows.
                 <li key={i} className="flex flex-wrap gap-x-2">
                   <span className="min-w-0 break-all font-bold">{file.name}</span>
@@ -348,6 +359,11 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
                 </li>
               ))}
             </ul>
+            {props.leftOut.length > LEFT_OUT_SHOWN && (
+              <p className="text-meta text-text-2">
+                {t('leftOutMore', { count: props.leftOut.length - LEFT_OUT_SHOWN })}
+              </p>
+            )}
           </section>
         )}
         {!sheetMode && props.over > 0 && (
@@ -390,7 +406,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
             </p>
           )}
           <DialogClose asChild>
-            <Button>{added ? t('done') : t('cancel')}</Button>
+            <Button disabled={props.pending}>{added ? t('done') : t('cancel')}</Button>
           </DialogClose>
           {sheetMode ? null : props.rankingHref ? (
             <DialogClose asChild>
