@@ -7,7 +7,8 @@ import { revalidatePath } from 'next/cache';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
-import { featureLock, usesEvidenceCheck } from '@/server/features';
+import { usesEvidenceCheck } from '@/server/evidenceChecks';
+import { featureLock } from '@/server/features';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { retrySchema, type RetryResult } from '../domain/cvStatus.ts';
 

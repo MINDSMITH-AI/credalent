@@ -2,28 +2,22 @@ import type { Entitlement, FeatureKey } from '@credalent/billing';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { featureLockSchema } from '@/features/shell/domain/featureLock.ts';
-import { featureLock, featureState, lockResponse, usesEvidenceCheck } from './features';
+import { featureLock, featureState, lockResponse } from './features';
 
 // AIV-P5-043: the web guard's decisions. The calculation is billing's (modules/billing/src/domain/entitlements.test.ts);
 // here the read, the count and the lock are stubbed. Synthetic ids only.
 vi.mock('server-only', () => ({}));
-const APPLICATION = vi.hoisted(() => ({ id: 'application-1', receivedAt: new Date('2026-11-01T00:00:00.000Z') }));
 const h = vi.hoisted(() => ({
   entitlementsFor: vi.fn(),
   usedThisMonth: vi.fn(async () => 500),
-  counted: vi.fn(async () => false),
-  applicationOf: vi.fn(async (): Promise<{ id: string; receivedAt: Date } | null> => APPLICATION),
-  checkedSince: vi.fn(async () => false),
   claimLimit: vi.fn(),
   seatsUsed: vi.fn(async () => 10),
   listJobs: vi.fn(async () => [{ stage: 'closed' }, { stage: 'round_1' }]),
 }));
 vi.mock('./entitlements', () => ({
   getWorkspaceEntitlements: () => ({ entitlementsFor: h.entitlementsFor }),
-  getUsage: () => ({ usedThisMonth: h.usedThisMonth, counted: h.counted }),
+  getUsage: () => ({ usedThisMonth: h.usedThisMonth }),
 }));
-vi.mock('@credalent/intake/composition', () => ({ readApplicationStageAsSystem: h.applicationOf }));
-vi.mock('@credalent/evidence/composition', () => ({ readCheckedSinceAsSystem: h.checkedSince }));
 vi.mock('@credalent/billing/composition', () => ({ claimLimit: h.claimLimit }));
 vi.mock('./jobs', () => ({ getJobs: () => ({ listJobs: h.listJobs }) }));
 vi.mock('./workspace', () => ({ getWorkspaces: () => ({ seatsUsed: h.seatsUsed }) }));
@@ -89,17 +83,5 @@ describe('evidence checks (AIV-P5-045)', () => {
       used: 500,
     });
     expect(h.usedThisMonth).toHaveBeenCalledWith(WORKSPACE, 'evidence.checks');
-  });
-
-  it.each([
-    ['an application never checked or counted', APPLICATION, false, false, true],
-    ['an application checked before the meter existed', APPLICATION, true, false, false],
-    ['an application already counted', APPLICATION, false, true, false],
-    ['someone who did not apply', null, false, false, false],
-  ])('a check of %s uses the quota as expected', async (_, application, checked, counted, uses) => {
-    h.applicationOf.mockResolvedValueOnce(application);
-    h.checkedSince.mockResolvedValue(checked);
-    h.counted.mockResolvedValue(counted);
-    expect(await usesEvidenceCheck(ctx(), 'candidate-1', 'job-1')).toBe(uses);
   });
 });

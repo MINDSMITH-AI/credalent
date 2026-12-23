@@ -19,8 +19,8 @@ const evidence = vi.hoisted(() => ({
 // The plan has every feature here; the guards have their own tests (server/features.test.ts).
 vi.mock('@/server/features', () => ({
   featureLock: (...args: unknown[]) => featureLock(...args),
-  usesEvidenceCheck: (...args: unknown[]) => usesEvidenceCheck(...args),
 }));
+vi.mock('@/server/evidenceChecks', () => ({ usesEvidenceCheck: (...args: unknown[]) => usesEvidenceCheck(...args) }));
 const featureLock = vi.fn(async (..._args: unknown[]): Promise<object | null> => null);
 const usesEvidenceCheck = vi.fn(async (..._args: unknown[]) => true);
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
