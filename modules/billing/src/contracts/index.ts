@@ -39,8 +39,6 @@ export type {
   GrantComplimentaryPlusInput,
   SubscriptionExtras,
 } from '../application/subscriptions.ts';
-// For the entitlement check (#1356); no caller in this ticket.
-export { liveOverrides } from '../domain/subscriptionExtras.ts';
 export type { Override, OverrideValue } from '../domain/subscriptionExtras.ts';
 export type { VatErrorCode, VatRule, VatTreatment, VatTreatmentKind } from '../domain/vat.ts';
 export type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';

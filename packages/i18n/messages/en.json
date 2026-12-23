@@ -3513,8 +3513,8 @@
           "customer": "This customer"
         },
         "sub": {
-          "limit": "Plan limit {count}",
-          "quota": "Plan quota {count}",
+          "limit": "Plan limit {count, number}",
+          "quota": "Plan quota {count, number}",
           "addon": "Add-on, {price} a month",
           "on": "In {plan}",
           "none": "Not in {plan}",

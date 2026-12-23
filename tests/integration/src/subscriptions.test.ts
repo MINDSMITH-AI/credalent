@@ -590,7 +590,7 @@ describe('Add-ons and agreed overrides (AIV-P5-041)', () => {
   });
 
   it('refuses a change of type for a feature that a workspace has an agreed value for', async () => {
-    // `api.access` has a plan value; `core.members` has none, so only the override stops the change.
+    // `core.members` has no plan value, so only the override stops the change.
     const master = createFeatureMaster(app, audit);
     const members = (await master.list()).find((f) => f.key === 'core.members');
     expect(members).toBeDefined();

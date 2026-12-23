@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Button, Card, FieldError, Input, Note, StatusBadge } from '@credalent/ui';
 import { useId, useRef } from 'react';
 import { firstDraft, type FeatureRow, type FormField, type SubscriptionFormView } from '../domain/subscriptions.ts';
+import { opsNavIcons } from './opsNavIcons.tsx';
 
 type Props = Pick<SubscriptionFormView, 'rows' | 'values' | 'onToggleAddOn' | 'onOverride'> & {
   name: string | null;
@@ -18,8 +19,8 @@ const money = (m: { amountMinor: number; currency: 'AED' }) => formatMoney(m, de
 /**
  * "What they get" (AIV-P5-041), from artboard 5.3 (APlanFeatures): the plan's value of every feature, the add-ons this
  * customer takes and the values agreed for them until a date. Deviations, each with its reason:
- * - Every feature of the master is a row, not the five drawn, under the master's own labels ("Members", "Live interview
- *   assistant": the board's "Recruiter seats" and "Live assistant" are not keys or labels of the master).
+ * - Every feature of the master is a row, not the five drawn, under the master's own labels (the board draws "Members";
+ *   its invoice line's "Live assistant" and the ticket's "Recruiter seats" are not labels of the master).
  * - "Agreed for 3 months" is a date field and a warn chip "Agreed until" with that day, with the shared chip's icon: an
  *   override always ends on a day (the ticket), no list of lengths is drawn, and a status colour never stands alone.
  * - "Added" is that chip inside a button, so the add-on can be taken off again (the board draws no way back).
@@ -75,7 +76,7 @@ export function WhatTheyGet({ rows, values, onToggleAddOn, onOverride, name, pla
             stroke="currentColor"
             strokeWidth="2"
           >
-            <path d="M5 3h14a1 1 0 0 1 1 1v17H4V4a1 1 0 0 1 1-1ZM9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10 21v-3h4v3" />
+            {opsNavIcons.workspaces}
           </svg>
           <p id={`${base}-title`} className="text-body font-bold text-text">
             {name ? `${name} · ${planName}` : planName}

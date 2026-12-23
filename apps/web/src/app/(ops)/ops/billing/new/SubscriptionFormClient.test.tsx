@@ -89,11 +89,11 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-async function chooseWorkspace() {
+async function chooseWorkspace(plan: Plan = team) {
   const user = userEvent.setup();
   render(
     <IntlProvider {...intl}>
-      <SubscriptionFormClient plans={[team]} today="2026-11-29" features={master} />
+      <SubscriptionFormClient plans={[plan]} today="2026-11-29" features={master} />
     </IntlProvider>,
   );
   await user.click(screen.getByRole('button', { name: 'Search' }));
@@ -188,5 +188,39 @@ describe('What they get (AIV-P5-041)', () => {
     await tabTo('Agree a change to Client shortlist page');
     await user.keyboard('{Enter}');
     expect(document.activeElement).toBe(screen.getByLabelText('Agreed until, for Client shortlist page'));
+  });
+
+  it('shows the seats paid for above a plan limit of 1,000 in the Members row', async () => {
+    const user = await chooseWorkspace({ ...team, membersIncluded: 1000 });
+    expect(row(/^Members/).getByText('Plan limit 1,000')).toBeTruthy();
+    await user.clear(screen.getByLabelText('Members'));
+    await user.type(screen.getByLabelText('Members'), '1002');
+    expect(row(/^Members/).getByText('1002')).toBeTruthy();
+  });
+
+  // The server's numbers for a price that includes VAT: the lines add up to the total, not to the net.
+  it('adds the next invoice up to the total where the plan’s price includes VAT', async () => {
+    previewSubscription.mockResolvedValue({
+      ok: true,
+      value: {
+        planName: 'Team',
+        members: 10,
+        period: 'monthly',
+        base: aed(105_000),
+        extra: null,
+        addOns: [],
+        net: aed(100_000),
+        vatRateBp: 500,
+        vat: aed(5_000),
+        total: aed(105_000),
+        dueOn: '2026-12-31',
+      },
+    });
+    const user = await chooseWorkspace({ ...team, vat: 'included', price: aed(105_000) });
+    await user.type(screen.getByLabelText('Reason (required, kept in the audit log)'), 'Pilot agreement');
+    await user.click(preview());
+    expect(
+      screen.getByText('Team AED 1,050 = AED 1,050 a month including VAT, plus any evidence checks above the quota'),
+    ).toBeTruthy();
   });
 });

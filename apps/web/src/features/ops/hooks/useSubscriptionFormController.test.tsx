@@ -92,6 +92,17 @@ describe('Scenario: A workspace moves from trial to Team', () => {
   });
 
   // SAFETY: mutation check: made onPreview create the subscription straight away -> this test failed (createSubscription was called)
+  // SAFETY: mutation check: removed the reset in onPick -> this test failed (the first workspace's add-on and override stayed)
+  it('forgets what was agreed for one workspace when another is chosen, and keeps it for the same one', async () => {
+    const hook = await chooseWorkspace();
+    act(() => hook.result.current.onToggleAddOn('interviews.live'));
+    act(() => hook.result.current.onOverride('packs.client', { value: 'on', endsOn: '2027-03-01' }));
+    act(() => hook.result.current.search.onPick({ id: WORKSPACE, name: 'Sample Logistics LLC' }));
+    expect(hook.result.current.values).toMatchObject({ addOns: ['interviews.live'], reason: 'Pilot agreement' });
+    act(() => hook.result.current.search.onPick({ id: SARA, name: 'Gulf Talent Partners' }));
+    expect(hook.result.current.values).toMatchObject({ addOns: [], overrides: {}, reason: '' });
+  });
+
   it('previews the server’s first invoice and creates nothing until "Create subscription"', async () => {
     const hook = await chooseWorkspace();
     await act(async () => hook.result.current.onPreview());

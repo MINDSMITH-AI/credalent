@@ -124,7 +124,10 @@ export function useSubscriptionFormController(plans: Plan[], today: string, feat
         setResults(null);
         setQuery('');
         setErrors(({ workspace: _cleared, ...rest }) => rest);
-        change({ ...values, workspace });
+        // What was agreed for one workspace is never sent for another; what was set before any was chosen is kept.
+        const another = values.workspace !== null && values.workspace.id !== workspace.id;
+        change({ ...values, workspace, ...(another && { addOns: [], overrides: {}, reason: '' }) });
+        if (another) setErrors({});
       },
     },
     step,
