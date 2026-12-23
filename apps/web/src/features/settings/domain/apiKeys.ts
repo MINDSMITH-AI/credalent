@@ -1,5 +1,5 @@
 /**
- * As `API_KEY_NAME_MAX` in @credalent/identity (apiKeys.test.ts). Not imported: a value from that entry pulls
+ * As `API_KEY_NAME_MAX` in @credalent/identity (services/apiKeys.test.ts). Not imported: a value from that entry pulls
  * node:crypto's browser polyfill into the page.
  */
 export const API_KEY_NAME_MAX = 80;
