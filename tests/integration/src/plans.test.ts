@@ -587,7 +587,11 @@ describe('free trial, by agreement and unlimited (AIV-P5-076)', () => {
       { members_included: null, members_unlimited: true, extra_member_amount_minor: 12_000 },
       'plan_extra_member_check',
     ],
-    ['a candidate free trial', { ...candidate, pricing: 'free_trial', price_amount_minor: null }, 'check'],
+    [
+      'a candidate free trial',
+      { ...candidate, pricing: 'free_trial', price_amount_minor: null, period: null },
+      'plan_pricing_audience_check',
+    ],
     ['candidate unlimited live jobs', { ...candidate, live_jobs_unlimited: true }, 'plan_live_jobs_unlimited_check'],
     ['null members and no flag', { members_included: null }, 'plan_members_unlimited_check'],
     ['a count and the flag', { live_jobs_unlimited: true }, 'plan_live_jobs_unlimited_check'],
@@ -644,6 +648,20 @@ describe('free trial, by agreement and unlimited (AIV-P5-076)', () => {
 });
 
 describe('editing a draft (AIV-P5-077)', () => {
+  // SAFETY: mutation check: removed `GRANT DELETE ON billing.plan_feature` from grants.sql -> this test failed (42501)
+  it('works on a database whose grants were last applied before drafts could be edited', async () => {
+    await admin.execute(sql`revoke delete on billing.plan_feature from aivera_app`);
+    await admin.execute(sql`revoke update on billing.plan from aivera_app`);
+    await admin.execute(sql`grant update (status, updated_at) on billing.plan to aivera_app`);
+    execFileSync(process.execPath, [dbCli, 'migrate'], {
+      env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
+    });
+    const id = await create({ ...starter, name: 'Upgraded' });
+    const { updatedAt } = await get(id);
+    await edit(id, updatedAt, { ...starter, name: 'Upgraded and edited' });
+    expect((await get(id)).name).toBe('Upgraded and edited');
+  });
+
   // SAFETY: mutation check: moved the updateDraft call after recordPlatform in editDraftPlan -> this test failed
   it('writes the draft and its features, and audits only what changed as the last write', async () => {
     const id = await create(starter);

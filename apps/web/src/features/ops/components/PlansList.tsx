@@ -71,7 +71,7 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
     id: 'actions',
     header: t('columns.actions'),
     actions: true,
-    cell: (row) => <span className="flex justify-end">{row.action}</span>,
+    cell: (row) => <div className="flex justify-end">{row.action}</div>,
   },
 ];
 

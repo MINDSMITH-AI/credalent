@@ -234,6 +234,7 @@ function featureValueOf(feature: Feature, v: PlanFormValues): FeatureValue {
 const FIELD_OF: Record<string, FormField> = {
   name_required: 'name',
   description_required: 'description',
+  description_contact: 'description',
   audience_invalid: 'audience',
   pricing_invalid: 'pricing',
   reason_required: 'reason',

@@ -161,7 +161,7 @@ The operator console, drawn for the first time in the canvas (it had only `opera
 | [`ABilling.dc.html`](artboards/ABilling.dc.html)                   | Billing                             | J0      | `/ops/billing`                                        |
 | [`APlans.dc.html`](artboards/APlans.dc.html)                       | Plans and pricing                   | J0      | `/ops/billing/plans`                                  |
 | [`ASubNew.dc.html`](artboards/ASubNew.dc.html)                     | Create a subscription               | J0      | `/ops/billing/new`                                    |
-| [`APlanNew.dc.html`](artboards/APlanNew.dc.html)                   | Create a plan                       | J0      | `/ops/billing/plans/new`                              |
+| [`APlanNew.dc.html`](artboards/APlanNew.dc.html)                   | Create a plan                       | J0      | `/ops/billing/plans/new`, `[planId]/edit` (draft)     |
 | [`AInvoices.dc.html`](artboards/AInvoices.dc.html)                 | Invoices                            | J0      | `/ops/billing/invoices`                               |
 | [`AInvoiceNew.dc.html`](artboards/AInvoiceNew.dc.html)             | Create an invoice (PDF)             | J0      | `/ops/billing/invoices/new`                           |
 | [`AFeatures.dc.html`](artboards/AFeatures.dc.html)                 | Feature master                      | J0      | `/ops/billing/features`                               |

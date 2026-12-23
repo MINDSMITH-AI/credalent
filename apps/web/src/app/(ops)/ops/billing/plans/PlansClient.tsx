@@ -23,7 +23,7 @@ export function PlansClient({ plans, features, create }: { plans: Plan[]; featur
         ...plan,
         action:
           plan.status === 'draft' ? (
-            <span className="flex items-center gap-1">
+            <div className="flex items-center gap-1">
               <RowActions
                 actions={[
                   {
@@ -36,7 +36,7 @@ export function PlansClient({ plans, features, create }: { plans: Plan[]; featur
                 ]}
               />
               <PutOnSaleClient planId={plan.id} name={plan.name} onDone={controller.onDone} />
-            </span>
+            </div>
           ) : null,
       }))}
     />

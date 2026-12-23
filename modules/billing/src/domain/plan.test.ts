@@ -270,3 +270,13 @@ describe('what an edit changes (AIV-P5-077)', () => {
     ]);
   });
 });
+
+describe('a description with a contact detail (AIV-P5-077)', () => {
+  it.each(['Ask sales@example.com', '+971 50 000 0000'])('refuses %s', (description) => {
+    expect(codeOf({ ...workspace, description })).toBe('description_contact');
+  });
+
+  it('accepts numbers inside a sentence', () => {
+    expect(codeOf({ ...workspace, description: 'For 2026 and 2027 hiring.' })).toBeNull();
+  });
+});

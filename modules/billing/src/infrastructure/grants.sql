@@ -16,7 +16,9 @@ GRANT UPDATE (name, description, pricing, price_amount_minor, yearly_price_amoun
 
 -- What a plan says about each feature (AIV-P5-040): never updated. A draft's edit deletes and inserts the rows again;
 -- the plan_feature_draft_only trigger refuses both for a plan that is not a draft.
+-- DELETE is granted by name: this file used to revoke it, and a database that ran that keeps it revoked until granted.
 REVOKE UPDATE, TRUNCATE ON billing.plan_feature FROM aivera_app;
+GRANT DELETE ON billing.plan_feature TO aivera_app;
 
 -- The VAT master is append-only (AIV-P5-074): the app adds versions and rules, never changes or removes one. The
 -- triggers of the vat_frozen_seed migration refuse it for every role; this keeps the app role from even trying.

@@ -27,7 +27,9 @@ export type PlanPricing = (typeof PLAN_PRICING)[number];
 export type Limit = number | 'unlimited';
 
 /**
- * Whether one more fits under the limit. A missing or malformed limit is an error, never read as unlimited (#1356).
+ * Whether one more fits under a limit the plan holds. A caller checks for absence first: a feature with no `plan_feature`
+ * row has no limit applied (owner, 23 Dec 2026, ADR-023 point 10), which is neither an error nor a reached quota, so
+ * never pass undefined or null here. It throws only for a held value that is corrupt, never reading it as unlimited.
  */
 export function withinLimit(limit: Limit, count: number): boolean {
   if (limit === 'unlimited') return true;
@@ -66,6 +68,7 @@ type PlanFeatureErrorCode =
 export type PlanErrorCode =
   | 'name_required'
   | 'description_required'
+  | 'description_contact'
   | `${PlanField}_invalid`
   | PlanFeatureErrorCode
   | 'reason_required'
@@ -143,6 +146,9 @@ export type Plan = PlanFields & {
 export const displayStatus = (plan: Pick<Plan, 'status' | 'visibility'>) =>
   plan.visibility === 'private' ? 'private' : plan.status === 'draft' ? 'draft' : 'on_sale';
 
+// The platform audit log refuses an email address or a phone number in any value, and an edit records the description.
+const holdsContact = (text: string) => text.includes('@') || /^\+?\d{7,15}$/.test(text.replace(/[\s().-]/g, ''));
+
 const isMoney = (m: Money | null, max = MAX_MINOR): m is Money =>
   m !== null &&
   m.currency === CURRENCY &&
@@ -192,6 +198,7 @@ export function checkPlan(f: PlanFields, master: readonly Feature[]): PlanFields
   if (!name) throw new PlanError('name_required');
   const description = f.description.trim();
   if (!description) throw new PlanError('description_required');
+  if (holdsContact(description)) throw new PlanError('description_contact');
   const fail = (field: PlanField): never => {
     throw new PlanError(`${field}_invalid`);
   };
@@ -243,6 +250,9 @@ export function checkPlan(f: PlanFields, master: readonly Feature[]): PlanFields
   else if (Object.keys(f.features).length > 0) throw new PlanError('feature_unknown', Object.keys(f.features)[0]);
   return { ...f, name, description };
 }
+
+/** A description saved before `checkPlan` refused contact details: an edit must not repeat it in the audit log. */
+export const auditableDescription = (text: string) => (holdsContact(text) ? null : text);
 
 export const valueText = (v: FeatureValue) =>
   v.kind === 'number'

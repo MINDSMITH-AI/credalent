@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import EditPlanPage from './[planId]/edit/page.tsx';
 import NewPlanPage from './new/page.tsx';
 import PlansPage from './page.tsx';
 
 // AIV-P5-027: the pages are for operators (the pilot's 404 is tested with operator.ts and the layout). Synthetic ids.
 const operator = vi.fn<() => Promise<{ userId: string }>>();
-const listPlans = vi.fn(async () => []);
+const listPlans = vi.fn(async (): Promise<{ id: string; status: string }[]> => []);
 const listFeatureMaster = vi.fn(async () => []);
 
 vi.mock('@/server/operator', () => ({
@@ -43,5 +44,29 @@ describe('the plans pages (server)', () => {
     operator.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
     await expect(NewPlanPage()).rejects.toThrow('403');
     expect(listFeatureMaster).not.toHaveBeenCalled();
+  });
+});
+
+const edit = (planId: string) => EditPlanPage({ params: Promise.resolve({ planId }) });
+
+describe('the edit page (server, AIV-P5-077)', () => {
+  beforeEach(() =>
+    listPlans.mockResolvedValue([
+      { id: 'draft', status: 'draft' },
+      { id: 'sold', status: 'on_sale' },
+    ]),
+  );
+
+  // SAFETY: mutation check: removed the status test from the edit page -> this test failed (the plan on sale opened)
+  it('opens a draft, and is not found for a plan on sale or one that does not exist', async () => {
+    await expect(edit('draft')).resolves.toBeTruthy();
+    await expect(edit('sold')).rejects.toThrow('404');
+    await expect(edit('gone')).rejects.toThrow('404');
+  });
+
+  it('refuses a non-operator before the plans are read', async () => {
+    operator.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
+    await expect(edit('draft')).rejects.toThrow('403');
+    expect(listPlans).not.toHaveBeenCalled();
   });
 });

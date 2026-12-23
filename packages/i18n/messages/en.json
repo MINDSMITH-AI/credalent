@@ -3292,6 +3292,7 @@
         "errors": {
           "name_required": "Add a plan name.",
           "description_required": "Add a one-line description.",
+          "description_contact": "Leave email addresses and phone numbers out of the description.",
           "audience_invalid": "Choose who buys it.",
           "price_invalid": "Enter a price of 0 or more, such as 750 or 29.50.",
           "yearlyPrice_invalid": "Enter the yearly price in AED, such as 7,500.",
@@ -3723,7 +3724,7 @@
       "nameLabel": "Name",
       "nameHelp": "The system that will use it, for example Careers ATS.",
       "nameRequired": "Enter a name.",
-      "creating": "Creating…",
+      "creating": "Creating\u2026",
       "createFailed": "Could not create the key.",
       "keyLabel": "API key",
       "once": "You will not see this key again.",
@@ -3740,7 +3741,7 @@
       "previewRevoke": "Preview: revoke {name}",
       "consequence": "Credalent refuses this key from now on. This cannot be undone.",
       "confirmRevoke": "Revoke key",
-      "revoking": "Revoking…",
+      "revoking": "Revoking\u2026",
       "revokeFailed": "That did not go through. Nothing was changed.",
       "cancel": "Cancel",
       "close": "Close"
@@ -3864,11 +3865,7 @@
       "found": "{count, plural, =0 {No jobs found} one {# job found} other {# jobs found}}",
       "none": "No job matches. Check the title.",
       "current": "This job",
-      "status": {
-        "open": "Open",
-        "draft": "Draft",
-        "closed": "Closed"
-      },
+      "status": { "open": "Open", "draft": "Draft", "closed": "Closed" },
       "locked": "{step} starts once the scoring guide is approved."
     },
     "stagesLabel": "Stages of this job",

@@ -240,9 +240,13 @@ test('J0: a free trial and a plan by agreement are listed, and a draft is edited
 
 // End to end only, not a mutation check: the refusal comes from several layers (the /ops layout, the /ops/billing layout,
 // each page and billingConsole), so removing one still refuses. Each layer has its own mutation-checked unit test.
-test('Scenario: Only operators: a workspace admin is refused on both plan pages', async ({ page }) => {
+test('Scenario: Only operators: a workspace admin is refused on every plan page', async ({ page }) => {
   await signIn(page, { email: 'ap@example.com' });
-  for (const path of ['/ops/billing/plans', '/ops/billing/plans/new']) {
+  for (const path of [
+    '/ops/billing/plans',
+    '/ops/billing/plans/new',
+    '/ops/billing/plans/0190d4a2-0000-7000-8000-00000000b001/edit',
+  ]) {
     const response = await page.goto(path);
     expect(response?.status()).toBe(403);
     await expect(page.locator('body')).not.toContainText('Plans and pricing');

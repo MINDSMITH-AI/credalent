@@ -1,6 +1,14 @@
 import type { NewPlatformEntry } from '@credalent/audit';
 import { MIN_REASON_LENGTH, type Feature } from '../domain/feature.ts';
-import { checkPlan, planChanges, PlanError, valueText, type Plan, type PlanFields } from '../domain/plan.ts';
+import {
+  auditableDescription,
+  checkPlan,
+  planChanges,
+  PlanError,
+  valueText,
+  type Plan,
+  type PlanFields,
+} from '../domain/plan.ts';
 
 /** The plans over one transaction, with the platform audit write in it. */
 export type PlanStore = {
@@ -57,11 +65,9 @@ const valuesOf = (p: Omit<Plan, 'id' | 'updatedAt'>) => ({
 });
 
 // The rest of a plan's fields: only an edit records them, and only the ones it changed.
-// shortcut: a description holding an email address or a phone number is refused by the platform log, so that edit fails
-// whole; marketing copy has no reason to hold one. Check it in `checkPlan` if an operator ever meets it.
 const detailOf = (p: Omit<Plan, 'id' | 'updatedAt'>) => ({
   ...valuesOf(p),
-  planDescription: p.description,
+  planDescription: auditableDescription(p.description),
   planYearlyPriceMinor: p.yearlyPrice?.amountMinor ?? null,
   planVat: p.vat,
   planTrialDays: p.trialDays,

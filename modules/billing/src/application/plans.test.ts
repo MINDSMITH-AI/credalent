@@ -235,3 +235,23 @@ describe('editing a draft (AIV-P5-077)', () => {
     expect(log).toEqual([]);
   });
 });
+
+describe('a description with a contact detail (AIV-P5-077)', () => {
+  // SAFETY: mutation check: recorded the raw description in the audit `before` -> this test failed
+  it('can still be edited out of a draft saved earlier, without repeating it in the audit log', async () => {
+    const run = await draft();
+    const saved = run.plans[0];
+    if (saved) saved.description = 'Ask sales@example.com';
+    await run.uc.editDraftPlan({
+      operatorId: 'op-2',
+      planId: 'plan-1',
+      expectedUpdatedAt: V1,
+      reason: 'Take the address out',
+      fields,
+    });
+    expect(run.audit[1]).toMatchObject({
+      before: { planDescription: null },
+      after: { planDescription: fields.description },
+    });
+  });
+});
