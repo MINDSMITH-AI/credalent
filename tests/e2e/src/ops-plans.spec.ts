@@ -9,7 +9,7 @@ import { choose as chooseOption } from './choose.ts';
 // database works; money, audit and the database's refusals are proven in
 // tests/integration/src/plans.test.ts. The pilot's 404 is in pilot-mode.pilot.spec.ts. Synthetic names only.
 // AIV-P5-040: the features of a workspace plan (the Features section of the form and the comparison table below the
-// plans), read from the seeded feature master of 13 features.
+// plans), read from the seeded feature master of 16 features.
 
 // A plan's row of the plans table: the comparison table's header row names the plan too, but it has no cells.
 const row = (page: Page, name: string) =>
@@ -103,6 +103,9 @@ test('J0: a private workspace plan is saved and listed as Private', async ({ pag
   await expect(sso.getByRole('radio')).toHaveCount(2);
   const live = page.getByRole('radiogroup', { name: 'Live interview assistant' });
   await expect(live.getByRole('radio')).toHaveCount(3);
+  await page.getByLabel('CVs read').fill('200');
+  await expect(page.getByRole('radiogroup', { name: 'Outlook folder' }).getByRole('radio')).toHaveCount(2);
+  await pick(page.getByRole('radiogroup', { name: 'Email address per job' }), 'On');
   await page.getByLabel('Evidence checks').fill('5000');
   // Scenario: Save the plan's features: by keyboard, an arrow key moves a segmented control from Off to On
   await sso.getByRole('radio', { name: 'Off' }).focus();
@@ -111,7 +114,7 @@ test('J0: a private workspace plan is saved and listed as Private', async ({ pag
   await pick(live, 'Add-on');
   await page.getByLabel('Add-on price in AED a month').fill('300');
   await page.getByRole('button', { name: 'Preview pricing card' }).click();
-  await expect(page.getByText('100 members · 100 live jobs · 2 features')).toBeVisible();
+  await expect(page.getByText('100 members · 100 live jobs · 4 features')).toBeVisible();
   await page.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('status')).toContainText('Saved as a draft.');
   await page.goto('/ops/billing/plans');
@@ -121,6 +124,9 @@ test('J0: a private workspace plan is saved and listed as Private', async ({ pag
   await expect(page.getByRole('heading', { level: 2, name: 'What each workspace plan includes' })).toBeVisible();
   await expect(await cellOf(page, name, 'Members')).toHaveText('100');
   await expect(await cellOf(page, name, 'Evidence checks')).toHaveText('5,000');
+  await expect(await cellOf(page, name, 'CVs read')).toHaveText('200');
+  await expect(await cellOf(page, name, 'Email address per job')).toHaveText('Included');
+  await expect(await cellOf(page, name, 'Outlook folder')).toHaveText('Not included');
   await expect(await cellOf(page, name, 'Microsoft single sign-on')).toHaveText('Included');
   await expect(await cellOf(page, name, 'Custom domain')).toHaveText('Not included');
   await expect(await cellOf(page, name, 'Live interview assistant')).toHaveText('Add-on');
@@ -151,6 +157,12 @@ test('Scenario Outline: A feature value of the wrong kind is refused beside that
   await page.getByLabel('Price in AED').fill('100');
   await page.getByLabel('Members included').fill('3');
   await page.getByLabel('Live jobs', { exact: true }).fill('5');
+  // AIV-P2-176: CVs read suggests no number, and left empty it is refused.
+  await expect(page.getByLabel('CVs read')).toHaveValue('');
+  await page.getByRole('button', { name: 'Preview pricing card' }).click();
+  await expect(page.getByLabel('CVs read')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByRole('button', { name: 'Save as draft' })).toHaveCount(0);
+  await page.getByLabel('CVs read').fill('10');
   for (const [value, message] of [
     ['-1', 'Enter 0 or more.'],
     ['lots', 'Enter a number.'],

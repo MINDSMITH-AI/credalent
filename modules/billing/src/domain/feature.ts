@@ -1,7 +1,7 @@
 // The feature master (AIV-P5-039): the one list of what Credalent can do. Plans, subscriptions and the app's checks read
 // it; paying never changes ranking, so assessment and ranking never import it (AGENTS.md 1.8).
 
-export const FEATURE_GROUPS = ['core', 'evidence', 'interviews', 'branding', 'security', 'platform'] as const;
+export const FEATURE_GROUPS = ['core', 'intake', 'evidence', 'interviews', 'branding', 'security', 'platform'] as const;
 export type FeatureGroup = (typeof FEATURE_GROUPS)[number];
 
 export const FEATURE_TYPES = ['limit', 'monthly_quota', 'on_off', 'on_off_addon', 'addon'] as const;

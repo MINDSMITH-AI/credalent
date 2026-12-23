@@ -3080,6 +3080,7 @@
       "notAvailable": "Not yet available",
       "groups": {
         "core": "Core",
+        "intake": "Intake",
         "evidence": "Evidence",
         "interviews": "Interviews",
         "branding": "Branding",

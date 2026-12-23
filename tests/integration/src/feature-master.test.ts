@@ -62,15 +62,15 @@ afterAll(async () => {
 });
 
 describe('Feature master (AIV-P5-039)', () => {
-  it('is seeded as the artboard draws it: 13 features in 6 groups, 2 add-ons, 20 routes', async () => {
+  it('is seeded: 16 features in 7 groups, 2 add-ons, 28 routes (AIV-P2-176 added intake)', async () => {
     const features = await master.list();
-    expect(features).toHaveLength(13);
-    expect(new Set(features.map((f) => f.group)).size).toBe(6);
+    expect(features).toHaveLength(16);
+    expect(new Set(features.map((f) => f.group)).size).toBe(7);
     expect(features.filter((f) => ['addon', 'on_off_addon'].includes(f.type)).map((f) => f.key)).toEqual([
       'interviews.live',
       'lang.arabic',
     ]);
-    expect(features.flatMap((f) => f.routes)).toHaveLength(20);
+    expect(features.flatMap((f) => f.routes)).toHaveLength(28);
     expect(features[0]).toEqual({
       key: 'core.members',
       label: 'Members',
@@ -81,6 +81,37 @@ describe('Feature master (AIV-P5-039)', () => {
     expect(features.find((f) => f.key === 'evidence.checks')).toMatchObject({
       type: 'monthly_quota',
       routes: ['/jobs/:id/evidence', 'POST /api/evidence/check'],
+    });
+    // AIV-P2-176: the intake group follows Core; `api.access` is the inbound API's switch and is unchanged.
+    expect(features.slice(2, 5)).toEqual([
+      {
+        key: 'intake.email',
+        label: 'Email address per job',
+        group: 'intake',
+        type: 'on_off',
+        routes: ['/jobs/:id/import', 'POST /api/inbound-email'],
+      },
+      {
+        key: 'intake.outlook',
+        label: 'Outlook folder',
+        group: 'intake',
+        type: 'on_off',
+        routes: ['/settings/integrations', '/jobs/:id/import', 'Outlook folder import (worker)'],
+      },
+      {
+        key: 'intake.cvs',
+        label: 'CVs read',
+        group: 'intake',
+        type: 'monthly_quota',
+        routes: ['/jobs/:id/import', 'POST /api/inbound-email', 'POST /api/v1/jobs/:jobId/applications'],
+      },
+    ]);
+    expect(features.find((f) => f.key === 'api.access')).toEqual({
+      key: 'api.access',
+      label: 'API access',
+      group: 'platform',
+      type: 'on_off',
+      routes: ['/settings/api', '/api/*'],
     });
     // The owner's UAE-only decision (11 Dec 2026, #1387): no data location feature, and "Members" not "Recruiter seats".
     expect(features.map((f) => f.key)).not.toContain('data.location');
@@ -164,6 +195,25 @@ describe('Feature master (AIV-P5-039)', () => {
       before: { featureKey: 'core.jobs', featureRoutes: '/jobs /jobs/new' },
       after: { featureKey: 'core.jobs', featureRoutes: '/jobs /jobs/new /jobs/:id' },
     });
+  });
+
+  it("renames an intake feature and keeps the operator's label when the seed statement runs again", async () => {
+    const cvs = (await master.list()).find((f) => f.key === 'intake.cvs') as Feature;
+    const { key, ...fields } = cvs;
+    await master.editFeature({
+      operatorId: PIA,
+      reason: 'Say how often',
+      key,
+      fields: { ...fields, label: 'CVs read each month' },
+    });
+    const seed = readFileSync(
+      join(dbCli, '..', '..', '..', '..', 'modules/billing/src/infrastructure/migrations/0011_intake_feature_seed.sql'),
+      'utf8',
+    );
+    const before = await count();
+    await admin.$client.unsafe(seed);
+    expect(await count()).toBe(before);
+    expect((await master.list()).find((f) => f.key === 'intake.cvs')?.label).toBe('CVs read each month');
   });
 
   it('refuses an edit that changes nothing, and one for a key that is not in the master', async () => {

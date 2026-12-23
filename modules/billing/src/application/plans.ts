@@ -76,6 +76,8 @@ export function planUseCases({ inTransaction, newId }: Ports) {
         const before = await store.find(planId, { lock: true });
         if (!before) throw new PlanError('not_found');
         if (before.status !== 'draft') throw new PlanError('not_a_draft');
+        // shortcut: the plan is not re-checked against the master, so a draft saved before a feature was added goes on sale
+        // without its value and can never gain it; re-check once a draft can be edited (#1407).
         await store.markOnSale(planId);
         await store.recordPlatform({
           actorId: operatorId,

@@ -34,6 +34,9 @@ const urlFor = (role: string) =>
 const aed = (amountMinor: number) => ({ amountMinor, currency: 'AED' as const });
 // Every feature of the seeded master except the plan's own Members and Live jobs, as a Team plan would set them.
 const teamFeatures: PlanFeatures = {
+  'intake.email': { kind: 'on' },
+  'intake.outlook': { kind: 'off' },
+  'intake.cvs': { kind: 'number', value: 200 },
   'evidence.checks': { kind: 'number', value: 500 },
   'evidence.authorship': { kind: 'on' },
   'interviews.calendar': { kind: 'on' },
@@ -192,6 +195,19 @@ describe('Plans (AIV-P5-027)', () => {
       planFeatures: expect.stringContaining('core.members=100, core.jobs=100, api.access=off, auth.sso=off'),
     });
     expect(entry?.after).toMatchObject({ planFeatures: expect.stringContaining('interviews.live=addon 30000 AED') });
+    expect(entry?.after).toMatchObject({
+      planFeatures: expect.stringContaining('intake.cvs=200, intake.email=on, intake.outlook=off'),
+    });
+  });
+
+  // AIV-P2-176: a plan saved before the intake keys existed has no value for them, and nothing makes one up.
+  it('lists a plan with no value for the intake features, its other values unchanged', async () => {
+    await insertWorkspace('Saved before intake', 0, 3);
+    const id = await idOf('Saved before intake');
+    await put(id, 'evidence.checks', 'number', 50, null, null);
+    expect((await plans.list()).find((p) => p.id === id)?.features).toEqual({
+      'evidence.checks': { kind: 'number', value: 50 },
+    });
   });
 
   // SAFETY: mutation check: removed the checkFeatures call from checkPlan -> this test failed (the foreign key refused the row and rolled the plan back, so the error was a database error, code 23503, not PlanError feature_unknown)
@@ -218,6 +234,8 @@ describe('Plans (AIV-P5-027)', () => {
       code: 'feature_negative',
       key: 'evidence.checks',
     });
+    const { 'intake.cvs': _cvs, ...noCvs } = teamFeatures;
+    expect(await refused(noCvs)).toEqual({ code: 'feature_missing', key: 'intake.cvs' });
     expect((await plans.list()).length).toBe(before);
     const stray = await admin.execute<{ n: number }>(sql`select count(*)::int as n from billing.plan_feature pf
       where not exists (select 1 from billing.plan p where p.id = pf.plan_id)`);
