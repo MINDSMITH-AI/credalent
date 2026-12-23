@@ -73,7 +73,6 @@ const toValue = ({ kind, numberValue }: typeof subscriptionOverride.$inferSelect
   return { kind, value: numberValue };
 };
 
-/** One workspace's add-ons and every override, ended ones included: the use case drops those. */
 /** Workspaces per plan id among subscriptions started by `today`. One subscription per workspace (unique), so a row is a workspace. */
 export async function countWorkspacesByPlan(tx: Tx, today: string): Promise<Record<string, number>> {
   const rows = await tx
@@ -84,6 +83,7 @@ export async function countWorkspacesByPlan(tx: Tx, today: string): Promise<Reco
   return Object.fromEntries(rows.map((row) => [row.planId, row.workspaces]));
 }
 
+/** One workspace's add-ons and every override, ended ones included: the use case drops those. */
 export async function findSubscriptionExtras(tx: Tx, ofWorkspace: string): Promise<SubscriptionExtras | null> {
   const [row] = await tx.select().from(workspaceSubscription).where(eq(workspaceSubscription.workspaceId, ofWorkspace));
   if (!row) return null;

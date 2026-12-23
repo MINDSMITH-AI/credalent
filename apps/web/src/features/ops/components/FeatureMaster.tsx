@@ -128,9 +128,10 @@ const featureColumns = (
  * with its reason:
  * - The plan columns are the stored workspace plans, however many, in the order saved; the artboard's four names are
  *   its sample. A draft is marked "(draft)", and a plan saved before a feature joined the master reads "Not set".
- * - No "Unlimited" or "Agreed" values: a plan cannot store them yet (AIV-P5-076, #1405).
- * - The Workspaces count is the workspaces whose started subscription's plan includes the feature. Add-ons and overrides
- *   are not counted: none can be stored yet (AIV-P5-041, #1355).
+ * - Unlimited values are drawn as "Any" (Members) and "Unlimited" (Live jobs). Agreed values are per workspace, so they
+ *   are not a plan column.
+ * - The Workspaces count is the workspaces whose started subscription's plan includes the feature. Bought add-ons and
+ *   agreed overrides are not counted (the shortcut on `workspacesWith`).
  * - The breadcrumb's "Billing and plans" is text, not a link: there is no /ops/billing page yet (AIV-P5-047 onward).
  * - No "See the impact" button in the Actions column: the AFeature artboard (/ops/billing/features/[key]) is AIV-P5-044
  *   (#1358), which builds it and adds the button.
