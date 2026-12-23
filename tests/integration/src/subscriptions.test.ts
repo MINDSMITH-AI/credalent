@@ -284,6 +284,15 @@ describe('A workspace subscription (AIV-P5-028)', () => {
     expect(await count('billing.workspace_subscription')).toBe(3);
   });
 
+  // AIV-P5-039: the feature master's Workspaces column.
+  it('counts the workspaces on each plan, only once their subscription has started', async () => {
+    // All three start on 1 Dec and today is 29 Nov.
+    expect(await subscriptions.workspacesPerPlan()).toEqual({});
+    now = new Date('2026-12-01T00:00:00.000Z');
+    expect(await subscriptions.workspacesPerPlan()).toEqual({ [teamId]: 3 });
+    now = new Date('2026-11-29T09:00:00.000Z');
+  });
+
   it('refuses a workspace that does not exist, before any amount is made', async () => {
     expect(await code(start('0190d4a2-0000-7000-8000-0000000000cd', { workspaceId: GHOST }))).toBe(
       'workspace_not_found',

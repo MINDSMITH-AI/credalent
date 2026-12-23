@@ -10,6 +10,7 @@ import {
   type FeatureType,
 } from '@credalent/billing';
 import { z } from 'zod';
+import { featureCell, type Plan } from './plans.ts';
 
 export { FEATURE_GROUPS, FEATURE_TYPES };
 export type { Feature, FeatureErrorCode };
@@ -84,7 +85,19 @@ export const fieldOf = (code: FeatureErrorCode): FormField | null =>
     }) as const
   )[code as 'key_invalid'] ?? null;
 
-/** The page's four tiles. A count of what is stored is observed; the plan tile has no figure until plans are stored. */
+/**
+ * Workspaces that have a feature: those on a plan that switches it on or sets it above 0 (Members and Live jobs from the
+ * plan's own fields). An add-on on offer is not counted: no workspace can buy one yet (AIV-P5-041, #1355).
+ */
+export function workspacesWith(feature: Feature, plans: readonly Plan[], perPlan: Record<string, number>): number {
+  return plans.reduce((total, plan) => {
+    const cell = featureCell(plan, feature);
+    const has = cell.kind === 'included' || (cell.kind === 'number' && cell.value > 0);
+    return has ? total + (perPlan[plan.id] ?? 0) : total;
+  }, 0);
+}
+
+/** The page's tiles counted from the master. A count of what is stored is observed. */
 export function featureTiles(features: readonly Feature[]) {
   const addOns = features.filter((f) => f.type === 'addon' || f.type === 'on_off_addon');
   return {

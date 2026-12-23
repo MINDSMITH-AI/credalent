@@ -1,12 +1,12 @@
 # ADR-023: How plan features gate the app (entitlements)
 
-- **Status:** Proposed, 11 Dec 2026. Points 1, 5 and 6 are the owner's to decide; points 2, 3, 4, 7 and 8 are the developer's. It becomes Accepted when the owner confirms or changes points 1, 5 and 6 on #1367; the date and both deciders are then written here.
+- **Status:** Accepted, 11 Dec 2026. The owner accepted points 1, 5 and 6 as proposed (on #1367); points 2, 3, 4, 7 and 8 are the developer's; extended 23 Dec 2026 (points 9 to 15).
 - **Ticket:** AIV-P5-038 (#1367), epic AIV-P2-E08 (#291). Gates AIV-P5-039 to AIV-P5-045 (#1353 to #1359).
 - **Extends:** AGENTS.md 1.8 (paying never changes ranking) and its architecture test. Changes no other rule.
 
 ## Context
 
-Artboards 5.1 to 5.3 draw a five-step model: a **feature master**, **plans** that pick features and set limits, **subscriptions** that add add-ons and agreed overrides for one workspace, **entitlements** worked out per workspace, and the **main app**, where routes, buttons, emails and the API show, lock or limit. The master holds 14 features in 6 groups, such as `core.seats` (a limit), `evidence.checks` (a monthly quota, AED 5 each above it), `interviews.live` (on, off or add-on) and `packs.client` (on or off).
+Artboards 5.1 to 5.3 draw a five-step model: a **feature master**, **plans** that pick features and set limits, **subscriptions** that add add-ons and agreed overrides for one workspace, **entitlements** worked out per workspace, and the **main app**, where routes, buttons, emails and the API show, lock or limit. The master holds 16 features in 7 groups, such as `core.members` (a limit), `evidence.checks` (a monthly quota, AED 5 each above it), `interviews.live` (on, off or add-on) and `packs.client` (on or off).
 
 Gating the app on a paid plan touches the safety rules: paying never changes ranking (1.8), thin evidence is a gap and never a lower score (1.6), lower-ranked candidates stay visible (1.5). The pilot has every feature on and shows no price (#703). The billing module is AIV-P4-001 (#164). Operator work is paused until the pilot gate (CLAUDE.md); this decision records the rules so the build tickets do not invent them.
 
@@ -26,6 +26,20 @@ Gating the app on a paid plan touches the safety rules: paying never changes ran
 6. **A downgrade or an ended override locks only new actions.** _Owner decides._ Data already created stays readable, because a customer who stops paying still owns the records and the candidates in them (AGENTS.md 1.5, 1.9). A change to a plan applies to existing subscriptions at their next renewal unless the operator chooses "now" (artboard 5.2). An override ends on its end date and the plan value comes back.
 7. **The architecture rule is extended.** The rule `paying-never-changes-ranking` (`tests/architecture/src/rules.ts`, checked by `tests/architecture/src/boundaries.test.ts`) already stops assessment, jobs, evidence, intake, interviews, decisions and the assistant importing `billing`. AIV-P5-042 (#1356) keeps that list, covers any module split out later to score or order candidates (ranking lives in `assessment` today), bans the `billing` schema and table names in scoring and ranking files so a direct query cannot get round the import rule, and adds a check that no scoring or ranking function takes an entitlement, plan or quota value as an argument. Entitlements are checked at the edge (route, server action, API, worker job intake), never inside a score.
 8. **The billing module owns it, and only operators change it.** `billing` owns the master, plans, subscriptions and the one check every module calls. Its records are platform data keyed by opaque workspace ids and hold no personal data, so they follow [ADR-012](ADR-012-operator-console.md) point 6 (read as aggregates and opaque ids, no bypass of tenant policies). Only a `platformOperator` changes them; each change is audited in `audit.platform_entry` with actor, time and reason (required for every billing action; the action list there needs a migration), and the audit write is the last statement (AGENTS.md 3.6). A change to one workspace's subscription, add-on or override is also written to that workspace's `audit.entry` in the same transaction, as [ADR-012](ADR-012-operator-console.md) point 8 requires.
+9. **A workspace without a subscription reads the default plan.** A workspace with no subscription, or whose subscription has ended, reads the plan an operator has marked as the default plan. Until a plan is marked, the check grants every key and applies no limit or quota, so turning pilot mode off never locks a workspace by accident. Built with AIV-P5-042 (#1356).
+   _Owner, 23 Dec 2026._
+10. **A value a plan does not hold.** A missing on/off switch reads Off; a missing limit or monthly quota applies none. This is also how a feature added to the master after a plan went on sale behaves. Plans are not versioned: the operator makes a new plan and moves workspaces to it (AIV-P5-057, #1366). AIV-P5-042 (#1356) and AIV-P2-177 (#1834) follow this one rule.
+    _Owner, 23 Dec 2026._
+11. **An unpaid invoice never locks a workspace by itself.** An operator ends a subscription after a preview, with a reason; from that day the workspace reads the default plan (point 9) and point 6 applies: only new actions lock.
+    _Owner, 23 Dec 2026._
+12. **Workspaces pay by invoice only.** There is no self-serve checkout or upgrade. The workspace admin's plan and usage page shows the plan, what it includes and usage, and says how to ask for a change. It shows no price and is not found in the pilot.
+    _Owner, 23 Dec 2026._
+13. **`api.access` does not cover the ChatGPT and Claude connector** (`/api/mcp`, [ADR-021](ADR-021-recruiter-chosen-chatgpt-and-claude.md)). The connector gets its own on/off key, added by the ticket that wires the remaining routes (AIV-P5-070, #1390).
+    _Owner, 23 Dec 2026._
+14. **`evidence.authorship` stays a key and never locks anything.** It is in every plan and is declared on its route, because a score cites it (AGENTS.md 1.6).
+    _Owner, 23 Dec 2026._
+15. **Candidate Plus stays a separate model:** one plan and one price in code, not driven by the feature master, until a second candidate plan exists.
+    _Owner, 23 Dec 2026._
 
 Feature keys never change once a plan uses them; renaming a feature changes its label only (artboard 5.1).
 
@@ -33,5 +47,6 @@ Feature keys never change once a plan uses them; renaming a feature changes its 
 
 - **Build tickets follow this ADR.** AIV-P5-039 (#1353) to AIV-P5-045 (#1359) are amended where they differ, and AIV-P4-001 (#164) states which part of the billing contract it builds: the typed key list and the one check. Until the owner accepts, they build nothing that depends on points 1, 5 or 6.
 - **Intake, evidence and interviews cannot import `billing`.** A quota that holds new CVs, an evidence check over quota or a locked live interview (point 5) is therefore applied by the composition root, which calls the check and tells the module only what to do, never why. AIV-P5-043 (#1357) settles the mechanism and keeps these modules free of any plan value.
+- **The worker gets the same guard as the web app,** built with AIV-P5-043 (#1357), since worker job intake is an edge (point 5).
 - **One more thing to read on every request.** The per-request memo keeps it to one read. If it shows up in a measurement, point 4's cache is the next step.
 - **Owner decisions record the product rules; the code never decides them.** A pilot customer sees no plan, price or lock, whatever is stored.

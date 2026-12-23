@@ -9,6 +9,7 @@ import type { User } from '@credalent/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addFeatureToMaster,
+  countWorkspacesPerPlan,
   createDraftPlan,
   applyStatusChange,
   dashboardReads,
@@ -151,6 +152,7 @@ const subscriptionContract = vi.hoisted(() => ({
   })),
   createWorkspaceSubscription: vi.fn(async (_input: unknown) => ({ id: 'sub-1' })),
   grantComplimentaryPlus: vi.fn(async (_input: unknown) => {}),
+  workspacesPerPlan: vi.fn(async () => ({ 'plan-1': 2 })),
 }));
 const existence = vi.hoisted(() => ({
   ports: undefined as
@@ -692,6 +694,18 @@ describe('the feature master (AIV-P5-039)', () => {
     expect(master.list).not.toHaveBeenCalled();
     expect(master.addFeature).not.toHaveBeenCalled();
     expect(master.editFeature).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed `await billingConsole()` from countWorkspacesPerPlan -> this test failed (resolved)
+  it('counts workspaces per plan for an operator only, and not while the pilot runs', async () => {
+    session.mockResolvedValue(ALEX);
+    await expect(countWorkspacesPerPlan()).rejects.toThrow('403');
+    session.mockResolvedValue(PIA);
+    pilot.on = true;
+    await expect(countWorkspacesPerPlan()).rejects.toThrow('404');
+    expect(subscriptionContract.workspacesPerPlan).not.toHaveBeenCalled();
+    pilot.on = false;
+    expect(await countWorkspacesPerPlan()).toEqual({ 'plan-1': 2 });
   });
 
   // SAFETY: mutation check: removed the pilotMode check from billingConsole -> this test failed (resolved)
