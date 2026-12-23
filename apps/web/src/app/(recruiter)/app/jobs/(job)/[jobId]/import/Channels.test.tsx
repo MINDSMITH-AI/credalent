@@ -130,9 +130,9 @@ describe('Needs review', () => {
     expect(fake.addWaitingArrivals).toHaveBeenCalledExactlyOnceWith({ jobId: JOB, arrivalIds: ['item-1', 'item-2'] });
   });
 
-  it('says "Could not load the list." with "Try again"', async () => {
+  it('says "We could not load the list. Try again." with "Try again"', async () => {
     const { user, retry } = await show({ review: null });
-    expect(screen.getByText('Could not load the list.')).toBeTruthy();
+    expect(screen.getByText('We could not load the list. Try again.')).toBeTruthy();
     expect(await violations()).toEqual([]);
     await user.click(button('Try again'));
     expect(retry).toHaveBeenCalledOnce();

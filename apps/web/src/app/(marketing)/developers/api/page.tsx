@@ -15,6 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('apiDocs.title'), alternates: { canonical: '/developers/api' } };
 }
 
+/** When the description last changed. */
+const UPDATED = '2026-12-23';
 const ANSWERS = ['202', '401', '403', '404', '405', '409', '413', '415', '422', '429', '500'] as const;
 
 export default async function ApiDocsPage() {
@@ -46,7 +48,7 @@ export default async function ApiDocsPage() {
         current: false,
       }))}
       title={t('apiDocs.title')}
-      updated={t('apiDocs.updated')}
+      updated={t('legal.updated', { date: new Date(UPDATED) })}
       sections={[
         { key: 'start', title: t('apiDocs.start.title'), body: t('apiDocs.start.body') },
         { key: 'request', title: t('apiDocs.request.title'), body: t('apiDocs.request.body'), code: request },

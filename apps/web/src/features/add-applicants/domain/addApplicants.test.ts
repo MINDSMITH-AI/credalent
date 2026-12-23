@@ -12,7 +12,8 @@ const ids = (n: number) =>
 describe('SOURCE_OPTIONS', () => {
   it("offers every intake source but a member's link (recruiter, AIV-P1-076) exactly once, each with its label", async () => {
     expect(SOURCE_OPTIONS.toSorted()).toEqual(
-      SOURCES.filter((s) => s !== 'recruiter' && s !== 'spreadsheet' && s !== 'invited').toSorted(),
+      // Nor the ones only an arrival records (AIV-P2-167).
+      SOURCES.filter((s) => !['recruiter', 'spreadsheet', 'invited', 'api', 'outlook'].includes(s)).toSorted(),
     );
     const labels = (await intlConfig('en', 'UTC')).messages.addApplicants.sources;
     expect(SOURCE_OPTIONS.map((s) => labels[s])).toEqual(['LinkedIn', 'Referral', 'Email', 'WhatsApp', 'Careers page']);

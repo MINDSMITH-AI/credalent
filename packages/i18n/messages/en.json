@@ -9627,7 +9627,7 @@
         "daily_limit": "Daily limit reached",
         "not_filed": "Arrived but was not added"
       },
-      "loadFailed": "Could not load the list.",
+      "loadFailed": "We could not load the list. Try again.",
       "retry": "Try again",
       "pages": "Pages of Needs review",
       "add": "Add {count, plural, one {# waiting CV} other {# waiting CVs}}",
@@ -9645,7 +9645,6 @@
   },
   "apiDocs": {
     "title": "Send a CV to a job by API",
-    "updated": "Version 1, 23 December 2026",
     "start": {
       "title": "Before you start",
       "body": "A recruiter turns on “Send CVs by API” on the job’s Add CVs page and copies the job id. A workspace admin creates an API key under Settings, Integrations. Keep the key on your server: it can add applicants and reads nothing back."
@@ -9660,7 +9659,7 @@
     },
     "answers": {
       "title": "Answers",
-      "body": "A success carries an opaque id and nothing else. A refusal carries a short error code and writes nothing.",
+      "body": "A success carries the request’s id and nothing else. A refusal carries a short error code and writes nothing.",
       "202": "202 Accepted: the CV is taken. It appears on the job once its security scan is clean.",
       "401": "401: no API key, or a revoked or unknown one.",
       "403": "403: the workspace is suspended, not approved or closed.",
