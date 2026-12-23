@@ -226,6 +226,14 @@ export const ACTIONS = [
   // AIV-P2-171: a workspace admin created or revoked a workspace API key; the subject is the key's opaque id.
   'api_key.created',
   'api_key.revoked',
+  // AIV-P2-167: a channel was turned on for a job (with its standing confirmation) or off; the subject is the job.
+  'intake.channel_enabled',
+  'intake.channel_disabled',
+  // AIV-P2-167: Credalent filed an arrival under that confirmation, with nobody at the screen.
+  'intake.arrival_filed',
+  // AIV-P2-168, AIV-P2-170: a person took an item off the Needs review list, or added the waiting CVs.
+  'intake.arrival_dismissed',
+  'intake.waiting_added',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

@@ -15,6 +15,7 @@ import {
   type Ports,
   type RemovalPorts,
 } from './application/applications.ts';
+import { channelUseCases, type ChannelPorts } from './application/channels.ts';
 import { applyDecisions, type DecisionStagePorts } from './application/decisions.ts';
 import { practicalFactsUseCases, recordCandidateFacts } from './application/practicalFacts.ts';
 import { advanceSheetImport, sheetImportUseCases, type SheetWorkerPorts } from './application/sheetImports.ts';
@@ -53,6 +54,7 @@ import {
   submittedToClient,
   uploadLinkStore,
 } from './infrastructure/repository.ts';
+import { channelStore } from './infrastructure/channelRepository.ts';
 import { readSheetCells } from './infrastructure/sheetFile.ts';
 import { withdrawable, type Application } from './domain/application.ts';
 import { inbox, outbox } from './infrastructure/schema.ts';
@@ -76,11 +78,17 @@ const releasedEntry = ({ id, jobId, personId }: Application) => ({
 });
 
 /**
+ * What the channel arrivals call (AIV-P2-167), from the files composition; without `fileState` they all throw. The
+ * worker, which only settles, passes `fileState` alone.
+ */
+export type ChannelFilePorts = Pick<ChannelPorts, 'fileState' | 'storeFile' | 'discardFile'>;
+
+/**
  * `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. `interviews` are what choosing for interview
  * calls (AIV-P1-114): the interviews contract's `createInterview`, as a function so the modules need no package edge; without them `chooseForInterview` throws.
  */
 export function createIntake(
-  workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'listClients'>,
+  workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'listClients' | 'getSettings'>,
   candidates: Pick<CandidatesContract, 'findOrCreatePerson' | 'findPerson'>,
   jobs: Pick<JobsContract, 'getJob' | 'jobsFor'>,
   /** The candidates composition's `displayNamesInWorkspace` (AIV-P1-086). */
@@ -94,6 +102,7 @@ export function createIntake(
   existing?: AddExistingPorts,
   /** Who may be invited to another job (AIV-P2-023); without it the invitation calls throw. */
   invitee?: InvitationPagePorts['invitee'],
+  files?: ChannelFilePorts,
 ): IntakeContract {
   const jobResource = async (ctx: WorkspaceContext, jobId: string) => {
     const job = await jobs.getJob(ctx, jobId);
@@ -104,7 +113,7 @@ export function createIntake(
     (await workspaces.getWorkspace(ctx))?.synthetic === true;
   const authorize = (ctx: WorkspaceContext, action: Action, resource?: JobResource) =>
     workspaces.authorize(ctx, action, resource);
-  const { checkEmails, ...applications } = applicationUseCases({
+  const { checkEmails, fileChannelArrival, ...applications } = applicationUseCases({
     storeFor: intakeStore,
     publishApplicationReceived: (tx, source) =>
       enqueue(tx, outbox, ApplicationReceivedV1, {
@@ -249,8 +258,77 @@ export function createIntake(
       ),
     now,
   });
-  return { ...applications, ...sheets, ...uploadLinks, ...invitations, ...facts };
+  const channels = channelUseCases({
+    channelStoreFor: channelStore,
+    authorize,
+    jobResource,
+    jobOpen,
+    timeZone: async (ctx) => (await workspaces.getSettings(ctx)).timeZone,
+    fileState: (tx, workspaceId, fileId) => {
+      if (!files) throw new Error('Channel arrivals are not wired in this app');
+      return files.fileState(tx, workspaceId, fileId);
+    },
+    ...(files?.storeFile && { storeFile: files.storeFile }),
+    ...(files?.discardFile && { discardFile: files.discardFile }),
+    file: fileChannelArrival,
+    auditSwitch: (ctx, { jobId, channel, enabled, wordingKey, wordingVersion }) =>
+      audit.record(member(ctx), {
+        action: enabled ? 'intake.channel_enabled' : 'intake.channel_disabled',
+        subject: { type: 'job', id: jobId },
+        after: { jobId, channel, ...(enabled && { wordingKey, wordingVersion }) },
+      }),
+    auditFiled: (ctx, { arrival, applicationId, personId }) =>
+      audit.record(
+        { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'system' } },
+        {
+          action: 'intake.arrival_filed',
+          subject: { type: 'application', id: applicationId },
+          after: { jobId: arrival.jobId, candidateId: personId, channel: arrival.channel, arrivalId: arrival.id },
+        },
+      ),
+    auditDismissed: (ctx, { id, jobId, channel, reason }) =>
+      audit.record(member(ctx), {
+        action: 'intake.arrival_dismissed',
+        subject: { type: 'channel_arrival', id },
+        after: { jobId, channel, reason },
+      }),
+    auditWaitingAdded: (ctx, jobId, count) =>
+      audit.record(member(ctx), {
+        action: 'intake.waiting_added',
+        subject: { type: 'job', id: jobId },
+        after: { jobId, count },
+      }),
+    newId: () => uuidv7(),
+    now,
+  });
+  return { ...applications, ...sheets, ...uploadLinks, ...invitations, ...facts, ...channels };
 }
+
+/**
+ * The worker's handler for a settled upload (FileClean.v1, FileRejected.v1): arrivals waiting for that file are filed
+ * or listed (AIV-P2-167), once per message id. `context` is the system's recruiter context for the workspace
+ * (`channelContextAsSystem`), null when the workspace is gone.
+ */
+export const createChannelFileHandler = (config: {
+  event: EventDefinition<{ fileId: string }>;
+  intake: Pick<IntakeContract, 'settleChannelFile'>;
+  context: (tx: Tx, workspaceId: string) => Promise<WorkspaceContext | null>;
+}): Handler<{ fileId: string }> => ({
+  event: config.event,
+  inbox,
+  consumer: `intake.channel.${config.event.type === 'FileClean.v1' ? 'clean' : 'rejected'}`,
+  handle: async (tx, { fileId }, envelope) => {
+    const ctx = await config.context(tx, envelope.workspaceId);
+    if (ctx) await config.intake.settleChannelFile(ctx, fileId);
+  },
+});
+
+/** The audit scope of a member's own command. */
+const member = (ctx: WorkspaceContext) => ({
+  tx: ctx.tx,
+  workspaceId: ctx.workspaceId,
+  actor: { type: 'user', id: ctx.userId } as const,
+});
 
 /** The person as `candidateId` (ADR-025), the job for its trail; no name, message or token (AGENTS.md 1.2). */
 const invitationEntry = ({ id, jobId, personId, expiresAt }: InvitationRow, applicationId?: string) => ({

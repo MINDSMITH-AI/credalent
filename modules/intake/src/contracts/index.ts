@@ -29,12 +29,28 @@ import type {
   RestoreToJobInput,
   RestoreToJobResult,
 } from '../application/applications.ts';
+import type { ChannelUseCases } from '../application/channels.ts';
 import type { InvitationPreview, InvitationTarget } from '../application/invitations.ts';
 import type { SheetImportView } from '../application/sheetImports.ts';
 import type { SheetMapping } from '../domain/sheet.ts';
 import type { PracticalFactsInput } from '../domain/practicalFacts.ts';
 import type { StoredPracticalFacts } from '../application/practicalFacts.ts';
 
+export {
+  ADDABLE_REASONS,
+  CHANNEL_DAILY_CAP,
+  CHANNEL_WORDING_KEY,
+  CHANNELS,
+  REVIEW_REASONS,
+} from '../domain/channel.ts';
+export type { ArrivalStatus, Channel, ReviewReason } from '../domain/channel.ts';
+export type {
+  ChannelArrivalInput,
+  ChannelArrivalResult,
+  JobChannels,
+  ReviewItem,
+  SetChannelInput,
+} from '../application/channels.ts';
 export {
   CHOICE_REASON_MAX,
   chosenOrDecided,
@@ -139,6 +155,23 @@ export const SheetImportRequestedV1 = {
 
 /** Every call takes the request context from `WorkspacesContract.withWorkspace` and runs in its scoped transaction. */
 export interface IntakeContract {
+  // CVs that arrive with nobody at the screen (AIV-P2-167, AIV-P2-168, AIV-P2-170). Admins and recruiters only
+  // (`candidate.create`: `ForbiddenError` otherwise), on a job of the workspace (`IntakeError('job_not_found')`).
+  /** Which channels are on for the job, and whether today's cap of automatic arrivals is reached. */
+  jobChannels: ChannelUseCases['jobChannels'];
+  /** Turns a channel on (the standing right-to-process confirmation required) or off; audited. */
+  setChannel: ChannelUseCases['setChannel'];
+  /**
+   * Takes one arrived attachment: see `application/channels.ts`. Throws `IntakeError` `channel_off`, `job_closed`,
+   * `idempotency_conflict` and, for the API channel, `file_type`, `file_too_large`, `file_empty`, `file_rejected` and
+   * `daily_limit`. The caller has authenticated the channel.
+   */
+  receiveChannelArrival: ChannelUseCases['receiveChannelArrival'];
+  /** The worker's half: a stored file's scan settled. */
+  settleChannelFile: ChannelUseCases['settleChannelFile'];
+  listNeedsReview: ChannelUseCases['listNeedsReview'];
+  dismissArrival: ChannelUseCases['dismissArrival'];
+  addWaiting: ChannelUseCases['addWaiting'];
   // Inviting someone who applied themselves to another job (AIV-P2-023). Admins and recruiters only
   // (`candidate.create`, no job: `ForbiddenError` for job-scoped roles).
   /**

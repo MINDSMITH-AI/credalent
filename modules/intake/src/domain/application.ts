@@ -3,7 +3,8 @@
 /**
  * Where an application came from, as the Inbox shows it; `recruiter` is a link a member added (AIV-P1-076),
  * `spreadsheet` a row of an imported CSV or Excel file (AIV-P1-103), `invited` an accepted invitation to another job
- * (AIV-P2-023): only the invited person's own acceptance records it, never a member.
+ * (AIV-P2-023): only the invited person's own acceptance records it, never a member; `api` and `outlook` are channel
+ * arrivals (AIV-P2-167, domain/channel.ts).
  */
 export const SOURCES = [
   'linkedin',
@@ -14,6 +15,8 @@ export const SOURCES = [
   'recruiter',
   'spreadsheet',
   'invited',
+  'api',
+  'outlook',
 ] as const;
 export type Source = (typeof SOURCES)[number];
 
@@ -198,7 +201,8 @@ export type ImportBatch = {
   cvs: number;
 };
 
-const WORDING_KEY = /^import\.rightToProcess\.(v[1-9]\d{0,3})$/;
+// One save's confirmation, or a channel's standing one (AIV-P2-167).
+const WORDING_KEY = /^(?:import|channels)\.rightToProcess\.(v[1-9]\d{0,3})$/;
 
 /** The version suffix of a confirmation wording key, or null when the key is not one (the key comes from the app, never the browser). */
 export const wordingVersion = (key: string): string | null => WORDING_KEY.exec(key)?.[1] ?? null;
@@ -273,6 +277,16 @@ const MESSAGES = {
   application_removed: 'This person was removed from this job. Restore them to the job instead of inviting them',
   application_withdrawn: 'This person withdrew from this job, so they cannot be invited to it again',
   invitation_already_sent: 'An invitation to this job was just made for this person',
+  // Channel arrivals (AIV-P2-167); the words never carry a file name or an address.
+  channel_off: 'This channel is not turned on for this job.',
+  job_closed: 'This job is closed.',
+  file_type: 'Not a PDF or Word file.',
+  file_too_large: 'Over 10 MB.',
+  file_empty: 'The file is empty.',
+  file_rejected: 'The file failed the security scan or is not what its name says.',
+  daily_limit: 'The daily limit of automatic CVs for this job is reached.',
+  idempotency_conflict: 'This key was already used for a different file.',
+  arrival_not_found: 'That item is no longer on the list.',
 } as const;
 
 export type IntakeErrorCode = keyof typeof MESSAGES;

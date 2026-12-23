@@ -5047,7 +5047,9 @@
       "careers_page": "Careers page",
       "recruiter": "Recruiter",
       "spreadsheet": "Spreadsheet",
-      "invited": "Invited"
+      "invited": "Invited",
+      "api": "API",
+      "outlook": "Outlook"
     },
     "status": "{ready} of {total} ready{failed, plural, =0 {} other { · # could not be used}}",
     "files": "{count, plural, one {# file} other {# files}}",

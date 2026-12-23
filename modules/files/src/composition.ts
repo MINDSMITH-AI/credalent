@@ -181,6 +181,15 @@ export function createCvLinkFetcher(config: {
 export const readFilePurposeAsSystem = async (tx: Tx, workspaceId: string, fileId: string) =>
   (await fileStore(tx).find({ workspaceId }, fileId))?.purpose ?? null;
 
+/**
+ * A workspace file's scan status and hash, or null when the workspace has no such file, read as the system in a
+ * workspace-scoped transaction: channel arrivals (AIV-P2-167) file only a `clean` one.
+ */
+export const readFileStateAsSystem = async (tx: Tx, workspaceId: string, fileId: string) => {
+  const file = await fileStore(tx).find({ workspaceId }, fileId);
+  return file ? { status: file.status, sha256: file.sha256 } : null;
+};
+
 /** `readCleanFile` over the worker's transaction (CV parsing, AIV-P1-025). */
 export function createCleanFileReader(blobs: Pick<BlobStore, 'read'>) {
   return (tx: Tx, workspaceId: string, fileId: string) =>
