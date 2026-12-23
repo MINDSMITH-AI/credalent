@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import ts from 'typescript';
 
 export type Violation = { rule: string; file: string; detail: string };
 
@@ -29,6 +30,20 @@ const BILLING_TABLE =
 // Azure's `insufficient_quota` error, an interview plan's `planId`, a `liveJobs` list.
 const PAID_VALUE =
   /[Ee]ntitlement|(?<![Ii]nsufficient_?)[Qq]uota(?!tion|ble)|\b(?:FeatureKey|PlanFeatures|PlanFields|SubscriptionExtras|membersIncluded)\b/;
+// The words left out of PAID_VALUE (a module's own `planId` or `liveJobs` list is fine) may still never be a numeric
+// parameter: that is a plan or limit value handed to a function (ADR-023 point 7). `limit` alone is paging.
+// shortcut: a parameter, or a property of its inline type, annotated with `number`; `planId` (an id, as an interview
+// plan's is), a named type or an inferred type slips past.
+const PAID_PARAMETER = /^(?:planLimit|membersIncluded|memberLimit|seatLimit|liveJobs|jobLimit)$/;
+const takesPaidNumber = (file: string, text: string) => {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const visit = (node: ts.Node, inParameter: boolean): boolean =>
+    ((ts.isParameter(node) || (inParameter && ts.isPropertySignature(node))) &&
+      PAID_PARAMETER.test(node.name.getText(source)) &&
+      /\bnumber\b(?!\[)/.test(node.type?.getText(source) ?? '')) ||
+    !!ts.forEachChild(node, (child) => visit(child, inParameter || ts.isParameter(node)) || undefined);
+  return visit(source, false);
+};
 const RANKING_SOURCE = /\.(?:ts|tsx|mts|js|mjs|sql)$/;
 
 /** Recruiter-side modules never import candidate-accounts, so none can tell a recruiter is also a candidate (ADR-009). */
@@ -291,7 +306,7 @@ export function findViolations(root: string): Violation[] {
             detail: `${name} may not name the billing schema or its tables (AGENTS.md 1.8, ADR-023 point 7)`,
           });
         // SQL holds seeded catalogue prose ("deployments, quotas"), never a function's argument.
-        if (!file.endsWith('.sql') && PAID_VALUE.test(text))
+        if (!file.endsWith('.sql') && (PAID_VALUE.test(text) || takesPaidNumber(file, text)))
           violations.push({
             rule: 'paying-never-changes-ranking',
             file: rel,

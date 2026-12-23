@@ -26,6 +26,8 @@ const createJobWithDraftRubric = vi.fn(async (..._args: unknown[]) => ({
   rubricVersion: { id: 'v1' },
 }));
 
+const savedForRequest = vi.fn(async (..._args: unknown[]) => false);
+
 // As in server/workspace.ts: a refused role renders the 403 page.
 // The plan allows everything here unless a test says otherwise; the guards have their own tests.
 const featureLock = vi.fn(async (..._args: unknown[]): Promise<object | null> => null);
@@ -52,7 +54,7 @@ const storeUpload = vi.fn(async (..._args: unknown[]) => 'f1');
 let storage: { files: { storeUpload: typeof storeUpload } } | null = { files: { storeUpload } };
 vi.mock('@/server/files', () => ({ getFiles: () => storage }));
 vi.mock('@/server/jobs', () => ({
-  getJobs: () => ({ createJobWithDraftRubric }),
+  getJobs: () => ({ createJobWithDraftRubric, savedForRequest }),
   getCatalogue: () => ({
     getPublishedCatalogue: async () => (await import('@/test/catalogue-v1.ts')).CATALOGUE_V1,
   }),
@@ -99,9 +101,17 @@ describe('addJob (server action)', () => {
   // SAFETY: mutation check: removed the featureLock call from addJob -> this test failed (the job was created)
   it('at the live jobs limit saves nothing and says so (AIV-P5-070)', async () => {
     featureLock.mockResolvedValueOnce({ error: 'quota_reached', feature: 'core.jobs' });
-    await expect(submit(job)).resolves.toMatchObject({ saved: false, error: 'limit' });
+    await expect(submit(job)).resolves.toMatchObject({ saved: false, error: 'quota_reached', feature: 'core.jobs' });
     expect(featureLock).toHaveBeenCalledWith(expect.anything(), 'core.jobs');
     expect(createJobWithDraftRubric).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: returned the lock without asking savedForRequest -> this test failed
+  it('a double submit of the job that filled the limit reads saved, not refused', async () => {
+    featureLock.mockResolvedValueOnce({ error: 'quota_reached', feature: 'core.jobs' });
+    savedForRequest.mockResolvedValueOnce(true);
+    await expect(submit(job)).resolves.toMatchObject({ saved: true, error: null, jobId: 'j1' });
+    expect(savedForRequest).toHaveBeenCalledWith(expect.anything(), requestId);
   });
 
   it('saves the job and its scoring guide, synthetic from the workspace, never the form, and shows the saved state', async () => {

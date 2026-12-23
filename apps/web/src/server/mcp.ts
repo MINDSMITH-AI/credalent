@@ -213,7 +213,7 @@ function toolCall<I extends z.ZodObject>(
         if (error instanceof FeatureLocked) {
           outcome = 'forbidden';
           // MCP answers in the protocol, not by HTTP status: the refusal's body, the key only.
-          return toolError(JSON.stringify(error.lock));
+          return await refusal('mcp.featureLocked', { feature: error.lock.feature });
         }
         if (error instanceof ForbiddenError) {
           outcome = 'forbidden';

@@ -293,7 +293,7 @@ export function NewJobForm(props: NewJobFormProps) {
       <Steps label={labels.steps} steps={labels.stepList} current={props.drafted ? 1 : 0} doneLabel={labels.stepDone} />
       {state.error && (
         <p role="alert" className="text-body text-text">
-          {labels.errors[state.error]}
+          {labels.errors[state.feature ? 'limit' : state.error]}
         </p>
       )}
       {props.restored && (

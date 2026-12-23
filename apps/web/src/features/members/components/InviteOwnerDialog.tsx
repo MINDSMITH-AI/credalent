@@ -45,7 +45,7 @@ export function InviteOwnerDialog({
           confirmLabel={t('confirm')}
           pendingLabel={t('pending')}
           cancelLabel={t('cancel')}
-          errorMessage={t('failed')}
+          errorMessage={t(view.atLimit ? 'limit' : 'failed')}
           confirmDisabled={!view.canConfirm}
           onConfirm={view.onConfirm}
           onCancel={() => {}}
@@ -99,7 +99,7 @@ export function InviteOwnerDialog({
       </div>
       {view.copyFailed && (
         <p role="alert" className="text-body text-err-text">
-          {t('copyAgainFailed')}
+          {t(view.atLimit ? 'limit' : 'copyAgainFailed')}
         </p>
       )}
       <SuccessBanner>{view.emailed && t('sent', { email: view.emailed })}</SuccessBanner>

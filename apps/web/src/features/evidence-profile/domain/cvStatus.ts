@@ -1,4 +1,5 @@
 import type { CvStatusView } from '@credalent/evidence';
+import type { FeatureLock } from '../../shell/domain/featureLock.ts';
 import { z } from 'zod';
 
 /**
@@ -34,8 +35,9 @@ export const retrySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('reread'), candidateId: z.uuid(), jobId: z.uuid() }),
 ]);
 export type RetryTarget = z.infer<typeof retrySchema>;
-/** `quota_reached`: the month's evidence checks are used up (AIV-P5-043); nothing was queued. */
-export type RetryResult = { ok: true } | { ok: false; error: 'invalid' | 'refused' | 'failed' | 'quota_reached' };
+/** A lock (`quota_reached`, the key): the month's evidence checks are used up (AIV-P5-043); nothing was queued. */
+export type RetryResult =
+  { ok: true } | { ok: false; error: 'invalid' | 'refused' | 'failed' } | ({ ok: false } & FeatureLock);
 
 /** What a CV's "Try again" shows: whether a retry is running, and a refusal or failure to say beside it. */
 export type CvRetryView = {

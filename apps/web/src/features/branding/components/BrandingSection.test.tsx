@@ -93,3 +93,19 @@ describe('Scenario: An agency colour (ADR-016 point 8)', () => {
     expect(screen.getByRole('alert').textContent).toBe('Enter a colour as # followed by six hex digits.');
   });
 });
+
+describe('AIV-P5-070: the plan has no workspace branding', () => {
+  it('keeps the saved branding in view, read-only, under the locked note and not the admin-only line', () => {
+    render(
+      <IntlProvider {...intl}>
+        <BrandingSection view={view()} canEdit={false} lockedNote={<p>Not in your plan</p>} />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('Not in your plan')).toBeTruthy();
+    expect(screen.queryByText('Only an admin can change the branding.', { exact: false })).toBeNull();
+    expect(screen.getByRole('img', { name: 'Gulf Talent Partners logo on a light page' })).toBeTruthy();
+    expect((screen.getByLabelText('Workspace name') as HTMLInputElement).readOnly).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Replace' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
+  });
+});

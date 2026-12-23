@@ -790,7 +790,8 @@
       "anotherCv": "Ask for another CV",
       "anotherCvFor": "Ask for another CV from {name}",
       "notAssessed": "Not assessed yet. Only the CV has been read.",
-      "budgetUsed": "Not assessed: the daily AI budget was used up. Try again."
+      "budgetUsed": "Not assessed: the daily AI budget was used up. Try again.",
+      "notInspected": "Not inspected yet"
     },
     "linkStatus": {
       "pending": "Reading the link…",
@@ -1207,7 +1208,8 @@
       "changed": "This interview has changed since the preview. Ask me to prepare it again.",
       "alreadySent": "The invitation for this time was already sent."
     },
-    "jobClosed": "This job is closed. Reopen it in Credalent to make changes."
+    "jobClosed": "This job is closed. Reopen it in Credalent to make changes.",
+    "featureLocked": "Your workspace’s plan does not include this ({feature}). Nothing was changed. Ask your workspace admin."
   },
   "access": {
     "forbiddenTitle": "You do not have access to this",
@@ -4039,7 +4041,8 @@
       "defaultReason": "Reopened {job}",
       "required": "Say why the job is reopening.",
       "consequence": "The job returns to the stage it was closed from.",
-      "pending": "Reopening…"
+      "pending": "Reopening…",
+      "limit": "Your plan’s live jobs limit is reached. The job stays closed. Ask your workspace admin."
     },
     "applyLink": {
       "open": "Apply link and visibility",
@@ -4938,6 +4941,7 @@
     },
     "errors": {
       "lastAdmin": "A workspace needs at least one admin.",
+      "limit": "Your plan’s member limit is reached. No new link was made. Ask your workspace admin.",
       "failed": "That change did not go through. Try again."
     },
     "jobsDialog": {
@@ -5014,7 +5018,8 @@
       "failed": "That did not go through.",
       "sent": "Invitation emailed to {email}.",
       "copyAgain": "Copy the link again",
-      "copyAgainFailed": "That did not go through."
+      "copyAgainFailed": "That did not go through.",
+      "limit": "Your plan’s member limit is reached. Nothing was changed. Ask your workspace admin."
     },
     "section": {
       "title": "Members and roles",

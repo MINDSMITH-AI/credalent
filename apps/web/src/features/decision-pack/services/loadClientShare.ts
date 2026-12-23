@@ -120,20 +120,19 @@ export const loadClientShare = publicEntry(
     // Behind Azure Container Apps' ingress the last X-Forwarded-For entry is the address the ingress saw.
     const forwarded = (await headers()).get('x-forwarded-for');
     if (!allow(forwarded?.split(',').at(-1)?.trim() || 'unknown', Date.now())) return { status: 'limited' };
+    // peekShare names the link's workspace and records nothing, so the feature is asked before openShare marks and
+    // audits the open: a locked page was never seen (AIV-P5-043). The workspace is the link's own, never the request's.
+    const live = await getClientShares().peekShare(token);
+    if (live && !(await linkedWorkspaceHas(live.workspaceId, 'packs.client'))) return { status: 'locked' };
     const opened = await getClientShares().openShare(token);
     if (opened.status !== 'open') return { status: opened.status };
+    // Never a view whose workspace was not checked.
+    if (!live) return { status: 'unknown' };
     // AIV-P1-551: the colour is read live, as the logo route reads its file: under row-level security in the link's own
-    // workspace only (peekShare names it; nothing is recorded). A colour is not candidate data.
-    const live = await getClientShares().peekShare(token);
-    // Nothing of the view leaves without the feature; the workspace is the link's own, never the request's.
-    if (live && !(await linkedWorkspaceHas(live.workspaceId, 'packs.client'))) return { status: 'locked' };
-    const brandColor = live
-      ? (
-          await withWorkspace(getDb(), live.workspaceId, (tx) =>
-            getWorkspaces().getBranding({ tx, workspaceId: live.workspaceId }),
-          )
-        ).brandColor
-      : null;
+    // workspace only. A colour is not candidate data.
+    const { brandColor } = await withWorkspace(getDb(), live.workspaceId, (tx) =>
+      getWorkspaces().getBranding({ tx, workspaceId: live.workspaceId }),
+    );
     return {
       status: 'open',
       view: clientViewFrom(opened.view),

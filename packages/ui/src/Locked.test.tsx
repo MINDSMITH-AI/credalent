@@ -41,4 +41,21 @@ describe('LockedButton', () => {
     expect(submit).not.toHaveBeenCalled();
     expect(await violations(container)).toEqual([]);
   });
+
+  it('keeps the reason, the lock and the focus at the compact size', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <LockedButton compact reason="Not in your plan.">
+        Create key
+      </LockedButton>,
+    );
+    await user.tab();
+    const button = screen.getByRole('button', { name: 'Create key', description: 'Not in your plan.' });
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.className).not.toBe(
+      render(<LockedButton reason="x">y</LockedButton>).getByRole('button', { name: 'y' }).className,
+    );
+    expect(await violations(container)).toEqual([]);
+  });
 });

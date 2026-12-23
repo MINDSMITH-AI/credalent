@@ -97,6 +97,8 @@ export type InviteOwnerView = {
   reason: string;
   onReasonChange: (reason: string) => void;
   canConfirm: boolean;
+  /** The last invite or new link was refused at the members limit (AIV-P5-070). */
+  atLimit: boolean;
   /** The link to copy, shown once, with its absolute URL and whether "Copy" worked; null when none or emailed. */
   link: (InviteLink & { url: string; copied: 'copied' | 'failed' | null; onCopy: () => void }) | null;
   /** The address Credalent emailed the invitation to; null when none was emailed. */
@@ -108,10 +110,13 @@ export type InviteOwnerView = {
   onCopyAgain: (invitationId: string) => Promise<void>;
 };
 
-export type InviteError = 'email' | 'jobsRequired' | 'failed' | 'limit';
+export type InviteError = 'email' | 'jobsRequired' | 'failed';
 /** What the invite form shows after a submit: the error and what was typed, or the address just invited. */
-export type InviteState = {
-  error: InviteError | null;
+export type InviteState = (
+  | { error: InviteError | null; feature?: undefined }
+  /** A lock: the plan's members limit (AIV-P5-070); nobody was invited. */
+  | FeatureLock
+) & {
   /** `path` is set when outbound email is off: the link to copy; null when Credalent emailed it. */
   invited: { email: string; expiresAt: string; path: string | null } | null;
   values: { email: string; name: string; title: string };
@@ -170,7 +175,10 @@ export type ManageError = 'lastAdmin' | 'failed';
  * The last change's result; `done` counts changes, so a dialog can close after its own one succeeds. `link` is the new
  * link "Make a new link" made, shown once.
  */
-export type ManageState = { error: ManageError | null; done: number; link: InviteLink | null };
+export type ManageState = ({ error: ManageError | null; feature?: undefined } | FeatureLock) & {
+  done: number;
+  link: InviteLink | null;
+};
 export const initialManageState: ManageState = { error: null, done: 0, link: null };
 
 /** The one dialog the members list has open: a member's role, their jobs, or confirming removing the member. */

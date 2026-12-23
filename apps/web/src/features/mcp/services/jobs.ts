@@ -1,4 +1,4 @@
-import { featureLock } from '@/server/features';
+import { featureLock, featureState } from '@/server/features';
 import 'server-only';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { jobTypeChoices, jobTypeLabel, offeredJobTypes, rebalanceWeights, type Job } from '@credalent/jobs';
@@ -151,6 +151,8 @@ export const createJobDraft = mcpWriteTool(
 
 /** The job as the preview shows it: a job type the catalogue offers, a client of the workspace's not archived. */
 async function shownJob(ctx: WorkspaceContext, input: z.output<typeof createJobDraftInput>) {
+  // AIV-P5-070: the preview offers nothing the confirm would refuse (the confirm then claims the place).
+  if ((await featureState(ctx, 'core.jobs')).lock) throw new McpRefusal('mcp.jobDraft.limit');
   const catalogue = await getCatalogue().getPublishedCatalogue();
   if (!offeredJobTypes(catalogue).some((type) => type.key === input.jobTypeId))
     throw new McpRefusal('mcp.jobDraft.jobType');

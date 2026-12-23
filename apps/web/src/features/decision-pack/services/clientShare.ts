@@ -125,9 +125,10 @@ export async function revokeClientLink(input: unknown): Promise<boolean> {
 /**
  * "Issue a new link" (AIV-P1-477), from the person's confirm: the link gets a new token and the old one opens nothing,
  * audited by the decisions module. The new link is returned once, to copy; never logged. Access as `revokeClientLink`;
- * refused on a closed job. Null when it did not go through (the link ended meanwhile, or it failed).
+ * refused on a closed job. Null when it did not go through (the link ended meanwhile, or it failed); the lock when the
+ * plan has no client page.
  */
-export async function reissueClientLink(input: unknown): Promise<string | null> {
+export async function reissueClientLink(input: unknown): Promise<string | FeatureLock | null> {
   const parsed = reissueInput.safeParse(input);
   if (!parsed.success) return null;
   const { jobId, packId, shareId, reason } = parsed.data;
@@ -146,7 +147,7 @@ export async function reissueClientLink(input: unknown): Promise<string | null> 
     return null;
   }
   if (!result) forbidden();
-  if ('feature' in result.value) return null;
+  if ('feature' in result.value) return result.value;
   revalidatePath(`/app/jobs/${jobId}/packs/${packId}`);
   revalidatePath(`/app/jobs/${jobId}/pack`);
   return `${env().AUTH_URL ?? ''}${sharePath(result.value.token)}`;

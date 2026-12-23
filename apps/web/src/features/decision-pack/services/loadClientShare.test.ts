@@ -17,6 +17,15 @@ const VIEW = {
 const linkedWorkspaceHas = vi.fn(async (..._args: unknown[]) => true);
 let peeked: { workspaceId: string } | null;
 const scopedTo = vi.fn();
+const openShare = vi.fn(async () => ({
+  status: 'open',
+  view: VIEW,
+  sharedAt: new Date(),
+  expiresAt: new Date(),
+  respondedAt: null,
+  responses: [],
+  decided: false,
+}));
 const getBranding = vi.fn(async ({ tx, workspaceId }: { tx: { scope: string }; workspaceId: string }) => {
   // Row-level security: a transaction scoped to one workspace reads only that workspace's row.
   if (tx.scope !== workspaceId) throw new Error('read outside the transaction’s workspace');
@@ -32,15 +41,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('@/server/decisions', () => ({
   getClientShares: () => ({
-    openShare: async () => ({
-      status: 'open',
-      view: VIEW,
-      sharedAt: new Date(),
-      expiresAt: new Date(),
-      respondedAt: null,
-      responses: [],
-      decided: false,
-    }),
+    openShare,
     peekShare: async () => peeked,
   }),
   getDecisions: vi.fn(),
@@ -63,6 +64,7 @@ const load = async () => (await import('./loadClientShare.ts')).loadClientShare(
 beforeEach(() => {
   scopedTo.mockClear();
   getBranding.mockClear();
+  openShare.mockClear();
 });
 
 describe('loadClientShare: the brand colour (AIV-P1-551)', () => {
@@ -81,20 +83,23 @@ describe('loadClientShare: the brand colour (AIV-P1-551)', () => {
     });
   });
 
-  it('a link gone between the open and the read keeps the accent and reads no workspace', async () => {
+  it('a link not live when peeked never shows a view whose workspace was not checked', async () => {
     peeked = null;
-    expect(await load()).toMatchObject({ status: 'open', brand: { color: null, onColor: null } });
+    expect(await load()).toEqual({ status: 'unknown' });
     expect(scopedTo).not.toHaveBeenCalled();
   });
 });
 
 describe('loadClientShare: packs.client off (AIV-P5-043)', () => {
   // SAFETY: mutation check: removed the locked return from loadClientShare -> this test failed (the view was returned)
+  // SAFETY: mutation check: asked for the feature after openShare -> this test failed (the link was opened)
   it("holds no pack data and asks about the link's own workspace", async () => {
     peeked = { workspaceId: W2 };
     linkedWorkspaceHas.mockResolvedValueOnce(false);
     expect(await load()).toEqual({ status: 'locked' });
     expect(linkedWorkspaceHas).toHaveBeenCalledWith(W2, 'packs.client');
     expect(getBranding).not.toHaveBeenCalled();
+    // Never opened: the recruiter's page must not say the client saw it.
+    expect(openShare).not.toHaveBeenCalled();
   });
 });

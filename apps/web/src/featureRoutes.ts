@@ -5,6 +5,8 @@ import type { FeatureKey } from '@credalent/billing';
 
 export type FeatureRoute = { route: string } & (
   | { at: readonly string[] }
+  /** In every plan (ADR-023 point 14): the route is declared, no call asks for the key and nothing locks. */
+  | { alwaysOn: string }
   /** No such page or call exists yet: the ticket that builds it guards it. */
   | { notBuilt: string }
   /** Built, and guarded by another ticket. */
@@ -13,11 +15,13 @@ export type FeatureRoute = { route: string } & (
 
 const web = (path: string) => `apps/web/src/${path}`;
 const app = (path: string) => web(`app/(recruiter)/app/${path}`);
-const worker = 'apps/backend/worker/src/main.ts';
+const worker = 'apps/backend/worker/src/featureGate.ts';
+// Settings reads the locks its controls show.
+const settings = app('settings/(form)/page.tsx');
 const intake = { waitsFor: 'AIV-P2-177 (#1834)' };
 
 export const FEATURE_ROUTES: Record<FeatureKey, readonly FeatureRoute[]> = {
-  'core.members': [{ route: '/settings/people', at: [web('features/members/services/memberActions.ts')] }],
+  'core.members': [{ route: '/settings/people', at: [settings, web('features/members/services/memberActions.ts')] }],
   'core.jobs': [
     {
       route: '/jobs',
@@ -32,8 +36,7 @@ export const FEATURE_ROUTES: Record<FeatureKey, readonly FeatureRoute[]> = {
     { route: '/jobs/:id/evidence', at: [app('jobs/(job)/[jobId]/evidence/page.tsx')] },
     { route: 'POST /api/evidence/check', at: [web('features/evidence-profile/services/retryCv.ts'), worker] },
   ],
-  // Declared only: a score cites it, so it locks nothing (ADR-023 point 14); the check always allows it.
-  'evidence.authorship': [{ route: '/jobs/:id/evidence', at: [app('jobs/(job)/[jobId]/evidence/page.tsx')] }],
+  'evidence.authorship': [{ route: '/jobs/:id/evidence', alwaysOn: 'A score cites the authorship checks.' }],
   'interviews.calendar': [{ route: '/interviews?view=calendar', at: [app('interviews/(list)/page.tsx')] }],
   'interviews.live': [
     {
@@ -45,7 +48,7 @@ export const FEATURE_ROUTES: Record<FeatureKey, readonly FeatureRoute[]> = {
   'brand.workspace': [
     {
       route: '/settings/brand',
-      at: [app('settings/(form)/page.tsx'), web('features/branding/services/saveBranding.ts')],
+      at: [settings, web('features/branding/services/saveBranding.ts')],
     },
     { route: 'All workspace emails', at: [web('server/notifications.ts')] },
   ],
@@ -75,12 +78,12 @@ export const FEATURE_ROUTES: Record<FeatureKey, readonly FeatureRoute[]> = {
   // The CSV download; the job header has no button for it (AIV-P1-670).
   'export.audit': [{ route: '/jobs/:id/export', at: [web('features/audit-trail/services/exportAuditTrail.ts')] }],
   'api.access': [
-    { route: '/settings/api', at: [web('features/settings/services/apiKeys.ts')] },
+    { route: '/settings/api', at: [settings, web('features/settings/services/apiKeys.ts')] },
     { route: '/api/*', notBuilt: 'No token-authenticated external API yet.' },
   ],
   'api.connector': [
     { route: '/api/mcp', at: [web('server/mcp.ts')] },
-    { route: '/settings/integrations', at: [web('features/settings/services/setConnector.ts')] },
+    { route: '/settings/integrations', at: [settings, web('features/settings/services/setConnector.ts')] },
   ],
   'intake.email': [
     { route: '/jobs/:id/import', ...intake },

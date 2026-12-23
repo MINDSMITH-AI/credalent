@@ -1,11 +1,14 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { LockedState } from '@credalent/ui';
+import { Note } from '@credalent/ui';
 import type { Branding } from '@credalent/workspaces';
 import { BrandingSection } from '@/features/branding/components/BrandingSection.tsx';
 import { useBrandingController } from '@/features/branding/hooks/useBrandingController.ts';
 import { SettingsSection } from '@/features/settings/components/SettingsSection.tsx';
+
+// Deviation (ADR-023 point 6): no artboard draws the plan lock. Losing the feature takes nothing away, so the saved
+// branding, which client pages still use, is shown read-only under the locked note.
 
 export function BrandingClient({
   branding,
@@ -22,13 +25,17 @@ export function BrandingClient({
   const view = useBrandingController(branding);
   return (
     <SettingsSection id="branding" title={t('title')}>
-      {locked ? (
-        <LockedState title={tl('title')} level={2}>
-          {tl('ask')}
-        </LockedState>
-      ) : (
-        <BrandingSection view={view} canEdit={canEdit} />
-      )}
+      <BrandingSection
+        view={view}
+        canEdit={canEdit && !locked}
+        lockedNote={
+          locked ? (
+            <Note tone="warn" lead={tl('title')} className="mb-4">
+              {tl('ask')}
+            </Note>
+          ) : undefined
+        }
+      />
     </SettingsSection>
   );
 }

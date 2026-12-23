@@ -1,9 +1,9 @@
 import type { EntitlementAnswer } from '@credalent/billing';
 import type { Handler, Steps } from '@credalent/db/consumer';
-import type { Envelope } from '@credalent/db/outbox';
+import { envelopeSchema, type Envelope } from '@credalent/db/outbox';
 import { log } from '@credalent/observability';
 import { describe, expect, it, vi } from 'vitest';
-import { createFeatureGate, HOLD_MS } from './featureGate.ts';
+import { createFeatureGate, HOLD_MS, remindable } from './featureGate.ts';
 
 // AIV-P5-043: the worker guard's decision. Synthetic opaque ids.
 const envelope: Envelope = {
@@ -55,9 +55,65 @@ describe.each(['run', 'handle'] as const)('a held handler (%s)', (style) => {
     expect(again).toEqual({ ...envelope, id: expect.not.stringMatching(envelope.id) });
     expect(at).toEqual(new Date(now.getTime() + HOLD_MS));
     expect(info).toHaveBeenCalledExactlyOnceWith(
-      { 'outbox.event_id': envelope.id, 'workspace.id': envelope.workspaceId, key: 'evidence.checks' },
+      { 'outbox.event_id': envelope.id, 'workspace.id': envelope.workspaceId, code: 'evidence.checks' },
       'work held for a feature limit',
     );
     info.mockRestore();
+  });
+});
+
+/** A handler held at the quota, with the `later` given: how its delivery goes, and what it records as lost. */
+const heldWith = (later: (copy: Envelope, at: Date) => Promise<unknown>) => {
+  const lost = vi.fn(async () => {});
+  const gate = createFeatureGate({
+    entitlements: { check: async () => 'quota_reached' as const },
+    used: {},
+    later,
+    now: () => now,
+  });
+  const handler = { event: {}, inbox: {}, consumer: 'x', run: vi.fn() } as unknown as Handler<object>;
+  const held = gate.hold(handler, 'evidence.checks', { lost });
+  return { lost, deliver: async (last: boolean) => held.run?.({} as Steps, {}, envelope, { last }) };
+};
+
+describe('a held handler and the message that could not be scheduled (AIV-P5-043)', () => {
+  // SAFETY: mutation check: gave each copy a random id -> this test failed
+  it('a redelivery schedules the same copy, so it is handled once', async () => {
+    const later = vi.fn(async (_copy: Envelope) => '1');
+    const { deliver } = heldWith(later);
+    await deliver(false);
+    await deliver(false);
+    const [first, second] = later.mock.calls.map(([copy]) => copy.id);
+    expect(first).toBe(second);
+    expect(envelopeSchema.safeParse(later.mock.calls[0]?.[0]).success).toBe(true);
+  });
+
+  // SAFETY: mutation check: removed the `lost` call -> this test failed
+  it('records it only on the last delivery, and still throws', async () => {
+    const { lost, deliver } = heldWith(async () => Promise.reject(new Error('Service Bus down')));
+    await expect(deliver(false)).rejects.toThrow('Service Bus down');
+    expect(lost).not.toHaveBeenCalled();
+    await expect(deliver(true)).rejects.toThrow('Service Bus down');
+    expect(lost).toHaveBeenCalledExactlyOnceWith(envelope.workspaceId, {});
+  });
+});
+
+describe('the shortlist reminders (AIV-P5-043)', () => {
+  // SAFETY: mutation check: removed the per-workspace try -> this test failed
+  it('asks one active workspace at a time, keeps those with the client page, and survives one that cannot be read', async () => {
+    let open = 0;
+    const check = vi.fn(async (workspaceId: string) => {
+      expect(++open).toBe(1);
+      await Promise.resolve();
+      open -= 1;
+      if (workspaceId === 'broken') throw new Error('timeout');
+      return workspaceId === 'locked' ? ('feature_not_in_plan' as const) : ('allowed' as const);
+    });
+    const gate = createFeatureGate({ entitlements: { check }, used: {}, later: vi.fn(), now: () => now });
+    vi.spyOn(log, 'info').mockImplementation(() => undefined);
+    vi.spyOn(log, 'error').mockImplementation(() => undefined);
+    const workspaces = ['a', 'broken', 'locked', 'b'].map((id) => ({ id, status: 'active' }));
+    expect(await remindable(gate, [...workspaces, { id: 'off', status: 'suspended' }])).toEqual(['a', 'b']);
+    vi.restoreAllMocks();
   });
 });

@@ -361,6 +361,8 @@ export interface JobsContract {
    * Audited as `job.created`, with the version id. With a `requestId` a save already used, it returns that save's job
    * and version 1 and writes nothing (AIV-P1-481).
    */
+  /** Whether the save with this request id already made its job (AIV-P1-481). Access as `createJobWithDraftRubric`. */
+  savedForRequest(ctx: WorkspaceContext, requestId: string): Promise<boolean>;
   createJobWithDraftRubric(
     ctx: WorkspaceContext,
     input: CreateJobWithDraftRubricInput,

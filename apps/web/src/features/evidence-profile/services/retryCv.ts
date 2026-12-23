@@ -49,7 +49,7 @@ export async function retryCv(input: unknown): Promise<RetryResult> {
     return { ok: false, error: 'failed' };
   }
   if (!result) forbidden();
-  if (typeof result.value === 'object') return { ok: false, error: 'quota_reached' };
+  if (typeof result.value === 'object') return { ok: false, ...result.value };
   // `code` is allowlisted telemetry; `kind` would export as "[redacted]". The rest are opaque ids.
   const { kind, ...ids } = target;
   log.info({ area: 'candidates', code: kind, ...ids }, 'cv retry queued');

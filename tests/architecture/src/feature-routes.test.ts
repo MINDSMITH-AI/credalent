@@ -1,6 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { FEATURE_KEYS } from '../../../modules/billing/src/domain/entitlements.ts';
 import { FEATURE_ROUTES } from '../../../apps/web/src/featureRoutes.ts';
 
 /**
@@ -17,9 +18,22 @@ const master = readdirSync(migrations)
   .flatMap(([, key, routes]) => [...(routes ?? '').matchAll(/'([^']*)'/g)].map(([, route]) => `${key} ${route}`));
 const declared = Object.entries(FEATURE_ROUTES).flatMap(([key, routes]) => routes.map((r) => `${key} ${r.route}`));
 
-// The worker names a key in other places too, so there it must be the guard's own call.
-const guards = (file: string, key: string) =>
-  new RegExp(file.startsWith('apps/backend/worker/') ? `gate\\.(?:hold|allows)\\([^)]*'${key}'` : `'${key}'`);
+// A guard call with its key written out: the only way a file counts as guarding a route. A comment or a bare string
+// does not.
+const CALL = new RegExp(
+  `(?:featureLock|featureState|requireFeature|linkedWorkspaceHas|gate\\.(?:hold|allows|workspacesWith))\\([^;]*?'(${FEATURE_KEYS.map((k) => k.replaceAll('.', '\\.')).join('|')})'`,
+  'g',
+);
+const calls = ['apps/web/src', 'apps/backend/worker/src'].flatMap((root) =>
+  readdirSync(join(repo, root), { recursive: true, encoding: 'utf8' })
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+    .flatMap((file) =>
+      [...readFileSync(join(repo, root, file), 'utf8').matchAll(CALL)].map(([, key]) => `${key}: ${root}/${file}`),
+    ),
+);
+const registry = Object.entries(FEATURE_ROUTES).flatMap(([key, routes]) =>
+  routes.flatMap((r) => ('at' in r ? r.at : [])).map((file) => `${key}: ${file}`),
+);
 
 describe('the feature route registry (AIV-P5-070)', () => {
   // SAFETY: mutation check: removed the brand.domain entry from FEATURE_ROUTES -> this test failed naming it
@@ -27,16 +41,13 @@ describe('the feature route registry (AIV-P5-070)', () => {
     expect(declared.toSorted()).toEqual(master.toSorted());
   });
 
-  // SAFETY: mutation check: removed gate.hold from the worker's job intake -> this test failed (evidence.checks)
-  it('names files that exist and name the key', () => {
-    const missing = Object.entries(FEATURE_ROUTES).flatMap(([key, routes]) =>
-      routes
-        .flatMap((r) => ('at' in r ? r.at : []))
-        .filter(
-          (file) => !existsSync(join(repo, file)) || !guards(file, key).test(readFileSync(join(repo, file), 'utf8')),
-        )
-        .map((file) => `${key}: ${file}`),
-    );
-    expect(missing).toEqual([]);
+  // SAFETY: mutation check: replaced saveBranding's featureLock call with a comment naming the key -> this test failed
+  it('every file it names calls the guard with the key', () => {
+    expect(registry.filter((entry) => !calls.includes(entry))).toEqual([]);
+  });
+
+  // SAFETY: mutation check: added a file calling featureLock that the registry does not list -> this test failed
+  it('names every file that calls a guard, so a new gated route cannot go unnoticed', () => {
+    expect([...new Set(calls.filter((entry) => !registry.includes(entry)))]).toEqual([]);
   });
 });

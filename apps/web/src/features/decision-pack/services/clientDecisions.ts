@@ -28,7 +28,8 @@ export const sendClientDecisions = publicEntry(
     try {
       // AIV-P5-043: without the client page the link takes no reply either.
       const live = await getClientShares().peekShare(token);
-      if (live && !(await linkedWorkspaceHas(live.workspaceId, 'packs.client'))) return { status: 'gone' };
+      if (live && !(await linkedWorkspaceHas(live.workspaceId, 'packs.client')))
+        return { status: 'gone', error: 'feature_not_in_plan', feature: 'packs.client' };
       const email = getNotifications();
       // AIV-P2-015: the recruiter who shared the link hears once, with the send, by email (where sending is on) from the
       // client, so replies reach the client; My desk shows it either way. Never the choices or a candidate's evidence.

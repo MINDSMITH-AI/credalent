@@ -329,6 +329,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // AIV-P5-042 (ADR-023 point 7): a direct query or a passed-in value cannot get round the import rule.
   // SAFETY: mutation check: removed the BILLING_TABLE check -> this test failed (query.ts, view.sql missing)
   // SAFETY: mutation check: removed the PAID_VALUE check -> this test failed (score.ts missing)
+  // SAFETY: mutation check: removed the takesPaidNumber check -> this test failed (cap.ts missing)
   it('a scoring or ranking file naming a billing table, or taking a plan or quota value, is reported', () => {
     expect(
       findViolations(fixture('paid-ranking'))
@@ -338,6 +339,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ).toEqual([
       'modules/assessment/src/application/query.ts',
       'modules/assessment/src/application/rank.ts',
+      'modules/assessment/src/domain/cap.ts',
       'modules/assessment/src/domain/score.ts',
       'modules/assessment/src/infrastructure/view.sql',
     ]);

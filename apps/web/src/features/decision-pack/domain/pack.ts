@@ -1,3 +1,4 @@
+import type { FeatureLock } from '../../shell/domain/featureLock.ts';
 import type { HistoryStep } from '@credalent/assessment';
 import type { Recommendation } from '@credalent/interviews';
 import {
@@ -698,7 +699,9 @@ export const clientDecisionsSchema = z.strictObject({
 export type ClientDecisionsResult =
   | { status: 'sent'; respondedAt: Date }
   | { status: 'incomplete'; missing: string[] }
-  | { status: 'already_sent' | 'decided' | 'gone' | 'limited' | 'failed' };
+  /** `gone` with the lock: the plan no longer has the client page (AIV-P5-043). */
+  | ({ status: 'gone' } & Partial<FeatureLock>)
+  | { status: 'already_sent' | 'decided' | 'limited' | 'failed' };
 
 /** The client's choices as the shortlist draws them; read-only once sent. */
 export type ClientChoicesView = {

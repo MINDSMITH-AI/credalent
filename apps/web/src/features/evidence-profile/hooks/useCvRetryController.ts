@@ -43,8 +43,13 @@ export function useCvRetryController(scoredAt?: (target: RetryTarget) => number 
         // A throw would reach the error boundary and take the page with it.
         const result: RetryResult = await retryCv(target).catch(() => ({ ok: false, error: 'failed' }) as const);
         // Refused: it is no longer failed (another retry, or the worker got there first); the refresh shows what it is.
+        const error = result.ok ? null : result.error;
         setProblem(
-          result.ok ? null : { key: retryKey(target), error: result.error === 'invalid' ? 'failed' : result.error },
+          error && {
+            key: retryKey(target),
+            // Evidence checks are a quota: any lock reads as the month's being used up.
+            error: error === 'invalid' ? 'failed' : error === 'feature_not_in_plan' ? 'quota_reached' : error,
+          },
         );
         if (target.kind === 'reassess' || target.kind === 'reread')
           setQueued(result.ok ? { target, scoredAt: scoredAt?.(target) } : null);

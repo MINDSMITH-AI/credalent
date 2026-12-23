@@ -61,7 +61,7 @@ initTelemetry('worker', env.APPLICATIONINSIGHTS_CONNECTION_STRING);
 
 const { credentialFor } = await import('./credentials.ts');
 const { createEntitlements } = await import('@credalent/billing/composition');
-const { createFeatureGate } = await import('./featureGate.ts');
+const { createFeatureGate, holdEvidenceChecks, remindable } = await import('./featureGate.ts');
 const { ServiceBusClient } = await import('@azure/service-bus');
 const { PersonCreatedV1, PersonErasedV1, PersonErasureRequestedV1 } = await import('@credalent/candidates');
 const { createAiClient, providerFromEnv } = await import('@credalent/ai');
@@ -100,6 +100,7 @@ const {
   createProfileExpansionHandler,
   createRepositoryReadHandler,
   createRequestAnsweredHandler,
+  recordMappingFailureAsSystem,
   createRepositoryRefreshHandler,
   EVIDENCE_QUEUE,
   readEvidenceChangesAsSystem,
@@ -166,7 +167,7 @@ const {
   readFilePurposeAsSystem,
   SCAN_RESULTS_QUEUE,
 } = await import('@credalent/files/composition');
-const { createDb, isReachable, POOLS } = await import('@credalent/db');
+const { createDb, isReachable, POOLS, withWorkspace } = await import('@credalent/db');
 const { createConsumer, decide, limiter } = await import('@credalent/db/consumer');
 const { createRelay } = await import('@credalent/db/relay');
 const { dbFields, log } = await import('@credalent/observability');
@@ -525,27 +526,35 @@ if (env.AZURE_STORAGE_BLOB_URL) {
 }
 if (mapping)
   evidenceHandlers.push(
-    ...createEvidenceMappingHandlers({
-      ai: createAiClient({
-        provider: providerFromEnv(process.env, appCredential),
-        budget: createAiTokenBudget(sideDb),
+    ...holdEvidenceChecks(
+      gate,
+      createEvidenceMappingHandlers({
+        ai: createAiClient({
+          provider: providerFromEnv(process.env, appCredential),
+          budget: createAiTokenBudget(sideDb),
+        }),
+        ...createApprovedRubricReads(),
+        applications: createApplicationReads(),
+        readPerson: readPersonAsSystem,
+        // A run takes at most three quarters of the day's budget (AIV-P2-021).
+        matchBudgetSpent: async (workspaceId) => {
+          const { spent, limit } = await createAiTokenBudget(sideDb).spentToday(
+            workspaceId,
+            now().toISOString().slice(0, 10),
+          );
+          return spent >= limit * 0.75;
+        },
+        scheduler,
+        now,
+        // A new evidence check waits at the quota; nothing already assessed changes (ADR-023 point 5).
       }),
-      ...createApprovedRubricReads(),
-      applications: createApplicationReads(),
-      readPerson: readPersonAsSystem,
-      // A run takes at most three quarters of the day's budget (AIV-P2-021).
-      matchBudgetSpent: async (workspaceId) => {
-        const { spent, limit } = await createAiTokenBudget(sideDb).spentToday(
-          workspaceId,
-          now().toISOString().slice(0, 10),
-        );
-        return spent >= limit * 0.75;
+      {
+        lost: (workspaceId, payload) =>
+          withWorkspace(sideDb, workspaceId, (tx) => {
+            const { candidateId, jobId } = payload as { candidateId: string; jobId: string };
+            return recordMappingFailureAsSystem(tx, workspaceId, candidateId, jobId, now());
+          }),
       },
-      scheduler,
-      now,
-      // A new evidence check waits at the quota; nothing already assessed changes (ADR-023 point 5).
-    }).map((handler) =>
-      handler.event.type === EvidenceMappingRequestedV1.type ? gate.hold(handler, 'evidence.checks') : handler,
     ),
   );
 else
@@ -773,12 +782,8 @@ const remindShortlists = systemConsumer(
     db: appDb,
     audit: createAudit(appDb, now),
     reminders: createReminderQueue({ encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY, now }),
-    // AIV-P5-043: a workspace without the client page is not reminded: its link would show no pack.
-    workspaceIds: async () => {
-      const active = (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active');
-      const sends = await Promise.all(active.map((w) => gate.allows(w.id, 'packs.client')));
-      return active.filter((_, i) => sends[i]).map((w) => w.id);
-    },
+    // AIV-P5-043
+    workspaceIds: async () => remindable(gate, await createWorkspaceDirectory(appDb).listStatuses()),
     timeZone: defaultTimeZone,
     now,
   }),

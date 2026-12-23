@@ -29,7 +29,13 @@ export async function closeJob(input: unknown): Promise<CloseJobResult> {
         const job = await getJobs().getJob(ctx, jobId);
         if (!job) throw new JobError('not_found');
         await getWorkspaces().authorize(ctx, 'job.change_stage', { jobId: job.id, clientId: job.clientId });
-        return (await featureLock(ctx, 'core.jobs')) ?? getJobs().reopenJob(ctx, jobId, reason);
+        // A job already open (a double submit) takes no new place, whatever the limit.
+        if (job.stage === 'closed') {
+          const lock = await featureLock(ctx, 'core.jobs');
+          // Read again after the claim: the same reopen sent twice waits there, then finds the job open.
+          if (lock && (await getJobs().getJob(ctx, jobId))?.stage === 'closed') return lock;
+        }
+        return getJobs().reopenJob(ctx, jobId, reason);
       }
       // Closing stops what still reaches people about the job (AIV-P1-478), in the same transaction: open evidence
       // requests close, so no reminder goes out, and live client links stop working. Each is audited by its module;
@@ -56,7 +62,7 @@ export async function closeJob(input: unknown): Promise<CloseJobResult> {
     return { ok: false, error: 'failed' };
   }
   if (!result) forbidden();
-  if (result.value) return { ok: false, error: 'limit' };
+  if (result.value) return { ok: false, ...result.value };
   revalidatePath(`/app/jobs/${jobId}`, 'layout');
   revalidatePath('/app/jobs');
   return { ok: true };

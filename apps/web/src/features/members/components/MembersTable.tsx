@@ -190,7 +190,7 @@ export function MembersTable(props: MembersTableProps) {
   }));
   const error = state.error && (
     <p role="alert" className="text-body text-err-text">
-      {t(`errors.${state.error}`)}
+      {t(`errors.${state.feature ? 'limit' : state.error}`)}
     </p>
   );
   return (

@@ -44,6 +44,7 @@ export function useSendShortlistController(
   const [emailPreview, setEmailPreview] = useState<SendView['email']>({ status: 'off' });
   const [reason, setReason] = useState('');
   const [reissueReason, setReissueReason] = useState('');
+  const [reissueLocked, setReissueLocked] = useState(false);
   const [reissuing, setReissuing] = useState<string | null>(null);
   const undoUntil = page.sent?.undoUntil?.getTime() ?? 0;
   // Re-rendered when the window ends; a refused late undo closes it at once.
@@ -129,6 +130,7 @@ export function useSendShortlistController(
     reason,
     onReasonChange: setReason,
     reissueReason,
+    reissueLocked,
     onReissueReason: setReissueReason,
     async onSend() {
       if (ticked.size === 0 || noteTooLong || !recipientsComplete) return;
@@ -183,13 +185,17 @@ export function useSendShortlistController(
     onReissuing: (shareId) => {
       setReissuing(shareId);
       setReissueReason('');
+      setReissueLocked(false);
     },
     async onReissue(shareId, client) {
       const packId = page.sent?.packId;
       if (!packId) return;
       const url = await services.reissueClientLink({ jobId: page.jobId, packId, shareId, reason: reissueReason });
       // The card says it did not go through; the old link still works.
-      if (!url) throw new Error('reissue refused');
+      if (typeof url !== 'string') {
+        setReissueLocked(url !== null);
+        throw new Error('reissue refused');
+      }
       setReissuing(null);
       setReissueReason('');
       setLinked([{ client, url }]);

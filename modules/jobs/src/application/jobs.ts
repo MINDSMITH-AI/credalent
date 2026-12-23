@@ -685,6 +685,12 @@ export function jobsUseCases({
      * Saves a new job with its first rubric (AIV-P1-010), in the one transaction: the job, version 1 as a draft and its
      * competencies in display order, weights rebalanced to total 100. Nothing is written when any of it is refused.
      */
+    /** Whether the save with this request id already made its job (AIV-P1-481). Access as `createJobWithDraftRubric`. */
+    async savedForRequest(ctx: WorkspaceContext, requestId: string): Promise<boolean> {
+      await authorize(ctx, 'job.create');
+      return !!(await storeFor(ctx.tx).jobForRequest(ctx.workspaceId, requestId));
+    },
+
     async createJobWithDraftRubric(
       ctx: WorkspaceContext,
       input: CreateJobWithDraftRubricInput,

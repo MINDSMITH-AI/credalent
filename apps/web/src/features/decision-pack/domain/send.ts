@@ -337,6 +337,8 @@ export type SendView = {
   /** The new link's reason, its audit note (AIV-P1-517). */
   reissueReason: string;
   onReissueReason: (reason: string) => void;
+  /** The last confirm was refused by the plan (AIV-P5-043): the card says so. */
+  reissueLocked: boolean;
   onReissue: (shareId: string, client: string) => Promise<void>;
   /** "Undo send" while its window lasts. */
   undoOpen: boolean;

@@ -408,7 +408,9 @@ describe('Scenario: The connector follows its own key (AIV-P5-070)', () => {
     h.featureLock.mockImplementationOnce(async (_ctx, key) => ({ error: 'feature_not_in_plan', feature: key }));
     const result = await callTool(jobTool, 't-sana', 'whoami', { applicationId: 'app-1' });
     expect(result.isError).toBe(true);
-    expect(result.content[0]?.text).toBe('{"error":"feature_not_in_plan","feature":"api.connector"}');
+    expect(result.content[0]?.text).toBe(
+      'Your workspace’s plan does not include this (api.connector). Nothing was changed. Ask your workspace admin.',
+    );
     expect(h.workspaces.authorize).toHaveBeenCalled();
     expect(readJob).not.toHaveBeenCalled();
     expect(h.record).not.toHaveBeenCalled();

@@ -451,6 +451,15 @@ export const readEvidenceForJobAsSystem = async (tx: Tx, workspaceId: string, ca
   return items;
 };
 
+/** A mapping the worker could not schedule again (AIV-P5-043): "could not assess", with "Try again". */
+export const recordMappingFailureAsSystem = (
+  tx: Tx,
+  workspaceId: string,
+  candidateId: string,
+  jobId: string,
+  at: Date,
+) => mappingStore(tx).fail(workspaceId, candidateId, jobId, at, 'failed');
+
 export { readInspectedItemIdsAsSystem } from './infrastructure/repository.ts';
 
 export { seedRepositoryRead } from './infrastructure/repositoryReadStore.ts';
