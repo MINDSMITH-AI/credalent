@@ -230,3 +230,76 @@ describe('Scenario Outline: States', () => {
     expect(screen.getByText(copy).textContent).toBe(copy);
   });
 });
+
+describe('billing entries (AIV-P5-077)', () => {
+  const edited: AuditRow = {
+    ...opened,
+    action: 'plan.edited',
+    note: null,
+    before: { planCurrency: 'AED', planYearlyPriceMinor: 1_450_000, planExtraMemberMinor: 12_000 },
+    after: { planCurrency: 'AED', planYearlyPriceMinor: 1_500_000, planExtraMemberMinor: null },
+  };
+
+  it("shows a plan's amounts as money, never as a count", () => {
+    show({ table: ready([edited]) });
+    expect(screen.getByText(/^Yearly price:/).textContent).toContain('AED\u00a015,000');
+    expect(screen.getByText(/^Extra member price:/).textContent).toContain('AED\u00a0120');
+  });
+
+  it('labels every value a plan entry can carry, never its raw name', () => {
+    const names = [
+      'planName',
+      'planAudience',
+      'planPricing',
+      'planPriceMinor',
+      'planCurrency',
+      'planPeriod',
+      'planVisibility',
+      'planStatus',
+      'planFeatures',
+      'planDescription',
+      'planYearlyPriceMinor',
+      'planVat',
+      'planTrialDays',
+      'planMembers',
+      'planLiveJobs',
+      'planExtraMemberMinor',
+      'planEligibility',
+      'planEndsAfterMonths',
+      'planOnSaleFrom',
+    ];
+    show({ table: ready([{ ...edited, before: null, after: Object.fromEntries(names.map((name) => [name, 'x'])) }]) });
+    const lines = screen.getAllByRole('listitem').map((item) => item.textContent ?? '');
+    expect(lines).toHaveLength(names.length);
+    for (const line of lines) expect(line).not.toMatch(/^plan[A-Z]/);
+    expect(lines.some((line) => line.startsWith('Members included:'))).toBe(true);
+  });
+
+  it('labels every value a subscription entry can carry, its add-ons and agreed changes too', () => {
+    const names = [
+      'workspaceId',
+      'subscriptionPlanId',
+      'subscriptionMembers',
+      'subscriptionPeriod',
+      'subscriptionStartsOn',
+      'subscriptionPayment',
+      'subscriptionVatBp',
+      'subscriptionTotalMinor',
+      'subscriptionCurrency',
+      'subscriptionAddons',
+      'subscriptionOverrides',
+      'subscriptionEndsOn',
+    ];
+    show({ table: ready([{ ...edited, before: null, after: Object.fromEntries(names.map((name) => [name, 'x'])) }]) });
+    const lines = screen.getAllByRole('listitem').map((item) => item.textContent ?? '');
+    expect(lines).toHaveLength(names.length);
+    for (const line of lines) expect(line).not.toMatch(/^(subscription|workspace)[A-Z]/);
+    expect(lines.some((line) => line.startsWith('Add-ons:'))).toBe(true);
+    expect(lines.some((line) => line.startsWith('Agreed changes:'))).toBe(true);
+  });
+
+  it('says a withheld reason and change are not shown during the pilot', () => {
+    show({ table: ready([{ ...edited, before: null, after: null, withheld: true }]) });
+    expect(screen.getAllByText('Not shown during the pilot')).toHaveLength(2);
+  });
+});

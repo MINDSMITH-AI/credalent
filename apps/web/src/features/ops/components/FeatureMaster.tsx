@@ -34,6 +34,9 @@ function PlanCell({ cell, t }: { cell: FeatureCell; t: Translate }) {
     return <span className="font-bold tabular-nums">{t('number', { value: cell.value })}</span>;
   // Never set on this plan (saved before the feature joined the master): words, so it cannot read as "Not in plan".
   if (cell.kind === 'not_set') return <span className="text-meta text-text-2">{t('legend.notSet')}</span>;
+  // Unlimited Members read "Any" and Live jobs "Unlimited" (AIV-P5-076): words, in the place a number would be.
+  if (cell.kind === 'any' || cell.kind === 'unlimited')
+    return <span className="font-bold">{t(`legend.${cell.kind}`)}</span>;
   return <Mark kind={cell.kind} label={t(`legend.${cell.kind}`)} />;
 }
 
@@ -125,9 +128,10 @@ const featureColumns = (
  * with its reason:
  * - The plan columns are the stored workspace plans, however many, in the order saved; the artboard's four names are
  *   its sample. A draft is marked "(draft)", and a plan saved before a feature joined the master reads "Not set".
- * - No "Unlimited" or "Agreed" values: a plan cannot store them yet (AIV-P5-076, #1405).
- * - The Workspaces count is the workspaces whose started subscription's plan includes the feature. Add-ons and overrides
- *   are not counted: none can be stored yet (AIV-P5-041, #1355).
+ * - Unlimited values are drawn as "Any" (Members) and "Unlimited" (Live jobs). Agreed values are per workspace, so they
+ *   are not a plan column.
+ * - The Workspaces count is the workspaces whose started subscription's plan includes the feature. Bought add-ons and
+ *   agreed overrides are not counted (the shortcut on `workspacesWith`).
  * - The breadcrumb's "Billing and plans" is text, not a link: there is no /ops/billing page yet (AIV-P5-047 onward).
  * - No "See the impact" button in the Actions column: the AFeature artboard (/ops/billing/features/[key]) is AIV-P5-044
  *   (#1358), which builds it and adds the button.

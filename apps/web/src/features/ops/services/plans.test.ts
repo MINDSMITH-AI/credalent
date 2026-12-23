@@ -1,7 +1,7 @@
 import { PlanError } from '@credalent/billing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreatePlanRequest } from '../domain/plans.ts';
-import { createPlan, putOnSale } from './plans.ts';
+import { createPlan, editPlan, putOnSale } from './plans.ts';
 
 // AIV-P5-027: the plans' server actions, called directly. Synthetic opaque ids.
 const THEO = '0190d4a2-0000-7000-8000-00000000a002';
@@ -9,18 +9,21 @@ const PLAN = '0190d4a2-0000-7000-8000-00000000b001';
 const operator = vi.fn<() => Promise<{ userId: string }>>();
 const createDraftPlan = vi.fn(async (..._args: unknown[]) => PLAN);
 const putPlanOnSale = vi.fn(async (..._args: unknown[]) => {});
+const changeDraftPlan = vi.fn(async (..._args: unknown[]) => {});
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/server/operator', () => ({
   platformOperator: () => operator(),
   createDraftPlan: (...args: unknown[]) => createDraftPlan(...args),
   putPlanOnSale: (...args: unknown[]) => putPlanOnSale(...args),
+  changeDraftPlan: (...args: unknown[]) => changeDraftPlan(...args),
 }));
 
 const request: CreatePlanRequest = {
   audience: 'candidate',
   name: ' Plus for graduates ',
   description: 'Plus at a lower price.',
+  pricing: 'list',
   price: { amountMinor: 2900, currency: 'AED' },
   yearlyPrice: null,
   period: 'monthly',
@@ -129,5 +132,40 @@ describe('putOnSale (server action)', () => {
   it('rethrows anything else', async () => {
     putPlanOnSale.mockRejectedValueOnce(new Error('db down'));
     await expect(putOnSale({ planId: PLAN, reason: 'Finance approved AED 29' })).rejects.toThrow('db down');
+  });
+});
+
+describe('editPlan (server action, AIV-P5-077)', () => {
+  const edit = {
+    planId: PLAN,
+    expectedUpdatedAt: '2026-12-01T10:00:00.000Z',
+    fields: request,
+    reason: ' Finance asked for it ',
+  };
+
+  it('passes the version, fields and trimmed reason on', async () => {
+    expect(await editPlan(edit)).toEqual({ ok: true });
+    expect(changeDraftPlan).toHaveBeenCalledWith(
+      expect.objectContaining({ planId: PLAN, reason: 'Finance asked for it' }),
+    );
+  });
+
+  it('answers a currency other than AED as its own code, and saves nothing', async () => {
+    const sar = { ...edit, fields: { ...request, price: { amountMinor: 100, currency: 'SAR' } } };
+    expect(await editPlan(sar as never)).toEqual({ ok: false, error: 'currency_invalid' });
+    await expect(editPlan({ ...edit, operatorId: THEO } as never)).rejects.toThrow();
+    expect(changeDraftPlan).not.toHaveBeenCalled();
+  });
+
+  it('answers a refusal as its code', async () => {
+    changeDraftPlan.mockRejectedValueOnce(new PlanError('changed'));
+    expect(await editPlan(edit)).toEqual({ ok: false, error: 'changed' });
+  });
+
+  // SAFETY: mutation check: removed `await platformOperator()` from editPlan -> this test failed (the change was saved)
+  it('refuses a non-operator before anything is read or saved', async () => {
+    operator.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
+    await expect(editPlan(edit)).rejects.toThrow('403');
+    expect(changeDraftPlan).not.toHaveBeenCalled();
   });
 });

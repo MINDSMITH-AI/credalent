@@ -19,6 +19,7 @@ import {
   PLAN_AUDIENCES,
   PLAN_ELIGIBILITY,
   PLAN_PERIODS,
+  PLAN_PRICING,
   PLAN_ROW_FEATURES,
   PLAN_STATUSES,
   PLAN_VAT,
@@ -28,6 +29,7 @@ import {
   type Plan,
 } from '../domain/plan.ts';
 import { SUBSCRIPTION_STATUSES, type SubscriptionStatus } from '../domain/subscription.ts';
+import type { OverrideValue } from '../domain/subscriptionExtras.ts';
 import {
   MAX_MEMBERS,
   PAYMENT_METHODS,
@@ -108,10 +110,9 @@ export const feature = billing.table(
 
 const oneOf = (values: readonly string[]) => sql.raw(`in (${values.map((v) => `'${v}'`).join(', ')})`);
 
-// Plans (AIV-P5-027): platform data, no workspace_id and no personal data (tenancy.test.ts GLOBAL_TABLES). A plan's
-// content never changes after it is saved: the app may only move it from draft to on sale (column grants in grants.sql);
-// editing a draft is #1407 (AIV-P5-077) and a price change on a plan on
-// sale, with notice, is AIV-P5-072 (#1388).
+// Plans (AIV-P5-027): platform data, no workspace_id and no personal data (tenancy.test.ts GLOBAL_TABLES). A draft's
+// content can be edited (AIV-P5-077); once on sale a trigger (migration 0013) refuses any change to the row, and a price
+// change with notice is AIV-P5-072 (#1388). Never changed: id, audience, created_at (column grants in grants.sql).
 export const plan = billing.table(
   'plan',
   {
@@ -119,15 +120,20 @@ export const plan = billing.table(
     audience: text('audience').$type<Plan['audience']>().notNull(),
     name: text('name').notNull(),
     description: text('description').notNull(),
+    // AIV-P5-076. A free trial or a plan by agreement has no price: null, never a 0 that means free.
+    pricing: text('pricing').$type<Plan['pricing']>().notNull().default('list'),
     // Integer minor units and the one currency (AGENTS.md 3.8).
-    priceAmountMinor: integer('price_amount_minor').notNull(),
+    priceAmountMinor: integer('price_amount_minor'),
     yearlyPriceAmountMinor: integer('yearly_price_amount_minor'),
     currency: text('currency').notNull(),
-    period: text('period').$type<Plan['period']>().notNull(),
+    period: text('period').$type<NonNullable<Plan['period']>>(),
     vat: text('vat').$type<Plan['vat']>().notNull(),
     trialDays: integer('trial_days'),
+    // No limit is its own flag, so a forgotten count can never read as unlimited.
     membersIncluded: integer('members_included'),
+    membersUnlimited: boolean('members_unlimited').notNull().default(false),
     liveJobs: integer('live_jobs'),
+    liveJobsUnlimited: boolean('live_jobs_unlimited').notNull().default(false),
     extraMemberAmountMinor: integer('extra_member_amount_minor'),
     eligibility: text('eligibility').$type<NonNullable<Plan['eligibility']>>(),
     endsAfterMonths: integer('ends_after_months'),
@@ -152,7 +158,7 @@ export const plan = billing.table(
     // A workspace plan has its limits and no candidate fields; a candidate plan the reverse, and VAT is always included.
     check(
       'plan_audience_fields_check',
-      sql`(${t.audience} = 'workspace' and ${t.trialDays} is not null and ${t.membersIncluded} is not null and ${t.liveJobs} is not null and ${t.eligibility} is null and ${t.endsAfterMonths} is null and ${t.onSaleFrom} is null)
+      sql`(${t.audience} = 'workspace' and ${t.trialDays} is not null and ${t.eligibility} is null and ${t.endsAfterMonths} is null and ${t.onSaleFrom} is null)
         or (${t.audience} = 'candidate' and ${t.vat} = 'included' and ${t.trialDays} is null and ${t.membersIncluded} is null and ${t.liveJobs} is null and ${t.extraMemberAmountMinor} is null and ${t.eligibility} is not null)`,
     ),
     check('plan_name_check', sql`btrim(${t.name}) <> '' and btrim(${t.description}) <> ''`),
@@ -161,7 +167,35 @@ export const plan = billing.table(
       'plan_limits_check',
       sql`coalesce(${t.membersIncluded}, 1) >= 1 and coalesce(${t.liveJobs}, 1) >= 1 and coalesce(${t.endsAfterMonths}, 1) between 1 and 60`,
     ),
-    check('plan_yearly_check', sql`(${t.period} = 'monthly_and_yearly') = (${t.yearlyPriceAmountMinor} is not null)`),
+    // coalesce: a null period would make the comparison null, which a check constraint lets through.
+    check(
+      'plan_yearly_check',
+      sql`coalesce(${t.period} = 'monthly_and_yearly', false) = (${t.yearlyPriceAmountMinor} is not null)`,
+    ),
+    check('plan_pricing_check', sql`${t.pricing} ${oneOf(PLAN_PRICING)}`),
+    check('plan_pricing_audience_check', sql`${t.pricing} = 'list' or ${t.audience} = 'workspace'`),
+    check('plan_price_check', sql`(${t.pricing} = 'list') = (${t.priceAmountMinor} is not null)`),
+    check(
+      'plan_pricing_period_check',
+      sql`case ${t.pricing} when 'free_trial' then ${t.period} is null when 'by_agreement' then coalesce(${t.period} = 'yearly', false) else ${t.period} is not null end`,
+    ),
+    check(
+      'plan_pricing_trial_check',
+      sql`case ${t.pricing} when 'free_trial' then coalesce(${t.trialDays} > 0, false) when 'by_agreement' then coalesce(${t.trialDays} = 0, false) else true end`,
+    ),
+    check(
+      'plan_extra_member_check',
+      sql`${t.extraMemberAmountMinor} is null or (${t.pricing} = 'list' and not ${t.membersUnlimited})`,
+    ),
+    // A workspace plan has a count or no limit, exactly one of them; a candidate plan has neither.
+    check(
+      'plan_members_unlimited_check',
+      sql`case ${t.audience} when 'workspace' then ${t.membersUnlimited} = (${t.membersIncluded} is null) else not ${t.membersUnlimited} end`,
+    ),
+    check(
+      'plan_live_jobs_unlimited_check',
+      sql`case ${t.audience} when 'workspace' then ${t.liveJobsUnlimited} = (${t.liveJobs} is null) else not ${t.liveJobsUnlimited} end`,
+    ),
   ],
 );
 
@@ -291,5 +325,46 @@ export const workspaceSubscription = billing.table(
     check('workspace_subscription_period_check', sql`${t.period} ${oneOf(SUBSCRIPTION_PERIODS)}`),
     check('workspace_subscription_payment_check', sql`${t.payment} ${oneOf(PAYMENT_METHODS)}`),
     check('workspace_subscription_vat_check', sql`${t.vatRateBp} between 0 and ${sql.raw(String(MAX_RATE_BP))}`),
+  ],
+);
+
+// Add-ons a subscription takes and the values agreed for it (AIV-P5-041): platform data like the subscription (no tenant
+// policy, no personal data; the workspace is the subscription's). Never changed or removed yet (grants.sql): changing
+// them on an existing subscription is AIV-P5-057 (#1366).
+export const subscriptionAddon = billing.table(
+  'subscription_addon',
+  {
+    subscriptionId: uuid('subscription_id')
+      .notNull()
+      .references(() => workspaceSubscription.id),
+    featureKey: text('feature_key')
+      .notNull()
+      .references(() => feature.key),
+  },
+  (t) => [primaryKey({ columns: [t.subscriptionId, t.featureKey] })],
+);
+
+export const subscriptionOverride = billing.table(
+  'subscription_override',
+  {
+    subscriptionId: uuid('subscription_id')
+      .notNull()
+      .references(() => workspaceSubscription.id),
+    featureKey: text('feature_key')
+      .notNull()
+      .references(() => feature.key),
+    kind: text('kind').$type<OverrideValue['kind']>().notNull(),
+    numberValue: integer('number_value'),
+    // The last day it is on (UTC). It ends by being read after that day, never by a job (ADR-023 point 4).
+    endsOn: date('ends_on', { mode: 'string' }).notNull(),
+  },
+  (t) => [
+    // shortcut: one override a feature, ended ones included; renewing one is AIV-P5-057's (#1366) to decide.
+    primaryKey({ columns: [t.subscriptionId, t.featureKey] }),
+    check('subscription_override_kind_check', sql`${t.kind} in ('number', 'off', 'on')`),
+    check(
+      'subscription_override_value_check',
+      sql`(${t.kind} = 'number') = (${t.numberValue} is not null) and coalesce(${t.numberValue}, 0) >= 0`,
+    ),
   ],
 );

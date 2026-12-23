@@ -2898,7 +2898,28 @@
         "vatCurrency": "Currency",
         "effectiveFrom": "Effective from",
         "vatRetired": "Retired",
-        "vatVersion": "VAT version"
+        "vatVersion": "VAT version",
+        "planName": "Plan name",
+        "planAudience": "Who buys it",
+        "planPricing": "Pricing",
+        "planPriceMinor": "Price",
+        "planCurrency": "Currency",
+        "planPeriod": "Billing period",
+        "planVisibility": "Visibility",
+        "planStatus": "Status",
+        "planFeatures": "Features",
+        "planDescription": "Description",
+        "planYearlyPriceMinor": "Yearly price",
+        "planVat": "VAT",
+        "planTrialDays": "Free trial, days",
+        "planMembers": "Members included",
+        "planLiveJobs": "Live jobs",
+        "planExtraMemberMinor": "Extra member price",
+        "planEligibility": "Who can buy it",
+        "planEndsAfterMonths": "Ends after, months",
+        "planOnSaleFrom": "On sale from",
+        "subscriptionAddons": "Add-ons",
+        "subscriptionOverrides": "Agreed changes"
       },
       "empty": "No operator actions yet.",
       "noMatch": "No entries match these filters.",
@@ -2939,7 +2960,8 @@
         },
         "plan": {
           "created": "Plan saved as a draft",
-          "put_on_sale": "Plan put on sale"
+          "put_on_sale": "Plan put on sale",
+          "edited": "Draft plan edited"
         },
         "vat": {
           "country_added": "Country added to VAT master data",
@@ -2956,7 +2978,8 @@
           "rejected": "Proposed skill rejected"
         }
       },
-      "accountEnding": "Account ending {ending}"
+      "accountEnding": "Account ending {ending}",
+      "withheld": "Not shown during the pilot"
     },
     "moderation": {
       "title": "Moderation",
@@ -3129,7 +3152,7 @@
           "reason_required": "Write a reason of at least 10 characters.",
           "not_found": "This feature is no longer in the master.",
           "unchanged": "Nothing was changed.",
-          "type_in_use": "A plan already stores a value for this feature, so its type cannot change."
+          "type_in_use": "A plan or a subscription already stores a value for this feature, so its type cannot change."
         },
         "empty": "Not entered yet"
       },
@@ -3144,6 +3167,8 @@
         "included": "Included",
         "addon": "Add-on",
         "not_included": "Not in plan",
+        "any": "Any",
+        "unlimited": "Unlimited",
         "notSet": "Not set",
         "numbers": "Numbers are limits"
       }
@@ -3196,7 +3221,13 @@
         "yearly": "a year",
         "both": "a month, or {yearly} a year",
         "three_months_once": "for 3 months",
-        "withVat": "{period}, {vat}"
+        "withVat": "{period}, {vat}",
+        "free": "Free",
+        "trial": "{days} days",
+        "freeFor": "Free for {days} days",
+        "byAgreement": "By agreement",
+        "invoicedYearly": "invoiced yearly",
+        "byAgreementCard": "By agreement, invoiced yearly"
       },
       "vat": {
         "included": "VAT included",
@@ -3212,7 +3243,9 @@
         "members": "{count, plural, one {# member} other {# members}}",
         "liveJobs": "{count, plural, one {# live job} other {# live jobs}}",
         "trial": "{days}-day free trial",
-        "features": "{count, plural, one {# feature} other {# features}}"
+        "features": "{count, plural, one {# feature} other {# features}}",
+        "anyMembers": "Any number of members",
+        "unlimitedJobs": "unlimited jobs"
       },
       "eligibility": {
         "verified_university_email": "Verified university email",
@@ -3248,6 +3281,10 @@
           "title": "Ranking and decisions",
           "body": "No plan can change how candidates are scored or ranked, and recruiters never see who pays for Plus.",
           "fixed": "Fixed for every plan"
+        },
+        "changes": {
+          "line": "{label}: {before} → {after}",
+          "none": "None"
         }
       },
       "form": {
@@ -3284,8 +3321,9 @@
         "errors": {
           "name_required": "Add a plan name.",
           "description_required": "Add a one-line description.",
+          "description_contact": "Leave out email addresses. The description cannot be a phone number.",
           "audience_invalid": "Choose who buys it.",
-          "price_invalid": "Enter an amount in AED, such as 750 or 29.50.",
+          "price_invalid": "Enter a price of 0 or more, such as 750 or 29.50.",
           "yearlyPrice_invalid": "Enter the yearly price in AED, such as 7,500.",
           "period_invalid": "Choose a billing period.",
           "vat_invalid": "Choose whether the price includes VAT. Candidate prices always include it.",
@@ -3305,11 +3343,15 @@
           "feature_choice": "Choose Off or On.",
           "feature_choice_addon": "Choose Off, On or Add-on.",
           "feature_addon_price": "Enter the add-on price in AED, such as 300.",
-          "reason_required": "Add a reason (at least 10 characters).",
+          "reason_required": "Add a reason: at least 10 characters. Recorded in the audit log.",
           "not_found": "This plan no longer exists.",
           "not_a_draft": "This plan is already on sale.",
           "failed": "We could not save the plan. Nothing was saved. Try again.",
-          "master_changed": "The feature master changed while you were editing. Reload the page and try again. Nothing was saved."
+          "master_changed": "The feature master changed while you were editing. Reload the page and try again. Nothing was saved.",
+          "pricing_invalid": "Choose how the plan is priced.",
+          "currency_invalid": "Prices are in AED.",
+          "changed": "This plan changed since you opened it. Reload to see the latest version.",
+          "unchanged": "Nothing has changed."
         },
         "features": {
           "legend": "Features, from the feature master",
@@ -3321,7 +3363,15 @@
             "on": "On",
             "addon": "Add-on"
           }
-        }
+        },
+        "pricing": "Price",
+        "pricingOptions": {
+          "list": "A price in AED",
+          "free_trial": "Free for a trial period",
+          "by_agreement": "By agreement, invoiced yearly"
+        },
+        "unlimited": "Unlimited",
+        "unlimitedOf": "Unlimited: {field}"
       },
       "terms": {
         "verified_university_email": "Needs a verified university email.",
@@ -3338,7 +3388,20 @@
         "included": "Included",
         "not_included": "Not included",
         "addon": "Add-on",
-        "not_set": "Not set"
+        "not_set": "Not set",
+        "any": "Any",
+        "unlimited": "Unlimited"
+      },
+      "edit": {
+        "open": "Edit",
+        "openLabel": "Edit {name}",
+        "pageTitle": "Edit a plan",
+        "title": "Edit {name}",
+        "description": "This plan is a draft. Nobody can buy it until you put it on sale.",
+        "reason": "Reason",
+        "nothingChanged": "Nothing has changed.",
+        "save": "Save changes",
+        "saved": "Changes saved. <link>See it in Plans and pricing</link>."
       }
     },
     "subscriptions": {
@@ -3389,7 +3452,9 @@
         "endsOnHint": "Complimentary plans always have an end date.",
         "reason": "Reason (required, kept in the audit log)",
         "reasonHint": "Do not write the candidate’s name or email: the reason is kept in the audit log.",
-        "candidateNote": "Nothing is charged, and Plus stops after the end date unless they choose to pay."
+        "candidateNote": "Nothing is charged, and Plus stops after the end date unless they choose to pay.",
+        "planOptionAny": "{name}, any number of members",
+        "workspaceReasonHint": "Kept in the audit log of the platform and of this workspace. Do not write a person’s name or email."
       },
       "preview": "Preview",
       "cancel": "Cancel",
@@ -3438,7 +3503,67 @@
         "ends_on_invalid": "Choose an end date after today.",
         "reason_required": "Reason (required, kept in the audit log). At least 10 characters.",
         "failed": "That did not go through. Nothing was created.",
-        "reason_has_contact": "Do not write a name, an email address or a phone number: the reason is kept in the audit log."
+        "reason_has_contact": "Do not write a name, an email address or a phone number: the reason is kept in the audit log.",
+        "addon_not_offered": "This plan does not offer that as an add-on.",
+        "override_unknown": "That feature is not in the feature master.",
+        "override_value_invalid": "Enter a whole number this feature can take.",
+        "override_ends_on_required": "An agreed change needs the day it ends.",
+        "override_ends_on_invalid": "Choose a last day on or after the start day.",
+        "override_conflict": "That feature is already taken as an add-on or changed once."
+      },
+      "extras": {
+        "title": "What they get",
+        "caption": "Plan, then overrides",
+        "columns": {
+          "feature": "Feature",
+          "plan": "Plan gives",
+          "customer": "This customer"
+        },
+        "sub": {
+          "limit": "Plan limit {count, number}",
+          "quota": "Plan quota {count, number}",
+          "addon": "Add-on, {price} a month",
+          "on": "In {plan}",
+          "none": "Not in {plan}",
+          "unset": "Not set in {plan}",
+          "any": "Any number in {plan}",
+          "unlimited": "Unlimited in {plan}"
+        },
+        "gives": {
+          "addon": "Add-on",
+          "on": "On",
+          "none": "–",
+          "unset": "Not set",
+          "any": "Any",
+          "unlimited": "Unlimited"
+        },
+        "fromPlan": "From plan",
+        "addShort": "Add",
+        "addedShort": "Added",
+        "add": "Add {label}",
+        "added": "Added: {label}. Remove it",
+        "agree": "Agree a change",
+        "agreeFor": "Agree a change to {label}",
+        "value": "Agreed value for {label}",
+        "on": "Turned on",
+        "off": "Turned off",
+        "until": "Agreed until",
+        "untilFor": "Agreed until, for {label}",
+        "agreed": "Agreed until {date}",
+        "remove": "Remove",
+        "removeFor": "Remove the agreed change to {label}",
+        "note": "Overrides are per workspace, have an end date, and show in the audit log. When the override ends, the plan value comes back."
+      },
+      "next": {
+        "title": "What changes on the next invoice",
+        "part": "{label} {amount}",
+        "extra": "{count, plural, one {# extra member} other {# extra members}} {amount}",
+        "total": {
+          "monthly": "= {amount} a month {vat, select, included {including VAT} other {before VAT}}, plus any evidence checks above the quota",
+          "yearly": "= {amount} a year {vat, select, included {including VAT} other {before VAT}}, plus any evidence checks above the quota"
+        },
+        "agreed": "Agreed changes",
+        "override": "{label}: {value, select, on {on} off {off} other {{value}}} until {date, date, fullDate}"
       }
     }
   },

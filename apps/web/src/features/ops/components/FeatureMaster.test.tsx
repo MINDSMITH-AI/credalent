@@ -48,6 +48,7 @@ const rows = features.map((f) => ({ ...f, edit: <button type="button">Edit {f.la
 const plan = (over: Partial<Plan> & Pick<Plan, 'id' | 'name'>): Plan => ({
   audience: 'workspace',
   description: 'Synthetic plan.',
+  pricing: 'list',
   price: { amountMinor: 145_000, currency: 'AED' },
   yearlyPrice: null,
   period: 'monthly',
@@ -62,6 +63,7 @@ const plan = (over: Partial<Plan> & Pick<Plan, 'id' | 'name'>): Plan => ({
   visibility: 'public',
   features: {},
   status: 'on_sale',
+  updatedAt: '2026-12-01T00:00:00.000Z',
   ...over,
 });
 const plans: Plan[] = [
@@ -137,6 +139,12 @@ describe('Scenario: The list shows the master', () => {
     // A limit of 0 is not having it, and a value never stored is said, not drawn as "Not in plan".
     expect(cells('intake.cvs').slice(2, 4)).toEqual(['0', 'Not set']);
     expect(cells('intake.cvs').at(-2)).toBe('0');
+  });
+
+  it('reads unlimited members as "Any" and counts the workspaces on that plan (AIV-P5-076)', () => {
+    show(master({ plans: [plan({ id: 'team', name: 'Team', membersIncluded: 'unlimited' })] }));
+    expect(cells('core.members')[2]).toBe('Any');
+    expect(cells('core.members').at(-2)).toBe('3');
   });
 
   it('says so when no workspace plan is saved: no plan column and a count of zero', () => {

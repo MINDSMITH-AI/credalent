@@ -31,6 +31,8 @@ type Value = string | number | boolean | null | undefined;
 const MONEY_CURRENCY_KEY: Record<string, string> = {
   subscriptionTotalMinor: 'subscriptionCurrency',
   planPriceMinor: 'planCurrency',
+  planYearlyPriceMinor: 'planCurrency',
+  planExtraMemberMinor: 'planCurrency',
 };
 const RATE_KEYS = new Set(['subscriptionVatBp', 'vatRateBp']);
 
@@ -249,6 +251,7 @@ function TargetCell({ row }: { row: AuditRow }) {
 
 function ReasonCell({ row }: { row: AuditRow }) {
   const t = useTranslations('ops.audit');
+  if (row.withheld) return <span className="text-text-2">{t('withheld')}</span>;
   return row.note ? (
     // One line in the row; the whole reason is the tooltip. shortcut: long reasons are cut here, show them in a details row when asked.
     <span className="block max-w-xs truncate" title={row.note}>
@@ -264,6 +267,7 @@ function ChangeCell({ row }: { row: AuditRow }) {
   const ts = useTranslations('ops.workspaces.status');
   const format = useFormatter();
   const keys = [...new Set([...Object.keys(row.before ?? {}), ...Object.keys(row.after ?? {})])];
+  if (row.withheld) return <span className="text-text-2">{t('withheld')}</span>;
   if (keys.length === 0) return <span className="text-text-2">{t('none')}</span>;
   const show = (key: string, value: Value) => {
     if (value === null || value === undefined) return t('none');

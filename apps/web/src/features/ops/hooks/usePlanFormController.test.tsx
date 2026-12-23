@@ -4,12 +4,16 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CreatePlanResult, Feature } from '../domain/plans.ts';
+import type { CreatePlanResult, EditPlanResult, Feature, Plan } from '../domain/plans.ts';
 import { usePlanFormController } from './usePlanFormController.ts';
 
 // AIV-P5-027: the create form's controller. Synthetic plans only.
 const createPlan = vi.fn<(input: unknown) => Promise<CreatePlanResult>>();
-vi.mock('../services/plans.ts', () => ({ createPlan: (input: unknown) => createPlan(input) }));
+const editPlan = vi.fn<(input: unknown) => Promise<EditPlanResult>>();
+vi.mock('../services/plans.ts', () => ({
+  createPlan: (input: unknown) => createPlan(input),
+  editPlan: (input: unknown) => editPlan(input),
+}));
 
 const master: Feature[] = [
   { key: 'core.members', label: 'Members', group: 'core', type: 'limit', routes: ['/settings/people'] },
@@ -260,5 +264,117 @@ describe('Features of a workspace plan (AIV-P5-040)', () => {
     act(() => hook.result.current.onPreview());
     act(() => hook.result.current.onFeatureChange('packs.client', 'on'));
     expect(hook.result.current.step).toBe('edit');
+  });
+});
+
+const starter: Plan = {
+  id: '0190d4a2-0000-7000-8000-00000000b001',
+  audience: 'workspace',
+  name: 'Starter',
+  description: 'For agencies with one or two recruiters.',
+  pricing: 'list',
+  price: { amountMinor: 75_000, currency: 'AED' },
+  yearlyPrice: null,
+  period: 'monthly',
+  vat: 'excluded',
+  trialDays: 14,
+  membersIncluded: 3,
+  liveJobs: 5,
+  extraMember: { amountMinor: 12_050, currency: 'AED' },
+  eligibility: null,
+  endsAfterMonths: null,
+  onSaleFrom: null,
+  visibility: 'public',
+  features: {
+    'evidence.checks': { kind: 'number', value: 200 },
+    'interviews.live': { kind: 'addon', price: { amountMinor: 30_000, currency: 'AED' } },
+    'packs.client': { kind: 'off' },
+  },
+  status: 'draft',
+  updatedAt: '2026-12-01T10:00:00.000Z',
+};
+const editStarter = () => renderHook(() => usePlanFormController(master, starter), { wrapper });
+
+describe('Scenario: free trial and unlimited plans (AIV-P5-076)', () => {
+  it('sends no price or period for a free trial, and "unlimited" for a ticked limit', async () => {
+    createPlan.mockResolvedValue({ ok: true, id: starter.id });
+    const hook = fillWorkspace();
+    act(() => hook.result.current.onChange('pricing', 'free_trial'));
+    expect(hook.result.current.values.trial).toBe('14');
+    act(() => hook.result.current.onChange('liveJobs', 'unlimited'));
+    act(() => hook.result.current.onFeatureChange('evidence.checks', '10'));
+    act(() => hook.result.current.onPreview());
+    await act(async () => hook.result.current.onSave());
+    expect(createPlan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pricing: 'free_trial',
+        price: null,
+        period: null,
+        trialDays: 14,
+        membersIncluded: 10,
+        liveJobs: 'unlimited',
+        extraMember: null,
+      }),
+    );
+  });
+});
+
+describe('Scenario: Edit a draft (AIV-P5-077)', () => {
+  it('opens filled in with the saved draft, and nothing is different yet', () => {
+    const hook = editStarter();
+    expect(hook.result.current.editing).toEqual({ name: 'Starter' });
+    expect(hook.result.current.values).toMatchObject({
+      price: '750',
+      members: '3',
+      liveJobs: '5',
+      extraMember: '120.5',
+      addonPrices: { 'interviews.live': '300' },
+    });
+    act(() => hook.result.current.onChange('reason', 'Finance asked for the 2027 list price'));
+    act(() => hook.result.current.onPreview());
+    expect(hook.result.current.changes).toEqual([]);
+  });
+
+  // SAFETY: mutation check: made onPreview save straight away -> this test failed (editPlan was called)
+  it('previews the changes, keeps the values on "Back to edit", and writes only on "Save changes"', async () => {
+    editPlan.mockResolvedValue({ ok: true });
+    const hook = editStarter();
+    act(() => hook.result.current.onChange('price', '790'));
+    act(() => hook.result.current.onChange('liveJobs', '8'));
+    act(() => hook.result.current.onChange('reason', 'Finance asked for the 2027 list price'));
+    act(() => hook.result.current.onPreview());
+    expect(hook.result.current.changes).toEqual(['Price in AED: AED\u00a0750 → AED\u00a0790', 'Live jobs: 5 → 8']);
+    act(() => hook.result.current.onBack());
+    expect(hook.result.current.values.price).toBe('790');
+    expect(editPlan).not.toHaveBeenCalled();
+    act(() => hook.result.current.onPreview());
+    await act(async () => hook.result.current.onSave());
+    expect(editPlan).toHaveBeenCalledWith({
+      planId: starter.id,
+      expectedUpdatedAt: starter.updatedAt,
+      reason: 'Finance asked for the 2027 list price',
+      fields: expect.objectContaining({ price: { amountMinor: 79_000, currency: 'AED' }, liveJobs: 8 }),
+    });
+    expect(createPlan).not.toHaveBeenCalled();
+    expect(hook.result.current.step).toBe('saved');
+  });
+
+  it('shows no preview without a reason of 10 characters', () => {
+    const hook = editStarter();
+    act(() => hook.result.current.onChange('reason', 'typo'));
+    act(() => hook.result.current.onPreview());
+    expect(hook.result.current.step).toBe('edit');
+    expect(hook.result.current.errors.reason).toBe('reason_required');
+  });
+
+  it('keeps the form and names the refusal when the plan changed meanwhile', async () => {
+    editPlan.mockResolvedValue({ ok: false, error: 'changed' });
+    const hook = editStarter();
+    act(() => hook.result.current.onChange('price', '790'));
+    act(() => hook.result.current.onChange('reason', 'Finance asked for the 2027 list price'));
+    act(() => hook.result.current.onPreview());
+    await act(async () => hook.result.current.onSave());
+    expect(hook.result.current.step).toBe('preview');
+    expect(hook.result.current.failure).toBe('changed');
   });
 });

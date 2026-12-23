@@ -9,6 +9,7 @@ import type { User } from '@credalent/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addFeatureToMaster,
+  changeDraftPlan,
   countWorkspacesPerPlan,
   createDraftPlan,
   applyStatusChange,
@@ -143,6 +144,7 @@ const planContract = vi.hoisted(() => ({
   list: vi.fn(async () => []),
   createPlan: vi.fn(async (_input: unknown) => 'plan-1'),
   putOnSale: vi.fn(async (_input: unknown) => {}),
+  editDraftPlan: vi.fn(async (_input: unknown) => {}),
 }));
 vi.mock('./plans', () => ({ getPlans: () => planContract }));
 // AIV-P5-028: subscriptions, behind their contract; the test also gets the two existence checks operator.ts passes in.
@@ -589,6 +591,46 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
     expect(listPlatformEntries).toHaveBeenCalledTimes(11);
   });
 
+  // SAFETY: mutation check: removed the pilot withholding from listPlatformAudit -> this test failed (the price was sent)
+  it('sends no reason or value of a billing entry while the pilot runs, and everything otherwise', async () => {
+    session.mockResolvedValue(PIA);
+    const priced = {
+      ...entry('e1', PIA),
+      action: 'plan.put_on_sale',
+      note: 'Finance approved AED 29',
+      after: { planPriceMinor: 2900, planCurrency: 'AED' },
+    };
+    const started = {
+      ...entry('e3', PIA),
+      action: 'subscription.created',
+      // AIV-P5-041: the add-ons, the agreed changes and the operator's reason go with the total.
+      note: 'Pilot agreement',
+      after: {
+        subscriptionTotalMinor: 152_250,
+        subscriptionCurrency: 'AED',
+        subscriptionAddons: 'interviews.live',
+        subscriptionOverrides: 'packs.client=on to 2027-03-01',
+      },
+    };
+    const rate = { ...entry('e4', PIA), action: 'vat.rate_added', after: { vatRateBp: 500, vatCurrency: 'AED' } };
+    listPlatformEntries.mockResolvedValue({ entries: [priced, entry('e2', PIA), started, rate], nextCursor: null });
+    pilot.on = true;
+    const [billing, other, ...rest] = (await listPlatformAudit({})).rows;
+    expect(rest).toHaveLength(2);
+    for (const row of rest) expect(row).toMatchObject({ note: null, before: null, after: null, withheld: true });
+    expect(billing).toMatchObject({
+      action: 'plan.put_on_sale',
+      note: null,
+      before: null,
+      after: null,
+      withheld: true,
+    });
+    expect(other).toMatchObject({ after: { status: 'suspended' } });
+    expect(other?.withheld).toBeUndefined();
+    pilot.on = false;
+    expect((await listPlatformAudit({})).rows[0]).toMatchObject({ note: priced.note, after: priced.after });
+  });
+
   // SAFETY: mutation check: removed `await platformOperator()` from listPlatformAudit -> this test failed (resolved)
   it('refuses a non-operator before reading anything', async () => {
     session.mockResolvedValue(ALEX);
@@ -724,11 +766,15 @@ describe('the feature master (AIV-P5-039)', () => {
 describe('plans (AIV-P5-027)', () => {
   const fields = { audience: 'candidate', name: 'Plus for graduates' } as PlanFields;
 
-  it('lets an operator read, draft and put on sale, with their own id as the actor', async () => {
+  const change = { planId: 'plan-1', expectedUpdatedAt: '2026-12-01T10:00:00.000Z', fields, reason: 'Finance asked' };
+
+  it('lets an operator read, draft, edit and put on sale, with their own id as the actor', async () => {
     session.mockResolvedValue(PIA);
     await listPlans();
     expect(await createDraftPlan(fields)).toBe('plan-1');
     await putPlanOnSale('plan-1', 'Finance approved AED 29');
+    await changeDraftPlan(change);
+    expect(planContract.editDraftPlan).toHaveBeenCalledWith({ operatorId: PIA, ...change });
     expect(planContract.createPlan).toHaveBeenCalledWith({ operatorId: PIA, fields });
     expect(planContract.putOnSale).toHaveBeenCalledWith({
       operatorId: PIA,
@@ -740,6 +786,8 @@ describe('plans (AIV-P5-027)', () => {
   it('Scenario: Only operators: a workspace admin gets 403 before anything is read or written', async () => {
     session.mockResolvedValue(ALEX);
     await expect(listPlans()).rejects.toThrow('403');
+    await expect(changeDraftPlan(change)).rejects.toThrow('403');
+    expect(planContract.editDraftPlan).not.toHaveBeenCalled();
     await expect(createDraftPlan(fields)).rejects.toThrow('403');
     await expect(putPlanOnSale('plan-1', 'Finance approved AED 29')).rejects.toThrow('403');
     expect(planContract.list).not.toHaveBeenCalled();
@@ -751,6 +799,8 @@ describe('plans (AIV-P5-027)', () => {
     session.mockResolvedValue(PIA);
     pilot.on = true;
     await expect(listPlans()).rejects.toThrow('404');
+    await expect(changeDraftPlan(change)).rejects.toThrow('404');
+    expect(planContract.editDraftPlan).not.toHaveBeenCalled();
     await expect(createDraftPlan(fields)).rejects.toThrow('404');
     await expect(putPlanOnSale('plan-1', 'Finance approved AED 29')).rejects.toThrow('404');
     expect(planContract.list).not.toHaveBeenCalled();

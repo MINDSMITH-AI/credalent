@@ -17,6 +17,7 @@ const team: Plan = {
   audience: 'workspace',
   name: 'Team',
   description: 'For a hiring team',
+  pricing: 'list',
   price: aed(145_000),
   yearlyPrice: null,
   period: 'monthly',
@@ -31,6 +32,7 @@ const team: Plan = {
   visibility: 'public',
   features: {},
   status: 'on_sale',
+  updatedAt: '2026-12-01T00:00:00.000Z',
 };
 
 const uae: VatTreatment = {
@@ -52,10 +54,13 @@ const fields: WorkspaceSubscriptionFields = {
   period: 'monthly',
   startsOn: '2026-12-01',
   payment: 'invoice',
+  addOns: [],
+  overrides: [],
+  reason: 'Pilot agreement',
 };
 const TODAY = '2026-11-29';
 const check = (over: Partial<WorkspaceSubscriptionFields> = {}, plan: Plan = team, rules = [uae]) =>
-  checkWorkspaceSubscription({ ...fields, ...over }, plan, rules, TODAY);
+  checkWorkspaceSubscription({ ...fields, ...over }, plan, rules, TODAY, []);
 const refusal = (run: () => unknown) => {
   try {
     run();
@@ -206,5 +211,25 @@ describe('a complimentary Plus', () => {
 
   it('is on through the last day: it stops at the start of the next', () => {
     expect(plusEndsAt('2027-02-28').toISOString()).toBe('2027-03-01T00:00:00.000Z');
+  });
+});
+
+// `team`, `rules` and `fields` are the file's own fixtures.
+
+describe('plans without a price or a member limit (AIV-P5-076)', () => {
+  const unlimited: Plan = { ...team, membersIncluded: 'unlimited', extraMember: null };
+
+  it('charges no extra member when members are unlimited', () => {
+    const { invoice } = check({ members: 250 }, unlimited);
+    expect(invoice.extra).toBeNull();
+    expect(invoice.net).toEqual(aed(145_000));
+  });
+
+  it.each([
+    ['a free trial', { pricing: 'free_trial', price: null, period: null }],
+    ['a plan by agreement', { pricing: 'by_agreement', price: null, period: 'yearly' }],
+  ] as const)('refuses %s with period_invalid, monthly or yearly', (_name, over) => {
+    for (const period of ['monthly', 'yearly'] as const)
+      expect(refusal(() => check({ period }, { ...unlimited, ...over }))).toBe('period_invalid');
   });
 });

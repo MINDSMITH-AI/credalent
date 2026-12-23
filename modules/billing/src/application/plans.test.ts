@@ -8,6 +8,7 @@ const fields: PlanFields = {
   audience: 'candidate',
   name: 'Plus for graduates',
   description: 'Plus at a lower price.',
+  pricing: 'list',
   price: { amountMinor: 2900, currency: 'AED' },
   yearlyPrice: null,
   period: 'monthly',
@@ -34,6 +35,9 @@ const master: Feature[] = [
   },
 ];
 
+const V1 = '2026-12-01T10:00:00.000Z';
+const V2 = '2026-12-01T11:00:00.000Z';
+
 function setup() {
   const plans: Plan[] = [];
   const log: string[] = [];
@@ -43,7 +47,14 @@ function setup() {
     master: async () => master,
     insert: async (p) => {
       log.push('insert');
-      plans.push(p);
+      plans.push({ ...p, updatedAt: V1 });
+    },
+    updateDraft: async (p, expected) => {
+      const at = plans.findIndex((plan) => plan.id === p.id && plan.status === 'draft' && plan.updatedAt === expected);
+      if (at < 0) return false;
+      log.push('update');
+      plans[at] = { ...p, updatedAt: V2 };
+      return true;
     },
     find: async (id) => {
       const found = plans.find((p) => p.id === id);
@@ -164,6 +175,83 @@ describe('plans', () => {
       uc.putOnSale({ operatorId: 'op-1', planId: 'plan-1', reason: 'Finance approved it' }),
     ).rejects.toMatchObject({
       code: 'not_a_draft',
+    });
+  });
+});
+
+const draft = async () => {
+  const run = setup();
+  await run.uc.createPlan({ operatorId: 'op-1', fields });
+  run.log.length = 0;
+  return run;
+};
+
+describe('editing a draft (AIV-P5-077)', () => {
+  const edit = (
+    over: Partial<PlanFields> = {},
+    expectedUpdatedAt = V1,
+    reason = 'Finance asked for the new price',
+  ) => ({
+    operatorId: 'op-2',
+    planId: 'plan-1',
+    expectedUpdatedAt,
+    reason,
+    fields: { ...fields, ...over },
+  });
+  it('writes the draft, then audits only what changed, with the reason, as the last write', async () => {
+    const { uc, plans, log, audit } = await draft();
+    await uc.editDraftPlan(edit({ price: { amountMinor: 3100, currency: 'AED' }, endsAfterMonths: null }));
+    expect(plans[0]).toMatchObject({ status: 'draft', price: { amountMinor: 3100 }, endsAfterMonths: null });
+    expect(log).toEqual(['update', 'audit']);
+    expect(audit[1]).toEqual({
+      actorId: 'op-2',
+      action: 'plan.edited',
+      subject: { type: 'plan', id: 'plan-1' },
+      note: 'Finance asked for the new price',
+      before: { planName: fields.name, planCurrency: 'AED', planPriceMinor: 2900, planEndsAfterMonths: 12 },
+      after: { planName: fields.name, planCurrency: 'AED', planPriceMinor: 3100, planEndsAfterMonths: null },
+    });
+  });
+
+  it.each([
+    ['a stale version', {}, V2, 'changed'],
+    ['no change', {}, V1, 'unchanged'],
+    ['another audience', { audience: 'workspace' as const }, V1, 'audience_invalid'],
+    ['a field the rules refuse', { name: ' ' }, V1, 'name_required'],
+  ])('saves and audits nothing for %s', async (_name, over, version, code) => {
+    const { uc, log } = await draft();
+    await expect(uc.editDraftPlan(edit(over, version))).rejects.toMatchObject({ code });
+    expect(log).toEqual([]);
+  });
+
+  it('saves and audits nothing for a plan on sale, one that is gone, or a short reason', async () => {
+    const { uc, plans, log } = await draft();
+    const changed = { name: 'Plus for alumni' };
+    // SAFETY: mutation check: removed the reason check from editDraftPlan -> this test failed (saved)
+    await expect(uc.editDraftPlan(edit(changed, V1, ' typo '))).rejects.toMatchObject({ code: 'reason_required' });
+    await expect(uc.editDraftPlan({ ...edit(changed), planId: 'nope' })).rejects.toMatchObject({ code: 'not_found' });
+    if (plans[0]) plans[0].status = 'on_sale';
+    await expect(uc.editDraftPlan(edit(changed))).rejects.toMatchObject({ code: 'changed' });
+    expect(log).toEqual([]);
+  });
+});
+
+describe('a description with a contact detail (AIV-P5-077)', () => {
+  // SAFETY: mutation check: recorded the raw description in the audit `before` -> this test failed
+  it('can still be edited out of a draft saved earlier, without repeating it in the audit log', async () => {
+    const run = await draft();
+    const saved = run.plans[0];
+    if (saved) saved.description = 'Ask sales@example.com';
+    await run.uc.editDraftPlan({
+      operatorId: 'op-2',
+      planId: 'plan-1',
+      expectedUpdatedAt: V1,
+      reason: 'Take the address out',
+      fields,
+    });
+    expect(run.audit[1]).toMatchObject({
+      before: { planDescription: null },
+      after: { planDescription: fields.description },
     });
   });
 });

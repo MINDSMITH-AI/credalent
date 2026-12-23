@@ -3,7 +3,7 @@ import type { Tx } from '@credalent/db/client';
 import { asc, eq, sql } from 'drizzle-orm';
 import type { FeatureStore } from '../application/features.ts';
 import { FEATURE_GROUPS } from '../domain/feature.ts';
-import { feature, planFeature } from './schema.ts';
+import { feature, planFeature, subscriptionOverride } from './schema.ts';
 
 const columns = {
   key: feature.key,
@@ -36,7 +36,14 @@ export function featureStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'
         .from(planFeature)
         .where(eq(planFeature.featureKey, key))
         .limit(1);
-      return row !== undefined;
+      if (row) return true;
+      // An override's value was checked against the type too, and a feature may have one with no plan value.
+      const [agreed] = await tx
+        .select({ key: subscriptionOverride.featureKey })
+        .from(subscriptionOverride)
+        .where(eq(subscriptionOverride.featureKey, key))
+        .limit(1);
+      return agreed !== undefined;
     },
     async find(key, options) {
       const query = tx.select(columns).from(feature).where(eq(feature.key, key));

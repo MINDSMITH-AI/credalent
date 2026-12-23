@@ -7,12 +7,20 @@ import { createAudit } from '@credalent/audit/composition';
 import {
   SubscriptionError,
   type BillingContract,
+  type Override,
+  type SubscriptionReader,
   type PlanFeatures,
   type PlanFields,
   type SubscriptionConsole,
   type WorkspaceSubscriptionFields,
 } from '@credalent/billing';
-import { createBilling, createPlans, createSubscriptions } from '@credalent/billing/composition';
+import {
+  createBilling,
+  createFeatureMaster,
+  createPlans,
+  createSubscriptionReader,
+  createSubscriptions,
+} from '@credalent/billing/composition';
 import { createDb, withCandidateAccount, type Db } from '@credalent/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -69,6 +77,7 @@ const team: PlanFields = {
   audience: 'workspace',
   name: 'Team',
   description: 'For a hiring team.',
+  pricing: 'list',
   price: aed(145_000),
   yearlyPrice: null,
   period: 'monthly',
@@ -91,6 +100,9 @@ const fields = (over: Partial<WorkspaceSubscriptionFields> = {}): WorkspaceSubsc
   period: 'monthly',
   startsOn: '2026-12-01',
   payment: 'invoice',
+  addOns: [],
+  overrides: [],
+  reason: 'Pilot agreement',
   ...over,
 });
 const start = (requestKey: string, over: Partial<WorkspaceSubscriptionFields> = {}) =>
@@ -139,6 +151,7 @@ function heldAudit() {
     atAudit: reached.promise,
     release: () => gate.resolve(),
     audit: {
+      record: (...args: Parameters<typeof audit.record>) => audit.record(...args),
       recordPlatform: async (...args: Parameters<typeof audit.recordPlatform>) => {
         reached.resolve();
         await gate.promise;
@@ -402,5 +415,225 @@ describe('A complimentary Plus (AIV-P5-028)', () => {
       sql`select plan, status, stripe_customer_id from billing.subscription where candidate_account_id = ${ACCOUNT}`,
     );
     expect(row).toEqual({ plan: 'plus', status: 'cancel_at_period_end', stripe_customer_id: 'cus_synthetic' });
+  });
+});
+
+const workspaceLog = (workspaceId: string) =>
+  admin.execute<{
+    actor_type: string;
+    actor_id: string;
+    note: string | null;
+    subject_id: string;
+    after: Record<string, unknown>;
+    occurred_at: string;
+  }>(sql`select actor_type, actor_id, note, subject_id, after, occurred_at from audit.entry
+    where workspace_id = ${workspaceId} and action = 'subscription.created'`);
+const rows = async () => [
+  await count('billing.workspace_subscription'),
+  await count('billing.subscription_addon'),
+  await count('billing.subscription_override'),
+  await count('audit.platform_entry'),
+  await count('audit.entry'),
+];
+
+describe('Add-ons and agreed overrides (AIV-P5-041)', () => {
+  const GULF = '0190d4a2-0000-7000-8000-0000000000a4';
+  const OTHER = '0190d4a2-0000-7000-8000-0000000000a5';
+  const KEY = '0190d4a2-0000-7000-8000-0000000000d4';
+  const seats: Override = { featureKey: 'core.members', value: { kind: 'number', value: 14 }, endsOn: '2027-03-31' };
+  const shortlist: Override = { featureKey: 'packs.client', value: { kind: 'on' }, endsOn: '2027-03-01' };
+  let plusId = '';
+  let reader: SubscriptionReader;
+
+  const gulf = (over: Partial<WorkspaceSubscriptionFields> = {}) =>
+    fields({
+      workspaceId: GULF,
+      planId: plusId,
+      members: 12,
+      addOns: ['interviews.live'],
+      overrides: [seats, shortlist],
+      ...over,
+    });
+  const create = (requestKey: string, over: Partial<WorkspaceSubscriptionFields> = {}) =>
+    subscriptions.createWorkspaceSubscription({ operatorId: PIA, requestKey, fields: gulf(over) });
+  beforeAll(async () => {
+    const plans = createPlans(app, audit);
+    plusId = await plans.createPlan({
+      operatorId: PIA,
+      fields: {
+        ...team,
+        name: 'Team with add-ons',
+        features: {
+          ...teamFeatures,
+          'interviews.live': { kind: 'addon', price: aed(30_000) },
+          'lang.arabic': { kind: 'addon', price: aed(40_000) },
+        },
+      },
+    });
+    await plans.putOnSale({ operatorId: PIA, planId: plusId, reason: 'Team with add-ons goes on sale' });
+    reader = createSubscriptionReader(app, () => now);
+  });
+
+  it('previews AED 1,450 + 2 extra members AED 240 + the add-on AED 300 = AED 1,990 before VAT, writing nothing', async () => {
+    const before = await rows();
+    const invoice = await subscriptions.previewWorkspaceSubscription(gulf());
+    expect(invoice).toMatchObject({
+      base: aed(145_000),
+      extra: { count: 2, amount: aed(24_000) },
+      addOns: [{ key: 'interviews.live', amount: aed(30_000) }],
+      net: aed(199_000),
+      total: aed(208_950),
+    });
+    expect(await rows()).toEqual(before);
+  });
+
+  it.each([
+    ['an override without an end date', { overrides: [{ ...shortlist, endsOn: '' }] }, 'override_ends_on_required'],
+    ['no reason', { reason: ' ' }, 'reason_required'],
+    ['a contact detail in the reason', { reason: 'Agreed with sara@example.com' }, 'reason_has_contact'],
+    ['an add-on the plan does not offer', { addOns: ['packs.client'] }, 'addon_not_offered'],
+  ])('refuses %s, and nothing changes', async (_name, over, expected) => {
+    const before = await rows();
+    expect(await code(create(KEY, over))).toBe(expected);
+    expect(await rows()).toEqual(before);
+  });
+
+  // SAFETY: mutation check: recorded `fields.total` from the request when present -> this test failed (100 fils was audited)
+  // SAFETY: mutation check: removed `store.recordWorkspace` from createWorkspaceSubscription -> this test failed (no entry in the workspace's log)
+  it('stores them with their end dates and audits the actor, time and reason in both logs', async () => {
+    const forged = { ...gulf(), total: aed(100), invoice: { total: aed(100) } };
+    const { id } = await subscriptions.createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: KEY,
+      fields: forged,
+    });
+    expect(
+      await admin.execute(sql`select feature_key from billing.subscription_addon where subscription_id = ${id}`),
+    ).toEqual([{ feature_key: 'interviews.live' }]);
+    expect(
+      await admin.execute(sql`select feature_key, kind, number_value, ends_on::text as ends_on
+        from billing.subscription_override where subscription_id = ${id} order by feature_key`),
+    ).toEqual([
+      { feature_key: 'core.members', kind: 'number', number_value: 14, ends_on: '2027-03-31' },
+      { feature_key: 'packs.client', kind: 'on', number_value: null, ends_on: '2027-03-01' },
+    ]);
+    const chosen = {
+      subscriptionAddons: 'interviews.live',
+      subscriptionOverrides: 'core.members=14 to 2027-03-31, packs.client=on to 2027-03-01',
+    };
+    const platform = (await log('subscription.created')).find((e) => e.subject_id === id);
+    // The amount is the server's: the forged total of AED 1 is ignored.
+    expect(platform).toMatchObject({
+      actor_id: PIA,
+      note: 'Pilot agreement',
+      after: { ...chosen, subscriptionTotalMinor: 208_950 },
+    });
+    const own = await workspaceLog(GULF);
+    expect(own).toHaveLength(1);
+    expect(own[0]).toMatchObject({
+      actor_type: 'operator',
+      actor_id: PIA,
+      note: 'Pilot agreement',
+      subject_id: id,
+      after: chosen,
+    });
+    expect(own[0]?.occurred_at).toBeTruthy();
+  });
+
+  it('agrees a quota the plan holds no value for, as for any feature added after the plan went on sale', async () => {
+    // The plan is on sale and never changes, so a quota added to the master now has no value on it.
+    await createFeatureMaster(app, audit).addFeature({
+      operatorId: PIA,
+      reason: 'A quota added after Team went on sale',
+      feature: { key: 'intake.later', label: 'Added later', group: 'intake', type: 'monthly_quota', routes: ['/jobs'] },
+    });
+    const later: Override = { featureKey: 'intake.later', value: { kind: 'number', value: 300 }, endsOn: '2027-03-01' };
+    const { id } = await create('0190d4a2-0000-7000-8000-0000000000d6', {
+      workspaceId: '0190d4a2-0000-7000-8000-0000000000a6',
+      overrides: [later],
+    });
+    expect(
+      await admin.execute(sql`select feature_key, number_value from billing.subscription_override
+        where subscription_id = ${id}`),
+    ).toEqual([{ feature_key: 'intake.later', number_value: 300 }]);
+  });
+
+  it('confirming twice stores them once and audits once', async () => {
+    const before = await rows();
+    await create(KEY);
+    expect(await rows()).toEqual(before);
+  });
+
+  it('a failed audit write of the workspace takes the subscription, its extras and the platform entry with it', async () => {
+    const before = await rows();
+    const failing = createSubscriptions(
+      app,
+      {
+        recordPlatform: (...args) => audit.recordPlatform(...args),
+        record: () => Promise.reject(new Error('audit down')),
+      },
+      exists,
+      () => now,
+    );
+    await expect(
+      failing.createWorkspaceSubscription({
+        operatorId: PIA,
+        requestKey: '0190d4a2-0000-7000-8000-0000000000d5',
+        fields: gulf({ workspaceId: OTHER }),
+      }),
+    ).rejects.toThrow('audit down');
+    expect(await rows()).toEqual(before);
+  });
+
+  // SAFETY: mutation check: made liveOverrides keep ended overrides -> this test failed (two were still live in April)
+  it('reads the add-ons and the live overrides for a workspace; the plan value is back once one ends', async () => {
+    const read = () => reader.extrasFor(GULF);
+    expect(await read()).toMatchObject({ planId: plusId, members: 12, addOns: ['interviews.live'] });
+    expect((await read())?.overrides).toHaveLength(2);
+    now = new Date('2027-03-31T23:00:00.000Z');
+    expect((await read())?.overrides).toEqual([seats]);
+    now = new Date('2027-04-01T00:00:00.000Z');
+    expect((await read())?.overrides).toEqual([]);
+    now = new Date('2026-11-29T09:00:00.000Z');
+    expect(await reader.extrasFor(OTHER)).toBeNull();
+  });
+
+  it('refuses a change of type for a feature that a workspace has an agreed value for', async () => {
+    // `core.members` has no plan value, so only the override stops the change.
+    const master = createFeatureMaster(app, audit);
+    const members = (await master.list()).find((f) => f.key === 'core.members');
+    expect(members).toBeDefined();
+    const { key, ...rest } = members as NonNullable<typeof members>;
+    await expect(
+      master.editFeature({
+        operatorId: PIA,
+        reason: 'Members becomes a switch',
+        key,
+        fields: { ...rest, type: 'on_off' },
+      }),
+    ).rejects.toMatchObject({ code: 'type_in_use' });
+  });
+
+  it('the database refuses what the application would never write, and the app role cannot change or remove them', async () => {
+    const [sub] = await admin.execute<{ id: string }>(
+      sql`select id from billing.workspace_subscription where workspace_id = ${GULF}`,
+    );
+    const add = (key: string, kind: string, value: number | null) =>
+      app.execute(sql`insert into billing.subscription_override (subscription_id, feature_key, kind, number_value, ends_on)
+        values (${sub?.id}, ${key}, ${kind}, ${value}, '2027-01-01')`);
+    await expect(add('made.up', 'on', null)).rejects.toThrow();
+    await expect(add('api.access', 'number', null)).rejects.toThrow();
+    await expect(add('api.access', 'addon', null)).rejects.toThrow();
+    await expect(add('packs.client', 'off', null)).rejects.toThrow();
+    await expect(
+      app.execute(
+        sql`insert into billing.subscription_addon (subscription_id, feature_key) values (${sub?.id}, 'interviews.live')`,
+      ),
+    ).rejects.toThrow();
+    for (const table of ['billing.subscription_addon', 'billing.subscription_override']) {
+      await expect(app.execute(sql.raw(`delete from ${table}`))).rejects.toThrow();
+      await expect(app.execute(sql.raw(`update ${table} set feature_key = 'api.access'`))).rejects.toThrow();
+      await expect(app.execute(sql.raw(`truncate ${table}`))).rejects.toThrow();
+    }
   });
 });

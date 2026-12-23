@@ -2,12 +2,15 @@
 
 import { PlanError } from '@credalent/billing';
 import { revalidatePath } from 'next/cache';
-import { createDraftPlan, platformOperator, putPlanOnSale } from '@/server/operator';
+import { changeDraftPlan, createDraftPlan, platformOperator, putPlanOnSale } from '@/server/operator';
 import {
   createPlanSchema,
+  editPlanSchema,
   putOnSaleSchema,
   type CreatePlanRequest,
   type CreatePlanResult,
+  type EditPlanRequest,
+  type EditPlanResult,
   type PutOnSaleRequest,
   type PutOnSaleResult,
 } from '../domain/plans.ts';
@@ -36,6 +39,23 @@ export async function createPlan(input: CreatePlanRequest): Promise<CreatePlanRe
   const fields = createPlanSchema.parse(input);
   const result = await refusing(() => createDraftPlan(fields));
   return result.ok ? { ok: true, id: result.value } : result;
+}
+
+/**
+ * Saves a draft's changes after the operator previewed them (AIV-P5-077). Operators only. A currency other than AED is
+ * answered as its own code; anything else the schema refuses throws.
+ */
+export async function editPlan(input: EditPlanRequest): Promise<EditPlanResult> {
+  await platformOperator();
+  const parsed = editPlanSchema.safeParse(input);
+  if (!parsed.success) {
+    if (parsed.error.issues.some((issue) => issue.path.at(-1) === 'currency'))
+      return { ok: false, error: 'currency_invalid' };
+    throw parsed.error;
+  }
+  const { planId, expectedUpdatedAt, fields, reason } = parsed.data;
+  const result = await refusing(() => changeDraftPlan({ planId, expectedUpdatedAt, fields, reason }));
+  return result.ok ? { ok: true } : result;
 }
 
 /** Puts a draft on sale with a reason; the operator's id is the session's, never the request's. */

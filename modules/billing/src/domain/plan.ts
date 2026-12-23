@@ -19,12 +19,30 @@ export const PLAN_VISIBILITY = ['public', 'private'] as const;
 export const PLAN_ELIGIBILITY = ['verified_university_email', 'anyone', 'invitation_only'] as const;
 export const PLAN_STATUSES = ['draft', 'on_sale'] as const;
 export const TRIAL_DAYS = [0, 7, 14] as const;
+/** How a plan is priced (AIV-P5-076). Only a list price has an amount: the others have none, never a 0 that means free. */
+export const PLAN_PRICING = ['list', 'free_trial', 'by_agreement'] as const;
+export type PlanPricing = (typeof PLAN_PRICING)[number];
+
+/** A plan's limit: a whole number, or no limit at all. */
+export type Limit = number | 'unlimited';
+
+/**
+ * Whether one more fits under a limit the plan holds. A caller checks for absence first: a feature with no `plan_feature`
+ * row has no limit applied (owner, 23 Dec 2026, ADR-023 point 10), which is neither an error nor a reached quota, so
+ * never pass undefined or null here. It throws only for a held value that is corrupt, never reading it as unlimited.
+ */
+export function withinLimit(limit: Limit, count: number): boolean {
+  if (limit === 'unlimited') return true;
+  if (!Number.isInteger(limit) || limit < 0) throw new TypeError('no limit value');
+  return count < limit;
+}
 
 // An upper bound a typo cannot pass: AED 1,000,000 in fils. Not a price rule.
 const MAX_MINOR = 100_000_000;
 
 type PlanField =
   | 'audience'
+  | 'pricing'
   | 'price'
   | 'yearlyPrice'
   | 'period'
@@ -50,11 +68,15 @@ type PlanFeatureErrorCode =
 export type PlanErrorCode =
   | 'name_required'
   | 'description_required'
+  | 'description_contact'
   | `${PlanField}_invalid`
   | PlanFeatureErrorCode
   | 'reason_required'
   | 'not_found'
-  | 'not_a_draft';
+  | 'not_a_draft'
+  | 'currency_invalid'
+  | 'changed'
+  | 'unchanged';
 
 export class PlanError extends Error {
   readonly code: PlanErrorCode;
@@ -68,11 +90,8 @@ export class PlanError extends Error {
   }
 }
 
-/**
- * A feature's limit or quota on a plan: a whole number, 0 to 1,000,000. shortcut: no "unlimited" until #1405
- * (AIV-P5-076), which changes this type and the plan row's own Members and Live jobs columns (1 to 10,000).
- */
-type Limit = number;
+// A feature's limit or quota on a plan is a whole number, 0 to 1,000,000. shortcut: no "unlimited" for a feature of the
+// master (only the plan row's Members and Live jobs have it); give it the same `Limit` with AIV-P5-040's follow-up (#1354).
 const MAX_LIMIT = 1_000_000;
 
 /**
@@ -80,7 +99,7 @@ const MAX_LIMIT = 1_000_000;
  * on for a switch, and an add-on with its price where it can be sold separately.
  */
 export type FeatureValue =
-  { kind: 'number'; value: Limit } | { kind: 'off' } | { kind: 'on' } | { kind: 'addon'; price: Money };
+  { kind: 'number'; value: number } | { kind: 'off' } | { kind: 'on' } | { kind: 'addon'; price: Money };
 
 /** By feature key. Never `core.members` and `core.jobs`: those are the plan's own Members and Live jobs, stored once. */
 export type PlanFeatures = Record<string, FeatureValue>;
@@ -93,15 +112,18 @@ export type PlanFields = {
   audience: PlanAudience;
   name: string;
   description: string;
-  price: Money;
+  /** `free_trial` and `by_agreement` are for workspace plans only and have no price. */
+  pricing: PlanPricing;
+  price: Money | null;
   /** Only with the period `monthly_and_yearly`: the artboard's list draws both prices. */
   yearlyPrice: Money | null;
-  period: PlanPeriod;
+  /** Null for a free trial: nothing is billed. Always `yearly` by agreement. */
+  period: PlanPeriod | null;
   vat: (typeof PLAN_VAT)[number];
   /** Workspace plans only. */
   trialDays: number | null;
-  membersIncluded: number | null;
-  liveJobs: number | null;
+  membersIncluded: Limit | null;
+  liveJobs: Limit | null;
   extraMember: Money | null;
   /** Candidate plans only. */
   eligibility: (typeof PLAN_ELIGIBILITY)[number] | null;
@@ -113,11 +135,20 @@ export type PlanFields = {
   features: PlanFeatures;
 };
 
-export type Plan = PlanFields & { id: string; status: (typeof PLAN_STATUSES)[number] };
+export type Plan = PlanFields & {
+  id: string;
+  status: (typeof PLAN_STATUSES)[number];
+  /** ISO time of the last change: an edit names the version it was made on (AIV-P5-077). */
+  updatedAt: string;
+};
 
 /** The status an operator reads: a private plan is "Private" whether or not it is yet on sale (artboard 2.4). */
 export const displayStatus = (plan: Pick<Plan, 'status' | 'visibility'>) =>
   plan.visibility === 'private' ? 'private' : plan.status === 'draft' ? 'draft' : 'on_sale';
+
+// The platform audit log refuses an email address or a phone number in any value, and an edit records the description.
+// Must match `looksPersonal` in modules/audit/src/domain/entry.ts (not exported): a number inside a sentence passes both.
+const holdsContact = (text: string) => text.includes('@') || /^\+?\d{7,15}$/.test(text.replace(/[\s().-]/g, ''));
 
 const isMoney = (m: Money | null, max = MAX_MINOR): m is Money =>
   m !== null &&
@@ -125,10 +156,11 @@ const isMoney = (m: Money | null, max = MAX_MINOR): m is Money =>
   Number.isInteger(m.amountMinor) &&
   m.amountMinor >= 0 &&
   m.amountMinor <= max;
-const isCount = (n: number | null): n is number => n !== null && Number.isInteger(n) && n >= 1 && n <= 10_000;
+const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 10_000;
+const isPlanLimit = (n: Limit | null) => n === 'unlimited' || isCount(n);
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
 
-const isLimit = (value: unknown): value is Limit => typeof value === 'number' && Number.isInteger(value);
+const isWhole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value);
 
 /** Checks each feature's value against the master's type; throws `PlanError` with the feature's key. */
 function checkFeatures(features: PlanFeatures, master: readonly Feature[]): PlanFeatures {
@@ -143,7 +175,7 @@ function checkFeatures(features: PlanFeatures, master: readonly Feature[]): Plan
     if (!value) throw new PlanError('feature_missing', feature.key);
     const key = feature.key;
     if (feature.type === 'limit' || feature.type === 'monthly_quota') {
-      if (value.kind !== 'number' || !isLimit(value.value)) throw new PlanError('feature_not_a_number', key);
+      if (value.kind !== 'number' || !isWhole(value.value)) throw new PlanError('feature_not_a_number', key);
       if (value.value < 0) throw new PlanError('feature_negative', key);
       if (value.value > MAX_LIMIT) throw new PlanError('feature_too_large', key);
     } else if (value.kind === 'number')
@@ -167,21 +199,38 @@ export function checkPlan(f: PlanFields, master: readonly Feature[]): PlanFields
   if (!name) throw new PlanError('name_required');
   const description = f.description.trim();
   if (!description) throw new PlanError('description_required');
+  if (holdsContact(description)) throw new PlanError('description_contact');
   const fail = (field: PlanField): never => {
     throw new PlanError(`${field}_invalid`);
   };
   if (!PLAN_AUDIENCES.includes(f.audience)) fail('audience');
-  if (!isMoney(f.price)) fail('price');
   const workspace = f.audience === 'workspace';
-  if (!(workspace ? WORKSPACE_PERIODS : CANDIDATE_PERIODS).includes(f.period as never)) fail('period');
+  if (!PLAN_PRICING.includes(f.pricing) || (!workspace && f.pricing !== 'list')) fail('pricing');
+  if (f.pricing === 'list' ? !isMoney(f.price) : f.price !== null) fail('price');
+  if (f.pricing === 'free_trial') {
+    if (f.period !== null) fail('period');
+  } else if (f.pricing === 'by_agreement') {
+    if (f.period !== 'yearly') fail('period');
+  } else if (!(workspace ? WORKSPACE_PERIODS : CANDIDATE_PERIODS).includes(f.period as never)) fail('period');
   if (f.period === 'monthly_and_yearly' ? !isMoney(f.yearlyPrice) : f.yearlyPrice !== null) fail('yearlyPrice');
   if (!PLAN_VAT.includes(f.vat) || (!workspace && f.vat !== 'included')) fail('vat');
   if (!PLAN_VISIBILITY.includes(f.visibility)) fail('visibility');
   if (workspace) {
-    if (!TRIAL_DAYS.includes(f.trialDays as never)) fail('trial');
-    if (!isCount(f.membersIncluded)) fail('members');
-    if (!isCount(f.liveJobs)) fail('liveJobs');
-    if (f.extraMember !== null && !isMoney(f.extraMember)) fail('extraMember');
+    // A free plan is itself the trial, so it has a length; a plan by agreement offers none.
+    if (
+      !TRIAL_DAYS.includes(f.trialDays as never) ||
+      (f.pricing === 'free_trial' && f.trialDays === 0) ||
+      (f.pricing === 'by_agreement' && f.trialDays !== 0)
+    )
+      fail('trial');
+    if (!isPlanLimit(f.membersIncluded)) fail('members');
+    if (!isPlanLimit(f.liveJobs)) fail('liveJobs');
+    // An extra member is bought beyond a limit: no price list, or no limit, means none.
+    if (
+      f.extraMember !== null &&
+      (!isMoney(f.extraMember) || f.pricing !== 'list' || f.membersIncluded === 'unlimited')
+    )
+      fail('extraMember');
     if (f.eligibility !== null) fail('eligibility');
     if (f.endsAfterMonths !== null) fail('endsAfter');
     if (f.onSaleFrom !== null) fail('onSaleFrom');
@@ -201,4 +250,58 @@ export function checkPlan(f: PlanFields, master: readonly Feature[]): PlanFields
   if (workspace) checkFeatures(f.features, master);
   else if (Object.keys(f.features).length > 0) throw new PlanError('feature_unknown', Object.keys(f.features)[0]);
   return { ...f, name, description };
+}
+
+/** A description saved before `checkPlan` refused contact details: an edit must not repeat it in the audit log. */
+export const auditableDescription = (text: string) => (holdsContact(text) ? null : text);
+
+export const valueText = (v: FeatureValue) =>
+  v.kind === 'number'
+    ? String(v.value)
+    : v.kind === 'addon'
+      ? `addon ${v.price.amountMinor} ${v.price.currency}`
+      : v.kind;
+
+const CHANGE_FIELDS = [
+  'name',
+  'description',
+  'pricing',
+  'price',
+  'yearlyPrice',
+  'period',
+  'vat',
+  'trialDays',
+  'membersIncluded',
+  'liveJobs',
+  'extraMember',
+  'eligibility',
+  'endsAfterMonths',
+  'onSaleFrom',
+  'visibility',
+] as const;
+
+/** One difference between two versions of a plan: a field, or one feature's value (`key`). */
+export type PlanChange =
+  | {
+      [F in (typeof CHANGE_FIELDS)[number]]: { field: F; before: PlanFields[F]; after: PlanFields[F] };
+    }[(typeof CHANGE_FIELDS)[number]]
+  | { field: 'features'; key: string; before: FeatureValue | undefined; after: FeatureValue | undefined };
+
+const comparable = (v: unknown) =>
+  v !== null && typeof v === 'object' ? String((v as Money).amountMinor) : String(v ?? '');
+
+/** What differs between two plans of one audience (AIV-P5-077), in the form's order. */
+export function planChanges(before: PlanFields, after: PlanFields): PlanChange[] {
+  const fields = CHANGE_FIELDS.filter((field) => comparable(before[field]) !== comparable(after[field])).map(
+    (field) => ({ field, before: before[field], after: after[field] }) as PlanChange,
+  );
+  const keys = [...new Set([...Object.keys(before.features), ...Object.keys(after.features)])].toSorted();
+  const features = keys.flatMap((key): PlanChange[] => {
+    const was = before.features[key];
+    const is = after.features[key];
+    return (was && valueText(was)) === (is && valueText(is))
+      ? []
+      : [{ field: 'features', key, before: was, after: is }];
+  });
+  return [...fields, ...features];
 }

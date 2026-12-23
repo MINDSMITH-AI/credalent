@@ -52,7 +52,11 @@ export const toEntryQuery = ({ action, actor, target, from, to, cursor }: AuditP
 });
 
 /** An entry with its operator's display name, or null when the identity user has none (the id stays opaque). */
-export type AuditRow = PlatformEntry & { operatorName: string | null };
+export type AuditRow = PlatformEntry & {
+  operatorName: string | null;
+  /** A billing entry while the pilot runs: its reason and values are not sent. */
+  withheld?: boolean;
+};
 
 /** An operator for the filter: opaque id and display name. */
 export type AuditOperator = { id: string; name: string };

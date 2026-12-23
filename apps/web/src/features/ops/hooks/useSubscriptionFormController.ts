@@ -3,11 +3,14 @@ import {
   checkCandidateForm,
   checkWorkspaceForm,
   emptyForm,
+  featureRows,
   fieldOf,
   periodsOf,
   sellablePlans,
+  type Feature,
   type FirstInvoice,
   type FormErrors,
+  membersOf,
   type Plan,
   type SubscriptionErrorCode,
   type SubscriptionFormValues,
@@ -22,7 +25,7 @@ import { createSubscription, grantComplimentary, previewSubscription } from '../
  * subscription". A workspace's first invoice is computed by the server for the preview and again when it creates; the
  * request never carries an amount. `today` is the server's UTC day, so the form and the server agree on the default start.
  */
-export function useSubscriptionFormController(plans: Plan[], today: string): SubscriptionFormView {
+export function useSubscriptionFormController(plans: Plan[], today: string, features: Feature[]): SubscriptionFormView {
   const [values, setValues] = useState<SubscriptionFormValues>(emptyForm(plans, today));
   const [errors, setErrors] = useState<FormErrors>({});
   const [step, setStep] = useState<SubscriptionFormView['step']>('edit');
@@ -50,8 +53,8 @@ export function useSubscriptionFormController(plans: Plan[], today: string): Sub
     setValues(next);
     reopen();
   };
-  const refused = (code: SubscriptionErrorCode) => {
-    const field = fieldOf(code);
+  const refused = (code: SubscriptionErrorCode, featureKey?: string) => {
+    const field = fieldOf(code, featureKey);
     if (field) {
       setErrors({ [field]: code });
       setStep('edit');
@@ -76,12 +79,29 @@ export function useSubscriptionFormController(plans: Plan[], today: string): Sub
       change({
         ...values,
         planId,
+        // What was taken on top of the old plan does not carry over.
+        addOns: [],
+        overrides: {},
         // The new plan's own included members and a period it is sold for: the old ones may not fit.
-        members: plan?.membersIncluded ? String(plan.membersIncluded) : values.members,
+        members: membersOf(plan) || values.members,
         period: periods.includes(values.period) ? values.period : (periods[0] ?? values.period),
       });
     },
     errors,
+    rows: featureRows(
+      features,
+      plans.find((candidate) => candidate.id === values.planId),
+    ),
+    onToggleAddOn: (key) => {
+      setErrors(({ extras: _cleared, ...rest }) => rest);
+      const taken = values.addOns.includes(key);
+      change({ ...values, addOns: taken ? values.addOns.filter((other) => other !== key) : [...values.addOns, key] });
+    },
+    onOverride: (key, draft) => {
+      setErrors(({ [`override:${key}` as const]: _cleared, extras: _extras, ...rest }) => rest);
+      const { [key]: _old, ...others } = values.overrides;
+      change({ ...values, overrides: draft ? { ...others, [key]: draft } : others });
+    },
     search: {
       query,
       onQueryChange: setQuery,
@@ -104,7 +124,10 @@ export function useSubscriptionFormController(plans: Plan[], today: string): Sub
         setResults(null);
         setQuery('');
         setErrors(({ workspace: _cleared, ...rest }) => rest);
-        change({ ...values, workspace });
+        // What was agreed for one workspace is never sent for another; what was set before any was chosen is kept.
+        const another = values.workspace !== null && values.workspace.id !== workspace.id;
+        change({ ...values, workspace, ...(another && { addOns: [], overrides: {}, reason: '' }) });
+        if (another) setErrors({});
       },
     },
     step,
@@ -133,7 +156,7 @@ export function useSubscriptionFormController(plans: Plan[], today: string): Sub
       try {
         const result = await previewSubscription(checked.request);
         if (!result.ok) {
-          refused(result.error);
+          refused(result.error, result.featureKey);
           return;
         }
         setErrors({});
@@ -162,7 +185,7 @@ export function useSubscriptionFormController(plans: Plan[], today: string): Sub
         setStep('created');
         return;
       }
-      refused(result.error);
+      refused(result.error, result.featureKey);
       return false;
     },
   };

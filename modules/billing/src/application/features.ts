@@ -16,7 +16,7 @@ export type FeatureStore = {
   find(key: string, options?: { lock: boolean }): Promise<Feature | null>;
   /** False when the key is already in the master. */
   insert(feature: Feature): Promise<boolean>;
-  /** True when a plan stores a value for the feature: that value was checked against the feature's type. */
+  /** True when a plan or a subscription's agreed override stores a value for the feature: that value was checked against the feature's type. */
   typeInUse(key: string): Promise<boolean>;
   /** Everything but the key. */
   update(key: string, fields: FeatureFields): Promise<void>;
@@ -74,7 +74,7 @@ export function featureUseCases({ inTransaction }: Ports) {
         const after: Feature = { key, ...next };
         // A stale page, or a second operator, may have made this change already: record no false "before".
         if (JSON.stringify(valuesOf(before)) === JSON.stringify(valuesOf(after))) throw new FeatureError('unchanged');
-        // A plan's stored value (a number, Off or On, an add-on) only means something under the type it was checked against.
+        // A value a plan or an override stores (a number, Off or On, an add-on) only means something under the type it was checked against.
         if (next.type !== before.type && (await store.typeInUse(key))) throw new FeatureError('type_in_use');
         await store.update(key, next);
         await store.recordPlatform({

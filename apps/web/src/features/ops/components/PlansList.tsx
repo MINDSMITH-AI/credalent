@@ -71,7 +71,7 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
     id: 'actions',
     header: t('columns.actions'),
     actions: true,
-    cell: (row) => <span className="flex justify-end">{row.action}</span>,
+    cell: (row) => <div className="flex justify-end">{row.action}</div>,
   },
 ];
 
@@ -84,17 +84,13 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
  *   for a feature a plan never set, which the artboard has no case for. "Includes" lists members, live jobs and how many
  *   features the plan includes outright, not the artboard's named highlights ("your branding", "client view").
  * - Subscribers show "Not yet available" under the shared basis marker: no subscription is stored until AIV-P5-028 (#532).
- * - The Edit column holds "Put on sale" for a draft and nothing for a plan on sale: a plan's content is not editable
- *   here (editing a draft is #1407 (AIV-P5-077); a price change on a plan on sale
- *   is AIV-P5-072, #1388), and no Gherkin scenario edits a plan.
+ * - The Edit column holds "Edit" and "Put on sale" for a draft, as icon row actions, and nothing for a plan on sale: the
+ *   artboard's "Edit" on every row would be a price change there, which is AIV-P5-072 (#1388).
  * - The note "Prices on this screen are examples for the prototype" is left out (nothing is seeded: every price is one
  *   an operator saved), and so is "Prices exclude VAT" (VAT is chosen per plan, so each price says its own basis).
  * - The views are the shared FilterTabs (one list, a radio group with counts), not the artboard's pressed pill buttons.
  * - The section heading and its note sit above the table's card: the shared DataTable is itself the card, has no header
  *   slot, and takes plain-text column headers. "Put on sale" is an icon row action, as every table's (AIV-P1-530).
- * - Prices the model cannot store or draw: "Free" with "14 days", "By agreement" with "invoiced yearly", "unlimited
- *   jobs" and "Any number of members" (a plan stores a price in AED and a whole number of members and live jobs):
- *   #1405 (AIV-P5-076).
  * - The breadcrumb's "Billing" is text, not a link: the Billing page and the console sidebar group are AIV-P5-053
  *   (#1380). No Credalent assistant panel (AIV-P5-064).
  * - The intake features' rows of the comparison table (AIV-P2-176) are on no artboard; they are drawn like the others.
