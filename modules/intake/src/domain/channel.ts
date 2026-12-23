@@ -36,16 +36,19 @@ export type ReviewReason = (typeof REVIEW_REASONS)[number];
 /** A CV still `waiting` for its scan after this long is listed too, so nothing accepted is out of sight. */
 export const SCAN_OVERDUE_MS = 10 * 60_000;
 
+/** How many waiting CVs one "Add" takes. */
+export const MAX_ADD_WAITING = 1000;
+
 /** The review reasons whose file is stored, so a person can add it (preview, then confirm). */
 export const ADDABLE_REASONS: readonly ReviewReason[] = ['daily_limit', 'not_filed'];
 
 export type FileProblem = Extract<ReviewReason, 'file_type' | 'file_too_large' | 'file_empty'>;
 
-/** How each extension's file starts: a PDF's header may follow a little junk; a .docx is a zip. */
-const startsLike = (extension: string, data: Uint8Array) => {
-  const head = Buffer.from(data.subarray(0, 1024));
-  return extension === 'pdf' ? head.includes('%PDF-') : head.subarray(0, 4).toString('latin1') === 'PK\x03\x04';
-};
+/** As the CV parser reads it (evidence `looksLike`): a PDF starts `%PDF-`, a .docx is a zip. */
+const startsLike = (extension: string, data: Uint8Array) =>
+  Buffer.from(data.subarray(0, 5))
+    .toString('latin1')
+    .startsWith(extension === 'pdf' ? '%PDF-' : 'PK\x03\x04');
 
 /**
  * The content type of a file that can be read as a CV, or why it cannot. By its name, never the sender's declared type,

@@ -30,6 +30,7 @@ async function loadReview(jobId: string): Promise<ReviewRow[] | null> {
         arrived: formatDateTime(item.receivedAt, defaultLocale, zone),
         reason: item.reason,
         addable: item.addable,
+        blockedByOff: item.blockedByOff,
       }));
     });
     return found?.value ?? [];

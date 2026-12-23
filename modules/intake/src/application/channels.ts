@@ -13,6 +13,7 @@ import {
   CHANNEL_WORDING_KEY,
   CHANNELS,
   classifyAttachment,
+  MAX_ADD_WAITING,
   SCAN_OVERDUE_MS,
   type ArrivalStatus,
   type Channel,
@@ -130,7 +131,7 @@ const arrivalSchema = z.strictObject({
 export type ChannelArrivalInput = z.input<typeof arrivalSchema>;
 export type ChannelArrivalResult = { arrivalId: string; status: ArrivalStatus; reason: ReviewReason | null };
 
-const itemsSchema = z.strictObject({ jobId: z.uuid(), arrivalIds: z.array(z.uuid()).min(1).max(1000) });
+const itemsSchema = z.strictObject({ jobId: z.uuid(), arrivalIds: z.array(z.uuid()).min(1).max(MAX_ADD_WAITING) });
 
 export type ReviewItem = {
   arrivalId: string;
@@ -143,6 +144,8 @@ export type ReviewItem = {
   sizeBytes: number;
   /** Its file is stored and clean, so a person may add it. */
   addable: boolean;
+  /** It could be added but its channel is off: turning it on again allows it. */
+  blockedByOff: boolean;
 };
 export type JobChannels = {
   /** The channels turned on for the job. */
@@ -207,14 +210,12 @@ export function channelUseCases(ports: ChannelPorts) {
 
   const overdueSince = () => new Date(now().getTime() - SCAN_OVERDUE_MS);
 
-  const addableNow = async (ctx: WorkspaceContext, a: Arrival) =>
+  /** A listed CV whose stored file is clean, so a person could add it. */
+  const storedToAdd = async (ctx: WorkspaceContext, a: Arrival) =>
     a.status === 'review' &&
     a.reason !== null &&
     ADDABLE_REASONS.includes(a.reason) &&
     a.fileId !== null &&
-    // Nothing is filed under a confirmation whose channel was turned off.
-    // SAFETY: mutation check: dropped this line -> channel-arrivals.test.ts "turned off while" failed
-    (await switchOf(ctx, a.jobId, a.channel))?.enabled === true &&
     // SAFETY: only a clean file is ever filed. mutation check: dropped this -> channel-arrivals.test.ts "scan" failed
     (await fileState(ctx.tx, ctx.workspaceId, a.fileId))?.status === 'clean';
 
@@ -389,9 +390,14 @@ export function channelUseCases(ports: ChannelPorts) {
     async listNeedsReview(ctx: WorkspaceContext, jobId: string): Promise<ReviewItem[]> {
       await readingJob(ctx, jobId);
       const items: ReviewItem[] = [];
+      const switches = await channelStoreFor(ctx.tx).switches(ctx.workspaceId, jobId);
+      // shortcut: a waiting row whose file is already clean (its FileClean.v1 lost) reads "still waiting for its scan"
+      // too, and only Dismiss acts on it; re-settle overdue rows in a sweep if the queue ever dead-letters one.
       for (const a of await channelStoreFor(ctx.tx).listReview(ctx.workspaceId, jobId, overdueSince())) {
         const { id: arrivalId, channel, receivedAt, fileName, fileType, sizeBytes } = a;
         const reason = a.status === 'waiting' ? 'scan_pending' : (a.reason ?? 'not_filed');
+        const stored = await storedToAdd(ctx, a);
+        const on = switches.some((s) => s.channel === channel && s.enabled);
         items.push({
           arrivalId,
           channel,
@@ -400,7 +406,8 @@ export function channelUseCases(ports: ChannelPorts) {
           fileName,
           fileType,
           sizeBytes,
-          addable: await addableNow(ctx, a),
+          addable: stored && on,
+          blockedByOff: stored && !on,
         });
       }
       return items;
@@ -440,9 +447,11 @@ export function channelUseCases(ports: ChannelPorts) {
       let added = 0;
       for (const id of new Set(arrivalIds)) {
         const arrival = await store.getArrival(ctx.workspaceId, id);
-        if (arrival?.jobId !== jobId || !(await addableNow(ctx, arrival))) continue;
+        if (arrival?.jobId !== jobId || !(await storedToAdd(ctx, arrival))) continue;
         const standing = await switchOf(ctx, jobId, arrival.channel);
-        if (!standing) continue;
+        // Nothing is filed under a confirmation whose channel was turned off.
+        // SAFETY: mutation check: dropped `!standing.enabled` -> channel-arrivals.test.ts "turned off while" failed
+        if (!standing?.enabled) continue;
         await fileArrival(ctx, arrival, standing);
         added++;
       }

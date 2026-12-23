@@ -9599,7 +9599,7 @@
       "turnOff": "Turn off",
       "turningOff": "Turning off…",
       "turnOffTitle": "Stop accepting CVs by API",
-      "turnOffConsequence": "Requests for this job are refused until you turn it on again. CVs already added stay.",
+      "turnOffConsequence": "Requests for this job are refused until you turn it on again. CVs already added stay. CVs waiting under Needs review can be added only while it is on.",
       "failed": "That did not work. Nothing was changed.",
       "howTo": "How to send a CV"
     },
@@ -9631,6 +9631,7 @@
       "loadFailed": "We could not load the list. Try again.",
       "retry": "Try again",
       "pages": "Pages of Needs review",
+      "turnOnToAdd": "Turn the channel on again to add the waiting CVs.",
       "add": "Add {count, plural, one {# waiting CV} other {# waiting CVs}}",
       "addTitle": "Add {count, plural, one {# waiting CV} other {# waiting CVs}}",
       "addConsequence": "{count, plural, one {# CV is added to this job and read.} other {# CVs are added to this job and read.}} Nobody is assessed or contacted.",

@@ -16,6 +16,8 @@ export type ReviewRow = {
   reason: ReviewItem['reason'];
   /** Its CV is stored and clean, so a person may add it. */
   addable: boolean;
+  /** It could be added but its channel is off. */
+  blockedByOff: boolean;
 };
 
 /** What the job's page reads: the API switch, today's cap, and the list, or null when it could not be loaded. */
@@ -47,6 +49,8 @@ export type ChannelsController = {
     onPage: (page: number) => void;
     onRetry: () => void;
     addable: number;
+    /** A CV waits for its channel to be turned on again. */
+    blockedByOff: boolean;
     adding: boolean;
     onAddingChange: (open: boolean) => void;
     onConfirmAdd: () => Promise<unknown>;

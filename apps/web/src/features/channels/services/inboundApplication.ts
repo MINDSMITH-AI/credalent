@@ -1,5 +1,6 @@
 import 'server-only';
 import { IntakeError } from '@credalent/intake';
+import type { z } from 'zod';
 import { apiAnswer, type ApiCaller } from '@/server/apiKeyEndpoint';
 import { getFiles } from '@/server/files';
 import { getIntake } from '@/server/intake';
@@ -48,10 +49,18 @@ async function fileOf(request: Request, body: Uint8Array<ArrayBuffer>): Promise<
  * A file is stored inside the job's locked transaction, which holds a pooled connection, so only this many at a time:
  * fewer than the web pool's connections, so a system sending many at once never starves the app. One more is told to retry.
  */
-// shortcut: per replica, and the upload stays inside the lock; store the blob outside the transaction when customers
-// need more than two sends at a time.
+// shortcut: per replica and shared by every workspace, so one customer's bulk send gets the others 429 too; the upload
+// stays inside the lock. Store the blob outside the transaction when customers need more than two sends at a time.
 export const MAX_IN_FLIGHT = 2;
 let inFlight = 0;
+
+/**
+ * A body is held in memory, several copies of it, from its first byte to the answer, so only this many are read at once:
+ * one more is told to retry before a byte of it is read, so a burst cannot run the one small replica out of memory.
+ */
+// shortcut: four slow senders with a valid key hold all four; an edge body limit and timeout (#34) is the upgrade.
+export const MAX_READING = 4;
+let reading = 0;
 
 /**
  * Files one CV through the job's API channel (`receiveChannelArrival`), which checks the job is this workspace's, the
@@ -64,6 +73,21 @@ export async function inboundApplication(request: Request, jobId: string, caller
   });
   if (!parsed.success)
     return refuse(parsed.error.issues.some((i) => i.path[0] === 'jobId') ? 'job_not_found' : 'invalid_request');
+  // SAFETY: mutation check: dropped this refusal -> route.test.ts "held in memory" failed
+  if (reading >= MAX_READING) return refuse('busy');
+  reading++;
+  try {
+    return await fileBody(request, caller, parsed.data);
+  } finally {
+    reading--;
+  }
+}
+
+async function fileBody(
+  request: Request,
+  caller: ApiCaller,
+  { jobId, idempotencyKey }: z.infer<typeof inboundRequestSchema>,
+): Promise<Response> {
   const body = await readBody(request, MAX_BODY_BYTES);
   if (!body) return refuse('file_too_large');
   const file = await fileOf(request, body);
@@ -76,10 +100,10 @@ export async function inboundApplication(request: Request, jobId: string, caller
   try {
     const { arrivalId } = await caller.run((ctx) =>
       getIntake().receiveChannelArrival(ctx, {
-        jobId: parsed.data.jobId,
+        jobId,
         channel: 'api',
         // Per key, so one system's "a1" is never another's.
-        externalId: `${caller.keyId}:${parsed.data.jobId}:${parsed.data.idempotencyKey}`,
+        externalId: `${caller.keyId}:${jobId}:${idempotencyKey}`,
         fileName: file.name,
         data,
       }),

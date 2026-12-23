@@ -83,6 +83,7 @@ export function NeedsReview({ view }: { view: ChannelsController }) {
               <Button onClick={() => review.onAddingChange(true)}>{tr('add', { count: review.addable })}</Button>
             )}
           </div>
+          {review.blockedByOff && <p className="text-meta text-text-2">{tr('turnOnToAdd')}</p>}
           <DataTable
             caption={tr('title')}
             columns={columns}

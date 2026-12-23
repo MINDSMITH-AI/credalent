@@ -29,6 +29,10 @@ describe('Scenario Outline: an unusable attachment (AIV-P2-168)', () => {
     });
   });
 
+  it('a PDF with anything before its header is refused, as the parser could not read it', () => {
+    expect(classifyAttachment('cv.pdf', bytes(200, '\n%PDF-1.7'))).toBe('file_type');
+  });
+
   // SAFETY: mutation check: dropped the startsLike line -> this test failed
   it.each(['cv.pdf', 'cv.docx'])('a picture renamed %s is not a CV', (name) => {
     expect(classifyAttachment(name, bytes(200, '\x89PNG\r\n'))).toBe('file_type');

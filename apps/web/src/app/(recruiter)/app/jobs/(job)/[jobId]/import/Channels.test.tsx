@@ -25,6 +25,7 @@ const row = (n: number, over: Partial<ReviewRow> = {}): ReviewRow => ({
   arrived: 'Wed 23 Dec, 10:00 Gulf time',
   reason: 'file_type',
   addable: false,
+  blockedByOff: false,
   ...over,
 });
 const services = () => ({
@@ -128,6 +129,12 @@ describe('Needs review', () => {
     expect(fake.addWaitingArrivals).not.toHaveBeenCalled();
     await user.click(button('Add 2 CVs'));
     expect(fake.addWaitingArrivals).toHaveBeenCalledExactlyOnceWith({ jobId: JOB, arrivalIds: ['item-1', 'item-2'] });
+  });
+
+  it('says how to add a CV that waits for its channel to be turned on again', async () => {
+    await show({ review: [row(1, { reason: 'not_filed', blockedByOff: true })] });
+    expect(screen.getByText('Turn the channel on again to add the waiting CVs.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Add .* waiting/ })).toBeNull();
   });
 
   it('says "We could not load the list. Try again." with "Try again"', async () => {

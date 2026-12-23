@@ -161,11 +161,37 @@ describe('POST /api/v1/jobs/{jobId}/applications', () => {
     });
     const first = [post(), post()];
     await vi.waitFor(() => expect(fake.receive).toHaveBeenCalledTimes(2));
-    const third = await post();
+    const third = await post().finally(release);
     expect([third.status, third.body, third.headers.get('retry-after')]).toEqual([429, { error: 'busy' }, '5']);
-    release();
     expect((await Promise.all(first)).map((r) => r.status)).toEqual([202, 202]);
     expect((await post()).status).toBe(202);
+  });
+
+  it('reads only four bodies at once, so what is held in memory is bounded', async () => {
+    const senders: ReadableStreamDefaultController<Uint8Array>[] = [];
+    const slow = () => {
+      const stream = new ReadableStream<Uint8Array>({ start: (controller) => void senders.push(controller) });
+      const request = new Request(`https://app.credalent.example/api/v1/jobs/${JOB}/applications`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer synthetic-key', 'idempotency-key': 'a1' },
+        body: stream,
+        duplex: 'half',
+      } as RequestInit);
+      return route.POST(request, { params: Promise.resolve({ jobId: JOB }) });
+    };
+    const held = [slow(), slow(), slow(), slow()];
+    await vi.waitFor(() => expect(fake.context).toHaveBeenCalledTimes(4));
+    await new Promise((resolve) => setImmediate(resolve));
+    const fifth = await post();
+    for (const sender of senders) sender.close();
+    expect((await Promise.all(held)).map((r) => r.status)).toEqual([422, 422, 422, 422]);
+    expect([fifth.status, fifth.body]).toEqual([429, { error: 'busy' }]);
+    expect((await post()).status).toBe(202);
+  });
+
+  it('tells the sender when to try again after the daily limit', async () => {
+    fake.receive.mockRejectedValue(new IntakeError('daily_limit'));
+    expect((await post()).headers.get('retry-after')).toBe('3600');
   });
 
   it('a suspension that lands during the upload is 403; a fault is 500 and logs its type only', async () => {

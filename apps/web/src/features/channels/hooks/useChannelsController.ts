@@ -89,6 +89,7 @@ export function useChannelsController(
       onPage: setPage,
       onRetry,
       addable: waiting.length,
+      blockedByOff: all.some((row) => row.blockedByOff),
       adding,
       onAddingChange: setAdding,
       async onConfirmAdd() {

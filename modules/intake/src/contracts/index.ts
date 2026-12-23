@@ -41,6 +41,7 @@ export {
   CHANNEL_DAILY_CAP,
   CHANNEL_WORDING_KEY,
   CHANNELS,
+  MAX_ADD_WAITING,
   REVIEW_REASONS,
 } from '../domain/channel.ts';
 export type { ArrivalStatus, Channel, ReviewReason } from '../domain/channel.ts';

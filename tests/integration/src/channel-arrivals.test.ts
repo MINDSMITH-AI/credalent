@@ -468,7 +468,9 @@ describe('with scanning on, an arrival is filed once its file is clean', () => {
     await scan(result.arrivalId, 'No threats found');
     expect(await applicationsOf(jobId)).toBe(0);
     const listed = async () => as(LAYLA, (ctx) => intake.listNeedsReview(ctx, jobId));
-    expect(await listed()).toEqual([expect.objectContaining({ reason: 'not_filed', addable: false })]);
+    expect(await listed()).toEqual([
+      expect.objectContaining({ reason: 'not_filed', addable: false, blockedByOff: true }),
+    ]);
     expect(await as(LAYLA, (ctx) => intake.addWaiting(ctx, { jobId, arrivalIds: [result.arrivalId] }))).toEqual({
       added: 0,
     });
@@ -486,11 +488,14 @@ describe('with scanning on, an arrival is filed once its file is clean', () => {
     await expect(dismiss()).rejects.toMatchObject({ code: 'arrival_not_found' });
     const was = clock;
     clock = new Date(was.getTime() + 11 * 60_000);
-    // SAFETY: mutation check: listed `review` only -> this test failed
-    expect(await listed()).toEqual([expect.objectContaining({ reason: 'scan_pending', addable: false })]);
-    await dismiss();
-    expect(await listed()).toEqual([]);
-    clock = was;
+    try {
+      // SAFETY: mutation check: listed `review` only -> this test failed
+      expect(await listed()).toEqual([expect.objectContaining({ reason: 'scan_pending', addable: false })]);
+      await dismiss();
+      expect(await listed()).toEqual([]);
+    } finally {
+      clock = was;
+    }
   });
 
   it('a refused file is dismissed: neither the arrival nor the file keeps its name', async () => {
