@@ -840,7 +840,7 @@ describe('Change plan or seats (AIV-P5-057)', () => {
   });
 
   // B1: "from" is today's plan and seats, and a change still to come is named, never dropped in silence.
-  // SAFETY: mutation check PENDING (integration runs held): take `from` from the renewal day's terms
+  // SAFETY: mutation check: took `from` from the renewal day's terms (changeOf) -> this test failed
   it('with a change pending, the preview starts from today and says it replaces it, or cancels it', async () => {
     now = new Date('2027-01-10T09:00:00.000Z');
     await confirm(5, 4, { planId: businessId, members: 25 }); // pending, at the renewal of 1 February
@@ -864,7 +864,7 @@ describe('Change plan or seats (AIV-P5-057)', () => {
   });
 
   // B2: what is confirmed is what was shown, the start day included.
-  // SAFETY: mutation check PENDING (integration runs held): drop the effectiveOn comparison in changePlan
+  // SAFETY: mutation check: removed the effectiveOn comparison from changePlan -> this test failed
   it('a preview made before a renewal and confirmed after it is refused, and nothing is written', async () => {
     now = new Date('2027-02-28T23:59:00.000Z');
     const lateFields = change({ planId: teamId, members: 9 });
@@ -885,7 +885,7 @@ describe('Change plan or seats (AIV-P5-057)', () => {
     expect(await changes()).toBe(before);
   });
 
-  // S1. SAFETY: mutation check PENDING (integration runs held): filter the add-ons by today's plan only
+  // S1. SAFETY: mutation check: filtered the add-ons by the latest applied change only (addOnsHeld) -> this test failed
   it('an add-on a change dropped stays dropped when the workspace moves back to the plan that offers it', async () => {
     const workspaceId = '0190d4a2-0000-7000-8000-0000000000ac';
     const [plus] = await admin.execute<{ id: string }>(
@@ -909,7 +909,7 @@ describe('Change plan or seats (AIV-P5-057)', () => {
     );
   });
 
-  // S2. SAFETY: mutation check PENDING (integration runs held): remove `await onSubscribed(...)`
+  // S2. SAFETY: mutation check: removed `await onSubscribed(...)` from createWorkspaceSubscription -> this test failed
   it('subscribing clears the trial’s end day, in the subscription’s own transaction', async () => {
     const workspaces = createWorkspaces(app, audit);
     const { id } = await workspaces.createWorkspace({

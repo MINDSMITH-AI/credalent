@@ -315,7 +315,8 @@ describe('Feature: A workspace trial', () => {
     await setTrial(ENDED);
   });
 
-  // SAFETY: mutation check PENDING (integration runs held): give an ended trial the status `suspended` in context.ts
+  // SAFETY: mutation check: withWorkspace gave an ended trial the status `suspended` (context.ts) -> the next two tests and
+  // the ranking check in assessment.test.ts failed
   it('Scenario: A trial that ended refuses no action, and every job and candidate is still there', async () => {
     const before = await ranking();
     await asOmar(async (ctx) => {
