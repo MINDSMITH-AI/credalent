@@ -16,10 +16,17 @@ const evidence = vi.hoisted(() => ({
   reassess: vi.fn(),
   rereadCv: vi.fn(),
 }));
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('@/server/features', () => ({
+  featureLock: async () => null,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
+}));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
 const intake = vi.hoisted(() => ({ release: vi.fn(async () => ({ released: 0 })) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => intake }));
 vi.mock('@/server/workspace', () => ({
+  getWorkspaces: () => ({ authorize: async () => {} }),
   inActiveWorkspace: async (fn: (c: object) => unknown) => ({ value: await fn(ctx) }),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));

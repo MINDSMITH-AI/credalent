@@ -8,7 +8,8 @@ import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { getDecisions } from '@/server/decisions';
 import { getEvidence } from '@/server/evidence';
 import { getJobs } from '@/server/jobs';
-import { inActiveWorkspace } from '@/server/workspace';
+import { featureLock } from '@/server/features';
+import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { closeJobSchema, type CloseJobResult } from '../domain/closeJob.ts';
 
 /**
@@ -23,7 +24,13 @@ export async function closeJob(input: unknown): Promise<CloseJobResult> {
   let result;
   try {
     result = await inActiveWorkspace(async (ctx) => {
-      if (reopen) return getJobs().reopenJob(ctx, jobId, reason);
+      if (reopen) {
+        // A reopened job is a live job again (AIV-P5-070): the job's own authorisation first, then the limit.
+        const job = await getJobs().getJob(ctx, jobId);
+        if (!job) throw new JobError('not_found');
+        await getWorkspaces().authorize(ctx, 'job.change_stage', { jobId: job.id, clientId: job.clientId });
+        return (await featureLock(ctx, 'core.jobs')) ?? getJobs().reopenJob(ctx, jobId, reason);
+      }
       // Closing stops what still reaches people about the job (AIV-P1-478), in the same transaction: open evidence
       // requests close, so no reminder goes out, and live client links stop working. Each is audited by its module;
       // the job's own close is audited last. Reopening brings neither back. Interviews stay for a person to cancel.
@@ -49,6 +56,7 @@ export async function closeJob(input: unknown): Promise<CloseJobResult> {
     return { ok: false, error: 'failed' };
   }
   if (!result) forbidden();
+  if (result.value) return { ok: false, error: 'limit' };
   revalidatePath(`/app/jobs/${jobId}`, 'layout');
   revalidatePath('/app/jobs');
   return { ok: true };

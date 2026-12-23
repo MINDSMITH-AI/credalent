@@ -26,12 +26,20 @@ const jobs = {
     await alongside?.();
     calls.push('job closed');
   }),
+  getJob: async () => ({ id: 'j', clientId: null }),
   reopenJob: vi.fn(async () => void calls.push('job reopened')),
 };
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('@/server/features', () => ({
+  featureLock: async () => null,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
+}));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
 vi.mock('@/server/decisions', () => ({ getDecisions: () => decisions }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => jobs }));
 vi.mock('@/server/workspace', () => ({
+  getWorkspaces: () => ({ authorize: async () => {} }),
   inActiveWorkspace: async (fn: (ctx: object) => unknown) => ({ value: await fn({}) }),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));

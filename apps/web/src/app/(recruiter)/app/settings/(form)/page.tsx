@@ -22,6 +22,7 @@
 //   is drawn until the tool it names is confirmed;
 // - anyone but an admin reads every area, with "Only an admin can change these settings" under the intro and no save
 //   buttons; Clients stays editable for recruiters, whom the workspaces module lets manage clients.
+import { featureState } from '@/server/features';
 import { personLabel } from '@credalent/identity';
 import { defaultLocale, defaultTimeZone, formatDate, getTranslations } from '@credalent/i18n';
 import { ForbiddenError, type Action, type WorkspaceContext } from '@credalent/workspaces';
@@ -96,6 +97,11 @@ export default async function SettingsPage() {
       branding: await workspaces.getBranding(ctx),
       canEdit: await allows(ctx, 'workspace.settings'),
       // AIV-P2-171: names and dates of the workspace's API keys, never a key.
+      // AIV-P5-070: what the plan leaves locked here; each action refuses it too.
+      brandLock: (await featureState(ctx, 'brand.workspace')).lock,
+      connectorLock: (await featureState(ctx, 'api.connector')).lock,
+      apiLock: (await featureState(ctx, 'api.access')).lock,
+      seats: (await allows(ctx, 'member.invite')) ? await featureState(ctx, 'core.members') : null,
       apiKeys: (await allows(ctx, 'api_key.view')) ? await loadApiKeys(ctx) : null,
       // AIV-P1-003: only an admin lists and manages members.
       members: (await allows(ctx, 'member.invite')) ? await loadMembers(ctx) : null,
@@ -108,7 +114,20 @@ export default async function SettingsPage() {
     };
   });
   if (!result) notFound();
-  const { name, type, settings, branding, canEdit, members, clients, apiKeys } = result.value;
+  const {
+    name,
+    type,
+    settings,
+    branding,
+    canEdit,
+    members,
+    clients,
+    apiKeys,
+    brandLock,
+    connectorLock,
+    apiLock,
+    seats,
+  } = result.value;
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const tArea = (id: string) => t(`settings.areas.${id}.title` as 'settings.areas.workspace.title');
   const icon = 'size-5';
@@ -125,7 +144,7 @@ export default async function SettingsPage() {
       sections: ['branding'],
       icon: <Palette aria-hidden="true" className={icon} />,
       meta: t('settings.areas.branding.meta'),
-      children: <BrandingClient branding={branding} canEdit={canEdit} />,
+      children: <BrandingClient branding={branding} canEdit={canEdit} locked={brandLock !== null} />,
     },
     {
       id: 'people',
@@ -134,7 +153,15 @@ export default async function SettingsPage() {
       meta: members ? t('members.section.count', { count: members.rows.length }) : t('settings.areas.people.meta'),
       children: (
         <>
-          <MembersClient members={members} settings={settings} canEdit={canEdit} outbound={outboundOn()} />
+          <MembersClient
+            members={members}
+            settings={settings}
+            canEdit={canEdit}
+            outbound={outboundOn()}
+            inviteLocked={
+              seats?.lock ? t('featureLock.membersReason', { used: seats.used ?? 0, limit: Number(seats.limit) }) : null
+            }
+          />
           {clients && <ClientsClient rows={clients} />}
         </>
       ),
@@ -152,6 +179,8 @@ export default async function SettingsPage() {
             canEdit={canEdit}
             workspace={name}
             apiKeys={apiKeys}
+            connectorLocked={connectorLock ? t('featureLock.reason') : null}
+            keysLocked={apiLock ? t('featureLock.reason') : null}
           />
         </>
       ),

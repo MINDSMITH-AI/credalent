@@ -1,3 +1,5 @@
+import { featureState } from '@/server/features';
+import { inActiveWorkspace } from '@/server/workspace';
 import { notFound } from 'next/navigation';
 import { encodeOrigin, parseOrigin, resolveOrigin } from '@/features/interviews/domain/origin.ts';
 import { loadInterviewHistory } from '@/features/evidence-profile/services/loadHistory.ts';
@@ -31,6 +33,8 @@ export default async function ScorecardPage({ params, searchParams }: PageProps<
   const history = await loadInterviewHistory(interviewId);
   // The live task panel (AIV-P2-055): null for who does not hold the scorecard.
   const liveTasks = await loadLiveTasks(interviewId);
+  // AIV-P5-043: without the live assistant there is no way in from here (the page itself is locked too).
+  const liveAllowed = !(await inActiveWorkspace((ctx) => featureState(ctx, 'interviews.live')))?.value.lock;
   return (
     <ScorecardClient
       key={interviewId}
@@ -38,6 +42,7 @@ export default async function ScorecardPage({ params, searchParams }: PageProps<
       summary={summary}
       history={history}
       liveTasks={liveTasks}
+      liveAllowed={liveAllowed}
       trail={trail}
       {...(origin && !trail.fallback && { from: encodeOrigin(origin) })}
     />

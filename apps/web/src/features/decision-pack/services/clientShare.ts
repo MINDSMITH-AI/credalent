@@ -1,5 +1,7 @@
 'use server';
 
+import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
+import { featureLock } from '@/server/features';
 import { auditReasonSchema } from '@credalent/audit';
 import { PackError } from '@credalent/decisions';
 import { log } from '@credalent/observability';
@@ -24,15 +26,18 @@ const failed = (message: string, error: unknown) =>
  * them or none. With sending off here (OUTBOUND) nothing is queued and each link is returned once to copy. Admins and recruiters on the job (the module's `pack.prepare`); anyone else gets the 403 page.
  * The token reaches the browser only in that answer; never a log (AGENTS.md 1.2).
  */
-export async function shareWithClient(input: unknown): Promise<ShareResult> {
+export async function shareWithClient(input: unknown): Promise<ShareResult | FeatureLock> {
   const parsed = shareInputSchema.safeParse(input);
   if (!parsed.success) return { status: 'error', error: 'invalid' };
   const { jobId, packId, recipients, reason } = parsed.data;
   let result;
   try {
-    result = await inActiveWorkspace(async (ctx): Promise<ShareResult | 'notFound'> => {
+    result = await inActiveWorkspace(async (ctx): Promise<ShareResult | FeatureLock | 'notFound'> => {
       const preview = await previewIn(ctx, jobId, packId);
       if (preview === 'notFound') return 'notFound';
+      // AIV-P5-043: after the pack's own authorisation (`previewIn`), before anything is stored or sent.
+      const lock = await featureLock(ctx, 'packs.client');
+      if (lock) return lock;
       const branding = await getWorkspaces().getBranding(ctx);
       const email = getNotifications();
       const sender = email && (await senderFor(ctx));
@@ -84,6 +89,7 @@ export async function shareWithClient(input: unknown): Promise<ShareResult> {
   }
   if (!result) forbidden();
   if (result.value === 'notFound') notFound();
+  if ('feature' in result.value) return result.value;
   log.info({ area: 'decisions', packId, count: recipients.length }, 'pack shared');
   revalidatePath(`/app/jobs/${jobId}/packs/${packId}`);
   return result.value;
@@ -127,7 +133,11 @@ export async function reissueClientLink(input: unknown): Promise<string | null> 
   const { jobId, packId, shareId, reason } = parsed.data;
   let result;
   try {
-    result = await inActiveWorkspace((ctx) => getDecisions().reissueShareLink(ctx, shareId, reason));
+    result = await inActiveWorkspace(async (ctx) => {
+      // `listShares` authorises the pack (`pack.prepare`) before the feature is asked; the reissue authorises again.
+      await getDecisions().listShares(ctx, packId);
+      return (await featureLock(ctx, 'packs.client')) ?? getDecisions().reissueShareLink(ctx, shareId, reason);
+    });
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
@@ -136,6 +146,7 @@ export async function reissueClientLink(input: unknown): Promise<string | null> 
     return null;
   }
   if (!result) forbidden();
+  if ('feature' in result.value) return null;
   revalidatePath(`/app/jobs/${jobId}/packs/${packId}`);
   revalidatePath(`/app/jobs/${jobId}/pack`);
   return `${env().AUTH_URL ?? ''}${sharePath(result.value.token)}`;

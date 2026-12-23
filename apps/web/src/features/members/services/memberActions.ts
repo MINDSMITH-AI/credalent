@@ -1,5 +1,6 @@
 'use server';
 
+import { featureLock } from '@/server/features';
 import { assertJobOpen } from '@credalent/jobs';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
@@ -123,6 +124,10 @@ export async function inviteMember(_previous: InviteState, form: FormData): Prom
     const emailed = outboundOn();
     result = await inActiveWorkspace(async (ctx) => {
       await assertOwnJobs(ctx, input.jobIds);
+      // AIV-P5-070: `member.invite` first, then the members limit; at it nobody is invited and members keep access.
+      await getWorkspaces().authorize(ctx, 'member.invite');
+      const lock = await featureLock(ctx, 'core.members');
+      if (lock) return lock;
       const { invitation, token } = await getWorkspaces().inviteMember(
         ctx,
         { ...input, name: input.name || null, title: input.title || null },
@@ -139,6 +144,7 @@ export async function inviteMember(_previous: InviteState, form: FormData): Prom
     return { error: 'failed', invited: null, values };
   }
   if (!result) redirect(NO_ACCESS);
+  if ('feature' in result.value) return { error: 'limit', invited: null, values };
   revalidatePath(MEMBERS);
   return { ...initialInviteState, invited: { email: input.email, ...result.value } };
 }
@@ -151,6 +157,8 @@ const inviteOwner = workspaceAction(
     if (!job) return { ok: false };
     // Nobody is invited to a closed job (AIV-P1-478).
     assertJobOpen(job);
+    const lock = await featureLock(ctx, 'core.members');
+    if (lock) return { ok: false, ...lock };
     const emailed = outboundOn();
     const { invitation, token } = await getWorkspaces().inviteToJob(
       ctx,

@@ -16,6 +16,12 @@ const fake = vi.hoisted(() => ({
   record: vi.fn(),
 }));
 const ctx = () => ({ userId: 'u1', workspaceId: W1, role: fake.role, status: 'active', tx: {} }) as WorkspaceContext;
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('@/server/features', () => ({
+  featureLock: async () => null,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
+}));
 vi.mock('@credalent/observability', () => ({
   annotateSpan: vi.fn(),
   withSpan: (_: string, fn: () => unknown) => fn(),

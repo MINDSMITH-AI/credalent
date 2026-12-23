@@ -20,6 +20,7 @@
     "@credalent/ai": "workspace:*",
     "@credalent/assessment": "workspace:*",
     "@credalent/audit": "workspace:*",
+    "@credalent/billing": "workspace:*",
     "@credalent/candidates": "workspace:*",
     "@credalent/db": "workspace:*",
     "@credalent/decisions": "workspace:*",

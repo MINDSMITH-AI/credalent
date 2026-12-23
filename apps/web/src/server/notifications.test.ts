@@ -16,6 +16,12 @@ const createNotifications = vi.hoisted(() =>
     return { queueEmail: () => undefined, renderText: () => undefined, deleteUrl: () => undefined };
   }),
 );
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('./features', () => ({
+  featureLock: async () => null,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
+}));
 vi.mock('./env', () => ({
   env: () => ({
     APP_ENV: 'dev',

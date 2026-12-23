@@ -71,6 +71,7 @@ const teamFeatures: PlanFeatures = {
   'auth.sso': { kind: 'off' },
   'export.audit': { kind: 'off' },
   'api.access': { kind: 'off' },
+  'api.connector': { kind: 'off' },
 };
 // The artboards' Team plan: AED 1,450 a month before VAT, 10 members, extra members AED 120.
 const team: PlanFields = {

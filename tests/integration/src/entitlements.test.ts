@@ -66,6 +66,7 @@ const features = (on: boolean): PlanFeatures => ({
   'auth.sso': { kind: 'off' },
   'export.audit': { kind: 'off' },
   'api.access': { kind: 'off' },
+  'api.connector': { kind: 'off' },
 });
 const fields = (name: string, members: number, liveJobs: number, on = false): PlanFields => ({
   audience: 'workspace',

@@ -40,7 +40,9 @@ export function useApiKeysController(services = { ...actions, ...clipboard }): A
       setPending(true);
       setFailed(false);
       try {
-        setCreated(await services.createApiKey({ name }));
+        const key = await services.createApiKey({ name });
+        if (typeof key === 'string') setCreated(key);
+        else setFailed(true);
       } catch {
         setFailed(true);
       }

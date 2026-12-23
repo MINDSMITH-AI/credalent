@@ -630,6 +630,8 @@ export type ShareResult =
 
 /** The pack's client links and what "Share with client" needs; null for a reader who may not share. */
 export type ClientLinks = {
+  /** The plan has no client page (AIV-P5-043): no new link; the ones already made can still be revoked. */
+  locked?: boolean;
   links: ShareSummary[];
   /** The results emails sent from the pack, newest first (AIV-P1-306). */
   results: SentResult[];

@@ -335,6 +335,8 @@ export interface WorkspacesContract {
     jobId?: string,
   ): Promise<{ invitation: Invitation; token: string }>;
   /** Admins. Invitations neither accepted nor revoked, newest first, expired ones included. */
+  /** Active members and open invitations: what the members limit counts (AIV-P5-070). A count, so it authorises nothing. */
+  seatsUsed(ctx: WorkspaceContext): Promise<number>;
   listInvitations(ctx: WorkspaceContext): Promise<Invitation[]>;
   /** Admins. The link stops working at once; an accepted or revoked invitation is left as it is. */
   revokeInvitation(ctx: WorkspaceContext, invitationId: string): Promise<void>;

@@ -94,6 +94,12 @@ const names = vi.hoisted<Record<string, string | null>>(() => ({
   '0190d4a2-0000-7000-8000-00000000e240': 'Ayesha Perera',
   '0190d4a2-0000-7000-8000-00000000e241': 'Rami Panel',
 }));
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('@/server/features', () => ({
+  featureLock: async () => null,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
+}));
 vi.mock('@/server/workspace', () => ({ getWorkspaces: () => workspaces, workspaceTimeZone: async () => 'Asia/Dubai' }));
 vi.mock('@/server/interviews', () => ({ getInterviews: () => interviews }));
 vi.mock('@/server/intake', () => ({ getIntake: () => intake }));

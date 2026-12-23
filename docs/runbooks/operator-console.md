@@ -93,7 +93,7 @@ While "New workspaces need approval" is on (the default for dev and the pilot), 
 
 ## The default plan
 
-A workspace with no subscription, or one that has ended or not started, reads the plan marked as the default (ADR-023 point 9). On `/ops/billing/plans`, a workspace plan on sale has **Make default** (and **Remove default** on the marked one): preview, reason of at least 10 characters, Confirm. Only one plan is marked; marking another moves the mark. **Mark one before turning `PILOT_MODE` off**: with none marked, those workspaces have every feature with no limit. The mark writes `plan.default_set` or `plan.default_cleared` to the platform audit log. The page is not found while the pilot runs. Nothing is locked yet by any of this (AIV-P5-043).
+A workspace with no subscription, or one that has ended or not started, reads the plan marked as the default (ADR-023 point 9). On `/ops/billing/plans`, a workspace plan on sale has **Make default** (and **Remove default** on the marked one): preview, reason of at least 10 characters, Confirm. Only one plan is marked; marking another moves the mark. **Mark one before turning `PILOT_MODE` off**: with none marked, those workspaces have every feature with no limit. The mark writes `plan.default_set` or `plan.default_cleared` to the platform audit log. The page is not found while the pilot runs. With the pilot off, a workspace sees locked what its plan does not include (`modules/billing/README.md`, "The guards"); a plan saved before the connector key existed (`api.connector`) has no value for it, so `/api/mcp` is off for it.
 
 ## Audit
 

@@ -33,7 +33,7 @@ import { useStartController } from '@/features/interviews/hooks/useStartControll
 import { useTimeOfferController } from '@/features/interviews/hooks/useTimeOfferController.ts';
 import { SELECTED_ID } from '@/features/interviews/services/calendarPage.ts';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
-import { Agent, Button, PageHeader } from '@credalent/ui';
+import { Agent, Button, LockedButton, PageHeader } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { useAskAssistant } from '@/features/assistant';
 import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members';
@@ -42,9 +42,16 @@ import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members'
 export function InterviewsClient({
   empty,
   withCalendar,
+  calendarLocked = false,
   showJob,
   ...read
-}: InterviewsData & { empty?: ReactNode; withCalendar?: boolean; showJob?: boolean }) {
+}: InterviewsData & {
+  empty?: ReactNode;
+  withCalendar?: boolean;
+  showJob?: boolean;
+  /** The plan has no calendar view (AIV-P5-070): the list only, with the calendar shown locked. */
+  calendarLocked?: boolean;
+}) {
   const timeZone = useTimeZone();
   const clock = useNow(read.now);
   // Each row's scorecard link carries where this page is, so the scorecard returns here (AIV-P1-710).
@@ -161,12 +168,19 @@ export function InterviewsClient({
           filters={<InterviewFilters view={filter} options={options} showJob={withCalendar === true} />}
           {...(filter.active && { emptyFiltered: <NoMatch onClear={filter.onClear} /> })}
           {...(showJob === false && { showJob })}
-          {...(withCalendar && {
-            toolbarEnd: <ShowControl view={calendar} />,
-            tabs: calendar.show === 'list',
-            onScheduleClosed: calendar.onDialogClosed,
-            calendar: <CalendarSection view={calendar} schedule={canSchedule} selectedId={SELECTED_ID} />,
-          })}
+          {...(withCalendar &&
+            calendarLocked && {
+              toolbarEnd: (
+                <LockedButton reason={t('featureLock.reason')}>{t('interviews.calendar.title')}</LockedButton>
+              ),
+            })}
+          {...(withCalendar &&
+            !calendarLocked && {
+              toolbarEnd: <ShowControl view={calendar} />,
+              tabs: calendar.show === 'list',
+              onScheduleClosed: calendar.onDialogClosed,
+              calendar: <CalendarSection view={calendar} schedule={canSchedule} selectedId={SELECTED_ID} />,
+            })}
           panelGuest={
             panel.row && (
               <InviteOwnerDialog

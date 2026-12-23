@@ -1,5 +1,6 @@
 'use server';
 
+import { linkedWorkspaceHas } from '@/server/features';
 import { log } from '@credalent/observability';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { getIdentity } from '@/server/auth';
@@ -25,6 +26,9 @@ export const sendClientDecisions = publicEntry(
     const { token, responses } = parsed.data;
     if (!allow(token, Date.now())) return { status: 'limited' };
     try {
+      // AIV-P5-043: without the client page the link takes no reply either.
+      const live = await getClientShares().peekShare(token);
+      if (live && !(await linkedWorkspaceHas(live.workspaceId, 'packs.client'))) return { status: 'gone' };
       const email = getNotifications();
       // AIV-P2-015: the recruiter who shared the link hears once, with the send, by email (where sending is on) from the
       // client, so replies reach the client; My desk shows it either way. Never the choices or a candidate's evidence.

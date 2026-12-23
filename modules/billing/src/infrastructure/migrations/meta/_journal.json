@@ -120,6 +120,13 @@
       "when": 1798038514982,
       "tag": "0016_plan_default_frozen",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798039568129,
+      "tag": "0017_connector_feature_seed",
+      "breakpoints": true
     }
   ]
 }

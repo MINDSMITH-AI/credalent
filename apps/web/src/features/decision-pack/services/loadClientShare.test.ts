@@ -14,6 +14,7 @@ const VIEW = {
   decided: null,
   members: [],
 };
+const linkedWorkspaceHas = vi.fn(async (..._args: unknown[]) => true);
 let peeked: { workspaceId: string } | null;
 const scopedTo = vi.fn();
 const getBranding = vi.fn(async ({ tx, workspaceId }: { tx: { scope: string }; workspaceId: string }) => {
@@ -21,6 +22,12 @@ const getBranding = vi.fn(async ({ tx, workspaceId }: { tx: { scope: string }; w
   if (tx.scope !== workspaceId) throw new Error('read outside the transaction’s workspace');
   return { name: 'x', accent: 'ink', logoFileId: null, brandColor: COLOURS[workspaceId] ?? null };
 });
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('@/server/features', () => ({
+  featureLock: async () => null,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: (...args: unknown[]) => linkedWorkspaceHas(...args),
+}));
 vi.mock('server-only', () => ({}));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('@/server/decisions', () => ({
@@ -78,5 +85,16 @@ describe('loadClientShare: the brand colour (AIV-P1-551)', () => {
     peeked = null;
     expect(await load()).toMatchObject({ status: 'open', brand: { color: null, onColor: null } });
     expect(scopedTo).not.toHaveBeenCalled();
+  });
+});
+
+describe('loadClientShare: packs.client off (AIV-P5-043)', () => {
+  // SAFETY: mutation check: removed the locked return from loadClientShare -> this test failed (the view was returned)
+  it("holds no pack data and asks about the link's own workspace", async () => {
+    peeked = { workspaceId: W2 };
+    linkedWorkspaceHas.mockResolvedValueOnce(false);
+    expect(await load()).toEqual({ status: 'locked' });
+    expect(linkedWorkspaceHas).toHaveBeenCalledWith(W2, 'packs.client');
+    expect(getBranding).not.toHaveBeenCalled();
   });
 });

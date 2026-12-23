@@ -48,6 +48,7 @@ const teamFeatures: PlanFeatures = {
   'auth.sso': { kind: 'off' },
   'export.audit': { kind: 'off' },
   'api.access': { kind: 'off' },
+  'api.connector': { kind: 'off' },
 };
 const graduates: PlanFields = {
   audience: 'candidate',
@@ -194,7 +195,9 @@ describe('Plans (AIV-P5-027)', () => {
     expect((await plans.list()).find((p) => p.id === id)?.features).toEqual(teamFeatures);
     const entry = [...(await platformLog())].find((row) => row.subject_id === id);
     expect(entry?.after).toMatchObject({
-      planFeatures: expect.stringContaining('core.members=100, core.jobs=100, api.access=off, auth.sso=off'),
+      planFeatures: expect.stringContaining(
+        'core.members=100, core.jobs=100, api.access=off, api.connector=off, auth.sso=off',
+      ),
     });
     expect(entry?.after).toMatchObject({ planFeatures: expect.stringContaining('interviews.live=addon 30000 AED') });
     expect(entry?.after).toMatchObject({

@@ -7,6 +7,7 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getDb } from '@/server/db';
+import { featureLock } from '@/server/features';
 import { getJobs } from '@/server/jobs';
 import { getWorkspaces, workspaceTimeZone } from '@/server/workspace';
 import { auditCsv, auditFileName } from '../domain/auditCsv.ts';
@@ -20,6 +21,9 @@ export async function exportAuditTrail(ctx: WorkspaceContext, id: string, at: Da
   const job = await getJobs().getJob(ctx, id);
   await getWorkspaces().authorize(ctx, 'audit.export', job ? { jobId: job.id, clientId: job.clientId } : undefined);
   if (!job) return null;
+  // AIV-P5-070: after `audit.export` on the job. Only the download is gated: the trail is still written and kept.
+  const lock = await featureLock(ctx, 'export.audit');
+  if (lock) return lock;
   // The stored id from here on: the log's values compare as text, and the address may spell the id in capitals.
   const jobId = job.id;
   const audit = createAudit(getDb());

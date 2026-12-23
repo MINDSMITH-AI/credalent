@@ -1,3 +1,4 @@
+import { featureLock } from '@/server/features';
 import 'server-only';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { jobTypeChoices, jobTypeLabel, offeredJobTypes, rebalanceWeights, type Job } from '@credalent/jobs';
@@ -114,6 +115,8 @@ export const createJobDraft = mcpWriteTool(
       createJobDraftResult(await getTranslations(defaultLocale, defaultTimeZone), origin(), await shownJob(ctx, input)),
     apply: async (ctx, input, client) => {
       const shown = await shownJob(ctx, input);
+      // AIV-P5-070: after `job.create`; the chat gets a fixed sentence and nothing is written.
+      if (await featureLock(ctx, 'core.jobs')) throw new McpRefusal('mcp.jobDraft.limit');
       const workspace = await getWorkspaces().getWorkspace(ctx);
       if (!workspace) throw new ForbiddenError();
       const job = await getJobs().createJob(

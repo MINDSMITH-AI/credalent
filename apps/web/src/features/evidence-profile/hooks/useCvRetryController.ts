@@ -23,7 +23,7 @@ import { retryCv } from '../services/retryCv.ts';
 export function useCvRetryController(scoredAt?: (target: RetryTarget) => number | undefined): CvRetryView {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [problem, setProblem] = useState<{ key: string; error: 'refused' | 'failed' } | null>(null);
+  const [problem, setProblem] = useState<{ key: string; error: 'refused' | 'failed' | 'quota_reached' } | null>(null);
   const [queued, setQueued] = useState<{ target: RetryTarget; scoredAt: number | undefined } | null>(null);
   // Still waiting while the row's score is the one it had when re-assess was pressed.
   const waiting = queued !== null && scoredAt?.(queued.target) === queued.scoredAt;
@@ -44,7 +44,7 @@ export function useCvRetryController(scoredAt?: (target: RetryTarget) => number 
         const result: RetryResult = await retryCv(target).catch(() => ({ ok: false, error: 'failed' }) as const);
         // Refused: it is no longer failed (another retry, or the worker got there first); the refresh shows what it is.
         setProblem(
-          result.ok ? null : { key: retryKey(target), error: result.error === 'refused' ? 'refused' : 'failed' },
+          result.ok ? null : { key: retryKey(target), error: result.error === 'invalid' ? 'failed' : result.error },
         );
         if (target.kind === 'reassess' || target.kind === 'reread')
           setQueued(result.ok ? { target, scoredAt: scoredAt?.(target) } : null);

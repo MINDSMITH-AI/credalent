@@ -61,7 +61,7 @@ export {
   WORKSPACE_PERIODS,
 } from '../domain/plan.ts';
 export { PLAN_ROW_FEATURES } from '../domain/plan.ts';
-export { FEATURE_KEYS } from '../domain/entitlements.ts';
+export { answerFor, FEATURE_KEYS } from '../domain/entitlements.ts';
 export type {
   Entitlement,
   EntitlementAnswer,

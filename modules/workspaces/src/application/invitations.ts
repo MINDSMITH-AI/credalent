@@ -222,6 +222,23 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       return { invitation, token };
     },
 
+    /**
+     * Seats taken, for the members limit (AIV-P5-070): active members and open invitations. A count only, so it
+     * authorises nothing: the caller has authorised the invitation it is about to make.
+     */
+    async seatsUsed(ctx: WorkspaceContext<Tx>): Promise<number> {
+      const store = storeFor(ctx.tx);
+      const at = now();
+      const members = await store.listMembers(ctx.workspaceId);
+      const invitations = await store.listInvitations(ctx.workspaceId);
+      // shortcut: inviting an address that already holds an open invitation is refused at the limit though it adds no
+      // seat; compare addresses if admins hit it.
+      return (
+        members.filter((m) => m.status === 'active').length +
+        invitations.filter((i) => invitationState(i, at) === 'open').length
+      );
+    },
+
     /** Admins. Invitations neither accepted nor revoked, newest first; expired ones included. */
     async listInvitations(ctx: WorkspaceContext<Tx>): Promise<Invitation[]> {
       await authorize(ctx, 'member.invite');

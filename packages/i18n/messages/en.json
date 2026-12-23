@@ -781,7 +781,8 @@
       "retryFor": "Try again for {name}",
       "retryProblem": {
         "refused": "This CV is no longer waiting for a retry.",
-        "failed": "That did not work. Try again in a moment."
+        "failed": "That did not work. Try again in a moment.",
+        "quota_reached": "This month’s evidence checks are used up. This waits until more are available."
       },
       "nothingFound": "We read this CV but found nothing that speaks to this job’s competencies.",
       "reassess": "Re-assess",
@@ -1078,6 +1079,7 @@
       "auditReason": "Confirmed in {client}"
     },
     "jobDraft": {
+      "limit": "Your plan’s live jobs limit is reached. Nothing was created. Ask your workspace admin.",
       "preview": "Credalent will create this job: {job}",
       "guide": "Credalent will draft the scoring guide from this description. You approve it in Credalent, not here.",
       "created": "Created: {job}",
@@ -1381,6 +1383,20 @@
     "interviewRounds": "Interview steps (one per line)",
     "otherFacts": "Other stated facts (one per line, as Name: value)"
   },
+  "featureLock": {
+    "title": "Not in your plan",
+    "limitTitle": "You have reached your plan’s limit",
+    "ask": "Your workspace’s plan does not include this. Ask your workspace admin, or contact Credalent.",
+    "reason": "Not in your plan. Ask your workspace admin, or contact Credalent.",
+    "jobsCount": "{used} of {limit} live jobs",
+    "jobsReason": "{used} of {limit} live jobs. Ask your workspace admin, or contact Credalent.",
+    "membersReason": "{used} of {limit} members. Ask your workspace admin, or contact Credalent.",
+    "quotaLead": "Waiting",
+    "quotaBanner": "Evidence checks for this month are used up. New work waits and shows “Not inspected yet”. Nothing already assessed changes.",
+    "packsBack": "Your packs",
+    "clientTitle": "This page is not available",
+    "clientBody": "Ask your recruiter."
+  },
   "jobNew": {
     "title": "Add a job",
     "steps": "Steps",
@@ -1443,6 +1459,7 @@
     "savedNext": "Next: approve the scoring guide on this page. Candidates are assessed only after that.",
     "forbidden": "You do not have access to add jobs.",
     "errors": {
+      "limit": "Your plan’s live jobs limit is reached. Nothing was saved.",
       "title": "Add a job title.",
       "jobType": "Choose a job type.",
       "seniority": "Choose a level for this track, or set the track to Not set.",
@@ -1823,7 +1840,8 @@
       "retryFor": "Try again to read the CV of {name}",
       "retryProblem": {
         "refused": "This CV is no longer waiting for a retry.",
-        "failed": "That did not work. Try again in a moment."
+        "failed": "That did not work. Try again in a moment.",
+        "quota_reached": "This month’s evidence checks are used up. This waits until more are available."
       },
       "mentions": "{mentioned} of {total} must-haves mentioned in CV",
       "claimNote": "What the CV says, not yet checked. No score until assessed."
@@ -4954,6 +4972,7 @@
       "errors": {
         "email": "Enter an email address.",
         "jobsRequired": "Choose the jobs this person works on.",
+        "limit": "Your plan’s member limit is reached. Nobody was invited.",
         "failed": "The invitation was not sent. Try again."
       }
     },
@@ -6184,6 +6203,7 @@
     "reassessQueued": "Assessing the evidence again… The score changes only if the evidence now shows something different.",
     "reassessProblem": {
       "refused": "This could not be re-assessed. Reload the page.",
+      "quota_reached": "This month’s evidence checks are used up. This waits until more are available.",
       "failed": "That did not work. Try again in a moment."
     },
     "notYetAvailable": "Not yet available",

@@ -1,6 +1,7 @@
 // Builds the billing module for an app (ADR-002: only apps import this).
 import type { AuditContract } from '@credalent/audit';
-import type { Db } from '@credalent/db/client';
+import type { Db, Tx } from '@credalent/db/client';
+import { sql } from 'drizzle-orm';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
 import { billingUseCases } from './application/entitlements.ts';
@@ -13,6 +14,7 @@ import type {
   SubscriptionConsole,
   SubscriptionReader,
   VatMasterContract,
+  FeatureKey,
   WorkspaceEntitlementsContract,
 } from './contracts/index.ts';
 import { planUseCases } from './application/plans.ts';
@@ -87,6 +89,14 @@ export function createSubscriptionReader(db: Db, now: () => Date = () => new Dat
     find: (workspaceId) => db.transaction((tx) => findSubscriptionExtras(tx, workspaceId)),
     now,
   });
+}
+
+/**
+ * Holds one workspace's counted limit (members, live jobs) to the end of `tx`, so two calls adding one at once cannot
+ * both count below it (AIV-P5-070). A transaction-scoped advisory lock.
+ */
+export async function claimLimit(tx: Tx, workspaceId: string, key: FeatureKey): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`billing.limit:${workspaceId}:${key}`}, 0))`);
 }
 
 /**

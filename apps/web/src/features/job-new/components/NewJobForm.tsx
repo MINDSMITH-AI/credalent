@@ -132,6 +132,7 @@ type NewJobLabels = {
     failed: string;
     saveFailed: string;
     saveForbidden: string;
+    limit: string;
   };
   redraft: { title: string; body: string; confirm: string; cancel: string; unnamed: string };
 };

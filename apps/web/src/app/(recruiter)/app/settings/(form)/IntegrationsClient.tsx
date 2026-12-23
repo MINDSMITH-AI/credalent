@@ -14,6 +14,9 @@ export function IntegrationsClient(props: {
   workspace: string;
   /** Null for a member who may not see the keys (`api_key.view`). */
   apiKeys: ApiKeyRow[] | null;
+  /** Why turning the connector on, or creating a key, is locked by the plan (AIV-P5-070); null when it is not. */
+  connectorLocked?: string | null;
+  keysLocked?: string | null;
 }) {
   const t = useTranslations('integrations');
   const apiKeys = useApiKeysController();
@@ -23,8 +26,11 @@ export function IntegrationsClient(props: {
         view={useConnectorController(props.connectorEnabled)}
         canEdit={props.canEdit}
         workspace={props.workspace}
+        locked={props.connectorLocked ?? null}
       />
-      {props.apiKeys && <ApiKeysSection view={apiKeys} rows={props.apiKeys} canEdit={props.canEdit} />}
+      {props.apiKeys && (
+        <ApiKeysSection view={apiKeys} rows={props.apiKeys} canEdit={props.canEdit} locked={props.keysLocked ?? null} />
+      )}
     </SettingsSection>
   );
 }

@@ -27,6 +27,13 @@ const createJobWithDraftRubric = vi.fn(async (..._args: unknown[]) => ({
 }));
 
 // As in server/workspace.ts: a refused role renders the 403 page.
+// The plan allows everything here unless a test says otherwise; the guards have their own tests.
+const featureLock = vi.fn(async (..._args: unknown[]): Promise<object | null> => null);
+vi.mock('@/server/features', () => ({
+  featureLock: (...args: unknown[]) => featureLock(...args),
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
+}));
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => workspaces,
   inActiveWorkspace: async (fn: (c: ReturnType<typeof ctx>) => Promise<unknown>) => {
@@ -89,6 +96,14 @@ beforeEach(() => {
 });
 
 describe('addJob (server action)', () => {
+  // SAFETY: mutation check: removed the featureLock call from addJob -> this test failed (the job was created)
+  it('at the live jobs limit saves nothing and says so (AIV-P5-070)', async () => {
+    featureLock.mockResolvedValueOnce({ error: 'quota_reached', feature: 'core.jobs' });
+    await expect(submit(job)).resolves.toMatchObject({ saved: false, error: 'limit' });
+    expect(featureLock).toHaveBeenCalledWith(expect.anything(), 'core.jobs');
+    expect(createJobWithDraftRubric).not.toHaveBeenCalled();
+  });
+
   it('saves the job and its scoring guide, synthetic from the workspace, never the form, and shows the saved state', async () => {
     await expect(submit({ ...job, hiringOwnerUserId: owner, synthetic: 'false' })).resolves.toMatchObject({
       saved: true,

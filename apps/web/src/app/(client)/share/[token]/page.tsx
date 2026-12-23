@@ -1,4 +1,4 @@
-import { ClientLinkLimited } from '@/features/decision-pack/components/ClientPack.tsx';
+import { ClientLinkLimited, ClientLinkLocked } from '@/features/decision-pack/components/ClientPack.tsx';
 import { loadClientShare } from '@/features/decision-pack/services/loadClientShare.ts';
 import { notFound } from 'next/navigation';
 import { ClientShare } from './ClientShare.tsx';
@@ -11,6 +11,7 @@ export default async function ClientSharePage({ params }: PageProps<'/share/[tok
   const loaded = await loadClientShare(token);
   // Unknown, expired and revoked read alike: the 404 page of (client)/not-found.tsx (AIV-P1-346).
   if (loaded.status === 'limited') return <ClientLinkLimited />;
+  if (loaded.status === 'locked') return <ClientLinkLocked />;
   if (loaded.status !== 'open') notFound();
   return (
     <ClientShare

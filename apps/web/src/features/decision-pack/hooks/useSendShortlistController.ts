@@ -1,3 +1,4 @@
+import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { NOTE_MAX, RECIPIENTS_MAX } from '../domain/pack.ts';
@@ -150,8 +151,10 @@ export function useSendShortlistController(
         reason,
       };
       try {
-        const result: SendResult = await services.sendShortlist(input);
+        const result: SendResult | FeatureLock = await services.sendShortlist(input);
         setConfirming(false);
+        // The page shows the locked state; this is a plan that changed while it was open.
+        if ('feature' in result) return setError('failed');
         if (result.status === 'error') return setError(result.error);
         setReason('');
         // Each link once, to copy (AIV-P1-477), emailed or not.

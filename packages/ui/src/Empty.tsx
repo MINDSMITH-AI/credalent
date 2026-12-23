@@ -13,8 +13,8 @@ export type EmptyProps = {
   children?: ReactNode;
   /** The one Button (or Link) that fills it. */
   action?: ReactNode;
-  /** Heading level of the title: 2 when the page has no h2 above it. */
-  level?: 2 | 3;
+  /** Heading level of the title: 1 when it is the page's only heading, 2 when the page has no h2 above it. */
+  level?: 1 | 2 | 3;
   className?: string;
   /** Loading: skeleton bars in the content's shape replace the text, `aria-busy`, no spinner. `title` is only announced. */
   loading?: boolean;

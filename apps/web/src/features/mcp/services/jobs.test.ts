@@ -32,6 +32,12 @@ const stored = {
 const authorize = vi.hoisted(() => vi.fn());
 const jobs = vi.hoisted(() => ({ getJob: vi.fn(), listRubricVersions: vi.fn(), listJobsForDesk: vi.fn() }));
 const listClients = vi.hoisted(() => vi.fn());
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('@/server/features', () => ({
+  featureLock: async () => null,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
+}));
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => ({
     activeWorkspace: async () => GULF,

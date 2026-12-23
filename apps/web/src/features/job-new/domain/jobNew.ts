@@ -139,7 +139,8 @@ export const formValues = (form: FormData): NewJobValues =>
 export type NewJobState = {
   errors: { title?: true; jobType?: true; seniority?: true; facts?: true };
   /** `saveFailed`, `saveForbidden`: the save threw in the browser; the form keeps what was typed (AIV-P2-064). */
-  error: 'failed' | SaveFailure | null;
+  /** `limit`: the plan's live jobs limit is reached (AIV-P5-070); nothing was saved. */
+  error: 'failed' | 'limit' | SaveFailure | null;
   /** The job and rubric version 1 were saved (AIV-P1-010): the page shows what happens next. */
   saved: boolean;
   /** The job, whose rubric page the saved state links to (AIV-P1-165); set once saved. */

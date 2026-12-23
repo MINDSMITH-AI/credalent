@@ -13,7 +13,7 @@
 //   holds `workspace.settings`.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, CheckIcon, Chip, Label, PreviewConfirmCard, Textarea } from '@credalent/ui';
+import { Button, CheckIcon, Chip, Label, LockedButton, PreviewConfirmCard, Textarea } from '@credalent/ui';
 import { useId } from 'react';
 import { CONNECTOR_REASON_MAX, PRIVACY_HREF, type ConnectorView } from '../domain/connector.ts';
 
@@ -24,10 +24,13 @@ export function IntegrationsSection({
   view,
   canEdit,
   workspace,
+  locked = null,
 }: {
   view: ConnectorView;
   canEdit: boolean;
   workspace: string;
+  /** Why turning it on is locked by the plan (AIV-P5-070); turning it off always works. */
+  locked?: string | null;
 }) {
   const tc = useTranslations('integrations.connector');
   const reasonId = useId();
@@ -51,7 +54,12 @@ export function IntegrationsSection({
         >
           {view.enabled ? tc('on') : tc('off')}
         </Chip>
-        {canEdit && (
+        {canEdit && locked && !view.enabled && (
+          <LockedButton compact reason={locked}>
+            {turn}
+          </LockedButton>
+        )}
+        {canEdit && !(locked && !view.enabled) && (
           <PreviewConfirmCard
             title={view.enabled ? tc('previewOff', { workspace }) : tc('previewOn', { workspace })}
             trigger={<Button size="compact">{turn}</Button>}

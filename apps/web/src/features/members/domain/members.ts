@@ -1,3 +1,4 @@
+import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
 import { ROLES, type InvitationChannel, type Role } from '@credalent/workspaces';
 import { z } from 'zod';
 
@@ -80,7 +81,8 @@ export const inviteOwnerSchema = z.object({
 });
 export type InviteOwnerInput = z.infer<typeof inviteOwnerSchema>;
 /** The invitation was made: `link` to copy, shown once, where email is off; null when Credalent emailed it. */
-export type InviteOwnerResult = { ok: true; link: InviteLink | null } | { ok: false };
+/** At the members limit (AIV-P5-070) the action answers the 429 body. */
+export type InviteOwnerResult = { ok: true; link: InviteLink | null } | ({ ok: false } & Partial<FeatureLock>);
 export const copyAgainSchema = z.object({ jobId: z.uuid(), invitationId: z.uuid() });
 export type CopyAgainInput = z.infer<typeof copyAgainSchema>;
 
@@ -106,7 +108,7 @@ export type InviteOwnerView = {
   onCopyAgain: (invitationId: string) => Promise<void>;
 };
 
-export type InviteError = 'email' | 'jobsRequired' | 'failed';
+export type InviteError = 'email' | 'jobsRequired' | 'failed' | 'limit';
 /** What the invite form shows after a submit: the error and what was typed, or the address just invited. */
 export type InviteState = {
   error: InviteError | null;

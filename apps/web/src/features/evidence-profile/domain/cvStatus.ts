@@ -34,13 +34,14 @@ export const retrySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('reread'), candidateId: z.uuid(), jobId: z.uuid() }),
 ]);
 export type RetryTarget = z.infer<typeof retrySchema>;
-export type RetryResult = { ok: true } | { ok: false; error: 'invalid' | 'refused' | 'failed' };
+/** `quota_reached`: the month's evidence checks are used up (AIV-P5-043); nothing was queued. */
+export type RetryResult = { ok: true } | { ok: false; error: 'invalid' | 'refused' | 'failed' | 'quota_reached' };
 
 /** What a CV's "Try again" shows: whether a retry is running, and a refusal or failure to say beside it. */
 export type CvRetryView = {
   pending: boolean;
   /** The last retry's refusal or failure, for that CV only. */
-  problemFor(target: RetryTarget): 'refused' | 'failed' | null;
+  problemFor(target: RetryTarget): 'refused' | 'failed' | 'quota_reached' | null;
   /** A scored row's "Re-assess" went through: the row says so while the page refreshes for the new score. */
   queuedFor(target: RetryTarget): boolean;
   onRetry(target: RetryTarget): void;

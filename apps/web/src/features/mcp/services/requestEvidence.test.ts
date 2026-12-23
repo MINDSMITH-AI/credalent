@@ -59,6 +59,12 @@ const fake = vi.hoisted(() => ({
   applicants: vi.fn(),
   record: vi.fn(async () => undefined),
 }));
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('@/server/features', () => ({
+  featureLock: async () => null,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
+}));
 vi.mock('@/server/workspace', () => ({ getWorkspaces: () => workspaces }));
 vi.mock('@/server/operator', () => ({ getAudit: () => ({ record: fake.record }) }));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));

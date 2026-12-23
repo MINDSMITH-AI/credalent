@@ -45,8 +45,7 @@ const env = z
     // local and dev (packages/ai providerFromEnv). Without either, evidence is recorded but not mapped.
     AZURE_OPENAI_RESOURCE_NAME: z.string().min(1).optional(),
     AI_PROVIDER: z.enum(['fake']).optional(),
-    // The recruiter pilot (AIV-P2-094, ADR-023 point 1), for the entitlement check's composition root. Nothing in the
-    // worker asks the check yet (AIV-P5-043).
+    // The recruiter pilot (AIV-P2-094, ADR-023 point 1): on, the worker's feature guard holds nothing.
     PILOT_MODE: z.enum(['on', 'off']).default('on'),
   })
   .refine(
@@ -61,6 +60,8 @@ const env = z
 initTelemetry('worker', env.APPLICATIONINSIGHTS_CONNECTION_STRING);
 
 const { credentialFor } = await import('./credentials.ts');
+const { createEntitlements } = await import('@credalent/billing/composition');
+const { createFeatureGate } = await import('./featureGate.ts');
 const { ServiceBusClient } = await import('@azure/service-bus');
 const { PersonCreatedV1, PersonErasedV1, PersonErasureRequestedV1 } = await import('@credalent/candidates');
 const { createAiClient, providerFromEnv } = await import('@credalent/ai');
@@ -406,6 +407,15 @@ const evidenceHandlers: NonNullable<(typeof CONSUMERS)[string]> = [];
 // Rate-limited reads and AI work held back by the daily budget are scheduled with the relay's sender: the worker-only
 // identity holding Data Sender (infra/modules/messaging.bicep); the app identity, shared with the web app, stays receive-only.
 const scheduler = createScheduler(outboxBus.senderFor);
+// The feature guard (AIV-P5-043): asked at job intake, on the side pool, with no memo, so a changed plan applies to the
+// next message.
+const gate = createFeatureGate({
+  entitlements: createEntitlements(sideDb, { pilot: env.PILOT_MODE === 'on', now }),
+  // The seam for the meter (AIV-P5-045): until it counts, the quota is never reached.
+  used: { 'evidence.checks': async () => undefined },
+  later: (envelope, at) => scheduler.schedule(EVIDENCE_QUEUE, envelope, at),
+  now,
+});
 // The meeting-summary analysis (AIV-P1-115, AIV-P2-097) proposes ratings a person may fill the scorecard draft with; it
 // applies nothing.
 // Names are read only to remove them from the summary before the model sees it.
@@ -533,7 +543,10 @@ if (mapping)
       },
       scheduler,
       now,
-    }),
+      // A new evidence check waits at the quota; nothing already assessed changes (ADR-023 point 5).
+    }).map((handler) =>
+      handler.event.type === EvidenceMappingRequestedV1.type ? gate.hold(handler, 'evidence.checks') : handler,
+    ),
   );
 else
   log.warn(
@@ -760,8 +773,12 @@ const remindShortlists = systemConsumer(
     db: appDb,
     audit: createAudit(appDb, now),
     reminders: createReminderQueue({ encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY, now }),
-    workspaceIds: async () =>
-      (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
+    // AIV-P5-043: a workspace without the client page is not reminded: its link would show no pack.
+    workspaceIds: async () => {
+      const active = (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active');
+      const sends = await Promise.all(active.map((w) => gate.allows(w.id, 'packs.client')));
+      return active.filter((_, i) => sends[i]).map((w) => w.id);
+    },
     timeZone: defaultTimeZone,
     now,
   }),

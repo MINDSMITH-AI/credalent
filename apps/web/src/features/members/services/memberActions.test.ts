@@ -50,6 +50,12 @@ const TOKEN = '0190d4a2-0000-7000-8000-000000000001.secret+token';
 let outbound = false;
 let refused = false;
 
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('@/server/features', () => ({
+  featureLock: async () => null,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
+}));
 vi.mock('@/server/jobs', () => ({ getJobs: () => jobs }));
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => workspaces,
@@ -151,7 +157,7 @@ describe('Scenario: Creating an invitation shows a single-use link once', () => 
     outbound = false;
     jobs.listJobs.mockResolvedValueOnce([job]);
     const state = await invite();
-    expect(calls).toEqual(['invite link only']);
+    expect(calls).toEqual(['authorize member.invite', 'invite link only']);
     expect(state.invited).toEqual({
       email: 'hassan@example.com',
       expiresAt: EXPIRES.toISOString(),
@@ -174,7 +180,7 @@ describe('Scenario: Creating an invitation shows a single-use link once', () => 
     outbound = true;
     jobs.listJobs.mockResolvedValueOnce([job]);
     const state = await invite();
-    expect(calls).toEqual(['invite with email']);
+    expect(calls).toEqual(['authorize member.invite', 'invite with email']);
     expect(state.invited?.path).toBeNull();
   });
 

@@ -8,7 +8,7 @@ export const closeJobSchema = z.object({
   reason: z.string().trim().min(1).max(REASON_MAX),
 });
 
-export type CloseJobResult = { ok: true } | { ok: false; error: 'invalid' | 'failed' };
+export type CloseJobResult = { ok: true } | { ok: false; error: 'invalid' | 'failed' | 'limit' };
 
 /** What the close (or reopen) dialog shows and does; the controller hook builds it and the component renders it. */
 export type CloseJobView = {

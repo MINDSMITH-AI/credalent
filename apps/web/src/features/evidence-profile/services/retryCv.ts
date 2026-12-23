@@ -7,7 +7,8 @@ import { revalidatePath } from 'next/cache';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
-import { inActiveWorkspace } from '@/server/workspace';
+import { featureLock } from '@/server/features';
+import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { retrySchema, type RetryResult } from '../domain/cvStatus.ts';
 
 /**
@@ -27,6 +28,11 @@ export async function retryCv(input: unknown): Promise<RetryResult> {
       // Reading a CV again is the light read every arrival gets; the other two start the full work (AIV-P2-160).
       if (target.kind === 'cv') return getEvidence().retryCvParse(ctx, target.sourceId);
       if (target.kind === 'reread') return getEvidence().rereadCv(ctx, target.candidateId, target.jobId);
+      // AIV-P5-043: a new evidence check. `candidate.create` first (the release and the mapping authorise again), then
+      // the quota; nothing assessed changes either way.
+      await getWorkspaces().authorize(ctx, 'candidate.create');
+      const lock = await featureLock(ctx, 'evidence.checks');
+      if (lock) return lock;
       const { released } = await getIntake().release(ctx, [{ candidateId: target.candidateId, jobId: target.jobId }]);
       // Someone held has no failure to clear, and the release itself queues the mapping.
       if (released > 0) return true;
@@ -43,6 +49,7 @@ export async function retryCv(input: unknown): Promise<RetryResult> {
     return { ok: false, error: 'failed' };
   }
   if (!result) forbidden();
+  if (typeof result.value === 'object') return { ok: false, error: 'quota_reached' };
   // `code` is allowlisted telemetry; `kind` would export as "[redacted]". The rest are opaque ids.
   const { kind, ...ids } = target;
   log.info({ area: 'candidates', code: kind, ...ids }, 'cv retry queued');

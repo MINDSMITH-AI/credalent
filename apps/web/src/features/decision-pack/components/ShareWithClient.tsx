@@ -1,7 +1,7 @@
 'use client';
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Accordion, Button, Card, Chip, Input, Label, PreviewConfirmCard } from '@credalent/ui';
+import { Accordion, Button, Card, Chip, Input, Label, LockedButton, PreviewConfirmCard } from '@credalent/ui';
 import { useId } from 'react';
 import { linkAccess, type ClientLinks, type ShareView } from '../domain/pack.ts';
 import { SentResults } from './EmailResults.tsx';
@@ -27,6 +27,8 @@ export function ShareWithClient({ view, links, pack }: { view: ShareView; links:
   const tEmail = useTranslations('emails.packShared');
   const count = view.recipients.length;
   const { expiresAt } = links;
+  const tl = useTranslations('featureLock');
+  if (links.locked) return <LockedButton reason={tl('reason')}>{t('open')}</LockedButton>;
   return (
     <PreviewConfirmCard
       title={t('title')}

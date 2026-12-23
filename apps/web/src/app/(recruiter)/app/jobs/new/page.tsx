@@ -1,3 +1,4 @@
+import { requireFeature } from '@/server/requireFeature';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { isOffered, offeredJobTypes, SENIORITY_LEVELS, SENIORITY_TRACKS } from '@credalent/jobs';
 import { Breadcrumb } from '@credalent/ui';
@@ -25,6 +26,10 @@ export default async function NewJobPage() {
   // No workspace yet: the recruiter layout shows the create-workspace page instead of this one.
   if (!result) return null;
   await requireScreen('jobs');
+  // AIV-P5-070: after `job.create` above; at the limit there is no form.
+  const back = await getTranslations(defaultLocale, defaultTimeZone);
+  const locked = await requireFeature('core.jobs', { href: '/app/jobs', label: back('shell.nav.jobs') });
+  if (locked) return locked;
   const { hiringOwners, clients, hiringFocus, earlierJobs, templates, draftScope } = result.value;
   // The published version only (ADR-013 point 15). A failed read throws to ./error.tsx: never a list from code.
   const published = await getCatalogue().getPublishedCatalogue();
@@ -143,6 +148,7 @@ export default async function NewJobPage() {
             failed: t('jobNew.errors.failed'),
             saveFailed: t('access.saveFailed'),
             saveForbidden: t('access.saveForbidden'),
+            limit: t('jobNew.errors.limit'),
           },
           redraft: {
             title: t('jobNew.redraft.title'),

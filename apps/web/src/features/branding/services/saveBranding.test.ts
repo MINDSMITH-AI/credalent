@@ -9,6 +9,12 @@ const LOGO = '0190d4a2-0000-7000-8000-0000000000f1';
 const ctx = { userId: 'u1', workspaceId: W1, role: 'admin', status: 'active', tx: {} } as WorkspaceContext;
 
 const fake = vi.hoisted(() => ({ authorize: vi.fn(), saveBranding: vi.fn(), read: vi.fn() }));
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('@/server/features', () => ({
+  featureLock: async () => null,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
+}));
 vi.mock('@credalent/observability', () => ({
   annotateSpan: vi.fn(),
   withSpan: (_: string, fn: () => unknown) => fn(),

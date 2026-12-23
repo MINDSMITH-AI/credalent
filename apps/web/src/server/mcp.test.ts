@@ -41,6 +41,7 @@ const h = vi.hoisted(() => ({
   status: 'active' as WorkspaceStatus,
   bindWorkspace: vi.fn(),
   record: vi.fn(),
+  featureLock: vi.fn(async (_ctx: unknown, _key: string): Promise<object | null> => null),
   workspaces: {
     activeWorkspace: vi.fn(),
     withWorkspace: vi.fn(),
@@ -55,6 +56,12 @@ const h = vi.hoisted(() => ({
     withSpan: vi.fn((_name: string, fn: () => Promise<unknown>) => fn()),
     log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
   },
+}));
+// The plan allows everything here unless a test says otherwise; the guards have their own tests (features.test.ts).
+vi.mock('./features', () => ({
+  featureLock: h.featureLock,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
 }));
 vi.mock('./env', () => ({ env: () => h.env }));
 vi.mock('./oauth', () => ({
@@ -390,6 +397,21 @@ describe('Scenario: whoami answers in the member’s active workspace', () => {
     const { instructions } = ((await init.json()) as { result: { instructions?: string } }).result;
     expect(instructions).toContain('never by its id');
     expect(instructions).toContain('never invent example candidates, scores, jobs or any other data');
+  });
+});
+
+describe('Scenario: The connector follows its own key (AIV-P5-070)', () => {
+  // SAFETY: mutation check: asked for 'api.access' instead of 'api.connector' -> this test failed
+  // SAFETY: mutation check: removed the guard from mcpTool -> this test failed (the handler ran)
+  it('without it every workspace tool refuses with the key only, after authorisation, and nothing runs', async () => {
+    member('t-sana', 'u-sana', DEMO, 'recruiter', 'Sana Synthetic');
+    h.featureLock.mockImplementationOnce(async (_ctx, key) => ({ error: 'feature_not_in_plan', feature: key }));
+    const result = await callTool(jobTool, 't-sana', 'whoami', { applicationId: 'app-1' });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toBe('{"error":"feature_not_in_plan","feature":"api.connector"}');
+    expect(h.workspaces.authorize).toHaveBeenCalled();
+    expect(readJob).not.toHaveBeenCalled();
+    expect(h.record).not.toHaveBeenCalled();
   });
 });
 

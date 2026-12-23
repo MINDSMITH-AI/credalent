@@ -25,6 +25,7 @@ export const FEATURE_KEYS = [
   'auth.sso',
   'export.audit',
   'api.access',
+  'api.connector',
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 

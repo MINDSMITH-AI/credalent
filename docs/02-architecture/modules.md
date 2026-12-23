@@ -27,6 +27,7 @@ The back end is a modular monolith ([ADR-002](../adr/ADR-002-repository-layout.m
 
 - A module imports another module only as `@credalent/<m>` (its contracts).
 - `assessment`, `jobs`, `intake`, `interviews` and `decisions` never import `billing` or `portfolio` (AGENTS.md 1.8: paying never changes ranking).
+- The web app and the worker are the only callers of `billing`'s entitlement check (ADR-023): each authorises, asks, and tells the module only what to do.
 - No recruiter-side module imports `candidate-accounts`, so nothing on the recruiter side can tell that a recruiter is also a candidate ([ADR-009](../adr/ADR-009-identity-and-account-model.md); rule added with the module in AIV-P3-006).
 - No module imports an app, `packages/ui` or `packages/tokens`.
 - `facts-not-ranking` (AIV-P2-163): `assessment`, `assistant`, `evidence`, `packages/ai` and any file calling `@credalent/ai` never name the practical facts store, its reads, its schema or `salaryAgainstBand`. `decisions` imports intake's `salarySchema` through its contract.

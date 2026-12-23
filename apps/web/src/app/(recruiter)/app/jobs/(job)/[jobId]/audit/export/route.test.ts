@@ -40,6 +40,12 @@ const info = vi.fn();
 let member = true;
 let displayName = 'Ayesha Perera';
 
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('@/server/features', () => ({
+  featureLock: async () => null,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
+}));
 vi.mock('@credalent/observability', () => ({ log: { info: (...args: unknown[]) => info(...args) } }));
 vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({ listForJob, record }) }));
 vi.mock('@credalent/candidates/composition', () => ({

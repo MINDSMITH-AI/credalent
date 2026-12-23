@@ -9,7 +9,7 @@ import { choose as chooseOption } from './choose.ts';
 // database works; money, audit and the database's refusals are proven in
 // tests/integration/src/plans.test.ts. The pilot's 404 is in pilot-mode.pilot.spec.ts. Synthetic names only.
 // AIV-P5-040: the features of a workspace plan (the Features section of the form and the comparison table below the
-// plans), read from the seeded feature master of 16 features.
+// plans), read from the seeded feature master of 17 features.
 
 // A plan's row of the plans table: the comparison table's header row names the plan too, but it has no cells.
 const row = (page: Page, name: string) =>

@@ -1,5 +1,7 @@
 'use server';
 
+import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
+import { featureLock } from '@/server/features';
 import { PackError, UNDO_MS } from '@credalent/decisions';
 import { defaultLocale, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
@@ -30,13 +32,13 @@ const failed = (message: string, error: unknown) =>
  * no reminder is kept, and each link is returned once to copy. Admins and recruiters on the job (`pack.prepare`);
  * anyone else gets the 403 page. The token reaches the browser only in that answer; never a log (AGENTS.md 1.2).
  */
-export async function sendShortlist(input: unknown): Promise<SendResult> {
+export async function sendShortlist(input: unknown): Promise<SendResult | FeatureLock> {
   const parsed = sendShortlistSchema.safeParse(input);
   if (!parsed.success) return { status: 'error', error: 'invalid' };
   const { jobId, candidateIds, recommended, recipients, answerBy, remind, note, reason } = parsed.data;
   let result;
   try {
-    result = await inActiveWorkspace(async (ctx): Promise<SendResult | 'notFound'> => {
+    result = await inActiveWorkspace(async (ctx): Promise<SendResult | FeatureLock | 'notFound'> => {
       const timeZone = await workspaceTimeZone(ctx);
       // Only the days the page offers: in the workspace's calendar, from today.
       if (!answerByChoices(new Date(), timeZone).includes(answerBy)) return { status: 'error', error: 'invalid' };
@@ -44,6 +46,10 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
       if (!header) return 'notFound';
       // The ranking now, so the order and the figures are the server's, never the browser's.
       const { rows: ranked, applicants, notAssessed } = await shortlistIn(ctx, jobId);
+      // AIV-P5-043: the pack's own authorisation first, then the feature, before the pack is made or anything is sent.
+      await getWorkspaces().authorize(ctx, 'pack.prepare', { jobId, clientId: header.job.clientId });
+      const lock = await featureLock(ctx, 'packs.client');
+      if (lock) return lock;
       const members = ranked.filter((r) => candidateIds.includes(r.candidateId));
       if (members.length !== new Set(candidateIds).size) return { status: 'error', error: 'invalid' };
       const t = await getTranslations(defaultLocale, timeZone);
@@ -136,6 +142,7 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
   }
   if (!result) forbidden();
   if (result.value === 'notFound') notFound();
+  if ('feature' in result.value) return result.value;
   if (result.value.status !== 'error') {
     log.info({ area: 'decisions', jobId, count: recipients.length }, 'shortlist sent');
     revalidatePath(`/app/jobs/${jobId}/pack`);

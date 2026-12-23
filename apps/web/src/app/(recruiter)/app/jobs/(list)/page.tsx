@@ -1,3 +1,4 @@
+import { featureState } from '@/server/features';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { notFound } from 'next/navigation';
 import { distinctTitles, loadDesk } from '@/features/desk';
@@ -38,10 +39,12 @@ export default async function JobsPage() {
       timeZone: await workspaceTimeZone(ctx),
       canAdd: ctx.role === 'admin' || ctx.role === 'recruiter',
       active: ctx.status === 'active',
+      // AIV-P5-070: only who may add a job is told about the limit.
+      full: ctx.role === 'admin' || ctx.role === 'recruiter' ? await featureState(ctx, 'core.jobs') : null,
     };
   });
   if (!result) notFound();
-  const { jobs, facts, packs, clients, timeZone, canAdd, active } = result.value;
+  const { jobs, facts, packs, clients, timeZone, canAdd, active, full } = result.value;
   // The highest score comes from My desk's own cards, read after the list's transaction has ended.
   // shortcut: reads the whole desk again; share one read with My desk when the Jobs list must load faster.
   // A workspace an operator paused refuses the desk's new-work reads (AIV-P2-037): no score is shown then.
@@ -74,7 +77,12 @@ export default async function JobsPage() {
   });
   return (
     <JobsListClient
-      header={{ title: t('shell.nav.jobs'), intro: t('jobsList.intro'), add: canAdd ? t('jobsList.add') : null }}
+      header={{
+        title: t('shell.nav.jobs'),
+        intro: t('jobsList.intro'),
+        add: canAdd ? t('jobsList.add') : null,
+        addLocked: full?.lock ? t('featureLock.jobsReason', { used: full.used ?? 0, limit: Number(full.limit) }) : null,
+      }}
       rows={rows}
       canImport={canAdd}
     />
