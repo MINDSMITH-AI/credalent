@@ -242,8 +242,37 @@ describe('billing entries (AIV-P5-077)', () => {
 
   it("shows a plan's amounts as money, never as a count", () => {
     show({ table: ready([edited]) });
-    expect(screen.getByText(/planYearlyPriceMinor/).textContent).toContain('AED\u00a015,000');
-    expect(screen.getByText(/planExtraMemberMinor/).textContent).toContain('AED\u00a0120');
+    expect(screen.getByText(/^Yearly price:/).textContent).toContain('AED\u00a015,000');
+    expect(screen.getByText(/^Extra member price:/).textContent).toContain('AED\u00a0120');
+  });
+
+  it('labels every value a plan entry can carry, never its raw name', () => {
+    const names = [
+      'planName',
+      'planAudience',
+      'planPricing',
+      'planPriceMinor',
+      'planCurrency',
+      'planPeriod',
+      'planVisibility',
+      'planStatus',
+      'planFeatures',
+      'planDescription',
+      'planYearlyPriceMinor',
+      'planVat',
+      'planTrialDays',
+      'planMembers',
+      'planLiveJobs',
+      'planExtraMemberMinor',
+      'planEligibility',
+      'planEndsAfterMonths',
+      'planOnSaleFrom',
+    ];
+    show({ table: ready([{ ...edited, before: null, after: Object.fromEntries(names.map((name) => [name, 'x'])) }]) });
+    const lines = screen.getAllByRole('listitem').map((item) => item.textContent ?? '');
+    expect(lines).toHaveLength(names.length);
+    for (const line of lines) expect(line).not.toMatch(/^plan[A-Z]/);
+    expect(lines.some((line) => line.startsWith('Members included:'))).toBe(true);
   });
 
   it('says a withheld reason and change are not shown during the pilot', () => {

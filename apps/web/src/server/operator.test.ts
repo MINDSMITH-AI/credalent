@@ -598,9 +598,17 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
       note: 'Finance approved AED 29',
       after: { planPriceMinor: 2900, planCurrency: 'AED' },
     };
-    listPlatformEntries.mockResolvedValue({ entries: [priced, entry('e2', PIA)], nextCursor: null });
+    const started = {
+      ...entry('e3', PIA),
+      action: 'subscription.created',
+      after: { subscriptionTotalMinor: 152_250, subscriptionCurrency: 'AED' },
+    };
+    const rate = { ...entry('e4', PIA), action: 'vat.rate_added', after: { vatRateBp: 500, vatCurrency: 'AED' } };
+    listPlatformEntries.mockResolvedValue({ entries: [priced, entry('e2', PIA), started, rate], nextCursor: null });
     pilot.on = true;
-    const [billing, other] = (await listPlatformAudit({})).rows;
+    const [billing, other, ...rest] = (await listPlatformAudit({})).rows;
+    expect(rest).toHaveLength(2);
+    for (const row of rest) expect(row).toMatchObject({ note: null, before: null, after: null, withheld: true });
     expect(billing).toMatchObject({
       action: 'plan.put_on_sale',
       note: null,

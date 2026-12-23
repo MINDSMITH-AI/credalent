@@ -746,15 +746,15 @@ export type PlatformAuditRow = PlatformEntry & { operatorName: string | null; wi
 // the log outgrows it.
 const OPERATOR_SCAN_PAGES = 10;
 
+// A billing entry holds prices, in its values and in the operator's reason. The pilot shows neither (ADR-023 point 1), so
+// the console then says who did what and when and keeps the rest back; the log itself is untouched.
+const BILLING_ENTRY = /^(plan|subscription|vat)\./;
+
 /**
  * One page of the platform audit log (AIV-P2-054, ADR-012 point 8), newest first, with each operator's display name by
  * opaque id (never an email), and the operators who appear in the log for the filter. Only platform columns, never
  * candidate data; reading the log is not itself audited. Checks the policy itself too. Throws a ZodError for bad input.
  */
-// A billing entry holds prices, in its values and in the operator's reason. The pilot shows neither (ADR-023 point 1), so
-// the console then says who did what and when and keeps the rest back; the log itself is untouched.
-const BILLING_ENTRY = /^(plan|subscription|vat)\./;
-
 export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   rows: PlatformAuditRow[];
   nextCursor: string | null;
