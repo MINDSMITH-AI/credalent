@@ -453,6 +453,7 @@ beforeAll(async () => {
       now: () => NOW,
     }),
     ...createEvidenceMappingHandlers({
+      applicationOf: async () => null,
       ai: createAiClient({
         provider: fakeProvider({
           completion: cvAnswer,

@@ -388,8 +388,8 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
     now,
   }),
 };
-// Evidence checks against the monthly quota (AIV-P5-045): a second handler of EvidenceMapped.v1, after assessment's, in
-// a transaction of its own, so it never delays or changes a score.
+// Evidence checks against the monthly quota (AIV-P5-045), one per application: a second handler of EvidenceMapped.v1,
+// after assessment's, in a transaction of its own, so it never delays or changes a score.
 (CONSUMERS[ASSESSMENT_QUEUE] ??= []).push(
   createEvidenceCheckMeterHandler({
     event: EvidenceMappedV1,
@@ -532,6 +532,7 @@ if (mapping)
       }),
       ...createApprovedRubricReads(),
       applications: createApplicationReads(),
+      applicationOf: readApplicationIdAsSystem,
       readPerson: readPersonAsSystem,
       // A run takes at most three quarters of the day's budget (AIV-P2-021).
       matchBudgetSpent: async (workspaceId) => {

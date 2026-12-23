@@ -46,10 +46,20 @@ const config = (pilot = false) => ({
     (await settingsAsSystem(tx, workspaceId)).timeZone,
 });
 
-const mapped = (workspaceId: string, mappingId = uuidv7(), at = now) =>
+/** One mapping run's event, a new run every time; `applicationId: null` is a match run on someone who did not apply. */
+const mapped = (
+  workspaceId: string,
+  { applicationId = uuidv7() as string | null, at = now, candidateId = uuidv7() } = {},
+) =>
   newEnvelope(EvidenceMappedV1, {
     workspaceId,
-    payload: { candidateId: uuidv7(), jobId: uuidv7(), rubricVersionId: uuidv7(), mappingId },
+    payload: {
+      candidateId,
+      jobId: uuidv7(),
+      rubricVersionId: uuidv7(),
+      mappingId: uuidv7(),
+      ...(applicationId && { applicationId }),
+    },
     occurredAt: at,
   });
 
@@ -198,27 +208,59 @@ describe('Scenario: Checks above the quota are billed at AED 5 each', () => {
 });
 
 describe('Scenario: A retried event counts once', () => {
-  it('the same event delivered twice, and the same mapping run published again, each add nothing', async () => {
-    const mappingId = uuidv7();
-    const first = mapped(SAMPLE_LOGISTICS, mappingId);
-    expect(await deliver(first)).toEqual(['complete']);
-    expect(await deliver(first)).toEqual(['complete']);
-    // An unchanged run is published again under a new event id (AIV-P1-260).
-    // SAFETY: mutation check: removed the countOnce return from usage record -> this test failed (used 2)
-    expect(await deliver(mapped(SAMPLE_LOGISTICS, mappingId))).toEqual(['complete']);
+  it('the same event delivered twice adds one', async () => {
+    const event = mapped(SAMPLE_LOGISTICS);
+    expect(await deliver(event)).toEqual(['complete']);
+    expect(await deliver(event)).toEqual(['complete']);
     expect((await december(SAMPLE_LOGISTICS)).used).toBe(1);
   });
 });
 
+describe('One check per applicant per job (owner, 23 Dec 2026)', () => {
+  it('a later run on the same application counts nothing, this month or later, and adds no overage', async () => {
+    const applicationId = uuidv7();
+    await deliver(mapped(SAMPLE_LOGISTICS, { applicationId }));
+    const counted = await december(SAMPLE_LOGISTICS);
+    expect(counted.used).toBe(2);
+    // A new source, a rubric re-approval or a resolved contradiction: each is a new run of the same application.
+    // SAFETY: mutation check PENDING (not yet run): key the counted item on mappingId again -> this test must fail
+    await deliver(mapped(SAMPLE_LOGISTICS, { applicationId }));
+    await deliver(mapped(SAMPLE_LOGISTICS, { applicationId, at: new Date('2027-01-10T09:00:00.000Z') }));
+    expect(await december(SAMPLE_LOGISTICS)).toEqual(counted);
+    expect((await usage.usageIn(SAMPLE_LOGISTICS, 'evidence.checks', '2027-01')).used).toBe(0);
+  });
+
+  it('one person applying to two jobs counts two', async () => {
+    const before = (await december(SAMPLE_LOGISTICS)).used;
+    const candidateId = uuidv7();
+    await deliver(mapped(SAMPLE_LOGISTICS, { candidateId }));
+    await deliver(mapped(SAMPLE_LOGISTICS, { candidateId }));
+    expect((await december(SAMPLE_LOGISTICS)).used).toBe(before + 2);
+  });
+
+  it('a match run on someone who did not apply counts nothing', async () => {
+    const before = await december(SAMPLE_LOGISTICS);
+    expect(await deliver(mapped(SAMPLE_LOGISTICS, { applicationId: null }))).toEqual(['complete']);
+    expect(await december(SAMPLE_LOGISTICS)).toEqual(before);
+  });
+});
+
 describe('Scenario: Checks that finish at once', () => {
-  it('eight events together, one of them delivered twice at the same time, count one each', async () => {
+  it('eight applications at once, one event delivered twice and one application run twice, count one each', async () => {
     const before = await december(GULF);
     const twice = mapped(GULF);
-    const events = [twice, twice, ...Array.from({ length: 7 }, () => mapped(GULF))];
-    const pool = createDb(urlFor('aivera_app'), { max: 9 });
+    const applicationId = uuidv7();
+    const events = [
+      twice,
+      twice,
+      mapped(GULF, { applicationId }),
+      mapped(GULF, { applicationId }),
+      ...Array.from({ length: 6 }, () => mapped(GULF)),
+    ];
+    const pool = createDb(urlFor('aivera_app'), { max: 10 });
     try {
       const settled = await Promise.all(events.map((event) => deliver(event, false, pool)));
-      expect(settled).toEqual(Array.from({ length: 9 }, () => ['complete']));
+      expect(settled).toEqual(Array.from({ length: 10 }, () => ['complete']));
     } finally {
       await pool.$client.end();
     }
@@ -234,7 +276,7 @@ describe('Scenario: Checks that finish at once', () => {
 describe('Scenario: The month follows the workspace time zone', () => {
   it('a check at 31 Dec 21:30 UTC counts in January for a workspace on Asia/Dubai', async () => {
     const before = (await december(SAMPLE_LOGISTICS)).used;
-    await deliver(mapped(SAMPLE_LOGISTICS, uuidv7(), new Date('2026-12-31T21:30:00.000Z')));
+    await deliver(mapped(SAMPLE_LOGISTICS, { at: new Date('2026-12-31T21:30:00.000Z') }));
     expect((await usage.usageIn(SAMPLE_LOGISTICS, 'evidence.checks', '2027-01')).used).toBe(1);
     expect((await december(SAMPLE_LOGISTICS)).used).toBe(before);
   });
@@ -246,12 +288,12 @@ describe("Scenario: One workspace never sees another's meter", () => {
     expect(await workspacesSeen(GULF, 'usage_meter')).toEqual([{ workspace_id: GULF }]);
     expect(await workspacesSeen(GULF, 'usage_item')).toEqual([{ workspace_id: GULF }]);
     expect(await app.execute(sql`select * from billing.usage_meter`)).toHaveLength(0);
-    // The same run id in another workspace is that workspace's own.
+    // The same application id in another workspace is that workspace's own.
     // SAFETY: mutation check: dropped workspace_id from usage_item's primary key -> this test failed (the second was not counted)
-    const shared = uuidv7();
+    const applicationId = uuidv7();
     const [gulf, sample] = [(await december(GULF)).used, (await december(SAMPLE_LOGISTICS)).used];
-    await deliver(mapped(GULF, shared));
-    await deliver(mapped(SAMPLE_LOGISTICS, shared));
+    await deliver(mapped(GULF, { applicationId }));
+    await deliver(mapped(SAMPLE_LOGISTICS, { applicationId }));
     expect([(await december(GULF)).used, (await december(SAMPLE_LOGISTICS)).used]).toEqual([gulf + 1, sample + 1]);
   });
 

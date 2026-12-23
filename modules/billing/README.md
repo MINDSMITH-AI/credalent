@@ -31,19 +31,14 @@ const allowed = await getWorkspaceEntitlements().check(workspaceId, 'packs.clien
 
 ## Meters (AIV-P5-045, ADR-023 point 5)
 
-What a workspace has used of a monthly quota. Today one feature is counted, `evidence.checks`; a second (`intake.cvs`, #1834) adds its key to `MeteredFeature` and a handler that calls the same `record`.
+What a workspace has used of a monthly quota. Today one feature is counted, `evidence.checks`; a second (`intake.cvs`, #1834) adds its key to `MeteredFeature` and a handler that calls the same `record`. `OVERAGE_PRICE` is typed to need a price for every metered feature, and `intake.cvs` bills no overage (AIV-P2-177), so that ticket must loosen the type or give a zero price.
 
-- **What counts as one check** (owner decision pending, 23 Dec 2026: what counts as one check). Today, every new stored mapping run of one person against one job. The worker's `billing.meter.evidence-checks` handler listens to `EvidenceMapped.v1` (the composition root passes the event; `evidence` never imports `billing`) and counts its `mappingId`, so one person on one job counts again and again. A new count is created by:
-  - each new evidence source for an applicant (CV, repository, links);
-  - every rubric re-approval (every applicant counts again);
-  - a contradiction resolution or an evidence deletion that changes the result;
-  - platform classifier re-reads, and prompt or model changes, at the next re-map;
-  - talent-match runs on people who did not apply.
-
-  A redelivery is skipped by `billing.inbox`; an unchanged run published again keeps its id, so `billing.usage_item` counts it once. A run that fails counts nothing.
-
-- **Month:** the calendar month, in the workspace's time zone, of the event's `occurredAt` (the run's time, so a late delivery counts where the work was done). The composition root passes `timeZoneOf`, the workspaces setting.
-- **Overage:** a check that ran above the quota in force when it was counted adds one unit at AED 5 (500 minor units) to `billing.usage_meter`, for AIV-P5-047 (#1374) to bill. Nothing is invoiced here. Stored overage is never recomputed after a mid-month quota change. No plan can say yet whether it sells overage or blocks at the quota, so a caller of `check` is answered `quota_reached` at it, and the units recorded are the checks that ran anyway (work already queued, and every run while the guards do not ask).
+- **One check** (owner, 23 Dec 2026) is one applicant on one job, counted once ever: the first time their evidence is checked. Re-runs do not count: a scoring guide (rubric) re-approval, a new evidence source for the same applicant, a resolved contradiction or deleted evidence, a classifier re-read, a prompt or model change. A talent-match run on someone who did not apply to the job does not count. The worker's `billing.meter.evidence-checks` handler listens to `EvidenceMapped.v1` (the composition root passes the event; `evidence` never imports `billing`) and counts its `applicationId`, which is absent for someone with no application. `billing.usage_item` holds each counted application; a redelivery is skipped by `billing.inbox`. A run that fails counts nothing.
+  - Someone a match run checked and who then applies counts at the first check after they apply; with no new check, they are not counted.
+  - An application first checked before the meter was deployed counts at its next run.
+  - An erased person who applies again has a new application, so it counts again.
+- **Month:** the calendar month, in the workspace's time zone, of the first counted event's `occurredAt` (the run's time, so a late delivery counts where the work was done). The composition root passes `timeZoneOf`, the workspaces setting.
+- **Overage:** a counted check that ran above the quota in force when it was counted adds one unit at AED 5 (500 minor units) to `billing.usage_meter`, for AIV-P5-047 (#1374) to bill. Nothing is invoiced here. A re-run never adds overage. Stored overage is never recomputed after a mid-month quota change. No plan can say yet whether it sells overage or blocks at the quota, so a caller of `check` is answered `quota_reached` at it, and the units recorded are the checks that ran anyway (work already queued, and every run while the guards do not ask).
 - **Pilot:** checks are still counted; no unit is overage. Units counted while the pilot is on stay in `used`, so turning the pilot off mid-month can put a workspace over its quota at once.
 - **Never in the way of a score:** the meter is a second handler of the event, after assessment's, in its own transaction. Its failure retries the message and rolls nothing back; after ten deliveries the message dead-letters and that check is uncounted until it is replayed. Nothing that scores or ranks reads a meter.
 - **Reading:** `createUsage(db, …).usedThisMonth(workspaceId, 'evidence.checks')`, and `usageIn(workspaceId, key, 'YYYY-MM')` for a month's count and overage. `workspaceId` comes from the request context or the job's record, never client input.

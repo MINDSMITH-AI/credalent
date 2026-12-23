@@ -153,29 +153,33 @@ export function createUsage(db: Db, config: MeterConfig): UsageContract {
 }
 
 /**
- * The worker's meter of evidence checks: one per mapping run, counted once however often its event arrives. `event` is
- * the evidence module's `EvidenceMapped.v1`, passed by the composition root. It is a handler of its own, so its failure
- * is retried and rolls back no other handler's work.
- * shortcut: owner decision pending, 23 Dec 2026: what counts as one check. Today every new mapping run counts (README,
- * "Meters").
+ * The worker's meter of evidence checks: one per application (one applicant on one job), counted once ever, the first
+ * time its evidence is checked (owner, 23 Dec 2026; README, "Meters"). A later run on the same application counts
+ * nothing, and an event with no application (a match run's candidate) is not counted. `event` is the evidence module's
+ * `EvidenceMapped.v1`, passed by the composition root. It is a handler of its own, so its failure is retried and rolls
+ * back no other handler's work.
  * shortcut: it shares that event's queue, so a meter that keeps failing holds a consumer slot for each back-off; give
  * meters their own queue (a second send by the relay) if that ever slows assessment.
  */
 export function createEvidenceCheckMeterHandler({
   event,
   ...config
-}: MeterConfig & { event: EventDefinition<{ mappingId: string }> }): Handler<{ mappingId: string }> {
+}: MeterConfig & { event: EventDefinition<{ applicationId?: string | undefined }> }): Handler<{
+  applicationId?: string | undefined;
+}> {
   const meters = usage(config);
   return {
     event,
     inbox,
     consumer: 'billing.meter.evidence-checks',
-    handle: (tx, { mappingId }, { workspaceId, occurredAt }) =>
-      meters.record(tx, {
+    handle: async (tx, { applicationId }, { workspaceId, occurredAt }) => {
+      if (!applicationId) return;
+      await meters.record(tx, {
         workspaceId,
         featureKey: 'evidence.checks',
-        itemId: mappingId,
+        itemId: applicationId,
         at: new Date(occurredAt),
-      }),
+      });
+    },
   };
 }

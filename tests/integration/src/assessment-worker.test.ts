@@ -1076,6 +1076,14 @@ it('stores policy 3 and one canonical skill snapshot under result RLS, even on r
 });
 
 const meterUsage = () => createUsage(app, { pilot: false, now: () => NOW, timeZoneOf: async () => 'Asia/Dubai' });
+/** An applicant's mapping: with the application the meter counts. */
+const applicantMapped = (workspaceId: string, candidateId: string, jobId: string, rubricVersionId: string) =>
+  newEnvelope(EvidenceMappedV1, {
+    workspaceId,
+    payload: { candidateId, jobId, rubricVersionId, mappingId: uuidv7(), applicationId: uuidv7() },
+    occurredAt: NOW,
+  });
+
 /** The queue's consumer with the meter registered as the worker does: a second handler of EvidenceMapped.v1. */
 const meteredBy = (timeZoneOf: () => Promise<string>) =>
   createConsumer({
@@ -1155,7 +1163,7 @@ describe('AIV-P5-045: the evidence-check meter never delays or changes an assess
     const failing = meteredBy(async () => {
       throw new Error('meter down');
     });
-    const message = mapped(w2, first, job.id, rubric.id);
+    const message = applicantMapped(w2, first, job.id, rubric.id);
     // SAFETY: mutation check: ran the meter inside the assessment handler's transaction -> this test failed (no result stored)
     expect(await deliver(message, failing)).toEqual(['abandon']);
     const scored = await results(job.id);
@@ -1170,7 +1178,7 @@ describe('AIV-P5-045: the evidence-check meter never delays or changes an assess
     expect(await results(job.id)).toEqual(scored);
 
     // Over the quota: scored the same, stored and ranked like the first.
-    expect(await deliver(mapped(w2, second, job.id, rubric.id), working)).toEqual(['complete']);
+    expect(await deliver(applicantMapped(w2, second, job.id, rubric.id), working)).toEqual(['complete']);
     expect(await month()).toMatchObject({ used: 2, overageUnits: 2 });
     const after = await results(job.id);
     expect(after.map((r) => [r.candidate_id, r.backed_score])).toEqual([

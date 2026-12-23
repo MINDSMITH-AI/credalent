@@ -380,8 +380,8 @@ export const subscriptionOverride = billing.table(
 );
 
 // Monthly usage meters (AIV-P5-045). Unlike the tables above these are workspace-owned, with row-level security. Ids,
-// counts and money only: no personal data. `usage_item` is what was counted, so the same check never counts twice; its
-// id is the metered record's own (a mapping run for `evidence.checks`), never a foreign key.
+// counts and money only: no personal data. `usage_item` is what was counted, so nothing counts twice; its id is the
+// metered record's own (an application for `evidence.checks`), never a foreign key.
 export const usageItem = billing
   .table(
     'usage_item',
