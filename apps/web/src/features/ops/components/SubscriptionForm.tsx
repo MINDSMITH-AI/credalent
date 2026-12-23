@@ -446,14 +446,8 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                       ),
                     ].join(' · ')}{' '}
                     {t(`next.total.${invoice.period}`, {
-                      amount: money({
-                        currency: invoice.base.currency,
-                        amountMinor: [
-                          invoice.base,
-                          invoice.extra?.amount,
-                          ...invoice.addOns.map((l) => l.amount),
-                        ].reduce((sum, part) => sum + (part?.amountMinor ?? 0), 0),
-                      }),
+                      // What the lines add up to: the price as the plan states it, with or without VAT.
+                      amount: money(plan?.vat === 'included' ? invoice.total : invoice.net),
                       vat: plan?.vat ?? 'excluded',
                     })}
                   </p>

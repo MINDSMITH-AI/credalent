@@ -5,6 +5,8 @@ import {
   complimentaryRequestSchema,
   createWorkspaceRequestSchema,
   emptyForm,
+  featureRows,
+  firstDraft,
   idEnding,
   membersOf,
   periodsOf,
@@ -128,6 +130,15 @@ describe('the workspace form', () => {
     ],
   ])('refuses %s, beside its field', (_name, over, errors) => {
     expect(checkWorkspaceForm(form(over))).toEqual({ errors });
+  });
+});
+
+describe('What they get', () => {
+  it('takes number or switch from the master’s type, so a quota the plan holds no value for is still a number', () => {
+    const feature = { key: 'intake.cvs', label: 'CVs read', group: 'intake', type: 'monthly_quota' } as const;
+    const [row] = featureRows([{ ...feature, routes: ['/jobs'] }], plan());
+    expect(row).toMatchObject({ numeric: true, gives: { kind: 'unset' } });
+    expect(row && firstDraft(row)).toEqual({ value: '', endsOn: '' });
   });
 });
 

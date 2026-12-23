@@ -531,6 +531,20 @@ describe('Add-ons and agreed overrides (AIV-P5-041)', () => {
     expect(own[0]?.occurred_at).toBeTruthy();
   });
 
+  it('agrees a quota the plan holds no value for, as on every plan saved before intake.cvs was added', async () => {
+    // A plan on sale never changes, so the older plan is made by taking the row away as the database owner.
+    await admin.execute(sql`delete from billing.plan_feature where plan_id = ${plusId} and feature_key = 'intake.cvs'`);
+    const cvs: Override = { featureKey: 'intake.cvs', value: { kind: 'number', value: 300 }, endsOn: '2027-03-01' };
+    const { id } = await create('0190d4a2-0000-7000-8000-0000000000d6', {
+      workspaceId: '0190d4a2-0000-7000-8000-0000000000a6',
+      overrides: [cvs],
+    });
+    expect(
+      await admin.execute(sql`select feature_key, number_value from billing.subscription_override
+        where subscription_id = ${id}`),
+    ).toEqual([{ feature_key: 'intake.cvs', number_value: 300 }]);
+  });
+
   it('confirming twice stores them once and audits once', async () => {
     const before = await rows();
     await create(KEY);

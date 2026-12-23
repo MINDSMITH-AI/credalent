@@ -128,38 +128,49 @@ export type SubscriptionFormValues = {
 };
 export type OverrideDraft = { value: string; endsOn: string };
 
-/** A feature's value on the plan, as "What they get" shows it. `none`: not in the plan. */
+/**
+ * A feature's value on the plan, as "What they get" shows it. `none`: a switch that is not in the plan. `unset`: a limit
+ * or quota the plan holds no value for, so none applies (ADR-023 point 10).
+ */
 export type PlanGives =
   | { kind: 'limit' | 'quota'; value: number }
   | { kind: 'addon'; price: { amountMinor: number; currency: 'AED' } }
   | { kind: 'on' }
-  | { kind: 'none' };
+  | { kind: 'none' }
+  | { kind: 'unset' };
 
-export type FeatureRow = { key: string; label: string; gives: PlanGives };
+/** `numeric`: a limit or quota by the master's type, never by what the plan happens to store. */
+export type FeatureRow = { key: string; label: string; numeric: boolean; gives: PlanGives };
 
 /** One row for every feature of the master, with what this plan gives. Members and Live jobs are the plan's own fields. */
 export function featureRows(master: readonly Feature[], plan: Plan | undefined): FeatureRow[] {
   if (!plan) return [];
   const [membersKey] = PLAN_ROW_FEATURES;
-  return master.map(({ key, label, type }) => {
-    if ((PLAN_ROW_FEATURES as readonly string[]).includes(key)) {
-      const value = key === membersKey ? plan.membersIncluded : plan.liveJobs;
-      return { key, label, gives: { kind: 'limit', value: value ?? 0 } };
-    }
+  return master.map(({ key, label, type }): FeatureRow => {
+    const planRow = (PLAN_ROW_FEATURES as readonly string[]).includes(key);
+    const numeric = planRow || type === 'limit' || type === 'monthly_quota';
     const value = plan.features[key];
-    const gives: PlanGives =
-      value?.kind === 'number'
-        ? { kind: type === 'monthly_quota' ? 'quota' : 'limit', value: value.value }
-        : value?.kind === 'addon'
-          ? { kind: 'addon', price: value.price }
-          : { kind: value?.kind === 'on' ? 'on' : 'none' };
-    return { key, label, gives };
+    const amount = planRow
+      ? key === membersKey
+        ? plan.membersIncluded
+        : plan.liveJobs
+      : value?.kind === 'number'
+        ? value.value
+        : null;
+    const gives: PlanGives = numeric
+      ? amount === null
+        ? { kind: 'unset' }
+        : { kind: type === 'monthly_quota' && !planRow ? 'quota' : 'limit', value: amount }
+      : value?.kind === 'addon'
+        ? { kind: 'addon', price: value.price }
+        : { kind: value?.kind === 'on' ? 'on' : 'none' };
+    return { key, label, numeric, gives };
   });
 }
 
-/** What "Agree a change" starts from: the plan's number, or the switch turned the other way. */
-export const firstDraft = ({ gives }: FeatureRow): OverrideDraft => ({
-  value: gives.kind === 'limit' || gives.kind === 'quota' ? String(gives.value) : gives.kind === 'on' ? 'off' : 'on',
+/** What "Agree a change" starts from: the plan's number (empty when it holds none), or the switch turned the other way. */
+export const firstDraft = ({ numeric, gives }: FeatureRow): OverrideDraft => ({
+  value: numeric ? ('value' in gives ? String(gives.value) : '') : gives.kind === 'on' ? 'off' : 'on',
   endsOn: '',
 });
 

@@ -3155,7 +3155,7 @@
           "reason_required": "Write a reason of at least 10 characters.",
           "not_found": "This feature is no longer in the master.",
           "unchanged": "Nothing was changed.",
-          "type_in_use": "A plan already stores a value for this feature, so its type cannot change."
+          "type_in_use": "A plan or a subscription already stores a value for this feature, so its type cannot change."
         },
         "empty": "Not entered yet"
       },
@@ -3506,7 +3506,7 @@
       },
       "extras": {
         "title": "What they get",
-        "titleFor": "What they get: {name} · {plan}",
+        "caption": "Plan, then overrides",
         "columns": {
           "feature": "Feature",
           "plan": "Plan gives",
@@ -3517,12 +3517,14 @@
           "quota": "Plan quota {count}",
           "addon": "Add-on, {price} a month",
           "on": "In {plan}",
-          "none": "Not in {plan}"
+          "none": "Not in {plan}",
+          "unset": "Not set in {plan}"
         },
         "gives": {
           "addon": "Add-on",
           "on": "On",
-          "none": "–"
+          "none": "–",
+          "unset": "Not set"
         },
         "fromPlan": "From plan",
         "addShort": "Add",
@@ -3539,7 +3541,7 @@
         "agreed": "Agreed until {date}",
         "remove": "Remove",
         "removeFor": "Remove the agreed change to {label}",
-        "note": "Agreed changes are for this workspace only, end on the date given and show in the audit log. When one ends, the plan value comes back."
+        "note": "Overrides are per workspace, have an end date, and show in the audit log. When the override ends, the plan value comes back."
       },
       "next": {
         "title": "What changes on the next invoice",

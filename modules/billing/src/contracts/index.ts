@@ -39,6 +39,7 @@ export type {
   GrantComplimentaryPlusInput,
   SubscriptionExtras,
 } from '../application/subscriptions.ts';
+// For the entitlement check (#1356); no caller in this ticket.
 export { liveOverrides } from '../domain/subscriptionExtras.ts';
 export type { Override, OverrideValue } from '../domain/subscriptionExtras.ts';
 export type { VatErrorCode, VatRule, VatTreatment, VatTreatmentKind } from '../domain/vat.ts';
@@ -179,6 +180,9 @@ export interface SubscriptionConsole {
  * What one workspace's subscription takes on top of its plan (AIV-P5-041), for the entitlement check (#1356): plan value,
  * then add-ons, then live overrides. `workspaceId` comes from the request context, never client input. An override that
  * has ended by the clock is left out. Null without a subscription. Assessment and ranking never read it (AGENTS.md 1.8).
+ *
+ * A subscription that has NOT STARTED yet is returned too, with its add-ons and overrides: the caller (#1356) must
+ * compare `startsOn` with the clock and grant nothing from it before that day.
  */
 export interface SubscriptionReader {
   extrasFor(workspaceId: string): Promise<SubscriptionExtras | null>;

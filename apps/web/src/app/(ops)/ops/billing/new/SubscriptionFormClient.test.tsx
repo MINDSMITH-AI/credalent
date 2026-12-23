@@ -34,6 +34,8 @@ const master = [
   feature('evidence.checks', 'Evidence checks', 'monthly_quota'),
   feature('interviews.live', 'Live interview assistant', 'on_off_addon'),
   feature('packs.client', 'Client shortlist page', 'on_off'),
+  // The plan below holds no value for it, as every plan saved before the intake features (migration 0011).
+  feature('intake.cvs', 'CVs read', 'monthly_quota'),
 ];
 const team: Plan = {
   id: '0190d4a2-0000-7000-8000-0000000000d1',
@@ -102,7 +104,7 @@ const preview = () => screen.getByRole('button', { name: 'Preview' });
 describe('What they get (AIV-P5-041)', () => {
   it('shows the plan’s value of each feature, then this customer’s', async () => {
     await chooseWorkspace();
-    expect(screen.getByRole('table', { name: 'What they get: Gulf Talent Partners · Team' })).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'What they get Gulf Talent Partners · Team' })).toBeTruthy();
     expect(row(/^Members/).getByText('Plan limit 10')).toBeTruthy();
     expect(row(/^Evidence checks/).getByText('Plan quota 500')).toBeTruthy();
     expect(row(/^Evidence checks/).getByText('From plan')).toBeTruthy();
@@ -149,5 +151,40 @@ describe('What they get (AIV-P5-041)', () => {
     expect(previewSubscription).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Remove the agreed change to Client shortlist page' }));
     expect(row(/^Client shortlist page/).getByText('From plan')).toBeTruthy();
+  });
+
+  it('takes a number for a quota the plan holds no value for, and sends it as a number', async () => {
+    const user = await chooseWorkspace();
+    expect(row(/^CVs read/).getByText('Not set')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Agree a change to CVs read' }));
+    const value = screen.getByLabelText('Agreed value for CVs read');
+    expect(value).toHaveProperty('value', '');
+    await user.type(value, '300');
+    await user.type(screen.getByLabelText('Agreed until, for CVs read'), '2027-03-01');
+    await user.type(screen.getByLabelText('Reason (required, kept in the audit log)'), 'Pilot agreement');
+    await user.click(preview());
+    expect(previewSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({
+        overrides: [{ featureKey: 'intake.cvs', value: { kind: 'number', value: 300 }, endsOn: '2027-03-01' }],
+      }),
+    );
+  });
+
+  it('keeps the keyboard focus: on the new field after "Agree a change", back on the button after "Remove"', async () => {
+    const user = await chooseWorkspace();
+    const tabTo = async (name: string) => {
+      const target = screen.getByRole('button', { name });
+      for (let tabs = 0; tabs < 60 && document.activeElement !== target; tabs += 1) await user.tab();
+      expect(document.activeElement).toBe(target);
+    };
+    await tabTo('Agree a change to Evidence checks');
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(screen.getByLabelText('Agreed value for Evidence checks'));
+    await tabTo('Remove the agreed change to Evidence checks');
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Agree a change to Evidence checks' }));
+    await tabTo('Agree a change to Client shortlist page');
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(screen.getByLabelText('Agreed until, for Client shortlist page'));
   });
 });

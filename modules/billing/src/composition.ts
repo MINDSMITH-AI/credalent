@@ -77,6 +77,7 @@ export function createSubscriptions(
   });
 }
 
+// For the entitlement check (#1356); no app builds it yet.
 /** A workspace's add-ons and live overrides, keyed on the request context's workspace id (ADR-012 point 6, #1356). */
 export function createSubscriptionReader(db: Db, now: () => Date = () => new Date()): SubscriptionReader {
   return subscriptionReadUseCases({
