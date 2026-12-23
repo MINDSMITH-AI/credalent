@@ -422,7 +422,7 @@
     },
     "details": {
       "salary": "Salary expectation, a month",
-      "salaryWhy": "So the team knows whether the job’s pay can work for you. A monthly range.",
+      "salaryWhy": "So the team knows whether the job’s pay can work for you. The lowest monthly amount you would accept.",
       "noticeWhy": "So the team can plan a start date. 0 means you can start now.",
       "rightToWorkWhy": "So the team knows whether the job needs visa sponsorship for you.",
       "location": "Where you would work from",
@@ -5457,8 +5457,7 @@
         "notice": "Notice period, in days",
         "noticeHint": "0 reads “Available now”.",
         "salary": "Salary expectation, a month",
-        "salaryMin": "From",
-        "salaryMax": "To",
+        "salaryMin": "Minimum amount",
         "currency": "Currency",
         "location": "Location",
         "languages": "Languages",
@@ -9473,8 +9472,7 @@
     },
     "fields": {
       "salary": "Salary expectation, a month",
-      "salaryMin": "From",
-      "salaryMax": "To",
+      "salaryMin": "Minimum amount",
       "currency": "Currency",
       "negotiable": "Negotiable",
       "noticeDays": "Notice period, in days",
@@ -9488,6 +9486,7 @@
     "yes": "Yes",
     "no": "No",
     "salaryValue": "{currency} {min, number} to {max, number} a month",
+    "salaryOne": "{currency} {min, number} a month",
     "noticeValue": "{days, plural, =0 {Available now} one {# day} other {# days}}",
     "rightToWorkValues": {
       "yes": "Yes",
@@ -9518,7 +9517,7 @@
     "close": "Close",
     "failed": "Could not save. Try again.",
     "salary": {
-      "amount": "Give both amounts, more than 0, to at most two decimal places.",
+      "amount": "Give an amount more than 0, to at most two decimal places.",
       "range": "The lowest salary must not be above the highest.",
       "currency": "Choose AED or SAR."
     },

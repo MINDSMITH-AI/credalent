@@ -134,19 +134,26 @@ function Facts({ facts }: { facts: ClientDetail['facts'] }) {
         [t('notice'), facts.notice === null ? notGiven : t('days', { days: facts.notice })],
         [
           t('salary'),
-          facts.salary
-            ? tAll('money.monthlyRange', {
-                // Money from integer minor units (AGENTS.md 3.8).
-                min: formatMoney(
-                  { amountMinor: facts.salary.minMinor, currency: facts.salary.currency },
-                  defaultLocale,
-                ),
-                max: formatAmount(
-                  { amountMinor: facts.salary.maxMinor, currency: facts.salary.currency },
-                  defaultLocale,
-                ),
-              })
-            : notGiven,
+          !facts.salary
+            ? notGiven
+            : facts.salary.minMinor === facts.salary.maxMinor
+              ? tAll('money.monthly', {
+                  amount: formatMoney(
+                    { amountMinor: facts.salary.minMinor, currency: facts.salary.currency },
+                    defaultLocale,
+                  ),
+                })
+              : tAll('money.monthlyRange', {
+                  // Money from integer minor units (AGENTS.md 3.8).
+                  min: formatMoney(
+                    { amountMinor: facts.salary.minMinor, currency: facts.salary.currency },
+                    defaultLocale,
+                  ),
+                  max: formatAmount(
+                    { amountMinor: facts.salary.maxMinor, currency: facts.salary.currency },
+                    defaultLocale,
+                  ),
+                }),
         ],
         [t('location'), facts.location ?? notGiven],
         [t('languages'), facts.languages.length ? format.list(facts.languages, { type: 'unit' }) : notGiven],

@@ -108,8 +108,9 @@ describe('The facts dialog', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Add practical facts' }));
     const dialog = screen.getByRole('dialog', { name: 'Add practical facts' });
-    await user.type(within(dialog).getByLabelText('From'), '35000');
-    await user.type(within(dialog).getByLabelText('To'), '45000');
+    // One amount (AIV-P1-723): no range is asked.
+    expect(within(dialog).queryByLabelText('To')).toBeNull();
+    await user.type(within(dialog).getByLabelText('Minimum amount'), '35000');
     await user.type(within(dialog).getByLabelText('Notice period, in days'), '30');
     await chooseOption(user, within(dialog).getByLabelText('Right to work where the job is'), 'Yes');
     await user.type(within(dialog).getByLabelText('Location'), 'Dubai');
@@ -119,7 +120,7 @@ describe('The facts dialog', () => {
     expect(save).toHaveBeenCalledWith({
       applicationId: APPLICATION,
       facts: {
-        salary: { minMinor: 3_500_000, maxMinor: 4_500_000, currency: 'AED' },
+        salary: { minMinor: 3_500_000, maxMinor: 3_500_000, currency: 'AED' },
         negotiable: null,
         noticeDays: 30,
         rightToWork: 'yes',
@@ -136,10 +137,38 @@ describe('The facts dialog', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Edit practical facts' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit practical facts' });
-    expect((within(dialog).getByLabelText('From') as HTMLInputElement).value).toBe('35000');
+    expect((within(dialog).getByLabelText('Minimum amount') as HTMLInputElement).value).toBe('35000');
     expect((within(dialog).getByLabelText('Notice period, in days') as HTMLInputElement).value).toBe('30');
     expect((within(dialog).getByLabelText('Weekend') as HTMLInputElement).checked).toBe(true);
     expect(within(dialog).getByLabelText('Right to work where the job is').textContent).toBe('Yes');
+  });
+
+  it('Scenario: A single amount reads as one figure, with no "to" (AIV-P1-723)', () => {
+    show(data({ facts: { ...STORED, salary: { minMinor: 3_500_000, maxMinor: 3_500_000, currency: 'AED' } } }));
+    expect(panel().textContent).toContain('Salary expectationAED 35,000 a month · From the candidate');
+  });
+
+  it('Scenario: An older range stays until edited: saved untouched it is kept, a retyped amount is both its ends', async () => {
+    const save = vi.fn(async () => ({ ok: true }) as const);
+    show(data({ facts: STORED }), save);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Edit practical facts' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit practical facts' });
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    // SAFETY: mutation check: the hidden upper end dropped from the draft -> this failed (the range was lost).
+    expect(save).toHaveBeenLastCalledWith(
+      expect.objectContaining({ facts: expect.objectContaining({ salary: STORED.salary }) }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Edit practical facts' }));
+    const amount = within(screen.getByRole('dialog')).getByLabelText('Minimum amount');
+    await user.clear(amount);
+    await user.type(amount, '38000');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+    expect(save).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        facts: expect.objectContaining({ salary: { minMinor: 3_800_000, maxMinor: 3_800_000, currency: 'AED' } }),
+      }),
+    );
   });
 
   it('Scenario Outline: says why a value is refused, by field, and sends nothing', async () => {
@@ -149,11 +178,10 @@ describe('The facts dialog', () => {
     await user.click(screen.getByRole('button', { name: 'Add practical facts' }));
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByLabelText('Notice period, in days'), '200');
-    await user.type(within(dialog).getByLabelText('From'), '45000');
-    await user.type(within(dialog).getByLabelText('To'), '35000');
+    await user.type(within(dialog).getByLabelText('Minimum amount'), '0');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(within(dialog).getByText('Enter a notice period from 0 to 180 days.')).toBeTruthy();
-    expect(within(dialog).getByText('The lowest salary must not be above the highest.')).toBeTruthy();
+    expect(within(dialog).getByText('Give an amount more than 0, to at most two decimal places.')).toBeTruthy();
     expect(within(dialog).getByLabelText('Notice period, in days').getAttribute('aria-invalid')).toBe('true');
     expect(save).not.toHaveBeenCalled();
   });

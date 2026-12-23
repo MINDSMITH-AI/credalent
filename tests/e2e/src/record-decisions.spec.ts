@@ -283,8 +283,6 @@ test('Scenarios: The recruiter saves a note and records what she knows about one
   await page.keyboard.press('Tab');
   await page.keyboard.type('35000');
   await page.keyboard.press('Tab');
-  await page.keyboard.type('45000');
-  await page.keyboard.press('Tab');
   await expect(nativeOf(dialog.getByRole('combobox', { name: 'Currency' }))).toHaveValue('AED');
   await page.keyboard.press('Tab');
   await page.keyboard.type('Dubai');
@@ -298,7 +296,7 @@ test('Scenarios: The recruiter saves a note and records what she knows about one
   await expect(page.getByRole('button', { name: 'Edit what you know about Sara Al Qahtani' })).toBeFocused();
   expect(await knownAboutSara()).toEqual({
     salary_min_minor: 3_500_000,
-    salary_max_minor: 4_500_000,
+    salary_max_minor: 3_500_000,
     salary_currency: 'AED',
     location: 'Dubai',
   });

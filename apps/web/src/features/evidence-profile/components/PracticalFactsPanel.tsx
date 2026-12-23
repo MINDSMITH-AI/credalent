@@ -38,7 +38,7 @@ export function PracticalFactsPanel({ data, view }: { data: PracticalFactsData; 
       case 'salary':
         return (
           facts.salary &&
-          t('salaryValue', {
+          t(facts.salary.minMinor === facts.salary.maxMinor ? 'salaryOne' : 'salaryValue', {
             currency: facts.salary.currency,
             min: facts.salary.minMinor / 100,
             max: facts.salary.maxMinor / 100,
@@ -141,18 +141,7 @@ function FactsDialog({ view, label }: { view: FactsView; label: string }) {
                 autoComplete="off"
                 aria-invalid={errors.salary ? true : undefined}
                 aria-describedby={errors.salary ? `${id}-salary-error` : undefined}
-                {...register('salary.min')}
-              />
-            </span>
-            <span className="flex min-w-28 flex-1 flex-col gap-1">
-              <Label htmlFor={`${id}-max`}>{t('fields.salaryMax')}</Label>
-              <Input
-                id={`${id}-max`}
-                inputMode="decimal"
-                autoComplete="off"
-                aria-invalid={errors.salary ? true : undefined}
-                aria-describedby={errors.salary ? `${id}-salary-error` : undefined}
-                {...register('salary.max')}
+                {...view.salaryAmount}
               />
             </span>
             <span className="flex min-w-24 flex-col gap-1">

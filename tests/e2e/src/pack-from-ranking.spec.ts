@@ -694,7 +694,7 @@ test('AIV-P1-116 Scenarios: No private data is shown, and Nothing leaves Credale
 // recruiter knows about Sara, typed on the pack page; no questions asked for yet.
 const SARA_KNOWN = [
   'Notice period 30 days',
-  'Salary expectation AED 35,000 to 45,000 a month',
+  'Salary expectation AED 35,000 a month',
   'Location Dubai',
   'Languages English, Arabic',
   'Free for interview Weekdays after 4 pm',
@@ -709,8 +709,7 @@ async function knowSara(page: Page) {
     await expect(dialog).toBeVisible({ timeout: 500 });
   }).toPass();
   await dialog.getByRole('textbox', { name: 'Notice period, in days' }).fill('30');
-  await dialog.getByRole('textbox', { name: 'From' }).fill('35000');
-  await dialog.getByRole('textbox', { name: 'To' }).fill('45000');
+  await dialog.getByRole('textbox', { name: 'Minimum amount' }).fill('35000');
   await dialog.getByRole('textbox', { name: 'Location' }).fill('Dubai');
   await dialog.getByRole('textbox', { name: 'Languages' }).fill('English, Arabic');
   await dialog.getByRole('textbox', { name: 'Free for interview' }).fill('Weekdays after 4 pm');
