@@ -3,14 +3,27 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
+import { createAssessment } from '@credalent/assessment/composition';
 import type { PlanFeatures, PlanFields } from '@credalent/billing';
-import { createPlans, createSubscriptions } from '@credalent/billing/composition';
-import { createDb, migrateModules, MODULES, type Db } from '@credalent/db';
+import { createEntitlements, createPlans, createSubscriptions, createUsage } from '@credalent/billing/composition';
+import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
+import { createDb, migrateModules, MODULES, newEnvelope, withWorkspace, type Db } from '@credalent/db';
+import type { Handler } from '@credalent/db/consumer';
+import { createDecisions } from '@credalent/decisions/composition';
+import { EvidenceMappingRequestedV1 } from '@credalent/evidence';
+import { createEvidence } from '@credalent/evidence/composition';
 import { createIdentity } from '@credalent/identity/composition';
-import { createJobs } from '@credalent/jobs/composition';
-import { createWorkspaces } from '@credalent/workspaces/composition';
+import { createCandidateJobResolver, createIntake, readApplicationIdAsSystem } from '@credalent/intake/composition';
+import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
+import { createWorkspaces, settingsAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  createFeatureGate,
+  firstEvidenceCheck,
+  holdEvidenceChecks,
+  type MappingRequest,
+} from '../../../apps/backend/worker/src/featureGate.ts';
 
 // AIV-P5-043, AIV-P5-070: the web app's real actions behind the feature guards, through `workspaceAction` and
 // `inActiveWorkspace`, against real PostgreSQL as aivera_app. Only the session and Next's request are replaced.
@@ -46,8 +59,8 @@ const PIA = '0190d4a2-0000-7000-8000-000000000009';
 let container: StartedPostgreSqlContainer;
 let admin: Db;
 let app: Db;
-const ids = { alex: '', zaid: '', sana: '', lina: '' };
-const ws = { gulf: '', sample: '' };
+const ids = { alex: '', zaid: '', sana: '', lina: '', omar: '' };
+const ws = { gulf: '', sample: '', race: '' };
 let closedJob = '';
 let openJob = '';
 let sampleJob = '';
@@ -127,7 +140,7 @@ beforeAll(async () => {
   const jobs = createJobs(workspaces, audit);
   const identity = createIdentity(app, { trustedIssuer: 'https://tenant.credalent.example' });
   who.users = identity;
-  for (const name of ['alex', 'zaid', 'sana', 'lina'] as const)
+  for (const name of ['alex', 'zaid', 'sana', 'lina', 'omar'] as const)
     ids[name] = (
       await identity.upsertUserFromIdToken({
         issuer: 'https://tenant.credalent.example',
@@ -141,6 +154,8 @@ beforeAll(async () => {
     (await workspaces.createWorkspace({ name, company: name, hiringFocus: 'AI', synthetic: true, creatorUserId })).id;
   ws.gulf = await workspace('Gulf Talent Partners', ids.alex);
   ws.sample = await workspace('Sample Logistics LLC', ids.sana);
+  // One member on a plan of two: exactly one seat left.
+  ws.race = await workspace('Falcon Pay', ids.omar);
   await admin.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status) values
     (${ws.gulf}, ${ids.zaid}, 'recruiter', 'active'), (${ws.gulf}, ${ids.lina}, 'interviewer', 'active')`);
   const job = (workspaceId: string, userId: string, title: string) =>
@@ -161,6 +176,7 @@ beforeAll(async () => {
   for (const [n, workspaceId, fields] of [
     [1, ws.gulf, plan('Small', 3, 1, false)],
     [2, ws.sample, plan('Everything', 50, 20, true)],
+    [3, ws.race, plan('Two seats', 2, 1, false)],
   ] as const) {
     const planId = await plans.createPlan({ operatorId: PIA, fields });
     await plans.putOnSale({ operatorId: PIA, planId, reason: 'Goes on sale for the test' });
@@ -188,6 +204,11 @@ afterAll(async () => {
   await admin?.$client.end();
   await container?.stop();
 });
+
+const connectorSwitches = () =>
+  admin.execute(
+    sql`select workspace_id, value ->> 'connectorEnabled' as connector from workspaces.settings order by workspace_id`,
+  );
 
 describe('A call without the feature answers with the reason and the key, and writes nothing', () => {
   // SAFETY: mutation check: removed the featureLock call from setConnector -> this test failed (turned on)
@@ -253,7 +274,11 @@ describe('Limits are counted from stored rows and take nothing away', () => {
   // SAFETY: mutation check: removed the featureLock call from inviteMember -> this test failed (an invitation was stored)
   it('at 3 of 3 members nobody is invited and the members keep access', async () => {
     as(ids.alex);
-    expect(await invite('priya.invited@example.com')).toMatchObject({ error: 'limit', invited: null });
+    expect(await invite('priya.invited@example.com')).toMatchObject({
+      error: 'quota_reached',
+      feature: 'core.members',
+      invited: null,
+    });
     expect(await rows(sql`select count(*)::int as n from workspaces.invitation where workspace_id = ${ws.gulf}`)).toBe(
       0,
     );
@@ -272,20 +297,395 @@ describe('Limits are counted from stored rows and take nothing away', () => {
     as(ids.alex);
     expect(await closeJob({ jobId: closedJob, reopen: true, reason: 'One more place.' })).toEqual({
       ok: false,
-      error: 'limit',
+      error: 'quota_reached',
+      feature: 'core.jobs',
     });
+    // Reopening the job that is already open takes no new place, so it is not refused and changes nothing.
+    const before = await audited();
+    expect(await closeJob({ jobId: openJob, reopen: true, reason: 'Sent twice.' })).toEqual({ ok: true });
+    expect(await audited()).toBe(before);
     expect(await stage(closedJob)).toBe('closed');
     expect(await stage(openJob)).not.toBe('closed');
   });
 
-  it('the workspace is the session’s: nothing a client sends moves a call to the other plan', async () => {
+  it('the workspace is the session’s: naming the other workspace moves nothing to its plan', async () => {
     const { setConnector } = await load('features/settings/services/setConnector.ts');
     as(ids.alex);
+    const before = [await connectorSwitches(), await audited()];
     const sent = { enabled: true, reason: 'Recruiters asked for it', workspaceId: ws.sample };
-    const answer = await setConnector(sent).then(
-      (result: unknown) => result,
-      () => 'refused',
+    // The input is strict: a workspace id is not something the action takes.
+    await expect(setConnector(sent)).rejects.toThrow('workspaceId');
+    expect([await connectorSwitches(), await audited()]).toEqual(before);
+  });
+});
+
+const invitations = () =>
+  rows(sql`select count(*)::int as n from workspaces.invitation where workspace_id = ${ws.race}`);
+
+/** How many of the web app's connections are waiting on a lock. */
+const waiting = () =>
+  rows(sql`select count(*)::int as n from pg_stat_activity
+    where datname = current_database() and usename = 'aivera_app' and wait_event_type = 'Lock'`);
+
+describe('two invitations at the last seat, and a new link for an expired one (AIV-P5-070)', () => {
+  // SAFETY: mutation check: removed claimLimit from featureState -> this test failed (both invitations were made)
+  it('exactly one of two invitations sent at once is made', async () => {
+    as(ids.omar);
+    // Inserts are held until both calls are waiting on the database, so neither can finish before the other counts.
+    const gate = createDb(container.getConnectionUri(), { max: 1 });
+    let sent: Promise<{ error: string | null }[]> | undefined;
+    try {
+      await gate.transaction(async (tx) => {
+        await tx.execute(sql`lock table workspaces.invitation in exclusive mode`);
+        sent = Promise.all([invite('noura.invited@example.com'), invite('yusuf.invited@example.com')]);
+        await vi.waitFor(async () => expect(await waiting()).toBe(2), { timeout: 10_000, interval: 50 });
+      });
+    } finally {
+      await gate.$client.end();
+    }
+    expect((await sent)?.map((a) => a.error).toSorted()).toEqual([null, 'quota_reached'].toSorted());
+    expect(await invitations()).toBe(1);
+  });
+
+  // SAFETY: mutation check: removed the lock return from the reissue in manageMember -> this test failed
+  it('an expired invitation cannot be given a new link once its seat is taken', async () => {
+    const { manageMember } = await load('features/members/services/memberActions.ts');
+    as(ids.omar);
+    await admin.execute(
+      sql`update workspaces.invitation set expires_at = now() - interval '1 day' where workspace_id = ${ws.race}`,
     );
-    expect(['refused', { error: 'feature_not_in_plan', feature: 'api.connector' }]).toContainEqual(answer);
+    const [expired] = await admin.execute<{ id: string; token_hash: string }>(
+      sql`select id, token_hash from workspaces.invitation where workspace_id = ${ws.race}`,
+    );
+    expect(await invite('maya.invited@example.com')).toMatchObject({ error: null });
+    const before = await audited();
+    const form = new FormData();
+    form.set('intent', 'reissue');
+    form.set('invitationId', expired?.id ?? '');
+    expect(await manageMember({ error: null, done: 0, link: null }, form)).toEqual({
+      error: 'quota_reached',
+      feature: 'core.members',
+      done: 0,
+      link: null,
+    });
+    expect(await audited()).toBe(before);
+    expect(
+      await rows(sql`select count(*)::int as n from workspaces.invitation
+      where id = ${expired?.id} and token_hash = ${expired?.token_hash} and expires_at < now()`),
+    ).toBe(1);
+  });
+});
+
+const stored = async () =>
+  (
+    await admin.execute(sql`select
+      (select count(*) from audit.entry)::int as audit,
+      (select count(*) from decisions.pack)::int as packs,
+      (select count(*) from decisions.pack_share)::int as shares,
+      (select count(*) from decisions.pack_share where last_opened_at is not null or responded_at is not null)::int as used,
+      (select string_agg(token_hash, ',' order by id) from decisions.pack_share) as tokens,
+      (select count(*) from jobs.job)::int as jobs,
+      (select count(*) from workspaces.invitation)::int as invitations,
+      (select count(*) from evidence.outbox)::int as requests`)
+  )[0];
+
+/** An approved guide, one assessed applicant, a pack and one client link, made through the modules themselves. */
+async function packFor(workspaceId: string, userId: string, jobId: string) {
+  const audit = createAudit(app);
+  const workspaces = createWorkspaces(app, audit);
+  const jobs = createJobs(workspaces, audit);
+  const intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit);
+  const evidence = createEvidence(
+    workspaces,
+    audit,
+    undefined,
+    createCandidateJobResolver(jobs),
+    undefined,
+    undefined,
+    createApprovedRubricReads().approvedRubric,
+  );
+  const assessment = createAssessment(workspaces, audit, jobs);
+  const decisions = createDecisions(workspaces, jobs, assessment, audit);
+  const inside = <T>(fn: Parameters<typeof workspaces.withWorkspace<T>>[2]) =>
+    workspaces.withWorkspace({ userId }, workspaceId, fn);
+  await inside(async (ctx) => {
+    const saved = await jobs.saveRubric(ctx, jobId, {
+      successStatement: 'Ships reliable services.',
+      competencies: [
+        {
+          name: 'Services in production',
+          evidenceExpected: 'A repository',
+          weightPercent: 100,
+          levelNeeded: 3,
+          type: 'mandatory',
+          origin: 'from_description',
+        },
+      ],
+    });
+    const sent = await jobs.submitRubric(ctx, saved.id);
+    await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
+  });
+  const rubric = await withWorkspace(app, workspaceId, (tx) =>
+    createApprovedRubricReads().approvedRubric(tx, workspaceId, jobId),
+  );
+  if (!rubric) throw new Error('No approved rubric');
+  const apply = (displayName: string, email: string) =>
+    inside((ctx) =>
+      intake.receiveApplication(ctx, {
+        jobId,
+        person: { displayName, identifiers: [{ type: 'email', value: email }], synthetic: true },
+        source: 'careers_page',
+      }),
+    );
+  const { personId } = await apply('Sara Al Qahtani', 'sara.alqahtani@example.com');
+  await inside(async (ctx) => {
+    await evidence.recordEvidence(ctx, {
+      candidateId: personId,
+      source: {
+        kind: 'document',
+        label: 'Write-up',
+        url: null,
+        blobFileId: null,
+        capturedAt: new Date(),
+        checkedAt: new Date(),
+        checkMethod: 'Reference call',
+      },
+      items: [
+        {
+          excerpt: 'Synthetic work sample',
+          excerptSpan: null,
+          provenance: 'corroborated',
+          strength: 'strong',
+          limit: 'Synthetic.',
+          competencies: [{ jobId, competencyId: rubric.competencies[0]?.id ?? '', level: 4 }],
+        },
+      ],
+      synthetic: true,
+    });
+    await assessment.assessCandidate(ctx, {
+      candidateId: personId,
+      jobId,
+      rubric: { versionId: rubric.id, competencies: rubric.competencies },
+      evidence: await evidence.listEvidenceForCandidate(ctx, personId, jobId),
+    });
+  });
+  const { packId } = await inside((ctx) =>
+    decisions.createPack(ctx, {
+      reason: 'Shortlist for the decision',
+      jobId,
+      name: 'Shortlist',
+      members: [{ candidateId: personId }],
+    }),
+  );
+  const [link] = (
+    await inside((ctx) =>
+      decisions.sharePack(ctx, {
+        packId,
+        reason: 'Client review',
+        recipients: [
+          {
+            name: 'Huda Client',
+            email: 'huda@example.com',
+            view: {
+              workspace: 'Gulf Talent Partners',
+              name: 'Shortlist',
+              job: 'Engineer',
+              preparedAt: new Date().toISOString(),
+              counts: { asOf: new Date().toISOString() },
+              decided: null,
+              members: [{ candidateId: personId, name: 'Sara Al Qahtani' }],
+            },
+          },
+        ],
+      }),
+    )
+  ).links;
+  if (!link) throw new Error('No link was made');
+  return { jobId, packId, personId, shareId: link.shareId, token: link.token, apply };
+}
+
+describe('refusals write nothing, and the quota takes nothing away (AIV-P5-043, AIV-P5-045)', () => {
+  let gulf: Awaited<ReturnType<typeof packFor>>;
+  let sample: Awaited<ReturnType<typeof packFor>>;
+  const recipients = [{ name: 'Huda Client', email: 'huda@example.com' }];
+
+  beforeAll(async () => {
+    gulf = await packFor(ws.gulf, ids.alex, openJob);
+    sample = await packFor(ws.sample, ids.sana, sampleJob);
+  });
+
+  // SAFETY: mutation check: removed the featureLock call from shareWithClient, sendShortlist and reissueClientLink, one at a time -> this test failed each time
+  it('share, send and a new client link answer the lock', async () => {
+    const { shareWithClient, reissueClientLink } = await load('features/decision-pack/services/clientShare.ts');
+    const { sendShortlist } = await load('features/decision-pack/services/sendShortlist.ts');
+    const { answerByChoices } = await load('features/decision-pack/domain/send.ts');
+    as(ids.alex);
+    const before = await stored();
+    const lock = { error: 'feature_not_in_plan', feature: 'packs.client' };
+    const { jobId, packId, shareId, personId } = gulf;
+    expect(await shareWithClient({ jobId, packId, recipients, reason: 'Client review' })).toEqual(lock);
+    expect(
+      await sendShortlist({
+        jobId,
+        candidateIds: [personId],
+        recipients,
+        answerBy: answerByChoices(new Date(), 'Asia/Dubai')[0],
+        remind: false,
+        note: '',
+        reason: 'Client review',
+      }),
+    ).toEqual(lock);
+    expect(await reissueClientLink({ jobId, packId, shareId, reason: 'Sent to the wrong person' })).toEqual(lock);
+    expect(await stored()).toEqual(before);
+  });
+
+  // SAFETY: mutation check: removed the feature check from sendClientDecisions -> this test failed
+  it('the client’s link shows nothing, is not marked opened and takes no reply', async () => {
+    const { loadClientShare } = await load('features/decision-pack/services/loadClientShare.ts');
+    const { sendClientDecisions } = await load('features/decision-pack/services/clientDecisions.ts');
+    const before = await stored();
+    expect(await loadClientShare(gulf.token)).toEqual({ status: 'locked' });
+    expect(
+      await sendClientDecisions({
+        token: gulf.token,
+        responses: [{ candidateId: gulf.personId, choice: 'interview' }],
+      }),
+    ).toEqual({ status: 'gone', error: 'feature_not_in_plan', feature: 'packs.client' });
+    expect(await stored()).toEqual(before);
+  });
+
+  it('another workspace’s plan has no effect: Sample Logistics shares and its link opens', async () => {
+    const { shareWithClient } = await load('features/decision-pack/services/clientShare.ts');
+    const { loadClientShare } = await load('features/decision-pack/services/loadClientShare.ts');
+    as(ids.sana);
+    const { jobId, packId, token } = sample;
+    const shared = await shareWithClient({ jobId, packId, recipients, reason: 'Client review' });
+    expect(shared).not.toHaveProperty('feature');
+    expect(shared).not.toHaveProperty('error');
+    expect(await loadClientShare(token)).toMatchObject({ status: 'open' });
+  });
+
+  // SAFETY: mutation check: removed the lock return from inviteToJob -> this test failed
+  it('adding a job and inviting a hiring owner answer the lock', async () => {
+    const { addJob } = await load('features/job-new/services/addJob.ts');
+    const { inviteToJob } = await load('features/members/services/memberActions.ts');
+    as(ids.alex);
+    const before = await stored();
+    const form = new FormData();
+    for (const [key, value] of Object.entries({
+      jobType: 'software_engineering',
+      title: 'Platform Engineer',
+      description: 'Synthetic.',
+      requestId: '0190d4a2-0000-7000-8000-00000000000f',
+      rubric: JSON.stringify([
+        {
+          name: 'Services in production',
+          evidenceExpected: 'A repository',
+          weightPercent: 100,
+          levelNeeded: 3,
+          type: 'mandatory',
+          origin: 'from_description',
+        },
+      ]),
+    }))
+      form.set(key, value);
+    const values = { title: '', jobType: '', description: '' };
+    expect(await addJob({ errors: {}, error: null, saved: false, values }, form)).toMatchObject({
+      saved: false,
+      error: 'quota_reached',
+      feature: 'core.jobs',
+    });
+    expect(
+      await inviteToJob({
+        jobId: openJob,
+        role: 'hiring_owner',
+        name: 'Huda Client',
+        email: 'huda@example.com',
+        reason: 'Signs off the hire',
+      }),
+    ).toEqual({ ok: false, error: 'quota_reached', feature: 'core.members' });
+    expect(await stored()).toEqual(before);
+  });
+
+  // SAFETY: mutation check: removed the lock from retryCv -> this test failed
+  // SAFETY: mutation check: made holdEvidenceChecks wrap nothing -> this test failed
+  // SAFETY: mutation check: held re-runs of counted applications too -> this test failed
+  // SAFETY: mutation check: emptied the ranking at the quota in loadRanking -> this test failed
+  it('at the quota only a first check waits; scores, ranks and a person’s decision are untouched', async () => {
+    const { loadRanking } = await load('features/ranking/services/loadRanking.ts');
+    const { retryCv } = await load('features/evidence-profile/services/retryCv.ts');
+    const { recordDecisions } = await load('features/decision-pack/services/recordDecisions.ts');
+    const { lockResponse } = await load('server/features.ts');
+    as(ids.alex);
+    const month = sql`to_char(now() at time zone 'Asia/Dubai', 'YYYY-MM')`;
+    const { personId: maya } = await gulf.apply('Maya Haddad', 'maya.haddad@example.com');
+    const applicationOf = (workspaceId: string, candidateId: string, jobId: string) =>
+      withWorkspace(app, workspaceId, (tx) => readApplicationIdAsSystem(tx, workspaceId, candidateId, jobId));
+    // Sara's check was counted; Maya's has never run.
+    await admin.execute(sql`insert into billing.usage_item (workspace_id, feature_key, item_id, month, counted_at)
+      values (${ws.gulf}, 'evidence.checks', ${await applicationOf(ws.gulf, gulf.personId, openJob)}, ${month}, now())`);
+    const standing = async () => ({
+      results: await admin.execute(sql`select * from assessment.result order by id`),
+      ranking: (await loadRanking(openJob)).rows.map((r: { personId: string; score?: unknown }) => [
+        r.personId,
+        r.score,
+      ]),
+    });
+    const before = await standing();
+    await admin.execute(sql`insert into billing.usage_meter
+      (workspace_id, feature_key, month, used, overage_units, overage_amount_minor, updated_at)
+      values (${ws.gulf}, 'evidence.checks', ${month}, 500, 0, 0, now())`);
+
+    // The web app: the refusal is a 429 body with the key alone, and only for the check never made.
+    const queued = (await stored())?.['requests'];
+    const answer = await retryCv({ kind: 'reassess', candidateId: maya, jobId: openJob });
+    expect(answer).toEqual({ ok: false, error: 'quota_reached', feature: 'evidence.checks' });
+    expect(lockResponse({ error: 'quota_reached', feature: 'evidence.checks' }).status).toBe(429);
+    expect((await stored())?.['requests']).toBe(queued);
+
+    // The worker: the same gate and reads main.ts wires.
+    const usage = createUsage(app, {
+      pilot: false,
+      timeZoneOf: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).timeZone,
+    });
+    const firstCheck = firstEvidenceCheck({
+      applicationOf,
+      counted: (workspaceId, id) => usage.counted(workspaceId, 'evidence.checks', id),
+    });
+    const deliver = async (payload: MappingRequest, pilot = false) => {
+      const ran = vi.fn(async () => {});
+      const later = vi.fn(async () => '1');
+      const gate = createFeatureGate({
+        entitlements: createEntitlements(app, { pilot }),
+        used: { 'evidence.checks': (id) => usage.usedThisMonth(id, 'evidence.checks') },
+        later,
+        now: () => new Date(),
+      });
+      const real = { event: EvidenceMappingRequestedV1, inbox: {}, consumer: 'evidence.mapping', run: ran };
+      const [held] = holdEvidenceChecks(gate, [real as unknown as Handler<unknown>], {
+        uses: (workspaceId, p) => firstCheck(workspaceId, p as MappingRequest),
+      });
+      const envelope = newEnvelope(EvidenceMappingRequestedV1, {
+        workspaceId: ws.gulf,
+        payload,
+        occurredAt: new Date(),
+      });
+      await held?.run?.({} as never, payload, envelope);
+      return { ran: ran.mock.calls.length, held: later.mock.calls.length };
+    };
+    expect(await deliver({ candidateId: maya, jobId: openJob })).toEqual({ ran: 0, held: 1 });
+    expect(await deliver({ candidateId: gulf.personId, jobId: openJob })).toEqual({ ran: 1, held: 0 });
+    expect(await deliver({ candidateId: maya, jobId: openJob, match: true })).toEqual({ ran: 1, held: 0 });
+    expect(await deliver({ candidateId: maya, jobId: openJob }, true)).toEqual({ ran: 1, held: 0 });
+
+    const after = await standing();
+    expect(after).toEqual(before);
+    expect(after.ranking.map(([id]: unknown[]) => id)).toContain(maya);
+    expect(
+      await recordDecisions({
+        packId: gulf.packId,
+        decisions: [{ candidateId: gulf.personId, decision: 'advance', reason: 'Strong repository work.' }],
+      }),
+    ).toMatchObject({ ok: true });
   });
 });

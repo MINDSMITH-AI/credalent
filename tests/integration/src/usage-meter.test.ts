@@ -119,6 +119,7 @@ const plan = (name: string, checks: number): PlanFields => ({
     'auth.sso': { kind: 'off' },
     'export.audit': { kind: 'off' },
     'api.access': { kind: 'off' },
+    'api.connector': { kind: 'off' },
   },
 });
 
@@ -223,7 +224,7 @@ describe('One check per applicant per job (owner, 23 Dec 2026)', () => {
     const counted = await december(SAMPLE_LOGISTICS);
     expect(counted.used).toBe(2);
     // A new source, a rubric re-approval or a resolved contradiction: each is a new run of the same application.
-    // SAFETY: mutation check PENDING (not yet run): key the counted item on mappingId again -> this test must fail
+    // SAFETY: mutation check: keyed the counted item on mappingId again -> this test failed (with two others)
     await deliver(mapped(SAMPLE_LOGISTICS, { applicationId }));
     await deliver(mapped(SAMPLE_LOGISTICS, { applicationId, at: new Date('2027-01-10T09:00:00.000Z') }));
     expect(await december(SAMPLE_LOGISTICS)).toEqual(counted);
