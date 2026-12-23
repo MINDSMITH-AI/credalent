@@ -18,6 +18,16 @@ export const FORBIDDEN_MODULE_IMPORTS: Record<string, string[]> = {
   assistant: ['billing', 'portfolio', 'ops'],
 };
 
+// AIV-P5-042 (ADR-023 point 7): the modules that score, rank or feed them (the keys above; add a module split out later
+// there) never name the billing schema or its tables, so a direct query cannot get round the import rule, and never name
+// a paid value, so no scoring or ranking function can take one as an argument.
+// shortcut: a text check. A value renamed before it is passed in (`max` for a quota) slips past; review catches that.
+const BILLING_TABLE =
+  /\bbilling"?\."?[a-z_]+|pgSchema\(\s*['"]billing['"]|\b(?:plan_feature|workspace_subscription|subscription_addon|subscription_override|planFeature|workspaceSubscription|subscriptionAddon|subscriptionOverride)\b/;
+const PAID_VALUE =
+  /[Ee]ntitlement|[Qq]uota(?!tion)|\b(?:FeatureKey|PlanFeatures|PlanFields|SubscriptionExtras|membersIncluded|liveJobs|planId)\b/;
+const RANKING_SOURCE = /\.(?:ts|tsx|mts|js|mjs|sql)$/;
+
 /** Recruiter-side modules never import candidate-accounts, so none can tell a recruiter is also a candidate (ADR-009). */
 export const RECRUITER_SIDE_MODULES = new Set([
   'workspaces',
@@ -94,7 +104,7 @@ const SOURCE = /\.(?:ts|tsx|mts|js|mjs)$/;
 // workspace, a platform setting, the feature master, a plan or the catalogue draft for an operator take no member context and check no role, so only
 // server/operator.ts, behind platformOperator(), may call them.
 const OPERATOR_ONLY_CALL =
-  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|saveDraftSkill|addSkillAlias|rejectProposal|retireDraftEntry|requestEval|decideListing|addFeature|editFeature|createPlan|editDraftPlan|putOnSale|createWorkspaceSubscription|grantComplimentaryPlus)\(/;
+  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|saveDraftSkill|addSkillAlias|rejectProposal|retireDraftEntry|requestEval|decideListing|addFeature|editFeature|createPlan|editDraftPlan|putOnSale|setDefaultPlan|createWorkspaceSubscription|grantComplimentaryPlus)\(/;
 const OPERATOR_SERVER = /[/\\]src[/\\]server[/\\]operator\.ts$/;
 // AIV-P3-008: the candidate site's workspace context runs as a fixed recruiter-role actor with no member, so only the
 // candidate site (its server wiring, features and pages) may get or build it.
@@ -263,6 +273,27 @@ export function findViolations(root: string): Violation[] {
           file: rel,
           detail: 'components/ holds .tsx only; move logic to domain/ (ADR-003)',
         });
+      }
+      if (
+        kind === 'modules' &&
+        name in FORBIDDEN_MODULE_IMPORTS &&
+        RANKING_SOURCE.test(file) &&
+        !/\.test\.tsx?$/.test(file)
+      ) {
+        const text = readFileSync(file, 'utf8');
+        if (BILLING_TABLE.test(text))
+          violations.push({
+            rule: 'paying-never-changes-ranking',
+            file: rel,
+            detail: `${name} may not name the billing schema or its tables (AGENTS.md 1.8, ADR-023 point 7)`,
+          });
+        // SQL holds seeded catalogue prose ("deployments, quotas"), never a function's argument.
+        if (!file.endsWith('.sql') && PAID_VALUE.test(text))
+          violations.push({
+            rule: 'paying-never-changes-ranking',
+            file: rel,
+            detail: `${name} may not take an entitlement, plan or quota value (AGENTS.md 1.8, ADR-023 point 7)`,
+          });
       }
       if (!SOURCE.test(file)) continue;
 

@@ -2918,6 +2918,7 @@
         "planEligibility": "Who can buy it",
         "planEndsAfterMonths": "Ends after, months",
         "planOnSaleFrom": "On sale from",
+        "defaultPlanName": "Default plan",
         "subscriptionAddons": "Add-ons",
         "subscriptionOverrides": "Agreed changes"
       },
@@ -2961,7 +2962,9 @@
         "plan": {
           "created": "Plan saved as a draft",
           "put_on_sale": "Plan put on sale",
-          "edited": "Draft plan edited"
+          "edited": "Draft plan edited",
+          "default_set": "Default plan marked",
+          "default_cleared": "Default plan mark removed"
         },
         "vat": {
           "country_added": "Country added to VAT master data",
@@ -3264,6 +3267,23 @@
         "pending": "Putting on sale…",
         "hint": "Add a reason: at least 10 characters. Recorded in the audit log."
       },
+      "defaultPlan": {
+        "badge": "Default plan",
+        "open": "Make default",
+        "openLabel": "Make default: {name}",
+        "title": "Make {name} the default plan?",
+        "body": "Workspaces with no running subscription will read the features and limits of {name}.",
+        "replaces": "{current} stops being the default.",
+        "first": "No plan is marked today, so those workspaces have every feature with no limit.",
+        "clear": "Remove default",
+        "clearLabel": "Remove default: {name}",
+        "clearTitle": "Remove the default mark from {name}?",
+        "clearBody": "Workspaces with no running subscription will have every feature with no limit until another plan is marked.",
+        "pending": "Saving…",
+        "hint": "Add a reason: at least 10 characters. Recorded in the audit log.",
+        "done": "{name} is now the default plan.",
+        "cleared": "{name} is no longer the default plan."
+      },
       "new": {
         "title": "Create a plan",
         "loading": "Loading the plan form…",
@@ -3345,6 +3365,7 @@
           "feature_addon_price": "Enter the add-on price in AED, such as 300.",
           "reason_required": "Add a reason: at least 10 characters. Recorded in the audit log.",
           "not_found": "This plan no longer exists.",
+          "default_not_allowed": "Only a workspace plan on sale can be the default.",
           "not_a_draft": "This plan is already on sale.",
           "failed": "We could not save the plan. Nothing was saved. Try again.",
           "master_changed": "The feature master changed while you were editing. Reload the page and try again. Nothing was saved.",

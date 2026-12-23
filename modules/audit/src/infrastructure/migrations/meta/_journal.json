@@ -701,6 +701,13 @@
       "when": 1798018014297,
       "tag": "0099_subscription_created_action",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798038506789,
+      "tag": "0100_plan_default_actions",
+      "breakpoints": true
     }
   ]
 }

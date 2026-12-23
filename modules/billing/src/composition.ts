@@ -4,6 +4,7 @@ import type { Db } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
 import { billingUseCases } from './application/entitlements.ts';
+import { entitlementUseCases, type EntitlementPorts } from './application/workspaceEntitlements.ts';
 import { featureUseCases } from './application/features.ts';
 import type {
   BillingContract,
@@ -12,12 +13,13 @@ import type {
   SubscriptionConsole,
   SubscriptionReader,
   VatMasterContract,
+  WorkspaceEntitlementsContract,
 } from './contracts/index.ts';
 import { planUseCases } from './application/plans.ts';
 import { subscriptionReadUseCases, subscriptionUseCases, type Ports } from './application/subscriptions.ts';
 import { vatUseCases } from './application/vat.ts';
-import { featureStore } from './infrastructure/featureStore.ts';
-import { planStore } from './infrastructure/planStore.ts';
+import { featureStore, listFeatures } from './infrastructure/featureStore.ts';
+import { findDefaultPlan, findPlan, planStore } from './infrastructure/planStore.ts';
 import { subscriptionStore } from './infrastructure/repository.ts';
 import {
   complimentaryStore,
@@ -79,11 +81,40 @@ export function createSubscriptions(
   });
 }
 
-// For the entitlement check (#1356); no app builds it yet.
 /** A workspace's add-ons and live overrides, keyed on the request context's workspace id (ADR-012 point 6, #1356). */
 export function createSubscriptionReader(db: Db, now: () => Date = () => new Date()): SubscriptionReader {
   return subscriptionReadUseCases({
     find: (workspaceId) => db.transaction((tx) => findSubscriptionExtras(tx, workspaceId)),
     now,
+  });
+}
+
+/**
+ * The entitlement check (AIV-P5-042, ADR-023). `pilot` is the composition root's `PILOT_MODE` (the module cannot read
+ * an app's environment); on, nothing is read and every key is granted. `memo` wraps the read so one request works it
+ * out once: the web app passes React's `cache`. Without it every call reads. Plans and subscriptions are platform data
+ * (ADR-012 point 6), so there is no workspace scope: the subscription read filters on the id.
+ */
+export function createEntitlements(
+  db: Db,
+  {
+    pilot,
+    now = () => new Date(),
+    memo,
+  }: { pilot: boolean; now?: () => Date; memo?: NonNullable<EntitlementPorts['memo']> },
+): WorkspaceEntitlementsContract {
+  return entitlementUseCases({
+    pilot,
+    now,
+    ...(memo && { memo }),
+    inTransaction: (work) =>
+      db.transaction((tx) =>
+        work({
+          subscription: (workspaceId) => findSubscriptionExtras(tx, workspaceId),
+          plan: (id) => findPlan(tx, id),
+          defaultPlan: () => findDefaultPlan(tx),
+          master: () => listFeatures(tx),
+        }),
+      ),
   });
 }

@@ -7,12 +7,12 @@ GRANT UPDATE (label, "group", type, routes, updated_at) ON billing.feature TO ai
 
 -- Plans (AIV-P5-027): an operator saves a draft, edits it (AIV-P5-077) and puts it on sale. A plan is never deleted,
 -- and its id, audience and creation time never change. The trigger of migration 0013 refuses any change to a plan on
--- sale (a price change with notice is AIV-P5-072, #1388).
+-- sale (a price change with notice is AIV-P5-072, #1388), but for the default mark (AIV-P5-042, migration 0016).
 REVOKE DELETE, TRUNCATE ON billing.plan FROM aivera_app;
 REVOKE UPDATE ON billing.plan FROM aivera_app;
 GRANT UPDATE (name, description, pricing, price_amount_minor, yearly_price_amount_minor, currency, period, vat,
   trial_days, members_included, members_unlimited, live_jobs, live_jobs_unlimited, extra_member_amount_minor,
-  eligibility, ends_after_months, on_sale_from, visibility, status, updated_at) ON billing.plan TO aivera_app;
+  eligibility, ends_after_months, on_sale_from, visibility, status, is_default, updated_at) ON billing.plan TO aivera_app;
 
 -- What a plan says about each feature (AIV-P5-040): never updated. A draft's edit deletes and inserts the rows again;
 -- the plan_feature_draft_only trigger refuses both for a plan that is not a draft.

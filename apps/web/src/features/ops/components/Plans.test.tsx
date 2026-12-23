@@ -78,6 +78,7 @@ const team: Plan = {
     'packs.client': { kind: 'off' },
   },
   status: 'on_sale',
+  isDefault: false,
   updatedAt: '2026-12-01T00:00:00.000Z',
 };
 const enterprise: Plan = {
@@ -86,6 +87,7 @@ const enterprise: Plan = {
   name: 'Enterprise',
   visibility: 'private',
   status: 'draft',
+  isDefault: false,
   updatedAt: '2026-12-01T00:00:00.000Z',
   features: { 'evidence.checks': { kind: 'number', value: 5000 }, 'packs.client': { kind: 'on' } },
 };
@@ -106,6 +108,7 @@ const graduates: Plan = {
   endsAfterMonths: 12,
   features: {},
   status: 'draft',
+  isDefault: false,
   updatedAt: '2026-12-01T00:00:00.000Z',
 };
 const rows: PlanRow[] = [team, enterprise, graduates].map((p) => ({

@@ -1,7 +1,7 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
-import type { PlanStore } from '../application/plans.ts';
+import type { NewPlan, PlanStore } from '../application/plans.ts';
 import { CURRENCY, type FeatureValue, type Money, type Plan, type PlanFeatures } from '../domain/plan.ts';
 import { featureStore } from './featureStore.ts';
 import { plan, planFeature } from './schema.ts';
@@ -45,11 +45,12 @@ const toPlan = (row: typeof plan.$inferSelect, features: PlanFeatures): Plan => 
   visibility: row.visibility,
   features,
   status: row.status,
+  isDefault: row.isDefault,
   updatedAt: row.updatedAt.toISOString(),
 });
 
 // Every column an operator writes: an insert and a draft's edit set the same ones.
-const contentOf = (p: Omit<Plan, 'updatedAt'>) => ({
+const contentOf = (p: NewPlan) => ({
   name: p.name,
   description: p.description,
   pricing: p.pricing,
@@ -70,7 +71,7 @@ const contentOf = (p: Omit<Plan, 'updatedAt'>) => ({
   visibility: p.visibility,
 });
 
-const featureRows = (p: Omit<Plan, 'updatedAt'>) =>
+const featureRows = (p: NewPlan) =>
   Object.entries(p.features).map(([featureKey, value]) => ({
     planId: p.id,
     featureKey,
@@ -79,6 +80,20 @@ const featureRows = (p: Omit<Plan, 'updatedAt'>) =>
     addonPriceAmountMinor: value.kind === 'addon' ? value.price.amountMinor : null,
     addonCurrency: value.kind === 'addon' ? value.price.currency : null,
   }));
+
+/** One plan with its features; null when there is none. */
+export async function findPlan(tx: Tx, id: string, options?: { lock: boolean }): Promise<Plan | null> {
+  const query = tx.select().from(plan).where(eq(plan.id, id));
+  const [row] = await (options?.lock ? query.for('update') : query);
+  if (!row) return null;
+  return toPlan(row, featuresOf(await tx.select().from(planFeature).where(eq(planFeature.planId, id))));
+}
+
+/** The plan an operator marked for workspaces with no running subscription; the unique index allows one. */
+export async function findDefaultPlan(tx: Tx): Promise<Plan | null> {
+  const [row] = await tx.select({ id: plan.id }).from(plan).where(eq(plan.isDefault, true));
+  return row ? findPlan(tx, row.id) : null;
+}
 
 /** The plans over one transaction; the platform audit write joins that transaction. */
 export function planStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): PlanStore {
@@ -93,11 +108,16 @@ export function planStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>):
     },
     // FOR SHARE: an operator cannot edit a feature (editFeature locks it) while this plan is checked against it.
     master: () => featureStore(tx, audit).list({ share: true }),
-    async find(id, options) {
-      const query = tx.select().from(plan).where(eq(plan.id, id));
-      const [row] = await (options?.lock ? query.for('update') : query);
-      if (!row) return null;
-      return toPlan(row, featuresOf(await tx.select().from(planFeature).where(eq(planFeature.planId, id))));
+    find: (id, options) => findPlan(tx, id, options),
+    defaultPlan: () => findDefaultPlan(tx),
+    async lockDefault() {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('billing.plan_default', 0))`);
+    },
+    async markDefault(id, isDefault) {
+      await tx
+        .update(plan)
+        .set({ isDefault, updatedAt: sql`now()` })
+        .where(eq(plan.id, id));
     },
     async insert(p) {
       // shortcut: the database clock, as billing.feature does; move to the Clock port when this module has one.

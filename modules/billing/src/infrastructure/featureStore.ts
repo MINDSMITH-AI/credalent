@@ -13,23 +13,25 @@ const columns = {
   routes: feature.routes,
 };
 
+/** Every feature, grouped in the order the groups are listed, then by position within a group. */
+export function listFeatures(tx: Tx, options?: { share?: boolean }) {
+  const query = tx
+    .select(columns)
+    .from(feature)
+    .orderBy(
+      sql`array_position(array[${sql.join(
+        FEATURE_GROUPS.map((g) => sql`${g}`),
+        sql`, `,
+      )}]::text[], ${feature.group})`,
+      asc(feature.position),
+    );
+  return options?.share ? query.for('share') : query;
+}
+
 /** The master over one transaction; the platform audit write joins that transaction. */
 export function featureStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): FeatureStore {
   return {
-    // Grouped in the order the groups are listed, then by position within a group.
-    list: (options) => {
-      const query = tx
-        .select(columns)
-        .from(feature)
-        .orderBy(
-          sql`array_position(array[${sql.join(
-            FEATURE_GROUPS.map((g) => sql`${g}`),
-            sql`, `,
-          )}]::text[], ${feature.group})`,
-          asc(feature.position),
-        );
-      return options?.share ? query.for('share') : query;
-    },
+    list: (options) => listFeatures(tx, options),
     async typeInUse(key) {
       const [row] = await tx
         .select({ key: planFeature.featureKey })

@@ -45,6 +45,9 @@ const env = z
     // local and dev (packages/ai providerFromEnv). Without either, evidence is recorded but not mapped.
     AZURE_OPENAI_RESOURCE_NAME: z.string().min(1).optional(),
     AI_PROVIDER: z.enum(['fake']).optional(),
+    // The recruiter pilot (AIV-P2-094, ADR-023 point 1), for the entitlement check's composition root. Nothing in the
+    // worker asks the check yet (AIV-P5-043).
+    PILOT_MODE: z.enum(['on', 'off']).default('on'),
   })
   .refine(
     (e) =>

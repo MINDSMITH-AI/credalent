@@ -11,6 +11,7 @@ import {
   timestamp,
   unique,
   uuid,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { FEATURE_GROUPS, FEATURE_TYPES, type FeatureGroup, type FeatureType } from '../domain/feature.ts';
 import { MAX_RATE_BP, VAT_TREATMENTS, type VatTreatmentKind } from '../domain/vat.ts';
@@ -140,10 +141,16 @@ export const plan = billing.table(
     onSaleFrom: date('on_sale_from', { mode: 'string' }),
     visibility: text('visibility').$type<Plan['visibility']>().notNull(),
     status: text('status').$type<Plan['status']>().notNull(),
+    // AIV-P5-042: the one plan a workspace with no running subscription reads (ADR-023 point 9).
+    isDefault: boolean('is_default').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (t) => [
+    uniqueIndex('plan_default_key')
+      .on(t.isDefault)
+      .where(sql`${t.isDefault}`),
+    check('plan_default_check', sql`not ${t.isDefault} or (${t.audience} = 'workspace' and ${t.status} = 'on_sale')`),
     check('plan_audience_check', sql`${t.audience} ${oneOf(PLAN_AUDIENCES)}`),
     check('plan_currency_check', sql`${t.currency} = ${sql.raw(`'${CURRENCY}'`)}`),
     check('plan_period_check', sql`${t.period} ${oneOf(PLAN_PERIODS)}`),

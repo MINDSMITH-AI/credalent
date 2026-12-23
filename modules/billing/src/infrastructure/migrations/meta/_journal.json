@@ -106,6 +106,20 @@
       "when": 1798018018725,
       "tag": "0014_subscription_extras",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798038499905,
+      "tag": "0015_plan_default",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798038514982,
+      "tag": "0016_plan_default_frozen",
+      "breakpoints": true
     }
   ]
 }

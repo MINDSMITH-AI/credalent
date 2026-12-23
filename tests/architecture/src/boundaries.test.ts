@@ -6,6 +6,7 @@ const fixture = (name: string) => join(import.meta.dirname, '..', 'fixtures', na
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
 
 describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
+  // SAFETY: mutation check: AIV-P5-042: added a `@credalent/billing` import to modules/assessment/src -> this test failed
   it('the repository has no violations', () => {
     expect(findViolations(repoRoot)).toEqual([]);
   });
@@ -71,6 +72,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: dropped addFeature|editFeature from OPERATOR_ONLY_CALL -> this test failed (features/services/f.ts missing)
   // SAFETY: mutation check: dropped createPlan|putOnSale from OPERATOR_ONLY_CALL -> this test failed (features/plans/services/p.ts missing)
   // SAFETY: mutation check: dropped createWorkspaceSubscription|grantComplimentaryPlus from OPERATOR_ONLY_CALL -> this test failed (features/subscriptions/services/s.ts missing)
+  // SAFETY: mutation check: dropped setDefaultPlan from OPERATOR_ONLY_CALL -> this test failed (features/plan-default/services/d.ts missing)
   // SAFETY: mutation check: dropped editDraftPlan from OPERATOR_ONLY_CALL -> this test failed (features/plan-edit/services/e.ts missing)
   it('a call to changeStatus, pausePublicListings, setApprovalRequired or a catalogue draft write outside server/operator.ts is reported', () => {
     expect(
@@ -87,6 +89,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'apps/web/src/features/ops/services/discard.ts',
       'apps/web/src/features/ops/services/publish.ts',
       'apps/web/src/features/ops/services/w.ts',
+      'apps/web/src/features/plan-default/services/d.ts',
       'apps/web/src/features/plan-edit/services/e.ts',
       'apps/web/src/features/plans/services/p.ts',
       'apps/web/src/features/regions/services/r.ts',
@@ -321,6 +324,23 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
         .map((v) => v.detail.split(':')[0])
         .toSorted(),
     ).toEqual(['@/server/db', '@credalent/candidates/composition']);
+  });
+
+  // AIV-P5-042 (ADR-023 point 7): a direct query or a passed-in value cannot get round the import rule.
+  // SAFETY: mutation check: removed the BILLING_TABLE check -> this test failed (query.ts, view.sql missing)
+  // SAFETY: mutation check: removed the PAID_VALUE check -> this test failed (score.ts missing)
+  it('a scoring or ranking file naming a billing table, or taking a plan or quota value, is reported', () => {
+    expect(
+      findViolations(fixture('paid-ranking'))
+        .filter((v) => v.rule === 'paying-never-changes-ranking')
+        .map((v) => v.file)
+        .toSorted(),
+    ).toEqual([
+      'modules/assessment/src/application/query.ts',
+      'modules/assessment/src/application/rank.ts',
+      'modules/assessment/src/domain/score.ts',
+      'modules/assessment/src/infrastructure/view.sql',
+    ]);
   });
 
   // SAFETY: mutation check: made findViolations return [] -> every case below failed

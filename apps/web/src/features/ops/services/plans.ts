@@ -2,13 +2,22 @@
 
 import { PlanError } from '@credalent/billing';
 import { revalidatePath } from 'next/cache';
-import { changeDraftPlan, createDraftPlan, platformOperator, putPlanOnSale } from '@/server/operator';
+import {
+  changeDefaultPlan,
+  changeDraftPlan,
+  createDraftPlan,
+  platformOperator,
+  putPlanOnSale,
+} from '@/server/operator';
 import {
   createPlanSchema,
+  defaultPlanSchema,
   editPlanSchema,
   putOnSaleSchema,
   type CreatePlanRequest,
   type CreatePlanResult,
+  type DefaultPlanRequest,
+  type DefaultPlanResult,
   type EditPlanRequest,
   type EditPlanResult,
   type PutOnSaleRequest,
@@ -63,5 +72,13 @@ export async function putOnSale(input: PutOnSaleRequest): Promise<PutOnSaleResul
   await platformOperator();
   const { planId, reason } = putOnSaleSchema.parse(input);
   const result = await refusing(() => putPlanOnSale(planId, reason));
+  return result.ok ? { ok: true } : result;
+}
+
+/** Marks or unmarks the default plan with a reason (AIV-P5-042). Operators only. */
+export async function setDefaultPlan(input: DefaultPlanRequest): Promise<DefaultPlanResult> {
+  await platformOperator();
+  const { planId, isDefault, reason } = defaultPlanSchema.parse(input);
+  const result = await refusing(() => changeDefaultPlan(planId, isDefault, reason));
   return result.ok ? { ok: true } : result;
 }

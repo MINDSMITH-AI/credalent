@@ -1,13 +1,14 @@
 // The only public surface of @credalent/billing (ADR-002): whether a candidate is on Free or Plus. Recruiter-side
 // modules never import it, and assessment and ranking never read it (AGENTS.md 1.8).
 import type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
-import type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput } from '../application/plans.ts';
+import type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput, SetDefaultPlanInput } from '../application/plans.ts';
 import type {
   CreateWorkspaceSubscriptionInput,
   GrantComplimentaryPlusInput,
   SubscriptionExtras,
 } from '../application/subscriptions.ts';
 import type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';
+import type { EntitlementAnswer, FeatureKey, WorkspaceEntitlements } from '../domain/entitlements.ts';
 import type { Feature } from '../domain/feature.ts';
 import type { Plan } from '../domain/plan.ts';
 import type { Entitlements } from '../domain/subscription.ts';
@@ -18,7 +19,7 @@ export type { Entitlements, PlusFeature } from '../domain/subscription.ts';
 export { FEATURE_GROUPS, FEATURE_KEY, FEATURE_TYPES, FeatureError, MIN_REASON_LENGTH } from '../domain/feature.ts';
 export type { Feature, FeatureErrorCode, FeatureFields, FeatureGroup, FeatureType } from '../domain/feature.ts';
 export type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
-export type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput } from '../application/plans.ts';
+export type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput, SetDefaultPlanInput } from '../application/plans.ts';
 export { MAX_RATE_BP, VAT_TREATMENTS, VatError } from '../domain/vat.ts';
 export {
   checkComplimentary,
@@ -60,6 +61,14 @@ export {
   WORKSPACE_PERIODS,
 } from '../domain/plan.ts';
 export { PLAN_ROW_FEATURES } from '../domain/plan.ts';
+export { FEATURE_KEYS } from '../domain/entitlements.ts';
+export type {
+  Entitlement,
+  EntitlementAnswer,
+  EntitlementSource,
+  FeatureKey,
+  WorkspaceEntitlements,
+} from '../domain/entitlements.ts';
 export type {
   FeatureValue,
   Limit,
@@ -126,6 +135,33 @@ export interface PlanContract {
    * (`reason_required`, `not_found`, `not_a_draft`).
    */
   putOnSale(input: PutOnSaleInput): Promise<void>;
+  /**
+   * Marks a workspace plan on sale as the default that workspaces with no running subscription read, moving the mark,
+   * or removes it (`plan.default_set`, `plan.default_cleared`). Throws `PlanError` (`reason_required`, `not_found`,
+   * `default_not_allowed`, `unchanged`).
+   */
+  setDefaultPlan(input: SetDefaultPlanInput): Promise<void>;
+}
+
+/**
+ * The one check every module's edge calls (AIV-P5-042, ADR-023). Call it at a route, server action, API handler or
+ * worker job intake, never inside a score: assessment, jobs, evidence, intake, interviews, decisions and the assistant
+ * may not import this module (AGENTS.md 1.8). Apps build it with `createEntitlements`.
+ *
+ * `workspaceId` comes from the request context or the job's own record, never client input. A failed read throws like
+ * any other (ADR-023 point 3): never catch it to grant or to lock.
+ */
+export interface WorkspaceEntitlementsContract {
+  /** Every feature's value for the workspace; with the pilot on, every key on with source `pilot`. */
+  entitlementsFor(workspaceId: string): Promise<WorkspaceEntitlements>;
+  /**
+   * `feature_not_in_plan` (403 for an API call) when the feature is off, or the master does not know the key (logged,
+   * the key only). `quota_reached` (429) only when `used`, the count the caller already has of this limit or this
+   * month's quota, does not fit one more; without `used` it is never answered. It says nothing about overage a plan
+   * sells: the meter that passes `used` decides that (AIV-P5-045). Removing things is never checked: a lock is for new
+   * actions only (ADR-023 point 6).
+   */
+  check(workspaceId: string, key: FeatureKey, used?: number): Promise<EntitlementAnswer>;
 }
 
 /**

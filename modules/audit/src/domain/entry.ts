@@ -302,6 +302,9 @@ export const PLATFORM_ACTIONS = [
   'plan.put_on_sale',
   // AIV-P5-077: an operator changed a draft plan, with the reason as note.
   'plan.edited',
+  // AIV-P5-042: an operator marked, or unmarked, the default plan, by the plan's id.
+  'plan.default_set',
+  'plan.default_cleared',
   // AIV-P5-074: countries and VAT master data, by the published version's id.
   'vat.country_added',
   'vat.rate_added',
@@ -381,6 +384,8 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'planOnSaleFrom',
   // AIV-P5-040: every feature's value on a plan, as one string (`core.members=3, evidence.checks=200, interviews.live=addon 30000 AED`).
   'planFeatures',
+  // AIV-P5-042: the default plan's name before and after.
+  'defaultPlanName',
   // AIV-P5-074: a country's VAT rule (treatment, basis points, currency, start date) and the version that published it.
   'countryKey',
   'countryLabel',

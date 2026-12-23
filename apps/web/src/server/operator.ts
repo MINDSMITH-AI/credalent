@@ -708,6 +708,12 @@ export async function putPlanOnSale(planId: string, reason: string): Promise<voi
   await plans.putOnSale({ operatorId: userId, planId, reason });
 }
 
+/** Marks or unmarks the plan that workspaces with no subscription read, as the signed-in operator (AIV-P5-042). */
+export async function changeDefaultPlan(planId: string, isDefault: boolean, reason: string): Promise<void> {
+  const { userId, plans } = await plansFor();
+  await plans.setDefaultPlan({ operatorId: userId, planId, isDefault, reason });
+}
+
 // A subscription is for a workspace or an account that exists. Both answers are metadata only: the directory's summary
 // (ADR-012 point 6) and whether an identity user has this id, never a name or an email.
 let subscriptions: SubscriptionConsole | undefined;

@@ -40,6 +40,7 @@ const plan = (over: Partial<Plan> = {}): Plan => ({
   visibility: 'public',
   features: {},
   status: 'on_sale',
+  isDefault: false,
   updatedAt: '2026-12-01T00:00:00.000Z',
   ...over,
 });
