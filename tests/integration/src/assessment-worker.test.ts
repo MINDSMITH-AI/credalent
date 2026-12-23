@@ -1136,6 +1136,7 @@ describe('AIV-P5-045: the evidence-check meter never delays or changes an assess
           'auth.sso': off,
           'export.audit': off,
           'api.access': off,
+          'api.connector': off,
         },
       },
     });

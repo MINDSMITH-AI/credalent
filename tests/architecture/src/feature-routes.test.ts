@@ -51,3 +51,15 @@ describe('the feature route registry (AIV-P5-070)', () => {
     expect([...new Set(calls.filter((entry) => !registry.includes(entry)))]).toEqual([]);
   });
 });
+
+// The worker's entry point starts Service Bus on import, so its wiring can only be read. What the two calls do is tested
+// (apps/backend/worker/src/featureGate.test.ts, tests/integration/src/feature-guards.test.ts).
+describe('the worker passes its work through the guard (AIV-P5-043)', () => {
+  const main = readFileSync(join(repo, 'apps/backend/worker/src/main.ts'), 'utf8');
+
+  // SAFETY: mutation check: replaced main.ts's holdEvidenceChecks call with another -> this test failed
+  it('wraps the evidence mapping handlers and filters the reminder sweep', () => {
+    expect(main).toMatch(/holdEvidenceChecks\(\s*gate,\s*createEvidenceMappingHandlers\(/);
+    expect(main).toMatch(/workspaceIds: async \(\) => remindable\(gate,/);
+  });
+});
