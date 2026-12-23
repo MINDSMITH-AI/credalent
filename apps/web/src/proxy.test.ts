@@ -28,6 +28,8 @@ describe('proxy matcher', () => {
       '/brand/x.png',
       '/icon.png',
       '/favicon.ico',
+      // AIV-P2-172: the inbound API reads its own upload.
+      '/api/v1/jobs/1/applications',
     ])
       expect(matched(path), path).toBe(false);
     for (const path of [
@@ -36,6 +38,7 @@ describe('proxy matcher', () => {
       '/api/healthcheck',
       '/api/readyx',
       '/api/health-secret',
+      '/api/v1x',
       '/icon.png.bak',
       '/favicon.icon',
     ])

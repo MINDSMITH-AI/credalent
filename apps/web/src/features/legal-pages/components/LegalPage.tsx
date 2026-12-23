@@ -24,7 +24,15 @@ export type LegalPageProps = {
   nav: { key: string; label: string; href: string; current: boolean }[];
   title: string;
   updated: string;
-  sections: { key: string; title: string; body: string; mailto?: string | undefined }[];
+  /** `code` is a request to copy, `items` a list: the developer page (AIV-P2-172) uses them. */
+  sections: {
+    key: string;
+    title: string;
+    body: string;
+    mailto?: string | undefined;
+    code?: string | undefined;
+    items?: string[] | undefined;
+  }[];
   themeControl: ReactNode;
 };
 
@@ -58,6 +66,22 @@ export function LegalPage({ labels, nav, title, updated, sections, themeControl 
                 {s.title}
               </h2>
               <p className="mt-3 text-lead leading-relaxed text-text-2">{s.body}</p>
+              {s.code && (
+                <pre
+                  dir="ltr"
+                  // Wrapped, so nothing scrolls sideways for the keyboard to miss.
+                  className="mt-3 rounded-control border border-border bg-surface-subtle p-4 font-mono text-meta whitespace-pre-wrap wrap-anywhere"
+                >
+                  <code>{s.code}</code>
+                </pre>
+              )}
+              {s.items && (
+                <ul className="mt-3 flex list-disc flex-col gap-1.5 ps-5 text-body text-text-2">
+                  {s.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              )}
               {s.mailto && (
                 <a href={`mailto:${s.mailto}`} className={`${buttonClassName('secondary')} mt-3`}>
                   {s.mailto}

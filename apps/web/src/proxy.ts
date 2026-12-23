@@ -29,7 +29,8 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   );
 }
 
-// Every page, but not the probes (the platform needs their real answer), Next's assets or the brand files.
+// Every page, but not the probes (the platform needs their real answer), Next's assets or the brand files, nor the
+// inbound API (AIV-P2-172): the proxy would buffer its upload and cut it at Next's own limit.
 export const config = {
-  matcher: ['/((?!api/health(?:/|$)|api/ready(?:/|$)|_next/|brand/|icon\\.png$|favicon\\.ico$).*)'],
+  matcher: ['/((?!api/health(?:/|$)|api/ready(?:/|$)|api/v1/|_next/|brand/|icon\\.png$|favicon\\.ico$).*)'],
 };

@@ -55,6 +55,9 @@ describe('every server entry point declares its policy or is explicitly public (
     // SAFETY: mutation check: checked MCP tools files with problem() (any wrapper) again -> this case failed
     [`${web}/features/mcp/services/tools.ts`, 'action'],
     [`${web}/app/api/mcp/route.ts`, 'GET'],
+    [`${web}/app/api/v1/open/route.ts`, 'POST'],
+    // SAFETY: mutation check: accepted apiKeyEndpoint outside route files -> this case failed
+    [`${web}/features/signup/services/keyAction.ts`, 'keyed'],
   ])('an undeclared entry point fails and names %s and %s', (file, name) => {
     expect(reported).toContainEqual(
       expect.stringMatching(
@@ -69,6 +72,11 @@ describe('every server entry point declares its policy or is explicitly public (
       // the only one in those files: systemConsumer('') below
       expect.stringContaining('apps/backend/worker/src/consumers/declared.ts systemConsumer('),
     ]);
+  });
+
+  // SAFETY: mutation check: dropped the apiKeyEndpoint line of `problem` -> this test and "today's ... all declared" failed
+  it('a route declared with apiKeyEndpoint passes (AIV-P2-172)', () => {
+    expect(reported.filter((r) => r.includes('api/v1/declared/'))).toEqual([]);
   });
 
   // SAFETY: mutation check: removed mcpTool from MCP_TOOL_WRAPPERS -> this test failed (whoami named)
