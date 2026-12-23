@@ -23,6 +23,7 @@ import { getIdentity, getSessionUserId, sessionProof, type SessionLimits } from 
 import { getDb, getProbeDb } from './db';
 import { env } from './env';
 import { getJobs } from './jobs';
+import { pilotMode } from './flags';
 
 // The request context (AIV-P0-010, ADR-005): every server action, route handler and recruiter page runs in the
 // signed-in user's active workspace, which is held server-side. The browser never names the workspace.
@@ -32,8 +33,13 @@ let sessionWorkspaces: WorkspacesContract | undefined;
 // "Copy the link again" on a closed job's owner invitation is refused (AIV-P1-517); jobs is read when it is called, so
 // the two modules' app instances may be made in any order.
 export const getWorkspaces = (): WorkspacesContract =>
-  (workspaces ??= createWorkspaces(getDb(), createAudit(getDb()), undefined, async (ctx, jobId) =>
-    assertJobOpen(await getJobs().getJob(ctx, jobId)),
+  (workspaces ??= createWorkspaces(
+    getDb(),
+    createAudit(getDb()),
+    undefined,
+    async (ctx, jobId) => assertJobOpen(await getJobs().getJob(ctx, jobId)),
+    // The pilot ends no trial and applies no limit (ADR-023 point 1).
+    { trialsEnd: !pilotMode() },
   ));
 
 // A second factor counts for admin actions for 12 hours after it was proven (AIV-P1-396), however long the session.

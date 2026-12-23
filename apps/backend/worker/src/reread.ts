@@ -8,10 +8,11 @@ import { log } from '@credalent/observability';
 import { createWorkspaceDirectory } from '@credalent/workspaces/composition';
 import { z } from 'zod';
 import { systemConsumer } from './serviceBus.ts';
+import { trials } from './trials.ts';
 
 const env = z.object({ DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }) }).parse(process.env);
 const db = createDb(env.DATABASE_URL, { max: 1 });
-const directory = createWorkspaceDirectory(db);
+const directory = createWorkspaceDirectory(db, trials);
 
 const reread = systemConsumer(
   'every workspace in its own transaction; each refresh request carries its workspace id and runs under its RLS',

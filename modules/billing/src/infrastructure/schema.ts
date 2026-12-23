@@ -1,9 +1,11 @@
 import { candidateAccountPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   date,
+  index,
   integer,
   pgSchema,
   primaryKey,
@@ -325,6 +327,38 @@ export const workspaceSubscription = billing.table(
     check('workspace_subscription_period_check', sql`${t.period} ${oneOf(SUBSCRIPTION_PERIODS)}`),
     check('workspace_subscription_payment_check', sql`${t.payment} ${oneOf(PAYMENT_METHODS)}`),
     check('workspace_subscription_vat_check', sql`${t.vatRateBp} between 0 and ${sql.raw(String(MAX_RATE_BP))}`),
+  ],
+);
+
+// A change of plan or seats (AIV-P5-057): one more row, never an update, so the subscription as it started stays on record.
+// The terms on a day are the newest row (by `seq`) whose `effective_on` has come, else the subscription's own (ADR-023
+// point 4). Platform data like the subscription: opaque ids, no personal data.
+export const subscriptionChange = billing.table(
+  'subscription_change',
+  {
+    id: uuid('id').primaryKey(),
+    /** The order changes were recorded in: the newest one that has started wins. */
+    seq: bigint('seq', { mode: 'number' }).generatedAlwaysAsIdentity().notNull(),
+    requestKey: uuid('request_key').notNull(),
+    subscriptionId: uuid('subscription_id')
+      .notNull()
+      .references(() => workspaceSubscription.id),
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => plan.id),
+    members: integer('members').notNull(),
+    effectiveOn: date('effective_on', { mode: 'string' }).notNull(),
+    vatVersionId: uuid('vat_version_id')
+      .notNull()
+      .references(() => vatVersion.id),
+    vatRateBp: integer('vat_rate_bp').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    unique('subscription_change_request_key_key').on(t.requestKey),
+    index('subscription_change_subscription_idx').on(t.subscriptionId, t.seq),
+    check('subscription_change_members_check', sql`${t.members} between 1 and ${sql.raw(String(MAX_MEMBERS))}`),
+    check('subscription_change_vat_check', sql`${t.vatRateBp} between 0 and ${sql.raw(String(MAX_RATE_BP))}`),
   ],
 );
 

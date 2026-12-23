@@ -31,3 +31,7 @@ REVOKE UPDATE, DELETE, TRUNCATE ON billing.workspace_subscription FROM aivera_ap
 -- Its add-ons and overrides (AIV-P5-041) are saved with it: insert and read only until AIV-P5-057 (#1366) changes them.
 GRANT SELECT, INSERT ON billing.subscription_addon, billing.subscription_override TO aivera_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON billing.subscription_addon, billing.subscription_override FROM aivera_app;
+
+-- A change of plan or seats (AIV-P5-057) is added and read, never changed or removed: a later change supersedes it.
+GRANT SELECT, INSERT ON billing.subscription_change TO aivera_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON billing.subscription_change FROM aivera_app;

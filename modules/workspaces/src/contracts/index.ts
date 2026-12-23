@@ -5,7 +5,7 @@ import type { ChangeRoleInput, CreateWorkspaceInput } from '../application/works
 import type { Action, JobResource } from '../domain/permissions.ts';
 import type { GrantJobAccessInput, SetJobOwnerInput } from '../application/clients.ts';
 import type { DirectorySearch, PendingApproval } from '../application/directory.ts';
-import type { ChangeStatusInput } from '../application/status.ts';
+import type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
 import type { Branding } from '../domain/branding.ts';
 import type {
   ConnectorChange,
@@ -52,7 +52,9 @@ export type {
   WorkspaceSummary,
   WorkspaceType,
 } from '../domain/workspace.ts';
-export type { ChangeStatusInput } from '../application/status.ts';
+export type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
+export { canExtend, extendedTrialEnd, MAX_TRIAL_EXTENSION_DAYS, TRIAL_EXTENSIONS } from '../domain/trial.ts';
+export type { TrialExtension } from '../domain/trial.ts';
 export type { InvitationView, InviteToJobInput, InviteMemberInput, JobAccess } from '../application/invitations.ts';
 export { invitationState, invitesOwnerOf } from '../domain/invitation.ts';
 export type { Invitation, InvitationChannel, InvitationState } from '../domain/invitation.ts';
@@ -395,4 +397,11 @@ export interface WorkspacesContract {
    * candidate. Throws `WorkspaceError` (`reason_required`, `not_found`, `status_conflict`).
    */
   changeStatus(input: ChangeStatusInput, alongside?: (tx: Tx) => Promise<void>): Promise<void>;
+
+  /**
+   * An operator adds 7 or 14 days to a workspace's trial, 30 at most in all (AIV-P5-057). Callers check the
+   * platformOperator policy first. Audited last in the workspace's and the platform log (`workspace.trial_extended`).
+   * Throws `WorkspaceError` (`reason_required`, `not_found`, `no_trial`, `status_conflict`, `trial_cap`).
+   */
+  extendTrial(input: ExtendTrialInput): Promise<void>;
 }

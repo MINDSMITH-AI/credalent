@@ -1,16 +1,24 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
-import { count, eq, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, lte, sql } from 'drizzle-orm';
 import type {
   ComplimentaryStore,
   SubscriptionExtras,
   WorkspaceSubscriptionStore,
 } from '../application/subscriptions.ts';
+import { termsOn, type Change } from '../domain/subscriptionChange.ts';
 import type { Override, OverrideValue } from '../domain/subscriptionExtras.ts';
 import { featureStore } from './featureStore.ts';
 import { planStore } from './planStore.ts';
 import { subscriptionStore } from './repository.ts';
-import { subscription, subscriptionAddon, subscriptionOverride, workspaceSubscription } from './schema.ts';
+import {
+  planFeature,
+  subscription,
+  subscriptionAddon,
+  subscriptionChange,
+  subscriptionOverride,
+  workspaceSubscription,
+} from './schema.ts';
 import { vatStore } from './vatStore.ts';
 
 /** Workspace subscriptions over one transaction; the platform audit write joins that transaction. */
@@ -20,6 +28,7 @@ export function workspaceSubscriptionStore(
   scopedTo: string,
 ): WorkspaceSubscriptionStore {
   return {
+    tx,
     plan: (id) => planStore(tx, audit).find(id),
     master: () => featureStore(tx, audit).list({ share: true }),
     vatRules: () => vatStore(tx, audit).rules(),
@@ -60,11 +69,41 @@ export function workspaceSubscriptionStore(
           })),
         );
     },
+    async lockChanges(subscriptionId) {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`billing.change:${subscriptionId}`}, 0))`);
+    },
+    addOnKeys: async (subscriptionId) =>
+      (await tx.select().from(subscriptionAddon).where(eq(subscriptionAddon.subscriptionId, subscriptionId))).map(
+        (row) => row.featureKey,
+      ),
+    changes: (subscriptionId) => readChanges(tx, subscriptionId),
+    async changeByRequestKey(requestKey) {
+      const [row] = await tx
+        .select({ id: subscriptionChange.id })
+        .from(subscriptionChange)
+        .where(eq(subscriptionChange.requestKey, requestKey));
+      return row ?? null;
+    },
+    async insertChange(change) {
+      await tx.insert(subscriptionChange).values(change);
+    },
     recordPlatform: (entry) => audit.recordPlatform(entry, tx),
     recordWorkspace: (operatorId, entry) =>
       audit.record({ tx, workspaceId: scopedTo, actor: { type: 'operator', id: operatorId } }, entry),
   };
 }
+
+/** A subscription's changes in the order they were recorded. */
+const readChanges = (tx: Tx, subscriptionId: string): Promise<Change[]> =>
+  tx
+    .select({
+      planId: subscriptionChange.planId,
+      members: subscriptionChange.members,
+      effectiveOn: subscriptionChange.effectiveOn,
+    })
+    .from(subscriptionChange)
+    .where(eq(subscriptionChange.subscriptionId, subscriptionId))
+    .orderBy(asc(subscriptionChange.seq));
 
 // The table's check ties the number to its kind, so a missing one is corrupt data: fail, never read it as 0.
 const toValue = ({ kind, numberValue }: typeof subscriptionOverride.$inferSelect): OverrideValue => {
@@ -73,27 +112,58 @@ const toValue = ({ kind, numberValue }: typeof subscriptionOverride.$inferSelect
   return { kind, value: numberValue };
 };
 
-/** Workspaces per plan id among subscriptions started by `today`. One subscription per workspace (unique), so a row is a workspace. */
+/**
+ * Workspaces per plan id today, among subscriptions started by `today`, each on the plan its newest started change names.
+ * One subscription per workspace (unique), so a row is a workspace.
+ */
 export async function countWorkspacesByPlan(tx: Tx, today: string): Promise<Record<string, number>> {
+  const latest = tx
+    .selectDistinctOn([subscriptionChange.subscriptionId], {
+      subscriptionId: subscriptionChange.subscriptionId,
+      changedPlanId: subscriptionChange.planId,
+    })
+    .from(subscriptionChange)
+    .where(lte(subscriptionChange.effectiveOn, today))
+    .orderBy(subscriptionChange.subscriptionId, desc(subscriptionChange.seq))
+    .as('latest');
+  const planId = sql<string>`coalesce(${latest.changedPlanId}, ${workspaceSubscription.planId})`;
   const rows = await tx
-    .select({ planId: workspaceSubscription.planId, workspaces: count() })
+    .select({ planId, workspaces: count() })
     .from(workspaceSubscription)
+    .leftJoin(latest, eq(latest.subscriptionId, workspaceSubscription.id))
     .where(lte(workspaceSubscription.startsOn, today))
-    .groupBy(workspaceSubscription.planId);
+    .groupBy(planId);
   return Object.fromEntries(rows.map((row) => [row.planId, row.workspaces]));
 }
 
-/** One workspace's add-ons and every override, ended ones included: the use case drops those. */
-export async function findSubscriptionExtras(tx: Tx, ofWorkspace: string): Promise<SubscriptionExtras | null> {
+/**
+ * One workspace's terms on `today` (its plan and seats after the changes that have started), its add-ons and every
+ * override, ended ones included: the use case drops those. An add-on the changed plan no longer offers as one is left out.
+ */
+export async function findSubscriptionExtras(
+  tx: Tx,
+  ofWorkspace: string,
+  today: string,
+): Promise<SubscriptionExtras | null> {
   const [row] = await tx.select().from(workspaceSubscription).where(eq(workspaceSubscription.workspaceId, ofWorkspace));
   if (!row) return null;
-  const addOns = await tx.select().from(subscriptionAddon).where(eq(subscriptionAddon.subscriptionId, row.id));
+  const { planId, members } = termsOn(row, await readChanges(tx, row.id), today);
+  let addOns = (await tx.select().from(subscriptionAddon).where(eq(subscriptionAddon.subscriptionId, row.id))).map(
+    (addOn) => addOn.featureKey,
+  );
+  if (planId !== row.planId) {
+    const offered = await tx
+      .select({ key: planFeature.featureKey })
+      .from(planFeature)
+      .where(and(eq(planFeature.planId, planId), eq(planFeature.kind, 'addon')));
+    addOns = addOns.filter((key) => offered.some((feature) => feature.key === key));
+  }
   const overrides = await tx.select().from(subscriptionOverride).where(eq(subscriptionOverride.subscriptionId, row.id));
   return {
-    planId: row.planId,
-    members: row.members,
+    planId,
+    members,
     startsOn: row.startsOn,
-    addOns: addOns.map((addOn) => addOn.featureKey),
+    addOns,
     overrides: overrides.map((o): Override => ({ featureKey: o.featureKey, value: toValue(o), endsOn: o.endsOn })),
   };
 }

@@ -10,14 +10,16 @@ import {
   type MemberStatus,
   type Role,
   type Workspace,
-  type WorkspaceStatus,
+  type StoredWorkspaceStatus,
   type WorkspaceType,
 } from '../domain/workspace.ts';
 
 /** The store a use case sees inside one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type WorkspaceStore = {
   /** Also adds it to the platform directory (ADR-012 point 6). */
-  insertWorkspace(workspace: Omit<Workspace, 'createdAt'>): Promise<Workspace>;
+  insertWorkspace(
+    workspace: Omit<Workspace, 'createdAt' | 'trialEndsOn' | 'status'> & { status: StoredWorkspaceStatus },
+  ): Promise<Workspace>;
   /** False, with nothing written, when the user is already a member. */
   insertMember(member: Omit<Member, 'title'> & { title?: string | null }): Promise<boolean>;
   findWorkspace(workspaceId: string): Promise<Workspace | null>;
@@ -46,9 +48,10 @@ export type WorkspaceStore = {
    * The workspace row under FOR UPDATE until commit, for a status change: it waits for the requests in flight, up to the
    * lock timeout (a 55P03 DbQueryError; the operator retries).
    */
-  lockWorkspaceStatus(workspaceId: string): Promise<Workspace | null>;
+  lockWorkspaceStatus(workspaceId: string): Promise<(Workspace & { trialExtendedDays: number }) | null>;
   updateType(workspaceId: string, type: WorkspaceType): Promise<void>;
-  updateStatus(workspaceId: string, status: WorkspaceStatus): Promise<void>;
+  updateStatus(workspaceId: string, status: StoredWorkspaceStatus): Promise<void>;
+  updateTrial(workspaceId: string, endsOn: string, extendedDays: number): Promise<void>;
   /**
    * Deletes the workspace with its members, clients, job grants, settings, connector confirmations, active-workspace
    * pointers and directory row.

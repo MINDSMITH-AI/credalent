@@ -16,7 +16,10 @@ export type WorkspaceType = (typeof WORKSPACE_TYPES)[number];
  * sign-up's workspace starts `pending_approval` until an operator approves (`active`) or rejects it (AIV-P2-039).
  */
 export const WORKSPACE_STATUSES = ['active', 'suspended', 'pending_approval', 'rejected'] as const;
-export type WorkspaceStatus = (typeof WORKSPACE_STATUSES)[number];
+/** The statuses that are stored. */
+export type StoredWorkspaceStatus = (typeof WORKSPACE_STATUSES)[number];
+/** `trial_ended` is never stored: an active workspace reads as it once its trial's end day has passed (AIV-P5-057). */
+export type WorkspaceStatus = StoredWorkspaceStatus | 'trial_ended';
 
 /** An operator's reason for a status change: at least this many characters once trimmed. */
 export const MIN_REASON_LENGTH = 10;
@@ -30,7 +33,10 @@ export const STATUS_CHANGES = {
   reactivate: { from: 'suspended', to: 'active', action: 'workspace.reactivated', reason: true },
   approve: { from: 'pending_approval', to: 'active', action: 'workspace.approved', reason: false },
   reject: { from: 'pending_approval', to: 'rejected', action: 'workspace.rejected', reason: true },
-} as const satisfies Record<string, { from: WorkspaceStatus; to: WorkspaceStatus; action: string; reason: boolean }>;
+} as const satisfies Record<
+  string,
+  { from: StoredWorkspaceStatus; to: StoredWorkspaceStatus; action: string; reason: boolean }
+>;
 export type StatusChange = keyof typeof STATUS_CHANGES;
 
 export type Workspace = {
@@ -45,6 +51,8 @@ export type Workspace = {
   synthetic: boolean;
   status: WorkspaceStatus;
   createdAt: Date;
+  /** The trial's last day (UTC, `YYYY-MM-DD`); null for a workspace not on trial, or one that has subscribed. */
+  trialEndsOn: string | null;
 };
 
 /**
@@ -60,6 +68,9 @@ export type WorkspaceSummary = {
   status: WorkspaceStatus;
   /** Members whose status is active; invited and removed members are not counted. */
   activeMembers: number;
+  trialEndsOn: string | null;
+  /** Days an operator has added to the trial so far, of `MAX_TRIAL_EXTENSION_DAYS`. */
+  trialExtendedDays: number;
 };
 
 /** A workspace's status and created date, the console home's counts (AIV-P2-051): an opaque id, never a name. */
@@ -138,6 +149,8 @@ const MESSAGES = {
   not_synthetic: 'Only a synthetic demo workspace can be seeded or purged.',
   no_workspace: 'No such workspace',
   status_conflict: 'The workspace status has changed. Reload and try again.',
+  no_trial: 'This workspace has no trial to extend.',
+  trial_cap: 'A trial can be extended by 30 days in total. Start a subscription instead.',
   reason_required: 'Give a reason of at least 10 characters.',
   jobs_required: 'Choose the jobs this person works on.',
   jobs_not_allowed: 'Admins and recruiters see every job; they are not given jobs.',

@@ -83,7 +83,7 @@ const addDays = (day: string, days: number) =>
 const divRound = (n: number, d: number) => Math.floor((2 * n + d) / (2 * d));
 
 /** A reason for the audit note: at least 10 characters once trimmed, and no contact detail (see `holdsContact`). */
-function checkReason(text: string): string {
+export function checkReason(text: string): string {
   const reason = text.trim();
   if (reason.length < MIN_REASON_LENGTH) throw new SubscriptionError('reason_required');
   if (holdsContact(reason)) throw new SubscriptionError('reason_has_contact');
@@ -115,17 +115,36 @@ export function checkWorkspaceSubscription(
   if (extraCount > 0 && !plan.extraMember) throw new SubscriptionError('members_invalid');
   if (!isIsoDay(fields.startsOn) || fields.startsOn < today) throw new SubscriptionError('starts_on_invalid');
   if (!(PAYMENT_METHODS as readonly string[]).includes(fields.payment)) throw new SubscriptionError('payment_invalid');
-  const vat = treatmentOn(vatRules as VatTreatment[], VAT_COUNTRY, fields.startsOn);
-  if (!vat || vat.retired || vat.treatment !== 'standard' || vat.rateBp === null)
-    throw new SubscriptionError('vat_missing');
+  const vat = vatOn(vatRules, fields.startsOn);
   const { addOns, overrides } = checkExtras(fields, plan, master);
   const reason = checkReason(fields.reason);
+  return { vat, addOns, overrides, reason, invoice: invoiceFor(plan, fields, addOns, vat, fields.startsOn) };
+}
+
+/**
+ * The invoice one period of these terms makes, dated `from`: the one place an amount is computed. Throws `SubscriptionError`
+ * (`period_invalid`, `members_invalid`, `vat_missing`).
+ */
+export function invoiceFor(
+  plan: Plan,
+  { members, period }: { members: number; period: SubscriptionPeriod },
+  addOns: readonly AddOn[],
+  vat: VatTreatment,
+  from: string,
+): FirstInvoice {
+  const base = priceFor(plan, period);
+  if (!base) throw new SubscriptionError('period_invalid');
+  if (!isCount(members, MAX_MEMBERS)) throw new SubscriptionError('members_invalid');
+  // Seats above the plan's limit are priced from its extra member price: a plan without one cannot take more.
+  const extraCount = plan.membersIncluded === 'unlimited' ? 0 : Math.max(0, members - (plan.membersIncluded ?? 0));
+  if (extraCount > 0 && !plan.extraMember) throw new SubscriptionError('members_invalid');
+  if (vat.rateBp === null) throw new SubscriptionError('vat_missing');
   const { currency } = base;
   // shortcut: an extra member costs its monthly price times 12 on a yearly subscription (no yearly extra price is stored);
   // revisit with the plan price versions (AIV-P5-072, #1388).
-  const extraMinor = extraCount * (plan.extraMember?.amountMinor ?? 0) * (fields.period === 'yearly' ? 12 : 1);
+  const extraMinor = extraCount * (plan.extraMember?.amountMinor ?? 0) * (period === 'yearly' ? 12 : 1);
   // shortcut: a yearly add-on is its monthly price times 12, as an extra member is (AIV-P5-072, #1388).
-  const months = fields.period === 'yearly' ? 12 : 1;
+  const months = period === 'yearly' ? 12 : 1;
   const addOnLines = addOns.map(({ key, label, price }) => ({
     key,
     label,
@@ -136,26 +155,27 @@ export function checkWorkspaceSubscription(
   const included = plan.vat === 'included';
   const netMinor = included ? divRound(priced * 10_000, 10_000 + vat.rateBp) : priced;
   const vatMinor = included ? priced - netMinor : divRound(priced * vat.rateBp, 10_000);
-  const total = netMinor + vatMinor;
   return {
-    vat,
-    addOns,
-    overrides,
-    reason,
-    invoice: {
-      planName: plan.name,
-      members: fields.members,
-      period: fields.period,
-      base,
-      extra: extraCount > 0 ? { count: extraCount, amount: { amountMinor: extraMinor, currency } } : null,
-      addOns: addOnLines,
-      net: { amountMinor: netMinor, currency },
-      vatRateBp: vat.rateBp,
-      vat: { amountMinor: vatMinor, currency },
-      total: { amountMinor: total, currency },
-      dueOn: addDays(fields.startsOn, INVOICE_DUE_DAYS),
-    },
+    planName: plan.name,
+    members,
+    period,
+    base,
+    extra: extraCount > 0 ? { count: extraCount, amount: { amountMinor: extraMinor, currency } } : null,
+    addOns: addOnLines,
+    net: { amountMinor: netMinor, currency },
+    vatRateBp: vat.rateBp,
+    vat: { amountMinor: vatMinor, currency },
+    total: { amountMinor: netMinor + vatMinor, currency },
+    dueOn: addDays(from, INVOICE_DUE_DAYS),
   };
+}
+
+/** The UAE's standard VAT rule in force on `day`. Throws `SubscriptionError('vat_missing')`. */
+export function vatOn(rules: readonly VatTreatment[], day: string): VatTreatment {
+  const vat = treatmentOn(rules as VatTreatment[], VAT_COUNTRY, day);
+  if (!vat || vat.retired || vat.treatment !== 'standard' || vat.rateBp === null)
+    throw new SubscriptionError('vat_missing');
+  return vat;
 }
 
 /** A complimentary Plus for a candidate account (AIV-P5-028): always ends, always has a reason. */

@@ -7,7 +7,7 @@ import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates } from '@credalent/candidates/composition';
-import { createDb, type Db } from '@credalent/db';
+import { createDb, withWorkspace, type Db } from '@credalent/db';
 import type { Competency, JobsContract, PublicJobsContract } from '@credalent/jobs';
 import { createJobs, createPublicJobs } from '@credalent/jobs/composition';
 import {
@@ -17,7 +17,12 @@ import {
   type WorkspaceContext,
   type WorkspacesContract,
 } from '@credalent/workspaces';
-import { createWorkspaces } from '@credalent/workspaces/composition';
+import {
+  createWorkspaceDirectory,
+  createWorkspaces,
+  endTrialAsSystem,
+  workspaceActiveAsSystem,
+} from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -281,5 +286,118 @@ describe('row locks: a status change and the work in flight', () => {
       await workspaces.setWorkspaceType(ctx, 'in_house');
     });
     await expect(second).resolves.toBeUndefined();
+  });
+});
+
+const extend = (days: 7 | 14, expectedEndsOn: string, contract: WorkspacesContract) =>
+  contract.extendTrial({
+    operatorId: PIA,
+    workspaceId: gulf,
+    days,
+    expectedEndsOn,
+    reason: 'Agreed on a call with the workspace admin',
+  });
+/** The app outside the pilot, on a chosen day. */
+const onDay = (day: string, trialsEnd = true) =>
+  createWorkspaces(app, audit, () => new Date(`${day}T09:00:00.000Z`), undefined, { trialsEnd });
+const trial = async () =>
+  (
+    await admin.execute<{ ends: string | null; days: number }>(
+      sql`select trial_ends_on::text as ends, trial_extended_days as days from workspaces.workspace where id = ${gulf}`,
+    )
+  )[0];
+const statusOn = async (day: string, trialsEnd = true) => {
+  const contract = onDay(day, trialsEnd);
+  return contract.withWorkspace({ userId: OMAR }, gulf, async (ctx) => ctx.status);
+};
+
+const longAfter = () => new Date('2027-06-01T00:00:00.000Z');
+
+// AIV-P5-057: a trial ends by the clock, through the same `authorize` that a suspension uses. Nothing is deleted, hidden
+// or reordered.
+describe('Feature: A workspace trial', () => {
+  beforeAll(async () => {
+    await admin.execute(sql`update workspaces.workspace set status = 'active', trial_ends_on = '2026-12-10',
+      trial_extended_days = 0 where id = ${gulf}`);
+  });
+
+  // SAFETY: mutation check: made statusOf return the stored status (composition.ts) -> this test failed (the job was added)
+  it('Scenario: A trial that ends pauses new work and keeps every candidate', async () => {
+    const before = await ranking();
+    expect(await statusOn('2026-12-10')).toBe('active');
+    const after = onDay('2026-12-11');
+    const jobsAfter = createJobs(after, audit, () => NOW);
+    const seen = await after.withWorkspace({ userId: OMAR }, gulf, async (ctx) => ({
+      status: ctx.status,
+      shown: (await after.getWorkspace(ctx))?.status,
+      jobs: (await jobsAfter.listJobs(ctx)).map((j) => [j.id, j.title, j.stage]),
+      people: (await candidates.listPeople(ctx)).map((p) => [p.id, p.displayName]),
+    }));
+    // SAFETY: mutation check: made listPeople return nothing for a trial_ended context -> this test failed
+    expect(seen).toEqual({ status: 'trial_ended', shown: 'trial_ended', ...before });
+    await expect(
+      after.withWorkspace({ userId: OMAR }, gulf, (ctx) =>
+        jobsAfter.createJob(ctx, {
+          title: 'Another job',
+          jobType: 'software_engineering',
+          description: 'x',
+          synthetic: true,
+        }),
+      ),
+    ).rejects.toEqual(new WorkspacePausedError('trial_ended'));
+    expect(await ranking()).toEqual(before);
+  });
+
+  it('the worker and the console read the same ended trial; where trials do not end (the pilot) nothing changes', async () => {
+    const statusOfGulf = async (trialsEnd: boolean) =>
+      (await createWorkspaceDirectory(app, { trialsEnd, now: longAfter }).listStatuses()).find((w) => w.id === gulf)
+        ?.status;
+    expect(await statusOfGulf(true)).toBe('trial_ended');
+    expect(await statusOfGulf(false)).toBe('active');
+    expect(await statusOn('2027-06-01', false)).toBe('active');
+    // A candidate's own link keeps working.
+    expect(await withWorkspace(app, gulf, (tx) => workspaceActiveAsSystem(tx, gulf))).toBe(true);
+  });
+
+  it('Scenario: Extend a trial: 14 days makes 10 Dec read 24 Dec, audited in both logs, and lifts the pause', async () => {
+    const contract = onDay('2026-12-11');
+    await extend(14, '2026-12-10', contract);
+    expect(await trial()).toEqual({ ends: '2026-12-25', days: 14 });
+    await admin.execute(sql`update workspaces.workspace set trial_ends_on = '2026-12-10', trial_extended_days = 0
+      where id = ${gulf}`);
+    await extend(14, '2026-12-10', onDay('2026-12-01'));
+    expect(await trial()).toEqual({ ends: '2026-12-24', days: 14 });
+    const values = { before: { trialEndsOn: '2026-12-10' }, after: { trialEndsOn: '2026-12-24' } };
+    expect((await operatorEntries()).at(-1)).toMatchObject({
+      action: 'workspace.trial_extended',
+      actor: { type: 'operator', id: PIA },
+      note: 'Agreed on a call with the workspace admin',
+      ...values,
+    });
+    expect((await platformLog()).at(-1)).toMatchObject({ action: 'workspace.trial_extended', subject_id: gulf });
+    expect(await statusOn('2026-12-24')).toBe('active');
+  });
+
+  it('refuses a second confirm, more than 30 days in all, a short reason and a workspace with no trial', async () => {
+    await expect(extend(14, '2026-12-10', workspaces)).rejects.toEqual(new WorkspaceError('status_conflict'));
+    await admin.execute(sql`update workspaces.workspace set trial_extended_days = 21 where id = ${gulf}`);
+    await expect(extend(14, '2026-12-24', workspaces)).rejects.toEqual(new WorkspaceError('trial_cap'));
+    await expect(
+      workspaces.extendTrial({
+        operatorId: PIA,
+        workspaceId: gulf,
+        days: 7,
+        expectedEndsOn: '2026-12-24',
+        reason: 'short',
+      }),
+    ).rejects.toEqual(new WorkspaceError('reason_required'));
+    expect(await trial()).toEqual({ ends: '2026-12-24', days: 21 });
+    await expect(
+      admin.execute(sql`update workspaces.workspace set trial_extended_days = 31 where id = ${gulf}`),
+    ).rejects.toMatchObject({ constraint: 'workspace_trial_extended_days_check' });
+    await withWorkspace(app, gulf, (tx) => endTrialAsSystem(tx, gulf));
+    expect(await trial()).toEqual({ ends: null, days: 21 });
+    await expect(extend(7, '2026-12-24', workspaces)).rejects.toEqual(new WorkspaceError('no_trial'));
+    expect(await statusOn('2027-06-01')).toBe('active');
   });
 });

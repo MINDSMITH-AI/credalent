@@ -11,6 +11,8 @@ import { directoryUseCases } from './application/directory.ts';
 import { settingsUseCases } from './application/settings.ts';
 import { invitationsUseCases, type InvitationPorts } from './application/invitations.ts';
 import { statusUseCases } from './application/status.ts';
+import { effectiveStatus } from './domain/trial.ts';
+import type { WorkspaceStatus } from './domain/workspace.ts';
 import { syntheticUseCases } from './application/synthetic.ts';
 import { contextUseCases, type ContextPorts, type JobGrants } from './application/context.ts';
 import { workspacesUseCases } from './application/workspaces.ts';
@@ -31,6 +33,7 @@ import {
   listDirectory,
   listOwnMemberships,
   readAccess,
+  endTrialAsSystem,
   readClients,
   readCreator,
   readSettings,
@@ -40,6 +43,12 @@ import {
 } from './infrastructure/repository.ts';
 
 const newId = () => uuidv7();
+
+/**
+ * Whether a trial past its end day pauses the workspace (AIV-P5-057). Off unless the app says so: the pilot ends no
+ * trial (ADR-023 point 1), and a process that does not know it is not the pilot must not pause anyone.
+ */
+export type Trials = { trialsEnd?: boolean; now?: () => Date };
 
 /** `audit` records role, client, grant and status changes in the same transaction (AIV-P0-013); `now` is the clock (AGENTS.md 3.9). */
 /**
@@ -51,6 +60,7 @@ export function createWorkspaces(
   audit: AuditContract,
   now: () => Date = () => new Date(),
   jobOpen?: InvitationPorts<Tx>['jobOpen'],
+  { trialsEnd = false }: Trials = {},
 ): WorkspacesContract {
   const inWorkspace: ContextPorts<Tx>['inWorkspace'] = (workspaceId, work) =>
     withWorkspace(db, workspaceId, (tx) => work(workspaceStore(tx, audit), tx));
@@ -64,6 +74,7 @@ export function createWorkspaces(
     inWorkspace,
     storeFor,
     grants,
+    ...(trialsEnd && { statusOf: (workspace) => effectiveStatus(workspace, now()) }),
     active: {
       // Its own transaction: the user setting it makes must never reach a workspace-scoped one.
       resolve: (userId) => db.transaction((tx) => resolveActiveWorkspace(tx, userId)),
@@ -89,7 +100,7 @@ export function createWorkspaces(
     ...settingsUseCases({ storeFor, authorize: context.authorize }),
     ...confirmationsUseCases({ storeFor, newId, now }),
     ...brandingUseCases({ storeFor, authorize: context.authorize }),
-    ...statusUseCases({ inWorkspace }),
+    ...statusUseCases({ inWorkspace, now }),
   };
 }
 
@@ -144,9 +155,12 @@ export function createAiBudgetConsole(db: Db, audit: AuditContract): AiBudgetCon
   };
 }
 
+export { endTrialAsSystem };
+
 /**
  * True when the workspace takes new work, read as the system in its own scoped transaction: the candidate upload portal
- * (AIV-P1-041) refuses a suspended workspace's links, as `authorize` refuses its members' new work (AIV-P2-037).
+ * (AIV-P1-041) refuses a suspended workspace's links, as `authorize` refuses its members' new work (AIV-P2-037). It reads the stored status on purpose: a candidate's own link
+ * keeps working after a trial ends (AIV-P5-057), so a candidate is never penalised for the customer's trial.
  */
 export const workspaceActiveAsSystem = async (tx: Tx, workspaceId: string) =>
   (await readStatus(tx, workspaceId))?.status === 'active';
@@ -184,11 +198,20 @@ export const recruitsAsSystem = async (tx: Tx, workspaceId: string, userId: stri
 export const clientsAsSystem = readClients;
 
 /** The operator console's reads (ADR-012 point 6): the directory, then each workspace in its own scoped transaction. */
-export function createWorkspaceDirectory(db: Db): WorkspaceDirectory {
+export function createWorkspaceDirectory(
+  db: Db,
+  { trialsEnd = false, now = () => new Date() }: Trials = {},
+): WorkspaceDirectory {
+  const asItStands = <T extends { status: WorkspaceStatus; trialEndsOn: string | null }>(found: T | null) =>
+    found && trialsEnd ? { ...found, status: effectiveStatus(found, now()) } : found;
   return directoryUseCases({
     listIds: () => db.transaction(listDirectory),
-    readSummary: (workspaceId) => withWorkspace(db, workspaceId, (tx) => readSummary(tx, workspaceId)),
+    readSummary: (workspaceId) => withWorkspace(db, workspaceId, (tx) => readSummary(tx, workspaceId)).then(asItStands),
     readCreator: (workspaceId) => withWorkspace(db, workspaceId, (tx) => readCreator(tx, workspaceId)),
-    readStatus: (workspaceId) => withWorkspace(db, workspaceId, (tx) => readStatus(tx, workspaceId)),
+    readStatus: (workspaceId) =>
+      withWorkspace(db, workspaceId, (tx) => readStatus(tx, workspaceId)).then(async (found) => {
+        const fact = asItStands(found);
+        return fact && { id: fact.id, status: fact.status, createdAt: fact.createdAt };
+      }),
   });
 }

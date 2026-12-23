@@ -916,7 +916,9 @@
       "open": "Switch workspace: {name}",
       "current": "{name} · {role}, current workspace",
       "option": "{name} · {role}"
-    }
+    },
+    "trialEndedTitle": "Trial ended",
+    "trialEnded": "You can read everything. New work is paused until the trial is extended or a subscription starts."
   },
   "signIn": {
     "title": "Sign in",
@@ -1278,7 +1280,9 @@
       }
     },
     "saveFailed": "We could not save your changes. Try again.",
-    "saveForbidden": "You do not have access to do this."
+    "saveForbidden": "You do not have access to do this.",
+    "trialEndedTitle": "Trial ended",
+    "trialEnded": "You can read everything. New work is paused until the trial is extended or a subscription starts."
   },
   "errors": {
     "title": "Something went wrong on our side",
@@ -2060,7 +2064,8 @@
         "active": "Active",
         "suspended": "Suspended",
         "pending_approval": "Waiting for approval",
-        "rejected": "Not approved"
+        "rejected": "Not approved",
+        "trial_ended": "Trial ended"
       },
       "synthetic": "Synthetic",
       "identity": "ID {id}",
@@ -2088,7 +2093,9 @@
             "suspended": "Suspended",
             "reactivated": "Reactivated",
             "approved": "Approved",
-            "rejected": "Not approved"
+            "rejected": "Not approved",
+            "plan_changed": "Plan or seats changed",
+            "trial_extended": "Trial extended"
           },
           "ai_budget": {
             "changed": "Daily AI budget changed"
@@ -2167,6 +2174,55 @@
           "pending": "Saving…",
           "done": "Workspace not approved.",
           "hint": "At least 10 characters. Recorded in the audit logs. The creator sees it."
+        }
+      },
+      "account": {
+        "title": "Account actions",
+        "noSubscription": "No subscription.",
+        "current": "{plan}, {seats, plural, one {# seat} other {# seats}}. Renews on {date, date, fullDate}.",
+        "pending": "From {date, date, fullDate}: {plan}, {seats, plural, one {# seat} other {# seats}}.",
+        "trialEnds": "Trial ends on {date, date, fullDate}.",
+        "plan": {
+          "open": "Change plan or seats",
+          "title": "Change plan or seats",
+          "body": "Choose the plan, the seats and when the change starts, then preview it. No member is removed.",
+          "plan": "Plan",
+          "seats": "Seats",
+          "when": "Starts",
+          "atRenewal": "At the next renewal ({date, date, dayMonth})",
+          "now": "Now",
+          "preview": "Preview",
+          "previewing": "Previewing…",
+          "pending": "Saving…",
+          "done": "Plan or seats changed.",
+          "hint": "At least 10 characters. Recorded in the audit logs. No contact details.",
+          "change": "{from} to {to}, {fromSeats} to {toSeats, plural, one {# seat} other {# seats}}, from {date, date, fullDate}.",
+          "nextInvoice": "Next invoice {next} before VAT instead of {current}",
+          "endedAddOns": "{plan} does not offer these as add-ons, so they are no longer charged: {addOns}.",
+          "refusals": {
+            "seats_in_use": "{count, plural, one {# member uses a seat} other {# members use seats}}. Choose at least {count}, or the workspace admin removes members first.",
+            "unchanged": "This is already the plan and seats.",
+            "changed": "The subscription has changed. Preview again.",
+            "members_invalid": "This plan cannot take that number of seats.",
+            "period_invalid": "This plan is not sold for this billing period.",
+            "plan_not_on_sale": "This plan is not on sale.",
+            "vat_missing": "No VAT rule is in force on that day.",
+            "reason_required": "Give a reason of at least 10 characters.",
+            "reason_has_contact": "Leave contact details out of the reason.",
+            "other": "That did not go through."
+          }
+        },
+        "trial": {
+          "open": "Extend trial",
+          "title": "Extend trial",
+          "body": "Add days to this trial: 30 at most in total.",
+          "by": "Extend by",
+          "days": "{days} days",
+          "preview": "Extend the trial of {name} from {from, date, dayMonth} to {to, date, dayMonth}.",
+          "cap": "A trial can be extended by 30 days in total. Start a subscription instead.",
+          "hint": "At least 10 characters. Recorded in the audit logs. No contact details.",
+          "pending": "Saving…",
+          "done": "Trial extended."
         }
       }
     },
@@ -2919,7 +2975,9 @@
         "planEndsAfterMonths": "Ends after, months",
         "planOnSaleFrom": "On sale from",
         "subscriptionAddons": "Add-ons",
-        "subscriptionOverrides": "Agreed changes"
+        "subscriptionOverrides": "Agreed changes",
+        "subscriptionEffectiveOn": "Change starts on",
+        "trialEndsOn": "Trial ends on"
       },
       "empty": "No operator actions yet.",
       "noMatch": "No entries match these filters.",
@@ -2939,7 +2997,9 @@
           "suspended": "Suspended",
           "reactivated": "Reactivated",
           "approved": "Approved",
-          "rejected": "Not approved"
+          "rejected": "Not approved",
+          "plan_changed": "Plan or seats changed",
+          "trial_extended": "Trial extended"
         },
         "catalogue": {
           "draft_opened": "Master data draft opened",
@@ -3509,7 +3569,11 @@
         "override_value_invalid": "Enter a whole number this feature can take.",
         "override_ends_on_required": "An agreed change needs the day it ends.",
         "override_ends_on_invalid": "Choose a last day on or after the start day.",
-        "override_conflict": "That feature is already taken as an add-on or changed once."
+        "override_conflict": "That feature is already taken as an add-on or changed once.",
+        "no_subscription": "This workspace has no subscription.",
+        "seats_in_use": "Choose at least as many seats as are in use.",
+        "unchanged": "This is already the plan and seats.",
+        "changed": "The subscription has changed. Preview again."
       },
       "extras": {
         "title": "What they get",

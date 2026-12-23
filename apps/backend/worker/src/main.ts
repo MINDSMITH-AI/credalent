@@ -5,6 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { initTelemetry } from '@credalent/observability/init';
 import { z } from 'zod';
 import { mapsEvidence } from './mapping.ts';
+import { trials } from './trials.ts';
 
 const env = z
   .object({
@@ -739,7 +740,7 @@ const purgeTranscripts = systemConsumer(
   createTranscriptPurgeJob({
     db: appDb,
     audit: createAudit(appDb, now),
-    workspaceIds: async () => (await createWorkspaceDirectory(appDb).listStatuses()).map((w) => w.id),
+    workspaceIds: async () => (await createWorkspaceDirectory(appDb, trials).listStatuses()).map((w) => w.id),
     now,
   }),
 );
@@ -758,7 +759,9 @@ const remindShortlists = systemConsumer(
     audit: createAudit(appDb, now),
     reminders: createReminderQueue({ encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY, now }),
     workspaceIds: async () =>
-      (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
+      (await createWorkspaceDirectory(appDb, trials).listStatuses())
+        .filter((w) => w.status === 'active')
+        .map((w) => w.id),
     timeZone: defaultTimeZone,
     now,
   }),
@@ -778,7 +781,9 @@ const remindScorecards = systemConsumer(
     readJob: readJobAsSystem,
     canInterview: canSeeJobAsSystem,
     workspaceIds: async () =>
-      (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
+      (await createWorkspaceDirectory(appDb, trials).listStatuses())
+        .filter((w) => w.status === 'active')
+        .map((w) => w.id),
     now,
   }),
 );

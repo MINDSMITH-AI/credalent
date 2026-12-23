@@ -3,6 +3,10 @@
 import type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
 import type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput } from '../application/plans.ts';
 import type {
+  ChangePlanInput,
+  PlanChangeFields,
+  PlanChangePreview,
+  SubscriptionOverview,
   CreateWorkspaceSubscriptionInput,
   GrantComplimentaryPlusInput,
   SubscriptionExtras,
@@ -34,7 +38,13 @@ export type {
   SubscriptionPeriod,
   WorkspaceSubscriptionFields,
 } from '../domain/workspaceSubscription.ts';
+export { CHANGE_WHEN, renewalAfter } from '../domain/subscriptionChange.ts';
+export type { ChangeWhen } from '../domain/subscriptionChange.ts';
 export type {
+  ChangePlanInput,
+  PlanChangeFields,
+  PlanChangePreview,
+  SubscriptionOverview,
   CreateWorkspaceSubscriptionInput,
   GrantComplimentaryPlusInput,
   SubscriptionExtras,
@@ -172,6 +182,15 @@ export interface SubscriptionConsole {
    * with the same key returns the first one's id and writes nothing.
    */
   createWorkspaceSubscription(input: CreateWorkspaceSubscriptionInput): Promise<{ id: string }>;
+  /** The workspace's plan and seats today, its renewal day and any change to come; null without a subscription. */
+  subscriptionOf(workspaceId: string): Promise<SubscriptionOverview | null>;
+  /** What changing the plan or seats would do (AIV-P5-057), with the next renewal's invoice before VAT. Writes nothing. */
+  previewPlanChange(fields: PlanChangeFields): Promise<PlanChangePreview>;
+  /**
+   * Records the change, now or from the next renewal, audited last (`workspace.plan_changed`, both logs) in the same
+   * transaction. Nothing runs later: the change takes effect by being read against the clock. No member is removed.
+   */
+  changePlan(input: ChangePlanInput): Promise<void>;
   /** Free Plus for a candidate account through its last day, with the reason as the audit note (`subscription.complimentary_granted`). */
   grantComplimentaryPlus(input: GrantComplimentaryPlusInput): Promise<void>;
 }

@@ -92,7 +92,16 @@ export type StatusChangeRequest = z.input<typeof statusChangeSchema>;
  * waiting for approval is decided on the approvals page (AIV-P2-039); a rejected one has nothing left to change.
  */
 export const nextChange = (status: WorkspaceStatus): StatusChange | null =>
-  (({ active: 'suspend', suspended: 'reactivate', pending_approval: null, rejected: null }) as const)[status];
+  // A workspace whose trial ended is stored active, so it can still be suspended.
+  (
+    ({
+      active: 'suspend',
+      trial_ended: 'suspend',
+      suspended: 'reactivate',
+      pending_approval: null,
+      rejected: null,
+    }) as const
+  )[status];
 
 /** Confirm opens only once the reason is long enough, as the server requires. */
 export const reasonReady = (reason: string) => reason.trim().length >= MIN_REASON_LENGTH;
@@ -130,7 +139,11 @@ export type ApprovalModeView = {
 
 /** An operator action on the workspace, from its own audit log: what, when, and the operator's reason. */
 export type OperatorActionRow = {
-  action: (typeof STATUS_CHANGES)[StatusChange]['action'] | 'ai_budget.changed';
+  action:
+    | (typeof STATUS_CHANGES)[StatusChange]['action']
+    | 'ai_budget.changed'
+    | 'workspace.plan_changed'
+    | 'workspace.trial_extended';
   occurredAt: Date;
   reason: string | null;
 };

@@ -29,6 +29,8 @@ const row = (name: string, extra: Partial<WorkspaceRow> = {}): WorkspaceRow => (
   synthetic: false,
   status: 'active',
   activeMembers: 1,
+  trialEndsOn: null,
+  trialExtendedDays: 0,
   jobs: 0,
   ai: { dailyBudget: 2_000_000, overridden: false, days: [{ day: '2026-11-25', tokens: 1_500 }] },
   ...extra,

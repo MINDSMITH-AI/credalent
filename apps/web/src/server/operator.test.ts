@@ -613,10 +613,19 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
       },
     };
     const rate = { ...entry('e4', PIA), action: 'vat.rate_added', after: { vatRateBp: 500, vatCurrency: 'AED' } };
-    listPlatformEntries.mockResolvedValue({ entries: [priced, entry('e2', PIA), started, rate], nextCursor: null });
+    // AIV-P5-057: a change of plan carries the new total.
+    const changed = {
+      ...entry('e5', PIA),
+      action: 'workspace.plan_changed',
+      after: { subscriptionTotalMinor: 414_750, subscriptionCurrency: 'AED' },
+    };
+    listPlatformEntries.mockResolvedValue({
+      entries: [priced, entry('e2', PIA), started, rate, changed],
+      nextCursor: null,
+    });
     pilot.on = true;
     const [billing, other, ...rest] = (await listPlatformAudit({})).rows;
-    expect(rest).toHaveLength(2);
+    expect(rest).toHaveLength(3);
     for (const row of rest) expect(row).toMatchObject({ note: null, before: null, after: null, withheld: true });
     expect(billing).toMatchObject({
       action: 'plan.put_on_sale',

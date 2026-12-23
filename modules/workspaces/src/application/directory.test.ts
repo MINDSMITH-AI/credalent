@@ -12,6 +12,8 @@ const facts = (id: string, name: string, day: number, status: WorkspaceStatus = 
   synthetic: true,
   status,
   activeMembers: 1,
+  trialEndsOn: null,
+  trialExtendedDays: 0,
 });
 const stored = [
   facts('w3', 'Nadia Freelance', 3, 'suspended'),

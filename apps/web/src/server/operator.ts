@@ -4,6 +4,7 @@ import { createQualitySignals } from '@credalent/assessment/composition';
 import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import type {
+  ChangePlanInput,
   ComplimentaryFields,
   EditDraftPlanInput,
   Feature,
@@ -11,9 +12,12 @@ import type {
   FeatureMasterContract,
   FirstInvoice,
   Plan,
+  PlanChangeFields,
+  PlanChangePreview,
   PlanContract,
   PlanFields,
   SubscriptionConsole,
+  SubscriptionOverview,
   WorkspaceSubscriptionFields,
 } from '@credalent/billing';
 import type { Tx } from '@credalent/db';
@@ -58,6 +62,7 @@ import {
   type AiBudgetConsole,
   type AiTokenUse,
   type DirectorySearch,
+  type ExtendTrialInput,
   type StatusChange,
   type WorkspaceDirectory,
   type WorkspaceSummary,
@@ -133,7 +138,7 @@ let reads: { workspaces: WorkspaceDirectory; jobs: JobCounts; ai: AiBudgetConsol
 // The console's metadata reads (ADR-012 point 6): only this file wires them to the pool (ops-metadata-contracts-only).
 const opsReads = () =>
   (reads ??= {
-    workspaces: createWorkspaceDirectory(getDb()),
+    workspaces: createWorkspaceDirectory(getDb(), { trialsEnd: !pilotMode() }),
     jobs: createJobCounts(getDb()),
     ai: createAiBudgetConsole(getDb(), getAudit()),
   });
@@ -207,10 +212,16 @@ export async function setWorkspaceAiBudget(input: {
   await opsReads().ai.setDailyBudget({ operatorId: userId, ...input });
 }
 
-type OperatorActionName = (typeof STATUS_CHANGES)[StatusChange]['action'] | 'ai_budget.changed';
+type OperatorActionName =
+  | (typeof STATUS_CHANGES)[StatusChange]['action']
+  | 'ai_budget.changed'
+  | 'workspace.plan_changed'
+  | 'workspace.trial_extended';
 const OPERATOR_ACTIONS: readonly string[] = [
   ...Object.values(STATUS_CHANGES).map((c) => c.action),
   'ai_budget.changed',
+  'workspace.plan_changed',
+  'workspace.trial_extended',
 ];
 const isOperatorAction = (action: string): action is OperatorActionName => OPERATOR_ACTIONS.includes(action);
 
@@ -715,6 +726,7 @@ const subscriptionConsole = (): SubscriptionConsole =>
   (subscriptions ??= createConsoleSubscriptions({
     workspaceExists: async (id) => (await opsReads().workspaces.getSummary(id)) !== null,
     accountExists: async (id) => (await getIdentity().getUser(id)) !== null,
+    seatsInUse: async (id) => (await opsReads().workspaces.getSummary(id))?.activeMembers ?? 0,
   }));
 
 /** How many workspaces are on each plan, for the feature master's Workspaces column (AIV-P5-039). Counts only. */
@@ -738,6 +750,40 @@ export async function startWorkspaceSubscription(
   return subscriptionConsole().createWorkspaceSubscription({ operatorId: userId, requestKey, fields });
 }
 
+/**
+ * A workspace's subscription today (null without one) and the plans it can move to (AIV-P5-057). Metadata only. Null
+ * while the pilot runs, which shows no plan and ends no trial (ADR-023 point 1): the page then draws no account actions.
+ */
+export async function getWorkspaceSubscription(
+  workspaceId: string,
+): Promise<{ subscription: SubscriptionOverview | null; plans: Plan[] } | null> {
+  await platformOperator();
+  if (pilotMode()) return null;
+  const [subscription, plans] = await Promise.all([
+    subscriptionConsole().subscriptionOf(workspaceId),
+    getPlans().list(),
+  ]);
+  return { subscription, plans };
+}
+
+/** What changing a workspace's plan or seats would do, every amount computed on the server. Writes nothing. */
+export async function previewPlanChange(fields: PlanChangeFields): Promise<PlanChangePreview> {
+  await billingConsole();
+  return subscriptionConsole().previewPlanChange(fields);
+}
+
+/** Changes a workspace's plan or seats as the signed-in operator, once per `requestKey`, audited in both logs. */
+export async function changeWorkspacePlan(input: Omit<ChangePlanInput, 'operatorId'>): Promise<void> {
+  const { userId } = await billingConsole();
+  await subscriptionConsole().changePlan({ ...input, operatorId: userId });
+}
+
+/** Extends a workspace's trial as the signed-in operator, audited in both logs. No trial ends in the pilot. */
+export async function extendWorkspaceTrial(input: Omit<ExtendTrialInput, 'operatorId'>): Promise<void> {
+  const { userId } = await billingConsole();
+  await getWorkspaces().extendTrial({ ...input, operatorId: userId });
+}
+
 /** Gives a candidate account Plus for free until its end date, as the signed-in operator, with the reason in the audit log. */
 export async function giveComplimentaryPlus(fields: ComplimentaryFields): Promise<void> {
   const { userId } = await billingConsole();
@@ -754,7 +800,7 @@ const OPERATOR_SCAN_PAGES = 10;
 
 // A billing entry holds prices, in its values and in the operator's reason. The pilot shows neither (ADR-023 point 1), so
 // the console then says who did what and when and keeps the rest back; the log itself is untouched.
-const BILLING_ENTRY = /^(plan|subscription|vat)\./;
+const BILLING_ENTRY = /^(plan|subscription|vat)\.|^workspace\.plan_changed$/;
 
 /**
  * One page of the platform audit log (AIV-P2-054, ADR-012 point 8), newest first, with each operator's display name by

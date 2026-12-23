@@ -9,6 +9,7 @@ const badges: Record<WorkspaceRow['status'], StatusBadgeStatus> = {
   suspended: 'needsValidation',
   pending_approval: 'informational',
   rejected: 'contradiction',
+  trial_ended: 'needsValidation',
 };
 
 /** The workspace's status with its icon and word, never colour alone (AGENTS.md 4). */

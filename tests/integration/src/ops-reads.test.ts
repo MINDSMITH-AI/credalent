@@ -134,6 +134,8 @@ const facts = (name: string, type: 'in_house' | 'agency', synthetic: boolean, ac
   synthetic,
   status: 'active',
   activeMembers,
+  trialEndsOn: null,
+  trialExtendedDays: 0,
 });
 
 describe('Scenario: Listing workspaces (the read contracts)', () => {
@@ -153,6 +155,8 @@ describe('Scenario: Listing workspaces (the read contracts)', () => {
         synthetic: true,
         status: 'active',
         activeMembers: 0,
+        trialEndsOn: null,
+        trialExtendedDays: 0,
       },
     ]);
     expect(await Promise.all(summaries.map((s) => jobCounts.countJobs(s.id)))).toEqual([0, 2, 5, 0]);

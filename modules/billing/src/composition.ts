@@ -65,7 +65,7 @@ export function createVatMaster(
 export function createSubscriptions(
   db: Db,
   audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
-  exists: Pick<Ports, 'workspaceExists' | 'accountExists'>,
+  app: Pick<Ports, 'workspaceExists' | 'accountExists' | 'seatsInUse' | 'onSubscribed'>,
   now: () => Date = () => new Date(),
 ): SubscriptionConsole {
   return subscriptionUseCases({
@@ -73,7 +73,7 @@ export function createSubscriptions(
       withWorkspace(db, workspaceId, (tx) => work(workspaceSubscriptionStore(tx, audit, workspaceId))),
     inAccount: (accountId, work) => withCandidateAccount(db, accountId, (tx) => work(complimentaryStore(tx, audit))),
     countByPlan: (today) => db.transaction((tx) => countWorkspacesByPlan(tx, today)),
-    ...exists,
+    ...app,
     newId: () => uuidv7(),
     now,
   });
@@ -83,7 +83,7 @@ export function createSubscriptions(
 /** A workspace's add-ons and live overrides, keyed on the request context's workspace id (ADR-012 point 6, #1356). */
 export function createSubscriptionReader(db: Db, now: () => Date = () => new Date()): SubscriptionReader {
   return subscriptionReadUseCases({
-    find: (workspaceId) => db.transaction((tx) => findSubscriptionExtras(tx, workspaceId)),
+    find: (workspaceId, today) => db.transaction((tx) => findSubscriptionExtras(tx, workspaceId, today)),
     now,
   });
 }
