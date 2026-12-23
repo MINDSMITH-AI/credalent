@@ -41,6 +41,7 @@ export function useChannelsController(
   return {
     jobId,
     apiOn: data.apiOn,
+    apiLocked: data.apiLocked === true,
     capReached: data.capReached,
     turnOnOpen,
     onTurnOnOpenChange(open) {
@@ -59,8 +60,9 @@ export function useChannelsController(
       setPending(true);
       setFailed(false);
       try {
-        await services.turnOnApiChannel({ jobId, rightToProcessConfirmed: true });
-        setTurnOnOpen(false);
+        // A lock is the plan changing under an open page: the channel was not turned on.
+        if (await services.turnOnApiChannel({ jobId, rightToProcessConfirmed: true })) setFailed(true);
+        else setTurnOnOpen(false);
       } catch {
         setFailed(true);
       }

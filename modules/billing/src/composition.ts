@@ -165,10 +165,14 @@ export function createUsage(db: Db, config: MeterConfig): UsageContract {
   };
 }
 
+/** What the meter reads of a finished check: the application checked, and whether it was its first. */
+type MeteredRun = { applicationId?: string | undefined; firstCheck?: boolean | undefined };
+
 /**
  * The worker's meter of evidence checks: one per application (one applicant on one job), counted once ever, the first
  * time its evidence is checked (owner, 23 Dec 2026; README, "Meters"). A later run on the same application counts
- * nothing, and an event with no application (a match run's candidate) is not counted. `event` is the evidence module's
+ * nothing (`firstCheck` false, or counted already), one checked before the meter existed included; an event without
+ * `firstCheck` (an older worker's) counts as a first. An event with no application (a match run's candidate) is not counted. `event` is the evidence module's
  * `EvidenceMapped.v1`, passed by the composition root. It is a handler of its own, so its failure is retried and rolls
  * back no other handler's work.
  * shortcut: it shares that event's queue, so a meter that keeps failing holds a consumer slot for each back-off; give
@@ -177,16 +181,14 @@ export function createUsage(db: Db, config: MeterConfig): UsageContract {
 export function createEvidenceCheckMeterHandler({
   event,
   ...config
-}: MeterConfig & { event: EventDefinition<{ applicationId?: string | undefined }> }): Handler<{
-  applicationId?: string | undefined;
-}> {
+}: MeterConfig & { event: EventDefinition<MeteredRun> }): Handler<MeteredRun> {
   const meters = usage(config);
   return {
     event,
     inbox,
     consumer: 'billing.meter.evidence-checks',
-    handle: async (tx, { applicationId }, { workspaceId, occurredAt }) => {
-      if (!applicationId) return;
+    handle: async (tx, { applicationId, firstCheck }, { workspaceId, occurredAt }) => {
+      if (!applicationId || firstCheck === false) return;
       await meters.record(tx, {
         workspaceId,
         featureKey: 'evidence.checks',

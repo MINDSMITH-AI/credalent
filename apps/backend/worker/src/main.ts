@@ -110,6 +110,7 @@ const {
   createProfileExpansionHandler,
   createRepositoryReadHandler,
   createRequestAnsweredHandler,
+  readCheckedSinceAsSystem,
   recordMappingFailureAsSystem,
   createRepositoryRefreshHandler,
   EVIDENCE_QUEUE,
@@ -448,7 +449,9 @@ const usage = createUsage(sideDb, {
 // Whether this mapping is an application's first evidence check, the only kind the quota holds.
 const firstCheck = firstEvidenceCheck({
   applicationOf: (workspaceId, candidateId, jobId) =>
-    withWorkspace(sideDb, workspaceId, (tx) => readApplicationIdAsSystem(tx, workspaceId, candidateId, jobId)),
+    withWorkspace(sideDb, workspaceId, (tx) => readApplicationStageAsSystem(tx, workspaceId, candidateId, jobId)),
+  checkedSince: (workspaceId, candidateId, jobId, since) =>
+    withWorkspace(sideDb, workspaceId, (tx) => readCheckedSinceAsSystem(tx, workspaceId, candidateId, jobId, since)),
   counted: (workspaceId, applicationId) => usage.counted(workspaceId, 'evidence.checks', applicationId),
 });
 // The feature guard (AIV-P5-043): asked at job intake, on the side pool, with no memo, so a changed plan applies to the
@@ -577,7 +580,7 @@ if (mapping)
         }),
         ...createApprovedRubricReads(),
         applications: createApplicationReads(),
-        applicationOf: readApplicationIdAsSystem,
+        applicationOf: readApplicationStageAsSystem,
         readPerson: readPersonAsSystem,
         // A run takes at most three quarters of the day's budget (AIV-P2-021).
         matchBudgetSpent: async (workspaceId) => {

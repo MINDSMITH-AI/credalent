@@ -94,7 +94,7 @@ import { createGitHub, type GitHubConfig } from './infrastructure/github.ts';
 import { createLinkFetcher } from './infrastructure/linkFetch.ts';
 import { linkReadStore } from './infrastructure/linkReadStore.ts';
 import { profileExpansionStore } from './infrastructure/profileExpansionStore.ts';
-import { mappingStore } from './infrastructure/mappingStore.ts';
+import { hasMappingRun, mappingStore } from './infrastructure/mappingStore.ts';
 import {
   expandProfile,
   listedProfileUseCases,
@@ -450,6 +450,19 @@ export const readEvidenceForJobAsSystem = async (tx: Tx, workspaceId: string, ca
   }
   return items;
 };
+
+/**
+ * Whether this person's evidence was already checked for the job since `since`, when their application arrived
+ * (AIV-P5-045): a run before it (a talent-match run on someone who had not applied) does not count. For the composition
+ * roots, which decide what a check costs; this module knows nothing of that. Not authorised itself.
+ */
+export const readCheckedSinceAsSystem = (
+  tx: Tx,
+  workspaceId: string,
+  candidateId: string,
+  jobId: string,
+  since: Date,
+) => hasMappingRun(tx, workspaceId, candidateId, jobId, { since });
 
 /** A mapping the worker could not schedule again (AIV-P5-043): "could not assess", with "Try again". */
 export const recordMappingFailureAsSystem = (
@@ -1182,8 +1195,13 @@ export function createEvidenceMappingHandlers(config: {
   /** The jobs module's `createApprovedRubricReads().rubricGuides`: absent, the mapping prompt has no level guide. */
   rubricGuides?: MappingPorts['rubricGuides'];
   applications: ApplicationsPort;
-  /** The candidate's application to the job, or null (the intake module's `readApplicationIdAsSystem`). */
-  applicationOf: (tx: Tx, workspaceId: string, candidateId: string, jobId: string) => Promise<string | null>;
+  /** The candidate's application to the job, or null (the intake module's `readApplicationStageAsSystem`). */
+  applicationOf: (
+    tx: Tx,
+    workspaceId: string,
+    candidateId: string,
+    jobId: string,
+  ) => Promise<{ id: string; receivedAt: Date } | null>;
   readPerson: ReadPerson;
   scheduler: Scheduler;
   /** True once a match run has used its share of today's budget (AIV-P2-021), so applicants keep the rest. */
@@ -1262,11 +1280,19 @@ export function createEvidenceMappingHandlers(config: {
     model: modelOf('evidence.mapToCompetency'),
     hash: hashToken,
     publishMapped: async (tx, run, dropsUnmatched, narrowedReferences) => {
-      const applicationId = await config.applicationOf(tx, run.workspaceId, run.candidateId, run.jobId);
+      const application = await config.applicationOf(tx, run.workspaceId, run.candidateId, run.jobId);
+      // No run for them since they applied, before this one: `run.createdAt` is this run's time also when it publishes an
+      // earlier run's result again, so that stored run is seen as earlier.
+      const firstCheck =
+        application &&
+        !(await hasMappingRun(tx, run.workspaceId, run.candidateId, run.jobId, {
+          since: application.receivedAt,
+          before: run.createdAt,
+        }));
       await enqueue(tx, outbox, EvidenceMappedV1, {
         workspaceId: run.workspaceId,
         payload: {
-          ...(applicationId && { applicationId }),
+          ...(application && { applicationId: application.id, firstCheck: firstCheck === true }),
           candidateId: run.candidateId,
           jobId: run.jobId,
           rubricVersionId: run.rubricVersionId,

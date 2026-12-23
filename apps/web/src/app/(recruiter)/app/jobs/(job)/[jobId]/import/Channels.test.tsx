@@ -72,6 +72,23 @@ describe('the API channel card', () => {
     expect(await violations()).toEqual([]);
   });
 
+  // SAFETY: mutation check: drew the plain button whatever apiLocked said -> this test failed
+  it('without api.access the switch is locked with its reason, and does nothing (AIV-P5-043)', async () => {
+    const { user, fake } = await show({ apiLocked: true });
+    const locked = screen.getByRole('button', { name: 'Turn on', description: /Not in your plan/ });
+    expect(locked.getAttribute('aria-disabled')).toBe('true');
+    await user.click(locked);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(fake.turnOnApiChannel).not.toHaveBeenCalled();
+    expect(await violations()).toEqual([]);
+  });
+
+  it('a channel left on by a plan that lost it says why and can still be turned off', async () => {
+    await show({ apiOn: true, apiLocked: true });
+    expect(screen.getByText(/Not in your plan/)).toBeTruthy();
+    expect(button('Turn off').getAttribute('aria-disabled')).toBeNull();
+  });
+
   // SAFETY: mutation check: dropped `!confirmed` from onTurnOn and the button's disabled -> this test failed
   it('turns on by keyboard only once the recruiter ticks the responsibility line', async () => {
     const { user, fake } = await show();

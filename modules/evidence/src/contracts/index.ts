@@ -299,6 +299,7 @@ export const EvidenceMappingFailedV1 = {
  * `unmatchedAuthorship` when the run no longer counts links the newest run stored from a repository with no commit
  * matched to the candidate, so the score change is audited with that reason (AIV-P1-459). `applicationId` is the
  * candidate's application to this job (AIV-P5-045), absent for someone who has none (a match run's candidate).
+ * `firstCheck`, with it: whether this is the first run stored for them since they applied; false for a re-run.
  */
 export const EvidenceMappedV1 = {
   type: 'EvidenceMapped.v1',
@@ -308,6 +309,7 @@ export const EvidenceMappedV1 = {
     rubricVersionId: z.uuid(),
     mappingId: z.uuid(),
     applicationId: z.uuid().optional(),
+    firstCheck: z.boolean().optional(),
     githubProven: z.literal(true).optional(),
     classifierVersion: z.int().positive().optional(),
     unmatchedAuthorship: z.literal(true).optional(),
@@ -322,6 +324,7 @@ export const EvidenceMappedV1 = {
   rubricVersionId: string;
   mappingId: string;
   applicationId?: string | undefined;
+  firstCheck?: boolean | undefined;
   githubProven?: true | undefined;
   classifierVersion?: number | undefined;
   unmatchedAuthorship?: true | undefined;

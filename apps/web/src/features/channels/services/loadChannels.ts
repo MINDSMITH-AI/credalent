@@ -2,16 +2,22 @@ import 'server-only';
 import { defaultLocale, formatDateTime } from '@credalent/i18n';
 import { log } from '@credalent/observability';
 import { unstable_rethrow } from 'next/navigation';
+import { featureState } from '@/server/features';
 import { getIntake } from '@/server/intake';
 import { inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import type { ChannelsData, ReviewRow } from '../domain/channels.ts';
 
 /** The job's channels and Needs review list; intake refuses anyone but an admin or recruiter. Null with no workspace. */
 export async function loadChannels(jobId: string): Promise<ChannelsData | null> {
-  const channels = await inActiveWorkspace((ctx) => getIntake().jobChannels(ctx, jobId));
+  const channels = await inActiveWorkspace(async (ctx) => ({
+    // Intake authorises the member first.
+    ...(await getIntake().jobChannels(ctx, jobId)),
+    apiLocked: (await featureState(ctx, 'api.access')).lock !== null,
+  }));
   if (!channels) return null;
   return {
     apiOn: channels.value.on.includes('api'),
+    apiLocked: channels.value.apiLocked,
     capReached: channels.value.capReached,
     review: await loadReview(jobId),
   };

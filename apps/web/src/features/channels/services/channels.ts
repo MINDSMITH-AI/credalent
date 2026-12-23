@@ -2,6 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import type { FeatureLock } from '@/features/shell/domain/featureLock';
+import { featureLock } from '@/server/features';
 import { getIntake } from '@/server/intake';
 import { workspaceAction } from '@/server/workspace';
 import { MAX_ADD } from '../domain/channels.ts';
@@ -15,7 +17,10 @@ const refresh = (jobId: string) => revalidatePath(`/app/jobs/${jobId}/import`);
 
 export const turnOnApiChannel = workspaceAction(
   'candidate.create',
-  async (ctx, { jobId }): Promise<void> => {
+  async (ctx, { jobId }): Promise<FeatureLock | void> => {
+    // AIV-P5-043: after `candidate.create`; turning it off always works.
+    const lock = await featureLock(ctx, 'api.access');
+    if (lock) return lock;
     await getIntake().setChannel(ctx, {
       jobId,
       channel: 'api',

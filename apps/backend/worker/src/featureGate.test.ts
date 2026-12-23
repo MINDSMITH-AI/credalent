@@ -118,18 +118,20 @@ describe('the shortlist reminders (AIV-P5-043)', () => {
   });
 });
 
-const holds = (applicationId: string | null, counted: boolean, match?: true) =>
-  firstEvidenceCheck({ applicationOf: async () => applicationId, counted: async () => counted })(envelope.workspaceId, {
-    candidateId: 'c',
-    jobId: 'j',
-    ...(match && { match }),
-  });
+const holds = (applied: boolean, checked: boolean, counted: boolean, match?: true) =>
+  firstEvidenceCheck({
+    applicationOf: async () => (applied ? { id: 'a', receivedAt: now } : null),
+    checkedSince: async () => checked,
+    counted: async () => counted,
+  })(envelope.workspaceId, { candidateId: 'c', jobId: 'j', ...(match && { match }) });
 
 describe('which mappings the quota holds (owner, 23 Dec 2026)', () => {
   it("an application's first check only: never a re-run, a talent-match run or someone who did not apply", async () => {
-    expect(await holds('a', false)).toBe(true);
-    expect(await holds('a', true)).toBe(false);
-    expect(await holds(null, false)).toBe(false);
-    expect(await holds('a', false, true)).toBe(false);
+    expect(await holds(true, false, false)).toBe(true);
+    // Checked before the meter existed.
+    expect(await holds(true, true, false)).toBe(false);
+    expect(await holds(true, false, true)).toBe(false);
+    expect(await holds(false, false, false)).toBe(false);
+    expect(await holds(true, false, false, true)).toBe(false);
   });
 });

@@ -33,7 +33,7 @@ import {
   applicationRecords,
   createApplicationReads,
   createIntake,
-  readApplicationIdAsSystem,
+  readApplicationStageAsSystem,
 } from '@credalent/intake/composition';
 import type { JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
@@ -248,7 +248,7 @@ beforeAll(async () => {
       now: () => NOW,
     }) as Handler<unknown>,
     ...createEvidenceMappingHandlers({
-      applicationOf: readApplicationIdAsSystem,
+      applicationOf: readApplicationStageAsSystem,
       ai: {
         generateStructured: (async (request: {
           sources: { id: string; text: string }[];

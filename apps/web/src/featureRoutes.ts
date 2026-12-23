@@ -81,7 +81,15 @@ export const FEATURE_ROUTES: Record<FeatureKey, readonly FeatureRoute[]> = {
     { route: '/settings/api', at: [settings, web('features/settings/services/apiKeys.ts')] },
     // The inbound applications API (AIV-P2-172) is the one token-authenticated API: every API-key route goes through it.
     // Its monthly CV allowance (`intake.cvs`) is AIV-P2-177's.
-    { route: '/api/*', at: [web('server/apiKeyEndpoint.ts')] },
+    {
+      route: '/api/*',
+      at: [
+        web('server/apiKeyEndpoint.ts'),
+        // The job's Add CVs page: its API switch is locked too.
+        web('features/channels/services/loadChannels.ts'),
+        web('features/channels/services/channels.ts'),
+      ],
+    },
   ],
   'api.connector': [
     { route: '/api/mcp', at: [web('server/mcp.ts')] },

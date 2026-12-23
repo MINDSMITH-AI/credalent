@@ -9,11 +9,12 @@ import { createEntitlements, createPlans, createSubscriptions, createUsage } fro
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, migrateModules, MODULES, newEnvelope, withWorkspace, type Db } from '@credalent/db';
 import type { Handler } from '@credalent/db/consumer';
+import { uuidv7 } from '@credalent/db/uuidv7';
 import { createDecisions } from '@credalent/decisions/composition';
 import { EvidenceMappingRequestedV1 } from '@credalent/evidence';
-import { createEvidence } from '@credalent/evidence/composition';
+import { createEvidence, readCheckedSinceAsSystem } from '@credalent/evidence/composition';
 import { createApiKeys, createIdentity } from '@credalent/identity/composition';
-import { createCandidateJobResolver, createIntake, readApplicationIdAsSystem } from '@credalent/intake/composition';
+import { createCandidateJobResolver, createIntake, readApplicationStageAsSystem } from '@credalent/intake/composition';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import { createWorkspaces, settingsAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -35,6 +36,12 @@ vi.mock('../../../apps/web/src/server/auth', () => ({
   getSessionUserId: async () => who.userId,
   sessionProof: async () => ({ mfaAt: Math.floor(Date.now() / 1000) }),
   getIdentity: () => who.users,
+}));
+// No file storage, except where a test gives one.
+const storage = vi.hoisted(() => ({ files: null as unknown }));
+vi.mock('../../../apps/web/src/server/files.ts', async (original) => ({
+  ...(await original<object>()),
+  getFiles: () => storage.files,
 }));
 vi.mock('../../../apps/web/node_modules/next/cache.js', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../apps/web/node_modules/next/headers.js', () => ({ headers: async () => new Headers() }));
@@ -293,7 +300,7 @@ describe('Limits are counted from stored rows and take nothing away', () => {
     expect(await invite('omar.invited@example.com')).toMatchObject({ error: null });
   });
 
-  // SAFETY: mutation check: closed every other open job in the reopen branch -> this test failed (no job left open)
+  // SAFETY: mutation check: removed the lock return from the reopen branch -> this test failed (the job reopened)
   it('at 1 of 1 live jobs a closed job stays closed and the open one stays open', async () => {
     const { closeJob } = await load('features/job-header/services/closeJob.ts');
     as(ids.alex);
@@ -613,6 +620,7 @@ describe('refusals write nothing, and the quota takes nothing away (AIV-P5-043, 
   // SAFETY: mutation check: made holdEvidenceChecks wrap nothing -> this test failed
   // SAFETY: mutation check: held re-runs of counted applications too -> this test failed
   // SAFETY: mutation check: emptied the ranking at the quota in loadRanking -> this test failed
+  // SAFETY: mutation check: made the mapping-run read find nothing -> this test failed ("Re-assess" refused)
   it('at the quota only a first check waits; scores, ranks and a person’s decision are untouched', async () => {
     const { loadRanking } = await load('features/ranking/services/loadRanking.ts');
     const { retryCv } = await load('features/evidence-profile/services/retryCv.ts');
@@ -622,10 +630,19 @@ describe('refusals write nothing, and the quota takes nothing away (AIV-P5-043, 
     const month = sql`to_char(now() at time zone 'Asia/Dubai', 'YYYY-MM')`;
     const { personId: maya } = await gulf.apply('Maya Haddad', 'maya.haddad@example.com');
     const applicationOf = (workspaceId: string, candidateId: string, jobId: string) =>
-      withWorkspace(app, workspaceId, (tx) => readApplicationIdAsSystem(tx, workspaceId, candidateId, jobId));
-    // Sara's check was counted; Maya's has never run.
-    await admin.execute(sql`insert into billing.usage_item (workspace_id, feature_key, item_id, month, counted_at)
-      values (${ws.gulf}, 'evidence.checks', ${await applicationOf(ws.gulf, gulf.personId, openJob)}, ${month}, now())`);
+      withWorkspace(app, workspaceId, (tx) => readApplicationStageAsSystem(tx, workspaceId, candidateId, jobId));
+    const cvState = async (personId: string) =>
+      (await loadRanking(openJob)).rows.find((r: { personId: string }) => r.personId === personId)?.cv?.state;
+    // Sara was checked before the meter existed: her stored mapping run and no counted item. Maya, who applied just now,
+    // has a CV read and no run.
+    await admin.execute(sql`insert into evidence.mapping
+      (id, workspace_id, candidate_id, job_id, rubric_version_id, prompt_version, model, changes, created_at)
+      values (gen_random_uuid(), ${ws.gulf}, ${gulf.personId}, ${openJob}, gen_random_uuid(), 'v0', 'synthetic', '[]', now())`);
+    const [cv] = await admin.execute<{ id: string }>(sql`insert into evidence.source
+      (id, workspace_id, candidate_id, kind, label, captured_at, synthetic, created_at)
+      values (gen_random_uuid(), ${ws.gulf}, ${maya}, 'cv', 'CV', now(), true, now()) returning id`);
+    await admin.execute(sql`insert into evidence.cv_parse (workspace_id, source_id, candidate_id, status)
+      values (${ws.gulf}, ${cv?.id}, ${maya}, 'parsed')`);
     const standing = async () => ({
       results: await admin.execute(sql`select * from assessment.result order by id`),
       ranking: (await loadRanking(openJob)).rows.map((r: { personId: string; score?: unknown }) => [
@@ -637,6 +654,11 @@ describe('refusals write nothing, and the quota takes nothing away (AIV-P5-043, 
     await admin.execute(sql`insert into billing.usage_meter
       (workspace_id, feature_key, month, used, overage_units, overage_amount_minor, updated_at)
       values (${ws.gulf}, 'evidence.checks', ${month}, 500, 0, 0, now())`);
+
+    // SAFETY: a check waiting at the quota says so, and nothing says it is running.
+    expect(await cvState(maya)).toBe('notInspected');
+    // "Re-assess" on Sara, checked before the meter existed, is not refused.
+    expect(await retryCv({ kind: 'reassess', candidateId: gulf.personId, jobId: openJob })).toEqual({ ok: true });
 
     // The web app: the refusal is a 429 body with the key alone, and only for the check never made.
     const queued = (await stored())?.['requests'];
@@ -652,6 +674,8 @@ describe('refusals write nothing, and the quota takes nothing away (AIV-P5-043, 
     });
     const firstCheck = firstEvidenceCheck({
       applicationOf,
+      checkedSince: (workspaceId, candidateId, jobId, since) =>
+        withWorkspace(app, workspaceId, (tx) => readCheckedSinceAsSystem(tx, workspaceId, candidateId, jobId, since)),
       counted: (workspaceId, id) => usage.counted(workspaceId, 'evidence.checks', id),
     });
     const deliver = async (payload: MappingRequest, pilot = false) => {
@@ -717,16 +741,56 @@ const sendCv = async (key: string, jobId: string) => {
 
 describe('the inbound API follows `api.access` (AIV-P5-043)', () => {
   // SAFETY: mutation check: removed the api.access check from apiKeyEndpoint -> this test failed
+  // SAFETY: mutation check: asked the api.access gate after the handler -> this test failed (an arrival was stored)
   it('a valid key of a plan without it is refused with the key only, and nothing is stored', async () => {
     const { key } = await apiKeyFor(ws.gulf, ids.alex);
-    const before = await inbound();
-    expect(await sendCv(key, openJob)).toEqual({
-      status: 403,
-      body: { error: 'feature_not_in_plan', feature: 'api.access' },
+    // Everything a call past the gate needs to store the CV: the job's channel on, and storage.
+    const { getIntake } = await load('server/intake.ts');
+    await createWorkspaces(app, createAudit(app)).withWorkspace({ userId: ids.alex }, ws.gulf, (ctx) =>
+      getIntake().setChannel(ctx, {
+        jobId: openJob,
+        channel: 'api',
+        enabled: true,
+        rightToProcessConfirmed: true,
+        wordingKey: 'channels.rightToProcess.v1',
+      }),
+    );
+    // Storage that keeps the file's row, scan pending, so intake takes the CV.
+    const storeUpload = async (ctx: { workspaceId: string; userId: string }) => {
+      const id = uuidv7();
+      await admin.execute(sql`insert into files.file
+        (id, workspace_id, purpose, content_type, size_bytes, status, blob_path, uploaded_by, created_at)
+        values (${id}, ${ctx.workspaceId}, 'cv', 'application/pdf', 1, 'pending', ${id}, ${ids.alex}, now())`);
+      return id;
+    };
+    storage.files = { files: { storeUpload, discardUploads: async () => {} } };
+    try {
+      const before = await inbound();
+      expect(await sendCv(key, openJob)).toEqual({
+        status: 403,
+        body: { error: 'feature_not_in_plan', feature: 'api.access' },
+      });
+      expect(await inbound()).toEqual(before);
+      // The key is checked first: a wrong one learns nothing about the plan.
+      expect((await sendCv('not-a-key', openJob)).status).toBe(401);
+    } finally {
+      storage.files = null;
+    }
+  });
+
+  // SAFETY: mutation check: removed the lock return from turnOnApiChannel -> this test failed
+  it('the job’s API switch cannot be turned on without it, and can always be turned off', async () => {
+    const { turnOnApiChannel, turnOffApiChannel } = await load('features/channels/services/channels.ts');
+    as(ids.alex);
+    const before = await audited();
+    expect(await turnOnApiChannel({ jobId: openJob, rightToProcessConfirmed: true })).toEqual({
+      error: 'feature_not_in_plan',
+      feature: 'api.access',
     });
-    expect(await inbound()).toEqual(before);
-    // The key is checked first: a wrong one learns nothing about the plan.
-    expect((await sendCv('not-a-key', openJob)).status).toBe(401);
+    expect(await audited()).toBe(before);
+    // The call before turned it on through the module.
+    await turnOffApiChannel({ jobId: openJob });
+    expect(await audited()).toBe((before ?? 0) + 1);
   });
 
   it('a plan with it is not refused, and revoking a key stays allowed without it', async () => {

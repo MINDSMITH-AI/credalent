@@ -117,20 +117,29 @@ export type MappingRequest = { candidateId: string; jobId: string; match?: true 
 
 /**
  * Whether the quota may hold this mapping: only an application's first evidence check uses it (owner, 23 Dec 2026). A
- * talent-match run (someone who did not apply) and a re-run for an application already counted use none.
+ * talent-match run (someone who did not apply) and a re-run use none: the evidence module says whether this person was
+ * checked since they applied (before the meter existed too), and the meter whether the application was counted.
  */
 export const firstEvidenceCheck =
   ({
     applicationOf,
+    checkedSince,
     counted,
   }: {
-    applicationOf(workspaceId: string, candidateId: string, jobId: string): Promise<string | null>;
+    applicationOf(
+      workspaceId: string,
+      candidateId: string,
+      jobId: string,
+    ): Promise<{ id: string; receivedAt: Date } | null>;
+    checkedSince(workspaceId: string, candidateId: string, jobId: string, since: Date): Promise<boolean>;
     counted(workspaceId: string, applicationId: string): Promise<boolean>;
   }) =>
   async (workspaceId: string, { candidateId, jobId, match }: MappingRequest) => {
     if (match) return false;
-    const applicationId = await applicationOf(workspaceId, candidateId, jobId);
-    return applicationId !== null && !(await counted(workspaceId, applicationId));
+    const application = await applicationOf(workspaceId, candidateId, jobId);
+    if (!application) return false;
+    if (await checkedSince(workspaceId, candidateId, jobId, application.receivedAt)) return false;
+    return !(await counted(workspaceId, application.id));
   };
 
 /** Who is sent shortlist reminders: a workspace without the client page is not, as its link would show no pack. */
