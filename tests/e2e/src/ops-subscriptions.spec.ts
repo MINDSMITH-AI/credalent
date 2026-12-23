@@ -15,7 +15,7 @@ async function teamOnSale(page: Page, name: string) {
   await page.getByLabel('Plan name').fill(name);
   await page.getByLabel('One-line description').fill('For a hiring team.');
   await page.getByLabel('Price in AED').fill('1450');
-  await page.getByLabel('Members included').fill('10');
+  await page.getByLabel('Members included', { exact: true }).fill('10');
   await page.getByLabel('Live jobs', { exact: true }).fill('5');
   await page.getByLabel('Extra member').fill('120');
   await page.getByLabel('CVs read').fill('200');
