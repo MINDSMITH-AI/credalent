@@ -13,6 +13,10 @@ import {
   countWorkspacesPerPlan,
   createDraftPlan,
   applyStatusChange,
+  changeWorkspacePlan,
+  extendWorkspaceTrial,
+  getWorkspaceSubscription,
+  previewPlanChange,
   dashboardReads,
   editFeatureInMaster,
   giveComplimentaryPlus,
@@ -865,5 +869,33 @@ describe('subscriptions (AIV-P5-028)', () => {
     await expect(giveComplimentaryPlus(gift)).rejects.toThrow('404');
     expect(subscriptionContract.createWorkspaceSubscription).not.toHaveBeenCalled();
     expect(subscriptionContract.grantComplimentaryPlus).not.toHaveBeenCalled();
+  });
+});
+
+// AIV-P5-057: the account actions of a workspace.
+describe('the plan and trial operations', () => {
+  const change = { workspaceId: DEMO, planId: DEMO, members: 5, when: 'now' } as const;
+  const operations = [
+    () => getWorkspaceSubscription(DEMO),
+    () => previewPlanChange(change),
+    () => changeWorkspacePlan({ requestKey: DEMO, basedOn: 0, reason: 'Agreed on a call', fields: change }),
+    () =>
+      extendWorkspaceTrial({ workspaceId: DEMO, days: 7, expectedEndsOn: '2026-12-10', reason: 'Agreed on a call' }),
+  ];
+
+  // SAFETY: mutation check: removed `await platformOperator()` from getWorkspaceSubscription and made billingConsole
+  // skip it -> this test failed (resolved)
+  it('Scenario: Non-operators are refused: a signed-in admin gets 403 from each', async () => {
+    session.mockResolvedValue(ALEX);
+    for (const operation of operations) await expect(operation()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+  });
+
+  it('are not there while the pilot runs: no plan is read, no plan changes and no trial is extended', async () => {
+    session.mockResolvedValue(PIA);
+    pilot.on = true;
+    const [read, ...writes] = operations;
+    expect(await read?.()).toBeNull();
+    for (const operation of writes) await expect(operation()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+    pilot.on = false;
   });
 });
