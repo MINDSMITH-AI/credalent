@@ -5,7 +5,10 @@ import {
   complimentaryRequestSchema,
   createWorkspaceRequestSchema,
   emptyForm,
+  featureRows,
+  firstDraft,
   idEnding,
+  membersOf,
   periodsOf,
   sellablePlans,
   type Plan,
@@ -22,6 +25,7 @@ const plan = (over: Partial<Plan> = {}): Plan => ({
   audience: 'workspace',
   name: 'Team',
   description: 'For a hiring team.',
+  pricing: 'list',
   price: aed(145_000),
   yearlyPrice: null,
   period: 'monthly',
@@ -36,6 +40,7 @@ const plan = (over: Partial<Plan> = {}): Plan => ({
   visibility: 'public',
   features: {},
   status: 'on_sale',
+  updatedAt: '2026-12-01T00:00:00.000Z',
   ...over,
 });
 const form = (over: Partial<SubscriptionFormValues> = {}): SubscriptionFormValues => ({
@@ -82,7 +87,12 @@ describe('the workspace form', () => {
   });
 
   it('turns what was typed into the request: the choice only, never an amount', () => {
-    expect(checkWorkspaceForm(form({ members: ' 12 ' }))).toEqual({
+    const overrides = {
+      'core.members': { value: ' 14 ', endsOn: '2027-03-31' },
+      'packs.client': { value: 'on', endsOn: '2027-03-01' },
+    };
+    const reason = 'Pilot agreement';
+    expect(checkWorkspaceForm(form({ members: ' 12 ', addOns: ['interviews.live'], overrides, reason }))).toEqual({
       request: {
         workspaceId: WORKSPACE,
         planId: PLAN,
@@ -90,6 +100,12 @@ describe('the workspace form', () => {
         period: 'monthly',
         startsOn: '2026-12-01',
         payment: 'invoice',
+        addOns: ['interviews.live'],
+        overrides: [
+          { featureKey: 'core.members', value: { kind: 'number', value: 14 }, endsOn: '2027-03-31' },
+          { featureKey: 'packs.client', value: { kind: 'on' }, endsOn: '2027-03-01' },
+        ],
+        reason,
       },
     });
   });
@@ -101,8 +117,50 @@ describe('the workspace form', () => {
     ['members that are not a number', { members: 'ten' }, { members: 'members_invalid' }],
     ['no members at all', { members: '0' }, { members: 'members_invalid' }],
     ['a start day that is not a day', { startsOn: '1 Dec' }, { startsOn: 'starts_on_invalid' }],
+    ['no reason', {}, { reason: 'reason_required' }],
+    [
+      'an agreed change without its day',
+      { overrides: { 'packs.client': { value: 'on', endsOn: '' } } },
+      { 'override:packs.client': 'override_ends_on_required' },
+    ],
+    [
+      'an agreed value that is not a number',
+      { overrides: { 'core.jobs': { value: 'ten', endsOn: '2027-03-31' } } },
+      { 'override:core.jobs': 'override_value_invalid' },
+    ],
   ])('refuses %s, beside its field', (_name, over, errors) => {
     expect(checkWorkspaceForm(form(over))).toEqual({ errors });
+  });
+});
+
+describe('What they get', () => {
+  it('takes number or switch from the master’s type, so a quota the plan holds no value for is still a number', () => {
+    const feature = { key: 'intake.cvs', label: 'CVs read', group: 'intake', type: 'monthly_quota' } as const;
+    const [row] = featureRows([{ ...feature, routes: ['/jobs'] }], plan());
+    expect(row).toMatchObject({ numeric: true, gives: { kind: 'unset' } });
+    expect(row && firstDraft(row)).toEqual({ value: '', endsOn: '' });
+  });
+});
+
+describe('What they get, without a limit', () => {
+  it('reads Any members and Unlimited live jobs, and a number can still be agreed for them', () => {
+    const master = ['core.members', 'core.jobs'].map((key) => ({
+      key,
+      label: key,
+      group: 'core' as const,
+      type: 'limit' as const,
+      routes: ['/jobs'],
+    }));
+    const rows = featureRows(master, plan({ membersIncluded: 'unlimited', liveJobs: 'unlimited', extraMember: null }));
+    expect(rows.map((row) => [row.numeric, row.gives.kind])).toEqual([
+      [true, 'any'],
+      [true, 'unlimited'],
+    ]);
+    expect(rows.map((row) => firstDraft(row).value)).toEqual(['', '']);
+    const overrides = { 'core.jobs': { value: '20', endsOn: '2027-03-31' } };
+    expect(checkWorkspaceForm(form({ overrides, reason: 'Pilot agreement' }))).toMatchObject({
+      request: { overrides: [{ featureKey: 'core.jobs', value: { kind: 'number', value: 20 } }] },
+    });
   });
 });
 
@@ -149,6 +207,9 @@ describe('the requests', () => {
     period: 'monthly',
     startsOn: '2026-12-01',
     payment: 'invoice',
+    addOns: [],
+    overrides: [],
+    reason: 'Pilot agreement',
     requestKey: SARA,
   };
 
@@ -159,5 +220,22 @@ describe('the requests', () => {
     expect(
       complimentaryRequestSchema.safeParse({ accountId: SARA, endsOn: '2027-02-28', reason: 'x', extra: 1 }).success,
     ).toBe(false);
+  });
+});
+
+describe('plans without a price or a member limit (AIV-P5-076)', () => {
+  it('does not offer a free trial or a plan by agreement', () => {
+    const all = [
+      plan(),
+      plan({ id: 'f', pricing: 'free_trial', price: null, period: null }),
+      plan({ id: 'g', pricing: 'by_agreement', price: null, period: 'yearly' }),
+    ];
+    expect(sellablePlans(all).map((p) => p.id)).toEqual([PLAN]);
+  });
+
+  it('suggests the included members, and none without a limit or a plan', () => {
+    expect(membersOf(plan())).toBe('10');
+    expect(membersOf(plan({ membersIncluded: 'unlimited' }))).toBe('');
+    expect(membersOf(undefined)).toBe('');
   });
 });

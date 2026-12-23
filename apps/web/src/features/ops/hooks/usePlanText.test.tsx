@@ -21,6 +21,7 @@ const team: PlanFields = {
   audience: 'workspace',
   name: 'Team',
   description: 'For agencies.',
+  pricing: 'list',
   price: aed(145_000),
   yearlyPrice: aed(1_450_000),
   period: 'monthly_and_yearly',
@@ -81,5 +82,43 @@ describe('plan text', () => {
   it("gives a candidate plan the artboard's terms", () => {
     expect(text().includes(graduates)).toBe('Needs a verified university email. Normal Plus price after 12 months.');
     expect(text().includes({ ...graduates, endsAfterMonths: null, eligibility: 'anyone' })).toBe('Anyone can buy it.');
+  });
+});
+
+describe('plans without a list price or a limit (AIV-P5-076)', () => {
+  const trial: PlanFields = {
+    ...team,
+    pricing: 'free_trial',
+    price: null,
+    yearlyPrice: null,
+    period: null,
+    membersIncluded: 3,
+    liveJobs: 2,
+    features: {},
+  };
+  const agreed: PlanFields = {
+    ...trial,
+    pricing: 'by_agreement',
+    period: 'yearly',
+    trialDays: 0,
+    membersIncluded: 'unlimited',
+    liveJobs: 'unlimited',
+  };
+
+  it('reads "Free" over the days, and "By agreement" over "invoiced yearly"', () => {
+    expect(text().price(trial)).toEqual({ amount: 'Free', rest: '14 days', card: 'Free for 14 days' });
+    expect(text().price(agreed)).toEqual({
+      amount: 'By agreement',
+      rest: 'invoiced yearly',
+      card: 'By agreement, invoiced yearly',
+    });
+  });
+
+  it('includes "Any number of members" and "unlimited jobs", and no trial suffix on a free plan', () => {
+    expect(text().includes(trial)).toBe('3 members · 2 live jobs');
+    expect(text().includes(agreed)).toBe('Any number of members · unlimited jobs');
+    expect(text().includes({ ...team, liveJobs: 'unlimited', trialDays: 0, features: {} })).toBe(
+      '10 members · unlimited jobs',
+    );
   });
 });

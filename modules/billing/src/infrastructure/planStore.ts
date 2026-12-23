@@ -1,6 +1,6 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
-import { asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { PlanStore } from '../application/plans.ts';
 import { CURRENCY, type FeatureValue, type Money, type Plan, type PlanFeatures } from '../domain/plan.ts';
 import { featureStore } from './featureStore.ts';
@@ -30,13 +30,14 @@ const toPlan = (row: typeof plan.$inferSelect, features: PlanFeatures): Plan => 
   audience: row.audience,
   name: row.name,
   description: row.description,
-  price: { amountMinor: row.priceAmountMinor, currency: CURRENCY },
+  pricing: row.pricing,
+  price: money(row.priceAmountMinor),
   yearlyPrice: money(row.yearlyPriceAmountMinor),
   period: row.period,
   vat: row.vat,
   trialDays: row.trialDays,
-  membersIncluded: row.membersIncluded,
-  liveJobs: row.liveJobs,
+  membersIncluded: row.membersUnlimited ? 'unlimited' : row.membersIncluded,
+  liveJobs: row.liveJobsUnlimited ? 'unlimited' : row.liveJobs,
   extraMember: money(row.extraMemberAmountMinor),
   eligibility: row.eligibility,
   endsAfterMonths: row.endsAfterMonths,
@@ -44,7 +45,40 @@ const toPlan = (row: typeof plan.$inferSelect, features: PlanFeatures): Plan => 
   visibility: row.visibility,
   features,
   status: row.status,
+  updatedAt: row.updatedAt.toISOString(),
 });
+
+// Every column an operator writes: an insert and a draft's edit set the same ones.
+const contentOf = (p: Omit<Plan, 'updatedAt'>) => ({
+  name: p.name,
+  description: p.description,
+  pricing: p.pricing,
+  priceAmountMinor: p.price?.amountMinor ?? null,
+  yearlyPriceAmountMinor: p.yearlyPrice?.amountMinor ?? null,
+  currency: CURRENCY,
+  period: p.period,
+  vat: p.vat,
+  trialDays: p.trialDays,
+  membersIncluded: p.membersIncluded === 'unlimited' ? null : p.membersIncluded,
+  membersUnlimited: p.membersIncluded === 'unlimited',
+  liveJobs: p.liveJobs === 'unlimited' ? null : p.liveJobs,
+  liveJobsUnlimited: p.liveJobs === 'unlimited',
+  extraMemberAmountMinor: p.extraMember?.amountMinor ?? null,
+  eligibility: p.eligibility,
+  endsAfterMonths: p.endsAfterMonths,
+  onSaleFrom: p.onSaleFrom,
+  visibility: p.visibility,
+});
+
+const featureRows = (p: Omit<Plan, 'updatedAt'>) =>
+  Object.entries(p.features).map(([featureKey, value]) => ({
+    planId: p.id,
+    featureKey,
+    kind: value.kind,
+    numberValue: value.kind === 'number' ? value.value : null,
+    addonPriceAmountMinor: value.kind === 'addon' ? value.price.amountMinor : null,
+    addonCurrency: value.kind === 'addon' ? value.price.currency : null,
+  }));
 
 /** The plans over one transaction; the platform audit write joins that transaction. */
 export function planStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): PlanStore {
@@ -68,36 +102,35 @@ export function planStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>):
     async insert(p) {
       // shortcut: the database clock, as billing.feature does; move to the Clock port when this module has one.
       await tx.insert(plan).values({
+        ...contentOf(p),
         id: p.id,
         audience: p.audience,
-        name: p.name,
-        description: p.description,
-        priceAmountMinor: p.price.amountMinor,
-        yearlyPriceAmountMinor: p.yearlyPrice?.amountMinor ?? null,
-        currency: p.price.currency,
-        period: p.period,
-        vat: p.vat,
-        trialDays: p.trialDays,
-        membersIncluded: p.membersIncluded,
-        liveJobs: p.liveJobs,
-        extraMemberAmountMinor: p.extraMember?.amountMinor ?? null,
-        eligibility: p.eligibility,
-        endsAfterMonths: p.endsAfterMonths,
-        onSaleFrom: p.onSaleFrom,
-        visibility: p.visibility,
         status: p.status,
         createdAt: sql`now()`,
         updatedAt: sql`now()`,
       });
-      const values = Object.entries(p.features).map(([featureKey, value]) => ({
-        planId: p.id,
-        featureKey,
-        kind: value.kind,
-        numberValue: value.kind === 'number' ? value.value : null,
-        addonPriceAmountMinor: value.kind === 'addon' ? value.price.amountMinor : null,
-        addonCurrency: value.kind === 'addon' ? value.price.currency : null,
-      }));
+      const values = featureRows(p);
       if (values.length > 0) await tx.insert(planFeature).values(values);
+    },
+    async updateDraft(p, expectedUpdatedAt) {
+      const rows = await tx
+        .update(plan)
+        .set({ ...contentOf(p), updatedAt: sql`now()` })
+        // To the millisecond: a JavaScript date holds no microseconds.
+        .where(
+          and(
+            eq(plan.id, p.id),
+            eq(plan.status, 'draft'),
+            sql`date_trunc('milliseconds', ${plan.updatedAt}) = ${expectedUpdatedAt}::timestamptz`,
+          ),
+        )
+        .returning({ id: plan.id });
+      if (rows.length === 0) return false;
+      // A draft's feature values are replaced whole; the database refuses both for a plan on sale.
+      await tx.delete(planFeature).where(eq(planFeature.planId, p.id));
+      const values = featureRows(p);
+      if (values.length > 0) await tx.insert(planFeature).values(values);
+      return true;
     },
     async markOnSale(id) {
       await tx

@@ -15,7 +15,7 @@ async function teamOnSale(page: Page, name: string) {
   await page.getByLabel('Plan name').fill(name);
   await page.getByLabel('One-line description').fill('For a hiring team.');
   await page.getByLabel('Price in AED').fill('1450');
-  await page.getByLabel('Members included').fill('10');
+  await page.getByLabel('Members included', { exact: true }).fill('10');
   await page.getByLabel('Live jobs', { exact: true }).fill('5');
   await page.getByLabel('Extra member').fill('120');
   await page.getByLabel('CVs read').fill('200');
@@ -52,6 +52,15 @@ test('J0: the operator starts a Team subscription for a workspace after a previe
   await expect(page.getByText(`${plan} includes up to 10.`)).toBeVisible();
   await expect(page.getByLabel('Payment')).toContainText('Invoice, due in 30 days');
   await expect(page.getByLabel('VAT')).toContainText('UAE');
+  // Scenario (AIV-P5-041): the panel shows the plan, then this customer's values; an agreed change needs a day and a reason
+  const members = page.getByRole('row', { name: /^Members/ });
+  await expect(members).toContainText('Plan limit 10');
+  await expect(members).toContainText('From plan');
+  await page.getByRole('button', { name: 'Agree a change to Client shortlist page' }).click();
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(page.getByText('An agreed change needs the day it ends.')).toBeVisible();
+  await page.getByLabel('Agreed until, for Client shortlist page').fill('2099-03-01');
+  await page.getByLabel('Reason (required, kept in the audit log)').fill('Pilot agreement');
   await page.getByRole('button', { name: 'Preview', exact: true }).focus();
   await page.keyboard.press('Enter');
   const invoice = page.getByRole('term').locator('..').first();
@@ -79,6 +88,7 @@ test('J0: the operator starts a Team subscription for a workspace after a previe
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByRole('list', { name: 'Workspaces that match' }).getByRole('button', { name: workspace }).click();
   await choose(page.getByLabel('Plan', { exact: true }), { label: `${plan}, up to 10 members` });
+  await page.getByLabel('Reason (required, kept in the audit log)').fill('Pilot agreement');
   await page.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(page.getByText('This workspace already has a subscription.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create subscription' })).toHaveCount(0);

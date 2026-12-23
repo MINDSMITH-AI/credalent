@@ -24,6 +24,7 @@ const team: Plan = {
   audience: 'workspace',
   name: 'Team',
   description: 'For a hiring team.',
+  pricing: 'list',
   price: aed(145_000),
   yearlyPrice: null,
   period: 'monthly',
@@ -38,6 +39,7 @@ const team: Plan = {
   visibility: 'public',
   features: {},
   status: 'on_sale',
+  updatedAt: '2026-12-01T00:00:00.000Z',
 };
 const invoice: FirstInvoice = {
   planName: 'Team',
@@ -45,6 +47,7 @@ const invoice: FirstInvoice = {
   period: 'monthly',
   base: aed(145_000),
   extra: null,
+  addOns: [],
   net: aed(145_000),
   vatRateBp: 500,
   vat: aed(7_250),
@@ -62,22 +65,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const candidate = () => {
-  const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29'));
+  const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29', []));
   act(() => hook.result.current.onKindChange('candidate'));
   act(() => hook.result.current.onChange('accountId', SARA));
   return hook;
 };
 
 async function chooseWorkspace() {
-  const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29'));
+  const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29', []));
   await act(async () => hook.result.current.search.onSearch());
   act(() => hook.result.current.search.onPick({ id: WORKSPACE, name: 'Sample Logistics LLC' }));
+  act(() => hook.result.current.onChange('reason', 'Pilot agreement'));
   return hook;
 }
 
 describe('Scenario: A workspace moves from trial to Team', () => {
   it('finds a workspace by name and chooses it', async () => {
-    const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29'));
+    const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29', []));
     act(() => hook.result.current.search.onQueryChange('Sample'));
     await act(async () => hook.result.current.search.onSearch());
     expect(searchWorkspaces).toHaveBeenCalledWith({ query: 'Sample', page: 1 });
@@ -88,6 +92,17 @@ describe('Scenario: A workspace moves from trial to Team', () => {
   });
 
   // SAFETY: mutation check: made onPreview create the subscription straight away -> this test failed (createSubscription was called)
+  // SAFETY: mutation check: removed the reset in onPick -> this test failed (the first workspace's add-on and override stayed)
+  it('forgets what was agreed for one workspace when another is chosen, and keeps it for the same one', async () => {
+    const hook = await chooseWorkspace();
+    act(() => hook.result.current.onToggleAddOn('interviews.live'));
+    act(() => hook.result.current.onOverride('packs.client', { value: 'on', endsOn: '2027-03-01' }));
+    act(() => hook.result.current.search.onPick({ id: WORKSPACE, name: 'Sample Logistics LLC' }));
+    expect(hook.result.current.values).toMatchObject({ addOns: ['interviews.live'], reason: 'Pilot agreement' });
+    act(() => hook.result.current.search.onPick({ id: SARA, name: 'Gulf Talent Partners' }));
+    expect(hook.result.current.values).toMatchObject({ addOns: [], overrides: {}, reason: '' });
+  });
+
   it('previews the server’s first invoice and creates nothing until "Create subscription"', async () => {
     const hook = await chooseWorkspace();
     await act(async () => hook.result.current.onPreview());
@@ -98,6 +113,9 @@ describe('Scenario: A workspace moves from trial to Team', () => {
       period: 'monthly',
       startsOn: '2026-11-29',
       payment: 'invoice',
+      addOns: [],
+      overrides: [],
+      reason: 'Pilot agreement',
     });
     expect(hook.result.current.step).toBe('preview');
     expect(hook.result.current.invoice?.total).toEqual(aed(152_250));
@@ -177,7 +195,7 @@ describe('Scenario: A workspace moves from trial to Team', () => {
   });
 
   it('asks the operator to choose a workspace first, without calling the server', async () => {
-    const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29'));
+    const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29', []));
     await act(async () => hook.result.current.onPreview());
     expect(hook.result.current.errors).toEqual({ workspace: 'workspace_invalid' });
     expect(previewSubscription).not.toHaveBeenCalled();

@@ -1,5 +1,6 @@
 import { SubscriptionError } from '@credalent/billing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WorkspaceRequest } from '../domain/subscriptions.ts';
 import { createSubscription, grantComplimentary, previewSubscription } from './subscriptions.ts';
 
 // AIV-P5-028: the subscriptions' server actions, called directly. Synthetic opaque ids.
@@ -21,14 +22,17 @@ vi.mock('@/server/operator', () => ({
   giveComplimentaryPlus: (...args: unknown[]) => give(...args),
 }));
 
-const choice = {
+const choice: WorkspaceRequest = {
   workspaceId: WORKSPACE,
   planId: PLAN,
   members: 10,
   period: 'monthly',
   startsOn: '2026-12-01',
   payment: 'invoice',
-} as const;
+  addOns: [],
+  overrides: [],
+  reason: 'Pilot agreement',
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -67,6 +71,21 @@ describe('createSubscription (server action)', () => {
       expect(await createSubscription({ ...choice, requestKey: KEY })).toEqual({ ok: false, error: code });
     },
   );
+
+  it('refuses an override with an amount or an unknown value before anything is created', async () => {
+    const overrides = [{ featureKey: 'packs.client', value: { kind: 'on', price: 1 }, endsOn: '2027-03-01' }];
+    await expect(createSubscription({ ...choice, overrides, requestKey: KEY } as never)).rejects.toThrow();
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('answers a refusal about one feature with its key', async () => {
+    start.mockRejectedValueOnce(new SubscriptionError('override_ends_on_invalid', 'packs.client'));
+    expect(await createSubscription({ ...choice, requestKey: KEY })).toEqual({
+      ok: false,
+      error: 'override_ends_on_invalid',
+      featureKey: 'packs.client',
+    });
+  });
 
   it('rethrows anything else', async () => {
     start.mockRejectedValueOnce(new Error('db down'));

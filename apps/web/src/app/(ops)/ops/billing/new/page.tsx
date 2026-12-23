@@ -1,6 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
-import { listPlans, platformOperator } from '@/server/operator';
+import { listFeatureMaster, listPlans, platformOperator } from '@/server/operator';
 import { SubscriptionFormClient } from './SubscriptionFormClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -15,5 +15,6 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function NewSubscriptionPage() {
   await platformOperator();
   // shortcut: the server's clock via `new Date()`, as the other console pages; use the Clock port when the app has one.
-  return <SubscriptionFormClient plans={await listPlans()} today={new Date().toISOString().slice(0, 10)} />;
+  const [plans, features] = await Promise.all([listPlans(), listFeatureMaster()]);
+  return <SubscriptionFormClient plans={plans} features={features} today={new Date().toISOString().slice(0, 10)} />;
 }

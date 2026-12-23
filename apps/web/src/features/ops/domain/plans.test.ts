@@ -10,6 +10,7 @@ import {
   type Feature,
   type Plan,
   type PlanFormValues,
+  formValuesOf,
 } from './plans.ts';
 
 // AIV-P5-027: the create form's pure rules. Synthetic plans only.
@@ -30,12 +31,14 @@ const graduates: PlanFormValues = {
   ...emptyForm('candidate', master),
   name: 'Plus for graduates',
   description: 'Plus at a lower price for your first year after graduating.',
+  pricing: 'list',
   price: '29',
 };
 const starter: PlanFormValues = {
   ...emptyForm('workspace', master),
   name: 'Starter',
   description: 'For agencies with one or two recruiters.',
+  pricing: 'list',
   price: '750',
   trial: '14',
   members: '3',
@@ -178,7 +181,44 @@ describe('the form as the server takes it', () => {
 
   it('names the field of a refusal, and none for one about the whole change', () => {
     expect(fieldOf('price_invalid')).toBe('price');
-    expect(fieldOf('reason_required')).toBeNull();
+    // The edit form's reason has its own field.
+    expect(fieldOf('reason_required')).toBe('reason');
     expect(fieldOf('not_a_draft')).toBeNull();
+  });
+});
+
+describe('a saved draft as the form (AIV-P5-077)', () => {
+  it('reads back as the same plan, unlimited limits and an unusual end included', () => {
+    const quota: Feature[] = [
+      { key: 'evidence.checks', label: 'Evidence checks', group: 'evidence', type: 'monthly_quota', routes: ['/jobs'] },
+    ];
+    const agreed = checkForm(
+      {
+        ...emptyForm('workspace', quota),
+        name: 'Enterprise',
+        description: 'Large employers with their own terms.',
+        pricing: 'by_agreement',
+        members: 'unlimited',
+        liveJobs: 'unlimited',
+        features: { 'evidence.checks': '5000' },
+      },
+      quota,
+    );
+    const student = checkForm(
+      {
+        ...emptyForm('candidate', quota),
+        name: 'Plus for graduates',
+        description: 'Plus at a lower price.',
+        price: '29.50',
+        endsAfter: '6',
+      },
+      quota,
+    );
+    for (const checked of [agreed, student]) {
+      if ('errors' in checked) throw new Error(JSON.stringify(checked.errors));
+      const saved = { ...checked.fields, id: 'p', status: 'draft' as const, updatedAt: '2026-12-01T00:00:00.000Z' };
+      const again = checkForm(formValuesOf(saved, quota), quota);
+      expect(again).toEqual(checked);
+    }
   });
 });

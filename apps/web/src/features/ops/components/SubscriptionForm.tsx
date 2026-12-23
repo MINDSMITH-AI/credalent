@@ -27,6 +27,7 @@ import {
 } from '../domain/subscriptions.ts';
 import { shortId } from '../domain/workspaces.ts';
 import { FieldRow } from './FieldRow.tsx';
+import { WhatTheyGet } from './WhatTheyGet.tsx';
 
 // shortcut: English only, as the other money on screen (decision pack, job cards); use the viewer's locale when Arabic ships.
 const money = (m: { amountMinor: number; currency: 'AED' }) => formatMoney(m, defaultLocale);
@@ -74,6 +75,10 @@ const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
  * - The preview is the shared PreviewBanner under the form and closes when a field changes, so a stale preview is never the
  *   one created; after creating, the message replaces the form, so a second click cannot create twice. The form shows the
  *   first problem only.
+ *
+ * "What they get" and "What changes on the next invoice" (AIV-P5-041, artboard 5.3 APlanFeatures) are in `WhatTheyGet`,
+ * with their own deviations there. The reason is required for every workspace subscription (ADR-023 point 8), a field the
+ * artboard does not draw.
  */
 export function SubscriptionForm(view: SubscriptionFormView) {
   const t = useTranslations('ops.subscriptions');
@@ -211,7 +216,9 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                       >
                         {view.plans.map((option) => (
                           <option key={option.id} value={option.id}>
-                            {t('form.planOption', { name: option.name, count: option.membersIncluded ?? 0 })}
+                            {option.membersIncluded === 'unlimited'
+                              ? t('form.planOptionAny', { name: option.name })
+                              : t('form.planOption', { name: option.name, count: option.membersIncluded ?? 0 })}
                           </option>
                         ))}
                       </Select>
@@ -221,7 +228,11 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                 <FieldRow
                   id={id('members')}
                   label={t('form.members')}
-                  hint={plan ? t('form.membersHint', { plan: plan.name, count: plan.membersIncluded ?? 0 }) : undefined}
+                  hint={
+                    plan && plan.membersIncluded !== 'unlimited'
+                      ? t('form.membersHint', { plan: plan.name, count: plan.membersIncluded ?? 0 })
+                      : undefined
+                  }
                   error={error('members')}
                 >
                   {(d) => (
@@ -279,6 +290,31 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                     </Select>
                   )}
                 </FieldRow>
+                <WhatTheyGet
+                  {...view}
+                  name={values.workspace?.name ?? null}
+                  planName={plan?.name ?? null}
+                  error={error}
+                />
+                <div className="sm:col-span-2">
+                  <FieldRow
+                    id={id('reason')}
+                    label={t('form.reason')}
+                    hint={t('form.workspaceReasonHint')}
+                    error={error('reason')}
+                  >
+                    {(d) => (
+                      <Input
+                        id={id('reason')}
+                        required
+                        maxLength={500}
+                        value={values.reason}
+                        onChange={(e) => view.onChange('reason', e.target.value)}
+                        {...aria('reason', d)}
+                      />
+                    )}
+                  </FieldRow>
+                </div>
               </div>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
@@ -379,6 +415,12 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                         <dd className="font-mono text-body text-text">{money(invoice.extra.amount)}</dd>
                       </div>
                     )}
+                    {invoice.addOns.map((line) => (
+                      <div key={line.key} className="flex justify-between gap-4">
+                        <dt className="text-meta text-text-2">{line.label}</dt>
+                        <dd className="font-mono text-body text-text">{money(line.amount)}</dd>
+                      </div>
+                    ))}
                     <div className="flex justify-between gap-4">
                       <dt className="text-meta text-text-2">
                         {t('invoice.vat', { rate: invoice.vatRateBp / 10_000 })}
@@ -392,6 +434,39 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                       <dd className="font-mono text-body font-bold text-text">{money(invoice.total)}</dd>
                     </div>
                   </dl>
+                  <h3 className="text-card text-text">{t('next.title')}</h3>
+                  <p className="text-body text-text">
+                    {[
+                      t('next.part', { label: invoice.planName, amount: money(invoice.base) }),
+                      ...(invoice.extra
+                        ? [t('next.extra', { count: invoice.extra.count, amount: money(invoice.extra.amount) })]
+                        : []),
+                      ...invoice.addOns.map((line) =>
+                        t('next.part', { label: line.label, amount: money(line.amount) }),
+                      ),
+                    ].join(' · ')}{' '}
+                    {t(`next.total.${invoice.period}`, {
+                      // What the lines add up to: the price as the plan states it, with or without VAT.
+                      amount: money(plan?.vat === 'included' ? invoice.total : invoice.net),
+                      vat: plan?.vat ?? 'excluded',
+                    })}
+                  </p>
+                  {Object.entries(values.overrides).length > 0 && (
+                    <ul
+                      aria-label={t('next.agreed')}
+                      className="flex list-disc flex-col gap-1 ps-5 text-body text-text"
+                    >
+                      {Object.entries(values.overrides).map(([key, draft]) => (
+                        <li key={key}>
+                          {t('next.override', {
+                            label: view.rows.find((row) => row.key === key)?.label ?? key,
+                            value: draft.value,
+                            date: dayOf(draft.endsOn),
+                          })}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </>
               )}
               <ul className="flex list-disc flex-col gap-1 ps-5 text-body text-text">

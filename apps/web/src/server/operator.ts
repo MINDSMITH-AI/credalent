@@ -5,6 +5,7 @@ import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalen
 import { createAudit } from '@credalent/audit/composition';
 import type {
   ComplimentaryFields,
+  EditDraftPlanInput,
   Feature,
   FeatureFields,
   FeatureMasterContract,
@@ -695,6 +696,12 @@ export async function createDraftPlan(fields: PlanFields): Promise<string> {
   return plans.createPlan({ operatorId: userId, fields });
 }
 
+/** Changes a draft plan as the signed-in operator, audited with before and after. Throws `PlanError` for a refusal. */
+export async function changeDraftPlan(input: Omit<EditDraftPlanInput, 'operatorId'>): Promise<void> {
+  const { userId, plans } = await plansFor();
+  await plans.editDraftPlan({ operatorId: userId, ...input });
+}
+
 /** Puts a draft plan on sale as the signed-in operator, with the reason, audited with before and after. */
 export async function putPlanOnSale(planId: string, reason: string): Promise<void> {
   const { userId, plans } = await plansFor();
@@ -738,12 +745,16 @@ export async function giveComplimentaryPlus(fields: ComplimentaryFields): Promis
 }
 
 /** A platform audit entry with its operator's display name, or null when they have none (AIV-P2-054). */
-export type PlatformAuditRow = PlatformEntry & { operatorName: string | null };
+export type PlatformAuditRow = PlatformEntry & { operatorName: string | null; withheld?: boolean };
 
 // shortcut: the operator filter lists who acted in the newest 500 entries (10 reads of 50); an operator whose last
 // action is older is still shown in rows and reachable by URL. Add a distinct-actors read to the audit function when
 // the log outgrows it.
 const OPERATOR_SCAN_PAGES = 10;
+
+// A billing entry holds prices, in its values and in the operator's reason. The pilot shows neither (ADR-023 point 1), so
+// the console then says who did what and when and keeps the rest back; the log itself is untouched.
+const BILLING_ENTRY = /^(plan|subscription|vat)\./;
 
 /**
  * One page of the platform audit log (AIV-P2-054, ADR-012 point 8), newest first, with each operator's display name by
@@ -776,7 +787,11 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
     ),
   );
   return {
-    rows: page.entries.map((entry) => ({ ...entry, operatorName: names.get(entry.actorId) ?? null })),
+    rows: page.entries.map((entry) => ({
+      ...entry,
+      operatorName: names.get(entry.actorId) ?? null,
+      ...(pilotMode() && BILLING_ENTRY.test(entry.action) && { note: null, before: null, after: null, withheld: true }),
+    })),
     nextCursor: page.nextCursor,
     operators: [...names]
       .flatMap(([id, name]) => (name ? [{ id, name }] : []))

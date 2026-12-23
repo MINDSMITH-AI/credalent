@@ -52,7 +52,7 @@ test('J0: the operator drafts a candidate plan after a preview, puts it on sale 
   await page.getByLabel('Price in AED').fill('29');
   // Scenario: Ranking independence is fixed
   await expect(page.getByText('Fixed for every plan')).toBeVisible();
-  await expect(page.getByLabel('Members included')).toHaveCount(0);
+  await expect(page.getByLabel('Members included', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Preview pricing card' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByText('AED 29', { exact: true })).toBeVisible();
@@ -81,6 +81,7 @@ test('J0: the operator drafts a candidate plan after a preview, puts it on sale 
   await expect(page.getByRole('status').filter({ hasText: `${name} is on sale.` })).toBeVisible();
   await expect(row(page, name)).toContainText('On sale');
   await expect(row(page, name).getByRole('button')).toHaveCount(0);
+  await expect(row(page, name).getByRole('link', { name: `Edit ${name}` })).toHaveCount(0);
   await expectAccessible(page);
 });
 
@@ -93,7 +94,7 @@ test('J0: a private workspace plan is saved and listed as Private', async ({ pag
   await page.getByLabel('Price in AED').fill('0');
   await chooseOption(page.getByLabel('Billing period'), 'monthly_and_yearly');
   await page.getByLabel('Yearly price in AED').fill('0');
-  await page.getByLabel('Members included').fill('100');
+  await page.getByLabel('Members included', { exact: true }).fill('100');
   await page.getByLabel('Live jobs', { exact: true }).fill('100');
   await chooseOption(page.getByLabel('Visibility'), 'private');
   // Scenario: The Features section reads the master: a number for a quota, Off, On and Add-on for a switch, Off and On only for one that cannot be sold apart
@@ -139,10 +140,10 @@ test('Scenario Outline: A plan with a wrong field is refused beside it, with not
   await page.getByLabel('Plan name').fill('Synthetic refusal');
   await page.getByLabel('One-line description').fill('Never saved.');
   await page.getByLabel('Price in AED').fill('twenty nine');
-  await page.getByLabel('Members included').fill('3');
+  await page.getByLabel('Members included', { exact: true }).fill('3');
   await page.getByLabel('Live jobs', { exact: true }).fill('5');
   await page.getByRole('button', { name: 'Preview pricing card' }).click();
-  await expect(page.getByText('Enter an amount in AED, such as 750 or 29.50.')).toBeVisible();
+  await expect(page.getByText('Enter a price of 0 or more, such as 750 or 29.50.')).toBeVisible();
   await expect(page.getByLabel('Price in AED')).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByRole('button', { name: 'Save as draft' })).toHaveCount(0);
 });
@@ -155,7 +156,7 @@ test('Scenario Outline: A feature value of the wrong kind is refused beside that
   await page.getByLabel('Plan name').fill('Synthetic feature refusal');
   await page.getByLabel('One-line description').fill('Never saved.');
   await page.getByLabel('Price in AED').fill('100');
-  await page.getByLabel('Members included').fill('3');
+  await page.getByLabel('Members included', { exact: true }).fill('3');
   await page.getByLabel('Live jobs', { exact: true }).fill('5');
   // AIV-P2-176: CVs read suggests no number, and left empty it is refused.
   await expect(page.getByLabel('CVs read')).toHaveValue('');
@@ -179,11 +180,76 @@ test('Scenario Outline: A feature value of the wrong kind is refused beside that
   await expect(page.getByText('Enter the add-on price in AED, such as 300.')).toBeVisible();
 });
 
+// AIV-P5-076 and AIV-P5-077: one journey. Creates the Trial and Enterprise plans, then edits the Trial draft.
+test('J0: a free trial and a plan by agreement are listed, and a draft is edited after a preview, by keyboard', async ({
+  page,
+}) => {
+  const trial = `Trial ${Date.now()}`;
+  const agreed = `Agreed ${Date.now()}`;
+  await signInOperator(page, PIA);
+  for (const [name, pricing] of [
+    [trial, 'free_trial'],
+    [agreed, 'by_agreement'],
+  ] as const) {
+    await page.goto('/ops/billing/plans/new');
+    await page.getByLabel('Plan name').fill(name);
+    await page.getByLabel('One-line description').fill('Synthetic plan.');
+    await chooseOption(page.getByLabel('Price', { exact: true }), pricing);
+    await expect(page.getByLabel('Price in AED')).toHaveCount(0);
+    await expect(page.getByLabel('Extra member')).toHaveCount(0);
+    if (pricing === 'free_trial') {
+      await page.getByLabel('Members included', { exact: true }).fill('3');
+      await page.getByLabel('Live jobs', { exact: true }).fill('2');
+    } else {
+      await page.getByRole('checkbox', { name: 'Unlimited: Members included' }).check();
+      await page.getByRole('checkbox', { name: 'Unlimited: Live jobs' }).check();
+    }
+    await page.getByLabel('CVs read').fill('10');
+    await page.getByLabel('Evidence checks').fill('10');
+    await page.getByRole('button', { name: 'Preview pricing card' }).click();
+    // In the card only: the Price list's option reads the same words.
+    await expect(
+      page
+        .getByRole('region', { name: 'Preview: how it appears to buyers' })
+        .getByText(pricing === 'free_trial' ? 'Free for 14 days' : 'By agreement, invoiced yearly', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Save as draft' }).click();
+    await expect(page.getByRole('status')).toContainText('Saved as a draft.');
+  }
+
+  await page.goto('/ops/billing/plans');
+  await expect(row(page, trial)).toContainText('Free14 days');
+  await expect(row(page, trial)).toContainText('3 members · 2 live jobs');
+  await expect(row(page, agreed)).toContainText('By agreementinvoiced yearly');
+  await expect(row(page, agreed)).toContainText('Any number of members · unlimited jobs');
+
+  const editLink = row(page, trial).getByRole('link', { name: `Edit ${trial}` });
+  await editLink.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: `Edit ${trial}` })).toBeVisible();
+  await expect(page).toHaveURL(/\/ops\/billing\/plans\/[0-9a-f-]{36}\/edit$/);
+  await page.getByLabel('Live jobs', { exact: true }).fill('8');
+  await page.getByLabel('Reason').fill('Finance asked for eight live jobs');
+  await page.getByRole('button', { name: 'Preview pricing card' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Live jobs: 2 → 8')).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Save changes' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toContainText('Changes saved.');
+  await page.goto('/ops/billing/plans');
+  await expect(row(page, trial)).toContainText('3 members · 8 live jobs');
+});
+
 // End to end only, not a mutation check: the refusal comes from several layers (the /ops layout, the /ops/billing layout,
 // each page and billingConsole), so removing one still refuses. Each layer has its own mutation-checked unit test.
-test('Scenario: Only operators: a workspace admin is refused on both plan pages', async ({ page }) => {
+test('Scenario: Only operators: a workspace admin is refused on every plan page', async ({ page }) => {
   await signIn(page, { email: 'ap@example.com' });
-  for (const path of ['/ops/billing/plans', '/ops/billing/plans/new']) {
+  for (const path of [
+    '/ops/billing/plans',
+    '/ops/billing/plans/new',
+    '/ops/billing/plans/0190d4a2-0000-7000-8000-00000000b001/edit',
+  ]) {
     const response = await page.goto(path);
     expect(response?.status()).toBe(403);
     await expect(page.locator('body')).not.toContainText('Plans and pricing');

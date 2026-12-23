@@ -4,10 +4,12 @@ import NewSubscriptionPage from './page.tsx';
 // AIV-P5-028: the page is for operators (the pilot's 404 is tested with operator.ts and the layout). Synthetic ids.
 const operator = vi.fn<() => Promise<{ userId: string }>>();
 const listPlans = vi.fn(async () => []);
+const listFeatures = vi.fn(async () => []);
 
 vi.mock('@/server/operator', () => ({
   platformOperator: () => operator(),
   listPlans: () => listPlans(),
+  listFeatureMaster: () => listFeatures(),
 }));
 
 beforeEach(() => {
@@ -26,5 +28,6 @@ describe('the create a subscription page (server)', () => {
     operator.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
     await expect(NewSubscriptionPage()).rejects.toThrow('403');
     expect(listPlans).not.toHaveBeenCalled();
+    expect(listFeatures).not.toHaveBeenCalled();
   });
 });

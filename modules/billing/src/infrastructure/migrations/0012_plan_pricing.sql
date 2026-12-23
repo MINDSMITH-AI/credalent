@@ -1,0 +1,18 @@
+ALTER TABLE "billing"."plan" DROP CONSTRAINT "plan_audience_fields_check";--> statement-breakpoint
+ALTER TABLE "billing"."plan" DROP CONSTRAINT "plan_yearly_check";--> statement-breakpoint
+ALTER TABLE "billing"."plan" ALTER COLUMN "price_amount_minor" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "billing"."plan" ALTER COLUMN "period" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD COLUMN "pricing" text DEFAULT 'list' NOT NULL;--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD COLUMN "members_unlimited" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD COLUMN "live_jobs_unlimited" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD CONSTRAINT "plan_pricing_check" CHECK ("billing"."plan"."pricing" in ('list', 'free_trial', 'by_agreement'));--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD CONSTRAINT "plan_pricing_audience_check" CHECK ("billing"."plan"."pricing" = 'list' or "billing"."plan"."audience" = 'workspace');--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD CONSTRAINT "plan_price_check" CHECK (("billing"."plan"."pricing" = 'list') = ("billing"."plan"."price_amount_minor" is not null));--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD CONSTRAINT "plan_pricing_period_check" CHECK (case "billing"."plan"."pricing" when 'free_trial' then "billing"."plan"."period" is null when 'by_agreement' then coalesce("billing"."plan"."period" = 'yearly', false) else "billing"."plan"."period" is not null end);--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD CONSTRAINT "plan_pricing_trial_check" CHECK (case "billing"."plan"."pricing" when 'free_trial' then coalesce("billing"."plan"."trial_days" > 0, false) when 'by_agreement' then coalesce("billing"."plan"."trial_days" = 0, false) else true end);--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD CONSTRAINT "plan_extra_member_check" CHECK ("billing"."plan"."extra_member_amount_minor" is null or ("billing"."plan"."pricing" = 'list' and not "billing"."plan"."members_unlimited"));--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD CONSTRAINT "plan_members_unlimited_check" CHECK (case "billing"."plan"."audience" when 'workspace' then "billing"."plan"."members_unlimited" = ("billing"."plan"."members_included" is null) else not "billing"."plan"."members_unlimited" end);--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD CONSTRAINT "plan_live_jobs_unlimited_check" CHECK (case "billing"."plan"."audience" when 'workspace' then "billing"."plan"."live_jobs_unlimited" = ("billing"."plan"."live_jobs" is null) else not "billing"."plan"."live_jobs_unlimited" end);--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD CONSTRAINT "plan_audience_fields_check" CHECK (("billing"."plan"."audience" = 'workspace' and "billing"."plan"."trial_days" is not null and "billing"."plan"."eligibility" is null and "billing"."plan"."ends_after_months" is null and "billing"."plan"."on_sale_from" is null)
+        or ("billing"."plan"."audience" = 'candidate' and "billing"."plan"."vat" = 'included' and "billing"."plan"."trial_days" is null and "billing"."plan"."members_included" is null and "billing"."plan"."live_jobs" is null and "billing"."plan"."extra_member_amount_minor" is null and "billing"."plan"."eligibility" is not null));--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD CONSTRAINT "plan_yearly_check" CHECK (coalesce("billing"."plan"."period" = 'monthly_and_yearly', false) = ("billing"."plan"."yearly_price_amount_minor" is not null));
