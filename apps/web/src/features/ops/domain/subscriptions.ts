@@ -90,7 +90,12 @@ export type SubscriptionFormValues = {
 
 /** Plans an operator can start for a workspace: workspace plans that are on sale (a private plan too: only an operator assigns it). */
 export const sellablePlans = (plans: readonly Plan[]) =>
-  plans.filter((plan) => plan.audience === 'workspace' && plan.status === 'on_sale');
+  // A free trial and a plan by agreement have no price to invoice.
+  plans.filter((plan) => plan.audience === 'workspace' && plan.status === 'on_sale' && plan.pricing === 'list');
+
+/** The members the form starts with: the plan's included count, or nothing to suggest when it has no limit. */
+export const membersOf = (plan: Plan | undefined) =>
+  typeof plan?.membersIncluded === 'number' ? String(plan.membersIncluded) : '';
 
 export const emptyForm = (plans: readonly Plan[], today: string): SubscriptionFormValues => {
   const first = sellablePlans(plans)[0];
@@ -98,7 +103,7 @@ export const emptyForm = (plans: readonly Plan[], today: string): SubscriptionFo
     kind: 'workspace',
     workspace: null,
     planId: first?.id ?? '',
-    members: first?.membersIncluded ? String(first.membersIncluded) : '',
+    members: membersOf(first),
     period: 'monthly',
     startsOn: today,
     accountId: '',

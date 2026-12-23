@@ -17,6 +17,7 @@ const team: Plan = {
   audience: 'workspace',
   name: 'Team',
   description: 'For a hiring team',
+  pricing: 'list',
   price: aed(145_000),
   yearlyPrice: null,
   period: 'monthly',
@@ -31,6 +32,7 @@ const team: Plan = {
   visibility: 'public',
   features: {},
   status: 'on_sale',
+  updatedAt: '2026-12-01T00:00:00.000Z',
 };
 
 const uae: VatTreatment = {

@@ -211,7 +211,9 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                       >
                         {view.plans.map((option) => (
                           <option key={option.id} value={option.id}>
-                            {t('form.planOption', { name: option.name, count: option.membersIncluded ?? 0 })}
+                            {option.membersIncluded === 'unlimited'
+                              ? t('form.planOptionAny', { name: option.name })
+                              : t('form.planOption', { name: option.name, count: option.membersIncluded ?? 0 })}
                           </option>
                         ))}
                       </Select>
@@ -221,7 +223,11 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                 <FieldRow
                   id={id('members')}
                   label={t('form.members')}
-                  hint={plan ? t('form.membersHint', { plan: plan.name, count: plan.membersIncluded ?? 0 }) : undefined}
+                  hint={
+                    plan && plan.membersIncluded !== 'unlimited'
+                      ? t('form.membersHint', { plan: plan.name, count: plan.membersIncluded ?? 0 })
+                      : undefined
+                  }
                   error={error('members')}
                 >
                   {(d) => (

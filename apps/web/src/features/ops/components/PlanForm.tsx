@@ -6,6 +6,7 @@ import {
   buttonClassName,
   Button,
   Card,
+  Checkbox,
   Chip,
   FieldError,
   Input,
@@ -20,6 +21,7 @@ import { useId, type ReactNode } from 'react';
 import {
   CANDIDATE_PERIODS,
   PLAN_ELIGIBILITY,
+  PLAN_PRICING,
   PLAN_VAT,
   PLAN_VISIBILITY,
   TRIAL_DAYS,
@@ -50,8 +52,8 @@ const seeIt = (chunks: ReactNode) => (
  *   AED a month (the artboard draws no field for it). Members and Live jobs stay the plan's own fields above, stored
  *   once, so they are not repeated in the list (APlanFeatures repeats them). "Evidence checks" is a number field in the
  *   list, not a separate "Evidence checks a month" field, and the artboard's "Above it, AED 5 each" is left out: the
- *   overage price belongs to metering (AIV-P5-045, #1359) and no price is invented here. "Unlimited" is not offered
- *   until #1405 (AIV-P5-076).
+ *   overage price belongs to metering (AIV-P5-045, #1359) and no price is invented here. No feature of the list can be
+ *   "Unlimited" yet (only Members and Live jobs can).
  * - APlanFeatures' heading ("Team plan · features") and footer ("12 of 13 features shown. API access is Enterprise only.") are
  *   not drawn. The section's note is APlanNew's reworded: "Members and live jobs are set above. All N features come from
  *   Feature master." (APlanNew says "Members, live jobs and evidence checks are set above"; Evidence checks is in the
@@ -76,8 +78,12 @@ const seeIt = (chunks: ReactNode) => (
  * - The preview opens under the form and closes when a field changes, so a stale card is never the one saved; it shows
  *   the card of the audience chosen, where the artboard draws both. After saving, the message replaces the form (the
  *   artboard keeps it), so a second save cannot store the plan twice. The form shows the first problem only.
- * - Prices the model cannot store or draw: "Free" with "14 days", "By agreement" with "invoiced yearly", "unlimited
- *   jobs" and "Any number of members": #1405 (AIV-P5-076).
+ * - APlanNew draws none of these (AIV-P5-076): the "Price" choice (a price in AED, free for a trial period, by
+ *   agreement), which hides "Price in AED", "Billing period" and "Extra member" (and "Free trial" by agreement), and the
+ *   "Unlimited" box beside "Members included" and "Live jobs", which hides "Extra member" for members.
+ * - APlanNew draws create mode only (AIV-P5-077). Editing a draft reuses it with the title "Edit {name}", its own
+ *   description, "Who buys it" as plain text, a "Reason" field, the list of changes under the card, and "Save changes" in
+ *   place of "Save as draft".
  * - The breadcrumb's "Billing" is text, not a link: the Billing page and the console sidebar group are AIV-P5-053
  *   (#1380). No Credalent assistant panel (AIV-P5-064).
  * - The intake features (AIV-P2-176) are on no artboard; the list draws them as the other features.
@@ -104,6 +110,33 @@ export function PlanForm(view: PlanFormView) {
   const periods = workspace ? WORKSPACE_PERIODS : CANDIDATE_PERIODS;
   const field = (name: FormField, hint?: string) => ({ id: id(name), hint, error: error(name) });
 
+  const { editing } = view;
+  // A candidate plan always has a list price.
+  const pricing = workspace ? values.pricing : 'list';
+  const title = editing ? t('edit.title', { name: editing.name }) : t('new.title');
+  const unlimited = (name: 'members' | 'liveJobs', label: string) => (
+    <FieldRow {...field(name)} label={label}>
+      {(d) => (
+        <>
+          <Input
+            id={id(name)}
+            required
+            inputMode="numeric"
+            disabled={values[name] === 'unlimited'}
+            {...aria(name, d)}
+            value={values[name] === 'unlimited' ? '' : values[name]}
+            onChange={(e) => view.onChange(name, e.target.value)}
+          />
+          <Checkbox
+            label={t('form.unlimited')}
+            aria-label={t('form.unlimitedOf', { field: label })}
+            checked={values[name] === 'unlimited'}
+            onChange={(e) => view.onChange(name, e.target.checked ? 'unlimited' : '')}
+          />
+        </>
+      )}
+    </FieldRow>
+  );
   const header = (
     <PageHeader
       breadcrumb={
@@ -114,12 +147,12 @@ export function PlanForm(view: PlanFormView) {
             <Link key="2" href="/ops/billing/plans">
               {t('title')}
             </Link>,
-            <span key="3">{t('new.title')}</span>,
+            <span key="3">{title}</span>,
           ]}
         />
       }
-      title={t('new.title')}
-      description={t('new.description')}
+      title={title}
+      description={t(editing ? 'edit.description' : 'new.description')}
     />
   );
 
@@ -127,7 +160,7 @@ export function PlanForm(view: PlanFormView) {
     return (
       <>
         {header}
-        <SuccessBanner>{t.rich('new.saved', { link: seeIt })}</SuccessBanner>
+        <SuccessBanner>{t.rich(editing ? 'edit.saved' : 'new.saved', { link: seeIt })}</SuccessBanner>
       </>
     );
 
@@ -146,15 +179,23 @@ export function PlanForm(view: PlanFormView) {
       >
         <Card title={t('new.details')} level={2}>
           <div className="flex flex-col gap-4">
-            <SegmentedControl
-              legend={t('form.audience')}
-              value={values.audience}
-              onValueChange={(value) => view.onAudienceChange(value === 'candidate' ? 'candidate' : 'workspace')}
-              options={[
-                { value: 'workspace', label: t('tabs.workspaces') },
-                { value: 'candidate', label: t('tabs.candidates') },
-              ]}
-            />
+            {editing ? (
+              // The two audiences have different fields: switching means a new plan.
+              <dl className="flex flex-col gap-1">
+                <dt className="text-meta font-bold text-text">{t('form.audience')}</dt>
+                <dd className="text-body text-text">{t(workspace ? 'tabs.workspaces' : 'tabs.candidates')}</dd>
+              </dl>
+            ) : (
+              <SegmentedControl
+                legend={t('form.audience')}
+                value={values.audience}
+                onValueChange={(value) => view.onAudienceChange(value === 'candidate' ? 'candidate' : 'workspace')}
+                options={[
+                  { value: 'workspace', label: t('tabs.workspaces') },
+                  { value: 'candidate', label: t('tabs.candidates') },
+                ]}
+              />
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <FieldRow
                 {...field('name', t(workspace ? 'form.nameHint' : 'form.nameHintCandidate'))}
@@ -173,34 +214,54 @@ export function PlanForm(view: PlanFormView) {
                   />
                 )}
               </FieldRow>
-              <FieldRow {...field('price', workspace ? undefined : t('form.priceVatIncluded'))} label={t('form.price')}>
-                {(d) => (
-                  <Input id={id('price')} required inputMode="decimal" {...bind('price')} {...aria('price', d)} />
-                )}
-              </FieldRow>
-              <FieldRow {...field('period')} label={t('form.period')}>
-                {(d) => (
-                  <Select id={id('period')} {...bind('period')} {...aria('period', d)}>
-                    {periods.map((period) => (
-                      <option key={period} value={period}>
-                        {t(`periods.${period}`)}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </FieldRow>
-              {values.period === 'monthly_and_yearly' && (
-                <FieldRow {...field('yearlyPrice')} label={t('form.yearlyPrice')}>
+              {workspace && (
+                <FieldRow {...field('pricing')} label={t('form.pricing')}>
                   {(d) => (
-                    <Input
-                      id={id('yearlyPrice')}
-                      required
-                      inputMode="decimal"
-                      {...bind('yearlyPrice')}
-                      {...aria('yearlyPrice', d)}
-                    />
+                    <Select id={id('pricing')} {...bind('pricing')} {...aria('pricing', d)}>
+                      {PLAN_PRICING.map((option) => (
+                        <option key={option} value={option}>
+                          {t(`form.pricingOptions.${option}`)}
+                        </option>
+                      ))}
+                    </Select>
                   )}
                 </FieldRow>
+              )}
+              {pricing === 'list' && (
+                <>
+                  <FieldRow
+                    {...field('price', workspace ? undefined : t('form.priceVatIncluded'))}
+                    label={t('form.price')}
+                  >
+                    {(d) => (
+                      <Input id={id('price')} required inputMode="decimal" {...bind('price')} {...aria('price', d)} />
+                    )}
+                  </FieldRow>
+                  <FieldRow {...field('period')} label={t('form.period')}>
+                    {(d) => (
+                      <Select id={id('period')} {...bind('period')} {...aria('period', d)}>
+                        {periods.map((period) => (
+                          <option key={period} value={period}>
+                            {t(`periods.${period}`)}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </FieldRow>
+                  {values.period === 'monthly_and_yearly' && (
+                    <FieldRow {...field('yearlyPrice')} label={t('form.yearlyPrice')}>
+                      {(d) => (
+                        <Input
+                          id={id('yearlyPrice')}
+                          required
+                          inputMode="decimal"
+                          {...bind('yearlyPrice')}
+                          {...aria('yearlyPrice', d)}
+                        />
+                      )}
+                    </FieldRow>
+                  )}
+                </>
               )}
               {workspace && (
                 <>
@@ -215,49 +276,33 @@ export function PlanForm(view: PlanFormView) {
                       </Select>
                     )}
                   </FieldRow>
-                  <FieldRow {...field('trial')} label={t('form.trial')}>
-                    {(d) => (
-                      <Select id={id('trial')} {...bind('trial')} {...aria('trial', d)}>
-                        {TRIAL_DAYS.map((days) => (
-                          <option key={days} value={String(days)}>
-                            {days === 0 ? t('form.trialNone') : t('form.trialDays', { days })}
-                          </option>
-                        ))}
-                      </Select>
-                    )}
-                  </FieldRow>
-                  <FieldRow {...field('members')} label={t('form.members')}>
-                    {(d) => (
-                      <Input
-                        id={id('members')}
-                        required
-                        inputMode="numeric"
-                        {...bind('members')}
-                        {...aria('members', d)}
-                      />
-                    )}
-                  </FieldRow>
-                  <FieldRow {...field('liveJobs')} label={t('form.liveJobs')}>
-                    {(d) => (
-                      <Input
-                        id={id('liveJobs')}
-                        required
-                        inputMode="numeric"
-                        {...bind('liveJobs')}
-                        {...aria('liveJobs', d)}
-                      />
-                    )}
-                  </FieldRow>
-                  <FieldRow {...field('extraMember', t('form.extraMemberHint'))} label={t('form.extraMember')}>
-                    {(d) => (
-                      <Input
-                        id={id('extraMember')}
-                        inputMode="decimal"
-                        {...bind('extraMember')}
-                        {...aria('extraMember', d)}
-                      />
-                    )}
-                  </FieldRow>
+                  {pricing !== 'by_agreement' && (
+                    <FieldRow {...field('trial')} label={t('form.trial')}>
+                      {(d) => (
+                        <Select id={id('trial')} {...bind('trial')} {...aria('trial', d)}>
+                          {TRIAL_DAYS.filter((days) => pricing === 'list' || days > 0).map((days) => (
+                            <option key={days} value={String(days)}>
+                              {days === 0 ? t('form.trialNone') : t('form.trialDays', { days })}
+                            </option>
+                          ))}
+                        </Select>
+                      )}
+                    </FieldRow>
+                  )}
+                  {unlimited('members', t('form.members'))}
+                  {unlimited('liveJobs', t('form.liveJobs'))}
+                  {pricing === 'list' && values.members !== 'unlimited' && (
+                    <FieldRow {...field('extraMember', t('form.extraMemberHint'))} label={t('form.extraMember')}>
+                      {(d) => (
+                        <Input
+                          id={id('extraMember')}
+                          inputMode="decimal"
+                          {...bind('extraMember')}
+                          {...aria('extraMember', d)}
+                        />
+                      )}
+                    </FieldRow>
+                  )}
                   <PlanFeatureFields
                     features={view.features}
                     values={values}
@@ -286,6 +331,12 @@ export function PlanForm(view: PlanFormView) {
                     {(d) => (
                       <Select id={id('endsAfter')} {...bind('endsAfter')} {...aria('endsAfter', d)}>
                         <option value="12">{t('form.endsAfterOptions.12')}</option>
+                        {/* A draft saved with another length keeps it. */}
+                        {!['12', 'none'].includes(values.endsAfter) && (
+                          <option value={values.endsAfter}>
+                            {t('terms.endsAfter', { months: Number(values.endsAfter) })}
+                          </option>
+                        )}
                         <option value="none">{t('form.endsAfterOptions.none')}</option>
                       </Select>
                     )}
@@ -309,6 +360,11 @@ export function PlanForm(view: PlanFormView) {
                 )}
               </FieldRow>
             </div>
+            {editing && (
+              <FieldRow {...field('reason', t('onSale.hint'))} label={t('edit.reason')}>
+                {(d) => <Input id={id('reason')} required maxLength={500} {...bind('reason')} {...aria('reason', d)} />}
+              </FieldRow>
+            )}
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-y border-border py-3.5">
               <div className="flex min-w-0 flex-[1_1_320px] flex-col">
                 <span className="text-body font-bold text-text">{t('new.ranking.title')}</span>
@@ -329,12 +385,26 @@ export function PlanForm(view: PlanFormView) {
             <Card className="max-w-80" contentClassName="flex flex-col gap-2">
               <span className="text-section font-bold text-text">{plan.name}</span>
               <span className="text-meta text-text-2">{plan.description}</span>
-              <span>
-                <span className="font-display text-stat font-bold text-text">{card.amount}</span>{' '}
-                <span className="text-meta text-text-2">{card.rest}</span>
-              </span>
+              {card.card ? (
+                <span className="font-display text-stat font-bold text-text">{card.card}</span>
+              ) : (
+                <span>
+                  <span className="font-display text-stat font-bold text-text">{card.amount}</span>{' '}
+                  <span className="text-meta text-text-2">{card.rest}</span>
+                </span>
+              )}
               <span className="text-meta text-text-2">{card.includes}</span>
             </Card>
+            {view.changes &&
+              (view.changes.length === 0 ? (
+                <p className="text-body text-text">{t('edit.nothingChanged')}</p>
+              ) : (
+                <ul className="flex flex-col gap-1 text-body text-text">
+                  {view.changes.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              ))}
             <p className="text-meta text-text-2">{t('new.draftNote')}</p>
             {view.failure && (
               <div role="alert">
@@ -342,8 +412,13 @@ export function PlanForm(view: PlanFormView) {
               </div>
             )}
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="primary" disabled={view.saving} onClick={() => void view.onSave()}>
-                {view.saving ? t('new.saving') : t('new.save')}
+              <Button
+                type="button"
+                variant="primary"
+                disabled={view.saving || view.changes?.length === 0}
+                onClick={() => void view.onSave()}
+              >
+                {view.saving ? t('new.saving') : t(editing ? 'edit.save' : 'new.save')}
               </Button>
               <Button type="button" variant="ghost" onClick={view.onBack}>
                 {t('new.back')}

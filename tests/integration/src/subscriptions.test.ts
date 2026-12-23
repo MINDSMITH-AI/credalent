@@ -69,6 +69,7 @@ const team: PlanFields = {
   audience: 'workspace',
   name: 'Team',
   description: 'For a hiring team.',
+  pricing: 'list',
   price: aed(145_000),
   yearlyPrice: null,
   period: 'monthly',

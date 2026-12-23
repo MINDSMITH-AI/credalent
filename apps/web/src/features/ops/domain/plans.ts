@@ -1,4 +1,4 @@
-// Plans and pricing, and the "Create a plan" form (AIV-P5-027). Pure: no React, no I/O (ADR-003).
+// Plans and pricing, and the "Create a plan" form (AIV-P5-027), also used to edit a draft (AIV-P5-077). Pure: no React, no I/O (ADR-003).
 import {
   checkPlan,
   CURRENCY,
@@ -7,9 +7,11 @@ import {
   PLAN_AUDIENCES,
   PLAN_ELIGIBILITY,
   PLAN_PERIODS,
+  PLAN_PRICING,
   PLAN_VAT,
   PLAN_VISIBILITY,
   PlanError,
+  planChanges,
   TRIAL_DAYS,
   CANDIDATE_PERIODS,
   displayStatus,
@@ -19,19 +21,42 @@ import {
   type Money,
   type Plan,
   type PlanAudience,
+  type PlanChange,
   type PlanErrorCode,
   type PlanFields,
   type PlanPeriod,
+  type PlanPricing,
 } from '@credalent/billing';
 import { z } from 'zod';
 
-export { CANDIDATE_PERIODS, displayStatus, PLAN_ELIGIBILITY, PLAN_VAT, PLAN_VISIBILITY, TRIAL_DAYS, WORKSPACE_PERIODS };
-export type { Feature, FeatureValue, Plan, PlanAudience, PlanErrorCode, PlanFields, PlanPeriod };
+export {
+  CANDIDATE_PERIODS,
+  displayStatus,
+  PLAN_ELIGIBILITY,
+  PLAN_PRICING,
+  PLAN_VAT,
+  planChanges,
+  PLAN_VISIBILITY,
+  TRIAL_DAYS,
+  WORKSPACE_PERIODS,
+};
+export type {
+  Feature,
+  FeatureValue,
+  Plan,
+  PlanAudience,
+  PlanChange,
+  PlanErrorCode,
+  PlanFields,
+  PlanPeriod,
+  PlanPricing,
+};
 
 const money = z
   .object({ amountMinor: z.number().int().min(0).max(100_000_000), currency: z.literal(CURRENCY) })
   .strict();
 const day = z.iso.date();
+const planLimit = z.union([z.number().int(), z.literal('unlimited')]).nullable();
 // Strict, and a number is any number: whether it fits the feature's type is the shared rule's to say, with the feature's key.
 const featureValue = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('number'), value: z.number() }).strict(),
@@ -46,13 +71,14 @@ export const createPlanSchema = z
     audience: z.enum(PLAN_AUDIENCES),
     name: z.string().trim().min(1).max(60),
     description: z.string().trim().min(1).max(160),
-    price: money,
+    pricing: z.enum(PLAN_PRICING),
+    price: money.nullable(),
     yearlyPrice: money.nullable(),
-    period: z.enum(PLAN_PERIODS),
+    period: z.enum(PLAN_PERIODS).nullable(),
     vat: z.enum(PLAN_VAT),
     trialDays: z.number().int().nullable(),
-    membersIncluded: z.number().int().nullable(),
-    liveJobs: z.number().int().nullable(),
+    membersIncluded: planLimit,
+    liveJobs: planLimit,
     extraMember: money.nullable(),
     eligibility: z.enum(PLAN_ELIGIBILITY).nullable(),
     endsAfterMonths: z.number().int().nullable(),
@@ -67,8 +93,20 @@ export type CreatePlanRequest = z.input<typeof createPlanSchema>;
 export const putOnSaleSchema = z.object({ planId: z.uuid(), reason: z.string().trim().max(500) }).strict();
 export type PutOnSaleRequest = z.input<typeof putOnSaleSchema>;
 
+/** The request of "Save changes" on a draft: the plan, the version the form was opened on, the fields and the reason. */
+export const editPlanSchema = z
+  .object({
+    planId: z.uuid(),
+    expectedUpdatedAt: z.iso.datetime(),
+    fields: createPlanSchema,
+    reason: z.string().trim().max(500),
+  })
+  .strict();
+export type EditPlanRequest = z.input<typeof editPlanSchema>;
+
 /** What the server actions answer: an expected refusal is a code, never a thrown message. */
 export type CreatePlanResult = { ok: true; id: string } | { ok: false; error: PlanErrorCode; featureKey?: string };
+export type EditPlanResult = { ok: true } | { ok: false; error: PlanErrorCode; featureKey?: string };
 export type PutOnSaleResult = { ok: true } | { ok: false; error: PlanErrorCode };
 
 export const reasonReady = (reason: string) => reason.trim().length >= MIN_REASON_LENGTH;
@@ -84,18 +122,23 @@ export type PlanFormValues = {
   audience: PlanAudience;
   name: string;
   description: string;
+  pricing: PlanPricing;
   price: string;
   yearlyPrice: string;
   period: PlanPeriod;
   vat: (typeof PLAN_VAT)[number];
   trial: string;
+  /** A count as typed, or `unlimited` (the Unlimited box), as `liveJobs`. */
   members: string;
   liveJobs: string;
   extraMember: string;
   eligibility: (typeof PLAN_ELIGIBILITY)[number];
-  endsAfter: '12' | 'none';
+  /** Months, or `none`. */
+  endsAfter: string;
   onSaleFrom: string;
   visibility: (typeof PLAN_VISIBILITY)[number];
+  /** Why a draft is being changed; not used by a new plan. */
+  reason: string;
   /** By feature key: a number's text for a limit or a quota, `off`, `on` or `addon` for a switch. */
   features: Record<string, string>;
   /** An add-on's price in AED, by feature key, as typed. */
@@ -111,6 +154,7 @@ export const emptyForm = (audience: PlanAudience, master: readonly Feature[]): P
   audience,
   name: '',
   description: '',
+  pricing: 'list',
   price: '',
   yearlyPrice: '',
   period: 'monthly',
@@ -123,9 +167,44 @@ export const emptyForm = (audience: PlanAudience, master: readonly Feature[]): P
   endsAfter: '12',
   onSaleFrom: '',
   visibility: 'public',
+  reason: '',
   features: Object.fromEntries(planFeaturesOf(master).map((feature) => [feature.key, isNumeric(feature) ? '' : 'off'])),
   addonPrices: {},
 });
+
+// Whole fils to the text a person types ("750", "29.5"); `parseAed` reads it back exactly.
+const aedText = (value: Money | null) => (value ? String(value.amountMinor / 100) : '');
+
+/** A saved draft as the form's text fields (AIV-P5-077). A feature it never set starts Off, or empty for a number. */
+export function formValuesOf(plan: Plan, master: readonly Feature[]): PlanFormValues {
+  const empty = emptyForm(plan.audience, master);
+  const values = Object.entries(plan.features);
+  return {
+    ...empty,
+    name: plan.name,
+    description: plan.description,
+    pricing: plan.pricing,
+    price: aedText(plan.price),
+    yearlyPrice: aedText(plan.yearlyPrice),
+    period: plan.period ?? empty.period,
+    vat: plan.vat,
+    trial: String(plan.trialDays ?? 0),
+    members: String(plan.membersIncluded ?? ''),
+    liveJobs: String(plan.liveJobs ?? ''),
+    extraMember: aedText(plan.extraMember),
+    eligibility: plan.eligibility ?? empty.eligibility,
+    endsAfter: String(plan.endsAfterMonths ?? 'none'),
+    onSaleFrom: plan.onSaleFrom ?? '',
+    visibility: plan.visibility,
+    features: {
+      ...empty.features,
+      ...Object.fromEntries(values.map(([key, v]) => [key, v.kind === 'number' ? String(v.value) : v.kind])),
+    },
+    addonPrices: Object.fromEntries(
+      values.flatMap(([key, v]) => (v.kind === 'addon' ? [[key, aedText(v.price)]] : [])),
+    ),
+  };
+}
 
 export type FormField = Exclude<keyof PlanFormValues, 'features' | 'addonPrices'>;
 /** A refusal beside its field, or beside a feature (by key) of the feature list. */
@@ -134,7 +213,14 @@ export type FormErrors = Partial<Record<FormField, PlanErrorCode>> & { features?
 // A typed value that is not a number goes on as NaN, which the shared rules refuse with the field's own code.
 const aed = (text: string): Money => ({ amountMinor: parseAed(text) ?? Number.NaN, currency: CURRENCY });
 const optionalAed = (text: string) => (text.trim() ? aed(text) : null);
-const count = (text: string) => (text.trim() === '' ? null : /^\d{1,5}$/.test(text.trim()) ? Number(text) : Number.NaN);
+const count = (text: string) =>
+  text === 'unlimited'
+    ? ('unlimited' as const)
+    : text.trim() === ''
+      ? null
+      : /^\d{1,5}$/.test(text.trim())
+        ? Number(text)
+        : Number.NaN;
 // A limit or quota as typed: a whole number, with a minus sign allowed so the rule can say "Enter 0 or more".
 const limit = (text: string) => (/^-?\d{1,9}$/.test(text.trim()) ? Number(text) : Number.NaN);
 
@@ -149,6 +235,8 @@ const FIELD_OF: Record<string, FormField> = {
   name_required: 'name',
   description_required: 'description',
   audience_invalid: 'audience',
+  pricing_invalid: 'pricing',
+  reason_required: 'reason',
   price_invalid: 'price',
   yearlyPrice_invalid: 'yearlyPrice',
   period_invalid: 'period',
@@ -169,20 +257,25 @@ export const fieldOf = (code: PlanErrorCode): FormField | null => FIELD_OF[code]
 /** The form as the fields the server takes. The workspace-only and candidate-only fields of the other audience are null. */
 export function fieldsOf(v: PlanFormValues, master: readonly Feature[]): PlanFields {
   const workspace = v.audience === 'workspace';
+  // A candidate plan always has a list price.
+  const pricing = workspace ? v.pricing : 'list';
+  const list = pricing === 'list';
+  const period = list ? v.period : pricing === 'by_agreement' ? 'yearly' : null;
   return {
     audience: v.audience,
     name: v.name,
     description: v.description,
-    price: aed(v.price),
-    yearlyPrice: v.period === 'monthly_and_yearly' ? aed(v.yearlyPrice) : null,
-    period: v.period,
+    pricing,
+    price: list ? aed(v.price) : null,
+    yearlyPrice: period === 'monthly_and_yearly' ? aed(v.yearlyPrice) : null,
+    period,
     vat: v.vat,
-    trialDays: workspace ? Number(v.trial) : null,
+    trialDays: workspace ? (pricing === 'by_agreement' ? 0 : Number(v.trial)) : null,
     membersIncluded: workspace ? count(v.members) : null,
     liveJobs: workspace ? count(v.liveJobs) : null,
-    extraMember: workspace ? optionalAed(v.extraMember) : null,
+    extraMember: workspace && list && v.members !== 'unlimited' ? optionalAed(v.extraMember) : null,
     eligibility: workspace ? null : v.eligibility,
-    endsAfterMonths: workspace || v.endsAfter === 'none' ? null : 12,
+    endsAfterMonths: workspace || v.endsAfter === 'none' ? null : Number(v.endsAfter),
     onSaleFrom: workspace || !v.onSaleFrom.trim() ? null : v.onSaleFrom.trim(),
     visibility: v.visibility,
     features: workspace
@@ -211,19 +304,24 @@ export function checkForm(
 
 /** How a plan reads to a person: the price as its amount and the rest, and what it includes. Built by `usePlanText`. */
 export type PlanText = {
-  price(plan: PlanFields): { amount: string; rest: string };
+  /** `card` is the pricing card's one sentence for a plan with no list price. */
+  price(plan: PlanFields): { amount: string; rest: string; card?: string };
   includes(plan: PlanFields): string;
+  /** One line of an edit's preview: "Live jobs: 5 → 8". */
+  change(change: PlanChange, features: readonly Feature[]): string;
 };
 
 /** What a plan says about one feature, for the comparison table. */
 export type FeatureCell =
-  { kind: 'number'; value: number } | { kind: 'included' | 'not_included' | 'addon' | 'not_set' };
+  { kind: 'number'; value: number } | { kind: 'any' | 'unlimited' | 'included' | 'not_included' | 'addon' | 'not_set' };
 
 const [MEMBERS, LIVE_JOBS] = PLAN_ROW_FEATURES;
 
 /** Members and Live jobs read the plan's own fields (stored once); every other feature reads what the plan stored. */
 export function featureCell(plan: Plan, feature: Feature): FeatureCell {
   const own = feature.key === MEMBERS ? plan.membersIncluded : feature.key === LIVE_JOBS ? plan.liveJobs : undefined;
+  // The artboard's words: members "Any", live jobs "Unlimited".
+  if (own === 'unlimited') return { kind: feature.key === MEMBERS ? 'any' : 'unlimited' };
   if (own !== undefined) return own === null ? { kind: 'not_set' } : { kind: 'number', value: own };
   const value = plan.features[feature.key];
   if (!value) return { kind: 'not_set' };
@@ -235,9 +333,13 @@ export function featureCell(plan: Plan, feature: Feature): FeatureCell {
 export const includedFeatureCount = (plan: Pick<PlanFields, 'features'>) =>
   Object.values(plan.features).filter((v) => v.kind === 'on' || (v.kind === 'number' && v.value > 0)).length;
 
-/** The create form's view model. */
+/** The create and edit form's view model. */
 export type PlanFormView = {
   text: PlanText;
+  /** The draft being edited, by the name it is saved under; null for a new plan. */
+  editing: { name: string } | null;
+  /** The preview's changed fields when editing; empty when nothing changed, and then it cannot be saved. */
+  changes: string[] | null;
   values: PlanFormValues;
   onChange: (field: FormField, value: string) => void;
   /** The features the form sets one by one (the master's, but Members and Live jobs), in the master's order. */

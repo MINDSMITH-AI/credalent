@@ -146,7 +146,11 @@ test('Scenario: The pilot shows no feature master: an operator gets 404 and no f
 // SAFETY: mutation check: removed the pilotMode check from server/operator.ts billingConsole -> this test failed (200, the plans rendered)
 test('Scenario: The pilot shows no plans: an operator gets 404 on the list and on Create a plan', async ({ page }) => {
   await signInOperator(page, PIA);
-  for (const path of ['/ops/billing/plans', '/ops/billing/plans/new']) {
+  for (const path of [
+    '/ops/billing/plans',
+    '/ops/billing/plans/new',
+    '/ops/billing/plans/0190d4a2-0000-7000-8000-00000000b001/edit',
+  ]) {
     const response = await page.goto(path);
     expect(response?.status()).toBe(404);
   }

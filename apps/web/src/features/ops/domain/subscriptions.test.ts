@@ -22,6 +22,7 @@ const plan = (over: Partial<Plan> = {}): Plan => ({
   audience: 'workspace',
   name: 'Team',
   description: 'For a hiring team.',
+  pricing: 'list',
   price: aed(145_000),
   yearlyPrice: null,
   period: 'monthly',
@@ -36,6 +37,7 @@ const plan = (over: Partial<Plan> = {}): Plan => ({
   visibility: 'public',
   features: {},
   status: 'on_sale',
+  updatedAt: '2026-12-01T00:00:00.000Z',
   ...over,
 });
 const form = (over: Partial<SubscriptionFormValues> = {}): SubscriptionFormValues => ({

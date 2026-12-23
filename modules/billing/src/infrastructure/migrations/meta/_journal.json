@@ -85,6 +85,20 @@
       "when": 1797973839410,
       "tag": "0011_intake_feature_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798016111674,
+      "tag": "0012_plan_pricing",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798016143518,
+      "tag": "0013_plan_draft_edit_guards",
+      "breakpoints": true
     }
   ]
 }

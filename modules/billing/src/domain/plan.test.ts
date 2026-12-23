@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Feature } from './feature.ts';
-import { checkPlan, displayStatus, type PlanFeatures, type PlanFields } from './plan.ts';
+import { checkPlan, displayStatus, planChanges, withinLimit, type PlanFeatures, type PlanFields } from './plan.ts';
 
 const aed = (amountMinor: number) => ({ amountMinor, currency: 'AED' as const });
 const master: Feature[] = [
@@ -37,6 +37,7 @@ const workspace: PlanFields = {
   audience: 'workspace',
   name: ' Starter ',
   description: ' For agencies with one or two recruiters. ',
+  pricing: 'list',
   price: aed(75_000),
   yearlyPrice: null,
   period: 'monthly',
@@ -176,5 +177,96 @@ describe('plan rules', () => {
     expect(displayStatus({ status: 'draft', visibility: 'private' })).toBe('private');
     expect(displayStatus({ status: 'draft', visibility: 'public' })).toBe('draft');
     expect(displayStatus({ status: 'on_sale', visibility: 'public' })).toBe('on_sale');
+  });
+});
+
+describe('free trial, by agreement and unlimited (AIV-P5-076)', () => {
+  const free: PlanFields = {
+    ...workspace,
+    pricing: 'free_trial',
+    price: null,
+    period: null,
+    extraMember: null,
+    membersIncluded: 3,
+    liveJobs: 2,
+  };
+  const agreed: PlanFields = {
+    ...free,
+    pricing: 'by_agreement',
+    period: 'yearly',
+    trialDays: 0,
+    membersIncluded: 'unlimited',
+    liveJobs: 'unlimited',
+  };
+
+  it('accepts each pricing kind, and a list plan with unlimited live jobs', () => {
+    expect(codeOf(free)).toBeNull();
+    expect(codeOf({ ...free, trialDays: 7 })).toBeNull();
+    expect(codeOf(agreed)).toBeNull();
+    expect(codeOf({ ...workspace, liveJobs: 'unlimited' })).toBeNull();
+    // AED 0 is still a list price.
+    expect(codeOf({ ...workspace, price: aed(0) })).toBeNull();
+  });
+
+  it.each([
+    ['by agreement with a price', { ...agreed, price: aed(100_000) }, 'price_invalid'],
+    ['a free trial of 0 days', { ...free, trialDays: 0 }, 'trial_invalid'],
+    ['a free trial with a period', { ...free, period: 'monthly' as const }, 'period_invalid'],
+    ['by agreement billed monthly', { ...agreed, period: 'monthly' as const }, 'period_invalid'],
+    ['by agreement with a trial', { ...agreed, trialDays: 14 }, 'trial_invalid'],
+    ['a list plan without a price', { ...workspace, price: null }, 'price_invalid'],
+    ['a list plan without a period', { ...workspace, period: null }, 'period_invalid'],
+    ['a free plan with an extra member price', { ...free, extraMember: aed(1) }, 'extraMember_invalid'],
+    [
+      'unlimited members and an extra member',
+      { ...workspace, membersIncluded: 'unlimited' as const },
+      'extraMember_invalid',
+    ],
+    ['a candidate free trial', { ...candidate, pricing: 'free_trial' as const, price: null }, 'pricing_invalid'],
+    ['candidate unlimited live jobs', { ...candidate, liveJobs: 'unlimited' as const }, 'liveJobs_invalid'],
+    ['another pricing', { ...workspace, pricing: 'gift' as never }, 'pricing_invalid'],
+  ])('refuses %s', (_name, fields, code) => {
+    expect(codeOf(fields)).toBe(code);
+  });
+
+  it.each([
+    [2, 1, true],
+    [2, 2, false],
+    ['unlimited' as const, 10_000, true],
+    ['unlimited' as const, 250_000, true],
+  ])('withinLimit(%s, %i) is %s', (limit, count, answer) => {
+    expect(withinLimit(limit, count)).toBe(answer);
+  });
+
+  // SAFETY: mutation check: made withinLimit answer true for a missing limit -> this test failed
+  it.each([undefined, null, Number.NaN, -1, 1.5, '5'])('withinLimit refuses the limit %s', (limit) => {
+    expect(() => withinLimit(limit as never, 1)).toThrow('no limit value');
+  });
+});
+
+describe('what an edit changes (AIV-P5-077)', () => {
+  const plan = checkPlan(workspace, master);
+
+  it('finds nothing between a plan and itself', () => {
+    expect(planChanges(plan, { ...plan, price: aed(75_000) })).toEqual([]);
+  });
+
+  it('lists a changed price in minor units, a limit and a feature, in the order of the form', () => {
+    const next: PlanFields = {
+      ...plan,
+      price: aed(79_000),
+      liveJobs: 'unlimited',
+      features: { ...plan.features, 'interviews.live': { kind: 'addon', price: aed(31_000) } },
+    };
+    expect(planChanges(plan, next)).toEqual([
+      { field: 'price', before: aed(75_000), after: aed(79_000) },
+      { field: 'liveJobs', before: 5, after: 'unlimited' },
+      {
+        field: 'features',
+        key: 'interviews.live',
+        before: { kind: 'addon', price: aed(30_000) },
+        after: { kind: 'addon', price: aed(31_000) },
+      },
+    ]);
   });
 });

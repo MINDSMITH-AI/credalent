@@ -28,13 +28,14 @@ const show = (node: ReactNode) => render(<IntlProvider {...intl}>{node}</IntlPro
 // that each component places the amount, the rest and the inclusions where the artboard draws them.
 const text: PlanText = {
   price: (plan) => ({
-    amount: `AED ${plan.price.amountMinor / 100}`,
+    amount: `AED ${(plan.price?.amountMinor ?? 0) / 100}`,
     rest: plan.vat === 'included' ? 'a month, VAT included' : 'a month, or AED 14,500 a year, before VAT',
   }),
   includes: (plan) =>
     plan.audience === 'candidate'
       ? 'Needs a verified university email. Normal Plus price after 12 months.'
       : '10 members · 20 live jobs · 14-day free trial',
+  change: () => '',
 };
 const List = (props: Omit<ComponentProps<typeof PlansList>, 'text'>) => <PlansList {...props} text={text} />;
 const Form = (props: Omit<PlanFormView, 'text'>) => <PlanForm {...props} text={text} />;
@@ -58,6 +59,7 @@ const team: Plan = {
   audience: 'workspace',
   name: 'Team',
   description: 'For agencies and small hiring teams.',
+  pricing: 'list',
   price: aed(145_000),
   yearlyPrice: aed(1_450_000),
   period: 'monthly_and_yearly',
@@ -76,6 +78,7 @@ const team: Plan = {
     'packs.client': { kind: 'off' },
   },
   status: 'on_sale',
+  updatedAt: '2026-12-01T00:00:00.000Z',
 };
 const enterprise: Plan = {
   ...team,
@@ -83,6 +86,7 @@ const enterprise: Plan = {
   name: 'Enterprise',
   visibility: 'private',
   status: 'draft',
+  updatedAt: '2026-12-01T00:00:00.000Z',
   features: { 'evidence.checks': { kind: 'number', value: 5000 }, 'packs.client': { kind: 'on' } },
 };
 const graduates: Plan = {
@@ -102,6 +106,7 @@ const graduates: Plan = {
   endsAfterMonths: 12,
   features: {},
   status: 'draft',
+  updatedAt: '2026-12-01T00:00:00.000Z',
 };
 const rows: PlanRow[] = [team, enterprise, graduates].map((p) => ({
   ...p,
@@ -234,6 +239,8 @@ describe('Plans and pricing', () => {
 
 const view = (change: Partial<PlanFormView> = {}): Omit<PlanFormView, 'text'> => ({
   values: { ...emptyForm('candidate', master), name: 'Plus for graduates', price: '29' },
+  editing: null,
+  changes: null,
   features: planFeaturesOf(master),
   masterCount: master.length,
   onFeatureChange: vi.fn(),
@@ -317,7 +324,7 @@ describe('Create a plan', () => {
     show(<Form {...view({ errors: { price: 'price_invalid' } })} />);
     const price = screen.getByLabelText('Price in AED');
     expect(price.getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByRole('alert').textContent).toContain('Enter an amount in AED');
+    expect(screen.getByRole('alert').textContent).toContain('Enter a price of 0 or more');
   });
 
   it('previews the card with the price and the draft note, and saves only on "Save as draft"', async () => {
@@ -342,5 +349,67 @@ describe('Create a plan', () => {
     expect(screen.getByRole('link', { name: 'See it in Plans and pricing' }).getAttribute('href')).toBe(
       '/ops/billing/plans',
     );
+  });
+});
+
+const workspaceView = (values: Partial<PlanFormView['values']>, change: Partial<PlanFormView> = {}) =>
+  view({ values: { ...emptyForm('workspace', master), ...values }, ...change });
+
+describe('free trial, by agreement and unlimited (AIV-P5-076)', () => {
+  it('hides the price, the period and the extra member for a free trial, and offers 7 or 14 days', async () => {
+    show(<Form {...workspaceView({ pricing: 'free_trial', trial: '14' })} />);
+    for (const label of ['Price in AED', 'Billing period', 'Extra member'])
+      expect(screen.queryByLabelText(label)).toBeNull();
+    await userEvent.click(screen.getByLabelText('Free trial'));
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['7 days', '14 days']);
+  });
+
+  it('hides the free trial too for a plan by agreement', () => {
+    show(<Form {...workspaceView({ pricing: 'by_agreement' })} />);
+    for (const label of ['Price in AED', 'Billing period', 'Extra member', 'Free trial'])
+      expect(screen.queryByLabelText(label)).toBeNull();
+  });
+
+  it('has an Unlimited box beside each limit that disables it, and no extra member for unlimited members', async () => {
+    const onChange = vi.fn();
+    show(<Form {...workspaceView({ members: 'unlimited', liveJobs: '5' }, { onChange })} />);
+    expect((screen.getByLabelText('Members included') as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByLabelText('Extra member')).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Unlimited: Live jobs' }));
+    expect(onChange).toHaveBeenCalledWith('liveJobs', 'unlimited');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Unlimited: Members included' }));
+    expect(onChange).toHaveBeenCalledWith('members', '');
+  });
+});
+
+describe('editing a draft (AIV-P5-077)', () => {
+  const editing = { name: 'Starter' };
+
+  it('titles the form with the saved name, locks who buys it and asks a reason', () => {
+    show(<Form {...view({ editing })} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Edit Starter' })).toBeTruthy();
+    expect(screen.getByText('This plan is a draft. Nobody can buy it until you put it on sale.')).toBeTruthy();
+    expect(screen.queryByRole('radiogroup', { name: 'Who buys it' })).toBeNull();
+    expect(screen.getByText('Who buys it').parentElement?.textContent).toBe('Who buys itCandidates');
+    expect(screen.getByLabelText('Reason')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'No plan can change how candidates are scored or ranked, and recruiters never see who pays for Plus.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('lists what changed under the card and saves with "Save changes"', async () => {
+    const onSave = vi.fn(async () => {});
+    show(<Form {...view({ editing, step: 'preview', preview: graduates, changes: ['Live jobs: 5 → 8'], onSave })} />);
+    expect(screen.getByText('Live jobs: 5 → 8')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+
+  it('cannot save when nothing changed', () => {
+    show(<Form {...view({ editing, step: 'preview', preview: graduates, changes: [] })} />);
+    expect(screen.getByText('Nothing has changed.')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

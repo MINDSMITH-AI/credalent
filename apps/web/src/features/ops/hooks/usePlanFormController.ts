@@ -1,18 +1,23 @@
 import { useState } from 'react';
 import {
   checkForm,
+  planChanges,
   planFeaturesOf,
   type Feature,
   emptyForm,
   fieldOf,
+  formValuesOf,
+  reasonReady,
   type FormErrors,
+  type Plan,
   type PlanAudience,
+  type PlanChange,
   type PlanErrorCode,
   type PlanFields,
   type PlanFormValues,
   type PlanFormView,
 } from '../domain/plans.ts';
-import { createPlan } from '../services/plans.ts';
+import { createPlan, editPlan } from '../services/plans.ts';
 import { usePlanText } from './usePlanText.ts';
 
 // The form sends each value in the kind of the type it knows, so these refusals mean the master's type has changed.
@@ -22,11 +27,16 @@ const omit = (record: Record<string, PlanErrorCode>, key: string) =>
   Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
 
 /**
- * "Create a plan" (AIV-P5-027): edit, preview the card buyers see, then save as a draft. Nothing is sent until "Save as
- * draft"; a refusal shows beside its field and nothing is saved.
+ * "Create a plan" (AIV-P5-027) and, with a `draft`, its edit (AIV-P5-077): edit, preview the card buyers see, then save.
+ * Nothing is sent until "Save as draft" or "Save changes"; a refusal shows beside its field and nothing is saved.
  */
-export function usePlanFormController(master: Feature[]): PlanFormView {
-  const [values, setValues] = useState<PlanFormValues>(emptyForm('workspace', master));
+export function usePlanFormController(master: Feature[], draft?: Plan): PlanFormView {
+  const [values, setValues] = useState<PlanFormValues>(() =>
+    draft ? formValuesOf(draft, master) : emptyForm('workspace', master),
+  );
+  // The draft as the form opened it: what the edit is compared with and the version it names.
+  const [opened] = useState(draft);
+  const [changes, setChanges] = useState<PlanChange[] | null>(null);
   const [errors, setErrors] = useState<FormErrors>({});
   const [step, setStep] = useState<PlanFormView['step']>('edit');
   const [preview, setPreview] = useState<PlanFields | null>(null);
@@ -42,6 +52,8 @@ export function usePlanFormController(master: Feature[]): PlanFormView {
   };
   return {
     text,
+    editing: opened ? { name: opened.name } : null,
+    changes: changes?.map((change) => text.change(change, master)) ?? null,
     features: planFeaturesOf(master),
     masterCount: master.length,
     onFeatureChange: (key, value) => setFeature(key, (c) => ({ ...c, features: { ...c.features, [key]: value } })),
@@ -49,7 +61,12 @@ export function usePlanFormController(master: Feature[]): PlanFormView {
       setFeature(key, (c) => ({ ...c, addonPrices: { ...c.addonPrices, [key]: value } })),
     values,
     onChange: (field, value) => {
-      setValues((current) => ({ ...current, [field]: value }));
+      setValues((current) => ({
+        ...current,
+        [field]: value,
+        // A free plan is itself the trial: "None" is not one of its choices.
+        ...(field === 'pricing' && value === 'free_trial' && current.trial === '0' ? { trial: '14' } : {}),
+      }));
       setErrors(({ [field]: _cleared, ...rest }) => rest);
       closePreview();
     },
@@ -71,10 +88,15 @@ export function usePlanFormController(master: Feature[]): PlanFormView {
     preview,
     onPreview: () => {
       const checked = checkForm(values, master);
-      if ('errors' in checked) {
-        setErrors(checked.errors);
+      const unexplained = !!opened && !reasonReady(values.reason);
+      if ('errors' in checked || unexplained) {
+        setErrors({
+          ...('errors' in checked ? checked.errors : {}),
+          ...(unexplained ? { reason: 'reason_required' } : {}),
+        });
         return;
       }
+      setChanges(opened ? planChanges(opened, checked.fields) : null);
       setErrors({});
       setFailure(null);
       setPreview(checked.fields);
@@ -87,7 +109,14 @@ export function usePlanFormController(master: Feature[]): PlanFormView {
       setSaving(true);
       setFailure(null);
       try {
-        const result = await createPlan(preview);
+        const result = opened
+          ? await editPlan({
+              planId: opened.id,
+              expectedUpdatedAt: opened.updatedAt,
+              fields: preview,
+              reason: values.reason,
+            })
+          : await createPlan(preview);
         if (result.ok) {
           setStep('saved');
           return;

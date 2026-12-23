@@ -9,6 +9,7 @@ import type { User } from '@credalent/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addFeatureToMaster,
+  changeDraftPlan,
   createDraftPlan,
   applyStatusChange,
   dashboardReads,
@@ -142,6 +143,7 @@ const planContract = vi.hoisted(() => ({
   list: vi.fn(async () => []),
   createPlan: vi.fn(async (_input: unknown) => 'plan-1'),
   putOnSale: vi.fn(async (_input: unknown) => {}),
+  editDraftPlan: vi.fn(async (_input: unknown) => {}),
 }));
 vi.mock('./plans', () => ({ getPlans: () => planContract }));
 // AIV-P5-028: subscriptions, behind their contract; the test also gets the two existence checks operator.ts passes in.
@@ -710,11 +712,15 @@ describe('the feature master (AIV-P5-039)', () => {
 describe('plans (AIV-P5-027)', () => {
   const fields = { audience: 'candidate', name: 'Plus for graduates' } as PlanFields;
 
-  it('lets an operator read, draft and put on sale, with their own id as the actor', async () => {
+  const change = { planId: 'plan-1', expectedUpdatedAt: '2026-12-01T10:00:00.000Z', fields, reason: 'Finance asked' };
+
+  it('lets an operator read, draft, edit and put on sale, with their own id as the actor', async () => {
     session.mockResolvedValue(PIA);
     await listPlans();
     expect(await createDraftPlan(fields)).toBe('plan-1');
     await putPlanOnSale('plan-1', 'Finance approved AED 29');
+    await changeDraftPlan(change);
+    expect(planContract.editDraftPlan).toHaveBeenCalledWith({ operatorId: PIA, ...change });
     expect(planContract.createPlan).toHaveBeenCalledWith({ operatorId: PIA, fields });
     expect(planContract.putOnSale).toHaveBeenCalledWith({
       operatorId: PIA,
@@ -726,6 +732,8 @@ describe('plans (AIV-P5-027)', () => {
   it('Scenario: Only operators: a workspace admin gets 403 before anything is read or written', async () => {
     session.mockResolvedValue(ALEX);
     await expect(listPlans()).rejects.toThrow('403');
+    await expect(changeDraftPlan(change)).rejects.toThrow('403');
+    expect(planContract.editDraftPlan).not.toHaveBeenCalled();
     await expect(createDraftPlan(fields)).rejects.toThrow('403');
     await expect(putPlanOnSale('plan-1', 'Finance approved AED 29')).rejects.toThrow('403');
     expect(planContract.list).not.toHaveBeenCalled();
@@ -737,6 +745,8 @@ describe('plans (AIV-P5-027)', () => {
     session.mockResolvedValue(PIA);
     pilot.on = true;
     await expect(listPlans()).rejects.toThrow('404');
+    await expect(changeDraftPlan(change)).rejects.toThrow('404');
+    expect(planContract.editDraftPlan).not.toHaveBeenCalled();
     await expect(createDraftPlan(fields)).rejects.toThrow('404');
     await expect(putPlanOnSale('plan-1', 'Finance approved AED 29')).rejects.toThrow('404');
     expect(planContract.list).not.toHaveBeenCalled();

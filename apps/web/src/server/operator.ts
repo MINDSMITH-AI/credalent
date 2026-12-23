@@ -5,6 +5,7 @@ import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalen
 import { createAudit } from '@credalent/audit/composition';
 import type {
   ComplimentaryFields,
+  EditDraftPlanInput,
   Feature,
   FeatureFields,
   FeatureMasterContract,
@@ -693,6 +694,12 @@ export async function listPlans(): Promise<Plan[]> {
 export async function createDraftPlan(fields: PlanFields): Promise<string> {
   const { userId, plans } = await plansFor();
   return plans.createPlan({ operatorId: userId, fields });
+}
+
+/** Changes a draft plan as the signed-in operator, audited with before and after. Throws `PlanError` for a refusal. */
+export async function changeDraftPlan(input: Omit<EditDraftPlanInput, 'operatorId'>): Promise<void> {
+  const { userId, plans } = await plansFor();
+  await plans.editDraftPlan({ operatorId: userId, ...input });
 }
 
 /** Puts a draft plan on sale as the signed-in operator, with the reason, audited with before and after. */

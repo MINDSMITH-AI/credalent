@@ -116,7 +116,8 @@ export function checkWorkspaceSubscription(
   if (!base) throw new SubscriptionError('period_invalid');
   if (!isCount(fields.members, MAX_MEMBERS)) throw new SubscriptionError('members_invalid');
   // Seats above the plan's limit are priced from its extra member price: a plan without one cannot take more.
-  const extraCount = Math.max(0, fields.members - (plan.membersIncluded ?? 0));
+  const extraCount =
+    plan.membersIncluded === 'unlimited' ? 0 : Math.max(0, fields.members - (plan.membersIncluded ?? 0));
   if (extraCount > 0 && !plan.extraMember) throw new SubscriptionError('members_invalid');
   if (!isIsoDay(fields.startsOn) || fields.startsOn < today) throw new SubscriptionError('starts_on_invalid');
   if (!(PAYMENT_METHODS as readonly string[]).includes(fields.payment)) throw new SubscriptionError('payment_invalid');

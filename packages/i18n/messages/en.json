@@ -2939,7 +2939,8 @@
         },
         "plan": {
           "created": "Plan saved as a draft",
-          "put_on_sale": "Plan put on sale"
+          "put_on_sale": "Plan put on sale",
+          "edited": "Draft plan edited"
         },
         "vat": {
           "country_added": "Country added to VAT master data",
@@ -3191,7 +3192,13 @@
         "yearly": "a year",
         "both": "a month, or {yearly} a year",
         "three_months_once": "for 3 months",
-        "withVat": "{period}, {vat}"
+        "withVat": "{period}, {vat}",
+        "free": "Free",
+        "trial": "{days} days",
+        "freeFor": "Free for {days} days",
+        "byAgreement": "By agreement",
+        "invoicedYearly": "invoiced yearly",
+        "byAgreementCard": "By agreement, invoiced yearly"
       },
       "vat": {
         "included": "VAT included",
@@ -3207,7 +3214,9 @@
         "members": "{count, plural, one {# member} other {# members}}",
         "liveJobs": "{count, plural, one {# live job} other {# live jobs}}",
         "trial": "{days}-day free trial",
-        "features": "{count, plural, one {# feature} other {# features}}"
+        "features": "{count, plural, one {# feature} other {# features}}",
+        "anyMembers": "Any number of members",
+        "unlimitedJobs": "unlimited jobs"
       },
       "eligibility": {
         "verified_university_email": "Verified university email",
@@ -3243,6 +3252,10 @@
           "title": "Ranking and decisions",
           "body": "No plan can change how candidates are scored or ranked, and recruiters never see who pays for Plus.",
           "fixed": "Fixed for every plan"
+        },
+        "changes": {
+          "line": "{label}: {before} → {after}",
+          "none": "None"
         }
       },
       "form": {
@@ -3280,7 +3293,7 @@
           "name_required": "Add a plan name.",
           "description_required": "Add a one-line description.",
           "audience_invalid": "Choose who buys it.",
-          "price_invalid": "Enter an amount in AED, such as 750 or 29.50.",
+          "price_invalid": "Enter a price of 0 or more, such as 750 or 29.50.",
           "yearlyPrice_invalid": "Enter the yearly price in AED, such as 7,500.",
           "period_invalid": "Choose a billing period.",
           "vat_invalid": "Choose whether the price includes VAT. Candidate prices always include it.",
@@ -3300,11 +3313,15 @@
           "feature_choice": "Choose Off or On.",
           "feature_choice_addon": "Choose Off, On or Add-on.",
           "feature_addon_price": "Enter the add-on price in AED, such as 300.",
-          "reason_required": "Add a reason (at least 10 characters).",
+          "reason_required": "Add a reason: at least 10 characters. Recorded in the audit log.",
           "not_found": "This plan no longer exists.",
           "not_a_draft": "This plan is already on sale.",
           "failed": "We could not save the plan. Nothing was saved. Try again.",
-          "master_changed": "The feature master changed while you were editing. Reload the page and try again. Nothing was saved."
+          "master_changed": "The feature master changed while you were editing. Reload the page and try again. Nothing was saved.",
+          "pricing_invalid": "Choose how the plan is priced.",
+          "currency_invalid": "Prices are in AED.",
+          "changed": "This plan changed since you opened it. Reload to see the latest version.",
+          "unchanged": "Nothing has changed."
         },
         "features": {
           "legend": "Features, from the feature master",
@@ -3316,7 +3333,15 @@
             "on": "On",
             "addon": "Add-on"
           }
-        }
+        },
+        "pricing": "Price",
+        "pricingOptions": {
+          "list": "A price in AED",
+          "free_trial": "Free for a trial period",
+          "by_agreement": "By agreement, invoiced yearly"
+        },
+        "unlimited": "Unlimited",
+        "unlimitedOf": "Unlimited: {field}"
       },
       "terms": {
         "verified_university_email": "Needs a verified university email.",
@@ -3333,7 +3358,20 @@
         "included": "Included",
         "not_included": "Not included",
         "addon": "Add-on",
-        "not_set": "Not set"
+        "not_set": "Not set",
+        "any": "Any",
+        "unlimited": "Unlimited"
+      },
+      "edit": {
+        "open": "Edit",
+        "openLabel": "Edit {name}",
+        "pageTitle": "Edit a plan",
+        "title": "Edit {name}",
+        "description": "This plan is a draft. Nobody can buy it until you put it on sale.",
+        "reason": "Reason",
+        "nothingChanged": "Nothing has changed.",
+        "save": "Save changes",
+        "saved": "Changes saved. <link>See it in Plans and pricing</link>."
       }
     },
     "subscriptions": {
@@ -3384,7 +3422,8 @@
         "endsOnHint": "Complimentary plans always have an end date.",
         "reason": "Reason (required, kept in the audit log)",
         "reasonHint": "Do not write the candidate’s name or email: the reason is kept in the audit log.",
-        "candidateNote": "Nothing is charged, and Plus stops after the end date unless they choose to pay."
+        "candidateNote": "Nothing is charged, and Plus stops after the end date unless they choose to pay.",
+        "planOptionAny": "{name}, any number of members"
       },
       "preview": "Preview",
       "cancel": "Cancel",
@@ -3684,7 +3723,7 @@
       "nameLabel": "Name",
       "nameHelp": "The system that will use it, for example Careers ATS.",
       "nameRequired": "Enter a name.",
-      "creating": "Creating\u2026",
+      "creating": "Creating…",
       "createFailed": "Could not create the key.",
       "keyLabel": "API key",
       "once": "You will not see this key again.",
@@ -3701,7 +3740,7 @@
       "previewRevoke": "Preview: revoke {name}",
       "consequence": "Credalent refuses this key from now on. This cannot be undone.",
       "confirmRevoke": "Revoke key",
-      "revoking": "Revoking\u2026",
+      "revoking": "Revoking…",
       "revokeFailed": "That did not go through. Nothing was changed.",
       "cancel": "Cancel",
       "close": "Close"
@@ -3825,7 +3864,11 @@
       "found": "{count, plural, =0 {No jobs found} one {# job found} other {# jobs found}}",
       "none": "No job matches. Check the title.",
       "current": "This job",
-      "status": { "open": "Open", "draft": "Draft", "closed": "Closed" },
+      "status": {
+        "open": "Open",
+        "draft": "Draft",
+        "closed": "Closed"
+      },
       "locked": "{step} starts once the scoring guide is approved."
     },
     "stagesLabel": "Stages of this job",

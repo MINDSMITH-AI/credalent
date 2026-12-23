@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
@@ -53,6 +53,7 @@ const graduates: PlanFields = {
   audience: 'candidate',
   name: 'Plus for graduates',
   description: 'Plus at a lower price for your first year after graduating.',
+  pricing: 'list',
   price: aed(2900),
   yearlyPrice: null,
   period: 'monthly',
@@ -71,6 +72,7 @@ const enterprise: PlanFields = {
   audience: 'workspace',
   name: 'Enterprise',
   description: 'Large employers with their own terms.',
+  pricing: 'list',
   price: aed(0),
   yearlyPrice: aed(0),
   period: 'monthly_and_yearly',
@@ -329,14 +331,17 @@ describe('Plans (AIV-P5-027)', () => {
   });
 
   // SAFETY: mutation check: granted UPDATE on billing.plan_feature in grants.sql -> this test failed (the value changed)
-  it('the database refuses to change or delete what a plan says about a feature, even by hand', async () => {
+  it("the database refuses to update a feature's value in place, or to delete one of a plan on sale", async () => {
     const id = await idOf('Team');
     await expect(
       app.execute(
         sql`update billing.plan_feature set number_value = 1 where plan_id = ${id} and feature_key = 'evidence.checks'`,
       ),
     ).rejects.toThrow(/42501/);
-    await expect(app.execute(sql`delete from billing.plan_feature where plan_id = ${id}`)).rejects.toThrow(/42501/);
+    // SAFETY: mutation check: made the plan_feature_draft_only trigger fire on INSERT only -> this test failed (deleted)
+    await expect(
+      app.execute(sql`delete from billing.plan_feature where plan_id = ${await idOf('Trigger probe')}`),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'plan_feature_plan_not_draft' });
     expect((await plans.list()).find((p) => p.id === id)?.features['evidence.checks']).toEqual({
       kind: 'number',
       value: 500,
@@ -432,13 +437,321 @@ describe('Plans (AIV-P5-027)', () => {
     expect((await plans.list()).find((p) => p.id === id)?.status).toBe('draft');
   });
 
-  // SAFETY: mutation check: granted UPDATE on price_amount_minor in grants.sql -> this test failed (the price changed)
-  it('the database refuses to change a saved plan beyond its status, or to delete one, even by hand', async () => {
+  // SAFETY: mutation check: granted UPDATE on the whole of billing.plan in grants.sql -> this test failed (audience changed)
+  it('the database refuses to change id, audience or creation time of a plan, or to delete one, even by hand', async () => {
     const id = await idOf('Enterprise');
-    await expect(app.execute(sql`update billing.plan set price_amount_minor = 1 where id = ${id}`)).rejects.toThrow(
-      /42501/,
-    );
+    for (const change of [sql`id = gen_random_uuid()`, sql`audience = 'candidate'`, sql`created_at = now()`])
+      await expect(app.execute(sql`update billing.plan set ${change} where id = ${id}`)).rejects.toThrow(/42501/);
     await expect(app.execute(sql`delete from billing.plan where id = ${id}`)).rejects.toThrow(/42501/);
-    expect((await plans.list()).find((p) => p.id === id)?.price.amountMinor).toBe(0);
+    expect((await plans.list()).find((p) => p.id === id)?.audience).toBe('workspace');
+  });
+});
+
+// The master gained `test.unused` in the type-change test above: a plan saved now must set it too.
+const current: PlanFeatures = { ...teamFeatures, 'test.unused': { kind: 'off' } };
+const listPlan: PlanFields = {
+  ...enterprise,
+  price: aed(75_000),
+  yearlyPrice: null,
+  period: 'monthly',
+  features: current,
+};
+const starter: PlanFields = {
+  ...listPlan,
+  name: 'Starter',
+  visibility: 'public',
+  membersIncluded: 3,
+  liveJobs: 5,
+};
+const trial: PlanFields = {
+  ...starter,
+  name: 'Trial',
+  description: 'Try Credalent on real jobs.',
+  pricing: 'free_trial',
+  price: null,
+  period: null,
+  trialDays: 14,
+  liveJobs: 2,
+  extraMember: null,
+};
+const agreed: PlanFields = {
+  ...trial,
+  name: 'Agreed',
+  pricing: 'by_agreement',
+  period: 'yearly',
+  trialDays: 0,
+  membersIncluded: 'unlimited',
+  liveJobs: 'unlimited',
+  visibility: 'private',
+};
+const get = async (id: string) => {
+  const found = (await plans.list()).find((p) => p.id === id);
+  if (!found) throw new Error('no plan');
+  return found;
+};
+const edit = (id: string, expectedUpdatedAt: string, fields: PlanFields, using: PlanContract = plans) =>
+  using.editDraftPlan({ operatorId: PIA, planId: id, expectedUpdatedAt, fields, reason: 'Finance asked for this' });
+const raw = async (id: string) =>
+  (await admin.execute<Record<string, unknown>>(sql`select * from billing.plan where id = ${id}`))[0];
+
+// A workspace or candidate row with one thing wrong at a time, written by hand as the app role.
+const writeRow = (over: Record<string, unknown>) => {
+  const values: Record<string, unknown> = {
+    audience: 'workspace',
+    pricing: 'list',
+    price_amount_minor: 100,
+    period: 'monthly',
+    vat: 'excluded',
+    trial_days: 0,
+    members_included: 3,
+    members_unlimited: false,
+    live_jobs: 5,
+    live_jobs_unlimited: false,
+    extra_member_amount_minor: null,
+    eligibility: null,
+    ...over,
+  };
+  const columns = Object.keys(values);
+  return app.execute(sql`insert into billing.plan
+    (id, name, description, currency, visibility, status, created_at, updated_at, ${sql.raw(columns.join(', '))})
+    values (gen_random_uuid(), 'x', 'x', 'AED', 'public', 'draft', now(), now(), ${sql.join(
+      columns.map((c) => sql`${values[c]}`),
+      sql`, `,
+    )})`);
+};
+describe('free trial, by agreement and unlimited (AIV-P5-076)', () => {
+  it('stores a free trial and a plan by agreement with no price, flags their limits and audits how they are priced', async () => {
+    const free = await create(trial);
+    expect(await raw(free)).toMatchObject({
+      pricing: 'free_trial',
+      price_amount_minor: null,
+      period: null,
+      trial_days: 14,
+      members_included: 3,
+      members_unlimited: false,
+    });
+    const any = await create(agreed);
+    expect(await raw(any)).toMatchObject({
+      pricing: 'by_agreement',
+      period: 'yearly',
+      price_amount_minor: null,
+      members_included: null,
+      members_unlimited: true,
+      live_jobs: null,
+      live_jobs_unlimited: true,
+    });
+    expect(await get(any)).toMatchObject({ membersIncluded: 'unlimited', liveJobs: 'unlimited', price: null });
+    expect((await platformLog()).at(-1)).toMatchObject({
+      action: 'plan.created',
+      subject_id: any,
+      after: {
+        planPricing: 'by_agreement',
+        planPriceMinor: null,
+        planFeatures: expect.stringContaining('core.members=unlimited, core.jobs=unlimited'),
+      },
+    });
+  });
+
+  const candidate = {
+    audience: 'candidate',
+    vat: 'included',
+    trial_days: null,
+    members_included: null,
+    live_jobs: null,
+    eligibility: 'anyone',
+  };
+  const free = { pricing: 'free_trial', price_amount_minor: null, period: null, trial_days: 14 };
+
+  it('the control rows are accepted, so each refusal below is its one wrong field', async () => {
+    await writeRow({});
+    await writeRow(free);
+    await writeRow(candidate);
+    await writeRow({ members_included: null, members_unlimited: true });
+  });
+
+  // SAFETY: mutation check: dropped plan_price_check after migrating -> "by agreement with a price" and "list without a price" failed
+  // SAFETY: mutation check: dropped plan_members_unlimited_check after migrating -> "null members and no flag" failed
+  it.each([
+    ['by agreement with a price', { pricing: 'by_agreement', period: 'yearly' }, 'plan_price_check'],
+    ['a free trial of 0 days', { ...free, trial_days: 0 }, 'plan_pricing_trial_check'],
+    ['a free trial with a period', { ...free, period: 'monthly' }, 'plan_pricing_period_check'],
+    [
+      'by agreement with no period',
+      { pricing: 'by_agreement', price_amount_minor: null, period: null },
+      'plan_pricing_period_check',
+    ],
+    ['list without a price', { price_amount_minor: null }, 'plan_price_check'],
+    ['list without a period', { period: null }, 'plan_pricing_period_check'],
+    [
+      'unlimited members and an extra member',
+      { members_included: null, members_unlimited: true, extra_member_amount_minor: 12_000 },
+      'plan_extra_member_check',
+    ],
+    ['a candidate free trial', { ...candidate, pricing: 'free_trial', price_amount_minor: null }, 'check'],
+    ['candidate unlimited live jobs', { ...candidate, live_jobs_unlimited: true }, 'plan_live_jobs_unlimited_check'],
+    ['null members and no flag', { members_included: null }, 'plan_members_unlimited_check'],
+    ['a count and the flag', { live_jobs_unlimited: true }, 'plan_live_jobs_unlimited_check'],
+    ['a yearly price with no period', { ...free, yearly_price_amount_minor: 100 }, 'plan_yearly_check'],
+  ])('the database refuses %s', async (_name, over, constraint) => {
+    await expect(writeRow(over)).rejects.toThrow(new RegExp(constraint));
+  });
+
+  it('a plan saved before the change reads as a list price with neither limit unlimited', async () => {
+    const dir = join(
+      import.meta.dirname,
+      '..',
+      '..',
+      '..',
+      'modules',
+      'billing',
+      'src',
+      'infrastructure',
+      'migrations',
+    );
+    const files = readdirSync(dir)
+      .filter((file) => file.endsWith('.sql'))
+      .toSorted();
+    await admin.execute(sql`create database before_pricing`);
+    const url = new URL(container.getConnectionUri());
+    url.pathname = '/before_pricing';
+    const old = createDb(url.toString(), { max: 1 });
+    const apply = async (names: string[]) => {
+      for (const name of names)
+        for (const statement of readFileSync(join(dir, name), 'utf8').split('--> statement-breakpoint'))
+          await old.$client.unsafe(statement);
+    };
+    try {
+      await apply(files.filter((file) => file < '0012'));
+      await old.execute(sql`insert into billing.plan (id, audience, name, description, price_amount_minor, currency,
+        period, vat, trial_days, members_included, live_jobs, visibility, status, created_at, updated_at)
+        values (gen_random_uuid(), 'workspace', 'Saved before', 'x', 75000, 'AED', 'monthly', 'excluded', 0, 3, 5,
+        'public', 'on_sale', now(), now())`);
+      await apply(files.filter((file) => file >= '0012'));
+      const [saved] = await old.execute(sql`select pricing, price_amount_minor, members_included, members_unlimited,
+        live_jobs, live_jobs_unlimited from billing.plan`);
+      expect(saved).toEqual({
+        pricing: 'list',
+        price_amount_minor: 75_000,
+        members_included: 3,
+        members_unlimited: false,
+        live_jobs: 5,
+        live_jobs_unlimited: false,
+      });
+    } finally {
+      await old.$client.end();
+    }
+  });
+});
+
+describe('editing a draft (AIV-P5-077)', () => {
+  // SAFETY: mutation check: moved the updateDraft call after recordPlatform in editDraftPlan -> this test failed
+  it('writes the draft and its features, and audits only what changed as the last write', async () => {
+    const id = await create(starter);
+    const before = await get(id);
+    let seen: unknown;
+    const spy = createPlans(app, {
+      recordPlatform: async (entry, tx) => {
+        const rows = await tx?.execute(sql`select price_amount_minor, live_jobs from billing.plan where id = ${id}`);
+        seen = rows?.[0];
+        await createAudit(app).recordPlatform(entry, tx);
+      },
+    });
+    const features: PlanFeatures = { ...current, 'evidence.checks': { kind: 'number', value: 900 } };
+    await edit(id, before.updatedAt, { ...starter, price: aed(79_000), liveJobs: 8, features }, spy);
+    expect(seen).toEqual({ price_amount_minor: 79_000, live_jobs: 8 });
+    const after = await get(id);
+    expect(after).toMatchObject({ status: 'draft', price: aed(79_000), liveJobs: 8, features });
+    expect(after.updatedAt).not.toBe(before.updatedAt);
+    expect((await platformLog()).at(-1)).toMatchObject({
+      action: 'plan.edited',
+      actor_id: PIA,
+      note: 'Finance asked for this',
+      subject_id: id,
+      before: { planName: 'Starter', planPriceMinor: 75_000, planLiveJobs: 5 },
+      after: { planName: 'Starter', planPriceMinor: 79_000, planLiveJobs: 8 },
+    });
+  });
+
+  it('records a changed start date of a candidate plan, which is digits but no phone number', async () => {
+    const id = await create({ ...graduates, name: 'Plus for alumni' });
+    const { updatedAt } = await get(id);
+    await edit(id, updatedAt, {
+      ...graduates,
+      name: 'Plus for alumni',
+      endsAfterMonths: null,
+      onSaleFrom: '2027-01-15',
+    });
+    expect(await get(id)).toMatchObject({ endsAfterMonths: null, onSaleFrom: '2027-01-15' });
+    expect((await platformLog()).at(-1)).toMatchObject({
+      action: 'plan.edited',
+      before: { planEndsAfterMonths: 12, planOnSaleFrom: null },
+      after: { planEndsAfterMonths: null, planOnSaleFrom: '2027-01-15' },
+    });
+  });
+
+  // SAFETY: mutation check: removed the updatedAt test in editDraftPlan and the updated_at condition in updateDraft -> this test failed (the second edit overwrote the first)
+  it('saves nothing for a version that is no longer the latest', async () => {
+    const id = await create({ ...starter, name: 'Twice' });
+    const { updatedAt } = await get(id);
+    await edit(id, updatedAt, { ...starter, name: 'Twice', price: aed(80_000) });
+    const entries = (await platformLog()).length;
+    expect(await code(edit(id, updatedAt, { ...starter, name: 'Twice', price: aed(90_000) }))).toBe('changed');
+    expect((await get(id)).price).toEqual(aed(80_000));
+    expect((await platformLog()).length).toBe(entries);
+  });
+
+  it('saves nothing when the plan was put on sale meanwhile', async () => {
+    const id = await create({ ...starter, name: 'Sold meanwhile' });
+    const { updatedAt } = await get(id);
+    await plans.putOnSale({ operatorId: PIA, planId: id, reason: 'Another operator approved it' });
+    const entries = (await platformLog()).length;
+    expect(await code(edit(id, updatedAt, { ...starter, name: 'Too late' }))).toBe('changed');
+    expect((await get(id)).name).toBe('Sold meanwhile');
+    expect((await platformLog()).length).toBe(entries);
+  });
+
+  // SAFETY: mutation check: dropped the plan_on_sale_frozen trigger in 0013 -> this test failed (the price changed)
+  it('the database refuses to rewrite a plan on sale, or to take it back to draft, as the app role', async () => {
+    const id = await idOf('Sold meanwhile');
+    for (const change of [sql`name = 'x'`, sql`price_amount_minor = 1`, sql`status = 'draft'`])
+      await expect(app.execute(sql`update billing.plan set ${change} where id = ${id}`)).rejects.toMatchObject({
+        code: '23514',
+        constraint: 'plan_on_sale_frozen',
+      });
+    expect(await get(id)).toMatchObject({ price: aed(75_000), status: 'on_sale' });
+  });
+
+  // SAFETY: mutation check: removed FOR SHARE from plan_feature_draft_only in 0013 -> this test failed (the row was written beside the sale)
+  it.each(['insert', 'delete'])('a feature %s waits for a sale in progress and is then refused', async (statement) => {
+    // A candidate plan has no rows, so the insert case meets no primary key; the delete case needs rows.
+    const id = await create(
+      statement === 'insert' ? { ...graduates, name: 'Race insert' } : { ...starter, name: 'Race delete' },
+    );
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let taken!: () => void;
+    const locked = new Promise<void>((resolve) => (taken = resolve));
+    const sale = admin.transaction(async (tx) => {
+      await tx.execute(sql`update billing.plan set status = 'on_sale' where id = ${id}`);
+      taken();
+      await held;
+    });
+    await locked;
+    const write =
+      statement === 'insert'
+        ? app.execute(sql`insert into billing.plan_feature (plan_id, feature_key, kind)
+              values (${id}, 'test.unused', 'on')`)
+        : app.execute(sql`delete from billing.plan_feature where plan_id = ${id}`);
+    const outcome = write.then(
+      () => 'written',
+      (error: unknown) => (error as { constraint?: string }).constraint,
+    );
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    } finally {
+      release();
+    }
+    await sale;
+    expect(await outcome).toBe('plan_feature_plan_not_draft');
   });
 });

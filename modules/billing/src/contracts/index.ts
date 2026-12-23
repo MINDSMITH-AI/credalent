@@ -1,7 +1,7 @@
 // The only public surface of @credalent/billing (ADR-002): whether a candidate is on Free or Plus. Recruiter-side
 // modules never import it, and assessment and ranking never read it (AGENTS.md 1.8).
 import type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
-import type { CreatePlanInput, PutOnSaleInput } from '../application/plans.ts';
+import type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput } from '../application/plans.ts';
 import type { CreateWorkspaceSubscriptionInput, GrantComplimentaryPlusInput } from '../application/subscriptions.ts';
 import type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';
 import type { Feature } from '../domain/feature.ts';
@@ -14,7 +14,7 @@ export type { Entitlements, PlusFeature } from '../domain/subscription.ts';
 export { FEATURE_GROUPS, FEATURE_KEY, FEATURE_TYPES, FeatureError, MIN_REASON_LENGTH } from '../domain/feature.ts';
 export type { Feature, FeatureErrorCode, FeatureFields, FeatureGroup, FeatureType } from '../domain/feature.ts';
 export type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
-export type { CreatePlanInput, PutOnSaleInput } from '../application/plans.ts';
+export type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput } from '../application/plans.ts';
 export { MAX_RATE_BP, VAT_TREATMENTS, VatError } from '../domain/vat.ts';
 export {
   checkComplimentary,
@@ -41,22 +41,28 @@ export {
   PLAN_AUDIENCES,
   PLAN_ELIGIBILITY,
   PLAN_PERIODS,
+  PLAN_PRICING,
   PLAN_VAT,
   PLAN_VISIBILITY,
+  planChanges,
   PlanError,
   TRIAL_DAYS,
+  withinLimit,
   WORKSPACE_PERIODS,
 } from '../domain/plan.ts';
 export { PLAN_ROW_FEATURES } from '../domain/plan.ts';
 export type {
   FeatureValue,
+  Limit,
   Money,
   Plan,
   PlanAudience,
+  PlanChange,
   PlanErrorCode,
   PlanFeatures,
   PlanFields,
   PlanPeriod,
+  PlanPricing,
 } from '../domain/plan.ts';
 
 export interface BillingContract {
@@ -100,6 +106,12 @@ export interface PlanContract {
    * (a `*_invalid` or `*_required` field code, or a `feature_*` code with the feature's `featureKey`).
    */
   createPlan(input: CreatePlanInput): Promise<string>;
+  /**
+   * Changes a draft's content with the operator's reason, checked as a new plan is, audited last (`plan.edited`, the
+   * changed fields before and after). Throws `PlanError` (`reason_required`, `not_found`, `changed` when the plan was
+   * changed or put on sale since `expectedUpdatedAt`, `audience_invalid`, `unchanged`, or a field or feature code).
+   */
+  editDraftPlan(input: EditDraftPlanInput): Promise<void>;
   /**
    * Puts a draft on sale with the operator's reason (`plan.put_on_sale`, before and after). Throws `PlanError`
    * (`reason_required`, `not_found`, `not_a_draft`).

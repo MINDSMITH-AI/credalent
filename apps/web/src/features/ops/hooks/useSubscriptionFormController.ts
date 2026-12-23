@@ -8,6 +8,7 @@ import {
   sellablePlans,
   type FirstInvoice,
   type FormErrors,
+  membersOf,
   type Plan,
   type SubscriptionErrorCode,
   type SubscriptionFormValues,
@@ -77,7 +78,7 @@ export function useSubscriptionFormController(plans: Plan[], today: string): Sub
         ...values,
         planId,
         // The new plan's own included members and a period it is sold for: the old ones may not fit.
-        members: plan?.membersIncluded ? String(plan.membersIncluded) : values.members,
+        members: membersOf(plan) || values.members,
         period: periods.includes(values.period) ? values.period : (periods[0] ?? values.period),
       });
     },

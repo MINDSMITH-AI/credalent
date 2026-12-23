@@ -297,6 +297,8 @@ export const PLATFORM_ACTIONS = [
   // AIV-P5-027: an operator saved a plan as a draft, or put a draft on sale, by the plan's id.
   'plan.created',
   'plan.put_on_sale',
+  // AIV-P5-077: an operator changed a draft plan, with the reason as note.
+  'plan.edited',
   // AIV-P5-074: countries and VAT master data, by the published version's id.
   'vat.country_added',
   'vat.rate_added',
@@ -362,6 +364,18 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'planPeriod',
   'planVisibility',
   'planStatus',
+  // AIV-P5-076: how it is priced. AIV-P5-077: the other fields an edit of a draft can change.
+  'planPricing',
+  'planDescription',
+  'planYearlyPriceMinor',
+  'planVat',
+  'planTrialDays',
+  'planMembers',
+  'planLiveJobs',
+  'planExtraMemberMinor',
+  'planEligibility',
+  'planEndsAfterMonths',
+  'planOnSaleFrom',
   // AIV-P5-040: every feature's value on a plan, as one string (`core.members=3, evidence.checks=200, interviews.live=addon 30000 AED`).
   'planFeatures',
   // AIV-P5-074: a country's VAT rule (treatment, basis points, currency, start date) and the version that published it.
@@ -535,7 +549,12 @@ const day = z.iso.date().nullable();
  * A platform entry's calendar-day values (AIV-P5-074: the day a VAT rule starts; AIV-P5-028: the day a subscription
  * starts and the last day of a complimentary Plus), checked by `day`, not the phone-like test.
  */
-const PLATFORM_DAY_KEYS: readonly string[] = ['effectiveFrom', 'subscriptionStartsOn', 'subscriptionEndsOn'];
+const PLATFORM_DAY_KEYS: readonly string[] = [
+  'effectiveFrom',
+  'subscriptionStartsOn',
+  'subscriptionEndsOn',
+  'planOnSaleFrom',
+];
 
 /** The longest reason a person gives for an audited action (AIV-P1-517). */
 export const REASON_MAX = 1000;
