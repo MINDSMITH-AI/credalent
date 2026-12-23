@@ -101,6 +101,7 @@ const featureColumns = (t: Translate): DataTableColumn<FeatureMasterRow>[] => [
  *   without the artboard's divider line: the shared DataTable is itself the card and has one footer slot.
  * - Column headers are left-aligned: the shared DataTable aligns only numeric columns, so the plan cells are centred
  *   as on the artboard but their headers, and "Actions", are not (the artboard centres the plans and right-aligns Actions).
+ * - The "Intake" group and its three rows (AIV-P2-176) are on no artboard; they are drawn like the other groups.
  * - No Credalent assistant panel (AIV-P5-064) and no console sidebar group (AIV-P5-053).
  * The artboard's "+1" after two route pills is kept: a third route or more shows as "+N", and the routes are named for
  * screen readers.

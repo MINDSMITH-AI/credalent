@@ -1,3 +1,4 @@
+import { MAX_BATCH_ARRIVALS } from '@credalent/intake';
 import { useMemo, useState } from 'react';
 import { uploadFile } from '@/features/files';
 import type { AddApplicantsInput } from '../domain/addApplicants.ts';
@@ -24,5 +25,6 @@ export function useUploadLinkController(jobId: string, token: string) {
     }),
     [token],
   );
-  return { upload: useAddApplicantsController(jobId, services), added };
+  // A link takes one save.
+  return { upload: useAddApplicantsController(jobId, services, MAX_BATCH_ARRIVALS), added };
 }

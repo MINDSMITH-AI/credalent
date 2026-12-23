@@ -1,0 +1,2 @@
+ALTER TABLE "billing"."feature" DROP CONSTRAINT "feature_group_check";--> statement-breakpoint
+ALTER TABLE "billing"."feature" ADD CONSTRAINT "feature_group_check" CHECK ("billing"."feature"."group" in ('core', 'intake', 'evidence', 'interviews', 'branding', 'security', 'platform'));

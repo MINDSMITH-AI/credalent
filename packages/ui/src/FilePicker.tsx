@@ -12,7 +12,10 @@ import { UploadIcon } from './UploadIcon.tsx';
 //   (err-text with an icon and words) and DESIGN.md's rule that status colour always travels with an icon and a word;
 // - `zone` is the file-import dialog's drop area (owner's mock, 20 Dec 2026): icon, "Drop X here or browse files", limits;
 // - drag and drop and a selected-file row are opt-in (AIV-P1-376): `dropText` turns the control into a drop zone and
-//   `selected` shows the chosen file with Remove; without them it is the artboards' button only.
+//   `selected` shows the chosen file with Remove; without them it is the artboards' button only;
+// - `folder` (AIV-P2-166), drawn by no artboard, adds a "Choose a folder" button and takes a dropped folder.
+
+export type FolderFile = { file: File; path: string };
 
 export type FilePickerProps = {
   /** The button's words, e.g. "Upload a file". */
@@ -36,6 +39,11 @@ export type FilePickerProps = {
   error?: string | null;
   /** Makes the control a drop zone and says so, e.g. "Drag your CV here, or". Only the first dropped file is used unless `multiple`. */
   dropText?: string;
+  /**
+   * Also a whole folder (AIV-P2-166): a second button, and with `dropText` a dropped folder. Each file comes with its
+   * path from the folder's name down, handed over while still being read; a rejection means it could not be.
+   */
+  folder?: { label: string; onSelect: (reading: Promise<FolderFile[]>) => void };
   /** With `dropText`: the file-import dialog's large zone, with `label` as the link inside the sentence. */
   zone?: boolean;
   /** With `dropText`: one slim row (words, button, limits) instead of the tall centred zone, for a form where the file is secondary. */
@@ -62,6 +70,29 @@ function CloudUploadIcon() {
   );
 }
 
+// A dropped folder is walked no further than this; the caller refuses a pick this large.
+const WALK_LIMIT = 10_001;
+
+/** The files of dropped entries, folders walked, through the platform's directory entries. */
+async function walk(entries: FileSystemEntry[], found: FolderFile[] = []): Promise<FolderFile[]> {
+  for (const entry of entries) {
+    if (found.length >= WALK_LIMIT) break;
+    if (entry.isFile) {
+      const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));
+      found.push({ file, path: entry.fullPath.slice(1) });
+      continue;
+    }
+    const reader = (entry as FileSystemDirectoryEntry).createReader();
+    // A folder is read a batch at a time, until an empty one.
+    for (;;) {
+      const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+      if (batch.length === 0 || found.length >= WALK_LIMIT) break;
+      await walk(batch, found);
+    }
+  }
+  return found;
+}
+
 /** A real button opening the browser's file dialog; a native file input keeps its accessibility and mobile pickers. */
 export function FilePicker({
   label,
@@ -78,8 +109,10 @@ export function FilePicker({
   compact,
   zone,
   selected,
+  folder,
 }: FilePickerProps) {
   const input = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
   const id = useId();
   const [over, setOver] = useState(false);
   const drop = dropText
@@ -95,8 +128,17 @@ export function FilePicker({
         onDrop: (event: DragEvent) => {
           event.preventDefault();
           setOver(false);
+          if (disabled) return;
+          // Read now: the drop's items are gone after this handler returns.
+          const entries = folder
+            ? [...(event.dataTransfer.items ?? [])].flatMap((item) => item.webkitGetAsEntry?.() ?? [])
+            : [];
+          if (folder && entries.some((entry) => entry.isDirectory)) {
+            folder.onSelect(walk(entries));
+            return;
+          }
           const files = [...event.dataTransfer.files];
-          if (!disabled && files.length > 0) onSelect(multiple ? files : files.slice(0, 1));
+          if (files.length > 0) onSelect(multiple ? files : files.slice(0, 1));
         },
       }
     : {};
@@ -157,6 +199,31 @@ export function FilePicker({
           }}
         />
       </div>
+      {folder && (
+        <>
+          <Button disabled={disabled} aria-describedby={described} onClick={() => folderInput.current?.click()}>
+            <UploadIcon />
+            {folder.label}
+          </Button>
+          <input
+            ref={folderInput}
+            type="file"
+            // Not in React's types; every current browser supports it.
+            {...{ webkitdirectory: '' }}
+            multiple
+            hidden
+            tabIndex={-1}
+            onChange={(event) => {
+              const files = [...(event.currentTarget.files ?? [])];
+              event.currentTarget.value = '';
+              if (files.length > 0)
+                folder.onSelect(
+                  Promise.resolve(files.map((file) => ({ file, path: file.webkitRelativePath || file.name }))),
+                );
+            }}
+          />
+        </>
+      )}
       {selected && (
         <div className="flex flex-wrap items-center gap-3 text-body text-text">
           <span className="min-w-0 break-all font-bold">{selected.name}</span>

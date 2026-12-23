@@ -24,7 +24,7 @@ import type { InvitationStore } from '../application/invitations.ts';
 import type { PracticalFactsStore, StoredPracticalFacts } from '../application/practicalFacts.ts';
 import type { SheetStore } from '../application/sheetImports.ts';
 import type { UploadLinkStore } from '../application/uploadLinks.ts';
-import { assertMayMove, NOT_YET_ASSESSED, type Source, type Stage } from '../domain/application.ts';
+import { ADD_ID_PREFIX, assertMayMove, NOT_YET_ASSESSED, type Source, type Stage } from '../domain/application.ts';
 import {
   application,
   applicationSource,
@@ -449,7 +449,7 @@ export function intakeStore(tx: Tx): IntakeStore {
     },
     async latestBatch(workspaceId, jobId) {
       const [batch] = await tx
-        .select({ id: importBatch.id, cvs: importBatch.cvs })
+        .select({ id: importBatch.id, confirmedBy: importBatch.confirmedBy })
         .from(importBatch)
         .where(
           and(
@@ -463,6 +463,20 @@ export function intakeStore(tx: Tx): IntakeStore {
         .orderBy(desc(importBatch.confirmedAt), desc(importBatch.id))
         .limit(1);
       if (!batch) return null;
+      // Every save of that add (saveBatchId). Only a random (v4) id is a dialog's: the server's own ids are ordered by
+      // time, so two of them can share a prefix by chance of timing.
+      const saves = await tx
+        .select({ id: importBatch.id, cvs: importBatch.cvs })
+        .from(importBatch)
+        .where(
+          and(
+            eq(importBatch.workspaceId, workspaceId),
+            eq(importBatch.jobId, jobId),
+            eq(importBatch.confirmedBy, batch.confirmedBy),
+            sql`(${importBatch.id} = ${batch.id} or (substr(${batch.id}::text, 15, 1) = '4'
+              and left(${importBatch.id}::text, ${sql.raw(String(ADD_ID_PREFIX))}) = left(${batch.id}::text, ${sql.raw(String(ADD_ID_PREFIX))})))`,
+          ),
+        );
       const people = await tx
         .selectDistinct({ personId: application.personId })
         .from(applicationSource)
@@ -473,8 +487,16 @@ export function intakeStore(tx: Tx): IntakeStore {
             eq(application.id, applicationSource.applicationId),
           ),
         )
-        .where(and(eq(applicationSource.workspaceId, workspaceId), eq(applicationSource.batchId, batch.id)));
-      return { cvs: batch.cvs, personIds: people.map((p) => p.personId) };
+        .where(
+          and(
+            eq(applicationSource.workspaceId, workspaceId),
+            inArray(
+              applicationSource.batchId,
+              saves.map((save) => save.id),
+            ),
+          ),
+        );
+      return { cvs: saves.reduce((total, save) => total + save.cvs, 0), personIds: people.map((p) => p.personId) };
     },
   };
 }

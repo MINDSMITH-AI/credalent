@@ -97,6 +97,7 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
  *   #1405 (AIV-P5-076).
  * - The breadcrumb's "Billing" is text, not a link: the Billing page and the console sidebar group are AIV-P5-053
  *   (#1380). No Credalent assistant panel (AIV-P5-064).
+ * - The intake features' rows of the comparison table (AIV-P2-176) are on no artboard; they are drawn like the others.
  * A private plan reads "Private" whether or not it is on sale, as the artboard lists Enterprise.
  */
 export function PlansList({

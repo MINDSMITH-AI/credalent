@@ -80,6 +80,7 @@ const seeIt = (chunks: ReactNode) => (
  *   jobs" and "Any number of members": #1405 (AIV-P5-076).
  * - The breadcrumb's "Billing" is text, not a link: the Billing page and the console sidebar group are AIV-P5-053
  *   (#1380). No Credalent assistant panel (AIV-P5-064).
+ * - The intake features (AIV-P2-176) are on no artboard; the list draws them as the other features.
  */
 export function PlanForm(view: PlanFormView) {
   const t = useTranslations('ops.plans');
