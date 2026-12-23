@@ -162,7 +162,17 @@ const subscriptionContract = vi.hoisted(() => ({
 }));
 const existence = vi.hoisted(() => ({
   ports: undefined as
-    { workspaceExists(id: string): Promise<boolean>; accountExists(id: string): Promise<boolean> } | undefined,
+    | {
+        workspaceExists(id: string): Promise<boolean>;
+        accountExists(id: string): Promise<boolean>;
+        seatsInUse(id: string): Promise<number>;
+      }
+    | undefined,
+}));
+const seatsUsed = vi.hoisted(() => vi.fn(async (_ctx: unknown) => 5));
+vi.mock('@credalent/db/with-workspace', () => ({
+  withWorkspace: async (_db: unknown, workspaceId: string, work: (tx: string) => unknown) =>
+    work(`tx of ${workspaceId}`),
 }));
 vi.mock('./subscriptions', () => ({
   createConsoleSubscriptions: (ports: NonNullable<typeof existence.ports>) => {
@@ -176,7 +186,7 @@ const listPlatformEntries = vi.fn();
 vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({ listOperatorEntries, listPlatformEntries }) }));
 const changeStatus = vi.fn(async (_input: unknown, alongside?: (tx: string) => Promise<void>) => alongside?.('tx'));
 const pausePublicListings = vi.fn(async () => {});
-vi.mock('./workspace', () => ({ getWorkspaces: () => ({ changeStatus }) }));
+vi.mock('./workspace', () => ({ getWorkspaces: () => ({ changeStatus, seatsUsed }) }));
 vi.mock('./jobs', () => ({
   getJobs: () => ({ pausePublicListings }),
 }));
@@ -848,6 +858,13 @@ describe('subscriptions (AIV-P5-028)', () => {
     expect(await existence.ports?.accountExists('a-1')).toBe(false);
     getUser.mockResolvedValueOnce(users[PIA] ?? null);
     expect(await existence.ports?.accountExists('a-1')).toBe(true);
+  });
+
+  it('counts seats in use as the members limit does, inside that workspace (AIV-P5-057)', async () => {
+    session.mockResolvedValue(PIA);
+    await previewWorkspaceSubscription(choice);
+    expect(await existence.ports?.seatsInUse('w-1')).toBe(5);
+    expect(seatsUsed).toHaveBeenCalledWith({ tx: 'tx of w-1', workspaceId: 'w-1' });
   });
 
   // SAFETY: mutation check: removed `await billingConsole()` from startWorkspaceSubscription -> this test failed (resolved)
