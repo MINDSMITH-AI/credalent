@@ -14,7 +14,7 @@ const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 /**
  * "Change plan or seats" on a workspace (AIV-P5-057), from artboard 2.2 (AWorkspace), "Account actions". The artboard
- * draws the button only, so deviations (the same list is in the PR body):
+ * draws the button only, so deviations (listed here and to be copied into the PR body):
  * - The button reads "Change plan or seats" (the ticket), not "Change plan or members".
  * - The fields, the preview and the reason are not drawn: they sit in the shared preview-confirm dialog.
  * - "Nothing changes until you confirm." is not written: the shared card never says so (AGENTS.md 4).
@@ -99,6 +99,15 @@ export function ChangePlan(view: ChangePlanView) {
               <p className="tabular-nums">
                 {t('nextInvoice', { next: money(preview.next), current: money(preview.currentNext) })}
               </p>
+              {preview.replaces && (
+                <p>
+                  {t(preview.replaces.cancels ? 'cancels' : 'replaces', {
+                    plan: preview.replaces.planName,
+                    seats: preview.replaces.members,
+                    date: dayOf(preview.replaces.effectiveOn),
+                  })}
+                </p>
+              )}
               {preview.endedAddOns.length > 0 && (
                 <p>{t('endedAddOns', { plan: preview.to.planName, addOns: preview.endedAddOns.join(', ') })}</p>
               )}

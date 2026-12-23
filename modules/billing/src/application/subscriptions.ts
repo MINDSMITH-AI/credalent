@@ -3,6 +3,8 @@ import type { Tx } from '@credalent/db/client';
 import type { Feature } from '../domain/feature.ts';
 import type { Money, Plan } from '../domain/plan.ts';
 import {
+  addOnsHeld,
+  appliedChanges,
   pendingChange,
   renewalAfter,
   termsOn,
@@ -50,7 +52,8 @@ export type WorkspaceSubscriptionStore = {
   changes(subscriptionId: string): Promise<Change[]>;
   changeByRequestKey(requestKey: string): Promise<{ id: string } | null>;
   insertChange(
-    change: Change & {
+    change: Terms & {
+      effectiveOn: string;
       id: string;
       requestKey: string;
       subscriptionId: string;
@@ -112,6 +115,8 @@ export type ChangePlanInput = {
   operatorId: string;
   requestKey: string;
   basedOn: number;
+  /** The preview's start day: a confirm that would now start on another day is refused. */
+  effectiveOn: string;
   reason: string;
   fields: PlanChangeFields;
 };
@@ -128,14 +133,17 @@ export type SubscriptionOverview = {
 };
 /** What a change would do, computed on the server. Every amount is before VAT. */
 export type PlanChangePreview = {
+  /** Today's plan and seats. */
   from: { planName: string; members: number };
   to: { planName: string; members: number };
+  /** The change still to come that this one replaces; `cancels` when this one is a return to today's terms. */
+  replaces: { planName: string; members: number; effectiveOn: string; cancels: boolean } | null;
   effectiveOn: string;
   renewsOn: string;
-  /** The next renewal's invoice without this change, and with it. */
+  /** The next renewal's invoice without this change (a pending one included), and with it. */
   currentNext: Money;
   next: Money;
-  /** Add-ons the new plan does not offer as add-ons, by label: they are no longer charged. */
+  /** Add-ons held today that end with this change, by label. */
   endedAddOns: string[];
   basedOn: number;
 };
@@ -223,24 +231,46 @@ export function subscriptionUseCases({
     if (plan.audience !== 'workspace' || plan.status !== 'on_sale') throw new SubscriptionError('plan_not_on_sale');
     // SAFETY: the seat floor. No member is ever removed by a change of seats.
     if (fields.members < seats) throw new SubscriptionError('seats_in_use', undefined, seats);
-    const current = termsOn(subscription, changes, renewsOn);
     const target = { planId: fields.planId, members: fields.members };
+    const sameAs = (terms: Terms) => terms.planId === target.planId && terms.members === target.members;
     const onDay = termsOn(subscription, changes, effectiveOn);
-    if (!pendingChange(changes, today) && onDay.planId === target.planId && onDay.members === target.members)
+    const pending = pendingChange(subscription, changes, today);
+    // Nothing to record: it is already so, or it is the change already waiting for that day.
+    if (pending ? sameAs(pending) && pending.effectiveOn === effectiveOn : sameAs(onDay))
       throw new SubscriptionError('unchanged');
+
+    const withThis = [...changes, { ...target, effectiveOn, recordedOn: today }];
     const addOns = await store.addOnKeys(subscription.id);
+    const offering = new Map<string, Plan>();
+    for (const { planId } of appliedChanges(withThis, renewsOn).concat(appliedChanges(changes, renewsOn)))
+      offering.set(planId, await planOf(planId));
+    const offers = (planId: string, key: string) => offering.get(planId)?.features[key]?.kind === 'addon';
+    const renewal = async (history: readonly Change[]) => {
+      const terms = termsOn(subscription, history, renewsOn);
+      const planThen = await planOf(terms.planId);
+      const held = addOnsHeld(addOns, history, renewsOn, offers);
+      return renewalInvoice(store, planThen, terms, subscription.period, held, renewsOn);
+    };
+    const without = await renewal(changes);
+    const after = await renewal(withThis);
+    const current = termsOn(subscription, changes, today);
     const currentPlan = await planOf(current.planId);
-    const before = await renewalInvoice(store, currentPlan, current, subscription.period, addOns, renewsOn);
-    const after = await renewalInvoice(store, plan, target, subscription.period, addOns, renewsOn);
-    const endedAddOns = before.invoice.addOns
-      .filter((line) => !after.invoice.addOns.some((kept) => kept.key === line.key))
-      .map((line) => line.label);
+    const master = await store.master();
+    const endedAddOns = addOnsHeld(addOns, changes, today, offers)
+      .filter((key) => !after.invoice.addOns.some((kept) => kept.key === key))
+      .map((key) => master.find((feature) => feature.key === key)?.label ?? key);
     const preview: PlanChangePreview = {
       from: { planName: currentPlan.name, members: current.members },
       to: { planName: plan.name, members: target.members },
+      replaces: pending && {
+        planName: (await planOf(pending.planId)).name,
+        members: pending.members,
+        effectiveOn: pending.effectiveOn,
+        cancels: sameAs(current),
+      },
       effectiveOn,
       renewsOn,
-      currentNext: before.invoice.net,
+      currentNext: without.invoice.net,
       next: after.invoice.net,
       endedAddOns,
       basedOn: changes.length,
@@ -258,7 +288,7 @@ export function subscriptionUseCases({
         const { subscription, changes, planOf } = await loadTerms(store, workspaceId);
         const today = day(now());
         const terms = termsOn(subscription, changes, today);
-        const pending = pendingChange(changes, today);
+        const pending = pendingChange(subscription, changes, today);
         return {
           planId: terms.planId,
           planName: (await planOf(terms.planId)).name,
@@ -287,7 +317,8 @@ export function subscriptionUseCases({
      * `seats_in_use`, `members_invalid`, `period_invalid`, `unchanged`, `changed`, `vat_missing`, `reason_required`,
      * `reason_has_contact`).
      */
-    async changePlan({ operatorId, requestKey, basedOn, reason, fields }: ChangePlanInput): Promise<void> {
+    async changePlan(input: ChangePlanInput): Promise<void> {
+      const { operatorId, requestKey, basedOn, effectiveOn, reason, fields } = input;
       const note = checkReason(reason);
       // shortcut: the members are counted just before the transaction, not inside it (another module owns them); a
       // member added in between is the entitlement check's seat limit (AIV-P5-042, #1356).
@@ -298,7 +329,8 @@ export function subscriptionUseCases({
         await store.lockChanges(subscription.id);
         if (await store.changeByRequestKey(requestKey)) return;
         const { onDay, target, preview, vat, after } = await changeOf(store, fields, seats);
-        if (preview.basedOn !== basedOn) throw new SubscriptionError('changed');
+        // A change since the preview, or a preview from before a renewal, would apply something other than what was shown.
+        if (preview.basedOn !== basedOn || preview.effectiveOn !== effectiveOn) throw new SubscriptionError('changed');
         if (vat.rateBp === null) throw new SubscriptionError('vat_missing');
         await store.insertChange({
           id: newId(),

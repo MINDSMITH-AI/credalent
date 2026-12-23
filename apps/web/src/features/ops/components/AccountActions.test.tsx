@@ -78,6 +78,7 @@ describe('Change plan or seats', () => {
             renewsOn: '2026-12-01',
             currentNext: aed(145_000),
             next: aed(395_000),
+            replaces: null,
             endedAddOns: [],
             basedOn: 0,
           },
@@ -88,10 +89,34 @@ describe('Change plan or seats', () => {
     expect(screen.getByRole('textbox', { name: 'Reason' })).toBeDefined();
   });
 
+  it.each([
+    [false, 'This replaces the change to Business, 25 seats, on 1 Feb.'],
+    [true, 'This cancels the change to Business, 25 seats, on 1 Feb.'],
+  ])('says what happens to a change still to come (cancels: %s)', (cancels, words) => {
+    show(
+      <ChangePlan
+        {...plan({
+          preview: {
+            from: { planName: 'Team', members: 6 },
+            to: { planName: 'Team', members: cancels ? 6 : 7 },
+            replaces: { planName: 'Business', members: 25, effectiveOn: '2027-02-01', cancels },
+            effectiveOn: '2027-01-10',
+            renewsOn: '2027-02-01',
+            currentNext: aed(395_000),
+            next: aed(145_000),
+            endedAddOns: [],
+            basedOn: 1,
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText(words)).toBeDefined();
+  });
+
   it('says how many seats are in use when too few are asked for', () => {
     show(<ChangePlan {...plan({ refusal: { error: 'seats_in_use', seats: 5 } })} />);
     expect(screen.getByRole('alert').textContent).toBe(
-      '5 members use seats. Choose at least 5, or the workspace admin removes members first.',
+      '5 seats are in use. Choose at least 5, or the workspace admin frees seats first.',
     );
   });
 

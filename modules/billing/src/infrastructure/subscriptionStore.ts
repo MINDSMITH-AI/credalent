@@ -1,12 +1,12 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, count, desc, eq, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type {
   ComplimentaryStore,
   SubscriptionExtras,
   WorkspaceSubscriptionStore,
 } from '../application/subscriptions.ts';
-import { termsOn, type Change } from '../domain/subscriptionChange.ts';
+import { addOnsHeld, appliedChanges, termsOn, type Change } from '../domain/subscriptionChange.ts';
 import type { Override, OverrideValue } from '../domain/subscriptionExtras.ts';
 import { featureStore } from './featureStore.ts';
 import { planStore } from './planStore.ts';
@@ -94,16 +94,19 @@ export function workspaceSubscriptionStore(
 }
 
 /** A subscription's changes in the order they were recorded. */
-const readChanges = (tx: Tx, subscriptionId: string): Promise<Change[]> =>
-  tx
-    .select({
-      planId: subscriptionChange.planId,
-      members: subscriptionChange.members,
-      effectiveOn: subscriptionChange.effectiveOn,
-    })
+const readChanges = async (tx: Tx, subscriptionId: string): Promise<Change[]> => {
+  const rows = await tx
+    .select()
     .from(subscriptionChange)
     .where(eq(subscriptionChange.subscriptionId, subscriptionId))
     .orderBy(asc(subscriptionChange.seq));
+  return rows.map(({ planId, members, effectiveOn, createdAt }) => ({
+    planId,
+    members,
+    effectiveOn,
+    recordedOn: createdAt.toISOString().slice(0, 10),
+  }));
+};
 
 // The table's check ties the number to its kind, so a missing one is corrupt data: fail, never read it as 0.
 const toValue = ({ kind, numberValue }: typeof subscriptionOverride.$inferSelect): OverrideValue => {
@@ -138,7 +141,7 @@ export async function countWorkspacesByPlan(tx: Tx, today: string): Promise<Reco
 
 /**
  * One workspace's terms on `today` (its plan and seats after the changes that have started), its add-ons and every
- * override, ended ones included: the use case drops those. An add-on the changed plan no longer offers as one is left out.
+ * override, ended ones included: the use case drops those. An add-on a change dropped is left out.
  */
 export async function findSubscriptionExtras(
   tx: Tx,
@@ -147,17 +150,22 @@ export async function findSubscriptionExtras(
 ): Promise<SubscriptionExtras | null> {
   const [row] = await tx.select().from(workspaceSubscription).where(eq(workspaceSubscription.workspaceId, ofWorkspace));
   if (!row) return null;
-  const { planId, members } = termsOn(row, await readChanges(tx, row.id), today);
-  let addOns = (await tx.select().from(subscriptionAddon).where(eq(subscriptionAddon.subscriptionId, row.id))).map(
+  const changes = await readChanges(tx, row.id);
+  const { planId, members } = termsOn(row, changes, today);
+  const keys = (await tx.select().from(subscriptionAddon).where(eq(subscriptionAddon.subscriptionId, row.id))).map(
     (addOn) => addOn.featureKey,
   );
-  if (planId !== row.planId) {
-    const offered = await tx
-      .select({ key: planFeature.featureKey })
-      .from(planFeature)
-      .where(and(eq(planFeature.planId, planId), eq(planFeature.kind, 'addon')));
-    addOns = addOns.filter((key) => offered.some((feature) => feature.key === key));
-  }
+  const applied = appliedChanges(changes, today).map((change) => change.planId);
+  const offered =
+    applied.length > 0
+      ? await tx
+          .select()
+          .from(planFeature)
+          .where(and(inArray(planFeature.planId, applied), eq(planFeature.kind, 'addon')))
+      : [];
+  const addOns = addOnsHeld(keys, changes, today, (ofPlan, key) =>
+    offered.some((feature) => feature.planId === ofPlan && feature.featureKey === key),
+  );
   const overrides = await tx.select().from(subscriptionOverride).where(eq(subscriptionOverride.subscriptionId, row.id));
   return {
     planId,

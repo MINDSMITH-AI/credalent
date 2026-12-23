@@ -1,5 +1,5 @@
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import type { ChangePlanView, ChangeWhen, PlanChangePreview, PlanOption, PlanRefusal } from '../domain/account.ts';
 import { reasonReady } from '../domain/workspaces.ts';
 import { confirmWorkspacePlanChange, previewWorkspacePlanChange } from '../services/account.ts';
@@ -22,8 +22,11 @@ export function useChangePlanController(current: CurrentPlan, plans: PlanOption[
   const [requestKey, setRequestKey] = useState('');
   const [done, setDone] = useState(false);
   const [previewing, startPreview] = useTransition();
+  // Counts what was asked: an answer to a choice edited since is dropped, so Confirm sends only what was shown.
+  const asked = useRef(0);
   const edit = <T>(set: (value: T) => void) => {
     return (value: T) => {
+      asked.current += 1;
       set(value);
       setPreview(null);
       setRefusal(null);
@@ -37,6 +40,7 @@ export function useChangePlanController(current: CurrentPlan, plans: PlanOption[
     open,
     onOpenChange: (next) => {
       setOpen(next);
+      asked.current += 1;
       if (!next) return;
       setPlanId(current.planId);
       setMembers(String(current.members));
@@ -54,13 +58,18 @@ export function useChangePlanController(current: CurrentPlan, plans: PlanOption[
     when,
     onWhenChange: edit(setWhen),
     previewing,
-    onPreview: () =>
+    onPreview: () => {
+      asked.current += 1;
+      const request = asked.current;
       startPreview(async () => {
         if (!Number.isInteger(fields.members)) return setRefusal({ error: 'members_invalid' });
-        const result = await previewWorkspacePlanChange(fields);
+        // A failure stays in the dialog: thrown out of a transition it would reach the error page.
+        const result = await previewWorkspacePlanChange(fields).catch(() => ({ ok: false, error: 'failed' }) as const);
+        if (request !== asked.current) return;
         setPreview(result.ok ? result.value : null);
         setRefusal(result.ok ? null : result);
-      }),
+      });
+    },
     preview,
     refusal,
     reason,
@@ -68,7 +77,8 @@ export function useChangePlanController(current: CurrentPlan, plans: PlanOption[
     canConfirm: preview !== null && reasonReady(reason),
     onConfirm: async () => {
       if (!preview) return false;
-      const result = await confirmWorkspacePlanChange({ ...fields, requestKey, basedOn: preview.basedOn, reason });
+      const { basedOn, effectiveOn } = preview;
+      const result = await confirmWorkspacePlanChange({ ...fields, requestKey, basedOn, effectiveOn, reason });
       if (!result.ok) {
         setRefusal(result);
         setPreview(null);

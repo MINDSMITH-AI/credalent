@@ -2195,9 +2195,11 @@
           "hint": "At least 10 characters. Recorded in the audit logs. No contact details.",
           "change": "{from} to {to}, {fromSeats} to {toSeats, plural, one {# seat} other {# seats}}, from {date, date, fullDate}.",
           "nextInvoice": "Next invoice {next} before VAT instead of {current}",
-          "endedAddOns": "{plan} does not offer these as add-ons, so they are no longer charged: {addOns}.",
+          "endedAddOns": "These add-ons end with this change and are no longer charged: {addOns}.",
+          "replaces": "This replaces the change to {plan}, {seats, plural, one {# seat} other {# seats}}, on {date, date, dayMonth}.",
+          "cancels": "This cancels the change to {plan}, {seats, plural, one {# seat} other {# seats}}, on {date, date, dayMonth}.",
           "refusals": {
-            "seats_in_use": "{count, plural, one {# member uses a seat} other {# members use seats}}. Choose at least {count}, or the workspace admin removes members first.",
+            "seats_in_use": "{count, plural, one {# seat is} other {# seats are}} in use. Choose at least {count}, or the workspace admin frees seats first.",
             "unchanged": "This is already the plan and seats.",
             "changed": "The subscription has changed. Preview again.",
             "members_invalid": "This plan cannot take that number of seats.",

@@ -878,7 +878,14 @@ describe('the plan and trial operations', () => {
   const operations = [
     () => getWorkspaceSubscription(DEMO),
     () => previewPlanChange(change),
-    () => changeWorkspacePlan({ requestKey: DEMO, basedOn: 0, reason: 'Agreed on a call', fields: change }),
+    () =>
+      changeWorkspacePlan({
+        requestKey: DEMO,
+        basedOn: 0,
+        effectiveOn: '2026-12-10',
+        reason: 'Agreed on a call',
+        fields: change,
+      }),
     () =>
       extendWorkspaceTrial({ workspaceId: DEMO, days: 7, expectedEndsOn: '2026-12-10', reason: 'Agreed on a call' }),
   ];

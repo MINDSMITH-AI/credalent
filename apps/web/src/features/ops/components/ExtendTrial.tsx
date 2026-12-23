@@ -10,7 +10,7 @@ const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
 /**
  * "Extend trial" on a workspace (AIV-P5-057), from artboard 2.2 (AWorkspace), which draws the button only: the days, the
  * preview and the reason sit in the shared preview-confirm dialog, and "The workspace admin is emailed" is not said, as
- * no email artboard exists (the same list is in the PR body).
+ * no email artboard exists (listed here and to be copied into the PR body).
  */
 export function ExtendTrial(view: ExtendTrialView) {
   const t = useTranslations('ops.workspaces.account.trial');

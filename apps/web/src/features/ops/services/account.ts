@@ -35,8 +35,8 @@ export async function previewWorkspacePlanChange(input: PlanChangeRequest): Prom
 
 export async function confirmWorkspacePlanChange(input: ConfirmPlanChangeRequest): Promise<PlanResult<void>> {
   await platformOperator();
-  const { requestKey, basedOn, reason, ...fields } = confirmPlanChangeSchema.parse(input);
-  const result = await answered(() => changeWorkspacePlan({ requestKey, basedOn, reason, fields }));
+  const { requestKey, basedOn, effectiveOn, reason, ...fields } = confirmPlanChangeSchema.parse(input);
+  const result = await answered(() => changeWorkspacePlan({ requestKey, basedOn, effectiveOn, reason, fields }));
   if (result.ok) revalidatePath(workspaceHref(fields.workspaceId));
   return result;
 }

@@ -25,6 +25,7 @@ export type PlanChangeRequest = z.input<typeof planChangeSchema>;
 export const confirmPlanChangeSchema = planChangeSchema.extend({
   requestKey: z.uuid(),
   basedOn: z.number().int().min(0),
+  effectiveOn: z.iso.date(),
   reason: z.string().max(500),
 });
 export type ConfirmPlanChangeRequest = z.input<typeof confirmPlanChangeSchema>;
@@ -38,7 +39,8 @@ export const extendTrialSchema = z.object({
 export type ExtendTrialRequest = z.input<typeof extendTrialSchema>;
 
 /** An expected refusal of a change of plan: a code, with the members in use for the seat floor. */
-export type PlanRefusal = { error: SubscriptionErrorCode; seats?: number | undefined };
+/** `failed`: the request itself did not go through. */
+export type PlanRefusal = { error: SubscriptionErrorCode | 'failed'; seats?: number | undefined };
 export type PlanResult<T> = { ok: true; value: T } | ({ ok: false } & PlanRefusal);
 
 /** The plans a workspace can move to, by opaque id and name. */

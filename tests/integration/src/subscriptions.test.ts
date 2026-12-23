@@ -22,6 +22,7 @@ import {
   createSubscriptionReader,
   createSubscriptions,
 } from '@credalent/billing/composition';
+import { createWorkspaces, endTrialAsSystem } from '@credalent/workspaces/composition';
 import { createDb, withCandidateAccount, type Db } from '@credalent/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -652,6 +653,12 @@ const planLog = () =>
       where workspace_id = ${GTP} and action = 'workspace.plan_changed' order by occurred_at`,
   );
 
+/** The day a change would start today, as the dialog's preview gives it: renewals are on the 1st here. */
+const startDay = (when: PlanChangeFields['when']) =>
+  when === 'now'
+    ? now.toISOString().slice(0, 10)
+    : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
+
 describe('Change plan or seats (AIV-P5-057)', () => {
   let businessId = '';
   let reader: SubscriptionReader;
@@ -667,6 +674,7 @@ describe('Change plan or seats (AIV-P5-057)', () => {
       operatorId: PIA,
       requestKey: changeKey(n),
       basedOn,
+      effectiveOn: startDay(change(over).when),
       reason: 'Agreed on a call with the workspace admin',
       fields: change(over),
     });
@@ -724,6 +732,7 @@ describe('Change plan or seats (AIV-P5-057)', () => {
       renewsOn: '2026-12-01',
       currentNext: aed(145_000),
       next: aed(395_000),
+      replaces: null,
       endedAddOns: [],
       basedOn: 0,
     });
@@ -739,6 +748,7 @@ describe('Change plan or seats (AIV-P5-057)', () => {
         operatorId: PIA,
         requestKey: changeKey(1),
         basedOn: 0,
+        effectiveOn: '2026-12-01',
         reason: ' ',
         fields: change(),
       }),
@@ -804,6 +814,111 @@ describe('Change plan or seats (AIV-P5-057)', () => {
     expect(await reader.extrasFor(GTP)).toMatchObject({ planId: teamId, members: 6 });
     now = new Date('2027-01-01T00:00:00.000Z');
     expect(await reader.extrasFor(GTP)).toMatchObject({ planId: teamId, members: 6 });
+  });
+
+  // B1: "from" is today's plan and seats, and a change still to come is named, never dropped in silence.
+  // SAFETY: mutation check PENDING (integration runs held): take `from` from the renewal day's terms
+  it('with a change pending, the preview starts from today and says it replaces it, or cancels it', async () => {
+    now = new Date('2027-01-10T09:00:00.000Z');
+    await confirm(5, 4, { planId: businessId, members: 25 }); // pending, at the renewal of 1 February
+    const today = { planName: 'Team', members: 8 };
+    const business = { planName: 'Business', members: 25, effectiveOn: '2027-02-01' };
+    expect(await subscriptions.previewPlanChange(change({ planId: teamId, members: 9, when: 'now' }))).toMatchObject({
+      from: today,
+      replaces: { ...business, cancels: false },
+      currentNext: aed(395_000),
+    });
+    expect(await subscriptions.previewPlanChange(change({ planId: teamId, members: 8 }))).toMatchObject({
+      from: today,
+      to: today,
+      replaces: { ...business, cancels: true },
+    });
+    await expect(confirm(6, 5, { planId: businessId, members: 25 })).rejects.toMatchObject({ code: 'unchanged' });
+    await confirm(6, 5, { planId: teamId, members: 8 });
+    expect((await subscriptions.subscriptionOf(GTP))?.pending).toBeNull();
+    now = new Date('2027-02-01T00:00:00.000Z');
+    expect(await reader.extrasFor(GTP)).toMatchObject({ planId: teamId, members: 8 });
+  });
+
+  // B2: what is confirmed is what was shown, the start day included.
+  // SAFETY: mutation check PENDING (integration runs held): drop the effectiveOn comparison in changePlan
+  it('a preview made before a renewal and confirmed after it is refused, and nothing is written', async () => {
+    now = new Date('2027-02-28T23:59:00.000Z');
+    const lateFields = change({ planId: teamId, members: 9 });
+    const { basedOn, effectiveOn } = await subscriptions.previewPlanChange(lateFields);
+    expect(effectiveOn).toBe('2027-03-01');
+    now = new Date('2027-03-01T00:01:00.000Z');
+    const before = await changes();
+    await expect(
+      subscriptions.changePlan({
+        operatorId: PIA,
+        requestKey: changeKey(7),
+        basedOn,
+        effectiveOn,
+        reason: 'Agreed on a call with the workspace admin',
+        fields: lateFields,
+      }),
+    ).rejects.toMatchObject({ code: 'changed' });
+    expect(await changes()).toBe(before);
+  });
+
+  // S1. SAFETY: mutation check PENDING (integration runs held): filter the add-ons by today's plan only
+  it('an add-on a change dropped stays dropped when the workspace moves back to the plan that offers it', async () => {
+    const workspaceId = '0190d4a2-0000-7000-8000-0000000000ac';
+    const [plus] = await admin.execute<{ id: string }>(
+      sql`select id from billing.plan where name = 'Team with add-ons'`,
+    );
+    const planId = plus?.id ?? '';
+    now = new Date('2027-03-05T09:00:00.000Z');
+    await subscriptions.createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-0000000000ea',
+      fields: fields({ workspaceId, planId, startsOn: '2027-03-05', addOns: ['interviews.live'] }),
+    });
+    expect((await reader.extrasFor(workspaceId))?.addOns).toEqual(['interviews.live']);
+    const dropping = await subscriptions.previewPlanChange(change({ workspaceId, members: 10, when: 'now' }));
+    expect(dropping.endedAddOns).toHaveLength(1);
+    await confirm(8, 0, { workspaceId, members: 10, when: 'now' });
+    await confirm(9, 1, { workspaceId, planId, members: 10, when: 'now' });
+    expect(await reader.extrasFor(workspaceId)).toMatchObject({ planId, addOns: [] });
+    expect((await subscriptions.previewPlanChange(change({ workspaceId, planId, members: 11 }))).next).toEqual(
+      aed(157_000),
+    );
+  });
+
+  // S2. SAFETY: mutation check PENDING (integration runs held): remove `await onSubscribed(...)`
+  it('subscribing clears the trial’s end day, in the subscription’s own transaction', async () => {
+    const workspaces = createWorkspaces(app, audit);
+    const { id } = await workspaces.createWorkspace({
+      name: 'Trial Agency (example)',
+      company: 'Trial Agency (example)',
+      hiringFocus: 'several',
+      synthetic: true,
+      creatorUserId: SARA,
+    });
+    await admin.execute(sql`update workspaces.workspace set trial_ends_on = '2027-03-10' where id = ${id}`);
+    const endsOn = async () =>
+      (
+        await admin.execute<{ d: string | null }>(sql`select trial_ends_on::text as d from workspaces.workspace
+        where id = ${id}`)
+      )[0]?.d;
+    const real = createSubscriptions(app, audit, { ...exists, onSubscribed: endTrialAsSystem }, () => now);
+    const subscribe = (on: SubscriptionConsole) =>
+      on.createWorkspaceSubscription({
+        operatorId: PIA,
+        requestKey: '0190d4a2-0000-7000-8000-0000000000eb',
+        fields: fields({ workspaceId: id, startsOn: '2027-03-05' }),
+      });
+    const failing = createSubscriptions(
+      app,
+      { recordPlatform: (...args) => audit.recordPlatform(...args), record: () => Promise.reject(new Error('down')) },
+      { ...exists, onSubscribed: endTrialAsSystem },
+      () => now,
+    );
+    await expect(subscribe(failing)).rejects.toThrow('down');
+    expect(await endsOn()).toBe('2027-03-10');
+    await subscribe(real);
+    expect(await endsOn()).toBeNull();
   });
 
   it('refuses a workspace with no subscription', async () => {
