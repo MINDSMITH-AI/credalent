@@ -32,6 +32,8 @@ export function usePracticalFactsController(
       setOpen(next);
     },
     register: form.register,
+    // An untouched amount keeps a range recorded earlier; a typed one is both its ends.
+    salaryAmount: form.register('salary.min', { onChange: (e) => form.setValue('salary.max', e.target.value) }),
     errors: errorKeys(form.formState.errors),
     pending: isSubmitting,
     failed,

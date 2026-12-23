@@ -31,6 +31,10 @@ import {
   type summariseCheck,
   type UploadSource,
 } from '../domain/addApplicants.ts';
+import type { LeftOut, PickRefusal } from '../domain/pickCvs.ts';
+
+// A folder can leave out thousands: the rest are counted, not drawn.
+const LEFT_OUT_SHOWN = 100;
 
 // AIV-P1-019, AIV-P1-165: "Add CVs", built from the owner's mock of 20 Dec 2026 (the standard file-import dialog):
 // title and job, "Application source" cards, "CV files | CSV / Excel", the drop zone, "Review files", the confirmation,
@@ -44,7 +48,9 @@ import {
 //   needs the width. Source cards and the confirmation belong to CVs only: a sheet's source is "Spreadsheet" and it is
 //   confirmed on that page. The switch is held while a CV waits to be added, or a sheet is on its way, with a line why;
 // - AIV-P1-111: an uploading file has its own bar; "Remove" takes a ready or refused file off the list and focus moves
-//   to the next one, or to the list; past 200 per save, one line says how many were left out;
+//   to the next one, or to the list; past the list's limit, one line says how many were left out;
+// - AIV-P2-166: the mock has no zip or folder: the picker takes a .zip, a "Choose a folder" button sits under the
+//   limits, one line says why a zip or folder was refused, and "Left out" lists its files that are not CVs;
 // - after a save, with nothing new waiting, the one primary button is "Go to ranking".
 
 export type AddApplicantsDialogProps = {
@@ -56,8 +62,16 @@ export type AddApplicantsDialogProps = {
   accept: string;
   onSelectCvs: (files: File[]) => void;
   rows: CvRow[];
-  /** How many files of the last pick were left out by the 200 per save. */
+  /** How many files of the last pick were left out by `max`. */
   over: number;
+  /** The most CVs that may wait on the list. */
+  max: number;
+  onSelectFolder: (reading: Promise<{ file: File; path: string }[]>) => void;
+  /** Files of a zip or folder that are not CVs to upload (AIV-P2-166). */
+  leftOut: LeftOut[];
+  pickErrors: PickRefusal[];
+  /** A zip or folder is being read. */
+  opening: boolean;
   readyCount: number;
   /** Rows not yet added, and those of them that could not be used, for the status line (AIV-P1-111). */
   unsavedCount: number;
@@ -113,6 +127,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
   const hintId = useId();
   const reviewId = useId();
   const heldId = useId();
+  const leftOutId = useId();
   const { result, rows, sheet } = props;
   const sheetMode = props.mode === 'sheet' && sheet !== undefined;
   const refusal = result && !result.ok ? result.error : props.checkError;
@@ -129,12 +144,21 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
           ? t(refusal)
           : tf(refusal)
         : null;
-  const { check } = props;
+  const { check, pickErrors } = props;
+  const pickError =
+    pickErrors
+      .map(({ name, error: code }) => {
+        const why = t(`pickErrors.${code}`, { max: props.max });
+        // With several zips in one pick, each line says which.
+        return pickErrors.length > 1 ? t('pickErrorNamed', { name, why }) : why;
+      })
+      .join(' ') || null;
   const hint = !props.source ? t('sourceHint') : !props.confirmed ? t('confirmHint') : null;
   const allReady = props.unsavedCount > 0 && props.readyCount === props.unsavedCount;
   const added = rows.some((r) => r.added);
   // Leaving for the sheet would discard CVs not yet added, and a sheet on its way takes the page over: the switch waits.
   const switchHeld =
+    props.opening ||
     props.unsavedCount > props.failedCount ||
     (sheet !== undefined && (sheet.pending || sheet.upload.phase === 'uploading' || sheet.upload.phase === 'checking'));
   return (
@@ -254,10 +278,13 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
                 zone
                 dropText={t('drop')}
                 label={t('choose')}
-                hint={t('limits')}
+                hint={t('limits', { max: props.max })}
                 accept={props.accept}
                 multiple
                 onSelect={props.onSelectCvs}
+                folder={{ label: t('chooseFolder'), onSelect: props.onSelectFolder }}
+                status={props.opening ? t('opening') : null}
+                error={pickError}
                 disabled={props.pending}
               />
             )}
@@ -318,10 +345,31 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
             {(check.files > 0 || props.checking) && <CheckSummary check={check} checking={props.checking} />}
           </section>
         )}
+        {!sheetMode && props.leftOut.length > 0 && (
+          <section aria-labelledby={leftOutId} className="flex flex-col gap-1">
+            <h3 id={leftOutId} className="text-card font-bold text-text">
+              {t('leftOut', { count: props.leftOut.length })}
+            </h3>
+            <ul className="flex flex-col gap-1 text-meta text-text">
+              {props.leftOut.slice(0, LEFT_OUT_SHOWN).map((file, i) => (
+                // Names repeat across folders, and the list only grows.
+                <li key={i} className="flex flex-wrap gap-x-2">
+                  <span className="min-w-0 break-all font-bold">{file.name}</span>
+                  <span className="text-text-2">{t(`leftOutReason.${file.reason}`)}</span>
+                </li>
+              ))}
+            </ul>
+            {props.leftOut.length > LEFT_OUT_SHOWN && (
+              <p className="text-meta text-text-2">
+                {t('leftOutMore', { count: props.leftOut.length - LEFT_OUT_SHOWN })}
+              </p>
+            )}
+          </section>
+        )}
         {!sheetMode && props.over > 0 && (
           <p role="alert" className="flex items-center gap-1.5 text-meta font-bold text-err-text">
             {errorIcon}
-            {t('over', { count: props.over })}
+            {t('over', { count: props.over, max: props.max })}
           </p>
         )}
         {!sheetMode && (
@@ -358,7 +406,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
             </p>
           )}
           <DialogClose asChild>
-            <Button>{added ? t('done') : t('cancel')}</Button>
+            <Button disabled={props.pending}>{added ? t('done') : t('cancel')}</Button>
           </DialogClose>
           {sheetMode ? null : props.rankingHref ? (
             <DialogClose asChild>

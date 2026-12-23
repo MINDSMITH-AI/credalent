@@ -46,8 +46,8 @@ describe('MemberFacts', () => {
     const dialog = screen.getByRole('dialog', { name: 'What you know about Sara Al Qahtani' });
     expect(within(dialog).getByText('Shown to the hiring owner as not checked by Credalent.')).toBeTruthy();
     await user.type(within(dialog).getByLabelText('Notice period, in days'), '30');
-    await user.type(within(dialog).getByLabelText('From'), '35000');
-    await user.type(within(dialog).getByLabelText('To'), '45000');
+    expect(within(dialog).queryByLabelText('To')).toBeNull();
+    await user.type(within(dialog).getByLabelText('Minimum amount'), '35000');
     await user.type(within(dialog).getByLabelText('Location'), 'Dubai');
     await user.type(within(dialog).getByLabelText('Languages'), 'English, Arabic');
     await user.type(within(dialog).getByLabelText('Free for interview'), 'Weekdays after 4 pm');
@@ -57,7 +57,7 @@ describe('MemberFacts', () => {
       candidateId: SARA,
       facts: {
         notice: 30,
-        salary: { minMinor: 3_500_000, maxMinor: 4_500_000, currency: 'AED' },
+        salary: { minMinor: 3_500_000, maxMinor: 3_500_000, currency: 'AED' },
         location: 'Dubai',
         languages: ['English', 'Arabic'],
         availability: 'Weekdays after 4 pm',
@@ -72,11 +72,10 @@ describe('MemberFacts', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /Add what you know/ }));
     await user.type(screen.getByLabelText('Notice period, in days'), '200');
-    await user.type(screen.getByLabelText('From'), '45000');
-    await user.type(screen.getByLabelText('To'), '35000');
+    await user.type(screen.getByLabelText('Minimum amount'), '0');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByText('Give whole days from 0 to 180.')).toBeTruthy();
-    expect(screen.getByText('The lowest salary must not be above the highest.')).toBeTruthy();
+    expect(screen.getByText('Give an amount more than 0, to at most two decimal places.')).toBeTruthy();
     expect(save).not.toHaveBeenCalled();
   });
 
@@ -107,12 +106,19 @@ describe('MemberFacts', () => {
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Edit what you know about Sara Al Qahtani' }));
-    expect((screen.getByLabelText('To') as HTMLInputElement).value).toBe('45000');
+    expect((screen.getByLabelText('Minimum amount') as HTMLInputElement).value).toBe('35000');
     expect(nativeSelect(screen.getByLabelText('Currency')).value).toBe('SAR');
-    await user.clear(screen.getByLabelText('From'));
-    await user.clear(screen.getByLabelText('To'));
+    // An older range is kept while its amount is untouched (AIV-P1-723).
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(save).toHaveBeenCalledWith(
+    expect(save).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        facts: expect.objectContaining({ salary: { minMinor: 3_500_000, maxMinor: 4_500_000, currency: 'SAR' } }),
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Edit what you know about Sara Al Qahtani' }));
+    await user.clear(screen.getByLabelText('Minimum amount'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(save).toHaveBeenLastCalledWith(
       expect.objectContaining({ facts: expect.objectContaining({ notice: 0, salary: null }) }),
     );
   });

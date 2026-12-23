@@ -109,11 +109,8 @@ test('Scenario: The recruiter records the facts by keyboard; the panel shows the
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Add practical facts' });
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel('From', { exact: true }).focus();
+  await dialog.getByLabel('Minimum amount', { exact: true }).focus();
   await page.keyboard.type('35000');
-  await page.keyboard.press('Tab');
-  await expect(dialog.getByLabel('To', { exact: true })).toBeFocused();
-  await page.keyboard.type('40000');
   await choose(dialog.getByLabel('Negotiable'), 'no');
   await dialog.getByLabel('Notice period, in days').fill('30');
   await choose(dialog.getByLabel('Right to work where the job is'), 'yes');
@@ -125,7 +122,7 @@ test('Scenario: The recruiter records the facts by keyboard; the panel shows the
   await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
 
-  await expect(panel).toContainText('AED 35,000 to 40,000 a month · From the recruiter');
+  await expect(panel).toContainText('AED 35,000 a month · From the recruiter');
   await expect(panel).toContainText('30 days · From the recruiter');
   await expect(panel).toContainText('Within the band');
   await expect(panel.getByRole('button', { name: 'Edit practical facts' })).toBeVisible();
@@ -145,6 +142,6 @@ test('Scenario: The recruiter records the facts by keyboard; the panel shows the
 test('Scenario Outline: The hiring owner reads the facts and has no button to change them', async ({ page }) => {
   await signIn(page, { email: owner, name: 'Hassan Barakat' });
   await page.goto(`/app/candidates/${sara}?job=${jobId}`);
-  await expect(facts(page)).toContainText('AED 35,000 to 40,000 a month · From the recruiter');
+  await expect(facts(page)).toContainText('AED 35,000 a month · From the recruiter');
   await expect(facts(page).getByRole('button')).toHaveCount(0);
 });

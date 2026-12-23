@@ -422,7 +422,7 @@
     },
     "details": {
       "salary": "Salary expectation, a month",
-      "salaryWhy": "So the team knows whether the job’s pay can work for you. A monthly range.",
+      "salaryWhy": "So the team knows whether the job’s pay can work for you. The lowest monthly amount you would accept.",
       "noticeWhy": "So the team can plan a start date. 0 means you can start now.",
       "rightToWorkWhy": "So the team knows whether the job needs visa sponsorship for you.",
       "location": "Where you would work from",
@@ -5004,7 +5004,7 @@
     "title": "Add CVs",
     "close": "Close",
     "choose": "browse files",
-    "limits": "PDF or Word · 10 MB per file · Up to 200 files",
+    "limits": "PDF or Word, or a zip of them · 10 MB per file · Up to {max, number} CVs",
     "source": "Application source",
     "sources": {
       "linkedin": "LinkedIn",
@@ -5020,7 +5020,7 @@
     "files": "{count, plural, one {# file} other {# files}}",
     "remove": "Remove {name}",
     "retry": "Try again {name}",
-    "over": "{count, plural, one {# more CV was not added: 200 per save. Add it in another save.} other {# more CVs were not added: 200 per save. Add them in another save.}}",
+    "over": "{count, plural, one {# more CV was not added: {max, number} at a time. Add it after these.} other {# more CVs were not added: {max, number} at a time. Add them after these.}}",
     "submit": "{count, plural, =0 {Add CVs} one {Add # CV} other {Add # CVs}}",
     "sourceHint": "Choose where they came from to add them.",
     "confirmHint": "Confirm the line above to add these CVs.",
@@ -5047,7 +5047,7 @@
       "alsoInChip": "Also in {title}"
     },
     "linkExpired": "This upload link has expired or is not yours. Ask the assistant for a new one.",
-    "drop": "Drop CVs here or",
+    "drop": "Drop CVs, a zip or a folder here or",
     "sheetDrop": "Drop a CSV or Excel file here or",
     "sheetLimits": "CSV or Excel, up to 2 MB and 1,000 rows. You match the columns and check the rows next.",
     "upload": "Upload CVs",
@@ -5070,6 +5070,25 @@
       "error": "Not added",
       "created": "Added",
       "sourceAdded": "Same CV, source added"
+    },
+    "chooseFolder": "Choose a folder",
+    "opening": "Opening…",
+    "leftOut": "{count, plural, one {# file left out} other {# files left out}}",
+    "leftOutMore": "{count, plural, one {and # more} other {and # more}}",
+    "pickErrorNamed": "{name}: {why}",
+    "leftOutReason": {
+      "type": "PDF or Word only",
+      "size": "10 MB per file"
+    },
+    "pickErrors": {
+      "zipProtected": "This zip is password protected.",
+      "zipDamaged": "This zip could not be opened.",
+      "zipNotLoaded": "The zip could not be opened. Reload the page and try again.",
+      "zipEmpty": "No PDF or Word files in this zip.",
+      "folderEmpty": "No PDF or Word files in this folder.",
+      "folderUnreadable": "This folder could not be read.",
+      "tooMany": "Add up to {max, number} CVs at a time.",
+      "tooLarge": "This is more than 1 GB of CVs. Add them in smaller parts."
     }
   },
   "import": {
@@ -5088,7 +5107,7 @@
       "dropHint": "Up to 10 MB each.",
       "subtitle": "Add CVs here, or let candidates apply through the job link. All of them end in the same inbox.",
       "wayDrop": "Drop CVs",
-      "wayDropHint": "PDF or Word, up to 200 at once.",
+      "wayDropHint": "PDF or Word, or a zip or folder of them, up to 1,000 at once.",
       "waySheet": "Import an export",
       "chooseFile": "Choose a file",
       "agent": {
@@ -5141,7 +5160,8 @@
       "failed": "We could not load this page. Try again.",
       "retry": "Try again",
       "readNotAssessed": "{count, plural, one {# CV is in.} other {# CVs are in.}} Not assessed yet.",
-      "notAssessedHint": "Only the CVs are read. Choose Assess fully in the Inbox for the people you pick."
+      "notAssessedHint": "Only the CVs are read. Choose Assess fully in the Inbox for the people you pick.",
+      "chooseFolder": "Choose a folder"
     }
   },
   "sheetImport": {
@@ -5438,8 +5458,7 @@
         "notice": "Notice period, in days",
         "noticeHint": "0 reads “Available now”.",
         "salary": "Salary expectation, a month",
-        "salaryMin": "From",
-        "salaryMax": "To",
+        "salaryMin": "Minimum amount",
         "currency": "Currency",
         "location": "Location",
         "languages": "Languages",
@@ -9454,8 +9473,7 @@
     },
     "fields": {
       "salary": "Salary expectation, a month",
-      "salaryMin": "From",
-      "salaryMax": "To",
+      "salaryMin": "Minimum amount",
       "currency": "Currency",
       "negotiable": "Negotiable",
       "noticeDays": "Notice period, in days",
@@ -9469,6 +9487,7 @@
     "yes": "Yes",
     "no": "No",
     "salaryValue": "{currency} {min, number} to {max, number} a month",
+    "salaryOne": "{currency} {min, number} a month",
     "noticeValue": "{days, plural, =0 {Available now} one {# day} other {# days}}",
     "rightToWorkValues": {
       "yes": "Yes",
@@ -9499,7 +9518,7 @@
     "close": "Close",
     "failed": "Could not save. Try again.",
     "salary": {
-      "amount": "Give both amounts, more than 0, to at most two decimal places.",
+      "amount": "Give an amount more than 0, to at most two decimal places.",
       "range": "The lowest salary must not be above the highest.",
       "currency": "Choose AED or SAR."
     },

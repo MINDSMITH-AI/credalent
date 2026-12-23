@@ -26,3 +26,5 @@ overrides:
   vite: 8.4.1
   # @lhci/cli (web-vitals, AIV-P5-006) pulls basic-ftp through proxy-agent; 6.2.0 has a high advisory. shortcut: pinned, remove once @lhci/cli's lock entry follows.
   basic-ftp: 6.2.6
+  # html-to-text (@react-email/render, the emails) pulls domutils 3 through htmlparser2 10; 3.x has high advisories (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr), patched from 4.1.0 only. shortcut: a major forced on htmlparser2, remove once html-to-text moves to htmlparser2 12.
+  domutils: 4.1.2

@@ -107,8 +107,11 @@ test('Scenario: The add button waits for the confirmation: an unticked box, with
   await expect(add).toHaveAccessibleDescription('Choose where they came from to add them.');
   await dialog.getByRole('radio', { name: 'Referral' }).check();
   await expect(add).toHaveAccessibleDescription('Confirm the line above to add these CVs.');
-  // Source radios, the CV files or CSV switch, browse files, then the box: Space ticks it and the hint goes.
+  // Source radios, the CV files or CSV switch, browse files, the folder button (AIV-P2-166), then the box: Space
+  // ticks it and the hint goes.
   await dialog.getByRole('button', { name: 'browse files' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Choose a folder' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(box).toBeFocused();
   await page.keyboard.press('Space');
