@@ -23,7 +23,7 @@ export const FORBIDDEN_MODULE_IMPORTS: Record<string, string[]> = {
 // a paid value, so no scoring or ranking function can take one as an argument.
 // shortcut: a text check. A value renamed before it is passed in (`max` for a quota) slips past; review catches that.
 const BILLING_TABLE =
-  /\bbilling"?\."?[a-z_]+|pgSchema\(\s*['"]billing['"]|\b(?:plan_feature|workspace_subscription|subscription_addon|subscription_override|planFeature|workspaceSubscription|subscriptionAddon|subscriptionOverride)\b/;
+  /\bbilling"?\."?[a-z_]+|pgSchema\(\s*['"]billing['"]|\b(?:plan_feature|workspace_subscription|subscription_addon|subscription_override|planFeature|workspaceSubscription|subscriptionAddon|subscriptionOverride|usage_meter|usage_item|usageMeter|usageItem)\b/;
 const PAID_VALUE =
   /[Ee]ntitlement|[Qq]uota(?!tion)|\b(?:FeatureKey|PlanFeatures|PlanFields|SubscriptionExtras|membersIncluded|liveJobs|planId)\b/;
 const RANKING_SOURCE = /\.(?:ts|tsx|mts|js|mjs|sql)$/;

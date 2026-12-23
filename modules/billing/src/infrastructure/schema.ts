@@ -1,4 +1,5 @@
-import { candidateAccountPolicy } from '@credalent/db/tenant-policy';
+import { inboxTable } from '@credalent/db/outbox';
+import { candidateAccountPolicy, tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -40,6 +41,8 @@ import {
 } from '../domain/workspaceSubscription.ts';
 
 export const billing = pgSchema('billing');
+
+export const inbox = inboxTable(billing);
 
 // No workspace_id: a subscription belongs to the candidate's account, not to a workspace (ADR-009).
 export const subscription = billing
@@ -375,3 +378,52 @@ export const subscriptionOverride = billing.table(
     ),
   ],
 );
+
+// Monthly usage meters (AIV-P5-045). Unlike the tables above these are workspace-owned, with row-level security. Ids,
+// counts and money only: no personal data. `usage_item` is what was counted, so the same check never counts twice; its
+// id is the metered record's own (a mapping run for `evidence.checks`), never a foreign key.
+export const usageItem = billing
+  .table(
+    'usage_item',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      featureKey: text('feature_key').notNull(),
+      itemId: uuid('item_id').notNull(),
+      // The calendar month, `YYYY-MM`, in the workspace's time zone.
+      month: text('month').notNull(),
+      countedAt: timestamp('counted_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.featureKey, t.itemId] }),
+      tenantPolicy('usage_item_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// One row per workspace, feature and month: the count, and the part above the quota for an invoice (AIV-P5-047).
+export const usageMeter = billing
+  .table(
+    'usage_meter',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      featureKey: text('feature_key').notNull(),
+      month: text('month').notNull(),
+      used: integer('used').notNull(),
+      overageUnits: integer('overage_units').notNull(),
+      // Integer minor units and the one currency (AGENTS.md 3.8).
+      overageAmountMinor: integer('overage_amount_minor').notNull(),
+      overageCurrency: text('overage_currency').$type<typeof CURRENCY>().notNull().default(CURRENCY),
+      updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.featureKey, t.month] }),
+      check('usage_meter_month_check', sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+      check(
+        'usage_meter_counts_check',
+        sql`${t.used} >= 0 and ${t.overageUnits} between 0 and ${t.used} and ${t.overageAmountMinor} >= 0`,
+      ),
+      check('usage_meter_currency_check', sql`${t.overageCurrency} = ${sql.raw(`'${CURRENCY}'`)}`),
+      tenantPolicy('usage_meter_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();

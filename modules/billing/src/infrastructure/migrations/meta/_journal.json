@@ -120,6 +120,20 @@
       "when": 1798038514982,
       "tag": "0016_plan_default_frozen",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798039315277,
+      "tag": "0017_rich_meggan",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798039325634,
+      "tag": "0018_usage_meters_force_rls",
+      "breakpoints": true
     }
   ]
 }

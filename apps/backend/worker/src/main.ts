@@ -45,8 +45,7 @@ const env = z
     // local and dev (packages/ai providerFromEnv). Without either, evidence is recorded but not mapped.
     AZURE_OPENAI_RESOURCE_NAME: z.string().min(1).optional(),
     AI_PROVIDER: z.enum(['fake']).optional(),
-    // The recruiter pilot (AIV-P2-094, ADR-023 point 1), for the entitlement check's composition root. Nothing in the
-    // worker asks the check yet (AIV-P5-043).
+    // The recruiter pilot (AIV-P2-094, ADR-023 point 1), for the entitlement check and the usage meter.
     PILOT_MODE: z.enum(['on', 'off']).default('on'),
   })
   .refine(
@@ -67,6 +66,7 @@ const { createAiClient, providerFromEnv } = await import('@credalent/ai');
 const { ASSESSMENT_QUEUE, createAssessmentHandlers, createGuideDrafter, createMatchReads, readAssessmentAsSystem } =
   await import('@credalent/assessment/composition');
 const { createAudit } = await import('@credalent/audit/composition');
+const { createEvidenceCheckMeter } = await import('@credalent/billing/composition');
 const { contactableAsSystem, createContactRecorder, nameUnnamedPerson, readPersonAsSystem } =
   await import('@credalent/candidates/composition');
 const {
@@ -388,6 +388,16 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
     now,
   }),
 };
+// Evidence checks against the monthly quota (AIV-P5-045): a second handler of EvidenceMapped.v1, after assessment's, in
+// a transaction of its own, so it never delays or changes a score.
+(CONSUMERS[ASSESSMENT_QUEUE] ??= []).push(
+  createEvidenceCheckMeter({
+    event: EvidenceMappedV1,
+    pilot: env.PILOT_MODE === 'on',
+    timeZoneOf: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).timeZone,
+    now,
+  }) as (typeof CONSUMERS)[string][number],
+);
 // The catalogue draft eval (AIV-P2-048, ADR-013 point 12): the golden sets live against this environment's deployment,
 // each run within liveTokenCap and the platform eval budget's tokens left today, never a workspace's budget.
 if (catalogueEval)

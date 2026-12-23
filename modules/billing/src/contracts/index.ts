@@ -7,7 +7,9 @@ import type {
   GrantComplimentaryPlusInput,
   SubscriptionExtras,
 } from '../application/subscriptions.ts';
+import type { MonthUsage } from '../application/usage.ts';
 import type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';
+import type { MeteredFeature } from '../domain/meter.ts';
 import type { EntitlementAnswer, FeatureKey, WorkspaceEntitlements } from '../domain/entitlements.ts';
 import type { Feature } from '../domain/feature.ts';
 import type { Plan } from '../domain/plan.ts';
@@ -16,6 +18,8 @@ import type { VatTreatment } from '../domain/vat.ts';
 import type { FirstInvoice, WorkspaceSubscriptionFields } from '../domain/workspaceSubscription.ts';
 
 export type { Entitlements, PlusFeature } from '../domain/subscription.ts';
+export type { MonthUsage } from '../application/usage.ts';
+export type { MeteredFeature } from '../domain/meter.ts';
 export { FEATURE_GROUPS, FEATURE_KEY, FEATURE_TYPES, FeatureError, MIN_REASON_LENGTH } from '../domain/feature.ts';
 export type { Feature, FeatureErrorCode, FeatureFields, FeatureGroup, FeatureType } from '../domain/feature.ts';
 export type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
@@ -162,6 +166,18 @@ export interface WorkspaceEntitlementsContract {
    * actions only (ADR-023 point 6).
    */
   check(workspaceId: string, key: FeatureKey, used?: number): Promise<EntitlementAnswer>;
+}
+
+/**
+ * The monthly usage meters (AIV-P5-045), built with `createUsage`. Workspace-owned, so `workspaceId` comes from the
+ * request context or the job's own record, never client input. Pass `usedThisMonth` to `check` as `used`. A meter is
+ * never read to score, rank, hide or remove anything (AGENTS.md 1.8, ADR-023 point 5).
+ */
+export interface UsageContract {
+  /** Counted so far this calendar month in the workspace's time zone. */
+  usedThisMonth(workspaceId: string, key: MeteredFeature): Promise<number>;
+  /** One month (`YYYY-MM`) with its overage, for an invoice (AIV-P5-047); zeros when nothing was counted. */
+  usageIn(workspaceId: string, key: MeteredFeature, month: string): Promise<MonthUsage>;
 }
 
 /**

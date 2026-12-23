@@ -192,7 +192,6 @@ const TENANT_KEY: Record<string, string> = { 'workspaces.workspace': 'id' };
  * are checked for the `app.candidate_account_id` policy instead of the workspace one. A table in the schema that is
  * missing here is a violation, never skipped. Row isolation between two accounts: candidate-accounts.test.ts.
  */
-const ACCOUNT_SCHEMAS = ['candidate_accounts', 'billing'];
 const ACCOUNT_TABLES: Record<string, string> = {
   'candidate_accounts.account': 'identity_user_id',
   'candidate_accounts.profile': 'account_id',
@@ -205,7 +204,8 @@ const ACCOUNT_TABLES: Record<string, string> = {
   // A candidate's Plus subscription (AIV-P4-001): the account's own, never a workspace's.
   'billing.subscription': 'candidate_account_id',
 };
-const isAccountTable = (table: string) => ACCOUNT_SCHEMAS.some((schema) => table.startsWith(`${schema}.`));
+// `billing` also has workspace-owned tables (its usage meters and inbox), checked for the workspace policy.
+const isAccountTable = (table: string) => table.startsWith('candidate_accounts.') || table in ACCOUNT_TABLES;
 
 type Setting = 'app.workspace_id' | 'app.candidate_account_id' | 'app.user_id';
 /** The expression every policy must use, exactly as PostgreSQL prints the one `tenantPolicy` (or `candidateAccountPolicy`) generates. */
@@ -926,6 +926,13 @@ async function seed(
     // A handled intake message (intake.inbox, AIV-P2-012).
     await ctx.tx.execute(sql`insert into intake.inbox (consumer, message_id, workspace_id, handled_at)
       values ('intake.stage.decisions-recorded', ${crypto.randomUUID()}, ${workspaceId}, now())`);
+    // A counted evidence check: the usage meter, what it counted and the handled message (billing, AIV-P5-045).
+    await ctx.tx.execute(sql`insert into billing.usage_item (workspace_id, feature_key, item_id, month, counted_at)
+      values (${ctx.workspaceId}, 'evidence.checks', ${crypto.randomUUID()}, '2026-11', now())`);
+    await ctx.tx.execute(sql`insert into billing.usage_meter (workspace_id, feature_key, month, used, overage_units,
+      overage_amount_minor, updated_at) values (${ctx.workspaceId}, 'evidence.checks', '2026-11', 1, 0, 0, now())`);
+    await ctx.tx.execute(sql`insert into billing.inbox (consumer, message_id, workspace_id, handled_at)
+      values ('billing.meter.evidence-checks', ${crypto.randomUUID()}, ${ctx.workspaceId}, now())`);
     // A handled assessment message (assessment.inbox, AIV-P1-031).
     await ctx.tx.execute(sql`insert into assessment.inbox (consumer, message_id, workspace_id, handled_at)
       values ('assessment.evidence-mapped', ${crypto.randomUUID()}, ${workspaceId}, now())`);
@@ -1208,6 +1215,8 @@ describe("Scenario: The app role cannot read or write another workspace's rows, 
       const noUpdate =
         name === 'audit.entry' ||
         name === 'audit.note' ||
+        // What a usage meter counted, and a meter's workspace and month, never change (AIV-P5-045).
+        name.startsWith('billing.usage_') ||
         // A proof of account control is insert-only (AIV-P2-111).
         name === 'evidence.github_proof' ||
         name === 'candidates.erasure_progress' ||
