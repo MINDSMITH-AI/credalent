@@ -47,6 +47,10 @@ const groupHeading = (t: Translate) => (row: FeatureMasterRow) => (
   <span className="font-bold uppercase tracking-wide text-text-2">{t(`groups.${row.group}`)}</span>
 );
 
+// shortcut: plan names are not unique, so two drafts with one name read alike, add the price or saved date when an operator meets one.
+const planName = (t: Translate, plan: Plan) =>
+  plan.status === 'draft' ? t('columns.draftPlan', { name: plan.name }) : plan.name;
+
 const featureColumns = (
   t: Translate,
   plans: Plan[],
@@ -70,7 +74,7 @@ const featureColumns = (
   },
   ...plans.map((plan) => ({
     id: plan.id,
-    header: plan.status === 'draft' ? t('columns.draftPlan', { name: plan.name }) : plan.name,
+    header: planName(t, plan),
     nowrap: true,
     cell: (row: FeatureMasterRow) => (
       <span className="block text-center">
@@ -103,6 +107,7 @@ const featureColumns = (
   {
     id: 'workspaces',
     header: t('columns.workspaces'),
+    basis: { kind: 'observed', label: t('basis') },
     numeric: true,
     nowrap: true,
     cell: (row) => t('number', { value: workspacesWith(row, plans, workspacesPerPlan) }),
@@ -199,7 +204,7 @@ export function FeatureMaster({
           <Kpi
             label={t('tiles.plans', { count: plans.length })}
             value={String(plans.length)}
-            detail={plans.length ? plans.map((plan) => plan.name).join(', ') : t('tiles.noPlans')}
+            detail={plans.length ? plans.map((plan) => planName(t, plan)).join(', ') : t('tiles.noPlans')}
             {...basis}
           />
           <Kpi

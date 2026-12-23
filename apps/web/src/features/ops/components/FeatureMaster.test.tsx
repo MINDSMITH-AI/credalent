@@ -102,7 +102,8 @@ describe('Scenario: The list shows the master', () => {
     expect(screen.getByText('In 4 groups')).toBeTruthy();
     expect(screen.getByText('Arabic interview guides', { selector: 'p > span' })).toBeTruthy();
     expect(screen.getByText('plans use them').parentElement?.textContent).toContain('2');
-    expect(screen.getByText('Team, Business')).toBeTruthy();
+    // A draft is marked in the tile as in its column header.
+    expect(screen.getByText('Team, Business (draft)')).toBeTruthy();
     for (const label of ['Included', 'Add-on', 'Not in plan', 'Numbers are limits'])
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
   });
@@ -123,6 +124,8 @@ describe('Scenario: The list shows the master', () => {
     show(master());
     expect(screen.getByRole('columnheader', { name: 'Team' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Business (draft)' })).toBeTruthy();
+    // The counts carry their basis (AGENTS.md 1.7), stated once in the column header.
+    expect(screen.getByRole('columnheader', { name: /^Workspaces/ }).textContent).toContain('Observed');
     // Members is the plan row's own number.
     expect(cells('core.members').slice(2, 4)).toEqual(['10', '25']);
     expect(cells('core.members').at(-2)).toBe('5');
