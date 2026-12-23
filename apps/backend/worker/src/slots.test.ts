@@ -90,6 +90,7 @@ it('these hold their transaction throughout and call nothing outside it but Serv
     'insights.pack.ready',
     'insights.shortlist.decision-changed',
     'insights.shortlist.decisions-recorded',
+    'intake.channel.rejected',
     'intake.stage.decision-changed',
     'intake.stage.decisions-recorded',
     'interviews.times.not-delivered',

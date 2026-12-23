@@ -134,6 +134,9 @@ export interface CandidateSite {
 /** The audit actor of what the candidate site does on an applicant's behalf: opaque, never a member. */
 export const CANDIDATE_SITE_ACTOR = '0190d4a2-0000-7000-8000-00000000ca51';
 
+/** The actor of what a CV intake channel does with nobody at the screen (AIV-P2-167): opaque, never a member. */
+export const CHANNEL_ACTOR = '0190d4a2-0000-7000-8000-00000000c4a1';
+
 /**
  * Input plus output AI tokens per workspace and UTC day (`YYYY-MM-DD`), shared by every process (AIV-P0-033). The store
  * behind `@credalent/ai`'s daily budget; apps wire it into `createAiClient`. Server-side only: the workspace id comes from

@@ -1,7 +1,9 @@
 'use client';
 
 import type { Route } from 'next';
+import { useRouter } from 'next/navigation';
 import { useAskAssistant } from '@/features/assistant';
+import { ApiChannelCard, NeedsReview, useChannelsController, type ChannelsData } from '@/features/channels';
 import {
   ApplicationLinks,
   SourceBreakdown,
@@ -16,12 +18,14 @@ import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 
 export function ImportClient({
   view,
+  channels,
   jobId,
   jobTitle,
   links,
   counts,
 }: {
   view: AddCvsView;
+  channels: ChannelsData;
   jobId: string;
   jobTitle: string;
   links: ApplicationLinksView | null;
@@ -30,6 +34,8 @@ export function ImportClient({
   // Null for members who may not ask: no assistant strip then.
   const onAsk = useAskAssistant();
   const copyLink = useCopyLink();
+  const router = useRouter();
+  const channel = useChannelsController(jobId, channels, () => router.refresh());
   const { upload, onFiles, onFolder } = useAddCvsController(jobId, view.stage === 'reading');
   // The paths carry the job's opaque id only; typed routes cannot check a built path.
   const hrefs = {
@@ -48,6 +54,8 @@ export function ImportClient({
         onAsk={onAsk}
         upload={{ ...upload, jobTitle }}
       />
+      <ApiChannelCard view={channel} jobTitle={jobTitle} />
+      <NeedsReview view={channel} />
       {links && <ApplicationLinks links={links} copyLink={copyLink} />}
       {counts && <SourceBreakdown counts={counts} />}
     </div>

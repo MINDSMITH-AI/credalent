@@ -229,6 +229,14 @@ export const ACTIONS = [
   // AIV-P5-041: an operator started the workspace's subscription, with its add-ons and overrides (ADR-023 point 8); the
   // subscription is the subject and the reason is the note.
   'subscription.created',
+  // AIV-P2-167: a channel was turned on for a job (with its standing confirmation) or off; the subject is the job.
+  'intake.channel_enabled',
+  'intake.channel_disabled',
+  // AIV-P2-167: Credalent filed an arrival under that confirmation, with nobody at the screen.
+  'intake.arrival_filed',
+  // AIV-P2-168, AIV-P2-170: a person took an item off the Needs review list, or added the waiting CVs.
+  'intake.arrival_dismissed',
+  'intake.waiting_added',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

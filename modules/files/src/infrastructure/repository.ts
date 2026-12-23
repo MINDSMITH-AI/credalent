@@ -31,6 +31,12 @@ export function fileStore(tx: Tx): FileStore {
     async remove(owner, ids) {
       if (ids.length) await tx.delete(file).where(and(ownedBy(owner), inArray(file.id, ids)));
     },
+    async clearName(owner, id) {
+      await tx
+        .update(file)
+        .set({ fileName: null })
+        .where(and(ownedBy(owner), eq(file.id, id)));
+    },
     async refusedCounts(owner, uploaders) {
       if (!uploaders.length) return new Map();
       const rows = await tx

@@ -3,6 +3,7 @@
 import { createServer } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { initTelemetry } from '@credalent/observability/init';
+import type { Tx } from '@credalent/db';
 import { z } from 'zod';
 import { mapsEvidence } from './mapping.ts';
 
@@ -70,8 +71,14 @@ const { createAiClient, providerFromEnv } = await import('@credalent/ai');
 const { ASSESSMENT_QUEUE, createAssessmentHandlers, createGuideDrafter, createMatchReads, readAssessmentAsSystem } =
   await import('@credalent/assessment/composition');
 const { createAudit } = await import('@credalent/audit/composition');
-const { contactableAsSystem, createContactRecorder, nameUnnamedPerson, readPersonAsSystem } =
-  await import('@credalent/candidates/composition');
+const {
+  contactableAsSystem,
+  createCandidates,
+  createContactRecorder,
+  displayNamesInWorkspace,
+  nameUnnamedPerson,
+  readPersonAsSystem,
+} = await import('@credalent/candidates/composition');
 const {
   CvParseRequestedV1,
   DocumentReadRequestedV1,
@@ -96,6 +103,7 @@ const {
   createEvidenceMappingHandlers,
   createEvidenceSearchHandler,
   createFileReadHandlers,
+  createEvidenceRecords,
   createFollowUpHandlers,
   createNotDeliveredHandler,
   createLinkReadHandler,
@@ -135,7 +143,10 @@ const { createHireHandler, createInterviewHandlers, createPackReadyHandler, crea
   await import('@credalent/insights/composition');
 const { ApplicationReceivedV1, ApplicationReleasedV1, SheetImportRequestedV1 } = await import('@credalent/intake');
 const {
+  applicationRecords,
   createApplicationReads,
+  createChannelFileHandler,
+  createIntake,
   readPersonHeldAsSystem,
   createDecisionStageHandler,
   createSheetImportHandler,
@@ -143,14 +154,21 @@ const {
   readApplicationSourceAsSystem,
   readApplicationStageAsSystem,
 } = await import('@credalent/intake/composition');
-const { canSeeJobAsSystem, createAiTokenBudget, createWorkspaceDirectory, settingsAsSystem } =
-  await import('@credalent/workspaces/composition');
+const {
+  canSeeJobAsSystem,
+  channelContextAsSystem,
+  createAiTokenBudget,
+  createWorkspaceDirectory,
+  createWorkspaces,
+  settingsAsSystem,
+} = await import('@credalent/workspaces/composition');
 const { CatalogueEvalRequestedV1, JobPublishedV1, JobUnpublishedV1, RubricApprovedV1 } =
   await import('@credalent/jobs');
 const {
   CATALOGUE_EVAL_QUEUE,
   createApprovedRubricReads,
   createCatalogueEvalHandler,
+  createJobs,
   readJobAsSystem,
   readJobDomainAsSystem,
   readJobHiringOwnerAsSystem,
@@ -167,6 +185,7 @@ const {
   createCvLinkFetcher,
   createFiles,
   readFilePurposeAsSystem,
+  readFileStateAsSystem,
   SCAN_RESULTS_QUEUE,
 } = await import('@credalent/files/composition');
 const { createDb, isReachable, POOLS, withWorkspace } = await import('@credalent/db');
@@ -686,6 +705,34 @@ evidenceHandlers.push(
   createTimesNotDeliveredHandler({ event: EmailNotDeliveredV1, now }) as (typeof evidenceHandlers)[number],
 );
 CONSUMERS[EVIDENCE_QUEUE] = evidenceHandlers;
+// A CV intake channel's arrival (AIV-P2-167) is filed once its file is clean, or listed for a person when refused. The
+// same modules as the web app, as the system's channel actor; candidates with the merge wiring, so a returning archived
+// person is restored and audited.
+// shortcut: FileClean.v1 is relayed only with file reading (above), so without it an arrival stays waiting; map the
+// `files` outbox whenever there is Blob storage if an environment takes arrivals without reading files.
+{
+  const audit = createAudit(appDb, now);
+  const workspaces = createWorkspaces(appDb, audit, now);
+  const intake = createIntake(
+    workspaces,
+    createCandidates(workspaces, now, { audit, applications: applicationRecords, evidence: createEvidenceRecords() }),
+    createJobs(workspaces, audit, now),
+    displayNamesInWorkspace,
+    audit,
+    now,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { fileState: readFileStateAsSystem },
+  );
+  const context = (tx: Tx, workspaceId: string) => channelContextAsSystem(tx, workspaceId, audit);
+  evidenceHandlers.push(
+    ...[FileCleanV1, FileRejectedV1].map(
+      (event) => createChannelFileHandler({ event, intake, context }) as (typeof evidenceHandlers)[number],
+    ),
+  );
+}
 
 // Defender's scan results, which Event Grid puts on their own queue (infra/modules/storage.bicep): Event Grid events,
 // not outbox envelopes, so not through createConsumer. A settled file ignores a redelivery, so no inbox is needed.
