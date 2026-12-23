@@ -3060,22 +3060,19 @@
       "tiles": {
         "features": "features",
         "groups": "{count, plural, one {In # group} other {In # groups}}",
-        "plans": "plans use them",
-        "plansDetail": "Plans are not stored yet",
+        "plans": "{count, plural, one {plan uses them} other {plans use them}}",
         "addOns": "add-ons",
         "routes": "routes guarded",
-        "routesDetail": "Pages, buttons, emails and API"
+        "routesDetail": "Pages, buttons, emails and API",
+        "noPlans": "No workspace plans saved yet"
       },
       "columns": {
         "feature": "Feature and key",
         "type": "Type",
-        "trial": "Trial",
-        "team": "Team",
-        "business": "Business",
-        "enterprise": "Enterprise",
         "routes": "Routes it guards",
         "workspaces": "Workspaces",
-        "actions": "Actions"
+        "actions": "Actions",
+        "draftPlan": "{name} (draft)"
       },
       "notAvailable": "Not yet available",
       "groups": {
@@ -3141,7 +3138,15 @@
         "label": "Breadcrumb",
         "billing": "Billing and plans"
       },
-      "moreRoutes": "+{count}"
+      "moreRoutes": "+{count}",
+      "number": "{value, number}",
+      "legend": {
+        "included": "Included",
+        "addon": "Add-on",
+        "not_included": "Not in plan",
+        "notSet": "Not set",
+        "numbers": "Numbers are limits"
+      }
     },
     "plans": {
       "title": "Plans and pricing",

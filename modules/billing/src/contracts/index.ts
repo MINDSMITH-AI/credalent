@@ -141,6 +141,8 @@ export interface VatMasterContract {
  * Every call throws `SubscriptionError` for an expected refusal.
  */
 export interface SubscriptionConsole {
+  /** How many workspaces are on each plan today, by plan id; a plan with none is absent. A count, never a workspace. */
+  workspacesPerPlan(): Promise<Record<string, number>>;
   /** The first invoice the choice would make, computed from the plan and the UAE VAT rule in force on the start day. Writes nothing. */
   previewWorkspaceSubscription(fields: WorkspaceSubscriptionFields): Promise<FirstInvoice>;
   /**
