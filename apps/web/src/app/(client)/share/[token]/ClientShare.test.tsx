@@ -5,6 +5,7 @@ import { brandForeground, contrastRatio } from '@credalent/workspaces';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ClientLinkLocked } from '@/features/decision-pack/components/ClientPack.tsx';
 import { clientBrand, type ClientBrand } from '@/features/decision-pack/domain/client.ts';
 import type { ClientView } from '@/features/decision-pack/domain/pack.ts';
 import { shareMessages } from '../../shareMessages.ts';
@@ -419,5 +420,18 @@ describe('Feature: The client view says only what is true', () => {
     show(view({ members: MEMBERS.slice(0, 1), applicants: 4, notAssessed: 3 }));
     expect(screen.getByText('1 person on this shortlist, from 4 applicants · 3 not assessed yet')).toBeTruthy();
     expect(document.body.textContent).not.toContain('worth interviewing');
+  });
+});
+
+describe('the link once the plan has no client page (AIV-P5-043)', () => {
+  // With the public page's own strings only: a key outside them would not show.
+  it('says to ask the recruiter and nothing about a candidate', () => {
+    render(
+      <IntlProvider {...intl} messages={shareMessages(intl.messages)}>
+        <ClientLinkLocked />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'This page is not available' })).toBeTruthy();
+    expect(screen.getByText('Ask your recruiter.')).toBeTruthy();
   });
 });

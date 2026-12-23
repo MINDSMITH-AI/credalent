@@ -1393,9 +1393,7 @@
     "membersReason": "{used} of {limit} members. Ask your workspace admin, or contact Credalent.",
     "quotaLead": "Waiting",
     "quotaBanner": "Evidence checks for this month are used up. New work waits and shows “Not inspected yet”. Nothing already assessed changes.",
-    "packsBack": "Your packs",
-    "clientTitle": "This page is not available",
-    "clientBody": "Ask your recruiter."
+    "packsBack": "Your packs"
   },
   "jobNew": {
     "title": "Add a job",
@@ -8453,6 +8451,8 @@
     "failed": "Your request did not go through. Try again in a moment."
   },
   "clientPack": {
+    "lockedTitle": "This page is not available",
+    "lockedBody": "Ask your recruiter.",
     "pageTitle": "Shortlist",
     "limited": "Too many requests from here. Wait a minute and try again.",
     "sending": "Sending…",

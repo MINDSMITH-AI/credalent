@@ -1309,6 +1309,9 @@ importers:
       '@credalent/audit':
         specifier: workspace:*
         version: link:../../modules/audit
+      '@credalent/billing':
+        specifier: workspace:*
+        version: link:../../modules/billing
       '@credalent/candidate-accounts':
         specifier: workspace:*
         version: link:../../modules/candidate-accounts
