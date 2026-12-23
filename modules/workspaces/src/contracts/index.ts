@@ -56,7 +56,13 @@ export type {
   WorkspaceType,
 } from '../domain/workspace.ts';
 export type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
-export { canExtend, extendedTrialEnd, MAX_TRIAL_EXTENSION_DAYS, TRIAL_EXTENSIONS } from '../domain/trial.ts';
+export {
+  canExtend,
+  extendedTrialEnd,
+  MAX_TRIAL_EXTENSION_DAYS,
+  TRIAL_EXTENSIONS,
+  trialEnded,
+} from '../domain/trial.ts';
 export type { TrialExtension } from '../domain/trial.ts';
 export type { InvitationView, InviteToJobInput, InviteMemberInput, JobAccess } from '../application/invitations.ts';
 export { invitationState, invitesOwnerOf } from '../domain/invitation.ts';

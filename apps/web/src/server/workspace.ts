@@ -4,6 +4,7 @@ import { assertJobOpen, JobClosedError } from '@credalent/jobs';
 import {
   ForbiddenError,
   SecondFactorRequiredError,
+  trialEnded,
   type Action,
   type InWorkspace,
   type JobResource,
@@ -23,6 +24,7 @@ import { getIdentity, getSessionUserId, sessionProof, type SessionLimits } from 
 import { clock } from './clock';
 import { getDb, getProbeDb } from './db';
 import { env } from './env';
+import { pilotMode } from './flags';
 import { getJobs } from './jobs';
 
 // The request context (AIV-P0-010, ADR-005): every server action, route handler and recruiter page runs in the
@@ -200,6 +202,8 @@ export const currentMembership = cache(async () => {
     workspaceName: workspace.name,
     synthetic: workspace.synthetic,
     status: workspace.status,
+    // AIV-P5-057: admins are told their trial ended, and nobody else; nothing is locked by it. Never in the pilot.
+    trialEnded: role === 'admin' && !pilotMode() && trialEnded(workspace.trialEndsOn, clock()),
   };
 });
 

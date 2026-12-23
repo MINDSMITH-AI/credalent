@@ -340,7 +340,8 @@ describe('Feature: A workspace trial', () => {
   });
 
   it('Scenario: the admin adds a job, unpublishes one and removes a member', async () => {
-    const [first] = (await ranking()).jobs;
+    const jobsBefore = (await ranking()).jobs;
+    const [first] = jobsBefore;
     await asOmar((ctx) =>
       jobs.createJob(ctx, {
         title: 'Added after the trial ended',
@@ -352,7 +353,7 @@ describe('Feature: A workspace trial', () => {
     await asOmar((ctx) => jobs.unpublishJob(ctx, first?.[0] ?? ''));
     await asOmar((ctx) => workspaces.addSyntheticMember(ctx, LINA, 'recruiter'));
     await asOmar((ctx) => workspaces.removeMember(ctx, LINA));
-    expect((await ranking()).jobs).toHaveLength(2);
+    expect((await ranking()).jobs).toHaveLength(jobsBefore.length + 1);
     expect(await publicJobs.listPublicJobs()).toEqual([]);
   });
 

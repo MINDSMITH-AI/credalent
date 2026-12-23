@@ -83,13 +83,14 @@ const renderShell = ({
   workspaces = null as SwitcherOption[] | null,
   capabilities = member.capabilities,
   secondFactorMissing = false,
+  trialEnded = false,
 } = {}) =>
   render(
     <RecruiterShell
       intl={intl}
       theme="light"
       agentHidden={false}
-      member={{ ...member, capabilities, workspace: { ...member.workspace, synthetic, status } }}
+      member={{ ...member, capabilities, trialEnded, workspace: { ...member.workspace, synthetic, status } }}
       screens={built}
       secondFactorMissing={secondFactorMissing}
       counts={{ inbox: 20, interviews: 5 }}
@@ -239,6 +240,18 @@ describe('Recruiter app shell', () => {
     cleanup();
     renderShell();
     expect(screen.queryByText(banner)).toBeNull();
+  });
+
+  it('AIV-P5-057: a trial that ended is told with an icon and words, with no link and no lock', () => {
+    const notice = 'Your trial has ended. Contact Credalent.';
+    renderShell({ trialEnded: true });
+    const note = within(screen.getByRole('main')).getByText(notice).parentElement;
+    expect(note?.querySelector('svg')).not.toBeNull();
+    expect(note?.querySelector('a, button')).toBeNull();
+    expect(screen.getByText('Page body')).toBeTruthy();
+    cleanup();
+    renderShell();
+    expect(screen.queryByText(notice)).toBeNull();
   });
 
   it('Scenario: the top bar has the search and, for admins and recruiters, "Ask Credalent" (AIV-P2-029)', () => {

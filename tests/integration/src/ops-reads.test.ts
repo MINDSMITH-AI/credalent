@@ -136,6 +136,7 @@ const facts = (name: string, type: 'in_house' | 'agency', synthetic: boolean, ac
   activeMembers,
   trialEndsOn: null,
   trialExtendedDays: 0,
+  trialEnded: false,
 });
 
 describe('Scenario: Listing workspaces (the read contracts)', () => {
@@ -157,6 +158,7 @@ describe('Scenario: Listing workspaces (the read contracts)', () => {
         activeMembers: 0,
         trialEndsOn: null,
         trialExtendedDays: 0,
+        trialEnded: false,
       },
     ]);
     expect(await Promise.all(summaries.map((s) => jobCounts.countJobs(s.id)))).toEqual([0, 2, 5, 0]);
@@ -182,8 +184,13 @@ describe('AIV-P2-051: the console home counts (listStatuses) and the status filt
   it("returns each workspace's opaque id, status and created date only, each read in its own scope", async () => {
     const statuses = await directory.listStatuses();
     expect(statuses).toHaveLength(4);
-    for (const s of statuses) expect(Object.keys(s).toSorted()).toEqual(['createdAt', 'id', 'status']);
-    expect(statuses.find((s) => s.id === EARLY)).toEqual({ id: EARLY, status: 'active', createdAt: EARLY_AT });
+    for (const s of statuses) expect(Object.keys(s).toSorted()).toEqual(['createdAt', 'id', 'status', 'trialEnded']);
+    expect(statuses.find((s) => s.id === EARLY)).toEqual({
+      id: EARLY,
+      status: 'active',
+      createdAt: EARLY_AT,
+      trialEnded: false,
+    });
     expect(JSON.stringify(statuses)).not.toMatch(/Demo Hiring Co|Gulf Talent Partners|Sara/);
   });
 

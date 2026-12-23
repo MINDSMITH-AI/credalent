@@ -17,6 +17,7 @@ const fake = {
   activeWorkspace: vi.fn<() => Promise<string | null>>(),
   withWorkspace: vi.fn(),
   authorize: vi.fn(),
+  getWorkspace: vi.fn(),
 };
 
 const telemetry = vi.hoisted(() => ({
@@ -29,8 +30,12 @@ const proof = vi.fn(async () => ({
   mfaAt: Math.floor(Date.now() / 1000) as number | null,
   google: false,
 }));
-vi.mock('./auth', () => ({ getSessionUserId: () => session(), getIdentity: () => ({}), sessionProof: () => proof() }));
-const config = vi.hoisted(() => ({ ADMIN_SECOND_FACTOR: 'on' }));
+vi.mock('./auth', () => ({
+  getSessionUserId: () => session(),
+  getIdentity: () => ({ getUser: async () => ({ email: 'omar.agency@example.com', displayName: 'Omar Agency' }) }),
+  sessionProof: () => proof(),
+}));
+const config = vi.hoisted(() => ({ ADMIN_SECOND_FACTOR: 'on', PILOT_MODE: 'off' }));
 vi.mock('./env', () => ({ env: () => config }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
 vi.mock('./jobs', () => ({ getJobs: () => ({}) }));
@@ -226,6 +231,34 @@ it('the recruiter-facing member views hold no candidate field', () => {
     | 'sessionsValidAfter'
   >();
   expectTypeOf<keyof NonNullable<Awaited<ReturnType<typeof currentMembership>>>>().toEqualTypeOf<
-    'name' | 'role' | 'workspaceId' | 'workspaceName' | 'synthetic' | 'status'
+    'name' | 'role' | 'workspaceId' | 'workspaceName' | 'synthetic' | 'status' | 'trialEnded'
   >();
+});
+
+const told = async (role: WorkspaceContext['role'], trialEndsOn: string | null) => {
+  fake.activeWorkspace.mockResolvedValue(W1);
+  fake.withWorkspace.mockImplementation(async (_session, _id, fn) => fn({ ...ctx, role }));
+  fake.getWorkspace.mockResolvedValue({
+    id: W1,
+    name: 'Trial Agency (example)',
+    synthetic: true,
+    status: 'active',
+    trialEndsOn,
+  });
+  return (await currentMembership())?.trialEnded;
+};
+
+// AIV-P5-057: the workspace is told its trial ended, its admins only; the server decides, not the shell.
+describe('the trial-ended notice', () => {
+  // SAFETY: mutation check: removed `role === 'admin' &&` from currentMembership -> this test failed
+  it('is for admins only, for a trial past its end day, and never in the pilot', async () => {
+    expect(await told('admin', '2020-01-01')).toBe(true);
+    for (const role of ['recruiter', 'hiring_owner', 'interviewer'] as const)
+      expect(await told(role, '2020-01-01')).toBe(false);
+    expect(await told('admin', '2999-01-01')).toBe(false);
+    expect(await told('admin', null)).toBe(false);
+    config.PILOT_MODE = 'on';
+    expect(await told('admin', '2020-01-01')).toBe(false);
+    config.PILOT_MODE = 'off';
+  });
 });

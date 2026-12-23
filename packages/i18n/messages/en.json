@@ -912,6 +912,7 @@
     "signOut": "Sign out",
     "placeholder": "This page is not available yet.",
     "paused": "This workspace is paused by Credalent. You can read everything. New work is paused.",
+    "trialEnded": "Your trial has ended. Contact Credalent.",
     "workspaceSwitcher": {
       "open": "Switch workspace: {name}",
       "current": "{name} · {role}, current workspace",

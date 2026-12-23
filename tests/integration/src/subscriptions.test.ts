@@ -816,6 +816,29 @@ describe('Change plan or seats (AIV-P5-057)', () => {
     expect(await reader.extrasFor(GTP)).toMatchObject({ planId: teamId, members: 6 });
   });
 
+  it('refuses a workspace with no subscription', async () => {
+    await expect(subscriptions.previewPlanChange(change({ workspaceId: GHOST }))).rejects.toMatchObject({
+      code: 'no_subscription',
+    });
+  });
+
+  it('the app role adds changes and reads them, and cannot change or remove one, also after an upgrade', async () => {
+    // An existing database that had lost the grant gets it back from grants.sql on the next migrate.
+    await admin.execute(sql`revoke select, insert on billing.subscription_change from aivera_app`);
+    execFileSync(process.execPath, [dbCli, 'migrate'], {
+      env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
+    });
+    expect(await app.execute(sql`select count(*) from billing.subscription_change`)).toHaveLength(1);
+    now = new Date('2027-01-02T09:00:00.000Z');
+    await confirm(4, 3, { planId: teamId, members: 8, when: 'now' });
+    for (const statement of [
+      'update billing.subscription_change set members = 1',
+      'delete from billing.subscription_change',
+      'truncate billing.subscription_change',
+    ])
+      await expect(app.execute(sql.raw(statement))).rejects.toThrow();
+  });
+
   // B1: "from" is today's plan and seats, and a change still to come is named, never dropped in silence.
   // SAFETY: mutation check PENDING (integration runs held): take `from` from the renewal day's terms
   it('with a change pending, the preview starts from today and says it replaces it, or cancels it', async () => {
@@ -919,28 +942,5 @@ describe('Change plan or seats (AIV-P5-057)', () => {
     expect(await endsOn()).toBe('2027-03-10');
     await subscribe(real);
     expect(await endsOn()).toBeNull();
-  });
-
-  it('refuses a workspace with no subscription', async () => {
-    await expect(subscriptions.previewPlanChange(change({ workspaceId: GHOST }))).rejects.toMatchObject({
-      code: 'no_subscription',
-    });
-  });
-
-  it('the app role adds changes and reads them, and cannot change or remove one, also after an upgrade', async () => {
-    // An existing database that had lost the grant gets it back from grants.sql on the next migrate.
-    await admin.execute(sql`revoke select, insert on billing.subscription_change from aivera_app`);
-    execFileSync(process.execPath, [dbCli, 'migrate'], {
-      env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
-    });
-    expect(await app.execute(sql`select count(*) from billing.subscription_change`)).toHaveLength(1);
-    now = new Date('2027-01-02T09:00:00.000Z');
-    await confirm(4, 3, { planId: teamId, members: 8, when: 'now' });
-    for (const statement of [
-      'update billing.subscription_change set members = 1',
-      'delete from billing.subscription_change',
-      'truncate billing.subscription_change',
-    ])
-      await expect(app.execute(sql.raw(statement))).rejects.toThrow();
   });
 });
