@@ -6,6 +6,7 @@ import {
   createWorkspaceRequestSchema,
   emptyForm,
   idEnding,
+  membersOf,
   periodsOf,
   sellablePlans,
   type Plan,
@@ -161,5 +162,22 @@ describe('the requests', () => {
     expect(
       complimentaryRequestSchema.safeParse({ accountId: SARA, endsOn: '2027-02-28', reason: 'x', extra: 1 }).success,
     ).toBe(false);
+  });
+});
+
+describe('plans without a price or a member limit (AIV-P5-076)', () => {
+  it('does not offer a free trial or a plan by agreement', () => {
+    const all = [
+      plan(),
+      plan({ id: 'f', pricing: 'free_trial', price: null, period: null }),
+      plan({ id: 'g', pricing: 'by_agreement', price: null, period: 'yearly' }),
+    ];
+    expect(sellablePlans(all).map((p) => p.id)).toEqual([PLAN]);
+  });
+
+  it('suggests the included members, and none without a limit or a plan', () => {
+    expect(membersOf(plan())).toBe('10');
+    expect(membersOf(plan({ membersIncluded: 'unlimited' }))).toBe('');
+    expect(membersOf(undefined)).toBe('');
   });
 });

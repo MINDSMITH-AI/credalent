@@ -210,3 +210,23 @@ describe('a complimentary Plus', () => {
     expect(plusEndsAt('2027-02-28').toISOString()).toBe('2027-03-01T00:00:00.000Z');
   });
 });
+
+// `team`, `rules` and `fields` are the file's own fixtures.
+
+describe('plans without a price or a member limit (AIV-P5-076)', () => {
+  const unlimited: Plan = { ...team, membersIncluded: 'unlimited', extraMember: null };
+
+  it('charges no extra member when members are unlimited', () => {
+    const { invoice } = check({ members: 250 }, unlimited);
+    expect(invoice.extra).toBeNull();
+    expect(invoice.net).toEqual(aed(145_000));
+  });
+
+  it.each([
+    ['a free trial', { pricing: 'free_trial', price: null, period: null }],
+    ['a plan by agreement', { pricing: 'by_agreement', price: null, period: 'yearly' }],
+  ] as const)('refuses %s with period_invalid, monthly or yearly', (_name, over) => {
+    for (const period of ['monthly', 'yearly'] as const)
+      expect(refusal(() => check({ period }, { ...unlimited, ...over }))).toBe('period_invalid');
+  });
+});
