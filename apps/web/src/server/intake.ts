@@ -1,17 +1,26 @@
 import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
 import { displayNamesInWorkspace } from '@credalent/candidates/composition';
+import { readFileStateAsSystem } from '@credalent/files/composition';
 import type { IntakeContract } from '@credalent/intake';
 import { getMatching } from './matching';
 import { createIntake } from '@credalent/intake/composition';
+import { CHANNEL_ACTOR } from '@credalent/workspaces';
 import { getCandidates } from './people';
 import { getDb } from './db';
 import { getDecisions } from './decisions';
 import { getEvidence } from './evidence';
+import { getFiles } from './files';
 import { getInterviews } from './interviews';
 import { invitee } from './invitations';
 import { getJobs } from './jobs';
 import { getWorkspaces } from './workspace';
+
+const storage = () => {
+  const files = getFiles()?.files;
+  if (!files) throw new Error('This environment has no file storage');
+  return files;
+};
 
 let intake: IntakeContract | undefined;
 /** The app's one intake module instance; every call takes the request context from `inActiveWorkspace`. */
@@ -39,4 +48,15 @@ export const getIntake = (): IntakeContract =>
     // Adding existing people to a job (AIV-P2-156): who can still be added.
     { eligiblePeople: async (ctx, jobId) => (await getMatching().listEligible(ctx, jobId)).eligible },
     invitee,
+    // CV intake channels (AIV-P2-167): arrivals are stored and discarded through the files module.
+    {
+      fileState: readFileStateAsSystem,
+      storeFile: (ctx, file) => storage().storeUpload(ctx, { ...file, purpose: 'cv' }),
+      // As the actor who stored it: the files module deletes only the uploader's own unattached files.
+      discardFile: async (ctx, fileId) => {
+        await storage().discardUploads({ ...ctx, userId: CHANNEL_ACTOR }, [fileId], async (ids) =>
+          getIntake().attachedFiles(ctx, ids),
+        );
+      },
+    },
   ));
