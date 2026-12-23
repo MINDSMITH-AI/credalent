@@ -179,6 +179,10 @@ describe('the candidate form', () => {
     expect(checkCandidateForm(candidate({ reason: ' ' }), '2026-11-29')).toEqual({
       errors: { reason: 'reason_required' },
     });
+    // Both missing: both are named at once.
+    expect(checkCandidateForm(candidate({ endsOn: '', reason: '' }), '2026-11-29')).toEqual({
+      errors: { endsOn: 'ends_on_required', reason: 'reason_required' },
+    });
   });
 
   it('refuses an email or a phone number in the reason, beside the reason', () => {

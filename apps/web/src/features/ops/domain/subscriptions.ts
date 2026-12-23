@@ -258,19 +258,29 @@ export function checkWorkspaceForm(v: SubscriptionFormValues): { request: Worksp
   };
 }
 
-/** The same rules the server applies to a complimentary Plus (`checkComplimentary`), so the form and the server agree. */
+// Values `checkComplimentary` accepts, standing in for the other fields while one is checked.
+const ACCEPTED = { accountId: '00000000-0000-0000-0000-000000000000', endsOn: '9999-12-31', reason: 'x'.repeat(10) };
+
+/**
+ * The same rules the server applies to a complimentary Plus (`checkComplimentary`), so the form and the server agree.
+ * It stops at the first problem, so each field is asked alone and every problem shows at once (AIV-P5-028).
+ */
 export function checkCandidateForm(
   v: SubscriptionFormValues,
   today: string,
 ): { request: ComplimentaryRequest } | { errors: FormErrors } {
-  try {
-    const checked = checkComplimentary({ accountId: v.accountId.trim(), endsOn: v.endsOn, reason: v.reason }, today);
-    return { request: checked };
-  } catch (error) {
-    if (!(error instanceof SubscriptionError)) throw error;
-    const field = fieldOf(error.code);
-    return { errors: field ? { [field]: error.code } : {} };
+  const typed = { accountId: v.accountId.trim(), endsOn: v.endsOn, reason: v.reason };
+  const errors: FormErrors = {};
+  for (const name of ['accountId', 'endsOn', 'reason'] as const) {
+    try {
+      checkComplimentary({ ...ACCEPTED, [name]: typed[name] }, today);
+    } catch (error) {
+      if (!(error instanceof SubscriptionError)) throw error;
+      const field = fieldOf(error.code);
+      if (field) errors[field] = error.code;
+    }
   }
+  return Object.keys(errors).length > 0 ? { errors } : { request: checkComplimentary(typed, today) };
 }
 
 /** The last characters of an opaque id: how a candidate account is named on screen, never by name or email. */
