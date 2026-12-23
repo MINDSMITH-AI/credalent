@@ -47,6 +47,7 @@ const invoice: FirstInvoice = {
   period: 'monthly',
   base: aed(145_000),
   extra: null,
+  addOns: [],
   net: aed(145_000),
   vatRateBp: 500,
   vat: aed(7_250),
@@ -64,22 +65,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const candidate = () => {
-  const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29'));
+  const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29', []));
   act(() => hook.result.current.onKindChange('candidate'));
   act(() => hook.result.current.onChange('accountId', SARA));
   return hook;
 };
 
 async function chooseWorkspace() {
-  const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29'));
+  const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29', []));
   await act(async () => hook.result.current.search.onSearch());
   act(() => hook.result.current.search.onPick({ id: WORKSPACE, name: 'Sample Logistics LLC' }));
+  act(() => hook.result.current.onChange('reason', 'Pilot agreement'));
   return hook;
 }
 
 describe('Scenario: A workspace moves from trial to Team', () => {
   it('finds a workspace by name and chooses it', async () => {
-    const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29'));
+    const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29', []));
     act(() => hook.result.current.search.onQueryChange('Sample'));
     await act(async () => hook.result.current.search.onSearch());
     expect(searchWorkspaces).toHaveBeenCalledWith({ query: 'Sample', page: 1 });
@@ -100,6 +102,9 @@ describe('Scenario: A workspace moves from trial to Team', () => {
       period: 'monthly',
       startsOn: '2026-11-29',
       payment: 'invoice',
+      addOns: [],
+      overrides: [],
+      reason: 'Pilot agreement',
     });
     expect(hook.result.current.step).toBe('preview');
     expect(hook.result.current.invoice?.total).toEqual(aed(152_250));
@@ -179,7 +184,7 @@ describe('Scenario: A workspace moves from trial to Team', () => {
   });
 
   it('asks the operator to choose a workspace first, without calling the server', async () => {
-    const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29'));
+    const hook = renderHook(() => useSubscriptionFormController([team], '2026-11-29', []));
     await act(async () => hook.result.current.onPreview());
     expect(hook.result.current.errors).toEqual({ workspace: 'workspace_invalid' });
     expect(previewSubscription).not.toHaveBeenCalled();

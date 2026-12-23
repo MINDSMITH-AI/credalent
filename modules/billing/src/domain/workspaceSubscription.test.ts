@@ -54,10 +54,13 @@ const fields: WorkspaceSubscriptionFields = {
   period: 'monthly',
   startsOn: '2026-12-01',
   payment: 'invoice',
+  addOns: [],
+  overrides: [],
+  reason: 'Pilot agreement',
 };
 const TODAY = '2026-11-29';
 const check = (over: Partial<WorkspaceSubscriptionFields> = {}, plan: Plan = team, rules = [uae]) =>
-  checkWorkspaceSubscription({ ...fields, ...over }, plan, rules, TODAY);
+  checkWorkspaceSubscription({ ...fields, ...over }, plan, rules, TODAY, []);
 const refusal = (run: () => unknown) => {
   try {
     run();

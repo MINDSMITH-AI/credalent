@@ -99,6 +99,13 @@
       "when": 1798016143518,
       "tag": "0013_plan_draft_edit_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798018018725,
+      "tag": "0014_subscription_extras",
+      "breakpoints": true
     }
   ]
 }

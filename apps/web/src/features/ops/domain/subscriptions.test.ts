@@ -85,7 +85,12 @@ describe('the workspace form', () => {
   });
 
   it('turns what was typed into the request: the choice only, never an amount', () => {
-    expect(checkWorkspaceForm(form({ members: ' 12 ' }))).toEqual({
+    const overrides = {
+      'core.members': { value: ' 14 ', endsOn: '2027-03-31' },
+      'packs.client': { value: 'on', endsOn: '2027-03-01' },
+    };
+    const reason = 'Pilot agreement';
+    expect(checkWorkspaceForm(form({ members: ' 12 ', addOns: ['interviews.live'], overrides, reason }))).toEqual({
       request: {
         workspaceId: WORKSPACE,
         planId: PLAN,
@@ -93,6 +98,12 @@ describe('the workspace form', () => {
         period: 'monthly',
         startsOn: '2026-12-01',
         payment: 'invoice',
+        addOns: ['interviews.live'],
+        overrides: [
+          { featureKey: 'core.members', value: { kind: 'number', value: 14 }, endsOn: '2027-03-31' },
+          { featureKey: 'packs.client', value: { kind: 'on' }, endsOn: '2027-03-01' },
+        ],
+        reason,
       },
     });
   });
@@ -104,6 +115,17 @@ describe('the workspace form', () => {
     ['members that are not a number', { members: 'ten' }, { members: 'members_invalid' }],
     ['no members at all', { members: '0' }, { members: 'members_invalid' }],
     ['a start day that is not a day', { startsOn: '1 Dec' }, { startsOn: 'starts_on_invalid' }],
+    ['no reason', {}, { reason: 'reason_required' }],
+    [
+      'an agreed change without its day',
+      { overrides: { 'packs.client': { value: 'on', endsOn: '' } } },
+      { 'override:packs.client': 'override_ends_on_required' },
+    ],
+    [
+      'an agreed value that is not a number',
+      { overrides: { 'core.jobs': { value: 'ten', endsOn: '2027-03-31' } } },
+      { 'override:core.jobs': 'override_value_invalid' },
+    ],
   ])('refuses %s, beside its field', (_name, over, errors) => {
     expect(checkWorkspaceForm(form(over))).toEqual({ errors });
   });
@@ -152,6 +174,9 @@ describe('the requests', () => {
     period: 'monthly',
     startsOn: '2026-12-01',
     payment: 'invoice',
+    addOns: [],
+    overrides: [],
+    reason: 'Pilot agreement',
     requestKey: SARA,
   };
 

@@ -23,7 +23,7 @@ async function refusing<T>(work: () => Promise<T>): Promise<SubscriptionResult<T
   try {
     return { ok: true, value: await work() };
   } catch (error) {
-    if (error instanceof SubscriptionError) return { ok: false, error: error.code };
+    if (error instanceof SubscriptionError) return { ok: false, error: error.code, featureKey: error.featureKey };
     throw error;
   }
 }

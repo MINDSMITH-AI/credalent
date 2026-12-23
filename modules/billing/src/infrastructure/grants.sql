@@ -25,5 +25,9 @@ GRANT DELETE ON billing.plan_feature TO aivera_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON billing.vat_version, billing.vat_rule FROM aivera_app;
 
 -- A workspace subscription (AIV-P5-028) is started and read, never changed or removed: add-ons and overrides are their own
--- records (AIV-P5-041, #1355), and ending one is AIV-P5-017 (#298).
+-- records (below), and ending one is AIV-P5-017 (#298).
 REVOKE UPDATE, DELETE, TRUNCATE ON billing.workspace_subscription FROM aivera_app;
+
+-- Its add-ons and overrides (AIV-P5-041) are saved with it: insert and read only until AIV-P5-057 (#1366) changes them.
+GRANT SELECT, INSERT ON billing.subscription_addon, billing.subscription_override TO aivera_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON billing.subscription_addon, billing.subscription_override FROM aivera_app;

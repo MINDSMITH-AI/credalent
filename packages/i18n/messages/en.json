@@ -2917,7 +2917,9 @@
         "planExtraMemberMinor": "Extra member price",
         "planEligibility": "Who can buy it",
         "planEndsAfterMonths": "Ends after, months",
-        "planOnSaleFrom": "On sale from"
+        "planOnSaleFrom": "On sale from",
+        "subscriptionAddons": "Add-ons",
+        "subscriptionOverrides": "Agreed changes"
       },
       "empty": "No operator actions yet.",
       "noMatch": "No entries match these filters.",
@@ -3444,7 +3446,8 @@
         "reason": "Reason (required, kept in the audit log)",
         "reasonHint": "Do not write the candidate’s name or email: the reason is kept in the audit log.",
         "candidateNote": "Nothing is charged, and Plus stops after the end date unless they choose to pay.",
-        "planOptionAny": "{name}, any number of members"
+        "planOptionAny": "{name}, any number of members",
+        "workspaceReasonHint": "Kept in the audit log of the platform and of this workspace. Do not write a person’s name or email."
       },
       "preview": "Preview",
       "cancel": "Cancel",
@@ -3493,7 +3496,61 @@
         "ends_on_invalid": "Choose an end date after today.",
         "reason_required": "Reason (required, kept in the audit log). At least 10 characters.",
         "failed": "That did not go through. Nothing was created.",
-        "reason_has_contact": "Do not write a name, an email address or a phone number: the reason is kept in the audit log."
+        "reason_has_contact": "Do not write a name, an email address or a phone number: the reason is kept in the audit log.",
+        "addon_not_offered": "This plan does not offer that as an add-on.",
+        "override_unknown": "That feature is not in the feature master.",
+        "override_value_invalid": "Enter a whole number this feature can take.",
+        "override_ends_on_required": "An agreed change needs the day it ends.",
+        "override_ends_on_invalid": "Choose a last day on or after the start day.",
+        "override_conflict": "That feature is already taken as an add-on or changed once."
+      },
+      "extras": {
+        "title": "What they get",
+        "titleFor": "What they get: {name} · {plan}",
+        "columns": {
+          "feature": "Feature",
+          "plan": "Plan gives",
+          "customer": "This customer"
+        },
+        "sub": {
+          "limit": "Plan limit {count}",
+          "quota": "Plan quota {count}",
+          "addon": "Add-on, {price} a month",
+          "on": "In {plan}",
+          "none": "Not in {plan}"
+        },
+        "gives": {
+          "addon": "Add-on",
+          "on": "On",
+          "none": "–"
+        },
+        "fromPlan": "From plan",
+        "addShort": "Add",
+        "addedShort": "Added",
+        "add": "Add {label}",
+        "added": "Added: {label}. Remove it",
+        "agree": "Agree a change",
+        "agreeFor": "Agree a change to {label}",
+        "value": "Agreed value for {label}",
+        "on": "Turned on",
+        "off": "Turned off",
+        "until": "Agreed until",
+        "untilFor": "Agreed until, for {label}",
+        "agreed": "Agreed until {date}",
+        "remove": "Remove",
+        "removeFor": "Remove the agreed change to {label}",
+        "note": "Agreed changes are for this workspace only, end on the date given and show in the audit log. When one ends, the plan value comes back."
+      },
+      "next": {
+        "title": "What changes on the next invoice",
+        "part": "{label} {amount}",
+        "extra": "{count, plural, one {# extra member} other {# extra members}} {amount}",
+        "total": {
+          "monthly": "= {amount} a month {vat, select, included {including VAT} other {before VAT}}, plus any evidence checks above the quota",
+          "yearly": "= {amount} a year {vat, select, included {including VAT} other {before VAT}}, plus any evidence checks above the quota"
+        },
+        "agreed": "Agreed changes",
+        "override": "{label}: {value, select, on {on} off {off} other {{value}}} until {date, date, fullDate}"
       }
     }
   },

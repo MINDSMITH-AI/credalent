@@ -1,8 +1,10 @@
 // Workspace subscriptions (AIV-P5-028): a platform record of what a workspace buys, started by an operator after a
 // preview. Pure: no database, clock or Stripe. Money is integer minor units plus the ISO currency (AGENTS.md 3.8).
 // Paying never changes ranking: nothing in assessment or ranking reads a subscription (AGENTS.md 1.8).
-import { MIN_REASON_LENGTH } from './feature.ts';
+import { MIN_REASON_LENGTH, type Feature } from './feature.ts';
 import type { Money, Plan } from './plan.ts';
+import { SubscriptionError } from './subscriptionError.ts';
+import { checkExtras, type AddOn, type Override } from './subscriptionExtras.ts';
 import { isIsoDay, treatmentOn, type VatTreatment } from './vat.ts';
 
 export const SUBSCRIPTION_PERIODS = ['monthly', 'yearly'] as const;
@@ -17,34 +19,8 @@ export const VAT_COUNTRY = 'ae';
 /** A workspace of more members than this is a typo, not a customer. */
 export const MAX_MEMBERS = 10_000;
 
-export type SubscriptionErrorCode =
-  | 'workspace_invalid'
-  | 'workspace_not_found'
-  | 'workspace_has_subscription'
-  | 'plan_invalid'
-  | 'plan_not_found'
-  | 'plan_not_on_sale'
-  | 'members_invalid'
-  | 'period_invalid'
-  | 'starts_on_invalid'
-  | 'payment_invalid'
-  | 'vat_missing'
-  | 'account_invalid'
-  | 'account_not_found'
-  | 'already_plus'
-  | 'ends_on_required'
-  | 'ends_on_invalid'
-  | 'reason_required'
-  | 'reason_has_contact';
-
-export class SubscriptionError extends Error {
-  readonly code: SubscriptionErrorCode;
-  constructor(code: SubscriptionErrorCode) {
-    super(code);
-    this.name = 'SubscriptionError';
-    this.code = code;
-  }
-}
+export { SubscriptionError };
+export type { SubscriptionErrorCode } from './subscriptionError.ts';
 
 /** What an operator chooses for a workspace. The amount is never in it: the server computes it from the plan. */
 export type WorkspaceSubscriptionFields = {
@@ -55,6 +31,11 @@ export type WorkspaceSubscriptionFields = {
   /** A UTC day, `YYYY-MM-DD`. */
   startsOn: string;
   payment: PaymentMethod;
+  /** Keys of features the plan offers as an add-on. */
+  addOns: string[];
+  overrides: Override[];
+  /** Why, kept as the audit note (ADR-023 point 8). */
+  reason: string;
 };
 
 /** The first invoice as the preview shows it: computed here, never read from a request. */
@@ -66,6 +47,8 @@ export type FirstInvoice = {
   base: Money;
   /** Members above the plan's limit, at its extra member price; null when there are none. */
   extra: { count: number; amount: Money } | null;
+  /** Each add-on's price for the period. */
+  addOns: { key: string; label: string; amount: Money }[];
   /** Before VAT. */
   net: Money;
   vatRateBp: number;
@@ -75,7 +58,8 @@ export type FirstInvoice = {
   dueOn: string;
 };
 
-export type WorkspaceSubscription = WorkspaceSubscriptionFields & {
+/** The subscription row; its add-ons and overrides are their own records. */
+export type WorkspaceSubscription = Omit<WorkspaceSubscriptionFields, 'addOns' | 'overrides' | 'reason'> & {
   id: string;
   /** The version of the VAT master the rate came from, so a later change never alters this subscription. */
   vatVersionId: string;
@@ -98,17 +82,27 @@ const addDays = (day: string, days: number) =>
 // Half up on whole minor units, in integers: no float ever holds an amount.
 const divRound = (n: number, d: number) => Math.floor((2 * n + d) / (2 * d));
 
+/** A reason for the audit note: at least 10 characters once trimmed, and no contact detail (see `holdsContact`). */
+function checkReason(text: string): string {
+  const reason = text.trim();
+  if (reason.length < MIN_REASON_LENGTH) throw new SubscriptionError('reason_required');
+  if (holdsContact(reason)) throw new SubscriptionError('reason_has_contact');
+  return reason;
+}
+
 /**
  * Checks the choice against the plan and computes the first invoice. Throws `SubscriptionError`: `plan_not_on_sale`
  * (a draft, or a candidate plan), `period_invalid` (the plan is not sold for it), `members_invalid`, `starts_on_invalid`
- * (not a real day, or before `today`), `payment_invalid`, `vat_missing` (no standard UAE rule started by the start day).
+ * (not a real day, or before `today`), `payment_invalid`, `vat_missing` (no standard UAE rule started by the start day),
+ * `reason_required`, `reason_has_contact`, and what `checkExtras` throws for an add-on or an override.
  */
 export function checkWorkspaceSubscription(
   fields: WorkspaceSubscriptionFields,
   plan: Plan,
   vatRules: readonly VatTreatment[],
   today: string,
-): { invoice: FirstInvoice; vat: VatTreatment } {
+  master: readonly Feature[],
+): { invoice: FirstInvoice; vat: VatTreatment; overrides: Override[]; addOns: AddOn[]; reason: string } {
   if (plan.audience !== 'workspace' || plan.status !== 'on_sale') throw new SubscriptionError('plan_not_on_sale');
   if (!(SUBSCRIPTION_PERIODS as readonly string[]).includes(fields.period))
     throw new SubscriptionError('period_invalid');
@@ -124,11 +118,20 @@ export function checkWorkspaceSubscription(
   const vat = treatmentOn(vatRules as VatTreatment[], VAT_COUNTRY, fields.startsOn);
   if (!vat || vat.retired || vat.treatment !== 'standard' || vat.rateBp === null)
     throw new SubscriptionError('vat_missing');
+  const { addOns, overrides } = checkExtras(fields, plan, master);
+  const reason = checkReason(fields.reason);
   const { currency } = base;
   // shortcut: an extra member costs its monthly price times 12 on a yearly subscription (no yearly extra price is stored);
   // revisit with the plan price versions (AIV-P5-072, #1388).
   const extraMinor = extraCount * (plan.extraMember?.amountMinor ?? 0) * (fields.period === 'yearly' ? 12 : 1);
-  const priced = base.amountMinor + extraMinor;
+  // shortcut: a yearly add-on is its monthly price times 12, as an extra member is (AIV-P5-072, #1388).
+  const months = fields.period === 'yearly' ? 12 : 1;
+  const addOnLines = addOns.map(({ key, label, price }) => ({
+    key,
+    label,
+    amount: { amountMinor: price.amountMinor * months, currency },
+  }));
+  const priced = base.amountMinor + extraMinor + addOnLines.reduce((sum, line) => sum + line.amount.amountMinor, 0);
   // A price that includes VAT already holds it: take the VAT out of it, never add it again.
   const included = plan.vat === 'included';
   const netMinor = included ? divRound(priced * 10_000, 10_000 + vat.rateBp) : priced;
@@ -136,12 +139,16 @@ export function checkWorkspaceSubscription(
   const total = netMinor + vatMinor;
   return {
     vat,
+    addOns,
+    overrides,
+    reason,
     invoice: {
       planName: plan.name,
       members: fields.members,
       period: fields.period,
       base,
       extra: extraCount > 0 ? { count: extraCount, amount: { amountMinor: extraMinor, currency } } : null,
+      addOns: addOnLines,
       net: { amountMinor: netMinor, currency },
       vatRateBp: vat.rateBp,
       vat: { amountMinor: vatMinor, currency },
@@ -181,10 +188,7 @@ export function checkComplimentary(fields: ComplimentaryFields, today: string): 
   if (!UUID.test(fields.accountId)) throw new SubscriptionError('account_invalid');
   if (!fields.endsOn) throw new SubscriptionError('ends_on_required');
   if (!isIsoDay(fields.endsOn) || fields.endsOn <= today) throw new SubscriptionError('ends_on_invalid');
-  const reason = fields.reason.trim();
-  if (reason.length < MIN_REASON_LENGTH) throw new SubscriptionError('reason_required');
-  if (holdsContact(reason)) throw new SubscriptionError('reason_has_contact');
-  return { ...fields, reason };
+  return { ...fields, reason: checkReason(fields.reason) };
 }
 
 /** When Plus stops: the start of the day after the last day, so Plus is on through `endsOn` (UTC). */

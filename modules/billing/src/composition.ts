@@ -2,7 +2,7 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Db } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
-import { withCandidateAccount } from '@credalent/db/with-workspace';
+import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
 import { billingUseCases } from './application/entitlements.ts';
 import { featureUseCases } from './application/features.ts';
 import type {
@@ -10,15 +10,20 @@ import type {
   FeatureMasterContract,
   PlanContract,
   SubscriptionConsole,
+  SubscriptionReader,
   VatMasterContract,
 } from './contracts/index.ts';
 import { planUseCases } from './application/plans.ts';
-import { subscriptionUseCases, type Ports } from './application/subscriptions.ts';
+import { subscriptionReadUseCases, subscriptionUseCases, type Ports } from './application/subscriptions.ts';
 import { vatUseCases } from './application/vat.ts';
 import { featureStore } from './infrastructure/featureStore.ts';
 import { planStore } from './infrastructure/planStore.ts';
 import { subscriptionStore } from './infrastructure/repository.ts';
-import { complimentaryStore, workspaceSubscriptionStore } from './infrastructure/subscriptionStore.ts';
+import {
+  complimentaryStore,
+  findSubscriptionExtras,
+  workspaceSubscriptionStore,
+} from './infrastructure/subscriptionStore.ts';
 import { vatStore } from './infrastructure/vatStore.ts';
 
 /** `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. */
@@ -58,15 +63,24 @@ export function createVatMaster(
  */
 export function createSubscriptions(
   db: Db,
-  audit: Pick<AuditContract, 'recordPlatform'>,
+  audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
   exists: Pick<Ports, 'workspaceExists' | 'accountExists'>,
   now: () => Date = () => new Date(),
 ): SubscriptionConsole {
   return subscriptionUseCases({
-    inTransaction: (work) => db.transaction((tx) => work(workspaceSubscriptionStore(tx, audit))),
+    inTransaction: (workspaceId, work) =>
+      withWorkspace(db, workspaceId, (tx) => work(workspaceSubscriptionStore(tx, audit, workspaceId))),
     inAccount: (accountId, work) => withCandidateAccount(db, accountId, (tx) => work(complimentaryStore(tx, audit))),
     ...exists,
     newId: () => uuidv7(),
+    now,
+  });
+}
+
+/** A workspace's add-ons and live overrides, keyed on the request context's workspace id (ADR-012 point 6, #1356). */
+export function createSubscriptionReader(db: Db, now: () => Date = () => new Date()): SubscriptionReader {
+  return subscriptionReadUseCases({
+    find: (workspaceId) => db.transaction((tx) => findSubscriptionExtras(tx, workspaceId)),
     now,
   });
 }

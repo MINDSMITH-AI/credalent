@@ -694,6 +694,13 @@
       "when": 1798016144021,
       "tag": "0098_plan_edited_action",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798018014297,
+      "tag": "0099_subscription_created_action",
+      "breakpoints": true
     }
   ]
 }

@@ -226,6 +226,9 @@ export const ACTIONS = [
   // AIV-P2-171: a workspace admin created or revoked a workspace API key; the subject is the key's opaque id.
   'api_key.created',
   'api_key.revoked',
+  // AIV-P5-041: an operator started the workspace's subscription, with its add-ons and overrides (ADR-023 point 8); the
+  // subscription is the subject and the reason is the note.
+  'subscription.created',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -398,6 +401,9 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'subscriptionTotalMinor',
   'subscriptionCurrency',
   'subscriptionEndsOn',
+  // AIV-P5-041: the add-ons (feature keys) and overrides (key, value, last day), each as one string.
+  'subscriptionAddons',
+  'subscriptionOverrides',
 ];
 
 /** Actions where a person changes an outcome, so the reason must be written down. */

@@ -29,6 +29,7 @@ import {
   type Plan,
 } from '../domain/plan.ts';
 import { SUBSCRIPTION_STATUSES, type SubscriptionStatus } from '../domain/subscription.ts';
+import type { OverrideValue } from '../domain/subscriptionExtras.ts';
 import {
   MAX_MEMBERS,
   PAYMENT_METHODS,
@@ -324,5 +325,46 @@ export const workspaceSubscription = billing.table(
     check('workspace_subscription_period_check', sql`${t.period} ${oneOf(SUBSCRIPTION_PERIODS)}`),
     check('workspace_subscription_payment_check', sql`${t.payment} ${oneOf(PAYMENT_METHODS)}`),
     check('workspace_subscription_vat_check', sql`${t.vatRateBp} between 0 and ${sql.raw(String(MAX_RATE_BP))}`),
+  ],
+);
+
+// Add-ons a subscription takes and the values agreed for it (AIV-P5-041): platform data like the subscription (no tenant
+// policy, no personal data; the workspace is the subscription's). Never changed or removed yet (grants.sql): changing
+// them on an existing subscription is AIV-P5-057 (#1366).
+export const subscriptionAddon = billing.table(
+  'subscription_addon',
+  {
+    subscriptionId: uuid('subscription_id')
+      .notNull()
+      .references(() => workspaceSubscription.id),
+    featureKey: text('feature_key')
+      .notNull()
+      .references(() => feature.key),
+  },
+  (t) => [primaryKey({ columns: [t.subscriptionId, t.featureKey] })],
+);
+
+export const subscriptionOverride = billing.table(
+  'subscription_override',
+  {
+    subscriptionId: uuid('subscription_id')
+      .notNull()
+      .references(() => workspaceSubscription.id),
+    featureKey: text('feature_key')
+      .notNull()
+      .references(() => feature.key),
+    kind: text('kind').$type<OverrideValue['kind']>().notNull(),
+    numberValue: integer('number_value'),
+    // The last day it is on (UTC). It ends by being read after that day, never by a job (ADR-023 point 4).
+    endsOn: date('ends_on', { mode: 'string' }).notNull(),
+  },
+  (t) => [
+    // shortcut: one override a feature, ended ones included; renewing one is AIV-P5-057's (#1366) to decide.
+    primaryKey({ columns: [t.subscriptionId, t.featureKey] }),
+    check('subscription_override_kind_check', sql`${t.kind} in ('number', 'off', 'on')`),
+    check(
+      'subscription_override_value_check',
+      sql`(${t.kind} = 'number') = (${t.numberValue} is not null) and coalesce(${t.numberValue}, 0) >= 0`,
+    ),
   ],
 );

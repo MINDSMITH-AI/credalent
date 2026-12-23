@@ -1,19 +1,27 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
 import { eq, sql } from 'drizzle-orm';
-import type { ComplimentaryStore, WorkspaceSubscriptionStore } from '../application/subscriptions.ts';
+import type {
+  ComplimentaryStore,
+  SubscriptionExtras,
+  WorkspaceSubscriptionStore,
+} from '../application/subscriptions.ts';
+import type { Override, OverrideValue } from '../domain/subscriptionExtras.ts';
+import { featureStore } from './featureStore.ts';
 import { planStore } from './planStore.ts';
 import { subscriptionStore } from './repository.ts';
-import { subscription, workspaceSubscription } from './schema.ts';
+import { subscription, subscriptionAddon, subscriptionOverride, workspaceSubscription } from './schema.ts';
 import { vatStore } from './vatStore.ts';
 
 /** Workspace subscriptions over one transaction; the platform audit write joins that transaction. */
 export function workspaceSubscriptionStore(
   tx: Tx,
-  audit: Pick<AuditContract, 'recordPlatform'>,
+  audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
+  scopedTo: string,
 ): WorkspaceSubscriptionStore {
   return {
     plan: (id) => planStore(tx, audit).find(id),
+    master: () => featureStore(tx, audit).list({ share: true }),
     vatRules: () => vatStore(tx, audit).rules(),
     async byRequestKey(requestKey) {
       const [row] = await tx
@@ -38,7 +46,45 @@ export function workspaceSubscriptionStore(
         .returning({ id: workspaceSubscription.id });
       return inserted.length === 1;
     },
+    async insertExtras(subscriptionId, addOns, overrides) {
+      if (addOns.length > 0)
+        await tx.insert(subscriptionAddon).values(addOns.map((featureKey) => ({ subscriptionId, featureKey })));
+      if (overrides.length > 0)
+        await tx.insert(subscriptionOverride).values(
+          overrides.map(({ featureKey, value, endsOn }) => ({
+            subscriptionId,
+            featureKey,
+            kind: value.kind,
+            numberValue: value.kind === 'number' ? value.value : null,
+            endsOn,
+          })),
+        );
+    },
     recordPlatform: (entry) => audit.recordPlatform(entry, tx),
+    recordWorkspace: (operatorId, entry) =>
+      audit.record({ tx, workspaceId: scopedTo, actor: { type: 'operator', id: operatorId } }, entry),
+  };
+}
+
+// The table's check ties the number to its kind, so a missing one is corrupt data: fail, never read it as 0.
+const toValue = ({ kind, numberValue }: typeof subscriptionOverride.$inferSelect): OverrideValue => {
+  if (kind !== 'number') return { kind };
+  if (numberValue === null) throw new Error('subscription_override number row without a number');
+  return { kind, value: numberValue };
+};
+
+/** One workspace's add-ons and every override, ended ones included: the use case drops those. */
+export async function findSubscriptionExtras(tx: Tx, ofWorkspace: string): Promise<SubscriptionExtras | null> {
+  const [row] = await tx.select().from(workspaceSubscription).where(eq(workspaceSubscription.workspaceId, ofWorkspace));
+  if (!row) return null;
+  const addOns = await tx.select().from(subscriptionAddon).where(eq(subscriptionAddon.subscriptionId, row.id));
+  const overrides = await tx.select().from(subscriptionOverride).where(eq(subscriptionOverride.subscriptionId, row.id));
+  return {
+    planId: row.planId,
+    members: row.members,
+    startsOn: row.startsOn,
+    addOns: addOns.map((addOn) => addOn.featureKey),
+    overrides: overrides.map((o): Override => ({ featureKey: o.featureKey, value: toValue(o), endsOn: o.endsOn })),
   };
 }
 

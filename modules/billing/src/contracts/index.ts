@@ -2,7 +2,11 @@
 // modules never import it, and assessment and ranking never read it (AGENTS.md 1.8).
 import type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
 import type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput } from '../application/plans.ts';
-import type { CreateWorkspaceSubscriptionInput, GrantComplimentaryPlusInput } from '../application/subscriptions.ts';
+import type {
+  CreateWorkspaceSubscriptionInput,
+  GrantComplimentaryPlusInput,
+  SubscriptionExtras,
+} from '../application/subscriptions.ts';
 import type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';
 import type { Feature } from '../domain/feature.ts';
 import type { Plan } from '../domain/plan.ts';
@@ -30,7 +34,13 @@ export type {
   SubscriptionPeriod,
   WorkspaceSubscriptionFields,
 } from '../domain/workspaceSubscription.ts';
-export type { CreateWorkspaceSubscriptionInput, GrantComplimentaryPlusInput } from '../application/subscriptions.ts';
+export type {
+  CreateWorkspaceSubscriptionInput,
+  GrantComplimentaryPlusInput,
+  SubscriptionExtras,
+} from '../application/subscriptions.ts';
+export { liveOverrides } from '../domain/subscriptionExtras.ts';
+export type { Override, OverrideValue } from '../domain/subscriptionExtras.ts';
 export type { VatErrorCode, VatRule, VatTreatment, VatTreatmentKind } from '../domain/vat.ts';
 export type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';
 export {
@@ -156,10 +166,20 @@ export interface SubscriptionConsole {
   /** The first invoice the choice would make, computed from the plan and the UAE VAT rule in force on the start day. Writes nothing. */
   previewWorkspaceSubscription(fields: WorkspaceSubscriptionFields): Promise<FirstInvoice>;
   /**
-   * Starts it, audited last (`subscription.created`) in the same transaction. Idempotent on `requestKey`: a second call
+   * Starts it with its add-ons and overrides, audited last (`subscription.created`, in the platform log and in the
+   * workspace's own) in the same transaction. Idempotent on `requestKey`: a second call
    * with the same key returns the first one's id and writes nothing.
    */
   createWorkspaceSubscription(input: CreateWorkspaceSubscriptionInput): Promise<{ id: string }>;
   /** Free Plus for a candidate account through its last day, with the reason as the audit note (`subscription.complimentary_granted`). */
   grantComplimentaryPlus(input: GrantComplimentaryPlusInput): Promise<void>;
+}
+
+/**
+ * What one workspace's subscription takes on top of its plan (AIV-P5-041), for the entitlement check (#1356): plan value,
+ * then add-ons, then live overrides. `workspaceId` comes from the request context, never client input. An override that
+ * has ended by the clock is left out. Null without a subscription. Assessment and ranking never read it (AGENTS.md 1.8).
+ */
+export interface SubscriptionReader {
+  extrasFor(workspaceId: string): Promise<SubscriptionExtras | null>;
 }
