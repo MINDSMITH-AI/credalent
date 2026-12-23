@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getIntake } from '@/server/intake';
 import { workspaceAction } from '@/server/workspace';
+import { MAX_ADD } from '../domain/channels.ts';
 
 // The job page's channel commands (AIV-P2-167, AIV-P2-168, AIV-P2-170, AIV-P2-172): admins and recruiters
 // (`candidate.create`), and intake checks the job, audits last and refuses the rest. The wording key is the server's,
@@ -51,5 +52,5 @@ export const addWaitingArrivals = workspaceAction(
     await getIntake().addWaiting(ctx, input);
     refresh(input.jobId);
   },
-  { input: z.object({ jobId: z.uuid(), arrivalIds: z.array(z.uuid()).min(1).max(1000) }) },
+  { input: z.object({ jobId: z.uuid(), arrivalIds: z.array(z.uuid()).min(1).max(MAX_ADD) }) },
 );

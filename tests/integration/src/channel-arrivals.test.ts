@@ -475,7 +475,7 @@ describe('with scanning on, an arrival is filed once its file is clean', () => {
       added: 0,
     });
     await turnOn(jobId);
-    expect(await listed()).toEqual([expect.objectContaining({ addable: true })]);
+    expect(await listed()).toEqual([expect.objectContaining({ addable: true, blockedByOff: false })]);
   });
 
   it('one still not scanned after ten minutes is listed, and can be dismissed, so nothing accepted is out of sight', async () => {
