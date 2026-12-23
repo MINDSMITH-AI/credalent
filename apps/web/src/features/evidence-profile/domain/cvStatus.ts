@@ -77,6 +77,8 @@ export function readTally(people: readonly { read: boolean; cv: CvState | null |
 }
 
 /** A CV "being assessed" while the month's checks are used up is waiting, not running (AIV-P5-043). */
+// shortcut: a re-run already counted (a new guide) still runs, yet reads "Not inspected yet" with no live refresh until
+// reload; ask per person (`usesEvidenceCheck`) if recruiters find it misleading.
 export const waitingAtQuota = (view: CvView): CvView =>
   view.state === 'assessing' ? { ...view, state: 'notInspected' } : view;
 
