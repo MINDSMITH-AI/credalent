@@ -508,7 +508,7 @@ export const factsForm = (facts: MemberFacts | null): FactsForm => ({
   availability: facts?.availability ?? '',
 });
 
-/** What the dialog sends: both amounts empty is no salary expectation; one alone is refused by the schema. */
+/** What the dialog sends: an empty amount is no salary expectation (`salaryMax` follows `salaryMin`, AIV-P1-723). */
 export const factsOf = (form: FactsForm) => ({
   notice: numberOf(form.notice),
   salary: salaryOf(form.salaryMin, form.salaryMax, form.currency),

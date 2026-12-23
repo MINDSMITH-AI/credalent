@@ -78,8 +78,7 @@ test('Scenario: Apply, create an account, come back to the same job and send by 
   const details = page.getByRole('region', { name: /4\. Practical details/ });
   const salary = details.getByRole('group', { name: 'Salary expectation, a month' });
   for (const field of [
-    salary.getByLabel('From', { exact: true }),
-    salary.getByLabel('To', { exact: true }),
+    salary.getByLabel('Minimum amount', { exact: true }),
     salary.getByLabel('Currency', { exact: true }),
     details.getByLabel('Negotiable', { exact: true }),
     details.getByLabel('Notice period, in days'),

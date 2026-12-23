@@ -30,8 +30,9 @@ const minor = (typed: string) => {
   return major === null ? null : Number((major * 100).toFixed(6));
 };
 /**
- * A monthly salary expectation as typed in major units ("35000"), shared with the decision pack's member facts: both
- * amounts empty is none; one alone is refused by intake's `salarySchema`.
+ * A monthly salary expectation as typed in major units ("35000"), shared with the decision pack's member facts. The
+ * forms ask one amount (AIV-P1-723): `max` is not shown and follows `min` as it is typed, so only a range recorded
+ * earlier has two different ends. Both empty is none.
  */
 export const salaryOf = <C extends string>(min: string, max: string, currency: C) =>
   min.trim() === '' && max.trim() === '' ? null : { minMinor: minor(min), maxMinor: minor(max), currency };
@@ -65,7 +66,7 @@ export const factsDraft = (facts: PracticalFacts | null): FactsDraft => ({
   shifts: facts?.shifts ?? [],
 });
 
-/** What a form sends: both amounts empty is no salary expectation; one alone is refused by the schema. */
+/** What a form sends: an empty amount is no salary expectation. */
 export const factsOfDraft = (draft: FactsDraft) => ({
   salary: salaryOf(draft.salary.min, draft.salary.max, draft.salary.currency),
   negotiable: yesNoOf(draft.negotiable),

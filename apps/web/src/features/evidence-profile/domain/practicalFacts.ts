@@ -5,7 +5,7 @@ import {
   type SalaryView,
   type StoredPracticalFacts,
 } from '@credalent/intake';
-import type { FieldErrors, UseFormRegister } from 'react-hook-form';
+import type { FieldErrors, UseFormRegister, UseFormRegisterReturn } from 'react-hook-form';
 import { z } from 'zod';
 import { factsOfDraft, type FactsDraft } from '@/features/candidate-apply/domain/practicalDetails.ts';
 
@@ -62,6 +62,8 @@ export type FactsView = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   register: UseFormRegister<FactsDraft>;
+  /** The one salary amount's field (AIV-P1-723): typing it sets both ends of the stored range. */
+  salaryAmount: UseFormRegisterReturn<'salary.min'>;
   /** Each refused field's message key, by field name (`salary`, `noticeDays`). */
   errors: Partial<Record<keyof FactsDraft, string>>;
   pending: boolean;
