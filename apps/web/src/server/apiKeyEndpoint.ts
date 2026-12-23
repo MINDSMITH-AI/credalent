@@ -2,6 +2,7 @@ import 'server-only';
 // The entry-point declaration of a route authenticated by a workspace API key (AIV-P2-172, AGENTS.md 1.3), the
 // counterpart of `workspaceAction` for a company's own system: no session and no member. The key names the workspace,
 // never the request; a revoked or unknown key is 401, and a workspace that is gone, suspended or not approved is 403.
+// Then the plan (AIV-P5-043): without `api.access` every call of this API is 403 `feature_not_in_plan`.
 
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { log } from '@credalent/observability';
@@ -9,6 +10,7 @@ import { ForbiddenError, WorkspacePausedError, type WorkspaceContext } from '@cr
 import { channelContextAsSystem } from '@credalent/workspaces/composition';
 import { getApiKeys } from './apiKeys';
 import { getDb } from './db';
+import { linkedWorkspaceHas } from './features';
 import { getAudit } from './operator';
 
 export type ApiCaller = {
@@ -19,7 +21,7 @@ export type ApiCaller = {
 };
 
 /** An answer of the API: a status and an opaque id or a fixed code, never a value from the request. */
-export const apiAnswer = (status: number, body: { id: string } | { error: string }) =>
+export const apiAnswer = (status: number, body: { id: string } | { error: string; feature?: string }) =>
   Response.json(body, {
     status,
     headers: { 'Cache-Control': 'no-store', ...(status === 401 && { 'WWW-Authenticate': 'Bearer' }) },
@@ -46,6 +48,9 @@ export function apiKeyEndpoint<Context>(
       };
       // Before the handler reads a byte of the body.
       await caller.run(async () => {});
+      // After the key and its workspace, so only a valid key learns it; the key's own workspace is the one asked.
+      if (!(await linkedWorkspaceHas(found.workspaceId, 'api.access')))
+        return apiAnswer(403, { error: 'feature_not_in_plan', feature: 'api.access' });
       return await handler(request, context, caller);
     } catch (error) {
       if (error instanceof ForbiddenError || error instanceof WorkspacePausedError)

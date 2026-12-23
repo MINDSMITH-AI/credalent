@@ -79,7 +79,9 @@ export const FEATURE_ROUTES: Record<FeatureKey, readonly FeatureRoute[]> = {
   'export.audit': [{ route: '/jobs/:id/export', at: [web('features/audit-trail/services/exportAuditTrail.ts')] }],
   'api.access': [
     { route: '/settings/api', at: [settings, web('features/settings/services/apiKeys.ts')] },
-    { route: '/api/*', notBuilt: 'No token-authenticated external API yet.' },
+    // The inbound applications API (AIV-P2-172) is the one token-authenticated API: every API-key route goes through it.
+    // Its monthly CV allowance (`intake.cvs`) is AIV-P2-177's.
+    { route: '/api/*', at: [web('server/apiKeyEndpoint.ts')] },
   ],
   'api.connector': [
     { route: '/api/mcp', at: [web('server/mcp.ts')] },

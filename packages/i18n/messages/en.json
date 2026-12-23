@@ -9840,7 +9840,7 @@
       "body": "A success carries the request’s id and nothing else. A refusal carries a short error code and writes nothing.",
       "202": "202 Accepted: the CV is taken. It appears on the job once its security scan is clean.",
       "401": "401: no API key, or a revoked or unknown one.",
-      "403": "403: the workspace is suspended, not approved or closed.",
+      "403": "403: the workspace is suspended, not approved or closed, or its plan does not include the API (feature_not_in_plan).",
       "404": "404: no such job in the key’s workspace.",
       "405": "405: any method other than POST. Nothing can be read.",
       "409": "409: the API channel is off for the job, the job is closed, or this Idempotency-Key was used for a different file.",

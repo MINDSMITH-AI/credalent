@@ -12,7 +12,7 @@ import type { Handler } from '@credalent/db/consumer';
 import { createDecisions } from '@credalent/decisions/composition';
 import { EvidenceMappingRequestedV1 } from '@credalent/evidence';
 import { createEvidence } from '@credalent/evidence/composition';
-import { createIdentity } from '@credalent/identity/composition';
+import { createApiKeys, createIdentity } from '@credalent/identity/composition';
 import { createCandidateJobResolver, createIntake, readApplicationIdAsSystem } from '@credalent/intake/composition';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import { createWorkspaces, settingsAsSystem } from '@credalent/workspaces/composition';
@@ -687,5 +687,56 @@ describe('refusals write nothing, and the quota takes nothing away (AIV-P5-043, 
         decisions: [{ candidateId: gulf.personId, decision: 'advance', reason: 'Strong repository work.' }],
       }),
     ).toMatchObject({ ok: true });
+  });
+});
+
+const inbound = async () =>
+  (
+    await admin.execute(sql`select
+      (select count(*) from intake.channel_arrivals)::int as arrivals,
+      (select count(*) from audit.entry)::int as audit`)
+  )[0];
+const apiKeyFor = (workspaceId: string, userId: string) =>
+  createWorkspaces(app, createAudit(app)).withWorkspace({ userId }, workspaceId, (ctx) =>
+    createApiKeys(app).create(workspaceId, userId, 'Careers site', ctx),
+  );
+const sendCv = async (key: string, jobId: string) => {
+  const { POST } = await load('app/api/v1/jobs/[jobId]/applications/route.ts');
+  const form = new FormData();
+  form.append('file', new File(['%PDF-1.7 synthetic'], 'cv.pdf', { type: 'application/pdf' }));
+  const request = new Request(`https://app.credalent.example/api/v1/jobs/${jobId}/applications`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'idempotency-key': 'a1' },
+    body: form,
+  });
+  const response: Response = await POST(request, { params: Promise.resolve({ jobId }) });
+  return { status: response.status, body: await response.json() };
+};
+
+describe('the inbound API follows `api.access` (AIV-P5-043)', () => {
+  // SAFETY: mutation check: removed the api.access check from apiKeyEndpoint -> this test failed
+  it('a valid key of a plan without it is refused with the key only, and nothing is stored', async () => {
+    const { key } = await apiKeyFor(ws.gulf, ids.alex);
+    const before = await inbound();
+    expect(await sendCv(key, openJob)).toEqual({
+      status: 403,
+      body: { error: 'feature_not_in_plan', feature: 'api.access' },
+    });
+    expect(await inbound()).toEqual(before);
+    // The key is checked first: a wrong one learns nothing about the plan.
+    expect((await sendCv('not-a-key', openJob)).status).toBe(401);
+  });
+
+  it('a plan with it is not refused, and revoking a key stays allowed without it', async () => {
+    const { key } = await apiKeyFor(ws.sample, ids.sana);
+    // No file storage here, so the call ends just past the gate.
+    expect(await sendCv(key, sampleJob)).toEqual({ status: 503, body: { error: 'unavailable' } });
+    const { revokeApiKey } = await load('features/settings/services/apiKeys.ts');
+    const { id } = await apiKeyFor(ws.gulf, ids.alex);
+    as(ids.alex);
+    await revokeApiKey({ keyId: id });
+    expect(
+      await rows(sql`select count(*)::int as n from identity.api_key where id = ${id} and revoked_at is not null`),
+    ).toBe(1);
   });
 });
