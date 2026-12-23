@@ -56,6 +56,8 @@ export type Ports = {
   /** One transaction scoped to the workspace, so its own audit log can be written in it. */
   inTransaction<T>(workspaceId: string, work: (store: WorkspaceSubscriptionStore) => Promise<T>): Promise<T>;
   inAccount<T>(candidateAccountId: string, work: (store: ComplimentaryStore) => Promise<T>): Promise<T>;
+  /** Workspaces per plan id, for subscriptions started by `today` (a UTC day). Counts only, across workspaces, so in no workspace's transaction. */
+  countByPlan(today: string): Promise<Record<string, number>>;
   /**
    * Whether the workspace exists, from the app's own metadata read (another module owns it, so no foreign key can say):
    * checked before any amount is made, so an id that is nobody's is refused rather than stored.
@@ -86,7 +88,15 @@ const extrasValues = (addOns: readonly string[], overrides: readonly Override[])
 
 const day = (at: Date) => at.toISOString().slice(0, 10);
 
-export function subscriptionUseCases({ inTransaction, inAccount, workspaceExists, accountExists, newId, now }: Ports) {
+export function subscriptionUseCases({
+  inTransaction,
+  inAccount,
+  countByPlan,
+  workspaceExists,
+  accountExists,
+  newId,
+  now,
+}: Ports) {
   /** Reads what the choice needs and computes the invoice from the plan: the one place an amount is made. */
   async function priced(store: WorkspaceSubscriptionStore, fields: WorkspaceSubscriptionFields) {
     if (!(await workspaceExists(fields.workspaceId))) throw new SubscriptionError('workspace_not_found');
@@ -96,6 +106,8 @@ export function subscriptionUseCases({ inTransaction, inAccount, workspaceExists
   }
 
   return {
+    workspacesPerPlan: () => countByPlan(day(now())),
+
     /** The first invoice the choice would make, for the preview. Writes nothing. */
     previewWorkspaceSubscription: (fields: WorkspaceSubscriptionFields): Promise<FirstInvoice> =>
       inTransaction(fields.workspaceId, async (store) => {

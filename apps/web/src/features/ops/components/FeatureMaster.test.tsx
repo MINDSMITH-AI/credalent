@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Feature, FeatureFormView } from '../domain/featureMaster.ts';
+import type { Plan } from '../domain/plans.ts';
 import { FeatureForm } from './FeatureForm.tsx';
 import { FeatureMaster } from './FeatureMaster.tsx';
 
@@ -44,30 +45,113 @@ const features: Feature[] = [
 ];
 const rows = features.map((f) => ({ ...f, edit: <button type="button">Edit {f.label}</button> }));
 
+const plan = (over: Partial<Plan> & Pick<Plan, 'id' | 'name'>): Plan => ({
+  audience: 'workspace',
+  description: 'Synthetic plan.',
+  pricing: 'list',
+  price: { amountMinor: 145_000, currency: 'AED' },
+  yearlyPrice: null,
+  period: 'monthly',
+  vat: 'excluded',
+  trialDays: 0,
+  membersIncluded: 10,
+  liveJobs: 5,
+  extraMember: null,
+  eligibility: null,
+  endsAfterMonths: null,
+  onSaleFrom: null,
+  visibility: 'public',
+  features: {},
+  status: 'on_sale',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+  ...over,
+});
+const plans: Plan[] = [
+  plan({
+    id: 'team',
+    name: 'Team',
+    features: {
+      'evidence.checks': { kind: 'number', value: 2000 },
+      'intake.cvs': { kind: 'number', value: 0 },
+      'lang.arabic': { kind: 'addon', price: { amountMinor: 30_000, currency: 'AED' } },
+    },
+  }),
+  plan({
+    id: 'business',
+    name: 'Business',
+    status: 'draft',
+    membersIncluded: 25,
+    features: { 'evidence.checks': { kind: 'off' }, 'lang.arabic': { kind: 'on' } },
+  }),
+];
+const master = (over: { plans?: Plan[]; add?: ReactNode } = {}) => (
+  <FeatureMaster
+    rows={rows}
+    add={over.add ?? null}
+    plans={over.plans ?? plans}
+    workspacesPerPlan={{ team: 3, business: 2 }}
+  />
+);
+const rowOf = (key: string) => screen.getByText(key).closest('tr') as HTMLTableRowElement;
+// The plan cells and the Workspaces count, between the Type and the Routes columns and after the routes.
+const cells = (key: string) => [...rowOf(key).children].map((cell) => cell.textContent);
+
 describe('Scenario: The list shows the master', () => {
-  it('shows the tiles with their basis, and says plans are not yet available instead of a figure', () => {
-    show(<FeatureMaster rows={rows} add={<button type="button">Add a feature</button>} />);
+  it('shows the tiles with their basis, counting the workspace plans by name', () => {
+    show(master({ add: <button type="button">Add a feature</button> }));
     expect(screen.getByRole('heading', { level: 1, name: 'Feature master' })).toBeTruthy();
     expect(screen.getByText('Add a feature')).toBeTruthy();
     expect(screen.getByText('In 4 groups')).toBeTruthy();
     expect(screen.getByText('Arabic interview guides', { selector: 'p > span' })).toBeTruthy();
-    // The plan tile has no figure: "Not yet available", never a 0.
-    expect(screen.getByText('plans use them').parentElement?.textContent).toContain('Not yet available');
+    expect(screen.getByText('plans use them').parentElement?.textContent).toContain('2');
+    // A draft is marked in the tile as in its column header.
+    expect(screen.getByText('Team, Business (draft)')).toBeTruthy();
+    for (const label of ['Included', 'Add-on', 'Not in plan', 'Numbers are limits'])
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
   });
 
-  it('lists each feature with its key, type and routes under its group, and no plan figure', () => {
-    show(<FeatureMaster rows={rows} add={null} />);
+  it('lists each feature with its key, type and routes under its group', () => {
+    show(master());
     const table = screen.getByRole('table', { name: 'Features by plan' });
-    const checks = within(table).getByText('evidence.checks').closest('tr');
-    expect(checks).toBeTruthy();
-    const text = checks?.textContent ?? '';
+    const text = rowOf('evidence.checks').textContent ?? '';
     expect(text).toContain('Evidence checks');
     expect(text).toContain('Monthly quota');
     expect(text).toContain('/jobs/:id/evidence');
     expect(text).toContain('POST /api/evidence/check');
     expect(within(table).getByRole('rowheader', { name: 'Evidence' })).toBeTruthy();
     expect(within(table).getByRole('rowheader', { name: 'Intake' })).toBeTruthy();
-    expect(within(table).getAllByText('Not yet available').length).toBeGreaterThan(0);
+  });
+
+  it('shows what each plan stored and counts the workspaces on the plans that include the feature', () => {
+    show(master());
+    expect(screen.getByRole('columnheader', { name: 'Team' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Business (draft)' })).toBeTruthy();
+    // The counts carry their basis (AGENTS.md 1.7), stated once in the column header.
+    expect(screen.getByRole('columnheader', { name: /^Workspaces/ }).textContent).toContain('Observed');
+    // Members is the plan row's own number.
+    expect(cells('core.members').slice(2, 4)).toEqual(['10', '25']);
+    expect(cells('core.members').at(-2)).toBe('5');
+    expect(cells('evidence.checks').slice(2, 4)).toEqual(['2,000', '–Not in plan']);
+    expect(cells('evidence.checks').at(-2)).toBe('3');
+    // An add-on on offer is not counted; Business switches it on.
+    expect(cells('lang.arabic').slice(2, 4)).toEqual(['+Add-on', 'Included']);
+    expect(cells('lang.arabic').at(-2)).toBe('2');
+    // A limit of 0 is not having it, and a value never stored is said, not drawn as "Not in plan".
+    expect(cells('intake.cvs').slice(2, 4)).toEqual(['0', 'Not set']);
+    expect(cells('intake.cvs').at(-2)).toBe('0');
+  });
+
+  it('reads unlimited members as "Any" and counts the workspaces on that plan (AIV-P5-076)', () => {
+    show(master({ plans: [plan({ id: 'team', name: 'Team', membersIncluded: 'unlimited' })] }));
+    expect(cells('core.members')[2]).toBe('Any');
+    expect(cells('core.members').at(-2)).toBe('3');
+  });
+
+  it('says so when no workspace plan is saved: no plan column and a count of zero', () => {
+    show(master({ plans: [] }));
+    expect(screen.getByText('No workspace plans saved yet')).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: 'Team' })).toBeNull();
+    expect(cells('core.members').at(-2)).toBe('0');
   });
 });
 

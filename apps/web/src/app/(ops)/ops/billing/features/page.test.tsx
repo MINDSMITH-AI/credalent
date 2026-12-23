@@ -5,7 +5,12 @@ import FeatureMasterPage from './page.tsx';
 const operator = vi.fn<() => Promise<{ userId: string }>>();
 const listFeatureMaster = vi.fn(async () => []);
 
+const listPlans = vi.fn(async () => []);
+const countWorkspacesPerPlan = vi.fn(async () => ({}));
+
 vi.mock('@/server/operator', () => ({
+  listPlans: () => listPlans(),
+  countWorkspacesPerPlan: () => countWorkspacesPerPlan(),
   platformOperator: () => operator(),
   listFeatureMaster: () => listFeatureMaster(),
 }));
@@ -19,6 +24,8 @@ describe('the feature master page (server)', () => {
   it('lists the master for an operator', async () => {
     await FeatureMasterPage();
     expect(listFeatureMaster).toHaveBeenCalledOnce();
+    expect(listPlans).toHaveBeenCalledOnce();
+    expect(countWorkspacesPerPlan).toHaveBeenCalledOnce();
   });
 
   // SAFETY: mutation check: removed `await platformOperator()` from the page -> this test failed (the master was read)
@@ -26,5 +33,7 @@ describe('the feature master page (server)', () => {
     operator.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
     await expect(FeatureMasterPage()).rejects.toThrow('403');
     expect(listFeatureMaster).not.toHaveBeenCalled();
+    expect(listPlans).not.toHaveBeenCalled();
+    expect(countWorkspacesPerPlan).not.toHaveBeenCalled();
   });
 });
