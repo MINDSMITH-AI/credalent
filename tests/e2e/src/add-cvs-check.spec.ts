@@ -6,6 +6,7 @@ import { createIntake } from '@credalent/intake/composition';
 import { createJobs } from '@credalent/jobs/composition';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import type { Locator, Page } from '@playwright/test';
+import { zipSync } from 'fflate';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
@@ -125,7 +126,15 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
   await dialog.getByRole('radio', { name: 'Referral' }).check();
   const chooser = page.waitForEvent('filechooser');
   await dialog.getByRole('button', { name: 'browse files' }).click();
-  await (await chooser).setFiles([a, b, a]);
+  // AIV-P2-166: the same three CVs as a zip with one file that is not a CV, opened in the browser.
+  const zip = zipSync({
+    [a.name]: a.buffer,
+    [b.name]: b.buffer,
+    [`copy/${a.name}`]: a.buffer,
+    'notes.txt': Buffer.from('synthetic notes'),
+  });
+  await (await chooser).setFiles([{ name: 'cvs.zip', mimeType: 'application/zip', buffer: Buffer.from(zip) }]);
+  await expect(dialog.getByRole('region', { name: '1 file left out' })).toContainText('notes.txtPDF or Word only');
   // Upload and read on a slow runner take longer than the default 5 s.
   await expect(dialog.getByText(/^2 people · 1 merged in this batch/)).toBeVisible({
     timeout: 20_000,

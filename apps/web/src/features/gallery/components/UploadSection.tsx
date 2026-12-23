@@ -47,10 +47,11 @@ export function UploadSection() {
           zone
           dropText={ta('drop')}
           label={ta('choose')}
-          hint={ta('limits')}
-          accept=".pdf,.docx"
+          hint={ta('limits', { max: 1000 })}
+          accept=".pdf,.docx,.zip"
           onSelect={ignore}
           multiple
+          folder={{ label: ta('chooseFolder'), onSelect: ignore }}
         />
       </State>
       <State title={sample.uploadStates.check}>

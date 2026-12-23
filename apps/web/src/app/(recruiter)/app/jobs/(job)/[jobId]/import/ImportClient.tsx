@@ -30,7 +30,7 @@ export function ImportClient({
   // Null for members who may not ask: no assistant strip then.
   const onAsk = useAskAssistant();
   const copyLink = useCopyLink();
-  const { upload, onFiles } = useAddCvsController(jobId, view.stage === 'reading');
+  const { upload, onFiles, onFolder } = useAddCvsController(jobId, view.stage === 'reading');
   // The paths carry the job's opaque id only; typed routes cannot check a built path.
   const hrefs = {
     results: jobPageHref(jobId, 'candidates') as Route,
@@ -40,7 +40,14 @@ export function ImportClient({
   };
   return (
     <div className="flex flex-col gap-6">
-      <AddCvs view={view} hrefs={hrefs} onFiles={onFiles} onAsk={onAsk} upload={{ ...upload, jobTitle }} />
+      <AddCvs
+        view={view}
+        hrefs={hrefs}
+        onFiles={onFiles}
+        onFolder={onFolder}
+        onAsk={onAsk}
+        upload={{ ...upload, jobTitle }}
+      />
       {links && <ApplicationLinks links={links} copyLink={copyLink} />}
       {counts && <SourceBreakdown counts={counts} />}
     </div>

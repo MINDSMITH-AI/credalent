@@ -14,5 +14,9 @@ export function useAddCvsController(jobId: string, reading: boolean) {
       upload.onOpenChange(true);
       upload.onSelectCvs(files);
     },
+    onFolder(files: Parameters<typeof upload.onSelectFolder>[0]) {
+      upload.onOpenChange(true);
+      upload.onSelectFolder(files);
+    },
   };
 }

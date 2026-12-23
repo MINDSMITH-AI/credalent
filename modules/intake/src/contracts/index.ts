@@ -47,6 +47,7 @@ export {
   PERSONAL_DATA_FIELDS,
   REMOVABLE,
   REMOVAL_REASONS,
+  saveBatchId,
   SOURCES,
   STAGES,
 } from '../domain/application.ts';
@@ -276,8 +277,9 @@ export interface IntakeContract {
    */
   countApplicationsBySource(ctx: WorkspaceContext, jobId: string): Promise<Partial<Record<Source, number>>>;
   /**
-   * The job's newest confirmed "Add CVs" batch (AIV-P1-284): how many CVs it had and the people they were filed under
-   * (fewer when CVs of one person merged), or null when the job has none. Same access and
+   * The job's newest confirmed "Add CVs" add (AIV-P1-284): how many CVs it had and the people they were filed under
+   * (fewer when CVs of one person merged), or null when the job has none. An add sent as several saves (their ids made by
+   * `saveBatchId`, AIV-P2-166) is read whole: the same member's batches for the job with the same prefix. Same access and
    * `IntakeError('job_not_found')` as `listApplicationsForJob`. Writes nothing.
    */
   latestBatch(ctx: WorkspaceContext, jobId: string): Promise<{ cvs: number; personIds: string[] } | null>;
