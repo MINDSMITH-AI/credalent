@@ -9657,7 +9657,7 @@
     },
     "limits": {
       "title": "Limits",
-      "body": "A PDF or Word (.docx) file of up to 10 MB, one file a request. Each job takes up to 100 automatic CVs a day. The file is scanned before it is added, and nobody is assessed or contacted automatically."
+      "body": "A PDF or Word (.docx) file of up to 10 MB, one file a request. Send its length (Content-Length): without it, a file over the limit may see the connection close instead of the 413. Each job takes up to 100 automatic CVs a day. The file is scanned before it is added, and nobody is assessed or contacted automatically."
     },
     "answers": {
       "title": "Answers",
