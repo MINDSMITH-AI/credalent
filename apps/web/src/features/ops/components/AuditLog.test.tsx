@@ -230,3 +230,24 @@ describe('Scenario Outline: States', () => {
     expect(screen.getByText(copy).textContent).toBe(copy);
   });
 });
+
+describe('billing entries (AIV-P5-077)', () => {
+  const edited: AuditRow = {
+    ...opened,
+    action: 'plan.edited',
+    note: null,
+    before: { planCurrency: 'AED', planYearlyPriceMinor: 1_450_000, planExtraMemberMinor: 12_000 },
+    after: { planCurrency: 'AED', planYearlyPriceMinor: 1_500_000, planExtraMemberMinor: null },
+  };
+
+  it("shows a plan's amounts as money, never as a count", () => {
+    show({ table: ready([edited]) });
+    expect(screen.getByText(/planYearlyPriceMinor/).textContent).toContain('AED\u00a015,000');
+    expect(screen.getByText(/planExtraMemberMinor/).textContent).toContain('AED\u00a0120');
+  });
+
+  it('says a withheld reason and change are not shown during the pilot', () => {
+    show({ table: ready([{ ...edited, before: null, after: null, withheld: true }]) });
+    expect(screen.getAllByText('Not shown during the pilot')).toHaveLength(2);
+  });
+});

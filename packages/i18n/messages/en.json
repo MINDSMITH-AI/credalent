@@ -2957,7 +2957,8 @@
           "rejected": "Proposed skill rejected"
         }
       },
-      "accountEnding": "Account ending {ending}"
+      "accountEnding": "Account ending {ending}",
+      "withheld": "Not shown during the pilot"
     },
     "moderation": {
       "title": "Moderation",

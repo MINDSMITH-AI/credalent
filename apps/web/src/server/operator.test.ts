@@ -589,6 +589,31 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
     expect(listPlatformEntries).toHaveBeenCalledTimes(11);
   });
 
+  // SAFETY: mutation check: removed the pilot withholding from listPlatformAudit -> this test failed (the price was sent)
+  it('sends no reason or value of a billing entry while the pilot runs, and everything otherwise', async () => {
+    session.mockResolvedValue(PIA);
+    const priced = {
+      ...entry('e1', PIA),
+      action: 'plan.put_on_sale',
+      note: 'Finance approved AED 29',
+      after: { planPriceMinor: 2900, planCurrency: 'AED' },
+    };
+    listPlatformEntries.mockResolvedValue({ entries: [priced, entry('e2', PIA)], nextCursor: null });
+    pilot.on = true;
+    const [billing, other] = (await listPlatformAudit({})).rows;
+    expect(billing).toMatchObject({
+      action: 'plan.put_on_sale',
+      note: null,
+      before: null,
+      after: null,
+      withheld: true,
+    });
+    expect(other).toMatchObject({ after: { status: 'suspended' } });
+    expect(other?.withheld).toBeUndefined();
+    pilot.on = false;
+    expect((await listPlatformAudit({})).rows[0]).toMatchObject({ note: priced.note, after: priced.after });
+  });
+
   // SAFETY: mutation check: removed `await platformOperator()` from listPlatformAudit -> this test failed (resolved)
   it('refuses a non-operator before reading anything', async () => {
     session.mockResolvedValue(ALEX);

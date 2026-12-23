@@ -739,7 +739,7 @@ export async function giveComplimentaryPlus(fields: ComplimentaryFields): Promis
 }
 
 /** A platform audit entry with its operator's display name, or null when they have none (AIV-P2-054). */
-export type PlatformAuditRow = PlatformEntry & { operatorName: string | null };
+export type PlatformAuditRow = PlatformEntry & { operatorName: string | null; withheld?: boolean };
 
 // shortcut: the operator filter lists who acted in the newest 500 entries (10 reads of 50); an operator whose last
 // action is older is still shown in rows and reachable by URL. Add a distinct-actors read to the audit function when
@@ -751,6 +751,10 @@ const OPERATOR_SCAN_PAGES = 10;
  * opaque id (never an email), and the operators who appear in the log for the filter. Only platform columns, never
  * candidate data; reading the log is not itself audited. Checks the policy itself too. Throws a ZodError for bad input.
  */
+// A billing entry holds prices, in its values and in the operator's reason. The pilot shows neither (ADR-023 point 1), so
+// the console then says who did what and when and keeps the rest back; the log itself is untouched.
+const BILLING_ENTRY = /^(plan|subscription|vat)\./;
+
 export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   rows: PlatformAuditRow[];
   nextCursor: string | null;
@@ -777,7 +781,11 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
     ),
   );
   return {
-    rows: page.entries.map((entry) => ({ ...entry, operatorName: names.get(entry.actorId) ?? null })),
+    rows: page.entries.map((entry) => ({
+      ...entry,
+      operatorName: names.get(entry.actorId) ?? null,
+      ...(pilotMode() && BILLING_ENTRY.test(entry.action) && { note: null, before: null, after: null, withheld: true }),
+    })),
     nextCursor: page.nextCursor,
     operators: [...names]
       .flatMap(([id, name]) => (name ? [{ id, name }] : []))

@@ -208,8 +208,8 @@ describe('editing a draft (AIV-P5-077)', () => {
       action: 'plan.edited',
       subject: { type: 'plan', id: 'plan-1' },
       note: 'Finance asked for the new price',
-      before: { planName: fields.name, planPriceMinor: 2900, planEndsAfterMonths: 12 },
-      after: { planName: fields.name, planPriceMinor: 3100, planEndsAfterMonths: null },
+      before: { planName: fields.name, planCurrency: 'AED', planPriceMinor: 2900, planEndsAfterMonths: 12 },
+      after: { planName: fields.name, planCurrency: 'AED', planPriceMinor: 3100, planEndsAfterMonths: null },
     });
   });
 

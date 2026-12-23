@@ -2,6 +2,7 @@ import type { NewPlatformEntry } from '@credalent/audit';
 import { MIN_REASON_LENGTH, type Feature } from '../domain/feature.ts';
 import {
   auditableDescription,
+  CURRENCY,
   checkPlan,
   planChanges,
   PlanError,
@@ -57,7 +58,7 @@ const valuesOf = (p: Omit<Plan, 'id' | 'updatedAt'>) => ({
   planAudience: p.audience,
   planPricing: p.pricing,
   planPriceMinor: p.price?.amountMinor ?? null,
-  planCurrency: p.price?.currency ?? null,
+  planCurrency: CURRENCY,
   planPeriod: p.period,
   planVisibility: p.visibility,
   planStatus: p.status,
@@ -123,7 +124,7 @@ export function planUseCases({ inTransaction, newId }: Ports) {
         const is = detailOf(after);
         const changed = (Object.keys(is) as (keyof typeof is)[]).filter((key) => was[key] !== is[key]);
         const pick = (values: typeof is) =>
-          Object.fromEntries((['planName', ...changed] as const).map((key) => [key, values[key]]));
+          Object.fromEntries((['planName', 'planCurrency', ...changed] as const).map((key) => [key, values[key]]));
         await store.recordPlatform({
           actorId: operatorId,
           action: 'plan.edited',
