@@ -1,5 +1,6 @@
+import { tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
-import { check, index, pgSchema, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { check, index, pgPolicy, pgSchema, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 export const identity = pgSchema('identity');
 
@@ -101,3 +102,37 @@ export const oauthClient = identity.table('oauth_client', {
   redirectUris: text('redirect_uris').array().notNull(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull(),
 });
+
+// Workspace API keys (AIV-P2-171): another system sends CVs with one. Workspace-owned, unlike the rest of this schema.
+// Only the key's SHA-256 is stored; a revoked key keeps its row.
+// shortcut: the synthetic purge leaves a purged demo workspace's keys behind; they open nothing, since the route that
+// accepts a key refuses a workspace that does not exist (AIV-P2-172). Delete them there if a purge must leave no row.
+export const apiKey = identity
+  .table(
+    'api_key',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      name: text().notNull(),
+      tokenHash: text('token_hash').notNull().unique('api_key_token_hash_unique'),
+      // An opaque user id, as workspaces.member.user_id: a key outlives its creator, so nothing may tie it to them.
+      createdBy: uuid('created_by').notNull(),
+      createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+      lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+      revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    },
+    (t) => [
+      index('api_key_workspace_id').on(t.workspaceId),
+      // Must match API_KEY_NAME_MAX (domain/apiKey.ts).
+      check('api_key_name_check', sql`btrim(${t.name}) <> '' and char_length(${t.name}) <= 80`),
+      tenantPolicy('api_key_tenant_isolation', t.workspaceId),
+      // The named cross-workspace read (ADR-005 point 4): before a workspace is open, only the row whose hash the
+      // transaction put in `app.api_key_hash`, so keys can never be listed this way (apiKeyRepository.ts).
+      pgPolicy('api_key_by_hash', {
+        for: 'select',
+        to: 'aivera_app',
+        using: sql`${t.tokenHash} = nullif(current_setting('app.api_key_hash', true), '')`,
+      }),
+    ],
+  )
+  .enableRLS();

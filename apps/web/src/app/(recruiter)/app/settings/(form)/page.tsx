@@ -22,7 +22,8 @@
 //   is drawn until the tool it names is confirmed;
 // - anyone but an admin reads every area, with "Only an admin can change these settings" under the intro and no save
 //   buttons; Clients stays editable for recruiters, whom the workspaces module lets manage clients.
-import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { personLabel } from '@credalent/identity';
+import { defaultLocale, defaultTimeZone, formatDate, getTranslations } from '@credalent/i18n';
 import { ForbiddenError, type Action, type WorkspaceContext } from '@credalent/workspaces';
 import { notFound } from 'next/navigation';
 import { openJobsByClient } from '@/features/clients/domain/clients.ts';
@@ -30,10 +31,13 @@ import { loadMembers } from '@/features/members/services/loadMembers.ts';
 import { SettingsAreas, type SettingsArea } from '@/features/settings/components/SettingsAreas.tsx';
 import { Chip, Note, PageLayout } from '@credalent/ui';
 import { Building2, Check, CreditCard, Palette, Plug, ShieldCheck, Users } from 'lucide-react';
+import type { ApiKeyRow } from '@/features/settings/domain/apiKeys.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
+import { getApiKeys } from '@/server/apiKeys';
+import { getIdentity } from '@/server/auth';
 import { getJobs } from '@/server/jobs';
 import { outboundOn } from '@/server/notifications';
-import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
+import { getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import { screenMetadata } from '../../Placeholder.tsx';
 import { BrandingClient } from './BrandingClient.tsx';
 import { ClientsClient } from './ClientsClient.tsx';
@@ -55,6 +59,26 @@ const allows = (ctx: WorkspaceContext, action: Action) =>
       },
     );
 
+const loadApiKeys = async (ctx: WorkspaceContext): Promise<ApiKeyRow[]> => {
+  const keys = await getApiKeys().list(ctx.workspaceId, ctx);
+  const people = await getIdentity().getUsers(
+    keys.map((key) => key.createdBy),
+    ctx,
+  );
+  const zone = await workspaceTimeZone(ctx);
+  const day = (at: Date) => formatDate(at, defaultLocale, zone);
+  return keys.map((key) => {
+    const creator = people.get(key.createdBy);
+    return {
+      id: key.id,
+      name: key.name,
+      createdBy: creator ? personLabel(creator) : null,
+      createdOn: day(key.createdAt),
+      lastUsedOn: key.lastUsedAt && day(key.lastUsedAt),
+    };
+  });
+};
+
 // Every member who can open the screen reads; only an admin saves, and each server action re-checks (AIV-P1-052).
 export default async function SettingsPage() {
   await requireScreen('settings');
@@ -71,6 +95,8 @@ export default async function SettingsPage() {
       settings: await workspaces.getSettings(ctx),
       branding: await workspaces.getBranding(ctx),
       canEdit: await allows(ctx, 'workspace.settings'),
+      // AIV-P2-171: names and dates of the workspace's API keys, never a key.
+      apiKeys: (await allows(ctx, 'api_key.view')) ? await loadApiKeys(ctx) : null,
       // AIV-P1-003: only an admin lists and manages members.
       members: (await allows(ctx, 'member.invite')) ? await loadMembers(ctx) : null,
       clients: clients?.map((c) => ({
@@ -82,7 +108,7 @@ export default async function SettingsPage() {
     };
   });
   if (!result) notFound();
-  const { name, type, settings, branding, canEdit, members, clients } = result.value;
+  const { name, type, settings, branding, canEdit, members, clients, apiKeys } = result.value;
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const tArea = (id: string) => t(`settings.areas.${id}.title` as 'settings.areas.workspace.title');
   const icon = 'size-5';
@@ -121,7 +147,12 @@ export default async function SettingsPage() {
       children: (
         <>
           <Note>{t('settings.areas.agents.note')}</Note>
-          <IntegrationsClient connectorEnabled={settings.connectorEnabled} canEdit={canEdit} workspace={name} />
+          <IntegrationsClient
+            connectorEnabled={settings.connectorEnabled}
+            canEdit={canEdit}
+            workspace={name}
+            apiKeys={apiKeys}
+          />
         </>
       ),
     },

@@ -1,9 +1,12 @@
 // The only public surface of @credalent/identity (ADR-002).
 import type { Tx } from '@credalent/db/client';
+import type { ApiKey } from '../application/apiKeys.ts';
 import type { ConnectedGrant, GrantChoice, TokenHolder, Tokens } from '../application/oauth.ts';
 import type { AuthorizeRequest, RefreshRequest, TokenRequest } from '../domain/oauth.ts';
 import type { IdTokenIdentity, User } from '../domain/user.ts';
 
+export { API_KEY_NAME_MAX, apiKeyNameSchema } from '../domain/apiKey.ts';
+export type { ApiKey } from '../application/apiKeys.ts';
 export { DISPLAY_NAME_MAX, IdentityError, maskEmail, personLabel } from '../domain/user.ts';
 export type { IdTokenIdentity, User } from '../domain/user.ts';
 export {
@@ -111,4 +114,24 @@ export interface IdentityContract {
   revokeSessions(userId: string): Promise<void>;
   /** When the user's sessions were last revoked, or null: a session signed in before it is refused. */
   sessionsValidAfter(userId: string): Promise<Date | null>;
+}
+
+/**
+ * Workspace API keys another system sends CVs with (AIV-P2-171). A key can only add applicants: no action, screen or
+ * MCP tool accepts one; the route that will is the only caller `resolve` may have. The caller authorises create, list
+ * and revoke (admins create and revoke) and audits create and revoke last in the same transaction.
+ */
+export interface ApiKeyContract {
+  /** A new key, returned here and never again; only its SHA-256 is stored. */
+  create(workspaceId: string, userId: string, name: string, within: { tx: Tx }): Promise<{ id: string; key: string }>;
+  /** The workspace's keys not revoked, oldest first. */
+  list(workspaceId: string, within: { tx: Tx }): Promise<ApiKey[]>;
+  /** False, changing nothing, for another workspace's key, a revoked or an unknown one. */
+  revoke(workspaceId: string, id: string, within: { tx: Tx }): Promise<boolean>;
+  /**
+   * Which workspace a presented key belongs to, marking it used; null for an unknown or revoked one. It does not check
+   * the workspace's status: the caller refuses one that is not active or no longer exists, and opens
+   * `withWorkspace(workspaceId)` for its own work.
+   */
+  resolve(key: string): Promise<{ keyId: string; workspaceId: string } | null>;
 }
