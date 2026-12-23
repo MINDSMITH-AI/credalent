@@ -17,6 +17,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { REMOVAL_REASONS, SOURCES, STAGES } from '../domain/application.ts';
+import { ARRIVAL_STATUSES, CHANNELS, REVIEW_REASONS } from '../domain/channel.ts';
 import { INVITATION_ANSWERS } from '../domain/invitation.ts';
 import type { FactSources } from '../domain/practicalFacts.ts';
 import { SHEET_STATUSES, type SheetMapping, type SheetRow, type SheetUnreadable } from '../domain/sheet.ts';
@@ -132,7 +133,7 @@ export const applicationSource = intake
       // Must list exactly SOURCES (domain/application.ts); changing it needs a new migration.
       check(
         'application_source_source_check',
-        sql`${t.source} in ('linkedin', 'careers_page', 'referral', 'email', 'whatsapp', 'recruiter', 'spreadsheet', 'invited')`,
+        sql`${t.source} in ('linkedin', 'careers_page', 'referral', 'email', 'whatsapp', 'recruiter', 'spreadsheet', 'invited', 'api', 'outlook')`,
       ),
       tenantPolicy('application_source_tenant_isolation', t.workspaceId),
     ],
@@ -280,6 +281,71 @@ export const practicalFacts = intake
       ),
       check('practical_facts_sources_check', sql`jsonb_typeof(${t.sources}) = 'object'`),
       tenantPolicy('practical_facts_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// A job's channel switches (AIV-P2-167): on or off, and the standing right-to-process confirmation, kept when turned
+// off. job_id and confirmed_by are opaque ids of other modules.
+export const channelSwitch = intake
+  .table(
+    'channel_switches',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      jobId: uuid('job_id').notNull(),
+      channel: text({ enum: CHANNELS }).notNull(),
+      enabled: boolean().notNull(),
+      confirmedBy: uuid('confirmed_by').notNull(),
+      confirmedAt: timestamp('confirmed_at', { withTimezone: true }).notNull(),
+      wordingKey: text('wording_key').notNull(),
+      wordingVersion: text('wording_version').notNull(),
+    },
+    (t) => [
+      primaryKey({ name: 'channel_switches_pkey', columns: [t.workspaceId, t.jobId, t.channel] }),
+      // Must list exactly CHANNELS (domain/channel.ts).
+      check('channel_switches_channel_check', sql`${t.channel} in ('email', 'api', 'outlook')`),
+      tenantPolicy('channel_switches_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// One attachment that arrived by a channel (AIV-P2-167, AIV-P2-168): waiting for its scan, filed, on the Needs review
+// list or dismissed. file_name is candidate personal data: never log a row (AGENTS.md 1.2). file_id, job_id and
+// source_id are opaque ids.
+export const channelArrival = intake
+  .table(
+    'channel_arrivals',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      jobId: uuid('job_id').notNull(),
+      channel: text({ enum: CHANNELS }).notNull(),
+      externalId: text('external_id').notNull(),
+      status: text({ enum: ARRIVAL_STATUSES }).notNull(),
+      reason: text({ enum: REVIEW_REASONS }),
+      fileId: uuid('file_id'),
+      sha256: text().notNull(),
+      fileName: text('file_name'),
+      fileType: text('file_type').notNull(),
+      sizeBytes: integer('size_bytes').notNull(),
+      receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
+      acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+      sourceId: uuid('source_id'),
+    },
+    (t) => [
+      // The idempotency key: one arrival per channel and sender's id.
+      unique('channel_arrivals_external_key').on(t.workspaceId, t.channel, t.externalId),
+      index('channel_arrivals_job_idx').on(t.workspaceId, t.jobId, t.status),
+      index('channel_arrivals_accepted_idx').on(t.workspaceId, t.jobId, t.acceptedAt),
+      index('channel_arrivals_file_idx').on(t.workspaceId, t.fileId),
+      // Must list exactly CHANNELS, ARRIVAL_STATUSES and REVIEW_REASONS (domain/channel.ts).
+      check('channel_arrivals_channel_check', sql`${t.channel} in ('email', 'api', 'outlook')`),
+      check('channel_arrivals_status_check', sql`${t.status} in ('waiting', 'filed', 'review', 'dismissed')`),
+      check(
+        'channel_arrivals_reason_check',
+        sql`(${t.status} <> 'review' or ${t.reason} is not null) and (${t.reason} is null or ${t.reason} in ('file_type', 'file_too_large', 'file_empty', 'file_rejected', 'daily_limit', 'not_filed'))`,
+      ),
+      tenantPolicy('channel_arrivals_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

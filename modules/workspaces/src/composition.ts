@@ -16,9 +16,11 @@ import { contextUseCases, type ContextPorts, type JobGrants } from './applicatio
 import { workspacesUseCases } from './application/workspaces.ts';
 import {
   CANDIDATE_SITE_ACTOR,
+  CHANNEL_ACTOR,
   type AiBudgetConsole,
   type AiTokenBudget,
   type CandidateSite,
+  type WorkspaceContext,
   type WorkspaceDirectory,
   type WorkspacesContract,
 } from './contracts/index.ts';
@@ -109,6 +111,25 @@ export function createCandidateSite(db: Db, audit: AuditContract): CandidateSite
         );
       }),
   };
+}
+
+/**
+ * The context a channel arrival runs in (AIV-P2-167), in the caller's `withWorkspace` transaction: the fixed
+ * `CHANNEL_ACTOR` with the role `recruiter`, every job, and the workspace's status, so `authorize` refuses new work while
+ * it is suspended, pending or rejected. Null when there is no such workspace. Server-side only, after the caller has
+ * authenticated the channel (a workspace API key, or the worker's own envelope).
+ */
+export async function channelContextAsSystem(
+  tx: Tx,
+  workspaceId: string,
+  audit: AuditContract,
+): Promise<WorkspaceContext | null> {
+  const store = workspaceStore(tx, audit);
+  // Held until commit, as a member's request holds it, so a suspension cannot land in the middle.
+  const workspace = await store.shareWorkspace(workspaceId);
+  if (!workspace) return null;
+  await store.setJobScope('all', []);
+  return { userId: CHANNEL_ACTOR, workspaceId, role: 'recruiter', status: workspace.status, tx };
 }
 
 /** The PostgreSQL store behind `@credalent/ai`'s daily token budget (AIV-P0-033): `createAiClient({ budget })`. */

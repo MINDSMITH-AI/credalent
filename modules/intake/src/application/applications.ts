@@ -682,7 +682,44 @@ export function applicationUseCases({
     return { addable, refused };
   }
 
+  /**
+   * A channel arrival (AIV-P2-167) filed under its channel's standing confirmation, recorded as a batch of one so the
+   * worker reads it like any confirmed add, held as other team arrivals are (AIV-P2-160). The caller
+   * (application/channels.ts) has authorised, checked the channel and the clean file, and audits.
+   */
+  async function fileChannelArrival(
+    ctx: WorkspaceContext,
+    arrival: { jobId: string; source: Source; fileId: string; sha256: string },
+    confirmation: Pick<ImportBatch, 'confirmedBy' | 'confirmedAt' | 'wordingKey' | 'wordingVersion'>,
+  ): Promise<ReceiveApplicationResult> {
+    const batch: ImportBatch = {
+      ...confirmation,
+      id: newId(),
+      workspaceId: ctx.workspaceId,
+      jobId: arrival.jobId,
+      cvs: 1,
+    };
+    if (!(await storeFor(ctx.tx).insertBatch(batch))) throw new IntakeError('batch_already_added');
+    return receive(
+      ctx,
+      {
+        jobId: arrival.jobId,
+        source: arrival.source,
+        fileIds: [arrival.fileId],
+        person: {
+          displayName: UNNAMED_APPLICANT,
+          identifiers: [{ type: 'cv_hash', value: arrival.sha256 }],
+          synthetic: await isSyntheticWorkspace(ctx),
+        },
+      },
+      batch.id,
+    );
+  }
+
   return {
+    // Not on the public contract: composition wires it into the channel use cases.
+    fileChannelArrival,
+
     /**
      * The one release command (AIV-P2-160): admins and recruiters on each job; audited; idempotent. A person with no
      * application for the job is left to the caller's own command to refuse.

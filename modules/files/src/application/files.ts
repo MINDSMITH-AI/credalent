@@ -41,6 +41,7 @@ export type FileStore = {
   uploadsOf(owner: Owner, uploadedBy: string): Promise<FileRecord[]>;
   /** Deletes the owner's file records with these ids. */
   remove(owner: Owner, ids: string[]): Promise<void>;
+  clearName(owner: Owner, id: string): Promise<void>;
   /** Of `uploaders`, how many files each had refused by the scan (infected or rejected); none are left out as 0. */
   refusedCounts(owner: Owner, uploaders: string[]): Promise<Map<string, number>>;
   /** The owner's files' names, by id; a file with no stored name is left out. */
@@ -258,6 +259,9 @@ export function filesUseCases(p: Ports) {
         // SAFETY: only the caller's own unrefused `cv` uploads; a refused file keeps its record (refusedUploadCounts).
         if (file?.uploadedBy !== ctx.userId || file.purpose !== 'cv') continue;
         if (file.status === 'pending' || file.status === 'clean') own.push(file);
+        // A refused one keeps its record, without its name: that can name a person (AIV-P2-168).
+        // SAFETY: mutation check: dropped this line -> channel-arrivals.test.ts "refused file is dismissed" failed
+        else await store.clearName(owner, file.id);
       }
       // Asked after the rows are locked, so a save that held one has committed and is seen.
       const kept = await attached(own.map((f) => f.id));

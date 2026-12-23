@@ -25,9 +25,12 @@ import type { PracticalFactsStore, StoredPracticalFacts } from '../application/p
 import type { SheetStore } from '../application/sheetImports.ts';
 import type { UploadLinkStore } from '../application/uploadLinks.ts';
 import { ADD_ID_PREFIX, assertMayMove, NOT_YET_ASSESSED, type Source, type Stage } from '../domain/application.ts';
+import { CHANNEL_WORDING_KEY } from '../domain/channel.ts';
 import {
   application,
   applicationSource,
+  channelArrival,
+  channelSwitch,
   importBatch,
   jobInvitation,
   outbox,
@@ -359,6 +362,8 @@ export function intakeStore(tx: Tx): IntakeStore {
       await tx.delete(sheetImport).where(eq(sheetImport.workspaceId, workspaceId));
       await tx.delete(uploadLink).where(eq(uploadLink.workspaceId, workspaceId));
       await tx.delete(jobInvitation).where(eq(jobInvitation.workspaceId, workspaceId));
+      await tx.delete(channelArrival).where(eq(channelArrival.workspaceId, workspaceId));
+      await tx.delete(channelSwitch).where(eq(channelSwitch.workspaceId, workspaceId));
     },
     async listNewForJobs(workspaceId, jobIds) {
       // The inner join drops an application a duplicate merge emptied (AIV-P1-018), as countForJobs does.
@@ -455,6 +460,8 @@ export function intakeStore(tx: Tx): IntakeStore {
           and(
             eq(importBatch.workspaceId, workspaceId),
             eq(importBatch.jobId, jobId),
+            // A channel arrival (AIV-P2-167) is nobody's save.
+            ne(importBatch.wordingKey, CHANNEL_WORDING_KEY),
             // The newest CV save: "Add to job" (AIV-P2-156) confirms a batch with no file of its own.
             sql`exists (select 1 from ${applicationSource} s where s.workspace_id = ${importBatch.workspaceId}
               and s.batch_id = ${importBatch.id} and (s.source <> 'recruiter' or cardinality(s.file_ids) > 0))`,

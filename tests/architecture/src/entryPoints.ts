@@ -8,6 +8,7 @@ import { walk, type Violation } from './rules.ts';
 // explicitly public. Declared means one of:
 // - the export is the call result of a wrapper: `workspaceAction(...)`, `publicEntry('<reason>', handler)` or, for an
 //   action that needs only the signed-in session because there is no workspace yet, `sessionEntry('<reason>', handler)`;
+// - a route handler authenticated by a workspace API key is `apiKeyEndpoint(handler)` (AIV-P2-172), in a route file only;
 // - the exported function calls a policy guard itself, directly or through a function of the same file: the workspace
 //   context (`inActiveWorkspace`, or `workspaceSteps` for a use case that asks a model between transactions), the operator policy (`platformOperator`), or a same-file binding that holds
 //   workspaceAction (`const add = workspaceAction(...)`; publicEntry and sessionEntry are labels, not guards).
@@ -96,10 +97,12 @@ function guardsOf(file: ts.SourceFile): Set<string> {
 }
 
 /** Why `value` is not a declared entry point, or null when it is. */
-function problem(value: ts.Node | undefined, guards: Set<string>, reasoned: Set<string>): string | null {
+function problem(value: ts.Node | undefined, guards: Set<string>, reasoned: Set<string>, route = false): string | null {
   if (value && ts.isCallExpression(value)) {
     const name = callee(value) ?? '';
     if (WRAPPERS.has(name)) return null;
+    // A key authorises an HTTP request: never a server action, which a browser session calls.
+    if (name === 'apiKeyEndpoint' && route) return null;
     if (reasoned.has(name)) {
       const [reason, handler] = value.arguments;
       if (!reason || !ts.isStringLiteralLike(reason) || !reason.text.trim()) return `${name} needs a reason`;
@@ -145,7 +148,7 @@ function webViolations(rel: string, file: ts.SourceFile, route: boolean): Violat
       ? value && MCP_TOOL_WRAPPERS.has(callee(value) ?? '')
         ? null
         : 'is not an MCP tool: declare it with mcpTool, mcpWriteTool or mcpSessionTool (AGENTS.md 1.3)'
-      : problem(value, guards, REASONED.web);
+      : problem(value, guards, REASONED.web, route);
     if (detail) found.push(violation(rel, name, detail));
   };
   for (const statement of file.statements) {

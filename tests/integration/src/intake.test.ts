@@ -125,6 +125,8 @@ describe('Migrations', () => {
     expect([...tables]).toEqual([
       { name: 'application', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'application_source', owner: 'aivera_migrator', rls: true, forced: true },
+      { name: 'channel_arrivals', owner: 'aivera_migrator', rls: true, forced: true },
+      { name: 'channel_switches', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'import_batches', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'inbox', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'job_invitations', owner: 'aivera_migrator', rls: true, forced: true },

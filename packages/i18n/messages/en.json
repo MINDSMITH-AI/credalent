@@ -3814,7 +3814,7 @@
       "nameLabel": "Name",
       "nameHelp": "The system that will use it, for example Careers ATS.",
       "nameRequired": "Enter a name.",
-      "creating": "Creating\u2026",
+      "creating": "Creating…",
       "createFailed": "Could not create the key.",
       "keyLabel": "API key",
       "once": "You will not see this key again.",
@@ -3831,7 +3831,7 @@
       "previewRevoke": "Preview: revoke {name}",
       "consequence": "Credalent refuses this key from now on. This cannot be undone.",
       "confirmRevoke": "Revoke key",
-      "revoking": "Revoking\u2026",
+      "revoking": "Revoking…",
       "revokeFailed": "That did not go through. Nothing was changed.",
       "cancel": "Cancel",
       "close": "Close"
@@ -3955,7 +3955,11 @@
       "found": "{count, plural, =0 {No jobs found} one {# job found} other {# jobs found}}",
       "none": "No job matches. Check the title.",
       "current": "This job",
-      "status": { "open": "Open", "draft": "Draft", "closed": "Closed" },
+      "status": {
+        "open": "Open",
+        "draft": "Draft",
+        "closed": "Closed"
+      },
       "locked": "{step} starts once the scoring guide is approved."
     },
     "stagesLabel": "Stages of this job",
@@ -5177,7 +5181,9 @@
       "careers_page": "Careers page",
       "recruiter": "Recruiter",
       "spreadsheet": "Spreadsheet",
-      "invited": "Invited"
+      "invited": "Invited",
+      "api": "API",
+      "outlook": "Outlook"
     },
     "status": "{ready} of {total} ready{failed, plural, =0 {} other { · # could not be used}}",
     "files": "{count, plural, one {# file} other {# files}}",
@@ -9699,6 +9705,104 @@
     },
     "yesNo": {
       "invalid": "Choose Yes or No."
+    }
+  },
+  "channels": {
+    "rightToProcess": {
+      "v1": "I am responsible for having the right to process the CVs that arrive through this channel for {title}."
+    },
+    "close": "Close",
+    "cancel": "Cancel",
+    "api": {
+      "title": "Send CVs by API",
+      "description": "Your own applicant system sends each CV to this job with a workspace API key. An admin creates keys in Settings, Integrations.",
+      "on": "On",
+      "off": "Off",
+      "jobId": "Job id",
+      "copy": "Copy",
+      "copied": "Copied.",
+      "copyFailed": "Could not copy. Select the id and copy it.",
+      "turnOn": "Turn on",
+      "turningOn": "Turning on…",
+      "turnOnTitle": "Accept CVs by API",
+      "confirmHint": "Tick the line above to turn it on.",
+      "turnOff": "Turn off",
+      "turningOff": "Turning off…",
+      "turnOffTitle": "Stop accepting CVs by API",
+      "turnOffConsequence": "Requests for this job are refused until you turn it on again. CVs already added stay. CVs waiting under Needs review can be added only while it is on.",
+      "failed": "That did not work. Nothing was changed.",
+      "howTo": "How to send a CV"
+    },
+    "review": {
+      "title": "Needs review",
+      "capLead": "Daily limit",
+      "cap": "Daily limit of {cap} automatic CVs reached. New ones wait under Needs review.",
+      "file": "File",
+      "channel": "Channel",
+      "arrived": "Arrived",
+      "reason": "Reason",
+      "actions": "Actions",
+      "unnamed": "No file name",
+      "empty": "Nothing needs review.",
+      "channels": {
+        "email": "Email",
+        "api": "API",
+        "outlook": "Outlook"
+      },
+      "reasons": {
+        "file_type": "Not a PDF or Word file",
+        "file_too_large": "Over 10 MB",
+        "file_empty": "The file is empty",
+        "file_rejected": "File failed the security scan",
+        "daily_limit": "Daily limit reached",
+        "not_filed": "Arrived but was not added",
+        "scan_pending": "Still waiting for its security scan"
+      },
+      "loadFailed": "We could not load the list. Try again.",
+      "retry": "Try again",
+      "pages": "Pages of Needs review",
+      "turnOnToAdd": "Turn the channel on again to add the waiting CVs.",
+      "add": "Add {count, plural, one {# waiting CV} other {# waiting CVs}}",
+      "addTitle": "Add {count, plural, one {# waiting CV} other {# waiting CVs}}",
+      "addConsequence": "{count, plural, one {# CV is added to this job and read.} other {# CVs are added to this job and read.}} Nobody is assessed or contacted.",
+      "confirmAdd": "Add {count, plural, one {# CV} other {# CVs}}",
+      "adding": "Adding…",
+      "dismiss": "Dismiss",
+      "dismissNamed": "Dismiss {name}",
+      "dismissing": "Dismissing…",
+      "dismissTitle": "Dismiss {name}",
+      "dismissConsequence": "It leaves the list and Credalent deletes the file name and any stored copy. Nobody is told.",
+      "failed": "That did not work. Nothing was changed."
+    }
+  },
+  "apiDocs": {
+    "title": "Send a CV to a job by API",
+    "start": {
+      "title": "Before you start",
+      "body": "A recruiter turns on “Send CVs by API” on the job’s Add CVs page and copies the job id. A workspace admin creates an API key under Settings, Integrations. Keep the key on your server: it can add applicants and reads nothing back."
+    },
+    "request": {
+      "title": "The request",
+      "body": "One POST with one file in the multipart field “file”. The Idempotency-Key is your own id for this application, up to 200 printable characters with no spaces: sending the same key and file again adds nothing."
+    },
+    "limits": {
+      "title": "Limits",
+      "body": "A PDF or Word (.docx) file of up to 10 MB, one file a request. Send its length (Content-Length): without it, a file over the limit may see the connection close instead of the 413. Each job takes up to 100 automatic CVs a day. The file is scanned before it is added, and nobody is assessed or contacted automatically."
+    },
+    "answers": {
+      "title": "Answers",
+      "body": "A success carries the request’s id and nothing else. A refusal carries a short error code and writes nothing.",
+      "202": "202 Accepted: the CV is taken. It appears on the job once its security scan is clean.",
+      "401": "401: no API key, or a revoked or unknown one.",
+      "403": "403: the workspace is suspended, not approved or closed.",
+      "404": "404: no such job in the key’s workspace.",
+      "405": "405: any method other than POST. Nothing can be read.",
+      "409": "409: the API channel is off for the job, the job is closed, or this Idempotency-Key was used for a different file.",
+      "413": "413: the file is over 10 MB.",
+      "415": "415: not a PDF or Word file.",
+      "422": "422: no Idempotency-Key, no file, an empty file, or a file that fails its check.",
+      "429": "429: the job’s daily limit is reached, or too many requests arrived at once. Wait the seconds in Retry-After and send it again.",
+      "500": "500 or 503: something failed on our side. Send it again later with the same Idempotency-Key."
     }
   }
 }
