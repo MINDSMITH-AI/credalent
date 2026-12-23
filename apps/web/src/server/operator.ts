@@ -710,6 +710,12 @@ const subscriptionConsole = (): SubscriptionConsole =>
     accountExists: async (id) => (await getIdentity().getUser(id)) !== null,
   }));
 
+/** How many workspaces are on each plan, for the feature master's Workspaces column (AIV-P5-039). Counts only. */
+export async function countWorkspacesPerPlan(): Promise<Record<string, number>> {
+  await billingConsole();
+  return subscriptionConsole().workspacesPerPlan();
+}
+
 /** The first invoice a workspace subscription would make, computed on the server from the plan. Writes nothing. */
 export async function previewWorkspaceSubscription(fields: WorkspaceSubscriptionFields): Promise<FirstInvoice> {
   await billingConsole();

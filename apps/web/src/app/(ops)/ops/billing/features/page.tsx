@@ -1,7 +1,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
 import { FeatureMaster } from '@/features/ops/components/FeatureMaster.tsx';
-import { listFeatureMaster, platformOperator } from '@/server/operator';
+import { countWorkspacesPerPlan, listFeatureMaster, listPlans, platformOperator } from '@/server/operator';
 import { FeatureFormClient } from './FeatureFormClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -14,10 +14,17 @@ export async function generateMetadata(): Promise<Metadata> {
 // and error.tsx beside this page.
 export default async function FeatureMasterPage() {
   await platformOperator();
-  const features = await listFeatureMaster();
+  const [features, plans, workspacesPerPlan] = await Promise.all([
+    listFeatureMaster(),
+    listPlans(),
+    countWorkspacesPerPlan(),
+  ]);
   return (
     <FeatureMaster
       add={<FeatureFormClient />}
+      // Only workspace plans pick features.
+      plans={plans.filter((plan) => plan.audience === 'workspace')}
+      workspacesPerPlan={workspacesPerPlan}
       rows={features.map((feature) => ({ ...feature, edit: <FeatureFormClient feature={feature} /> }))}
     />
   );

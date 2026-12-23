@@ -1,12 +1,12 @@
 # ADR-023: How plan features gate the app (entitlements)
 
-- **Status:** Proposed, 11 Dec 2026. Points 1, 5 and 6 are the owner's to decide; points 2, 3, 4, 7 and 8 are the developer's. It becomes Accepted when the owner confirms or changes points 1, 5 and 6 on #1367; the date and both deciders are then written here.
+- **Status:** Accepted, 11 Dec 2026. The owner accepted points 1, 5 and 6 as proposed (on #1367); points 2, 3, 4, 7 and 8 are the developer's.
 - **Ticket:** AIV-P5-038 (#1367), epic AIV-P2-E08 (#291). Gates AIV-P5-039 to AIV-P5-045 (#1353 to #1359).
 - **Extends:** AGENTS.md 1.8 (paying never changes ranking) and its architecture test. Changes no other rule.
 
 ## Context
 
-Artboards 5.1 to 5.3 draw a five-step model: a **feature master**, **plans** that pick features and set limits, **subscriptions** that add add-ons and agreed overrides for one workspace, **entitlements** worked out per workspace, and the **main app**, where routes, buttons, emails and the API show, lock or limit. The master holds 14 features in 6 groups, such as `core.seats` (a limit), `evidence.checks` (a monthly quota, AED 5 each above it), `interviews.live` (on, off or add-on) and `packs.client` (on or off).
+Artboards 5.1 to 5.3 draw a five-step model: a **feature master**, **plans** that pick features and set limits, **subscriptions** that add add-ons and agreed overrides for one workspace, **entitlements** worked out per workspace, and the **main app**, where routes, buttons, emails and the API show, lock or limit. The master holds 16 features in 7 groups, such as `core.members` (a limit), `evidence.checks` (a monthly quota, AED 5 each above it), `interviews.live` (on, off or add-on) and `packs.client` (on or off).
 
 Gating the app on a paid plan touches the safety rules: paying never changes ranking (1.8), thin evidence is a gap and never a lower score (1.6), lower-ranked candidates stay visible (1.5). The pilot has every feature on and shows no price (#703). The billing module is AIV-P4-001 (#164). Operator work is paused until the pilot gate (CLAUDE.md); this decision records the rules so the build tickets do not invent them.
 

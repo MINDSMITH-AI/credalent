@@ -20,6 +20,8 @@ export type WorkspaceSubscriptionStore = {
   byRequestKey(requestKey: string): Promise<WorkspaceSubscription | null>;
   /** The workspace's subscription, if it has one: a preview never promises a creation that would be refused. */
   byWorkspace(workspaceId: string): Promise<WorkspaceSubscription | null>;
+  /** Workspaces per plan id, for subscriptions that have started by `today` (a UTC day). Counts only. */
+  countByPlan(today: string): Promise<Record<string, number>>;
   /** False, inserting nothing, when the request key or the workspace already has a subscription. */
   insert(subscription: WorkspaceSubscription & { requestKey: string; createdAt: Date }): Promise<boolean>;
   /** The platform audit log, in this transaction (last statement before commit, AGENTS.md 3.6). */
@@ -70,6 +72,8 @@ export function subscriptionUseCases({ inTransaction, inAccount, workspaceExists
   }
 
   return {
+    workspacesPerPlan: () => inTransaction((store) => store.countByPlan(day(now()))),
+
     /** The first invoice the choice would make, for the preview. Writes nothing. */
     previewWorkspaceSubscription: (fields: WorkspaceSubscriptionFields): Promise<FirstInvoice> =>
       inTransaction(async (store) => {

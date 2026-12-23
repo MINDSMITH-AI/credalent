@@ -1,6 +1,6 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
-import { eq, sql } from 'drizzle-orm';
+import { count, eq, lte, sql } from 'drizzle-orm';
 import type { ComplimentaryStore, WorkspaceSubscriptionStore } from '../application/subscriptions.ts';
 import { planStore } from './planStore.ts';
 import { subscriptionStore } from './repository.ts';
@@ -28,6 +28,15 @@ export function workspaceSubscriptionStore(
         .from(workspaceSubscription)
         .where(eq(workspaceSubscription.workspaceId, workspaceId));
       return row ?? null;
+    },
+    async countByPlan(today) {
+      // One subscription per workspace (unique), so a row is a workspace.
+      const rows = await tx
+        .select({ planId: workspaceSubscription.planId, workspaces: count() })
+        .from(workspaceSubscription)
+        .where(lte(workspaceSubscription.startsOn, today))
+        .groupBy(workspaceSubscription.planId);
+      return Object.fromEntries(rows.map((row) => [row.planId, row.workspaces]));
     },
     async insert(row) {
       // No conflict target: either unique key (the request, the workspace) turns the insert into nothing.
