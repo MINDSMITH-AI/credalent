@@ -7,17 +7,18 @@ import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates } from '@credalent/candidates/composition';
-import { createDb, type Db } from '@credalent/db';
+import { createDb, withWorkspace, type Db } from '@credalent/db';
 import type { Competency, JobsContract, PublicJobsContract } from '@credalent/jobs';
 import { createJobs, createPublicJobs } from '@credalent/jobs/composition';
 import {
   WorkspaceError,
   WorkspacePausedError,
+  type Action,
   type StatusChange,
   type WorkspaceContext,
   type WorkspacesContract,
 } from '@credalent/workspaces';
-import { createWorkspaces } from '@credalent/workspaces/composition';
+import { createWorkspaceDirectory, createWorkspaces, endTrialAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -29,6 +30,7 @@ const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent
 const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
 const OMAR = '0190d4a2-0000-7000-8000-00000000a0a1'; // admin of Gulf Talent Partners
 const PIA = '0190d4a2-0000-7000-8000-00000000a0f1'; // operator
+const LINA = '0190d4a2-0000-7000-8000-00000000a0a2'; // a recruiter Omar removes
 const NOW = new Date('2026-11-19T09:00:00.000Z');
 
 let container: StartedPostgreSqlContainer;
@@ -281,5 +283,129 @@ describe('row locks: a status change and the work in flight', () => {
       await workspaces.setWorkspaceType(ctx, 'in_house');
     });
     await expect(second).resolves.toBeUndefined();
+  });
+});
+
+// AIV-P5-057 (owner, 23 Dec 2026): an ended trial pauses nothing. The workspace reads the default plan, as one with no
+// subscription does (AIV-P5-042), and only the console shows "Trial ended".
+const ENDED = '2020-01-01';
+const extend = (days: 7 | 14, expectedEndsOn: string, contract: WorkspacesContract) =>
+  contract.extendTrial({
+    operatorId: PIA,
+    workspaceId: gulf,
+    days,
+    expectedEndsOn,
+    reason: 'Agreed on a call with the workspace admin',
+  });
+const onDay = (day: string) => createWorkspaces(app, audit, () => new Date(`${day}T09:00:00.000Z`));
+const trial = async () =>
+  (
+    await admin.execute<{ ends: string | null; days: number }>(
+      sql`select trial_ends_on::text as ends, trial_extended_days as days from workspaces.workspace where id = ${gulf}`,
+    )
+  )[0];
+const setTrial = (ends: string, days = 0) =>
+  admin.execute(sql`update workspaces.workspace set status = 'active', trial_ends_on = ${ends},
+    trial_extended_days = ${days} where id = ${gulf}`);
+const listed = async (showEndedTrials: boolean) =>
+  (await createWorkspaceDirectory(app, { showEndedTrials }).listStatuses()).find((w) => w.id === gulf);
+
+describe('Feature: A workspace trial', () => {
+  beforeAll(async () => {
+    await setTrial(ENDED);
+  });
+
+  // SAFETY: mutation check: withWorkspace gave an ended trial the status `suspended` (context.ts) -> the next two tests and
+  // the ranking check in assessment.test.ts failed
+  it('Scenario: A trial that ended refuses no action, and every job and candidate is still there', async () => {
+    const before = await ranking();
+    await asOmar(async (ctx) => {
+      expect(ctx.status).toBe('active');
+      // At the one enforcement point every write goes through: recording a decision and approving a deletion request among them.
+      const writes: Action[] = [
+        'job.create',
+        'job.publish',
+        'decision.record',
+        'candidate.erase',
+        'candidate.message',
+        'pack.prepare',
+        'member.invite',
+        'workspace.settings',
+        'file.upload',
+        'assistant.ask',
+      ];
+      for (const action of writes)
+        await expect(workspaces.authorize(ctx, action, { jobId: before.jobs[0]?.[0] ?? '' })).resolves.toBeUndefined();
+    });
+    expect(await ranking()).toEqual(before);
+  });
+
+  it('Scenario: the admin adds a job, unpublishes one and removes a member', async () => {
+    const jobsBefore = (await ranking()).jobs;
+    const [first] = jobsBefore;
+    await asOmar((ctx) =>
+      jobs.createJob(ctx, {
+        title: 'Added after the trial ended',
+        jobType: 'software_engineering',
+        description: 'Synthetic.',
+        synthetic: true,
+      }),
+    );
+    await asOmar((ctx) => jobs.unpublishJob(ctx, first?.[0] ?? ''));
+    await asOmar((ctx) => workspaces.addSyntheticMember(ctx, LINA, 'recruiter'));
+    await asOmar((ctx) => workspaces.removeMember(ctx, LINA));
+    expect((await ranking()).jobs).toHaveLength(jobsBefore.length + 1);
+    expect(await publicJobs.listPublicJobs()).toEqual([]);
+  });
+
+  it('the console reads it as ended by the clock; where trials are not shown (the pilot) it does not', async () => {
+    expect(await listed(true)).toMatchObject({ status: 'active', trialEnded: true });
+    expect(await listed(false)).toMatchObject({ status: 'active', trialEnded: false });
+    const { summaries } = await createWorkspaceDirectory(app, { showEndedTrials: true }).listSummaries({
+      query: '',
+      offset: 0,
+      limit: 50,
+      status: 'trial_ended',
+    });
+    expect(summaries.map((w) => w.id)).toEqual([gulf]);
+  });
+
+  it('Scenario: Extend a trial: 14 days makes 10 Dec read 24 Dec, audited in both logs', async () => {
+    await setTrial('2026-12-10');
+    await extend(14, '2026-12-10', onDay('2026-12-11'));
+    expect(await trial()).toEqual({ ends: '2026-12-25', days: 14 });
+    await setTrial('2026-12-10');
+    await extend(14, '2026-12-10', onDay('2026-12-01'));
+    expect(await trial()).toEqual({ ends: '2026-12-24', days: 14 });
+    const values = { before: { trialEndsOn: '2026-12-10' }, after: { trialEndsOn: '2026-12-24' } };
+    expect((await operatorEntries()).at(-1)).toMatchObject({
+      action: 'workspace.trial_extended',
+      actor: { type: 'operator', id: PIA },
+      note: 'Agreed on a call with the workspace admin',
+      ...values,
+    });
+    expect((await platformLog()).at(-1)).toMatchObject({ action: 'workspace.trial_extended', subject_id: gulf });
+  });
+
+  it('refuses a second confirm, more than 30 days in all, a short reason and a workspace with no trial', async () => {
+    await expect(extend(14, '2026-12-10', workspaces)).rejects.toEqual(new WorkspaceError('status_conflict'));
+    await setTrial('2026-12-24', 21);
+    await expect(extend(14, '2026-12-24', workspaces)).rejects.toEqual(new WorkspaceError('trial_cap'));
+    await expect(
+      workspaces.extendTrial({
+        operatorId: PIA,
+        workspaceId: gulf,
+        days: 7,
+        expectedEndsOn: '2026-12-24',
+        reason: 'short',
+      }),
+    ).rejects.toEqual(new WorkspaceError('reason_required'));
+    expect(await trial()).toEqual({ ends: '2026-12-24', days: 21 });
+    await expect(
+      admin.execute(sql`update workspaces.workspace set trial_extended_days = 31 where id = ${gulf}`),
+    ).rejects.toMatchObject({ constraint: 'workspace_trial_extended_days_check' });
+    await withWorkspace(app, gulf, (tx) => endTrialAsSystem(tx, gulf));
+    expect(await trial()).toEqual({ ends: null, days: 21 });
+    await expect(extend(7, '2026-12-24', workspaces)).rejects.toEqual(new WorkspaceError('no_trial'));
   });
 });

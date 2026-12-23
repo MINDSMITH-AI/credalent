@@ -4,6 +4,7 @@ import { assertJobOpen, JobClosedError } from '@credalent/jobs';
 import {
   ForbiddenError,
   SecondFactorRequiredError,
+  trialEnded,
   type Action,
   type InWorkspace,
   type JobResource,
@@ -20,8 +21,10 @@ import { cache } from 'react';
 import { z } from 'zod';
 import { secondFactorHref } from '@/features/sign-in/domain/signIn.ts';
 import { getIdentity, getSessionUserId, sessionProof, type SessionLimits } from './auth';
+import { clock } from './clock';
 import { getDb, getProbeDb } from './db';
 import { env } from './env';
+import { pilotMode } from './flags';
 import { getJobs } from './jobs';
 
 // The request context (AIV-P0-010, ADR-005): every server action, route handler and recruiter page runs in the
@@ -32,7 +35,7 @@ let sessionWorkspaces: WorkspacesContract | undefined;
 // "Copy the link again" on a closed job's owner invitation is refused (AIV-P1-517); jobs is read when it is called, so
 // the two modules' app instances may be made in any order.
 export const getWorkspaces = (): WorkspacesContract =>
-  (workspaces ??= createWorkspaces(getDb(), createAudit(getDb()), undefined, async (ctx, jobId) =>
+  (workspaces ??= createWorkspaces(getDb(), createAudit(getDb()), clock, async (ctx, jobId) =>
     assertJobOpen(await getJobs().getJob(ctx, jobId)),
   ));
 
@@ -199,6 +202,8 @@ export const currentMembership = cache(async () => {
     workspaceName: workspace.name,
     synthetic: workspace.synthetic,
     status: workspace.status,
+    // AIV-P5-057: admins are told their trial ended, and nobody else; nothing is locked by it. Never in the pilot.
+    trialEnded: role === 'admin' && !pilotMode() && trialEnded(workspace.trialEndsOn, clock()),
   };
 });
 

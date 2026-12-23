@@ -102,6 +102,11 @@ const FIELD_OF: Record<SubscriptionErrorCode, FormField | null> = {
   override_ends_on_required: 'extras',
   override_ends_on_invalid: 'extras',
   override_conflict: 'extras',
+  // A change of plan or seats (AIV-P5-057) is made on the workspace's page, never on this form.
+  no_subscription: null,
+  seats_in_use: null,
+  unchanged: null,
+  changed: null,
 };
 
 /** The field a refusal belongs to (an override's own row when it names a feature); null for one about the whole change. */

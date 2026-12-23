@@ -15,10 +15,13 @@ import { WorkspaceStatus } from './WorkspaceBadges.tsx';
 export function WorkspaceDetail({
   workspace,
   history,
+  accountActions,
   children,
 }: {
   workspace: WorkspaceRow;
   history: OperatorActionRow[];
+  /** The "Account actions" card (AIV-P5-057); absent while the pilot runs. */
+  accountActions?: ReactNode;
   children?: ReactNode;
 }) {
   const t = useTranslations('ops.workspaces');
@@ -28,13 +31,14 @@ export function WorkspaceDetail({
     [t('columns.created', { timeZone: zoneLabel(timeZone) }), t('createdOn', { value: workspace.createdAt })],
     [t('columns.members'), t('count', { count: workspace.activeMembers })],
     [t('columns.jobs'), t('count', { count: workspace.jobs })],
-    [t('columns.status'), <WorkspaceStatus key="status" status={workspace.status} />],
+    [t('columns.status'), <WorkspaceStatus key="status" workspace={workspace} />],
   ];
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="flex min-w-0 flex-col gap-4">{children}</div>
       <aside className="flex flex-col gap-4">
+        {accountActions}
         <Card title={t('detail.facts')} level={2}>
           <dl className="flex flex-col divide-y divide-border">
             {facts.map(([term, value]) => (

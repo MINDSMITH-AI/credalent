@@ -63,6 +63,8 @@ const GLOBAL_TABLES: Record<string, string> = {
     "A workspace's subscription (AIV-P5-028): platform data an operator starts, opaque workspace and plan ids, a start day and VAT rate; no tenant data, no personal data (ADR-012 point 6), never changed or removed.",
   'billing.subscription_addon':
     'The add-ons a workspace subscription takes (AIV-P5-041): the subscription id and feature keys only; no tenant data, no personal data (ADR-012 point 6).',
+  'billing.subscription_change':
+    'platform data: a change of a workspace subscription (opaque ids, plan and seats), added and read only, no personal data',
   'billing.subscription_override':
     'The values agreed for one workspace subscription (AIV-P5-041): the subscription id, a feature key, a value and its last day; no tenant data, no personal data (ADR-012 point 6).',
   'ops.platform_setting':

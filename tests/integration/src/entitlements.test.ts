@@ -19,6 +19,7 @@ import {
   createSubscriptions,
 } from '@credalent/billing/composition';
 import { createDb, type Db } from '@credalent/db';
+import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -127,7 +128,12 @@ beforeAll(async () => {
   const subscriptions = createSubscriptions(
     app,
     audit,
-    { workspaceExists: async () => true, accountExists: async () => true },
+    {
+      workspaceExists: async () => true,
+      accountExists: async () => true,
+      seatsInUse: async () => 0,
+      onSubscribed: async () => {},
+    },
     () => now,
   );
   const start = (requestKey: string, workspaceId: string, planId: string, members: number) =>
@@ -285,5 +291,55 @@ describe('entitlementsFor end to end', () => {
   it('with the pilot on, every key is allowed whatever is stored', async () => {
     const pilot = createEntitlements(app, { pilot: true });
     expect(await pilot.check(NO_PLAN, 'intake.email', 1_000_000)).toBe('allowed');
+  });
+});
+
+describe('a plan change and an ended trial (AIV-P5-057)', () => {
+  const exists = {
+    workspaceExists: async () => true,
+    accountExists: async () => true,
+    seatsInUse: async () => 0,
+    onSubscribed: async () => {},
+  };
+
+  // SAFETY: mutation check: read the subscription for 1970 in entitlementStore -> this test failed (still Team after its day)
+  it('reads the old plan while a change is for a later day, and the new one from its day', async () => {
+    now = new Date('2027-05-10T09:00:00.000Z');
+    await createSubscriptions(app, createAudit(app), exists, () => now).changePlan({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-0000000000d1',
+      basedOn: 0,
+      effectiveOn: '2027-06-01',
+      reason: 'Agreed on a call with the workspace admin',
+      fields: { workspaceId: GULF, planId: business, members: 25, when: 'renewal' },
+    });
+    const pending = await of(GULF);
+    expect([pending['core.members'], pending['core.jobs']]).toEqual([
+      { kind: 'limit', value: 12, source: 'plan' },
+      { kind: 'limit', value: 5, source: 'plan' },
+    ]);
+    now = new Date('2027-06-01T00:00:00.000Z');
+    const started = await of(GULF);
+    expect([started['core.members'], started['core.jobs']]).toEqual([
+      { kind: 'limit', value: 25, source: 'plan' },
+      { kind: 'limit', value: 20, source: 'plan' },
+    ]);
+  });
+
+  // ADR-023 point 17: a trial that ended has no pause; the check reads the default plan and nothing about the trial.
+  it('a workspace whose trial ended, with no subscription, reads the default plan', async () => {
+    await mark(starter);
+    const { id } = await createWorkspaces(app, createAudit(app)).createWorkspace({
+      name: 'Trial Agency',
+      company: 'Trial Agency',
+      hiringFocus: 'AI',
+      synthetic: true,
+      creatorUserId: PIA,
+    });
+    await admin.execute(sql`update workspaces.workspace set trial_ends_on = '2027-05-01' where id = ${id}`);
+    const got = await of(id);
+    expect(got['core.members']).toEqual({ kind: 'limit', value: 3, source: 'default-plan' });
+    expect(got['packs.client']).toEqual({ kind: 'off', source: 'default-plan' });
+    expect(await check.check(id, 'core.members', 2)).toBe('allowed');
   });
 });

@@ -75,7 +75,7 @@ export function createVatMaster(
 export function createSubscriptions(
   db: Db,
   audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
-  exists: Pick<Ports, 'workspaceExists' | 'accountExists'>,
+  app: Pick<Ports, 'workspaceExists' | 'accountExists' | 'seatsInUse' | 'onSubscribed'>,
   now: () => Date = () => new Date(),
 ): SubscriptionConsole {
   return subscriptionUseCases({
@@ -83,7 +83,7 @@ export function createSubscriptions(
       withWorkspace(db, workspaceId, (tx) => work(workspaceSubscriptionStore(tx, audit, workspaceId))),
     inAccount: (accountId, work) => withCandidateAccount(db, accountId, (tx) => work(complimentaryStore(tx, audit))),
     countByPlan: (today) => db.transaction((tx) => countWorkspacesByPlan(tx, today)),
-    ...exists,
+    ...app,
     newId: () => uuidv7(),
     now,
   });
@@ -92,7 +92,7 @@ export function createSubscriptions(
 /** A workspace's add-ons and live overrides, keyed on the request context's workspace id (ADR-012 point 6, #1356). */
 export function createSubscriptionReader(db: Db, now: () => Date = () => new Date()): SubscriptionReader {
   return subscriptionReadUseCases({
-    find: (workspaceId) => db.transaction((tx) => findSubscriptionExtras(tx, workspaceId)),
+    find: (workspaceId, today) => db.transaction((tx) => findSubscriptionExtras(tx, workspaceId, today)),
     now,
   });
 }
@@ -123,12 +123,13 @@ export function createEntitlements(
     pilot,
     now,
     ...(memo && { memo }),
-    inTransaction: (work) => db.transaction((tx) => work(entitlementStore(tx))),
+    inTransaction: (work) => db.transaction((tx) => work(entitlementStore(tx, now))),
   });
 }
 
-const entitlementStore = (tx: Tx) => ({
-  subscription: (workspaceId: string) => findSubscriptionExtras(tx, workspaceId),
+const entitlementStore = (tx: Tx, now: () => Date) => ({
+  // The plan and members in force on the clock's UTC day, so a plan change applies from its day (AIV-P5-057).
+  subscription: (workspaceId: string) => findSubscriptionExtras(tx, workspaceId, now().toISOString().slice(0, 10)),
   plan: (id: string) => findPlan(tx, id),
   defaultPlan: () => findDefaultPlan(tx),
   master: () => listFeatures(tx),
@@ -145,7 +146,7 @@ const usage = ({ pilot, timeZoneOf, now = () => new Date() }: MeterConfig) =>
     storeFor: usageStore,
     timeZoneOf,
     entitlementOf: async (tx, workspaceId, key) => {
-      const read = entitlementUseCases({ pilot, now, inTransaction: (work) => work(entitlementStore(tx)) });
+      const read = entitlementUseCases({ pilot, now, inTransaction: (work) => work(entitlementStore(tx, now)) });
       return (await read.entitlementsFor(workspaceId))[key];
     },
     now,

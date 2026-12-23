@@ -45,6 +45,8 @@ export type Workspace = {
   synthetic: boolean;
   status: WorkspaceStatus;
   createdAt: Date;
+  /** The trial's last day (UTC, `YYYY-MM-DD`); null for a workspace not on trial, or one that has subscribed. */
+  trialEndsOn: string | null;
 };
 
 /**
@@ -60,10 +62,21 @@ export type WorkspaceSummary = {
   status: WorkspaceStatus;
   /** Members whose status is active; invited and removed members are not counted. */
   activeMembers: number;
+  trialEndsOn: string | null;
+  /** Days an operator has added to the trial so far, of `MAX_TRIAL_EXTENSION_DAYS`. */
+  trialExtendedDays: number;
+  /** Shown on the console only (AIV-P5-057): nothing is refused because of it. Always false while the pilot runs. */
+  trialEnded: boolean;
 };
 
 /** A workspace's status and created date, the console home's counts (AIV-P2-051): an opaque id, never a name. */
-export type WorkspaceStatusFact = Pick<WorkspaceSummary, 'id' | 'status' | 'createdAt'>;
+export type WorkspaceStatusFact = Pick<WorkspaceSummary, 'id' | 'status' | 'createdAt' | 'trialEnded'>;
+
+/** What the console lists a workspace as: an active one whose trial ended counts as that, not as Active. */
+export const LISTED_STATUSES = [...WORKSPACE_STATUSES, 'trial_ended'] as const;
+export type ListedStatus = (typeof LISTED_STATUSES)[number];
+export const listedStatus = ({ status, trialEnded }: { status: WorkspaceStatus; trialEnded: boolean }): ListedStatus =>
+  status === 'active' && trialEnded ? 'trial_ended' : status;
 
 /**
  * The workspace a user works in (AIV-P2-060): the pointer while they are still an active member there, otherwise their
@@ -138,6 +151,8 @@ const MESSAGES = {
   not_synthetic: 'Only a synthetic demo workspace can be seeded or purged.',
   no_workspace: 'No such workspace',
   status_conflict: 'The workspace status has changed. Reload and try again.',
+  no_trial: 'This workspace has no trial to extend.',
+  trial_cap: 'A trial can be extended by 30 days in total. Start a subscription instead.',
   reason_required: 'Give a reason of at least 10 characters.',
   jobs_required: 'Choose the jobs this person works on.',
   jobs_not_allowed: 'Admins and recruiters see every job; they are not given jobs.',

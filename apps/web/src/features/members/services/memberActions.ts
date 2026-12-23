@@ -12,6 +12,7 @@ import { getJobs } from '@/server/jobs';
 import { getNotifications, outboundOn, senderFor } from '@/server/notifications';
 import { getOAuth } from '@/server/oauth';
 import { refusedToNoAccess } from '@/server/noAccess';
+import { clock } from '@/server/clock';
 import { getAudit } from '@/server/operator';
 import { getWorkspaces, inActiveWorkspace, workspaceAction } from '@/server/workspace';
 import { inviteQuery } from '../domain/accept.ts';
@@ -108,7 +109,7 @@ async function reissueLock(ctx: WorkspaceContext, invitationId: string, jobId?: 
   const workspaces = getWorkspaces();
   const listed = jobId ? await workspaces.listJobInvitations(ctx, jobId) : await workspaces.listInvitations(ctx);
   const invitation = listed.find((i) => i.id === invitationId);
-  return invitation && invitationState(invitation, new Date()) !== 'open' ? featureLock(ctx, 'core.members') : null;
+  return invitation && invitationState(invitation, clock()) !== 'open' ? featureLock(ctx, 'core.members') : null;
 }
 
 const logFailure = (area: string, error: unknown) =>

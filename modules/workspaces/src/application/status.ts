@@ -1,9 +1,11 @@
 import type { NewEntry, PlatformAction } from '@credalent/audit';
+import { canExtend, extendedTrialEnd, type TrialExtension } from '../domain/trial.ts';
 import { MIN_REASON_LENGTH, STATUS_CHANGES, WorkspaceError, type StatusChange } from '../domain/workspace.ts';
 import type { WorkspaceStore } from './workspaces.ts';
 
 export type StatusPorts<Tx> = {
   inWorkspace<T>(workspaceId: string, work: (store: WorkspaceStore, tx: Tx) => Promise<T>): Promise<T>;
+  now?: () => Date;
 };
 
 /**
@@ -12,8 +14,17 @@ export type StatusPorts<Tx> = {
  */
 export type ChangeStatusInput = { operatorId: string; workspaceId: string; change: StatusChange; reason: string };
 
+/** `expectedEndsOn` is the end day the preview showed: a second confirm, or a stale page, extends nothing. */
+export type ExtendTrialInput = {
+  operatorId: string;
+  workspaceId: string;
+  days: TrialExtension;
+  expectedEndsOn: string;
+  reason: string;
+};
+
 /** Operator changes to a workspace's status (AIV-P2-037, ADR-012 points 6 to 8). Callers check the operator policy. */
-export function statusUseCases<Tx>({ inWorkspace }: StatusPorts<Tx>) {
+export function statusUseCases<Tx>({ inWorkspace, now = () => new Date() }: StatusPorts<Tx>) {
   return {
     /**
      * Inside withWorkspace(<the workspace>) as the app role: lock the row, check it is still in the change's `from`
@@ -40,6 +51,32 @@ export function statusUseCases<Tx>({ inWorkspace }: StatusPorts<Tx>) {
           after: { status: to },
         };
         await store.operatorAudit(workspaceId, operatorId, entry);
+      });
+    },
+
+    /**
+     * Adds 7 or 14 days to a trial, 30 at most in all (AIV-P5-057), audited last in both logs as `changeStatus` is.
+     * Throws `WorkspaceError` (`reason_required`, `not_found`, `no_trial`, `status_conflict`, `trial_cap`).
+     */
+    async extendTrial({ operatorId, workspaceId, days, expectedEndsOn, ...input }: ExtendTrialInput): Promise<void> {
+      const reason = input.reason.trim();
+      if (reason.length < MIN_REASON_LENGTH) throw new WorkspaceError('reason_required');
+      await inWorkspace(workspaceId, async (store) => {
+        const workspace = await store.lockWorkspaceStatus(workspaceId);
+        if (!workspace) throw new WorkspaceError('not_found');
+        const { trialEndsOn, trialExtendedDays } = workspace;
+        if (!trialEndsOn) throw new WorkspaceError('no_trial');
+        if (trialEndsOn !== expectedEndsOn) throw new WorkspaceError('status_conflict');
+        if (!canExtend(trialExtendedDays, days)) throw new WorkspaceError('trial_cap');
+        const endsOn = extendedTrialEnd(trialEndsOn, days, now());
+        await store.updateTrial(workspaceId, endsOn, trialExtendedDays + days);
+        await store.operatorAudit(workspaceId, operatorId, {
+          action: 'workspace.trial_extended',
+          subject: { type: 'workspace', id: workspaceId },
+          note: reason,
+          before: { trialEndsOn },
+          after: { trialEndsOn: endsOn },
+        });
       });
     },
   };

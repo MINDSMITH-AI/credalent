@@ -152,7 +152,12 @@ beforeAll(async () => {
   const subscriptions = createSubscriptions(
     app,
     audit,
-    { workspaceExists: async () => true, accountExists: async () => true },
+    {
+      workspaceExists: async () => true,
+      accountExists: async () => true,
+      seatsInUse: async () => 0,
+      onSubscribed: async () => {},
+    },
     () => now,
   );
   const planId = await plans.createPlan({ operatorId: PIA, fields: plan('Small', 3) });

@@ -76,6 +76,40 @@ export async function approvedWorkspace(
   }
 }
 
+/** A Team plan of the artboards, saved and put on sale through the console: AED 1,450 a month, 10 members. */
+export async function teamOnSale(page: Page, name: string) {
+  await page.goto('/ops/billing/plans/new');
+  await page.getByLabel('Plan name').fill(name);
+  await page.getByLabel('One-line description').fill('For a hiring team.');
+  await page.getByLabel('Price in AED').fill('1450');
+  await page.getByLabel('Members included', { exact: true }).fill('10');
+  await page.getByLabel('Live jobs', { exact: true }).fill('5');
+  await page.getByLabel('Extra member').fill('120');
+  await page.getByLabel('CVs read').fill('200');
+  await page.getByLabel('Evidence checks').fill('500');
+  await page.getByRole('button', { name: 'Preview pricing card' }).click();
+  await page.getByRole('button', { name: 'Save as draft' }).click();
+  await expect(page.getByRole('status')).toContainText('Saved as a draft.');
+  await page.goto('/ops/billing/plans');
+  await page.getByRole('button', { name: `Put on sale: ${name}` }).click();
+  const dialog = page.getByRole('dialog', { name: `Put ${name} on sale?` });
+  await dialog.getByLabel('Reason').fill('Finance approved the pilot price');
+  await dialog.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByRole('status').filter({ hasText: `${name} is on sale.` })).toBeVisible();
+}
+
+/** Puts `workspaceId` on a trial ending `endsOn`: nothing in the app starts one yet (AIV-P5-056, #1364). */
+export async function onTrial(workspaceId: string, endsOn: string) {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    await withWorkspace(db, workspaceId, (tx) =>
+      tx.execute(sql`update workspaces.workspace set trial_ends_on = ${endsOn} where id = ${workspaceId}`),
+    );
+  } finally {
+    await db.$client.end();
+  }
+}
+
 const competency = (name: string, weightPercent: number): Competency => ({
   name,
   evidenceExpected: `Evidence of ${name.toLowerCase()}`,

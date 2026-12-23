@@ -51,6 +51,8 @@ export async function onSmallPlan(workspaceId: string): Promise<void> {
     await createSubscriptions(db, audit, {
       workspaceExists: async () => true,
       accountExists: async () => true,
+      seatsInUse: async () => 0,
+      onSubscribed: async () => {},
     }).createWorkspaceSubscription({
       operatorId,
       requestKey: crypto.randomUUID(),

@@ -172,6 +172,8 @@ beforeAll(async () => {
   const subscriptions = createSubscriptions(app, audit, {
     workspaceExists: async () => true,
     accountExists: async () => true,
+    seatsInUse: async () => 0,
+    onSubscribed: async () => {},
   });
   for (const [n, workspaceId, fields] of [
     [1, ws.gulf, plan('Small', 3, 1, false)],

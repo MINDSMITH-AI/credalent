@@ -17,6 +17,7 @@
 // Section counts only where a contract supplies a real one (AGENTS.md 1.7, AIV-P1-094): Inbox (AIV-P1-021), Interviews
 // (AIV-P2-002).
 import { useTranslations } from '@credalent/i18n/react';
+import { Clock } from 'lucide-react';
 import { Avatar, Button, Chip, IconButton, Logo, Note, PageContainer } from '@credalent/ui';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -475,6 +476,13 @@ export function AppShell({
         <PageContainer as="main" id="content" data-page-shell tabIndex={-1}>
           {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
           {member?.workspace.status === 'suspended' && <Note className="max-w-none">{t('paused')}</Note>}
+          {/* AIV-P5-057: shown to admins only (the server decides); nothing is paused, so no lock, price or link. */}
+          {member?.trialEnded && (
+            <Note className="flex max-w-none items-start gap-2">
+              <Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              <span>{t('trialEnded')}</span>
+            </Note>
+          )}
           {children}
         </PageContainer>
       </div>

@@ -493,6 +493,18 @@ describe('A match is only shown from cited evidence (AIV-P1-325)', () => {
       [tarek, 2, true, 0, 0],
     ]);
 
+    // AIV-P5-057: a trial that ended changes no rank and no backed score, and the workspace is not paused.
+    const stored = () =>
+      admin.execute(
+        sql`select id, candidate_id, backed_score, upper_bound from assessment.result where job_id = ${jobId} order by id`,
+      );
+    const results = await stored();
+    await admin.execute(sql`update workspaces.workspace set trial_ends_on = '2020-01-01' where id = ${w1}`);
+    expect(await as(ALEX, w1, async (ctx) => ctx.status)).toBe('active');
+    expect(await ranking()).toEqual(before);
+    expect(await stored()).toEqual(results);
+    await admin.execute(sql`update workspaces.workspace set trial_ends_on = null where id = ${w1}`);
+
     // Scenario: Two workspaces. W2 scores the same person id with evidence on its own job.
     const other = await approvedJob(w2);
     await as(ALEX, w2, (ctx) =>

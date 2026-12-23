@@ -1,22 +1,40 @@
 import type { NewEntry, NewPlatformEntry } from '@credalent/audit';
+import type { Tx } from '@credalent/db/client';
 import type { Feature } from '../domain/feature.ts';
-import type { Plan } from '../domain/plan.ts';
+import type { Money, Plan } from '../domain/plan.ts';
+import {
+  addOnsHeld,
+  appliedChanges,
+  pendingChange,
+  renewalAfter,
+  termsOn,
+  type Change,
+  type ChangeWhen,
+  CHANGE_WHEN,
+  type Terms,
+} from '../domain/subscriptionChange.ts';
 import { entitlementsAt, type Subscription } from '../domain/subscription.ts';
 import { liveOverrides, type Override, type OverrideValue } from '../domain/subscriptionExtras.ts';
 import type { VatTreatment } from '../domain/vat.ts';
 import {
   checkComplimentary,
+  checkReason,
   checkWorkspaceSubscription,
+  invoiceFor,
   plusEndsAt,
   SubscriptionError,
   type ComplimentaryFields,
   type FirstInvoice,
+  vatOn,
+  type SubscriptionPeriod,
   type WorkspaceSubscription,
   type WorkspaceSubscriptionFields,
 } from '../domain/workspaceSubscription.ts';
 
 /** Workspace subscriptions over one transaction, with the platform audit write in it. */
 export type WorkspaceSubscriptionStore = {
+  /** The transaction itself, for the app's `onSubscribed`. */
+  tx: Tx;
   plan(id: string): Promise<Plan | null>;
   /** The feature master, locked for share so a feature's type cannot change while values are checked against it. */
   master(): Promise<Feature[]>;
@@ -27,6 +45,23 @@ export type WorkspaceSubscriptionStore = {
   /** False, inserting nothing, when the request key or the workspace already has a subscription. */
   insert(subscription: WorkspaceSubscription & { requestKey: string; createdAt: Date }): Promise<boolean>;
   insertExtras(subscriptionId: string, addOns: readonly string[], overrides: readonly Override[]): Promise<void>;
+  /** Held until commit, so two changes of one subscription run one after the other and each reads the other's. */
+  lockChanges(subscriptionId: string): Promise<void>;
+  addOnKeys(subscriptionId: string): Promise<string[]>;
+  /** In the order they were recorded. */
+  changes(subscriptionId: string): Promise<Change[]>;
+  changeByRequestKey(requestKey: string): Promise<{ id: string } | null>;
+  insertChange(
+    change: Terms & {
+      effectiveOn: string;
+      id: string;
+      requestKey: string;
+      subscriptionId: string;
+      vatVersionId: string;
+      vatRateBp: number;
+      createdAt: Date;
+    },
+  ): Promise<void>;
   /** The platform audit log, in this transaction (last statement before commit, AGENTS.md 3.6). */
   recordPlatform(entry: NewPlatformEntry): Promise<void>;
   /** The workspace's own audit log, as the operator, in this transaction (ADR-023 point 8). */
@@ -65,11 +100,53 @@ export type Ports = {
   workspaceExists(workspaceId: string): Promise<boolean>;
   /** Whether a candidate account (an identity user) exists with this id; never reads a name or an email. */
   accountExists(accountId: string): Promise<boolean>;
+  /** The members using a seat today, from the app's own metadata read (the workspaces module owns them). */
+  seatsInUse(workspaceId: string): Promise<number>;
+  /** Runs in the subscription's transaction: subscribing ends the workspace's trial (AIV-P5-057). */
+  onSubscribed(tx: Tx, workspaceId: string): Promise<void>;
   newId(): string;
   now(): Date;
 };
 
 /** An operator's change: the operator's id comes from the session and the key from the form, never an amount. */
+export type PlanChangeFields = { workspaceId: string; planId: string; members: number; when: ChangeWhen };
+/** `basedOn` is the preview's: the number of changes it was made from. A change since then refuses the confirm. */
+export type ChangePlanInput = {
+  operatorId: string;
+  requestKey: string;
+  basedOn: number;
+  /** The preview's start day: a confirm that would now start on another day is refused. */
+  effectiveOn: string;
+  reason: string;
+  fields: PlanChangeFields;
+};
+/** A workspace's subscription as the console shows it today. */
+export type SubscriptionOverview = {
+  planId: string;
+  planName: string;
+  members: number;
+  period: SubscriptionPeriod;
+  renewsOn: string;
+  /** A change recorded but not started yet. */
+  pending: { planName: string; members: number; effectiveOn: string } | null;
+  basedOn: number;
+};
+/** What a change would do, computed on the server. Every amount is before VAT. */
+export type PlanChangePreview = {
+  /** Today's plan and seats. */
+  from: { planName: string; members: number };
+  to: { planName: string; members: number };
+  /** The change still to come that this one replaces; `cancels` when this one is a return to today's terms. */
+  replaces: { planName: string; members: number; effectiveOn: string; cancels: boolean } | null;
+  effectiveOn: string;
+  renewsOn: string;
+  /** The next renewal's invoice without this change (a pending one included), and with it. */
+  currentNext: Money;
+  next: Money;
+  /** Add-ons held today that end with this change, by label. */
+  endedAddOns: string[];
+  basedOn: number;
+};
 export type CreateWorkspaceSubscriptionInput = {
   operatorId: string;
   requestKey: string;
@@ -88,12 +165,49 @@ const extrasValues = (addOns: readonly string[], overrides: readonly Override[])
 
 const day = (at: Date) => at.toISOString().slice(0, 10);
 
+/** The subscription with its changes and the plans they name; `no_subscription` without one. */
+async function loadTerms(store: WorkspaceSubscriptionStore, workspaceId: string) {
+  const subscription = await store.byWorkspace(workspaceId);
+  if (!subscription) throw new SubscriptionError('no_subscription');
+  const changes = await store.changes(subscription.id);
+  const planOf = async (id: string): Promise<Plan> => {
+    const plan = await store.plan(id);
+    if (!plan) throw new SubscriptionError('plan_not_found');
+    return plan;
+  };
+  return { subscription, changes, planOf };
+}
+
+/** One renewal's invoice for `terms`: the plan's price, its extra members and the add-ons it still offers. */
+async function renewalInvoice(
+  store: WorkspaceSubscriptionStore,
+  plan: Plan,
+  { members }: Terms,
+  period: SubscriptionPeriod,
+  addOnKeys: readonly string[],
+  on: string,
+) {
+  const master = await store.master();
+  const offered = addOnKeys.flatMap((key) => {
+    const value = plan.features[key];
+    return value?.kind === 'addon'
+      ? [{ key, label: master.find((f) => f.key === key)?.label ?? key, price: value.price }]
+      : [];
+  });
+  const vat = vatOn(await store.vatRules(), on);
+  return { vat, invoice: invoiceFor(plan, { members, period }, offered, vat, on), master };
+}
+
+const termValues = ({ planId, members }: Terms) => ({ subscriptionPlanId: planId, subscriptionMembers: members });
+
 export function subscriptionUseCases({
   inTransaction,
   inAccount,
   countByPlan,
   workspaceExists,
   accountExists,
+  seatsInUse,
+  onSubscribed,
   newId,
   now,
 }: Ports) {
@@ -105,8 +219,148 @@ export function subscriptionUseCases({
     return checkWorkspaceSubscription(fields, plan, await store.vatRules(), day(now()), await store.master());
   }
 
+  /** Everything a change needs: the one place its amounts and its day are made, for the preview and the confirm. */
+  async function changeOf(store: WorkspaceSubscriptionStore, fields: PlanChangeFields, seats: number) {
+    const { subscription, changes, planOf } = await loadTerms(store, fields.workspaceId);
+    const today = day(now());
+    const renewsOn = renewalAfter(subscription.startsOn, subscription.period, today);
+    if (!(CHANGE_WHEN as readonly string[]).includes(fields.when)) throw new SubscriptionError('starts_on_invalid');
+    const startedOn = subscription.startsOn > today ? subscription.startsOn : today;
+    const effectiveOn = fields.when === 'renewal' ? renewsOn : startedOn;
+    const plan = await planOf(fields.planId);
+    if (plan.audience !== 'workspace' || plan.status !== 'on_sale') throw new SubscriptionError('plan_not_on_sale');
+    // SAFETY: the seat floor. No member is ever removed by a change of seats.
+    if (fields.members < seats) throw new SubscriptionError('seats_in_use', undefined, seats);
+    const target = { planId: fields.planId, members: fields.members };
+    const sameAs = (terms: Terms) => terms.planId === target.planId && terms.members === target.members;
+    const onDay = termsOn(subscription, changes, effectiveOn);
+    const pending = pendingChange(subscription, changes, today);
+    // Nothing to record: it is already so, or it is the change already waiting for that day.
+    if (pending ? sameAs(pending) && pending.effectiveOn === effectiveOn : sameAs(onDay))
+      throw new SubscriptionError('unchanged');
+
+    const withThis = [...changes, { ...target, effectiveOn, recordedOn: today }];
+    const addOns = await store.addOnKeys(subscription.id);
+    const offering = new Map<string, Plan>();
+    for (const { planId } of appliedChanges(withThis, renewsOn).concat(appliedChanges(changes, renewsOn)))
+      offering.set(planId, await planOf(planId));
+    const offers = (planId: string, key: string) => offering.get(planId)?.features[key]?.kind === 'addon';
+    const renewal = async (history: readonly Change[]) => {
+      const terms = termsOn(subscription, history, renewsOn);
+      const planThen = await planOf(terms.planId);
+      const held = addOnsHeld(addOns, history, renewsOn, offers);
+      return renewalInvoice(store, planThen, terms, subscription.period, held, renewsOn);
+    };
+    const without = await renewal(changes);
+    const after = await renewal(withThis);
+    const current = termsOn(subscription, changes, today);
+    const currentPlan = await planOf(current.planId);
+    const master = await store.master();
+    const endedAddOns = addOnsHeld(addOns, changes, today, offers)
+      .filter((key) => !after.invoice.addOns.some((kept) => kept.key === key))
+      .map((key) => master.find((feature) => feature.key === key)?.label ?? key);
+    const preview: PlanChangePreview = {
+      from: { planName: currentPlan.name, members: current.members },
+      to: { planName: plan.name, members: target.members },
+      replaces: pending && {
+        planName: (await planOf(pending.planId)).name,
+        members: pending.members,
+        effectiveOn: pending.effectiveOn,
+        cancels: sameAs(current),
+      },
+      effectiveOn,
+      renewsOn,
+      currentNext: without.invoice.net,
+      next: after.invoice.net,
+      endedAddOns,
+      basedOn: changes.length,
+    };
+    return { subscription, onDay, target, preview, vat: vatOn(await store.vatRules(), effectiveOn), after };
+  }
+
   return {
     workspacesPerPlan: () => countByPlan(day(now())),
+
+    /** The workspace's subscription as of today, or null without one. */
+    subscriptionOf: (workspaceId: string): Promise<SubscriptionOverview | null> =>
+      inTransaction(workspaceId, async (store) => {
+        if (!(await store.byWorkspace(workspaceId))) return null;
+        const { subscription, changes, planOf } = await loadTerms(store, workspaceId);
+        const today = day(now());
+        const terms = termsOn(subscription, changes, today);
+        const pending = pendingChange(subscription, changes, today);
+        return {
+          planId: terms.planId,
+          planName: (await planOf(terms.planId)).name,
+          members: terms.members,
+          period: subscription.period,
+          renewsOn: renewalAfter(subscription.startsOn, subscription.period, today),
+          pending: pending && {
+            planName: (await planOf(pending.planId)).name,
+            members: pending.members,
+            effectiveOn: pending.effectiveOn,
+          },
+          basedOn: changes.length,
+        };
+      }),
+
+    /** What a change of plan or seats would do. Writes nothing. */
+    async previewPlanChange(fields: PlanChangeFields): Promise<PlanChangePreview> {
+      const seats = await seatsInUse(fields.workspaceId);
+      return inTransaction(fields.workspaceId, async (store) => (await changeOf(store, fields, seats)).preview);
+    },
+
+    /**
+     * Records a change of plan or seats with the operator's reason (`workspace.plan_changed` in the platform log, then in
+     * the workspace's own, both last in the same transaction). No amount is ever an input. Confirming again with the same
+     * `requestKey` writes nothing. Throws `SubscriptionError` (`no_subscription`, `plan_not_found`, `plan_not_on_sale`,
+     * `seats_in_use`, `members_invalid`, `period_invalid`, `unchanged`, `changed`, `vat_missing`, `reason_required`,
+     * `reason_has_contact`).
+     */
+    async changePlan(input: ChangePlanInput): Promise<void> {
+      const { operatorId, requestKey, basedOn, effectiveOn, reason, fields } = input;
+      const note = checkReason(reason);
+      // shortcut: the members are counted just before the transaction, not inside it (another module owns them); a
+      // member added in between is the entitlement check's seat limit (AIV-P5-042, #1356).
+      const seats = await seatsInUse(fields.workspaceId);
+      await inTransaction(fields.workspaceId, async (store) => {
+        const subscription = await store.byWorkspace(fields.workspaceId);
+        if (!subscription) throw new SubscriptionError('no_subscription');
+        await store.lockChanges(subscription.id);
+        if (await store.changeByRequestKey(requestKey)) return;
+        const { onDay, target, preview, vat, after } = await changeOf(store, fields, seats);
+        // A change since the preview, or a preview from before a renewal, would apply something other than what was shown.
+        if (preview.basedOn !== basedOn || preview.effectiveOn !== effectiveOn) throw new SubscriptionError('changed');
+        if (vat.rateBp === null) throw new SubscriptionError('vat_missing');
+        await store.insertChange({
+          id: newId(),
+          requestKey,
+          subscriptionId: subscription.id,
+          ...target,
+          effectiveOn: preview.effectiveOn,
+          vatVersionId: vat.versionId,
+          vatRateBp: vat.rateBp,
+          createdAt: now(),
+        });
+        const entry = {
+          action: 'workspace.plan_changed',
+          subject: { type: 'workspace', id: fields.workspaceId },
+          note,
+          before: termValues(onDay),
+        } as const;
+        const chosen = { ...termValues(target), subscriptionEffectiveOn: preview.effectiveOn };
+        await store.recordPlatform({
+          ...entry,
+          actorId: operatorId,
+          after: {
+            ...chosen,
+            subscriptionTotalMinor: after.invoice.total.amountMinor,
+            subscriptionCurrency: after.invoice.total.currency,
+          },
+        });
+        await store.recordWorkspace(operatorId, { ...entry, after: chosen });
+      });
+    },
 
     /** The first invoice the choice would make, for the preview. Writes nothing. */
     previewWorkspaceSubscription: (fields: WorkspaceSubscriptionFields): Promise<FirstInvoice> =>
@@ -148,6 +402,7 @@ export function subscriptionUseCases({
         }
         const keys = addOns.map((addOn) => addOn.key);
         await store.insertExtras(subscription.id, keys, overrides);
+        await onSubscribed(store.tx, workspaceId);
         const chosen = {
           subscriptionPlanId: planId,
           subscriptionMembers: members,
@@ -210,12 +465,13 @@ export function subscriptionReadUseCases({
   find,
   now,
 }: {
-  find(workspaceId: string): Promise<SubscriptionExtras | null>;
+  /** The terms on `today` (a UTC day). */
+  find(workspaceId: string, today: string): Promise<SubscriptionExtras | null>;
   now(): Date;
 }) {
   return {
     async extrasFor(workspaceId: string): Promise<SubscriptionExtras | null> {
-      const stored = await find(workspaceId);
+      const stored = await find(workspaceId, day(now()));
       return stored && { ...stored, overrides: liveOverrides(stored.overrides, now()) };
     },
   };

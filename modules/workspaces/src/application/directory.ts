@@ -1,4 +1,9 @@
-import type { WorkspaceStatus, WorkspaceStatusFact, WorkspaceSummary } from '../domain/workspace.ts';
+import {
+  listedStatus,
+  type ListedStatus,
+  type WorkspaceStatusFact,
+  type WorkspaceSummary,
+} from '../domain/workspace.ts';
 
 export type DirectoryPorts = {
   /** Every workspace id, newest first. */
@@ -15,7 +20,7 @@ export type DirectoryPorts = {
 export type PendingApproval = { summary: WorkspaceSummary; creatorUserId: string | null };
 
 /** `status`: only workspaces in that status (AIV-P2-051, the console home's links); absent: every status. */
-export type DirectorySearch = { query: string; offset: number; limit: number; status?: WorkspaceStatus };
+export type DirectorySearch = { query: string; offset: number; limit: number; status?: ListedStatus };
 
 /** The operator console's workspace reads (ADR-012 point 6): platform facts only, never through an RLS bypass. */
 export function directoryUseCases({ listIds, readSummary, readCreator, readStatus }: DirectoryPorts) {
@@ -43,7 +48,7 @@ export function directoryUseCases({ listIds, readSummary, readCreator, readStatu
       const needle = query.trim().toLocaleLowerCase('en');
       const matching = all.filter(
         (s): s is WorkspaceSummary =>
-          s !== null && s.name.toLocaleLowerCase('en').includes(needle) && (!status || s.status === status),
+          s !== null && s.name.toLocaleLowerCase('en').includes(needle) && (!status || listedStatus(s) === status),
       );
       return { total: matching.length, summaries: matching.slice(offset, offset + limit) };
     },

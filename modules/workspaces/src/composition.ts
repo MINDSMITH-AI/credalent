@@ -11,6 +11,7 @@ import { directoryUseCases } from './application/directory.ts';
 import { settingsUseCases } from './application/settings.ts';
 import { invitationsUseCases, type InvitationPorts } from './application/invitations.ts';
 import { statusUseCases } from './application/status.ts';
+import { trialEnded } from './domain/trial.ts';
 import { syntheticUseCases } from './application/synthetic.ts';
 import { contextUseCases, type ContextPorts, type JobGrants } from './application/context.ts';
 import { workspacesUseCases } from './application/workspaces.ts';
@@ -33,6 +34,7 @@ import {
   listDirectory,
   listOwnMemberships,
   readAccess,
+  endTrialAsSystem,
   readClients,
   readCreator,
   readSettings,
@@ -91,7 +93,7 @@ export function createWorkspaces(
     ...settingsUseCases({ storeFor, authorize: context.authorize }),
     ...confirmationsUseCases({ storeFor, newId, now }),
     ...brandingUseCases({ storeFor, authorize: context.authorize }),
-    ...statusUseCases({ inWorkspace }),
+    ...statusUseCases({ inWorkspace, now }),
   };
 }
 
@@ -165,6 +167,8 @@ export function createAiBudgetConsole(db: Db, audit: AuditContract): AiBudgetCon
   };
 }
 
+export { endTrialAsSystem };
+
 /**
  * True when the workspace takes new work, read as the system in its own scoped transaction: the candidate upload portal
  * (AIV-P1-041) refuses a suspended workspace's links, as `authorize` refuses its members' new work (AIV-P2-037).
@@ -205,11 +209,21 @@ export const recruitsAsSystem = async (tx: Tx, workspaceId: string, userId: stri
 export const clientsAsSystem = readClients;
 
 /** The operator console's reads (ADR-012 point 6): the directory, then each workspace in its own scoped transaction. */
-export function createWorkspaceDirectory(db: Db): WorkspaceDirectory {
+export function createWorkspaceDirectory(
+  db: Db,
+  { showEndedTrials = false, now = () => new Date() }: { showEndedTrials?: boolean; now?: () => Date } = {},
+): WorkspaceDirectory {
+  // Off unless the app says so: the pilot shows no trial as ended (ADR-023 point 1).
+  const withTrial = <T extends { trialEndsOn: string | null }>(found: T | null) =>
+    found && { ...found, trialEnded: showEndedTrials && trialEnded(found.trialEndsOn, now()) };
   return directoryUseCases({
     listIds: () => db.transaction(listDirectory),
-    readSummary: (workspaceId) => withWorkspace(db, workspaceId, (tx) => readSummary(tx, workspaceId)),
+    readSummary: (workspaceId) => withWorkspace(db, workspaceId, (tx) => readSummary(tx, workspaceId)).then(withTrial),
     readCreator: (workspaceId) => withWorkspace(db, workspaceId, (tx) => readCreator(tx, workspaceId)),
-    readStatus: (workspaceId) => withWorkspace(db, workspaceId, (tx) => readStatus(tx, workspaceId)),
+    readStatus: (workspaceId) =>
+      withWorkspace(db, workspaceId, (tx) => readStatus(tx, workspaceId)).then((found) => {
+        const fact = withTrial(found);
+        return fact && { id: fact.id, status: fact.status, createdAt: fact.createdAt, trialEnded: fact.trialEnded };
+      }),
   });
 }

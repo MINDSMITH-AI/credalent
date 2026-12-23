@@ -23,14 +23,21 @@ export type SubscriptionErrorCode =
   | 'override_value_invalid'
   | 'override_ends_on_required'
   | 'override_ends_on_invalid'
-  | 'override_conflict';
+  | 'override_conflict'
+  | 'no_subscription'
+  | 'seats_in_use'
+  | 'unchanged'
+  | 'changed';
 
 export class SubscriptionError extends Error {
   readonly code: SubscriptionErrorCode;
   /** The feature an `addon_*` or `override_*` refusal is about; undefined for every other code. */
   readonly featureKey: string | undefined;
-  constructor(code: SubscriptionErrorCode, featureKey?: string) {
+  /** The members in use a `seats_in_use` refusal is about; undefined for every other code. */
+  readonly seatsInUse: number | undefined;
+  constructor(code: SubscriptionErrorCode, featureKey?: string, seatsInUse?: number) {
     super(code);
+    this.seatsInUse = seatsInUse;
     this.name = 'SubscriptionError';
     this.code = code;
     this.featureKey = featureKey;

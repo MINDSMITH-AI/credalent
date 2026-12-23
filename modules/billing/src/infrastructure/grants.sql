@@ -37,3 +37,7 @@ REVOKE UPDATE, DELETE, TRUNCATE ON billing.inbox FROM aivera_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON billing.usage_item FROM aivera_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON billing.usage_meter FROM aivera_app;
 GRANT UPDATE (used, overage_units, overage_amount_minor, updated_at) ON billing.usage_meter TO aivera_app;
+
+-- A change of plan or seats (AIV-P5-057) is added and read, never changed or removed: a later change supersedes it.
+GRANT SELECT, INSERT ON billing.subscription_change TO aivera_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON billing.subscription_change FROM aivera_app;

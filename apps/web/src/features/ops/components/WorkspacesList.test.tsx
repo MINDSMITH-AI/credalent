@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { WorkspaceRow, WorkspacesListView } from '../domain/workspaces.ts';
 import { WorkspaceDetail } from './WorkspaceDetail.tsx';
+import { WorkspaceStatus } from './WorkspaceBadges.tsx';
 import { WorkspacesList } from './WorkspacesList.tsx';
 
 // AIV-P2-036: the workspaces list and detail, rendered with the console’s translations. Synthetic names (personas.md).
@@ -29,6 +30,9 @@ const row = (name: string, extra: Partial<WorkspaceRow> = {}): WorkspaceRow => (
   synthetic: false,
   status: 'active',
   activeMembers: 1,
+  trialEndsOn: null,
+  trialExtendedDays: 0,
+  trialEnded: false,
   jobs: 0,
   ai: { dailyBudget: 2_000_000, overridden: false, days: [{ day: '2026-11-25', tokens: 1_500 }] },
   ...extra,
@@ -160,5 +164,13 @@ describe('Scenario: Opening a workspace', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Operator actions' })).toBeTruthy();
     expect(screen.getByText('No operator actions yet.')).toBeTruthy();
     expect(screen.queryByText('Synthetic')).toBeNull();
+  });
+});
+
+describe('AIV-P5-057: a trial that ended', () => {
+  it('reads "Trial ended" with an icon, not "Active"', () => {
+    const view = show(<WorkspaceStatus workspace={{ status: 'active', trialEnded: true }} />);
+    expect(view.container.textContent).toBe('Trial ended');
+    expect(view.container.querySelector('svg')).not.toBeNull();
   });
 });

@@ -226,7 +226,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
      * Seats taken, for the members limit (AIV-P5-070): active members and open invitations. A count only, so it
      * authorises nothing: the caller has authorised the invitation it is about to make.
      */
-    async seatsUsed(ctx: WorkspaceContext<Tx>): Promise<number> {
+    async seatsUsed(ctx: Pick<WorkspaceContext<Tx>, 'tx' | 'workspaceId'>): Promise<number> {
       const store = storeFor(ctx.tx);
       const at = now();
       const members = await store.listMembers(ctx.workspaceId);

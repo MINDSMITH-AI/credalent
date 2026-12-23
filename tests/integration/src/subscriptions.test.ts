@@ -9,6 +9,7 @@ import {
   type BillingContract,
   type Override,
   type SubscriptionReader,
+  type PlanChangeFields,
   type PlanFeatures,
   type PlanFields,
   type SubscriptionConsole,
@@ -21,6 +22,7 @@ import {
   createSubscriptionReader,
   createSubscriptions,
 } from '@credalent/billing/composition';
+import { createWorkspaces, endTrialAsSystem } from '@credalent/workspaces/composition';
 import { createDb, withCandidateAccount, type Db } from '@credalent/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -136,9 +138,13 @@ const insert = (over: { members?: number; period?: string; payment?: string; rat
 const grant = (accountId: string, endsOn: string, reason: string) =>
   subscriptions.grantComplimentaryPlus({ operatorId: PIA, fields: { accountId, endsOn, reason } });
 
+/** Members using a seat, as the app's directory read would say (AIV-P5-057). */
+let seatsInUse = 0;
 const exists = {
   workspaceExists: async (id: string) => id !== GHOST,
   accountExists: async (id: string) => id !== GHOST,
+  seatsInUse: async () => seatsInUse,
+  onSubscribed: async () => {},
 };
 
 /**
@@ -636,5 +642,306 @@ describe('Add-ons and agreed overrides (AIV-P5-041)', () => {
       await expect(app.execute(sql.raw(`update ${table} set feature_key = 'api.access'`))).rejects.toThrow();
       await expect(app.execute(sql.raw(`truncate ${table}`))).rejects.toThrow();
     }
+  });
+});
+
+const GTP = '0190d4a2-0000-7000-8000-0000000000ab';
+const changeKey = (n: number) => `0190d4a2-0000-7000-8000-0000000000e${n}`;
+const changes = () => count('billing.subscription_change');
+const planLog = () =>
+  admin.execute<{ actor_type: string; actor_id: string; note: string; before: unknown; after: unknown }>(
+    sql`select actor_type, actor_id, note, before, after from audit.entry
+      where workspace_id = ${GTP} and action = 'workspace.plan_changed' order by occurred_at`,
+  );
+
+/** The day a change would start today, as the dialog's preview gives it: renewals are on the 1st here. */
+const startDay = (when: PlanChangeFields['when']) =>
+  when === 'now'
+    ? now.toISOString().slice(0, 10)
+    : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
+
+describe('Change plan or seats (AIV-P5-057)', () => {
+  let businessId = '';
+  let reader: SubscriptionReader;
+  const change = (over: Partial<PlanChangeFields> = {}): PlanChangeFields => ({
+    workspaceId: GTP,
+    planId: businessId,
+    members: 25,
+    when: 'renewal',
+    ...over,
+  });
+  const confirm = (n: number, basedOn: number, over: Partial<PlanChangeFields> = {}, console_ = subscriptions) =>
+    console_.changePlan({
+      operatorId: PIA,
+      requestKey: changeKey(n),
+      basedOn,
+      effectiveOn: startDay(change(over).when),
+      reason: 'Agreed on a call with the workspace admin',
+      fields: change(over),
+    });
+  beforeAll(async () => {
+    now = new Date('2026-11-01T09:00:00.000Z');
+    const plans = createPlans(app, audit);
+    // Earlier tests add features to the master; a plan needs a value for every one.
+    const master = await createFeatureMaster(app, audit).list();
+    const added = master
+      .filter((f) => !(f.key in teamFeatures) && !['core.members', 'core.jobs'].includes(f.key))
+      .map((f) => [
+        f.key,
+        f.type === 'limit' || f.type === 'monthly_quota' ? { kind: 'number', value: 1 } : { kind: 'off' },
+      ]);
+    businessId = await plans.createPlan({
+      operatorId: PIA,
+      fields: {
+        ...team,
+        name: 'Business',
+        price: aed(395_000),
+        membersIncluded: 30,
+        features: { ...teamFeatures, ...Object.fromEntries(added) },
+      },
+    });
+    await plans.putOnSale({ operatorId: PIA, planId: businessId, reason: 'Business goes on sale for the pilot' });
+    await subscriptions.createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: changeKey(0),
+      fields: fields({ workspaceId: GTP, startsOn: '2026-11-01' }),
+    });
+    // Team, 10 seats, renewing 1 December, with 5 in use.
+    now = new Date('2026-11-20T09:00:00.000Z');
+    seatsInUse = 5;
+    reader = createSubscriptionReader(app, () => now);
+  });
+
+  afterAll(() => {
+    seatsInUse = 0;
+    now = new Date('2026-11-29T09:00:00.000Z');
+  });
+
+  // SAFETY: mutation check: removed the seat floor in changeOf (application/subscriptions.ts) -> this test failed
+  it('Scenario: Seats cannot go below seats in use, and nothing changes', async () => {
+    for (const work of [subscriptions.previewPlanChange(change({ members: 4 })), confirm(1, 0, { members: 4 })])
+      await expect(work).rejects.toMatchObject({ code: 'seats_in_use', seatsInUse: 5 });
+    expect(await changes()).toBe(0);
+    expect(await planLog()).toEqual([]);
+  });
+
+  it('Scenario: the preview shows AED 3,950.00 before VAT instead of AED 1,450.00, writing nothing', async () => {
+    expect(await subscriptions.previewPlanChange(change())).toEqual({
+      from: { planName: 'Team', members: 10 },
+      to: { planName: 'Business', members: 25 },
+      effectiveOn: '2026-12-01',
+      renewsOn: '2026-12-01',
+      currentNext: aed(145_000),
+      next: aed(395_000),
+      replaces: null,
+      endedAddOns: [],
+      basedOn: 0,
+    });
+    expect(await changes()).toBe(0);
+  });
+
+  it('refuses a draft plan, the same terms, a stale preview and a missing reason', async () => {
+    await expect(confirm(1, 0, { planId: draftId })).rejects.toMatchObject({ code: 'plan_not_on_sale' });
+    await expect(confirm(1, 0, { planId: teamId, members: 10 })).rejects.toMatchObject({ code: 'unchanged' });
+    await expect(confirm(1, 3)).rejects.toMatchObject({ code: 'changed' });
+    await expect(
+      subscriptions.changePlan({
+        operatorId: PIA,
+        requestKey: changeKey(1),
+        basedOn: 0,
+        effectiveOn: '2026-12-01',
+        reason: ' ',
+        fields: change(),
+      }),
+    ).rejects.toMatchObject({ code: 'reason_required' });
+    expect(await changes()).toBe(0);
+  });
+
+  // SAFETY: mutation check: removed the workspace's recordWorkspace call in changePlan -> this test failed
+  it('Scenario: at the next renewal it is stored once, audited in both logs, and applies by the clock alone', async () => {
+    // Both logs or neither: a failed workspace entry takes the change and the platform entry with it.
+    const platformBefore = await log('workspace.plan_changed');
+    const failing = createSubscriptions(
+      app,
+      { recordPlatform: (...args) => audit.recordPlatform(...args), record: () => Promise.reject(new Error('down')) },
+      exists,
+      () => now,
+    );
+    await expect(confirm(1, 0, {}, failing)).rejects.toThrow('down');
+    expect(await changes()).toBe(0);
+    expect(await log('workspace.plan_changed')).toEqual(platformBefore);
+
+    // A request that sends an amount changes nothing: the server computes it from the plan.
+    // SAFETY: mutation check: made changePlan record a sent amount instead of the plan's -> this test failed
+    await confirm(1, 0, { nextInvoiceAmountMinor: 100 } as Partial<PlanChangeFields>);
+    await confirm(1, 0); // confirmed twice
+    expect(await changes()).toBe(1);
+    const before = { subscriptionPlanId: teamId, subscriptionMembers: 10 };
+    const after = { subscriptionPlanId: businessId, subscriptionMembers: 25, subscriptionEffectiveOn: '2026-12-01' };
+    expect(await planLog()).toEqual([
+      { actor_type: 'operator', actor_id: PIA, note: 'Agreed on a call with the workspace admin', before, after },
+    ]);
+    expect(await log('workspace.plan_changed')).toEqual([
+      expect.objectContaining({
+        actor_id: PIA,
+        subject_id: GTP,
+        after: { ...after, subscriptionTotalMinor: 414_750, subscriptionCurrency: 'AED' },
+      }),
+    ]);
+
+    expect(await reader.extrasFor(GTP)).toMatchObject({ planId: teamId, members: 10 });
+    expect(await subscriptions.subscriptionOf(GTP)).toMatchObject({
+      planName: 'Team',
+      members: 10,
+      renewsOn: '2026-12-01',
+      pending: { planName: 'Business', members: 25, effectiveOn: '2026-12-01' },
+      basedOn: 1,
+    });
+    now = new Date('2026-12-01T00:00:00.000Z');
+    expect(await reader.extrasFor(GTP)).toMatchObject({ planId: businessId, members: 25 });
+    expect(await subscriptions.subscriptionOf(GTP)).toMatchObject({
+      planName: 'Business',
+      members: 25,
+      renewsOn: '2027-01-01',
+      pending: null,
+    });
+    expect((await subscriptions.workspacesPerPlan())[businessId]).toBe(1);
+  });
+
+  it('"Now" applies from today and supersedes a change still to come', async () => {
+    now = new Date('2026-12-10T09:00:00.000Z');
+    await confirm(2, 1, { planId: teamId, members: 12 }); // at the renewal of 1 January
+    await confirm(3, 2, { planId: teamId, members: 6, when: 'now' });
+    expect(await reader.extrasFor(GTP)).toMatchObject({ planId: teamId, members: 6 });
+    now = new Date('2027-01-01T00:00:00.000Z');
+    expect(await reader.extrasFor(GTP)).toMatchObject({ planId: teamId, members: 6 });
+  });
+
+  it('refuses a workspace with no subscription', async () => {
+    await expect(subscriptions.previewPlanChange(change({ workspaceId: GHOST }))).rejects.toMatchObject({
+      code: 'no_subscription',
+    });
+  });
+
+  it('the app role adds changes and reads them, and cannot change or remove one, also after an upgrade', async () => {
+    // An existing database that had lost the grant gets it back from grants.sql on the next migrate.
+    await admin.execute(sql`revoke select, insert on billing.subscription_change from aivera_app`);
+    execFileSync(process.execPath, [dbCli, 'migrate'], {
+      env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
+    });
+    expect(await app.execute(sql`select count(*) from billing.subscription_change`)).toHaveLength(1);
+    now = new Date('2027-01-02T09:00:00.000Z');
+    await confirm(4, 3, { planId: teamId, members: 8, when: 'now' });
+    for (const statement of [
+      'update billing.subscription_change set members = 1',
+      'delete from billing.subscription_change',
+      'truncate billing.subscription_change',
+    ])
+      await expect(app.execute(sql.raw(statement))).rejects.toThrow();
+  });
+
+  // B1: "from" is today's plan and seats, and a change still to come is named, never dropped in silence.
+  // SAFETY: mutation check: took `from` from the renewal day's terms (changeOf) -> this test failed
+  it('with a change pending, the preview starts from today and says it replaces it, or cancels it', async () => {
+    now = new Date('2027-01-10T09:00:00.000Z');
+    await confirm(5, 4, { planId: businessId, members: 25 }); // pending, at the renewal of 1 February
+    const today = { planName: 'Team', members: 8 };
+    const business = { planName: 'Business', members: 25, effectiveOn: '2027-02-01' };
+    expect(await subscriptions.previewPlanChange(change({ planId: teamId, members: 9, when: 'now' }))).toMatchObject({
+      from: today,
+      replaces: { ...business, cancels: false },
+      currentNext: aed(395_000),
+    });
+    expect(await subscriptions.previewPlanChange(change({ planId: teamId, members: 8 }))).toMatchObject({
+      from: today,
+      to: today,
+      replaces: { ...business, cancels: true },
+    });
+    await expect(confirm(6, 5, { planId: businessId, members: 25 })).rejects.toMatchObject({ code: 'unchanged' });
+    await confirm(6, 5, { planId: teamId, members: 8 });
+    expect((await subscriptions.subscriptionOf(GTP))?.pending).toBeNull();
+    now = new Date('2027-02-01T00:00:00.000Z');
+    expect(await reader.extrasFor(GTP)).toMatchObject({ planId: teamId, members: 8 });
+  });
+
+  // B2: what is confirmed is what was shown, the start day included.
+  // SAFETY: mutation check: removed the effectiveOn comparison from changePlan -> this test failed
+  it('a preview made before a renewal and confirmed after it is refused, and nothing is written', async () => {
+    now = new Date('2027-02-28T23:59:00.000Z');
+    const lateFields = change({ planId: teamId, members: 9 });
+    const { basedOn, effectiveOn } = await subscriptions.previewPlanChange(lateFields);
+    expect(effectiveOn).toBe('2027-03-01');
+    now = new Date('2027-03-01T00:01:00.000Z');
+    const before = await changes();
+    await expect(
+      subscriptions.changePlan({
+        operatorId: PIA,
+        requestKey: changeKey(7),
+        basedOn,
+        effectiveOn,
+        reason: 'Agreed on a call with the workspace admin',
+        fields: lateFields,
+      }),
+    ).rejects.toMatchObject({ code: 'changed' });
+    expect(await changes()).toBe(before);
+  });
+
+  // S1. SAFETY: mutation check: filtered the add-ons by the latest applied change only (addOnsHeld) -> this test failed
+  it('an add-on a change dropped stays dropped when the workspace moves back to the plan that offers it', async () => {
+    const workspaceId = '0190d4a2-0000-7000-8000-0000000000ac';
+    const [plus] = await admin.execute<{ id: string }>(
+      sql`select id from billing.plan where name = 'Team with add-ons'`,
+    );
+    const planId = plus?.id ?? '';
+    now = new Date('2027-03-05T09:00:00.000Z');
+    await subscriptions.createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-0000000000ea',
+      fields: fields({ workspaceId, planId, startsOn: '2027-03-05', addOns: ['interviews.live'] }),
+    });
+    expect((await reader.extrasFor(workspaceId))?.addOns).toEqual(['interviews.live']);
+    const dropping = await subscriptions.previewPlanChange(change({ workspaceId, members: 10, when: 'now' }));
+    expect(dropping.endedAddOns).toHaveLength(1);
+    await confirm(8, 0, { workspaceId, members: 10, when: 'now' });
+    await confirm(9, 1, { workspaceId, planId, members: 10, when: 'now' });
+    expect(await reader.extrasFor(workspaceId)).toMatchObject({ planId, addOns: [] });
+    expect((await subscriptions.previewPlanChange(change({ workspaceId, planId, members: 11 }))).next).toEqual(
+      aed(157_000),
+    );
+  });
+
+  // S2. SAFETY: mutation check: removed `await onSubscribed(...)` from createWorkspaceSubscription -> this test failed
+  it('subscribing clears the trial’s end day, in the subscription’s own transaction', async () => {
+    const workspaces = createWorkspaces(app, audit);
+    const { id } = await workspaces.createWorkspace({
+      name: 'Trial Agency (example)',
+      company: 'Trial Agency (example)',
+      hiringFocus: 'several',
+      synthetic: true,
+      creatorUserId: SARA,
+    });
+    await admin.execute(sql`update workspaces.workspace set trial_ends_on = '2027-03-10' where id = ${id}`);
+    const endsOn = async () =>
+      (
+        await admin.execute<{ d: string | null }>(sql`select trial_ends_on::text as d from workspaces.workspace
+        where id = ${id}`)
+      )[0]?.d;
+    const real = createSubscriptions(app, audit, { ...exists, onSubscribed: endTrialAsSystem }, () => now);
+    const subscribe = (on: SubscriptionConsole) =>
+      on.createWorkspaceSubscription({
+        operatorId: PIA,
+        requestKey: '0190d4a2-0000-7000-8000-0000000000eb',
+        fields: fields({ workspaceId: id, startsOn: '2027-03-05' }),
+      });
+    const failing = createSubscriptions(
+      app,
+      { recordPlatform: (...args) => audit.recordPlatform(...args), record: () => Promise.reject(new Error('down')) },
+      { ...exists, onSubscribed: endTrialAsSystem },
+      () => now,
+    );
+    await expect(subscribe(failing)).rejects.toThrow('down');
+    expect(await endsOn()).toBe('2027-03-10');
+    await subscribe(real);
+    expect(await endsOn()).toBeNull();
   });
 });
