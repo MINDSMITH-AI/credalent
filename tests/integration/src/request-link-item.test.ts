@@ -214,6 +214,7 @@ beforeAll(async () => {
     createRequestAnsweredHandler({ now: () => NOW, readPerson: readPersonAsSystem }) as Handler<unknown>,
     createLinkReadHandler({ fetchPage: createLinkFetcher({ resolve }), now: () => NOW }) as Handler<unknown>,
     ...createEvidenceMappingHandlers({
+      applicationOf: async () => null,
       ai: createAiClient({
         provider: fakeProvider({
           completion: JSON.stringify({ links: [], changes: [] }),

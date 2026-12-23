@@ -1,6 +1,7 @@
 import 'server-only';
-import type { WorkspaceEntitlementsContract } from '@credalent/billing';
-import { createEntitlements } from '@credalent/billing/composition';
+import type { UsageContract, WorkspaceEntitlementsContract } from '@credalent/billing';
+import { createEntitlements, createUsage } from '@credalent/billing/composition';
+import { settingsAsSystem } from '@credalent/workspaces/composition';
 import { cache } from 'react';
 import { getSideDb } from './db';
 import { pilotMode } from './flags';
@@ -13,3 +14,11 @@ let entitlements: WorkspaceEntitlementsContract | undefined;
  */
 export const getWorkspaceEntitlements = (): WorkspaceEntitlementsContract =>
   (entitlements ??= createEntitlements(getSideDb(), { pilot: pilotMode(), memo: cache }));
+
+let usage: UsageContract | undefined;
+/** The monthly meters (AIV-P5-045), on the side pool: what `check` is asked about as `used`. */
+export const getUsage = (): UsageContract =>
+  (usage ??= createUsage(getSideDb(), {
+    pilot: pilotMode(),
+    timeZoneOf: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).timeZone,
+  }));

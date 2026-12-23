@@ -7,7 +7,9 @@ import type {
   GrantComplimentaryPlusInput,
   SubscriptionExtras,
 } from '../application/subscriptions.ts';
+import type { MonthUsage } from '../application/usage.ts';
 import type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';
+import type { MeteredFeature } from '../domain/meter.ts';
 import type { EntitlementAnswer, FeatureKey, WorkspaceEntitlements } from '../domain/entitlements.ts';
 import type { Feature } from '../domain/feature.ts';
 import type { Plan } from '../domain/plan.ts';
@@ -16,6 +18,8 @@ import type { VatTreatment } from '../domain/vat.ts';
 import type { FirstInvoice, WorkspaceSubscriptionFields } from '../domain/workspaceSubscription.ts';
 
 export type { Entitlements, PlusFeature } from '../domain/subscription.ts';
+export type { MonthUsage } from '../application/usage.ts';
+export type { MeteredFeature } from '../domain/meter.ts';
 export { FEATURE_GROUPS, FEATURE_KEY, FEATURE_TYPES, FeatureError, MIN_REASON_LENGTH } from '../domain/feature.ts';
 export type { Feature, FeatureErrorCode, FeatureFields, FeatureGroup, FeatureType } from '../domain/feature.ts';
 export type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
@@ -157,12 +161,26 @@ export interface WorkspaceEntitlementsContract {
   /**
    * `feature_not_in_plan` (403 for an API call) when the feature is off, or the master does not know the key (logged,
    * the key only). `quota_reached` (429) only when `used`, the count the caller already has of this limit or this
-   * month's quota, does not fit one more; without `used` it is never answered. It says nothing about overage a plan
-   * sells: the meter that passes `used` decides that (AIV-P5-045). Without `used` even a held limit of 0 is `allowed`:
-   * never read `allowed` as "some is left". Removing things is never checked: a lock is for new actions only (ADR-023
-   * point 6). `evidence.authorship` is always `allowed` (point 14).
+   * month's quota, does not fit one more; without `used` it is never answered, not even for a held limit of 0, so never
+   * read `allowed` as "some is left". It knows nothing of overage: no plan stores whether it sells any yet (README,
+   * "Meters"). Removing things is never checked: a lock is for new actions only (ADR-023 point 6).
+   * `evidence.authorship` is always `allowed` (point 14).
    */
   check(workspaceId: string, key: FeatureKey, used?: number): Promise<EntitlementAnswer>;
+}
+
+/**
+ * The monthly usage meters (AIV-P5-045), built with `createUsage`. Workspace-owned, so `workspaceId` comes from the
+ * request context or the job's own record, never client input. Pass `usedThisMonth` to `check` as `used`. A meter is
+ * never read to score, rank, hide or remove anything (AGENTS.md 1.8, ADR-023 point 5).
+ */
+export interface UsageContract {
+  /** Counted so far this calendar month in the workspace's time zone. */
+  usedThisMonth(workspaceId: string, key: MeteredFeature): Promise<number>;
+  /** Whether `itemId` (an application, for `evidence.checks`) was counted, in any month: its re-runs cost nothing. */
+  counted(workspaceId: string, key: MeteredFeature, itemId: string): Promise<boolean>;
+  /** One month (`YYYY-MM`) with its overage, for an invoice (AIV-P5-047); zeros when nothing was counted. */
+  usageIn(workspaceId: string, key: MeteredFeature, month: string): Promise<MonthUsage>;
 }
 
 /**

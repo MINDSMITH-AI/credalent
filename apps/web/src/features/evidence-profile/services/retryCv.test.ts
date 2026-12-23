@@ -18,10 +18,11 @@ const evidence = vi.hoisted(() => ({
 }));
 // The plan has every feature here; the guards have their own tests (server/features.test.ts).
 vi.mock('@/server/features', () => ({
-  featureLock: async () => null,
-  featureState: async () => ({ lock: null }),
-  linkedWorkspaceHas: async () => true,
+  featureLock: (...args: unknown[]) => featureLock(...args),
+  usesEvidenceCheck: (...args: unknown[]) => usesEvidenceCheck(...args),
 }));
+const featureLock = vi.fn(async (..._args: unknown[]): Promise<object | null> => null);
+const usesEvidenceCheck = vi.fn(async (..._args: unknown[]) => true);
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
 const intake = vi.hoisted(() => ({ release: vi.fn(async () => ({ released: 0 })) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => intake }));
@@ -113,5 +114,24 @@ describe('the CV "Try again" action', () => {
   it('a CV that is not failed (a second retry included) is refused, with nothing changed', async () => {
     evidence.retryCvParse.mockRejectedValueOnce(new EvidenceError('not_retryable'));
     expect(await retryCv({ kind: 'cv', sourceId: SOURCE })).toEqual({ ok: false, error: 'refused' });
+  });
+});
+
+const reassess = () => retryCv({ kind: 'reassess', candidateId: CANDIDATE, jobId: JOB });
+
+describe('at the evidence check quota (AIV-P5-043)', () => {
+  const lock = { error: 'quota_reached', feature: 'evidence.checks' };
+  it('a first check is refused with the reason and the key, and nothing is queued', async () => {
+    featureLock.mockResolvedValueOnce(lock);
+    expect(await reassess()).toEqual({ ok: false, ...lock });
+    expect(intake.release).not.toHaveBeenCalled();
+  });
+
+  it('a re-run of an application already counted is not refused', async () => {
+    featureLock.mockResolvedValueOnce(lock);
+    usesEvidenceCheck.mockResolvedValueOnce(false);
+    await reassess();
+    expect(usesEvidenceCheck).toHaveBeenCalledWith(ctx, CANDIDATE, JOB);
+    expect(intake.release).toHaveBeenCalled();
   });
 });

@@ -31,3 +31,9 @@ REVOKE UPDATE, DELETE, TRUNCATE ON billing.workspace_subscription FROM aivera_ap
 -- Its add-ons and overrides (AIV-P5-041) are saved with it: insert and read only until AIV-P5-057 (#1366) changes them.
 GRANT SELECT, INSERT ON billing.subscription_addon, billing.subscription_override TO aivera_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON billing.subscription_addon, billing.subscription_override FROM aivera_app;
+
+-- Usage meters (AIV-P5-045): what was counted is never changed or removed; a month's meter only gains counts.
+REVOKE UPDATE, DELETE, TRUNCATE ON billing.inbox FROM aivera_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON billing.usage_item FROM aivera_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON billing.usage_meter FROM aivera_app;
+GRANT UPDATE (used, overage_units, overage_amount_minor, updated_at) ON billing.usage_meter TO aivera_app;

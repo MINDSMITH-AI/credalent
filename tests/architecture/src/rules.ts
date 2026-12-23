@@ -23,7 +23,7 @@ export const FORBIDDEN_MODULE_IMPORTS: Record<string, string[]> = {
 // there) never name the billing schema or its tables, so a direct query cannot get round the import rule, and never name
 // a paid value, so no scoring or ranking function can take one as an argument.
 const BILLING_TABLE =
-  /\bbilling"?\."?[a-z_]+|pgSchema\(\s*['"]billing['"]|\b(?:plan_feature|workspace_subscription|subscription_addon|subscription_override|planFeature|workspaceSubscription|subscriptionAddon|subscriptionOverride)\b/;
+  /\bbilling"?\."?[a-z_]+|pgSchema\(\s*['"]billing['"]|\b(?:plan_feature|workspace_subscription|subscription_addon|subscription_override|planFeature|workspaceSubscription|subscriptionAddon|subscriptionOverride|usage_meter|usage_item|usageMeter|usageItem)\b/;
 // shortcut: a text check, both ways. A value renamed before it is passed in (`max` for a quota) slips past, which review
 // catches; and it reads words, not meaning, so a module's own "entitlement" or "quota" (leave entitlement, say) is
 // flagged: rename it, or narrow this pattern. Words these modules use for other things are not banned: "quotable",

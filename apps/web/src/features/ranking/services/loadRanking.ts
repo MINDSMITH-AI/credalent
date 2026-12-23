@@ -1,4 +1,5 @@
 import 'server-only';
+import { evidenceQuotaReached } from '@/server/features';
 import { UNNAMED_APPLICANT, type PersonMergeSummary } from '@credalent/candidates';
 import { currentInterviewsOf } from '@/features/application-state';
 import { IntakeError, type Source, type Stage } from '@credalent/intake';
@@ -16,7 +17,7 @@ import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { citation } from '@/features/evidence-profile/domain/evidenceCards.ts';
-import { cvView, IN_PROGRESS, type CvView } from '@/features/evidence-profile/domain/cvStatus.ts';
+import { cvView, waitingAtQuota, IN_PROGRESS, type CvView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { MergeSide, RowDuplicates } from '../domain/duplicates.ts';
 import { offJob, toCandidateRows, withInterview, type RankingData } from '../domain/ranking.ts';
 import { bulkActionsFor } from '../domain/selection.ts';
@@ -113,7 +114,7 @@ export async function cvsOf(
   // `file.upload`: admins and recruiters only; with no storage account there is no file to name.
   const files = mayRetry && fileIds.length ? getFiles()?.files : undefined;
   const fileNames = files ? await files.fileNames(ctx, fileIds) : new Map<string, string>();
-  return new Map(
+  const found = new Map(
     statuses.map((status) => {
       const fileName = status.cv?.fileId ? fileNames.get(status.cv.fileId) : undefined;
       return [
@@ -133,6 +134,10 @@ export async function cvsOf(
       ] as const;
     }),
   );
+  // Asked only when a row would say it is being assessed.
+  if ([...found.values()].some((v) => v.cv.state === 'assessing') && (await evidenceQuotaReached(ctx)))
+    for (const [id, value] of found) found.set(id, { ...value, cv: waitingAtQuota(value.cv) });
+  return found;
 }
 
 /**

@@ -42,6 +42,9 @@ const fake = vi.hoisted(() => ({
   pinned: undefined as string | undefined,
 }));
 const step = async (fn: (c: typeof ctx) => Promise<unknown>) => fn(ctx);
+// The month's evidence checks: not used up unless a test says so (server/features.test.ts has the rule).
+const quota = vi.hoisted(() => ({ reached: vi.fn() }));
+vi.mock('@/server/features', () => ({ evidenceQuotaReached: quota.reached }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => {
     fake.open = true;
@@ -274,6 +277,17 @@ describe('loadProfile: the CV while it is read (AIV-P1-165 §7, §11)', () => {
     });
     expect(fake.statuses).toHaveBeenCalledWith(ctx, JOB, [SARA]);
     expect(fake.fileNames).toHaveBeenCalledWith(ctx, [FILE]);
+  });
+
+  it.each([
+    [false, 'assessing'],
+    [true, 'notInspected'],
+  ])('a read CV with the month’s checks used up (%s) reads %s', async (reached, state) => {
+    unscored();
+    quota.reached.mockResolvedValue(reached);
+    fake.statuses.mockResolvedValue([{ ...reading, cv: { ...reading.cv, status: 'parsed' } }]);
+    fake.rubric.mockResolvedValue({ id: VERSION, competencies: [] });
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ cv: { state, retry: null } });
   });
 
   it('a failed CV offers "Try again" on its source to a recruiter', async () => {

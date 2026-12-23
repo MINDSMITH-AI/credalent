@@ -1182,6 +1182,8 @@ export function createEvidenceMappingHandlers(config: {
   /** The jobs module's `createApprovedRubricReads().rubricGuides`: absent, the mapping prompt has no level guide. */
   rubricGuides?: MappingPorts['rubricGuides'];
   applications: ApplicationsPort;
+  /** The candidate's application to the job, or null (the intake module's `readApplicationIdAsSystem`). */
+  applicationOf: (tx: Tx, workspaceId: string, candidateId: string, jobId: string) => Promise<string | null>;
   readPerson: ReadPerson;
   scheduler: Scheduler;
   /** True once a match run has used its share of today's budget (AIV-P2-021), so applicants keep the rest. */
@@ -1259,10 +1261,12 @@ export function createEvidenceMappingHandlers(config: {
     promptVersion: MAP_TO_COMPETENCY_VERSION,
     model: modelOf('evidence.mapToCompetency'),
     hash: hashToken,
-    publishMapped: (tx, run, dropsUnmatched, narrowedReferences) =>
-      enqueue(tx, outbox, EvidenceMappedV1, {
+    publishMapped: async (tx, run, dropsUnmatched, narrowedReferences) => {
+      const applicationId = await config.applicationOf(tx, run.workspaceId, run.candidateId, run.jobId);
+      await enqueue(tx, outbox, EvidenceMappedV1, {
         workspaceId: run.workspaceId,
         payload: {
+          ...(applicationId && { applicationId }),
           candidateId: run.candidateId,
           jobId: run.jobId,
           rubricVersionId: run.rubricVersionId,
@@ -1276,7 +1280,8 @@ export function createEvidenceMappingHandlers(config: {
         // A run that changed nothing publishes the newest run again (AIV-P1-260), so the key names this attempt too.
         dedupeKey: `mapped:${run.id}:${uuidv7()}`,
         occurredAt: run.createdAt,
-      }),
+      });
+    },
     logMapped: ({ discarded, compared, capped, ...counts }) =>
       log.info(
         {

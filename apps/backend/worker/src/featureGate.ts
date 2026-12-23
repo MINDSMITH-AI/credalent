@@ -112,6 +112,27 @@ export const holdEvidenceChecks = (gate: Gate, handlers: Handler<unknown>[], wor
     handler.event.type === EvidenceMappingRequestedV1.type ? gate.hold(handler, 'evidence.checks', work) : handler,
   );
 
+/** A mapping request, as the quota reads it. */
+export type MappingRequest = { candidateId: string; jobId: string; match?: true | undefined };
+
+/**
+ * Whether the quota may hold this mapping: only an application's first evidence check uses it (owner, 23 Dec 2026). A
+ * talent-match run (someone who did not apply) and a re-run for an application already counted use none.
+ */
+export const firstEvidenceCheck =
+  ({
+    applicationOf,
+    counted,
+  }: {
+    applicationOf(workspaceId: string, candidateId: string, jobId: string): Promise<string | null>;
+    counted(workspaceId: string, applicationId: string): Promise<boolean>;
+  }) =>
+  async (workspaceId: string, { candidateId, jobId, match }: MappingRequest) => {
+    if (match) return false;
+    const applicationId = await applicationOf(workspaceId, candidateId, jobId);
+    return applicationId !== null && !(await counted(workspaceId, applicationId));
+  };
+
 /** Who is sent shortlist reminders: a workspace without the client page is not, as its link would show no pack. */
 export const remindable = (gate: Gate, workspaces: readonly { id: string; status: string }[]) =>
   gate.workspacesWith(

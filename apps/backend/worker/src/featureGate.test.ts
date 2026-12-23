@@ -3,7 +3,7 @@ import type { Handler, Steps } from '@credalent/db/consumer';
 import { envelopeSchema, type Envelope } from '@credalent/db/outbox';
 import { log } from '@credalent/observability';
 import { describe, expect, it, vi } from 'vitest';
-import { createFeatureGate, HOLD_MS, remindable } from './featureGate.ts';
+import { createFeatureGate, firstEvidenceCheck, HOLD_MS, remindable } from './featureGate.ts';
 
 // AIV-P5-043: the worker guard's decision. Synthetic opaque ids.
 const envelope: Envelope = {
@@ -115,5 +115,21 @@ describe('the shortlist reminders (AIV-P5-043)', () => {
     const workspaces = ['a', 'broken', 'locked', 'b'].map((id) => ({ id, status: 'active' }));
     expect(await remindable(gate, [...workspaces, { id: 'off', status: 'suspended' }])).toEqual(['a', 'b']);
     vi.restoreAllMocks();
+  });
+});
+
+const holds = (applicationId: string | null, counted: boolean, match?: true) =>
+  firstEvidenceCheck({ applicationOf: async () => applicationId, counted: async () => counted })(envelope.workspaceId, {
+    candidateId: 'c',
+    jobId: 'j',
+    ...(match && { match }),
+  });
+
+describe('which mappings the quota holds (owner, 23 Dec 2026)', () => {
+  it("an application's first check only: never a re-run, a talent-match run or someone who did not apply", async () => {
+    expect(await holds('a', false)).toBe(true);
+    expect(await holds('a', true)).toBe(false);
+    expect(await holds(null, false)).toBe(false);
+    expect(await holds('a', false, true)).toBe(false);
   });
 });

@@ -50,3 +50,4 @@ Feature keys never change once a plan uses them; renaming a feature changes its 
 - **The worker gets the same guard as the web app,** built with AIV-P5-043 (#1357), since worker job intake is an edge (point 5).
 - **One more thing to read on every request.** The per-request memo keeps it to one read. If it shows up in a measurement, point 4's cache is the next step.
 - **Owner decisions record the product rules; the code never decides them.** A pilot customer sees no plan, price or lock, whatever is stored.
+- **The usage meters are the one exception to point 8's platform data** (AIV-P5-045, #1359): `billing.usage_item`, `billing.usage_meter` and `billing.inbox` are workspace-owned with forced row-level security, and invoicing reads them one workspace at a time, in that workspace's scope.

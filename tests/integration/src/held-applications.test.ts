@@ -42,6 +42,7 @@ import {
   createApplicationReads,
   createCandidateJobResolver,
   createIntake,
+  readApplicationIdAsSystem,
   readApplicationSourceAsSystem,
   readPersonHeldAsSystem,
 } from '@credalent/intake/composition';
@@ -313,6 +314,7 @@ beforeAll(async () => {
     }),
     createReleasedReadsHandler({ now: () => NOW }) as Handler<unknown>,
     ...createEvidenceMappingHandlers({
+      applicationOf: readApplicationIdAsSystem,
       ai: {
         generateStructured: (async () => {
           if (budgetLeft-- <= 0) throw new BudgetExceeded('evidence.mapToCompetency', w1);

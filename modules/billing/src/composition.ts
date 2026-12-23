@@ -2,6 +2,8 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db/client';
 import { sql } from 'drizzle-orm';
+import type { Handler } from '@credalent/db/consumer';
+import type { EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
 import { billingUseCases } from './application/entitlements.ts';
@@ -13,22 +15,26 @@ import type {
   PlanContract,
   SubscriptionConsole,
   SubscriptionReader,
+  UsageContract,
   VatMasterContract,
   FeatureKey,
   WorkspaceEntitlementsContract,
 } from './contracts/index.ts';
 import { planUseCases } from './application/plans.ts';
 import { subscriptionReadUseCases, subscriptionUseCases, type Ports } from './application/subscriptions.ts';
+import { usageUseCases, type UsagePorts } from './application/usage.ts';
 import { vatUseCases } from './application/vat.ts';
 import { featureStore, listFeatures } from './infrastructure/featureStore.ts';
 import { findDefaultPlan, findPlan, planStore } from './infrastructure/planStore.ts';
 import { subscriptionStore } from './infrastructure/repository.ts';
+import { inbox } from './infrastructure/schema.ts';
 import {
   complimentaryStore,
   countWorkspacesByPlan,
   findSubscriptionExtras,
   workspaceSubscriptionStore,
 } from './infrastructure/subscriptionStore.ts';
+import { usageStore } from './infrastructure/usageStore.ts';
 import { vatStore } from './infrastructure/vatStore.ts';
 
 /** `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. */
@@ -117,14 +123,75 @@ export function createEntitlements(
     pilot,
     now,
     ...(memo && { memo }),
-    inTransaction: (work) =>
-      db.transaction((tx) =>
-        work({
-          subscription: (workspaceId) => findSubscriptionExtras(tx, workspaceId),
-          plan: (id) => findPlan(tx, id),
-          defaultPlan: () => findDefaultPlan(tx),
-          master: () => listFeatures(tx),
-        }),
-      ),
+    inTransaction: (work) => db.transaction((tx) => work(entitlementStore(tx))),
   });
+}
+
+const entitlementStore = (tx: Tx) => ({
+  subscription: (workspaceId: string) => findSubscriptionExtras(tx, workspaceId),
+  plan: (id: string) => findPlan(tx, id),
+  defaultPlan: () => findDefaultPlan(tx),
+  master: () => listFeatures(tx),
+});
+
+/**
+ * `timeZoneOf` is the workspaces module's setting, read by the composition root (this module cannot import it);
+ * `pilot` is its `PILOT_MODE`: counting goes on, and no unit is overage.
+ */
+export type MeterConfig = { pilot: boolean; timeZoneOf: UsagePorts['timeZoneOf']; now?: () => Date };
+
+const usage = ({ pilot, timeZoneOf, now = () => new Date() }: MeterConfig) =>
+  usageUseCases({
+    storeFor: usageStore,
+    timeZoneOf,
+    entitlementOf: async (tx, workspaceId, key) => {
+      const read = entitlementUseCases({ pilot, now, inTransaction: (work) => work(entitlementStore(tx)) });
+      return (await read.entitlementsFor(workspaceId))[key];
+    },
+    now,
+  });
+
+/** What the meters have counted, for a caller of `check` (AIV-P5-045). Reads in the workspace's scope. */
+export function createUsage(db: Db, config: MeterConfig): UsageContract {
+  const meters = usage(config);
+  return {
+    usedThisMonth: (workspaceId, key) =>
+      withWorkspace(db, workspaceId, async (tx) => (await meters.usageNow(tx, workspaceId, key)).used),
+    counted: (workspaceId, key, itemId) =>
+      withWorkspace(db, workspaceId, (tx) => meters.counted(tx, workspaceId, key, itemId)),
+    usageIn: (workspaceId, key, month) =>
+      withWorkspace(db, workspaceId, (tx) => meters.usageIn(tx, workspaceId, key, month)),
+  };
+}
+
+/**
+ * The worker's meter of evidence checks: one per application (one applicant on one job), counted once ever, the first
+ * time its evidence is checked (owner, 23 Dec 2026; README, "Meters"). A later run on the same application counts
+ * nothing, and an event with no application (a match run's candidate) is not counted. `event` is the evidence module's
+ * `EvidenceMapped.v1`, passed by the composition root. It is a handler of its own, so its failure is retried and rolls
+ * back no other handler's work.
+ * shortcut: it shares that event's queue, so a meter that keeps failing holds a consumer slot for each back-off; give
+ * meters their own queue (a second send by the relay) if that ever slows assessment.
+ */
+export function createEvidenceCheckMeterHandler({
+  event,
+  ...config
+}: MeterConfig & { event: EventDefinition<{ applicationId?: string | undefined }> }): Handler<{
+  applicationId?: string | undefined;
+}> {
+  const meters = usage(config);
+  return {
+    event,
+    inbox,
+    consumer: 'billing.meter.evidence-checks',
+    handle: async (tx, { applicationId }, { workspaceId, occurredAt }) => {
+      if (!applicationId) return;
+      await meters.record(tx, {
+        workspaceId,
+        featureKey: 'evidence.checks',
+        itemId: applicationId,
+        at: new Date(occurredAt),
+      });
+    },
+  };
 }

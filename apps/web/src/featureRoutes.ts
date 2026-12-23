@@ -33,7 +33,7 @@ export const FEATURE_ROUTES: Record<FeatureKey, readonly FeatureRoute[]> = {
     },
   ],
   'evidence.checks': [
-    { route: '/jobs/:id/evidence', at: [app('jobs/(job)/[jobId]/evidence/page.tsx')] },
+    { route: '/jobs/:id/evidence', at: [web('server/features.ts')] },
     { route: 'POST /api/evidence/check', at: [web('features/evidence-profile/services/retryCv.ts'), worker] },
   ],
   'evidence.authorship': [{ route: '/jobs/:id/evidence', alwaysOn: 'A score cites the authorship checks.' }],

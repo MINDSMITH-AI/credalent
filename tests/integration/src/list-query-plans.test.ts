@@ -47,7 +47,7 @@ vi.mock('../../../apps/web/src/server/db.ts', () => {
       return typeof value === 'function' ? value.bind(web.db) : value;
     },
   });
-  return { getDb: () => db };
+  return { getDb: () => db, getSideDb: () => db };
 });
 vi.mock('../../../apps/web/src/server/auth.ts', async () => {
   const { createIdentity } = await import('@credalent/identity/composition');

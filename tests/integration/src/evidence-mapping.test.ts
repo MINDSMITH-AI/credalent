@@ -110,6 +110,8 @@ const urlFor = (role: string) =>
 const as = <T>(userId: string, workspaceId: string, fn: (ctx: WorkspaceContext) => Promise<T>) =>
   workspaces.withWorkspace({ userId }, workspaceId, fn);
 
+/** The application `EvidenceMapped.v1` names; none unless a test gives one. */
+let applicationOf: (...args: unknown[]) => Promise<string | null> = async () => null;
 let handlers: Handler<unknown>[];
 const handlerFor = (type: string) => {
   const found = handlers.find((h) => h.event.type === type);
@@ -162,6 +164,7 @@ beforeAll(async () => {
     );
   const fake = fakeProvider();
   handlers = createEvidenceMappingHandlers({
+    applicationOf: (...args) => applicationOf(...args),
     ai: createAiClient({
       // Read per call, so each test's answer and failures apply.
       provider: {
@@ -349,7 +352,16 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
         citations: cite('S1', 'authored 412 of 460 commits'),
       },
     ]);
+    // AIV-P5-045: the event names the application the candidate has to the job.
+    const applicationId = '0190d4a2-0000-7000-8000-000000000a99';
+    const asked: unknown[][] = [];
+    applicationOf = async (_tx, ...ids) => {
+      asked.push(ids);
+      return applicationId;
+    };
     await mapNow(w1, sara, JOB);
+    applicationOf = async () => null;
+    expect(asked).toEqual([[w1, sara, JOB]]);
 
     const listed = await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, sara, JOB));
     const competencyOf = (i: (typeof listed)[number]) => i.competencies[0]?.competencyId ?? '';
@@ -411,7 +423,7 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
     ]);
     // EvidenceMapped.v1 is in the outbox for the assessment (AIV-P1-031).
     expect(await rows(w1, sql`select payload from evidence.outbox where type = 'EvidenceMapped.v1'`)).toEqual([
-      { payload: { candidateId: sara, jobId: JOB, rubricVersionId: V1, mappingId: mapping?.id } },
+      { payload: { candidateId: sara, jobId: JOB, rubricVersionId: V1, mappingId: mapping?.id, applicationId } },
     ]);
   });
 
@@ -625,6 +637,7 @@ const newCandidate = (displayName: string, email: string) =>
 // A handler of its own: its in-process guard is not the one under test, as another replica's would not be.
 const replica = (rescheduled: Envelope[]) => {
   const handler = createEvidenceMappingHandlers({
+    applicationOf: (...args) => applicationOf(...args),
     ai: createAiClient({
       provider: fakeProvider({ completion: answerAt(3) }),
       budget: { spentToday: async () => ({ spent: 0, limit: 10_000_000 }), add: async () => {} },
@@ -692,6 +705,7 @@ describe('Feature: Evidence mapping runs in order and stays bounded (AIV-P2-062)
     const rescheduled: Envelope[] = [];
     const delays: number[] = [];
     const ordered = createEvidenceMappingHandlers({
+      applicationOf: (...args) => applicationOf(...args),
       ai: createAiClient({
         provider: gated,
         budget: { spentToday: async () => ({ spent: 0, limit: 10_000_000 }), add: async () => {} },
@@ -1554,6 +1568,7 @@ describe("Feature: A candidate's score arrives sooner after her CV (AIV-P1-184)"
     let tick = NOW.getTime();
     const rescheduled: Envelope[] = [];
     const handler = createEvidenceMappingHandlers({
+      applicationOf: (...args) => applicationOf(...args),
       ai: createAiClient({
         provider: gated,
         budget: { spentToday: async () => ({ spent: 0, limit: 10_000_000 }), add: async () => {} },

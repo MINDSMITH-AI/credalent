@@ -2,18 +2,25 @@ import type { Entitlement, FeatureKey } from '@credalent/billing';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { featureLockSchema } from '@/features/shell/domain/featureLock.ts';
-import { featureLock, featureState, lockResponse } from './features';
+import { featureLock, featureState, lockResponse, usesEvidenceCheck } from './features';
 
 // AIV-P5-043: the web guard's decisions. The calculation is billing's (modules/billing/src/domain/entitlements.test.ts);
 // here the read, the count and the lock are stubbed. Synthetic ids only.
 vi.mock('server-only', () => ({}));
 const h = vi.hoisted(() => ({
   entitlementsFor: vi.fn(),
+  usedThisMonth: vi.fn(async () => 500),
+  counted: vi.fn(async () => false),
+  applicationOf: vi.fn(async (): Promise<string | null> => 'application-1'),
   claimLimit: vi.fn(),
   seatsUsed: vi.fn(async () => 10),
   listJobs: vi.fn(async () => [{ stage: 'closed' }, { stage: 'round_1' }]),
 }));
-vi.mock('./entitlements', () => ({ getWorkspaceEntitlements: () => ({ entitlementsFor: h.entitlementsFor }) }));
+vi.mock('./entitlements', () => ({
+  getWorkspaceEntitlements: () => ({ entitlementsFor: h.entitlementsFor }),
+  getUsage: () => ({ usedThisMonth: h.usedThisMonth, counted: h.counted }),
+}));
+vi.mock('@credalent/intake/composition', () => ({ readApplicationIdAsSystem: h.applicationOf }));
 vi.mock('@credalent/billing/composition', () => ({ claimLimit: h.claimLimit }));
 vi.mock('./jobs', () => ({ getJobs: () => ({ listJobs: h.listJobs }) }));
 vi.mock('./workspace', () => ({ getWorkspaces: () => ({ seatsUsed: h.seatsUsed }) }));
@@ -68,5 +75,26 @@ describe('the web guard', () => {
     await featureState(request, 'packs.client');
     await featureState(request, 'export.audit');
     expect(h.entitlementsFor).toHaveBeenCalledOnce();
+  });
+});
+
+describe('evidence checks (AIV-P5-045)', () => {
+  it("is refused at this month's meter", async () => {
+    holds({ 'evidence.checks': { kind: 'quota', value: 500, source: 'plan' } });
+    expect(await featureState(ctx(), 'evidence.checks')).toMatchObject({
+      lock: { error: 'quota_reached', feature: 'evidence.checks' },
+      used: 500,
+    });
+    expect(h.usedThisMonth).toHaveBeenCalledWith(WORKSPACE, 'evidence.checks');
+  });
+
+  it.each([
+    ['an application not yet counted', 'application-1', false, true],
+    ['an application already counted', 'application-1', true, false],
+    ['someone who did not apply', null, false, false],
+  ])('a check of %s uses the quota as expected', async (_, applicationId, counted, uses) => {
+    h.applicationOf.mockResolvedValueOnce(applicationId);
+    h.counted.mockResolvedValueOnce(counted);
+    expect(await usesEvidenceCheck(ctx(), 'candidate-1', 'job-1')).toBe(uses);
   });
 });

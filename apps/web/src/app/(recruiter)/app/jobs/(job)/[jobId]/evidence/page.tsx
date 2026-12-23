@@ -1,11 +1,10 @@
-import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { Note } from '@credalent/ui';
-import { featureState } from '@/server/features';
+import { evidenceQuotaReached } from '@/server/features';
 import { inActiveWorkspace } from '@/server/workspace';
 import { notFound } from 'next/navigation';
 import { loadAuthorshipChecks } from '@/features/evidence/services/loadAuthorshipChecks.ts';
 import { loadFollowUpPolicy } from '@/features/evidence-requests/services/loadFollowUpPolicy.ts';
 import { EvidenceAwaitingRubric } from '@/features/job-evidence/components/EvidenceMatrix.tsx';
+import { QuotaBanner } from '@/features/job-evidence/components/QuotaBanner.tsx';
 import { loadJobEvidence } from '@/features/job-evidence/services/loadJobEvidence.ts';
 import { outboundOn } from '@/server/notifications';
 import { jobPageMetadata } from '../metadata.ts';
@@ -30,15 +29,10 @@ export default async function EvidencePage({ params }: PageProps<'/app/jobs/[job
     data.rows.map(({ personId, name, request }) => ({ personId, name, request })),
   );
   // AIV-P5-043: after `loadJobEvidence` authorised the page. A banner only: nothing shown is changed or hidden.
-  const used = !!(await inActiveWorkspace((ctx) => featureState(ctx, 'evidence.checks')))?.value.lock;
-  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  const used = (await inActiveWorkspace(evidenceQuotaReached))?.value === true;
   return (
     <>
-      {used && (
-        <Note tone="warn" lead={t('featureLock.quotaLead')} className="mb-4">
-          {t('featureLock.quotaBanner')}
-        </Note>
-      )}
+      {used && <QuotaBanner />}
       <JobEvidence
         {...data}
         authorship={authorship}

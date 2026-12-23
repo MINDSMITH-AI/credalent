@@ -1,9 +1,10 @@
 import 'server-only';
 import { claimLimit } from '@credalent/billing/composition';
 import { answerFor, type FeatureKey, type Limit, type WorkspaceEntitlements } from '@credalent/billing';
+import { readApplicationIdAsSystem } from '@credalent/intake/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { featureLockSchema, lockStatus, type FeatureLock } from '@/features/shell/domain/featureLock.ts';
-import { getWorkspaceEntitlements } from './entitlements';
+import { getUsage, getWorkspaceEntitlements } from './entitlements';
 import { getJobs } from './jobs';
 import { getWorkspaces } from './workspace';
 
@@ -24,8 +25,8 @@ function entitlementsOf(ctx: WorkspaceContext) {
 const USED: Partial<Record<FeatureKey, (ctx: WorkspaceContext) => Promise<number | undefined>>> = {
   'core.members': (ctx) => getWorkspaces().seatsUsed(ctx),
   'core.jobs': async (ctx) => (await getJobs().listJobs(ctx)).filter((job) => job.stage !== 'closed').length,
-  // The seam for the meter (AIV-P5-045): until it counts, the quota is never reached.
-  'evidence.checks': async () => undefined,
+  // This month's checks (AIV-P5-045), one per application.
+  'evidence.checks': (ctx) => getUsage().usedThisMonth(ctx.workspaceId, 'evidence.checks'),
 };
 
 export type FeatureState = {
@@ -64,6 +65,19 @@ export async function featureState(
 /** The API guard: call it after authorising and before writing; non-null is the answer to return, writing nothing. */
 export const featureLock = async (ctx: WorkspaceContext, key: FeatureKey): Promise<FeatureLock | null> =>
   (await featureState(ctx, key, { claim: true })).lock;
+
+/**
+ * Whether checking this person for this job would use one of the quota (owner, 23 Dec 2026): an application's first
+ * check only. A re-run for one already counted, and someone who did not apply, use none. Authorise first.
+ */
+export async function usesEvidenceCheck(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<boolean> {
+  const applicationId = await readApplicationIdAsSystem(ctx.tx, ctx.workspaceId, candidateId, jobId);
+  return applicationId !== null && !(await getUsage().counted(ctx.workspaceId, 'evidence.checks', applicationId));
+}
+
+/** At the month's quota a first check waits (ADR-023 point 5), so a page stops saying one is running. */
+export const evidenceQuotaReached = async (ctx: WorkspaceContext) =>
+  (await featureState(ctx, 'evidence.checks')).lock !== null;
 
 /** For a route handler: 403 `feature_not_in_plan` or 429 `quota_reached`, the key only. */
 export const lockResponse = (lock: FeatureLock) => Response.json(lock, { status: lockStatus(lock) });

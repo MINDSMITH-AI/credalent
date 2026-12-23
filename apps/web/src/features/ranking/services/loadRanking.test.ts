@@ -25,6 +25,9 @@ const fake = vi.hoisted(() => ({
   fileNames: vi.fn(async (_ctx: unknown, _ids: string[]) => new Map<string, string>()),
   user: vi.fn(async (id: string) => (id === 'u-ayesha' ? { displayName: 'Ayesha Perera' } : null)),
 }));
+// The month's evidence checks: not used up unless a test says so (server/features.test.ts has the rule).
+const quota = vi.hoisted(() => ({ reached: vi.fn(async (..._args: unknown[]) => false) }));
+vi.mock('@/server/features', () => ({ evidenceQuotaReached: quota.reached }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.user }) }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }),
@@ -207,6 +210,19 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
       ctx.role = role;
       expect(await assessTargets()).toEqual([]);
     });
+  });
+
+  it('at the month’s quota a CV waiting to be assessed reads "Not inspected yet"; scores and order stand', async () => {
+    arrangeAssess();
+    const before = await loadRanking(JOB);
+    quota.reached.mockResolvedValueOnce(true);
+    const after = await loadRanking(JOB);
+    if (before === 'notFound' || after === 'notFound' || !before || !after) throw new Error('no ranking');
+    const states = (data: typeof before) => data.rows.map((r) => r.cv?.state);
+    expect(states(before)).toContain('assessing');
+    expect(states(after)).not.toContain('assessing');
+    expect(states(after)).toContain('notInspected');
+    expect(after.rows.map((r) => [r.personId, r.score])).toEqual(before.rows.map((r) => [r.personId, r.score]));
   });
 
   it('before the scoring guide is approved a read CV waits for approval, and nothing is "assessing"', async () => {

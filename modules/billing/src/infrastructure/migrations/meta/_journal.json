@@ -127,6 +127,20 @@
       "when": 1798039568129,
       "tag": "0017_connector_feature_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798059461125,
+      "tag": "0018_brief_goliath",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798059477927,
+      "tag": "0019_usage_meters_force_rls",
+      "breakpoints": true
     }
   ]
 }

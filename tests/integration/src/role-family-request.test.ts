@@ -35,7 +35,7 @@ vi.mock('../../../apps/web/src/server/env.ts', () => ({
     TEAM_INBOX: TEAM,
   }),
 }));
-vi.mock('../../../apps/web/src/server/db.ts', () => ({ getDb: () => web.db() }));
+vi.mock('../../../apps/web/src/server/db.ts', () => ({ getDb: () => web.db(), getSideDb: () => web.db() }));
 vi.mock('../../../apps/web/src/server/auth.ts', () => ({ getIdentity: () => null }));
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');

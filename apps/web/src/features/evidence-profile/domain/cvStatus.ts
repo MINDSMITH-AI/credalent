@@ -21,7 +21,9 @@ export type CvState =
   | 'nothingFound'
   /** Held (AIV-P2-160): only the CV has been read; a person picks who is assessed. */
   | 'notAssessed'
-  | 'budgetUsed';
+  | 'budgetUsed'
+  /** The plan's monthly evidence checks are used up: the check has not run (ADR-023 point 5). */
+  | 'notInspected';
 
 /**
  * What "Try again" re-runs: the CV's read (AIV-P1-134) or the candidate's failed assessment for the job; or what a
@@ -73,6 +75,10 @@ export function readTally(people: readonly { read: boolean; cv: CvState | null |
   const unread = people.filter((p) => !p.read && p.cv && UNREAD.includes(p.cv)).length;
   return { count, total: people.length, unread, all: count === people.length && count > 0 ? 'yes' : 'no' } as const;
 }
+
+/** A CV "being assessed" while the month's checks are used up is waiting, not running (AIV-P5-043). */
+export const waitingAtQuota = (view: CvView): CvView =>
+  view.state === 'assessing' ? { ...view, state: 'notInspected' } : view;
 
 /** States that end without anyone acting: the page refreshes itself while any CV is in one. */
 export const IN_PROGRESS: readonly CvState[] = ['reading', 'assessing', 'received'];

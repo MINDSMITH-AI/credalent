@@ -137,7 +137,7 @@ export function workspaceEntitlements({
 
 /**
  * The answer for one entitlement; `undefined` (a key the master does not know) is refused. `used` is how much the caller
- * counts as used so far: without it nothing is ever reached. No module counts usage yet (AIV-P5-045).
+ * counts as used so far: without it nothing is ever reached. The meters count the monthly quotas (AIV-P5-045).
  */
 export function answerFor(entitlement: Entitlement | undefined, used?: number): EntitlementAnswer {
   if (!entitlement || entitlement.kind === 'off') return 'feature_not_in_plan';
