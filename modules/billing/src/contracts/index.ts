@@ -161,8 +161,8 @@ export interface WorkspaceEntitlementsContract {
   /**
    * `feature_not_in_plan` (403 for an API call) when the feature is off, or the master does not know the key (logged,
    * the key only). `quota_reached` (429) only when `used`, the count the caller already has of this limit or this
-   * month's quota, does not fit one more; without `used` it is never answered. It says nothing about overage a plan
-   * sells: the meter that passes `used` decides that (AIV-P5-045). Removing things is never checked: a lock is for new
+   * month's quota, does not fit one more; without `used` it is never answered. It knows nothing of overage: no plan stores
+   * whether it sells any yet (README, "Meters"). Removing things is never checked: a lock is for new
    * actions only (ADR-023 point 6).
    */
   check(workspaceId: string, key: FeatureKey, used?: number): Promise<EntitlementAnswer>;
