@@ -21,11 +21,14 @@ export const FORBIDDEN_MODULE_IMPORTS: Record<string, string[]> = {
 // AIV-P5-042 (ADR-023 point 7): the modules that score, rank or feed them (the keys above; add a module split out later
 // there) never name the billing schema or its tables, so a direct query cannot get round the import rule, and never name
 // a paid value, so no scoring or ranking function can take one as an argument.
-// shortcut: a text check. A value renamed before it is passed in (`max` for a quota) slips past; review catches that.
 const BILLING_TABLE =
   /\bbilling"?\."?[a-z_]+|pgSchema\(\s*['"]billing['"]|\b(?:plan_feature|workspace_subscription|subscription_addon|subscription_override|planFeature|workspaceSubscription|subscriptionAddon|subscriptionOverride)\b/;
+// shortcut: a text check, both ways. A value renamed before it is passed in (`max` for a quota) slips past, which review
+// catches; and it reads words, not meaning, so a module's own "entitlement" or "quota" (leave entitlement, say) is
+// flagged: rename it, or narrow this pattern. Words these modules use for other things are not banned: "quotable",
+// Azure's `insufficient_quota` error, an interview plan's `planId`, a `liveJobs` list.
 const PAID_VALUE =
-  /[Ee]ntitlement|[Qq]uota(?!tion)|\b(?:FeatureKey|PlanFeatures|PlanFields|SubscriptionExtras|membersIncluded|liveJobs|planId)\b/;
+  /[Ee]ntitlement|(?<![Ii]nsufficient_?)[Qq]uota(?!tion|ble)|\b(?:FeatureKey|PlanFeatures|PlanFields|SubscriptionExtras|membersIncluded)\b/;
 const RANKING_SOURCE = /\.(?:ts|tsx|mts|js|mjs|sql)$/;
 
 /** Recruiter-side modules never import candidate-accounts, so none can tell a recruiter is also a candidate (ADR-009). */

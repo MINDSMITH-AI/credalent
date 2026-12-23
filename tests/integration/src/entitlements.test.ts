@@ -165,9 +165,12 @@ describe('the seeded master and the typed keys', () => {
 describe('Which plan a workspace reads', () => {
   it('with no plan marked, a workspace with no subscription is allowed everything with no limit', async () => {
     const got = await of(NO_PLAN);
-    for (const key of FEATURE_KEYS) expect(got[key]).toEqual({ kind: 'on', source: 'default' });
+    for (const key of FEATURE_KEYS)
+      expect(got[key]).toEqual(
+        key === 'evidence.authorship' ? { kind: 'on', source: 'always' } : { kind: 'on', source: 'no-default' },
+      );
     // Before its start day, a subscription reads the same.
-    expect((await of(GULF))['core.members']).toEqual({ kind: 'on', source: 'default' });
+    expect((await of(GULF))['core.members']).toEqual({ kind: 'on', source: 'no-default' });
   });
 });
 
@@ -233,10 +236,10 @@ describe('An operator marks the default plan', () => {
 
 describe('entitlementsFor end to end', () => {
   it('a workspace with no subscription, or one not started, reads the default plan', async () => {
-    expect((await of(NO_PLAN))['core.members']).toEqual({ kind: 'limit', value: 3, source: 'plan' });
+    expect((await of(NO_PLAN))['core.members']).toEqual({ kind: 'limit', value: 3, source: 'default-plan' });
     const early = await of(GULF);
-    expect(early['core.jobs']).toEqual({ kind: 'limit', value: 2, source: 'plan' });
-    expect(early['packs.client']).toEqual({ kind: 'off', source: 'plan' });
+    expect(early['core.jobs']).toEqual({ kind: 'limit', value: 2, source: 'default-plan' });
+    expect(early['packs.client']).toEqual({ kind: 'off', source: 'default-plan' });
   });
 
   it('from its start day reads its own plan, members and override', async () => {

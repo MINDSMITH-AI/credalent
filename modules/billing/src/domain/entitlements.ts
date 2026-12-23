@@ -29,15 +29,18 @@ export const FEATURE_KEYS = [
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
 /**
- * Where a value came from. `plan`: the subscribed or default plan's own value (the subscription's members count too);
- * `add-on` and `override`: the subscription; `default`: nothing holds a value (no default plan is marked, or the plan
- * read has none for this key, ADR-023 points 9 and 10); `pilot`: the pilot switch.
+ * Where a value came from. `plan`: the running subscription's plan (its members count too); `default-plan`: the plan an
+ * operator marked, read with no running subscription; `add-on` and `override`: the subscription; `not-held`: the plan
+ * read holds no value for the key (ADR-023 point 10); `no-default`: no plan is marked, so everything is granted
+ * (point 9); `always`: a key nothing ever locks (point 14); `pilot`: the pilot switch.
  */
-export type EntitlementSource = 'plan' | 'add-on' | 'override' | 'default' | 'pilot';
+export type EntitlementSource =
+  'plan' | 'default-plan' | 'add-on' | 'override' | 'not-held' | 'no-default' | 'always' | 'pilot';
 
 /**
- * One feature for one workspace. `on` also means "no limit or quota applies" for a key whose type is a limit or a quota
- * that nothing holds; a held "no limit" is `value: 'unlimited'`, never a number. A held 0 is still `limit` or `quota`.
+ * One feature for one workspace. A limit or quota nothing holds is `value: 'unlimited'`, as is a held "no limit", so a
+ * caller never needs the feature's type to tell it from a switch. Only the pilot, `no-default` and `always` answer a
+ * limit's key with `on`. A held 0 is still `limit` or `quota`.
  */
 export type Entitlement =
   | { kind: 'on' | 'off'; source: EntitlementSource }
@@ -81,21 +84,24 @@ const numberKind = (feature: Feature) => (feature.type === 'monthly_quota' ? 'qu
 
 function planValue(feature: Feature, plan: Plan, subscription: EntitlementSubscription | null): Entitlement {
   const { key } = feature;
+  const source = subscription ? 'plan' : 'default-plan';
+  const unheld: Entitlement = { kind: numberKind(feature), value: 'unlimited', source: 'not-held' };
   if (key === 'core.members' || key === 'core.jobs') {
     let value = key === 'core.members' ? plan.membersIncluded : plan.liveJobs;
-    // The seats the subscription has win over the plan's count; a plan with no limit stays without one.
+    // The seats the subscription has win over the plan's count, unless the plan has no limit.
     if (key === 'core.members' && subscription && value !== 'unlimited') value = subscription.members;
-    return value === null ? { kind: 'on', source: 'default' } : { kind: 'limit', value, source: 'plan' };
+    // The plan row is a limit whatever type the master gives these two.
+    return value === null ? { ...unheld, kind: 'limit' } : { kind: 'limit', value, source };
   }
   const held = plan.features[key];
   // ADR-023 point 10: a missing limit or quota applies none, a missing switch reads Off.
   if (!held) {
     const numeric = feature.type === 'limit' || feature.type === 'monthly_quota';
-    return { kind: numeric ? 'on' : 'off', source: 'default' };
+    return numeric ? unheld : { kind: 'off', source: 'not-held' };
   }
-  if (held.kind === 'number') return { kind: numberKind(feature), value: held.value, source: 'plan' };
+  if (held.kind === 'number') return { kind: numberKind(feature), value: held.value, source };
   // An add-on on offer is not bought: Off until the subscription takes it.
-  return { kind: held.kind === 'on' ? 'on' : 'off', source: 'plan' };
+  return { kind: held.kind === 'on' ? 'on' : 'off', source };
 }
 
 /**
@@ -115,8 +121,10 @@ export function workspaceEntitlements({
 }): WorkspaceEntitlements {
   const overrides = new Map(liveOverrides(subscription?.overrides ?? [], now).map((o) => [o.featureKey, o.value]));
   const of = (feature: Feature): Entitlement => {
+    // ADR-023 point 14: a score cites authorship checks (AGENTS.md 1.6), so no plan, override or default locks them.
+    if (feature.key === 'evidence.authorship') return { kind: 'on', source: 'always' };
     // ADR-023 point 9: until an operator marks a default plan, everything is granted.
-    if (!plan) return { kind: 'on', source: 'default' };
+    if (!plan) return { kind: 'on', source: 'no-default' };
     const agreed = overrides.get(feature.key);
     if (agreed?.kind === 'number') return { kind: numberKind(feature), value: agreed.value, source: 'override' };
     if (agreed) return { kind: agreed.kind, source: 'override' };

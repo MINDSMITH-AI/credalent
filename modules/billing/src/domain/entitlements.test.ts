@@ -132,8 +132,11 @@ describe('Members and Live jobs come from the plan row', () => {
     expect(got['core.jobs']).toEqual({ kind: 'limit', value: 'unlimited', source: 'plan' });
   });
 
-  it('the default plan, with no subscription, reads its own count', () => {
-    expect(work({}, { subscribed: false })['core.members']).toEqual({ kind: 'limit', value: 10, source: 'plan' });
+  it('the default plan, with no subscription, reads its own values and says so', () => {
+    const got = work({}, { subscribed: false });
+    expect(got['core.members']).toEqual({ kind: 'limit', value: 10, source: 'default-plan' });
+    expect(got['evidence.checks']).toEqual({ kind: 'quota', value: 500, source: 'default-plan' });
+    expect(got['packs.client']).toEqual({ kind: 'off', source: 'default-plan' });
   });
 });
 
@@ -142,7 +145,7 @@ describe('A value the plan does not hold (ADR-023 point 10)', () => {
   it('a missing switch or add-on reads Off', () => {
     const got = work({}, { plan: { ...team, features: {} } });
     for (const key of ['intake.email', 'lang.arabic', 'interviews.live'] as const) {
-      expect(got[key]).toEqual({ kind: 'off', source: 'default' });
+      expect(got[key]).toEqual({ kind: 'off', source: 'not-held' });
       expect(answerFor(got[key])).toBe('feature_not_in_plan');
     }
   });
@@ -154,10 +157,30 @@ describe('A value the plan does not hold (ADR-023 point 10)', () => {
       subscription: null,
       now: new Date(),
     }) as Record<string, ReturnType<typeof work>[FeatureKey]>;
-    for (const key of ['intake.cvs', 'platform.new']) {
-      expect(got[key]).toEqual({ kind: 'on', source: 'default' });
-      expect(answerFor(got[key], 1_000_000)).toBe('allowed');
-    }
+    expect(got['intake.cvs']).toEqual({ kind: 'quota', value: 'unlimited', source: 'not-held' });
+    expect(got['platform.new']).toEqual({ kind: 'limit', value: 'unlimited', source: 'not-held' });
+    for (const key of ['intake.cvs', 'platform.new']) expect(answerFor(got[key], 1_000_000)).toBe('allowed');
+  });
+});
+
+describe('Authorship checks never lock anything (ADR-023 point 14)', () => {
+  const authorship = feature('evidence.authorship', 'on_off');
+  const off = { featureKey: 'evidence.authorship', value: { kind: 'off' as const }, endsOn: '2027-03-31' };
+  const held = (features: Plan['features']) => ({ ...team, features });
+
+  // SAFETY: mutation check: removed the evidence.authorship rule -> these cases failed
+  it.each([
+    ['the plan says Off', held({ 'evidence.authorship': { kind: 'off' } }), subscription],
+    ['an agreed override says Off', team, { ...subscription, overrides: [off] }],
+    ['the default plan holds no value', held({}), null],
+  ])('is on when %s', (_name, plan, sub) => {
+    const got = workspaceEntitlements({
+      master: [authorship],
+      plan,
+      subscription: sub,
+      now: new Date('2027-01-15T09:00:00Z'),
+    });
+    expect(got['evidence.authorship']).toEqual({ kind: 'on', source: 'always' });
   });
 });
 
@@ -165,7 +188,7 @@ describe('Which plan a workspace reads', () => {
   // SAFETY: mutation check: returned Off for every key when no plan is marked -> this test failed
   it('with no plan marked, every key is allowed with no limit', () => {
     const got = work({}, { plan: null, subscribed: false });
-    for (const { key } of master) expect(got[key as FeatureKey]).toEqual({ kind: 'on', source: 'default' });
+    for (const { key } of master) expect(got[key as FeatureKey]).toEqual({ kind: 'on', source: 'no-default' });
   });
 
   it.each([

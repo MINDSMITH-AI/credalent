@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -138,6 +139,26 @@ describe('Plans and pricing', () => {
     expect(row).toContain('10 members · 20 live jobs · 14-day free trial');
     // No subscription is stored yet: "Not yet available", never a 0.
     expect(row).toContain('Not yet available');
+  });
+
+  it('marks the default plan with its word, and no axe violation', async () => {
+    const { container } = show(
+      <List
+        features={master}
+        rows={rows.map((row) => ({ ...row, isDefault: row.id === team.id }))}
+        audience="workspace"
+        onAudienceChange={() => {}}
+        notice={null}
+        create={null}
+      />,
+    );
+    const table = screen.getByRole('table', { name: 'Workspace plans' });
+    expect(within(table).getByText('Team').closest('tr')?.textContent).toContain('Default plan');
+    expect(within(table).getByText('Enterprise').closest('tr')?.textContent).not.toContain('Default plan');
+    const found = await axe.run(container, {
+      rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    });
+    expect(found.violations).toEqual([]);
   });
 
   it('reads status in words with the plan: On sale, Draft and Private (a private plan is Private even as a draft)', () => {

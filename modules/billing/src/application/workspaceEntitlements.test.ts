@@ -63,7 +63,7 @@ describe('the entitlement use case', () => {
     ['has ended', { ...running, endsOn: '2027-01-01' }],
   ])('reads the default plan, without the add-ons, when the subscription %s', async (_name, stored) => {
     const { uc, store } = setup({ stored, fallback: planNamed('starter', 'off') });
-    expect((await uc.entitlementsFor(WORKSPACE))['packs.client']).toEqual({ kind: 'off', source: 'plan' });
+    expect((await uc.entitlementsFor(WORKSPACE))['packs.client']).toEqual({ kind: 'off', source: 'default-plan' });
     expect(store.plan).not.toHaveBeenCalled();
   });
 
