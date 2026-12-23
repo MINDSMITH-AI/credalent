@@ -207,8 +207,11 @@ test('J0: a free trial and a plan by agreement are listed, and a draft is edited
     await page.getByLabel('CVs read').fill('10');
     await page.getByLabel('Evidence checks').fill('10');
     await page.getByRole('button', { name: 'Preview pricing card' }).click();
+    // In the card only: the Price list's option reads the same words.
     await expect(
-      page.getByText(pricing === 'free_trial' ? 'Free for 14 days' : 'By agreement, invoiced yearly', { exact: true }),
+      page
+        .getByRole('region', { name: 'Preview: how it appears to buyers' })
+        .getByText(pricing === 'free_trial' ? 'Free for 14 days' : 'By agreement, invoiced yearly', { exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Save as draft' }).click();
     await expect(page.getByRole('status')).toContainText('Saved as a draft.');
