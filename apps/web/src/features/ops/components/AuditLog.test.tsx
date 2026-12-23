@@ -275,6 +275,29 @@ describe('billing entries (AIV-P5-077)', () => {
     expect(lines.some((line) => line.startsWith('Members included:'))).toBe(true);
   });
 
+  it('labels every value a subscription entry can carry, its add-ons and agreed changes too', () => {
+    const names = [
+      'workspaceId',
+      'subscriptionPlanId',
+      'subscriptionMembers',
+      'subscriptionPeriod',
+      'subscriptionStartsOn',
+      'subscriptionPayment',
+      'subscriptionVatBp',
+      'subscriptionTotalMinor',
+      'subscriptionCurrency',
+      'subscriptionAddons',
+      'subscriptionOverrides',
+      'subscriptionEndsOn',
+    ];
+    show({ table: ready([{ ...edited, before: null, after: Object.fromEntries(names.map((name) => [name, 'x'])) }]) });
+    const lines = screen.getAllByRole('listitem').map((item) => item.textContent ?? '');
+    expect(lines).toHaveLength(names.length);
+    for (const line of lines) expect(line).not.toMatch(/^(subscription|workspace)[A-Z]/);
+    expect(lines.some((line) => line.startsWith('Add-ons:'))).toBe(true);
+    expect(lines.some((line) => line.startsWith('Agreed changes:'))).toBe(true);
+  });
+
   it('says a withheld reason and change are not shown during the pilot', () => {
     show({ table: ready([{ ...edited, before: null, after: null, withheld: true }]) });
     expect(screen.getAllByText('Not shown during the pilot')).toHaveLength(2);

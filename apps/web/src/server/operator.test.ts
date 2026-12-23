@@ -601,7 +601,14 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
     const started = {
       ...entry('e3', PIA),
       action: 'subscription.created',
-      after: { subscriptionTotalMinor: 152_250, subscriptionCurrency: 'AED' },
+      // AIV-P5-041: the add-ons, the agreed changes and the operator's reason go with the total.
+      note: 'Pilot agreement',
+      after: {
+        subscriptionTotalMinor: 152_250,
+        subscriptionCurrency: 'AED',
+        subscriptionAddons: 'interviews.live',
+        subscriptionOverrides: 'packs.client=on to 2027-03-01',
+      },
     };
     const rate = { ...entry('e4', PIA), action: 'vat.rate_added', after: { vatRateBp: 500, vatCurrency: 'AED' } };
     listPlatformEntries.mockResolvedValue({ entries: [priced, entry('e2', PIA), started, rate], nextCursor: null });
