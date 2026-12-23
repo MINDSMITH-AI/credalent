@@ -130,14 +130,17 @@ export type OverrideDraft = { value: string; endsOn: string };
 
 /**
  * A feature's value on the plan, as "What they get" shows it. `none`: a switch that is not in the plan. `unset`: a limit
- * or quota the plan holds no value for, so none applies (ADR-023 point 10).
+ * or quota the plan holds no value for, so none applies (ADR-023 point 10). `any` (Members) and `unlimited` (Live jobs):
+ * the plan row says no limit, in the Plans list's words.
  */
 export type PlanGives =
   | { kind: 'limit' | 'quota'; value: number }
   | { kind: 'addon'; price: { amountMinor: number; currency: 'AED' } }
   | { kind: 'on' }
   | { kind: 'none' }
-  | { kind: 'unset' };
+  | { kind: 'unset' }
+  | { kind: 'any' }
+  | { kind: 'unlimited' };
 
 /** `numeric`: a limit or quota by the master's type, never by what the plan happens to store. */
 export type FeatureRow = { key: string; label: string; numeric: boolean; gives: PlanGives };
@@ -160,7 +163,9 @@ export function featureRows(master: readonly Feature[], plan: Plan | undefined):
     const gives: PlanGives = numeric
       ? amount === null
         ? { kind: 'unset' }
-        : { kind: type === 'monthly_quota' && !planRow ? 'quota' : 'limit', value: amount }
+        : amount === 'unlimited'
+          ? { kind: key === membersKey ? 'any' : 'unlimited' }
+          : { kind: type === 'monthly_quota' && !planRow ? 'quota' : 'limit', value: amount }
       : value?.kind === 'addon'
         ? { kind: 'addon', price: value.price }
         : { kind: value?.kind === 'on' ? 'on' : 'none' };

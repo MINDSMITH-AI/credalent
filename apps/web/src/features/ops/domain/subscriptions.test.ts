@@ -142,6 +142,28 @@ describe('What they get', () => {
   });
 });
 
+describe('What they get, without a limit', () => {
+  it('reads Any members and Unlimited live jobs, and a number can still be agreed for them', () => {
+    const master = ['core.members', 'core.jobs'].map((key) => ({
+      key,
+      label: key,
+      group: 'core' as const,
+      type: 'limit' as const,
+      routes: ['/jobs'],
+    }));
+    const rows = featureRows(master, plan({ membersIncluded: 'unlimited', liveJobs: 'unlimited', extraMember: null }));
+    expect(rows.map((row) => [row.numeric, row.gives.kind])).toEqual([
+      [true, 'any'],
+      [true, 'unlimited'],
+    ]);
+    expect(rows.map((row) => firstDraft(row).value)).toEqual(['', '']);
+    const overrides = { 'core.jobs': { value: '20', endsOn: '2027-03-31' } };
+    expect(checkWorkspaceForm(form({ overrides, reason: 'Pilot agreement' }))).toMatchObject({
+      request: { overrides: [{ featureKey: 'core.jobs', value: { kind: 'number', value: 20 } }] },
+    });
+  });
+});
+
 describe('the candidate form', () => {
   it('accepts an account id, an end date after today and a reason', () => {
     expect(checkCandidateForm(candidate(), '2026-11-29')).toEqual({

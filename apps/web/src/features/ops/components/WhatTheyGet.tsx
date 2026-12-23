@@ -24,7 +24,7 @@ const money = (m: { amountMinor: number; currency: 'AED' }) => formatMoney(m, de
  *   override always ends on a day (the ticket), no list of lengths is drawn, and a status colour never stands alone.
  * - "Added" is that chip inside a button, so the add-on can be taken off again (the board draws no way back).
  * - A limit or quota the plan holds no value for reads "Not set" and can still be agreed (ADR-023 point 10); the board
- *   draws no such row.
+ *   draws no such row. Unlimited Members and Live jobs read "Any" and "Unlimited", as the Plans list does.
  * - Any row can have "Agree a change" (the board draws one value box for Members): the same control for every feature. A
  *   switch is turned the other way from the plan; a limit or quota takes a number. Seats paid for stay the Members field
  *   above; an agreed Members value here changes no price.

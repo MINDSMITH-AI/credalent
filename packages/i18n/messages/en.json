@@ -3518,13 +3518,17 @@
           "addon": "Add-on, {price} a month",
           "on": "In {plan}",
           "none": "Not in {plan}",
-          "unset": "Not set in {plan}"
+          "unset": "Not set in {plan}",
+          "any": "Any number in {plan}",
+          "unlimited": "Unlimited in {plan}"
         },
         "gives": {
           "addon": "Add-on",
           "on": "On",
           "none": "–",
-          "unset": "Not set"
+          "unset": "Not set",
+          "any": "Any",
+          "unlimited": "Unlimited"
         },
         "fromPlan": "From plan",
         "addShort": "Add",

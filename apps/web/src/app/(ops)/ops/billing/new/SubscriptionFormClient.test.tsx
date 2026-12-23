@@ -42,6 +42,7 @@ const team: Plan = {
   audience: 'workspace',
   name: 'Team',
   description: 'For a hiring team.',
+  pricing: 'list',
   price: aed(145_000),
   yearlyPrice: null,
   period: 'monthly',
@@ -60,6 +61,7 @@ const team: Plan = {
     'packs.client': { kind: 'off' },
   },
   status: 'on_sale',
+  updatedAt: '2026-11-01T00:00:00.000Z',
 };
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
