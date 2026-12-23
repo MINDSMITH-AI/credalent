@@ -33,20 +33,31 @@ export const REVIEW_REASONS = [
 ] as const;
 export type ReviewReason = (typeof REVIEW_REASONS)[number];
 
+/** A CV still `waiting` for its scan after this long is listed too, so nothing accepted is out of sight. */
+export const SCAN_OVERDUE_MS = 10 * 60_000;
+
 /** The review reasons whose file is stored, so a person can add it (preview, then confirm). */
 export const ADDABLE_REASONS: readonly ReviewReason[] = ['daily_limit', 'not_filed'];
 
 export type FileProblem = Extract<ReviewReason, 'file_type' | 'file_too_large' | 'file_empty'>;
 
+/** How each extension's file starts: a PDF's header may follow a little junk; a .docx is a zip. */
+const startsLike = (extension: string, data: Uint8Array) => {
+  const head = Buffer.from(data.subarray(0, 1024));
+  return extension === 'pdf' ? head.includes('%PDF-') : head.subarray(0, 4).toString('latin1') === 'PK\x03\x04';
+};
+
 /**
- * The content type of a file that can be read as a CV, or why it cannot. By its name, never the sender's declared type;
- * the files module checks the bytes when it settles the upload. The limits are the CV upload's.
+ * The content type of a file that can be read as a CV, or why it cannot. By its name, never the sender's declared type,
+ * and by its first bytes, as the files module's settling does not look inside. The limits are the CV upload's.
  */
-export function classifyAttachment(fileName: string, size: number): { contentType: string } | FileProblem {
+export function classifyAttachment(fileName: string, data: Uint8Array): { contentType: string } | FileProblem {
+  const size = data.length;
   const contentType = contentTypeFor(fileName);
   const extension = fileName.slice(fileName.lastIndexOf('.') + 1).toLowerCase();
   if (!contentType || !(UPLOAD_LIMITS.cv.extensions as readonly string[]).includes(extension)) return 'file_type';
   if (size === 0) return 'file_empty';
   if (size > UPLOAD_LIMITS.cv.maxBytes) return 'file_too_large';
+  if (!startsLike(extension, data)) return 'file_type';
   return { contentType };
 }

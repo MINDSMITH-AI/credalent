@@ -9625,7 +9625,8 @@
         "file_empty": "The file is empty",
         "file_rejected": "File failed the security scan",
         "daily_limit": "Daily limit reached",
-        "not_filed": "Arrived but was not added"
+        "not_filed": "Arrived but was not added",
+        "scan_pending": "Still waiting for its security scan"
       },
       "loadFailed": "We could not load the list. Try again.",
       "retry": "Try again",
@@ -9669,7 +9670,7 @@
       "413": "413: the file is over 10 MB.",
       "415": "415: not a PDF or Word file.",
       "422": "422: no Idempotency-Key, no file, an empty file, or a file that fails its check.",
-      "429": "429: the job’s daily limit is reached. Send it again tomorrow.",
+      "429": "429: the job’s daily limit is reached, or too many requests arrived at once. Wait the seconds in Retry-After and send it again.",
       "500": "500 or 503: something failed on our side. Send it again later with the same Idempotency-Key."
     }
   }

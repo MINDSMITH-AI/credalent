@@ -13,6 +13,7 @@ import {
   CHANNEL_WORDING_KEY,
   CHANNELS,
   classifyAttachment,
+  SCAN_OVERDUE_MS,
   type ArrivalStatus,
   type Channel,
   type ReviewReason,
@@ -72,8 +73,8 @@ export type ChannelStore = {
     change: Partial<Pick<Arrival, 'status' | 'reason' | 'fileName' | 'sourceId'>>,
   ): Promise<void>;
   countAcceptedSince(workspaceId: string, jobId: string, since: Date): Promise<number>;
-  /** The job's Needs review list, newest first. */
-  listReview(workspaceId: string, jobId: string): Promise<Arrival[]>;
+  /** The job's Needs review list, newest first: `review`, and `waiting` since before `overdue`. */
+  listReview(workspaceId: string, jobId: string, overdue: Date): Promise<Arrival[]>;
 };
 
 export type ChannelPorts = {
@@ -135,7 +136,8 @@ export type ReviewItem = {
   arrivalId: string;
   channel: Channel;
   receivedAt: Date;
-  reason: ReviewReason;
+  /** `scan_pending`: accepted, and still waiting for its security scan long after it should have finished. */
+  reason: ReviewReason | 'scan_pending';
   fileName: string | null;
   fileType: string;
   sizeBytes: number;
@@ -154,12 +156,21 @@ const resultOf = ({ id, status, reason }: Arrival): ChannelArrivalResult => ({ a
 export function channelUseCases(ports: ChannelPorts) {
   const { channelStoreFor, authorize, jobResource, jobOpen, fileState, newId, now } = ports;
 
-  /**
-   * Every command: admins and recruiters (`candidate.create`), on a job of this workspace.
-   */
+  /** Every command: admins and recruiters (`candidate.create`), on a job of this workspace. */
   async function onJob(ctx: WorkspaceContext, jobId: string) {
     await authorize(ctx, 'candidate.create');
     // SAFETY: mutation check: removed this check -> channel-arrivals.test.ts "another workspace's job" failed
+    if (!(await jobResource(ctx, jobId))) throw new IntakeError('job_not_found');
+  }
+
+  /**
+   * The two reads: the same people, by a `reads` action (`file.download`, the files' own audience), so the page still
+   * shows while the workspace is paused.
+   */
+  async function readingJob(ctx: WorkspaceContext, jobId: string) {
+    // The role first, so anyone else is refused (403), not told the job is missing. Admins and recruiters see every job.
+    // SAFETY: mutation check: authorised `candidate.create` here -> channel-arrivals.test.ts "paused" failed
+    await authorize(ctx, 'file.download');
     if (!(await jobResource(ctx, jobId))) throw new IntakeError('job_not_found');
   }
 
@@ -194,18 +205,23 @@ export function channelUseCases(ports: ChannelPorts) {
     return { ...arrival, status: 'review', reason };
   }
 
+  const overdueSince = () => new Date(now().getTime() - SCAN_OVERDUE_MS);
+
   const addableNow = async (ctx: WorkspaceContext, a: Arrival) =>
     a.status === 'review' &&
     a.reason !== null &&
     ADDABLE_REASONS.includes(a.reason) &&
     a.fileId !== null &&
+    // Nothing is filed under a confirmation whose channel was turned off.
+    // SAFETY: mutation check: dropped this line -> channel-arrivals.test.ts "turned off while" failed
+    (await switchOf(ctx, a.jobId, a.channel))?.enabled === true &&
     // SAFETY: only a clean file is ever filed. mutation check: dropped this -> channel-arrivals.test.ts "scan" failed
     (await fileState(ctx.tx, ctx.workspaceId, a.fileId))?.status === 'clean';
 
   return {
     /** Which channels are on for the job, and whether today's cap is reached. Admins and recruiters. */
     async jobChannels(ctx: WorkspaceContext, jobId: string): Promise<JobChannels> {
-      await onJob(ctx, jobId);
+      await readingJob(ctx, jobId);
       const store = channelStoreFor(ctx.tx);
       const since = dayStart(now(), await ports.timeZone(ctx));
       return {
@@ -265,6 +281,8 @@ export function channelUseCases(ports: ChannelPorts) {
       const sha256 = createHash('sha256').update(data).digest('hex');
       const prior = await store.findArrival(ctx.workspaceId, channel, externalId);
       if (prior) {
+        // SAFETY: mutation check: dropped this refusal -> channel-arrivals.test.ts "under a batch" failed; dropped the
+        // whole `prior` lookup -> "two concurrent sends" failed
         if (prior.sha256 !== sha256 || prior.jobId !== jobId) throw new IntakeError('idempotency_conflict');
         return resultOf(prior);
       }
@@ -295,7 +313,7 @@ export function channelUseCases(ports: ChannelPorts) {
         acceptedAt: null,
         sourceId: null,
       };
-      const readable = classifyAttachment(fileName, data.length);
+      const readable = classifyAttachment(fileName, data);
       // SAFETY: mutation check: stored every attachment unclassified -> channel-arrivals.test.ts "unusable" failed
       if (typeof readable === 'string') {
         if (answersSender) throw new IntakeError(readable);
@@ -369,11 +387,11 @@ export function channelUseCases(ports: ChannelPorts) {
 
     /** The job's Needs review list, newest first. Admins and recruiters. */
     async listNeedsReview(ctx: WorkspaceContext, jobId: string): Promise<ReviewItem[]> {
-      await onJob(ctx, jobId);
+      await readingJob(ctx, jobId);
       const items: ReviewItem[] = [];
-      for (const a of await channelStoreFor(ctx.tx).listReview(ctx.workspaceId, jobId)) {
-        if (!a.reason) continue;
-        const { id: arrivalId, channel, receivedAt, reason, fileName, fileType, sizeBytes } = a;
+      for (const a of await channelStoreFor(ctx.tx).listReview(ctx.workspaceId, jobId, overdueSince())) {
+        const { id: arrivalId, channel, receivedAt, fileName, fileType, sizeBytes } = a;
+        const reason = a.status === 'waiting' ? 'scan_pending' : (a.reason ?? 'not_filed');
         items.push({
           arrivalId,
           channel,
@@ -395,7 +413,9 @@ export function channelUseCases(ports: ChannelPorts) {
       const store = channelStoreFor(ctx.tx);
       await store.lockJob(ctx.workspaceId, jobId);
       const arrival = await store.getArrival(ctx.workspaceId, arrivalIds[0] as string);
-      if (arrival?.jobId !== jobId || arrival.status !== 'review') throw new IntakeError('arrival_not_found');
+      const listed =
+        arrival?.status === 'review' || (arrival?.status === 'waiting' && arrival.receivedAt < overdueSince());
+      if (arrival?.jobId !== jobId || !listed) throw new IntakeError('arrival_not_found');
       await store.updateArrival(ctx.workspaceId, arrival.id, { status: 'dismissed', fileName: null });
       if (arrival.fileId) {
         if (!ports.discardFile) throw new Error('discarding arrivals is not wired in this app');

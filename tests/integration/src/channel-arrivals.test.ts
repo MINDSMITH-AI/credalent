@@ -6,18 +6,31 @@ import { BlobServiceClient, StorageSharedKeyCredential } from '@azure/storage-bl
 import { AzuriteContainer, type StartedAzuriteContainer } from '@testcontainers/azurite';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
-import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
+import { createCandidates, displayNamesInWorkspace, readPersonAsSystem } from '@credalent/candidates/composition';
+import { createApplicationReceivedHandler } from '@credalent/evidence/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { handleIn } from '@credalent/db/consumer';
 import { FileCleanV1, FileRejectedV1, type FilesContract } from '@credalent/files';
-import { createBlobStore, createFiles, readFileStateAsSystem } from '@credalent/files/composition';
+import {
+  createBlobStore,
+  createFiles,
+  readFilePurposeAsSystem,
+  readFileStateAsSystem,
+} from '@credalent/files/composition';
 import {
   CHANNEL_DAILY_CAP,
   CHANNEL_WORDING_KEY,
   type ChannelArrivalInput,
   type IntakeContract,
 } from '@credalent/intake';
-import { createChannelFileHandler, createIntake, personErasure, personFileIds } from '@credalent/intake/composition';
+import {
+  createChannelFileHandler,
+  createIntake,
+  personErasure,
+  personFileIds,
+  readApplicationSourceAsSystem,
+  readPersonHeldAsSystem,
+} from '@credalent/intake/composition';
 import type { JobsContract } from '@credalent/jobs';
 import { createJobs } from '@credalent/jobs/composition';
 import {
@@ -297,6 +310,7 @@ describe('Scenario: Turning a channel on records the confirmation (AIV-P2-167)',
 });
 
 describe('Scenario: An arrival is filed and read like a batch', () => {
+  // SAFETY: mutation check: filed the arrival with no batch (the worker would not read it) -> this test failed
   it('is an application with source api, held, under a batch carrying the standing confirmation', async () => {
     const jobId = await newJob();
     await turnOn(jobId);
@@ -321,6 +335,30 @@ describe('Scenario: An arrival is filed and read like a batch', () => {
       file_name: null,
     });
     expect(await lastAction()).toBe('intake.arrival_filed');
+    // "its CV is parsed": the worker's arrival handler queues a parse for this arrival.
+    const [source] = await rows<{ id: string; application_id: string }>(sql`select s.id, s.application_id
+      from intake.application_source s join intake.channel_arrivals c on c.source_id = s.id where c.id = ${result.arrivalId}`);
+    const received = createApplicationReceivedHandler({
+      personHeld: readPersonHeldAsSystem,
+      readArrival: readApplicationSourceAsSystem,
+      readPerson: readPersonAsSystem,
+      readFilePurpose: readFilePurposeAsSystem,
+      now: () => clock,
+    });
+    const parses = () => count(sql`evidence.outbox where type = 'CvParseRequested.v1'`);
+    const queued = await parses();
+    const payload = { applicationId: source?.application_id ?? '', sourceId: source?.id ?? '' };
+    await withWorkspace(app, w1, (tx) =>
+      handleIn(received, tx, payload, {
+        id: crypto.randomUUID(),
+        type: 'ApplicationReceived.v1',
+        workspaceId: w1,
+        occurredAt: clock.toISOString(),
+        payload,
+        correlationId: null,
+      }),
+    );
+    expect(await parses()).toBe(queued + 1);
     // Nobody is assessed or contacted.
     expect(await count(sql`intake.outbox where type = 'ApplicationReleased.v1'`)).toBe(released);
     expect(await as(LAYLA, (ctx) => intake.latestBatch(ctx, jobId))).toBeNull();
@@ -332,6 +370,7 @@ describe('Scenario: An arrival is filed and read like a batch', () => {
     expect(await written()).toEqual(before);
   });
 
+  // SAFETY: mutation check: dropped channel_arrivals_external_key from the migration -> this test failed
   it('the database holds one row per channel and external id', async () => {
     const jobId = await newJob();
     await taken(jobId, 1);
@@ -353,6 +392,9 @@ const refused = async (input: ChannelArrivalInput, code: string) => {
   await expect(send(input)).rejects.toMatchObject({ code });
   expect(await written()).toEqual(before);
 };
+
+/** How many stored files still carry this name. */
+const named = (fileName: string) => count(sql`files.file where file_name = ${fileName}`);
 
 describe('Scenario Outline: An arrival that may not be filed', () => {
   it('the channel was never turned on, or a recruiter turned it off', async () => {
@@ -425,9 +467,53 @@ describe('with scanning on, an arrival is filed once its file is clean', () => {
     await turnOff(jobId);
     await scan(result.arrivalId, 'No threats found');
     expect(await applicationsOf(jobId)).toBe(0);
-    expect(await as(LAYLA, (ctx) => intake.listNeedsReview(ctx, jobId))).toEqual([
-      expect.objectContaining({ reason: 'not_filed', addable: true }),
-    ]);
+    const listed = async () => as(LAYLA, (ctx) => intake.listNeedsReview(ctx, jobId));
+    expect(await listed()).toEqual([expect.objectContaining({ reason: 'not_filed', addable: false })]);
+    expect(await as(LAYLA, (ctx) => intake.addWaiting(ctx, { jobId, arrivalIds: [result.arrivalId] }))).toEqual({
+      added: 0,
+    });
+    await turnOn(jobId);
+    expect(await listed()).toEqual([expect.objectContaining({ addable: true })]);
+  });
+
+  it('one still not scanned after ten minutes is listed, and can be dismissed, so nothing accepted is out of sight', async () => {
+    const jobId = await newJob();
+    await turnOn(jobId);
+    const result = await send(arrival(jobId), pilot);
+    const listed = () => as(LAYLA, (ctx) => intake.listNeedsReview(ctx, jobId));
+    const dismiss = () => as(LAYLA, (ctx) => intake.dismissArrival(ctx, { jobId, arrivalId: result.arrivalId }));
+    expect(await listed()).toEqual([]);
+    await expect(dismiss()).rejects.toMatchObject({ code: 'arrival_not_found' });
+    const was = clock;
+    clock = new Date(was.getTime() + 11 * 60_000);
+    // SAFETY: mutation check: listed `review` only -> this test failed
+    expect(await listed()).toEqual([expect.objectContaining({ reason: 'scan_pending', addable: false })]);
+    await dismiss();
+    expect(await listed()).toEqual([]);
+    clock = was;
+  });
+
+  it('a refused file is dismissed: neither the arrival nor the file keeps its name', async () => {
+    const jobId = await newJob();
+    await turnOn(jobId);
+    const result = await send(arrival(jobId, { fileName: 'Mark Reyes CV.pdf' }), pilot);
+    await scan(result.arrivalId, 'Malicious');
+    expect(await named('Mark Reyes CV.pdf')).toBe(1);
+    await as(LAYLA, (ctx) => intake.dismissArrival(ctx, { jobId, arrivalId: result.arrivalId }));
+    expect(await named('Mark Reyes CV.pdf')).toBe(0);
+  });
+
+  it('the page still reads while the workspace is paused', async () => {
+    const jobId = await newJob();
+    await turnOn(jobId);
+    await admin.execute(sql`update workspaces.workspace set status = 'suspended' where id = ${w1}`);
+    try {
+      expect((await as(LAYLA, (ctx) => intake.jobChannels(ctx, jobId))).on).toEqual(['api']);
+      expect(await as(LAYLA, (ctx) => intake.listNeedsReview(ctx, jobId))).toEqual([]);
+      await expect(turnOff(jobId)).rejects.toBeInstanceOf(WorkspacePausedError);
+    } finally {
+      await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${w1}`);
+    }
   });
 });
 

@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { classifyAttachment } from './channel.ts';
 
 const MB = 1024 * 1024;
+const bytes = (size: number, start = '%PDF-1.7') => {
+  const data = Buffer.alloc(size);
+  data.write(start.slice(0, size));
+  return data;
+};
 
 describe('Scenario Outline: an unusable attachment (AIV-P2-168)', () => {
   it.each([
@@ -12,10 +17,20 @@ describe('Scenario Outline: an unusable attachment (AIV-P2-168)', () => {
     ['cv.pdf.exe', 200, 'file_type'],
     ['cv.pptx', 200, 'file_type'],
   ])('%s of %d bytes is %s', (name, size, reason) => {
-    expect(classifyAttachment(name, size)).toBe(reason);
+    expect(classifyAttachment(name, bytes(size))).toBe(reason);
   });
 
-  it.each(['cv.pdf', 'CV.DOCX'])('%s is read, its content type taken from the name', (name) => {
-    expect(classifyAttachment(name, 10 * MB)).toEqual({ contentType: expect.stringContaining('application/') });
+  it.each([
+    ['cv.pdf', '%PDF-1.7'],
+    ['CV.DOCX', 'PK\x03\x04'],
+  ])('%s is read, its content type taken from the name', (name, start) => {
+    expect(classifyAttachment(name, bytes(10 * MB, start))).toEqual({
+      contentType: expect.stringContaining('application/'),
+    });
+  });
+
+  // SAFETY: mutation check: dropped the startsLike line -> this test failed
+  it.each(['cv.pdf', 'cv.docx'])('a picture renamed %s is not a CV', (name) => {
+    expect(classifyAttachment(name, bytes(200, '\x89PNG\r\n'))).toBe('file_type');
   });
 });

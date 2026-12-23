@@ -1,8 +1,10 @@
-import type { Channel, ReviewReason } from '@credalent/intake';
+import type { Channel, ReviewItem } from '@credalent/intake';
 
 /** As `CHANNEL_DAILY_CAP` in @credalent/intake (services/channels.test.ts): a value from that entry pulls node:crypto into the page. */
 export const DAILY_CAP = 100;
 export const REVIEW_PAGE_SIZE = 10;
+/** How many waiting CVs one "Add" takes, as intake's limit. */
+export const MAX_ADD = 1000;
 
 /** One Needs review row, its arrival time already in the workspace's zone. `fileName` is candidate data: shown only. */
 export type ReviewRow = {
@@ -11,7 +13,7 @@ export type ReviewRow = {
   fileType: string;
   channel: Channel;
   arrived: string;
-  reason: ReviewReason;
+  reason: ReviewItem['reason'];
   /** Its CV is stored and clean, so a person may add it. */
   addable: boolean;
 };

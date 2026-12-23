@@ -28,4 +28,8 @@ export const REFUSAL_STATUS: Partial<Record<string, number>> = {
   file_empty: 422,
   file_rejected: 422,
   daily_limit: 429,
+  busy: 429,
 };
+
+/** Seconds a 429 asks the caller to wait before sending again. */
+export const RETRY_AFTER: Partial<Record<string, number>> = { busy: 5, daily_limit: 3600 };

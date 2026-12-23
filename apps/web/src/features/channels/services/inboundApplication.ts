@@ -3,9 +3,20 @@ import { IntakeError } from '@credalent/intake';
 import { apiAnswer, type ApiCaller } from '@/server/apiKeyEndpoint';
 import { getFiles } from '@/server/files';
 import { getIntake } from '@/server/intake';
-import { fileNameSchema, inboundRequestSchema, MAX_BODY_BYTES, REFUSAL_STATUS } from '../domain/inboundApi.ts';
+import {
+  fileNameSchema,
+  inboundRequestSchema,
+  MAX_BODY_BYTES,
+  REFUSAL_STATUS,
+  RETRY_AFTER,
+} from '../domain/inboundApi.ts';
 
-const refuse = (code: string) => apiAnswer(REFUSAL_STATUS[code] ?? 500, { error: code });
+const refuse = (code: string) => {
+  const answer = apiAnswer(REFUSAL_STATUS[code] ?? 500, { error: code });
+  const wait = RETRY_AFTER[code];
+  if (wait) answer.headers.set('Retry-After', String(wait));
+  return answer;
+};
 
 /** The body, or null once it passes `max`: the declared length is not trusted. */
 async function readBody(request: Request, max: number): Promise<Uint8Array<ArrayBuffer> | null> {
@@ -34,6 +45,15 @@ async function fileOf(request: Request, body: Uint8Array<ArrayBuffer>): Promise<
 }
 
 /**
+ * A file is stored inside the job's locked transaction, which holds a pooled connection, so only this many at a time:
+ * fewer than the web pool's connections, so a system sending many at once never starves the app. One more is told to retry.
+ */
+// shortcut: per replica, and the upload stays inside the lock; store the blob outside the transaction when customers
+// need more than two sends at a time.
+export const MAX_IN_FLIGHT = 2;
+let inFlight = 0;
+
+/**
  * Files one CV through the job's API channel (`receiveChannelArrival`), which checks the job is this workspace's, the
  * channel on, the job open, the file and the daily cap. Answers 202 with the arrival's opaque id and nothing else.
  */
@@ -50,6 +70,9 @@ export async function inboundApplication(request: Request, jobId: string, caller
   if (!file || !fileNameSchema.safeParse(file.name).success) return refuse('invalid_request');
   if (!getFiles()) return apiAnswer(503, { error: 'unavailable' });
   const data = new Uint8Array(await file.arrayBuffer());
+  // SAFETY: mutation check: dropped this refusal -> route.test.ts "at once" failed
+  if (inFlight >= MAX_IN_FLIGHT) return refuse('busy');
+  inFlight++;
   try {
     const { arrivalId } = await caller.run((ctx) =>
       getIntake().receiveChannelArrival(ctx, {
@@ -65,5 +88,7 @@ export async function inboundApplication(request: Request, jobId: string, caller
   } catch (error) {
     if (error instanceof IntakeError && REFUSAL_STATUS[error.code]) return refuse(error.code);
     throw error;
+  } finally {
+    inFlight--;
   }
 }

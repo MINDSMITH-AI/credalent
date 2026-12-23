@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { REVIEW_PAGE_SIZE, type ChannelsController, type ChannelsData, type ReviewRow } from '../domain/channels.ts';
+import {
+  MAX_ADD,
+  REVIEW_PAGE_SIZE,
+  type ChannelsController,
+  type ChannelsData,
+  type ReviewRow,
+} from '../domain/channels.ts';
 import * as actions from '../services/channels.ts';
 import * as clipboard from '../services/clipboard.ts';
 
@@ -27,7 +33,10 @@ export function useChannelsController(
   const pages = Math.max(1, Math.ceil(all.length / REVIEW_PAGE_SIZE));
   // A dismissed last row leaves the page empty: show the one before it.
   const shown = Math.min(page, pages - 1);
-  const waiting = all.filter((row) => row.addable).map((row) => row.id);
+  const waiting = all
+    .filter((row) => row.addable)
+    .slice(0, MAX_ADD)
+    .map((row) => row.id);
 
   return {
     jobId,

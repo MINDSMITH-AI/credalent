@@ -153,6 +153,21 @@ describe('POST /api/v1/jobs/{jobId}/applications', () => {
     expect(fake.receive).not.toHaveBeenCalled();
   });
 
+  it('takes two at once and tells a third to send again, then takes it (the pool is small)', async () => {
+    const { promise: held, resolve: release } = Promise.withResolvers<void>();
+    fake.receive.mockImplementation(async () => {
+      await held;
+      return { arrivalId: ARRIVAL };
+    });
+    const first = [post(), post()];
+    await vi.waitFor(() => expect(fake.receive).toHaveBeenCalledTimes(2));
+    const third = await post();
+    expect([third.status, third.body, third.headers.get('retry-after')]).toEqual([429, { error: 'busy' }, '5']);
+    release();
+    expect((await Promise.all(first)).map((r) => r.status)).toEqual([202, 202]);
+    expect((await post()).status).toBe(202);
+  });
+
   it('a suspension that lands during the upload is 403; a fault is 500 and logs its type only', async () => {
     fake.receive.mockRejectedValueOnce(new WorkspacePausedError('suspended'));
     expect((await post()).status).toBe(403);

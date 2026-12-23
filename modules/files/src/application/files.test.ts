@@ -48,6 +48,7 @@ function setup(malwareScanning: boolean, uploaded: Stored, moved: Stored = null)
     countUploads: vi.fn(async () => 0),
     uploadsOf: vi.fn(async () => [row]),
     remove: vi.fn(async (_owner: unknown, _ids: string[]) => undefined),
+    clearName: vi.fn(),
     refusedCounts: vi.fn(async () => new Map<string, number>()),
     names: vi.fn(async () => new Map<string, string>()),
     find: vi.fn(async () => row),

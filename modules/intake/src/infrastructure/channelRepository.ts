@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { and, desc, eq, gte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, or, sql } from 'drizzle-orm';
 import type { ChannelStore } from '../application/channels.ts';
 import { channelArrival, channelSwitch } from './schema.ts';
 
@@ -67,7 +67,7 @@ export function channelStore(tx: Tx): ChannelStore {
       );
     },
     // shortcut: the whole list, paged in the browser; page it here if a job ever holds a few hundred.
-    listReview: (workspaceId, jobId) =>
+    listReview: (workspaceId, jobId, overdue) =>
       tx
         .select()
         .from(channelArrival)
@@ -75,7 +75,10 @@ export function channelStore(tx: Tx): ChannelStore {
           and(
             eq(channelArrival.workspaceId, workspaceId),
             eq(channelArrival.jobId, jobId),
-            eq(channelArrival.status, 'review'),
+            or(
+              eq(channelArrival.status, 'review'),
+              and(eq(channelArrival.status, 'waiting'), lt(channelArrival.receivedAt, overdue)),
+            ),
           ),
         )
         .orderBy(desc(channelArrival.receivedAt), desc(channelArrival.id)),
