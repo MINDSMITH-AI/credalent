@@ -4,10 +4,10 @@
 // is previewed in a dialog.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, DataTable, Pager, PreviewConfirmCard, RowActions, type DataTableColumn } from '@credalent/ui';
+import { Button, DataTable, Note, Pager, PreviewConfirmCard, RowActions, type DataTableColumn } from '@credalent/ui';
 import { X } from 'lucide-react';
 import { useRef } from 'react';
-import { REVIEW_PAGE_SIZE, type ChannelsController, type ReviewRow } from '../domain/channels.ts';
+import { DAILY_CAP, REVIEW_PAGE_SIZE, type ChannelsController, type ReviewRow } from '../domain/channels.ts';
 
 function reviewColumns(
   tr: ReturnType<typeof useTranslations<'channels.review'>>,
@@ -67,6 +67,11 @@ export function NeedsReview({ view }: { view: ChannelsController }) {
   const columns = reviewColumns(tr, name, review.onDismiss);
   return (
     <>
+      {view.capReached && (
+        <Note tone="warn" lead={tr('capLead')}>
+          {tr('cap', { cap: DAILY_CAP })}
+        </Note>
+      )}
       {/* Nothing to review, nothing shown; a list that could not be read says so. */}
       {(review.rows === null || review.total > 0) && (
         <section aria-labelledby="needs-review" className="flex flex-col gap-3">
