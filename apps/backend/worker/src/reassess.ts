@@ -24,7 +24,6 @@ import { z } from 'zod';
 import { credentialFor } from './credentials.ts';
 import { identifiersOf } from './identifiers.ts';
 import { systemConsumer } from './serviceBus.ts';
-import { trials } from './trials.ts';
 
 // Read before the pool opens, so a wrong argument stops with nothing to close.
 const JOBS = {
@@ -52,7 +51,7 @@ const reassess = systemConsumer(
     db,
     // Active workspaces only, as `reread`: a suspended one catches up at its next re-assessment.
     workspaceIds: async () =>
-      (await createWorkspaceDirectory(db, trials).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
+      (await createWorkspaceDirectory(db).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
     audit: createAudit(db, now),
     ...createApprovedRubricReads(),
     evidenceForJob: readEvidenceForJobAsSystem,

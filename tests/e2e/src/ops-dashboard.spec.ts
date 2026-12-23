@@ -22,7 +22,7 @@ async function openHome(page: Page) {
 
 test('Scenario: The dashboard shows observed counts with links', async ({ page }) => {
   await openHome(page);
-  for (const label of ['Active', 'Waiting for approval', 'Suspended', 'Not approved'])
+  for (const label of ['Active', 'Trial ended', 'Waiting for approval', 'Suspended', 'Not approved'])
     await expect(tile(page, label)).toContainText(new RegExp(`^${label}[\\d,]+Observed`));
   // seed.ts makes Demo Hiring Co spend 1,500 AI tokens today, so the total is an observed figure.
   await expect(tile(page, 'AI tokens today (UTC)')).toContainText(/[\d,]+Observed/);

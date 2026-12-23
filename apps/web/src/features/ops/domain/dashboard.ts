@@ -1,5 +1,5 @@
 // The console home's stat tiles (AIV-P2-051, ADR-012 point 6): platform counts only, never a name. Pure (ADR-003).
-import { type AiTokenUse, type WorkspaceStatus, type WorkspaceStatusFact } from '@credalent/workspaces';
+import { listedStatus, type AiTokenUse, type ListedStatus, type WorkspaceStatusFact } from '@credalent/workspaces';
 import { daysWaiting } from './workspaces.ts';
 
 /** Each read on its own: `null` means that read failed, so only its tile shows the error. */
@@ -13,7 +13,7 @@ export type DashboardReads = {
 
 export type DashboardView = {
   /** Every status with its count, in STATUS_TILES order; null when the read failed. */
-  statuses: { status: WorkspaceStatus; count: number }[] | null;
+  statuses: { status: ListedStatus; count: number }[] | null;
   /** Whole days the oldest workspace waiting for approval has waited; null when none waits. */
   oldestWaitingDays: number | null;
   /** `tokens` null: no AI call today, "Not yet available", never an invented 0. */
@@ -25,15 +25,16 @@ export type DashboardView = {
 /** The status tiles in the order an operator acts on them (AIV-P2-051). */
 export const STATUS_TILES = [
   'active',
+  'trial_ended',
   'pending_approval',
   'suspended',
   'rejected',
-] as const satisfies WorkspaceStatus[];
+] as const satisfies ListedStatus[];
 
 /** A workspace at or above this share of its daily budget counts as near it (below 100%). */
 const NEAR_BUDGET = 0.8;
 
-export const statusHref = (status: WorkspaceStatus) =>
+export const statusHref = (status: ListedStatus) =>
   status === 'pending_approval' ? ('/ops/approvals' as const) : (`/ops/workspaces?status=${status}` as const);
 export const AI_SORTED_HREF = '/ops/workspaces?sort=ai' as const;
 
@@ -50,7 +51,7 @@ export function dashboardView({ workspaces, ai, catalogue }: DashboardReads, now
       workspaces &&
       STATUS_TILES.map((status) => ({
         status,
-        count: workspaces.filter((w) => w.status === status).length,
+        count: workspaces.filter((w) => listedStatus(w) === status).length,
       })),
     oldestWaitingDays: oldest && daysWaiting(oldest, now),
     ai: ai && {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { canExtend, effectiveStatus, extendedTrialEnd, trialEnded } from './trial.ts';
+import { canExtend, extendedTrialEnd, trialEnded } from './trial.ts';
+import { listedStatus } from './workspace.ts';
 
 const at = (day: string) => new Date(`${day}T23:00:00.000Z`);
 
@@ -8,12 +9,6 @@ describe('a trial', () => {
     expect(trialEnded('2026-12-10', at('2026-12-10'))).toBe(false);
     expect(trialEnded('2026-12-10', at('2026-12-11'))).toBe(true);
     expect(trialEnded(null, at('2027-01-01'))).toBe(false);
-  });
-
-  it('pauses only an active workspace: a suspended one stays suspended', () => {
-    const ended = { trialEndsOn: '2026-12-10' };
-    expect(effectiveStatus({ status: 'active', ...ended }, at('2026-12-11'))).toBe('trial_ended');
-    expect(effectiveStatus({ status: 'suspended', ...ended }, at('2026-12-11'))).toBe('suspended');
   });
 
   it('extends from the end day, or from today once it has ended', () => {
@@ -28,5 +23,13 @@ describe('a trial', () => {
     [30, 7, false],
   ])('with %i extra days used, %i more is allowed: %s', (used, days, allowed) => {
     expect(canExtend(used, days)).toBe(allowed);
+  });
+});
+
+describe('what the console lists a workspace as', () => {
+  it('counts an active workspace whose trial ended as that; a suspended one stays suspended', () => {
+    expect(listedStatus({ status: 'active', trialEnded: true })).toBe('trial_ended');
+    expect(listedStatus({ status: 'active', trialEnded: false })).toBe('active');
+    expect(listedStatus({ status: 'suspended', trialEnded: true })).toBe('suspended');
   });
 });

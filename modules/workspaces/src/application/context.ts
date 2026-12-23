@@ -71,18 +71,9 @@ export type ContextPorts<Tx> = {
   storeFor(tx: Tx): WorkspaceStore;
   grants: JobGrants<Tx>;
   active: ActiveWorkspaces;
-  /** The status as it stands now: an ended trial reads `trial_ended` (AIV-P5-057). Absent: the stored one. */
-  statusOf?: (workspace: Workspace) => WorkspaceStatus;
 };
 
-export function contextUseCases<Tx>({
-  inWorkspace,
-  storeFor,
-  grants,
-  active,
-  statusOf = (workspace) => workspace.status,
-}: ContextPorts<Tx>) {
-  const asItStands = (workspace: Workspace | null) => workspace && { ...workspace, status: statusOf(workspace) };
+export function contextUseCases<Tx>({ inWorkspace, storeFor, grants, active }: ContextPorts<Tx>) {
   return {
     /**
      * Runs `fn` in `workspaceId`'s scoped transaction, after checking in that same transaction that the user is an
@@ -104,8 +95,7 @@ export function contextUseCases<Tx>({
           userId: session.userId,
           workspaceId,
           role: member.role,
-          // What `authorize` refuses new work on: a suspension, or a trial that ended.
-          status: statusOf(workspace),
+          status: workspace.status,
           tx,
           ...(session.secondFactor !== undefined && { secondFactor: session.secondFactor }),
         });
@@ -114,7 +104,7 @@ export function contextUseCases<Tx>({
 
     /** The context's workspace, read in its checked transaction. */
     getWorkspace: (ctx: WorkspaceContext<Tx>): Promise<Workspace | null> =>
-      storeFor(ctx.tx).findWorkspace(ctx.workspaceId).then(asItStands),
+      storeFor(ctx.tx).findWorkspace(ctx.workspaceId),
 
     /** The context's members, read in its transaction, so no second pooled connection is taken (AIV-P2-061). */
     listMembers: (ctx: WorkspaceContext<Tx>): Promise<Member[]> => storeFor(ctx.tx).listMembers(ctx.workspaceId),
@@ -154,8 +144,8 @@ export function contextUseCases<Tx>({
             const workspace = await store.findWorkspace(workspaceId);
             if (!workspace) return null;
             const { connectorEnabled } = withDefaults(await store.readSettings(workspaceId));
-            const { id, name, type, synthetic } = workspace;
-            return { id, name, type, status: statusOf(workspace), role, connectorEnabled, synthetic };
+            const { id, name, type, status, synthetic } = workspace;
+            return { id, name, type, status, role, connectorEnabled, synthetic };
           }),
         ),
       );

@@ -31,7 +31,7 @@ export function WorkspaceDetail({
     [t('columns.created', { timeZone: zoneLabel(timeZone) }), t('createdOn', { value: workspace.createdAt })],
     [t('columns.members'), t('count', { count: workspace.activeMembers })],
     [t('columns.jobs'), t('count', { count: workspace.jobs })],
-    [t('columns.status'), <WorkspaceStatus key="status" status={workspace.status} />],
+    [t('columns.status'), <WorkspaceStatus key="status" workspace={workspace} />],
   ];
 
   return (

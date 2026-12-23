@@ -83,7 +83,6 @@ export async function workspaceGate(): Promise<{ title: string; body: string } |
   if (!status || status === 'active') return null;
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   if (status === 'suspended') return { title: t('access.pausedTitle'), body: t('access.paused') };
-  if (status === 'trial_ended') return { title: t('access.trialEndedTitle'), body: t('access.trialEnded') };
   if (status === 'pending_approval') return { title: t('access.waitingTitle'), body: t('access.waiting') };
   const reason = (await rejectionReason().catch(() => null)) ?? '';
   return { title: t('access.rejectedTitle'), body: t('access.rejected', { reason }) };

@@ -81,7 +81,7 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
                       name: workspace.name,
                       endsOn: workspace.trialEndsOn,
                       extendedDays: workspace.trialExtendedDays,
-                      today: new Date().toISOString().slice(0, 10),
+                      today: account.today,
                     }
                   : null
               }

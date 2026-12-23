@@ -916,9 +916,7 @@
       "open": "Switch workspace: {name}",
       "current": "{name} · {role}, current workspace",
       "option": "{name} · {role}"
-    },
-    "trialEndedTitle": "Trial ended",
-    "trialEnded": "You can read everything. New work is paused until the trial is extended or a subscription starts."
+    }
   },
   "signIn": {
     "title": "Sign in",
@@ -1280,9 +1278,7 @@
       }
     },
     "saveFailed": "We could not save your changes. Try again.",
-    "saveForbidden": "You do not have access to do this.",
-    "trialEndedTitle": "Trial ended",
-    "trialEnded": "You can read everything. New work is paused until the trial is extended or a subscription starts."
+    "saveForbidden": "You do not have access to do this."
   },
   "errors": {
     "title": "Something went wrong on our side",
@@ -2015,6 +2011,7 @@
       "oldest": "{days, plural, =0 {oldest waiting since today} one {oldest # day} other {oldest # days}}",
       "view": {
         "active": "View active workspaces",
+        "trial_ended": "View workspaces whose trial ended",
         "pending_approval": "View approvals",
         "suspended": "View suspended workspaces",
         "rejected": "View workspaces not approved"

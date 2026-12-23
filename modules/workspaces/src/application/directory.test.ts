@@ -14,6 +14,7 @@ const facts = (id: string, name: string, day: number, status: WorkspaceStatus = 
   activeMembers: 1,
   trialEndsOn: null,
   trialExtendedDays: 0,
+  trialEnded: false,
 });
 const stored = [
   facts('w3', 'Nadia Freelance', 3, 'suspended'),
@@ -33,7 +34,7 @@ const directory = (gone: string[] = []) => {
       readCreator: async (id) => `creator of ${id}`,
       readStatus: async (id) => {
         const s = gone.includes(id) ? undefined : stored.find((f) => f.id === id);
-        return s ? { id: s.id, status: s.status, createdAt: s.createdAt } : null;
+        return s ? { id: s.id, status: s.status, createdAt: s.createdAt, trialEnded: s.trialEnded } : null;
       },
     }),
   };
@@ -113,10 +114,10 @@ describe('listPending (AIV-P2-039)', () => {
 });
 
 describe('listStatuses (AIV-P2-051)', () => {
-  it('returns only id, status and created date for each workspace, skipping one deleted meanwhile', async () => {
+  it('returns only id, status, created date and the trial flag for each workspace, skipping one deleted meanwhile', async () => {
     expect(await directory(['w2']).listStatuses()).toEqual([
-      { id: 'w3', status: 'suspended', createdAt: at(3) },
-      { id: 'w1', status: 'active', createdAt: at(1) },
+      { id: 'w3', status: 'suspended', createdAt: at(3), trialEnded: false },
+      { id: 'w1', status: 'active', createdAt: at(1), trialEnded: false },
     ]);
   });
 });

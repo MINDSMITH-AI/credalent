@@ -4,8 +4,8 @@ import { choose } from './choose.ts';
 import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, onTrial, PIA, teamOnSale } from './workspaces.ts';
 
-// AIV-P5-057: the operator changes a workspace's seats and extends its trial from its page; a member of a workspace whose
-// trial ended reads everything and cannot add a job. Amounts, both audit logs, the seat floor, the clock and the unchanged
+// AIV-P5-057: the operator changes a workspace's seats and extends its trial from its page; a trial that ended is shown
+// there and pauses nothing for the workspace's members. Amounts, both audit logs, the seat floor, the clock and the unchanged
 // ranking are proven in tests/integration/src/subscriptions.test.ts and ops-status.test.ts; the dialogs' states in
 // AccountActions.test.tsx. Synthetic names only.
 
@@ -43,7 +43,11 @@ test('J0: the operator changes a plan’s seats after a preview with a reason', 
   await expect(page.getByText(/Plan or seats changed on .*: Agreed on a call with the workspace admin/)).toBeVisible();
 });
 
-test('J0: a trial that ended pauses new work, and the operator extends it', async ({ browser, page, baseURL }) => {
+test('J0: the console shows a trial that ended, the member is not paused, and the operator extends it', async ({
+  browser,
+  page,
+  baseURL,
+}) => {
   const stamp = `${Date.now()}`;
   const workspace = `Trial Agency (example) ${stamp}`;
   const email = `omar.agency+trial-${stamp}@example.com`;
@@ -52,17 +56,15 @@ test('J0: a trial that ended pauses new work, and the operator extends it', asyn
   const context = await browser.newContext({ baseURL: baseURL ?? '' });
   const member = await context.newPage();
   await signIn(member, { email });
-  await member.goto('/app/jobs');
-  await expect(member.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  await expect(member.getByText('Trial ended', { exact: true })).toBeVisible();
-  await expectAccessible(member);
-  expect((await member.goto('/app/jobs/new'))?.status()).toBe(403);
-  await expect(member.getByRole('heading', { level: 1, name: 'Trial ended' })).toBeVisible();
+  expect((await member.goto('/app/jobs/new'))?.status()).toBe(200);
   // Non-operators are refused on the workspace's console page.
   expect((await member.goto(`/ops/workspaces/${workspaceId}`))?.status()).toBe(403);
+  await context.close();
 
   await signInOperator(page, PIA);
   await page.goto(`/ops/workspaces/${workspaceId}`);
+  const status = page.getByRole('term').filter({ hasText: 'Status' }).locator('+ dd');
+  await expect(status).toHaveText('Trial ended');
   await page.getByRole('button', { name: 'Extend trial' }).click();
   const dialog = page.getByRole('dialog', { name: 'Extend trial' });
   await expect(dialog).toContainText(`Extend the trial of ${workspace} from`);
@@ -71,7 +73,5 @@ test('J0: a trial that ended pauses new work, and the operator extends it', asyn
   await dialog.getByRole('button', { name: 'Confirm' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('status').filter({ hasText: 'Trial extended.' })).toBeVisible();
-
-  expect((await member.goto('/app/jobs/new'))?.status()).toBe(200);
-  await context.close();
+  await expect(status).toHaveText('Active');
 });

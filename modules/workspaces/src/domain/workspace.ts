@@ -16,10 +16,7 @@ export type WorkspaceType = (typeof WORKSPACE_TYPES)[number];
  * sign-up's workspace starts `pending_approval` until an operator approves (`active`) or rejects it (AIV-P2-039).
  */
 export const WORKSPACE_STATUSES = ['active', 'suspended', 'pending_approval', 'rejected'] as const;
-/** The statuses that are stored. */
-export type StoredWorkspaceStatus = (typeof WORKSPACE_STATUSES)[number];
-/** `trial_ended` is never stored: an active workspace reads as it once its trial's end day has passed (AIV-P5-057). */
-export type WorkspaceStatus = StoredWorkspaceStatus | 'trial_ended';
+export type WorkspaceStatus = (typeof WORKSPACE_STATUSES)[number];
 
 /** An operator's reason for a status change: at least this many characters once trimmed. */
 export const MIN_REASON_LENGTH = 10;
@@ -33,10 +30,7 @@ export const STATUS_CHANGES = {
   reactivate: { from: 'suspended', to: 'active', action: 'workspace.reactivated', reason: true },
   approve: { from: 'pending_approval', to: 'active', action: 'workspace.approved', reason: false },
   reject: { from: 'pending_approval', to: 'rejected', action: 'workspace.rejected', reason: true },
-} as const satisfies Record<
-  string,
-  { from: StoredWorkspaceStatus; to: StoredWorkspaceStatus; action: string; reason: boolean }
->;
+} as const satisfies Record<string, { from: WorkspaceStatus; to: WorkspaceStatus; action: string; reason: boolean }>;
 export type StatusChange = keyof typeof STATUS_CHANGES;
 
 export type Workspace = {
@@ -71,10 +65,18 @@ export type WorkspaceSummary = {
   trialEndsOn: string | null;
   /** Days an operator has added to the trial so far, of `MAX_TRIAL_EXTENSION_DAYS`. */
   trialExtendedDays: number;
+  /** Shown on the console only (AIV-P5-057): nothing is refused because of it. Always false while the pilot runs. */
+  trialEnded: boolean;
 };
 
 /** A workspace's status and created date, the console home's counts (AIV-P2-051): an opaque id, never a name. */
-export type WorkspaceStatusFact = Pick<WorkspaceSummary, 'id' | 'status' | 'createdAt'>;
+export type WorkspaceStatusFact = Pick<WorkspaceSummary, 'id' | 'status' | 'createdAt' | 'trialEnded'>;
+
+/** What the console lists a workspace as: an active one whose trial ended counts as that, not as Active. */
+export const LISTED_STATUSES = [...WORKSPACE_STATUSES, 'trial_ended'] as const;
+export type ListedStatus = (typeof LISTED_STATUSES)[number];
+export const listedStatus = ({ status, trialEnded }: { status: WorkspaceStatus; trialEnded: boolean }): ListedStatus =>
+  status === 'active' && trialEnded ? 'trial_ended' : status;
 
 /**
  * The workspace a user works in (AIV-P2-060): the pointer while they are still an active member there, otherwise their

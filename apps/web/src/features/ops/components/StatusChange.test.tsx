@@ -109,6 +109,7 @@ describe('Scenario: A suspension is applied and audited', () => {
     activeMembers: 4,
     trialEndsOn: null,
     trialExtendedDays: 0,
+    trialEnded: false,
     jobs: 2,
     ai: null,
   };

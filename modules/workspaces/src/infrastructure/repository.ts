@@ -455,7 +455,7 @@ export async function listDirectory(tx: Tx): Promise<string[]> {
 }
 
 /** The workspace's platform facts, over its own scoped transaction; the filter and RLS both apply. */
-export async function readSummary(tx: Tx, workspaceId: string): Promise<WorkspaceSummary | null> {
+export async function readSummary(tx: Tx, workspaceId: string): Promise<Omit<WorkspaceSummary, 'trialEnded'> | null> {
   const [found] = await tx
     .select({
       id: workspace.id,
@@ -487,7 +487,7 @@ export async function readSettings(tx: Tx, workspaceId: string): Promise<Record<
 export async function readStatus(
   tx: Tx,
   workspaceId: string,
-): Promise<(WorkspaceStatusFact & { trialEndsOn: string | null }) | null> {
+): Promise<(Omit<WorkspaceStatusFact, 'trialEnded'> & { trialEndsOn: string | null }) | null> {
   const [found] = await tx
     .select({
       id: workspace.id,
@@ -593,7 +593,7 @@ export function aiTokenUsageStore(tx: Tx) {
 }
 
 /**
- * A subscription ends the workspace's trial (AIV-P5-057), in that subscription's transaction, so the pause lifts with it.
+ * A subscription ends the workspace's trial (AIV-P5-057), in that subscription's transaction.
  * The row filter and RLS both apply.
  */
 export const endTrialAsSystem = async (tx: Tx, workspaceId: string): Promise<void> => {

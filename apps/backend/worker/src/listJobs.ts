@@ -9,7 +9,6 @@ import { log } from '@credalent/observability';
 import { clientsAsSystem, createWorkspaceDirectory } from '@credalent/workspaces/composition';
 import { z } from 'zod';
 import { systemConsumer } from './serviceBus.ts';
-import { trials } from './trials.ts';
 
 const env = z
   .object({ DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }), OUTBOUND: z.enum(['on', 'off']).default('off') })
@@ -20,7 +19,7 @@ if (env.OUTBOUND !== 'on') {
   process.exit(1);
 }
 const db = createDb(env.DATABASE_URL, { max: 1 });
-const directory = createWorkspaceDirectory(db, trials);
+const directory = createWorkspaceDirectory(db);
 const backfill = createListingBackfill(db, createAudit(db), clientsAsSystem);
 
 const listApproved = systemConsumer(

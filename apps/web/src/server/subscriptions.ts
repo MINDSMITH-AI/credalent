@@ -3,6 +3,7 @@ import { createAudit } from '@credalent/audit/composition';
 import type { SubscriptionConsole } from '@credalent/billing';
 import { createSubscriptions } from '@credalent/billing/composition';
 import { endTrialAsSystem } from '@credalent/workspaces/composition';
+import { clock } from './clock';
 import { getDb } from './db';
 
 /**
@@ -17,4 +18,4 @@ export const createConsoleSubscriptions = (reads: {
   seatsInUse(id: string): Promise<number>;
 }): SubscriptionConsole =>
   // Subscribing ends the workspace's trial, in the subscription's own transaction (AIV-P5-057).
-  createSubscriptions(getDb(), createAudit(getDb()), { ...reads, onSubscribed: endTrialAsSystem });
+  createSubscriptions(getDb(), createAudit(getDb()), { ...reads, onSubscribed: endTrialAsSystem }, clock);

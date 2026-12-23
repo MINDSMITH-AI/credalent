@@ -74,6 +74,7 @@ import { cache } from 'react';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
 import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
 import { getIdentity, getSessionUserId, sessionProof } from './auth';
+import { clock } from './clock';
 import { getDb } from './db';
 import { env } from './env';
 import { getJobs } from './jobs';
@@ -138,7 +139,7 @@ let reads: { workspaces: WorkspaceDirectory; jobs: JobCounts; ai: AiBudgetConsol
 // The console's metadata reads (ADR-012 point 6): only this file wires them to the pool (ops-metadata-contracts-only).
 const opsReads = () =>
   (reads ??= {
-    workspaces: createWorkspaceDirectory(getDb(), { trialsEnd: !pilotMode() }),
+    workspaces: createWorkspaceDirectory(getDb(), { showEndedTrials: !pilotMode(), now: clock }),
     jobs: createJobCounts(getDb()),
     ai: createAiBudgetConsole(getDb(), getAudit()),
   });
@@ -751,19 +752,19 @@ export async function startWorkspaceSubscription(
 }
 
 /**
- * A workspace's subscription today (null without one) and the plans it can move to (AIV-P5-057). Metadata only. Null
- * while the pilot runs, which shows no plan and ends no trial (ADR-023 point 1): the page then draws no account actions.
+ * A workspace's subscription today (null without one), the plans it can move to and the clock's UTC day (AIV-P5-057).
+ * Metadata only. Null while the pilot runs, which shows no plan or trial (ADR-023 point 1): no account actions then.
  */
 export async function getWorkspaceSubscription(
   workspaceId: string,
-): Promise<{ subscription: SubscriptionOverview | null; plans: Plan[] } | null> {
+): Promise<{ subscription: SubscriptionOverview | null; plans: Plan[]; today: string } | null> {
   await platformOperator();
   if (pilotMode()) return null;
   const [subscription, plans] = await Promise.all([
     subscriptionConsole().subscriptionOf(workspaceId),
     getPlans().list(),
   ]);
-  return { subscription, plans };
+  return { subscription, plans, today: clock().toISOString().slice(0, 10) };
 }
 
 /** What changing a workspace's plan or seats would do, every amount computed on the server. Writes nothing. */
@@ -778,7 +779,7 @@ export async function changeWorkspacePlan(input: Omit<ChangePlanInput, 'operator
   await subscriptionConsole().changePlan({ ...input, operatorId: userId });
 }
 
-/** Extends a workspace's trial as the signed-in operator, audited in both logs. No trial ends in the pilot. */
+/** Extends a workspace's trial as the signed-in operator, audited in both logs. Not found while the pilot runs. */
 export async function extendWorkspaceTrial(input: Omit<ExtendTrialInput, 'operatorId'>): Promise<void> {
   const { userId } = await billingConsole();
   await getWorkspaces().extendTrial({ ...input, operatorId: userId });

@@ -2,9 +2,10 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Chip, StatusBadge, type StatusBadgeStatus } from '@credalent/ui';
+import { listedStatus, type ListedStatus } from '@credalent/workspaces';
 import type { WorkspaceRow } from '../domain/workspaces.ts';
 
-const badges: Record<WorkspaceRow['status'], StatusBadgeStatus> = {
+const badges: Record<ListedStatus, StatusBadgeStatus> = {
   active: 'supported',
   suspended: 'needsValidation',
   pending_approval: 'informational',
@@ -12,9 +13,10 @@ const badges: Record<WorkspaceRow['status'], StatusBadgeStatus> = {
   trial_ended: 'needsValidation',
 };
 
-/** The workspace's status with its icon and word, never colour alone (AGENTS.md 4). */
-export function WorkspaceStatus({ status }: Pick<WorkspaceRow, 'status'>) {
+/** The workspace's status with its icon and word, never colour alone (AGENTS.md 4); "Trial ended" among them. */
+export function WorkspaceStatus({ workspace }: { workspace: Pick<WorkspaceRow, 'status' | 'trialEnded'> }) {
   const t = useTranslations('ops.workspaces.status');
+  const status = listedStatus(workspace);
   return <StatusBadge status={badges[status]} label={t(status)} />;
 }
 
@@ -25,11 +27,15 @@ export function SyntheticBadge({ className }: { className?: string }) {
 }
 
 /** The page header's tags for one workspace: its status, its type and, for demo data, "Synthetic". */
-export function WorkspaceTags({ workspace }: { workspace: Pick<WorkspaceRow, 'status' | 'type' | 'synthetic'> }) {
+export function WorkspaceTags({
+  workspace,
+}: {
+  workspace: Pick<WorkspaceRow, 'status' | 'type' | 'synthetic' | 'trialEnded'>;
+}) {
   const t = useTranslations('ops.workspaces');
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <WorkspaceStatus status={workspace.status} />
+      <WorkspaceStatus workspace={workspace} />
       <span>{t(`type.${workspace.type}`)}</span>
       {workspace.synthetic && <SyntheticBadge />}
     </span>

@@ -10,16 +10,14 @@ import {
   type MemberStatus,
   type Role,
   type Workspace,
-  type StoredWorkspaceStatus,
+  type WorkspaceStatus,
   type WorkspaceType,
 } from '../domain/workspace.ts';
 
 /** The store a use case sees inside one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type WorkspaceStore = {
   /** Also adds it to the platform directory (ADR-012 point 6). */
-  insertWorkspace(
-    workspace: Omit<Workspace, 'createdAt' | 'trialEndsOn' | 'status'> & { status: StoredWorkspaceStatus },
-  ): Promise<Workspace>;
+  insertWorkspace(workspace: Omit<Workspace, 'createdAt' | 'trialEndsOn'>): Promise<Workspace>;
   /** False, with nothing written, when the user is already a member. */
   insertMember(member: Omit<Member, 'title'> & { title?: string | null }): Promise<boolean>;
   findWorkspace(workspaceId: string): Promise<Workspace | null>;
@@ -50,7 +48,7 @@ export type WorkspaceStore = {
    */
   lockWorkspaceStatus(workspaceId: string): Promise<(Workspace & { trialExtendedDays: number }) | null>;
   updateType(workspaceId: string, type: WorkspaceType): Promise<void>;
-  updateStatus(workspaceId: string, status: StoredWorkspaceStatus): Promise<void>;
+  updateStatus(workspaceId: string, status: WorkspaceStatus): Promise<void>;
   updateTrial(workspaceId: string, endsOn: string, extendedDays: number): Promise<void>;
   /**
    * Deletes the workspace with its members, clients, job grants, settings, connector confirmations, active-workspace
