@@ -1217,6 +1217,7 @@ describe("Scenario: The app role cannot read or write another workspace's rows, 
         name === 'audit.note' ||
         // What a usage meter counted, and a meter's workspace and month, never change (AIV-P5-045).
         name.startsWith('billing.usage_') ||
+        name === 'billing.inbox' ||
         // A proof of account control is insert-only (AIV-P2-111).
         name === 'evidence.github_proof' ||
         name === 'candidates.erasure_progress' ||

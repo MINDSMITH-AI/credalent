@@ -1,6 +1,6 @@
 # @credalent/billing
 
-The only module that knows whether a candidate is on Free or Plus (AIV-P4-001), and the home of the platform's feature master (AIV-P5-039) and plans (AIV-P5-027). Other code imports only `@credalent/billing` (`WorkspaceEntitlementsContract`, `FEATURE_KEYS`, `FeatureKey`, `Entitlement`, `BillingContract`, `Entitlements`, `PlusFeature`, `FeatureMasterContract`, `FeatureError`, `PlanContract`, `PlanError`, `Limit`, `withinLimit`, `UsageContract`, `MeteredFeature`, `MonthUsage` and the feature and plan types); apps build it with `createEntitlements(db, { pilot, now, memo })`, `createUsage(db, { pilot, timeZoneOf, now })`, `createEvidenceCheckMeter(…)`, `createBilling(db, now)`, `createFeatureMaster(db, audit)` and `createPlans(db, audit)` from `@credalent/billing/composition`. **Paying never changes ranking** (AGENTS.md 1.8): `assessment`, `decisions` and `assistant` never import it (architecture rule `paying-never-changes-ranking`).
+The only module that knows whether a candidate is on Free or Plus (AIV-P4-001), and the home of the platform's feature master (AIV-P5-039) and plans (AIV-P5-027). Other code imports only `@credalent/billing` (`WorkspaceEntitlementsContract`, `FEATURE_KEYS`, `FeatureKey`, `Entitlement`, `BillingContract`, `Entitlements`, `PlusFeature`, `FeatureMasterContract`, `FeatureError`, `PlanContract`, `PlanError`, `Limit`, `withinLimit`, `UsageContract`, `MeteredFeature`, `MonthUsage` and the feature and plan types); apps build it with `createEntitlements(db, { pilot, now, memo })`, `createUsage(db, { pilot, timeZoneOf, now })`, `createEvidenceCheckMeterHandler(…)`, `createBilling(db, now)`, `createFeatureMaster(db, audit)` and `createPlans(db, audit)` from `@credalent/billing/composition`. **Paying never changes ranking** (AGENTS.md 1.8): `assessment`, `decisions` and `assistant` never import it (architecture rule `paying-never-changes-ranking`).
 
 ## Entitlements (AIV-P5-042, ADR-023)
 
@@ -33,13 +33,22 @@ const allowed = await getWorkspaceEntitlements().check(workspaceId, 'packs.clien
 
 What a workspace has used of a monthly quota. Today one feature is counted, `evidence.checks`; a second (`intake.cvs`, #1834) adds its key to `MeteredFeature` and a handler that calls the same `record`.
 
-- **One check** is one stored mapping run: a candidate's evidence mapped to a job's approved rubric. The worker's `billing.meter.evidence-checks` handler listens to `EvidenceMapped.v1` (the composition root passes the event; `evidence` never imports `billing`) and counts its `mappingId`. A redelivery is skipped by `billing.inbox`; an unchanged run published again keeps its id, so `billing.usage_item` counts it once. A run that fails counts nothing.
+- **What counts as one check** (owner decision pending, 23 Dec 2026: what counts as one check). Today, every new stored mapping run of one person against one job. The worker's `billing.meter.evidence-checks` handler listens to `EvidenceMapped.v1` (the composition root passes the event; `evidence` never imports `billing`) and counts its `mappingId`, so one person on one job counts again and again. A new count is created by:
+  - each new evidence source for an applicant (CV, repository, links);
+  - every rubric re-approval (every applicant counts again);
+  - a contradiction resolution or an evidence deletion that changes the result;
+  - platform classifier re-reads, and prompt or model changes, at the next re-map;
+  - talent-match runs on people who did not apply.
+
+  A redelivery is skipped by `billing.inbox`; an unchanged run published again keeps its id, so `billing.usage_item` counts it once. A run that fails counts nothing.
+
 - **Month:** the calendar month, in the workspace's time zone, of the event's `occurredAt` (the run's time, so a late delivery counts where the work was done). The composition root passes `timeZoneOf`, the workspaces setting.
-- **Overage:** a check that ran above the quota in force when it was counted adds one unit at AED 5 (500 minor units) to `billing.usage_meter`, for AIV-P5-047 (#1374) to bill. Nothing is invoiced here. No plan can say yet whether it sells overage or blocks at the quota, so a caller of `check` is answered `quota_reached` at it, and the units recorded are the checks that ran anyway (work already queued, and every run while the guards do not ask).
-- **Pilot:** checks are still counted; no unit is overage.
+- **Overage:** a check that ran above the quota in force when it was counted adds one unit at AED 5 (500 minor units) to `billing.usage_meter`, for AIV-P5-047 (#1374) to bill. Nothing is invoiced here. Stored overage is never recomputed after a mid-month quota change. No plan can say yet whether it sells overage or blocks at the quota, so a caller of `check` is answered `quota_reached` at it, and the units recorded are the checks that ran anyway (work already queued, and every run while the guards do not ask).
+- **Pilot:** checks are still counted; no unit is overage. Units counted while the pilot is on stay in `used`, so turning the pilot off mid-month can put a workspace over its quota at once.
 - **Never in the way of a score:** the meter is a second handler of the event, after assessment's, in its own transaction. Its failure retries the message and rolls nothing back; after ten deliveries the message dead-letters and that check is uncounted until it is replayed. Nothing that scores or ranks reads a meter.
 - **Reading:** `createUsage(db, …).usedThisMonth(workspaceId, 'evidence.checks')`, and `usageIn(workspaceId, key, 'YYYY-MM')` for a month's count and overage. `workspaceId` comes from the request context or the job's record, never client input.
 - **Tenancy:** unlike plans and subscriptions, `usage_item`, `usage_meter` and `inbox` are workspace-owned, with forced row-level security. Ids, counts and money only. The app role cannot delete them.
+- **Risk, the shared queue:** the meter shares the `assessment` queue, so a meter that keeps failing holds a consumer slot through each back-off (about 150 s over ten deliveries). Give the meter its own queue if it is ever seen.
 
 ## The rest of the module
 

@@ -7,7 +7,7 @@ import { createAudit } from '@credalent/audit/composition';
 import type { PlanFields, UsageContract } from '@credalent/billing';
 import {
   createEntitlements,
-  createEvidenceCheckMeter,
+  createEvidenceCheckMeterHandler,
   createPlans,
   createSubscriptions,
   createUsage,
@@ -54,7 +54,7 @@ const mapped = (workspaceId: string, mappingId = uuidv7(), at = now) =>
   });
 
 /** Delivers as Service Bus would, to a consumer with only the meter, and returns how it was settled. */
-const deliver = async (envelope: ReturnType<typeof mapped>, pilot = false) => {
+const deliver = async (envelope: ReturnType<typeof mapped>, pilot = false, db = app) => {
   const settled: string[] = [];
   const delivery: Delivery = {
     body: envelope,
@@ -63,9 +63,9 @@ const deliver = async (envelope: ReturnType<typeof mapped>, pilot = false) => {
     abandon: async () => void settled.push('abandon'),
     deadLetter: async (reason) => void settled.push(`deadLetter: ${reason}`),
   };
-  const meter = createEvidenceCheckMeter({ event: EvidenceMappedV1, ...config(pilot) });
+  const meter = createEvidenceCheckMeterHandler({ event: EvidenceMappedV1, ...config(pilot) });
   await createConsumer({
-    db: app,
+    db,
     queue: 'assessment',
     handlers: [meter as never],
     now: () => now,
@@ -210,6 +210,27 @@ describe('Scenario: A retried event counts once', () => {
   });
 });
 
+describe('Scenario: Checks that finish at once', () => {
+  it('eight events together, one of them delivered twice at the same time, count one each', async () => {
+    const before = await december(GULF);
+    const twice = mapped(GULF);
+    const events = [twice, twice, ...Array.from({ length: 7 }, () => mapped(GULF))];
+    const pool = createDb(urlFor('aivera_app'), { max: 9 });
+    try {
+      const settled = await Promise.all(events.map((event) => deliver(event, false, pool)));
+      expect(settled).toEqual(Array.from({ length: 9 }, () => ['complete']));
+    } finally {
+      await pool.$client.end();
+    }
+    // The quota is used up, so every one of them is overage.
+    expect(await december(GULF)).toMatchObject({
+      used: before.used + 8,
+      overageUnits: before.overageUnits + 8,
+      overage: aed(before.overage.amountMinor + 8 * 500),
+    });
+  });
+});
+
 describe('Scenario: The month follows the workspace time zone', () => {
   it('a check at 31 Dec 21:30 UTC counts in January for a workspace on Asia/Dubai', async () => {
     const before = (await december(SAMPLE_LOGISTICS)).used;
@@ -235,6 +256,7 @@ describe("Scenario: One workspace never sees another's meter", () => {
   });
 
   it('the app can neither remove what was counted nor move a meter to another month', async () => {
+    expect(await attempt(sql`delete from billing.inbox`)).toBe('42501');
     expect(await attempt(sql`delete from billing.usage_item`)).toBe('42501');
     expect(await attempt(sql`delete from billing.usage_meter`)).toBe('42501');
     expect(await attempt(sql`update billing.usage_meter set month = '2026-01'`)).toBe('42501');

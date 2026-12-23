@@ -14,7 +14,7 @@ import {
 } from '@credalent/assessment/composition';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
-import { createEvidenceCheckMeter, createPlans, createUsage } from '@credalent/billing/composition';
+import { createEvidenceCheckMeterHandler, createPlans, createUsage } from '@credalent/billing/composition';
 import { createDb, newEnvelope, uuidv7, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createConsumer, type Delivery, type Handler, limiter } from '@credalent/db/consumer';
 import {
@@ -1084,7 +1084,7 @@ const meteredBy = (timeZoneOf: () => Promise<string>) =>
     queue: 'assessment',
     handlers: [
       ...handlers,
-      createEvidenceCheckMeter({ event: EvidenceMappedV1, pilot: false, now: () => NOW, timeZoneOf }) as never,
+      createEvidenceCheckMeterHandler({ event: EvidenceMappedV1, pilot: false, now: () => NOW, timeZoneOf }) as never,
     ],
     now: () => NOW,
   });
@@ -1165,13 +1165,14 @@ describe('AIV-P5-045: the evidence-check meter never delays or changes an assess
     const working = meteredBy(async () => 'Asia/Dubai');
     expect(await deliver(message, working)).toEqual(['complete']);
     expect(await month()).toMatchObject({ used: 1, overageUnits: 1 });
+    // SAFETY: mutation check: the meter handler also inserted a newer assessment.result row with backed score 0 -> this
+    // assertion failed (a second, lower result for the first candidate)
     expect(await results(job.id)).toEqual(scored);
 
     // Over the quota: scored the same, stored and ranked like the first.
     expect(await deliver(mapped(w2, second, job.id, rubric.id), working)).toEqual(['complete']);
     expect(await month()).toMatchObject({ used: 2, overageUnits: 2 });
     const after = await results(job.id);
-    // SAFETY: mutation check: the meter handler also set assessment.result.backed_score to 0 -> this test failed (refused, never completed)
     expect(after.map((r) => [r.candidate_id, r.backed_score])).toEqual([
       [first, scored[0]?.backed_score],
       [second, scored[0]?.backed_score],

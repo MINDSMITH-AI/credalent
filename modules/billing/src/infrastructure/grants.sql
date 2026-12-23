@@ -33,6 +33,7 @@ GRANT SELECT, INSERT ON billing.subscription_addon, billing.subscription_overrid
 REVOKE UPDATE, DELETE, TRUNCATE ON billing.subscription_addon, billing.subscription_override FROM aivera_app;
 
 -- Usage meters (AIV-P5-045): what was counted is never changed or removed; a month's meter only gains counts.
+REVOKE UPDATE, DELETE, TRUNCATE ON billing.inbox FROM aivera_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON billing.usage_item FROM aivera_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON billing.usage_meter FROM aivera_app;
 GRANT UPDATE (used, overage_units, overage_amount_minor, updated_at) ON billing.usage_meter TO aivera_app;

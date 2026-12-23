@@ -21,7 +21,7 @@ export type UsageStore = {
     featureKey: MeteredFeature;
     month: string;
     quota: number | null;
-    price: Money | undefined;
+    price: Money;
     at: Date;
   }): Promise<void>;
   find(workspaceId: string, featureKey: MeteredFeature, month: string): Promise<Omit<MonthUsage, 'month'> | null>;

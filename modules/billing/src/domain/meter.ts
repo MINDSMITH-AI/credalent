@@ -6,8 +6,8 @@ import type { Money } from './plan.ts';
 /** The monthly quotas the platform counts. */
 export type MeteredFeature = Extract<FeatureKey, 'evidence.checks'>;
 
-/** What one unit above the quota costs (owner, 11 Dec 2026, #1359); a feature without a price records no overage. */
-export const OVERAGE_PRICE: Partial<Record<FeatureKey, Money>> = {
+/** What one unit above the quota costs (owner, 11 Dec 2026, #1359). */
+export const OVERAGE_PRICE: Record<MeteredFeature, Money> = {
   'evidence.checks': { amountMinor: 500, currency: 'AED' },
 };
 

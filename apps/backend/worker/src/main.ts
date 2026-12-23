@@ -66,7 +66,7 @@ const { createAiClient, providerFromEnv } = await import('@credalent/ai');
 const { ASSESSMENT_QUEUE, createAssessmentHandlers, createGuideDrafter, createMatchReads, readAssessmentAsSystem } =
   await import('@credalent/assessment/composition');
 const { createAudit } = await import('@credalent/audit/composition');
-const { createEvidenceCheckMeter } = await import('@credalent/billing/composition');
+const { createEvidenceCheckMeterHandler } = await import('@credalent/billing/composition');
 const { contactableAsSystem, createContactRecorder, nameUnnamedPerson, readPersonAsSystem } =
   await import('@credalent/candidates/composition');
 const {
@@ -391,7 +391,7 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
 // Evidence checks against the monthly quota (AIV-P5-045): a second handler of EvidenceMapped.v1, after assessment's, in
 // a transaction of its own, so it never delays or changes a score.
 (CONSUMERS[ASSESSMENT_QUEUE] ??= []).push(
-  createEvidenceCheckMeter({
+  createEvidenceCheckMeterHandler({
     event: EvidenceMappedV1,
     pilot: env.PILOT_MODE === 'on',
     timeZoneOf: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).timeZone,

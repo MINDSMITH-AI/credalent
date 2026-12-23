@@ -156,10 +156,12 @@ export function createUsage(db: Db, config: MeterConfig): UsageContract {
  * The worker's meter of evidence checks: one per mapping run, counted once however often its event arrives. `event` is
  * the evidence module's `EvidenceMapped.v1`, passed by the composition root. It is a handler of its own, so its failure
  * is retried and rolls back no other handler's work.
+ * shortcut: owner decision pending, 23 Dec 2026: what counts as one check. Today every new mapping run counts (README,
+ * "Meters").
  * shortcut: it shares that event's queue, so a meter that keeps failing holds a consumer slot for each back-off; give
  * meters their own queue (a second send by the relay) if that ever slows assessment.
  */
-export function createEvidenceCheckMeter({
+export function createEvidenceCheckMeterHandler({
   event,
   ...config
 }: MeterConfig & { event: EventDefinition<{ mappingId: string }> }): Handler<{ mappingId: string }> {
