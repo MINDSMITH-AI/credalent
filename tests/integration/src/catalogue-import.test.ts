@@ -415,6 +415,42 @@ describe('Feature: Import and export the platform catalogue', () => {
         ),
       },
     });
+    // A competency another environment has archived arrives archived (so a skill of the file that links to it fits),
+    // once: importing the same file again adds nothing. Alone it is not a change, so it rides with a job type's edit.
+    const arriving = {
+      ...file,
+      jobTypes: file.jobTypes.map((t) =>
+        t.key === 'night_operations' ? { ...t, evidence: `${t.evidence}, by shift` } : t,
+      ),
+      packs: file.packs.map((p) =>
+        p.key === kit.key
+          ? {
+              ...p,
+              competencies: [
+                ...p.competencies,
+                {
+                  name: 'Fax routing',
+                  meaning: 'Routes inbound faxes to the right desk.',
+                  evidence: 'Routing tables kept for the record',
+                  levels: LEVELS,
+                  indicators: [],
+                  negativeIndicators: [],
+                  appliesTo: [...old.appliesTo],
+                  core: [],
+                  levelNeeded: 3,
+                  state: 'archived' as const,
+                },
+              ],
+            }
+          : p,
+      ),
+    };
+    await editor.live.importCatalogue(PIA, { version: before.version, revision: 0, reason: REASON, file: arriving });
+    const arrived = await published();
+    expect(
+      arrived.packs.find((p) => p.key === kit.key)?.competencies.filter((c) => c.name === 'Fax routing'),
+    ).toMatchObject([{ state: 'archived' }]);
+    expect(await editor.live.previewCatalogueImport(PIA, { version: arrived.version, file: arriving })).toEqual([]);
     // The live competency is the one edited, the archived one is left alone, and the job type does not move.
     expect(changes.map((c) => [c.group, c.kind, c.fields.map((f) => f.field)])).toEqual(
       expect.arrayContaining([

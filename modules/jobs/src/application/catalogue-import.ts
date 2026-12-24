@@ -222,8 +222,10 @@ export async function applyCatalogueFile(
     for (const e of named(pack.competencies, competencyId)) {
       const index = stored.competencies.findIndex((c) => c.state !== 'archived' && competencyId(c) === competencyId(e));
       const was = shown?.competencies[index];
-      // Same as it is, or archived in the file with nothing live to archive: nothing to save.
-      if (was ? same(withoutState(was), withoutState(e)) : e.state === 'archived') continue;
+      // Same as it is: nothing to save. Archived in the file and already archived here: nothing either. Archived in
+      // the file and unknown here: it is added, then archived below, so a skill of the file that links to it still fits.
+      const gone = stored.competencies.some((c) => c.state === 'archived' && competencyId(c) === competencyId(e));
+      if (was ? same(withoutState(was), withoutState(e)) : e.state === 'archived' && gone) continue;
       await save('packs', `${pack.key}: ${e.name}`, (at) =>
         editor.saveDraftCompetency(operatorId, {
           ...at,
@@ -240,7 +242,8 @@ export async function applyCatalogueFile(
     for (const e of named(pack.hints, hintId)) {
       const index = stored.hints.findIndex((h) => h.state !== 'archived' && hintId(h) === hintId(e));
       const was = shown?.hints[index];
-      if (was ? same(withoutState(was), withoutState(e)) : e.state === 'archived') continue;
+      const gone = stored.hints.some((h) => h.state === 'archived' && hintId(h) === hintId(e));
+      if (was ? same(withoutState(was), withoutState(e)) : e.state === 'archived' && gone) continue;
       await save('packs', `${pack.key}: ${e.region}: ${e.name}`, (at) =>
         editor.saveDraftHint(operatorId, {
           ...at,
