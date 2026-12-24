@@ -32,8 +32,9 @@ jobs:
   e2e:
     name: e2e-shard (${{ matrix.name }})
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    # The whole suite in one job: about 20 minutes on a developer's Mac, with room for a slower runner.
-    timeout-minutes: 60
+    # The whole suite in one job: about 20 minutes on a developer's Mac with two workers, 57 on GitHub's runner with one
+    # (run 51563988322), which is also what a pull request that changes every spec runs.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

@@ -30,6 +30,12 @@ const asked = process.argv.flatMap((arg) => (arg.startsWith('--project=') ? [arg
 const files = process.argv.filter((arg) => arg.endsWith('.spec.ts'));
 const runs = (project: string, own: RegExp) =>
   asked.length > 0 ? asked.includes(project) : files.length === 0 || files.some((file) => own.test(file));
+// The four projects after the lanes run in order only through their `dependencies`. A run with --no-deps (the pull
+// request smoke run) that picks one of their specs has no such order, so it keeps one worker: with two, the spec that
+// publishes master data ran beside a spec that reads it (run 51603688044).
+const chained = /\.(?:unconfigured|pilot)\.spec\.ts$|(?:apply-link|ops-moderation|ops-catalogue-publish)\.spec\.ts$/;
+const unordered =
+  process.argv.includes('--no-deps') && (files.length === 0 || files.some((file) => chained.test(file)));
 export const opens = {
   // Every project but pilot-mode's own.
   main:
@@ -127,7 +133,7 @@ export default defineConfig({
   // the specs that make their own workspace: that is what lets a run use two workers or more (AIV-P1-729). Locally
   // Playwright's default (half the cores) applies. CI runs one worker unless E2E_WORKERS says more: two workers were
   // killed for memory on the 10 GB runner VM (run 51548860406), and passed twice on a 32 GB Mac in 17.9 minutes.
-  ...(ci && { workers: Number(process.env['E2E_WORKERS'] ?? 1) }),
+  ...(unordered ? { workers: 1 } : ci && { workers: Number(process.env['E2E_WORKERS'] ?? 1) }),
   reporter: ci
     ? [['github'], ['html', { open: 'never' }], ['json', { outputFile: 'timings/report.json' }]]
     : [['list']],
