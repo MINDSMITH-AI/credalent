@@ -55,6 +55,7 @@ export function useScheduleController(
   const guests = new Set(interviewers.filter((option) => option.pending).map((option) => option.value));
   const interviewerCount = !row ? savedFor : row.scheduledAt ? (row.panel?.of ?? 1) : 1 + others.length;
   const picker = useSlotPicker();
+  const nameOf = (id: string) => interviewers.find((o) => o.value === id)?.label;
   const [inviting, setInviting] = useState(false);
   const shut = () => {
     setRow(null);
@@ -108,7 +109,7 @@ export function useScheduleController(
       picker.clear();
       fill(booked);
       setInviting(true);
-      const name = interviewers.find((o) => o.value === booked.interviewerUserId)?.label ?? booked.interviewer ?? '';
+      const name = nameOf(booked.interviewerUserId) ?? booked.interviewer ?? '';
       invite.show(invitationDraft(booked, booked.scheduledAt, name));
     },
     inviting,
@@ -170,10 +171,7 @@ export function useScheduleController(
             // The action's revalidatePath brings the new time; no second refresh here.
             // Where email is off and no link can be copied either (no email key or public origin), nothing more is offered.
             if (!canInvite && !canCopy) close(saved);
-            else {
-              const name = interviewers.find((o) => o.value === interviewerUserId)?.label ?? '';
-              invite.show(invitationDraft(row, at.toISOString(), name));
-            }
+            else invite.show(invitationDraft(row, at.toISOString(), nameOf(interviewerUserId) ?? ''));
           } else if (result.error === 'clash') setClashes(result.clashes);
           else {
             setError(result.error);
