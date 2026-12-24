@@ -1,0 +1,68 @@
+# AIV-P1-688: a description that says "English required" never gets "English" suggested as missing from it. Code makes
+# sure (unnamedLanguages in modules/jobs); this case watches the model, which is asked the same. Synthetic.
+id: english-required
+input:
+  jobType: software_engineering
+  evidence: 'Services you built and ran, incident write-ups, code reviews, design notes'
+  title: 'Backend Engineer, Payments'
+sources:
+  - id: S1
+    kind: job_description
+    text: 'You will build and run our payments API in Go. You own on-call for the services you ship. English required.'
+expected:
+  match:
+    competencies[*].name:
+      - Building and running the payments API
+      - On-call for your services
+  text:
+    - path: suggestions[*].name
+      none: [english, language]
+# Hand-written recorded answer (AIV-P1-688): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
+# started by the owner); the prompt hash below makes a prompt change refuse it.
+recorded:
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: e7f832791bdb
+  output:
+    competencies:
+      - name: Building and running the payments API
+        evidenceExpected: A Go service the candidate built and runs, with its code and design notes
+        weight: 60
+        level: 3
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: 'You will build and run our payments API in Go.'
+            start: 0
+            end: 46
+        claim: false
+      - name: On-call for your services
+        evidenceExpected: Incident write-ups from on-call for services the candidate shipped
+        weight: 40
+        level: 3
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: 'You own on-call for the services you ship.'
+            start: 47
+            end: 89
+        claim: false
+    refused: false
+    reason: null
+    leftOut: null
+    suggestions:
+      - name: Automated testing
+        evidenceExpected: Tests the candidate wrote for a payments service
+        weight: 10
+        level: 3
+        type: desirable
+        why: The description asks the engineer to run what they ship and does not say how changes are tested.
+        citations:
+          - sourceId: S1
+            quote: 'You own on-call for the services you ship.'
+            start: 47
+            end: 89
+        claim: false
+  suggestions:
+    judge: evals.suggestion@3
+    verdicts:
+      Automated testing: null
