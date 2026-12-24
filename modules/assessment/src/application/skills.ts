@@ -44,6 +44,7 @@ export async function assessSkills(
     .update(
       JSON.stringify([
         MAP_TO_SKILL_VERSION,
+        'unresolved', // bump when a stored row's shape changes, so a re-assessment recomputes it (AIV-P1-562)
         Boolean(ports.ai),
         rubric.id,
         items.map((i) => [i.id, i.strength, i.provenance, i.skillCode, i.competencies]),
@@ -55,6 +56,13 @@ export async function assessSkills(
   const origins = groupOrigins([...new Map(items.map((i) => [i.sourceId, i.source])).values()]);
   const findings: SkillFinding[] = [];
   const seen = new Set<string>();
+  const unresolved = new Set<string>();
+  /** True when the text is a term two skills share; each of them reads unresolved and gets no credit from it. */
+  const ambiguous = (text: string) => {
+    const hits = skills.filter((s) => s.ambiguous.some((a) => normaliseAlias(a) === normaliseAlias(text)));
+    for (const s of hits) unresolved.add(skillId(s));
+    return hits.length > 0;
+  };
   const add = (i: EvidenceItemView, id: string, level: number, confidence: number, start: number, end: number) => {
     const skill = skills.find((s) => skillId(s) === id);
     if (!skill) throw new Error('Invalid skill mapping');
@@ -102,7 +110,7 @@ export async function assessSkills(
   let size = 0;
   for (const i of items) {
     const exact = resolveSkill(i.excerpt, skills);
-    if (skills.some((s) => s.ambiguous.some((a) => normaliseAlias(a) === normaliseAlias(i.excerpt)))) continue;
+    if (ambiguous(i.excerpt)) continue;
     if (i.source.kind === 'cv' && exact) {
       add(i, exact, 1, 1, 0, i.excerpt.length);
       continue;
@@ -145,14 +153,10 @@ export async function assessSkills(
           const i = items.find((item) => item.id === c.sourceId);
           if (!i || !sources.some((s) => s.id === c.sourceId)) throw new Error('Invalid skill citation');
           const named = resolveSkill(c.quote, skills);
-          if (
-            (named && named !== l.skillId) ||
-            skills.some((s) => s.ambiguous.some((a) => normaliseAlias(a) === normaliseAlias(c.quote)))
-          )
-            continue;
+          if ((named && named !== l.skillId) || ambiguous(c.quote)) continue;
           add(i, l.skillId, named ? 1 : l.level, l.confidence, c.start, c.end);
         }
     }
   }
-  return scoreSkills(rubric.id, skills, findings, fingerprint);
+  return scoreSkills(rubric.id, skills, findings, fingerprint, unresolved);
 }
