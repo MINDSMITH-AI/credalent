@@ -16,11 +16,12 @@ import { expect, test } from './csp.ts';
 import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P1-103, J2: import candidates from a synthetic CSV and confirm, by keyboard. This harness runs
+// AIV-P1-103, J2: import candidates from a synthetic CSV and confirm. This harness runs
 // no worker, so the spec starts each import as the page's action would once the upload is clean, and plays the worker through its own consumer and handler with the file read and the
 // CV fetch stubbed. The upload, the scan, the real CV fetch and its SSRF guard are proven against PostgreSQL, Azurite
 // and msw in tests/integration/src/sheet-import.test.ts and cv-link-fetch.test.ts. Its own workspace and jobs, so no
-// seeded job, count or screenshot changes. Synthetic cast (docs/00-product/personas.md) and @example.com only.
+// seeded job or count changes. People already on the job, unusable rows and the file limits are
+// integration and component tests (sheet-import.test.ts, SheetImport.test.tsx). Synthetic cast (docs/00-product/personas.md) and @example.com only.
 
 const NAMES = [
   'Sara Al Qahtani',
@@ -38,7 +39,6 @@ const NAMES = [
 ];
 const emailOf = (name: string) => `${name.toLowerCase().replaceAll(' ', '.')}@example.com`;
 const linkOf = (name: string) => `https://${name.split(' ')[0]?.toLowerCase()}.credalent.example/cv.pdf`;
-const person = (name: string, link = '') => [name, emailOf(name), link];
 const csvOf = (rows: string[][]) => Buffer.from(rows.map((r) => r.join(',')).join('\r\n'));
 const HEADER = ['Full name', 'E-mail', 'Resume URL'];
 const TWELVE = csvOf([HEADER, ...NAMES.map((n) => [n, emailOf(n), linkOf(n)])]);
@@ -97,8 +97,8 @@ async function runWorker() {
       const data = sheets.get(fileId);
       return data ? { purpose: 'candidate_sheet', contentType: 'text/csv', data } : 'rejected';
     },
-    // A link to gone.pdf answers 404; any other is fetched and stored as a CV (its file id).
-    fetchCv: async (_workspaceId, _uploadedBy, url) => (url.includes('gone') ? null : crypto.randomUUID()),
+    // Every link is fetched and stored as a CV (its file id).
+    fetchCv: async () => crypto.randomUUID(),
   });
   const consumer = createConsumer({
     slots: limiter(3),
@@ -178,9 +178,8 @@ test('Scenario: Map the columns and import: 12 people from the spreadsheet, adde
   await expect(selected(page, 'Phone')).toHaveText('Not in this file');
   await expectAccessible(page);
 
-  // Confirmed from the keyboard; the worker then checks the rows and fetches the CVs, and the page reloads itself.
-  await page.getByRole('button', { name: 'Use these columns' }).focus();
-  await page.keyboard.press('Enter');
+  // Confirmed; the worker then checks the rows and fetches the CVs, and the page reloads itself.
+  await page.getByRole('button', { name: 'Use these columns' }).click();
   await expect(page.getByText('Checking each row and reading the CV links…')).toBeVisible();
   await runWorker();
   const table = page.getByRole('table', { name: '12 people to add' });
@@ -199,136 +198,8 @@ test('Scenario: Map the columns and import: 12 people from the spreadsheet, adde
   const tick = page.getByRole('checkbox', {
     name: `I am responsible for having the right to process these CVs for Senior AI Engineer.`,
   });
-  await tick.focus();
-  await page.keyboard.press('Space');
-  await expect(add).toBeEnabled();
-  await add.focus();
-  await page.keyboard.press('Enter');
+  await tick.check();
+  await add.click();
   await expect(page.getByText(`12 people added to Senior AI Engineer.`)).toBeVisible();
   expect(await applicationsOn(jobId)).toBe(12);
 });
-
-test('Scenario: Columns are proposed once the file is read, and someone already on the job is not added twice (AIV-P1-172)', async ({
-  page,
-}) => {
-  const jobId = await newJob(`Applied AI Engineer`);
-  await as((ctx) =>
-    intake.receiveApplication(ctx, {
-      jobId,
-      person: {
-        displayName: 'Sara Al Qahtani',
-        identifiers: [{ type: 'email', value: emailOf('Sara Al Qahtani') }],
-        synthetic: true,
-      },
-      source: 'recruiter',
-    }),
-  );
-  // AIV-P1-214: Arjun Menon is on another job of the workspace, so his row says so, as the Add CVs check does.
-  const other = await newJob(`Staff Backend Engineer`);
-  await as((ctx) =>
-    intake.receiveApplication(ctx, {
-      jobId: other,
-      person: {
-        displayName: 'Arjun Menon',
-        identifiers: [{ type: 'email', value: emailOf('Arjun Menon') }],
-        synthetic: true,
-      },
-      source: 'recruiter',
-    }),
-  );
-  const rows = NAMES.map((n) => [n, n === 'Sara Al Qahtani' ? emailOf(n).toUpperCase() : emailOf(n), linkOf(n)]);
-  const sheetImportId = await startImport(jobId, csvOf([HEADER, ...rows]));
-  await signIn(page, { email: creator });
-  // Opened while the worker is still reading: the proposal must follow the header row when it arrives.
-  await openImport(page, jobId, sheetImportId);
-  await expect(page.getByText('Reading the file…')).toBeVisible();
-  await runWorker();
-  await expect(page.getByRole('heading', { name: 'Match the columns' })).toBeVisible();
-  await expect(selected(page, 'Name')).toHaveText('Full name');
-  await expect(selected(page, 'Email')).toHaveText('E-mail');
-  await expect(selected(page, 'CV link')).toHaveText('Resume URL');
-  await expect(page.getByRole('button', { name: 'Use these columns' })).toBeEnabled();
-
-  await page.getByRole('button', { name: 'Use these columns' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByText('Checking each row and reading the CV links…')).toBeVisible();
-  await runWorker();
-  const table = page.getByRole('table', { name: '11 people to add · 1 already on this job' });
-  await expect(table).toBeVisible();
-  await expect(table.getByRole('row')).toHaveCount(12);
-  await expect(table.getByText('Sara Al Qahtani')).toHaveCount(0);
-  // A warning, never a block: he is still counted in the 11 added below.
-  await expect(table.getByRole('row').filter({ hasText: 'Arjun Menon' })).toContainText(
-    `Also in Staff Backend Engineer`,
-  );
-  await expect(page.getByRole('region', { name: 'Rows to look at' }).getByRole('listitem')).toHaveText([
-    'Row 2: Already on this job',
-  ]);
-
-  await page
-    .getByRole('checkbox', {
-      name: `I am responsible for having the right to process these CVs for Applied AI Engineer.`,
-    })
-    .check();
-  await page.getByRole('button', { name: 'Add 11 people to this job' }).click();
-  await expect(page.getByText(`11 people added to Applied AI Engineer. Credalent reads each CV next.`)).toBeVisible();
-  // Sara keeps her one application: 1 + 11, Arjun among them.
-  expect(await applicationsOn(jobId)).toBe(12);
-});
-
-test('Scenario Outline: Rows that cannot be used are explained by row number, without their values', async ({
-  page,
-}) => {
-  const jobId = await newJob('QA Automation Engineer');
-  const sheetImportId = await startImport(
-    jobId,
-    csvOf([
-      HEADER,
-      person('Sneha Iyer'),
-      person('Lukas Schmidt'),
-      ['Karim Nasser', '', ''],
-      person('Rana Khoury'),
-      person('Anjali Iyer'),
-      ['Tarek Mansour', 'not-an-email', ''],
-      person('Priya Nair'),
-      person('Maria Santos', 'https://maria.credalent.example/gone.pdf'),
-    ]),
-  );
-  await runWorker();
-  await signIn(page, { email: creator });
-  await openImport(page, jobId, sheetImportId);
-  await page.getByRole('button', { name: 'Use these columns' }).click();
-  await expect(page.getByText('Checking each row and reading the CV links…')).toBeVisible();
-  await runWorker();
-  const notes = page.getByRole('region', { name: 'Rows to look at' });
-  await expect(notes.getByRole('listitem')).toHaveText([
-    'Row 4: Not added: missing email',
-    'Row 7: Not added: email not valid',
-    'Row 9: CV link could not be read',
-  ]);
-  // The unusable rows' values appear nowhere on the page, and the URL carries the import's opaque id only.
-  await expect(page.getByText('Karim Nasser')).toHaveCount(0);
-  await expect(page.getByText('not-an-email')).toHaveCount(0);
-  expect(page.url()).toMatch(/\/import\/sheet\?import=[0-9a-f-]{36}$/);
-  // Row 9 is still added, with no CV yet.
-  await expect(page.getByRole('table', { name: '6 people to add' })).toContainText('Maria Santos');
-  await expect(page.getByRole('button', { name: 'Add 6 people to this job' })).toBeDisabled();
-});
-
-for (const [file, payload] of [
-  ['a 5 MB CSV', { name: 'candidates.csv', mimeType: 'text/csv', buffer: Buffer.alloc(5 * 1024 * 1024, 'a') }],
-] as const) {
-  test(`Scenario: Too large or the wrong type: ${file} shows "Use a CSV or Excel file up to 2 MB" and nothing is read`, async ({
-    page,
-  }) => {
-    const jobId = await newJob('Staff Backend Engineer');
-    await signIn(page, { email: creator });
-    await openImport(page, jobId);
-    const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Import file' }).click();
-    // The picker's `accept` only filters the browser's dialog; a file chosen anyway is still refused.
-    await (await chooser).setFiles(payload);
-    await expect(page.getByText('Use a CSV or Excel file up to 2 MB.')).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/import/sheet$`));
-  });
-}

@@ -164,6 +164,9 @@ describe('Scenario: Opening a workspace', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Operator actions' })).toBeTruthy();
     expect(screen.getByText('No operator actions yet.')).toBeTruthy();
     expect(screen.queryByText('Synthetic')).toBeNull();
+    // SAFETY: mutation check: WorkspaceDetail rendered "alex@example.com" -> this test failed
+    // Counts only: no member's name or email, only the operators' own history (ADR-012 point 6).
+    expect(document.body.textContent).not.toMatch(/@/);
   });
 });
 

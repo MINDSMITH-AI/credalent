@@ -2,8 +2,9 @@
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { nativeSelect } from '@credalent/ui/testing';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initialNewJobState } from '../domain/jobNew.ts';
 import { NewJobForm } from './NewJobForm.tsx';
@@ -257,5 +258,40 @@ describe('AIV-P1-E23: an empty description', () => {
     expect(box.getAttribute('aria-invalid')).toBe('true');
     const error = document.getElementById(box.getAttribute('aria-describedby')?.split(' ').at(-1) ?? '');
     expect(error?.textContent).toBe('Paste the job description.');
+  });
+});
+
+describe('Feature: Add a job asks before it throws work away', () => {
+  it('"Add your notes" opens the notes and gives them the focus', async () => {
+    show({ labels: { ...labels, paste: { ...labels.paste, addNotes: 'Add your notes', notes: 'Your notes' } } });
+    await userEvent.click(screen.getByRole('button', { name: 'Add your notes' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Your notes'));
+  });
+
+  it('the Discard dialog keeps the page on "Keep editing" and discards only on "Discard job"', async () => {
+    const onDiscard = vi.fn();
+    const onDiscardOpenChange = vi.fn();
+    show({
+      dirty: true,
+      discardOpen: true,
+      onDiscard,
+      onDiscardOpenChange,
+      labels: { ...labels, discardTitle: 'Discard this job?', discard: 'Discard job', keepEditing: 'Keep editing' },
+    });
+    const dialog = within(screen.getByRole('dialog', { name: 'Discard this job?' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Keep editing' }));
+    expect(onDiscardOpenChange).toHaveBeenCalledWith(false);
+    expect(onDiscard).not.toHaveBeenCalled();
+    await userEvent.click(dialog.getByRole('button', { name: 'Discard job' }));
+    expect(onDiscard).toHaveBeenCalledOnce();
+  });
+
+  it('a save with no title says so at the field', () => {
+    show({
+      drafted: true,
+      errors: { title: true },
+      labels: { ...labels, errors: { ...labels.errors, title: 'Add a job title.' } },
+    });
+    expect(screen.getByRole('alert', { hidden: true }).textContent).toBe('Add a job title.');
   });
 });

@@ -235,6 +235,15 @@ describe('ID token claims', () => {
     expect(upsert).toHaveBeenLastCalledWith(expect.objectContaining({ emailVerified: undefined }));
   });
 
+  // AIV-P1-397: without the tenant's marker a federated sign-in reads as local, trusted with no email_verified.
+  // SAFETY: mutation check: dropped `idp` from the upsertUserFromIdToken call -> this test failed
+  it("passes the tenant's idp claim on", async () => {
+    upsert.mockResolvedValueOnce({ id: 'user-1' });
+    const federated = { ...profile, idp: 'google.com' };
+    await config.callbacks?.signIn?.({ user: {}, profile: federated, account: null } as never);
+    expect(upsert).toHaveBeenLastCalledWith(expect.objectContaining({ idp: 'google.com' }));
+  });
+
   // Scenario: A token missing its email is still refused.
   it('refuses a token with no email', async () => {
     const { email: _omitted, ...withoutEmail } = profile;

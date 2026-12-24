@@ -321,6 +321,9 @@ describe('Feature: The client’s shortlist as an agency-branded report (AIV-P1-
       {
         ...decided,
         decided: { by: 'Layla Haddad', at: new Date('2026-12-07T08:00:00.000Z') },
+        // A round number reads the `interviews` strings, which the share layout must send (AIV-P2-033).
+        // SAFETY: mutation check: removed 'interviews' from SHARE_NAMESPACES -> this test failed
+        nextRound: { n: 2, name: null },
         members: decided.members.map((m, i) => ({ ...m, decision: i === 0 ? 'advance' : 'hold' })),
       } as ClientView,
       undefined,
@@ -328,6 +331,7 @@ describe('Feature: The client’s shortlist as an agency-branded report (AIV-P1-
     );
     await review('Priya Nair');
     expect(details('Priya Nair').textContent).toContain('Recorded by Layla Haddad on 7 December 2026');
+    expect(details('Priya Nair').textContent).toContain('Decision: Advance to Round 2');
   });
 
   it('the snapshot is labelled "At pack creation" and no later score is mentioned', () => {

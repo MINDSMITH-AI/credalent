@@ -84,3 +84,49 @@ describe('Scenario: A sheet row shows "Also in" and "Submitted to" before adding
     expect(screen.getByRole('button', { name: /Add 2 people/ })).toBeTruthy();
   });
 });
+
+describe('Scenario Outline: Rows that cannot be used are explained by row number, without their values', () => {
+  it('lists each row with what is wrong, and still adds a row whose CV link could not be read', () => {
+    render(
+      <IntlProvider {...intl}>
+        <SheetImport
+          {...props}
+          view={{
+            ...view,
+            rows: [
+              { row: 4, problem: 'missing_email' },
+              { row: 7, problem: 'invalid_email' },
+              {
+                row: 9,
+                problem: null,
+                name: 'Maria Santos',
+                email: 'maria.santos@example.com',
+                cv: 'unreadable',
+                alsoIn: [],
+                submitted: null,
+              },
+            ],
+          }}
+        />
+      </IntlProvider>,
+    );
+    const notes = within(screen.getByRole('region', { name: 'Rows to look at' })).getAllByRole('listitem');
+    expect(notes.map((li) => li.textContent)).toEqual([
+      'Row 4: Not added: missing email',
+      'Row 7: Not added: email not valid',
+      'Row 9: CV link could not be read',
+    ]);
+    expect(screen.getByRole('table', { name: '1 person to add' }).textContent).toContain('Maria Santos');
+  });
+});
+
+describe('Scenario: Too large or the wrong type', () => {
+  it('says which files are accepted', () => {
+    render(
+      <IntlProvider {...intl}>
+        <SheetImport {...props} view={null} upload={{ phase: 'error', message: 'limits.sheet' }} />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('Use a CSV or Excel file up to 2 MB.')).toBeTruthy();
+  });
+});

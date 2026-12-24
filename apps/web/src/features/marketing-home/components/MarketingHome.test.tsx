@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarketingHome, type MarketingHomeLabels } from './MarketingHome.tsx';
 
@@ -100,5 +100,27 @@ describe('Feature: the header fits who is reading (AIV-P1-493)', () => {
     ).toBe(true);
     expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Create workspace' })).toBeNull();
+  });
+});
+
+describe('Feature: the website header and calls to action', () => {
+  // The banner's links in DOM order are the keyboard order; Sign in follows the sections.
+  it('Scenario: the header reads home, the sections, then Sign in, and the calls to action go to sign-up', () => {
+    show(labels);
+    const names = within(screen.getByRole('banner'))
+      .getAllByRole('link')
+      .map((a) => a.getAttribute('aria-label') ?? a.textContent);
+    expect(names.slice(0, 6)).toEqual([
+      'Credalent home',
+      'How it works',
+      'Roles',
+      'Why trust it',
+      'For candidates',
+      'Sign in',
+    ]);
+    expect(within(screen.getByRole('banner')).getAllByRole('link', { name: 'Sign in' })[0]?.getAttribute('href')).toBe(
+      '/sign-in',
+    );
+    expect(screen.getByRole('link', { name: 'Create a workspace' }).getAttribute('href')).toBe('/signup');
   });
 });

@@ -21,6 +21,7 @@ Every PR must be the smallest change that fully solves its ticket. Flag:
 - Reinvented helpers when the codebase, the standard library, the platform or an installed dependency already does it.
 - A new dependency without a reason in the PR body (what it replaces, why not the platform).
 - New logic (branch, parser, score, money, security, tenancy) without a test, or a safety test without a `// SAFETY: mutation check:` comment.
+- An end-to-end (Playwright) test that is not a feature outcome in the feature's one spec (AGENTS.md 2.8): wording, focus, validation, error or empty states, theme or viewport variants, a role or tenant refusal outside `access.spec.ts`, a second walk of a journey, or anything a component or integration test can prove. A Gherkin scenario is proven at the lowest layer that can; it is not an end-to-end test each.
 - A known limit without a `shortcut: <limit>, <when to upgrade>` comment.
 - A weakened lint rule, test, threshold or CI step.
 

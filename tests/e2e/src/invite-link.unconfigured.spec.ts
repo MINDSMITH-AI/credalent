@@ -50,6 +50,7 @@ test('Scenarios: create a link, another email cannot use it, a new link replaces
   const email = `hassan.link.${Date.now()}@example.com`;
   await openMembers(page);
   const first = await createLink(page, email);
+  await expectAccessible(page);
   expect(first).not.toContain(email.split('@')[0]);
   await expect(
     page.getByText(`Shown once. Send it to ${email} yourself. Credalent has not emailed it.`, { exact: false }),
@@ -98,18 +99,4 @@ test('Scenarios: create a link, another email cannot use it, a new link replaces
     'Applied AI Engineer',
     '',
   ]);
-});
-
-test('axe passes on the link panel, and the keyboard reaches Copy', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await openMembers(page);
-  const link = await createLink(page, `axe.link.${Date.now()}@example.com`);
-  // Focus lands on the link; one Tab reaches Copy.
-  await expect(page.getByRole('textbox', { name: 'Invitation link', exact: true })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Copy' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.getByText('Link copied.')).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
-  await expectAccessible(page);
 });

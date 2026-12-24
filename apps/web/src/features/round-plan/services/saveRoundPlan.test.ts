@@ -32,6 +32,7 @@ describe('the "Save round plan" action', () => {
     await expect(saveRoundPlan(JOB, ROUNDS)).rejects.toThrow('NEXT_REDIRECT;/no-access');
   });
 
+  // SAFETY: mutation check: removed the job_not_found redirect -> this test failed
   it('a job hidden from the member, or no active workspace, goes to the 403 page (AIV-P1-302)', async () => {
     inActiveWorkspace.mockRejectedValueOnce(new InterviewError('job_not_found'));
     await expect(saveRoundPlan(JOB, ROUNDS)).rejects.toThrow('NEXT_REDIRECT;/no-access');

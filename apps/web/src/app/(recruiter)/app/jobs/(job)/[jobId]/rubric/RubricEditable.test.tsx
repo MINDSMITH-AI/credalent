@@ -51,7 +51,7 @@ const rubric: RubricView = {
   guides: {},
 };
 
-const show = () =>
+const show = (more: Partial<Parameters<typeof RubricEditable>[0]> = {}) =>
   render(
     <IntlProvider {...intl}>
       <RubricEditable
@@ -65,6 +65,7 @@ const show = () =>
         link={null}
         outbound={false}
         saved={false}
+        {...more}
       />
     </IntlProvider>,
   );
@@ -86,5 +87,21 @@ describe('The head Approve and the assistant strip', () => {
     show();
     expect(screen.queryByText('Ask Credalent, or let your agent do it')).toBeNull();
     expect(screen.getByRole('button', { name: 'Approve scoring guide' })).toBeTruthy();
+  });
+});
+
+describe('With outbound email off (AIV-P1-165)', () => {
+  const owner = { hiringOwner: 'Huda Al Mansoori' };
+
+  it('offers no send for approval, reading or editing; with email on it does', async () => {
+    ask = null;
+    show({ ...owner, outbound: true });
+    expect(screen.getByRole('button', { name: 'Send to the hiring owner' })).toBeTruthy();
+    cleanup();
+    show(owner);
+    expect(screen.queryByRole('button', { name: 'Send to the hiring owner' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit scoring guide' }));
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Send changes for approval' })).toBeNull();
   });
 });

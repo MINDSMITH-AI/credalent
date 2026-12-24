@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, type BrowserContext, type FullConfig } from '@playwright/test';
+import { opens } from './playwright.config.ts';
 import { signIn } from './src/auth.ts';
 
 // Playwright global setup, after seed.ts: `next dev` compiles a route on its first request, which takes seconds on a CI
@@ -107,18 +108,13 @@ const openRealPages = (context: BrowserContext) =>
 /** Signs in through the mocked tenant (the proxy sends a request without a session to sign-in, uncompiled). */
 async function signedIn(context: BrowserContext, baseURL: string, from: string, email: string) {
   const page = await context.newPage();
-  // The first sign-in compiles the sign-in, callback and app routes cold: over the default 30 s on a GitHub-hosted
-  // runner (run 51550035796, 24 Dec 2026). A warm-up asserts nothing, so it waits for the compile instead of failing the shard.
-  page.setDefaultTimeout(180_000);
+  // The first sign-in compiles the sign-in and callback routes: over 30 s on a cold runner (run 51559701314).
+  page.setDefaultTimeout(120_000);
   await signIn(page, { email, from });
   await page.waitForURL((url) => url.origin === new URL(baseURL).origin && !url.pathname.includes('sign-in'));
   await page.close();
   return context;
 }
-
-// CI runs one project set per job (e2e.yml, `--project=<name>`; the PR smoke run passes none, so every app is warmed): the pilot-mode shard warms only its own app, the
-// others only the main app. A run with no --project (locally) warms both.
-const selected = process.argv.flatMap((arg) => (arg.startsWith('--project=') ? [arg.slice('--project='.length)] : []));
 
 export default async function warm(config: FullConfig) {
   const baseURLOf = (name: string) => {
@@ -160,10 +156,8 @@ export default async function warm(config: FullConfig) {
       );
       await openRealPages(recruiter);
     };
-    await Promise.all([
-      ...(selected.length === 0 || selected.some((name) => name !== 'pilot-mode') ? [warmMain()] : []),
-      ...(selected.length === 0 || selected.includes('pilot-mode') ? [warmPilot()] : []),
-    ]);
+    // Only the apps this run opens (playwright.config.ts `opens`).
+    await Promise.all([...(opens.main ? [warmMain()] : []), ...(opens.pilot ? [warmPilot()] : [])]);
   } finally {
     await browser.close();
   }

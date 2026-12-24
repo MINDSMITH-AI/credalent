@@ -237,6 +237,9 @@ describe('EvidenceMatrix', () => {
   it('the panel shows the split with its percentages in words, the one action, and skills to follow up first', () => {
     show(view({ active: byId('arjun') }), { onRequestRow: () => {} });
     const panel = screen.getByRole('article', { name: 'Arjun Menon' });
+    expect(within(panel).getByRole('link', { name: 'Open the full profile' }).getAttribute('href')).toMatch(
+      /^\/app\/candidates\/arjun\?job=/,
+    );
     expect(within(panel).getByText('100% CV coverage', { exact: false })).toBeTruthy();
     expect(within(panel).getByText('0% backed')).toBeTruthy();
     expect(within(panel).getByText('100% CV only')).toBeTruthy();

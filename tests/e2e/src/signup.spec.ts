@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signIn } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
 
-// AIV-P1-059 J1 step 0: from the home page through the (mocked) External ID sign-up to the no-workspace page.
+// AIV-P1-059 J1 step 0: from the home page through the (mocked) External ID sign-up to the no-workspace page. A safe
+// `next`, a signed-in visitor and "viewing /signup starts nothing" are unit tests (app/signup).
 
 const noWorkspace = async (page: Page) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Create workspace' })).toBeVisible();
@@ -31,48 +31,4 @@ test('Scenario: A visitor goes from the home page to the workspace form, with no
   await noWorkspace(page);
   expect(urls.length).toBeGreaterThan(2);
   for (const url of urls) expect(url).not.toMatch(/nadia|example\.com/i);
-});
-
-// Scenario "Sign in on the home page opens Sign in" is website.spec.ts "Calls to action".
-
-// AIV-P1-262: /signup keeps the sign-in page's next (safeNext), so a consent in progress survives sign-up; the consent
-// row itself is oauth.spec.ts. Anything off the site lands on the desk.
-// SAFETY: mutation check: read `next` in /signup without safeNext -> this test failed (it left for evil.credalent.example)
-test('Scenario Outline: "Create workspace" keeps the sign-in page\'s next, and only a safe one', async ({ page }) => {
-  await signIn(page, { email: 'ap@example.com', name: 'Ayesha Perera' });
-  for (const [next, landing] of [
-    ['/app/jobs/new', /\/app\/jobs\/new$/],
-    ['https://evil.credalent.example/oauth/consent', /localhost:\d+\/app$/],
-    ['//evil.credalent.example/oauth/consent', /localhost:\d+\/app$/],
-  ] as const) {
-    await page.goto(`/signup?next=${encodeURIComponent(next)}`);
-    await expect(page, next).toHaveURL(landing);
-  }
-});
-
-test('Scenario Outline: A signed-in user not in any workspace opening /signup sees the create form', async ({
-  page,
-}) => {
-  await signIn(page, { email: `nadia+signed-in-${Date.now()}@example.com` });
-  await noWorkspace(page);
-  await page.goto('/signup');
-  await expect(page).toHaveURL(/\/app$/);
-  await noWorkspace(page);
-});
-
-// The shell does not render the workspace name; Alex's only workspace is "Demo Hiring Co" (seed.ts), and the synthetic
-// workspace tag shows the desk opened inside it.
-test('Scenario Outline: An admin of "Demo Hiring Co" opening /signup sees My desk', async ({ page }) => {
-  await signIn(page);
-  await page.goto('/signup');
-  await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
-  await expect(page.getByText('Synthetic demo data', { exact: true })).toBeVisible();
-});
-
-// AIV-P1-349: viewing /signup never starts the flow, so it writes no sign-in cookie (only /signup/start does).
-// SAFETY: mutation check: called signIn('entra') in the /signup page render -> this test failed
-test('Scenario: Opening /signup sets no sign-in cookie', async ({ page, context }) => {
-  await page.goto('/signup');
-  expect(await context.cookies()).toEqual([]);
 });

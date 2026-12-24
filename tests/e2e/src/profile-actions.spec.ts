@@ -14,7 +14,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { chooseFromMenu, expectAccessible, openCard, profileActions } from './gallery.ts';
+import { chooseFromMenu, expectAccessible, profileActions } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 import { auditNote } from './demo.ts';
 
@@ -136,7 +136,6 @@ test.beforeAll(async () => {
 
 const profilePath = (name: string) => `/app/candidates/${person.get(name)}?job=${jobId}`;
 const preview = (page: Page) => page.getByRole('dialog', { name: /^Preview: / });
-const interviewsTab = () => `/app/jobs/${jobId}/interviews`;
 
 async function openProfile(page: Page, name: string) {
   await page.goto(profilePath(name));
@@ -183,69 +182,6 @@ const messagesQueued = async () =>
 // Each test leaves the state the next one reads.
 test.describe.configure({ mode: 'serial' });
 
-{
-  test('Scenario: The empty Interviews tab teaches the next step, by keyboard, axe clean', async ({ page }) => {
-    await signIn(page, { email: creator });
-    await page.goto(interviewsTab());
-    await expect(page).toHaveTitle('Interviews · Senior AI Engineer · Credalent');
-    await expect(page.getByText('No candidate is invited to interview yet.')).toBeVisible();
-    await expect(page.getByRole('table', { name: 'Interviews' })).toHaveCount(0);
-    await expectAccessible(page);
-    await page.getByRole('link', { name: 'Go to ranking' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
-    await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/candidates$`));
-  });
-
-  {
-    test('Scenario: One primary action, next / previous, the index and calm evidence cards', async ({ page }) => {
-      await signIn(page, { email: creator });
-      await openProfile(page, 'Daniel Novak');
-
-      // One primary action, "Choose for interview", beside "Add to shortlist"; Previous and Next follow the ranking order:
-      // Maria Santo, Daniel Novak, Priya Nair.
-      const summary = page.getByRole('region', { name: 'At a glance' });
-      await expect(summary.getByRole('button', { name: 'Choose for interview' })).toBeVisible();
-      await expect(summary.getByRole('button', { name: 'Add to shortlist' })).toBeVisible();
-      await expect(page.locator('main button.bg-action')).toHaveCount(1);
-      await expect(page.getByRole('link', { name: 'Previous candidate' })).toHaveAttribute(
-        'href',
-        profilePath('Maria Santo'),
-      );
-      await expect(page.getByRole('link', { name: 'Next candidate' })).toHaveAttribute(
-        'href',
-        profilePath('Priya Nair'),
-      );
-
-      // Scenario: Calm evidence cards. A claim is called a claim, in neutral ink, and each card states its limit once.
-      const claim = await openCard(page, 'Retrieval and evaluation');
-      await expect(claim.getByText('Supporting', { exact: true })).toBeVisible();
-      await expect(claim.getByText('Claim, not yet shown in work', { exact: true })).toHaveCount(1);
-      await expect(claim.getByText(/^Limit:/)).toHaveCount(1);
-      await expect(claim.getByText('A claim, not inspected work. It counts zero in the score.')).toBeVisible();
-      // SAFETY: a claim's words are never highlighted (AGENTS.md 1.6).
-      await expect(claim.locator('mark')).toHaveCount(0);
-      for (const card of await page.getByRole('article').all())
-        expect(await card.getByText(/^Limit:/).count()).toBeLessThanOrEqual(1);
-
-      await expectAccessible(page);
-
-      // Scenario: Interview questions one click away, by keyboard: the heading takes focus.
-      const link = page.getByRole('navigation', { name: 'On this page' }).getByRole('link', {
-        name: 'Ask in the interview',
-      });
-      const heading = page.getByRole('heading', { level: 2, name: 'Ask in the interview' });
-      // A key press before the page hydrates only scrolls, so it is repeated until the heading has focus.
-      await expect(async () => {
-        await link.focus();
-        await page.keyboard.press('Enter');
-        await expect(heading).toBeFocused({ timeout: 500 });
-      }).toPass();
-      await expect(page).toHaveURL(/#questions$/);
-    });
-  }
-}
-
 test('Scenario: "Start interview" from the profile opens the scorecard', async ({ page }) => {
   const queued = await messagesQueued();
   await signIn(page, { email: creator });
@@ -259,8 +195,7 @@ test('Scenario: "Start interview" from the profile opens the scorecard', async (
   await preview(page).getByRole('button', { name: 'Choose 1 for interview' }).click();
   const start = page.getByRole('button', { name: 'Start interview' });
   await expect(start).toBeVisible();
-  await start.focus();
-  await page.keyboard.press('Enter');
+  await start.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Round 1 scorecard: Priya Nair' })).toBeVisible();
   // Read once the scorecard shows, so a refresh sent any time after the confirm is counted.
   expect(renders()).toEqual([]);
@@ -286,6 +221,7 @@ test('Scenario: "Add to shortlist" from the profile joins the pack only after a 
 }) => {
   await signIn(page, { email: creator });
   await openProfile(page, 'Daniel Novak');
+  await expectAccessible(page);
   expect(await added()).toHaveLength(0);
   await expect(async () => {
     await page.getByRole('button', { name: 'Add to shortlist' }).click({ timeout: 1000 });
@@ -313,7 +249,7 @@ test('Scenario: "Add to shortlist" from the profile joins the pack only after a 
 
 // SAFETY: mutation check: `correctName` (the server action) skipped `getCandidates().correctName` and returned ok -> this
 // test failed (the heading still read "Maria Santo").
-test('Scenario: The recruiter can correct a name, audited, by keyboard', async ({ page }) => {
+test('Scenario: The recruiter can correct a name, audited', async ({ page }) => {
   await signIn(page, { email: creator });
   await openProfile(page, 'Maria Santo');
   const dialog = page.getByRole('dialog', { name: 'Correct the candidate’s name' });
@@ -321,13 +257,8 @@ test('Scenario: The recruiter can correct a name, audited, by keyboard', async (
   await chooseFromMenu(page, profileActions(page), 'Correct name');
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Name', { exact: true }).fill('Maria Santos');
-  await page.keyboard.press('Tab');
-  await expect(dialog.getByLabel('Reason, recorded in the audit log (do not write the name here)')).toBeFocused();
-  await page.keyboard.type('Typo in read name');
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
-  await expect(dialog.getByRole('button', { name: 'Save name' })).toBeFocused();
-  await page.keyboard.press('Enter');
+  await dialog.getByLabel('Reason, recorded in the audit log (do not write the name here)').fill('Typo in read name');
+  await dialog.getByRole('button', { name: 'Save name' }).click();
   await expect(dialog).toHaveCount(0);
 
   // The new name shows everywhere for that candidate: here, on the ranking and to the candidate after her.

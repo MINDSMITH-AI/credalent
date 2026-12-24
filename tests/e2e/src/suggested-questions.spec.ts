@@ -10,7 +10,8 @@ import { expectAccessible } from './gallery.ts';
 // Senior AI Engineer: "Product judgement", proven below the job's need by a
 // submitted repository, and "Arabic and bilingual NLP", a claim from the Round 1 notes. The model is stubbed at the
 // port: ai-fixtures.json answers the prompt that starts "Suggest interview questions for the gaps below." with two
-// questions for each. Her other competencies are no gap, so nothing is suggested for them.
+// questions for each. How a claim and inspected work are drawn is SuggestedQuestions.test.tsx; who may read the stored set
+// is tests/integration/src/decisions.test.ts.
 const AP = 'ap@example.com';
 const SARA = 'Sara Al Qahtani';
 
@@ -26,69 +27,23 @@ async function openProfile(page: Page, name: string) {
 
 const block = (page: Page) => page.getByRole('region', { name: 'Ask in the interview' });
 
-/** The suggested questions as the fixture gives them, each under its gap with its source and both notes. */
-async function expectQuestions(page: Page) {
-  const product = block(page).getByRole('region', { name: 'Product judgement' });
-  await expect(product.getByRole('listitem')).toHaveCount(2);
-  const first = product.getByRole('listitem').first();
-  await expect(first).toContainText('How did the contract tests change a product decision, and which one?');
-  // Inspected work is cited with its words highlighted and its source named.
-  await expect(first.locator('mark')).toHaveText('cited evidence contract tests on every endpoint');
-  await expect(first).toContainText('Source: code.credalent.example/…/fastapi-ml-serve');
-  await expect(first).toContainText(
-    'A strong answer shows: Names a decision the tests informed and what merchants saw.',
-  );
-  await expect(first).toContainText('A weak answer shows: Describes the tests but no decision they changed.');
-
-  const arabic = block(page).getByRole('region', { name: 'Arabic and bilingual NLP' });
-  await expect(arabic.getByRole('listitem')).toHaveCount(2);
-  const claim = arabic.getByRole('listitem').first();
-  await expect(claim).toContainText(
-    'Walk me through the Gulf Arabic evaluation set, how it was built and what it changed.',
-  );
-  // A claim's words are quoted, never highlighted (AGENTS.md 1.6).
-  await expect(claim.locator('q')).toHaveText('built a Gulf Arabic evaluation set');
-  await expect(claim.locator('mark')).toHaveCount(0);
-  await expect(claim).toContainText('Source: Round 1 notes, 14 Nov');
-  await expect(claim).toContainText('A strong answer shows:');
-  await expect(claim).toContainText('A weak answer shows:');
-
-  // Only the two weakest areas: nothing for a competency backed at the job's need.
-  await expect(block(page).getByRole('region')).toHaveCount(2);
-  await expect(block(page).getByRole('region', { name: 'LLM systems in production' })).toHaveCount(0);
-  // Stored for this snapshot: nothing more to ask for (the buttons left are each question's feedback, AIV-P1-126).
-  await expect(block(page).getByRole('button', { name: /Suggest/ })).toHaveCount(0);
-}
-
-// The first test stores the questions the others read.
-test.describe.configure({ mode: 'serial' });
-
-test('Scenario: Questions for each gap, each cited: asked by keyboard, and her score, stage and rank are unchanged', async ({
-  page,
-}) => {
+test('Scenario: Questions for each gap, each cited, and her score, stage and rank are unchanged', async ({ page }) => {
   await signIn(page, { email: AP });
-  await openProfile(page, 'Sara Al Qahtani');
+  await openProfile(page, SARA);
   const suggest = block(page).getByRole('button', { name: 'Suggest interview questions' });
   // A retry, or a local database an earlier run left, already holds the stored set: it is shown with no button, and
   // every assertion below holds for it as well.
-  if (await suggest.isVisible()) {
-    await suggest.focus();
-    await page.keyboard.press('Enter');
-  }
-  await expectQuestions(page);
+  if (await suggest.isVisible()) await suggest.click();
+  const product = block(page).getByRole('region', { name: 'Product judgement' });
+  await expect(product.getByRole('listitem')).toHaveCount(2);
+  await expect(product.getByRole('listitem').first()).toContainText(
+    'Source: code.credalent.example/…/fastapi-ml-serve',
+  );
+  await expect(block(page).getByRole('region', { name: 'Arabic and bilingual NLP' }).getByRole('listitem')).toHaveCount(
+    2,
+  );
   await expectAccessible(page);
   // Guidance only (AGENTS.md 1.5): the fit line, with her score and rank, and her stage read as before.
   await expect(page.getByText(await fitLine(SARA, await seededRank(1)), { exact: true })).toBeVisible();
   await expect(page.getByText('Senior AI Engineer · Round 1 complete', { exact: true })).toBeVisible();
-});
-
-test('a hiring owner granted the job reads the stored questions', async ({ page, context }) => {
-  await signIn(page, { email: AP });
-  await openProfile(page, 'Sara Al Qahtani');
-  const sara = new URL(page.url());
-  await context.clearCookies({ name: '__Host-credalent-session' });
-  // The Head of Engineering is the hiring owner of Senior AI Engineer in "Demo", granted the job (seed.ts).
-  await signIn(page, { email: 'head.engineering@example.com', name: 'Head of Engineering' });
-  await page.goto(sara.pathname + sara.search);
-  await expectQuestions(page);
 });

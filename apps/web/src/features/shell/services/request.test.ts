@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { mayOpen, requireScreen, switcherWorkspaces } from './request.ts';
+import { setAgentHidden } from './agentBanner.ts';
 import { setTheme } from './theme.ts';
 
 const cookieSet = vi.fn();
@@ -21,6 +22,16 @@ vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => ({ listMyWorkspaces }),
 }));
 vi.mock('@/server/auth', () => ({ getSessionUserId: async () => 'nadia' }));
+
+// AIV-P1-530: a closed assistant strip stays closed on the next load, through a cookie the server reads.
+describe('setAgentHidden', () => {
+  it('keeps the choice in a cookie, and removes it when the strip is shown again', async () => {
+    await setAgentHidden(true);
+    expect(cookieSet).toHaveBeenLastCalledWith('cr_agent_banner', '1', expect.objectContaining({ httpOnly: true }));
+    await setAgentHidden(false);
+    expect(cookieDelete).toHaveBeenLastCalledWith('cr_agent_banner');
+  });
+});
 
 describe('requireScreen', () => {
   it('lets a recruiter open a mapped screen', async () => {

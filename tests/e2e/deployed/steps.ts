@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { choose, nativeOf } from '../src/choose.ts';
 
 // AIV-P1-123: the steps the test stage and the nightly journey share, driven by role and label as the local specs do
-// (rubric-recruiter-approves.spec.ts, import.spec.ts). Every CV is synthetic: the persona names (docs/00-product/personas.md)
+// (rubric-approval.spec.ts, add-cvs-check.spec.ts). Every CV is synthetic: the persona names (docs/00-product/personas.md)
 // with invented work lines, as PDFs built here, so no file and no real person is committed.
 // shortcut: these locators have not met a deployed environment yet; fix them here on the first run if a label differs.
 

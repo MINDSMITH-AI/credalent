@@ -5,6 +5,8 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { jobHeaderView, type CalibrationProgress, type JobFacts, type JobPage } from '../domain/jobHeader.ts';
+import type { ChangeOwnerView } from '../domain/hiringOwner.ts';
+import { ChangeHiringOwner } from './ChangeHiringOwner.tsx';
 import { JobHeader } from './JobHeader.tsx';
 
 afterEach(cleanup);
@@ -345,5 +347,28 @@ describe('The step bar has six equal columns', () => {
     expect(list.children).toHaveLength(6);
     expect(steps()[3]?.className).toContain('border-action');
     expect(steps().filter((step) => step.className.includes('border-action'))).toHaveLength(1);
+  });
+});
+
+const control = (options: { userId: string; name: string }[]) =>
+  render(
+    <IntlProvider {...intl}>
+      <ChangeHiringOwner
+        view={{ open: false, preview: { gains: null, loses: null } } as ChangeOwnerView}
+        options={options}
+        hasOwner={false}
+        jobTitle="Senior AI Engineer"
+      />
+    </IntlProvider>,
+  );
+
+// AIV-P1-097, AIV-P1-165: a solo recruiter is not nagged about a hiring owner.
+describe('ChangeHiringOwner', () => {
+  it('offers "Assign one" only when the workspace has a hiring owner to assign', () => {
+    control([]);
+    expect(screen.queryByRole('button')).toBeNull();
+    cleanup();
+    control([{ userId: 'u1', name: 'Huda Al Mansoori' }]);
+    expect(screen.getByRole('button', { name: 'Assign one' })).toBeTruthy();
   });
 });

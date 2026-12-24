@@ -1,12 +1,4 @@
-# The specs every pull request push runs (pr.yml "e2e-smoke"), one file per line: the pilot journey and its gates
-# (CLAUDE.md "one job end to end"). The full suite runs twice a week and before a release (e2e-full.yml).
-src/j0.spec.ts
-src/j1-workspace-and-first-job.spec.ts
-src/j2-evidence-and-ranking.spec.ts
-src/j3-interviews-decisions.spec.ts
-src/pilot-fresh-job.spec.ts
-src/pilot-journey.spec.ts
-src/record-decisions.spec.ts
-src/scorecard.spec.ts
-src/shell.spec.ts
-src/error-pages.spec.ts
+# The specs every pull request push runs (pr.yml "e2e-smoke"), one file per line: the two journeys (AGENTS.md 2.8).
+# The full suite runs twice a week and before a release (e2e-full.yml).
+src/recruiter-journey.spec.ts
+src/j5-candidate-journey.spec.ts

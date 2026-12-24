@@ -76,7 +76,7 @@ export function scoreText({ backed, upTo }: { backed: number; upTo: number }) {
  * the ranking lists (applications not removed), `notAssessed` those with no stored result. Read from the database, never typed:
  * other specs apply and assess people in "Demo".
  */
-export async function seededRanking() {
+async function seededRanking() {
   const [counts] = await inDemo(async (tx) => {
     await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
     return tx.execute<{ listed: number; assessed: number }>(sql`

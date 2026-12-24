@@ -14,18 +14,17 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-163 (send any way), J2: one person's evidence request goes by Credalent's email, or by a link the recruiter
 // copies or shares on WhatsApp and then confirms with "I sent it"; an email that could not be sent reads "Not sent" with
-// "Try again". A workspace of its own, whose creator is its admin, with sending on (OUTBOUND): Anjali Iyer and Rana Malik
-// have an email on file, Priya Nair too. No fixture answers the draft, so the template stands in and is rewritten first.
+// "Try again". A workspace of its own, whose creator is its admin, with sending on (OUTBOUND): Anjali Iyer and Priya Nair
+// have an email on file. No fixture answers the draft, so the template stands in and is rewritten first.
 // The queue failure itself, and the held reminders, are proven on PostgreSQL (tests/integration evidence-requests and
 // evidence-follow-ups); here the send is cut off on its way, as a lost connection would.
 
 const ANJALI = 'Anjali Iyer';
-const RANA = 'Rana Malik';
 const PRIYA = 'Priya Nair';
 const GENERIC = 'You have been asked for a few details about your job application. Open your private link: ';
 let creator: string;
@@ -71,7 +70,7 @@ test.beforeAll(async () => {
       await jobs.approveRubric(ctx, saved.id, 'Synthetic: approved for the test.', { revision: saved.revision });
       const rubric = await createApprovedRubricReads().approvedRubric(ctx.tx, workspaceId, job.id);
       if (!rubric) throw new Error('The rubric was not approved.');
-      for (const [i, name] of [ANJALI, RANA, PRIYA].entries()) {
+      for (const [i, name] of [ANJALI, PRIYA].entries()) {
         const { personId } = await receiveConfirmed(intake, ctx, {
           jobId: job.id,
           person: {
@@ -156,7 +155,7 @@ async function openPreview(page: Page, name: string) {
   return card;
 }
 
-test('Scenario Outline: Copy link, then "I sent it": Sent by link, its reminders held for her email, keyboard and axe in light and dark', async ({
+test('Scenario Outline: Copy link, then "I sent it": Sent by link, its reminders held for her email', async ({
   page,
   context,
 }) => {
@@ -177,10 +176,7 @@ test('Scenario Outline: Copy link, then "I sent it": Sent by link, its reminders
   await expect(step).toContainText(
     'If they do not answer, Credalent reminds them by email after 2 days, at most twice, then shows Quiet.',
   );
-  for (const theme of themes) {
-    await page.emulateMedia({ colorScheme: theme });
-    await expectAccessible(page);
-  }
+  await expectAccessible(page);
   // Copying sent nothing.
   expect(await stored(ANJALI)).toEqual({ status: 'draft', channel: 'email', emails: [] });
   await step.getByRole('button', { name: 'I sent it' }).focus();
@@ -192,27 +188,6 @@ test('Scenario Outline: Copy link, then "I sent it": Sent by link, its reminders
   expect(await stored(ANJALI)).toEqual({ status: 'sent', channel: 'link', emails: ['held'] });
   await page.reload();
   await expect(page.getByText('Sent by link', { exact: true })).toBeVisible({ timeout: 30_000 });
-});
-
-test('Scenario: Share on WhatsApp opens wa.me with the text only, no number and no name; Back sends nothing', async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  const card = await openPreview(page, RANA);
-  await card.getByRole('button', { name: 'Share on WhatsApp' }).click();
-  const step = page.getByRole('dialog', { name: `Send the link to ${RANA} yourself` });
-  const whatsApp = step.getByRole('link', { name: 'Share on WhatsApp' });
-  // Chosen from "Share on WhatsApp", its link is the next step.
-  await expect(whatsApp).toBeFocused();
-  const link = await step.getByRole('textbox', { name: 'Link to the upload page' }).inputValue();
-  const href = (await whatsApp.getAttribute('href')) ?? '';
-  expect(href).toBe(`https://wa.me/?text=${encodeURIComponent(`${GENERIC}${link}`)}`);
-  expect(new URL(href).pathname).toBe('/');
-  expect(decodeURIComponent(href)).not.toMatch(/Rana|Malik|@example\.com/);
-  await expect(whatsApp).toHaveAttribute('target', '_blank');
-  await step.getByRole('button', { name: 'Back' }).click();
-  await expect(page.getByRole('dialog', { name: `Preview: evidence request to ${RANA}` })).toBeVisible();
-  expect(await stored(RANA)).toEqual({ status: 'draft', channel: 'email', emails: [] });
 });
 
 test('Scenario: A request is Sent only when its email went: "Not sent" with "Try again", then Sent by email', async ({
@@ -236,7 +211,6 @@ test('Scenario: A request is Sent only when its email went: "Not sent" with "Try
   const alert = card.getByRole('alert');
   await expect(alert).toHaveText('Not sent That did not go through. Try again: a request is never sent twice.');
   expect(await stored(PRIYA)).toEqual({ status: 'draft', channel: 'email', emails: [] });
-  await expectAccessible(page);
   await page.unrouteAll();
   const again = card.getByRole('button', { name: 'Try again' });
   await again.focus();

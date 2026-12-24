@@ -46,6 +46,7 @@ describe('navigation map (ADR-002 item 4)', () => {
 
   // SAFETY: mutation check: inbox page passed screen="jobs" -> this test failed
   // A page inside a section (/app/jobs/new) guards itself with its section's entry.
+  // SAFETY: mutation check: removed requireScreen('candidates') from the Candidates page -> this test failed
   it('every page under /app guards itself with its own map entry', () => {
     for (const { file, path } of appPages.filter(
       (page) =>
@@ -109,6 +110,7 @@ describe('navigation map (ADR-002 item 4)', () => {
     expect(activeScreen('/')).toBeUndefined();
   });
 
+  // SAFETY: mutation check: changed the inbox entry's capability to member -> this test failed (an interviewer opens it)
   it('opens a screen only with its capability and, when it has one, its flag', () => {
     const flagged = { ...navigation[0], flag: 'beta' };
     expect(canOpen(navigation[0], ['member', 'recruiter'], new Set())).toBe(true);

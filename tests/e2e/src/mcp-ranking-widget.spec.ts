@@ -1,10 +1,10 @@
-import type { Frame, FrameLocator, Page } from '@playwright/test';
+import type { Frame, Page } from '@playwright/test';
 import { expectAccessible } from './gallery.ts';
 import { expect, test } from './csp.ts';
 
-// AIV-P1-238: the ranking widget (ui://credalent/ranking) in the MCP Apps host harness (/dev/mcp-widgets), which loads
-// the resource in a sandboxed frame and plays the host's messages as ChatGPT and Claude send them. The tool's own result
-// and its link to the resource are proven in mcp-journey.spec.ts; the view model in its unit test. Synthetic cast only.
+// AIV-P1-238, AIV-P1-239: the ranking widget and the candidate card in the MCP Apps host harness (/dev/mcp-widgets), which
+// loads each resource in a sandboxed frame: only the frame itself needs a browser. What the widgets show and ask of the
+// host is apps/web/src/features/mcp-widgets/widgets.test.tsx. Synthetic cast only.
 
 declare global {
   interface Window {
@@ -54,6 +54,22 @@ const candidate = (rank: number) => {
     link: `${ORIGIN}/app/candidates/${id(rank)}?job=${JOB}`,
   };
 };
+/** A card result, the least that renders. A fixture name, not a persona (AIV-P1-073). */
+const yara = {
+  content: [{ type: 'text', text: 'evidence' }],
+  structuredContent: {
+    candidateId: id(1),
+    jobId: JOB,
+    name: 'Yara Haddad',
+    state: 'reading',
+    basis: 'not_yet_available',
+    score: null,
+    competencies: [],
+    gaps: [],
+    link: `${ORIGIN}/app/candidates/${id(1)}?job=${JOB}`,
+    summary: 'evidence',
+  },
+};
 /** get_ranking's CallToolResult for "Senior AI Engineer": 25 assessed, 20 a page. */
 const page1 = {
   content: [{ type: 'text', text: 'ranking' }],
@@ -77,9 +93,9 @@ const page2 = {
   },
 };
 
-/** Opens the harness with the host theme and waits until the widget said it is initialized. */
-async function openWidget(page: Page, theme: 'light' | 'dark') {
-  await page.goto(`/dev/mcp-widgets?widget=ranking&theme=${theme}`);
+/** Opens the harness and waits until the widget said it is initialized. */
+async function openWidget(page: Page, name: 'ranking' | 'candidate' = 'ranking') {
+  await page.goto(`/dev/mcp-widgets?widget=${name}&theme=light`);
   await expect
     .poll(() => page.evaluate(() => window.mcpHost?.messages.some((m) => m.method === 'ui/notifications/initialized')))
     .toBe(true);
@@ -94,86 +110,28 @@ async function answerShowMore(page: Page) {
   const [call] = await sent(page, 'tools/call');
   await page.evaluate(([callId, result]) => window.mcpHost?.answer(callId, result), [call?.id ?? 0, page2] as const);
 }
-const rows = (widget: FrameLocator) => widget.getByRole('list', { name: 'Ranked candidates' }).getByRole('listitem');
 const widgetFrame = (page: Page): Frame => {
   const frame = page.frames().find((f) => f !== page.mainFrame());
   if (!frame) throw new Error('No widget frame.');
   return frame;
 };
 
-test('Scenario: The widget shows the ranking with scores, bases and sources', async ({ page }) => {
-  const widget = await openWidget(page, 'light');
-  await deliver(page, page1);
-  await expect(rows(widget)).toHaveCount(20);
-  await expect(widget.getByText('20 of 25 assessed')).toBeVisible();
-  await expect(widget.getByText('Observed', { exact: true })).toBeVisible();
-  const first = rows(widget).first();
-  await expect(first).toContainText('1Candidate 1');
-  await expect(
-    first.getByRole('img', { name: '76 of 100 backed by evidence · up to 88 if claims hold' }),
-  ).toBeVisible();
-  await expect(first).toContainText('Backed: LLM systems in production at level 4');
-  await expect(first).toContainText('Cited: Repository · rag-service · 2026-11-12');
-  // A claim's source reads as a plain reference, never as backing: the highlighter is for a cited excerpt, which the
-  // tool does not send, so nothing in the widget is highlighted (AGENTS.md 1.6, DESIGN.md).
-  // SAFETY: mutation check: the reason line put under a <mark> -> this test failed (a mark counted)
-  await expect(rows(widget).nth(1)).toContainText('A claim counts 0. Cited: CV · CV · 2026-11-10');
-  await expect(widget.locator('mark')).toHaveCount(0);
-  await expectAccessible(page);
-  for (const [i, row] of (await rows(widget).all()).entries()) {
-    await expect(row).toContainText(nameOf(i + 1));
-    await expect(row.getByRole('link', { name: `Open in Credalent: ${nameOf(i + 1)}` })).toHaveAttribute(
-      'href',
-      `${ORIGIN}/app/candidates/${id(i + 1)}?job=${JOB}`,
-    );
-  }
-  // "Open in Credalent" asks the host to open the deep link.
-  await first.getByRole('link', { name: 'Open in Credalent: Candidate 1' }).click();
-  await expect
-    .poll(() => sent(page, 'ui/open-link'))
-    .toEqual([expect.objectContaining({ params: { url: `${ORIGIN}/app/candidates/${id(1)}?job=${JOB}` } })]);
-});
-
-test('Scenario: Show more keeps lower-ranked candidates in view', async ({ page }) => {
-  const widget = await openWidget(page, 'light');
-  await deliver(page, page1);
-  await widget.getByRole('button', { name: 'Show more' }).click();
-  // The widget asks the host to call get_ranking with the cursor; the host answers with the next page.
-  await expect
-    .poll(() => sent(page, 'tools/call'))
-    .toEqual([expect.objectContaining({ params: { name: 'get_ranking', arguments: { jobId: JOB, cursor: '20' } } })]);
-  await answerShowMore(page);
-  await expect(rows(widget)).toHaveCount(25);
-  await expect(widget.getByText('25 of 25 assessed')).toBeVisible();
-  await expect(widget.getByRole('button', { name: 'Show more' })).toHaveCount(0);
-  // Focus moves to the first added row, so a keyboard user carries on down the list.
-  await expect(widget.getByRole('link', { name: 'Open in Credalent: Candidate 21' })).toBeFocused();
-  // Moved once: the keyboard user tabs on, the host changes theme, and focus stays where they put it.
-  // SAFETY: mutation check: the link's ref focused it on every render (no onFocused) -> this test failed (back on 21)
-  await page.keyboard.press('Tab');
-  await page.evaluate(() => window.mcpHost?.setTheme('dark'));
-  await expect(widget.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(widget.getByRole('link', { name: 'Open in Credalent: Candidate 22' })).toBeFocused();
-  await expect(rows(widget).last()).toContainText('Missing evidence: Retrieval and evaluation');
-});
-
-test('Scenario: Empty and not-yet-available', async ({ page }) => {
-  const widget = await openWidget(page, 'light');
-  await deliver(page, {
-    content: [{ type: 'text', text: 'none' }],
-    structuredContent: { jobId: JOB, basis: 'not_yet_available', total: 0, candidates: [], summary: 'none' },
-  });
-  await expect(widget.getByText('No one is assessed yet.')).toBeVisible();
-  await expect(widget.getByText('Not yet available', { exact: true })).toBeVisible();
-  await expect(widget.getByRole('list')).toHaveCount(0);
-});
+/** What the frame has kept on this device. */
+const NOTHING = { local: 0, session: 0, cookie: '', databases: 0 };
+const stored = (page: Page) =>
+  widgetFrame(page).evaluate(async () => ({
+    local: localStorage.length,
+    session: sessionStorage.length,
+    cookie: document.cookie,
+    databases: (await indexedDB.databases()).length,
+  }));
 
 test('Scenario: The widget holds no secret and stores nothing', async ({ page }) => {
   const requests: string[] = [];
   page.on('request', (request) => {
     if (request.frame() !== page.mainFrame()) requests.push(request.url());
   });
-  const widget = await openWidget(page, 'light');
+  const widget = await openWidget(page);
   const html = await page.locator('iframe').getAttribute('srcdoc');
   expect(html).toContain('ui/initialize');
   for (const secret of [/access_token/i, /refresh_token/i, /Bearer /, /authorization/i, /@example\.com/])
@@ -184,29 +142,30 @@ test('Scenario: The widget holds no secret and stores nothing', async ({ page })
   await deliver(page, page1);
   await widget.getByRole('button', { name: 'Show more' }).click();
   await answerShowMore(page);
-  await expect(rows(widget)).toHaveCount(25);
+  await expect(widget.getByText('25 of 25 assessed')).toBeVisible();
+  await expectAccessible(page);
   await page.evaluate(() => window.mcpHost?.setTheme('dark'));
   await expect(widget.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   // SAFETY: mutation check: the widget saved its rows to localStorage -> this test failed
-  expect(
-    await widgetFrame(page).evaluate(async () => ({
-      local: localStorage.length,
-      session: sessionStorage.length,
-      cookie: document.cookie,
-      databases: (await indexedDB.databases()).length,
-    })),
-  ).toEqual({ local: 0, session: 0, cookie: '', databases: 0 });
+  expect(await stored(page)).toEqual(NOTHING);
   // Data came only through the host's messages: the frame fetched nothing.
   expect(requests).toEqual([]);
 });
 
-// AIV-P1-532: never a blank frame. Written without a local run (the e2e stack needs Azurite, the database and three dev
-// servers): CI runs it first, and the mutation check (the widget returning null for a missing view) is owed there.
-test('Scenario: The frame says it is loading, then says so when the tool returned an error', async ({ page }) => {
-  const widget = await openWidget(page, 'light');
-  await expect(widget.getByText('Loading from Credalent…')).toBeVisible();
-  await deliver(page, { content: [{ type: 'text', text: 'You do not have access to this.' }], isError: true });
-  await expect(widget.getByRole('alert')).toHaveText('Credalent could not finish this. Try again.');
-  await expectAccessible(page);
+// The card's own frame: the same sandbox, its own bundle.
+test('the card holds no secret and stores nothing', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (request.frame() !== page.mainFrame()) requests.push(request.url());
+  });
+  const card = await openWidget(page, 'candidate');
+  const html = await page.locator('iframe').getAttribute('srcdoc');
+  for (const secret of [/access_token/i, /refresh_token/i, /Bearer /, /@example\.com/])
+    expect(html).not.toMatch(secret);
+  expect(html).toContain("connect-src 'none'");
+  await deliver(page, yara);
+  await expect(card.getByRole('heading', { name: 'Yara Haddad' })).toBeVisible();
+  expect(await stored(page)).toEqual(NOTHING);
+  expect(requests).toEqual([]);
 });

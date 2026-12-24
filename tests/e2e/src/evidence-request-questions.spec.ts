@@ -8,7 +8,7 @@ import { AP, asAp } from './portalRequest.ts';
 
 // AIV-P2-163 layer (b), a step of J2: on Sara Al Qahtani's evidence request preview (AP's workspace "Demo", seed.ts) the
 // recruiter rewords the ask and adds her own questions and a work sample, by keyboard. Every change is saved on the
-// draft and nothing is sent. Sara's draft is shared with evidence-request-preview.spec.ts, so this spec puts it back.
+// draft and nothing is sent. Sara's draft is shared with other specs of the workspace, so this spec puts it back.
 const preview = (page: Page) => page.getByRole('dialog', { name: 'Preview: evidence request to Sara Al Qahtani' });
 
 async function openPreview(page: Page) {
@@ -54,9 +54,7 @@ test.afterEach(async () => {
   });
 });
 
-test('Scenario: The recruiter builds the form and nothing is sent until she confirms (keyboard, axe, light and dark)', async ({
-  page,
-}) => {
+test('Scenario: The recruiter builds the form and nothing is sent until she confirms (keyboard)', async ({ page }) => {
   await signIn(page, { email: AP });
   const card = await openPreview(page);
 
@@ -100,10 +98,7 @@ test('Scenario: The recruiter builds the form and nothing is sent until she conf
   await expect(card.getByText(/Suggested time: 30 minutes/)).toBeVisible();
   await expect(card.getByText(/Nothing is sent until you confirm/)).toBeVisible();
 
-  for (const theme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: theme });
-    await expectAccessible(page);
-  }
+  await expectAccessible(page);
   await card.getByRole('button', { name: 'Cancel' }).click();
 
   // Still a draft, the questions saved on it, and the audit names ids only.

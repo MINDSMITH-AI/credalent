@@ -102,3 +102,29 @@ describe('Scenario: Calendar details link to the job', () => {
     ).toBe('/app/jobs/0190d4a2-0000-7000-9000-00000000000a/interviews');
   });
 });
+
+// AIV-P1-311: the chosen interview's match, what it tests and its time, for who may read them (loadInterviews.test.ts).
+describe('SelectedInterview details', () => {
+  it('shows the match in the one notation and what the interview tests, with no dialog', () => {
+    const entry = {
+      id: 'i1',
+      start: '2026-12-09T09:00:00.000Z',
+      end: '2026-12-09T09:45:00.000Z',
+      day: '2026-12-09',
+      status: 'scheduled',
+      look: 'upcoming',
+      early: false,
+      rows: [{ ...row(undefined), match: { backed: 64, upTo: 78 }, competencies: ['System design'] }],
+    } as unknown as CalendarEntry;
+    const view = { selected: entry, timeZone: 'Asia/Dubai', now: new Date('2026-12-08T08:00:00.000Z') };
+    render(
+      <IntlProvider {...intl}>
+        <SelectedInterview view={view as unknown as CalendarView} schedule={schedule} />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole('img', { name: '64 of 100 backed by evidence · up to 78 if claims hold' })).toBeTruthy();
+    expect(screen.getByRole('listitem').textContent).toBe('System design');
+    expect(screen.getByText(/13:00 to 13:45/)).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});

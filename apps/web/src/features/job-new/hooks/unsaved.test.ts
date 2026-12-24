@@ -3,6 +3,7 @@ import { factsToValues } from '../domain/jobFacts.ts';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KeptDraft } from '../domain/draft.ts';
+import { useJobSavedNotice } from './useJobSavedNotice.ts';
 import { useUnsavedJobController } from './useUnsavedJobController.ts';
 
 // AIV-P1-481: unsaved work on Add a job is kept through a refresh and guarded against a click away.
@@ -158,5 +159,14 @@ describe('Add a job keeps unsaved work (AIV-P1-481)', () => {
     expect(first.result.current.leaving).toBe(true);
     act(() => first.result.current.onLeave());
     expect(tab.draft).toEqual({ values, ...kept });
+  });
+});
+
+// AIV-P1-481: "Job saved" is said once; a reload or Back finds no `saved=1` to say it again.
+describe('the "Job saved" notice', () => {
+  it('shows once and drops saved=1 from the address', () => {
+    window.history.replaceState(null, '', '/app/jobs/j1/rubric?saved=1');
+    expect(renderHook(() => useJobSavedNotice(true)).result.current).toBe(true);
+    expect(window.location.pathname + window.location.search).toBe('/app/jobs/j1/rubric');
   });
 });

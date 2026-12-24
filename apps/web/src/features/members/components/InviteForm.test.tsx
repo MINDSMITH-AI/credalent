@@ -19,14 +19,19 @@ beforeAll(async () => {
 const URL = 'https://credalent.example/invite?token=0190d4a2-0000-7000-8000-000000000001.secret';
 // The form's `role` is a workspace role, not an ARIA one: passed in a spread so jsx-a11y does not read it as ARIA.
 const workspaceRole = { role: 'hiring_owner' } as const;
-const renderForm = (outbound: boolean, link: Parameters<typeof InviteForm>[0]['link'] = null, action = vi.fn()) =>
+const renderForm = (
+  outbound: boolean,
+  link: Parameters<typeof InviteForm>[0]['link'] = null,
+  action = vi.fn(),
+  state: Parameters<typeof InviteForm>[0]['state'] = initialInviteState,
+) =>
   render(
     <IntlProvider {...intl}>
       {/* The form lives in its dialog: its Cancel is the dialog's close. */}
       <Dialog open title="Invite member" closeLabel="Close">
         <InviteForm
           action={action}
-          state={initialInviteState}
+          state={state}
           pending={false}
           {...workspaceRole}
           onRoleChange={vi.fn()}
@@ -89,5 +94,31 @@ describe('Scenario: A malformed address is refused in the form', () => {
     expect(email.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(email);
     expect(action).not.toHaveBeenCalled();
+  });
+});
+
+describe('Scenario: A hiring owner or interviewer needs at least one job', () => {
+  it('says to choose the jobs', () => {
+    renderForm(true, null, vi.fn(), { error: 'jobsRequired', invited: null, values: initialInviteState.values });
+    expect(screen.getByRole('alert').textContent).toBe('Choose the jobs this person works on.');
+  });
+});
+
+describe('Scenario: The form works from the keyboard', () => {
+  it('Tab reaches the fields in order, then Cancel and the primary, and Enter sends', async () => {
+    const action = vi.fn();
+    renderForm(true, null, action);
+    screen.getByLabelText('Email').focus();
+    await userEvent.keyboard('nadia@example.com');
+    for (const next of [/^Name/, /^Role/, /^Job title/]) {
+      await userEvent.tab();
+      expect(document.activeElement).toBe(screen.getByLabelText(next));
+    }
+    for (const name of ['Cancel', 'Send invitation']) {
+      await userEvent.tab();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name }));
+    }
+    await userEvent.keyboard('{Enter}');
+    expect(action).toHaveBeenCalledOnce();
   });
 });

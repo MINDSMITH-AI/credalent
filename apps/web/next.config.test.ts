@@ -24,11 +24,13 @@ const value = (phase: string, key: string) => securityHeaders(phase).find((h) =>
 
 describe('Scenario: Every page is served with security headers (AIV-P1-092)', () => {
   // SAFETY: mutation check: removed frame-ancestors 'none' from the policy -> this test failed
+  // SAFETY: mutation check: removed X-Frame-Options and frame-ancestors from securityHeaders -> this test failed
   it.each([PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER])(
     '%s: refuses framing, sniffing and referrers',
     (phase) => {
       expect(value(phase, 'Content-Security-Policy')).toContain("frame-ancestors 'none'");
       expect(value(phase, 'Content-Security-Policy')).toContain("object-src 'none'");
+      expect(value(phase, 'X-Frame-Options')).toBe('DENY');
       expect(value(phase, 'X-Content-Type-Options')).toBe('nosniff');
       expect(value(phase, 'Referrer-Policy')).toBe('strict-origin-when-cross-origin');
     },

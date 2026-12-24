@@ -946,6 +946,7 @@ describe('Feature: Send an evidence request any way (AIV-P2-163)', () => {
 
   // SAFETY: mutation check: removed `await authorize(ctx, 'candidate.create')` from prepareLink -> this test failed (the hiring owner made a link)
   // SAFETY: mutation check: `'evidence.matrix'` changed to `'candidate.view'` in getRequestState -> this test failed (the interviewer read the chip)
+  // SAFETY: mutation check: removed `await authorize(ctx, 'candidate.view')` from getRequest -> this test failed (the request was read)
   it('Scenario Outline: A hiring owner granted the job reads the chip alone; nobody but admins and recruiters sends, makes or replaces a link (403)', async () => {
     // The intake resolver's answer: the candidate's application is on JOB.
     const scoped = createEvidence(
@@ -985,6 +986,8 @@ describe('Feature: Send an evidence request any way (AIV-P2-163)', () => {
         ),
       ).rejects.toThrow('Forbidden');
       await expect(asMember(userId, (ctx) => scoped.reissuePortalLink(ctx, sent))).rejects.toThrow('Forbidden');
+      // "See what they will see" reads the request itself (AIV-P1-038).
+      await expect(asMember(userId, (ctx) => scoped.getRequest(ctx, sent))).rejects.toThrow('Forbidden');
     }
     // Nothing stored, queued or audited.
     const tokens = await withWorkspace(app, w1, (tx) =>
