@@ -179,11 +179,16 @@ test('Scenario: An operator approves a proposed skill and sees it in the library
   await expect(await find(page, name)).toHaveCount(0);
   await page.getByRole('link', { name: /Review proposed \(\d+\)/ }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/skills\/review$/);
-  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name }) });
-  await expect(card).toContainText('You will fine-tune rerankers on our own relevance data.');
+  // The queue is a table, oldest first and 10 a page (AIV-P1-727): a new proposal is on its last page.
+  const queue = page.getByRole('table', { name: 'Proposed skills waiting for a decision' });
+  await expect(queue).toBeVisible();
+  const proposed = queue.getByRole('row').filter({ hasText: name });
+  const next = page.getByRole('button', { name: 'Next page' });
+  while (!(await proposed.isVisible()) && (await next.isEnabled())) await next.click();
+  await expect(proposed).toContainText('You will fine-tune rerankers on our own relevance data.');
 
   // Approve opens the Add skill form on the proposal: five levels are needed, so a page, not a dialog.
-  await card.getByRole('link', { name: `Approve ${name}` }).click();
+  await proposed.getByRole('link', { name: `Approve ${name}` }).click();
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(name);
   await page.getByRole('textbox', { name: 'Description' }).fill('Adjusting a reranking model to a document set.');
   for (const [level, word] of [
@@ -202,7 +207,7 @@ test('Scenario: An operator approves a proposed skill and sees it in the library
 
   // The queue is empty of it, and the library lists it live with its alias.
   await expect(page).toHaveURL(/\/ops\/master-data\/skills\/review$/);
-  await expect(page.getByRole('heading', { name })).toHaveCount(0);
+  await expect(page.getByText(name)).toHaveCount(0);
   await page.goto('/ops/master-data/skills');
   // The search finds it by its alias too.
   await page.getByRole('searchbox', { name: 'Search' }).fill(`Reranker tuning ${id}`);
