@@ -3,6 +3,7 @@ import type { CatalogueSaveResult, DraftModel, Refusal } from '../domain/catalog
 import {
   decisionInput,
   mergeTargets,
+  queuePage,
   type ProposalRow,
   type ReviewDialog,
   type ReviewView,
@@ -19,6 +20,7 @@ export function useSkillReviewController(rows: ProposalRow[], draft: DraftModel)
   const [dialog, setDialog] = useState<ReviewDialog | null>(null);
   const [error, setError] = useState<Refusal | null>(null);
   const [pending, setPending] = useState(false);
+  const [page, setPage] = useState(0);
   const targets = mergeTargets(draft);
 
   const close = () => {
@@ -26,7 +28,8 @@ export function useSkillReviewController(rows: ProposalRow[], draft: DraftModel)
     setError(null);
   };
   return {
-    rows,
+    ...queuePage(rows, page),
+    onPage: setPage,
     targets,
     dialog,
     error,

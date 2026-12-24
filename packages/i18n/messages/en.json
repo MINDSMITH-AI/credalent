@@ -2726,10 +2726,19 @@
       "review": {
         "title": "Skills review queue",
         "empty": "No proposed skills are waiting.",
-        "excerpt": "From the job description",
-        "nearest": "Nearest skills",
+        "caption": "Proposed skills waiting for a decision",
+        "columns": {
+          "name": "Proposed skill",
+          "excerpt": "From the job description",
+          "nearest": "Similar skills in the catalogue",
+          "category": "Guessed category",
+          "proposed": "Proposed ({timeZone})",
+          "actions": "Actions"
+        },
         "noNearest": "None is near",
-        "guess": "Guessed category: {category}",
+        "noGuess": "No guess",
+        "noExcerpt": "Not kept",
+        "proposedAt": "{at, date, fullDate}",
         "close": "Close",
         "cancel": "Cancel",
         "saving": "Saving…",
@@ -2738,10 +2747,12 @@
         "reasonProblem": "Write a reason of at least 10 characters.",
         "gone": "This proposal is gone or already decided. Reload to see the queue.",
         "approve": {
+          "label": "Approve",
           "action": "Approve {name}",
           "title": "Approve {name}"
         },
         "merge": {
+          "label": "Merge",
           "action": "Merge {name}",
           "title": "Merge {name} into a skill",
           "into": "Merge into",
@@ -2751,6 +2762,7 @@
           "save": "Merge"
         },
         "reject": {
+          "label": "Reject",
           "action": "Reject {name}",
           "title": "Reject {name}",
           "save": "Reject"
@@ -2919,6 +2931,7 @@
     },
     "audit": {
       "title": "Audit log",
+      "subtitle": "Review operator activity and changes across workspaces.",
       "caption": "Platform audit log",
       "filters": "Filter the audit log",
       "action": "Action",
@@ -2937,9 +2950,17 @@
         "action": "Action",
         "target": "Target",
         "reason": "Reason",
-        "change": "Before → after"
+        "change": "Changes",
+        "details": "Details"
       },
-      "time": "{at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
+      "day": "{at, date, fullDate}",
+      "clock": "{at, time, clock} {zone}",
+      "console": "Operations console",
+      "noChange": "— No change",
+      "fields": "{count, plural, one {# field} other {# fields}}",
+      "showDetails": "Show details",
+      "hideDetails": "Hide details",
+      "detailsOf": "{label}: {action}, {at, date, fullDate} {at, time, clock} {zone}",
       "noName": "Name not set",
       "none": "— Not recorded",
       "workspace": "Workspace {id}",

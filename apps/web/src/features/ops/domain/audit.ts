@@ -2,6 +2,7 @@
 import { parseFullDate } from '@credalent/i18n';
 import { PLATFORM_ACTIONS, type PlatformEntry, type PlatformEntryQuery } from '@credalent/audit';
 import { z } from 'zod';
+import { SHORT_PAGE_SIZE } from './masterData.ts';
 
 // A missing, empty, repeated or malformed parameter is dropped, never an error: the page redirects to the valid rest.
 const param = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
@@ -49,6 +50,7 @@ export const toEntryQuery = ({ action, actor, target, from, to, cursor }: AuditP
   ...(from && { from: new Date(`${from}T00:00:00Z`) }),
   ...(to && { to: new Date(Date.parse(`${to}T00:00:00Z`) + DAY) }),
   ...(cursor && { cursor }),
+  pageSize: SHORT_PAGE_SIZE,
 });
 
 /** An entry with its operator's display name, or null when the identity user has none (the id stays opaque). */

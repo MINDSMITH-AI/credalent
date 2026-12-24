@@ -45,8 +45,9 @@ describe('the contract query', () => {
       from: new Date('2026-11-01T00:00:00Z'),
       to: new Date('2026-11-21T00:00:00Z'),
       cursor: GULF,
+      pageSize: 10,
     });
-    expect(toEntryQuery({})).toEqual({});
+    expect(toEntryQuery({})).toEqual({ pageSize: 10 });
   });
 
   it('reads a day typed as "8 December 2026" like its ISO form and drops other formats', () => {
