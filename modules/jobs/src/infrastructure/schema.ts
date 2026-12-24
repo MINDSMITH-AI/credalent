@@ -492,7 +492,6 @@ export const catalogueFamily = jobs.table(
   ],
 );
 
-// shortcut: the catalogue tables still hold an unused `retired` column; drop it with a `--custom` migration once this release is everywhere (#1617).
 export const catalogueJobType = jobs.table(
   'catalogue_job_type',
   {
