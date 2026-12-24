@@ -24,7 +24,10 @@ export function useRemoveFromJobController(
   const restore = (targets: RemovalTarget[]) =>
     run(async () => {
       setRestoreFailed(false);
-      const result = await services.restoreToJob({ applicationIds: targets.map((t) => t.applicationId) });
+      // A throw reads as a failed restore, not an unhandled rejection.
+      const result = await services
+        .restoreToJob({ applicationIds: targets.map((t) => t.applicationId) })
+        .catch(() => ({ ok: false }) as const);
       if (!result.ok) return setRestoreFailed(true);
       setDone({ kind: 'restored', restored: targets.filter((t) => result.restored.includes(t.applicationId)) });
       router.refresh();
