@@ -1150,3 +1150,36 @@ it('separates skill level, coverage and citation confidence from fit', async () 
   region.getByText('One inspected file.');
   region.getByText('return ranked');
 });
+
+it('Scenario: Ambiguous names are not guessed: an unresolved skill says so, never a level or a claim', () => {
+  show(
+    ready(scored, null, {
+      skillScore: {
+        covered: 0,
+        backedScore: null,
+        upperBound: null,
+        confidence: null,
+        rows: [
+          {
+            id: 'spring',
+            name: 'Spring Boot',
+            weightPercent: 100,
+            required: 3,
+            level: null,
+            requiredText: null,
+            levelText: null,
+            status: 'unverified',
+            claimed: null,
+            mandatory: true,
+            evidenceCount: 0,
+            unresolved: true,
+            citations: [],
+          },
+        ],
+      },
+    }),
+  );
+  const region = within(screen.getByRole('region', { name: 'Skill score' }));
+  region.getByText(/Unresolved: a source names this with a term that could mean another skill/);
+  expect(region.queryByText(/Claimed only|Demonstrated/)).toBeNull();
+});

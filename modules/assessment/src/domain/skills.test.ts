@@ -64,7 +64,7 @@ describe('Policy 3 skill assessment', () => {
   it('a skill named only by a shared term reads unresolved, with no credit', () => {
     const scored = scoreSkills('v', [python, docker], [], 'same', new Set(['platform:docker']));
     expect(scored?.rows.map((r) => [r.unresolved, r.level, r.claimed])).toEqual([
-      [false, null, null],
+      [undefined, null, null],
       [true, null, null],
     ]);
   });

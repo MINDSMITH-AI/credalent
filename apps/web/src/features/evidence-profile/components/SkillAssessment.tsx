@@ -55,7 +55,13 @@ export function SkillAssessment({
                 <p>
                   {r.level
                     ? t('skillAssessment.shown', { level: t('proficiency.level', { level: r.level }) })
-                    : t(r.claimed ? 'skillAssessment.claim' : 'skillAssessment.missing')}
+                    : t(
+                        r.unresolved
+                          ? 'skillAssessment.unresolved'
+                          : r.claimed
+                            ? 'skillAssessment.claim'
+                            : 'skillAssessment.missing',
+                      )}
                   {' · '}
                   {t('skillAssessment.status', { status: r.status })}
                 </p>

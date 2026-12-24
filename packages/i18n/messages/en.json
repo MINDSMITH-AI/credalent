@@ -6576,6 +6576,7 @@
     "shown": "Demonstrated {level}",
     "claim": "Claimed only",
     "missing": "Insufficient evidence",
+    "unresolved": "Unresolved: a source names this with a term that could mean another skill, so it is not counted",
     "status": "{status, select, met {Meets the required level} below {Below the required level} other {Unverified}}",
     "mapping": "Mapping certainty {certainty}% · {source}",
     "confidence": "Evidence reliability {value, select, High {high} Medium {medium} other {low}}",

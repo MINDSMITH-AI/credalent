@@ -97,7 +97,7 @@ export function scoreSkills(
       status,
       evidenceCount: unique.filter((f) => f.competencyId === c.competencyId).length,
       claimed: c.claimedLevel || null,
-      unresolved: unresolved.has(c.competencyId),
+      ...(unresolved.has(c.competencyId) && { unresolved: true as const }),
       citations: own.map(({ itemId, start, end, commit, confidence, level: shown, strength, provenance }) => ({
         itemId,
         start,
