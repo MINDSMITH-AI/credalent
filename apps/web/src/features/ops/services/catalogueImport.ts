@@ -1,0 +1,88 @@
+'use server';
+
+import {
+  CatalogueError,
+  CatalogueImportError,
+  catalogueFileSchema,
+  fileProblem,
+  type CatalogueFile,
+} from '@credalent/jobs';
+import { log } from '@credalent/observability';
+import { revalidatePath } from 'next/cache';
+import { unstable_rethrow } from 'next/navigation';
+import { importCatalogue, platformOperator, previewCatalogueImport } from '@/server/operator';
+import {
+  importCounts,
+  importReasonSchema,
+  MAX_IMPORT_BYTES,
+  type ImportPreviewResult,
+  type ImportRefusal,
+  type ImportResult,
+} from '../domain/catalogueImport.ts';
+
+// The catalogue import's server actions (AIV-P1-567). Operators only: anyone else gets a 403 and nothing changes. The
+// file is read in memory and never stored: the preview answers with the changes, and Confirm sends the same file again
+// with the reason, so nothing waits on the server between the two.
+
+/** The file of the form, parsed, or why it is not a catalogue file. */
+async function fileOf(form: FormData): Promise<{ file: CatalogueFile } | ({ ok: false } & ImportRefusal)> {
+  const upload = form.get('file');
+  if (!(upload instanceof File) || upload.size === 0) return { ok: false, error: 'unreadable' };
+  if (upload.size > MAX_IMPORT_BYTES) return { ok: false, error: 'tooLarge' };
+  let json: unknown;
+  try {
+    json = JSON.parse(await upload.text());
+  } catch {
+    return { ok: false, error: 'unreadable' };
+  }
+  const parsed = catalogueFileSchema.safeParse(json);
+  return parsed.success ? { file: parsed.data } : { ok: false, error: 'invalid', detail: fileProblem(parsed.error) };
+}
+
+function refusal(error: unknown): { ok: false } & ImportRefusal {
+  unstable_rethrow(error);
+  if (error instanceof CatalogueImportError)
+    return {
+      ok: false,
+      error: 'refused',
+      group: error.group,
+      entry: error.entry,
+      code: error.code,
+      detail: error.detail,
+    };
+  if (error instanceof CatalogueError && (error.code === 'stale' || error.code === 'no_changes'))
+    return { ok: false, error: error.code };
+  // The name only: a database error can quote the refused text (AGENTS.md 1.2).
+  log.error({ area: 'ops', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'catalogue import failed');
+  return { ok: false, error: 'failed' };
+}
+
+/** "Check file": what the import would add, change and archive. Nothing is saved. */
+export async function previewImportAction(form: FormData): Promise<ImportPreviewResult> {
+  await platformOperator();
+  const read = await fileOf(form);
+  if (!('file' in read)) return read;
+  try {
+    return { ok: true, ...(await previewCatalogueImport(read.file)) };
+  } catch (error) {
+    return refusal(error);
+  }
+}
+
+/** "Import": the previewed file becomes one new catalogue version with the operator's reason, or nothing changes. */
+export async function confirmImportAction(form: FormData): Promise<ImportResult> {
+  await platformOperator();
+  const reason = importReasonSchema.safeParse(form.get('reason'));
+  const version = Number(form.get('version'));
+  if (!reason.success) return { ok: false, error: 'reason' };
+  if (!Number.isInteger(version)) return { ok: false, error: 'stale' };
+  const read = await fileOf(form);
+  if (!('file' in read)) return read;
+  try {
+    const changes = await importCatalogue({ version, reason: reason.data, file: read.file });
+    revalidatePath('/ops/master-data', 'layout');
+    return { ok: true, version: version + 1, counts: importCounts(changes) };
+  } catch (error) {
+    return refusal(error);
+  }
+}

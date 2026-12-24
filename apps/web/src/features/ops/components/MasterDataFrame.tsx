@@ -2,7 +2,9 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Breadcrumb, buttonClassName, Card, Chip, FormFooter, PageHeader } from '@credalent/ui';
+import { IMPORT_HREF } from '../domain/catalogueImport.ts';
 import {
+  ArrowDownUp,
   Briefcase,
   ChevronRight,
   ClipboardCheck,
@@ -305,7 +307,15 @@ export function MasterDataHub({ counts, pendingSkills }: { counts: HubCounts; pe
         breadcrumb={<MasterDataBreadcrumb current={t('catalogue.title')} />}
         title={t('catalogue.title')}
         description={<span className="text-body text-text-2">{t('catalogue.hub.subtitle')}</span>}
-        actions={<VersionHistoryLink />}
+        actions={
+          <span className="flex flex-wrap gap-3">
+            <Link href={IMPORT_HREF as Route} className={buttonClassName('secondary')}>
+              <ArrowDownUp aria-hidden="true" className="size-4" />
+              {t('catalogue.importExport.title')}
+            </Link>
+            <VersionHistoryLink />
+          </span>
+        }
       />
       <ul className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         {HUB_CARDS.map((card) => {

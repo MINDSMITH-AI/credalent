@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { createDb } from '@credalent/db/client';
 import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
@@ -264,4 +265,50 @@ test('Scenario: An operator creates a competency and a job type that takes it', 
   await page.goto(`/ops/master-data/competencies/claims_automation_${id}/edit`);
   await expect(page.getByRole('heading', { name: 'Used by 1 job type' })).toBeVisible();
   await expect(page.getByRole('link', { name: `Claims engineering ${id}` })).toBeVisible();
+});
+
+// AIV-P1-567: export, then import the same file with one definition added. Needs the browser (a download and a file
+// upload), the server and the database together; the rules of an import (all or nothing, nothing saved by a preview,
+// operators only) are tests/integration catalogue-import.test.ts and the action tests. A key of its own per attempt.
+test('Scenario: An operator exports the catalogue, imports the file with one change and confirms', async ({ page }) => {
+  const id = Date.now().toString(36);
+  await signInOperator(page, 'pia.platform@example.com');
+  await page.goto('/ops/master-data');
+  await page.getByRole('link', { name: 'Import and export' }).click();
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Job families' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^credalent-catalogue-v\d+-families\.json$/);
+  const file = JSON.parse(await readFile(await download.path(), 'utf8')) as {
+    version: number;
+    families: { key: string; label: string; state: string }[];
+  };
+  const label = `Synced family ${id}`;
+  file.families.push({ key: `synced_family_${id}`, label, state: 'published' });
+
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'catalogue.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(file)),
+  });
+  await expect(page.getByText(`Against version ${file.version}: 1 added, 0 changed, 0 archived.`)).toBeVisible();
+  await expect(page.getByText(label)).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByLabel('Reason for this version').fill('Sync from test');
+  await page.getByRole('button', { name: 'Import' }).click();
+  await expect(
+    page.getByText(`Imported as version ${file.version + 1}: 1 added, 0 changed, 0 archived.`),
+  ).toBeVisible();
+  // Stored: the family is in the new version, published (the audit entry is the integration test's).
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const [family] = await db.execute<{ state: string }>(sql`select state from jobs.catalogue_family
+      where key = ${`synced_family_${id}`} and version = ${file.version + 1}`);
+    expect(family?.state).toBe('published');
+  } finally {
+    await db.$client.end();
+  }
 });
