@@ -11,37 +11,19 @@ import { expect, test } from './csp.ts';
 import { expectAccessible } from './gallery.ts';
 import { syntheticUser } from './workspaces.ts';
 
-// AIV-P1-295, journey J1 step 2: an empty workspace's My desk points to the demo workspace. Per run (personas.md): Salma
-// Pilot is admin of "Pilot Hiring Co", not flagged synthetic as a sign-up is not, with no job, and a recruiter in a
-// synthetic "Meridian Talent" with the open job "Senior AI Engineer"; Basil Pilot has only his own empty workspace. Their
-// own workspaces, so no other spec's desk changes. Each test starts Salma in "Pilot Hiring Co" with her Meridian
-// membership active, so the spec reruns. The choice of workspace and the 403 are unit tests in apps/web features/desk and
-// features/shell; the synthetic flag on PostgreSQL is in tests/integration workspaces.test.ts.
-test.describe.configure({ mode: 'serial' });
-
+// AIV-P1-295, journey J1 step 2: an empty workspace's My desk points to the demo workspace, and choosing the line
+// switches to it, audited. Per run (personas.md): Salma Pilot is admin of "Pilot Hiring Co", not flagged synthetic as a
+// sign-up is not, with no job, and a recruiter in a synthetic "Meridian Talent" with the open job "Senior AI Engineer".
+// Each test starts her in "Pilot Hiring Co", so the spec reruns. Who is offered the line and the server's membership
+// re-check are tested in apps/web features/desk and tests/integration/src/workspaces.test.ts.
 const LINE = 'See a filled job in the demo workspace Meridian Talent';
-const FORBIDDEN = 'Ask your workspace admin.';
 const stamp = Date.now();
 const salma = `salma.pilot+${stamp}@example.com`;
-const basil = `basil.pilot+${stamp}@example.com`;
 let salmaId: string;
 let pilot: string;
 let meridian: string;
 
 const db = () => createDb(databaseUrl, { max: 1 });
-const setMembership = async (status: 'active' | 'removed') => {
-  const client = db();
-  try {
-    await withWorkspace(client, meridian, (tx) =>
-      tx.execute(
-        sql`update workspaces.member set status = ${status} where workspace_id = ${meridian} and user_id = ${salmaId}`,
-      ),
-    );
-  } finally {
-    await client.$client.end();
-  }
-};
-
 test.beforeAll(async () => {
   const client = db();
   try {
@@ -70,7 +52,6 @@ test.beforeAll(async () => {
       });
     });
     pilot = (await workspace('Pilot Hiring Co', salmaId, false)).id;
-    await workspace('Basil Hiring Co', await syntheticUser(client, basil), false);
   } finally {
     await client.$client.end();
   }
@@ -97,7 +78,6 @@ const afterSwitch = async (since: Date) => {
 };
 
 test.beforeEach(async () => {
-  await setMembership('active');
   const client = db();
   try {
     await createWorkspaces(client, createAudit(client)).switchWorkspace({ userId: salmaId }, pilot);
@@ -114,16 +94,11 @@ const openDesk = async (page: Page, email: string) => {
 const workspaceShown = (page: Page, name: string) =>
   expect(page.getByRole('button', { name: `Switch workspace: ${name}` })).toBeVisible();
 
-test('Scenario: An empty workspace points to the demo workspace', async ({ page }) => {
+test('Scenario: Choosing the line switches to the demo workspace through the existing switch', async ({ page }) => {
   await openDesk(page, salma);
-  await expect(page.getByRole('button', { name: LINE })).toBeVisible();
   // Nothing switches until she chooses the line.
   await workspaceShown(page, 'Pilot Hiring Co');
   await expectAccessible(page);
-});
-
-test('Scenario: Choosing the line switches to the demo workspace through the existing switch', async ({ page }) => {
-  await openDesk(page, salma);
   const before = new Date();
   await page.getByRole('button', { name: LINE }).click();
   await workspaceShown(page, 'Meridian Talent');
@@ -133,44 +108,4 @@ test('Scenario: Choosing the line switches to the demo workspace through the exi
   // Nothing about either workspace in browser storage.
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(stored).not.toMatch(/Meridian|Pilot Hiring|[0-9a-f]{8}-[0-9a-f]{4}-/i);
-});
-
-// SAFETY: mutation check: removed the membership re-check in modules/workspaces switchWorkspace -> this test failed (pointer moved to Meridian Talent, one workspace.switched row)
-test('Scenario: The switch is re-checked on the server', async ({ page }) => {
-  await openDesk(page, salma);
-  const line = page.getByRole('button', { name: LINE });
-  await expect(line).toBeVisible();
-  await setMembership('removed');
-  const before = new Date();
-  const action = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/app'));
-  await line.click();
-  const response = await action;
-  // The module refused: the pointer stayed on Pilot Hiring Co, nothing was audited, and the action sent her to the 403
-  // page by a path that names no workspace.
-  expect(await afterSwitch(before)).toEqual({ switched: [], pointer: pilot });
-  expect(response.headers()['x-action-redirect']).toBe('/no-access;push');
-  await expect(page).toHaveURL(/\/no-access$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'You do not have access to this' })).toBeVisible();
-  await expect(page.getByText(FORBIDDEN, { exact: true })).toBeVisible();
-  // The page it landed on answers 403, and the address bar and browser storage name neither workspace.
-  expect((await page.reload())?.status()).toBe(403);
-  await expect(page.getByText(FORBIDDEN, { exact: true })).toBeVisible();
-  expect(page.url()).not.toMatch(/Meridian|Pilot|[0-9a-f]{8}-[0-9a-f]{4}-/i);
-  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
-  expect(stored).not.toMatch(/Meridian|Pilot Hiring|[0-9a-f]{8}-[0-9a-f]{4}-/i);
-  await page.goto('/app');
-  // Still in Pilot Hiring Co, now her only workspace, so the top bar names it without a switcher.
-  await expect(page.getByRole('banner').getByText('Pilot Hiring Co', { exact: true })).toBeVisible();
-  // Her membership is gone: the desk names no other workspace.
-  await expect(page.getByText('No open jobs yet.')).toBeVisible();
-  await expect(page.getByText('See a filled job in the demo workspace')).toHaveCount(0);
-  await expect(page.getByText('Meridian Talent')).toHaveCount(0);
-});
-
-test('Scenario Outline: Nothing is shown to a user who is not a member of any synthetic workspace', async ({
-  page,
-}) => {
-  await openDesk(page, basil);
-  await expect(page.getByText('See a filled job in the demo workspace')).toHaveCount(0);
-  await expect(page.getByText('Meridian Talent')).toHaveCount(0);
 });

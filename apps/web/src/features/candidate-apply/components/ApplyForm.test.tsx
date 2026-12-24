@@ -78,12 +78,26 @@ describe('ApplyForm', () => {
     const send = screen.getByRole('button', { name: 'Send application' });
     expect(send.hasAttribute('disabled')).toBe(true);
     expect(send.getAttribute('aria-describedby')).toBe(reason.id);
+    // AIV-P1-492: the consent line links the privacy notice, in a new tab so the form keeps what is filled in.
+    const notice = screen.getByRole('link', { name: 'Read the privacy notice (opens in a new tab)' });
+    expect([notice.getAttribute('href'), notice.getAttribute('target')]).toEqual(['/privacy', '_blank']);
     await userEvent.click(screen.getByText(/I agree that the hiring team/));
     expect(m.onConsent).toHaveBeenCalledWith(true);
     cleanup();
     show(model({ values: { fullName: 'Sara', location: '', workLinks: ['', ''], consent: true } }));
     expect(screen.queryByText('Tick the box to agree before you send.')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Send application' }));
+  });
+
+  it('Scenario: A link that is not a web address is named at the links', () => {
+    show(
+      model({
+        values: { fullName: 'Sara', location: '', workLinks: ['javascript:alert(1)', ''], consent: true },
+        errors: { workLinks: 'linkInvalid' },
+      }),
+    );
+    expect(screen.getByLabelText(/LLM systems in production/).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Enter a web link, like https://example.com.')).toBeDefined();
   });
 
   it('Scenario: Optional fields are marked: the location and each work link say Optional, the name and email do not', () => {

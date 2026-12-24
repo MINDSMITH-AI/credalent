@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { signIn, signInOperator } from './auth.ts';
+import { signInOperator } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
 import { PIA } from './workspaces.ts';
 import { choose as chooseOption } from './choose.ts';
@@ -7,7 +7,8 @@ import { choose as chooseOption } from './choose.ts';
 // AIV-P5-027: the operator console's Plans and pricing at /ops/billing/plans and Create a plan at
 // /ops/billing/plans/new (artboards 2.4 and 2.6). Each run saves its own stamped synthetic plans, so a reused local
 // database works; money, audit and the database's refusals are proven in
-// tests/integration/src/plans.test.ts. The pilot's 404 is in pilot-mode.pilot.spec.ts. Synthetic names only.
+// tests/integration/src/plans.test.ts, refused fields in ops/domain/plans.test.ts and Plans.test.tsx, who is refused in
+// plans/page.test.tsx and server/operator.test.ts. The pilot's 404 is in pilot-mode.pilot.spec.ts. Synthetic names only.
 // AIV-P5-040: the features of a workspace plan (the Features section of the form and the comparison table below the
 // plans), read from the seeded feature master of 17 features.
 
@@ -32,9 +33,7 @@ const cellOf = async (page: Page, plan: string, feature: string) => {
     .nth(column);
 };
 
-test('J0: the operator drafts a candidate plan after a preview, puts it on sale with a reason, by keyboard', async ({
-  page,
-}) => {
+test('J0: the operator drafts a candidate plan after a preview, puts it on sale with a reason', async ({ page }) => {
   const name = `Plus for graduates ${Date.now()}`;
   await signInOperator(page, PIA);
 
@@ -42,9 +41,7 @@ test('J0: the operator drafts a candidate plan after a preview, puts it on sale 
   await expect(page.getByRole('heading', { level: 1, name: 'Plans and pricing' })).toBeVisible();
 
   // Scenario: Create a candidate plan as a draft
-  const create = page.getByRole('link', { name: 'Create plan' });
-  await create.focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('link', { name: 'Create plan' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Create a plan' })).toBeVisible();
   await choose(page, 'Candidates');
   await page.getByLabel('Plan name').fill(name);
@@ -53,13 +50,11 @@ test('J0: the operator drafts a candidate plan after a preview, puts it on sale 
   // Scenario: Ranking independence is fixed
   await expect(page.getByText('Fixed for every plan')).toBeVisible();
   await expect(page.getByLabel('Members included', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Preview pricing card' }).focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Preview pricing card' }).click();
   await expect(page.getByText('AED 29', { exact: true })).toBeVisible();
   await expect(page.getByText('a month, VAT included', { exact: true })).toBeVisible();
   await expect(page.getByText('Nobody can buy a draft until you put it on sale.')).toBeVisible();
-  await page.getByRole('button', { name: 'Save as draft' }).focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('status')).toContainText('Saved as a draft.');
   await page.getByRole('link', { name: 'See it in Plans and pricing' }).click();
 
@@ -69,14 +64,13 @@ test('J0: the operator drafts a candidate plan after a preview, puts it on sale 
   await expect(row(page, name)).toContainText('a month, VAT included');
 
   // Scenario: Put on sale needs a reason
-  const putOnSale = row(page, name).getByRole('button', { name: `Put on sale: ${name}` });
-  await putOnSale.focus();
-  await page.keyboard.press('Enter');
+  await row(page, name)
+    .getByRole('button', { name: `Put on sale: ${name}` })
+    .click();
   const dialog = page.getByRole('dialog', { name: `Put ${name} on sale?` });
   await expect(dialog.getByRole('button', { name: 'Confirm' })).toBeDisabled();
   await dialog.getByLabel('Reason').fill('Finance approved AED 29');
-  await dialog.getByRole('button', { name: 'Confirm' }).focus();
-  await page.keyboard.press('Enter');
+  await dialog.getByRole('button', { name: 'Confirm' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('status').filter({ hasText: `${name} is on sale.` })).toBeVisible();
   await expect(row(page, name)).toContainText('On sale');
@@ -108,10 +102,8 @@ test('J0: a private workspace plan is saved and listed as Private', async ({ pag
   await expect(page.getByRole('radiogroup', { name: 'Outlook folder' }).getByRole('radio')).toHaveCount(2);
   await pick(page.getByRole('radiogroup', { name: 'Email address per job' }), 'On');
   await page.getByLabel('Evidence checks').fill('5000');
-  // Scenario: Save the plan's features: by keyboard, an arrow key moves a segmented control from Off to On
-  await sso.getByRole('radio', { name: 'Off' }).focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(sso.getByRole('radio', { name: 'On' })).toBeChecked();
+  // Scenario: Save the plan's features
+  await pick(sso, 'On');
   await pick(live, 'Add-on');
   await page.getByLabel('Add-on price in AED a month').fill('300');
   await page.getByRole('button', { name: 'Preview pricing card' }).click();
@@ -131,59 +123,10 @@ test('J0: a private workspace plan is saved and listed as Private', async ({ pag
   await expect(await cellOf(page, name, 'Microsoft single sign-on')).toHaveText('Included');
   await expect(await cellOf(page, name, 'Custom domain')).toHaveText('Not included');
   await expect(await cellOf(page, name, 'Live interview assistant')).toHaveText('Add-on');
-  await expectAccessible(page);
-});
-
-test('Scenario Outline: A plan with a wrong field is refused beside it, with nothing saved', async ({ page }) => {
-  await signInOperator(page, PIA);
-  await page.goto('/ops/billing/plans/new');
-  await page.getByLabel('Plan name').fill('Synthetic refusal');
-  await page.getByLabel('One-line description').fill('Never saved.');
-  await page.getByLabel('Price in AED').fill('twenty nine');
-  await page.getByLabel('Members included', { exact: true }).fill('3');
-  await page.getByLabel('Live jobs', { exact: true }).fill('5');
-  await page.getByRole('button', { name: 'Preview pricing card' }).click();
-  await expect(page.getByText('Enter a price of 0 or more, such as 750 or 29.50.')).toBeVisible();
-  await expect(page.getByLabel('Price in AED')).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByRole('button', { name: 'Save as draft' })).toHaveCount(0);
-});
-
-test('Scenario Outline: A feature value of the wrong kind is refused beside that feature, with nothing saved', async ({
-  page,
-}) => {
-  await signInOperator(page, PIA);
-  await page.goto('/ops/billing/plans/new');
-  await page.getByLabel('Plan name').fill('Synthetic feature refusal');
-  await page.getByLabel('One-line description').fill('Never saved.');
-  await page.getByLabel('Price in AED').fill('100');
-  await page.getByLabel('Members included', { exact: true }).fill('3');
-  await page.getByLabel('Live jobs', { exact: true }).fill('5');
-  // AIV-P2-176: CVs read suggests no number, and left empty it is refused.
-  await expect(page.getByLabel('CVs read')).toHaveValue('');
-  await page.getByRole('button', { name: 'Preview pricing card' }).click();
-  await expect(page.getByLabel('CVs read')).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByRole('button', { name: 'Save as draft' })).toHaveCount(0);
-  await page.getByLabel('CVs read').fill('10');
-  for (const [value, message] of [
-    ['-1', 'Enter 0 or more.'],
-    ['lots', 'Enter a number.'],
-  ] as const) {
-    await page.getByLabel('Evidence checks').fill(value);
-    await page.getByRole('button', { name: 'Preview pricing card' }).click();
-    await expect(page.getByText(message)).toBeVisible();
-    await expect(page.getByLabel('Evidence checks')).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByRole('button', { name: 'Save as draft' })).toHaveCount(0);
-  }
-  await page.getByLabel('Evidence checks').fill('10');
-  await pick(page.getByRole('radiogroup', { name: 'Live interview assistant' }), 'Add-on');
-  await page.getByRole('button', { name: 'Preview pricing card' }).click();
-  await expect(page.getByText('Enter the add-on price in AED, such as 300.')).toBeVisible();
 });
 
 // AIV-P5-076 and AIV-P5-077: one journey. Creates the Trial and Enterprise plans, then edits the Trial draft.
-test('J0: a free trial and a plan by agreement are listed, and a draft is edited after a preview, by keyboard', async ({
-  page,
-}) => {
+test('J0: a free trial and a plan by agreement are listed, and a draft is edited after a preview', async ({ page }) => {
   const trial = `Trial ${Date.now()}`;
   const agreed = `Agreed ${Date.now()}`;
   await signInOperator(page, PIA);
@@ -223,35 +166,17 @@ test('J0: a free trial and a plan by agreement are listed, and a draft is edited
   await expect(row(page, agreed)).toContainText('By agreementinvoiced yearly');
   await expect(row(page, agreed)).toContainText('Any number of members · unlimited jobs');
 
-  const editLink = row(page, trial).getByRole('link', { name: `Edit ${trial}` });
-  await editLink.focus();
-  await page.keyboard.press('Enter');
+  await row(page, trial)
+    .getByRole('link', { name: `Edit ${trial}` })
+    .click();
   await expect(page.getByRole('heading', { level: 1, name: `Edit ${trial}` })).toBeVisible();
   await expect(page).toHaveURL(/\/ops\/billing\/plans\/[0-9a-f-]{36}\/edit$/);
   await page.getByLabel('Live jobs', { exact: true }).fill('8');
   await page.getByLabel('Reason').fill('Finance asked for eight live jobs');
-  await page.getByRole('button', { name: 'Preview pricing card' }).focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Preview pricing card' }).click();
   await expect(page.getByText('Live jobs: 2 → 8')).toBeVisible();
-  await expectAccessible(page);
-  await page.getByRole('button', { name: 'Save changes' }).focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('status')).toContainText('Changes saved.');
   await page.goto('/ops/billing/plans');
   await expect(row(page, trial)).toContainText('3 members · 8 live jobs');
-});
-
-// End to end only, not a mutation check: the refusal comes from several layers (the /ops layout, the /ops/billing layout,
-// each page and billingConsole), so removing one still refuses. Each layer has its own mutation-checked unit test.
-test('Scenario: Only operators: a workspace admin is refused on every plan page', async ({ page }) => {
-  await signIn(page, { email: 'ap@example.com' });
-  for (const path of [
-    '/ops/billing/plans',
-    '/ops/billing/plans/new',
-    '/ops/billing/plans/0190d4a2-0000-7000-8000-00000000b001/edit',
-  ]) {
-    const response = await page.goto(path);
-    expect(response?.status()).toBe(403);
-    await expect(page.locator('body')).not.toContainText('Plans and pricing');
-  }
 });

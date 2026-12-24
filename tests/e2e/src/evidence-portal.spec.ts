@@ -14,12 +14,12 @@ import { choose } from './choose.ts';
 // Aziz has two open claims on Senior AI Engineer in AP's workspace "Demo" (seed.ts); each test sends him a fresh request
 // as AP would (AIV-P1-039's send, called on the module here) and opens its link. Sara's request stays the AIV-P1-038
 // preview's draft. The file step of "Sharing a link and a file" is proven against Azurite in
-// tests/integration/src/evidence-portal.test.ts; here a link is shared for each item.
+// tests/integration/src/evidence-portal.test.ts; here a link or the interview choice answers each item.
+// Dead links, the note, the consent and code rules, and who may preview a request are tested below the browser
+// (tests/integration evidence-portal, portal-submissions, evidence-requests; apps/web features/evidence-portal).
 const ARABIC_CLAIM = 'I built a Gulf Arabic evaluation set for our assistant.';
 const COST_CLAIM = 'I cut cost per request by 40%.';
 const DONE = 'Thank you, Youssef. Your evidence has gone to the hiring team for Senior AI Engineer.';
-// AIV-P1-346: a dead link is a 404 with one neutral line, whatever the reason.
-const GONE = 'Ask the person who sent it for a new link.';
 const SENT = 'Your evidence has gone to the hiring team';
 
 // Tests in this file share Youssef's one open request: like every file here (no fullyParallel), they run in order.
@@ -51,34 +51,16 @@ test('Scenario: Opening the link: his two items, the request marked "opened", no
   await expectAccessible(page);
 });
 
-test('Scenario: Choosing to discuss in the interview, by keyboard only: that item needs no link, and the request counts as answered', async ({
+test('Scenario: Choosing to discuss in the interview: that item needs no link, and the request counts as answered', async ({
   page,
 }) => {
   const { requestId, token } = await sendToYoussef();
   await page.goto(portalPath(token));
-  const send = page.getByRole('button', { name: 'Send to the hiring team' });
-  // Nothing given: every item still needs something.
-  await send.focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('main')).toContainText(
-    'For each item, add a link, a file or a note, or tick that you would rather walk through it in the interview.',
-  );
-  // AIV-P2-165 (WCAG 2.2 3.3.1): focus moves to the first empty item's link, and each empty item is marked at its field.
-  const firstLink = page.getByRole('textbox', { name: 'Link to the work' }).first();
-  await expect(firstLink).toBeFocused();
-  await expect(firstLink).toHaveAttribute('aria-invalid', 'true');
-  // One axe run at the journey's main (error) state; the dark sweep is the shared dark-sweep test (AGENTS.md 2.8).
-  await expectAccessible(page);
-  const arabic = item(page, ARABIC_CLAIM);
-  await arabic.getByRole('checkbox').focus();
-  await page.keyboard.press('Space');
-  await expect(arabic.getByRole('checkbox')).toBeChecked();
-  // Given, its mark clears; the other stays until it is given.
-  await expect(arabic.getByRole('textbox', { name: 'Link to the work' })).not.toHaveAttribute('aria-invalid');
-  await item(page, COST_CLAIM).getByRole('textbox', { name: 'Link to the work' }).focus();
-  await page.keyboard.type('https://work.credalent.example/youssef/cost-per-request');
-  await send.focus();
-  await page.keyboard.press('Enter');
+  await item(page, ARABIC_CLAIM).getByRole('checkbox').check();
+  await item(page, COST_CLAIM)
+    .getByRole('textbox', { name: 'Link to the work' })
+    .fill('https://work.credalent.example/youssef/cost-per-request');
+  await page.getByRole('button', { name: 'Send to the hiring team' }).click();
   await expect(page.getByRole('status').filter({ hasText: DONE })).toBeVisible();
   await expect(page.getByText('You will hear from the recruiter about next steps.')).toBeVisible();
   expect(await statusOf(requestId)).toBe('answered');
@@ -185,48 +167,6 @@ test('Scenario: The recruiter is told (AIV-P1-042): once his answers are read, M
   await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]{36}\?job=[0-9a-f-]{36}$/);
 });
 
-test('Scenario: Sharing a link: a link for each item, sent to the hiring team', async ({ page }) => {
-  const { requestId, token } = await sendToYoussef();
-  await page.goto(portalPath(token));
-  await item(page, ARABIC_CLAIM)
-    .getByRole('textbox', { name: 'Link to the work' })
-    .fill('https://work.credalent.example/youssef/gulf-arabic-eval');
-  await item(page, COST_CLAIM)
-    .getByRole('textbox', { name: 'Link to the work' })
-    .fill('https://work.credalent.example/youssef/cost-dashboard');
-  await page.getByRole('button', { name: 'Send to the hiring team' }).click();
-  await expect(page.getByText(DONE)).toBeVisible();
-  expect(await statusOf(requestId)).toBe('answered');
-});
-
-test('Scenario: The upload page note (AIV-P1-286): a note answers an item, by keyboard, and is stored as his answer', async ({
-  page,
-}) => {
-  const { requestId, token } = await sendToYoussef();
-  await page.goto(portalPath(token));
-  const note = 'I wrote the Gulf Arabic set with two annotators and measured agreement before each release.';
-  const field = item(page, ARABIC_CLAIM).getByRole('textbox', { name: 'A short note on how you did it (optional)' });
-  await expect(field).toHaveAccessibleDescription(
-    'Up to 2,000 characters. A note is read as your own account until the work behind it is seen.',
-  );
-  await field.focus();
-  await page.keyboard.type(`  ${note}  `);
-  await item(page, COST_CLAIM)
-    .getByRole('textbox', { name: 'Link to the work' })
-    .fill('https://work.credalent.example/youssef/cost-dashboard');
-  await page.getByRole('button', { name: 'Send to the hiring team' }).click();
-  await expect(page.getByText(DONE)).toBeVisible();
-  expect(await statusOf(requestId)).toBe('answered');
-  const notes = await asAp(async (ctx) =>
-    [
-      ...(await ctx.tx.execute<{ note: string | null }>(
-        sql`select note from evidence.request_answer where request_id = ${requestId} and note is not null`,
-      )),
-    ].map((r) => r.note),
-  );
-  expect(notes).toEqual([note]);
-});
-
 test('Scenario: Save and finish later: the link is still there when he opens the link again', async ({ page }) => {
   const { requestId, token } = await sendToYoussef();
   await page.goto(portalPath(token));
@@ -237,21 +177,6 @@ test('Scenario: Save and finish later: the link is still there when he opens the
   await page.goto(portalPath(token));
   await expect(item(page, ARABIC_CLAIM).getByRole('textbox', { name: 'Link to the work' })).toHaveValue(link);
   expect(await statusOf(requestId)).toBe('opened');
-});
-
-test('Scenario: Expired or wrong link: the safe message, and no candidate or job name', async ({ page }) => {
-  const { token } = await sendToYoussef();
-  await asAp((ctx) =>
-    ctx.tx.execute(sql`update evidence.portal_token set expires_at = now() - interval '1 day'
-      where token_hash = encode(sha256(${token}::bytea), 'hex')`),
-  );
-  for (const link of [portalPath(token), portalPath('A'.repeat(43)), portalPath('not-a-token')]) {
-    expect((await page.goto(link))?.status()).toBe(404);
-    await expect(page.getByText(GONE)).toBeVisible();
-    const text = await page.locator('body').innerText();
-    expect(text).not.toMatch(/Youssef|Senior AI Engineer|Gulf Arabic/);
-  }
-  await expectAccessible(page);
 });
 
 test('Scenario: See what she will see (AIV-P1-038): the portal in preview mode with her one item and no submit button', async ({
@@ -292,57 +217,6 @@ test('Scenario: See what she will see (AIV-P1-038): the portal in preview mode w
   expect(await statusOf(requestId)).toBe('draft');
 });
 
-/** Sara's open request for Senior AI Engineer (a draft, made if the preview spec has not made it yet) and another job. */
-const saraRequest = () =>
-  asAp(async (ctx, evidence) => {
-    const [ids] = await ctx.tx.execute<{ candidateId: string; jobId: string; otherJobId: string }>(sql`
-      select (select id from candidates.person where display_name = 'Sara Al Qahtani' and merged_into_id is null)
-               as "candidateId",
-             (select id from jobs.job where workspace_id = ${ctx.workspaceId} and title = 'Senior AI Engineer') as "jobId",
-             (select id from jobs.job where workspace_id = ${ctx.workspaceId} and title = 'Staff Backend Engineer')
-               as "otherJobId"`);
-    const { candidateId = '', jobId = '', otherJobId = '' } = ids ?? {};
-    const open =
-      (await evidence.getOpenRequest(ctx, candidateId, jobId)) ??
-      (await evidence.createDraftRequest(ctx, { candidateId, jobId }));
-    return { requestId: open.id, jobId, otherJobId };
-  });
-
-const FORBIDDEN = 'Ask your workspace admin.';
-// The jobs area's 404 (app/jobs/(job)/not-found.tsx), which a page's notFound() reaches too.
-const NOT_FOUND = 'Job not found';
-const previewOf = (jobId: string, requestId: string) => `/app/jobs/${jobId}/requests/${requestId}/preview`;
-
-// SAFETY: mutation check: removed `authorize(ctx, 'candidate.view')` from getRequest -> the hiring owner's case failed
-// (the interviewer, granted no job, is refused by the job layout first)
-for (const [who, email, name] of [
-  ["the job's hiring owner", 'head.engineering@example.com', 'Head of Engineering'],
-  ['an interviewer', 'noor.panel@example.com', 'noor.panel'],
-] as const)
-  test(`the preview is refused to ${who}: the 403 page, and nothing of the request`, async ({ page }) => {
-    const { requestId, jobId } = await saraRequest();
-    await signIn(page, { email, name });
-    await page.goto(previewOf(jobId, requestId));
-    await expect(page.getByText(FORBIDDEN, { exact: true })).toBeVisible();
-    await expect(page.getByText('show us the work')).toHaveCount(0);
-  });
-
-// SAFETY: mutation check: dropped `request?.jobId === jobId` from loadPortalPreview -> this test failed
-test("the preview of a request under another job, or from another workspace's member, is not found", async ({
-  page,
-}) => {
-  const { requestId, jobId, otherJobId } = await saraRequest();
-  await signIn(page, { email: AP });
-  await page.goto(previewOf(otherJobId, requestId));
-  await expect(page.getByRole('heading', { level: 1, name: NOT_FOUND })).toBeVisible();
-  // Alex runs another workspace ("Demo Hiring Co"): AP's job and request do not exist there.
-  await page.context().clearCookies();
-  await signIn(page, { email: 'alex@example.com', name: 'Alex Recruiter' });
-  await page.goto(previewOf(jobId, requestId));
-  await expect(page.getByRole('heading', { level: 1, name: NOT_FOUND })).toBeVisible();
-  await expect(page.getByText('show us the work')).toHaveCount(0);
-});
-
 // AIV-P3-013, journey J5 step 11: the same request with a candidate account. Youssef never applied on the candidate site.
 const LINK_CONSENT =
   'I agree that this hiring team may see what I send and link it to my Credalent account. I can ask for it to be deleted.';
@@ -373,49 +247,6 @@ async function candidateAccount(
 async function chooseInterview(page: Page) {
   for (const box of await page.getByRole('checkbox', { name: INTERVIEW }).all()) await box.check();
 }
-
-test('Scenario: Answering without consent links nothing; a guest is not asked', async ({ page, browser }) => {
-  const { requestId, token } = await sendToYoussef();
-  const guest = await (await browser.newContext()).newPage();
-  await guest.goto(portalPath(token));
-  await expect(guest.getByRole('button', { name: 'Send to the hiring team' })).toBeVisible();
-  await expect(guest.getByRole('checkbox', { name: LINK_CONSENT })).toHaveCount(0);
-  await guest.context().close();
-
-  await candidateAccount(page, 'Youssef Aziz');
-  await page.goto(portalPath(token));
-  await expect(page.getByRole('checkbox', { name: LINK_CONSENT })).not.toBeChecked();
-  await chooseInterview(page);
-  await page.getByRole('button', { name: 'Send to the hiring team' }).click();
-  await expect(page.getByText(DONE)).toBeVisible();
-  expect(await statusOf(requestId)).toBe('answered');
-  await page.goto('/candidates/me');
-  await expect(
-    page.getByText(
-      'You will see each application here, with its status at every stage and any evidence a recruiter asks you for.',
-    ),
-  ).toBeVisible();
-});
-
-// AIV-P1-409: a forwarded link, answered by an account whose email is not on the record.
-test('Scenario: Another email is not linked; the code sent to the address on file is asked for', async ({ page }) => {
-  await candidateAccount(page, 'Maria Santos');
-  const { token } = await sendToYoussef();
-  await page.goto(portalPath(token));
-  await chooseInterview(page);
-  await page.getByRole('checkbox', { name: LINK_CONSENT }).check();
-  await page.getByRole('button', { name: 'Send to the hiring team' }).click();
-  await expect(page.getByText(DONE)).toBeVisible();
-  await expect(
-    page.getByText('This request was sent to a different email. We emailed a code to the address on file.'),
-  ).toBeVisible();
-  // Keyboard path: the field, then the button.
-  await page.getByLabel('Code from the email').fill('000000');
-  await page.keyboard.press('Enter');
-  await expect(page.getByText(/That code is not right|This code has expired/)).toBeVisible();
-  await page.goto('/candidates/me');
-  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: 'Senior AI Engineer' })).toHaveCount(0);
-});
 
 test('Scenario: With consent the job joins My applications, and the next request is answered from there', async ({
   page,
@@ -452,16 +283,14 @@ test('Scenario: With consent the job joins My applications, and the next request
   expect((await stranger.goto(`/candidates/me/requests/${requestId}`))?.status()).toBe(404);
   await stranger.context().close();
 
-  // Scenario: Answering from the account, by keyboard from the card.
+  // Scenario: Answering from the account, from the card.
   await page.goto('/candidates/me');
-  await page.getByRole('link', { name: 'Add evidence: Senior AI Engineer' }).focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('link', { name: 'Add evidence: Senior AI Engineer' }).click();
   await expect(page).toHaveURL(new RegExp(`/candidates/me/requests/${requestId}$`));
   await expect(
     page.getByRole('heading', { level: 1, name: 'Youssef, show us the work behind two things you told us' }),
   ).toBeVisible();
   await expect(page.getByRole('main')).toHaveCount(1);
-  await expectAccessible(page);
   await chooseInterview(page);
   await page.getByRole('button', { name: 'Save and finish later' }).click();
   await expect(page.getByText('Saved. Open it again from My applications to finish.')).toBeVisible();

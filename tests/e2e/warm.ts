@@ -113,9 +113,16 @@ async function signedIn(context: BrowserContext, baseURL: string, from: string, 
   return context;
 }
 
-// CI runs one project set per job (e2e.yml, `--project=<name>`; the PR smoke run passes none, so every app is warmed): the pilot-mode shard warms only its own app, the
-// others only the main app. A run with no --project (locally) warms both.
+// CI runs one project set per job (e2e.yml, `--project=<name>`): the pilot-mode shard warms only its own app, the
+// others only the main app. A run with no --project and no spec file (locally) warms both.
 const selected = process.argv.flatMap((arg) => (arg.startsWith('--project=') ? [arg.slice('--project='.length)] : []));
+// A run that names spec files and no project (the PR smoke run, e2e.yml) warms the pilot-mode app only when one of them
+// runs there: warming an app nobody opens cost the smoke job minutes (AIV-P1-729).
+const files = process.argv.filter((arg) => arg.endsWith('.spec.ts'));
+const pilotFile = (file: string) => file.endsWith('.pilot.spec.ts');
+const warmsMain =
+  selected.length > 0 ? selected.some((name) => name !== 'pilot-mode') : !files.length || !files.every(pilotFile);
+const warmsPilot = selected.length > 0 ? selected.includes('pilot-mode') : !files.length || files.some(pilotFile);
 
 export default async function warm(config: FullConfig) {
   const baseURLOf = (name: string) => {
@@ -157,10 +164,7 @@ export default async function warm(config: FullConfig) {
       );
       await openRealPages(recruiter);
     };
-    await Promise.all([
-      ...(selected.length === 0 || selected.some((name) => name !== 'pilot-mode') ? [warmMain()] : []),
-      ...(selected.length === 0 || selected.includes('pilot-mode') ? [warmPilot()] : []),
-    ]);
+    await Promise.all([...(warmsMain ? [warmMain()] : []), ...(warmsPilot ? [warmPilot()] : [])]);
   } finally {
     await browser.close();
   }

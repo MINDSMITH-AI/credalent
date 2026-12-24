@@ -4,7 +4,7 @@ import { loadJobEvidence } from './loadJobEvidence.ts';
 
 // AIV-P1-105: the Evidence page's read, with the workspace context, jobs, intake, assessment and evidence faked; the
 // read model runs on PostgreSQL in tests/integration/src/job-evidence.test.ts and the page in
-// tests/e2e/src/job-evidence.spec.ts. Synthetic cast and ids only.
+// components/EvidenceMatrix.test.tsx. Synthetic cast and ids only.
 const JOB = '0190d4a2-0000-7000-9000-000000001051';
 const VERSION = '0190d4a2-0000-7000-9000-000000000002';
 const ctx = { userId: 'u1', workspaceId: '0190d4a2-0000-7000-8000-000000000001', role: 'recruiter', tx: {} };

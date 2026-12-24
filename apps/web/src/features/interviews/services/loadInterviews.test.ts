@@ -350,6 +350,9 @@ describe('loadInterviews', () => {
       'j-ai': { status: 'ranked', rows: [{ candidateId: 'p-daniel', backedScore: 64, upperBound: 78 }] },
     });
     const data = await loadInterviews();
+    // The list is read as the member, so the module scopes it to their jobs and, for an interviewer, their own.
+    // SAFETY: mutation check: listInterviews called with { ...ctx, role: 'admin' } -> all three roles failed
+    for (const [asked] of fake.list.mock.calls) expect(asked).toEqual({ ...ctx, role });
     expect(data?.cancelled).toEqual([
       expect.objectContaining({ status: 'cancelled', match, client, withdrawn: role === 'interviewer' }),
     ]);

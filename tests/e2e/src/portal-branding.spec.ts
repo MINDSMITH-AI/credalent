@@ -14,15 +14,9 @@ import { expect, test } from './csp.ts';
 import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P2-079, a J2 step: Sara opens her evidence upload link and sees the workspace that asked her: "Gulf Talent
-// Partners", its tile and "powered by Credalent", the link in its accent; a dead link shows Credalent's header and no
-// workspace. Its own workspace, so no other spec's pages change. Serial: each test saves the branding it reads.
-// shortcut: the stored logo id names no uploaded file here, so its image is a 404: the page draws it from the link
-// (`/r/<token>/logo`), whose bytes and headers are logo/route.test.ts and whose workspace scope is
-// tests/integration/src/evidence-portal.test.ts. This harness has Azurite since AIV-P1-214; upload a real logo here
-// with the branding logo step (see branding.spec.ts).
-test.describe.configure({ mode: 'serial' });
-
+// AIV-P2-079, a J2 step: a dead upload link shows Credalent's header and no workspace, whatever its address names. The
+// branded page itself is PortalPage.test.tsx, the branding's scope tests/integration/src/evidence-portal.test.ts and
+// logo/route.test.ts. Its own workspace, so no other spec's pages change.
 const CLAIM = 'I built a Gulf Arabic evaluation set for our assistant.';
 // AIV-P1-346: a dead link is a 404 with one neutral line, whatever the reason.
 const GONE = 'Ask the person who sent it for a new link.';
@@ -42,7 +36,7 @@ async function asAdmin<T>(work: (ctx: WorkspaceContext, workspaces: WorkspacesCo
   }
 }
 
-const saveBranding = (accent: Accent, logoFileId: string | null = null) =>
+const saveBranding = (accent: Accent, logoFileId: string) =>
   asAdmin((ctx, workspaces) => workspaces.saveBranding(ctx, { name, accent, logoFileId, brandColor: null }));
 
 test.beforeAll(async () => {
@@ -125,26 +119,6 @@ test.beforeAll(async () => {
   } finally {
     await db.$client.end();
   }
-});
-
-test('Scenario: The upload page: the logo, the name and "powered by Credalent", the link in Deep teal', async ({
-  page,
-  baseURL,
-}) => {
-  await saveBranding('teal', crypto.randomUUID());
-  await page.goto(portalPath(token));
-  const banner = page.getByRole('banner');
-  await expect(banner.getByRole('img', { name: `${name} logo` })).toHaveAttribute('src', `${portalPath(token)}/logo`);
-  await expect(banner.getByText(name, { exact: true })).toBeVisible();
-  const link = banner.getByRole('link', { name: 'powered by Credalent' });
-  await expect(link).toHaveAttribute('href', '/');
-  await expect(banner.getByText('Evidence request · Senior AI Engineer')).toBeVisible();
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Sara, show us the work behind one thing you told us' }),
-  ).toBeVisible();
-  // Nothing about the workspace is in the address: the token is the only thing the page reads.
-  expect(page.url()).toBe(`${baseURL}${portalPath(token)}`);
-  await expectAccessible(page);
 });
 
 // The ticket's safety test: the address may name a workspace, but only the token decides the branding, and a dead

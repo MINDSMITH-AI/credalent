@@ -39,7 +39,7 @@ it('Scenario: the profile shows "Files read: 4 of 9 eligible, at commit a1b2c3d"
   expect(details?.open).toBe(false);
   await userEvent.tab();
   expect(document.activeElement).toBe(summary);
-  // jsdom has no keyboard toggle for <summary>; Enter in a real browser: tests/e2e/src/files-read.spec.ts.
+  // jsdom has no keyboard toggle for <summary>: Enter on it is the browser's own behaviour.
   await userEvent.click(summary);
   expect(details?.open).toBe(true);
   expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(PATHS);

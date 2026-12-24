@@ -146,6 +146,7 @@ describe('strongestPerSkill', () => {
   });
 
   // SAFETY: mutation check: picked the first of the best on a tie -> this test failed ('priya').
+  // SAFETY: mutation check: strongestPerSkill read `claimed` for `proven` -> this test failed (the claim won).
   it('names nobody on a tie or with nothing proven, and a claim never counts', () => {
     expect(
       strongestPerSkill([row('priya', 82, 59, frameworks(4)), row('hessa', 75, 39, frameworks(4))], 'Test frameworks'),

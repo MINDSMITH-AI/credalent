@@ -36,7 +36,7 @@ vi.mock('@/server/decisions', () => ({
 }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (ctx: object) => unknown) => ({ value: await fn({ tx: 'tx', workspaceId: 'w1' }) }),
-  getWorkspaces: () => ({ getBranding: async () => ({ accent: 'teal' }) }),
+  getWorkspaces: () => ({ getBranding: async () => ({ accent: 'teal', logoFileId: 'logo-file' }) }),
 }));
 vi.mock('@/server/notifications', () => ({
   getNotifications: () =>
@@ -94,8 +94,8 @@ describe('shareWithClient', () => {
         packId: PACK,
         reason: 'Client review',
         recipients: [
-          { ...CPO, view: { ...preview, preparedFor: CPO.name, accent: 'teal' } },
-          { ...LEAD, view: { ...preview, preparedFor: LEAD.name, accent: 'teal' } },
+          { ...CPO, view: { ...preview, preparedFor: CPO.name, accent: 'teal', logoFileId: 'logo-file' } },
+          { ...LEAD, view: { ...preview, preparedFor: LEAD.name, accent: 'teal', logoFileId: 'logo-file' } },
         ],
       },
       expect.any(Function),

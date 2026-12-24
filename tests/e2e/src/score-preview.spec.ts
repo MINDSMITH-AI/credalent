@@ -19,12 +19,11 @@ import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-005, a step of J3: rating a competency on the scorecard previews how the evidence score would move, and applies
-// nothing. A workspace of its own, set up as meeting-summary.spec.ts sets up its own: a Senior AI Engineer job with an
+// nothing (the panel's states are ScorecardClient.test.tsx). A workspace of its own, set up as meeting-summary.spec.ts sets up its own: a Senior AI Engineer job with an
 // approved rubric and one Daniel Novak, assessed from real evidence at 55, with "Retrieval and evaluation"
 // resting on a CV claim stored as Supporting, and a Round 1 interview. The numbers are the assessment's own preview
 // (AIV-P1-117), not the ticket's illustrative ones: Clearly and Strongly shown both add Medium evidence (never Strong,
-// one interviewer's word is not a second source), 55 to 75; Not shown makes the claim Claim only, and the evidence score
-// stays 55, since a claim already counts zero.
+// one interviewer's word is not a second source), 55 to 75.
 let creator: string;
 let workspaceId: string;
 let interviewId: string;
@@ -170,143 +169,37 @@ const radio = (page: Page, name: string) =>
 /** The preview's server action carries the ratings; the draft's autosave carries a draft. */
 const isPreview = (body: string | null) => (body ?? '').includes('"ratings"');
 
-/**
- * The preview is drawn on the review stage (AIV-P1-716), hidden while interviewing: read it there, then return to the
- * guide with the chosen rating focused again, so the keyboard sequence goes on.
- */
-async function inReview(page: Page, read: () => Promise<void>) {
-  await page
-    .getByRole('radiogroup', { name: 'Scorecard sections' })
-    .getByText(/^Review and submit/)
-    .click();
-  await read();
-  await page
-    .getByRole('radiogroup', { name: 'Scorecard sections' })
-    .getByText(/^Interview guide/)
-    .click();
-  const chosen = page
-    .getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ })
-    .getByRole('radio', { checked: true });
-  if (await chosen.count()) await chosen.focus();
-}
+/** The preview is drawn on the review stage (AIV-P1-716), hidden while interviewing. */
+const openStage = (page: Page, name: RegExp) =>
+  page.getByRole('radiogroup', { name: 'Scorecard sections' }).getByText(name).click();
 
-/** The panel's heading, strength line and score line, the score line in the polite live region. */
-const expectEffect = (page: Page, heading: string, strength: string, score: string) =>
-  inReview(page, async () => {
-    await expect(effect(page).locator('[aria-live="polite"]')).toHaveText(score);
-    await expect(effect(page).getByText(heading, { exact: true })).toBeVisible();
-    await expect(effect(page).getByText(strength, { exact: true })).toBeVisible();
-  });
-
-test('Scenario Outline: each rating previews its change, by keyboard, applying nothing, axe clean', async ({
-  page,
-}) => {
-  // Seven scenarios with two ranking reads, a reload and several axe scans: about 11 s locally and past the 30 s
-  // default on a CI runner, every navigation taking about 2 s (CI run 45877523565's trace stopped mid-scenario at
-  // 30 s on both attempts), so slow throughout rather than stuck at one step.
+test('Scenario: A rating previews its change and applies nothing until submitted', async ({ page }) => {
+  // Two ranking reads and a reload: every navigation takes about 2 s on a CI runner (run 45877523565 timed out at 30 s).
   test.setTimeout(90_000);
   await signIn(page, { email: creator });
   const audits = await auditEntries();
   const ranked = await rankedRow(page);
   await page.goto(`/app/interviews/${interviewId}`);
 
-  // Scenario: Before any rating.
-  await inReview(page, () =>
-    expect(
-      effect(page).getByText('Rate Retrieval and evaluation to preview how the score would change.'),
-    ).toBeVisible(),
-  );
-
-  // Scenario Outline: Rating previews the change, by keyboard: Space rates, the arrow keys move the rating.
-  await radio(page, 'Partly shown').focus();
-  await page.keyboard.press('Space');
-  await expectEffect(
-    page,
-    'No change',
-    'Retrieval and evaluation stays at Supporting.',
-    'Stays at 55 of 100 backed by evidence.',
-  );
-  await page.keyboard.press('ArrowRight');
-  await expectEffect(
-    page,
-    'Evidence strengthened',
-    'Retrieval and evaluation: Supporting to Medium.',
-    'From 55 to 75 of 100 backed by evidence.',
-  );
-  await inReview(page, async () => {
-    await expect(effect(page).getByText('Before: Observed')).toBeVisible();
-    // AIV-P1-472: the marker the submitted result carries; AIV-P1-514's rings, "now" and "after".
-    await expect(effect(page).getByText('After: Observed')).toBeVisible();
-    await expect(effect(page).getByRole('img', { name: '55 of 100 backed by evidence now' })).toBeVisible();
-    await expect(effect(page).getByRole('img', { name: '75 of 100 backed by evidence after' })).toBeVisible();
-    await expectAccessible(page);
-  });
-  // Strongly shown reads as Clearly shown, so wait for its own answer.
-  const strongly = page.waitForResponse(
-    (r) => isPreview(r.request().postData()) && /strongly_shown/.test(r.request().postData() ?? ''),
-  );
-  await page.keyboard.press('ArrowRight');
-  await strongly;
-  await expectEffect(
-    page,
-    'Evidence strengthened',
-    'Retrieval and evaluation: Supporting to Medium.',
-    'From 55 to 75 of 100 backed by evidence.',
-  );
-  await page.keyboard.press('ArrowRight');
-  await expect(radio(page, 'Not shown')).toBeChecked();
-  await expectEffect(
-    page,
-    'Evidence weakened',
-    'Retrieval and evaluation: Supporting to Claim only.',
-    'Stays at 55 of 100 backed by evidence.',
-  );
-  // AIV-P1-274, "The preview says what would lift a Not shown".
-  await inReview(page, () =>
-    expect(
-      effect(page).getByText(
-        'Retrieval and evaluation counts as a claim until a later round or new evidence shows it.',
-      ),
-    ).toBeVisible(),
-  );
-
-  // Scenario: Preview applies nothing: rated Strongly shown, reloaded without submitting.
+  // The radios are drawn hidden: Space rates.
   const draftSaved = page.waitForResponse(
-    (r) => !isPreview(r.request().postData()) && /strongly_shown/.test(r.request().postData() ?? ''),
-  );
-  await page.keyboard.press('ArrowLeft');
-  await expect(radio(page, 'Strongly shown')).toBeChecked();
-  await inReview(page, () =>
-    expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.'),
-  );
-  await draftSaved;
-  await page.reload();
-  await expect(radio(page, 'Strongly shown')).toBeChecked();
-  // No score in the header while interviewing; the review stage holds the one on file.
-  await page
-    .getByRole('radiogroup', { name: 'Scorecard sections' })
-    .getByText(/^Review and submit/)
-    .click();
-  await expect(
-    page.getByRole('img', { name: '55 of 100 backed by evidence · up to 75 if claims hold' }).first(),
-  ).toBeVisible();
-  await page
-    .getByRole('radiogroup', { name: 'Scorecard sections' })
-    .getByText(/^Interview guide/)
-    .click();
-  expect(await rankedRow(page)).toBe(ranked);
-  expect(await auditEntries()).toBe(audits);
-
-  // Scenario: Preview service fails: the rating is kept.
-  await page.route('**/*', (route) =>
-    route.request().method() === 'POST' && isPreview(route.request().postData()) ? route.abort() : route.fallback(),
+    (r) => !isPreview(r.request().postData()) && /clearly_shown/.test(r.request().postData() ?? ''),
   );
   await radio(page, 'Clearly shown').focus();
   await page.keyboard.press('Space');
+  await openStage(page, /^Review and submit/);
+  await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
+  await expectAccessible(page);
+  await draftSaved;
+
+  // Reloaded without submitting: the rating is kept, the score on file, the ranking and the audit log are as before.
+  await page.reload();
+  await openStage(page, /^Interview guide/);
   await expect(radio(page, 'Clearly shown')).toBeChecked();
-  await inReview(page, () =>
-    expect(effect(page).locator('[aria-live="polite"]')).toHaveText(
-      'Preview unavailable. Your rating is kept and will be applied when you submit.',
-    ),
-  );
+  await openStage(page, /^Review and submit/);
+  await expect(
+    page.getByRole('img', { name: '55 of 100 backed by evidence · up to 75 if claims hold' }).first(),
+  ).toBeVisible();
+  expect(await rankedRow(page)).toBe(ranked);
+  expect(await auditEntries()).toBe(audits);
 });

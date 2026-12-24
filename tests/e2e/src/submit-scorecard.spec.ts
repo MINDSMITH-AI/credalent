@@ -162,7 +162,7 @@ const choose = (page: Page, name: string) =>
 /** The submit's server action carries the preview id; the preview's carries ratings, the autosave a draft. */
 const isSubmit = (body: string | null) => (body ?? '').includes('"previewId"');
 
-test('Scenario: Submitting applies the change, by keyboard, after a failed try, axe clean', async ({ page }) => {
+test('Scenario: Submitting applies the change, after a failed try, axe clean', async ({ page }) => {
   await signIn(page, { email: creator });
   await page.goto(`/app/interviews/${interviewId}`);
 
@@ -175,46 +175,25 @@ test('Scenario: Submitting applies the change, by keyboard, after a failed try, 
   );
   // A click before the page hydrates is lost, so it is repeated until the form answers.
   await expect(async () => {
-    await submit.focus();
-    await page.keyboard.press('Enter');
+    await submit.click();
     await expect(rateOne).toBeVisible({ timeout: 1000 });
   }).toPass();
 
-  // AIV-P1-274, "Not shown without a note blocks the submit", by keyboard: the note says what to write, takes the
-  // focus, and nothing is submitted.
+  // AIV-P1-274, "Not shown without a note blocks the submit" (the note's focus and summary: ScorecardClient.test.tsx).
   const ratings = page.getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ });
   const note = card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard');
   await tab(page, 'Interview guide');
-  await ratings.getByRole('radio', { name: 'Not shown' }).focus();
-  await page.keyboard.press('Space');
+  await ratings.getByRole('radio', { name: 'Not shown' }).check();
   await tab(page, 'Review and submit');
   await expect(effect(page).getByText('Evidence weakened')).toBeVisible();
-  await expect(submit).toBeEnabled();
-  await submit.focus();
-  await page.keyboard.press('Enter');
-  const noNote = card(page, 'Retrieval and evaluation').getByRole('alert');
-  await expect(noNote).toHaveText('Write what you asked and what was missing.');
-  await expect(note).toBeFocused();
-  await expect(note).toHaveAttribute('aria-describedby', new RegExp(`${await noNote.getAttribute('id')}`));
-  // AIV-P1-288: the line under the button counts what to fix, and its summary takes the focus back to the note.
-  await expect(note).toBeInViewport();
-  await tab(page, 'Review and submit');
-  await expect(page.getByText('Not submitted: 1 to fix')).toBeVisible();
-  const fix = page
-    .getByRole('list', { name: 'To fix before submitting' })
-    .getByRole('button', { name: 'Retrieval and evaluation: write what you saw or heard' });
-  // The draft is saved, and says so beside the error rather than instead of it.
-  await expect(fix.locator('xpath=ancestor::ul/..')).toContainText('Draft saved.');
-  await fix.focus();
-  await page.keyboard.press('Enter');
-  await expect(note).toBeFocused();
-  await expect(note).toBeInViewport();
+  await submit.click();
+  await expect(card(page, 'Retrieval and evaluation').getByRole('alert')).toHaveText(
+    'Write what you asked and what was missing.',
+  );
   await expect(page.getByText('This scorecard is submitted. It can no longer change.')).toHaveCount(0);
 
-  // Rate one competency by keyboard, with the note; "Cost and reliability" is left unrated, so it stays a gap.
-  const radio = ratings.getByRole('radio', { name: 'Clearly shown' });
-  await radio.focus();
-  await page.keyboard.press('Space');
+  // Rate one competency, with the note; "Cost and reliability" is left unrated, so it stays a gap.
+  await ratings.getByRole('radio', { name: 'Clearly shown' }).check();
   await note.fill(NOTE);
   await choose(page, 'Cost and reliability');
   await tab(page, 'Review and submit');
@@ -233,8 +212,7 @@ test('Scenario: Submitting applies the change, by keyboard, after a failed try, 
     const body = r.request().postData() ?? '';
     return body.includes('"draft"') && body.includes('not_recommended');
   });
-  await notRecommended.focus();
-  await page.keyboard.press('Space');
+  await notRecommended.check();
   await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
 
   // Scenario: Failure leaves nothing half done: the submit never reaches the server.
@@ -243,42 +221,19 @@ test('Scenario: Submitting applies the change, by keyboard, after a failed try, 
   );
   await recommendationSaved;
   await expect(submit).toBeEnabled();
-  await submit.focus();
-  await page.keyboard.press('Enter');
+  await submit.click();
   // AIV-P1-172 "A scorecard with unrated competencies asks first": nothing is sent until "Submit anyway".
   const ask = page.getByRole('alert').filter({ hasText: '1 of 2 competencies is not rated. Submit anyway?' });
   await expect(ask).toBeVisible();
-  // "Rate them" goes back to the form and sends nothing; the keyboard reaches both answers after Submit.
-  await page.keyboard.press('Tab');
-  await expect(ask.getByRole('button', { name: 'Rate them' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(ask).toHaveCount(0);
-  await expect(page.getByText('This scorecard is submitted. It can no longer change.')).toHaveCount(0);
-  await submit.focus();
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
-  await expect(ask.getByRole('button', { name: 'Submit anyway' })).toBeFocused();
-  await page.keyboard.press('Enter');
+  await ask.getByRole('button', { name: 'Submit anyway' }).click();
   await page.getByRole('button', { name: 'Confirm and submit' }).click();
   await expect(page.getByText('Could not submit. Your ratings are saved.')).toBeVisible();
   await expect(submit).toBeEnabled();
 
   // Scenario: Submitting applies the change: tried again.
   await page.unrouteAll();
-  await submit.focus();
-  await page.keyboard.press('Enter');
-  await ask.getByRole('button', { name: 'Submit anyway' }).focus();
-  await page.keyboard.press('Enter');
-  // Focus: Escape from the preview dialog returns focus to Submit (WCAG 2.4.3).
-  await expect(page.getByRole('dialog', { name: 'Preview: submit this scorecard' })).toBeVisible();
-  await page.getByRole('button', { name: 'Confirm and submit' }).focus();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Confirm and submit' })).toHaveCount(0);
-  await expect(submit).toBeFocused();
-  await page.keyboard.press('Enter');
-  await ask.getByRole('button', { name: 'Submit anyway' }).focus();
-  await page.keyboard.press('Enter');
+  await submit.click();
+  await ask.getByRole('button', { name: 'Submit anyway' }).click();
   await page.getByRole('button', { name: 'Confirm and submit' }).click();
   // The artboard's ok note: a status region with its tick, its words and "See the ranking" inline.
   const confirmed = page

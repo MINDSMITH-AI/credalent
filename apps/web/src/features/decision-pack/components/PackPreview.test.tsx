@@ -231,6 +231,7 @@ describe('PackPreview: the client’s report as the hiring owner will see it (AI
   });
 
   // SAFETY: mutation check: dropped `!choices ||` from ClientPage's readOnly -> this test failed
+  // SAFETY: mutation check: rendered "sara.alqahtani@example.com" in the preview's report -> this test failed
   it('Scenario: The feedback is shown but records nothing in the preview, and nothing private is shown', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch');
     const { container } = show();

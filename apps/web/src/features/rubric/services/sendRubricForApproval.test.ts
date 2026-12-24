@@ -24,6 +24,7 @@ beforeEach(() => vi.resetAllMocks());
 
 describe('the "Send scoring guide for approval" action', () => {
   // SAFETY: mutation check: deleted refusedToNoAccess(error) -> this test failed (the 403 digest was rethrown)
+  // SAFETY: mutation check: removed the not_found redirect -> the hidden-job case failed
   it.each([
     [
       'the 403 inActiveWorkspace raised',

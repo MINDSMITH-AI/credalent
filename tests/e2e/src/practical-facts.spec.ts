@@ -12,15 +12,14 @@ import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { choose } from './choose.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
-import { approvedWorkspace, syntheticUser } from './workspaces.ts';
+import { expectAccessible } from './gallery.ts';
+import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-163 layer (a), J2: "Practical facts" on the candidate profile. A workspace of its own: Sara Al Qahtani
-// (synthetic) applied to Senior AI Engineer, whose band is AED 30,000 to 45,000 a month; Hassan Barakat, its hiring
-// owner, is granted the job. The 403 for his save, RLS and the audit order are proven on PostgreSQL in
-// tests/integration/src/practical-facts.test.ts.
+// (synthetic) applied to Senior AI Engineer, whose band is AED 30,000 to 45,000 a month. The 403 for anyone else's save,
+// RLS and the audit order are proven on PostgreSQL in tests/integration/src/practical-facts.test.ts; a hiring owner's
+// read-only panel in ProfileFacts.test.tsx.
 let recruiter: string;
-let owner: string;
 let workspaceId: string;
 let sara: string;
 let jobId: string;
@@ -28,20 +27,15 @@ let jobId: string;
 test.beforeAll(async () => {
   const stamp = Date.now();
   recruiter = `ayesha+facts-${stamp}@example.com`;
-  owner = `hassan+facts-${stamp}@example.com`;
   const made = await approvedWorkspace(recruiter, `Facts ${stamp}`);
   workspaceId = made.workspaceId;
   const db = createDb(databaseUrl, { max: 1 });
   try {
-    const ownerId = await syntheticUser(db, owner);
     const audit = createAudit(db);
     const workspaces = createWorkspaces(db, audit);
     const jobs = createJobs(workspaces, audit);
     const intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit);
     await workspaces.withWorkspace({ userId: made.creatorUserId }, made.workspaceId, async (ctx) => {
-      await ctx.tx.execute(
-        sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${made.workspaceId}, ${ownerId}, 'hiring_owner', 'active')`,
-      );
       const job = await jobs.createJob(ctx, {
         title: 'Senior AI Engineer',
         jobType: 'ai_llm_engineering',
@@ -67,7 +61,6 @@ test.beforeAll(async () => {
           fileIds: [crypto.randomUUID()],
         })
       ).personId;
-      await workspaces.grantJobAccess(ctx, { userId: ownerId, jobId });
     });
   } finally {
     await db.$client.end();
@@ -91,9 +84,7 @@ const lastAudit = async () => {
   }
 };
 
-test.describe.configure({ mode: 'serial' });
-
-test('Scenario: The recruiter records the facts by keyboard; the panel shows them and the band, axe clean in light and dark', async ({
+test('Scenario: The recruiter records the facts; the panel shows them and the band, and the audit names no value', async ({
   page,
 }) => {
   const logs: string[] = [];
@@ -104,44 +95,25 @@ test('Scenario: The recruiter records the facts by keyboard; the panel shows the
   await expect(panel).toContainText('Not checked by Credalent. Never part of the score.');
   await expect(panel).toContainText('No practical facts yet. Add them, or ask the candidate.');
 
-  const open = panel.getByRole('button', { name: 'Add practical facts' });
-  await open.focus();
-  await page.keyboard.press('Enter');
+  await panel.getByRole('button', { name: 'Add practical facts' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add practical facts' });
-  await expect(dialog).toBeVisible();
-  await dialog.getByLabel('Minimum amount', { exact: true }).focus();
-  await page.keyboard.type('35000');
+  await dialog.getByLabel('Minimum amount', { exact: true }).fill('35000');
   await choose(dialog.getByLabel('Negotiable'), 'no');
   await dialog.getByLabel('Notice period, in days').fill('30');
   await choose(dialog.getByLabel('Right to work where the job is'), 'yes');
   await dialog.getByLabel('Location', { exact: true }).fill('Dubai');
-  await dialog.getByLabel('Day', { exact: true }).focus();
-  await page.keyboard.press('Space');
-  await expectAccessible(page);
-  await dialog.getByRole('button', { name: 'Save' }).focus();
-  await page.keyboard.press('Enter');
+  await dialog.getByLabel('Day', { exact: true }).check();
+  await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
 
   await expect(panel).toContainText('AED 35,000 a month · From the recruiter');
   await expect(panel).toContainText('30 days · From the recruiter');
   await expect(panel).toContainText('Within the band');
-  await expect(panel.getByRole('button', { name: 'Edit practical facts' })).toBeVisible();
-  for (const theme of themes) {
-    await page.emulateMedia({ colorScheme: theme });
-    await expectAccessible(page);
-  }
-  await page.emulateMedia({ colorScheme: 'light' });
+  await expectAccessible(page);
   // The audit entry names the fields, never a value; no address or log line carries one.
   const entry = await lastAudit();
   expect(entry).toMatchObject({ action: 'application.facts.updated', after: { jobId, source: 'recruiter' } });
   expect(JSON.stringify(entry)).not.toMatch(/Dubai|3500000|AED/);
   expect(page.url()).not.toMatch(/Dubai|35000/);
   expect(logs.join('\n')).not.toContain('Dubai');
-});
-
-test('Scenario Outline: The hiring owner reads the facts and has no button to change them', async ({ page }) => {
-  await signIn(page, { email: owner, name: 'Hassan Barakat' });
-  await page.goto(`/app/candidates/${sara}?job=${jobId}`);
-  await expect(facts(page)).toContainText('AED 35,000 a month · From the recruiter');
-  await expect(facts(page).getByRole('button')).toHaveCount(0);
 });

@@ -3,10 +3,15 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { toPeople } from '../domain/people.ts';
 import { usePeopleController } from './usePeopleController.ts';
+import { usePeopleViewSwitch } from './usePeopleViewSwitch.ts';
 
 // Owner, 19 Dec 2026: "In a live process" is paged, 20 a page. Synthetic cast only.
 let query = '';
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(query) }));
+const replace = vi.fn();
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(query),
+  useRouter: () => ({ replace }),
+}));
 
 const rows = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
@@ -66,5 +71,24 @@ describe('usePeopleController paging', () => {
     act(() => result.current.onQueryChange('person 2'));
     // "Person 2" and "Person 20".
     expect([result.current.total, result.current.page]).toEqual([2, 0]);
+  });
+});
+
+describe('what the address keeps', () => {
+  it('the chosen job goes into the URL and is read back from it', () => {
+    query = '';
+    const { result } = renderHook(() => usePeopleController(data(1)));
+    act(() => result.current.onJobChange('j1'));
+    expect(window.location.search).toBe('?job=j1');
+    query = 'job=j1';
+    expect(renderHook(() => usePeopleController(data(1))).result.current.job).toBe('j1');
+  });
+
+  it('"All people" goes into the URL, and the live view leaves it', () => {
+    const { result } = renderHook(() => usePeopleViewSwitch());
+    result.current('all');
+    expect(replace).toHaveBeenLastCalledWith('/app/candidates?view=all');
+    result.current('live');
+    expect(replace).toHaveBeenLastCalledWith('/app/candidates');
   });
 });

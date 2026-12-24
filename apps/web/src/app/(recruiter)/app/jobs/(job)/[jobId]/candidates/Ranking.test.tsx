@@ -893,6 +893,19 @@ const selectable = () => showRanking(nine, false, ['compare']);
 const pick = (name: string) => userEvent.click(screen.getByRole('checkbox', { name: `Select ${name}` }));
 const bar = () => screen.getByRole('region', { name: 'Bulk actions' });
 
+const comparable = (rows: CandidateRow[]) => (
+  <IntlProvider {...intl}>
+    <Ranking
+      canSendEvidence
+      followUpPolicy={POLICY}
+      jobId={JOB}
+      awaitingRubric={false}
+      rows={rows}
+      bulkActions={['compare']}
+    />
+  </IntlProvider>
+);
+
 describe('Scenario: Compare three (AIV-P1-036)', () => {
   it('three ticked rows show "3 selected", and "Compare" opens the comparison with those three person ids', async () => {
     selectable();
@@ -923,6 +936,14 @@ describe('Scenario: Compare three (AIV-P1-036)', () => {
   it('a selection in the URL is restored, and ids that are not rows of this job are ignored', () => {
     replaceState(null, '', '/?selected=a2,not-a-row,a1');
     selectable();
+    expect(within(bar()).getByRole('status').textContent).toBe('2 selected');
+  });
+
+  it('ticks stay when a refresh hands the page new rows (a CV still being read refreshes it)', async () => {
+    const { rerender } = render(comparable(nine));
+    await pick('Sara Al Qahtani');
+    await pick('Arjun Menon');
+    rerender(comparable(nine.map((row) => ({ ...row }))));
     expect(within(bar()).getByRole('status').textContent).toBe('2 selected');
   });
 
@@ -1089,6 +1110,8 @@ describe('Scenario: Request evidence previews first (AIV-P1-036)', () => {
 const choosable = (rows = nine) => showRanking(rows, false, ['chooseForInterview']);
 const preview = () => screen.getByRole('dialog', { name: /^Preview: / });
 
+// SAFETY: mutation check: useChooseController's onPreview also called chooseForInterview (applied on open) -> this
+// describe's test and the "changes nothing until a person confirms" tests failed
 describe('Scenario: Preview, then confirm (AIV-P1-114)', () => {
   // SAFETY: mutation check: dropped `|| !view.reasonValid` from confirmDisabled -> this test failed (sent with no reason)
   it('shows each person with their scores and gaps, round, interviewer and reason; only Confirm sends, with the reason', async () => {
@@ -1272,6 +1295,8 @@ const openPack = async (...names: string[]) => {
   await userEvent.click(within(bar()).getByRole('button', { name: 'Add to decision pack' }));
 };
 
+// SAFETY: mutation check: usePackController's onPreview also called addToDecisionPack (applied on open) -> the preview
+// then add tests failed
 describe('Scenario: Preview, then add (AIV-P2-010)', () => {
   // SAFETY: mutation check: made canConfirm ignore the pack name -> this test failed (sent with no name)
   // SAFETY: mutation check: dropped .min(1) from addToPackSchema.reason -> this test failed (Confirm enabled with no reason)
@@ -2318,7 +2343,18 @@ describe('Feature: One candidate review table (ranking redesign)', () => {
     const summary = screen.getByText('Compare by interview stage');
     expect((summary.closest('details') as HTMLDetailsElement).open).toBe(false);
     await userEvent.click(summary);
-    expect(screen.getByRole('region', { name: 'Who is ahead at each stage' })).toBeTruthy();
+    const chart = screen.getByRole('region', { name: 'Who is ahead at each stage' });
+    // The chart follows the table's search.
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search candidates' }), 'Sara');
+    expect(within(chart).getAllByRole('img', { name: /if claims hold/ })).toHaveLength(1);
+  });
+
+  it('Scenario: nobody assessed draws no chart and offers no comparison', () => {
+    showRanking([unscored(1, { state: 'reading', retry: null })]);
+    expect(screen.queryByText('Compare by interview stage')).toBeNull();
+    expect(screen.queryByText(/The stage comparison appears once/)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Who is ahead at each stage' })).toBeNull();
+    expect(screen.queryByText('No candidates match these filters.')).toBeNull();
   });
 });
 
@@ -2473,5 +2509,33 @@ describe('Scenario: Ranking names everyone who is not assessed', () => {
     expect(screen.getAllByRole('button', { name: 'Assess fully: Mark Reyes' }).length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('button', { name: 'Assess all 2' }));
     expect(screen.getByRole('dialog', { name: /^Assess 2 people fully for this job/ })).toBeTruthy();
+  });
+});
+
+describe('Scenario: "Export CSV" (AIV-P1-209)', () => {
+  it.each([
+    ['assessed candidates', () => nine],
+    ['no candidates', () => []],
+    ['applicants and none assessed', () => [unscored(1, { state: 'reading', retry: null })]],
+  ])('is one plain link with %s, and absent for a member who may not export', (_, rows) => {
+    const page = (canExport?: true) => (
+      <IntlProvider {...intl}>
+        <Ranking
+          canSendEvidence
+          followUpPolicy={POLICY}
+          jobId={JOB}
+          awaitingRubric={false}
+          rows={rows()}
+          bulkActions={[]}
+          {...(canExport && { canExport })}
+        />
+      </IntlProvider>
+    );
+    const { rerender } = render(page(true));
+    expect(screen.getByRole('link', { name: 'Export CSV' }).getAttribute('href')).toBe(
+      `/app/jobs/${JOB}/ranking/export`,
+    );
+    rerender(page());
+    expect(screen.queryByRole('link', { name: 'Export CSV' })).toBeNull();
   });
 });

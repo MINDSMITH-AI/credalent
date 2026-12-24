@@ -51,7 +51,7 @@ export default defineConfig({
     ? [['github'], ['html', { open: 'never' }], ['json', { outputFile: 'timings/report.json' }]]
     : [['list']],
   // Each shard's five slowest spec files over 30 s, as "Slow Test" warnings with their duration: the measured runs a
-  // budget such as pilot-journey.spec.ts's test.setTimeout is set from (AIV-P1-171).
+  // budget such as recruiter-journey.spec.ts's test.setTimeout is set from (AIV-P1-171).
   reportSlowTests: { max: 5, threshold: 30_000 },
   // The HTML report carries both, and CI uploads it when a test fails (AIV-P0-032).
   use: { baseURL: mainOrigin, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
@@ -93,11 +93,10 @@ export default defineConfig({
       testMatch: /\.unconfigured\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${unconfiguredPort}` },
     },
-    // AIV-P2-094: the closed candidate site, and the recruiter journey once more to prove the pilot setting leaves it
-    // unchanged. CI runs it in its own shard, on its own database.
+    // AIV-P2-094: the closed candidate site. CI runs it in its own shard, on its own database.
     {
       name: 'pilot-mode',
-      testMatch: [/\.pilot\.spec\.ts$/, /pilot-journey\.spec\.ts$/],
+      testMatch: /\.pilot\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${pilotPort}` },
     },
   ],

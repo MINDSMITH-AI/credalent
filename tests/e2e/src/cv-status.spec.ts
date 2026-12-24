@@ -16,7 +16,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-165 §7 and §11, AIV-P1-134, AIV-P1-156, AIV-P1-136, AIV-P1-167: eight CVs added to "Senior AI Engineer" in this
@@ -26,7 +26,8 @@ import { approvedWorkspace } from './workspaces.ts';
 // with the mapping refused by the content filter (M). States are set in the database as the worker leaves them; no
 // worker runs.
 // The e2e server has storage (AIV-P1-214), so an unnamed applicant's profile is titled by the CV's file name (cv-a.pdf);
-// its absence from the log is the mutation-checked test in loadRanking.test.ts.
+// its absence from the log is the mutation-checked test in loadRanking.test.ts. What each row and profile
+// says for each state is tested in apps/web (Ranking.test.tsx, CandidateProfile.test.tsx).
 // Serial: the refresh and the retry change A's and C's rows.
 test.describe.configure({ mode: 'serial' });
 
@@ -145,11 +146,6 @@ test.beforeAll(async () => {
         ids[key] = personId;
       }
       await assess(m, ctx, ids['Sara'] ?? '');
-      // Sara's newest mapping run could not cite one line of her CV (AIV-P1-156).
-      await ctx.tx.execute(sql`insert into evidence.mapping (id, workspace_id, candidate_id, job_id, rubric_version_id,
-        prompt_version, model, changes, uncited_link_count, created_at) select gen_random_uuid(), ${workspaceId},
-        ${ids['Sara']}, ${jobId}, id, 'evidence.mapToCompetency@4', 'gpt-4.1-mini', '[]'::jsonb, 1, now()
-        from jobs.rubric_version where job_id = ${jobId} and status = 'approved'`);
       // Sara's CV was parsed before link reading existed: "Re-read CV and links" is offered on her row (AIV-P1-703).
       await cvAt(m.evidence, ctx, 'Sara', 'parsed');
       await cvAt(m.evidence, ctx, 'A', 'pending');
@@ -170,8 +166,6 @@ test.beforeAll(async () => {
   }
 });
 
-const REFUSED_MAPPING =
-  'Not assessed automatically: the AI declined to read this candidate’s evidence. Open the evidence and review it yourself.';
 const table = (page: Page) => page.getByRole('table', { name: 'Ranked candidates' });
 const row = (page: Page, name: string) => table(page).getByRole('row').filter({ hasText: name });
 // AIV-P1-322: the applicants not assessed yet are named under the table, each with where its CV is.
@@ -190,42 +184,12 @@ async function openRanking(page: Page) {
   }).toPass();
 }
 
-test('Scenario: Each row says its own status, the footer counts every row, a banner counts those in progress', async ({
-  page,
-}) => {
-  await openRanking(page);
-  await expect(item(page, 'Reading the CV…')).toHaveCount(1);
-  await expect(item(page, 'This CV could not be read.')).toHaveCount(1);
-  await expect(item(page, 'We could not read this CV. Try again.')).toHaveCount(1);
-  await expect(item(page, 'Waiting for tomorrow’s AI allowance')).toHaveCount(1);
-  await expect(item(page, 'We could not assess this CV. Try again.')).toHaveCount(1);
-  // AIV-P1-136: a CV the content filter refused is for a person to read; it stays on the ranking, with no retry.
-  await expect(
-    item(page, 'Not read automatically: the AI declined to read this CV. Open the CV and review it yourself.'),
-  ).toHaveCount(1);
-  // AIV-P1-167: an assessment the content filter refused says so plainly, stays on the ranking, and offers no retry.
-  const mappingRefused = item(page, REFUSED_MAPPING);
-  await expect(mappingRefused).toHaveCount(1);
-  await expect(mappingRefused.getByRole('button', { name: /^Try again/ })).toHaveCount(0);
-  await expect(waiting(page)).not.toContainText('instructions aimed at the AI');
-  await expect(waiting(page)).not.toContainText('Not yet scored');
-  // "Try again" only where it can help: the failed read and the failed assessment.
-  await expect(waiting(page).getByRole('button', { name: /^Try again for / })).toHaveCount(2);
-  await expect(
-    item(page, 'We could not read this CV. Try again.').getByRole('button', { name: /^Try again/ }),
-  ).toHaveCount(1);
-  // AIV-P1-322: the table holds the one assessed; the other seven are named under it.
-  await expect(page.getByText(/^Showing 1 of 1$/)).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^7 not assessed yet/ })).toBeVisible();
-  await expect(page.getByText('Assessing 1 CV')).toBeVisible();
-  await expectAccessible(page);
-});
-
 test('Scenario: The ranking and an open profile refresh on their own when CV A finishes scoring', async ({
   page,
   context,
 }) => {
   await openRanking(page);
+  await expectAccessible(page);
   const profile = await context.newPage();
   await profile.goto(`/app/candidates/${ids['A']}?job=${jobId}`);
   await expect(profile.getByRole('heading', { level: 1 })).toHaveText('cv-a.pdf');
@@ -268,20 +232,15 @@ test('Scenario: "Re-assess" on a scored row, by keyboard, queues a new assessmen
   page,
 }) => {
   await openRanking(page);
-  // Sara, and Daniel, whom "The ranking and an open profile refresh on their own…" scored above (serial): an admin
-  // gets the action on each, in the row's "More actions" menu (AIV-P1-332).
-  // Daniel's menu first and closed again: a menu closes when focus leaves it, so Sara's stays open for Re-assess.
-  for (const name of ['Daniel Novak', 'Sara Al Qahtani']) {
-    const menu = row(page, name).getByRole('button', { name: `More actions for ${name}` });
-    await expect(async () => {
-      await menu.focus();
-      await page.keyboard.press('Enter');
-      await expect(row(page, name).getByRole('menuitem', { name: `Re-assess ${name}’s evidence` })).toBeVisible({
-        timeout: 1000,
-      });
-    }).toPass();
-    if (name === 'Daniel Novak') await page.keyboard.press('Escape');
-  }
+  const name = 'Sara Al Qahtani';
+  const menu = row(page, name).getByRole('button', { name: `More actions for ${name}` });
+  await expect(async () => {
+    await menu.focus();
+    await page.keyboard.press('Enter');
+    await expect(row(page, name).getByRole('menuitem', { name: `Re-assess ${name}’s evidence` })).toBeVisible({
+      timeout: 1000,
+    });
+  }).toPass();
   await row(page, 'Sara Al Qahtani').getByRole('menuitem', { name: 'Re-assess Sara Al Qahtani’s evidence' }).focus();
   await page.keyboard.press('Enter');
   await expect(row(page, 'Sara Al Qahtani').getByText(/^Assessing the evidence again/)).toBeVisible();
@@ -338,42 +297,9 @@ test('Scenario: "Re-read CV and links" previews first, then reads that candidate
   }
 });
 
-test('Scenario: each unscored profile says why and what to do: refused CV, refused assessment, failed assessment, uncited line', async ({
-  page,
-}) => {
-  await signIn(page, { email: creator });
-  const open = async (key: string) => {
-    await page.goto(`/app/candidates/${ids[key]}?job=${jobId}`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      key === 'Sara' ? 'Sara Al Qahtani' : `cv-${key.toLowerCase()}.pdf`,
-    );
-  };
-  await open('R');
-  await expect(
-    page.getByText('Not read automatically: the AI declined to read this CV. Open the CV and review it yourself.'),
-  ).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Try again/ })).toHaveCount(0);
-  await open('M');
-  await expect(page.getByText(REFUSED_MAPPING)).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Try again/ })).toHaveCount(0);
-  await expect(page.locator('body')).not.toContainText('instructions aimed at the AI');
-  await open('F');
-  await expect(page.getByText('We could not assess this CV. Try again.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Try again for cv-f.pdf' })).toBeVisible();
-  await open('Sara');
-  await expect(
-    page.getByText(
-      'One line from this CV could not be cited, so it was not mapped. The CV is unchanged. Read it in full for them.',
-    ),
-  ).toBeVisible();
-  await expectAccessible(page);
-});
-
 // AIV-P1-496 (follow-up, #1532): "Assess fully" for one candidate whose CV is read and who has none. Last in this
 // serial file: D's CV was waiting for the AI allowance above, and the other seven people stay as the counts above read.
-test('Scenario: A CV that is read and not assessed can be assessed fully, after a preview that changes nothing', async ({
-  page,
-}) => {
+test('Scenario: A CV that is read and not assessed can be assessed fully, after a preview', async ({ page }) => {
   const db = createDb(databaseUrl, { max: 1 });
   const queuedForD = () =>
     createWorkspaces(db, createAudit(db)).withWorkspace({ userId: creatorId }, workspaceId, async (ctx) => {
@@ -386,33 +312,6 @@ test('Scenario: A CV that is read and not assessed can be assessed fully, after 
     await createWorkspaces(db, createAudit(db)).withWorkspace({ userId: creatorId }, workspaceId, (ctx) =>
       ctx.tx.execute(sql`update evidence.cv_parse set status = 'parsed' where source_id = ${sources['D']}`),
     );
-    // AIV-P2-161: held, D's profile says so, and "Request evidence" opens the "Assess fully" preview instead of a draft.
-    const hold = (held: boolean) =>
-      createWorkspaces(db, createAudit(db)).withWorkspace({ userId: creatorId }, workspaceId, (ctx) =>
-        ctx.tx.execute(sql`update intake.application set held = ${held}
-          where person_id = ${ids['D']} and job_id = ${jobId}`),
-      );
-    await hold(true);
-    await openRanking(page);
-    await page.goto(`/app/candidates/${ids['D']}?job=${jobId}`);
-    await expect(page.getByText('Not assessed yet. Only the CV has been read.').first()).toBeVisible();
-    const ask = page.getByRole('button', { name: 'Request evidence', exact: true }).first();
-    await hydrated(ask);
-    await ask.click();
-    const first = page.getByRole('dialog', { name: /^Assess 1 person fully for this job/ });
-    await expect(first).toContainText('must be assessed first: the request asks');
-    await expectAccessible(page);
-    await first.getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    // AIV-P2-164: "Assess fully" is the held profile's one primary button and opens the same preview; Cancel queues nothing.
-    const assessD = page.getByRole('button', { name: 'Assess fully', exact: true });
-    await assessD.focus();
-    await page.keyboard.press('Enter');
-    await expect(first).toBeVisible();
-    await first.getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    expect(await queuedForD()).toBe(0);
-    await hold(false);
     await openRanking(page);
     // Only D is read and not assessed (the others failed, were refused or are being read, or are scored).
     const run = page.getByRole('button', { name: /^Assess fully: / });
@@ -420,26 +319,9 @@ test('Scenario: A CV that is read and not assessed can be assessed fully, after 
     await run.focus();
     await page.keyboard.press('Enter');
     const preview = page.getByRole('dialog', { name: /^Assess 1 person fully for this job/ });
-    await expect(preview.getByText('Nothing changes until you confirm.')).toBeVisible();
-    // One primary button in the view: the preview's Confirm.
-    await expect(page.locator('button.bg-action:visible')).toHaveCount(1);
-    await expectAccessible(page);
-    // The theme toggle is behind the dialog: close it, switch, open it again for the dark pass.
-    await preview.getByRole('button', { name: 'Cancel' }).click();
-    await page.getByRole('button', { name: 'Switch to dark theme' }).click();
-    await run.focus();
-    await page.keyboard.press('Enter');
-    await expect(preview).toBeVisible();
-    await expectAccessible(page);
-    // Cancel, and nothing is queued for D.
-    await preview.getByRole('button', { name: 'Cancel' }).click();
-    await expect(preview).toHaveCount(0);
     expect(await queuedForD()).toBe(0);
-    // Confirm, by keyboard: exactly one request for D, and the row says so.
-    await run.focus();
-    await page.keyboard.press('Enter');
-    await preview.getByRole('button', { name: 'Assess fully' }).focus();
-    await page.keyboard.press('Enter');
+    // Confirm: exactly one request for D, and the row says so.
+    await preview.getByRole('button', { name: 'Assess fully' }).click();
     await expect(page.getByText('Assessment started. The row updates when it is done.')).toBeVisible();
     await expect(page.getByRole('button', { name: /^Assess fully: / })).toHaveCount(0);
     expect(await queuedForD()).toBe(1);

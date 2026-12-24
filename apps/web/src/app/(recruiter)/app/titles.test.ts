@@ -18,6 +18,7 @@ describe('page titles (WCAG 2.4.2)', () => {
     expect((await inbox()).title).toBe('Inbox');
     expect((await jobs()).title).toBe('Jobs');
     expect((await appLayout()).title).toEqual({ template: '%s · Credalent', default: 'Credalent' });
+    expect((await appLayout()).robots).toEqual({ index: false, follow: false });
   });
 
   // The server sends "Not found", but once the page has hydrated the browser shows the title its metadata gave. Metadata

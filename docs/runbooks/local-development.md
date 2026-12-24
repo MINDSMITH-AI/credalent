@@ -72,7 +72,7 @@ Recruiter sign-in needs the External ID settings ([recruiter-sign-in.md](recruit
 
 ## MCP Apps widgets (ChatGPT and Claude)
 
-The widgets the MCP server serves as `ui://` resources (AIV-P1-238, AIV-P1-239: the ranking and the candidate card) are built by `apps/web/src/features/mcp-widgets/build.ts` into one self-contained document each, committed under `generated/`. Rebuild with `pnpm --filter web widgets` and commit the result after changing a widget, `@credalent/ui`, the tokens or a message a widget shows, and after a dependency bump of React, zod, esbuild or Tailwind (Dependabot PRs included): CI runs `pnpm --filter web widgets --check` and fails until the committed bundle matches. Try a widget in the host harness at `/dev/mcp-widgets?widget=ranking&theme=dark` or `?widget=candidate` (`pnpm dev`; `tests/e2e/src/mcp-ranking-widget.spec.ts` and `mcp-candidate-card.spec.ts` drive them).
+The widgets the MCP server serves as `ui://` resources (AIV-P1-238, AIV-P1-239: the ranking and the candidate card) are built by `apps/web/src/features/mcp-widgets/build.ts` into one self-contained document each, committed under `generated/`. Rebuild with `pnpm --filter web widgets` and commit the result after changing a widget, `@credalent/ui`, the tokens or a message a widget shows, and after a dependency bump of React, zod, esbuild or Tailwind (Dependabot PRs included): CI runs `pnpm --filter web widgets --check` and fails until the committed bundle matches. Try a widget in the host harness at `/dev/mcp-widgets?widget=ranking&theme=dark` or `?widget=candidate` (`pnpm dev`; `tests/e2e/src/mcp-ranking-widget.spec.ts` drives both).
 
 ## Adding a module's schema change
 

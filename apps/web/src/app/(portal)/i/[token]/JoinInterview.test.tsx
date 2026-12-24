@@ -6,8 +6,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { JoinView } from '@/features/interview-join/domain/joinInterview.ts';
 import { JoinInterview } from './JoinInterview.tsx';
 
-// AIV-P1-199: what the page shows before and after the tick, from the view the server built. Keyboard, axe and both
-// themes: tests/e2e/src/interview-join.spec.ts. Synthetic cast only.
+// AIV-P1-199: what the page shows before and after the tick, from the view the server built. The journey and
+// axe: tests/e2e/src/interview-join.spec.ts. Synthetic cast only.
 const confirm = vi.hoisted(() => vi.fn());
 const record = vi.hoisted(() => vi.fn());
 vi.mock('@/features/interview-join/services/confirmGuidelines.ts', () => ({ confirmGuidelines: confirm }));

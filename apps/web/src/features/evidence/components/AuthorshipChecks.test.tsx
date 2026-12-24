@@ -57,6 +57,8 @@ describe('AuthorshipChecks', () => {
       }),
       line('Omar Al Suwaidi', 'rag-kit', 'fork'),
       line('Rana Malik', 'eval-notebook', 'checking'),
+      line('Arjun Menon', 'queue-library', 'shared', { ...own, authoredCommits: 83, totalCommits: 249 }),
+      line('Daniel Novak', 'support-search', 'check_live'),
     ]);
     const lines = screen.getAllByRole('listitem');
     expect(lines[0]?.textContent).toContain('Their own work');
@@ -70,6 +72,10 @@ describe('AuthorshipChecks', () => {
     expect(lines[4]?.textContent).toContain('Forked code is not counted as the candidate’s work.');
     expect(lines[5]?.textContent).toContain('Being checked');
     expect(lines[5]?.textContent).toContain('Reading the commit history…');
+    expect(lines[6]?.textContent).toContain('Shared work');
+    expect(lines[6]?.textContent).toContain('Authored 83 of 249 commits.');
+    expect(lines[7]?.textContent).toContain('Check live');
+    expect(lines[7]?.textContent).toContain('This repository is private or no longer exists.');
     // No pronoun, no claim of a second source or of anyone having been asked.
     expect(screen.getByRole('region', { name: 'Authorship checks' }).textContent).not.toMatch(
       /\b(her|his|she|he)\b|confirmed|has been asked/i,

@@ -8,7 +8,7 @@ import { useCompetencyDraftController } from './useCompetencyDraftController.ts'
 import { useNewJobController } from './useNewJobController.ts';
 
 // AIV-P1-481 and AIV-P1-482: the scoring guide editor changes only what the recruiter changes, and a save moves to the
-// saved job once. The pages around them are tests/e2e job-new-keeps-work.spec.ts and job-editor.spec.ts.
+// saved job once.
 const draftCompetencies = vi.fn<(form: FormData) => Promise<DraftResult>>();
 const addJob = vi.fn();
 const duplicateRubric = vi.fn<(jobId: string) => Promise<DraftCompetency[] | null>>();
@@ -357,6 +357,21 @@ describe('AIV-P1-E23: new rows and rebalanced weights', () => {
     expect(view.result.current.errors[id]).toBeUndefined();
     act(() => view.result.current.onTouch(id));
     expect(view.result.current.errors[id]).toEqual({ name: true });
+  });
+
+  it('a nameless row blocks Save and opens to be fixed (AIV-P1-010)', async () => {
+    const view = await added();
+    act(() => view.result.current.onAdd());
+    const id = view.result.current.editingId ?? '';
+    let allowed = true;
+    act(() => {
+      allowed = view.result.current.onSaving();
+    });
+    expect([allowed, view.result.current.editingId, view.result.current.errors[id]]).toEqual([
+      false,
+      id,
+      { name: true },
+    ]);
   });
 
   it('says so when adding a row changed the other weights', async () => {

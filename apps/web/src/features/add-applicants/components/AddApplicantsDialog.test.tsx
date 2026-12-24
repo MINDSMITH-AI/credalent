@@ -159,6 +159,31 @@ describe('Add CVs list (AIV-P1-111)', () => {
   });
 });
 
+// AIV-P1-104, AIV-P1-165: nothing is chosen or ticked for the recruiter, and the hint under the box says what is missing.
+/** The disabled add button's hint. */
+const hint = () => {
+  const add = screen.getByRole('button', { name: 'Add 1 CV' });
+  expect(add).toHaveProperty('disabled', true);
+  return document.getElementById(add.getAttribute('aria-describedby') ?? '')?.textContent;
+};
+
+describe('Scenario: The add button waits for the confirmation', () => {
+  const confirmation = 'I am responsible for having the right to process these CVs for Senior AI Engineer.';
+  it('an unticked box: the source first, then the tick', async () => {
+    const onConfirmedChange = vi.fn();
+    show({ source: '', confirmed: false, canSubmit: false, onConfirmedChange });
+    expect(hint()).toBe('Choose where they came from to add them.');
+    cleanup();
+    show({ confirmed: false, canSubmit: false, onConfirmedChange });
+    expect(hint()).toBe('Confirm the line above to add these CVs.');
+    const box = screen.getByRole('checkbox', { name: confirmation });
+    expect(box).toHaveProperty('checked', false);
+    box.focus();
+    await userEvent.keyboard(' ');
+    expect(onConfirmedChange).toHaveBeenCalledWith(true);
+  });
+});
+
 // AIV-P1-102: the check before adding, from plain props.
 describe('Scenario: The check summarises the batch', () => {
   const check = (key: string, extra: Partial<CvCheck> = {}): CvCheck => ({

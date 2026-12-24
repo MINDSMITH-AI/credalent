@@ -127,6 +127,8 @@ describe('Feature: Against what the job needs', () => {
   // "Cost and reliability" and "Performance testing" rows failed.
   // SAFETY: mutation check: `row.inspected === false ?` -> `row.proven === 0 ?` (the label applied whenever proven is
   // 0) -> the "Performance testing" row failed (a work sample at level 0 read "Not inspected yet · claimed")
+  // SAFETY: mutation check: `row.inspected === false` -> `false` on notInspectedLabel -> the two "Not inspected yet"
+  // rows failed
   it.each([
     ['Test automation frameworks', 'Not inspected yet · claimed', 'text-text-2'],
     ['API and contract testing', 'Not inspected yet', 'text-text-2'],

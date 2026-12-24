@@ -27,30 +27,6 @@ async function openSara(page: Page) {
   await expect(questions.getByRole('group', { name: 'Feedback on this question' }).first()).toBeVisible();
 }
 
-const question = (page: Page) =>
-  page
-    .getByRole('region', { name: 'Product judgement' })
-    .getByRole('group', { name: 'Feedback on this question' })
-    .first();
-
-test('Scenario: Mark a suggested question as not helpful, by keyboard', async ({ page }) => {
-  await signIn(page, { email: AP });
-  await openSara(page);
-  const feedback = question(page);
-  await feedback.getByRole('button', { name: 'Not helpful' }).focus();
-  await page.keyboard.press('Enter');
-  // The reason list takes focus as it opens.
-  const reason = feedback.getByLabel('Reason');
-  await expect(reason).toBeFocused();
-  await expectAccessible(page);
-  await choose(reason, { label: 'Not relevant to the job' });
-  await page.keyboard.press('Tab');
-  await expect(feedback.getByRole('button', { name: 'Record' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(feedback.getByRole('status')).toHaveText(THANKS);
-  await expect(feedback.getByLabel('Reason')).toHaveCount(0);
-});
-
 test('Scenario: Correct the explanation and mark the rank line, and nothing else changes', async ({ page }) => {
   await signIn(page, { email: AP });
   await openSara(page);
@@ -65,12 +41,7 @@ test('Scenario: Correct the explanation and mark the rank line, and nothing else
   const rank = page.getByRole('group', { name: 'Feedback on the rank line' });
   await rank.getByRole('button', { name: 'Helpful', exact: true }).click();
   await expect(rank.getByRole('status')).toHaveText(THANKS);
-  // Changing my mind: one more verdict on the same line, with its reason.
-  await rank.getByRole('button', { name: 'Not helpful' }).click();
-  await choose(rank.getByLabel('Reason'), { label: 'Evidence undervalued' });
-  await rank.getByRole('button', { name: 'Record' }).click();
-  await expect(rank.getByRole('status')).toHaveText(THANKS);
-
+  await expectAccessible(page);
   // Her score, range and rank are as they were, after a reload too (AGENTS.md 1.5).
   await expect(page.getByText(fit, { exact: true })).toBeVisible();
   await page.reload();

@@ -9,7 +9,7 @@ import {
 import { JobClosedError } from '@credalent/jobs';
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { z } from 'zod';
-import { currentMembership, freshSecondFactor, workspaceAction } from './workspace.ts';
+import { clientName, currentMembership, freshSecondFactor, workspaceAction } from './workspace.ts';
 
 const W1 = '0190d4a2-0000-7000-8000-000000000001';
 const session = vi.fn<() => Promise<string | null>>();
@@ -18,6 +18,7 @@ const fake = {
   withWorkspace: vi.fn(),
   authorize: vi.fn(),
   getWorkspace: vi.fn(),
+  listClients: vi.fn(async () => [{ id: 'c1', name: 'Falcon Pay' }]),
 };
 
 const telemetry = vi.hoisted(() => ({
@@ -260,5 +261,15 @@ describe('the trial-ended notice', () => {
     config.PILOT_MODE = 'on';
     expect(await told('admin', '2020-01-01')).toBe(false);
     config.PILOT_MODE = 'off';
+  });
+});
+
+// AIV-P1-165: an agency's client list is the agency's own.
+describe('clientName', () => {
+  // SAFETY: mutation check: removed the role check from clientName -> this test failed (a hiring owner read the clients)
+  it('names the client for a recruiter, and reads nothing for a hiring owner', async () => {
+    expect(await clientName({ ...ctx, role: 'hiring_owner' }, 'c1')).toBeNull();
+    expect(fake.listClients).not.toHaveBeenCalled();
+    expect(await clientName({ ...ctx, role: 'recruiter' }, 'c1')).toBe('Falcon Pay');
   });
 });

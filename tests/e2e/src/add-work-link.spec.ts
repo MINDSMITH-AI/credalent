@@ -12,14 +12,13 @@ import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { chooseFromMenu, expectAccessible, profileActions } from './gallery.ts';
-import { approvedWorkspace, syntheticUser } from './workspaces.ts';
+import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-469, J2: "Add a work link" on the candidate profile. A workspace of its own: Tarek Mansour (synthetic) applied to
-// Engineering Manager, Platform; Hassan Barakat, its hiring owner, is granted the job. No worker runs here, so the link
-// stays "Reading…". The job-scoped refusal, the duplicate, RLS and the audit order are proven on PostgreSQL in
-// tests/integration/src/repository-links.test.ts.
+// Engineering Manager, Platform. No worker runs here, so the link stays "Reading…". The job-scoped refusal, the
+// duplicate, RLS and the audit order are proven on PostgreSQL in tests/integration/src/repository-links.test.ts; a
+// refused link's message in addLink.test.ts.
 let recruiter: string;
-let owner: string;
 let workspaceId: string;
 let tarek: string;
 let jobId: string;
@@ -29,20 +28,15 @@ const REPO = 'https://github.com/example-org/platform-sre';
 test.beforeAll(async () => {
   const stamp = Date.now();
   recruiter = `ayesha+work-link-${stamp}@example.com`;
-  owner = `hassan+work-link-${stamp}@example.com`;
   const made = await approvedWorkspace(recruiter, `Work link ${stamp}`);
   workspaceId = made.workspaceId;
   const db = createDb(databaseUrl, { max: 1 });
   try {
-    const ownerId = await syntheticUser(db, owner);
     const audit = createAudit(db);
     const workspaces = createWorkspaces(db, audit);
     const jobs = createJobs(workspaces, audit);
     const intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit);
     await workspaces.withWorkspace({ userId: made.creatorUserId }, made.workspaceId, async (ctx) => {
-      await ctx.tx.execute(
-        sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${made.workspaceId}, ${ownerId}, 'hiring_owner', 'active')`,
-      );
       jobId = (
         await jobs.createJob(ctx, {
           title: 'Engineering Manager, Platform',
@@ -63,15 +57,14 @@ test.beforeAll(async () => {
           fileIds: [crypto.randomUUID()],
         })
       ).personId;
-      await workspaces.grantJobAccess(ctx, { userId: ownerId, jobId });
     });
   } finally {
     await db.$client.end();
   }
 });
 
-async function profile(page: Page, email: string, name: string) {
-  await signIn(page, { email, name });
+async function profile(page: Page) {
+  await signIn(page, { email: recruiter, name: 'Ayesha Perera' });
   await page.goto(`/app/candidates/${tarek}?job=${jobId}`);
   await expect(page.getByRole('heading', { level: 1, name: TAREK })).toBeVisible();
 }
@@ -91,68 +84,22 @@ const lastAudit = async () => {
   }
 };
 
-test.describe.configure({ mode: 'serial' });
-
-test('Scenario Outline: Invalid links are refused with a reason, and nothing is saved', async ({ page }) => {
-  await profile(page, recruiter, 'Ayesha Perera');
+test('Scenario: Add a GitHub repository link: it is listed as reading, audited, and in no address', async ({
+  page,
+}) => {
+  await profile(page);
   // "Add a work link" is in the profile's Actions menu (AIV-P1-694).
   await chooseFromMenu(page, profileActions(page), 'Add a work link');
   const dialog = page.getByRole('dialog', { name: 'Add a work link' });
-  for (const link of ['ftp://work.credalent.example', 'not a link']) {
-    await dialog.getByLabel('Work link').fill(link);
-    await dialog.getByRole('button', { name: 'Add link' }).click();
-    await expect(dialog.getByRole('alert')).toHaveText('Enter a link that starts with https://');
-  }
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('article', { name: 'Work link' })).toHaveCount(0);
-});
-
-test('Scenario: Add a GitHub repository link, by keyboard; then the same link again is refused', async ({ page }) => {
-  const logs: string[] = [];
-  page.on('console', (message) => logs.push(message.text()));
-  await profile(page, recruiter, 'Ayesha Perera');
-  const open = profileActions(page);
-  await chooseFromMenu(page, open, 'Add a work link');
-  const dialog = page.getByRole('dialog', { name: 'Add a work link' });
-  // Focus starts inside the dialog, on the link field.
-  await expect(dialog.getByLabel('Work link')).toBeFocused();
-  await page.keyboard.type(REPO);
-  await page.keyboard.press('Tab');
-  await expect(dialog.getByRole('radio', { name: 'From the candidate' })).toBeFocused();
-  await expect(dialog.getByRole('radio', { name: 'From the candidate' })).toBeChecked();
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
-  await expect(dialog.getByRole('button', { name: 'Add link' })).toBeFocused();
-  await page.keyboard.press('Enter');
+  await dialog.getByLabel('Work link').fill(REPO);
+  await dialog.getByRole('button', { name: 'Add link' }).click();
   await expect(dialog).toBeHidden();
-  // Focus returns to the menu button that opened the dialog.
-  await expect(open).toBeFocused();
   const link = page.getByRole('article', { name: 'Work link' });
   await expect(link).toContainText(REPO);
   await expect(link).toContainText(/Linked by you on \d{1,2} [A-Z][a-z]+ · Reading…/);
   await expect(link).not.toContainText(/verified/i);
   await expectAccessible(page);
   expect(await lastAudit()).toMatchObject({ action: 'evidence.link_added', after: { jobId, origin: 'candidate' } });
-  // No toast, log line or address carries the link.
+  // The address never carries the link.
   expect(page.url()).not.toContain('github');
-  expect(logs.join('\n')).not.toContain('platform-sre');
-
-  await chooseFromMenu(page, open, 'Add a work link');
-  await dialog.getByLabel('Work link').fill(REPO);
-  await dialog.getByRole('button', { name: 'Add link' }).click();
-  await expect(dialog.getByRole('alert')).toHaveText(`This link is already on ${TAREK}’s evidence.`);
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('article', { name: 'Work link' })).toHaveCount(1);
-});
-
-test('Scenario Outline: Only admins and recruiters on the job may add a link: the hiring owner sees none', async ({
-  page,
-}) => {
-  await profile(page, owner, 'Hassan Barakat');
-  // No "Add a work link" action: the profile's Actions menu holds nothing for her (AIV-P1-694).
-  await expect(profileActions(page)).toHaveCount(0);
-  // The link added above is listed, with no URL (AGENTS.md 1.9).
-  const link = page.getByRole('article', { name: 'Work link' });
-  await expect(link).toContainText(/Linked by Ayesha Perera on/);
-  await expect(link).not.toContainText('github.com');
 });

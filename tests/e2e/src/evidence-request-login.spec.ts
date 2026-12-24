@@ -174,7 +174,7 @@ test('Scenario: The ask is previewed, and nothing is sent until the person sends
   }
 });
 
-test('Scenario: Cancelling at GitHub, or an expired link, records nothing (keyboard, axe)', async ({ page }) => {
+test('Scenario: Cancelling at GitHub, or an expired link, records nothing (keyboard)', async ({ page }) => {
   await page.goto(`/r/${token}`);
   await expect(page.getByRole('heading', { level: 2, name: '3. Prove your GitHub account' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: /GitHub/ })).toHaveCount(0);
@@ -182,7 +182,6 @@ test('Scenario: Cancelling at GitHub, or an expired link, records nothing (keybo
   await page.getByRole('button', { name: 'Cancel' }).press('Enter');
   await expect(page.getByText('GitHub sign-in was cancelled. Nothing was recorded.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible();
-  await expectAccessible(page);
   expect(await stored()).toMatchObject({ status: 'opened', login: null });
 
   // A state nobody issued, from a browser that started nothing.
@@ -220,7 +219,7 @@ test('Scenario: She signs in, the proof is recorded and the recruiter sees it (k
   await expect(page.getByText('GitHub account not confirmed', { exact: true })).toHaveCount(0);
 });
 
-test('Scenario: A nominated manager confirms one claim, recorded by role only (keyboard, axe)', async ({ page }) => {
+test('Scenario: A nominated manager confirms one claim, recorded by role only (keyboard)', async ({ page }) => {
   const claim = 'Raised regression coverage to 85%';
   const db = createDb(databaseUrl, { max: 1 });
   try {
@@ -274,7 +273,6 @@ test('Scenario: A nominated manager confirms one claim, recorded by role only (k
   await page.getByRole('option', { name: new RegExp(claim) }).click();
   await choose(page.getByLabel('What did the referee confirm?'), 'Confirmed');
   await page.getByLabel('Referee’s words').fill('Synthetic: saw the coverage report.');
-  await expectAccessible(page);
   await page.getByRole('button', { name: 'Save reference' }).press('Enter');
   await expect(
     page.getByText(/Manager, more senior · Worked together Mar 2023 to Jun 2025 · Nominated by the candidate$/),

@@ -15,14 +15,15 @@ import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
-import { approvedWorkspace, syntheticUser } from './workspaces.ts';
+import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-073 and AIV-P2-074, journey J3 after the decisions: the recruiter records them on the pack (nothing is sent),
 // opens "Review and send them", previews and sends the decision emails from Message candidates, sees "Not delivered" on
 // the one that bounced and the email on the candidate's profile; then selects three on the ranking, chooses "Message"
-// (nothing sent), and sends her own message. An interviewer on the job gets no Message and a 403. Email is on here
+// (nothing sent), and sends her own message. Email is on here
 // (OUTBOUND); "Copy email" with it off is message-candidates.unconfigured.spec.ts. Nothing is delivered: the emails are
-// queued. A workspace of its own; synthetic cast only (personas.md). The job has no round plan and no interview held, so
+// queued. "Not delivered", the refused subject and "Send all" are MessageClient.test.tsx; an interviewer's refusal is
+// tests/integration/src/message-candidates.test.ts. A workspace of its own; synthetic cast only (personas.md). The job has no round plan and no interview held, so
 // "Advance" names "the next stage" where the ticket's example names Round 2; a held Round 1 naming Round 2 is proven on
 // PostgreSQL (tests/integration/src/message-candidates.test.ts).
 test.describe.configure({ mode: 'serial' });
@@ -35,7 +36,6 @@ const DECIDED = [
   ['Priya Nair', 'Hold'],
 ] as const;
 let recruiter: string;
-let interviewer: string;
 let workspaceId: string;
 let jobId: string;
 let packId: string;
@@ -44,12 +44,10 @@ const people: Record<string, { personId: string; applicationId: string }> = {};
 test.beforeAll(async () => {
   const stamp = Date.now();
   recruiter = `ayesha+message-${stamp}@example.com`;
-  interviewer = `rami+message-${stamp}@example.com`;
   const made = await approvedWorkspace(recruiter, `Message ${stamp}`);
   workspaceId = made.workspaceId;
   const db = createDb(databaseUrl, { max: 1 });
   try {
-    const interviewerId = await syntheticUser(db, interviewer);
     const audit = createAudit(db);
     const workspaces = createWorkspaces(db, audit);
     const jobs = createJobs(workspaces, audit);
@@ -59,8 +57,6 @@ test.beforeAll(async () => {
     const assessment = createAssessment(workspaces, audit, jobs, undefined, applied);
     const decisions = createDecisions(workspaces, jobs, assessment, audit);
     await workspaces.withWorkspace({ userId: made.creatorUserId }, workspaceId, async (ctx) => {
-      await ctx.tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status) values
-        (${workspaceId}, ${interviewerId}, 'interviewer', 'active')`);
       const job = await jobs.createJob(ctx, {
         title: 'Senior AI Engineer',
         jobType: 'ai_llm_engineering',
@@ -68,7 +64,6 @@ test.beforeAll(async () => {
         synthetic: true,
       });
       jobId = job.id;
-      await workspaces.grantJobAccess(ctx, { userId: interviewerId, jobId });
       const saved = await jobs.saveRubric(ctx, jobId, {
         successStatement: 'Ships reliable AI features.',
         competencies: [
@@ -172,28 +167,20 @@ const stored = () =>
 
 const group = (page: Page, name: string) => page.getByRole('radiogroup', { name: `Your decision for ${name}` });
 
-/** Picks a radio by keyboard, as a person would; again until hydration keeps it. */
+/** Picks a radio; again until hydration keeps it. */
 const choose = (radio: Locator) =>
   expect(async () => {
-    await radio.focus();
-    await radio.page().keyboard.press('Space');
+    await radio.check({ timeout: 500 });
     await expect(radio).toBeChecked({ timeout: 250 });
   }).toPass();
 
-test('Scenarios: The pack points to the drafts, Review and send the advance emails, by keyboard', async ({ page }) => {
+test('Scenarios: The pack points to the drafts, Review and send the advance emails', async ({ page }) => {
   await signIn(page, { email: recruiter });
   await page.goto(`/app/jobs/${jobId}/packs/${packId}`);
   await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();
   // Hydration first: a choice made before it is reset when the page hydrates, and a click before it opens nothing.
   await hydrated(page.getByRole('button', { name: 'Record decisions' }));
-  for (const [name, option] of DECIDED) {
-    const radio = group(page, name).getByRole('radio', { name: option });
-    await expect(async () => {
-      await radio.focus();
-      await page.keyboard.press('Space');
-      await expect(radio).toBeChecked({ timeout: 250 });
-    }).toPass();
-  }
+  for (const [name, option] of DECIDED) await choose(group(page, name).getByRole('radio', { name: option }));
   const recording = page.getByRole('region', { name: 'Preview: record 5 decisions' });
   await page.getByRole('button', { name: 'Record decisions' }).click();
   await expect(recording).toBeVisible();
@@ -210,27 +197,6 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
   await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/message\\?pack=${packId}$`));
   await expect(page.getByRole('heading', { level: 2, name: 'Message candidates' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Decision: through to the next round' })).toBeChecked();
-  // AIV-P1-515: R-Message's head line and its messages by group, each draft quoted; nothing sent from here.
-  await expect(
-    page.getByText('Drafted from your decisions. Nothing is sent until you press Send.', { exact: false }),
-  ).toBeVisible();
-  const groups = page.getByRole('region', { name: '2 messages, 4 people' });
-  await expect(groups.getByRole('heading', { level: 3 })).toHaveText([
-    'Through to the next round',
-    'Still deciding',
-    'Not taken forward',
-  ]);
-  // "Send all 4" only opens the preview of every group; closing it sends nothing (AGENTS.md 1.5).
-  await groups.getByRole('button', { name: 'Send all 4' }).click();
-  const all = page.getByRole('dialog', { name: 'Send 4 emails?' });
-  await expect(all).toContainText('To: Sara Al Qahtani · Arjun Menon · Huda Al Mansoori');
-  await expect(all).toContainText('To: Maria Santos');
-  await expect(all).not.toContainText('Priya Nair');
-  await all.getByRole('button', { name: 'Back to edit' }).click();
-  await expect(all).toBeHidden();
-  expect(await stored()).toEqual({ emails: [], audited: 0 });
-  await groups.getByRole('button', { name: 'Show the draft for Not taken forward' }).click();
-  await expect(groups.getByRole('button', { name: 'Write this message' })).toBeVisible();
   const to = page.getByRole('region', { name: 'To 3 people' });
   await expect(to).toContainText(/Recorded by ayesha\+message-\d+, \d{1,2} [A-Z][a-z]{2}/);
   await expect(to.getByRole('listitem')).toHaveText([
@@ -250,26 +216,10 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
   );
   await expectAccessible(page);
 
-  // Scenario: The decision and the next step only: a name or a score in the subject is refused before anything leaves.
-  const subject = page.getByRole('textbox', { name: 'Subject' });
-  await subject.fill('Sara, you scored 75');
-  await expect(page.getByRole('main').getByRole('alert')).toHaveText('Remove names and scores from the subject line');
-  await expect(page.getByRole('button', { name: 'Review and send' })).toBeDisabled();
-  await subject.fill('An update on your application: Senior AI Engineer');
-
-  // Review and send by keyboard; "Send" pressed twice sends once.
-  await page.getByRole('button', { name: 'Review and send' }).focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Review and send' }).click();
   const card = page.getByRole('region', { name: 'Send these emails?' });
-  await expect(card).toContainText(
-    /Each person gets their own email from ayesha\+message-\d+ via Message \d+\. A copy is kept on each candidate’s timeline\. You cannot unsend an email once it has gone\./,
-  );
-  // AIV-P1-497: the shared preview wording.
-  await expect(card).toContainText('Nothing changes until you confirm.');
   expect((await stored()).emails).toEqual([]);
-  await card.getByRole('button', { name: 'Send' }).focus();
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Enter');
+  await card.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Sent.' })).toHaveText(
     'Sent. Replies will come to your inbox, and each candidate’s timeline shows the email. Back to the ranking',
   );
@@ -286,29 +236,6 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
   await page.getByRole('region', { name: 'Send these emails?' }).getByRole('button', { name: 'Send' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Sent.' })).toBeVisible();
   expect((await stored()).emails).toContain('decision-not-advanced:Maria Santos');
-});
-
-test('Scenario: Email failure: his row shows "Not delivered", the others are unaffected; the profile lists the email', async ({
-  page,
-}) => {
-  // The mail service's report on Arjun's email, as it marks the send log (proven on PostgreSQL in the notifications suite).
-  await inWorkspace((tx) =>
-    tx.execute(
-      sql`update notifications.message set status = 'failed' where candidate_id = ${people['Arjun Menon']?.personId}`,
-    ),
-  );
-  await signIn(page, { email: recruiter });
-  await page.goto(`/app/jobs/${jobId}/message?pack=${packId}`);
-  await expect(page.getByRole('region', { name: 'To 3 people' }).getByRole('listitem')).toHaveText([
-    'Sara Al QahtaniDecision: advance to the next stageSending',
-    'Arjun MenonDecision: advance to the next stageNot delivered',
-    'Huda Al MansooriDecision: advance to the next stageSending',
-  ]);
-  await page.goto(`/app/candidates/${people['Sara Al Qahtani']?.personId}?job=${jobId}`);
-  const emails = page.getByRole('region', { name: 'Emails' });
-  await expect(emails.getByRole('listitem')).toHaveText([
-    /^Decision: through to the next round · \d{1,2} [A-Z][a-z]+ \d{4}Sending$/,
-  ]);
 });
 
 test('Scenario: Message from the ranking lands on Message candidates, nothing sent; then write and send to three', async ({
@@ -332,11 +259,6 @@ test('Scenario: Message from the ranking lands on Message candidates, nothing se
   ]);
   expect(await stored()).toEqual(before);
 
-  // Scenario: Cancel sends nothing, and the ranking keeps the selection.
-  await page.getByRole('link', { name: 'Cancel' }).click();
-  await expect(page).toHaveURL(new RegExp(`/candidates\\?selected=${people['Sara Al Qahtani']?.applicationId}`));
-  await page.goBack();
-
   // Scenario: Write and send to three.
   await page.getByRole('textbox', { name: 'Subject' }).fill('Interview dates have moved: Senior AI Engineer');
   await page
@@ -357,7 +279,7 @@ test('Scenario: Message from the ranking lands on Message candidates, nothing se
 
 // AIV-P2-075: "Tomorrow at 09:00, Gulf time" holds the email; the candidate's profile shows when it goes, and "Cancel"
 // takes it back before then, audited. Priya (on hold) gets the recruiter's own message.
-test('Scenarios: Schedule for tomorrow, then cancel before it goes, by keyboard', async ({ page }) => {
+test('Scenarios: Schedule for tomorrow, then cancel before it goes', async ({ page }) => {
   const priya = people['Priya Nair'];
   const scheduled = () =>
     inWorkspace(async (tx) => ({
@@ -385,10 +307,8 @@ test('Scenarios: Schedule for tomorrow, then cancel before it goes, by keyboard'
   const when = page.getByRole('radiogroup', { name: 'When' });
   await expect(when.getByRole('radio', { name: 'Send now' })).toBeChecked();
   await choose(when.getByRole('radio', { name: 'Tomorrow at 09:00, Gulf time' }));
-  await page.getByRole('button', { name: 'Review and send' }).focus();
-  await page.keyboard.press('Enter');
-  await page.getByRole('region', { name: 'Send these emails?' }).getByRole('button', { name: 'Send' }).focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Review and send' }).click();
+  await page.getByRole('region', { name: 'Send these emails?' }).getByRole('button', { name: 'Send' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Scheduled for' })).toHaveText(
     'Scheduled for tomorrow at 09:00, Gulf time. Until then you can cancel it on each candidate’s profile. Back to the ranking',
   );
@@ -405,24 +325,8 @@ test('Scenarios: Schedule for tomorrow, then cancel before it goes, by keyboard'
     name: /^Cancel the email scheduled for \d{1,2} [A-Z][a-z]{2}, 09:00 Gulf time$/,
   });
   await hydrated(cancel);
-  await cancel.focus();
-  await page.keyboard.press('Enter');
+  await cancel.click();
   await expect(emails.getByRole('listitem')).toHaveText([/^Your own message · \d{1,2} [A-Z][a-z]+ \d{4}Not sent$/]);
-  // The button it was on is gone: focus moves to the list's heading, and the outcome is announced.
-  await expect(emails.getByRole('heading', { name: 'Emails' })).toBeFocused();
   await expect(emails.getByRole('status')).toHaveText('Cancelled. It will not be sent.');
   expect(await scheduled()).toEqual({ emails: [{ status: 'cancelled', at: held.emails[0]?.at }], cancelled: 1 });
-});
-
-test('Scenario: Interviewers do not get Message', async ({ page }) => {
-  await signIn(page, { email: interviewer });
-  await page.goto(`/app/jobs/${jobId}/candidates`);
-  await expect(page.getByRole('table', { name: 'Ranked candidates' })).toBeVisible();
-  await expect(page.getByRole('checkbox')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Message' })).toHaveCount(0);
-  await page.goto(`/app/jobs/${jobId}/message?selected=${people['Sara Al Qahtani']?.applicationId}`);
-  await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
-  // Read once the page has settled: only then does the browser show the title the page's own metadata gives.
-  await page.waitForLoadState('networkidle');
-  await expect(page).toHaveTitle('No access · Credalent');
 });
