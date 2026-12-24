@@ -24,6 +24,25 @@ export const databaseUrl =
 const oidc = `http://localhost:${oidcPort}`;
 const google = `http://localhost:${googlePort}`;
 const ci = Boolean(process.env['CI']);
+// Which apps this run opens (AIV-P1-729): a run that names projects or spec files starts and warms only theirs. The
+// pull request smoke run names files and no project (e2e.yml), so it no longer pays for three dev servers.
+const asked = process.argv.flatMap((arg) => (arg.startsWith('--project=') ? [arg.slice('--project='.length)] : []));
+const files = process.argv.filter((arg) => arg.endsWith('.spec.ts'));
+const runs = (project: string, own: RegExp) =>
+  asked.length > 0 ? asked.includes(project) : files.length === 0 || files.some((file) => own.test(file));
+export const opens = {
+  // Every project but pilot-mode's own.
+  main:
+    asked.length > 0
+      ? asked.some((name) => name !== 'pilot-mode')
+      : !files.length || !files.every((file) => file.endsWith('.pilot.spec.ts')),
+  // Its own specs, and the one main-app spec that opens the email-off app.
+  unconfigured:
+    runs('unconfigured', /\.unconfigured\.spec\.ts$|add-from-candidates\.spec\.ts$/) ||
+    (asked.includes('gallery') &&
+      (!files.length || files.some((file) => file.endsWith('add-from-candidates.spec.ts')))),
+  pilot: runs('pilot-mode', /\.pilot\.spec\.ts$/),
+};
 /** Test-only session secret for the mocked provider; it opens nothing anywhere else. sign-in.spec.ts reads tokens with it. */
 export const e2eAuthSecret = 'e2e-only-not-a-secret-e2e-only-not-a-secret';
 // Test-only values for the mocked provider; they open nothing anywhere else.
@@ -79,7 +98,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     // AIV-P2-049: publishing a catalogue version is permanent and gallery specs read the catalogue (job-industry checks
-    // the whole pack list), so it runs after them locally, and in CI with --no-deps in the publish-unconfigured shard,
+    // the whole pack list), so it runs after them locally, and in CI with --no-deps in the other-apps job,
     // whose database it shares with "publish" and "unconfigured": a spec added there must not depend on the pack list.
     {
       name: 'catalogue-publish',
@@ -92,7 +111,7 @@ export default defineConfig({
       testMatch: /\.unconfigured\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${unconfiguredPort}` },
     },
-    // AIV-P2-094: the closed candidate site. CI runs it in its own shard, on its own database.
+    // AIV-P2-094: the closed candidate site. CI runs it in the other-apps job (e2e.yml).
     {
       name: 'pilot-mode',
       testMatch: /\.pilot\.spec\.ts$/,
@@ -167,43 +186,51 @@ export default defineConfig({
         AI_FAKE_FIXTURES: join(import.meta.dirname, 'ai-fixtures.json'),
       },
     },
-    {
-      // Its own build folder: `next dev` locks the folder, so two servers cannot share `.next`.
-      command: `pnpm --filter web exec next dev --port ${unconfiguredPort}`,
-      url: `http://localhost:${unconfiguredPort}/api/health`,
-      reuseExistingServer: false,
-      timeout: 180_000,
-      env: {
-        APP_ENV: 'local',
-        DATABASE_URL: databaseUrl,
-        NEXT_DIST_DIR: '.next-e2e-unconfigured',
-        ...recruiterAuth,
-        // candidate-sign-in.unconfigured.spec.ts checks the candidate site without candidate sign-in settings.
-        PILOT_MODE: 'off',
-        // AIV-P1-307: the key and public origin the pilot has, with OUTBOUND unset (off): the interview invitation's text
-        // is made for the recruiter to copy, and queues nothing.
-        NOTIFICATIONS_ENCRYPTION_KEY: Buffer.from('e2e-only-not-a-secret-e2e-only!!').toString('base64'),
-        AUTH_URL: `http://localhost:${unconfiguredPort}`,
-      },
-    },
-    {
-      // PILOT_MODE unset, so it is on, as on dev and the pilot: the default is what is tested.
-      command: `pnpm --filter web exec next dev --port ${pilotPort}`,
-      url: `http://localhost:${pilotPort}/api/health`,
-      reuseExistingServer: false,
-      timeout: 180_000,
-      env: {
-        APP_ENV: 'local',
-        DATABASE_URL: databaseUrl,
-        NEXT_DIST_DIR: '.next-e2e-pilot',
-        ...recruiterAuth,
-        // The candidate app registration stays set, so a 404 comes from pilot mode, not from missing settings.
-        AUTH_ENTRA_CANDIDATE_CLIENT_ID: 'credalent-e2e-candidate',
-        AUTH_ENTRA_CANDIDATE_CLIENT_SECRET: 'e2e-only',
-        PLATFORM_OPERATOR_EMAILS: 'pia.platform@example.com,Theo.Platform@example.com',
-        AI_PROVIDER: 'fake',
-        AI_FAKE_FIXTURES: join(import.meta.dirname, 'ai-fixtures.json'),
-      },
-    },
+    ...(opens.unconfigured
+      ? [
+          {
+            // Its own build folder: `next dev` locks the folder, so two servers cannot share `.next`.
+            command: `pnpm --filter web exec next dev --port ${unconfiguredPort}`,
+            url: `http://localhost:${unconfiguredPort}/api/health`,
+            reuseExistingServer: false,
+            timeout: 180_000,
+            env: {
+              APP_ENV: 'local',
+              DATABASE_URL: databaseUrl,
+              NEXT_DIST_DIR: '.next-e2e-unconfigured',
+              ...recruiterAuth,
+              // candidate-sign-in.unconfigured.spec.ts checks the candidate site without candidate sign-in settings.
+              PILOT_MODE: 'off',
+              // AIV-P1-307: the key and public origin the pilot has, with OUTBOUND unset (off): the interview invitation's text
+              // is made for the recruiter to copy, and queues nothing.
+              NOTIFICATIONS_ENCRYPTION_KEY: Buffer.from('e2e-only-not-a-secret-e2e-only!!').toString('base64'),
+              AUTH_URL: `http://localhost:${unconfiguredPort}`,
+            },
+          },
+        ]
+      : []),
+    ...(opens.pilot
+      ? [
+          {
+            // PILOT_MODE unset, so it is on, as on dev and the pilot: the default is what is tested.
+            command: `pnpm --filter web exec next dev --port ${pilotPort}`,
+            url: `http://localhost:${pilotPort}/api/health`,
+            reuseExistingServer: false,
+            timeout: 180_000,
+            env: {
+              APP_ENV: 'local',
+              DATABASE_URL: databaseUrl,
+              NEXT_DIST_DIR: '.next-e2e-pilot',
+              ...recruiterAuth,
+              // The candidate app registration stays set, so a 404 comes from pilot mode, not from missing settings.
+              AUTH_ENTRA_CANDIDATE_CLIENT_ID: 'credalent-e2e-candidate',
+              AUTH_ENTRA_CANDIDATE_CLIENT_SECRET: 'e2e-only',
+              PLATFORM_OPERATOR_EMAILS: 'pia.platform@example.com,Theo.Platform@example.com',
+              AI_PROVIDER: 'fake',
+              AI_FAKE_FIXTURES: join(import.meta.dirname, 'ai-fixtures.json'),
+            },
+          },
+        ]
+      : []),
   ],
 });

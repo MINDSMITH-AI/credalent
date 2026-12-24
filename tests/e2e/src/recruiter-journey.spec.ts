@@ -400,7 +400,7 @@ test('The recruiter journey: a job from its description to recorded decisions, w
   await expect(shortlist.getByRole('button', { name: `Review ${ASSESSED[0]}` })).toBeVisible();
 
   // Stored: both decisions, each recorded by her, and one email in all, the evidence request she sent.
-  // SAFETY: mutation check: queueDecisionEmail emailing the approver of a draft never sent -> this test failed (a second email)
+  // SAFETY: mutation check: queueDecisionEmail emailing the approver of a draft never sent -> this test failed (a "rubric-approved" email beside the request)
   const left = await stored(workspaceId);
   expect(left.decisions).toEqual(['advance', 'hold']);
   expect(left.recordedBy).toEqual([creatorUserId, creatorUserId]);
