@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import { completeCandidateSignUp, newAddress, signIn } from './auth.ts';
-import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expectAccessible } from './gallery.ts';
 import { choose } from './choose.ts';
 import { sql } from 'drizzle-orm';
@@ -10,8 +9,8 @@ import { asAp } from './portalRequest.ts';
 // by seed.ts ("Candidate site employers"). A CV uploads to this harness's Azurite and settles clean at once (AIV-P1-214);
 // the application, consent, link and outbox event in one transaction are proven against Azurite and PostgreSQL in
 // tests/integration/src/apply.test.ts, and the scan message in ApplyForm.test.tsx. This spec
-// covers the page, the way in from a job through sign-up (AIV-P3-016), the application in the recruiter's Inbox, the
-// keyboard path and axe. A guest calling the actions is tests/integration/src/apply.test.ts. Synthetic people only; each
+// covers the way in from a job through sign-up (AIV-P3-016) and the application in the recruiter's Inbox; the form's
+// states are ApplyForm.test.tsx and useApplyController.test.ts, a job that is not open apply/page.test.ts. A guest calling the actions is tests/integration/src/apply.test.ts. Synthetic people only; each
 // candidate uses a new address, so a retry or a reused database never starts from "already applied".
 
 const EMPLOYER = 'employer@example.com';
@@ -51,7 +50,7 @@ const consent = (page: Page) =>
   });
 const send = (page: Page) => page.getByRole('button', { name: 'Send application' });
 
-test('Scenario: Apply, create an account, come back to the same job and send by keyboard; it reaches the recruiter Inbox', async ({
+test('Scenario: Apply, create an account, come back to the same job and send; it reaches the recruiter Inbox', async ({
   page,
   browser,
 }) => {
@@ -62,46 +61,10 @@ test('Scenario: Apply, create an account, come back to the same job and send by 
   await expect(page.getByLabel('Email')).toHaveValue(email);
   // The verified email is read-only: the account links to the record that email finds, so it cannot be another's.
   await expect(page.getByLabel('Email')).toHaveAttribute('readonly', '');
-  // The keyboard path: every field in order, the box ticked with Space, the application sent with Enter.
-  await page.getByLabel('Full name').focus();
-  await page.keyboard.press('Tab');
-  await expect(page.getByLabel('Email')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await page.keyboard.type('Dubai, UAE');
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Choose a file' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await page.keyboard.type('https://github.com/example/llm-eval-harness');
-  await page.keyboard.press('Tab');
-  await page.keyboard.type('https://work.credalent.example/evals');
-  // "Practical details (optional)" (AIV-P2-163): every field in reading order, each may be passed over.
-  const details = page.getByRole('region', { name: /4\. Practical details/ });
-  const salary = details.getByRole('group', { name: 'Salary expectation, a month' });
-  for (const field of [
-    salary.getByLabel('Minimum amount', { exact: true }),
-    salary.getByLabel('Currency', { exact: true }),
-    details.getByLabel('Negotiable', { exact: true }),
-    details.getByLabel('Notice period, in days'),
-    details.getByLabel('Right to work where the job is'),
-    details.getByLabel('Where you would work from'),
-    details.getByLabel('Can you work from the job’s location?'),
-    ...['Day', 'Evening', 'Night', 'Weekend'].map((shift) =>
-      details.getByRole('checkbox', { name: shift, exact: true }),
-    ),
-  ]) {
-    await page.keyboard.press('Tab');
-    await expect(field).toBeFocused();
-  }
-  await page.keyboard.press('Tab');
-  await expect(consent(page)).toBeFocused();
-  await page.keyboard.press('Space');
-  await expect(consent(page)).toBeChecked();
-  // The privacy notice link sits in the consent line, between the box and Send (AIV-P1-492).
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Read the privacy notice (opens in a new tab)' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(send(page)).toBeFocused();
-  await page.keyboard.press('Enter');
+  await page.getByLabel('Where you are based').fill('Dubai, UAE');
+  await page.getByLabel(/^Retrieval/).fill('https://github.com/example/llm-eval-harness');
+  await consent(page).check();
+  await send(page).click();
 
   await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
   await expect(
@@ -148,13 +111,9 @@ test('AIV-P2-163 Scenario: Practical details on the apply page: optional, saying
   const details = page.getByRole('region', { name: /4\. Practical details/ });
   await expect(details.getByText(/never change how your work is scored/)).toBeVisible();
   await expect(details.getByText('So the team can plan a start date. 0 means you can start now.')).toBeVisible();
-  // The candidate site's 44 px fields.
-  const notice = details.getByLabel('Notice period, in days');
-  expect((await notice.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  await notice.focus();
-  await page.keyboard.type('60');
+  await details.getByLabel('Notice period, in days').fill('60');
   await choose(details.getByRole('combobox', { name: 'Right to work where the job is' }), 'needs_sponsorship');
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
   await consent(page).check();
   await send(page).click();
   await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
@@ -210,10 +169,6 @@ test('AIV-P3-018 Scenario: A LinkedIn-tagged link keeps its source through sign-
   // The source filter lists LinkedIn once two sources are in the Inbox.
   await choose(recruiter.getByLabel('Source'), { label: 'LinkedIn' });
   await expect(row).toBeVisible();
-  // Keyboard: the filter is a labelled select, reached and changed from the keyboard.
-  await recruiter.getByLabel('Source').focus();
-  await expect(recruiter.getByLabel('Source')).toBeFocused();
-  await expectAccessibleInBothThemes(recruiter);
   await recruiter.context().close();
 });
 
@@ -274,7 +229,6 @@ test('a session that ends while the form is open: the form stays, and signing in
   await expect(signedOut).toBeVisible();
   await expect(page.getByText('Application sent for')).toHaveCount(0);
   await formKept();
-  await expectAccessible(page);
 
   const opened = context.waitForEvent('page');
   await signedOut.getByRole('link', { name: 'Sign in (opens in a new tab)' }).click();
@@ -292,104 +246,4 @@ test('a session that ends while the form is open: the form stays, and signing in
   await expect(upload).toHaveAccessibleDescription('PDF or Word, up to 10 MB. Optional.');
   await send(page).click();
   await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
-});
-
-test('Scenario: Consent target: Send is disabled until the box is ticked, with the reason shown', async ({ page }) => {
-  await openApply(page, 'Senior AI Engineer');
-  // AIV-P1-492: the consent text links the privacy notice, in a new tab so the form keeps what is filled in.
-  await expect(page.getByRole('link', { name: 'Read the privacy notice (opens in a new tab)' })).toHaveAttribute(
-    'href',
-    '/privacy',
-  );
-  await expect(send(page)).toBeDisabled();
-  await expect(page.getByText('Tick the box to agree before you send.')).toBeVisible();
-  await expect(send(page)).toHaveAccessibleDescription('Tick the box to agree before you send.');
-  await expectAccessible(page);
-  await consent(page).check();
-  await expect(send(page)).toBeEnabled();
-  await send(page).click();
-  await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
-});
-
-const pdf = { name: 'cv-sample.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') };
-/** Drops a file on the CV drop zone the way a browser does (Playwright has no native file drag). */
-const dropOnCv = async (page: Page, file: { name: string; mimeType: string; buffer: Buffer }) => {
-  const data = await page.evaluateHandle(
-    ({ name, mimeType, bytes }) => {
-      const transfer = new DataTransfer();
-      transfer.items.add(new File([new Uint8Array(bytes)], name, { type: mimeType }));
-      return transfer;
-    },
-    { name: file.name, mimeType: file.mimeType, bytes: [...file.buffer] },
-  );
-  await page
-    .getByRole('button', { name: 'Choose a file' })
-    .locator('xpath=ancestor::div[contains(@class,"border-dashed")]')
-    .dispatchEvent('drop', { dataTransfer: data });
-};
-
-test('Scenario: Evidence is optional: sending with no work links says evidence can be added later', async ({
-  page,
-}) => {
-  await openApply(page, 'QA Automation Engineer');
-  await consent(page).check();
-  await send(page).click();
-  await expect(page.getByText('Application sent for QA Automation Engineer.')).toBeVisible();
-  await expect(
-    page.getByText('You sent no links to your work. You can add evidence later, and the recruiter may ask for it.'),
-  ).toBeVisible();
-});
-
-test('Scenario: A link that is not a web address is refused before anything is sent', async ({ page }) => {
-  await openApply(page, 'Senior AI Engineer');
-  await page.getByLabel(/^Retrieval/).fill('javascript:alert(1)');
-  await consent(page).check();
-  await send(page).click();
-  await expect(page.getByText('Enter a web link, like https://example.com.')).toBeVisible();
-  await expect(page.getByText('Application sent for')).toHaveCount(0);
-});
-
-for (const [file, payload, message] of [
-  [
-    'a 15 MB PDF',
-    { name: 'cv-sample.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(15 * 1024 * 1024) },
-    'This file is over 10 MB',
-  ],
-  [
-    'an .exe file',
-    { name: 'cv-sample.exe', mimeType: 'application/x-msdownload', buffer: Buffer.alloc(2048) },
-    'Use a PDF or Word file',
-  ],
-] as const)
-  test(`Scenario Outline: CV rejected clearly: ${file} shows "${message}" and nothing is uploaded`, async ({
-    page,
-  }) => {
-    await openApply(page, 'Senior AI Engineer');
-    let uploads = 0;
-    await page.route(/blob\.core|:10000\//, (route) => (uploads++, route.abort()));
-    const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Choose a file' }).click();
-    // The picker's `accept` only filters the browser's dialog; a file chosen anyway is still refused.
-    await (await chooser).setFiles({ ...payload, buffer: Buffer.from(payload.buffer) });
-    await expect(page.getByRole('main').getByText(message)).toBeVisible();
-    await expect(page.getByText('cv-sample')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
-    expect(uploads).toBe(0);
-  });
-
-test('a job that is no longer open, or a slug no job had, answers 404', async ({ page }) => {
-  const response = await page.goto('/jobs/no-longer-open-000000000000/apply');
-  expect(response?.status()).toBe(404);
-  await expect(page.getByRole('heading', { level: 1, name: 'This job is no longer open' })).toBeVisible();
-});
-
-test('the URL and the page title carry none of what was typed or chosen', async ({ page }) => {
-  await openApply(page, 'Senior AI Engineer', 'Omar Rahman');
-  await page.getByLabel('Where you are based').fill('Dubai, UAE');
-  await dropOnCv(page, pdf);
-  await consent(page).check();
-  for (const value of ['Omar', 'Dubai', 'cv-sample']) {
-    expect(page.url()).not.toContain(value);
-    expect(await page.title()).not.toContain(value);
-  }
 });

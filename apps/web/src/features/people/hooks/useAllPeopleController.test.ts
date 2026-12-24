@@ -30,6 +30,9 @@ describe('useAllPeopleController', () => {
     expect(searchPeople).toHaveBeenCalledTimes(3);
     expect(searchPeople).toHaveBeenLastCalledWith({ query: 'hala', page: 0, archived: false, only: 'all' });
     expect(result.current.searched).toBe('hala');
+    // A name never reaches the address (AGENTS.md 1.2).
+    expect(window.location.href).not.toContain('hala');
+    expect(JSON.stringify([{ ...window.localStorage }, { ...window.sessionStorage }])).not.toContain('hala');
   });
 
   // Mutation check: removed clearTimeout from onPage -> this test failed (the pending search reloaded page one)

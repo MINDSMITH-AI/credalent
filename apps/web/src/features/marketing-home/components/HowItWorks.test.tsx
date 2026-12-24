@@ -78,6 +78,10 @@ describe('Feature: How it works (R-Website)', () => {
         />
       </>,
     );
+    // The header's "How it works" anchor lands here: the heading takes focus, so it must be focusable.
+    // SAFETY: mutation check: removed tabIndex={-1} from the How it works heading -> this test failed
+    const heading = screen.getByRole('heading', { level: 2, name: 'From job brief to shortlist.' });
+    expect([heading.id, heading.getAttribute('tabindex')]).toEqual(['how-it-works', '-1']);
     const values = screen.getAllByRole('list')[0];
     expect(
       within(values as HTMLElement)

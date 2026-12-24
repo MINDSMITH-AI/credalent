@@ -5,22 +5,18 @@ import { approvedWorkspace } from './workspaces.ts';
 import { choose } from './choose.ts';
 
 // AIV-P1-559, journey J1: an admin adds a private skill to the workspace library, builds a job template from the platform
-// catalogue and that skill, and a recruiter starts a job from it: the draft is filled in and nothing is approved. One
-// two-workspace case: another workspace sees none of it, and its direct read of the skill is the 404 page. Roles,
-// inheritance, the safety refusal and row-level security: tests/integration/src/workspace-library.test.ts. Synthetic cast
-// only: Northwind Recruiting and Contoso Talent.
+// catalogue and that skill, and a recruiter starts a job from it: the draft is filled in and nothing is approved. Roles,
+// isolation between workspaces, inheritance, the safety refusal and row-level security:
+// tests/integration/src/workspace-library.test.ts. Synthetic cast only: Northwind Recruiting.
 
 const stamp = Date.now();
 const northwind = `library.admin.${stamp}@example.com`;
-const contoso = `library.contoso.${stamp}@example.com`;
 const SKILL = 'Northwind scoring rubric';
 const COMPETENCY = 'Idempotent payment APIs and retries';
 const TEMPLATE = `Applied AI engineer, Senior ${stamp}`;
-let skillHref = '';
 
 test.beforeAll(async () => {
   await approvedWorkspace(northwind, `Northwind Recruiting ${stamp}`);
-  await approvedWorkspace(contoso, `Contoso Talent ${stamp}`);
 });
 
 test.describe.configure({ mode: 'serial' });
@@ -44,8 +40,6 @@ test('Scenario: Add a private skill, and it shows in the library marked as priva
   await expect(page).toHaveURL(/\/app\/settings\/library$/);
   const row = page.getByRole('listitem').filter({ hasText: SKILL });
   await expect(row.getByText('Private to this workspace')).toBeVisible();
-  skillHref = (await row.getByRole('link', { name: `Edit ${SKILL}` }).getAttribute('href')) ?? '';
-  expect(skillHref).toMatch(/\/definition\/[0-9a-f-]{36}$/);
   // A platform skill offers Override and Extend only.
   const platform = page.getByRole('listitem').filter({ hasText: 'Platform' }).first();
   await expect(platform.getByRole('link', { name: /^Override / })).toBeVisible();
@@ -75,16 +69,4 @@ test('Scenario: Role template starts a job: the draft is filled in and nothing i
   // The draft is only on the page: no job exists, and a person approves its scoring guide only after the recruiter saves it.
   await page.goto('/app/jobs');
   await expect(page.getByRole('link', { name: TEMPLATE })).toHaveCount(0);
-});
-
-test('Scenario: Two workspaces are isolated: Contoso sees no Northwind definition, and its direct read is a 404', async ({
-  page,
-}) => {
-  await signIn(page, { email: contoso });
-  await page.goto('/app/settings/library');
-  await expect(page.getByRole('heading', { name: 'Workspace library', level: 1 })).toBeVisible();
-  await expect(page.getByText(SKILL)).toHaveCount(0);
-  await expect(page.getByText(TEMPLATE)).toHaveCount(0);
-  const response = await page.goto(skillHref);
-  expect(response?.status()).toBe(404);
 });

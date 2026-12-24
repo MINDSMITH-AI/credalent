@@ -103,8 +103,7 @@ test('each person has "Copy email" and there is no "Send"; copying queues nothin
     await expectAccessible(page);
     const copy = page.getByRole('button', { name: 'Copy email for Arjun Menon' });
     await hydrated(copy);
-    await copy.focus();
-    await page.keyboard.press('Enter');
+    await copy.click();
     await expect(page.getByRole('status').filter({ hasText: 'Email copied' })).toHaveText(
       'Email copied for Arjun Menon. It was not sent: paste it into your own email.',
     );

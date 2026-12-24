@@ -1,14 +1,15 @@
 name: e2e
 # Playwright on the @credalent/ui gallery and the apps behind it: axe, keyboard and journeys (AIV-P0-025, AIV-P0-929).
 # Reusable, one job body, two sizes (Actions minutes, owner 18 Dec 2026):
-#   mode smoke: one job, tests/e2e/smoke.txt (the pilot journey and its gates) plus the spec files the pull request
+#   mode smoke: one job, tests/e2e/smoke.txt (the recruiter journey and the candidate journey, AGENTS.md 2.8) plus the spec files the pull request
 #               changed. Every pull request push runs this (pr.yml "e2e-smoke").
-#   mode full:  every spec, in six jobs. Runs twice a week, on a pull request labelled "full-e2e" and before every
-#               promotion to test (e2e-full.yml, release.yml), not on every push.
-# Each job has its own database, so "publish" runs without waiting for "gallery" (playwright.config.ts). A job's fixed
-# cost is about four minutes (containers, install, seed, route warm-up, three dev servers), so the gallery is four
-# jobs balanced by measured duration (shard-timings.json, AIV-P1-300): more shards only buy wall time. Refresh the file
-# from the e2e-timings artifacts when the slowest gallery shard passes 25 minutes.
+#   mode full:  every spec, in one job and one `pnpm e2e` (AIV-P1-729). Runs twice a week, on a pull request labelled
+#               "full-e2e" and before every promotion to test (e2e-full.yml, release.yml), not on every push.
+# One database for the run. Playwright workers come from vars.E2E_WORKERS (1 when unset: two were killed for memory on
+# the 10 GB runner VM; set 2 on a runner with 16 GB or more, where the same run takes about a third less time): the specs that touch seeded data run one at a time in the "shared" project, beside the specs that make their
+# own workspace; the email-off, pilot-mode and publishing projects follow in a chain (playwright.config.ts). A job's
+# fixed cost is about four minutes (containers, install, seed, route warm-up, the dev servers), paid once: the same
+# suite was six jobs before.
 on:
   workflow_call:
     inputs:
@@ -25,18 +26,18 @@ permissions:
   contents: read
 
 env:
-  GALLERY_SHARDS: '4'
   TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX: mirror.gcr.io/
 
 jobs:
   e2e:
     name: e2e-shard (${{ matrix.name }})
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 40
+    # The whole suite in one job: about 20 minutes on a developer's Mac, with room for a slower runner.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.mode == 'smoke' && '[{"name":"smoke"}]' || inputs.mode == 'full' && '[{"name":"gallery-1","shard":1},{"name":"gallery-2","shard":2},{"name":"gallery-3","shard":3},{"name":"gallery-4","shard":4},{"name":"publish-unconfigured","args":"--project=publish --project=catalogue-publish --project=unconfigured --no-deps"},{"name":"pilot-mode","args":"--project=pilot-mode"}]' || '') }}
+        name: ['${{ inputs.mode }}']
     # The Playwright image: it ships Chromium and its system deps. Pinned by digest; keep the tag equal to
     # @playwright/test in tests/e2e/package.json.
     container:
@@ -80,30 +81,22 @@ jobs:
         env:
           MODE: ${{ inputs.mode }}
           SPECS: ${{ inputs.specs }}
-          SHARD: ${{ matrix.shard }}
-          ARGS: ${{ matrix.args }}
+          E2E_WORKERS: ${{ vars.E2E_WORKERS || '1' }}
         run: |
           # A spec name is a path; never let the shell expand it.
           set -f
           if [ "$MODE" = smoke ]; then
-            # --no-deps: "publish" would otherwise run the whole gallery first. shortcut: a pull request that changes only
-            # product code runs the smoke list, not the specs of the feature it touched; the full run (twice a week, the
-            # "full-e2e" label, before a promotion to test) covers it. Upgrade with a path-to-spec map if a break slips through.
+            # --no-deps: the chained projects would otherwise run the whole suite first. SPECS are the specs the pull
+            # request changed and those of the front-end features it changed (pr.yml "changes", changed-specs.mjs).
             files=$(grep -v '^#' tests/e2e/smoke.txt)
             # shellcheck disable=SC2086
             pnpm e2e --no-deps $files $SPECS
-          elif [ -n "$SHARD" ]; then
-            files=$(node tests/e2e/shard.mjs "$SHARD" "$GALLERY_SHARDS")
-            test -n "$files"
-            # shellcheck disable=SC2086
-            pnpm e2e --project=gallery $files
           else
-            # shellcheck disable=SC2086
-            pnpm e2e $ARGS
+            pnpm e2e
           fi
-      # AIV-P1-092: the built app under the production content security policy, once, in the lightest full-run job.
+      # AIV-P1-092: the built app under the production content security policy, once, in the full run.
       - run: pnpm --filter @credalent/tests-e2e e2e:production
-        if: matrix.name == 'publish-unconfigured'
+        if: inputs.mode == 'full'
       # Per-test durations, to refresh tests/e2e/shard-timings.json (AIV-P1-300).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && inputs.mode == 'full'

@@ -21,13 +21,36 @@ type SignInOptions = {
    * person seed.ts names, whose name other specs assert while this one runs, passes that name.
    */
   name?: string;
+  /** Always through the screens, never a saved session: for the specs that test sign-in itself. */
+  fresh?: boolean;
 };
+
+type Saved = { cookies: Awaited<ReturnType<BrowserContext['cookies']>>; landed: string };
+/** One screen sign-in per address and worker; later ones reuse its cookies (AGENTS.md 2.8). */
+const saved = new Map<string, Saved>();
+/** On a sign-in page of the app, or on a mocked provider (playwright.config.ts ports). */
+const onSignIn = (page: Page) => /\/sign-in|\/signup|:329[89]\//.test(page.url());
 
 /** Signs in through /sign-in and the mocked tenant, or the mocked Google (tests/e2e/mock-oidc.ts). Synthetic people only. */
 export async function signIn(page: Page, options: SignInOptions = {}) {
   const { email = 'alex@example.com', verified = true, from = '/sign-in' } = options;
   const button = options.button ?? 'Continue with email';
   loadHydrated(page);
+  // Only the plain sign-in is saved, the recruiter's or the candidate's (`from` with no `next`): any other option
+  // changes what the provider says, which is what its test checks.
+  const plain = Object.keys(options).every((key) => ['email', 'name', 'from'].includes(key)) && !from.includes('?');
+  const key = plain ? `${from} ${email} ${options.name ?? ''}` : undefined;
+  // A sign-in page a redirect already opened keeps its `next`, so that one goes through the screens too.
+  const session = key === undefined || onSignIn(page) ? undefined : saved.get(key);
+  if (session) {
+    await page.context().addCookies(session.cookies);
+    await page.goto(session.landed);
+    // A session the app no longer takes (signed out everywhere, idle) signs in through the screens again.
+    if (!onSignIn(page)) return;
+    for (const { name } of session.cookies) await page.context().clearCookies({ name });
+  }
+  // Only what this sign-in sets is saved, never another person's session already in the context.
+  const before = new Set((await page.context().cookies()).map((cookie) => `${cookie.domain} ${cookie.name}`));
   // Stays on a sign-in page a redirect already opened, so its `next` is kept.
   if (options.from || !page.url().includes('/sign-in')) await page.goto(from);
   const tenant = page.getByRole('heading', { name: 'Mock tenant sign-in' });
@@ -52,6 +75,17 @@ export async function signIn(page: Page, options: SignInOptions = {}) {
   // The mocked Google plays the same page; its "Sign in with Google" marks the method.
   const tenantButton = button === 'Continue with Google' ? 'Sign in with Google' : 'Continue';
   await page.getByRole('button', { name: tenantButton }).click();
+  if (key === undefined) return;
+  // A sign-in that never leaves the sign-in pages (a refusal) is not saved.
+  const landed = await page
+    .waitForURL(() => !onSignIn(page), { timeout: 15_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  if (!landed) return;
+  const cookies = (await page.context().cookies()).filter((cookie) => !before.has(`${cookie.domain} ${cookie.name}`));
+  saved.set(key, { cookies, landed: new URL(page.url()).pathname });
 }
 
 const SESSION = '__Host-credalent-session';
@@ -120,13 +154,9 @@ const signedIn =
   };
 
 /**
- * The synthetic cast's roles (seed.ts, personas.md) as pages signed in through the mocked tenant: AP runs workspace
- * "Demo", Hana Owner is a hiring owner there, Sara Al Qahtani has a candidate account.
- * Each signs in the test's own `page`, so a test takes one of them.
+ * AP, who runs the seeded workspace "Demo" (seed.ts, personas.md), signed in on the test's own `page`, through the
+ * screens: the consent page it is for asks for a recent sign-in, which a saved session is not.
  */
-export const test = base.extend<Record<'recruiter' | 'hiringOwner' | 'candidate' | 'anonymous', Page>>({
-  recruiter: signedIn({ email: 'ap@example.com' }),
-  hiringOwner: signedIn({ email: 'hana.owner@example.com' }),
-  candidate: signedIn({ email: 'sara@example.com', from: '/candidates/sign-in' }),
-  anonymous: ({ page }, use) => use(page),
+export const test = base.extend<{ recruiter: Page }>({
+  recruiter: signedIn({ email: 'ap@example.com', fresh: true }),
 });

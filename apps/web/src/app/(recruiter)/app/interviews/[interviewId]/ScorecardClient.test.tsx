@@ -1363,3 +1363,28 @@ describe("Scenario G: an origin that is not this interview's (AIV-P1-710)", () =
     await waitFor(() => expect(fake.push).toHaveBeenCalledWith('/app/interviews'));
   });
 });
+
+describe('the audit trail (AIV-P1-046, AIV-P1-715)', () => {
+  it('is behind "Audit history" in the summary, saying who made each change', async () => {
+    render(
+      <IntlProvider {...intl}>
+        <ScorecardClient
+          data={data()}
+          history={[
+            {
+              kind: 'assessed',
+              at: '2026-11-10T09:00:00.000Z',
+              actor: { kind: 'credalent' },
+              from: null,
+              to: 55,
+              cause: null,
+            },
+          ]}
+        />
+      </IntlProvider>,
+    );
+    await userEvent.click(screen.getByText('Audit history'));
+    const trail = screen.getByRole('region', { name: 'Audit trail' });
+    expect(within(trail).getByRole('listitem').textContent).toContain('· by Credalent');
+  });
+});

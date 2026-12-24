@@ -37,3 +37,10 @@ describe('the recruiter sign-in page and a candidate session', () => {
     expect(await notice()).toBeNull();
   });
 });
+
+describe('the Google button', () => {
+  // SAFETY: mutation check: rendered the Google button whatever the settings -> this test failed
+  it('is offered only when Google is configured', async () => {
+    expect((await SignInPage({ searchParams: Promise.resolve({}) } as never)).props.google).toBe(false);
+  });
+});

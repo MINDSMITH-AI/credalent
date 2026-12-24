@@ -7,7 +7,7 @@ import type { Browser, Locator, Page } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 // AIV-P2-102, a step of J3: during a live Round 1 the interviewer sends the guide's task from the live page and it opens
@@ -119,8 +119,7 @@ async function preview(page: Page, name: Name, over: { options?: string; minutes
   const panel = page.getByRole('region', { name: 'Live challenges' });
   const button = panel.getByRole('button', { name: /^Preview task\s?: Debugging$/ });
   await hydrated(button);
-  await button.focus();
-  await page.keyboard.press('Enter');
+  await button.click();
   const card = panel.getByRole('region', { name: 'What the candidate will see' });
   await expect(card).toContainText(SCENARIO);
   if (over.minutes) await card.getByLabel('Suggested time (minutes)').fill(over.minutes);
@@ -146,8 +145,7 @@ test('Scenario: Send a task after a preview; it opens on the candidate’s inter
   const first = await preview(page, name);
   // The preview stores nothing. Nobody has opened the page yet: the send is refused in words and stores nothing.
   expect(await attempts(name)).toEqual([]);
-  await first.send.focus();
-  await page.keyboard.press('Enter');
+  await first.send.click();
   await expect(first.card.getByText('Send a task once the candidate has opened their interview page.')).toBeVisible();
   expect(await attempts(name)).toEqual([]);
 
@@ -167,12 +165,7 @@ test('Scenario: Send a task after a preview; it opens on the candidate’s inter
     await expect(task.getByText(SCENARIO)).toBeVisible();
     await expect(task.getByText('Suggested time: 10 minutes')).toBeVisible();
     await expect(first.panel.getByText(/^Open · \d+ min in/)).toBeVisible({ timeout: 15_000 });
-    // Light and dark, axe clean, with the task open beside the guidelines.
-    for (const theme of themes) {
-      await task.emulateMedia({ colorScheme: theme });
-      await expectAccessible(task);
-    }
-    await task.emulateMedia({ colorScheme: 'light' });
+    await expectAccessible(task);
     await answerFrom(task, 'Check the issuer’s decline codes first.');
     expect(await task.evaluate(() => (window as unknown as { asked: string[] }).asked)).toEqual([]);
   } finally {
@@ -182,10 +175,6 @@ test('Scenario: Send a task after a preview; it opens on the candidate’s inter
   await expect(first.panel.getByText('Check the issuer’s decline codes first.')).toBeVisible();
   // Nothing was scored by the answer.
   expect(await rows(sql`select 1 from assessment.result`)).toEqual([]);
-  for (const theme of themes) {
-    await page.emulateMedia({ colorScheme: theme });
-    await expectAccessible(page);
-  }
 });
 
 test('Scenario: Extra time is honoured, and multiple choice is a warm-up only', async ({ page, browser, baseURL }) => {
@@ -198,14 +187,6 @@ test('Scenario: Extra time is honoured, and multiple choice is a warm-up only', 
   const theirs = await candidateOnPage(browser, baseURL, path);
   try {
     const task = theirs.page;
-    // A warm-up first is refused: it is never a competency's only task.
-    const warm = await preview(page, name, { options: OPTIONS });
-    await warm.send.click();
-    await expect(
-      warm.card.getByText('Send a written task on this competency first. A warm-up is never its only task.'),
-    ).toBeVisible();
-    expect(await attempts(name)).toEqual([]);
-
     // A written task: 15 minutes suggested, 8 more agreed (50 %, rounded up), without the candidate asking again.
     const written = await preview(page, name, { minutes: '15' });
     await written.send.click();
@@ -222,17 +203,11 @@ test('Scenario: Extra time is honoured, and multiple choice is a warm-up only', 
     await expect(radio).toBeVisible({ timeout: 15_000 });
     await expect(task.getByLabel('Your answer', { exact: true })).toHaveCount(0);
     await expect(task.getByText('A warm-up question. It is not counted in your assessment.')).toBeVisible();
-    await radio.focus();
-    await task.keyboard.press('Space');
-    await expect(radio).toBeChecked();
+    await radio.check();
     await task.getByRole('button', { name: 'Submit answer' }).click();
     await expect(task.getByText('Your answer has been sent to your interviewer.')).toBeVisible();
     await expect(second.panel.getByText('Warm-up · not counted')).toBeVisible({ timeout: 15_000 });
     await expect(second.panel.getByText('Check the issuer mix first')).toBeVisible();
-    for (const theme of themes) {
-      await page.emulateMedia({ colorScheme: theme });
-      await expectAccessible(page);
-    }
   } finally {
     await theirs.context.close();
   }

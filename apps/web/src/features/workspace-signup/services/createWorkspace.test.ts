@@ -56,9 +56,11 @@ describe('createWorkspace (server action)', () => {
     });
   });
 
+  // SAFETY: mutation check: appended the text to the redirect target in createWorkspace -> this test failed
   it('passes the "Something else" text to the workspace only for that focus (AIV-P1-060)', async () => {
+    // Exactly /app: the text never travels in the address.
     await expect(submit({ hiringFocus: 'other', hiringFocusOther: 'Clinical research' })).rejects.toThrow(
-      'NEXT_REDIRECT',
+      /^NEXT_REDIRECT;\/app$/,
     );
     expect(workspaces.createWorkspace).toHaveBeenLastCalledWith(
       expect.objectContaining({ hiringFocus: 'other', hiringFocusOther: 'Clinical research' }),

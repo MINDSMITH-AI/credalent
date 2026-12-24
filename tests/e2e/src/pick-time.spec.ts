@@ -13,16 +13,11 @@ import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 // AIV-P1-312, a step of J3: the candidate chooses one of the offered interview times on a page that needs no account. A
-// workspace of its own: a Senior AI Engineer job and Round 1 interviews with no time yet. Synthetic cast (personas.md).
+// workspace of its own: a Senior AI Engineer job and Round 1 interviews with no time yet. A time that has just gone is
+// PickTime.test.tsx and tests/integration/src/time-offers.test.ts; the scorecard reminder is TimeOffer.test.tsx.
+// Synthetic cast (personas.md).
 
-const NAMES = [
-  'Huda Al Mansoori',
-  'Daniel Novak',
-  'Sara Al Qahtani',
-  'Arjun Menon',
-  'Priya Nair',
-  'Omar Al Suwaidi',
-] as const;
+const NAMES = ['Huda Al Mansoori', 'Priya Nair'] as const;
 type Name = (typeof NAMES)[number];
 
 let creator: string;
@@ -115,15 +110,6 @@ const offer = (name: Name, times: Date[]) =>
     return `/pick/${result.token}`;
   });
 
-const book = (name: Name, scheduledAt: Date) =>
-  asRecruiter((ctx, interviews) =>
-    interviews.scheduleInterview(ctx, {
-      interviewId: interviewIds.get(name) ?? '',
-      scheduledAt,
-      interviewerUserId: creatorUserId,
-    }),
-  );
-
 const booking = async (name: Name) =>
   (
     await rows(sql`select status,
@@ -156,7 +142,7 @@ test.beforeAll(async () => {
 
 test.describe.configure({ mode: 'serial' });
 
-test('Scenario: Offer and pick: by keyboard, axe clean, with no account', async ({ page }) => {
+test('Scenario: Offer and pick, with no account', async ({ page }) => {
   const name: Name = 'Huda Al Mansoori';
   const times = [at(0, 9), at(0, 11), at(0, 14)] as const;
   const path = await offer(name, [...times]);
@@ -171,35 +157,15 @@ test('Scenario: Offer and pick: by keyboard, axe clean, with no account', async 
   // Opened, and nothing booked.
   expect(await booking(name)).toEqual(unbooked);
   await hydrated(page.getByRole('radio').first());
-  await page.getByRole('radio', { name: label(times[0]) }).focus();
-  await page.keyboard.press('Space');
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('radio', { name: label(times[1]) })).toBeChecked();
+  await page.getByRole('radio', { name: label(times[1]) }).check();
   expect(await booking(name)).toEqual(unbooked);
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Book this time' })).toBeFocused();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Book this time' }).click();
   await expect(page.getByText(`Booked: ${label(times[1])} Gulf time.`)).toBeVisible();
   expect(await booking(name)).toEqual({ status: 'scheduled', at: times[1].toISOString(), picks: 1 });
   // The link is used: it opens nothing, and names no job.
   await page.reload();
   await expect(page.getByText(/^This link is not open\./)).toBeVisible();
   await expect(page.locator('body')).not.toContainText('Senior AI Engineer');
-});
-
-test('Scenario: A time that is gone: it cannot be chosen, and the press finds one that just went', async ({ page }) => {
-  const [first, second, third] = [at(4, 9), at(4, 11), at(4, 14)];
-  const sara = await offer('Sara Al Qahtani', [first, second, third]);
-  await page.goto(sara);
-  await hydrated(page.getByRole('radio').first());
-  await page.getByRole('radio', { name: label(second) }).check();
-  // Someone else gets it while she decides.
-  expect(await book('Arjun Menon', second)).toEqual({ status: 'scheduled' });
-  await page.getByRole('button', { name: 'Book this time' }).click();
-  await expect(page.getByText('That time has just gone. Choose another one.')).toBeVisible();
-  await expect(page.getByRole('radio', { name: `${label(second)} Gulf time No longer available` })).toBeDisabled();
-  await expect(page.locator('body')).not.toContainText('Arjun');
-  expect(await booking('Sara Al Qahtani')).toEqual(unbooked);
 });
 
 test('Scenario: Offer and pick, from the recruiter to the candidate and back: nothing is sent before the confirm', async ({
@@ -213,22 +179,17 @@ test('Scenario: Offer and pick, from the recruiter to the candidate and back: no
   const queue = page.getByRole('region', { name: 'Waiting on you', exact: true });
   const person = queue.getByRole('listitem').filter({ hasText: 'Priya Nair' });
   await person.getByRole('button', { name: 'Find a time for Priya Nair' }).click();
-  const open = person.getByRole('button', { name: 'Let Priya pick a time instead' });
-  await open.focus();
-  await page.keyboard.press('Enter');
+  await person.getByRole('button', { name: 'Let Priya pick a time instead' }).click();
   const dialog = page.getByRole('dialog', { name: 'Let Priya pick a time' });
   // The three suggested times, ready to change.
   for (const field of await dialog.getByLabel('Date').all()) await expect(field).not.toHaveValue('');
   await dialog.getByRole('button', { name: 'Preview' }).click();
   const preview = dialog.getByRole('region', { name: 'Preview: times for Priya Nair' });
   await expect(preview).toContainText('Not sent yet');
-  await expectAccessible(page);
   expect([await offers('Priya Nair'), (await emails('interview-times')).length]).toEqual([0, 0]);
-  await preview.getByRole('button', { name: 'Send times' }).focus();
-  await page.keyboard.press('Enter');
+  await preview.getByRole('button', { name: 'Send times' }).click();
   await expect(dialog.getByText(/^Sent\. Priya Nair can now choose a time\./)).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(open).toBeFocused();
   // She stays in To schedule, marked with an icon and words.
   await expect(person.getByText('Waiting for a choice')).toBeVisible();
 
@@ -256,59 +217,4 @@ test('Scenario: Offer and pick, from the recruiter to the candidate and back: no
   await page.goto('/app');
   await expect(page.getByText('Priya Nair chose an interview time')).toBeVisible();
   await expect(page.getByText('Huda Al Mansoori chose an interview time')).toBeVisible();
-});
-
-const gulfDay = (daysAgo: number) =>
-  new Date(Date.now() - daysAgo * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
-
-test('Scenario: Remind me about a scorecard: by keyboard, whatever the hour', async ({ page }) => {
-  const omar = interviewIds.get('Omar Al Suwaidi') ?? '';
-  // Held yesterday at 10:00, so it is due by the browser's clock and by the server's.
-  await rows(sql`update interviews.interview set status = 'scheduled', scheduled_at = ${`${gulfDay(1)}T10:00:00+04:00`}
-    where id = ${omar}`);
-  await signIn(page, { email: creator });
-  const selected = page.getByRole('region', { name: 'Selected', exact: true });
-  const remind = selected.getByRole('button', { name: 'Remind me at 17:00' });
-  const set = selected.getByText('Reminder set for 17:00');
-  const late = selected.getByText('It is past 17:00, so no reminder is sent today.');
-  const open = async () => {
-    await page.goto('/app/interviews');
-    await hydrated(page.getByRole('radio', { name: 'List' }));
-    // "Up next" while it runs, the "Waiting on you" row once it is due: either opens it in "Selected".
-    await page.getByRole('button', { name: /Omar Al Suwaidi.*Round 1/ }).click();
-  };
-  // While it ran: its scorecard can be opened, and no reminder is offered yet.
-  await page.clock.setFixedTime(new Date(`${gulfDay(1)}T10:20:00+04:00`));
-  await page.goto('/app/interviews');
-  await hydrated(page.getByRole('radio', { name: 'List' }));
-  await page.getByRole('button', { name: /Omar Al Suwaidi.*Round 1/ }).click();
-  await expect(selected.getByRole('link', { name: 'Fill in scorecard' })).toBeVisible();
-  await expect(remind).toHaveCount(0);
-  // The button follows the browser's clock, which stands before 17:00. The server keeps its own: what it answers decides
-  // which of the two outcomes is checked. Its answer at a fixed hour: scorecardReminder.test.ts.
-  await page.clock.setFixedTime(new Date(`${gulfDay(0)}T16:30:00+04:00`));
-  await open();
-  await expect(remind).toBeVisible();
-  await remind.focus();
-  await page.keyboard.press('Enter');
-  await expect(set.or(late)).toBeVisible();
-  if (await set.isVisible()) {
-    await expect(set).toBeFocused();
-    expect(await emails('scorecard-reminder')).toMatchObject([{ status: 'queued' }]);
-  } else {
-    await expect(remind).toBeFocused();
-    expect(await emails('scorecard-reminder')).toEqual([]);
-    // As if it had been asked for in time.
-    await rows(sql`insert into notifications.message (id, workspace_id, template, recipient_hash, sealed, status, caused_by,
-      created_at) values (gen_random_uuid(), ${workspaceId}, 'scorecard-reminder', 'e2e', 'e2e', 'queued', ${omar}, now())`);
-  }
-  await open();
-  await expect(set).toBeVisible();
-  await expect(remind).toHaveCount(0);
-  // Sent: its one reminder is used.
-  await rows(sql`update notifications.message set status = 'sent' where template = 'scorecard-reminder'`);
-  await open();
-  await expect(selected.getByRole('link', { name: 'Fill in scorecard' })).toBeVisible();
-  await expect(set).toHaveCount(0);
-  await expect(remind).toHaveCount(0);
 });

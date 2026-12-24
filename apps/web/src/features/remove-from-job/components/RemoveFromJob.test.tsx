@@ -4,7 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { RemovalTarget, RemoveFromJobView } from '../domain/removal.ts';
-import { RemoveFromJob } from './RemoveFromJob.tsx';
+import { ProfileRemoval, RemoveFromJob } from './RemoveFromJob.tsx';
 
 // AIV-P1-465: the lines the e2e seed does not reach: an open evidence request in the preview, and one person who moved
 // between preview and confirm. Synthetic cast only (personas.md).
@@ -46,6 +46,22 @@ const view = (overrides: Partial<RemoveFromJobView>): RemoveFromJobView => ({
 });
 
 describe('RemoveFromJob', () => {
+  it('Scenario: Refused once chosen for interview: the profile says where it ends and offers no removal', () => {
+    render(
+      <IntlProvider {...intl}>
+        <ProfileRemoval
+          row={{ stage: 'interview' }}
+          name="Arjun Menon"
+          view={view({})}
+          onRemove={vi.fn()}
+          onRestore={vi.fn()}
+        />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('Chosen for interview: end this with a decision in the decision pack.')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('Scenario: the preview says an open evidence request closes, and Confirm waits for a reason', () => {
     show(view({ preview: { targets: [target(1, 'Arjun Menon')], openRequests: 1 } }));
     expect(screen.getByRole('heading', { name: 'Remove 1 person from Senior AI Engineer?' })).toBeTruthy();

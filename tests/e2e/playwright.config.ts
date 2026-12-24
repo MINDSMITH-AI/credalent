@@ -24,6 +24,25 @@ export const databaseUrl =
 const oidc = `http://localhost:${oidcPort}`;
 const google = `http://localhost:${googlePort}`;
 const ci = Boolean(process.env['CI']);
+// Which apps this run opens (AIV-P1-729): a run that names projects or spec files starts and warms only theirs. The
+// pull request smoke run names files and no project (e2e.yml), so it no longer pays for three dev servers.
+const asked = process.argv.flatMap((arg) => (arg.startsWith('--project=') ? [arg.slice('--project='.length)] : []));
+const files = process.argv.filter((arg) => arg.endsWith('.spec.ts'));
+const runs = (project: string, own: RegExp) =>
+  asked.length > 0 ? asked.includes(project) : files.length === 0 || files.some((file) => own.test(file));
+export const opens = {
+  // Every project but pilot-mode's own.
+  main:
+    asked.length > 0
+      ? asked.some((name) => name !== 'pilot-mode')
+      : !files.length || !files.every((file) => file.endsWith('.pilot.spec.ts')),
+  // Its own specs, and the one main-app spec that opens the email-off app.
+  unconfigured:
+    runs('unconfigured', /\.unconfigured\.spec\.ts$|add-from-candidates\.spec\.ts$/) ||
+    (asked.includes('gallery') &&
+      (!files.length || files.some((file) => file.endsWith('add-from-candidates.spec.ts')))),
+  pilot: runs('pilot-mode', /\.pilot\.spec\.ts$/),
+};
 /** Test-only session secret for the mocked provider; it opens nothing anywhere else. sign-in.spec.ts reads tokens with it. */
 export const e2eAuthSecret = 'e2e-only-not-a-secret-e2e-only-not-a-secret';
 // Test-only values for the mocked provider; they open nothing anywhere else.
@@ -34,6 +53,67 @@ const recruiterAuth = {
   AUTH_ENTRA_CLIENT_SECRET: 'e2e-only',
 };
 
+/**
+ * The specs that read or write what the seed made (the seeded workspaces and people of seed.ts) or a platform-wide
+ * list (the public jobs, the operator console, plans and features): they run one at a time, in the "shared" project.
+ * Every other spec works only in a workspace it makes itself (`approvedWorkspace`), so it runs beside them
+ * (AGENTS.md 2.8, AIV-P1-729). A new spec that signs in as a seeded person goes here.
+ */
+const shared = [
+  'access',
+  'ai-feedback',
+  'apply',
+  'assistant',
+  'candidate-jobs',
+  'candidate-profile',
+  'candidate-sign-in',
+  'candidate-signup',
+  'clients',
+  'compare',
+  'dark-sweep',
+  'evidence-portal',
+  'evidence-portal-questions',
+  'evidence-request-facts',
+  'evidence-request-questions',
+  'evidence-request-send',
+  'inbox',
+  'interviews',
+  'invite-members',
+  'j5-candidate-journey',
+  'job-description-upload',
+  'job-draft',
+  'job-header',
+  'job-industry',
+  'job-save',
+  'legal-pages',
+  'my-applications',
+  'oauth',
+  'ops',
+  'ops-account-actions',
+  'ops-ai-budget',
+  'ops-approvals',
+  'ops-audit',
+  'ops-features',
+  'ops-plans',
+  'ops-subscriptions',
+  'ops-suspend',
+  'people',
+  'plan-locks',
+  'ranking-export',
+  'ranking-filters-url',
+  'rubric-approval',
+  'scorecard',
+  'search',
+  'second-factor',
+  'seo',
+  'sessions',
+  'sign-in',
+  'sign-out',
+  'suggested-questions',
+  'value-dashboard',
+  'workspace-switcher',
+].map((name) => `**/${name}.spec.ts`);
+
 export default defineConfig({
   testDir: 'src',
   // The synthetic cast's workspaces (AIV-P0-010).
@@ -43,62 +123,67 @@ export default defineConfig({
   // A loaded CI runner can take over 5 s to answer a redirect (AIV-P1-573); a test must hold such a wait.
   timeout: ci ? 60_000 : 30_000,
   expect: { timeout: ci ? 30_000 : 5_000 },
-  // One worker in CI (AIV-P5-030): a shard's spec files share one seeded database, and the default (half the runner's
-  // CPUs) gave one or two workers by runner, so specs ran side by side only on some runs and raced on shared rows.
-  // The shards in e2e.yml carry the parallelism.
-  ...(ci && { workers: 1 }),
+  // The "shared" project's specs race on the seeded rows (AIV-P5-030), so they keep one worker and run in order, beside
+  // the specs that make their own workspace: that is what lets a run use two workers or more (AIV-P1-729). Locally
+  // Playwright's default (half the cores) applies. CI runs one worker unless E2E_WORKERS says more: two workers were
+  // killed for memory on the 10 GB runner VM (run 51548860406), and passed twice on a 32 GB Mac in 17.9 minutes.
+  ...(ci && { workers: Number(process.env['E2E_WORKERS'] ?? 1) }),
   reporter: ci
     ? [['github'], ['html', { open: 'never' }], ['json', { outputFile: 'timings/report.json' }]]
     : [['list']],
-  // Each shard's five slowest spec files over 30 s, as "Slow Test" warnings with their duration: the measured runs a
-  // budget such as pilot-journey.spec.ts's test.setTimeout is set from (AIV-P1-171).
+  // The run's five slowest spec files over 30 s, as "Slow Test" warnings with their duration: the measured runs a
+  // budget such as recruiter-journey.spec.ts's test.setTimeout is set from (AIV-P1-171).
   reportSlowTests: { max: 5, threshold: 30_000 },
   // The HTML report carries both, and CI uploads it when a test fails (AIV-P0-032).
   use: { baseURL: mainOrigin, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
-  // CI shards by project (AIV-P0-929, e2e.yml): "gallery" in four (AIV-P1-299), then "publish" and
-  // "unconfigured" with --no-deps against their own database, since plain --shard keeps "publish" and "gallery" in one
-  // shard.
+  // One run, one database (AIV-P1-729): "gallery" and "shared" side by side, then the four small projects in a chain.
   projects: [
     {
       name: 'gallery',
       testIgnore: [
+        ...shared,
         /\.unconfigured\.spec\.ts$/,
         /\.pilot\.spec\.ts$/,
         /apply-link\.spec\.ts$/,
-        /j1-workspace-and-first-job\.spec\.ts$/,
         /ops-moderation\.spec\.ts$/,
         /ops-catalogue-publish\.spec\.ts$/,
       ],
       use: { ...devices['Desktop Chrome'] },
     },
-    // AIV-P1-015: publishing adds a listing to the candidate site, whose specs count its jobs, so locally it runs after
-    // them and is skipped, not passed, when any gallery test fails. CI runs it with --no-deps on its own database.
-    {
-      name: 'publish',
-      testMatch: [/apply-link\.spec\.ts$/, /j1-workspace-and-first-job\.spec\.ts$/, /ops-moderation\.spec\.ts$/],
-      dependencies: ['gallery'],
-      use: { ...devices['Desktop Chrome'] },
-    },
-    // AIV-P2-049: publishing a catalogue version is permanent and gallery specs read the catalogue (job-industry checks
-    // the whole pack list), so it runs after them locally, and in CI with --no-deps in the publish-unconfigured shard,
-    // whose database it shares with "publish" and "unconfigured": a spec added there must not depend on the pack list.
-    {
-      name: 'catalogue-publish',
-      testMatch: /ops-catalogue-publish\.spec\.ts$/,
-      dependencies: ['gallery'],
-      use: { ...devices['Desktop Chrome'] },
-    },
+    { name: 'shared', testMatch: shared, workers: 1, use: { ...devices['Desktop Chrome'] } },
+    // After the two lanes, one project at a time on the same database, each waiting for the one before
+    // (AIV-P1-729): the email-off app writes to the seeded workspace, the pilot-mode app reads it, publishing adds a
+    // listing to the candidate site whose specs count its jobs (AIV-P1-015), and publishing a catalogue version is
+    // permanent and every job reads the catalogue (AIV-P2-049). A failed project skips those after it: the run is
+    // red either way, and `--project=<name> --no-deps` runs one alone.
     {
       name: 'unconfigured',
       testMatch: /\.unconfigured\.spec\.ts$/,
+      dependencies: ['gallery', 'shared'],
+      workers: 1,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${unconfiguredPort}` },
     },
-    // AIV-P2-094: the closed candidate site, and the recruiter journey once more to prove the pilot setting leaves it
-    // unchanged. CI runs it in its own shard, on its own database.
+    // AIV-P2-094: the closed candidate site.
     {
       name: 'pilot-mode',
-      testMatch: [/\.pilot\.spec\.ts$/, /pilot-journey\.spec\.ts$/],
+      testMatch: /\.pilot\.spec\.ts$/,
+      dependencies: ['unconfigured'],
+      workers: 1,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${pilotPort}` },
+    },
+    {
+      name: 'publish',
+      testMatch: [/apply-link\.spec\.ts$/, /ops-moderation\.spec\.ts$/],
+      dependencies: ['pilot-mode'],
+      workers: 1,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'catalogue-publish',
+      testMatch: /ops-catalogue-publish\.spec\.ts$/,
+      dependencies: ['publish'],
+      workers: 1,
+      use: { ...devices['Desktop Chrome'] },
     },
   ],
   webServer: [
@@ -158,7 +243,7 @@ export default defineConfig({
         // AIV-P1-224: the stand-in MCP client for oauth.spec.ts (server/oauth.ts TEST_CLIENT).
         OAUTH_TEST_CLIENT: 'on',
         // AIV-P1-165: sending on, for the specs of the send features (invitations, rubric emails, publishing); the
-        // unconfigured app below keeps the pilot's default, off (pilot-no-send.unconfigured.spec.ts).
+        // unconfigured app below keeps the pilot's default, off (the *.unconfigured specs).
         OUTBOUND: 'on',
         // AIV-P5-014: the website's "Tell us the role you need" writes here; the other apps have none, so no button.
         TEAM_INBOX: 'team@credalent.example',
@@ -169,43 +254,51 @@ export default defineConfig({
         AI_FAKE_FIXTURES: join(import.meta.dirname, 'ai-fixtures.json'),
       },
     },
-    {
-      // Its own build folder: `next dev` locks the folder, so two servers cannot share `.next`.
-      command: `pnpm --filter web exec next dev --port ${unconfiguredPort}`,
-      url: `http://localhost:${unconfiguredPort}/api/health`,
-      reuseExistingServer: false,
-      timeout: 180_000,
-      env: {
-        APP_ENV: 'local',
-        DATABASE_URL: databaseUrl,
-        NEXT_DIST_DIR: '.next-e2e-unconfigured',
-        ...recruiterAuth,
-        // candidate-sign-in.unconfigured.spec.ts checks the candidate site without candidate sign-in settings.
-        PILOT_MODE: 'off',
-        // AIV-P1-307: the key and public origin the pilot has, with OUTBOUND unset (off): the interview invitation's text
-        // is made for the recruiter to copy, and queues nothing.
-        NOTIFICATIONS_ENCRYPTION_KEY: Buffer.from('e2e-only-not-a-secret-e2e-only!!').toString('base64'),
-        AUTH_URL: `http://localhost:${unconfiguredPort}`,
-      },
-    },
-    {
-      // PILOT_MODE unset, so it is on, as on dev and the pilot: the default is what is tested.
-      command: `pnpm --filter web exec next dev --port ${pilotPort}`,
-      url: `http://localhost:${pilotPort}/api/health`,
-      reuseExistingServer: false,
-      timeout: 180_000,
-      env: {
-        APP_ENV: 'local',
-        DATABASE_URL: databaseUrl,
-        NEXT_DIST_DIR: '.next-e2e-pilot',
-        ...recruiterAuth,
-        // The candidate app registration stays set, so a 404 comes from pilot mode, not from missing settings.
-        AUTH_ENTRA_CANDIDATE_CLIENT_ID: 'credalent-e2e-candidate',
-        AUTH_ENTRA_CANDIDATE_CLIENT_SECRET: 'e2e-only',
-        PLATFORM_OPERATOR_EMAILS: 'pia.platform@example.com,Theo.Platform@example.com',
-        AI_PROVIDER: 'fake',
-        AI_FAKE_FIXTURES: join(import.meta.dirname, 'ai-fixtures.json'),
-      },
-    },
+    ...(opens.unconfigured
+      ? [
+          {
+            // Its own build folder: `next dev` locks the folder, so two servers cannot share `.next`.
+            command: `pnpm --filter web exec next dev --port ${unconfiguredPort}`,
+            url: `http://localhost:${unconfiguredPort}/api/health`,
+            reuseExistingServer: false,
+            timeout: 180_000,
+            env: {
+              APP_ENV: 'local',
+              DATABASE_URL: databaseUrl,
+              NEXT_DIST_DIR: '.next-e2e-unconfigured',
+              ...recruiterAuth,
+              // The candidate site without candidate sign-in settings (apps/web/src/proxy.test.ts proves the redirect).
+              PILOT_MODE: 'off',
+              // AIV-P1-307: the key and public origin the pilot has, with OUTBOUND unset (off): the interview invitation's text
+              // is made for the recruiter to copy, and queues nothing.
+              NOTIFICATIONS_ENCRYPTION_KEY: Buffer.from('e2e-only-not-a-secret-e2e-only!!').toString('base64'),
+              AUTH_URL: `http://localhost:${unconfiguredPort}`,
+            },
+          },
+        ]
+      : []),
+    ...(opens.pilot
+      ? [
+          {
+            // PILOT_MODE unset, so it is on, as on dev and the pilot: the default is what is tested.
+            command: `pnpm --filter web exec next dev --port ${pilotPort}`,
+            url: `http://localhost:${pilotPort}/api/health`,
+            reuseExistingServer: false,
+            timeout: 180_000,
+            env: {
+              APP_ENV: 'local',
+              DATABASE_URL: databaseUrl,
+              NEXT_DIST_DIR: '.next-e2e-pilot',
+              ...recruiterAuth,
+              // The candidate app registration stays set, so a 404 comes from pilot mode, not from missing settings.
+              AUTH_ENTRA_CANDIDATE_CLIENT_ID: 'credalent-e2e-candidate',
+              AUTH_ENTRA_CANDIDATE_CLIENT_SECRET: 'e2e-only',
+              PLATFORM_OPERATOR_EMAILS: 'pia.platform@example.com,Theo.Platform@example.com',
+              AI_PROVIDER: 'fake',
+              AI_FAKE_FIXTURES: join(import.meta.dirname, 'ai-fixtures.json'),
+            },
+          },
+        ]
+      : []),
   ],
 });

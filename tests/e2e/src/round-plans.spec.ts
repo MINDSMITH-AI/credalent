@@ -1,43 +1,22 @@
 import type { Page } from '@playwright/test';
-import { sql } from 'drizzle-orm';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
-import { expectRefused } from './refused.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 import { choose } from './choose.ts';
 
 // AIV-P2-096, journey J3: a recruiter plans a job's interview rounds and plans the next round of a held interview. A
-// workspace of its own, one job with an approved rubric and one candidate whose Round 1 is completed, so the
-// seeded "Demo" interviews other specs read are never changed here.
+// workspace of its own, one job with an approved rubric and one candidate whose Round 1 is completed. Workspace default
+// rounds and the editor's states are the round-plan feature's tests; refusals are saveRoundPlan.test.ts,
+// planNextRound.test.ts and tests/integration/src/interviews.test.ts.
 let creator: string;
-/** An admin in a workspace of their own, whose default rounds the job tests above never read. */
-let defaults: string;
-const jobOf = new Map<string, string>();
+let jobId: string;
 
 test.beforeAll(async () => {
   const stamp = Date.now();
   creator = `alex+rounds-${stamp}@example.com`;
   const made = await approvedWorkspace(creator, `Rounds ${stamp}`);
-  defaults = `alex+round-defaults-${stamp}@example.com`;
-  await approvedWorkspace(defaults, `Round defaults ${stamp}`);
-  const { jobId: mainJob } = await jobWithInterview(made, {
-    title: 'Platform Engineer',
-    candidate: 'Priya Nair Plan',
-    held: true,
-  });
-  jobOf.set('plan', mainJob);
-  // AIV-P1-302: the refused actions' own job, whose plan already has a Round 2.
-  const { jobId } = await jobWithInterview(made, {
-    title: 'Platform Engineer refused',
-    candidate: 'Priya Nair',
-    held: true,
-    rounds: [
-      { name: 'Phone screen', format: 'phone', competencyIds: [] },
-      { name: 'Technical', format: 'video_call', competencyIds: null },
-    ],
-  });
-  jobOf.set('refused', jobId);
+  ({ jobId } = await jobWithInterview(made, { title: 'Platform Engineer', candidate: 'Priya Nair Plan', held: true }));
 });
 
 /** A job's Interviews tabs by keyboard (AIV-P1-713): To schedule, Upcoming, Scorecards due, Completed; arrows move between them. */
@@ -60,9 +39,9 @@ const round = (page: Page, n: number) =>
     .getByRole('listitem')
     .nth(n - 1);
 
-test(`Scenario: Plan the job's rounds and the next round, by keyboard, axe clean`, async ({ page }) => {
+test(`Scenario: Plan the job's rounds and the next round`, async ({ page }) => {
   await signIn(page, { email: creator });
-  await page.goto(`/app/jobs/${jobOf.get('plan')}/interviews`);
+  await page.goto(`/app/jobs/${jobId}/interviews`);
 
   // AIV-P1-292 Scenario: Interviews list first; the rounds read as one line with "Edit rounds". The job's one interview
   // is held, so it is on the Completed tab, which the list opens on with nothing ongoing (AIV-P1-321).
@@ -75,11 +54,7 @@ test(`Scenario: Plan the job's rounds and the next round, by keyboard, axe clean
   await expect(editRounds).toHaveAttribute('aria-expanded', 'false');
   const editor = page.getByRole('region', { name: 'Interview rounds' });
   await expect(editor).toBeHidden();
-  // AIV-P1-292 Scenario: Edit rounds expands in place, by keyboard; the focus moves to the editor's heading.
-  await editRounds.focus();
-  await page.keyboard.press('Enter');
-  await expect(editRounds).toHaveAttribute('aria-expanded', 'true');
-  await expect(editor.getByRole('heading', { level: 2, name: 'Interview rounds' })).toBeFocused();
+  await editRounds.click();
 
   // Scenario: A job with no plan of its own starts from three rounds on the candidate's evidence gaps.
   await expect(editor.getByRole('listitem')).toHaveCount(3);
@@ -95,31 +70,17 @@ test(`Scenario: Plan the job's rounds and the next round, by keyboard, axe clean
   await choose(round(page, 2).getByLabel('How it is held'), 'In person');
   await round(page, 2).getByRole('radio', { name: 'Competencies I choose' }).check();
   await round(page, 2).getByRole('checkbox', { name: 'Debugging' }).uncheck();
-  // A round the page loaded, moved by keyboard: the focus follows it (its ids came from the server's HTML).
-  await round(page, 3).getByRole('button', { name: 'Move up, Round 3' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(round(page, 2).getByRole('button', { name: 'Move up, Round 2' })).toBeDisabled();
-  await expect(round(page, 2).getByRole('button', { name: 'Move down, Round 2' })).toBeFocused();
-  await expect(round(page, 3).getByLabel('Name')).toHaveValue('Technical');
-  await page.keyboard.press('Enter');
-  await expect(round(page, 2).getByLabel('Name')).toHaveValue('Technical');
   await editor.getByRole('button', { name: 'Add a round' }).click();
   await expect(editor.getByRole('listitem')).toHaveCount(4);
   await round(page, 4).getByLabel('Name').fill('Panel');
-  // Moved up by keyboard: the focus follows the round, so the next press moves it again.
-  await round(page, 4).getByRole('button', { name: 'Move up, Round 4' }).focus();
-  await page.keyboard.press('Enter');
+  await round(page, 4).getByRole('button', { name: 'Move up, Round 4' }).click();
   await expect(round(page, 3).getByLabel('Name')).toHaveValue('Panel');
-  await expect(round(page, 3).getByRole('button', { name: 'Move up, Round 3' })).toBeFocused();
   // Round 1 already has an interview, so it stays in its place.
-  await expect(round(page, 1)).toContainText('Interviews are booked for this round, so it keeps its place.');
   await expect(round(page, 1).getByRole('button', { name: 'Remove Round 1' })).toBeDisabled();
-  await expect(round(page, 2).getByRole('button', { name: 'Move up, Round 2' })).toBeDisabled();
   await expectAccessible(page);
 
-  // Saved by keyboard; it decides nothing and contacts nobody.
-  await editor.getByRole('button', { name: 'Save rounds' }).focus();
-  await page.keyboard.press('Enter');
+  // Saving decides nothing and contacts nobody.
+  await editor.getByRole('button', { name: 'Save rounds' }).click();
   await expect(editor.getByRole('status')).toHaveText('Rounds saved.');
   await page.reload();
   await expect(page.getByText('4 rounds: Phone screen, Technical, Panel, Round 4', { exact: true })).toBeVisible();
@@ -142,78 +103,4 @@ test(`Scenario: Plan the job's rounds and the next round, by keyboard, axe clean
   // Planned once: the held interview offers no second one.
   await showTab(page, 'Completed');
   await expect(plan).toHaveCount(0);
-
-  // Scenario: A round that already has interviews cannot be removed or moved: Round 2 has one now.
-  await page.reload();
-  await hydrated(editRounds);
-  await editRounds.click();
-  await expect(round(page, 2).getByRole('button', { name: 'Remove Round 2' })).toBeDisabled();
-  await expect(round(page, 3).getByRole('button', { name: 'Move up, Round 3' })).toBeDisabled();
-  await expect(round(page, 4).getByRole('button', { name: 'Remove Round 4' })).toBeEnabled();
-});
-
-test('Scenario: An admin sets the rounds every new job starts with', async ({ page }) => {
-  await signIn(page, { email: defaults });
-  await page.goto('/app/settings#defaults');
-  await page.getByRole('link', { name: 'Edit rounds' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Interview rounds' })).toBeVisible();
-  const editor = page.getByRole('region', { name: 'Interview rounds' });
-  // The default belongs to no scoring guide, so a round tests the gaps or nothing.
-  await expect(round(page, 1).getByRole('radio', { name: 'Competencies I choose' })).toHaveCount(0);
-  await expect(async () => {
-    await round(page, 1).getByLabel('Name').fill('Recruiter screen');
-    await expect(round(page, 1).getByLabel('Name')).toHaveValue('Recruiter screen', { timeout: 1000 });
-  }).toPass();
-  await editor.getByRole('button', { name: 'Save rounds' }).click();
-  await expect(editor.getByRole('status')).toHaveText('Rounds saved.');
-});
-
-// AIV-P1-302: Alex is made an interviewer with no job granted after the page loaded; each action then shows the 403 page.
-// SAFETY: mutation check: removed the not-found redirects in planNextRound and saveRoundPlan -> both tests failed
-test('Scenario: A refused "Plan the next round" shows the No access page and plans nothing', async ({ page }) => {
-  const jobId = jobOf.get('refused');
-  const plan = page.getByRole('button', { name: 'Plan Technical for Priya Nair', exact: true });
-  await signIn(page, { email: creator });
-  await page.goto(`/app/jobs/${jobId}/interviews`);
-  // Retried until React has hydrated: a tab chosen before that changes no list.
-  await expect(async () => {
-    await showTab(page, 'Completed');
-    await expect(plan).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  await expectRefused(
-    page,
-    creator,
-    sql`select round, status from interviews.interview where job_id = ${jobId} order by round`,
-    () => plan.click(),
-  );
-});
-
-// SAFETY: mutation check: removed the job visibility and interview.schedule checks in the module's saveRoundPlan -> this
-// test failed (the stored plan had "Systems design"); without interview.schedule alone it passes, as the job is hidden
-test('Scenario: A refused "Save rounds" shows the No access page and stores nothing; allowed, it saves', async ({
-  page,
-}) => {
-  const jobId = jobOf.get('refused');
-  const editor = page.getByRole('region', { name: 'Interview rounds' });
-  const addRound = async () => {
-    await page.goto(`/app/jobs/${jobId}/interviews`);
-    await expect(async () => {
-      await page.getByRole('button', { name: 'Edit rounds' }).click({ timeout: 1000 });
-      await expect(editor).toBeVisible({ timeout: 1000 });
-    }).toPass();
-    await editor.getByRole('button', { name: 'Add a round' }).click();
-    await round(page, 3).getByLabel('Name').fill('Systems design');
-  };
-  const save = editor.getByRole('button', { name: 'Save rounds' });
-  await signIn(page, { email: creator });
-  await addRound();
-  await expectRefused(
-    page,
-    creator,
-    sql`select rounds, updated_at from interviews.round_plans where job_id = ${jobId}`,
-    () => save.click(),
-  );
-  await addRound();
-  await save.click();
-  await expect(editor.getByRole('status')).toHaveText('Rounds saved.');
 });

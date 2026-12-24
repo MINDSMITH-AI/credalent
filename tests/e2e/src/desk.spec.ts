@@ -15,29 +15,20 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessibleInBothThemes } from './a11y.ts';
-import { expectAccessible, hydrated } from './gallery.ts';
-import { approvedWorkspace, syntheticUser } from './workspaces.ts';
+import { describeJob, expectAccessible, pickJobTypeAndTitle } from './gallery.ts';
+import { approvedWorkspace } from './workspaces.ts';
 import { auditNote, auditNoteText } from './demo.ts';
 
-// AIV-P1-266, J4 "recruiter opens My desk" in Simple mode (board S.1). A Gulf Talent Partners agency workspace of its
-// own, whose creator (Layla Haddad's role, as its admin) has Falcon Pay's QA Automation Engineer: Priya Nair, Daniel
-// Novak and Hessa Al Mazrouei in the Interview bucket, Arjun Menon and Omar Al Suwaidi to verify first, Maria Santos a
-// maybe, Youssef Aziz not assessed (7 CVs), Arjun's and Omar's evidence requests unanswered for 2 days, and a shortlist
-// pack not shared; and Dune Logistics' Staff Backend Engineer, nobody assessed. Faisal Client is a hiring owner granted
-// only Dune's job; Noor Panel an interviewer granted none. Each result is what assess() computes from levels written
-// here, inserted into assessment.result as the worker would store it: the worker never runs in this harness. The rules
-// and the board's exact figures (21 CVs, "Saturday 5 December", the greeting's hours) are unit tests in apps/web
-// features/desk; the one-query, job-scoped ranking read is on PostgreSQL in tests/integration assessment.test.ts.
-// Serial: the last test chooses the three for interview.
-test.describe.configure({ mode: 'serial' });
+// AIV-P1-266, J4 "recruiter opens My desk" (board S.1) and AIV-P1-084: the two things a person does from the desk, stored.
+// A Gulf Talent Partners agency workspace of its own with Falcon Pay's QA Automation Engineer: each result is what
+// assess() computes from levels written here, inserted into assessment.result as the worker would store it. A solo
+// workspace of its own for the scoring guide; drafting answers from tests/e2e/ai-fixtures.json (senior-ai-engineer). The
+// cards, the greeting and who sees them are tested in apps/web features/desk and tests/integration (assessment, desk).
 
 let creator: string;
 let creatorUserId: string;
 let workspaceId: string;
 let qaJob: string;
-const faisal = `faisal+desk-${Date.now()}@example.com`;
-const noor = `noor+desk-${Date.now()}@example.com`;
 const applicationOf = new Map<string, string>();
 
 const competency = (name: string, weightPercent: number): Competency => ({
@@ -62,8 +53,6 @@ const CAST = [
   ['Youssef Aziz', null, 0],
 ] as const;
 const INTERVIEW = ['Priya Nair', 'Daniel Novak', 'Hessa Al Mazrouei'];
-let best = 0; // the highest backed score stored for the QA job
-
 /** One linked evidence item, Strong, at a level. */
 const link = (competencyId: string, level: number, provenance: 'submitted' | 'corroborated') =>
   ({ itemId: crypto.randomUUID(), competencyId, level, strength: 'strong', provenance }) as const;
@@ -76,8 +65,6 @@ test.beforeAll(async () => {
   creatorUserId = made.creatorUserId;
   const db = createDb(databaseUrl, { max: 1 });
   try {
-    const faisalId = await syntheticUser(db, faisal);
-    const noorId = await syntheticUser(db, noor);
     const audit = createAudit(db);
     const workspaces = createWorkspaces(db, audit);
     const jobs = createJobs(workspaces, audit);
@@ -88,7 +75,6 @@ test.beforeAll(async () => {
     await workspaces.withWorkspace({ userId: creatorUserId }, workspaceId, async (ctx) => {
       await workspaces.setWorkspaceType(ctx, 'agency');
       const falcon = await workspaces.addClient(ctx, 'Falcon Pay');
-      const dune = await workspaces.addClient(ctx, 'Dune Logistics');
       const approvedJob = async (title: string, clientId: string) => {
         const job = await jobs.createJob(ctx, {
           title,
@@ -109,11 +95,6 @@ test.beforeAll(async () => {
         return job.id;
       };
       qaJob = await approvedJob('QA Automation Engineer', falcon.id);
-      const backendJob = await approvedJob('Staff Backend Engineer', dune.id);
-      await ctx.tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status) values
-        (${workspaceId}, ${faisalId}, 'hiring_owner', 'active'), (${workspaceId}, ${noorId}, 'interviewer', 'active')`);
-      await workspaces.grantJobAccess(ctx, { userId: faisalId, jobId: backendJob });
-
       const rubric = await createApprovedRubricReads().approvedRubric(ctx.tx, workspaceId, qaJob);
       if (!rubric) throw new Error('The rubric was not approved.');
       const people = new Map<string, string>();
@@ -145,7 +126,6 @@ test.beforeAll(async () => {
             ])
             .filter((l) => l.level > 0),
         );
-        best = Math.max(best, a.backedScore);
         await ctx.tx.execute(sql`insert into assessment.result (id, workspace_id, candidate_id, job_id,
             rubric_version_id, backed_score, upper_bound, meets_need, competency_count, missing_critical, confidence,
             competencies, assessed_at)
@@ -173,8 +153,8 @@ test.beforeAll(async () => {
   }
 });
 
-async function openDesk(page: Page, email = creator) {
-  await signIn(page, { email });
+async function openDesk(page: Page) {
+  await signIn(page, { email: creator });
   await page.goto('/app');
   await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible({
     timeout: 15_000,
@@ -182,67 +162,6 @@ async function openDesk(page: Page, email = creator) {
 }
 
 const actionCards = (page: Page) => page.getByRole('region', { name: 'What needs you today' }).getByRole('listitem');
-const jobCard = (page: Page, title: string) =>
-  page
-    .getByRole('region', { name: 'Your jobs' })
-    .getByRole('listitem')
-    .filter({ has: page.getByRole('heading', { level: 3, name: title }) });
-
-test('Scenario: The greeting, the things that need her and her jobs', async ({ page }) => {
-  await openDesk(page);
-  await expect(page.getByText(/^\w+day \d{1,2} \w+\. 3 things need you today\.$/)).toBeVisible();
-  await expect(actionCards(page)).toHaveText([
-    // AIV-P1-333: one shape per card, a title, one line of context and a specific verb.
-    // A row's age is in its meta and its start in the opened detail: both sit around the action's words.
-    /^Ready to interviewQA Automation Engineer.*Invite all 3/,
-    /^Waiting on evidenceQA Automation Engineer\. Requested 2 days ago\..*Review 2 evidence requests/,
-    /^Shortlist to sendFalcon Pay is waiting.*Send shortlist/,
-  ]);
-  const qa = jobCard(page, 'QA Automation Engineer');
-  // AIV-P1-328: the highest score in the one notation, never "N% best".
-  await expect(qa.getByRole('img', { name: new RegExp(`^${best} of 100 backed by evidence`) })).toBeVisible();
-  await expect(qa).toContainText('Highest score');
-  await expect(qa).toContainText('Falcon Pay · 7 CVs');
-  await expect(qa).toContainText('3 to interview · 2 to verify');
-  const backend = jobCard(page, 'Staff Backend Engineer');
-  await expect(backend).toContainText('No one assessed yet');
-  await expect(backend.getByRole('link', { name: 'Add CVs: Staff Backend Engineer' })).toBeVisible();
-  await expectAccessible(page);
-});
-
-test("Scenario: Faisal Client, granted only Dune's job, sees only Staff Backend Engineer", async ({ page }) => {
-  await openDesk(page, faisal);
-  await expect(jobCard(page, 'Staff Backend Engineer')).toBeVisible();
-  await expect(page.getByRole('main')).not.toContainText('QA Automation Engineer');
-  await expect(page.getByRole('main')).not.toContainText('Falcon Pay');
-  // A hiring owner adds no CVs and gets no invite, reminder or shortlist cards: the job's action only opens it.
-  await expect(page.getByRole('link', { name: 'Open candidates: Staff Backend Engineer' })).toBeVisible();
-  await expect(
-    page.getByRole('link', { name: /^(Add CVs|Send shortlist|Review top|Request evidence from \d+)/ }),
-  ).toHaveCount(0);
-});
-
-test('Scenario: Noor Panel, granted no job, sees no job card and no candidate', async ({ page }) => {
-  await openDesk(page, noor);
-  // An interviewer sees the candidates they interview, not a job's whole field: no "Your jobs" at all.
-  await expect(page.getByRole('heading', { name: 'Your jobs' })).toHaveCount(0);
-  await expect(page.getByText(/^\w+day \d{1,2} \w+\. Nothing needs you today\.$/)).toBeVisible();
-  for (const [name] of CAST) await expect(page.getByRole('main')).not.toContainText(name);
-});
-
-// AIV-P1-489 "Desk Add CVs goes to a job's Add CVs page": two open jobs, so the desk asks "Which job?" first.
-test('Scenario: "Add CVs" asks which job, and the choice opens that job\'s Add CVs page', async ({ page }) => {
-  await openDesk(page);
-  const add = page.getByRole('button', { name: 'Add CVs', exact: true });
-  await hydrated(add);
-  await add.click();
-  const dialog = page.getByRole('dialog', { name: 'Which job?' });
-  await expect(dialog.getByRole('link')).toHaveText(['QA Automation Engineer', 'Staff Backend Engineer']);
-  await expectAccessibleInBothThemes(page);
-  await dialog.getByRole('link', { name: 'Staff Backend Engineer' }).click();
-  await expect(page).toHaveURL(/\/app\/jobs\/[0-9a-f-]{36}\/import$/);
-});
-
 /** The three's stages and their stage-change audit entries; and every email queued in the workspace. */
 const chosen = async () => {
   const db = createDb(databaseUrl, { max: 1 });
@@ -297,4 +216,53 @@ test('Scenario: "Invite all 3" is a preview first; nothing changes until she con
   // Back on the desk, the three are chosen: the card is gone and the job's next action is still the shortlist.
   await page.goto('/app');
   await expect(actionCards(page).filter({ hasText: 'Ready to interview' })).toHaveCount(0);
+});
+
+const DESCRIPTION =
+  'You will ship and run LLM assistants and retrieval systems that real merchants use every day. You will build ' +
+  'the eval sets and retrieval metrics that decide what we ship. You will write production Python services, with ' +
+  'tests, and deploy them yourself. You keep latency, cost per request and incidents in check. ' +
+  'The assistant answers merchants in Arabic and English.';
+
+async function saveDraft(page: Page, title: string) {
+  await page.goto('/app/jobs/new');
+  await describeJob(page);
+  await pickJobTypeAndTitle(page, title);
+  await page.getByLabel('Job description').fill(DESCRIPTION);
+  await page.getByRole('button', { name: 'Draft competencies' }).click();
+  await expect(page.getByText('Weights total 100%')).toBeVisible();
+  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /^Job saved\./ })).toBeVisible();
+}
+
+test('Scenario: A solo recruiter approves a draft from My desk', async ({ page }) => {
+  // A solo workspace of its own: Nadia's must stay empty (seed.ts).
+  const solo = `solo.desk.${Date.now()}@example.com`;
+  await approvedWorkspace(solo, `Solo ${Date.now()}`);
+  await signIn(page, { email: solo });
+  await page.waitForURL(/\/app/);
+  await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
+  const title = `Desk AI Engineer ${Date.now()}`;
+  await saveDraft(page, title);
+
+  await page.goto('/app');
+  // SAFETY: mutation check: dropped the rubrics to approve from loadDesk's action cards -> this test failed (no
+  // "{title}. Assessment cannot start." card)
+  await expect(page.getByText(`${title}. Assessment cannot start.`)).toBeVisible();
+  // Counted in what needs her today; its job's card waits on the scoring guide, so it asks for nothing else.
+  await expect(page.getByText(/^\w+day \d{1,2} \w+\. 1 thing needs you today\.$/)).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole('link', { name: `Review the scoring guide: ${title}` }).click();
+  await expect(page).toHaveURL(/\/app\/jobs\/[0-9a-f-]+\/rubric$/);
+  // AIV-P1-165: approving is confirmed in the preview card, with a reason.
+  await page.getByRole('button', { name: 'Approve scoring guide' }).click();
+  await page.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Matches the job description');
+  await page.getByRole('button', { name: 'Confirm approval' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Version 1 is approved. Assessment can now start for this job.' }),
+  ).toBeVisible();
+
+  await page.goto('/app');
+  await expect(page.getByText(`${title}, version 1.`)).toHaveCount(0);
 });

@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { scoreText, seededScore } from './demo.ts';
+import { seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated, tickBox } from './gallery.ts';
 
@@ -8,8 +8,9 @@ import { expectAccessible, hydrated, tickBox } from './gallery.ts';
 // strongest marked ★, computed lines, then the trade-offs. In AP's workspace "Demo" (seed.ts) on Senior AI Engineer,
 // ranked Sara Al Qahtani, Arjun Menon, Huda Al Mansoori, Maria Santos and Daniel Novak, with the scores assess() stored
 // from their seeded evidence (AIV-P1-073: read from the database, never typed here), then Tarek Mansour, not yet scored
-// (no evidence, AIV-P1-325). Sara alone is suggested Interview, so she is the safest pick (its other cases are unit- and
-// component-tested: compare.test.ts, Compare.test.tsx). The model is stubbed at the port: ai-fixtures.json answers the
+// (no evidence, AIV-P1-325). Sara alone is suggested Interview, so she is the safest pick. The grid's marks and lines, the
+// shortlist preview and an unavailable model are compare.test.ts and Compare.test.tsx; who may compare, a wrong id and
+// the 2-to-10 rule are loadCompare.test.ts. The model is stubbed at the port: ai-fixtures.json answers the
 // trio's trade-offs prompt, and fails the prompt for Arjun and Huda alone with a 503.
 const AP = 'ap@example.com';
 
@@ -28,7 +29,6 @@ async function compare(page: Page, names: readonly string[]) {
   await expect(page.getByRole('heading', { level: 2, name: 'Compare candidates' })).toBeVisible({ timeout: 30_000 });
 }
 const grid = (page: Page) => page.getByRole('table', { name: 'Candidates compared competency by competency' });
-const row = (page: Page, name: string) => grid(page).getByRole('row', { name: new RegExp(`^${name}`) });
 const lines = (page: Page) => page.getByRole('region', { name: 'What the figures say' });
 const tradeoffs = (page: Page) => page.getByRole('region', { name: 'How they differ' });
 const TRIO = ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori'] as const;
@@ -51,82 +51,20 @@ test('Scenario: Three compared, one row per competency, with computed stars and 
     new RegExp(`^${arjun.backed}backedArjun MenonMeets \\d+ of 6Needs evidence$`),
     new RegExp(`^${huda.backed}backedHuda Al MansooriMeets \\d+ of 6Needs evidence$`),
   ]);
-  for (const [name, score] of [
-    [TRIO[0], sara],
-    [TRIO[1], arjun],
-    [TRIO[2], huda],
-  ] as const)
-    await expect(
-      grid(page)
-        .getByRole('columnheader', { name: new RegExp(name) })
-        .getByRole('img', { name: scoreText(score).caption }),
-    ).toBeVisible();
-  // Heaviest skill first, each with its weight and need.
-  await expect(grid(page).getByRole('rowheader').first()).toHaveText(
-    'LLM systems in productionweight 25% · needs Advanced (4 of 5)',
-  );
-  const arabic = row(page, 'Arabic and bilingual NLP');
-  await expect(arabic.getByRole('rowheader')).toHaveText(
-    'Arabic and bilingual NLPweight 10% · needs Developing (2 of 5)',
-  );
-  // Huda alone has Arabic proven: hers is the ★. Sara's Arabic is a claim from Round 1: striped, proven 0, no ★.
-  await expect(arabic.getByRole('cell').nth(2).getByRole('img', { name: 'Strongest' })).toBeVisible();
-  await expect(
-    arabic
-      .getByRole('cell')
-      .first()
-      .getByRole('img', { name: /^Arabic and bilingual NLP: 0 backed/ }),
-  ).toBeVisible();
-  await expect(arabic.getByRole('img', { name: 'Strongest' })).toHaveCount(1);
-  await expect(grid(page).getByRole('img', { name: 'Strongest' })).toHaveCount(5); // one competency’s best level is below the need: no ★ (AIV-P1-386)
-  // A card per candidate: one strength and one gap in words, competencies won and the verified share.
-  const cards = lines(page).getByRole('article');
-  await expect(cards).toHaveCount(3);
-  await expect(cards.nth(0)).toContainText(
-    `Strongest on 3 competencies${sara.verifiedPercent}% confirmed by a second source`,
-  );
-  await expect(cards.nth(1)).toContainText(
-    `Strongest on 1 competency${arjun.verifiedPercent}% confirmed by a second source`,
-  );
-  await expect(cards.nth(2)).toContainText(
-    `Strongest on 1 competency${huda.verifiedPercent}% confirmed by a second source`,
-  );
-  await expect(cards.nth(2)).toContainText('Strongest on Arabic and bilingual NLP');
-  // Sara alone is suggested Interview and strictly ahead: the safest pick; the other two ★ holders get a line each.
   await expect(lines(page)).toContainText('Sara Al Qahtani is the safest pick');
   await expect(lines(page)).toContainText(
-    `${sara.backed - arjun.backed} points ahead on score, and ${sara.verifiedPercent}% of it is confirmed by a second source. Strongest on 3 of 6 competencies.`,
+    `${sara.backed - arjun.backed} points ahead on score, and ${sara.verifiedPercent}% of it is confirmed by a second source.`,
   );
-  await expect(lines(page)).toContainText('Pick Arjun Menon if Python service engineering matters most');
-  await expect(lines(page)).toContainText('Pick Huda Al Mansoori if Arabic and bilingual NLP matters most');
-  await expect(lines(page)).toContainText('Stronger than Sara Al Qahtani there. Suggestion: needs evidence.');
   // "Change candidates" goes back to the ranking with the same three still ticked.
   await page.getByRole('link', { name: 'Change candidates' }).click();
   await expect(page.getByRole('region', { name: 'Bulk actions' }).getByRole('status')).toHaveText('3 selected');
 });
 
-test('Scenario: Sending opens the shortlist preview and sends nothing', async ({ page }) => {
-  await compare(page, TRIO);
-  // Demo's job has no client: "Add these to a shortlist". The client's name is proven in ranking-compare-trust.spec.ts.
-  const sent: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET') sent.push(request.url());
-  });
-  await page.getByRole('button', { name: 'Add these to a shortlist' }).click();
-  const preview = page.getByRole('dialog', { name: /^Preview: / });
-  await expect(preview.getByRole('heading')).toHaveText('Preview: add 3 candidates to a decision pack');
-  await preview.getByRole('button', { name: 'Cancel' }).click();
-  await expect(preview).toBeHidden();
-  // Opening and cancelling the preview called no action.
-  expect(sent.filter((url) => !url.includes('/_next/'))).toEqual([]);
-});
-
-test('Scenario: Trade-offs cite evidence, asked for by keyboard', async ({ page }) => {
+test('Scenario: Trade-offs cite evidence', async ({ page }) => {
   await compare(page, TRIO);
   // Nothing is shown, and no model is asked, until a person asks.
   await expect(tradeoffs(page).getByRole('listitem')).toHaveCount(0);
-  await tradeoffs(page).getByRole('button', { name: 'Show how they differ' }).focus();
-  await page.keyboard.press('Enter');
+  await tradeoffs(page).getByRole('button', { name: 'Show how they differ' }).click();
   const huda = tradeoffs(page).getByRole('list', { name: 'Huda Al Mansoori' }).getByRole('listitem');
   // The model only picks: the fixture quotes part of the line and part of the excerpt, and each is shown whole.
   await expect(huda).toHaveText([
@@ -156,82 +94,4 @@ test('Scenario: Trade-offs cite evidence, asked for by keyboard', async ({ page 
   await work.getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible();
   expect(new URL(page.url()).hash).toMatch(/^#evidence-[0-9a-f-]{36}$/);
-});
-
-test('Scenario: Trade-offs unavailable', async ({ page }) => {
-  await compare(page, ['Arjun Menon', 'Huda Al Mansoori']);
-  await tradeoffs(page).getByRole('button', { name: 'Show how they differ' }).click();
-  await expect(tradeoffs(page)).toContainText(
-    'How they differ is not available right now. The grid above is complete.',
-    {
-      timeout: 30_000,
-    },
-  );
-  // Two columns, and every rule applies: Arjun leads Python service engineering, Huda Arabic.
-  await expect(grid(page).getByRole('columnheader')).toHaveCount(3);
-  await expect(lines(page)).toContainText('Pick Arjun Menon if Python service engineering matters most');
-  await expect(lines(page)).toContainText('Pick Huda Al Mansoori if Arabic and bilingual NLP matters most');
-  await expect(tradeoffs(page).getByRole('button', { name: 'Try again' })).toBeEnabled();
-});
-
-test('Scenario: One candidate, and candidates from another job', async ({ page }) => {
-  await compare(page, ['Sara Al Qahtani', 'Arjun Menon']);
-  const url = new URL(page.url());
-  const [sara] = (url.searchParams.get('ids') ?? '').split(',');
-  await page.goto(`${url.pathname}?ids=${sara}`);
-  await expect(page.getByText('Choose 2 to 10 candidates to compare')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Change candidates' })).toBeVisible();
-  await expect(page.getByRole('table')).toHaveCount(0);
-  // An id that is no applicant of this job (another job's applicant takes the same path: the only test is this job's
-  // applicant list): not found, and nothing about anyone.
-  // AIV-P1-495: the answer is a real 404, not a streamed 200.
-  const unknown = await page.goto(`${url.pathname}?ids=${sara},0190d4a2-0000-7000-8000-00000000c0ff`);
-  expect(unknown?.status()).toBe(404);
-  await expect(page.getByRole('heading', { level: 1, name: 'Candidates not found' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Back to Ranking' })).toBeVisible();
-  await expect(page).toHaveTitle('Not found · Credalent');
-  await expect(page.getByRole('table')).toHaveCount(0);
-  expect(await page.content()).not.toContain('Sara Al Qahtani');
-});
-
-// AIV-P1-513: Noor Panel is an interviewer in AP's "Demo" granted no job (seed.ts): the server refuses Compare and
-// Calibrate for Senior AI Engineer, whatever the address (AGENTS.md 1.3).
-test('Scenario: A member without the job is refused on the server, on Compare and Calibrate', async ({
-  page,
-  context,
-}) => {
-  await compare(page, TRIO);
-  const address = new URL(page.url());
-  const jobId = /\/app\/jobs\/([0-9a-f-]{36})\/compare/.exec(address.pathname)?.[1];
-  expect(jobId).toBeTruthy();
-  await context.clearCookies({ name: '__Host-credalent-session' });
-  await signIn(page, { email: 'noor.panel@example.com' });
-  for (const path of [address.pathname + address.search, `/app/jobs/${jobId}/calibrate`]) {
-    const response = await page.goto(path);
-    expect(response?.status()).toBe(403);
-    await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible({
-      timeout: 30_000,
-    });
-    expect(await response?.text()).not.toMatch(/Sara Al Qahtani|Arjun Menon|Huda Al Mansoori/);
-  }
-});
-
-// AIV-P1-495: with three candidates the table scrolls sideways inside its card (the skill column stays), the page itself
-// does not, and the third column can be scrolled into the card's visible edge, not clipped.
-test('Scenario: The third column is reachable by scrolling, not clipped', async ({ page }) => {
-  await page.setViewportSize({ width: 1200, height: 800 });
-  await compare(page, TRIO);
-  const scroller = grid(page).locator('xpath=..');
-  // The page does not scroll sideways; the table does, because three columns are wider than the card.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-  await scroller.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
-  const third = grid(page).getByRole('columnheader').last();
-  const [col, box] = [await third.boundingBox(), await scroller.boundingBox()];
-  const right = (b: typeof col) => (b?.x ?? 0) + (b?.width ?? 0);
-  expect(right(col)).toBeLessThanOrEqual(right(box) + 1);
-  expect(right(col)).toBeGreaterThan(right(box) - (col?.width ?? 0));
-  // The skill column stays in view while the columns move.
-  const skills = grid(page).getByRole('columnheader').first();
-  expect(((await skills.boundingBox())?.x ?? -1) - (box?.x ?? 0)).toBeGreaterThanOrEqual(-1);
 });

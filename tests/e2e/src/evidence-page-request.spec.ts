@@ -22,9 +22,7 @@ import { approvedWorkspace } from './workspaces.ts';
 // sends only on "Send 3 requests". A workspace of its own, following up after 3 days, at most once: Priya Nair, Omar Al
 // Suwaidi and Maria Santos each have one claim on a Senior AI Engineer job and a request in "Draft ready" with a message
 // saved on it (so no model or template is involved) and an email on record. The email is queued (OUTBOUND on); nothing
-// is delivered here. Serial: the first tests cancel, the last sends the three drafts.
-test.describe.configure({ mode: 'serial' });
-
+// is delivered here. Ticking and Cancel are tested in apps/web features/job-evidence and evidence-requests.
 const PEOPLE = ['Priya Nair', 'Omar Al Suwaidi', 'Maria Santos'];
 let creator: string;
 let workspaceId: string;
@@ -167,9 +165,6 @@ const tickThree = (page: Page) =>
     await expect(page.getByRole('button', { name: 'Request evidence (3)' })).toBeVisible({ timeout: 1000 });
   }).toPass();
 const preview = (page: Page) => page.getByRole('dialog', { name: 'Preview: evidence requests to 3 people' });
-const CONSEQUENCE =
-  'Priya Nair, Omar Al Suwaidi, and Maria Santos each get a message naming only their own gaps, with a two-minute upload page. Reminders after 3 days, at most once. Replies go to you.';
-
 /** "Request evidence (3)"; a click before the page hydrates is lost, so it is pressed until the preview opens. */
 async function openPreview(page: Page) {
   const button = page.getByRole('button', { name: 'Request evidence (3)' });
@@ -179,55 +174,10 @@ async function openPreview(page: Page) {
   }).toPass();
 }
 
-test('Scenario: Cancel sends nothing, by keyboard', async ({ page }) => {
-  await openEvidence(page);
-  await tickThree(page);
-  const button = page.getByRole('button', { name: 'Request evidence (3)' });
-  // A key press before the page hydrates is lost, so Enter is pressed until the preview opens.
-  await expect(async () => {
-    await button.focus();
-    if ((await preview(page).count()) === 0) await page.keyboard.press('Enter');
-    await expect(preview(page)).toBeVisible({ timeout: 2000 });
-  }).toPass();
-  // The preview is a dialog: focus lands on Cancel; the first message is in it.
-  await expect(preview(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
-  await expect(preview(page).getByRole('textbox', { name: 'Message to Priya Nair' })).toBeVisible();
-  await expect(preview(page).getByText('Not sent yet')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(preview(page)).toHaveCount(0);
-  expect((await requests()).map(({ status, emails }) => ({ status, emails }))).toEqual(
-    PEOPLE.map(() => ({ status: 'draft', emails: 0 })),
-  );
-});
-
-// Ticking rows makes "Request evidence (N)" ask for those rows only.
-test('Scenario: Ticked rows are the ones asked (keyboard)', async ({ page }) => {
-  await openEvidence(page);
-  const box = page.getByRole('checkbox', { name: 'Select Omar Al Suwaidi' });
-  await box.focus();
-  await page.keyboard.press('Space');
-  await expect(box).toBeChecked();
-  await expect(page.getByRole('button', { name: 'Request evidence (1)' })).toBeVisible();
-  await page.getByRole('button', { name: 'Request evidence (1)' }).click();
-  await expect(page.getByRole('dialog', { name: 'Preview: evidence request to Omar Al Suwaidi' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  expect((await requests()).map(({ status, emails }) => ({ status, emails }))).toEqual(
-    PEOPLE.map(() => ({ status: 'draft', emails: 0 })),
-  );
-});
-
-test('Scenario: Preview, then send: cancel, preview again, "Send 3 requests"', async ({ page }) => {
+test('Scenario: Preview, then send: "Send 3 requests"', async ({ page }) => {
   await openEvidence(page);
   await tickThree(page);
   await openPreview(page);
-  await preview(page).getByRole('button', { name: 'Cancel' }).click();
-  await expect(preview(page)).toHaveCount(0);
-  await openPreview(page);
-  await expect(preview(page).getByText('Not sent yet')).toBeVisible();
-  await expect(preview(page)).toContainText(CONSEQUENCE);
-  await expect(
-    preview(page).getByRole('checkbox', { name: 'Follow up automatically after 3 days, at most once' }),
-  ).toBeChecked();
   // Nothing is queued until "Send 3 requests" (AGENTS.md 1.5).
   expect((await requests()).every((r) => r.status === 'draft' && r.emails === 0)).toBe(true);
   await preview(page)

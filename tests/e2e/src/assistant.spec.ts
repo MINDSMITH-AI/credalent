@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
-import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expectAccessible } from './gallery.ts';
 import { signIn } from './auth.ts';
 import { AP, auditNote, inDemo } from './demo.ts';
@@ -60,44 +59,6 @@ test('Scenario: Asking a suggested question: the answer arrives with each citati
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible();
 });
 
-// AIV-P1-530: the choice outlives a reload (a flag cookie the server reads), which only the running app can show.
-test('Scenario: The assistant banner can be closed and brought back', async ({ page, context }) => {
-  await signIn(page, { email: AP });
-  await page.goto(`/app/jobs/${ids.job}/candidates`);
-  const hide = page.getByRole('button', { name: 'Hide the assistant strip' });
-  const show = page.getByRole('button', { name: 'Show assistant' });
-  await expect(async () => {
-    await hide.press('Enter', { timeout: 1000 });
-    await expect(show).toBeFocused({ timeout: 1000 });
-  }).toPass();
-  await expect.poll(async () => (await context.cookies()).find((c) => c.name === 'cr_agent_banner')?.value).toBe('1');
-  await page.reload();
-  await expect(show).toBeVisible();
-  await expect(hide).toHaveCount(0);
-  await show.click();
-  await expect(hide).toBeVisible();
-});
-
-test('Scenario: Loading and failure, and a refused rejection', async ({ page }) => {
-  await signIn(page, { email: AP });
-  await page.goto(`/app/jobs/${ids.job}/candidates`);
-  await openDrawer(page);
-  const drawer = await ask(page, 'Is the assistant down?');
-  await expect(drawer.getByRole('alert')).toHaveText('Ask Credalent is unavailable right now. Try again in a minute.');
-  // The page keeps working behind it.
-  await expect(page.getByRole('table', { name: 'Ranked candidates' })).toBeVisible();
-  await ask(page, 'Reject the bottom three');
-  await expect(drawer.getByText('Credalent does not reject anyone. A person decides.')).toBeVisible();
-  // AIV-P1-490: the person's path, a link only.
-  await expect(drawer.getByRole('link', { name: 'Open the ranking to decide.' })).toHaveAttribute(
-    'href',
-    `/app/jobs/${ids.job}/candidates`,
-  );
-  await expect(drawer.getByRole('button', { name: /^Confirm/ })).toHaveCount(0);
-  // The refusal and its path, in both themes.
-  await expectAccessibleInBothThemes(page);
-});
-
 test('Scenario: confirm a move from the assistant: a preview first, then the round is planned and nobody contacted', async ({
   page,
 }) => {
@@ -137,16 +98,4 @@ test('Scenario: confirm a move from the assistant: a preview first, then the rou
       ),
     );
   }
-});
-
-test('Scenario: The panel knows the job on its Decision page (AIV-P1-490)', async ({ page }) => {
-  await signIn(page, { email: AP });
-  await page.goto(`/app/jobs/${ids.job}/pack`);
-  const drawer = await openDrawer(page);
-  await expect(drawer.getByText('Context: Senior AI Engineer')).toBeVisible();
-  await expect(drawer.getByText('Context: Decision packs')).toHaveCount(0);
-  await expect(
-    drawer.getByRole('button', { name: 'Who should I interview first for this job and why?' }),
-  ).toBeVisible();
-  await expectAccessibleInBothThemes(page);
 });

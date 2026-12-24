@@ -559,6 +559,15 @@ describe('startInterview', () => {
     await expect(useCases.startInterview(ctxAs('recruiter'), id(60))).rejects.toMatchObject({ code: 'status_move' });
   });
 
+  // SAFETY: mutation check: removed the job visibility and interview.conduct checks from startInterview -> this test failed (moved)
+  it('an interview on a job the member cannot see is not found, even for its own interviewer (AIV-P1-302)', async () => {
+    const { useCases, store } = setup({}, [stored({ jobId: id(11), interviewerUserId: LINA })]);
+    await expect(useCases.startInterview(ctxAs('interviewer', LINA), id(60))).rejects.toMatchObject({
+      code: 'interview_not_found',
+    });
+    expect(store.moveStatus).not.toHaveBeenCalled();
+  });
+
   it("another interviewer's interview is not found for an interviewer", async () => {
     const { useCases } = setup({}, [stored({ interviewerUserId: AYESHA })]);
     await expect(useCases.startInterview(ctxAs('interviewer', LINA), id(60))).rejects.toMatchObject({

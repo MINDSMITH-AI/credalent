@@ -26,7 +26,8 @@ jobs:
   # Decides which heavy jobs run. A pull request that touches only docs, Markdown or infra/ skips them (integration,
   # web-vitals, images, the e2e smoke job); every other pull request and every push to main runs the rest. A draft runs
   # them too: a draft run that finished could otherwise leave passing required checks on a commit that is then marked ready.
-  # "specs" are the Playwright spec files the pull request changed, run on top of the smoke list (e2e.yml). "ai" is
+  # "specs" are the Playwright spec files the pull request changed and those of the features it changed, run on top of
+  # the smoke list (e2e.yml). "ai" is
   # whether the AI service or the AI package changed. Plain git diff, no third-party action. A skipped heavy job counts as
   # success in "web" and "e2e" only when this says so.
   changes:
@@ -40,6 +41,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      # changed-specs.mjs needs the repository's Node.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
       - id: diff
         env:
           EVENT: ${{ github.event_name }}
@@ -56,8 +61,8 @@ jobs:
               app=false
             fi
             printf '%s\n' "$files" | grep -qE '^(apps/backend/ai-service/|packages/ai/|\.github/workflows/pr\.yml)' || ai=false
-            # Deleted specs are not listed: only a file that still exists can run.
-            specs=$(git diff --name-only --no-renames --diff-filter=d "$BASE" HEAD -- 'tests/e2e/src/*.spec.ts' | sed 's|^tests/e2e/||' | tr '\n' ' ')
+            # The specs it changed and the specs of each front-end feature it changed (tests/e2e/changed-specs.mjs).
+            specs=$(printf '%s\n' "$files" | node tests/e2e/changed-specs.mjs)
           fi
           { echo "app=$app"; echo "ai=$ai"; echo "specs=$specs"; } >> "$GITHUB_OUTPUT"
 
@@ -125,7 +130,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test --filter='!@credalent/tests-integration'
-      - run: node --test 'infra/scripts/*.test.mjs' tests/e2e/shard.test.mjs tests/e2e/deployed-config.test.mjs
+      - run: node --test 'infra/scripts/*.test.mjs' tests/e2e/changed-specs.test.mjs tests/e2e/shard-timings.test.mjs tests/e2e/gulfDay.test.mjs tests/e2e/deployed-config.test.mjs
       - run: pnpm check:guard
       - run: pnpm build
       - run: pnpm check:links
@@ -183,7 +188,7 @@ jobs:
 
   # Playwright (e2e.yml): on a pull request, the smoke list (tests/e2e/smoke.txt) plus the spec files the pull request
   # changed, in one job. The full suite runs twice a week, on the label "full-e2e" and before test gets a release (e2e-full.yml,
-  # release.yml), so a push no longer pays for sixteen shards (Actions minutes, owner 18 Dec 2026). Waits for the cheap
+  # release.yml), so a push no longer pays for the whole suite (Actions minutes, owner 18 Dec 2026). Waits for the cheap
   # checks: a run that fails lint, typecheck or unit, or is cancelled by a newer push first, spends no e2e minutes.
   # A skipped job still fails the required "e2e" check below, except for a docs-only pull request or a push to main.
   e2e-smoke:

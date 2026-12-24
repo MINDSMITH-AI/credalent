@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { RoleRequestResult } from '../domain/roleRequest.ts';
 import { RoleRequestDialog, type RoleRequestLabels } from './RoleRequestDialog.tsx';
@@ -47,8 +47,11 @@ describe('Feature: Request a new role family from the website (dialog)', () => {
     expect(screen.getByRole('alert').textContent).toBe('That did not send. Try again in a moment.');
   });
 
-  it('Scenario: Validation: a field at fault is marked invalid and names its message', () => {
-    open({ status: 'invalid', fields: ['email'] });
+  it('Scenario: Validation: a field at fault is marked invalid and names its message, and what was typed stays', () => {
+    const view = open(null);
+    fireEvent.change(screen.getByLabelText('Job'), { target: { value: 'Actuarial analyst' } });
+    view.rerender(dialog({ status: 'invalid', fields: ['email'] }));
+    expect(screen.getByLabelText<HTMLInputElement>('Job').value).toBe('Actuarial analyst');
     const email = screen.getByLabelText('Work email');
     expect(email.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(String(email.getAttribute('aria-describedby')))?.textContent).toBe(

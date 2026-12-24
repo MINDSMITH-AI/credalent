@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { chooseOption } from '@credalent/ui/testing';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { DraftResult } from '../domain/draft.ts';
+import type { DraftResult, DraftRow } from '../domain/draft.ts';
 import { CompetencyDraft } from './CompetencyDraft.tsx';
 
 afterEach(cleanup);
@@ -138,5 +138,95 @@ describe('Scenario: A job template starts the draft (AIV-P1-559)', () => {
         'Competencies filled in from the template Applied AI engineer, Senior. 1 competency is no longer in the catalogue and was left out. Review them: nothing is approved until a person approves it.',
       ),
     ).toBeTruthy();
+  });
+});
+
+const row = (over: Partial<DraftRow>): DraftRow => ({
+  id: 'r1',
+  removed: false,
+  name: 'Arabic and bilingual NLP',
+  evidenceExpected: 'Work on Arabic text',
+  weightPercent: 20,
+  levelNeeded: 3,
+  type: 'desirable',
+  origin: 'suggested_by_aivera',
+  why: 'The description lists no language requirement.',
+  excerpts: [{ text: 'answers merchants in Arabic', start: 0, end: 27 }],
+  pack: null,
+  ...over,
+});
+
+// AIV-P1-009, AIV-P1-289: a suggestion starts unticked, and explains itself only when asked.
+describe('Feature: Suggested and removed rows', () => {
+  it('lists an unticked suggestion with Add, its reason and cited line behind "Why suggested?"', async () => {
+    const onRestore = vi.fn();
+    show(drafted({}), { rows: [row({ removed: true })], onRestore });
+    const table = screen.getByRole('table', { name: 'Suggested competencies' });
+    expect(table.textContent).toContain('Suggested by Credalent');
+    const details = screen.getByText('Why suggested?').closest('details') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(details.textContent).toContain('The description lists no language requirement.');
+    expect(details.querySelector('mark')?.textContent).toContain('answers merchants in Arabic');
+    await userEvent.click(screen.getByRole('button', { name: 'Add Arabic and bilingual NLP' }));
+    expect(onRestore).toHaveBeenCalledWith('r1');
+  });
+
+  it('names a removed competency of the description and restores it', async () => {
+    const onRestore = vi.fn();
+    const gone = row({ removed: true, origin: 'from_description', why: null, name: 'Python services' });
+    show(drafted({}), { rows: [gone], removedId: 'r1', onRestore });
+    expect(screen.getAllByText('Python services removed from this scoring guide.').length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Restore Python services' }));
+    expect(onRestore).toHaveBeenCalledWith('r1');
+  });
+
+  it('a kept row offers Edit and Remove', async () => {
+    const onEdit = vi.fn();
+    const onRemove = vi.fn();
+    show(drafted({}), { rows: [row({ origin: 'from_description', why: null })], total: 100, onEdit, onRemove });
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Arabic and bilingual NLP' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Arabic and bilingual NLP' }));
+    expect([onEdit.mock.calls[0]?.[0], onRemove.mock.calls[0]?.[0]]).toEqual(['r1', 'r1']);
+  });
+});
+
+describe('Scenario: Regional knowledge is never mandatory (AIV-P2-137)', () => {
+  it('the refused row says why at its type', () => {
+    const named = row({ origin: 'added_by_recruiter', why: null, name: 'Aani instant payments' });
+    show(drafted({}), { rows: [named], editingId: 'r1', refusedId: 'r1' });
+    expect(screen.getByText('Regional knowledge is shown through evidence, so it can only be desirable.')).toBeTruthy();
+  });
+});
+
+describe('Feature: Drafting says why it could not', () => {
+  it.each([
+    [
+      'budget',
+      'This workspace has used today’s AI allowance. You can add competencies yourself, or draft them tomorrow.',
+    ],
+    ['failed', 'Credalent could not draft competencies. You can try again or add them yourself.'],
+  ] as const)('%s shows an alert and leaves "Add competency"', (status, words) => {
+    show({ status });
+    expect(screen.getByRole('alert').textContent).toBe(words);
+    expect(screen.getByRole('button', { name: 'Add competency' })).toBeTruthy();
+  });
+});
+
+describe('Feature: The recruiter chooses the industry (AIV-P1-064)', () => {
+  it('with none detected, offers the industries as one radio group and reports the choice', async () => {
+    const onIndustry = vi.fn();
+    const packs = [{ key: 'healthcare', label: 'Healthcare', deprecated: false }];
+    show(drafted({}), { packs, industriesOpen: true, onIndustry });
+    expect(screen.getByRole('button', { name: 'Add industry competencies' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('radio', { name: 'Healthcare' }));
+    expect(onIndustry).toHaveBeenCalledWith('healthcare');
+  });
+
+  it('a chosen industry that was not detected is said so', () => {
+    show(drafted({}), {
+      packs: [{ key: 'healthcare', label: 'Healthcare', deprecated: false }],
+      industry: 'healthcare',
+    });
+    expect(screen.getByText('You chose Healthcare for this job.')).toBeTruthy();
   });
 });

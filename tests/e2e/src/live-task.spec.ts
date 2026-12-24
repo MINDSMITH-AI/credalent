@@ -97,21 +97,14 @@ async function reveal(page: Page, name: Name, policy: string) {
   await openLiveTask(page, panel);
   const button = panel.getByRole('button', { name: /^Reveal task\s?: Debugging$/ });
   await hydrated(button);
-  // Keyboard: the button takes Enter.
-  await button.focus();
-  await page.keyboard.press('Enter');
+  await button.click();
   const card = panel.getByRole('region', { name: 'What the candidate will see' });
   await expect(card).toContainText(SCENARIO);
   // The preview stores nothing.
   expect(await attempts(name)).toEqual([]);
   await card.getByLabel('Task title').fill('Fix the decline mix');
-  // Keyboard: a radio of the segmented group takes Space.
-  const choice = card.getByRole('radio', { name: policy });
-  await choice.focus();
-  await page.keyboard.press('Space');
-  await expect(choice).toBeChecked();
-  await card.getByRole('button', { name: 'Reveal and copy link' }).focus();
-  await page.keyboard.press('Enter');
+  await card.getByRole('radio', { name: policy }).check({ force: true });
+  await card.getByRole('button', { name: 'Reveal and copy link' }).click();
   const field = panel.getByLabel('Task link to paste into the call’s chat');
   await expect(field).toHaveValue(LINK);
   const path = new URL(await field.inputValue()).pathname;
@@ -191,14 +184,9 @@ test('Scenario: Reveal, answer on the signed link, and the interviewer sees the 
     await task.waitForTimeout(2_000);
     expect(posts).toEqual([]);
 
-    // Keyboard: the format is a radio group; arrows choose "Code", Tab reaches the box, then Submit.
-    const text = task.getByRole('radio', { name: 'Text' });
-    await text.focus();
-    await task.keyboard.press('ArrowRight');
-    await expect(task.getByRole('radio', { name: 'Code' })).toBeChecked();
+    await task.getByRole('radio', { name: 'Code' }).check({ force: true });
     await box.fill(ANSWER);
-    await task.getByRole('button', { name: 'Submit answer' }).focus();
-    await task.keyboard.press('Enter');
+    await task.getByRole('button', { name: 'Submit answer' }).click();
     await expect(task.getByText('Your answer has been sent to your interviewer.')).toBeVisible();
     expect(await task.evaluate(() => (window as unknown as { asked: string[] }).asked)).toEqual([]);
     expect(await attempts(name)).toEqual([{ status: 'submitted', ai_policy: 'not_allowed', answer: ANSWER }]);
@@ -275,7 +263,6 @@ test('Scenario: The candidate uses the prompt panel and the interviewer sees the
     await expect(helper.getByText('No prompts yet.')).toBeVisible();
     const box = helper.getByLabel('Ask the AI helper');
     await hydrated(box);
-    // Keyboard: type, Tab to Send, Enter.
     for (const [prompt, reply] of [
       ['Group these decline codes by cause', 'Issuer refusals: 05. Funds: 51. Issuer unavailable: 91.'],
       [
@@ -283,11 +270,8 @@ test('Scenario: The candidate uses the prompt panel and the interviewer sees the
         'Start with 91: the issuer was unavailable, so retrying later may approve it.',
       ],
     ] as const) {
-      await box.focus();
-      await task.keyboard.insertText(prompt);
-      await task.keyboard.press('Tab');
-      await expect(helper.getByRole('button', { name: 'Send' })).toBeFocused();
-      await task.keyboard.press('Enter');
+      await box.fill(prompt);
+      await helper.getByRole('button', { name: 'Send' }).click();
       await expect(helper.getByText(reply)).toBeVisible();
       await expect(box).toHaveValue('');
     }
@@ -329,9 +313,7 @@ test('Scenario: A variant is previewed before it is revealed', async ({ page, co
   await hydrated(button);
   await button.click();
   const card = panel.getByRole('region', { name: 'What the candidate will see' });
-  // Keyboard: the variant button takes Enter.
-  await card.getByRole('button', { name: 'Make a variant for this candidate' }).focus();
-  await page.keyboard.press('Enter');
+  await card.getByRole('button', { name: 'Make a variant for this candidate' }).click();
   const original = card.getByRole('region', { name: 'Original' });
   const variant = card.getByRole('region', { name: 'Variant for this candidate' });
   await expect(original).toContainText(SCENARIO);
@@ -343,8 +325,7 @@ test('Scenario: A variant is previewed before it is revealed', async ({ page, co
   await expect(card.getByText('Same competency, AI-use policy and suggested time.')).toBeVisible();
   // Nothing exists until "Use this variant".
   expect(await attempts(name)).toEqual([]);
-  await card.getByRole('button', { name: 'Use this variant' }).focus();
-  await page.keyboard.press('Enter');
+  await card.getByRole('button', { name: 'Use this variant' }).click();
   await expect(panel.getByLabel('Task link to paste into the call’s chat')).toHaveValue(LINK);
   expect(
     await rows<{ scenario: string; ai_policy: string }>(

@@ -97,4 +97,4 @@ Add the two settings to the repo-root `.env.local` (never committed), next to th
 
 ## Testing without the tenant
 
-The end-to-end tests point both configurations at the mocked provider (`tests/e2e/mock-oidc.ts`) with a separate candidate client id. A second app server with recruiter sign-in but no candidate settings runs the unconfigured checks (`tests/e2e/src/candidate-sign-in.unconfigured.spec.ts`).
+The end-to-end tests point both configurations at the mocked provider (`tests/e2e/mock-oidc.ts`) with a separate candidate client id. A second app server with recruiter sign-in but no candidate settings runs the unconfigured checks (the `*.unconfigured.spec.ts` files in `tests/e2e/src`; the candidate redirect itself is proven in `apps/web/src/proxy.test.ts`).

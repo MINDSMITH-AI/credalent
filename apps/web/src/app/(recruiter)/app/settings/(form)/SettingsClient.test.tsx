@@ -5,6 +5,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { chooseOption, nativeSelect } from '@credalent/ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { setWorkWeek } from '@/features/settings/services/setWorkWeek.ts';
 import { HiringDefaults } from '@/features/settings/components/HiringDefaults.tsx';
 import { SignInTimings } from '@/features/settings/components/SignInTimings.tsx';
 import {
@@ -15,10 +16,13 @@ import {
   type WorkspaceSettings,
 } from '@/features/settings/domain/settings.ts';
 import { useSettingsController } from '@/features/settings/hooks/useSettingsController.ts';
+import { HiringDefaultsClient } from './SettingsClient.tsx';
 
 // AIV-P1-052, AIV-P1-108: the Hiring defaults and "Invitations and sign-in" forms with their controller; the server
 // action is replaced by `save`.
 vi.mock('@/features/settings/services/saveSettings.ts', () => ({ saveSettings: vi.fn() }));
+vi.mock('@/features/settings/services/setWorkWeek.ts', () => ({ setWorkWeek: vi.fn() }));
+vi.mock('@/features/settings/services/setTimeZone.ts', () => ({ setTimeZone: vi.fn() }));
 afterEach(cleanup);
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
@@ -189,5 +193,30 @@ describe('Members and roles > Invitations and sign-in', () => {
     render(<SignIn canEdit={false} />);
     expect(screen.getByLabelText<HTMLInputElement>('Team invitations last').readOnly).toBe(true);
     expect(screen.queryByRole('button', { name: 'Save timings' })).toBeNull();
+  });
+});
+
+// AIV-P1-353, AIV-P1-354: the work week and the time zone rows.
+const showChoices = (canEdit: boolean) =>
+  render(
+    <IntlProvider {...intl}>
+      <HiringDefaultsClient settings={DEFAULT_SETTINGS} canEdit={canEdit} workspace="Meridian Talent" />
+    </IntlProvider>,
+  );
+
+describe('the work week and time zone choices', () => {
+  it('anyone but an admin reads them, with no button to change them', () => {
+    showChoices(false);
+    expect(screen.getByText('Only an admin can change the work week.')).toBeTruthy();
+    expect(screen.getByText('Only an admin can change the time zone.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
+  });
+
+  it('a change without a reason says so and is not sent', async () => {
+    showChoices(true);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Change' })[0] as HTMLElement);
+    await userEvent.click(screen.getByRole('button', { name: 'Change work week' }));
+    expect(screen.getByRole('alert').textContent).toBe('Enter a reason.');
+    expect(setWorkWeek).not.toHaveBeenCalled();
   });
 });

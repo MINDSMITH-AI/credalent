@@ -321,6 +321,7 @@ describe('a page left open, and a crowded time', () => {
     expect(running('09:30', { status: 'completed' })).toBe(false);
   });
 
+  // SAFETY: mutation check: upNext only before the start (the running entries left out) -> this test failed
   it('reads "In progress" until its end, then due; of two under way, Up next is the one that started last', () => {
     const rows = [person('a', at(16, '09:10')), person('b', at(16, '09:30')), person('c', at(16, '11:00'))];
     const looks = (time: string) => {

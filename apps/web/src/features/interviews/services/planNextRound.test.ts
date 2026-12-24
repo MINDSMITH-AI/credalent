@@ -54,6 +54,7 @@ describe('the "Plan the next round" action', () => {
     await expect(planNextRound(INTERVIEW)).rejects.toThrow('NEXT_REDIRECT;/no-access');
   });
 
+  // SAFETY: mutation check: removed the interview_not_found redirect -> this test failed
   it('another workspace’s interview, or one hidden from the member, goes to the 403 page (AIV-P1-302)', async () => {
     interviews.planNextRound.mockRejectedValueOnce(new InterviewError('interview_not_found'));
     await expect(planNextRound(INTERVIEW)).rejects.toThrow('NEXT_REDIRECT;/no-access');

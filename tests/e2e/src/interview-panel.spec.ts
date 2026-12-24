@@ -12,8 +12,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessibleInBothThemes } from './a11y.ts';
-import { chooseFromMenu, interviewMore } from './gallery.ts';
+import { chooseFromMenu, expectAccessible, interviewMore } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 import { choose, nativeOf } from './choose.ts';
 
@@ -138,7 +137,7 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
   await expect(rows.first()).toContainText('0 of 2 scorecards in');
   await expect(rows.first()).toContainText('Waiting for Daniel Reyes to accept');
 
-  // "Add interviewer" on the scheduled round, from the keyboard (its row's "More actions" menu): Rami joins with a reason.
+  // "Add interviewer" on the scheduled round, (its row's "More actions" menu): Rami joins with a reason.
   await chooseFromMenu(
     page,
     interviewMore(rows.first(), 'Youssef Aziz'),
@@ -152,8 +151,7 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
   await expect(addCard.getByRole('button', { name: 'Invite a guest interviewer' })).toBeVisible();
   await choose(addCard.getByLabel('Interviewer'), { label: ramiOption });
   await addCard.getByLabel('Reason, recorded in the audit log').fill('Rami covers release quality');
-  await addCard.getByRole('button', { name: 'Add interviewer' }).focus();
-  await page.keyboard.press('Enter');
+  await addCard.getByRole('button', { name: 'Add interviewer' }).click();
   await expect(addCard).toBeHidden();
   await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText('0 of 3 scorecards in');
@@ -169,7 +167,7 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
   const card = page.getByRole('dialog', { name: /is not taking part in Round 1$/ });
   await expect(card.getByRole('button', { name: 'Confirm' })).toBeDisabled();
   await card.getByLabel('Reason, recorded in the audit log').fill('Travelling that day');
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
   await card.getByRole('button', { name: 'Confirm' }).click();
   await expect(card).toBeHidden();
   await expect(rows).toHaveCount(2);

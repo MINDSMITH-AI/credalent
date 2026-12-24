@@ -21,4 +21,17 @@ describe('ChatGPT and Claude row', () => {
       screen.getByText(/What leaves the UAE .*candidate names and stages.*interviewer’s name/).textContent,
     ).toMatch(/What never leaves: contact details, CVs, files/);
   });
+
+  it('a member who may not change it reads the state, with no switch', async () => {
+    const intl = await intlConfig('en', 'Asia/Dubai');
+    const view = { enabled: true, open: false, onOpenChange: vi.fn() } as unknown as ConnectorView;
+    render(
+      <IntlProvider {...intl}>
+        <IntegrationsSection view={view} canEdit={false} workspace="Gulf Talent Partners" />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('On', { exact: true })).toBeTruthy();
+    expect(screen.getByText('Only an admin can turn this on or off.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Turn (on|off)$/ })).toBeNull();
+  });
 });

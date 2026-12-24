@@ -31,3 +31,14 @@ describe('Scenario: Dark theme persists without a flash', () => {
     expect(await firstPaintTheme()).toBe('light');
   });
 });
+
+describe('Scenario: Keyboard users can skip the navigation', () => {
+  // SAFETY: mutation check: pointed the skip link at #nowhere -> this test failed
+  it('the first thing in <body> is a link to the page main', async () => {
+    themeCookie = undefined;
+    const html = (await RootLayout({ children: null })) as ReactElement<{ children: ReactElement }>;
+    const [first] = (html.props.children.props as { children: ReactElement<{ href: string }>[] }).children;
+    expect(first?.type).toBe('a');
+    expect(first?.props.href).toBe('#content');
+  });
+});

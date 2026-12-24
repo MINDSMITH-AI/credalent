@@ -8,7 +8,7 @@ import { asAp, statusOf } from './portalRequest.ts';
 // AIV-P2-163 layer (b), a step of J2: Youssef Aziz answers the recruiter's own questions and a work sample on the upload
 // page, with no account. Each test sends him a fresh request with questions as AP would (the module's calls) and opens
 // its link. The file and the never-evidence checks are proven against PostgreSQL in
-// tests/integration/src/request-questions.test.ts.
+// tests/integration/src/request-questions.test.ts, how a missing answer is marked in apps/web features/evidence-portal.
 const DIALECTS = 'Which Gulf Arabic dialects have you evaluated?';
 const TASK = 'Design an eval for a merchant assistant';
 
@@ -71,7 +71,6 @@ test('Scenario: The candidate answers the questions without an account, by keybo
   const work = page.getByRole('region', { name: new RegExp(TASK) });
   await expect(work.getByText('Suggested time: 30 minutes')).toBeVisible();
   await expect(work.getByText('AI use: allowed. Tell us what you used it for.')).toBeVisible();
-  // 44 px fields on the upload page.
   const answer = dialects.getByRole('textbox', { name: 'Your answer' });
 
   // Every competency item goes to the interview, so only the questions are left.
@@ -81,23 +80,10 @@ test('Scenario: The candidate answers the questions without an account, by keybo
   await send.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByText('Answer every question marked Required, then send.')).toBeVisible();
-  // AIV-P2-165 (WCAG 2.2 3.3.1): focus moves to the first required answer, and each missing one is marked at its field.
-  await expect(answer).toBeFocused();
-  await expect(answer).toHaveAttribute('aria-invalid', 'true');
-  await expect(answer).toHaveAccessibleDescription('This question is required. Answer it to send.');
-  const workAnswer = work.getByRole('textbox', { name: /Your answer/ });
-  await expect(workAnswer).toHaveAttribute('aria-invalid', 'true');
-  await expect(
-    work.getByText('This task is required. Write an answer, add a file, or tick “I cannot do this”.'),
-  ).toBeVisible();
-  // The optional yes or no is never marked.
-  await expect(page.getByRole('radiogroup')).not.toHaveAttribute('aria-invalid');
-  // One axe run at the journey's main (error) state; the dark sweep is the shared dark-sweep test (AGENTS.md 2.8).
   await expectAccessible(page);
 
   await answer.focus();
   await page.keyboard.type('Gulf and Levantine');
-  await expect(answer).not.toHaveAttribute('aria-invalid');
   await page.getByRole('radio', { name: 'Yes' }).focus();
   await page.keyboard.press('Space');
   // "I cannot do this" costs nothing.

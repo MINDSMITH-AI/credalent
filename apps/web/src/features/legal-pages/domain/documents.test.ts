@@ -31,3 +31,14 @@ describe('legalDocs', () => {
     expect(['', 'constructor', 'toString', 'admin'].some(isLegalDoc)).toBe(false);
   });
 });
+
+describe('the privacy notice (AIV-P1-492)', () => {
+  it('says where data stays, that a person decides, and how to ask for deletion', async () => {
+    const { legal } = (await intlConfig('en', 'Asia/Dubai')).messages as unknown as {
+      legal: { privacy: Record<'where' | 'ai' | 'rights', { body: string }> };
+    };
+    expect(legal.privacy.where.body).toContain('database and files are in Microsoft Azure UAE North, in the UAE');
+    expect(legal.privacy.ai.body).toContain('A person makes every decision.');
+    expect(legal.privacy.rights.body).toContain('copy of your data or for it to be deleted');
+  });
+});

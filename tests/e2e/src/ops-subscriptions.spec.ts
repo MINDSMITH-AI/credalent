@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signIn, signInOperator } from './auth.ts';
+import { signInOperator } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, PIA, teamOnSale } from './workspaces.ts';
 import { choose } from './choose.ts';
@@ -7,9 +7,10 @@ import { choose } from './choose.ts';
 // AIV-P5-028: the operator console's Create a subscription at /ops/billing/new (artboard 2.5). Each run makes its own
 // stamped synthetic workspace and plan, so a reused local database works ; money,
 // idempotency, audit and the database's refusals are proven in tests/integration/src/subscriptions.test.ts. The pilot's
-// 404 is in pilot-mode.pilot.spec.ts. Synthetic names and ids only.
+// 404 is in pilot-mode.pilot.spec.ts; an unknown account is subscriptions.test.ts, who is refused new/page.test.tsx.
+// Synthetic names and ids only.
 
-test('J0: the operator starts a Team subscription for a workspace after a preview, by keyboard', async ({ page }) => {
+test('J0: the operator starts a Team subscription for a workspace after a preview', async ({ page }) => {
   const stamp = `${Date.now()}`;
   const workspace = `Sample Logistics ${stamp}`;
   const plan = `Team ${stamp}`;
@@ -39,8 +40,7 @@ test('J0: the operator starts a Team subscription for a workspace after a previe
   await expect(page.getByText('An agreed change needs the day it ends.')).toBeVisible();
   await page.getByLabel('Agreed until, for Client shortlist page').fill('2099-03-01');
   await page.getByLabel('Reason (required, kept in the audit log)').fill('Pilot agreement');
-  await page.getByRole('button', { name: 'Preview', exact: true }).focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
   const invoice = page.getByRole('term').locator('..').first();
   await expect(page.getByRole('heading', { level: 2, name: 'Preview: what happens when you confirm' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 3, name: 'First invoice' })).toBeVisible();
@@ -55,8 +55,7 @@ test('J0: the operator starts a Team subscription for a workspace after a previe
   await expectAccessible(page);
 
   // Scenario: Confirm twice creates once: the form is replaced by the message, so there is no second click
-  await page.getByRole('button', { name: 'Create subscription' }).focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Create subscription' }).click();
   await expect(page.getByRole('status')).toContainText('Subscription created.');
   await expect(page.getByRole('button', { name: 'Create subscription' })).toHaveCount(0);
 
@@ -105,25 +104,4 @@ test('J0: the operator gives a candidate account complimentary Plus: an end date
   await page.goto('/ops/audit');
   await expect(page.getByText(`Account ending ${creatorUserId.slice(-4)}`).first()).toBeVisible();
   await expect(page.locator('body')).not.toContainText(creatorUserId);
-});
-
-test('Scenario: An account that does not exist is refused beside the field', async ({ page }) => {
-  await signInOperator(page, PIA);
-  await page.goto('/ops/billing/new');
-  await page.locator('label', { hasText: 'A candidate' }).click();
-  await page.getByLabel('Candidate account id').fill('0190d4a2-0000-7000-8000-0000000000ff');
-  await page.getByLabel('Ends on').fill('2099-02-28');
-  await page.getByLabel('Reason (required, kept in the audit log)').fill('University partnership: graduate cohort');
-  await page.getByRole('button', { name: 'Preview', exact: true }).click();
-  await page.getByRole('button', { name: 'Create subscription' }).click();
-  await expect(page.getByText('No account has that id.')).toBeVisible();
-});
-
-// End to end only, not a mutation check: the refusal comes from several layers (the /ops layout, the /ops/billing layout,
-// the page and billingConsole), so removing one still refuses. Each layer has its own mutation-checked unit test.
-test('Scenario: Only operators: a workspace admin is refused on Create a subscription', async ({ page }) => {
-  await signIn(page, { email: 'ap@example.com' });
-  const response = await page.goto('/ops/billing/new');
-  expect(response?.status()).toBe(403);
-  await expect(page.locator('body')).not.toContainText('Create a subscription');
 });
