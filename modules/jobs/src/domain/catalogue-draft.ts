@@ -158,6 +158,9 @@ export type DraftPackInput = z.infer<typeof draftPackSchema>;
  * Add a competency to a pack (`position` null) or edit one. Evidence may arrive empty so the fairness check can name it;
  * type is always desirable and not part of the input (ADR-013 point 11).
  */
+/** Links one skill may hold: a competency editor refuses the link that would pass it, so the skill stays saveable. */
+export const MAX_SKILL_LINKS = 30;
+
 /** The skills linked to a competency as its editor saves them: importance 1 to 5, Core or Supporting (AIV-P1-683). */
 const linkedSkills = z
   .array(
@@ -276,7 +279,7 @@ export const draftSkillSchema = z
           role: z.enum(LINK_ROLES),
         }),
       )
-      .max(30),
+      .max(MAX_SKILL_LINKS),
     proposalId: z.uuid().optional(),
   })
   // Approving a proposal publishes the skill (nothing proposed is offered before) and needs the operator's reason.

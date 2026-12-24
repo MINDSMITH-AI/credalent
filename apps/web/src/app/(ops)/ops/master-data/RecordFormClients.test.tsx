@@ -560,6 +560,26 @@ describe('AIV-P1-686: a kit competency links skills from its editor', () => {
   const kit = { ...withCatalogue, skillEntries: [...withCatalogue.skillEntries, sql] };
   const linked = { ...row, skills: [{ skill: 'python', name: 'Python', importance: 2, role: 'supporting' as const }] };
 
+  // The form posts its links on every save, so a page model that missed them would wipe them.
+  it('the page model gives a kit competency the skills linked to it by its kit and name, and no others', () => {
+    const link = { competency: `  ${legacy.name.toUpperCase()}`, importance: 4, role: 'fundamental' as const };
+    const skill = (key: string, packKey: string | null) => ({
+      ...vectorSkill(key, key),
+      state: 'published' as const,
+      links: [{ ...link, packKey }],
+    });
+    const model = tablesModel({
+      published: {
+        ...published,
+        skills: [skill('python', 'telecom'), skill('sql', null), skill('kafka', 'another_kit')],
+      } as CatalogueEditorView['published'],
+      draft: null,
+    });
+    expect(model.packs.find((p) => p.key === 'telecom')?.competencies[0]?.skills).toEqual([
+      { skill: 'python', name: 'python', importance: 4, role: 'fundamental' },
+    ]);
+  });
+
   it('Scenario: Existing kit links are shown, with their role and importance', () => {
     show(<CompetencyFormClient draft={kit} packKey="telecom" row={linked} />);
     const table = within(screen.getByRole('table', { name: 'Linked skills' }));

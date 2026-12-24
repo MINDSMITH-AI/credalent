@@ -18,7 +18,8 @@ import { LinkedSkillsCard } from './LinkedSkillsCard.tsx';
 
 /*
  * An industry kit's competency, in the editors' frame (AIV-P1-683): its definition and levels on the left, where it
- * applies and its indicators on the right. No mockup draws it; it follows edit-competency.png.
+ * applies, its indicators and its linked skills (the card shared with the platform competency, AIV-P1-686) on the right.
+ * No mockup draws it; it follows edit-competency.png.
  */
 
 /** Add or edit a pack competency: always Desirable; the fairness check's message goes under the field it names. */

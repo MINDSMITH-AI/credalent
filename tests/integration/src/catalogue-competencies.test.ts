@@ -539,6 +539,29 @@ describe('AIV-P1-686: skill links on an industry kit competency', () => {
     expect(await save([{ skill: archived.key, importance: 3, role: 'supporting' }])).toBe('link_target');
     expect(await save([{ skill: 'no_such_skill', importance: 3, role: 'supporting' }])).toBe('link_target');
     expect(await save([prometheus, prometheus])).toBe('link_twice');
+    // Links name a kit competency by its kit and name, so a second one in the kit cannot take the name.
+    const taken = before.packs.find((p) => p.key === at.packKey)?.competencies.find((c) => c.state === 'published');
+    expect(
+      await outcome(
+        editor.live.saveDraftCompetency(PIA, {
+          version: before.version,
+          revision: 0,
+          packKey: at.packKey,
+          position: null,
+          name: `  ${taken?.name.toUpperCase()}`,
+          meaning: 'A second competency under a name the kit already has.',
+          evidence: 'Synthetic evidence',
+          levels: LEVELS,
+          indicators: [],
+          negativeIndicators: [],
+          appliesTo: [...(taken?.appliesTo ?? [])],
+          core: [],
+          levelNeeded: 3,
+          duplicateReason: 'The operator insists on the same name',
+          reason: REASON,
+        }),
+      ),
+    ).toBe('name_taken');
     for (const importance of [0, 6])
       await expect(saveKitCompetency(at, { skills: [{ ...prometheus, importance }] })).rejects.toThrow();
     expect(await published()).toEqual(before);
