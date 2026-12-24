@@ -90,7 +90,7 @@ const enterprise: Plan = {
   status: 'draft',
   isDefault: false,
   updatedAt: '2026-12-01T00:00:00.000Z',
-  features: { 'evidence.checks': { kind: 'number', value: 5000 }, 'packs.client': { kind: 'on' } },
+  features: { 'evidence.checks': { kind: 'number', value: 5000, overage: aed(400) }, 'packs.client': { kind: 'on' } },
 };
 const graduates: Plan = {
   ...team,
@@ -229,9 +229,16 @@ describe('Plans and pricing', () => {
         .map((h) => h.textContent),
     ).toEqual(['Feature', 'Team', 'Enterprise']);
     const cells = (label: string) =>
-      [...(within(table).getByText(label).closest('tr')?.querySelectorAll('td') ?? [])].map((c) => c.textContent);
+      [...(within(table).getByText(label).closest('tr')?.querySelectorAll('td') ?? [])].map((c) =>
+        c.textContent.replaceAll('\u00a0', ' '),
+      );
     expect(cells('Members')).toEqual(['Members', '10', '10']);
-    expect(cells('Evidence checks')).toEqual(['Evidence checks', '500', '5,000']);
+    // AIV-P5-081: Team waits at the quota, Enterprise sells checks above it at its own price.
+    expect(cells('Evidence checks')).toEqual([
+      'Evidence checks',
+      '500 · Above it, new checks wait.',
+      '5,000 · Above it, AED 4 each.',
+    ]);
     expect(cells('Live interview assistant')).toEqual(['Live interview assistant', 'Add-on', 'Not set']);
     expect(cells('Client shortlist page')).toEqual(['Client shortlist page', 'Not included', 'Included']);
   });
@@ -269,6 +276,7 @@ const view = (change: Partial<PlanFormView> = {}): Omit<PlanFormView, 'text'> =>
   masterCount: master.length,
   onFeatureChange: vi.fn(),
   onAddonPriceChange: vi.fn(),
+  onOverageChange: vi.fn(),
   onChange: vi.fn(),
   onAudienceChange: vi.fn(),
   errors: {},
@@ -321,6 +329,36 @@ describe('Create a plan', () => {
     expect(screen.getByLabelText('Add-on price in AED a month')).toBeTruthy();
     await userEvent.click(within(client).getByRole('radio', { name: /On/ }));
     expect(onFeatureChange).toHaveBeenCalledWith('packs.client', 'on');
+  });
+
+  // AIV-P5-081
+  it('asks whether evidence checks are sold above the quota, and the price of one only when they are', async () => {
+    const onOverageChange = vi.fn();
+    const values = emptyForm('workspace', master);
+    const { rerender } = show(<Form {...view({ values, onOverageChange })} />);
+    const above = screen.getByRole('radiogroup', { name: 'Above the quota' });
+    expect(screen.queryByLabelText('Price of one check above it, in AED')).toBeNull();
+    await userEvent.click(within(above).getByRole('radio', { name: /Sold above it/ }));
+    expect(onOverageChange).toHaveBeenCalledWith('evidence.checks', '');
+    rerender(
+      <IntlProvider {...intl}>
+        <Form {...view({ values: { ...values, overagePrices: { 'evidence.checks': '5' } }, onOverageChange })} />
+      </IntlProvider>,
+    );
+    expect(screen.getByLabelText('Price of one check above it, in AED')).toBeTruthy();
+    expect(screen.getByText('Above it, AED 5 each.')).toBeTruthy();
+    await userEvent.click(within(above).getByRole('radio', { name: /New checks wait/ }));
+    expect(onOverageChange).toHaveBeenLastCalledWith('evidence.checks', null);
+  });
+
+  it('names a refused overage price on the price field, not the quota', () => {
+    const values = { ...emptyForm('workspace', master), overagePrices: { 'evidence.checks': '0' } };
+    show(<Form {...view({ values, errors: { features: { 'evidence.checks': 'feature_overage_price' } } })} />);
+    expect(screen.getByLabelText('Price of one check above it, in AED').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText('Evidence checks').getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Enter the price of one check above the quota in AED, such as 5.',
+    );
   });
 
   it('shows a refused feature value beside that feature only', () => {

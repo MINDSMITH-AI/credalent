@@ -64,7 +64,9 @@ type PlanFeatureErrorCode =
   | 'feature_too_large'
   | 'feature_choice'
   | 'feature_choice_addon'
-  | 'feature_addon_price';
+  | 'feature_addon_price'
+  | 'feature_overage_not_sold'
+  | 'feature_overage_price';
 export type PlanErrorCode =
   | 'name_required'
   | 'description_required'
@@ -97,10 +99,17 @@ const MAX_LIMIT = 1_000_000;
 
 /**
  * What a plan says about one feature of the master, by the master's type: a number for a limit or a monthly quota, off or
- * on for a switch, and an add-on with its price where it can be sold separately.
+ * on for a switch, and an add-on with its price where it can be sold separately. `overage` is what one unit above a
+ * monthly quota costs where the plan sells it (AIV-P5-081, ADR-023 point 5); absent, work waits at the quota.
  */
 export type FeatureValue =
-  { kind: 'number'; value: number } | { kind: 'off' } | { kind: 'on' } | { kind: 'addon'; price: Money };
+  | { kind: 'number'; value: number; overage?: Money | undefined }
+  | { kind: 'off' }
+  | { kind: 'on' }
+  | { kind: 'addon'; price: Money };
+
+/** The monthly quotas a plan may sell overage for. `intake.cvs` sells none (AIV-P2-177). */
+export const OVERAGE_FEATURES = ['evidence.checks'] as const;
 
 /** By feature key. Never `core.members` and `core.jobs`: those are the plan's own Members and Live jobs, stored once. */
 export type PlanFeatures = Record<string, FeatureValue>;
@@ -181,6 +190,13 @@ function checkFeatures(features: PlanFeatures, master: readonly Feature[]): Plan
       if (value.kind !== 'number' || !isWhole(value.value)) throw new PlanError('feature_not_a_number', key);
       if (value.value < 0) throw new PlanError('feature_negative', key);
       if (value.value > MAX_LIMIT) throw new PlanError('feature_too_large', key);
+      if (value.overage !== undefined) {
+        if (feature.type !== 'monthly_quota' || !(OVERAGE_FEATURES as readonly string[]).includes(key))
+          throw new PlanError('feature_overage_not_sold', key);
+        // A price of 0 is not a sale: the operator means not sold.
+        if (!isMoney(value.overage) || value.overage.amountMinor <= 0)
+          throw new PlanError('feature_overage_price', key);
+      }
     } else if (value.kind === 'number')
       throw new PlanError(feature.type === 'on_off' ? 'feature_choice' : 'feature_choice_addon', key);
     else if (value.kind === 'addon') {
@@ -260,7 +276,9 @@ export const auditableDescription = (text: string) => (holdsContact(text) ? null
 
 export const valueText = (v: FeatureValue) =>
   v.kind === 'number'
-    ? String(v.value)
+    ? v.overage
+      ? `${v.value} overage ${v.overage.amountMinor} ${v.overage.currency}`
+      : String(v.value)
     : v.kind === 'addon'
       ? `addon ${v.price.amountMinor} ${v.price.currency}`
       : v.kind;

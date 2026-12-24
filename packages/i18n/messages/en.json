@@ -1210,7 +1210,7 @@
       "alreadySent": "The invitation for this time was already sent."
     },
     "jobClosed": "This job is closed. Reopen it in Credalent to make changes.",
-    "featureLocked": "Your workspace’s plan does not include this ({feature}). Nothing was changed. Ask your workspace admin."
+    "featureLocked": "Your workspace’s plan does not include this ({code}: {feature}). Nothing was changed. Ask your workspace admin."
   },
   "access": {
     "forbiddenTitle": "You do not have access to this",
@@ -2056,7 +2056,9 @@
       "moderation": "Moderation",
       "master-data": "Master data",
       "audit": "Audit log",
-      "quality": "Scoring quality"
+      "quality": "Scoring quality",
+      "plans": "Plans",
+      "features": "Feature master"
     },
     "workspaces": {
       "title": "Workspaces",
@@ -2112,6 +2114,9 @@
             "rejected": "Not approved",
             "plan_changed": "Plan or seats changed",
             "trial_extended": "Trial extended"
+          },
+          "subscription": {
+            "ended": "Subscription ended"
           },
           "ai_budget": {
             "changed": "Daily AI budget changed"
@@ -2195,9 +2200,40 @@
       "account": {
         "title": "Account actions",
         "noSubscription": "No subscription.",
+        "subscribe": "Start a subscription",
         "current": "{plan}, {seats, plural, one {# seat} other {# seats}}. Renews on {date, date, fullDate}.",
+        "currentEnding": "{plan}, {seats, plural, one {# seat} other {# seats}}.",
         "pending": "From {date, date, fullDate}: {plan}, {seats, plural, one {# seat} other {# seats}}.",
         "trialEnds": "Trial ends on {date, date, fullDate}.",
+        "ends": "The subscription ends on {date, date, fullDate}. From that day the workspace reads the default plan.",
+        "end": {
+          "open": "End subscription",
+          "title": "End subscription",
+          "body": "Choose the first day the workspace is no longer on its plan, then preview it. Nothing changes before you confirm.",
+          "day": "Ends on",
+          "preview": "Preview",
+          "previewing": "Previewing…",
+          "pending": "Saving…",
+          "done": "The subscription will end on the day you chose.",
+          "hint": "At least 10 characters. Recorded in the audit logs. No contact details.",
+          "reads": "{plan} ends on {date, date, fullDate}. From that day the workspace reads {next}.",
+          "readsNone": "{plan} ends on {date, date, fullDate}. No default plan is marked, so every feature stays on with no limit.",
+          "locks": "From that day, for new actions only:",
+          "lockOff": "{feature}: off",
+          "lockNumber": "{feature}: {value}",
+          "lockWaits": "{feature}: {value}, and above it new ones wait instead of being sold",
+          "locksNothing": "Nothing locks on that day.",
+          "keeps": "Members, jobs, candidates, scores and ranking stay as they are. Nothing is deleted.",
+          "refusals": {
+            "ends_on_required": "Choose the day the subscription ends.",
+            "ends_on_invalid": "Choose today or a later day.",
+            "already_ended": "This subscription already has an end day.",
+            "no_subscription": "This workspace has no subscription.",
+            "reason_required": "Give a reason of at least 10 characters.",
+            "reason_has_contact": "Leave contact details out of the reason.",
+            "other": "That did not go through."
+          }
+        },
         "plan": {
           "open": "Change plan or seats",
           "title": "Change plan or seats",
@@ -2224,6 +2260,7 @@
             "members_invalid": "This plan cannot take that number of seats.",
             "period_invalid": "This plan is not sold for this billing period.",
             "plan_not_on_sale": "This plan is not on sale.",
+            "already_ended": "This subscription has an end day, so its plan and seats no longer change.",
             "vat_missing": "No VAT rule is in force on that day.",
             "reason_required": "Give a reason of at least 10 characters.",
             "reason_has_contact": "Leave contact details out of the reason.",
@@ -3072,6 +3109,7 @@
         },
         "subscription": {
           "created": "Workspace subscription started",
+          "ended": "Workspace subscription ended",
           "complimentary_granted": "Complimentary Plus given to a candidate account"
         },
         "skill_proposal": {
@@ -3346,6 +3384,7 @@
         "liveJobs": "{count, plural, one {# live job} other {# live jobs}}",
         "trial": "{days}-day free trial",
         "features": "{count, plural, one {# feature} other {# features}}",
+        "checks": "{count, plural, one {# evidence check} other {# evidence checks}} a month.",
         "anyMembers": "Any number of members",
         "unlimitedJobs": "unlimited jobs"
       },
@@ -3462,6 +3501,8 @@
           "feature_choice": "Choose Off or On.",
           "feature_choice_addon": "Choose Off, On or Add-on.",
           "feature_addon_price": "Enter the add-on price in AED, such as 300.",
+          "feature_overage_price": "Enter the price of one check above the quota in AED, such as 5.",
+          "feature_overage_not_sold": "Only evidence checks with a monthly quota can be sold above it.",
           "reason_required": "Add a reason: at least 10 characters. Recorded in the audit log.",
           "not_found": "This plan no longer exists.",
           "default_not_allowed": "Only a workspace plan on sale can be the default.",
@@ -3478,6 +3519,12 @@
           "note": "Members and live jobs are set above. All {count} features come from <link>Feature master</link>.",
           "monthly": "a month",
           "addonPrice": "Add-on price in AED a month",
+          "overage": {
+            "legend": "Above the quota",
+            "off": "New checks wait",
+            "on": "Sold above it",
+            "price": "Price of one check above it, in AED"
+          },
           "choices": {
             "off": "Off",
             "on": "On",
@@ -3505,6 +3552,8 @@
         "note": "Read from the feature master and what each plan stored. “Not set” means the plan never set that feature.",
         "feature": "Feature",
         "number": "{value, number}",
+        "overage": "Above it, {price} each.",
+        "waits": "Above it, new checks wait.",
         "included": "Included",
         "not_included": "Not included",
         "addon": "Add-on",
@@ -3631,6 +3680,7 @@
         "override_ends_on_invalid": "Choose a last day on or after the start day.",
         "override_conflict": "That feature is already taken as an add-on or changed once.",
         "no_subscription": "This workspace has no subscription.",
+        "already_ended": "This subscription already has an end day.",
         "seats_in_use": "Choose at least as many seats as are in use.",
         "unchanged": "This is already the plan and seats.",
         "changed": "The subscription has changed. Preview again."
@@ -3646,6 +3696,8 @@
         "sub": {
           "limit": "Plan limit {count, number}",
           "quota": "Plan quota {count, number}",
+          "overage": "above it, {price} each",
+          "waits": "above it, new checks wait",
           "addon": "Add-on, {price} a month",
           "on": "In {plan}",
           "none": "Not in {plan}",
@@ -3683,8 +3735,8 @@
         "part": "{label} {amount}",
         "extra": "{count, plural, one {# extra member} other {# extra members}} {amount}",
         "total": {
-          "monthly": "= {amount} a month {vat, select, included {including VAT} other {before VAT}}, plus any evidence checks above the quota",
-          "yearly": "= {amount} a year {vat, select, included {including VAT} other {before VAT}}, plus any evidence checks above the quota"
+          "monthly": "= {amount} a month {vat, select, included {including VAT} other {before VAT}}{overage, select, true {, plus any evidence checks above the quota} other {}}",
+          "yearly": "= {amount} a year {vat, select, included {including VAT} other {before VAT}}{overage, select, true {, plus any evidence checks above the quota} other {}}"
         },
         "agreed": "Agreed changes",
         "override": "{label}: {value, select, on {on} off {off} other {{value}}} until {date, date, fullDate}"

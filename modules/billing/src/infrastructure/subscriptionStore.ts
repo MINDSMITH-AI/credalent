@@ -1,6 +1,6 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, count, desc, eq, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type {
   ComplimentaryStore,
   SubscriptionExtras,
@@ -8,8 +8,10 @@ import type {
 } from '../application/subscriptions.ts';
 import { addOnsHeld, appliedChanges, termsOn, type Change } from '../domain/subscriptionChange.ts';
 import type { Override, OverrideValue } from '../domain/subscriptionExtras.ts';
-import { featureStore } from './featureStore.ts';
-import { planStore } from './planStore.ts';
+import { gives, subscriptionRuns, workspaceEntitlements, type FeatureKey } from '../domain/entitlements.ts';
+import type { Plan } from '../domain/plan.ts';
+import { featureStore, listFeatures } from './featureStore.ts';
+import { findPlan, planStore } from './planStore.ts';
 import { subscriptionStore } from './repository.ts';
 import {
   planFeature,
@@ -90,6 +92,14 @@ export function workspaceSubscriptionStore(
     recordPlatform: (entry) => audit.recordPlatform(entry, tx),
     recordWorkspace: (operatorId, entry) =>
       audit.record({ tx, workspaceId: scopedTo, actor: { type: 'operator', id: operatorId } }, entry),
+    defaultPlan: () => planStore(tx, audit).defaultPlan(),
+    extras: (workspaceId, today) => findSubscriptionExtras(tx, workspaceId, today),
+    async end(subscriptionId, endsOn) {
+      await tx
+        .update(workspaceSubscription)
+        .set({ status: 'ended', endsOn })
+        .where(eq(workspaceSubscription.id, subscriptionId));
+    },
   };
 }
 
@@ -134,9 +144,40 @@ export async function countWorkspacesByPlan(tx: Tx, today: string): Promise<Reco
     .select({ planId, workspaces: count() })
     .from(workspaceSubscription)
     .leftJoin(latest, eq(latest.subscriptionId, workspaceSubscription.id))
-    .where(lte(workspaceSubscription.startsOn, today))
+    // One that has reached its end day reads the default plan, so it is on no plan (AIV-P5-079).
+    .where(
+      and(
+        lte(workspaceSubscription.startsOn, today),
+        or(isNull(workspaceSubscription.endsOn), gt(workspaceSubscription.endsOn, today)),
+      ),
+    )
     .groupBy(planId);
   return Object.fromEntries(rows.map((row) => [row.planId, row.workspaces]));
+}
+
+/**
+ * Workspaces that have each feature at `now`, by key: every running subscription read as the entitlement check reads it
+ * (plan, add-ons held, live overrides), so a bought add-on counts and a feature an override turns off does not.
+ * shortcut: one read per running subscription, and workspaces with no subscription (on the default plan) are not
+ * counted, because billing holds no list of workspaces; count in SQL, or from the directory, past a few hundred.
+ */
+export async function countWorkspacesByFeature(tx: Tx, now: Date): Promise<Record<string, number>> {
+  const today = now.toISOString().slice(0, 10);
+  const rows = await tx.select({ workspaceId: workspaceSubscription.workspaceId }).from(workspaceSubscription);
+  const master = await listFeatures(tx);
+  const plans = new Map<string, Plan | null>();
+  const counts: Record<string, number> = {};
+  for (const { workspaceId } of rows) {
+    const held = await findSubscriptionExtras(tx, workspaceId, today);
+    if (!held || !subscriptionRuns(held, now)) continue;
+    if (!plans.has(held.planId)) plans.set(held.planId, await findPlan(tx, held.planId));
+    const plan = plans.get(held.planId);
+    // A running subscription's plan is a foreign key: missing is corrupt, never "no default" (which grants all).
+    if (!plan) throw new Error('subscription without its plan');
+    const has = workspaceEntitlements({ master, plan, subscription: held, now });
+    for (const { key } of master) if (gives(has[key as FeatureKey])) counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
 }
 
 /**
@@ -171,6 +212,7 @@ export async function findSubscriptionExtras(
     planId,
     members,
     startsOn: row.startsOn,
+    endsOn: row.endsOn,
     addOns,
     overrides: overrides.map((o): Override => ({ featureKey: o.featureKey, value: toValue(o), endsOn: o.endsOn })),
   };

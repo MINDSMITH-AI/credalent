@@ -17,7 +17,13 @@ const present = (value: number | null) => {
 
 const toValue = (row: typeof planFeature.$inferSelect): FeatureValue =>
   row.kind === 'number'
-    ? { kind: 'number', value: present(row.numberValue) }
+    ? {
+        kind: 'number',
+        value: present(row.numberValue),
+        ...(row.overageAmountMinor !== null && {
+          overage: { amountMinor: row.overageAmountMinor, currency: CURRENCY },
+        }),
+      }
     : row.kind === 'addon'
       ? { kind: 'addon', price: { amountMinor: present(row.addonPriceAmountMinor), currency: CURRENCY } }
       : { kind: row.kind };
@@ -79,6 +85,8 @@ const featureRows = (p: NewPlan) =>
     numberValue: value.kind === 'number' ? value.value : null,
     addonPriceAmountMinor: value.kind === 'addon' ? value.price.amountMinor : null,
     addonCurrency: value.kind === 'addon' ? value.price.currency : null,
+    overageAmountMinor: value.kind === 'number' ? (value.overage?.amountMinor ?? null) : null,
+    overageCurrency: value.kind === 'number' ? (value.overage?.currency ?? null) : null,
   }));
 
 /** One plan with its features; null when there is none. */

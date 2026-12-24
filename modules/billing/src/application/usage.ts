@@ -1,6 +1,6 @@
 import type { Tx } from '@credalent/db/client';
 import type { Entitlement } from '../domain/entitlements.ts';
-import { monthIn, OVERAGE_PRICE, quotaOf, type MeteredFeature } from '../domain/meter.ts';
+import { monthIn, overageOf, type MeteredFeature } from '../domain/meter.ts';
 import type { Money } from '../domain/plan.ts';
 
 /** One workspace's meter for one month: how much was counted, and how much of it ran above the quota. */
@@ -15,13 +15,12 @@ export type UsageStore = {
     month: string;
     at: Date;
   }): Promise<boolean>;
-  /** Adds one to the month's meter in one statement; above `quota` it adds one overage unit at `price` too. */
+  /** Adds one to the month's meter in one statement; with `overage`, above its quota it adds one unit at its price too. */
   add(unit: {
     workspaceId: string;
     featureKey: MeteredFeature;
     month: string;
-    quota: number | null;
-    price: Money;
+    overage: { quota: number; price: Money } | null;
     at: Date;
   }): Promise<void>;
   find(workspaceId: string, featureKey: MeteredFeature, month: string): Promise<Omit<MonthUsage, 'month'> | null>;
@@ -55,8 +54,9 @@ export function usageUseCases({ storeFor, timeZoneOf, entitlementOf, now }: Usag
       return usageIn(tx, workspaceId, featureKey, monthIn(now(), await timeZoneOf(tx, workspaceId)));
     },
     /**
-     * Counts `itemId` once, in the month `at` (when the work was done) falls in. The quota is the one in force when it is
-     * counted, so a later plan change alters no unit already counted.
+     * Counts `itemId` once, in the month `at` (when the work was done) falls in. The quota and the overage price are the
+     * ones of the plan in force when it is counted, so a later plan change alters no unit already counted. A plan that
+     * sells no overage records none (AIV-P5-081).
      * shortcut: a unit delivered after a plan change is priced on the new plan; keep the quota's history if it matters.
      */
     async record(tx: Tx, unit: { workspaceId: string; featureKey: MeteredFeature; itemId: string; at: Date }) {
@@ -64,8 +64,8 @@ export function usageUseCases({ storeFor, timeZoneOf, entitlementOf, now }: Usag
       const month = monthIn(at, await timeZoneOf(tx, workspaceId));
       const store = storeFor(tx);
       if (!(await store.countOnce({ ...unit, month, at: now() }))) return;
-      const quota = quotaOf(await entitlementOf(tx, workspaceId, featureKey));
-      await store.add({ workspaceId, featureKey, month, quota, price: OVERAGE_PRICE[featureKey], at: now() });
+      const overage = overageOf(await entitlementOf(tx, workspaceId, featureKey));
+      await store.add({ workspaceId, featureKey, month, overage, at: now() });
     },
   };
 }

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addFeatureToMaster,
   changeDraftPlan,
-  countWorkspacesPerPlan,
+  countWorkspacesPerFeature,
   createDraftPlan,
   applyStatusChange,
   changeWorkspacePlan,
@@ -158,7 +158,7 @@ const subscriptionContract = vi.hoisted(() => ({
   })),
   createWorkspaceSubscription: vi.fn(async (_input: unknown) => ({ id: 'sub-1' })),
   grantComplimentaryPlus: vi.fn(async (_input: unknown) => {}),
-  workspacesPerPlan: vi.fn(async () => ({ 'plan-1': 2 })),
+  workspacesPerFeature: vi.fn(async () => ({ 'packs.client': 2 })),
 }));
 const existence = vi.hoisted(() => ({
   ports: undefined as
@@ -761,16 +761,16 @@ describe('the feature master (AIV-P5-039)', () => {
     expect(master.editFeature).not.toHaveBeenCalled();
   });
 
-  // SAFETY: mutation check: removed `await billingConsole()` from countWorkspacesPerPlan -> this test failed (resolved)
-  it('counts workspaces per plan for an operator only, and not while the pilot runs', async () => {
+  // SAFETY: mutation check: removed `await billingConsole()` from countWorkspacesPerFeature -> this test failed (resolved)
+  it('counts workspaces per feature for an operator only, and not while the pilot runs', async () => {
     session.mockResolvedValue(ALEX);
-    await expect(countWorkspacesPerPlan()).rejects.toThrow('403');
+    await expect(countWorkspacesPerFeature()).rejects.toThrow('403');
     session.mockResolvedValue(PIA);
     pilot.on = true;
-    await expect(countWorkspacesPerPlan()).rejects.toThrow('404');
-    expect(subscriptionContract.workspacesPerPlan).not.toHaveBeenCalled();
+    await expect(countWorkspacesPerFeature()).rejects.toThrow('404');
+    expect(subscriptionContract.workspacesPerFeature).not.toHaveBeenCalled();
     pilot.on = false;
-    expect(await countWorkspacesPerPlan()).toEqual({ 'plan-1': 2 });
+    expect(await countWorkspacesPerFeature()).toEqual({ 'packs.client': 2 });
   });
 
   // SAFETY: mutation check: removed the pilotMode check from billingConsole -> this test failed (resolved)

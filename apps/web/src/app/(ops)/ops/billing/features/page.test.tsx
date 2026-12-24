@@ -6,11 +6,11 @@ const operator = vi.fn<() => Promise<{ userId: string }>>();
 const listFeatureMaster = vi.fn(async () => []);
 
 const listPlans = vi.fn(async () => []);
-const countWorkspacesPerPlan = vi.fn(async () => ({}));
+const countWorkspacesPerFeature = vi.fn(async () => ({}));
 
 vi.mock('@/server/operator', () => ({
   listPlans: () => listPlans(),
-  countWorkspacesPerPlan: () => countWorkspacesPerPlan(),
+  countWorkspacesPerFeature: () => countWorkspacesPerFeature(),
   platformOperator: () => operator(),
   listFeatureMaster: () => listFeatureMaster(),
 }));
@@ -25,7 +25,7 @@ describe('the feature master page (server)', () => {
     await FeatureMasterPage();
     expect(listFeatureMaster).toHaveBeenCalledOnce();
     expect(listPlans).toHaveBeenCalledOnce();
-    expect(countWorkspacesPerPlan).toHaveBeenCalledOnce();
+    expect(countWorkspacesPerFeature).toHaveBeenCalledOnce();
   });
 
   // SAFETY: mutation check: removed `await platformOperator()` from the page -> this test failed (the master was read)
@@ -34,6 +34,6 @@ describe('the feature master page (server)', () => {
     await expect(FeatureMasterPage()).rejects.toThrow('403');
     expect(listFeatureMaster).not.toHaveBeenCalled();
     expect(listPlans).not.toHaveBeenCalled();
-    expect(countWorkspacesPerPlan).not.toHaveBeenCalled();
+    expect(countWorkspacesPerFeature).not.toHaveBeenCalled();
   });
 });

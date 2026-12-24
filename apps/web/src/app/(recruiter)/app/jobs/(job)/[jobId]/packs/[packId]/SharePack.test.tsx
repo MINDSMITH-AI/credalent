@@ -158,3 +158,20 @@ describe('Scenario: Email off in the pilot gives one link per person to copy', (
     expect(screen.getByRole('textbox', { name: 'Link to send to Panel lead' })).toBeTruthy();
   });
 });
+
+describe('Scenario: A plan without the client page shows "Share pack" locked, with its reason', () => {
+  it('says why, is marked disabled and opens no dialog', async () => {
+    render(
+      <IntlProvider {...intl}>
+        <Harness value={links({ locked: true })} />
+      </IntlProvider>,
+    );
+    const button = screen.getByRole('button', { name: 'Share pack' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Not in your plan. Ask your workspace admin, or contact Credalent.',
+    );
+    await userEvent.click(button);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});

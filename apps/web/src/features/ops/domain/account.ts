@@ -3,6 +3,7 @@ import {
   CHANGE_WHEN,
   SubscriptionError,
   type ChangeWhen,
+  type EndSubscriptionPreview,
   type PlanChangePreview,
   type SubscriptionErrorCode,
   type SubscriptionOverview,
@@ -11,7 +12,7 @@ import { canExtend, extendedTrialEnd, TRIAL_EXTENSIONS, type TrialExtension } fr
 import { z } from 'zod';
 
 export { canExtend, extendedTrialEnd, SubscriptionError, TRIAL_EXTENSIONS };
-export type { ChangeWhen, PlanChangePreview, SubscriptionOverview, TrialExtension };
+export type { ChangeWhen, EndSubscriptionPreview, PlanChangePreview, SubscriptionOverview, TrialExtension };
 
 /** The preview's request. An amount sent with it is dropped here: the server computes every amount from the plan. */
 export const planChangeSchema = z.object({
@@ -29,6 +30,12 @@ export const confirmPlanChangeSchema = planChangeSchema.extend({
   reason: z.string().max(500),
 });
 export type ConfirmPlanChangeRequest = z.input<typeof confirmPlanChangeSchema>;
+
+/** "End subscription" (AIV-P5-079): the workspace and the first day it reads the default plan. */
+export const endSubscriptionSchema = z.object({ workspaceId: z.uuid(), endsOn: z.iso.date() });
+export type EndSubscriptionRequest = z.input<typeof endSubscriptionSchema>;
+export const confirmEndSubscriptionSchema = endSubscriptionSchema.extend({ reason: z.string().max(500) });
+export type ConfirmEndSubscriptionRequest = z.input<typeof confirmEndSubscriptionSchema>;
 
 export const extendTrialSchema = z.object({
   workspaceId: z.uuid(),
@@ -61,6 +68,26 @@ export type ChangePlanView = {
   onPreview: () => void;
   previewing: boolean;
   preview: PlanChangePreview | null;
+  refusal: PlanRefusal | null;
+  reason: string;
+  onReasonChange: (reason: string) => void;
+  canConfirm: boolean;
+  onConfirm: () => Promise<boolean>;
+  done: boolean;
+};
+
+export type EndSubscriptionView = {
+  /** An end is recorded: only the confirmation of it stays, with no way to open the dialog again. */
+  ended: boolean;
+  /** The server's UTC day: the earliest day a subscription can end. */
+  today: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  endsOn: string;
+  onEndsOnChange: (endsOn: string) => void;
+  onPreview: () => void;
+  previewing: boolean;
+  preview: EndSubscriptionPreview | null;
   refusal: PlanRefusal | null;
   reason: string;
   onReasonChange: (reason: string) => void;

@@ -73,6 +73,7 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
             <AccountActionsClient
               workspaceId={workspace.id}
               subscription={account.subscription}
+              today={account.today}
               plans={sellablePlans(account.plans).map((plan) => ({ id: plan.id, name: plan.name }))}
               trial={
                 workspace.trialEndsOn

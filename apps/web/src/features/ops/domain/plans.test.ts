@@ -159,7 +159,8 @@ describe('the form as the server takes it', () => {
     const cell = (key: string) => featureCell(plan, master.find((f) => f.key === key) as Feature);
     expect(cell('core.members')).toEqual({ kind: 'number', value: 10 });
     expect(cell('core.jobs')).toEqual({ kind: 'not_set' });
-    expect(cell('evidence.checks')).toEqual({ kind: 'number', value: 500 });
+    // Evidence checks say what happens above the quota: null, new ones wait (AIV-P5-081).
+    expect(cell('evidence.checks')).toEqual({ kind: 'number', value: 500, overage: null });
     expect(cell('packs.client')).toEqual({ kind: 'not_included' });
     expect(cell('interviews.live')).toEqual({ kind: 'addon' });
     expect(featureCell({ ...plan, features: {} }, master[4] as Feature)).toEqual({ kind: 'not_set' });

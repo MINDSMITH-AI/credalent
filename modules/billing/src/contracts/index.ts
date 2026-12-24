@@ -4,6 +4,9 @@ import type { AddFeatureInput, EditFeatureInput } from '../application/features.
 import type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput, SetDefaultPlanInput } from '../application/plans.ts';
 import type {
   ChangePlanInput,
+  EndSubscriptionFields,
+  EndSubscriptionInput,
+  EndSubscriptionPreview,
   PlanChangeFields,
   PlanChangePreview,
   SubscriptionOverview,
@@ -47,6 +50,9 @@ export { CHANGE_WHEN, renewalAfter } from '../domain/subscriptionChange.ts';
 export type { ChangeWhen } from '../domain/subscriptionChange.ts';
 export type {
   ChangePlanInput,
+  EndSubscriptionFields,
+  EndSubscriptionInput,
+  EndSubscriptionPreview,
   PlanChangeFields,
   PlanChangePreview,
   SubscriptionOverview,
@@ -74,7 +80,7 @@ export {
   withinLimit,
   WORKSPACE_PERIODS,
 } from '../domain/plan.ts';
-export { PLAN_ROW_FEATURES } from '../domain/plan.ts';
+export { OVERAGE_FEATURES, PLAN_ROW_FEATURES } from '../domain/plan.ts';
 export { answerFor, FEATURE_KEYS } from '../domain/entitlements.ts';
 export type {
   Entitlement,
@@ -172,8 +178,8 @@ export interface WorkspaceEntitlementsContract {
    * `feature_not_in_plan` (403 for an API call) when the feature is off, or the master does not know the key (logged,
    * the key only). `quota_reached` (429) only when `used`, the count the caller already has of this limit or this
    * month's quota, does not fit one more; without `used` it is never answered, not even for a held limit of 0, so never
-   * read `allowed` as "some is left". It knows nothing of overage: no plan stores whether it sells any yet (README,
-   * "Meters"). Removing things is never checked: a lock is for new actions only (ADR-023 point 6).
+   * read `allowed` as "some is left". A quota whose plan sells overage is never reached: the work runs and the meter bills
+   * what is above it (AIV-P5-081; README, "Meters"). Removing things is never checked: a lock is for new actions only (ADR-023 point 6).
    * `evidence.authorship` is always `allowed` (point 14).
    */
   check(workspaceId: string, key: FeatureKey, used?: number): Promise<EntitlementAnswer>;
@@ -229,6 +235,12 @@ export interface VatMasterContract {
 export interface SubscriptionConsole {
   /** How many workspaces are on each plan today, by plan id; a plan with none is absent. A count, never a workspace. */
   workspacesPerPlan(): Promise<Record<string, number>>;
+  /**
+   * How many workspaces have each feature today, by feature key (AIV-P5-044): those with a running subscription whose
+   * plan, bought add-ons and live overrides give it (on, or a limit or quota above 0). A feature nobody has is absent.
+   * A count, never a workspace. Workspaces with no subscription, which read the default plan, are not counted.
+   */
+  workspacesPerFeature(): Promise<Record<string, number>>;
   /** The first invoice the choice would make, computed from the plan and the UAE VAT rule in force on the start day. Writes nothing. */
   previewWorkspaceSubscription(fields: WorkspaceSubscriptionFields): Promise<FirstInvoice>;
   /**
@@ -246,6 +258,14 @@ export interface SubscriptionConsole {
    * transaction. Nothing runs later: the change takes effect by being read against the clock. No member is removed.
    */
   changePlan(input: ChangePlanInput): Promise<void>;
+  /** What ending the subscription on a day would do (AIV-P5-079): the plan read from then and what locks. Writes nothing. */
+  previewEndSubscription(fields: EndSubscriptionFields): Promise<EndSubscriptionPreview>;
+  /**
+   * Ends the subscription from a day that is not in the past, audited last (`subscription.ended`, both logs) in the same
+   * transaction. From that day the workspace reads the default plan and only new actions lock; nothing is removed, and
+   * nothing but this call ever ends one (an unpaid invoice never does, ADR-023 point 6).
+   */
+  endSubscription(input: EndSubscriptionInput): Promise<void>;
   /** Free Plus for a candidate account through its last day, with the reason as the audit note (`subscription.complimentary_granted`). */
   grantComplimentaryPlus(input: GrantComplimentaryPlusInput): Promise<void>;
 }

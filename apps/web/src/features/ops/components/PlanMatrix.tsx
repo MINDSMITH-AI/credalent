@@ -1,5 +1,6 @@
 'use client';
 
+import { defaultLocale, formatMoney } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
 import { DataTable, type DataTableColumn } from '@credalent/ui';
 import { featureCell, type Feature, type Plan } from '../domain/plans.ts';
@@ -13,7 +14,14 @@ const columnsOf = (t: Translate, plans: Plan[]): DataTableColumn<Feature>[] => [
     header: plan.name,
     cell: (feature: Feature) => {
       const cell = featureCell(plan, feature);
-      return cell.kind === 'number' ? t('matrix.number', { value: cell.value }) : t(`matrix.${cell.kind}`);
+      if (cell.kind !== 'number') return t(`matrix.${cell.kind}`);
+      const value = t('matrix.number', { value: cell.value });
+      // Evidence checks say what happens above the quota (AIV-P5-081): the plan's price, or that new checks wait.
+      if (cell.overage === undefined) return value;
+      const above = cell.overage
+        ? t('matrix.overage', { price: formatMoney(cell.overage, defaultLocale) })
+        : t('matrix.waits');
+      return `${value} · ${above}`;
     },
   })),
 ];

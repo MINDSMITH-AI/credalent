@@ -58,6 +58,11 @@ vi.mock('@credalent/intake/composition', () => ({
 }));
 vi.mock('@/server/db', () => ({ getDb: () => ({}) }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ getJob }) }));
+// The job as the system reads it, whatever the caller's job scope (AIV-P5-082): null for a job the workspace does not have.
+const readJobAsSystem = vi.fn();
+vi.mock('@credalent/jobs/composition', () => ({
+  readJobAsSystem: (...args: unknown[]) => readJobAsSystem(...args),
+}));
 vi.mock('@/server/assessment', () => ({
   getAssessment: () => ({ resultIdsForJob: called('results', ['r1']) }),
 }));
@@ -100,7 +105,8 @@ beforeEach(() => {
   member = true;
   displayName = 'Ayesha Perera';
   calls.length = 0;
-  for (const mock of [getJob, authorize, listForJob, record, info]) mock.mockReset();
+  for (const mock of [getJob, readJobAsSystem, authorize, listForJob, record, info]) mock.mockReset();
+  readJobAsSystem.mockResolvedValue(null);
   getJob.mockResolvedValue({ id: JOB, clientId: 'client-1' });
   listForJob.mockImplementation(called('entries', entries));
   record.mockImplementation(called('record', undefined));
@@ -165,6 +171,19 @@ describe('GET /app/jobs/[jobId]/audit/export', () => {
     getJob.mockResolvedValue(null);
     expect((await get()).status).toBe(404);
     expect((await get('not-an-id')).status).toBe(404);
+    expect(calls).toEqual([]);
+    // Not found before the role is asked: a job-scoped role is not refused where a recruiter is told 404.
+    expect(authorize).not.toHaveBeenCalled();
+  });
+
+  // AIV-P5-082: `getJob` is also null for a job of this workspace a job-scoped role is not granted.
+  // SAFETY: mutation check: removed the readJobAsSystem fallback from exportAuditTrail -> this test failed (404, no refusal)
+  it("the workspace's own job that the member's job scope does not reach is refused, not told 404", async () => {
+    getJob.mockResolvedValue(null);
+    readJobAsSystem.mockResolvedValue({ clientId: 'client-1' });
+    authorize.mockRejectedValue(new ForbiddenError());
+    await expect(get()).rejects.toThrow('NEXT_REDIRECT;/no-access');
+    expect(authorize).toHaveBeenCalledWith(ctx, 'audit.export', { jobId: JOB, clientId: 'client-1' });
     expect(calls).toEqual([]);
   });
 

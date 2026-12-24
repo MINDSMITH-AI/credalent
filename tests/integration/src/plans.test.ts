@@ -266,6 +266,64 @@ describe('Plans (AIV-P5-027)', () => {
     );
   });
 
+  // AIV-P5-081
+  it('stores whether evidence checks are sold above the quota and at what price, and audits it with the plan', async () => {
+    const sold = { kind: 'number', value: 500, overage: { amountMinor: 500, currency: 'AED' } } as const;
+    const fields = { ...enterprise, name: 'Sells overage', features: { ...teamFeatures, 'evidence.checks': sold } };
+    const id = await create(fields);
+    expect((await plans.list()).find((p) => p.id === id)?.features['evidence.checks']).toEqual(sold);
+    const entry = [...(await platformLog())].find((row) => row.subject_id === id);
+    expect(entry?.after).toMatchObject({
+      planFeatures: expect.stringContaining('evidence.checks=500 overage 500 AED'),
+    });
+    // Nothing is saved or audited for a setting that cannot be sold.
+    const before = (await platformLog()).length;
+    const priced = (amountMinor: number) => ({ ...sold, overage: { ...sold.overage, amountMinor } });
+    for (const [features, refused] of [
+      [{ ...fields.features, 'evidence.checks': priced(0) }, 'feature_overage_price'],
+      [{ ...fields.features, 'evidence.checks': priced(-5) }, 'feature_overage_price'],
+      [{ ...fields.features, 'intake.cvs': { ...sold, value: 200 } }, 'feature_overage_not_sold'],
+    ] as const)
+      expect(await code(create({ ...fields, name: 'Refused', features }))).toBe(refused);
+    expect(await code(create({ ...graduates, name: 'Refused', features: { 'evidence.checks': sold } }))).toBe(
+      'feature_unknown',
+    );
+    expect((await platformLog()).length).toBe(before);
+    expect(await idOf('Refused')).toBe('');
+  });
+
+  // SAFETY: mutation check: dropped plan_feature_overage_check from migration 0021 -> this test failed (each row was stored)
+  it('the database refuses an overage price of 0 or below, without its currency, on a switch, or on another quota', async () => {
+    const probe = await create({ ...enterprise, name: 'Overage probe', features: teamFeatures });
+    type Row = readonly [
+      key: string,
+      kind: string,
+      value: number | null,
+      price: number | null,
+      currency: string | null,
+    ];
+    const overage = ([key, kind, value, price, currency]: Row) =>
+      app.execute(sql`insert into billing.plan_feature (plan_id, feature_key, kind, number_value, overage_amount_minor,
+        overage_currency) values (${probe}, ${key}, ${kind}, ${value}, ${price}, ${currency})`);
+    await app.execute(sql`delete from billing.plan_feature where plan_id = ${probe} and feature_key in
+      ('evidence.checks', 'intake.cvs', 'packs.client')`);
+    for (const row of [
+      ['evidence.checks', 'number', 500, 0, 'AED'],
+      ['evidence.checks', 'number', 500, -500, 'AED'],
+      ['evidence.checks', 'number', 500, 500, null],
+      ['evidence.checks', 'number', 500, 500, 'SAR'],
+      ['intake.cvs', 'number', 200, 500, 'AED'],
+      ['packs.client', 'on', null, 500, 'AED'],
+    ] as const)
+      await expect(overage(row), row.join(' ')).rejects.toThrow(/plan_feature_overage_check/);
+    await overage(['evidence.checks', 'number', 500, 500, 'AED']);
+    // Frozen once on sale, like every other value: no insert, no delete, and the app role has no UPDATE at all.
+    await plans.putOnSale({ operatorId: PIA, planId: probe, reason: 'Probe for the frozen overage price' });
+    await expect(
+      app.execute(sql`update billing.plan_feature set overage_amount_minor = 900 where plan_id = ${probe}`),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
+
   // SAFETY: mutation check: removed plan_feature_key_check from 0008_plan_feature_guards.sql -> this test failed (the rows for Members and Live jobs were stored)
   it("the database refuses a row for Members or Live jobs: the plan row's own fields are their one stored value", async () => {
     const id = await idOf('Team');

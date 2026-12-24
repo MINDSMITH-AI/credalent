@@ -270,9 +270,16 @@ describe('A call without the feature answers with the reason and the key, and wr
       GET(new Request('https://x.credalent.example'), { params: Promise.resolve({ jobId }) });
     as(ids.lina);
     await expect(get(openJob)).rejects.toThrow('NEXT_403');
-    // Gulf's member on a Sample Logistics job: not found, whatever either plan holds.
-    as(ids.alex);
-    expect((await get(sampleJob)).status).toBe(404);
+    // Gulf's member on a Sample Logistics job: not found whatever the role or either plan holds (AIV-P5-082).
+    // SAFETY: mutation check: authorised before the not-found answer in exportAuditTrail -> the interviewer's 404 failed
+    const before = await audited();
+    for (const member of [ids.alex, ids.zaid, ids.lina]) {
+      as(member);
+      const answer: Response = await get(sampleJob);
+      expect(answer.status).toBe(404);
+      expect(await answer.text()).toBe('');
+    }
+    expect(await audited()).toBe(before);
     const { setConnector } = await load('features/settings/services/setConnector.ts');
     as(ids.zaid);
     await expect(setConnector({ enabled: true, reason: 'Not an admin at all' })).rejects.toThrow('NEXT_403');

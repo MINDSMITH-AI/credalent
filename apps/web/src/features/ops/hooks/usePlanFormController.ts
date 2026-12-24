@@ -59,6 +59,11 @@ export function usePlanFormController(master: Feature[], draft?: Plan): PlanForm
     onFeatureChange: (key, value) => setFeature(key, (c) => ({ ...c, features: { ...c.features, [key]: value } })),
     onAddonPriceChange: (key, value) =>
       setFeature(key, (c) => ({ ...c, addonPrices: { ...c.addonPrices, [key]: value } })),
+    onOverageChange: (key, price) =>
+      setFeature(key, ({ overagePrices: { [key]: _off, ...rest }, ...c }) => ({
+        ...c,
+        overagePrices: price === null ? rest : { ...rest, [key]: price },
+      })),
     values,
     onChange: (field, value) => {
       setValues((current) => ({

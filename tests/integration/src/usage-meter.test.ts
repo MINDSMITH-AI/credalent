@@ -35,6 +35,8 @@ let container: StartedPostgreSqlContainer;
 let admin: Db;
 let app: Db;
 let usage: UsageContract;
+let subscriptions: ReturnType<typeof createSubscriptions>;
+let waits = '';
 
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
@@ -84,10 +86,17 @@ const deliver = async (envelope: ReturnType<typeof mapped>, pilot = false, db = 
 };
 
 const december = (workspaceId: string) => usage.usageIn(workspaceId, 'evidence.checks', '2026-12');
+/** What a guard is answered for one more check, with this month's count. */
+const asked = async (workspaceId: string) =>
+  createEntitlements(app, { pilot: false, now: () => now }).check(
+    workspaceId,
+    'evidence.checks',
+    await usage.usedThisMonth(workspaceId, 'evidence.checks'),
+  );
 const aed = (amountMinor: number) => ({ amountMinor, currency: 'AED' as const });
 
-/** A plan whose only limit that matters here is the monthly evidence checks. */
-const plan = (name: string, checks: number): PlanFields => ({
+/** A plan whose only limit that matters here is the monthly evidence checks; with `overage` it sells checks above it. */
+const plan = (name: string, checks: number, overage?: ReturnType<typeof aed>): PlanFields => ({
   audience: 'workspace',
   name,
   description: 'For a hiring team.',
@@ -108,7 +117,7 @@ const plan = (name: string, checks: number): PlanFields => ({
     'intake.email': { kind: 'on' },
     'intake.outlook': { kind: 'off' },
     'intake.cvs': { kind: 'number', value: 200 },
-    'evidence.checks': { kind: 'number', value: checks },
+    'evidence.checks': { kind: 'number', value: checks, ...(overage && { overage }) },
     'evidence.authorship': { kind: 'on' },
     'interviews.calendar': { kind: 'on' },
     'interviews.live': { kind: 'off' },
@@ -149,7 +158,7 @@ beforeAll(async () => {
   usage = createUsage(app, config());
   const audit = createAudit(app);
   const plans = createPlans(app, audit);
-  const subscriptions = createSubscriptions(
+  subscriptions = createSubscriptions(
     app,
     audit,
     {
@@ -160,12 +169,15 @@ beforeAll(async () => {
     },
     () => now,
   );
-  const planId = await plans.createPlan({ operatorId: PIA, fields: plan('Small', 3) });
-  await plans.putOnSale({ operatorId: PIA, planId, reason: 'Goes on sale for the test' });
-  for (const [workspaceId, requestKey] of [
-    [GULF, '0190d4a2-0000-7000-8000-0000000000f1'],
-    [SAMPLE_LOGISTICS, '0190d4a2-0000-7000-8000-0000000000f2'],
-    [PILOT_CO, '0190d4a2-0000-7000-8000-0000000000f3'],
+  // AIV-P5-081: Gulf's plan sells checks above 3 a month at AED 4 each; Sample Logistics' has the same 3 and sells none.
+  const sells = await plans.createPlan({ operatorId: PIA, fields: plan('Small', 3, aed(400)) });
+  waits = await plans.createPlan({ operatorId: PIA, fields: plan('Small, no overage', 3) });
+  for (const planId of [sells, waits])
+    await plans.putOnSale({ operatorId: PIA, planId, reason: 'Goes on sale for the test' });
+  for (const [workspaceId, requestKey, planId] of [
+    [GULF, '0190d4a2-0000-7000-8000-0000000000f1', sells],
+    [SAMPLE_LOGISTICS, '0190d4a2-0000-7000-8000-0000000000f2', waits],
+    [PILOT_CO, '0190d4a2-0000-7000-8000-0000000000f3', sells],
   ] as const)
     await subscriptions.createWorkspaceSubscription({
       operatorId: PIA,
@@ -191,9 +203,9 @@ afterAll(async () => {
 });
 
 describe('Scenario: Checks under the quota record no overage', () => {
-  it('counts each check in the workspace month, and the check says quota_reached only once it is used up', async () => {
-    const check = createEntitlements(app, { pilot: false, now: () => now });
-    const ask = async () => check.check(GULF, 'evidence.checks', await usage.usedThisMonth(GULF, 'evidence.checks'));
+  // SAFETY: mutation check: answered quota_reached whatever the plan sells (dropped `overage` from answerFor) -> this test failed
+  it('counts each check in the workspace month, and a plan that sells overage is never told quota_reached', async () => {
+    const ask = async () => asked(GULF);
 
     expect(await deliver(mapped(GULF))).toEqual(['complete']);
     await deliver(mapped(GULF));
@@ -201,15 +213,17 @@ describe('Scenario: Checks under the quota record no overage', () => {
     expect(await ask()).toBe('allowed');
     await deliver(mapped(GULF));
     expect(await december(GULF)).toEqual({ month: '2026-12', used: 3, overageUnits: 0, overage: aed(0) });
-    expect(await ask()).toBe('quota_reached');
+    expect(await ask()).toBe('allowed');
   });
 });
 
-describe('Scenario: Checks above the quota are billed at AED 5 each', () => {
-  it('records each check that ran above the quota, in minor units of AED', async () => {
+describe('Scenario: The price of the plan in force is recorded', () => {
+  // SAFETY: mutation check: recorded AED 5 a unit instead of the plan's price (500 in usageStore.add) -> this test failed (1000)
+  it('records each check that ran above the quota at the plan’s AED 4, in minor units, and still does not block', async () => {
     await deliver(mapped(GULF));
     await deliver(mapped(GULF));
-    expect(await december(GULF)).toEqual({ month: '2026-12', used: 5, overageUnits: 2, overage: aed(1000) });
+    expect(await december(GULF)).toEqual({ month: '2026-12', used: 5, overageUnits: 2, overage: aed(800) });
+    expect(await asked(GULF)).toBe('allowed');
   });
 });
 
@@ -274,8 +288,71 @@ describe('Scenario: Checks that finish at once', () => {
     expect(await december(GULF)).toMatchObject({
       used: before.used + 8,
       overageUnits: before.overageUnits + 8,
-      overage: aed(before.overage.amountMinor + 8 * 500),
+      overage: aed(before.overage.amountMinor + 8 * 400),
     });
+  });
+});
+
+describe('Scenario: A plan that does not sell overage waits and owes nothing (AIV-P5-081)', () => {
+  // SAFETY: mutation check: recorded overage whatever the plan sells (overageOf ignored `overage`) -> this test failed (units above 3)
+  it('is told quota_reached at the quota, and a check that runs anyway is counted with no overage', async () => {
+    const before = (await december(SAMPLE_LOGISTICS)).used;
+    expect(before).toBeGreaterThanOrEqual(3);
+    expect(await asked(SAMPLE_LOGISTICS)).toBe('quota_reached');
+    // Already queued when the quota was reached: it runs, is counted, and nobody owes it.
+    await deliver(mapped(SAMPLE_LOGISTICS));
+    expect(await december(SAMPLE_LOGISTICS)).toEqual({
+      month: '2026-12',
+      used: before + 1,
+      overageUnits: 0,
+      overage: aed(0),
+    });
+  });
+
+  it('a later plan change recomputes nothing already recorded, and the new plan’s rule applies from then', async () => {
+    const recorded = await december(GULF);
+    const fields = { workspaceId: GULF, planId: waits, members: 3, when: 'now' as const };
+    const { basedOn, effectiveOn } = await subscriptions.previewPlanChange(fields);
+    await subscriptions.changePlan({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-0000000000f9',
+      basedOn,
+      effectiveOn,
+      reason: 'Moves to the plan without overage',
+      fields,
+    });
+    expect(await december(GULF)).toEqual(recorded);
+    await deliver(mapped(GULF));
+    expect(await december(GULF)).toEqual({ ...recorded, used: recorded.used + 1 });
+    expect(await asked(GULF)).toBe('quota_reached');
+  });
+});
+
+describe('Migration 0021 sets the overage recorded before any plan could sell it to zero (AIV-P5-081)', () => {
+  // SAFETY: mutation check: removed the set_config of app.workspace_id from the migration's loop -> this test failed (overage kept)
+  it('zeroes the units and the amount under each workspace’s own scope, and keeps what was counted', async () => {
+    const file = join(
+      import.meta.dirname,
+      '../../../modules/billing/src/infrastructure/migrations/0021_jazzy_frog_thor.sql',
+    );
+    const zeroing = readFileSync(file, 'utf8').split('--> statement-breakpoint').at(-1) ?? '';
+    // As it stood before the release: two units at the old constant, in a workspace the directory lists.
+    await admin.execute(sql`alter table workspaces.directory disable trigger all`);
+    await admin.execute(
+      sql`insert into workspaces.directory (workspace_id, created_at) values (${SAMPLE_LOGISTICS}, now())`,
+    );
+    await admin.execute(sql`alter table workspaces.directory enable trigger all`);
+    await admin.execute(sql`update billing.usage_meter set overage_units = 2, overage_amount_minor = 1000
+      where workspace_id = ${SAMPLE_LOGISTICS} and month = '2026-12'`);
+    const before = await december(SAMPLE_LOGISTICS);
+    expect(before).toMatchObject({ overageUnits: 2, overage: aed(1000) });
+    const migrator = createDb(urlFor('aivera_migrator'), { max: 1 });
+    try {
+      await migrator.$client.unsafe(zeroing);
+    } finally {
+      await migrator.$client.end();
+    }
+    expect(await december(SAMPLE_LOGISTICS)).toEqual({ ...before, overageUnits: 0, overage: aed(0) });
   });
 });
 

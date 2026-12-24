@@ -326,6 +326,39 @@ describe('a plan change and an ended trial (AIV-P5-057)', () => {
     ]);
   });
 
+  // SAFETY: mutation check: made findSubscriptionExtras drop the overrides once a change applied -> the override test failed (500, the plan's quota)
+  it('an agreed override outlives a plan change', async () => {
+    now = new Date('2027-07-01T09:00:00.000Z');
+    const workspaceId = '0190d4a2-0000-7000-8000-0000000000a9';
+    const billingAdmin = createSubscriptions(app, createAudit(app), exists, () => now);
+    await billingAdmin.createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-0000000000c9',
+      fields: {
+        workspaceId,
+        planId: team,
+        members: 10,
+        period: 'monthly',
+        startsOn: '2027-07-01',
+        payment: 'invoice',
+        addOns: [],
+        overrides: [{ featureKey: 'evidence.checks', value: { kind: 'number', value: 999 }, endsOn: '2028-03-31' }],
+        reason: 'Pilot agreement',
+      },
+    });
+    await billingAdmin.changePlan({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-0000000000d9',
+      basedOn: 0,
+      effectiveOn: '2027-07-01',
+      reason: 'Agreed on a call with the workspace admin',
+      fields: { workspaceId, planId: business, members: 30, when: 'now' },
+    });
+    const got = await of(workspaceId);
+    expect(got['core.jobs']).toEqual({ kind: 'limit', value: 20, source: 'plan' });
+    expect(got['evidence.checks']).toEqual({ kind: 'quota', value: 999, source: 'override' });
+  });
+
   // ADR-023 point 17: a trial that ended has no pause; the check reads the default plan and nothing about the trial.
   it('a workspace whose trial ended, with no subscription, reads the default plan', async () => {
     await mark(starter);

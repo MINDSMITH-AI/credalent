@@ -85,12 +85,12 @@ const plans: Plan[] = [
     features: { 'evidence.checks': { kind: 'off' }, 'lang.arabic': { kind: 'on' } },
   }),
 ];
-const master = (over: { plans?: Plan[]; add?: ReactNode } = {}) => (
+const master = (over: { plans?: Plan[]; add?: ReactNode; counts?: Record<string, number> } = {}) => (
   <FeatureMaster
     rows={rows}
     add={over.add ?? null}
     plans={over.plans ?? plans}
-    workspacesPerPlan={{ team: 3, business: 2 }}
+    workspacesPerFeature={over.counts ?? { 'core.members': 5, 'evidence.checks': 3, 'lang.arabic': 2 }}
   />
 );
 const rowOf = (key: string) => screen.getByText(key).closest('tr') as HTMLTableRowElement;
@@ -123,7 +123,7 @@ describe('Scenario: The list shows the master', () => {
     expect(within(table).getByRole('rowheader', { name: 'Intake' })).toBeTruthy();
   });
 
-  it('shows what each plan stored and counts the workspaces on the plans that include the feature', () => {
+  it('shows what each plan stored, and the workspaces that have each feature as the server counted them', () => {
     show(master());
     expect(screen.getByRole('columnheader', { name: 'Team' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Business (draft)' })).toBeTruthy();
@@ -134,22 +134,20 @@ describe('Scenario: The list shows the master', () => {
     expect(cells('core.members').at(-2)).toBe('5');
     expect(cells('evidence.checks').slice(2, 4)).toEqual(['2,000', '–Not in plan']);
     expect(cells('evidence.checks').at(-2)).toBe('3');
-    // An add-on on offer is not counted; Business switches it on.
     expect(cells('lang.arabic').slice(2, 4)).toEqual(['+Add-on', 'Included']);
     expect(cells('lang.arabic').at(-2)).toBe('2');
-    // A limit of 0 is not having it, and a value never stored is said, not drawn as "Not in plan".
+    // A value never stored is said, not drawn as "Not in plan"; a feature the count does not name has no workspace.
     expect(cells('intake.cvs').slice(2, 4)).toEqual(['0', 'Not set']);
     expect(cells('intake.cvs').at(-2)).toBe('0');
   });
 
-  it('reads unlimited members as "Any" and counts the workspaces on that plan (AIV-P5-076)', () => {
+  it('reads unlimited members as "Any" (AIV-P5-076)', () => {
     show(master({ plans: [plan({ id: 'team', name: 'Team', membersIncluded: 'unlimited' })] }));
     expect(cells('core.members')[2]).toBe('Any');
-    expect(cells('core.members').at(-2)).toBe('3');
   });
 
   it('says so when no workspace plan is saved: no plan column and a count of zero', () => {
-    show(master({ plans: [] }));
+    show(master({ plans: [], counts: {} }));
     expect(screen.getByText('No workspace plans saved yet')).toBeTruthy();
     expect(screen.queryByRole('columnheader', { name: 'Team' })).toBeNull();
     expect(cells('core.members').at(-2)).toBe('0');

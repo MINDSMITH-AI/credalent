@@ -5,6 +5,9 @@ import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalen
 import { createAudit } from '@credalent/audit/composition';
 import type {
   ChangePlanInput,
+  EndSubscriptionFields,
+  EndSubscriptionInput,
+  EndSubscriptionPreview,
   ComplimentaryFields,
   EditDraftPlanInput,
   Feature,
@@ -218,12 +221,14 @@ type OperatorActionName =
   | (typeof STATUS_CHANGES)[StatusChange]['action']
   | 'ai_budget.changed'
   | 'workspace.plan_changed'
-  | 'workspace.trial_extended';
+  | 'workspace.trial_extended'
+  | 'subscription.ended';
 const OPERATOR_ACTIONS: readonly string[] = [
   ...Object.values(STATUS_CHANGES).map((c) => c.action),
   'ai_budget.changed',
   'workspace.plan_changed',
   'workspace.trial_extended',
+  'subscription.ended',
 ];
 const isOperatorAction = (action: string): action is OperatorActionName => OPERATOR_ACTIONS.includes(action);
 
@@ -667,6 +672,9 @@ export async function setApprovalRequired(required: boolean, reason: string): Pr
  * The billing screens of the console (AIV-P5-039): not found while the pilot runs, which shows no plan, price or limit
  * anywhere. The /ops/billing layout calls it before any page streams, so the status is a real 404. Checks the policy too.
  */
+/** Whether the billing screens exist here, for the console's own navigation: they are not found while the pilot runs. */
+export const billingScreens = (): boolean => !pilotMode();
+
 export async function billingConsole(): Promise<{ userId: string }> {
   const operator = await platformOperator();
   if (pilotMode()) notFound();
@@ -738,10 +746,13 @@ const subscriptionConsole = (): SubscriptionConsole =>
     seatsInUse: (id) => withWorkspace(getDb(), id, (tx) => getWorkspaces().seatsUsed({ tx, workspaceId: id })),
   }));
 
-/** How many workspaces are on each plan, for the feature master's Workspaces column (AIV-P5-039). Counts only. */
-export async function countWorkspacesPerPlan(): Promise<Record<string, number>> {
+/**
+ * How many workspaces have each feature, by key, for the feature master's Workspaces column (AIV-P5-039, AIV-P5-044):
+ * bought add-ons and agreed overrides count. Counts only.
+ */
+export async function countWorkspacesPerFeature(): Promise<Record<string, number>> {
   await billingConsole();
-  return subscriptionConsole().workspacesPerPlan();
+  return subscriptionConsole().workspacesPerFeature();
 }
 
 /** The first invoice a workspace subscription would make, computed on the server from the plan. Writes nothing. */
@@ -779,6 +790,18 @@ export async function getWorkspaceSubscription(
 export async function previewPlanChange(fields: PlanChangeFields): Promise<PlanChangePreview> {
   await billingConsole();
   return subscriptionConsole().previewPlanChange(fields);
+}
+
+/** What ending a workspace's subscription on a day would do (AIV-P5-079). Writes nothing. Not found in the pilot. */
+export async function previewSubscriptionEnd(fields: EndSubscriptionFields): Promise<EndSubscriptionPreview> {
+  await billingConsole();
+  return subscriptionConsole().previewEndSubscription(fields);
+}
+
+/** Ends a workspace's subscription from a day as the signed-in operator, audited in both logs. Not found in the pilot. */
+export async function endWorkspaceSubscription(input: Omit<EndSubscriptionInput, 'operatorId'>): Promise<void> {
+  const { userId } = await billingConsole();
+  await subscriptionConsole().endSubscription({ ...input, operatorId: userId });
 }
 
 /** Changes a workspace's plan or seats as the signed-in operator, once per `requestKey`, audited in both logs. */

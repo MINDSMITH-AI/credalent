@@ -25,12 +25,17 @@ import {
   type FormField,
   type SubscriptionFormView,
 } from '../domain/subscriptions.ts';
+import type { Plan } from '../domain/plans.ts';
 import { shortId } from '../domain/workspaces.ts';
 import { FieldRow } from './FieldRow.tsx';
 import { WhatTheyGet } from './WhatTheyGet.tsx';
 
 // shortcut: English only, as the other money on screen (decision pack, job cards); use the viewer's locale when Arabic ships.
 const money = (m: { amountMinor: number; currency: 'AED' }) => formatMoney(m, defaultLocale);
+const sellsChecksAbove = (plan: Pick<Plan, 'features'> | undefined) => {
+  const checks = plan?.features['evidence.checks'];
+  return checks?.kind === 'number' && !!checks.overage;
+};
 const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 /**
@@ -449,6 +454,8 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                       // What the lines add up to: the price as the plan states it, with or without VAT.
                       amount: money(plan?.vat === 'included' ? invoice.total : invoice.net),
                       vat: plan?.vat ?? 'excluded',
+                      // Only a plan that sells checks above the quota can add them to an invoice (AIV-P5-081).
+                      overage: String(sellsChecksAbove(plan)),
                     })}
                   </p>
                   {Object.entries(values.overrides).length > 0 && (

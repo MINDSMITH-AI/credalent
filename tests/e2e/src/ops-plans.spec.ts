@@ -102,6 +102,9 @@ test('J0: a private workspace plan is saved and listed as Private', async ({ pag
   await expect(page.getByRole('radiogroup', { name: 'Outlook folder' }).getByRole('radio')).toHaveCount(2);
   await pick(page.getByRole('radiogroup', { name: 'Email address per job' }), 'On');
   await page.getByLabel('Evidence checks').fill('5000');
+  // Scenario: An operator sets overage on a draft plan (AIV-P5-081): checks above the quota are sold at a price
+  await pick(page.getByRole('radiogroup', { name: 'Above the quota' }), 'Sold above it');
+  await page.getByLabel('Price of one check above it, in AED').fill('5');
   // Scenario: Save the plan's features
   await pick(sso, 'On');
   await pick(live, 'Add-on');
@@ -116,7 +119,7 @@ test('J0: a private workspace plan is saved and listed as Private', async ({ pag
   // Scenario: The pricing matrix reads stored values
   await expect(page.getByRole('heading', { level: 2, name: 'What each workspace plan includes' })).toBeVisible();
   await expect(await cellOf(page, name, 'Members')).toHaveText('100');
-  await expect(await cellOf(page, name, 'Evidence checks')).toHaveText('5,000');
+  await expect(await cellOf(page, name, 'Evidence checks')).toHaveText('5,000 · Above it, AED 5 each.');
   await expect(await cellOf(page, name, 'CVs read')).toHaveText('200');
   await expect(await cellOf(page, name, 'Email address per job')).toHaveText('Included');
   await expect(await cellOf(page, name, 'Outlook folder')).toHaveText('Not included');

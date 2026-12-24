@@ -15,7 +15,8 @@ import {
 } from '../domain/subscriptionChange.ts';
 import { entitlementsAt, type Subscription } from '../domain/subscription.ts';
 import { liveOverrides, type Override, type OverrideValue } from '../domain/subscriptionExtras.ts';
-import type { VatTreatment } from '../domain/vat.ts';
+import { givesLess, workspaceEntitlements, type FeatureKey } from '../domain/entitlements.ts';
+import { isIsoDay, type VatTreatment } from '../domain/vat.ts';
 import {
   checkComplimentary,
   checkReason,
@@ -66,6 +67,12 @@ export type WorkspaceSubscriptionStore = {
   recordPlatform(entry: NewPlatformEntry): Promise<void>;
   /** The workspace's own audit log, as the operator, in this transaction (ADR-023 point 8). */
   recordWorkspace(operatorId: string, entry: NewEntry): Promise<void>;
+  /** The plan an operator marked default, read once a subscription has ended; null while none is marked. */
+  defaultPlan(): Promise<Plan | null>;
+  /** The terms, add-ons and overrides in force on `today`, as the entitlement check reads them. */
+  extras(workspaceId: string, today: string): Promise<SubscriptionExtras | null>;
+  /** Marks the subscription ended from `endsOn`: the one change the app may make to a subscription (AIV-P5-079). */
+  end(subscriptionId: string, endsOn: string): Promise<void>;
 };
 
 /** What one workspace's subscription holds, as stored: the read side of #1356. */
@@ -73,6 +80,8 @@ export type SubscriptionExtras = {
   planId: string;
   members: number;
   startsOn: string;
+  /** The first UTC day it no longer counts; null while no end is recorded (AIV-P5-079). */
+  endsOn: string | null;
   addOns: string[];
   overrides: Override[];
 };
@@ -93,6 +102,8 @@ export type Ports = {
   inAccount<T>(candidateAccountId: string, work: (store: ComplimentaryStore) => Promise<T>): Promise<T>;
   /** Workspaces per plan id, for subscriptions started by `today` (a UTC day). Counts only, across workspaces, so in no workspace's transaction. */
   countByPlan(today: string): Promise<Record<string, number>>;
+  /** Workspaces that have each feature at `now`, by feature key, among running subscriptions. Counts only, as `countByPlan`. */
+  countByFeature(now: Date): Promise<Record<string, number>>;
   /**
    * Whether the workspace exists, from the app's own metadata read (another module owns it, so no foreign key can say):
    * checked before any amount is made, so an id that is nobody's is refused rather than stored.
@@ -120,6 +131,23 @@ export type ChangePlanInput = {
   reason: string;
   fields: PlanChangeFields;
 };
+/** `endsOn` is a UTC day, `YYYY-MM-DD`: the first day the workspace reads the default plan. */
+export type EndSubscriptionFields = { workspaceId: string; endsOn: string };
+export type EndSubscriptionInput = { operatorId: string; reason: string; fields: EndSubscriptionFields };
+/** What ending would do. Only new actions lock: nothing the workspace already has is removed (ADR-023 point 6). */
+export type EndSubscriptionPreview = {
+  planName: string;
+  endsOn: string;
+  /** The plan read from that day; null while no plan is marked default, and then nothing locks (point 9). */
+  defaultPlanName: string | null;
+  /** By feature, what the workspace will have from that day where it is less than today: off, or the lower number. */
+  locks: {
+    key: string;
+    label: string;
+    to: 'off' | number;
+    /** Use above the number was sold and will now wait. */ waits?: true;
+  }[];
+};
 /** A workspace's subscription as the console shows it today. */
 export type SubscriptionOverview = {
   planId: string;
@@ -127,6 +155,8 @@ export type SubscriptionOverview = {
   members: number;
   period: SubscriptionPeriod;
   renewsOn: string;
+  /** The first UTC day the workspace reads the default plan, once an operator has ended it; null before. */
+  endsOn: string | null;
   /** A change recorded but not started yet. */
   pending: { planName: string; members: number; effectiveOn: string } | null;
   basedOn: number;
@@ -204,6 +234,7 @@ export function subscriptionUseCases({
   inTransaction,
   inAccount,
   countByPlan,
+  countByFeature,
   workspaceExists,
   accountExists,
   seatsInUse,
@@ -222,6 +253,8 @@ export function subscriptionUseCases({
   /** Everything a change needs: the one place its amounts and its day are made, for the preview and the confirm. */
   async function changeOf(store: WorkspaceSubscriptionStore, fields: PlanChangeFields, seats: number) {
     const { subscription, changes, planOf } = await loadTerms(store, fields.workspaceId);
+    // An end is recorded: its terms no longer change (undoing an end has no ticket yet).
+    if (subscription.endsOn) throw new SubscriptionError('already_ended');
     const today = day(now());
     const renewsOn = renewalAfter(subscription.startsOn, subscription.period, today);
     if (!(CHANGE_WHEN as readonly string[]).includes(fields.when)) throw new SubscriptionError('starts_on_invalid');
@@ -278,8 +311,76 @@ export function subscriptionUseCases({
     return { subscription, onDay, target, preview, vat: vatOn(await store.vatRules(), effectiveOn), after };
   }
 
+  /** What ending on that day would do: the one place the day is checked, for the preview and the confirm. */
+  async function endOf(store: WorkspaceSubscriptionStore, { workspaceId, endsOn }: EndSubscriptionFields) {
+    const subscription = await store.byWorkspace(workspaceId);
+    if (!subscription) throw new SubscriptionError('no_subscription');
+    if (subscription.endsOn) throw new SubscriptionError('already_ended');
+    if (!endsOn) throw new SubscriptionError('ends_on_required');
+    // SAFETY: never in the past: an end takes effect by being read, so a past day would lock what already ran.
+    if (!isIsoDay(endsOn) || endsOn < day(now())) throw new SubscriptionError('ends_on_invalid');
+    // The terms on the last day the subscription counts (a change booked for the end day itself never applies), against
+    // the default plan it reads from the end day.
+    const lastDay = new Date(Date.parse(`${endsOn}T00:00:00Z`) - 86_400_000);
+    const held = await store.extras(workspaceId, day(lastDay));
+    if (!held) throw new SubscriptionError('no_subscription');
+    const plan = await store.plan(held.planId);
+    if (!plan) throw new SubscriptionError('plan_not_found');
+    const fallback = await store.defaultPlan();
+    const master = await store.master();
+    const at = new Date(`${endsOn}T00:00:00Z`);
+    const before = workspaceEntitlements({ master, plan, subscription: held, now: lastDay });
+    const after = workspaceEntitlements({ master, plan: fallback, subscription: null, now: at });
+    const locks = master.flatMap(({ key, label }) => {
+      const [was, will] = [before[key as FeatureKey], after[key as FeatureKey]];
+      if (!givesLess(was, will)) return [];
+      const to = 'value' in will && will.value !== 'unlimited' ? will.value : ('off' as const);
+      // The number may be no lower: what is lost is that use above it was sold, so it never waited (AIV-P5-081).
+      const waits = 'overage' in was && !!was.overage && to !== 'off';
+      return [{ key, label, to, ...(waits && { waits }) }];
+    });
+    const preview: EndSubscriptionPreview = {
+      planName: plan.name,
+      endsOn,
+      defaultPlanName: fallback?.name ?? null,
+      locks,
+    };
+    return { subscription, planId: held.planId, preview };
+  }
+
   return {
     workspacesPerPlan: () => countByPlan(day(now())),
+    workspacesPerFeature: () => countByFeature(now()),
+
+    /** What ending the subscription on that day would do (AIV-P5-079). Writes nothing. */
+    previewEndSubscription: (fields: EndSubscriptionFields): Promise<EndSubscriptionPreview> =>
+      inTransaction(fields.workspaceId, async (store) => (await endOf(store, fields)).preview),
+
+    /**
+     * Ends the subscription from `endsOn` with the operator's reason (`subscription.ended` in the platform log, then in
+     * the workspace's own, both last in the same transaction). Nothing runs on that day: the entitlement check reads the
+     * default plan from it. Nothing is deleted, hidden or re-scored. Throws `SubscriptionError` (`no_subscription`,
+     * `already_ended`, `ends_on_required`, `ends_on_invalid`, `reason_required`, `reason_has_contact`).
+     */
+    async endSubscription({ operatorId, reason, fields }: EndSubscriptionInput): Promise<void> {
+      const note = checkReason(reason);
+      await inTransaction(fields.workspaceId, async (store) => {
+        const found = await store.byWorkspace(fields.workspaceId);
+        if (!found) throw new SubscriptionError('no_subscription');
+        // The same lock as a plan change: an end and a change of one subscription run one after the other.
+        await store.lockChanges(found.id);
+        const { subscription, planId } = await endOf(store, fields);
+        await store.end(subscription.id, fields.endsOn);
+        const entry = {
+          action: 'subscription.ended',
+          subject: { type: 'workspace', id: fields.workspaceId },
+          note,
+          after: { subscriptionPlanId: planId, subscriptionEndsOn: fields.endsOn },
+        } as const;
+        await store.recordPlatform({ ...entry, actorId: operatorId });
+        await store.recordWorkspace(operatorId, entry);
+      });
+    },
 
     /** The workspace's subscription as of today, or null without one. */
     subscriptionOf: (workspaceId: string): Promise<SubscriptionOverview | null> =>
@@ -287,14 +388,19 @@ export function subscriptionUseCases({
         if (!(await store.byWorkspace(workspaceId))) return null;
         const { subscription, changes, planOf } = await loadTerms(store, workspaceId);
         const today = day(now());
-        const terms = termsOn(subscription, changes, today);
-        const pending = pendingChange(subscription, changes, today);
+        const endsOn = subscription.endsOn ?? null;
+        // A change for the end day or later never applies: the subscription no longer counts then, so it is neither
+        // shown as coming nor, once its day has passed, as the plan.
+        const applying = endsOn ? changes.filter((change) => change.effectiveOn < endsOn) : changes;
+        const terms = termsOn(subscription, applying, today);
+        const pending = pendingChange(subscription, applying, today);
         return {
           planId: terms.planId,
           planName: (await planOf(terms.planId)).name,
           members: terms.members,
           period: subscription.period,
           renewsOn: renewalAfter(subscription.startsOn, subscription.period, today),
+          endsOn,
           pending: pending && {
             planName: (await planOf(pending.planId)).name,
             members: pending.members,

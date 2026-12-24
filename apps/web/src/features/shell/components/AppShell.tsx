@@ -9,7 +9,10 @@
 // composed through this frame with its own screens, search and assistant.
 // AIV-P1-335: the operator console is composed through this same frame: `operator` replaces the recruiter sections with
 // its own, and `member`, `search` and `assistant` are left out (no workspace, no search). Deviations from AOverview: no
-// "Billing and plans", "System health" or "Privacy requests" items (their screens are not built), no
+// "System health" or "Privacy requests" items, and of "Billing and plans" only Plans and Feature master (the Billing and
+// Invoices screens are not built, AIV-P5-047 onward), after Workspaces as drawn and only while the pilot is off. That
+// group has no "Billing and plans" heading: this frame's navigation is one flat list, shared with the recruiter app.
+// Feature master has its own icon (the artboard repeats Overview's). No
 // "Credalent website" link, no search box and no "Synthetic demo data" chip in the bar; Approvals is an extra item.
 // Deviation (AIV-P1-462): the sidebar's top padding is 12 px from 1024 px, not the artboard's 16 px, so its logo row
 // shares the 64 px top bar's centre line (the operator console's sidebar too).

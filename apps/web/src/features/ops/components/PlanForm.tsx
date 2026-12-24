@@ -51,9 +51,10 @@ const seeIt = (chunks: ReactNode) => (
  *   of the workspace fields, not a separate step: one preview and one save for the whole plan. Add-on asks its price in
  *   AED a month (the artboard draws no field for it). Members and Live jobs stay the plan's own fields above, stored
  *   once, so they are not repeated in the list (APlanFeatures repeats them). "Evidence checks" is a number field in the
- *   list, not a separate "Evidence checks a month" field, and the artboard's "Above it, AED 5 each" is left out: the
- *   overage price belongs to metering (AIV-P5-045, #1359) and no price is invented here. No feature of the list can be
- *   "Unlimited" yet (only Members and Live jobs can).
+ *   list, not a separate "Evidence checks a month" field. The artboard's "Above it, AED 5 each." is built from the price
+ *   the plan stores (AIV-P5-081); the choice between selling checks above the quota and making new ones wait, its price
+ *   field and "Above it, new checks wait." are on no artboard (the ticket's). No feature of the list can be "Unlimited"
+ *   yet (only Members and Live jobs can).
  * - APlanFeatures' heading ("Team plan · features") and footer ("12 of 13 features shown. API access is Enterprise only.") are
  *   not drawn. The section's note is APlanNew's reworded: "Members and live jobs are set above. All N features come from
  *   Feature master." (APlanNew says "Members, live jobs and evidence checks are set above"; Evidence checks is in the
@@ -310,6 +311,7 @@ export function PlanForm(view: PlanFormView) {
                     masterCount={view.masterCount}
                     onFeatureChange={view.onFeatureChange}
                     onAddonPriceChange={view.onAddonPriceChange}
+                    onOverageChange={view.onOverageChange}
                     masterLink={masterLink}
                   />
                 </>

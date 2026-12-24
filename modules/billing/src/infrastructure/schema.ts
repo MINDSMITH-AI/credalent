@@ -20,6 +20,7 @@ import { FEATURE_GROUPS, FEATURE_TYPES, type FeatureGroup, type FeatureType } fr
 import { MAX_RATE_BP, VAT_TREATMENTS, type VatTreatmentKind } from '../domain/vat.ts';
 import {
   CURRENCY,
+  OVERAGE_FEATURES,
   PLAN_AUDIENCES,
   PLAN_ELIGIBILITY,
   PLAN_PERIODS,
@@ -233,6 +234,9 @@ export const planFeature = billing.table(
     // An add-on's price a month in integer minor units and the one currency (AGENTS.md 3.8); null unless kind is addon.
     addonPriceAmountMinor: integer('addon_price_amount_minor'),
     addonCurrency: text('addon_currency'),
+    // What one unit above a monthly quota costs where the plan sells overage (AIV-P5-081); null: work waits at the quota.
+    overageAmountMinor: integer('overage_amount_minor'),
+    overageCurrency: text('overage_currency'),
   },
   (t) => [
     primaryKey({ columns: [t.planId, t.featureKey] }),
@@ -248,6 +252,12 @@ export const planFeature = billing.table(
     ),
     // Members and Live jobs are the plan row's own fields: one stored value, so no row here (AIV-P5-040).
     check('plan_feature_key_check', sql`${t.featureKey} not ${oneOf(PLAN_ROW_FEATURES)}`),
+    // Overage is a price above 0 on a number, and only for the quotas that sell it (that the plan is a draft is the
+    // plan_feature_draft_only trigger's rule, as for every other value).
+    check(
+      'plan_feature_overage_check',
+      sql`(${t.overageAmountMinor} is null) = (${t.overageCurrency} is null) and coalesce(${t.overageAmountMinor}, 1) > 0 and coalesce(${t.overageCurrency}, ${sql.raw(`'${CURRENCY}'`)}) = ${sql.raw(`'${CURRENCY}'`)} and (${t.overageAmountMinor} is null or (${t.kind} = 'number' and ${t.featureKey} ${oneOf(OVERAGE_FEATURES)}))`,
+    ),
   ],
 );
 
@@ -306,8 +316,8 @@ export const vatRule = billing.table(
 
 // Workspace subscriptions (AIV-P5-028): what a workspace buys, started by an operator. Platform data like `plan`: the
 // workspace is an opaque id with no foreign key (another module owns it), and the row holds no personal data and nothing
-// a tenant wrote, so it has no tenant policy (tenancy.test.ts GLOBAL_TABLES, ADR-012 point 6). It never changes or goes
-// (column grants in grants.sql): add-ons and overrides are #1355 (AIV-P5-041), cancelling is #298 (AIV-P5-017).
+// a tenant wrote, so it has no tenant policy (tenancy.test.ts GLOBAL_TABLES, ADR-012 point 6). It never goes, and
+// only its end changes (column grants in grants.sql, AIV-P5-079): add-ons and overrides are #1355 (AIV-P5-041).
 // One subscription per workspace until a plan change exists; the request key makes confirming twice create once.
 export const workspaceSubscription = billing.table(
   'workspace_subscription',
@@ -327,10 +337,16 @@ export const workspaceSubscription = billing.table(
       .notNull()
       .references(() => vatVersion.id),
     vatRateBp: integer('vat_rate_bp').notNull(),
+    // An operator ends it on a day (AIV-P5-079): from `ends_on` (UTC) the workspace reads the default plan. It ends by
+    // being read after that day, never by a job (ADR-023 point 4), and never from the state of an invoice (point 6).
+    status: text('status').$type<'active' | 'ended'>().notNull().default('active'),
+    endsOn: date('ends_on', { mode: 'string' }),
     // From the injected clock (AGENTS.md 3.9).
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
   (t) => [
+    check('workspace_subscription_status_check', sql`${t.status} in ('active', 'ended')`),
+    check('workspace_subscription_ends_on_check', sql`(${t.status} = 'ended') = (${t.endsOn} is not null)`),
     unique('workspace_subscription_request_key_key').on(t.requestKey),
     unique('workspace_subscription_workspace_key').on(t.workspaceId),
     check('workspace_subscription_members_check', sql`${t.members} between 1 and ${sql.raw(String(MAX_MEMBERS))}`),

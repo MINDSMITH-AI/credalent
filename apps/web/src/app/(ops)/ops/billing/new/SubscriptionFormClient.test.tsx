@@ -109,7 +109,7 @@ describe('What they get (AIV-P5-041)', () => {
     await chooseWorkspace();
     expect(screen.getByRole('table', { name: 'What they get Gulf Talent Partners · Team' })).toBeTruthy();
     expect(row(/^Members/).getByText('Plan limit 10')).toBeTruthy();
-    expect(row(/^Evidence checks/).getByText('Plan quota 500')).toBeTruthy();
+    expect(row(/^Evidence checks/).getByText('Plan quota 500 · above it, new checks wait')).toBeTruthy();
     expect(row(/^Evidence checks/).getByText('From plan')).toBeTruthy();
     expect(row(/^Client shortlist page/).getByText('Not in Team')).toBeTruthy();
     expect(row(/^Live interview assistant/).getByText('Add-on, AED 300 a month')).toBeTruthy();
@@ -137,7 +137,7 @@ describe('What they get (AIV-P5-041)', () => {
     );
     expect(
       screen.getByText(
-        'Team AED 1,450 · 2 extra members AED 240 · Live interview assistant AED 300 = AED 1,990 a month before VAT, plus any evidence checks above the quota',
+        'Team AED 1,450 · 2 extra members AED 240 · Live interview assistant AED 300 = AED 1,990 a month before VAT',
       ),
     ).toBeTruthy();
     expect(screen.getByText('Client shortlist page: on until', { exact: false })).toBeTruthy();
@@ -217,7 +217,9 @@ describe('What they get (AIV-P5-041)', () => {
         dueOn: '2026-12-31',
       },
     });
-    const user = await chooseWorkspace({ ...team, vat: 'included', price: aed(105_000) });
+    // AIV-P5-081: only a plan that sells checks above the quota says they can be added.
+    const sold = { ...team.features, 'evidence.checks': { kind: 'number' as const, value: 500, overage: aed(500) } };
+    const user = await chooseWorkspace({ ...team, vat: 'included', price: aed(105_000), features: sold });
     await user.type(screen.getByLabelText('Reason (required, kept in the audit log)'), 'Pilot agreement');
     await user.click(preview());
     expect(

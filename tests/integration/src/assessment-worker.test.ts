@@ -1099,7 +1099,7 @@ const meteredBy = (timeZoneOf: () => Promise<string>) =>
 
 describe('AIV-P5-045: the evidence-check meter never delays or changes an assessment', () => {
   it('a failing meter leaves the score stored and is retried; a used-up quota lowers and hides nothing', async () => {
-    // A default plan with no evidence checks at all, so the first one is already over the quota.
+    // A default plan with no evidence checks at all that sells them (AIV-P5-081), so the first one is already overage.
     const plans = createPlans(app, audit);
     const off = { kind: 'off' as const };
     const planId = await plans.createPlan({
@@ -1125,7 +1125,7 @@ describe('AIV-P5-045: the evidence-check meter never delays or changes an assess
           'intake.email': off,
           'intake.outlook': off,
           'intake.cvs': { kind: 'number', value: 0 },
-          'evidence.checks': { kind: 'number', value: 0 },
+          'evidence.checks': { kind: 'number', value: 0, overage: { amountMinor: 500, currency: 'AED' } },
           'evidence.authorship': off,
           'interviews.calendar': off,
           'interviews.live': off,

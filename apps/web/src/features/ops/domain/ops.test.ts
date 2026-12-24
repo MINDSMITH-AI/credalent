@@ -9,6 +9,9 @@ describe('activeOpsSection', () => {
     ['/ops/approvals', 'approvals'],
     ['/ops/master-data', 'master-data'],
     ['/ops/master-data/industry-packs/telecom', 'master-data'],
+    ['/ops/billing/plans/new', 'plans'],
+    ['/ops/billing/new', 'plans'],
+    ['/ops/billing/features', 'features'],
     ['/ops/workspacesx', undefined],
     ['/app', undefined],
   ])('%s -> %s', (path, section) => expect(activeOpsSection(path)).toBe(section));
