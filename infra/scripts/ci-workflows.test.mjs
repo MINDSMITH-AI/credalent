@@ -1,7 +1,7 @@
 // node --test infra/scripts (pr.yml): where each workflow job runs, and what a release must pass before test moves (AIV-P1-721).
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -67,4 +67,32 @@ test('the setup script registers no runner while the repository is public', () =
   assert.equal(run.status, 1);
   assert.match(run.stderr, /is public: runner not registered/);
   assert.ok(!readFileSync(log, 'utf8').includes('registration-token'));
+});
+
+/** The `colima start` line ci-runner.sh issues for a stopped VM, one that exists or a new one. */
+function started(existing) {
+  const home = mkdtempSync(join(tmpdir(), 'ci-runner-home-'));
+  const log = join(home, 'colima.log');
+  if (existing) {
+    mkdirSync(join(home, '.colima', 'ci-1'), { recursive: true });
+    writeFileSync(join(home, '.colima', 'ci-1', 'colima.yaml'), 'memory: 16\n');
+  }
+  // A stopped VM: `status` fails, everything else answers.
+  writeFileSync(join(home, 'colima'), `#!/bin/sh\necho "$*" >> ${log}\n[ "$1" = status ] && exit 1\nexit 0\n`);
+  writeFileSync(join(home, 'gh'), '#!/bin/sh\ncase "$*" in *isPrivate*) echo false ;; esac\n');
+  for (const stub of ['colima', 'gh']) chmodSync(join(home, stub), 0o755);
+  spawnSync('sh', [join(root, 'infra/scripts/ci-runner.sh'), '1'], {
+    encoding: 'utf8',
+    env: { ...process.env, HOME: home, PATH: `${home}:${process.env.PATH}` },
+  });
+  return readFileSync(log, 'utf8')
+    .split('\n')
+    .find((line) => line.startsWith('start'));
+}
+
+// The browser job needs 16 GB: at 10 it was killed for memory (exit 137) on 24 Dec 2026.
+// mutation check: put the unconditional `--memory 10` start back in ci-runner.sh -> this test failed
+test('the setup script sizes a new VM at 16 GB and never resizes one that exists', () => {
+  assert.match(started(false), /--memory 16 /);
+  assert.equal(started(true), 'start -p ci-1 --activate=false');
 });
