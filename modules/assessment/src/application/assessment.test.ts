@@ -538,8 +538,8 @@ describe('skill mapping through the structured client', () => {
   });
   // SAFETY: mutation check: `ambiguous()` in skills.ts returned false -> this test failed (the shared term counted as a claim)
   it('Scenario: Ambiguous names are not guessed: no backed or claimed credit, and the skill reads unresolved', async () => {
-    const cv = { ...cvItem('cv1', 'c-python', 1, 'supporting'), excerpt: 'Py' };
-    expect(await run('Py', 'platform:python', 'S1', [cv], ['Py'])).toMatchObject({
+    const cv = { ...cvItem('cv1', 'c-python', 1, 'supporting'), excerpt: 'Python' };
+    expect(await run('Python', 'platform:python', 'S1', [cv], ['Python'])).toMatchObject({
       backedScore: null,
       upperBound: null,
       covered: 0,

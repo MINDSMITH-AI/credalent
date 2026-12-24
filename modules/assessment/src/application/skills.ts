@@ -44,6 +44,7 @@ export async function assessSkills(
     .update(
       JSON.stringify([
         MAP_TO_SKILL_VERSION,
+        'unresolved', // bump when a stored row's shape changes, so a re-assessment recomputes it (AIV-P1-562)
         Boolean(ports.ai),
         rubric.id,
         items.map((i) => [i.id, i.strength, i.provenance, i.skillCode, i.competencies]),
