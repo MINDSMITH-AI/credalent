@@ -153,6 +153,11 @@ export function givesLess(before: Entitlement, after: Entitlement): boolean {
   return !('value' in before) || before.value === 'unlimited' || after.value < before.value;
 }
 
+/** Whether the workspace has the feature at all: switched on, or a limit or quota above 0 (or none). */
+export const gives = (entitlement: Entitlement): boolean =>
+  entitlement.kind !== 'off' &&
+  (!('value' in entitlement) || entitlement.value === 'unlimited' || entitlement.value > 0);
+
 /**
  * The answer for one entitlement; `undefined` (a key the master does not know) is refused. `used` is how much the caller
  * counts as used so far: without it nothing is ever reached. The meters count the monthly quotas (AIV-P5-045). A quota

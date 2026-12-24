@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   answerFor,
   FEATURE_KEYS,
+  gives,
   givesLess,
   pilotEntitlements,
   subscriptionRuns,
@@ -244,6 +245,16 @@ describe('what locks when less is given (AIV-P5-079)', () => {
     ['no limit where there was a number', quotaAt(50), quotaAt('unlimited'), false],
   ] as const)('%s', (_name, before, after, less) => {
     expect(givesLess(before, after)).toBe(less);
+  });
+});
+
+describe('whether a workspace has a feature (AIV-P5-044)', () => {
+  it('counts on and a number above 0 or no limit; never off or 0', () => {
+    expect(gives({ kind: 'on', source: 'add-on' })).toBe(true);
+    expect(gives(quotaAt(1))).toBe(true);
+    expect(gives(quotaAt('unlimited'))).toBe(true);
+    expect(gives(quotaAt(0))).toBe(false);
+    expect(gives({ kind: 'off', source: 'override' })).toBe(false);
   });
 });
 

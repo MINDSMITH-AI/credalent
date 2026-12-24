@@ -3,7 +3,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Breadcrumb, Card, CheckIcon, DataTable, PageHeader, Kpi, type DataTableColumn } from '@credalent/ui';
 import type { ReactNode } from 'react';
-import { featureTiles, workspacesWith, type Feature } from '../domain/featureMaster.ts';
+import { featureTiles, type Feature } from '../domain/featureMaster.ts';
 import { featureCell, type FeatureCell, type Plan } from '../domain/plans.ts';
 
 type FeatureMasterRow = Feature & { edit: ReactNode };
@@ -57,7 +57,7 @@ const planName = (t: Translate, plan: Plan) =>
 const featureColumns = (
   t: Translate,
   plans: Plan[],
-  workspacesPerPlan: Record<string, number>,
+  workspacesPerFeature: Record<string, number>,
 ): DataTableColumn<FeatureMasterRow>[] => [
   {
     id: 'feature',
@@ -113,7 +113,7 @@ const featureColumns = (
     basis: { kind: 'observed', label: t('basis') },
     numeric: true,
     nowrap: true,
-    cell: (row) => t('number', { value: workspacesWith(row, plans, workspacesPerPlan) }),
+    cell: (row) => t('number', { value: workspacesPerFeature[row.key] ?? 0 }),
   },
   {
     id: 'actions',
@@ -130,8 +130,8 @@ const featureColumns = (
  *   its sample. A draft is marked "(draft)", and a plan saved before a feature joined the master reads "Not set".
  * - Unlimited values are drawn as "Any" (Members) and "Unlimited" (Live jobs). Agreed values are per workspace, so they
  *   are not a plan column.
- * - The Workspaces count is the workspaces whose started subscription's plan includes the feature. Bought add-ons and
- *   agreed overrides are not counted (the shortcut on `workspacesWith`).
+ * - The Workspaces count is the workspaces with a running subscription that gives the feature: its plan, an add-on it
+ *   bought or a live agreed override (AIV-P5-044). Workspaces with no subscription are not counted.
  * - The breadcrumb's "Billing and plans" is text, not a link: there is no /ops/billing page yet (AIV-P5-047 onward).
  * - No "See the impact" button in the Actions column: the AFeature artboard (/ops/billing/features/[key]) is AIV-P5-044
  *   (#1358), which builds it and adds the button.
@@ -152,13 +152,14 @@ export function FeatureMaster({
   rows,
   add,
   plans,
-  workspacesPerPlan,
+  workspacesPerFeature,
 }: {
   rows: FeatureMasterRow[];
   add: ReactNode;
   /** The workspace plans, in the order they were saved. */
   plans: Plan[];
-  workspacesPerPlan: Record<string, number>;
+  /** By feature key; a feature no workspace has is absent. */
+  workspacesPerFeature: Record<string, number>;
 }) {
   const t = useTranslations('ops.features');
   const tc = useTranslations('tableCards');
@@ -238,7 +239,7 @@ export function FeatureMaster({
           </div>
           <DataTable
             caption={t('caption')}
-            columns={featureColumns(t, plans, workspacesPerPlan)}
+            columns={featureColumns(t, plans, workspacesPerFeature)}
             stackBelow={{
               title: 'feature',
               action: 'actions',

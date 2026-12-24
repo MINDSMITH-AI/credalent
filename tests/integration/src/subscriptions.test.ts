@@ -628,6 +628,23 @@ describe('Add-ons and agreed overrides (AIV-P5-041)', () => {
     expect(await reader.extrasFor(OTHER)).toBeNull();
   });
 
+  // AIV-P5-044. SAFETY: mutation check: counted from the plan alone (add-ons and overrides dropped) -> this test failed
+  it('counts the workspaces that have each feature: a bought add-on and a live override count, an add-on on offer does not', async () => {
+    now = new Date('2026-12-10T09:00:00.000Z');
+    const running = Object.values(await subscriptions.workspacesPerPlan()).reduce((a, b) => a + b, 0);
+    const counts = await subscriptions.workspacesPerFeature();
+    // No plan here includes either, so only the subscriptions that bought the add-on or agreed the page have them.
+    const bought = await count(`billing.subscription_addon where feature_key = 'interviews.live'`);
+    const agreed = await count(`billing.subscription_override where feature_key = 'packs.client' and kind = 'on'`);
+    expect([bought, agreed].every((n) => (n ?? 0) > 0)).toBe(true);
+    expect(counts).toMatchObject({ 'interviews.live': bought, 'packs.client': agreed, 'evidence.checks': running });
+    expect(counts['lang.arabic']).toBeUndefined();
+    // The day after the override's last day the plan's value is back, with nothing having run.
+    now = new Date('2027-03-02T09:00:00.000Z');
+    expect((await subscriptions.workspacesPerFeature())['packs.client']).toBeUndefined();
+    now = new Date('2026-11-29T09:00:00.000Z');
+  });
+
   it('refuses a change of type for a feature that a workspace has an agreed value for', async () => {
     // `core.members` has no plan value, so only the override stops the change.
     const master = createFeatureMaster(app, audit);

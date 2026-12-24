@@ -102,6 +102,8 @@ export type Ports = {
   inAccount<T>(candidateAccountId: string, work: (store: ComplimentaryStore) => Promise<T>): Promise<T>;
   /** Workspaces per plan id, for subscriptions started by `today` (a UTC day). Counts only, across workspaces, so in no workspace's transaction. */
   countByPlan(today: string): Promise<Record<string, number>>;
+  /** Workspaces that have each feature at `now`, by feature key, among running subscriptions. Counts only, as `countByPlan`. */
+  countByFeature(now: Date): Promise<Record<string, number>>;
   /**
    * Whether the workspace exists, from the app's own metadata read (another module owns it, so no foreign key can say):
    * checked before any amount is made, so an id that is nobody's is refused rather than stored.
@@ -227,6 +229,7 @@ export function subscriptionUseCases({
   inTransaction,
   inAccount,
   countByPlan,
+  countByFeature,
   workspaceExists,
   accountExists,
   seatsInUse,
@@ -337,6 +340,7 @@ export function subscriptionUseCases({
 
   return {
     workspacesPerPlan: () => countByPlan(day(now())),
+    workspacesPerFeature: () => countByFeature(now()),
 
     /** What ending the subscription on that day would do (AIV-P5-079). Writes nothing. */
     previewEndSubscription: (fields: EndSubscriptionFields): Promise<EndSubscriptionPreview> =>

@@ -30,6 +30,7 @@ import { subscriptionStore } from './infrastructure/repository.ts';
 import { inbox } from './infrastructure/schema.ts';
 import {
   complimentaryStore,
+  countWorkspacesByFeature,
   countWorkspacesByPlan,
   findSubscriptionExtras,
   workspaceSubscriptionStore,
@@ -83,6 +84,7 @@ export function createSubscriptions(
       withWorkspace(db, workspaceId, (tx) => work(workspaceSubscriptionStore(tx, audit, workspaceId))),
     inAccount: (accountId, work) => withCandidateAccount(db, accountId, (tx) => work(complimentaryStore(tx, audit))),
     countByPlan: (today) => db.transaction((tx) => countWorkspacesByPlan(tx, today)),
+    countByFeature: (at) => db.transaction((tx) => countWorkspacesByFeature(tx, at)),
     ...app,
     newId: () => uuidv7(),
     now,

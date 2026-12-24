@@ -7,11 +7,9 @@ import {
   featureTiles,
   fieldOf,
   routesOf,
-  workspacesWith,
   type AddFeatureRequest,
   type Feature,
 } from './featureMaster.ts';
-import type { Plan } from './plans.ts';
 
 // AIV-P5-039. Synthetic features only.
 const features: Feature[] = [
@@ -86,34 +84,5 @@ describe('the tiles', () => {
       addOnLabels: ['Live assistant', 'Arabic guides'],
       routes: 4,
     });
-  });
-});
-
-const counted = (key: string): Feature => ({ key, label: key, group: 'core', type: 'limit', routes: ['/x'] });
-// Only what `featureCell` reads.
-const plan = (id: string, over: Partial<Plan>): Plan =>
-  ({ id, membersIncluded: 3, liveJobs: 5, features: {}, ...over }) as Plan;
-
-describe('the Workspaces count', () => {
-  const plans = [
-    plan('on', {
-      membersIncluded: 'unlimited',
-      liveJobs: 'unlimited',
-      features: { x: { kind: 'on' } },
-    }),
-    plan('number', { features: { x: { kind: 'number', value: 1 } } }),
-    plan('zero', { features: { x: { kind: 'number', value: 0 } } }),
-    plan('offered', { features: { x: { kind: 'addon', price: { amountMinor: 100, currency: 'AED' } } } }),
-  ];
-  // A distinct number per plan, so the total says which plans were counted.
-  const perPlan = { on: 1, number: 10, zero: 100, offered: 1000 };
-
-  it('counts a plan that includes the feature or sets it above 0, never 0 or an add-on on offer', () => {
-    expect(workspacesWith(counted('x'), plans, perPlan)).toBe(11);
-  });
-
-  // SAFETY: mutation check: removed the `unlimited` branch from workspacesWith -> the core.jobs case failed
-  it.each(['core.members', 'core.jobs'])('counts unlimited %s with the plans that hold a number', (key) => {
-    expect(workspacesWith(counted(key), plans, perPlan)).toBe(1111);
   });
 });

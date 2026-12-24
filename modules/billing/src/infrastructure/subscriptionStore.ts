@@ -8,8 +8,10 @@ import type {
 } from '../application/subscriptions.ts';
 import { addOnsHeld, appliedChanges, termsOn, type Change } from '../domain/subscriptionChange.ts';
 import type { Override, OverrideValue } from '../domain/subscriptionExtras.ts';
-import { featureStore } from './featureStore.ts';
-import { planStore } from './planStore.ts';
+import { gives, subscriptionRuns, workspaceEntitlements, type FeatureKey } from '../domain/entitlements.ts';
+import type { Plan } from '../domain/plan.ts';
+import { featureStore, listFeatures } from './featureStore.ts';
+import { findPlan, planStore } from './planStore.ts';
 import { subscriptionStore } from './repository.ts';
 import {
   planFeature,
@@ -151,6 +153,31 @@ export async function countWorkspacesByPlan(tx: Tx, today: string): Promise<Reco
     )
     .groupBy(planId);
   return Object.fromEntries(rows.map((row) => [row.planId, row.workspaces]));
+}
+
+/**
+ * Workspaces that have each feature at `now`, by key: every running subscription read as the entitlement check reads it
+ * (plan, add-ons held, live overrides), so a bought add-on counts and a feature an override turns off does not.
+ * shortcut: one read per running subscription, and workspaces with no subscription (on the default plan) are not
+ * counted, because billing holds no list of workspaces; count in SQL, or from the directory, past a few hundred.
+ */
+export async function countWorkspacesByFeature(tx: Tx, now: Date): Promise<Record<string, number>> {
+  const today = now.toISOString().slice(0, 10);
+  const rows = await tx.select({ workspaceId: workspaceSubscription.workspaceId }).from(workspaceSubscription);
+  const master = await listFeatures(tx);
+  const plans = new Map<string, Plan | null>();
+  const counts: Record<string, number> = {};
+  for (const { workspaceId } of rows) {
+    const held = await findSubscriptionExtras(tx, workspaceId, today);
+    if (!held || !subscriptionRuns(held, now)) continue;
+    if (!plans.has(held.planId)) plans.set(held.planId, await findPlan(tx, held.planId));
+    const plan = plans.get(held.planId);
+    // A running subscription's plan is a foreign key: missing is corrupt, never "no default" (which grants all).
+    if (!plan) throw new Error('subscription without its plan');
+    const has = workspaceEntitlements({ master, plan, subscription: held, now });
+    for (const { key } of master) if (gives(has[key as FeatureKey])) counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
 }
 
 /**

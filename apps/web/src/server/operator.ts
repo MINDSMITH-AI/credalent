@@ -743,10 +743,13 @@ const subscriptionConsole = (): SubscriptionConsole =>
     seatsInUse: (id) => withWorkspace(getDb(), id, (tx) => getWorkspaces().seatsUsed({ tx, workspaceId: id })),
   }));
 
-/** How many workspaces are on each plan, for the feature master's Workspaces column (AIV-P5-039). Counts only. */
-export async function countWorkspacesPerPlan(): Promise<Record<string, number>> {
+/**
+ * How many workspaces have each feature, by key, for the feature master's Workspaces column (AIV-P5-039, AIV-P5-044):
+ * bought add-ons and agreed overrides count. Counts only.
+ */
+export async function countWorkspacesPerFeature(): Promise<Record<string, number>> {
   await billingConsole();
-  return subscriptionConsole().workspacesPerPlan();
+  return subscriptionConsole().workspacesPerFeature();
 }
 
 /** The first invoice a workspace subscription would make, computed on the server from the plan. Writes nothing. */

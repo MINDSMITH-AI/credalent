@@ -235,6 +235,12 @@ export interface VatMasterContract {
 export interface SubscriptionConsole {
   /** How many workspaces are on each plan today, by plan id; a plan with none is absent. A count, never a workspace. */
   workspacesPerPlan(): Promise<Record<string, number>>;
+  /**
+   * How many workspaces have each feature today, by feature key (AIV-P5-044): those with a running subscription whose
+   * plan, bought add-ons and live overrides give it (on, or a limit or quota above 0). A feature nobody has is absent.
+   * A count, never a workspace. Workspaces with no subscription, which read the default plan, are not counted.
+   */
+  workspacesPerFeature(): Promise<Record<string, number>>;
   /** The first invoice the choice would make, computed from the plan and the UAE VAT rule in force on the start day. Writes nothing. */
   previewWorkspaceSubscription(fields: WorkspaceSubscriptionFields): Promise<FirstInvoice>;
   /**
