@@ -184,10 +184,11 @@ const press = (card: Locator, name: string) => view(card, name).locator('xpath=.
 const ranking = (page: Page) => page.getByRole('table', { name: 'Ranked candidates' });
 /**
  * Waits until the page has finished what it starts by itself after a load (AIV-P1-739): it asks the server for the
- * suggested change when it opens, and the section is `aria-busy` until the answer is in. A reload before that starts
- * on a page still at work; if the page has begun a load of its own by then (`next dev` reloads a page whose scripts it
- * rebuilt meanwhile), the browser drops that load for ours and Playwright reports ours as `net::ERR_ABORTED`. A page
- * that reloads itself is not settled either: the section is gone until it is back, and busy again.
+ * suggested change when it opens, and the section is `aria-busy` until the answer is in. Proven: a reload fails with
+ * `net::ERR_ABORTED` when the page had already started a load of its own, which ours then replaces. Measured: the
+ * second reload came 90 to 220 ms after the first, with that opening request still in flight every time. Not captured:
+ * what starts the page's own load in a full run; likely `next dev` reloading a page whose scripts it rebuilt. So this
+ * narrows the window and does not close it: a rebuild between this wait and the reload could still abort it.
  */
 async function settled(page: Page) {
   const suggestion = page.getByRole('region', { name: 'Suggested scoring guide change' });
