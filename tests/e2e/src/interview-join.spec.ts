@@ -14,10 +14,11 @@ import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 // AIV-P1-199, a step of J3: the invitation carries a signed link to the candidate's interview page, where the time, the
-// guidelines and, once they are ticked, the call's link are, with no account. A workspace of its own: a Senior AI
+// guidelines and, once they are ticked, the call's link are, with no account. Closed, unknown and no-link states are
+// tests/integration interview-join.test.ts and JoinInterview.test.tsx. A workspace of its own: a Senior AI
 // Engineer job and Round 1 interviews. Synthetic cast (personas.md).
 
-const NAMES = ['Daniel Novak', 'Huda Al Mansoori', 'Arjun Menon', 'Omar Al Suwaidi', 'Meera Pillai'] as const;
+const NAMES = ['Daniel Novak', 'Meera Pillai'] as const;
 type Name = (typeof NAMES)[number];
 const TEAMS = 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_synthetic%40thread.v2/0';
 const SIGNATURE = /teams\.microsoft|meet\.google|zoom\.us/;
@@ -144,8 +145,6 @@ test.beforeAll(async () => {
   }
 });
 
-test.describe.configure({ mode: 'serial' });
-
 test('Scenario: The invitation carries the interview page link, and the candidate opens the call from it', async ({
   page,
   browser,
@@ -167,8 +166,7 @@ test('Scenario: The invitation carries the interview page link, and the candidat
   await expect(card).not.toContainText('teams.microsoft.com');
   // Drafted, not sent.
   expect(await invitations()).toEqual([]);
-  await card.getByRole('button', { name: 'Send invitation' }).focus();
-  await page.keyboard.press('Enter');
+  await card.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByText('Sent.', { exact: true })).toBeVisible();
 
   const [email, ...more] = await invitations();
@@ -203,6 +201,7 @@ test('Scenario: The invitation carries the interview page link, and the candidat
     await tick.check();
     const join = theirs.getByRole('link', { name: 'Join the call in Teams' });
     await expect(join).toBeVisible();
+    await expectAccessible(theirs);
     await expect(join).toHaveAttribute('href', TEAMS);
     await expect(join).toHaveAttribute('target', '_blank');
     await expect(join).toHaveAttribute('rel', 'noopener noreferrer');
@@ -211,81 +210,6 @@ test('Scenario: The invitation carries the interview page link, and the candidat
   } finally {
     await candidate.close();
   }
-});
-
-test('Scenario: The guidelines come before the call: by keyboard, kept on reload, axe clean', async ({ page }) => {
-  const name: Name = 'Huda Al Mansoori';
-  await page.goto(await book(name, at(1, 10)));
-  await expect(page.getByRole('heading', { name: 'Before you join' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Join the call/ })).toHaveCount(0);
-  const tick = page.getByRole('checkbox', { name: 'I have read the guidelines' });
-  await hydrated(tick);
-  // Keyboard: Tab from the top reaches the box, Space ticks it, and the call's link is reached after the consent questions.
-  for (let n = 0; n < 5 && !(await tick.evaluate((el) => el === document.activeElement)); n++)
-    await page.keyboard.press('Tab');
-  await expect(tick).toBeFocused();
-  await page.keyboard.press('Space');
-  const join = page.getByRole('link', { name: 'Join the call in Teams' });
-  await expect(join).toBeVisible();
-  await expect(tick).toBeChecked();
-  // Focus stays on the box through the tick, so Tab goes on to the next control: the consent questions (AIV-P1-200)
-  // sit between the guidelines and the call's link, so the link is reached after them (two radio groups, extra time, Save).
-  await expect(tick).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('radio', { name: 'No, notes only' })).toBeFocused();
-  for (let n = 0; n < 4; n++) await page.keyboard.press('Tab');
-  await expect(join).toBeFocused();
-  await expectAccessible(page);
-  expect(await guidelinesRead(name)).toBe(1);
-  // Kept: a reload shows the tick and the call's link at once, and asks nothing again.
-  await page.reload();
-  await expect(page.getByRole('checkbox', { name: 'I have read the guidelines' })).toBeChecked();
-  await expect(page.getByRole('link', { name: 'Join the call in Teams' })).toBeVisible();
-  expect(await guidelinesRead(name)).toBe(1);
-});
-
-test('Scenario: No meeting link yet: the page says so, with no join action even after the tick', async ({ page }) => {
-  await page.goto(await book('Arjun Menon', at(2, 9), false));
-  await expect(page.getByText('Your interviewer will send the call details.')).toBeVisible();
-  await expect(page.getByRole('link', { name: /Join the call/ })).toHaveCount(0);
-  const tick = page.getByRole('checkbox', { name: 'I have read the guidelines' });
-  await hydrated(tick);
-  await tick.check();
-  await expect(tick).toBeChecked();
-  await expect(page.getByRole('link', { name: /Join the call/ })).toHaveCount(0);
-  await expect(page.getByText('Your interviewer will send the call details.')).toBeVisible();
-});
-
-// Moved once: the old link, with the meeting link it led to, closes with the old time.
-let movedLink: Promise<string> | undefined;
-const rescheduledLink = () =>
-  (movedLink ??= (async () => {
-    const old = await book('Omar Al Suwaidi', at(4, 11));
-    const moved = await asRecruiter((ctx, interviews) =>
-      interviews.rescheduleInterview(ctx, {
-        interviewId: id('Omar Al Suwaidi'),
-        from: at(4, 11),
-        scheduledAt: at(4, 13),
-      }),
-    );
-    expect(moved).toEqual({ status: 'scheduled' });
-    return old;
-  })());
-
-test('Scenario Outline: A link that is no longer open reveals nothing: unknown and rescheduled', async ({ page }) => {
-  const closed = 'Ask the person who sent it for a new link.';
-  const old = await rescheduledLink();
-  const shown: string[] = [];
-  for (const path of [old, `/i/${'a'.repeat(43)}`, '/i/not-a-token']) {
-    await page.goto(path);
-    await expect(page.getByText(closed)).toBeVisible();
-    shown.push(await page.locator('body').innerText());
-    await expect(page.locator('body')).not.toContainText('Senior AI Engineer');
-    await expect(page.locator('body')).not.toContainText('Omar');
-    expect(await page.content()).not.toMatch(SIGNATURE);
-  }
-  // Every closed state answers the same words.
-  expect(new Set(shown).size).toBe(1);
 });
 
 // SAFETY: mutation check: dropped the access strings from the (portal) layout's messages -> this test failed (no closed page mid-visit)

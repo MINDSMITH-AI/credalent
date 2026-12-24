@@ -3,7 +3,7 @@ import { loadRoles } from './loadHistory.ts';
 
 // AIV-P1-046: "Across your jobs" reads only the jobs the member may see (`listJobs`, which holds a hiring owner's or
 // interviewer's job scope), with intake and assessment faked. Synthetic ids only; the job scope itself runs against
-// PostgreSQL in tests/e2e/src/profile-history.spec.ts.
+// PostgreSQL in tests/integration/src/jobs.test.ts.
 const SARA = '0190d4a2-0000-7000-8000-00000000c001';
 const ctx = { userId: 'u1', workspaceId: '0190d4a2-0000-7000-8000-000000000001', role: 'hiring_owner', tx: {} };
 const fake = vi.hoisted(() => ({ jobs: vi.fn(), applicants: vi.fn(), ranking: vi.fn() }));

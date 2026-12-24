@@ -14,10 +14,8 @@ import { approvedWorkspace } from './workspaces.ts';
 // token and refresh token stop at once, audited.  Grants are rows written here with
 // known tokens (the OAuth flow itself is oauth.spec.ts). Another person's grant id refused by the server action is
 // apps/web/src/features/connected-apps/services/disconnect.test.ts and tests/integration/src/oauth.test.ts; the page's
-// load failure is apps/web/src/app/(recruiter)/app/account/error.test.tsx. Serial: the list runs see both grants,
-// before one is disconnected.
-test.describe.configure({ mode: 'serial' });
-
+// load failure is apps/web/src/app/(recruiter)/app/account/error.test.tsx, what a row shows
+// ConnectedAppsSection.test.tsx.
 const CLAUDE = 'https://claude.ai/api/mcp/auth_callback';
 const CHATGPT = 'https://chatgpt.com/connector_platform_oauth_redirect';
 const CLIENT_ID = 'https://claude.ai/oauth/client-metadata.json';
@@ -95,25 +93,13 @@ const mcpCall = (request: APIRequestContext, token: string) =>
     data: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
   });
 
-test('Scenario: The list shows each connection', async ({ page }) => {
-  await open(page, ayesha);
-  const rows = table(page).getByRole('row');
-  await expect(rows.nth(1)).toContainText('Claude');
-  await expect(rows.nth(1)).toContainText(
-    /connected 3 December 2026 · last used \d{1,2} \w+ \d{4}, \d{2}:\d{2} \(Gulf time\)/,
-  );
-  await expect(rows.nth(2)).toContainText('ChatGPT');
-  await expect(rows.nth(2)).toContainText('connected 4 December 2026 · last used ');
-  await expectAccessible(page);
-  expect(await audited()).toEqual([]);
-});
-
 test('Scenario: Disconnect stops the assistant; a failed disconnect changes nothing and says so', async ({
   page,
   request,
 }) => {
   expect((await mcpCall(request, claude.accessToken)).status()).toBe(200);
   await open(page, ayesha);
+  await expectAccessible(page);
 
   // The server cannot be reached: the confirmation stays open with the reason, and nothing changed.
   await page.route('**/app/account', (route) =>

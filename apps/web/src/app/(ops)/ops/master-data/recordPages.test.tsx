@@ -8,11 +8,14 @@ vi.mock('@/server/operator', () => ({
   platformOperator: () => operator(),
   catalogueEditorView: () => catalogueEditorView(),
   catalogueUsage: async () => undefined,
+  pendingSkillProposals: async () => [],
 }));
 vi.mock('./RecordFormClients.tsx', () => ({}));
 
 const PARAMS = { key: 'telecom', position: '0' };
 const pages = {
+  'the hub': () => import('./page.tsx'),
+  'skills/review': () => import('./skills/review/page.tsx'),
   'industry-packs/new': () => import('./industry-packs/new/page.tsx'),
   'industry-packs/[key]/edit': () => import('./industry-packs/[key]/edit/page.tsx'),
   'job-types/new': () => import('./job-types/new/page.tsx'),
@@ -33,6 +36,7 @@ describe('Scenario: Only operators reach the forms', () => {
   });
 
   // SAFETY: mutation check: removed `await platformOperator()` from industry-packs/new/page.tsx and from recordModel -> its case failed
+  // SAFETY: mutation check: removed `await platformOperator()` from the master data hub page -> "the hub" case failed
   it.each(Object.entries(pages))('%s is refused with 403 before the catalogue is read', async (_name, load) => {
     const page = await load();
     const props = { params: Promise.resolve(PARAMS), searchParams: Promise.resolve({}) } as never;

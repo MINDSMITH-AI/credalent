@@ -46,6 +46,7 @@ afterEach(() => {
 describe('Scenario: Reduced motion shows the final state', () => {
   // SAFETY: mutation check: removed the backed and conditional scores from the ring label -> both score tests failed.
   // SAFETY: mutation check: removed the reducedMotion guard in playsIntro -> this test failed (stage ready)
+  // SAFETY: mutation check: emptied the ring's label (scoreName) -> both score tests failed
   it('shows 72 at once, with the fixed accessible name and the cited words highlighted', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query.includes('reduce'),

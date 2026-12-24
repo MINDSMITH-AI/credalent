@@ -1024,6 +1024,23 @@ describe('CandidateProfile: competency by competency', () => {
     expect(targets[0]?.querySelector('mark')?.textContent).toBe('cited evidence authored 412 of 460 commits');
   });
 
+  // AIV-P1-257: a link to a cited item (the ranking's reason line) opens its collapsed competency; the page passes the
+  // address's fragment as `target` and useHashTarget moves focus there.
+  it('a link to a cited item opens its competency', () => {
+    render(
+      <IntlProvider {...intl}>
+        <CandidateProfile
+          view={ready(scored, null, { competencies: [retrieval] })}
+          linkCandidates={false}
+          target="evidence-i1"
+        />
+      </IntlProvider>,
+    );
+    const toggle = screen.getByRole('button', { name: 'Hide the evidence for Retrieval and evaluation' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(document.getElementById('evidence-i1')?.getAttribute('tabindex')).toBe('-1');
+  });
+
   it('a cited phrase whose item no card shows stays text, not a link to nothing', () => {
     showOpen(ready(scored, { source: 'ai', statements: [cited] }, { competencies: [arabic] }));
     expect(screen.getByText('412 of 460 commits')).toBeTruthy();

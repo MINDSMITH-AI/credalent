@@ -1,18 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { createAudit } from '@credalent/audit/composition';
-import { withWorkspace } from '@credalent/db';
-import { createDb } from '@credalent/db/client';
-import { createWorkspaces } from '@credalent/workspaces/composition';
-import { sql } from 'drizzle-orm';
-import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { choose } from './choose.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P1-003, J1 step: Tariq, admin of the agency "Harbour Talent" (clients Falcon Pay and Dune Logistics, one job
-// each), invites people on Members; Faisal opens the invitation seed.ts sent him to all of Dune Logistics' jobs.
+// each), invites people on Members; Faisal opens the invitation seed.ts sent him to all of Dune Logistics' jobs. The refusals
+// (roles, last admin, no job, bad link) are tests/integration workspaces.test.ts and memberActions.test.ts.
 
-// Members and roles is a section of Settings (AIV-P1-108); its forms post to the Settings page.
-const MEMBERS = '/app/settings';
 const INVALID = 'This invitation is no longer valid. Ask your workspace admin for a new one.';
 const token = () => process.env['E2E_INVITE_TOKEN'] ?? '';
 
@@ -52,12 +46,6 @@ const press = async (page: Page, email: string, button: string | RegExp, opens: 
   }).toPass();
   return opens;
 };
-/** Opens a member's "Change the role of" dialog. */
-// A row's buttons and dialogs name the person by display name, else a masked address, never the raw one (AIV-P1-381,
-// AIV-P1-357); a display name follows the sign-in provider's, so these match the action and the row picks the person.
-const changeRole = (page: Page, email: string) =>
-  press(page, email, /^Change the role of /, page.getByRole('dialog', { name: /^Change the role of / }));
-
 test("Scenario: Invite a client's hiring owner to that client's jobs", async ({ page }) => {
   await openMembers(page);
   await invite(page, 'faisal@example.com', 'Hiring owner');
@@ -76,116 +64,7 @@ test("Scenario: Invite a client's hiring owner to that client's jobs", async ({ 
     'Dune Logistics',
     '',
   ]);
-});
-
-test('Scenario: A hiring owner or interviewer needs at least one job', async ({ page }) => {
-  await openMembers(page);
-  await invite(page, 'huda@example.com', 'Hiring owner');
-  await send(page);
-  await expect(page.getByText('Choose the jobs this person works on.')).toBeVisible();
-  await closeInvite(page);
-  await expect(row(page, 'huda@example.com')).toHaveCount(0);
-});
-
-test('Scenario: The last admin cannot be removed', async ({ page }) => {
-  await openMembers(page);
-  const own = await changeRole(page, 'tariq.agency@example.com');
-  await choose(own.getByLabel(/^Role for /), { label: 'Recruiter' });
-  await own.getByRole('button', { name: 'Change role' }).click();
-  await expect(own.getByText('A workspace needs at least one admin.')).toBeVisible();
-  await page.reload();
-  await expect(row(page, 'tariq.agency@example.com').getByRole('cell').nth(1)).toHaveText('Workspace admin');
-});
-
-// AIV-P1-301: Tariq's role is changed to recruiter after the page loaded; each Members form then redirects to the 403
-// page, writes no audit row and queues no email.
-// SAFETY: mutation check: removed refusedToNoAccess from inviteMember and manageMember -> both tests failed (the page stayed on Members)
-// SAFETY: mutation check: skipped the module's member.invite authorisation -> the invitation and audit assertions failed
-const refused = (title: string, act: (page: Page) => Promise<void>, audited: string) =>
-  test(`Scenario: ${title} shows the No access page and changes nothing`, async ({ page }) => {
-    await openMembers(page);
-    const db = createDb(databaseUrl, { max: 1 });
-    const [user] = await db.execute<{ id: string }>(
-      sql`select id from identity."user" where email = 'tariq.agency@example.com'`,
-    );
-    // His active workspace, the one the actions run in: a reused local database holds a Harbour Talent per seed run.
-    const harbour = { id: (await createWorkspaces(db, createAudit(db)).activeWorkspace(user?.id ?? '')) ?? '' };
-    const inHarbour = <T>(fn: (tx: Parameters<Parameters<typeof withWorkspace>[2]>[0]) => Promise<T>) =>
-      withWorkspace(db, harbour?.id ?? '', fn);
-    const setRole = (role: string) =>
-      inHarbour((tx) =>
-        tx.execute(
-          sql`update workspaces.member set role = ${role} where workspace_id = ${harbour?.id} and user_id = ${user?.id}`,
-        ),
-      );
-    const count = (query: ReturnType<typeof sql>) =>
-      inHarbour(async (tx) => Number((await tx.execute<{ n: string }>(query))[0]?.n));
-    const before = {
-      audit: await count(sql`select count(*) n from audit.entry where action = ${audited}`),
-      invitations: await count(sql`select count(*) n from workspaces.invitation where email = 'refused@example.com'`),
-      queued: await count(sql`select count(*) n from notifications.message where template = 'member-invitation'`),
-    };
-    try {
-      await setRole('recruiter');
-      const action = page.waitForResponse(
-        (r) => 'next-action' in r.request().headers() && new URL(r.url()).pathname === MEMBERS,
-      );
-      await act(page);
-      expect((await (await action).allHeaders())['x-action-redirect']).toBe('/no-access;push');
-      await expect(page).toHaveURL(/\/no-access$/);
-      await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
-      expect((await page.reload())?.status()).toBe(403);
-      expect(page.url()).not.toMatch(/Harbour|tariq|refused|[0-9a-f]{8}-[0-9a-f]{4}-/i);
-      // Nothing changed: no audit row, no invitation, no email queued, and the role is what the DB set.
-      expect(await count(sql`select count(*) n from audit.entry where action = ${audited}`)).toBe(before.audit);
-      expect(await count(sql`select count(*) n from workspaces.invitation where email = 'refused@example.com'`)).toBe(
-        before.invitations,
-      );
-      expect(await count(sql`select count(*) n from notifications.message where template = 'member-invitation'`)).toBe(
-        before.queued,
-      );
-      expect(
-        await inHarbour(
-          async (tx) =>
-            (
-              await tx.execute<{ role: string }>(
-                sql`select role from workspaces.member where workspace_id = ${harbour?.id} and user_id = ${user?.id}`,
-              )
-            )[0]?.role,
-        ),
-      ).toBe('recruiter');
-    } finally {
-      await setRole('admin');
-      await db.$client.end();
-    }
-  });
-
-refused(
-  'A refused invitation',
-  async (page) => {
-    await invite(page, 'refused@example.com', 'Recruiter');
-    await send(page);
-  },
-  'member.invited',
-);
-refused(
-  'A refused role change',
-  async (page) => {
-    const own = await changeRole(page, 'tariq.agency@example.com');
-    await choose(own.getByLabel(/^Role for /), { label: 'Hiring owner' });
-    await own.getByRole('button', { name: 'Change role' }).click();
-  },
-  'member.role_changed',
-);
-
-// AIV-P1-108: Settings is not a screen of an interviewer's, so its old Members address is not found for them, as
-// /app/settings is; a recruiter lands on the section without the table (settings.spec.ts).
-test('only an admin opens Members: an interviewer does not find it', async ({ page }) => {
-  await signIn(page, { email: 'rami@example.com' });
-  await page.goto('/app/settings/members');
-  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Members and roles' })).toHaveCount(0);
-  await expect(page.getByRole('table', { name: 'Members and open invitations' })).toHaveCount(0);
+  await expectAccessible(page);
 });
 
 test("Scenario: Accepting joins the workspace with the invited role and only that client's jobs", async ({
@@ -214,12 +93,6 @@ test("Scenario: Accepting joins the workspace with the invited role and only tha
     '',
   ]);
   await admin.close();
-});
-
-test('Scenario Outline: a link that matches no invitation does nothing', async ({ page }) => {
-  await page.goto('/invite?token=not-a-real-token');
-  await expect(page.getByRole('heading', { level: 1, name: 'Invitation not valid' })).toBeVisible();
-  await expect(page.getByText(INVALID)).toBeVisible();
 });
 
 test("Scenario: Changing a member's jobs: Edit jobs uses the same picker", async ({ page }) => {
@@ -286,34 +159,4 @@ test('revoking an invitation takes it off the list', async ({ page }) => {
     .getByRole('button', { name: 'Revoke the invitation for s***@example.com' })
     .click();
   await expect(row(page, 'sara@example.com')).toHaveCount(0);
-});
-
-test('Members works from the keyboard: "Invite member" opens the form, Tab reaches its fields, Enter sends it', async ({
-  page,
-}) => {
-  await openMembers(page);
-  const opener = page.getByRole('button', { name: 'Invite member' });
-  await expect(async () => {
-    await opener.focus();
-    await page.keyboard.press('Enter');
-    await expect(inviteDialog(page)).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  const form = inviteDialog(page);
-  await form.getByLabel('Email').focus();
-  await page.keyboard.type('nadia@example.com');
-  await page.keyboard.press('Tab');
-  // The optional display name sits between the address and the role (AIV-P1-381).
-  await expect(form.getByLabel('Name')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(form.getByLabel('Role', { exact: true })).toBeFocused();
-  await choose(form.getByLabel('Role', { exact: true }), { label: 'Recruiter' });
-  await page.keyboard.press('Tab');
-  await expect(form.getByLabel('Job title')).toBeFocused();
-  // The dialog footer puts Cancel before the primary (AIV-P1-694).
-  await page.keyboard.press('Tab');
-  await expect(form.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(form.getByRole('button', { name: 'Send invitation' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.getByText(/^Invitation sent to nadia@example\.com\. It expires on /)).toBeVisible();
 });

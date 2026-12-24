@@ -361,6 +361,7 @@ describe('Round plans (AIV-P2-095)', () => {
     ).rejects.toThrow();
   });
 
+  // SAFETY: mutation check: removed authorize(ctx, 'interview.schedule', job) from saveRoundPlan -> this test failed
   it("an interviewer reads the job's plan but cannot change it", async () => {
     expect(await as(LINA, w1, (ctx) => interviews.getRoundPlan(ctx, seniorAi.jobId))).toMatchObject({ source: 'job' });
     await expect(as(LINA, w1, (ctx) => interviews.saveRoundPlan(ctx, seniorAi.jobId, [SCREEN]))).rejects.toThrow(

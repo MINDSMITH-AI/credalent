@@ -140,6 +140,7 @@ describe('Feature: Job header with its five stages (AIV-P1-011)', () => {
     expect((await as(HEAD, demo, (ctx) => jobs.getJobHeader(ctx, sae)))?.job.id).toBe(sae);
   });
 
+  // SAFETY: mutation check: job scope always 'all' and authorize allowing every action -> this test failed (header returned)
   it("Unknown or other-workspace job: another workspace's job and an ungranted job are null", async () => {
     expect(await as(ALEX, demo, (ctx) => jobs.getJobHeader(ctx, elsewhere))).toBeNull();
     expect(await as(ALEX, demo, (ctx) => jobs.getJobHeader(ctx, '0190d4a2-0000-7000-8000-000000000000'))).toBeNull();

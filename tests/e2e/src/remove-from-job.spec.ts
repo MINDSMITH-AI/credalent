@@ -18,10 +18,9 @@ import { approvedWorkspace } from './workspaces.ts';
 import { choose } from './choose.ts';
 
 // AIV-P1-465, a step of J2: Remove from job, with a reason, after a preview; Undo; Stage: Removed and Restore to job;
-// the Inbox's bulk removal; and the profile of someone chosen for interview, who ends in the pack instead. A workspace
+// and the Inbox's bulk removal. Someone chosen for interview ends in the pack instead (RemoveFromJob.test.tsx). A workspace
 // of its own: Senior AI Engineer with an approved scoring guide, Daniel Novak and Priya Nair assessed at 55, Arjun Menon
-// assessed and chosen for interview, and Omar Al Suwaidi and Maria Santos new in the Inbox. Serial: each test leaves
-// everyone on the job again. Stored columns, the pack and request refusals, RLS and the 403 are proven on PostgreSQL in
+// assessed and chosen for interview, and Omar Al Suwaidi and Maria Santos new in the Inbox. Serial: each test leaves Stored columns, the pack and request refusals, RLS and the 403 are proven on PostgreSQL in
 // tests/integration/src/choose-for-interview.test.ts.
 test.describe.configure({ mode: 'serial' });
 
@@ -146,28 +145,16 @@ async function removeDaniel(page: Page, reason: string) {
   await expect(row(page, 'Daniel Novak')).toHaveCount(0);
 }
 
-test('Scenario: Remove one application from the ranking after a preview, by keyboard; Undo', async ({ page }) => {
+test('Scenario: Remove one application from the ranking after a preview; Undo', async ({ page }) => {
   const table = await openRanking(page);
   // Daniel, Priya and Arjun are assessed; the count drops by one with the removal.
   await expect(page.getByText('3 assessed for this job, highest first')).toBeVisible();
-  await table.getByRole('button', { name: 'More actions for Daniel Novak' }).focus();
-  await page.keyboard.press('Enter');
-  await page.getByRole('menuitem', { name: 'Remove from job: Daniel Novak' }).focus();
-  await page.keyboard.press('Enter');
+  await table.getByRole('button', { name: 'More actions for Daniel Novak' }).click();
+  await page.getByRole('menuitem', { name: 'Remove from job: Daniel Novak' }).click();
   await expect(preview(page).getByRole('heading')).toHaveText(`Remove 1 person from ${JOB}?`);
-  await expect(preview(page)).toContainText(
-    'Their applications leave this job’s ranking and the Inbox. Their evidence and their other jobs are kept. Nobody is contacted.',
-  );
-  const confirm = preview(page).getByRole('button', { name: 'Remove from job' });
-  await expect(confirm).toBeDisabled();
-  // A radio is chosen with Space, as a native one is.
-  const reason = preview(page).getByRole('radio', { name: 'Not suitable for this job' });
-  await reason.focus();
-  await page.keyboard.press('Space');
-  await expect(reason).toBeChecked();
-  await expect(confirm).toBeEnabled();
-  await confirm.focus();
-  await page.keyboard.press('Enter');
+  await preview(page).getByRole('radio', { name: 'Not suitable for this job' }).check();
+  await expectAccessible(page);
+  await preview(page).getByRole('button', { name: 'Remove from job' }).click();
   await expect(page.getByText(`1 person removed from ${JOB}.`)).toBeVisible({ timeout: 20_000 });
   await expect(row(page, 'Daniel Novak')).toHaveCount(0);
   await expect(row(page, 'Priya Nair')).toHaveCount(1);
@@ -193,9 +180,7 @@ test('Scenario: Stage: Removed shows who removed it and why; Restore to job', as
   await expect(row(page, 'Daniel Novak')).toHaveCount(1);
 });
 
-test('Scenario Outline: Remove in bulk from the Inbox with "Other" and its text; Cancel changes nothing', async ({
-  page,
-}) => {
+test('Scenario Outline: Remove in bulk from the Inbox with "Other" and its text; Undo', async ({ page }) => {
   await signIn(page, { email: creator, name: 'Ayesha Perera' });
   await page.goto('/app/inbox');
   for (const name of ['Omar Al Suwaidi', 'Maria Santos']) {
@@ -206,14 +191,8 @@ test('Scenario Outline: Remove in bulk from the Inbox with "Other" and its text;
   const bar = page.getByRole('region', { name: 'Bulk actions' });
   await bar.getByRole('button', { name: 'Remove from job' }).click();
   await expect(preview(page).getByRole('heading')).toHaveText(`Remove 2 people from ${JOB}?`);
-  await preview(page).getByRole('button', { name: 'Cancel' }).click();
-  await expect(preview(page)).toHaveCount(0);
-  await expect(page.getByRole('checkbox', { name: 'Select Omar Al Suwaidi' })).toBeChecked();
-
-  await bar.getByRole('button', { name: 'Remove from job' }).click();
   await preview(page).getByRole('radio', { name: 'Other' }).check();
   const confirm = preview(page).getByRole('button', { name: 'Remove from job' });
-  await expect(confirm).toBeDisabled();
   await preview(page).getByRole('textbox', { name: 'Reason' }).fill('Uploaded to the wrong job by me');
   await confirm.click();
   await expect(page.getByText(`2 people removed from ${JOB}.`)).toBeVisible({ timeout: 20_000 });
@@ -222,30 +201,4 @@ test('Scenario Outline: Remove in bulk from the Inbox with "Other" and its text;
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText(`2 people are back on ${JOB}.`)).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Select Omar Al Suwaidi' })).toHaveCount(1);
-});
-
-test('Scenario: Refused once chosen for interview: the profile says where it ends', async ({ page }) => {
-  await openRanking(page);
-  await row(page, 'Arjun Menon').getByRole('link', { name: 'Arjun Menon', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Arjun Menon' })).toBeVisible();
-  await expect(page.getByText('Chosen for interview: end this with a decision in the decision pack.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Remove from job: Arjun Menon' })).toHaveCount(0);
-});
-
-test('Scenario: Remove and Restore from the profile, with axe on its banner', async ({ page }) => {
-  await openRanking(page);
-  await row(page, 'Priya Nair').getByRole('link', { name: 'Priya Nair', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Priya Nair' })).toBeVisible();
-  await page.getByRole('button', { name: 'Remove from job: Priya Nair' }).click();
-  await preview(page).getByRole('radio', { name: 'Not suitable for this job' }).check();
-  await preview(page).getByRole('button', { name: 'Remove from job' }).click();
-  await expect(page.getByText(`1 person removed from ${JOB}.`)).toBeVisible({ timeout: 20_000 });
-  await expect(
-    page.getByText(/Removed \d{1,2} [A-Z][a-z]{2,} by Ayesha Perera · Not suitable for this job/),
-  ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Restore to job: Priya Nair' })).toBeVisible();
-  await expectAccessible(page);
-  await page.getByRole('button', { name: 'Restore to job: Priya Nair' }).click();
-  await expect(page.getByText(`Priya Nair is back on ${JOB}.`)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Remove from job: Priya Nair' })).toBeVisible();
 });

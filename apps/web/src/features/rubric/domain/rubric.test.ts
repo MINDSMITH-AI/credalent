@@ -204,6 +204,7 @@ describe('decisionPanel', () => {
   const sent = rubricView([version(1, 'awaiting_approval', { id: 's' })], new Map());
 
   // SAFETY: mutation check: offered the draft to approvers who cannot edit (dropped `canEdit`) -> this test failed
+  // SAFETY: mutation check: `review = rubric.review` only (no panel for a recruiter's own draft) -> this test failed
   it.each([
     ['admin or recruiter, draft, job has an owner', draft, 'recruiter', true, true, 'd', false, true, false],
     ['admin or recruiter, draft, no owner', draft, 'recruiter', true, false, 'd', false, false, false],

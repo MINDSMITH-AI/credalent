@@ -11,9 +11,10 @@ import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 // AIV-P1-307, a step of J3 with outbound email off, as on dev and in the pilot (the "unconfigured" app): Ayesha schedules
 // Daniel Novak's Round 1, creates his interview page link, copies it and the invitation text to send herself, and Daniel
-// opens the link. A workspace of its own. Synthetic cast (personas.md).
+// opens the link. A workspace of its own. Synthetic cast (personas.md). Replacing a link and a changed interview are
+// tests/integration interview-join.test.ts and features/interviews interviewLink.test.ts.
 
-const NAMES = ['Daniel Novak', 'Huda Al Mansoori'] as const;
+const NAMES = ['Daniel Novak'] as const;
 type Name = (typeof NAMES)[number];
 
 let creator: string;
@@ -83,9 +84,7 @@ test.beforeAll(async () => {
   }
 });
 
-test.describe.configure({ mode: 'serial' });
-
-test('Scenario: The same preview with "Create link", then the link and the text to copy, shown once, by keyboard', async ({
+test('Scenario: The same preview with "Create link", then the link and the text to copy, shown once', async ({
   page,
   context,
   browser,
@@ -109,8 +108,7 @@ test('Scenario: The same preview with "Create link", then the link and the text 
   const again = page.getByRole('dialog').getByRole('region', { name: 'Preview: invitation to Daniel Novak' });
   const create = again.getByRole('button', { name: 'Create link' });
   await hydrated(create);
-  await create.focus();
-  await page.keyboard.press('Enter');
+  await create.click();
   const dialog = page.getByRole('dialog');
   const url = await dialog.getByLabel('Link to the interview page').inputValue();
   expect(new URL(url).pathname).toMatch(/^\/i\/[A-Za-z0-9_-]{43}$/);
@@ -119,6 +117,7 @@ test('Scenario: The same preview with "Create link", then the link and the text 
   expect(text).toContain(`Open your interview page:\n${url}`);
   expect(text).toMatch(/Ask us to delete your data: \S+\/l\/delete\/\S+/);
   await expect(dialog.getByText('Shown once. Send it to Daniel Novak yourself.')).toBeVisible();
+  await expectAccessible(page);
   // Copy puts each on the clipboard, and nothing is kept in browser storage.
   await dialog.getByRole('button', { name: 'Copy the link' }).click();
   await expect(dialog.getByText('Link copied.')).toBeVisible();
@@ -144,9 +143,6 @@ test('Scenario: The same preview with "Create link", then the link and the text 
   await expect(page.getByText('Link created. Send it to the candidate yourself.')).toBeVisible();
   // The row says so, and never "Sent".
   await expect(page.getByText('Link created, not emailed')).toBeVisible();
-  await interviewMore(page, 'Daniel Novak').click();
-  await expect(page.getByRole('menuitem', { name: 'Make a new link for Daniel Novak' })).toBeVisible();
-  await page.keyboard.press('Escape');
   await expect(page.locator('body')).not.toContainText(token);
 
   // The candidate, with no session, from the copied link.
@@ -162,64 +158,4 @@ test('Scenario: The same preview with "Create link", then the link and the text 
   } finally {
     await candidate.close();
   }
-});
-
-test('Scenario: A new link replaces the old one, and two quick presses leave one working', async ({
-  page,
-  browser,
-  baseURL,
-}) => {
-  expect(await links('Daniel Novak')).toEqual([{ revoked: false }]);
-  await signIn(page, { email: creator });
-  await page.goto('/app/interviews?show=list');
-  await chooseFromMenu(page, interviewMore(page, 'Daniel Novak'), 'Make a new link for Daniel Novak');
-  const create = page
-    .getByRole('dialog')
-    .getByRole('region', { name: 'Preview: invitation to Daniel Novak' })
-    .getByRole('button', { name: 'Create link' });
-  await hydrated(create);
-  // Two presses at once: one request, and in any case one working link.
-  await create.dblclick();
-  const url = await page.getByRole('dialog').getByLabel('Link to the interview page').inputValue();
-  const states = await links('Daniel Novak');
-  expect(states.filter((l) => !l.revoked)).toHaveLength(1);
-  expect(states).toHaveLength(2);
-  const entries = await audit('Daniel Novak');
-  expect(entries.at(-1)).toEqual({ action: 'interview.invitation_link_created', after: { replaced: true } });
-  // The stored link is never shown again: closing drops it.
-  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
-  await expect(page.locator('body')).not.toContainText(url.split('/i/')[1] ?? '');
-
-  const candidate = await browser.newContext({ ...(baseURL && { baseURL }), extraHTTPHeaders: ownAddress() });
-  try {
-    const theirs = await candidate.newPage();
-    await theirs.goto(new URL(url).pathname);
-    await expect(theirs.getByRole('heading', { name: 'Before you join' })).toBeVisible();
-  } finally {
-    await candidate.close();
-  }
-});
-
-test('Scenario: The link panel is axe clean, and a changed interview is refused', async ({ page }) => {
-  await signIn(page, { email: creator });
-  const name: Name = 'Huda Al Mansoori';
-  const card = await schedule(page, name, at(2, 10));
-  await expectAccessible(page);
-  // Someone moved it in another window: the posted slot is no longer the stored one.
-  await rows(
-    sql`update interviews.interview set scheduled_at = scheduled_at + interval '1 hour' where id = ${id(name)}`,
-  );
-  await card.getByRole('button', { name: 'Create link' }).click();
-  await expect(card.getByRole('alert')).toHaveText('This interview has changed. Reload the page to see it.');
-  expect(await links(name)).toEqual([]);
-  // Reload, and make the link from the new time.
-  await page.reload();
-  await chooseFromMenu(page, interviewMore(page, name), `Create interview link for ${name}`);
-  await page
-    .getByRole('dialog')
-    .getByRole('region', { name: `Preview: invitation to ${name}` })
-    .getByRole('button', { name: 'Create link' })
-    .click();
-  await expect(page.getByRole('dialog').getByLabel('Link to the interview page')).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
 });

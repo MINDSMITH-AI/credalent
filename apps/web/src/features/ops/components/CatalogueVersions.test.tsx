@@ -4,6 +4,10 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { VersionRow } from '../domain/catalogueHistory.ts';
+import { CATALOGUE_V1 } from '../../../test/catalogue-v1.ts';
+import { catalogueView } from '../domain/catalogue.ts';
+import { Catalogue } from './Catalogue.tsx';
+import { CatalogueVersionDetail } from './CatalogueVersionDetail.tsx';
 import { CatalogueVersions, Changes } from './CatalogueVersions.tsx';
 
 // AIV-P1-371: change counts read as a sentence; a message argument the code does not supply fails the test.
@@ -62,5 +66,28 @@ describe('CatalogueVersions change counts', () => {
       .ops.catalogue.history;
     for (const message of [added, edited, retired])
       expect([...String(message).matchAll(/\{(\w+)/g)].map((m) => m[1])).toEqual(['count']);
+  });
+});
+
+// AIV-P2-050 Scenarios: the list shows each version with its reason; a version's detail is read-only.
+describe('the seeded first version', () => {
+  const first = { ...row(null), version: 1, publishedBy: 'system:seed', publisherName: null, reason: 'Seeded' };
+
+  it('its row reads System, the reason, "First version" and "No eval run", and opens the version', () => {
+    withIntl(<CatalogueVersions rows={[first]} page={1} pageCount={1} />);
+    const cells = document.querySelector('tbody tr')?.textContent;
+    for (const word of ['Version 1', 'System', 'Seeded', 'First version', 'No eval run']) expect(cells).toContain(word);
+    expect(screen.getByRole('link', { name: 'Version 1' }).getAttribute('href')).toBe('/ops/master-data/versions/1');
+  });
+
+  it('its detail holds no edit control', () => {
+    withIntl(
+      <CatalogueVersionDetail summary={first} changes={null}>
+        <Catalogue view={catalogueView(CATALOGUE_V1)} />
+      </CatalogueVersionDetail>,
+    );
+    expect(document.body.textContent).toContain('First version: master data as it was in code');
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 });

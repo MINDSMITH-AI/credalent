@@ -12,11 +12,11 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated } from './gallery.ts';
+import { expectAccessible, hydrated, tickBox } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-114, a step of J3: the recruiter chooses who to interview from the ranking, after a preview, and finds them on
-// the Interviews page. This spec has a workspace of its own, so a confirmed choice moves nobody another spec reads: a
+// the Interviews page. Scheduling is interviews.spec.ts and ScheduleDialog.test.tsx; the preview's states Ranking.test.tsx. This spec has a workspace of its own, so a confirmed choice moves nobody another spec reads: a
 // Senior AI Engineer job with an approved scoring guide, Daniel Novak and Priya Nair assessed from real evidence at 55 (their
 // gaps: Cost and reliability, not yet backed; Retrieval and evaluation, a claim), and Omar Al Suwaidi and Maria Santos not
 // yet scored. The scores follow the scoring formula, not the ticket's illustrative 55 and 49.
@@ -140,22 +140,13 @@ const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
 const preview = (page: Page) => page.getByRole('dialog', { name: /^Preview: / });
 
 // SAFETY: mutation check: dropped clearSelection() from useChooseController's onConfirm -> this test failed (2 rows stayed checked)
-test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
+test('Scenario: Preview, then confirm', async ({ page }) => {
   const table = await openRanking(page);
-  await table.getByRole('checkbox', { name: 'Select all 2 shown' }).focus();
-  for (const name of ['Daniel Novak', 'Priya Nair']) {
-    const box = table.getByRole('checkbox', { name: `Select ${name}` });
-    await expect(async () => {
-      await page.keyboard.press('Tab');
-      await expect(box).toBeFocused({ timeout: 250 });
-    }).toPass();
-    await page.keyboard.press('Space');
-    await expect(box).toBeChecked();
-  }
-  // A key pressed before the page hydrates is lost (the same page, a heavier table: AIV-P1-551).
+  for (const name of ['Daniel Novak', 'Priya Nair'])
+    await tickBox(table.getByRole('checkbox', { name: `Select ${name}` }));
+  // A click before the page hydrates is lost (the same page, a heavier table: AIV-P1-551).
   await hydrated(bar(page).getByRole('button', { name: 'Choose for interview' }));
-  await bar(page).getByRole('button', { name: 'Choose for interview' }).focus();
-  await page.keyboard.press('Enter');
+  await bar(page).getByRole('button', { name: 'Choose for interview' }).click();
 
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: 2 people chosen for interview');
   for (const name of ['Daniel Novak', 'Priya Nair']) {
@@ -165,38 +156,15 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
     ).toBeVisible();
     await expect(person).toContainText('To investigate: Cost and reliability; Retrieval and evaluation');
   }
-  await expect(preview(page)).toContainText('Round 1');
-  await expect(preview(page)).not.toContainText('structured screen');
-  // AIV-P1-281 Scenario: Choose for interview lists the panel: no fixed "Interviewer: You".
-  await expect(preview(page)).not.toContainText('Interviewer: You');
-  await expect(preview(page)).toContainText('Add more interviewers when you schedule');
-  // The preview is a dialog: focus lands on Cancel, never on Confirm; the reason is prefilled.
-  await expect(preview(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
-  await expect(preview(page).getByRole('textbox', { name: 'Reason' })).toHaveValue('First shortlist');
-  // Nothing has changed yet.
-  // The open dialog hides the page from the accessibility tree: look behind it.
-  await expect(
-    page
-      .getByRole('table', { name: 'Ranked candidates', includeHidden: true })
-      .getByRole('row', { includeHidden: true })
-      .filter({ hasText: 'Daniel Novak' }),
-  ).not.toContainText(/Chosen for interview|Round 1/);
-
-  await page.keyboard.press('Shift+Tab');
-  await expect(preview(page).getByRole('button', { name: 'Choose 2 for interview' })).toBeFocused();
-  await page.keyboard.press('Enter');
+  await expectAccessible(page);
+  await preview(page).getByRole('button', { name: 'Choose 2 for interview' }).click();
   await expect(
     page.getByText('2 people chosen for interview. They are on the Interviews page, not scheduled yet.'),
   ).toBeVisible({ timeout: 20_000 }); // the action's first call compiles it in the dev server
   for (const name of ['Daniel Novak', 'Priya Nair']) {
     const row = table.getByRole('row').filter({ hasText: name });
-    // AIV-P2-007, AIV-P1-685: the row shows their stage, and where to schedule their round is first in its menu.
     // The refreshed ranking can land after the default 5 s on a slow runner (the confirm's response re-renders the page).
     await expect(row).toContainText(/Chosen for interview|Round 1/, { timeout: 20_000 });
-    await row.getByRole('button', { name: `More actions for ${name}` }).click();
-    await expect(page.getByRole('menuitem').first()).toHaveAttribute('href', '/app/interviews');
-    await expect(page.getByRole('menuitem', { name: `Schedule Round 1, ${name}` })).toBeVisible();
-    await page.keyboard.press('Escape');
   }
   // AIV-P1-149: the rows above came back in the confirm's own response (revalidatePath), and the selection is
   // cleared for good, so a new bulk action never starts from the people just chosen (AGENTS.md 1.5).
@@ -218,38 +186,6 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
     await expect(row).toContainText('Not scheduled yet');
   }
   await expect(interviews.getByRole('row').filter({ hasText: 'Omar Al Suwaidi' })).toHaveCount(0);
-
-  // AIV-P2-007: schedule Daniel's Round 1 from the Interviews page. Nobody is contacted.
-  const daniel = interviews.getByRole('row').filter({ hasText: 'Daniel Novak' });
-  await expect(() => daniel.getByRole('button', { name: 'Schedule Daniel Novak' }).click({ timeout: 1000 })).toPass();
-  const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
-  await expect(dialog).toContainText('The interviewer gets the scorecard link and a calendar file.');
-  await expectAccessible(page);
-  // Scenario: Validation. No time yet: nothing is created.
-  await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toHaveText('Choose a future time');
-  const nextWeek = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
-  await dialog.getByLabel('Date').fill(nextWeek);
-  await dialog.getByLabel('Time (Gulf time)').fill('11:00');
-  await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
-  // AIV-P2-090: the invitation preview follows a saved time; Not now sends the candidate nothing.
-  await dialog.getByRole('button', { name: 'Not now' }).click();
-  await expect(page.getByText('Scheduled. The interviewer has the scorecard link and a calendar file.')).toBeVisible();
-  await expect(dialog).toHaveCount(0);
-  await expect(daniel).toContainText('Scheduled');
-  await expect(daniel).toContainText('11:00');
-
-  // Scenario: Interviewer clash. Priya at Daniel's time with the same interviewer warns, with a warning.
-  const priya = interviews.getByRole('row').filter({ hasText: 'Priya Nair' });
-  await expect(() => priya.getByRole('button', { name: 'Schedule Priya Nair' }).click({ timeout: 1000 })).toPass();
-  const clash = page.getByRole('dialog', { name: 'Schedule Round 1' });
-  await clash.getByLabel('Date').fill(nextWeek);
-  await clash.getByLabel('Time (Gulf time)').fill('11:30');
-  await clash.getByRole('button', { name: 'Schedule', exact: true }).click();
-  await expect(clash.getByRole('alert')).toContainText('already has an interview at this time');
-  await expect(clash.getByRole('button', { name: 'Keep this time' })).toBeVisible();
-  await clash.getByRole('button', { name: 'Cancel' }).click();
-  await expect(priya).toContainText('Not scheduled yet');
 });
 
 test('Scenario: The choose preview for a person not assessed yet needs a reason, and Cancel changes nothing', async ({

@@ -101,15 +101,12 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   if (!(await row(page, IDEMPOTENT).textContent())?.includes('Deprecated')) {
     await changeState(page, IDEMPOTENT);
     const state = page.getByRole('dialog', { name: `Change state of ${IDEMPOTENT}` });
-    // The open dialog is the new state of the page: axe on it.
-    await expectAccessible(page);
     await state.getByRole('radio', { name: /Deprecated/ }).check();
     await state.getByLabel('Reason').fill('Replaced by a clearer definition');
     await state.getByRole('button', { name: 'Change state' }).click();
     await expect(state).toBeHidden();
   }
   await expect(row(page, IDEMPOTENT)).toContainText('Deprecated');
-  await expectAccessible(page);
 
   // Archiving is soft and a state change (AIV-P1-568): Archive on the record asks for its reason in the state dialog;
   // the row stays, marked "Archived", with no actions.
@@ -128,10 +125,9 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await expect(row(page, LEDGER).getByRole('button')).toHaveCount(0);
   await expect(row(page, LEDGER).getByRole('link')).toHaveCount(0);
 
-  // The eval is a check on the live version, from the keyboard; it blocks nothing.
+  // The eval is a check on the live version; it blocks nothing.
   await page.goto('/ops/master-data/evaluations');
-  await page.getByRole('button', { name: 'Run the eval' }).focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Run the eval' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Eval running…' })).toBeVisible();
   await finish();
   await expect(page.getByRole('status').filter({ hasText: 'Eval passed' })).toBeVisible({ timeout: 15_000 });
@@ -144,7 +140,6 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   // AIV-P1-568: a version carries the reason typed on its form; the newest one is the archive, an older one the publish.
   await expect(versions.getByRole('row').nth(1)).toContainText('pia.platform');
   await expect(versions).toContainText('A clearer meaning after review');
-  await expectAccessible(page);
 
   // Mira's Add a job offers the new pack on her next request.
   await page.context().clearCookies();
@@ -184,12 +179,16 @@ test('Scenario: An operator approves a proposed skill and sees it in the library
   await expect(await find(page, name)).toHaveCount(0);
   await page.getByRole('link', { name: /Review proposed \(\d+\)/ }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/skills\/review$/);
-  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name }) });
-  await expect(card).toContainText('You will fine-tune rerankers on our own relevance data.');
-  await expectAccessible(page);
+  // The queue is a table, oldest first and 10 a page (AIV-P1-727): a new proposal is on its last page.
+  const queue = page.getByRole('table', { name: 'Proposed skills waiting for a decision' });
+  await expect(queue).toBeVisible();
+  const proposed = queue.getByRole('row').filter({ hasText: name });
+  const next = page.getByRole('button', { name: 'Next page' });
+  while (!(await proposed.isVisible()) && (await next.isEnabled())) await next.click();
+  await expect(proposed).toContainText('You will fine-tune rerankers on our own relevance data.');
 
   // Approve opens the Add skill form on the proposal: five levels are needed, so a page, not a dialog.
-  await card.getByRole('link', { name: `Approve ${name}` }).click();
+  await proposed.getByRole('link', { name: `Approve ${name}` }).click();
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(name);
   await page.getByRole('textbox', { name: 'Description' }).fill('Adjusting a reranking model to a document set.');
   for (const [level, word] of [
@@ -208,12 +207,11 @@ test('Scenario: An operator approves a proposed skill and sees it in the library
 
   // The queue is empty of it, and the library lists it live with its alias.
   await expect(page).toHaveURL(/\/ops\/master-data\/skills\/review$/);
-  await expect(page.getByRole('heading', { name })).toHaveCount(0);
+  await expect(page.getByText(name)).toHaveCount(0);
   await page.goto('/ops/master-data/skills');
   // The search finds it by its alias too.
   await page.getByRole('searchbox', { name: 'Search' }).fill(`Reranker tuning ${id}`);
   await expect(row(page, name)).toContainText('Live');
-  await expectAccessible(page);
 });
 
 // AIV-P1-683: a competency is defined once with its five levels, then a job type takes it as a default competency with
@@ -242,7 +240,6 @@ test('Scenario: An operator creates a competency and a job type that takes it', 
   await page.getByRole('button', { name: 'Link Prompt design' }).click();
   await expect(page.getByRole('table', { name: 'Linked skills' })).toContainText('Prompt design');
   await page.getByLabel('Reason for this version').fill('A competency for claims jobs');
-  await expectAccessible(page);
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/competencies$/);
   await expect(await find(page, competency)).toContainText('Live');

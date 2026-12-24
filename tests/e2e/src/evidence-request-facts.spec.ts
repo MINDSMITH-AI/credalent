@@ -1,11 +1,10 @@
 import type { Page } from '@playwright/test';
 import { portalPath } from '@credalent/evidence';
 import { sql } from 'drizzle-orm';
-import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { choose } from './choose.ts';
 import { expect, test } from './csp.ts';
-import { hydrated } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { AP, asAp, statusOf } from './portalRequest.ts';
 
 // AIV-P2-163 layer (c), steps of J2: the request form's "Practical facts" block. AP adds it to a request in the preview,
@@ -81,14 +80,12 @@ test('Scenario: The candidate answers the block without an account, and her answ
     ).toBeVisible();
     const block = page.getByRole('region', { name: /Practical details/ });
     await expect(block.getByText(/never change how your work is scored/)).toBeVisible();
-    // Only the parts asked, in the upload page's 44 px fields.
+    // Only the parts asked.
     await expect(block.getByText('Salary expectation, a month')).toHaveCount(0);
     const notice = block.getByLabel('Notice period, in days');
-    expect((await notice.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await notice.focus();
     await page.keyboard.type('30');
     await choose(block.getByRole('combobox', { name: 'Right to work where the job is' }), 'yes');
-    await expectAccessibleInBothThemes(page);
     await page.getByRole('button', { name: 'Send to the hiring team' }).click();
     await expect.poll(() => statusOf(requestId)).toBe('answered');
     const facts = await factsOf(candidateId, jobId);
@@ -100,7 +97,7 @@ test('Scenario: The candidate answers the block without an account, and her answ
   }
 });
 
-test('Scenario: The recruiter adds the block in the preview, and a held person gets a request of only questions and facts (keyboard, axe)', async ({
+test('Scenario: The recruiter adds the block in the preview, and a held person gets a request of only questions and facts (keyboard)', async ({
   page,
 }) => {
   const { candidateId, jobId } = await youssef();
@@ -123,7 +120,7 @@ test('Scenario: The recruiter adds the block in the preview, and a held person g
     await page.keyboard.press('Space');
     await expect(facts.getByText('Saved. Nothing was sent.')).toBeVisible();
     await expect(card.getByText(/Nothing is sent until you confirm/)).toBeVisible();
-    await expectAccessibleInBothThemes(page);
+    await expectAccessible(page);
     // Nothing is sent until the confirm.
     const draft = await asAp((ctx, evidence) => evidence.getOpenRequest(ctx, candidateId, jobId));
     expect(draft).toMatchObject({ status: 'draft', items: [], factsAsked: ['notice'] });

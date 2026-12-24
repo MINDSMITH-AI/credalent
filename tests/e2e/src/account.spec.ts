@@ -8,13 +8,9 @@ import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P1-382, a J1 step: the recruiter opens Your account from the avatar in the top bar and sees her profile:
-// display name (editable), email (read only), the workspace's time zone and language (read only, and says so). Saving
-// the name shows it across the workspace and is audited with her id and no name. With no connected apps the section
-// shows the Packs empty state. Her email is never in the address or the page title. The save's gate and transaction:
-// apps/web/src/features/account/services/saveDisplayName.test.ts and tests/integration/src/display-name.test.ts.
-test.describe.configure({ mode: 'serial' });
-
+// AIV-P1-382, a J1 step: the recruiter opens Your account from the avatar in the top bar and saves her display name,
+// which shows across the workspace and is audited with her id and no name. The fields are ProfileSection.test.tsx; the
+// save's gate and transaction are saveDisplayName.test.ts and tests/integration/src/display-name.test.ts.
 let email: string;
 let workspaceId: string;
 let userId: string;
@@ -48,31 +44,13 @@ async function open(page: Page) {
   await hydrated(page.getByRole('button', { name: 'Save profile' }));
 }
 
-test('Scenario: Your account profile is complete and accessible at 1280 px (light)', async ({ page }) => {
-  await open(page);
-  // Privacy: the address and the title carry neither the email nor a name.
-  expect(page.url()).not.toContain(encodeURIComponent(email));
-  expect(page.url()).not.toContain('example.com');
-  await expect(page).toHaveTitle(/^Your account/);
-  expect(await page.title()).not.toContain(email);
-  await expect(page.getByLabel('Display name')).toBeEditable();
-  // The read-only values are text, not fields.
-  await expect(page.getByRole('region', { name: 'Profile' }).getByText(email)).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Email' })).toHaveCount(0);
-  await expectAccessible(page);
-});
-
 test('Scenario: Saving changes the display name across the workspace and is audited', async ({ page }) => {
   await open(page);
-  const name = page.getByLabel('Display name');
-  // An empty name is refused in words and nothing is saved.
-  await name.fill('   ');
+  await expectAccessible(page);
+  // Privacy: the address carries neither the email nor a name.
+  expect(page.url()).not.toContain('example.com');
+  await page.getByLabel('Display name').fill('Ayesha Perera');
   await page.getByRole('button', { name: 'Save profile' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'Enter a display name' })).toBeVisible();
-  expect(await audited()).toEqual([]);
-  // Keyboard: type, Enter saves.
-  await name.fill('Ayesha Perera');
-  await name.press('Enter');
   await expect(page.getByText('Profile saved.')).toBeVisible();
   // The shell names her by the new name on the next screen.
   await page.goto('/app');

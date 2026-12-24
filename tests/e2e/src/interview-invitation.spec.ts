@@ -13,13 +13,13 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { chooseFromMenu, expectAccessible, hydrated, interviewMore } from './gallery.ts';
+import { chooseFromMenu, expectAccessible, interviewMore } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P2-090, a step of J3: schedule, preview the candidate's invitation, "Send invitation", "Sent"; then her signed
-// "Ask us to delete your data" link. A workspace of its own: a Senior AI Engineer job with an approved scoring guide and
-// Round 1 interviews with no time yet for Sara Al Qahtani and Arjun Menon. The email is queued (OUTBOUND on); nothing
-// is delivered here. Synthetic cast (personas.md).
+// AIV-P2-090, a step of J3: the candidate's signed "Ask us to delete your data" link, and a reschedule. A workspace of
+// its own: a Senior AI Engineer job with an approved scoring guide and Round 1 interviews for Sara Al Qahtani and Arjun
+// Menon. A tampered or expired link is the delete route's and
+// deleteLink.test.ts. Synthetic cast (personas.md).
 
 // Sara's link as her email carries it (AIV-P1-408): version 1 | expiresAt | the ids | HMAC, signed with the e2e server's
 // DELETE_LINK_KEYS (playwright.config.ts) as modules/notifications/src/infrastructure/deleteLink.ts signs it. Its
@@ -109,14 +109,21 @@ test.beforeAll(async () => {
           sql`select candidate_id from interviews.interview where id = ${interviewId}`,
         );
         candidateIds[application.displayName ?? ''] = row?.candidate_id ?? '';
+        // Arjun is booked next week at 09:00 in Dubai (05:00 UTC), for the reschedule.
+        if (application.displayName === 'Arjun Menon') {
+          const day = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+          await interviews.scheduleInterview(ctx, {
+            interviewId,
+            scheduledAt: new Date(`${day}T05:00:00.000Z`),
+            interviewerUserId: created.creatorUserId,
+          });
+        }
       }
     });
   } finally {
     await pool.$client.end();
   }
 });
-
-test.describe.configure({ mode: 'serial' });
 
 /** Runs `work` in the spec's workspace, as the app role (row-level security applies). */
 async function inWorkspace<T>(work: Parameters<typeof withWorkspace<T>>[2]): Promise<T> {
@@ -128,7 +135,7 @@ async function inWorkspace<T>(work: Parameters<typeof withWorkspace<T>>[2]): Pro
   }
 }
 
-/** Emails of `template` queued in the workspace: only Sara's invitation is ever sent here. */
+/** Emails of `template` queued in the workspace. */
 const queued = async (template = 'interview-invitation') =>
   (
     await inWorkspace((tx) =>
@@ -145,50 +152,7 @@ const requestsOf = async (candidate: string) =>
     )
   )[0];
 
-/** Opens Schedule for `name`, fills next week at `time`, and saves; each candidate at their own hour, so none clash. */
-async function schedule(page: import('@playwright/test').Page, name: string, time: string) {
-  await page.goto('/app/interviews?show=list');
-  const open = page.getByRole('button', { name: `Schedule ${name}` });
-  await hydrated(open);
-  await open.click();
-  const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
-  await dialog.getByLabel('Date').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
-  await dialog.getByLabel('Time (Gulf time)').fill(time);
-  await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
-  return dialog.getByRole('region', { name: `Preview: invitation to ${name}` });
-}
-
-test('Scenario: Not now contacts nobody', async ({ page }) => {
-  await signIn(page, { email: creator });
-  const card = await schedule(page, 'Arjun Menon', '09:00');
-  await expect(card).toContainText('Not sent yet');
-  await card.getByRole('button', { name: 'Not now' }).click();
-  await expect(page.getByText('Scheduled. The interviewer has the scorecard link and a calendar file.')).toBeVisible();
-  expect(await queued()).toBe(0);
-  // AIV-P2-091: the interviewer is emailed on "Not now" too.
-  expect(await queued('interview-scheduled')).toBe(1);
-});
-
-test('Scenario: The invitation is drafted as a preview, and Send invitation queues one email, by keyboard', async ({
-  page,
-}) => {
-  await signIn(page, { email: creator });
-  const card = await schedule(page, 'Sara Al Qahtani', '11:00');
-  await expect(card).toContainText('Not sent yet');
-  await expect(card).toContainText('An update on your application: Senior AI Engineer');
-  await expect(card).toContainText('11:00 Gulf time');
-  await expectAccessible(page);
-  // Keyboard: Send invitation is the card's first action.
-  await card.getByRole('button', { name: 'Send invitation' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByText('Sent.')).toBeVisible();
-  expect(await queued()).toBe(1);
-  expect(await queued('interview-scheduled')).toBe(2);
-});
-
-test('Scenario: A fresh link asks for confirmation, and the code creates the request, by keyboard', async ({
-  page,
-}) => {
+test('Scenario: A fresh link asks for confirmation, and the code creates the request', async ({ page }) => {
   const sara = candidateIds['Sara Al Qahtani'] ?? '';
   const token = deleteToken(workspaceId, sara);
   const codeEmails = await queued('deletion-code');
@@ -204,30 +168,13 @@ test('Scenario: A fresh link asks for confirmation, and the code creates the req
   await expect(page.getByText('That code is not right. Check the email and try again.')).toBeVisible();
   await knownCode(sara, '482913');
   await field.fill('482913');
-  await field.focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Confirm my request' }).click();
   await expect(page.getByText('Request received. We will confirm by email.')).toBeVisible();
+  await expectAccessible(page);
   expect(await requestsOf(sara)).toEqual({ requests: 1, audited: 1 });
 });
 
-test('Scenario: A tampered or expired link is refused with the same neutral page, and nothing is created', async ({
-  page,
-}) => {
-  const arjun = candidateIds['Arjun Menon'] ?? '';
-  const token = deleteToken(workspaceId, arjun);
-  const changed = `${token.slice(0, 10)}${token[10] === 'A' ? 'B' : 'A'}${token.slice(11)}`;
-  const expired = deleteToken(workspaceId, arjun, Date.now() - 1000);
-  const codeEmails = await queued('deletion-code');
-  for (const link of [changed, expired]) {
-    await page.goto(`/l/delete/${link}`);
-    await expect(page.getByText('This link has expired. Ask the recruiter for a new one.')).toBeVisible();
-    await expect(page.getByLabel('Code from the email')).toHaveCount(0);
-  }
-  expect(await queued('deletion-code')).toBe(codeEmails);
-  expect(await requestsOf(arjun)).toEqual({ requests: 0, audited: 0 });
-});
-
-// AIV-P1-310, after "Not now contacts nobody" booked Arjun at 09:00.
+// AIV-P1-310.
 test('Scenario: Reschedule: the new time, audited with the old one, and no email to the candidate', async ({
   page,
 }) => {
@@ -238,7 +185,7 @@ test('Scenario: Reschedule: the new time, audited with the old one, and no email
   const calendarFiles = await queued('interview-scheduled');
   const row = page.getByRole('row', { name: /Arjun Menon/ });
   await expect(row).toContainText(from);
-  // Reschedule is in the row's "More actions" menu (AIV-P1-694), chosen by keyboard.
+  // Reschedule is in the row's "More actions" menu (AIV-P1-694).
   await chooseFromMenu(page, interviewMore(row, 'Arjun Menon'), 'Reschedule Arjun Menon');
   const dialog = page.getByRole('dialog', { name: 'Reschedule Round 1' });
   await expect(dialog.getByLabel('Time (Gulf time)')).toHaveValue(from);
@@ -260,4 +207,25 @@ test('Scenario: Reschedule: the new time, audited with the old one, and no email
   expect(entry?.action).toBe('interview.rescheduled');
   expect(entry?.before.scheduledAt).toContain('T05:00:00.000Z');
   expect(entry?.after.scheduledAt).toContain('T11:00:00.000Z');
+});
+
+test('Scenario: Schedule Round 1: the invitation is a preview, and "Send invitation" queues one email', async ({
+  page,
+}) => {
+  await signIn(page, { email: creator });
+  await page.goto('/app/interviews?show=list');
+  const before = await queued();
+  const schedule = page.getByRole('button', { name: 'Schedule Sara Al Qahtani' });
+  await expect(() => schedule.click({ timeout: 1000 })).toPass();
+  const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
+  await dialog.getByLabel('Date').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
+  await dialog.getByLabel('Time (Gulf time)').fill('11:00');
+  await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
+  const invitation = dialog.getByRole('region', { name: 'Preview: invitation to Sara Al Qahtani' });
+  await expect(invitation).toContainText('Not sent yet');
+  // SAFETY: mutation check: clicked "Send invitation" before this count -> the "nothing queued yet" check failed (1)
+  expect(await queued()).toBe(before);
+  await invitation.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByText('Sent.', { exact: true })).toBeVisible();
+  expect(await queued()).toBe(before + 1);
 });

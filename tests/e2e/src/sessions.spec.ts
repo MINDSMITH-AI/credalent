@@ -1,48 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { readSession, resealSession, signIn } from './auth.ts';
+import { signIn } from './auth.ts';
 
-// AIV-P1-398: sessions end when they should. The server's clock cannot be moved from the browser, so the idle cases
-// re-seal the session token with older times, using the e2e-only secret. Leila Agency (seed.ts, admin of "Oasis
-// Talent", used by no other spec) signs in here, because "Sign out everywhere" ends every session she has. Serial:
-// the last test revokes her sessions. Oasis Talent keeps the default idle limit, 12 hours.
-
-test.describe.configure({ mode: 'serial' });
-
+// AIV-P1-398: "Sign out everywhere" ends every session. The idle and length limits are unit-tested (server/auth.test.ts).
+// Leila Agency (seed.ts, admin of "Oasis Talent", used by no other spec) signs in here, because it ends every session
+// she has.
 const LEILA = 'leila@example.com';
 const SESSION = '__Host-credalent-session';
-const HOUR = 60 * 60;
-const now = () => Math.floor(Date.now() / 1000);
-
-test('Scenario: Idle timeout is enforced', async ({ page, context, baseURL }) => {
-  await signIn(page, { email: LEILA });
-  await expect(page).toHaveURL(/\/app$/);
-  // With "Keep me signed in", her last request 13 hours ago, past the 12-hour limit. The sign-in time stays real: a
-  // reused database keeps an earlier run's "Sign out everywhere", which refuses any session signed in before it.
-  await resealSession(context, baseURL ?? '', {
-    remember: true,
-    lastSeen: now() - 13 * HOUR,
-    checkedAt: now() - 13 * HOUR,
-  });
-  await page.goto('/app/jobs');
-  await expect(page).toHaveURL('/sign-in?next=%2Fapp%2Fjobs');
-});
-
-test('Scenario: Activity keeps the session alive', async ({ page, context, baseURL }) => {
-  await signIn(page, { email: LEILA });
-  await expect(page).toHaveURL(/\/app$/);
-  // Her last request was 20 minutes ago; the workspace's limit is read again (more than an hour since the last read).
-  await resealSession(context, baseURL ?? '', {
-    remember: true,
-    lastSeen: now() - 20 * 60,
-    checkedAt: now() - 2 * HOUR,
-  });
-  await page.goto('/app/jobs');
-  await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  expect((await readSession(context))['lastSeen']).toBeGreaterThan(now() - 60);
-});
 
 test('Scenario: Sign out everywhere kills a copied cookie', async ({ page, context, browser }) => {
-  await signIn(page, { email: LEILA });
+  await signIn(page, { email: LEILA, fresh: true });
   await expect(page).toHaveURL(/\/app$/);
   // The same cookie in a second browser.
   const copied = (await context.cookies()).filter((c) => c.name === SESSION);
@@ -54,11 +20,11 @@ test('Scenario: Sign out everywhere kills a copied cookie', async ({ page, conte
 
   await page.goto('/app/account');
   const button = page.getByRole('button', { name: 'Sign out everywhere' });
-  // The keyboard path: the button takes focus and Enter signs out.
-  await button.focus();
-  await expect(button).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/sign-in/);
+  const logout = page.waitForRequest((request) => request.url().startsWith('http://localhost:3299/logout'));
+  await button.click();
+  // AIV-P1-399: the tenant's session ends too, naming the account by its opaque hint.
+  expect(new URL((await logout).url()).searchParams.get('logout_hint')).toBe('synthetic-logout-hint');
+  await expect(page).toHaveURL(/\/sign-in$/);
 
   await other.goto('/app/jobs');
   await expect(other).toHaveURL('/sign-in?next=%2Fapp%2Fjobs');

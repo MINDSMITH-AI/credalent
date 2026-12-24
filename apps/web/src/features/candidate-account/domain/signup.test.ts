@@ -1,4 +1,4 @@
-import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { defaultLocale, defaultTimeZone, getTranslations, intlConfig } from '@credalent/i18n';
 import { describe, expect, it } from 'vitest';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
 import { signInHref } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
@@ -102,5 +102,16 @@ describe('signUpNext and signUpHref', () => {
     ])
       expect(signUpNext(value)).toBe('/candidates/me');
     expect(signUpHref('/candidates/me')).toBe('/candidates/signup');
+  });
+});
+
+describe('what sign-up promises (AIV-P1-492)', () => {
+  it('lists no CV check among the free features', async () => {
+    const { candidate } = (await intlConfig('en', defaultTimeZone)).messages as unknown as {
+      candidate: { signup: object };
+    };
+    const words = JSON.stringify(candidate.signup);
+    expect(words).toContain('What you get, free');
+    expect(words).not.toMatch(/CV (check|matches)/i);
   });
 });

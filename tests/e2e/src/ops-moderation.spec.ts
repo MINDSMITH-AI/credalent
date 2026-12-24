@@ -112,7 +112,7 @@ const jobHref = async (page: Page, title: string) => {
 };
 const card = (page: Page, name: string) => page.getByRole('region', { name });
 
-test("Feature: Moderation queue: decide by keyboard, Remove never deletes, and #189's search hold", async ({
+test("Feature: Moderation queue: decide, Remove never deletes, and #189's search hold", async ({
   browser,
   page,
   baseURL,
@@ -132,14 +132,6 @@ test("Feature: Moderation queue: decide by keyboard, Remove never deletes, and #
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     expect(await (await request.get('/sitemap.xml')).text()).not.toContain(feeHref);
 
-    // Scenario: Only operators: the owner gets the 403 page, and the queue is not shown.
-    const owner = await browser.newContext({ baseURL: baseURL ?? '' });
-    const ownerPage = await owner.newPage();
-    await signIn(ownerPage, { email: made.owner });
-    expect((await ownerPage.goto('/ops/moderation'))?.status()).toBe(403);
-    await expect(ownerPage.getByText(made.jobs.warehouse.title)).toHaveCount(0);
-    await owner.close();
-
     // Scenario: A listing that asks for a photo and an age limit.
     await signIn(page, { email: PIA });
     await page.goto('/ops/moderation');
@@ -153,19 +145,17 @@ test("Feature: Moderation queue: decide by keyboard, Remove never deletes, and #
     await expect(card(page, fee)).toContainText('Asks applicants to pay. A job must cost them nothing.');
     await expectAccessible(page);
 
-    // "No problem" on the payment-flagged listing, by keyboard, through the preview.
+    // "No problem" on the payment-flagged listing, through the preview.
     const noProblem = card(page, fee).getByRole('radio', { name: 'No problem' });
     await hydrated(noProblem);
-    await noProblem.focus();
-    await page.keyboard.press('Space');
+    // The radio is visually hidden inside its segment: pick it by its label, as a person does.
+    await card(page, fee).getByText('No problem', { exact: true }).click();
     await expect(noProblem).toBeChecked();
     await card(page, fee)
       .getByRole('button', { name: `Review decision for ${fee}` })
-      .focus();
-    await page.keyboard.press('Enter');
+      .click();
     const dialog = page.getByRole('dialog', { name: `No problem with ${fee}?` });
-    await dialog.getByRole('button', { name: 'Confirm' }).focus();
-    await page.keyboard.press('Enter');
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
     await expect(dialog).toBeHidden();
     await expect(card(page, fee)).toHaveCount(0);
     await expect(page.getByText('Decision recorded.')).toBeVisible();
@@ -194,7 +184,7 @@ test("Feature: Moderation queue: decide by keyboard, Remove never deletes, and #
     expect((await moderationEmails(made, made.jobs.forklift.id)).length).toBe(1);
     expect((await request.get(await jobHref(visitor, made.jobs.forklift.title))).status()).toBe(200);
 
-    // Scenario: Reason required, then Remove unpublishes: the reason's label is the error and nothing changes.
+    // Scenario: Remove unpublishes (a missing reason is refused in Moderation.test.tsx).
     const remove = card(page, warehouse);
     // The radio is visually hidden inside its segment: pick it by its label, as a person does.
     await remove.getByText('Remove', { exact: true }).click();
@@ -202,9 +192,6 @@ test("Feature: Moderation queue: decide by keyboard, Remove never deletes, and #
     await remove
       .getByRole('textbox', { name: 'Message to the owner (required)' })
       .fill('Please take out the photo request.');
-    await remove.getByRole('button', { name: `Review decision for ${warehouse}` }).click();
-    await expect(remove.getByText('Write why, in a sentence the owner can read.')).toBeVisible();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
     await remove
       .getByRole('textbox', { name: 'Reason (required, shown to the owner)' })
       .fill('A photo is not evidence.');

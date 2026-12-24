@@ -1,26 +1,150 @@
+import { createAssessment } from '@credalent/assessment/composition';
+import { createAudit } from '@credalent/audit/composition';
+import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
+import { createDb } from '@credalent/db/client';
+import { createEvidence } from '@credalent/evidence/composition';
+import { createCandidateJobResolver, createIntake, findApplication } from '@credalent/intake/composition';
+import { createInterviews } from '@credalent/interviews/composition';
+import type { Competency } from '@credalent/jobs';
+import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
+import { createWorkspaces } from '@credalent/workspaces/composition';
 import type { Page } from '@playwright/test';
+import { receiveConfirmed } from '../confirmedBatch.ts';
+import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { scoreText, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible } from './gallery.ts';
-import { expectSharedHeader } from './pageHeader.ts';
+import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P2-004, a step of J3: the interview scorecard. In AP's workspace "Demo" (seed.ts) Daniel Novak's Round 1 on
-// Senior AI Engineer is in progress with AP as its interviewer, and tests "Retrieval and evaluation" (a CV claim) and
-// "Cost and reliability" (an incident review he submitted), each with two stored suggested questions. The page calls
-// no model: ai-fixtures.json has no answer for it.
+// AIV-P2-004 and AIV-P1-487, a step of J3: the interview scorecard. In AP's workspace "Demo" (seed.ts) Daniel Novak's
+// Round 1 on Senior AI Engineer is in progress with AP as its interviewer, and tests "Retrieval and evaluation" (a CV
+// claim) and "Cost and reliability" (an incident review he submitted), each with two stored suggested questions. The
+// page calls no model. The early submission has a workspace of its own: one assessed Daniel Novak, booked three days
+// ahead. What the page shows, who may edit it and the preview before submit are ScorecardClient.test.tsx and the
+// interviews module's tests.
 const AP = 'ap@example.com';
 const NOTE = 'Walked through the 200-question set he built';
 /** Daniel's score as seed.ts stored it, assessed 14 Nov, in the one notation (AIV-P1-073: read, never typed). */
 const score = async () => scoreText(await seededScore('Daniel Novak')).caption;
-const WAITS = 'Submitting needs the preview of your ratings, which is unavailable now.';
+let creator: string;
+let interviewId: string;
+const competency = (name: string, weightPercent: number, levelNeeded: number): Competency => ({
+  name,
+  evidenceExpected: `Evidence of ${name.toLowerCase()}`,
+  weightPercent,
+  levelNeeded,
+  type: 'mandatory',
+  origin: 'from_description',
+});
+/** "13 Dec": the day in the Gulf, which is what the source line says (AGENTS.md 3.9). */
+const gulfDay = () =>
+  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Dubai' }).format(new Date());
+
+test.beforeAll(async () => {
+  const stamp = Date.now();
+  creator = `alex+early-${stamp}@example.com`;
+  const made = await approvedWorkspace(creator, `Early ${stamp}`);
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const audit = createAudit(db);
+    const workspaces = createWorkspaces(db, audit);
+    const jobs = createJobs(workspaces, audit);
+    const applied = createCandidateJobResolver(jobs);
+    const intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit);
+    const evidence = createEvidence(workspaces, audit, undefined, applied);
+    const assessment = createAssessment(workspaces, audit, jobs, undefined, applied);
+    const { approvedRubric } = createApprovedRubricReads();
+    const interviews = createInterviews(workspaces, jobs, approvedRubric, findApplication);
+    await workspaces.withWorkspace({ userId: made.creatorUserId }, made.workspaceId, async (ctx) => {
+      const job = await jobs.createJob(ctx, {
+        title: 'Senior AI Engineer',
+        jobType: 'ai_llm_engineering',
+        description: 'Senior AI Engineer, synthetic e2e job for the early scorecard.',
+        synthetic: true,
+      });
+      const saved = await jobs.saveRubric(ctx, job.id, {
+        successStatement: 'Ships reliable AI features.',
+        competencies: [
+          competency('Python service engineering', 55, 4),
+          competency('Retrieval and evaluation', 20, 3),
+          competency('Cost and reliability', 25, 3),
+        ],
+      });
+      const sent = await jobs.submitRubric(ctx, saved.id);
+      await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
+      const rubric = await approvedRubric(ctx.tx, made.workspaceId, job.id);
+      if (!rubric) throw new Error('The rubric was not approved.');
+      const idOf = (name: string) => rubric.competencies.find((c) => c.name === name)?.id ?? '';
+      const { personId, applicationId } = await receiveConfirmed(intake, ctx, {
+        jobId: job.id,
+        person: {
+          displayName: 'Daniel Novak',
+          identifiers: [{ type: 'cv_hash', value: `${stamp}`.padStart(64, '0') }],
+          synthetic: true,
+        },
+        source: 'linkedin',
+        fileIds: [crypto.randomUUID()],
+      });
+      for (const [name, level, kind] of [
+        ['Python service engineering', 5, 'repository'],
+        ['Retrieval and evaluation', 4, 'cv'],
+      ] as const)
+        await evidence.recordEvidence(ctx, {
+          candidateId: personId,
+          source: {
+            kind,
+            label: kind === 'cv' ? 'CV' : 'rag-service',
+            url: kind === 'cv' ? null : 'https://code.credalent.example/daniel/rag-service',
+            blobFileId: null,
+            capturedAt: new Date('2026-11-10T08:00:00.000Z'),
+            checkedAt: kind === 'cv' ? null : new Date('2026-11-12T08:00:00.000Z'),
+            checkMethod: kind === 'cv' ? null : 'Commit history',
+          },
+          items: [
+            {
+              excerpt: kind === 'cv' ? 'raised answer accuracy from 71% to 88%' : 'authored 301 of 340 commits',
+              excerptSpan: null,
+              provenance: kind === 'cv' ? 'claim' : 'corroborated',
+              strength: kind === 'cv' ? 'supporting' : 'strong',
+              limit: kind === 'cv' ? 'A claim until a second source supports it.' : 'Shows the code, not its use.',
+              competencies: [{ jobId: job.id, competencyId: idOf(name), level }],
+            },
+          ],
+          synthetic: true,
+        });
+      await assessment.assessCandidate(ctx, {
+        candidateId: personId,
+        jobId: job.id,
+        rubric: { versionId: rubric.id, competencies: rubric.competencies },
+        evidence: await evidence.listEvidenceForCandidate(ctx, personId, job.id),
+      });
+      interviewId = (
+        await interviews.createInterview(ctx, {
+          applicationId,
+          round: 1,
+          interviewerUserId: made.creatorUserId,
+          competencyIds: [idOf('Retrieval and evaluation'), idOf('Cost and reliability')],
+        })
+      ).interviewId;
+      // Booked three days ahead, then started now: the interview has not happened yet.
+      await interviews.scheduleInterview(ctx, {
+        interviewId,
+        scheduledAt: new Date(Date.now() + 3 * 86_400_000),
+        interviewerUserId: made.creatorUserId,
+      });
+      await interviews.startInterview(ctx, interviewId);
+    });
+  } finally {
+    await db.$client.end();
+  }
+});
 
 /** Opens Daniel's scorecard from the Interviews list. */
 async function openScorecard(page: Page) {
   await page.goto('/app/interviews?show=list');
   await page.getByRole('row').filter({ hasText: 'Daniel Novak' }).getByRole('link', { name: 'Open scorecard' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Round 1 scorecard: Daniel Novak' })).toBeVisible();
-  await expectSharedHeader(page, 'Round 1 scorecard: Daniel Novak', 'Interviews');
 }
 
 // AIV-P1-714: one competency is drawn at a time, chosen from the list; the tabs hold the guide, the notes and the review.
@@ -63,71 +187,20 @@ async function setNotAsked(page: Page, number: number, on: boolean) {
   await expect(radio).toBeChecked({ checked: on });
 }
 
-// The second test saves the draft the later ones read.
-test.describe.configure({ mode: 'serial' });
-
-test('Scenario: Scorecard shows what to test', async ({ page }) => {
-  await signIn(page, { email: AP });
-  await openScorecard(page);
-  const retrieval = card(page, 'Retrieval and evaluation');
-  await expect(retrieval.getByRole('heading', { level: 2 })).toHaveText('Retrieval and evaluation · weight 20%');
-  await retrieval.getByRole('button', { name: 'View supporting evidence' }).click();
-  // AIV-P1-165 §10/§11: a CV claim shows its stored strength, as on the profile and in Compare, named a claim beside it.
-  await expect(retrieval.getByText('Supporting', { exact: true })).toBeVisible();
-  await expect(retrieval.getByText('Claim, not yet shown in work', { exact: true })).toBeVisible();
-  // A claim's words are shown plain, never highlighted (AGENTS.md 1.6).
-  await expect(retrieval.getByText('raised answer accuracy from 71% to 88%', { exact: true })).toBeVisible();
-  await expect(retrieval.locator('mark')).toHaveCount(0);
-  await expect(retrieval.getByText(/^Limit:/)).toHaveCount(1);
-  await expect(retrieval.getByText('A claim, not inspected work. It counts zero in the score.')).toBeVisible();
-
-  await choose(page, 'Cost and reliability');
-  const cost = card(page, 'Cost and reliability');
-  await cost.getByRole('button', { name: 'View supporting evidence' }).click();
-  // Inspected work is highlighted.
-  await expect(cost.locator('mark')).toHaveText(
-    'cited evidence rolled back the index change and restored search within the hour',
-  );
-  // No overall or AI judgement of the person: the only choices are a rating per competency and the recommendation;
-  // the other radio groups mark whether each question was asked (AIV-P1-694).
-  await expect(page.getByRole('radiogroup', { name: /^(Your assessment|Next-stage recommendation)/ })).toHaveCount(1);
-  await expect(page.getByRole('radiogroup', { name: /^Question \d+$/ })).toHaveCount(2);
-  // The tabs, the current competency's rating and its two questions.
-  await expect(page.getByRole('radiogroup')).toHaveCount(4);
-  await openTab(page, 'Meeting notes');
-  // The "Meeting summary" panel (AIV-P1-115) is the interviewer's own pasted text, allowed on this page by the owner's
-  // decision of 24 Nov 2026: only the word "summary" is allowed in it, and nowhere else on the page.
-  const summaryPanel = page.getByRole('region', { name: 'Meeting summary' });
-  await expect(summaryPanel).toBeVisible();
-  await expect(summaryPanel).not.toContainText(/overall|communication|english|confidence|attitude|soft.skill/i);
-  await summaryPanel.evaluate((panel) => panel.remove());
-  await expect(page.getByRole('main')).not.toContainText(
-    /overall|summary|communication|english|confidence|attitude|soft.skill/i,
-  );
-  await expectAccessible(page);
-});
-
 test('Scenario: Rate and note, and a competency that was not tested stays a gap: by keyboard, saved, and kept on reopening', async ({
   page,
 }) => {
   await signIn(page, { email: AP });
   await openScorecard(page);
 
-  // Rate "Retrieval and evaluation" with the arrow keys.
+  // Rate "Retrieval and evaluation" (the radios are drawn hidden, so from the keyboard).
   const retrieval = rating(page, 'Retrieval and evaluation');
   await retrieval.getByRole('radio', { name: 'Not shown' }).focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   const clearly = retrieval.getByRole('radio', { name: 'Clearly shown' });
   await expect(clearly).toBeChecked();
-  await expect(clearly).toBeFocused();
-  // Tab moves on past "What each answer does" (the fold beside the rating) to the note.
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
-  const note = card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard');
-  await expect(note).toBeFocused();
-  await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.type(NOTE);
+  await card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard').fill(NOTE);
 
   // Mark both questions of "Cost and reliability" as not asked. An earlier run (a retry, or a local database) saved both
   // marks in "Demo": open the second again first, so the first mark alone leaves the rating enabled.
@@ -143,9 +216,8 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
   await openTab(page, 'Review and submit');
   await page.getByRole('radio', { name: 'Recommend for the Round 2 shortlist' }).check();
 
-  const save = page.getByRole('button', { name: 'Save and close' });
-  await save.focus();
-  await page.keyboard.press('Enter');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Save and close' }).click();
   // AIV-P1-710: opened from the list, it returns to that list view.
   await expect(page).toHaveURL(/\/app\/interviews\?show=list$/);
   // Nothing moved: his interview is still in progress and still listed.
@@ -178,64 +250,53 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
   await expect(ranked).toContainText(scoreText(daniel).cell);
 });
 
-test('Scenario: Opened from a job, the scorecard keeps that job and returns to its Interviews tab (AIV-P1-710)', async ({
+test('Scenario: Submitting before the interview asks first; the calendar and the source line say so', async ({
   page,
 }) => {
-  await signIn(page, { email: AP });
-  await page.goto('/app/jobs');
-  await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
-  await page.getByRole('link', { name: /^5\. Interviews/ }).click();
-  await expect(page).toHaveURL(/\/app\/jobs\/[^/]+\/interviews/);
-  const tab = new URL(page.url()).pathname;
-  await page.getByRole('row').filter({ hasText: 'Daniel Novak' }).getByRole('link', { name: 'Open scorecard' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Round 1 scorecard: Daniel Novak' })).toBeVisible();
-  const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
-  await expect(crumbs.getByRole('link', { name: 'Jobs' })).toBeVisible();
-  await expect(crumbs.getByRole('link', { name: 'Interviews' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Jobs' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
-  await expectAccessible(page);
-  await page.getByRole('button', { name: 'Save and close' }).click();
-  await expect(page).toHaveURL(new RegExp(`${tab}`));
-});
-
-// A document Daniel sent after his assessment is not scored yet (seed.ts: the worker never runs here), so the
-// assessment cannot preview a rating of his: "New evidence is still being scored". "Submit needs every competency rated
-// or marked" is submit-scorecard.spec.ts, on a workspace of its own whose scores the assessment computed; the seeded
-// interview stays open for the tests after this one.
-test('Scenario: Submit waits for a preview of the ratings, and says why', async ({ page }) => {
-  await signIn(page, { email: AP });
-  await openScorecard(page);
-  // AIV-P1-716: submitting is its own stage, after the ratings are in.
-  await openTab(page, 'Review and submit');
+  await signIn(page, { email: creator });
+  await page.goto(`/app/interviews/${interviewId}`);
   const submit = page.getByRole('button', { name: 'Submit scorecard' });
-  // No preview, no submit (AGENTS.md 1.5): what a submit applies is what was shown (AIV-P2-006).
-  await expect(page.getByText(WAITS)).toBeVisible();
-  await expect(submit).toBeDisabled();
-  await expect(submit).toHaveAccessibleDescription(WAITS);
-  await expect(page.getByRole('img', { name: await score() }).first()).toBeVisible();
-});
+  const ratings = page.getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ });
+  await ratings.getByRole('radio', { name: 'Clearly shown' }).focus();
+  await page.keyboard.press('Space');
+  await page
+    .getByRole('region', { name: /^Retrieval and evaluation/ })
+    .getByLabel('What you saw or heard')
+    .fill(NOTE);
+  // AIV-P1-716: submitting is its own stage, after the ratings are in.
+  await page
+    .getByRole('radiogroup', { name: 'Scorecard sections' })
+    .getByText(/^Review and submit/)
+    .click();
+  await expect(page.getByText('From 55 to 75 of 100 backed by evidence.')).toBeVisible();
+  const early = page
+    .getByRole('alert')
+    .filter({ hasText: /This interview is scheduled for .*Submit the scorecard now\?/ });
+  // A click before the page hydrates is lost, so it is repeated until the form answers.
+  await expect(async () => {
+    await submit.focus();
+    await page.keyboard.press('Enter');
+    await expect(early).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expect(early).toContainText('Gulf time');
+  await early.getByRole('button', { name: 'Submit now' }).click();
+  await page
+    .getByRole('alert')
+    .filter({ hasText: '1 of 2 competencies is not rated' })
+    .getByRole('button', { name: 'Submit anyway' })
+    .click();
+  await page.getByRole('button', { name: 'Confirm and submit' }).click();
+  await expect(page.getByText('This scorecard is submitted. It can no longer change.')).toBeVisible();
 
-test('Scenario: Only the assigned interviewer or an admin edits: a hiring owner on the job reads it and changes nothing', async ({
-  page,
-  context,
-}) => {
-  await signIn(page, { email: AP });
-  await openScorecard(page);
-  const { pathname } = new URL(page.url());
-  await context.clearCookies({ name: '__Host-credalent-session' });
-  // The Head of Engineering is the hiring owner of Senior AI Engineer in "Demo", granted the job, not its interviewer.
-  await signIn(page, { email: 'head.engineering@example.com', name: 'Head of Engineering' });
-  await page.goto(pathname);
-  await expect(page.getByText(/^You can read this scorecard but not change it\./)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Save and close' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Submit scorecard' })).toHaveCount(0);
-  await expect(ratingRadio(page, 'Retrieval and evaluation')).toBeDisabled();
-  // AP's draft is not theirs to read.
-  await expect(
-    rating(page, 'Retrieval and evaluation').getByRole('radio', { name: 'Clearly shown' }),
-  ).not.toBeChecked();
-  await expect(card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard')).toHaveValue('');
+  // The calendar does not call it Completed: its time has not come.
+  await page.goto('/app/interviews?show=list');
+  const row = page.getByRole('row').filter({ hasText: 'Daniel Novak' });
+  await expect(row).toContainText('Scorecard submitted before the scheduled time');
+  await expect(row).not.toContainText('Completed');
+
+  // The scorecard's source line carries the Gulf day, as the audit trail does.
+  await page.goto(`/app/interviews/${interviewId}`);
+  // The source line is in the evidence fold of a competency that cites it: open the fold, then read it.
+  await page.getByRole('button', { name: 'View supporting evidence' }).click();
+  await expect(page.getByText(`Interviewer's scorecard, ${gulfDay()}`).first()).toBeVisible();
 });

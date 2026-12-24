@@ -29,7 +29,7 @@ import { approvedWorkspace } from './workspaces.ts';
 // AIV-P1-249: the connector's recruiter journey as ChatGPT and Claude drive it, with the MCP SDK's own client and OAuth
 // helpers against /api/mcp: the host-requirements check, OAuth, then every tool from a job draft to a sent interview
 // invitation, each write previewed and confirmed. The stand-in client (OAUTH_TEST_CLIENT, server/oauth.ts) is a CIMD
-// client whose callback is intercepted, never reached; oauth.spec.ts covers consent, decline and the refused requests.
+// client whose callback is intercepted, never reached; oauth.spec.ts covers another account, sign-up and a loopback client.
 // The workspace is approved with one admin, so the first run (AIV-P1-245) goes straight to "run"; its other answers are
 // apps/web/src/server/mcp.test.ts. The rubric is approved through the jobs contract (no tool approves one). The 5 CVs
 // are uploaded on the page get_cv_upload_link opens, to Azurite (AIV-P1-214), each with a sentence planted in it; this
@@ -392,7 +392,7 @@ async function journey(client: Client, page: Page, workspaceId: string, adminId:
     title: 'Platform Engineer',
     jobTypeId: 'ai_llm_engineering',
     description:
-      // The words the fake model's rubric draft cites (ai-fixtures.json), as pilot-journey.spec.ts writes them.
+      // The words the fake model's rubric draft cites (ai-fixtures.json), as recruiter-journey.spec.ts writes them.
       'You will ship and run LLM assistants and retrieval systems that real merchants use every day. You will build ' +
       'the eval sets and retrieval metrics that decide what we ship. You will write production Python services, with ' +
       'tests, and deploy them yourself. You keep latency, cost per request and incidents in check. ' +
@@ -529,6 +529,7 @@ test.describe('Host requirements', () => {
       issuer: baseURL,
       authorization_endpoint: `${baseURL}/oauth/authorize`,
       token_endpoint: `${baseURL}/oauth/token`,
+      revocation_endpoint: `${baseURL}/oauth/revoke`,
       registration_endpoint: `${baseURL}/oauth/register`,
       response_types_supported: ['code'],
       grant_types_supported: ['authorization_code', 'refresh_token'],

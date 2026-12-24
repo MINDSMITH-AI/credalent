@@ -131,6 +131,18 @@ describe('A rubric read on its page', () => {
     expect(screen.getByText('Years of experience, certificates alone, tool lists.')).toBeTruthy();
   });
 
+  it('marks a competency Credalent suggested and the recruiter accepted', () => {
+    const own = rubric.shown.competencies[0] as (typeof rubric.shown.competencies)[number];
+    show({
+      status: 'ready',
+      rubric: {
+        ...rubric,
+        shown: { ...rubric.shown, competencies: [{ ...own, origin: 'suggested_by_aivera' as const }] },
+      },
+    });
+    expect(screen.getByText('Suggested by Credalent, accepted')).toBeTruthy();
+  });
+
   it('the scoring definitions are collapsed under "Show scoring definitions"', async () => {
     show({ status: 'ready', rubric });
     const toggle = screen.getByText('Show scoring definitions');
@@ -307,5 +319,32 @@ describe('The level guide on a rubric competency', () => {
     expect(details?.textContent).toContain('No code anchors yet');
     expect(details?.textContent).not.toContain('Developing (2 of 5)');
     expect(details?.textContent).toContain('Proficient (3 of 5)Runs a review');
+  });
+});
+
+describe('Scenario: Weights must total 100', () => {
+  it('says the total is wrong and disables "Save draft" and the send', () => {
+    show(
+      {
+        status: 'ready',
+        rubric: {
+          shown: null,
+          history: [],
+          edit: {
+            base: { versionId: '0190d4a2-0000-7000-8000-000000000509', revision: 0 },
+            successStatement: '',
+            competencies: [],
+          },
+          review: null,
+          approvable: null,
+          approvedCompetencies: 0,
+          guides: {},
+        },
+      },
+      { editor: editor({ editing: true, total: 95, canSave: false, onSend: vi.fn() }) },
+    );
+    expect(screen.getByText('Weights total 95%. They must total 100%.')).toBeTruthy();
+    for (const name of ['Save draft', 'Send changes for approval'])
+      expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
   });
 });

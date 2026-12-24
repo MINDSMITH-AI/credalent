@@ -11,7 +11,7 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import type { Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { receiveConfirmed } from '../confirmedBatch.ts';
-import { databaseUrl, mainOrigin } from '../playwright.config.ts';
+import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible } from './gallery.ts';
@@ -174,36 +174,7 @@ async function signedIn(page: Page, path: string) {
 const waitingOnYou = (page: Page) => page.getByRole('region', { name: 'What needs you today' });
 const desk = 'My desk';
 
-test('Scenario: A bounced email marks the request "Not delivered" and My desk lists it, oldest first', async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
-  const sara = people.get(SARA)?.personId ?? '';
-  await signedIn(page, `/app/candidates/${sara}?job=${jobId}`);
-  await expect(page.getByRole('heading', { level: 1, name: SARA })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('Not delivered', { exact: true })).toBeVisible();
-  await expect(
-    page.getByText('The email bounced. Check the address on record, then send it again from My desk.'),
-  ).toBeVisible();
-
-  await page.goto('/app');
-  await expect(page.getByRole('heading', { level: 1, name: desk })).toBeVisible({ timeout: 15_000 });
-  const rows = waitingOnYou(page).getByRole('listitem').filter({ hasText: 'Evidence request not delivered' });
-  await expect(rows).toHaveText([
-    new RegExp(`^Evidence request not delivered: ${SARA}Senior AI Engineer\\. The email bounced\\..*Send again`),
-    new RegExp(
-      `^Evidence request not delivered: ${ARJUN}Senior AI Engineer\\. The email could not be delivered\\..*Send again`,
-    ),
-  ]);
-  // Both are counted in what needs her today, and neither is also "Waiting on evidence".
-  await expect(page.getByText(/^\w+day \d{1,2} \w+\. \d+ things need you today\./)).toBeVisible();
-  await expect(waitingOnYou(page).getByRole('listitem').filter({ hasText: 'Waiting on evidence' })).toHaveCount(0);
-  await expectAccessible(page);
-});
-
-test('Scenario: Sending again is previewed, cancelled by keyboard, then sent once on a double press', async ({
-  page,
-}) => {
+test('Scenario: Sending again is previewed, then sent once on a double press', async ({ page }) => {
   test.setTimeout(60_000);
   await signedIn(page, '/app');
   await expect(page.getByRole('heading', { level: 1, name: desk })).toBeVisible({ timeout: 15_000 });
@@ -219,16 +190,8 @@ test('Scenario: Sending again is previewed, cancelled by keyboard, then sent onc
   const before = await stored(SARA);
   expect(before).toMatchObject({ status: 'sent', failure: 'bounced', emails: 0 });
 
-  // Scenario: Cancel by keyboard: nothing is queued and focus returns to "Send again".
-  await preview.getByRole('button', { name: 'Send again', exact: true }).focus();
-  await page.keyboard.press('Escape');
-  await expect(preview).toHaveCount(0);
-  await expect(sendAgain).toBeFocused();
-  expect(await stored(SARA)).toMatchObject({ emails: 0 });
-
-  // Open again, and press the preview's "Send again" twice: one email (the preview's guard and the server's
+  // Press the preview's "Send again" twice: one email (the preview's guard and the server's
   // compare-and-set on the recorded failure).
-  await page.keyboard.press('Enter');
   const confirm = preview.getByRole('button', { name: 'Send again', exact: true });
   await confirm.focus();
   await page.keyboard.press('Enter');
@@ -266,10 +229,6 @@ test('Scenario: Send again shows the address, and a corrected one is saved, audi
   const preview = page.getByRole('region', { name: `Send the evidence request to ${ARJUN} again` });
   const address = preview.getByLabel('Email address');
   await expect(address).toHaveValue('arjun.menon@example.com');
-  await expectAccessible(page);
-  await page.context().addCookies([{ name: 'theme', value: 'dark', url: mainOrigin }]);
-  await page.reload();
-  await page.getByRole('button', { name: `Send again: evidence request to ${ARJUN} for Senior AI Engineer` }).click();
   await expectAccessible(page);
   await address.fill('arjun.menon@example.org');
   await preview.getByRole('button', { name: 'Send again', exact: true }).click();

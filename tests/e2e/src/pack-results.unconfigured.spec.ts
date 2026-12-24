@@ -17,8 +17,8 @@ import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-306 Scenario: Email is off in the pilot. The "unconfigured" app has OUTBOUND unset, so off: a decided pack's
-// results are previewed and copied, never sent. The send itself is j3-interviews-decisions.spec.ts. A workspace of its
-// own, its pack decided through the modules' contracts. Synthetic people only.
+// results are previewed and copied, never sent. The send itself is EmailResults.test.tsx, results.test.ts and
+// tests/integration pack-results.test.ts. A workspace of its own, its pack decided through the modules' contracts. Synthetic people only.
 
 test('the results preview offers "Copy report" and no send button, and the copy is audited', async ({
   page,
@@ -95,8 +95,7 @@ test('the results preview offers "Copy report" and no send button, and the copy 
     await expect(page.getByRole('button', { name: 'Email the results' })).toHaveCount(0);
     const dialog = page.getByRole('dialog', { name: 'Preview: copy the results' });
     await expect(async () => {
-      await page.getByRole('button', { name: 'Copy the results' }).focus();
-      await page.keyboard.press('Enter');
+      await page.getByRole('button', { name: 'Copy the results' }).click({ timeout: 500 });
       await expect(dialog).toBeVisible({ timeout: 500 });
     }).toPass();
     const report = dialog.getByRole('region', { name: 'The report' });
@@ -104,8 +103,7 @@ test('the results preview offers "Copy report" and no send button, and the copy 
     await expect(dialog.getByRole('button', { name: 'Send email' })).toHaveCount(0);
     await expect(dialog.getByRole('textbox')).toHaveCount(0);
     await expectAccessible(page);
-    await dialog.getByRole('button', { name: 'Copy report' }).focus();
-    await page.keyboard.press('Enter');
+    await dialog.getByRole('button', { name: 'Copy report' }).click();
     await expect(dialog.getByRole('status')).toHaveText('Report copied.');
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toMatch(/^Interview results: Senior AI Engineer\nDecisions recorded by /);

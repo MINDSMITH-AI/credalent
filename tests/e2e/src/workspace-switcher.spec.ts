@@ -9,7 +9,7 @@ import { expectAccessible } from './gallery.ts';
 import { signIn } from './auth.ts';
 import { openWorkspace } from '../deployed/steps.ts';
 
-// AIV-P1-055, journey J1: switch workspace from the top bar. seed.ts: Yara Freelance is admin of "Yara Freelance" (her
+// AIV-P1-055, journey J1: switch workspace from the top bar (the menu's keyboard path: RecruiterShell.test.tsx). seed.ts: Yara Freelance is admin of "Yara Freelance" (her
 // active workspace, one job "Analytics Engineer") and a recruiter at "Cedar Talent" (one job "Data Platform Engineer"). Each test leaves her in
 // "Yara Freelance", so the spec reruns.
 test.describe.configure({ mode: 'serial' });
@@ -59,23 +59,13 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
 });
 
-test('Scenario: Switching changes what I see, and The switcher works from the keyboard', async ({ page }) => {
-  const button = switcher(page, 'Yara Freelance');
-  await openMenu(page, 'Yara Freelance'); // hydrated; then the keyboard path from the button
+test('Scenario: Switching changes what I see', async ({ page }) => {
+  await openMenu(page, 'Yara Freelance');
   await expectAccessible(page);
-  await page.keyboard.press('Escape');
-  await button.focus();
-  await page.keyboard.press('Enter');
-  await expect(menu(page).getByRole('menuitem', { name: /^Yara Freelance/ })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(menu(page)).toBeHidden();
-  await expect(button).toBeFocused();
-
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('ArrowDown');
-  await expect(menu(page).getByRole('menuitem', { name: /^Cedar Talent/ })).toBeFocused();
   const since = new Date();
-  await page.keyboard.press('Enter');
+  await menu(page)
+    .getByRole('menuitem', { name: /^Cedar Talent/ })
+    .click();
   await expect(switcher(page, 'Cedar Talent')).toBeVisible();
   await expect(page).toHaveURL(/\/app$/);
   // Audited in Cedar Talent with her as actor, from the app.

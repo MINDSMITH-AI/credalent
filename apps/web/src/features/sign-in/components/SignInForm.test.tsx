@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { buttonClassName } from '@credalent/ui';
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SignInForm } from './SignInForm.tsx';
 
@@ -88,5 +89,22 @@ describe('SignInForm (AIV-P1-531)', () => {
     );
     expect(screen.getByText('One more step.')).toBeTruthy();
     expect(screen.queryByText('Not signed in.')).toBeNull();
+  });
+
+  it('works from the keyboard: the way home, the email, the choice, then the two ways in and sign-up', async () => {
+    render(<SignInForm action={vi.fn()} next="/app" error={null} labels={labels} google candidateNotice={null} />);
+    const user = userEvent.setup();
+    for (const control of [
+      screen.getByRole('link', { name: 'Credalent' }),
+      screen.getByRole('link', { name: 'Back to home' }),
+      screen.getByRole('textbox', { name: 'Email' }),
+      screen.getByRole('checkbox', { name: 'Keep me signed in' }),
+      screen.getByRole('button', { name: 'Continue with email' }),
+      screen.getByRole('button', { name: 'Continue with Google' }),
+      screen.getByRole('link', { name: 'Create a workspace' }),
+    ]) {
+      await user.tab();
+      expect(document.activeElement).toBe(control);
+    }
   });
 });

@@ -16,6 +16,15 @@ const settings = {
   google: null,
 };
 
+describe('session cookies per side', () => {
+  // AIV-P0-011: one name each, so a candidate sign-in never writes, and a candidate page never reads, the recruiter's.
+  // SAFETY: mutation check: named the candidate session cookie '__Host-credalent-session' -> this test failed
+  it('keeps the candidate session in its own cookie', () => {
+    expect(RECRUITER.cookie).toBe('__Host-credalent-session');
+    expect(CANDIDATE_SIDE.cookie).toBe('__Host-credalent-candidate');
+  });
+});
+
 describe('flow cookies per side', () => {
   // Auth.js reads every cookie whose name starts with the session cookie's as a chunk of the session, so a flow cookie
   // named `__Host-credalent-candidate.csrf-token` broke every candidate session (ERR_JWE_INVALID).

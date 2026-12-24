@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { decideConsent } from './decideConsent.ts';
 
 // AIV-P1-301: the posted consent request is checked again; one that fails the check shows the 403 page and stores
-// nothing, whichever button was chosen. The re-check itself is proven in the identity module and oauth.spec.ts.
+// nothing, whichever button was chosen. The re-check itself is proven in the identity module.
 const issueCode = vi.fn(async (..._args: unknown[]) => ({ grantId: 'grant-1', code: 'code-1' }));
 // AIV-P1-417: Rhea belongs to Northwind and Bluebird (synthetic, personas.md); the stamp is fresh unless a test says.
 const NORTHWIND = '0190d4a2-0000-7000-8000-0000000041a1';
@@ -56,6 +56,7 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('decideConsent', () => {
   // SAFETY: mutation check: replaced redirect(NO_ACCESS) with the callback redirect -> these tests failed
+  // SAFETY: mutation check: skipped the checkAuthorize re-check in decideConsent -> these tests failed
   it.each(['allow', 'deny'])(
     '"%s" on a request that fails the re-check goes to /no-access, with no code',
     async (decision) => {

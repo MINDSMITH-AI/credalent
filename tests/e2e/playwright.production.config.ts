@@ -3,7 +3,7 @@ import { databaseUrl, e2eAuthSecret } from './playwright.config.ts';
 
 // AIV-P1-092: the production content security policy has no 'unsafe-eval' and sends HSTS, and `next dev` (the main
 // config) gets neither. This config runs the built app (`next build`, `next start`) in its own folder and port, so the
-// production policy is loaded in a real browser once. CI runs it in the publish-unconfigured job of the full run (e2e.yml): not on every pull request.
+// production policy is loaded in a real browser once. CI runs it once, in the full run (e2e.yml): not on every pull request.
 const port = 3204;
 export default defineConfig({
   testDir: 'production',

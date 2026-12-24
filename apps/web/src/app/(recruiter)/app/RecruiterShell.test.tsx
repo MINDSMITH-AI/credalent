@@ -259,6 +259,9 @@ describe('Recruiter app shell', () => {
     expect(
       screen.getByRole('button', { name: 'Search jobs, candidates and evidence' }).getAttribute('aria-keyshortcuts'),
     ).toBe('/ Meta+K Control+K');
+    expect(screen.getByRole('button', { name: 'Search jobs, candidates and evidence' }).textContent).toContain(
+      '/ or ⌘K',
+    );
     expect(screen.getByRole('button', { name: 'Ask Credalent' })).toBeTruthy();
   });
 

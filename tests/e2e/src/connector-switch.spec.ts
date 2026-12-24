@@ -6,37 +6,21 @@ import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible } from './gallery.ts';
-import { approvedWorkspace, syntheticUser } from './workspaces.ts';
+import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-227, a J1 step: the admin of "Meridian Talent" turns ChatGPT and Claude on in Settings > Integrations, after a
 // preview that says what leaves the UAE and what never does, with a reason; the row then says "On" and the audit log
-// has the change. A recruiter reads the row only. Its own workspace, so no other spec's pages change. Serial: the admin
-// turns it on before the recruiter reads it.
-test.describe.configure({ mode: 'serial' });
-
+// has the change. Its own workspace, so no other spec's pages change. That a recruiter only reads it is
+// IntegrationsSection.test.tsx and setConnector.test.ts.
 let admin: string;
-let recruiter: string;
 let workspaceId: string;
 let name: string;
 
 test.beforeAll(async () => {
   const stamp = Date.now();
   admin = `ayesha+connector-${stamp}@example.com`;
-  recruiter = `zaid+connector-${stamp}@example.com`;
   name = `Meridian Talent ${stamp}`;
   ({ workspaceId } = await approvedWorkspace(admin, name));
-  const db = createDb(databaseUrl, { max: 1 });
-  try {
-    const recruiterId = await syntheticUser(db, recruiter);
-    await withWorkspace(db, workspaceId, (tx) =>
-      tx.execute(
-        sql`insert into workspaces.member (workspace_id, user_id, role, status)
-          values (${workspaceId}, ${recruiterId}, 'recruiter', 'active')`,
-      ),
-    );
-  } finally {
-    await db.$client.end();
-  }
 });
 
 /** The connector's audit entries, read in this spec's workspace. */
@@ -80,10 +64,8 @@ test('Scenario: The admin turns it on after a preview', async ({ page }) => {
   await expect(preview.getByRole('alert')).toHaveText('Enter a reason.');
   expect(await audited()).toEqual([]);
 
-  // The confirm by keyboard: the reason, then Enter on "Turn on".
   await preview.getByLabel('Reason').fill('Pilot recruiters asked for it');
-  await preview.getByRole('button', { name: 'Turn on' }).focus();
-  await page.keyboard.press('Enter');
+  await preview.getByRole('button', { name: 'Turn on' }).click();
   await expect(preview).toBeHidden();
   await expect(state(page, 'On')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Turn off' })).toBeVisible();
@@ -95,11 +77,4 @@ test('Scenario: The admin turns it on after a preview', async ({ page }) => {
 
   await page.reload();
   await expect(state(page, 'On')).toBeVisible();
-});
-
-test('a recruiter sees whether it is on, read-only, with no switch', async ({ page }) => {
-  await open(page, recruiter);
-  await expect(state(page, 'On')).toBeVisible();
-  await expect(page.getByText('Only an admin can turn this on or off.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Turn (on|off)$/ })).toHaveCount(0);
 });

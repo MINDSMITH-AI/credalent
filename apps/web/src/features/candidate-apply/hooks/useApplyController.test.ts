@@ -137,6 +137,16 @@ describe('practical details', () => {
     );
   });
 
+  it('a work link that is not a web address is flagged, and nothing is sent', async () => {
+    const sendApplication = vi.fn(async (_input: unknown) => ({ ok: true }) as const);
+    const { result } = signedIn(sendApplication);
+    act(() => result.current.onLink(0, 'javascript:alert(1)'));
+    act(() => result.current.onConsent(true));
+    await act(async () => result.current.onSend());
+    expect(result.current.errors).toEqual({ workLinks: 'linkInvalid' });
+    expect(sendApplication).not.toHaveBeenCalled();
+  });
+
   it('a detail breaking its rule is named at its field, and nothing is sent', async () => {
     const sendApplication = vi.fn(async (_input: unknown) => ({ ok: true }) as const);
     const { result } = signedIn(sendApplication);

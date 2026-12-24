@@ -8,7 +8,7 @@ import { expectAccessible } from './gallery.ts';
 // AIV-P1-039, a step of J2: Daniel Novak's evidence request is sent from his profile, only on "Send request". In AP's
 // workspace "Demo" (seed.ts) his one open claim is a CV line on Retrieval and evaluation; no fixture answers its draft,
 // so the template stands in, quoting the claim as recorded, and cannot be sent until it is rewritten. Sara's request
-// stays a draft for evidence-request-preview.spec.ts. The email is queued (OUTBOUND on); nothing is delivered here.
+// stays a draft: that opening a preview sends nothing is tested in apps/web features/evidence-requests. The email is queued (OUTBOUND on); nothing is delivered here.
 const DANIEL = 'Daniel Novak';
 const preview = (page: Page) => page.getByRole('dialog', { name: `Preview: evidence request to ${DANIEL}` });
 

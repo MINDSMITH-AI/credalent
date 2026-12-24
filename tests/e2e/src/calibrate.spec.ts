@@ -16,7 +16,9 @@ import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
-// AIV-P2-071, the J2 step "Calibrate" (docs/01-design/journeys.md), in a workspace of its own so the shared Demo's rows
+// AIV-P2-071, the J2 step "Calibrate" (docs/01-design/journeys.md). The cards' states, a failed save and a small job are
+// Calibrate.test.tsx and useCardsController.test.ts, discarding and a failed draft useDraftController.test.ts, starting
+// from Ranking draftViews.test.ts. In a workspace of its own so the shared Demo's rows
 // stay as the other specs expect them. Substitution: the demo seed assesses four people on Senior AI Engineer, not the
 // artboard's nineteen, so this workspace assesses eight (synthetic cast) on a job of the same name and the six are the
 // selection rule's pick from them (ranks 1 to 4 and two below, modules/assessment domain/calibration.ts).
@@ -33,7 +35,6 @@ const PEOPLE = [
 ] as const;
 const REASON = 'Product judgement the CV undersells.';
 const LOWER = 'Little backed evidence for the weight it carries.';
-const RETRY = 'A reference confirms the launch.';
 
 const competency = (name: string, weightPercent: number): Competency => ({
   name,
@@ -175,16 +176,12 @@ const view = (card: Locator, name: string) => card.getByRole('radio', { name, ex
 const press = (card: Locator, name: string) => view(card, name).locator('xpath=..').click();
 const ranking = (page: Page) => page.getByRole('table', { name: 'Ranked candidates' });
 
-test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in the ranking changes', async ({
-  page,
-}) => {
+test('J2 Calibrate: six cards, a reason for a disagreement, nothing in the ranking changes', async ({ page }) => {
   test.setTimeout(300_000);
   const stamp = Date.now();
   const creator = `ap+calibrate-${stamp}@example.com`;
   const { workspaceId, creatorUserId } = await approvedWorkspace(creator, 'J2 workspace');
   const jobId = await jobWith(creatorUserId, workspaceId, 'Senior AI Engineer', PEOPLE, stamp);
-  const smallJob = await jobWith(creatorUserId, workspaceId, 'Data Analyst', PEOPLE.slice(0, 3), stamp);
-
   // "No URL holds a reason or a name" (#512): every request the page makes.
   const urls: string[] = [];
   page.on('request', (request) => urls.push(decodeURIComponent(request.url())));
@@ -196,20 +193,8 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await expect(ranking(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 });
   const rankingBefore = await ranking(page).innerText();
 
-  // Scenario: Calibration is optional.
   await page.goto(`/app/jobs/${jobId}/calibrate`);
   await expect(page).toHaveTitle('Calibrate · Senior AI Engineer · Credalent', { timeout: 30_000 });
-  await expect(page.getByRole('heading', { level: 2, name: 'Calibrate', exact: true })).toBeVisible();
-  const skip = page.getByRole('link', { name: 'Skip to Interviews' });
-  await expect(skip).toHaveAttribute('href', `/app/jobs/${jobId}/interviews`);
-  // AIV-P1-513: the Credalent Blue head and Kpis. Nobody has double-scored yet: no figure, and an Empty state.
-  await expect(page.getByRole('link', { name: 'Open the scoring guide' })).toHaveAttribute(
-    'href',
-    `/app/jobs/${jobId}/rubric`,
-  );
-  await expect(page.getByText('Scorers agree', { exact: true }).locator('xpath=..')).toContainText('Not yet available');
-  await expect(page.getByRole('heading', { name: 'Nobody has double-scored yet' })).toBeVisible();
-
   // Scenario: the page for Senior AI Engineer: six cards in rank order.
   const six = cards(page);
   await expect(six).toHaveCount(6);
@@ -221,31 +206,17 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   expect(ranks[0]).toBe(1);
   await expect(six.first()).toContainText(/\d+ of 100 backed by evidence/);
 
-  // Choosing it by keyboard: the card says so in words and the reason field takes focus.
+  // Disagreeing asks for a reason before the view is stored.
   const first = six.first();
   const higher = view(first, 'Should be higher');
   // Before hydration a click is lost: nothing is pressed until the radios are React's.
   await hydrated(higher);
-  await higher.focus();
-  await page.keyboard.press('Space');
-  // "Your view" names what is stored, so it waits for the required reason (AIV-P1-488).
-  await expect(first.getByText('Your view: Should be higher')).toHaveCount(0);
+  await press(first, 'Should be higher');
   const name = ((await first.getByRole('radiogroup').locator('legend').textContent()) ?? '').replace(
     'Your view of ',
     '',
   );
   const reasonField = first.getByLabel(`Why should ${name} rank higher? (required)`);
-  await expect(reasonField).toBeFocused();
-  // The field arrives clean: the error is for leaving it empty, not for arriving.
-  await expect(reasonField).not.toHaveAttribute('aria-invalid', 'true');
-
-  // Leaving with no reason: the error names what is needed, linked to its field; nothing is saved.
-  await page.keyboard.press('Tab');
-  const needed = page.locator(`[id="${(await reasonField.getAttribute('aria-describedby')) ?? 'none'}"]`);
-  await expect(needed).toHaveText(`Why should ${name} rank higher? (required)`);
-  await expect(needed).toBeVisible();
-  await expect(reasonField).toHaveAttribute('aria-invalid', 'true');
-  expect(await reasonField.getAttribute('aria-describedby')).toBe(await needed.getAttribute('id'));
 
   // Scenario: Say why I disagree: the reason saves when I leave the card, and "Agreement so far" and the header follow.
   await reasonField.fill(REASON);
@@ -269,6 +240,7 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   const summary = page.getByRole('region', { name: 'Agreement so far' });
   await expect(summary).toContainText('4 of 6');
   await expect(summary).toContainText('agreed by');
+  await expectAccessible(page);
 
   // The saved views come back after a reload, in the cards.
   await page.reload();
@@ -308,76 +280,22 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   // The table first draws as its loading shape, then the rows.
   await expect.poll(() => ranking(page).innerText()).toBe(rankingBefore);
 
-  // Scenario: Save fails: the choice and the reason stay, with the message, and Try again saves.
-  await page.goto(`/app/jobs/${jobId}/calibrate`);
-  const again = cards(page).nth(1);
-  await expect(view(again, 'Agree')).toBeChecked();
-  await hydrated(view(again, 'Agree'));
-  await page.route('**/calibrate', (route) =>
-    route.request().headers()['next-action'] ? route.abort() : route.continue(),
-  );
-  await press(again, 'Should be higher');
-  const againField = again.getByLabel(/^Why should .* rank higher\? \(required\)$/);
-  await againField.fill(RETRY);
-  await againField.blur();
-  await expect(again.getByRole('alert')).toHaveText('Your view was not saved. Try again.');
-  await expect(view(again, 'Should be higher')).toBeChecked();
-  await expect(againField).toHaveValue(RETRY);
-  await page.unroute('**/calibrate');
-  await again.getByRole('button', { name: 'Try again' }).click();
-  await expect(again.getByText('Saved', { exact: true })).toBeVisible();
-  await expect(again.getByRole('alert')).toHaveCount(0);
-
   // No URL carries a reason or a name (#512: reasons stay in the database).
   for (const url of urls) {
-    for (const reason of [REASON, LOWER, RETRY]) expect(url).not.toContain(reason.slice(0, 20));
+    for (const reason of [REASON, LOWER]) expect(url).not.toContain(reason.slice(0, 20));
     for (const person of PEOPLE) expect(url).not.toContain(person);
   }
-
-  // Scenario: Fewer than six assessed: three cards and the note.
-  await page.goto(`/app/jobs/${smallJob}/calibrate`);
-  await expect(cards(page)).toHaveCount(3);
-  await expect(page.getByText('Calibration works best with at least six assessed candidates.')).toBeVisible();
-  await expectAccessible(page);
-
-  // Scenario: Calibration is optional: "Skip to Interviews" opens Interviews.
-  await page.getByRole('link', { name: 'Skip to Interviews' }).click();
-  await expect(page).toHaveURL(`/app/jobs/${smallJob}/interviews`, { timeout: 30_000 });
 });
 
 // AIV-P2-142, "Calibrate with AI", on the fake model (tests/e2e/ai-fixtures.json answers by rank: rank 3 "higher" on a
 // claim, rank 7 citing a source it was not given, the others "agree"). A workspace of its own, so the first test's
 // views are not in its counts.
-// AIV-P1-682: Ranking offers "Calibrate with AI" before anyone opened Calibrate; asking starts the calibration. Nothing is
-// stored by drafting or by Discard.
-test('J2 Ranking: Calibrate with AI drafts on a job whose Calibrate page was never opened', async ({ page }) => {
-  test.setTimeout(120_000);
-  const stamp = Date.now();
-  const creator = `ap+ranking-ai-${stamp}@example.com`;
-  const { workspaceId, creatorUserId } = await approvedWorkspace(creator, `Ranking AI ${stamp}`);
-  const jobId = await jobWith(creatorUserId, workspaceId, 'Senior AI Engineer', PEOPLE, stamp);
-  await signIn(page, { email: creator });
-  await page.goto(`/app/jobs/${jobId}/candidates`);
-  await expect(ranking(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 });
-  const ai = page.getByRole('button', { name: 'Calibrate with AI' });
-  await hydrated(ai);
-  await ai.click();
-  const preview = page.getByRole('region', { name: 'Views drafted by AI' });
-  await expect(preview).toBeVisible({ timeout: 30_000 });
-  await preview.getByRole('button', { name: 'Discard' }).click();
-  await expect(preview).toHaveCount(0);
-  await expect(ai).toBeVisible();
-});
-
-test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank, one edited; whole failure', async ({
-  page,
-}) => {
+test('J2 Calibrate with AI: drafts to confirm, one blank, one edited', async ({ page }) => {
   test.setTimeout(300_000);
   const stamp = Date.now();
   const creator = `ap+calibrate-ai-${stamp}@example.com`;
   const { workspaceId, creatorUserId } = await approvedWorkspace(creator, `Calibrate AI ${stamp}`);
   const jobId = await jobWith(creatorUserId, workspaceId, 'Senior AI Engineer', PEOPLE, stamp);
-  const smallJob = await jobWith(creatorUserId, workspaceId, 'Data Analyst', PEOPLE.slice(0, 3), stamp);
   const urls: string[] = [];
   page.on('request', (request) => urls.push(decodeURIComponent(request.url())));
 
@@ -392,14 +310,6 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
   const ai = page.getByRole('button', { name: 'Calibrate with AI' });
   await hydrated(ai);
   const preview = page.getByRole('region', { name: 'Views drafted by AI' });
-
-  // Scenario: Discard stores nothing.
-  await ai.click();
-  await expect(preview).toBeVisible({ timeout: 30_000 });
-  await preview.getByRole('button', { name: 'Discard' }).click();
-  await expect(preview).toHaveCount(0);
-  await expect(cards(page)).toHaveCount(6);
-  await expect(page.getByRole('link', { name: 'Skip to Interviews' })).toBeVisible();
 
   // Scenario: Draft and confirm all: each card prefilled, its view in words and its cited sources; nothing stored yet.
   await ai.click();
@@ -428,7 +338,6 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
   await expect(confirm).toBeDisabled();
   await top.getByLabel(/^Why should .* rank higher\? \(required\)$/).fill(REASON);
   await expect(confirm).toBeEnabled();
-  await expectAccessible(page);
 
   await confirm.click();
   await expect(preview).toHaveCount(0, { timeout: 30_000 });
@@ -443,17 +352,6 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
   await page.goto(`/app/jobs/${jobId}/candidates`);
   await expect(ranking(page)).toBeVisible();
   await expect.poll(() => ranking(page).innerText()).toBe(rankingBefore);
-
-  // Scenario: The whole task fails (no draft for any of Data Analyst's three): the page says so; the cards stay ready.
-  await page.goto(`/app/jobs/${smallJob}/calibrate`);
-  const again = page.getByRole('button', { name: 'Calibrate with AI' });
-  await hydrated(again);
-  await again.click();
-  await expect(page.getByRole('alert').filter({ hasText: 'Credalent could not' })).toHaveText(
-    'Credalent could not draft views this time. You can still record them yourself.',
-    { timeout: 30_000 },
-  );
-  await expect(cards(page)).toHaveCount(3);
 
   // No URL carries a reason or a name.
   for (const url of urls) {
@@ -504,7 +402,6 @@ test('J2 Calibrate: a suggested scoring guide change, proposed as version 2; the
   );
   const propose = section.getByRole('button', { name: 'Propose as scoring guide version 2' });
   await expect(section.getByRole('button', { name: 'Keep version 1' })).toBeVisible();
-  await expectAccessible(page);
 
   // Scenario: Propose a new version: the sent state is in words and the buttons are gone.
   await propose.click();

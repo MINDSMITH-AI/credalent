@@ -19,6 +19,7 @@ beforeEach(() => {
 });
 
 describe('proxy matcher', () => {
+  // SAFETY: mutation check: matcher set to ['/nowhere'] (no page reaches the proxy) -> this test failed
   it('skips the probes, Next assets and brand files, and only those exact paths', () => {
     for (const path of [
       '/api/health',
@@ -67,6 +68,14 @@ describe('proxy', () => {
     expect(response.status).toBe(503);
     expect(response.headers.get('Retry-After')).toBe('30');
     expect(response.headers.get('X-Robots-Tag')).toBe('noindex');
+  });
+
+  // SAFETY: mutation check: the unconfigured branch returned NextResponse.next() -> this test failed
+  it('sends My applications to candidate sign-in when candidate sign-in is not set up (fails closed)', async () => {
+    const response = await run('/candidates/me/cv/some-job');
+    expect(response.status).toBe(307);
+    const to = new URL(response.headers.get('location') ?? '');
+    expect(to.pathname + to.search).toBe('/candidates/sign-in?next=%2Fcandidates%2Fme%2Fcv%2Fsome-job');
   });
 
   it('leaves the existing behaviour alone when all is well', async () => {

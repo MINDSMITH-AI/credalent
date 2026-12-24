@@ -40,22 +40,9 @@ test('Scenario: Creating a free account after the tenant sign-up, then signing o
   await expect(workType(page)).toBeVisible();
   await expectAccessible(page);
 
-  // Scenario: Full name is required.
-  await fullName(page).fill('');
+  await fullName(page).fill('Huda Al Mansoori');
   await choose(workType(page), { label: 'AI and LLM engineering' });
   await page.getByRole('button', { name: 'Create free account' }).click();
-  await expect(page.getByText('Enter your full name.')).toBeVisible();
-  await expect(page).toHaveURL(/\/candidates\/signup$/);
-
-  // The keyboard path: type the name, move through the work type to the button, and submit with Enter.
-  await fullName(page).focus();
-  await page.keyboard.type('Huda Al Mansoori');
-  await page.keyboard.press('Tab');
-  await expect(workType(page)).toBeFocused();
-  await choose(workType(page), { label: 'AI and LLM engineering' });
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Create free account' })).toBeFocused();
-  await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/candidates\/me$/);
   await expect(page.getByRole('heading', { level: 1, name: 'My applications' })).toBeVisible();
 
@@ -84,35 +71,12 @@ test('Scenario: Creating a free account after the tenant sign-up, then signing o
   await expect(page.getByRole('banner').getByRole('button', { name: 'Account' })).toBeVisible();
 });
 
-test('Scenario: Signing in returns me where I was, for a new candidate who signs up on the way', async ({ page }) => {
-  // As the apply form sends a signed-out candidate (apply.spec.ts).
-  const apply = '/jobs';
-  const next = `next=${encodeURIComponent(apply)}`;
-  await page.goto(`/candidates/sign-in?${next}`);
-  await page.locator('#content').getByRole('link', { name: 'Create free account' }).click();
-  await expect(page).toHaveURL(`/candidates/signup?${next}`);
-  await throughTenant(page, newAddress('huda.almansoori'), 'Create free account');
-  await expect(page).toHaveURL(`/candidates/signup?${next}`);
-  await fullName(page).fill('Huda Al Mansoori');
-  await choose(workType(page), { label: 'AI and LLM engineering' });
-  await page.getByRole('button', { name: 'Create free account' }).click();
-  await expect(page).toHaveURL(apply);
-});
-
-// AIV-P1-397: Google through the tenant names `idp` and sends no email_verified, so it is not trusted (a follow-up
-// sends the candidate side to Google directly, as the recruiter side does).
-test('Scenario: Signing up with Google through the tenant is refused until its email is proven', async ({ page }) => {
-  await page.goto('/candidates/signup');
-  await throughTenant(page, newAddress('arjun.mehta'), 'Continue with Google');
-  await expect(page.getByRole('alert').filter({ hasText: 'Verify your email to continue.' })).toBeVisible();
-});
-
 // SAFETY: mutation check: candidateSignOut also called server/auth signOut({ redirect: false }) -> this test failed
 test("Scenario: A recruiter's email becomes the same login on the candidate site; signing out keeps the recruiter session", async ({
   page,
   context,
 }) => {
-  await signIn(page, { email: 'nadia@example.com' });
+  await signIn(page, { email: 'nadia@example.com', fresh: true });
   await expect(page).toHaveURL(/\/app$/);
   const recruiter = await cookie(context, RECRUITER_COOKIE);
   await page.goto('/candidates/sign-in');

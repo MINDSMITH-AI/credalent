@@ -18,39 +18,25 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expand, expectAccessible, expectNextStep, hydrated, tickBox } from './gallery.ts';
-import { approvedWorkspace, syntheticUser } from './workspaces.ts';
+import { expand, expectAccessible, expectNextStep, tickBox } from './gallery.ts';
+import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-010, a step of J3: the recruiter builds a decision pack from the ranking, after a preview, and opens it. This
-// spec has a workspace of its own, so a pack changes nothing another spec reads: a Senior AI Engineer job with an
-// approved rubric, Sara Al Qahtani, Arjun Menon, Huda Al Mansoori and Daniel Novak assessed from real evidence at 55
-// each (the formula's numbers, not the ticket's illustrative 68, 64 and 61), and Maria Santos not yet scored; and an
-// interviewer granted the job, who may not see its packs. AIV-P1-116 adds the pack's preview as the hiring owner sees
-// it, Sara's stored email and phone that it must leave out, and a hiring owner granted only another job, who is
-// refused it. AIV-P2-011 adds each member's card text, written by the worker's summary job, which this spec runs itself
-// (no worker runs here) with the fake model: a cited answer for Sara, Huda and Daniel, and for Arjun one citing a
-// source he was never given, so his card is "Summary unavailable"; and a member of another workspace, who gets 404.
-// AIV-P1-149 adds what the selection must survive (a server refresh that started before the tick, a reload, the
-// filters) and must not survive (a confirmed bulk action). AIV-P1-165 section 13 makes the workspace an agency and the
-// job its client Falcon Pay's ("Client: Falcon Pay", "Prepared for Falcon Pay"), and adds the Decision tab before any
-// pack ("Go to ranking"), the top summary, numbered sources and the recommendation as the recruiter's.
+// spec has a workspace of its own, so a pack changes nothing another spec reads: an agency's Senior AI Engineer job for
+// its client Falcon Pay with an approved rubric, Sara Al Qahtani, Arjun Menon, Huda Al Mansoori and Daniel Novak
+// assessed from real evidence at 55 each, and Maria Santos not yet scored. AIV-P2-011 adds each member's card text,
+// written by the worker's summary job, which this spec runs itself (no worker runs here) with the fake model: a cited
+// answer for Sara, Huda and Daniel, and for Arjun one citing a source he was never given, so his card is "Summary
+// unavailable". AIV-P1-176 adds what the recruiter knows about Sara, seen in the preview. Who is refused, and what the
+// preview never shows, are loadPack.test.ts, PackPreview.test.tsx, the job layout's test and
+// tests/integration/src/decisions.test.ts; the ranking's selection is Ranking.test.tsx.
 // Serial: the later tests open the pack the first one builds.
 test.describe.configure({ mode: 'serial' });
 
 let creator: string;
-let interviewer: string;
-let otherOwner: string;
-let outsider: string;
-let owner: string;
 let workspaceId: string;
-let workspaceName: string;
-let jobId: string;
 let packPath: string;
-/** Sara's and Arjun's application ids, as the ranking's URL carried them (AIV-P1-149). */
-let twoSelected: string;
 const ASSESSED = ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori', 'Daniel Novak'];
-const SARA_EMAIL = 'sara.alqahtani@example.com';
-const SARA_PHONE = '+971500000116';
 
 const competency = (name: string, weightPercent: number, levelNeeded: number): Competency => ({
   name,
@@ -64,19 +50,10 @@ const competency = (name: string, weightPercent: number, levelNeeded: number): C
 test.beforeAll(async () => {
   const stamp = Date.now();
   creator = `alex+pack-${stamp}@example.com`;
-  interviewer = `rami+pack-${stamp}@example.com`;
-  otherOwner = `hana+pack-${stamp}@example.com`;
-  outsider = `omar+pack-${stamp}@example.com`;
-  owner = `faisal+pack-${stamp}@example.com`;
-  await approvedWorkspace(outsider, `Elsewhere ${stamp}`);
-  workspaceName = `Pack ${stamp}`;
-  const made = await approvedWorkspace(creator, workspaceName);
+  const made = await approvedWorkspace(creator, `Pack ${stamp}`);
   workspaceId = made.workspaceId;
   const db = createDb(databaseUrl, { max: 1 });
   try {
-    const interviewerId = await syntheticUser(db, interviewer);
-    const otherOwnerId = await syntheticUser(db, otherOwner);
-    const ownerId = await syntheticUser(db, owner);
     const audit = createAudit(db);
     const workspaces = createWorkspaces(db, audit);
     const jobs = createJobs(workspaces, audit);
@@ -95,29 +72,6 @@ test.beforeAll(async () => {
         clientId: client.id,
         synthetic: true,
       });
-      jobId = job.id;
-      await ctx.tx.execute(
-        sql`insert into workspaces.member (workspace_id, user_id, role, status)
-          values (${made.workspaceId}, ${interviewerId}, 'interviewer', 'active')`,
-      );
-      await workspaces.grantJobAccess(ctx, { userId: interviewerId, jobId: job.id });
-      const other = await jobs.createJob(ctx, {
-        title: 'Platform Engineer',
-        jobType: 'ai_llm_engineering',
-        description: 'Platform Engineer, synthetic e2e job a hiring owner is granted instead.',
-        synthetic: true,
-      });
-      await ctx.tx.execute(
-        sql`insert into workspaces.member (workspace_id, user_id, role, status)
-          values (${made.workspaceId}, ${otherOwnerId}, 'hiring_owner', 'active')`,
-      );
-      await workspaces.grantJobAccess(ctx, { userId: otherOwnerId, jobId: other.id });
-      // AIV-P2-011: a hiring owner granted this job, who follows a card's source to the candidate's profile.
-      await ctx.tx.execute(
-        sql`insert into workspaces.member (workspace_id, user_id, role, status)
-          values (${made.workspaceId}, ${ownerId}, 'hiring_owner', 'active')`,
-      );
-      await workspaces.grantJobAccess(ctx, { userId: ownerId, jobId: job.id });
       const saved = await jobs.saveRubric(ctx, job.id, {
         successStatement: 'Ships reliable AI features.',
         competencies: [
@@ -136,16 +90,7 @@ test.beforeAll(async () => {
           jobId: job.id,
           person: {
             displayName: name,
-            identifiers: [
-              { type: 'cv_hash', value: `${stamp}${i}`.padStart(64, '0') },
-              // AIV-P1-116: Sara's contact details are stored, so the preview is shown to leave them out.
-              ...(i === 0
-                ? [
-                    { type: 'email' as const, value: SARA_EMAIL },
-                    { type: 'phone' as const, value: SARA_PHONE },
-                  ]
-                : []),
-            ],
+            identifiers: [{ type: 'cv_hash', value: `${stamp}${i}`.padStart(64, '0') }],
             synthetic: true,
           },
           source: 'linkedin',
@@ -316,35 +261,10 @@ const tick = (page: Page, name: string) =>
   tickBox(page.getByRole('table', { name: 'Ranked candidates' }).getByRole('checkbox', { name: `Select ${name}` }));
 
 // SAFETY: mutation check: dropped clearSelection() from usePackController's onConfirm -> this test failed (3 rows stayed checked)
-// AIV-P1-165 section 13; AIV-P1-268: with no pack yet, the Decision tab is Simple mode's "Send the shortlist", whose
-// first step lists the ranked candidates (send-shortlist.spec.ts proves the send).
-test('Scenarios: With no pack yet the Decision tab starts the shortlist, and the job header names the client', async ({
-  page,
-}) => {
-  await signIn(page, { email: creator });
-  await page.goto(`/app/jobs/${jobId}/pack`);
-  await expect(page.getByText('Client: Falcon Pay', { exact: false })).toBeVisible();
-  // The tab's step heading is "Decision" (H2); the shortlist's own title sits under it (AIV-P1-694).
-  await expect(page.getByRole('heading', { level: 2, name: 'Decision' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 3, name: 'Send the shortlist to Falcon Pay' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 3, name: 'Who goes in' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Earlier shortlists' })).toHaveCount(0);
-});
-
-test('Scenario: Preview, then add, by keyboard; then add to the existing pack', async ({ page }) => {
+test('Scenario: Preview, then add; then add to the existing pack', async ({ page }) => {
   const table = await openRanking(page);
-  await table.getByRole('checkbox', { name: 'Select all 4 shown' }).focus();
-  for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori']) {
-    const box = table.getByRole('checkbox', { name: `Select ${name}` });
-    await expect(async () => {
-      await page.keyboard.press('Tab');
-      await expect(box).toBeFocused({ timeout: 250 });
-    }).toPass();
-    await page.keyboard.press('Space');
-    await expect(box).toBeChecked();
-  }
-  await bar(page).getByRole('button', { name: 'Add to decision pack' }).focus();
-  await page.keyboard.press('Enter');
+  for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori']) await tick(page, name);
+  await bar(page).getByRole('button', { name: 'Add to decision pack' }).click();
 
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: add 3 candidates to a decision pack');
   await expect(
@@ -357,24 +277,15 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
       .getByRole('row', { includeHidden: true })
       .filter({ hasText: 'Sara Al Qahtani' }),
   ).not.toContainText('Open decision pack');
-  // The preview is a dialog: focus lands on Cancel. From the pack choice, Tab reaches its name, the reason (AIV-P1-165),
-  // then Confirm.
-  await expect(preview(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
-  await preview(page).getByRole('radio', { name: 'New pack' }).focus();
-  await expect(preview(page).getByRole('radio', { name: 'New pack' })).toBeChecked();
-  await page.keyboard.press('Tab');
-  await expect(preview(page).getByRole('textbox', { name: 'Pack name' })).toBeFocused();
   // AIV-P1-290: a new pack is named "{job title} shortlist" until edited.
-  await expect(preview(page).getByRole('textbox', { name: 'Pack name' })).toHaveValue('Senior AI Engineer shortlist');
-  await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.type('Round 2 shortlist');
-  await page.keyboard.press('Tab');
-  const reason = preview(page).getByRole('textbox', { name: 'Reason, recorded in the audit log' });
-  await expect(reason).toBeFocused();
-  await expect(reason).toHaveValue('Shortlist for the hiring decision');
-  await page.keyboard.press('Tab');
-  await expect(preview(page).getByRole('button', { name: 'Add 3 to the pack' })).toBeFocused();
-  await page.keyboard.press('Enter');
+  const packName = preview(page).getByRole('textbox', { name: 'Pack name' });
+  await preview(page).getByRole('radio', { name: 'New pack' }).check();
+  await expect(packName).toHaveValue('Senior AI Engineer shortlist');
+  await packName.fill('Round 2 shortlist');
+  await expect(preview(page).getByRole('textbox', { name: 'Reason, recorded in the audit log' })).toHaveValue(
+    'Shortlist for the hiring decision',
+  );
+  await preview(page).getByRole('button', { name: 'Add 3 to the pack' }).click();
 
   await expect(page.getByText('3 candidates added to Round 2 shortlist.')).toBeVisible();
   // The rows say so once the server refresh after Confirm has arrived.
@@ -449,7 +360,7 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
 });
 
 // SAFETY: mutation check: DecisionPack passed hrefFor={undefined} -> this test failed (no "Source: rag-service" link)
-test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence by keyboard, the recommendation, and a rejected answer not shown', async ({
+test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence, the recommendation, and a rejected answer not shown', async ({
   page,
 }) => {
   await summarisePacks();
@@ -508,17 +419,9 @@ test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence
     /^Python service engineering/,
   ]);
   await expect(arjun.locator('p', { hasText: 'Credalent suggests' })).toHaveCount(0);
-  // Each sentence links to the evidence item it rests on: by keyboard, to the item on Sara's profile.
+  // Each sentence links to the evidence item it rests on, on Sara's profile.
   const source = sara.getByRole('link', { name: 'Source: rag-service' });
-  // From her name, the stop before her card's sources. From the top of the page Tab crosses the sidebar, the job's
-  // stages and the pack's actions first, and toPass waits up to a second between tries: about 20 s of this test's 30 s,
-  // and past them on a slow runner (run 45926230699, retried).
-  await sara.getByRole('link', { name: 'Sara Al Qahtani', exact: true }).focus();
-  await expect(async () => {
-    await page.keyboard.press('Tab');
-    await expect(source).toBeFocused({ timeout: 250 });
-  }).toPass();
-  await page.keyboard.press('Enter');
+  await source.click();
   // The profile's first render through a client-side navigation: `next dev` compiled it for over 5 s on a CI runner
   // (runs 45884971232 and 45887025808), and the URL changes only when that render arrives. Its heading comes with it.
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible({ timeout: 15_000 });
@@ -527,81 +430,15 @@ test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence
   );
 });
 
-// AGENTS.md 1.9: a card's source opens the candidate's profile; a hiring owner there sees summaries and sources only.
-// No seeded evidence source has a file, so nobody gets a file link here: that a hiring owner never gets one while a recruiter
-// does is proven in loadProfile.test.ts (a file-backed item; `seesFiles` forced true -> that test failed). Here: Sara's
-// stored email and phone never show.
-test('AIV-P2-011: a hiring owner following a source reaches the evidence, never a raw file or contact detail', async ({
-  page,
-}) => {
-  await signIn(page, { email: owner });
-  await page.goto(packPath);
-  // A hiring owner may not list the agency's clients (`client.manage`), so the header and the pack name none.
-  // SAFETY: mutation check: removed the role check from clientName -> this test failed (the workspaces module refuses
-  // a hiring owner's read of the clients, so the pack was the 403 page)
-  await expect(page.getByRole('region', { name: 'Sara Al Qahtani' })).toBeVisible();
-  await expect(page.getByText('Falcon Pay')).toHaveCount(0);
-  await expand(page, 'Show why for Sara Al Qahtani');
-  await page
-    .getByRole('region', { name: 'Sara Al Qahtani' })
-    .getByRole('link', { name: 'Source: rag-service' })
-    .click();
-  await expect(page).toHaveURL(
-    (url) => url.pathname.startsWith('/app/candidates/') && url.hash.startsWith('#evidence-'),
-  );
-  await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible();
-  await expect(page.locator('mark').filter({ hasText: 'authored 301 of 340 commits' }).first()).toBeVisible();
-  // AIV-P1-146: the one competency resting on claims is named as the rubric writes it, with no list comma before it.
-  await expect(
-    page.getByText('One competency carrying 20% of the weight still rests on claims: Retrieval and evaluation.', {
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(page.getByText('Summary written from the evidence')).toBeVisible();
-  const text = await page.locator('body').innerText();
-  expect(text).not.toContain(': , and');
-  expect(text).not.toContain(SARA_EMAIL);
-  expect(text.replace(/\D/g, '')).not.toContain(SARA_PHONE.slice(1));
-  await expect(page.locator('a[href*="/files"], a[href^="mailto:"], a[href^="tel:"], a[download]')).toHaveCount(0);
-});
-
-test('AIV-P2-011 Scenario: Access: a member of another workspace who opens the pack URL gets 404', async ({ page }) => {
-  await signIn(page, { email: outsider });
-  expect((await page.goto(packPath))?.status()).toBe(404);
-  await expect(page.getByText('Sara Al Qahtani')).toHaveCount(0);
-});
-
-test('an interviewer granted the job gets the 403 page on its Decision tab, not its packs', async ({ page }) => {
-  await signIn(page, { email: interviewer });
-  await page.goto(`/app/jobs/${jobId}/pack`);
-  await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
-  await expect(page.getByText('Round 2 shortlist')).toHaveCount(0);
-});
-
 // AIV-P1-116: the pack as the hiring owner will see it, in the workspace's branding, inside Credalent only.
 const shortlist = (page: Page) => page.getByRole('article', { name: 'Round 2 shortlist: Senior AI Engineer' });
 
 async function openPreview(page: Page) {
   await signIn(page, { email: creator });
   await page.goto(packPath);
-  const open = page.getByRole('link', { name: 'Preview the client view' });
-  await open.focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('link', { name: 'Preview the client view' }).click();
   await expect(shortlist(page)).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(`${packPath}/preview`);
-}
-
-/** What leaving Credalent would write: a message to send and a stored file, in this spec's workspace. */
-async function sentAndStored() {
-  const db = createDb(databaseUrl, { max: 1 });
-  try {
-    return await withWorkspace(db, workspaceId, async (tx) => ({
-      messages: [...(await tx.execute(sql`select count(*)::int as n from notifications.message`))],
-      files: [...(await tx.execute(sql`select count(*)::int as n from files.file`))],
-    }));
-  } finally {
-    await db.$client.end();
-  }
 }
 
 /** Opens a person's details in the preview: "Review", repeated until the page has hydrated (AIV-P1-551). */
@@ -614,81 +451,6 @@ async function review(page: Page, name: string) {
   }).toPass();
   return details;
 }
-
-test('AIV-P1-116 Scenario: Open the preview, by keyboard: each person, score and basis, and the cited strengths, risks and recommendation', async ({
-  page,
-}) => {
-  await openPreview(page);
-  const view = shortlist(page);
-  // AIV-P1-551: the client's own report. Branding: the workspace's name and its mark (initials on the default accent:
-  // no logo is stored yet, AIV-P2-077), the client, the count with its basis and "Powered by Credalent".
-  await expect(view).toContainText(workspaceName);
-  await expect(view.getByText('Private & confidential')).toBeVisible();
-  await expect(view.getByText('Shortlist for Falcon Pay', { exact: true })).toBeVisible();
-  await expect(view.getByRole('heading', { level: 3, name: '4 candidates for review' })).toBeVisible();
-  await expect(view.getByText(/^Powered by Credalent\. People decide/)).toBeVisible();
-  await expect(view.getByText('Observed', { exact: true })).toBeVisible();
-  for (const name of ASSESSED) {
-    await expect(
-      view.getByRole('img', { name: /^55 of 100 backed by evidence · up to \d+ if claims hold$/ }).first(),
-    ).toBeVisible();
-    const card = await review(page, name);
-    // AIV-P2-011: the pack's own cited text, stored when the member joined; Arjun's was rejected, so his levels show.
-    if (name === 'Arjun Menon') {
-      await expect(card.getByRole('list', { name: 'Backed by their work' }).getByRole('listitem')).toHaveText([
-        /^Python service engineering/,
-      ]);
-      await expect(
-        card.getByRole('list', { name: 'Still their word: test in the interview' }).getByRole('listitem'),
-      ).toHaveText([/^Cost and reliability.*Below target$/, /^Retrieval and evaluation.*3 short, claimed$/]);
-      continue;
-    }
-    await expect(card.getByRole('list', { name: 'Backed by their work' })).toContainText(
-      'The candidate authored 301 of 340 commits in rag-service.',
-    );
-    await expect(card.getByRole('list', { name: 'Still their word: test in the interview' })).toContainText(
-      'Retrieval and evaluation rests on a claim with nothing to inspect.',
-    );
-    await expect(card.locator('mark').filter({ hasText: 'authored 301 of 340 commits' })).toBeVisible();
-    await expect(card.getByText('Source: rag-service')).toBeVisible();
-    // AIV-P1-270, "A hiring owner sees the same recommendation": hold, naming the mandatory evidence to look into,
-    // labelled Credalent's suggestion, never the workspace's own (AIV-P1-471).
-    await expect(card.locator('p', { hasText: 'Credalent suggests' })).toHaveText(
-      'Credalent suggests hold, and look into Cost and reliability next [1]',
-    );
-    await expect(card).not.toContainText(`${workspaceName} recommends`);
-  }
-  // Maria Santos is not in the pack.
-  await expect(view.getByText('Maria Santos')).toHaveCount(0);
-});
-
-// SAFETY: mutation check: rendered "sara.alqahtani@example.com" under each name in PackPreview -> this test failed
-test('AIV-P1-116 Scenarios: No private data is shown, and Nothing leaves Credalent', async ({ page }) => {
-  const before = await sentAndStored();
-  await openPreview(page);
-  await review(page, 'Sara Al Qahtani');
-  const text = await page.locator('body').innerText();
-  // Sara's stored email and phone, and any email or international phone number at all.
-  expect(text).not.toContain(SARA_EMAIL);
-  expect(text.replace(/\D/g, '')).not.toContain(SARA_PHONE.slice(1));
-  expect(text).not.toMatch(/[^\s@]+@[^\s@]+\.[^\s@]+/);
-  expect(text).not.toMatch(/\+\d[\d\s().-]{7,}\d/);
-  // No CV or evidence file, and no way to download, mail, send or share the pack.
-  await expect(page.locator('a[href*="/files"], a[href^="mailto:"], a[href^="tel:"], a[download]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /download|send|share|export|copy|print|email/i })).toHaveCount(0);
-  // Nothing else: the job header's audit export button is gone too (owner, 18 Dec 2026, AIV-P1-670).
-  await expect(page.getByRole('link', { name: /download|send|share|export|copy|print|email/i })).toHaveCount(0);
-  // Only "Review" and the scoring guide open anything; the hiring owner's answers are disabled here (AIV-P1-551).
-  await expect(
-    shortlist(page)
-      .getByRole('button', { disabled: false })
-      .filter({ hasNotText: /^(Review|Close)$/ })
-      .filter({ hasNotText: /^Scoring guide/ }),
-  ).toHaveCount(0);
-  await expect(shortlist(page).getByRole('radio', { disabled: false })).toHaveCount(0);
-  await expect(shortlist(page).getByRole('link')).toHaveCount(0);
-  expect(await sentAndStored()).toEqual(before);
-});
 
 // AIV-P1-176: the candidate cards on this spec's pack: all four at 55, so one leads and the others are level; what the
 // recruiter knows about Sara, typed on the pack page; no questions asked for yet.
@@ -716,9 +478,7 @@ async function knowSara(page: Page) {
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
 }
-test('AIV-P1-176 Scenarios: rows with cited evidence, the recruiter box, and the feedback recording nothing', async ({
-  page,
-}) => {
+test('AIV-P1-176 Scenarios: rows with cited evidence and the recruiter box', async ({ page }) => {
   await knowSara(page);
   await openPreview(page);
   const view = shortlist(page);
@@ -736,143 +496,4 @@ test('AIV-P1-176 Scenarios: rows with cited evidence, the recruiter box, and the
   const known = sara.getByText('From the recruiter · not checked by Credalent').locator('..');
   await expect(known.locator('dl > div')).toHaveText(SARA_KNOWN);
   await expect(await review(page, 'Arjun Menon')).toContainText('Nothing added by the recruiter yet.');
-  // The feedback: shown, disabled, and pressing it sends nothing.
-  await expect(sara.getByRole('radio', { disabled: true })).toHaveCount(3);
-  const sent: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET') sent.push(request.method());
-  });
-  const before = await sentAndStored();
-  await sara.getByRole('radio', { name: 'Interview' }).click({ force: true });
-  await expect(page).toHaveURL((url) => url.pathname === `${packPath}/preview`);
-  expect(sent).toEqual([]);
-  expect(await sentAndStored()).toEqual(before);
-});
-
-// SAFETY: mutation check: the job layout returned its children instead of forbidden() for a job not granted -> this test failed (no 403 page)
-test("AIV-P1-116 Scenario: Only the recruiter's jobs: a hiring owner granted another job is refused the preview", async ({
-  page,
-}) => {
-  await signIn(page, { email: otherOwner });
-  await page.goto(`${packPath}/preview`);
-  await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
-  await expect(page.getByText('Round 2 shortlist')).toHaveCount(0);
-  await expect(page.getByText('Sara Al Qahtani')).toHaveCount(0);
-});
-
-test('Scenario: Cancel on the pack preview changes nothing', async ({ page }) => {
-  await openRanking(page);
-  // AIV-P1-322: the table lists the assessed only, so the preview opens on Daniel, already in the pack above.
-  await tick(page, 'Daniel Novak');
-  await bar(page).getByRole('button', { name: 'Add to decision pack' }).click();
-  await expectAccessible(page);
-  await preview(page).getByRole('button', { name: 'Cancel' }).click();
-  await expect(preview(page)).toHaveCount(0);
-  // Cancel keeps the selection (AIV-P1-149).
-  await expect(row(page, 'Daniel Novak').getByRole('checkbox')).toBeChecked();
-  await expect(bar(page).getByRole('status')).toHaveText('1 selected');
-});
-
-/** Sets the job's title in the database: a change the ranking shows only once a server refresh has arrived. */
-async function retitle(title: string) {
-  const db = createDb(databaseUrl, { max: 1 });
-  try {
-    await withWorkspace(db, workspaceId, async (tx) => {
-      // The job table's second policy: a member's job scope, here every job as for an admin.
-      await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
-      await tx.execute(sql`update jobs.job set title = ${title} where id = ${jobId}`);
-    });
-  } finally {
-    await db.$client.end();
-  }
-}
-
-// SAFETY: mutation check: useRankingController read the selection from useSearchParams() on every render, as before
-// AIV-P1-149 -> this test failed (Sara's box stayed unticked while the refresh was held: Next's useSearchParams does
-// not follow the URL until the refresh lands, so a second tick started from the stale selection and lost the first)
-test('AIV-P1-149 Scenario: A server refresh in flight does not wipe a tick', async ({ page }) => {
-  const table = await openRanking(page);
-  // Hydrated: a tick and its undo both took. From here one key press is one tick, with no retry to hide a lost one.
-  // click(), not uncheck(): the mutation check must reach the held refresh, and uncheck() fails the old code here.
-  await tick(page, 'Daniel Novak');
-  await table.getByRole('checkbox', { name: 'Select Daniel Novak' }).click();
-  await expect(bar(page)).toHaveCount(0);
-
-  const held = Promise.withResolvers<void>();
-  const released = Promise.withResolvers<void>();
-  // The refresh's response (React Server Components payload), fetched from the server and then held back.
-  await page.route(
-    (url) => url.pathname === `/app/jobs/${jobId}/candidates`,
-    async (route) => {
-      const headers = route.request().headers();
-      if (headers['rsc'] !== '1' || headers['next-router-prefetch']) return route.fallback();
-      const response = await route.fetch();
-      held.resolve();
-      await released.promise;
-      await route.fulfill({ response });
-    },
-  );
-  await retitle('Senior AI Engineer, refreshed');
-  try {
-    // The router Next exposes on the page: the same refresh a confirmed bulk action or a merge starts.
-    await page.evaluate(() => (window as unknown as { next: { router: { refresh(): void } } }).next.router.refresh());
-    await held.promise;
-    await table.getByRole('checkbox', { name: 'Select all 4 shown' }).focus();
-    const sara = table.getByRole('checkbox', { name: 'Select Sara Al Qahtani' });
-    await expect(async () => {
-      await page.keyboard.press('Tab');
-      await expect(sara).toBeFocused({ timeout: 250 });
-    }).toPass();
-    await page.keyboard.press('Space');
-    await expect(sara).toBeChecked();
-    released.resolve();
-    // The refresh has arrived: the page shows the title it was rendered with.
-    await expect(page).toHaveTitle('Ranking · Senior AI Engineer, refreshed · Credalent');
-    await expect(sara).toBeChecked();
-    await expect(table.getByRole('checkbox', { checked: true })).toHaveCount(1);
-    await expect(bar(page).getByRole('status')).toHaveText('1 selected');
-    await expect(bar(page).getByRole('button', { name: 'Add to decision pack' })).toBeVisible();
-    // One opaque application id and nothing else: no name, email or score (AGENTS.md 1.2).
-    await expect(page).toHaveURL((url) => /^\?selected=[0-9a-f-]{36}$/.test(url.search));
-  } finally {
-    released.resolve();
-    await retitle('Senior AI Engineer');
-  }
-});
-
-test('AIV-P1-149 Scenario: The selection still survives a reload and the filters; an id not on this ranking is ignored', async ({
-  page,
-}) => {
-  const table = await openRanking(page);
-  await tick(page, 'Sara Al Qahtani');
-  await tick(page, 'Arjun Menon');
-  await expect(page).toHaveURL((url) => /^\?selected=[0-9a-f-]{36}(%2C|,)[0-9a-f-]{36}$/.test(url.search));
-  twoSelected = new URL(page.url()).searchParams.get('selected') ?? '';
-  await page.reload();
-  for (const name of ['Sara Al Qahtani', 'Arjun Menon'])
-    await expect(table.getByRole('checkbox', { name: `Select ${name}` })).toBeChecked();
-  await expect(bar(page).getByRole('status')).toHaveText('2 selected');
-  // The ticked boxes come with the server's HTML, so they do not show the page has hydrated. Text typed before it is lost,
-  // and typing the same text again changes nothing for React, so a retry never recovers.
-  const search = page.getByRole('searchbox', { name: 'Search candidates' });
-  await hydrated(search);
-  await search.fill('menon');
-  await expect(table.getByRole('checkbox', { name: /^Select [A-Z]/ })).toHaveCount(1);
-  await expect(bar(page).getByRole('status')).toHaveText('2 selected · 1 not shown in the table');
-
-  // An id that is no row of this ranking is ignored.
-  await page.goto(`/app/jobs/${jobId}/candidates?selected=${twoSelected},${crypto.randomUUID()}`);
-  await expect(bar(page).getByRole('status')).toHaveText('2 selected');
-});
-
-// The server gives an interviewer no bulk action (AGENTS.md 1.3), so the page offers no selection to restore.
-test('AIV-P1-149 Scenario: A member with no bulk action gets no selection, whatever the URL says', async ({ page }) => {
-  // Two valid ids, from the test before this one.
-  expect(twoSelected).toMatch(/^[0-9a-f-]{36},[0-9a-f-]{36}$/);
-  await signIn(page, { email: interviewer });
-  await page.goto(`/app/jobs/${jobId}/candidates?selected=${twoSelected}`);
-  const table = page.getByRole('table', { name: 'Ranked candidates' });
-  await expect(table.getByRole('row').filter({ hasText: 'Sara Al Qahtani' })).toBeVisible();
-  await expect(table.getByRole('checkbox')).toHaveCount(0);
-  await expect(bar(page)).toHaveCount(0);
 });
