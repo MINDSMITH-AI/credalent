@@ -74,6 +74,7 @@ export type PlanErrorCode =
   | 'reason_required'
   | 'not_found'
   | 'not_a_draft'
+  | 'default_not_allowed'
   | 'currency_invalid'
   | 'changed'
   | 'unchanged';
@@ -138,6 +139,8 @@ export type PlanFields = {
 export type Plan = PlanFields & {
   id: string;
   status: (typeof PLAN_STATUSES)[number];
+  /** The one workspace plan on sale that a workspace with no running subscription reads (AIV-P5-042). */
+  isDefault: boolean;
   /** ISO time of the last change: an edit names the version it was made on (AIV-P5-077). */
   updatedAt: string;
 };

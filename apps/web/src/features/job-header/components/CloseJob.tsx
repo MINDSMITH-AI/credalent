@@ -35,7 +35,7 @@ export function CloseJob({ view, reopen }: { view: CloseJobView; reopen: boolean
       confirmLabel={t('open')}
       pendingLabel={t('pending')}
       cancelLabel={tCard('cancel')}
-      errorMessage={tCard('failed')}
+      errorMessage={view.atLimit ? t('limit') : tCard('failed')}
       onConfirm={view.onConfirm}
       onCancel={() => {}}
     >

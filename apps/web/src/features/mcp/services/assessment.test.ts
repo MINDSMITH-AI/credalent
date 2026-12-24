@@ -42,6 +42,12 @@ const h = vi.hoisted(() => ({
   evidence: { listEvidenceForCandidate: vi.fn(), listCvStatuses: vi.fn(), countPendingReads: vi.fn() },
   approvedRubric: vi.fn(),
 }));
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('@/server/features', () => ({
+  featureLock: async () => null,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
+}));
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => ({
     activeWorkspace: async () => MERIDIAN,

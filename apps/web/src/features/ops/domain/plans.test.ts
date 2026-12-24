@@ -216,7 +216,13 @@ describe('a saved draft as the form (AIV-P5-077)', () => {
     );
     for (const checked of [agreed, student]) {
       if ('errors' in checked) throw new Error(JSON.stringify(checked.errors));
-      const saved = { ...checked.fields, id: 'p', status: 'draft' as const, updatedAt: '2026-12-01T00:00:00.000Z' };
+      const saved = {
+        ...checked.fields,
+        id: 'p',
+        status: 'draft' as const,
+        isDefault: false,
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      };
       const again = checkForm(formValuesOf(saved, quota), quota);
       expect(again).toEqual(checked);
     }

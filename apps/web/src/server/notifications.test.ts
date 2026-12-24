@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DEFAULT_ACCENT } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCopyableTexts, getNotifications } from './notifications';
 
@@ -16,6 +17,13 @@ const createNotifications = vi.hoisted(() =>
     return { queueEmail: () => undefined, renderText: () => undefined, deleteUrl: () => undefined };
   }),
 );
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('./features', () => ({
+  featureLock: async () => null,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: (...args: unknown[]) => hasBranding(...args),
+}));
+const hasBranding = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => true));
 vi.mock('./env', () => ({
   env: () => ({
     APP_ENV: 'dev',
@@ -94,6 +102,14 @@ describe('The email branding the app wires into the notifications module', () =>
     expect(await branding()).toEqual({ ...GTP, logoFileId: null });
     logoFile = 'pending';
     expect(await branding()).toEqual({ ...GTP, logoFileId: null });
+  });
+
+  // SAFETY: mutation check: passed the saved branding whatever the plan -> this test failed
+  it('without brand.workspace the email has the default look: the name, no saved accent, colour or logo (AIV-P5-070)', async () => {
+    hasBranding.mockResolvedValueOnce(false);
+    const sent = await branding();
+    expect(sent).toEqual({ name: 'Gulf Talent Partners', accent: DEFAULT_ACCENT, brandColor: null, logoFileId: null });
+    expect(hasBranding).toHaveBeenLastCalledWith('w1', 'brand.workspace');
   });
 
   // SAFETY: mutation check: removed the .catch on the logo read -> this test failed (the read’s error reached the action)

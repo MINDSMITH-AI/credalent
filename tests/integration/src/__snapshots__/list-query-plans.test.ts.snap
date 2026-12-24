@@ -620,9 +620,10 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     "you": {},
   },
   "jobs": {
-    "all": "929a58a3115e265e",
+    "all": "ae41d223e44562ec",
     "header": {
       "add": null,
+      "addLocked": null,
       "intro": "Each job ranks its candidates on evidence of real work.",
       "title": "Jobs",
     },
@@ -870,9 +871,10 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     "you": {},
   },
   "jobs": {
-    "all": "b6b9a3ec207721b7",
+    "all": "3ae286f2a2e120bd",
     "header": {
       "add": null,
+      "addLocked": null,
       "intro": "Each job ranks its candidates on evidence of real work.",
       "title": "Jobs",
     },
@@ -1322,9 +1324,10 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     },
   },
   "jobs": {
-    "all": "d202b0dfc57c61fb",
+    "all": "178baa9bc9b8195b",
     "header": {
       "add": "Add a job",
+      "addLocked": null,
       "intro": "Each job ranks its candidates on evidence of real work.",
       "title": "Jobs",
     },

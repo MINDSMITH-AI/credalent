@@ -1,5 +1,7 @@
 'use server';
 
+import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
+import { featureLock } from '@/server/features';
 import { apiKeyNameSchema } from '@credalent/identity';
 import { ForbiddenError } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
@@ -14,7 +16,10 @@ import { workspaceAction } from '@/server/workspace';
 /** Returns the new key, this once. */
 export const createApiKey = workspaceAction(
   'workspace.settings',
-  async (ctx, { name }): Promise<string> => {
+  async (ctx, { name }): Promise<string | FeatureLock> => {
+    // AIV-P5-070: a key is new API access; revoking one is never gated.
+    const lock = await featureLock(ctx, 'api.access');
+    if (lock) return lock;
     const { id, key } = await getApiKeys().create(ctx.workspaceId, ctx.userId, name, ctx);
     revalidatePath('/app/settings');
     await getAudit().record(

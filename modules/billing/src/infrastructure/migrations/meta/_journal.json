@@ -106,6 +106,48 @@
       "when": 1798018018725,
       "tag": "0014_subscription_extras",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798038499905,
+      "tag": "0015_plan_default",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798038514982,
+      "tag": "0016_plan_default_frozen",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798039568129,
+      "tag": "0017_connector_feature_seed",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798059461125,
+      "tag": "0018_brief_goliath",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798059477927,
+      "tag": "0019_usage_meters_force_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798064155994,
+      "tag": "0020_magenta_echo",
+      "breakpoints": true
     }
   ]
 }

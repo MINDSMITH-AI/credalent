@@ -39,6 +39,7 @@ const team: Plan = {
   visibility: 'public',
   features: {},
   status: 'on_sale',
+  isDefault: false,
   updatedAt: '2026-12-01T00:00:00.000Z',
 };
 const invoice: FirstInvoice = {
@@ -206,7 +207,7 @@ describe('Scenario: Complimentary Plus needs an end date and a reason', () => {
   it('shows both errors and creates nothing without an end date and a reason', async () => {
     const hook = candidate();
     await act(async () => hook.result.current.onPreview());
-    expect(hook.result.current.errors).toEqual({ endsOn: 'ends_on_required' });
+    expect(hook.result.current.errors).toEqual({ endsOn: 'ends_on_required', reason: 'reason_required' });
     act(() => hook.result.current.onChange('endsOn', '2027-02-28'));
     await act(async () => hook.result.current.onPreview());
     expect(hook.result.current.errors).toEqual({ reason: 'reason_required' });

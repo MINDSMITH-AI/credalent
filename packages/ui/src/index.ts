@@ -178,3 +178,6 @@ export { Link } from './Link.tsx';
 // AIV-P1-694: the trail above a page title
 export { Breadcrumb } from './Breadcrumb.tsx';
 export type { BreadcrumbProps } from './Breadcrumb.tsx';
+
+// AIV-P5-043: a page and an action the workspace's plan does not include
+export { LockedButton, LockedState } from './Locked.tsx';

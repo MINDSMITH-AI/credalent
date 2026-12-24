@@ -62,15 +62,15 @@ afterAll(async () => {
 });
 
 describe('Feature master (AIV-P5-039)', () => {
-  it('is seeded: 16 features in 7 groups, 2 add-ons, 28 routes (AIV-P2-176 added intake)', async () => {
+  it('is seeded: 17 features in 7 groups, 2 add-ons, 30 routes (AIV-P2-176 added intake, AIV-P5-070 the connector)', async () => {
     const features = await master.list();
-    expect(features).toHaveLength(16);
+    expect(features).toHaveLength(17);
     expect(new Set(features.map((f) => f.group)).size).toBe(7);
     expect(features.filter((f) => ['addon', 'on_off_addon'].includes(f.type)).map((f) => f.key)).toEqual([
       'interviews.live',
       'lang.arabic',
     ]);
-    expect(features.flatMap((f) => f.routes)).toHaveLength(28);
+    expect(features.flatMap((f) => f.routes)).toHaveLength(30);
     expect(features[0]).toEqual({
       key: 'core.members',
       label: 'Members',

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import * as assessment from '@credalent/assessment/composition';
+import * as billing from '@credalent/billing/composition';
 import { DecisionsRecordedV1 } from '@credalent/decisions';
 import * as decisions from '@credalent/decisions/composition';
 import type { Handler } from '@credalent/db/consumer';
@@ -26,6 +27,7 @@ const recorded = new Proxy(config as object, {
 }) as never;
 const compositions: Record<string, unknown> = {
   ...assessment,
+  ...billing,
   ...decisions,
   ...evidence,
   ...insights,
@@ -71,6 +73,7 @@ it('these call outside while they hold a connection, so they take a slot first',
 it('these hold their transaction throughout and call nothing outside it but Service Bus', () => {
   expect(consumers((h) => h.handle && !h.holdsWhileCalling)).toEqual([
     'assessment.mapping-failed',
+    'billing.meter.evidence-checks',
     'evidence.application.received',
     'evidence.application.released-reads',
     'evidence.file_rejected',

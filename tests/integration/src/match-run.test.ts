@@ -29,7 +29,12 @@ import {
   readEvidenceForJobAsSystem,
 } from '@credalent/evidence/composition';
 import type { IntakeContract } from '@credalent/intake';
-import { applicationRecords, createApplicationReads, createIntake } from '@credalent/intake/composition';
+import {
+  applicationRecords,
+  createApplicationReads,
+  createIntake,
+  readApplicationStageAsSystem,
+} from '@credalent/intake/composition';
 import type { JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
@@ -243,6 +248,7 @@ beforeAll(async () => {
       now: () => NOW,
     }) as Handler<unknown>,
     ...createEvidenceMappingHandlers({
+      applicationOf: readApplicationStageAsSystem,
       ai: {
         generateStructured: (async (request: {
           sources: { id: string; text: string }[];
@@ -478,6 +484,21 @@ describe('Scenario: Every eligible person is checked in batches', { timeout: 300
   });
 
   // SAFETY: mutation check: dropped the applicant filter on listRanking -> this failed
+  it('names an application on a mapped event only for someone who applied to that job (AIV-P5-045)', async () => {
+    const mapped = sql`from evidence.outbox o where o.type = 'EvidenceMapped.v1'`;
+    expect(await count(sql`select count(*) as n ${mapped}`)).toBeGreaterThan(0);
+    expect(
+      await count(sql`select count(*) as n ${mapped} and o.payload ? 'applicationId' and not exists (
+        select 1 from intake.application a where a.id::text = o.payload->>'applicationId'
+          and a.person_id::text = o.payload->>'candidateId' and a.job_id::text = o.payload->>'jobId')`),
+    ).toBe(0);
+    expect(
+      await count(sql`select count(*) as n ${mapped} and not (o.payload ? 'applicationId') and exists (
+        select 1 from intake.application a where a.person_id::text = o.payload->>'candidateId'
+          and a.job_id::text = o.payload->>'jobId')`),
+    ).toBe(0);
+  });
+
   it('Scenario: Matching joins and contacts nobody', async () => {
     expect.soft(await count(sql`select count(*) as n from intake.application`)).toBe(5);
     expect.soft(await count(sql`select count(*) as n from notifications.outbox`)).toBe(0);

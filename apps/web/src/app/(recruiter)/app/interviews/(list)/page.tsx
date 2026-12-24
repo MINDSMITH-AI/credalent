@@ -1,3 +1,5 @@
+import { featureState } from '@/server/features';
+import { inActiveWorkspace } from '@/server/workspace';
 import { notFound } from 'next/navigation';
 import { loadInterviews } from '@/features/interviews/services/loadInterviews.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
@@ -13,5 +15,7 @@ export default async function InterviewsPage() {
   await requireScreen('interviews');
   const data = await loadInterviews();
   if (!data) notFound();
-  return <InterviewsClient {...data} withCalendar />;
+  // AIV-P5-070: after `loadInterviews` authorised the page. The list stays; only the calendar view is locked.
+  const locked = !!(await inActiveWorkspace((ctx) => featureState(ctx, 'interviews.calendar')))?.value.lock;
+  return <InterviewsClient {...data} withCalendar calendarLocked={locked} />;
 }

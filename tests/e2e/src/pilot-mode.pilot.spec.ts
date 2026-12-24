@@ -5,7 +5,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { t } from './a11y.ts';
 import { signIn, signInOperator } from './auth.ts';
+import { jobFor, onSmallPlan } from './plans.ts';
 import { sendToYoussef } from './portalRequest.ts';
+import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-094: the pilot-mode project's app runs with PILOT_MODE unset, so on, as dev and the pilot do. The candidate
 // site answers 404, nothing links into it, and no price or plan shows; recruiters and operators work as before
@@ -216,4 +218,23 @@ test("an evidence request's emailed link opens, with no question about an accoun
   await page.goto(portalPath(token));
   await expect(page.getByRole('button', { name: t('portal.send') })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: t('portal.linkConsent') })).toHaveCount(0);
+});
+
+// AIV-P5-043: with the pilot on every feature is on, whatever the plan says.
+test('the pilot locks nothing for a workspace on a plan without the features', async ({ page }) => {
+  const email = `omar+pilotplan-${Date.now()}@example.com`;
+  const made = await approvedWorkspace(email, `Pilot plan ${Date.now()}`);
+  const jobId = await jobFor(made, 'Data Engineer');
+  await onSmallPlan(made.workspaceId);
+  await signIn(page, { email });
+  await expect(page).toHaveURL(/\/app$/);
+  await page.goto('/app/jobs/new');
+  await expect(page.getByRole('heading', { level: 1, name: t('jobNew.title') })).toBeVisible();
+  await page.goto(`/app/jobs/${jobId}/pack`);
+  await expect(page.getByRole('heading', { name: t('featureLock.title') })).toHaveCount(0);
+  await page.goto('/app/settings#members');
+  const invite = page.getByRole('button', { name: t('members.invite.title'), exact: true });
+  await expect(invite).toBeVisible();
+  await expect(invite).not.toHaveAttribute('aria-disabled', 'true');
+  expect((await page.request.get(`/app/jobs/${jobId}/audit/export`)).status()).toBe(200);
 });

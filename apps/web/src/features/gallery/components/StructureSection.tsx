@@ -10,6 +10,8 @@ import {
   EvidenceHighlight,
   Link,
   Note,
+  LockedButton,
+  LockedState,
   Panel,
   Steps,
   TaskList,
@@ -86,6 +88,8 @@ export function StructureSection() {
       >
         {x.emptyBody}
       </Empty>
+      <LockedState title={x.lockedTitle}>{x.lockedBody}</LockedState>
+      <LockedButton reason={x.lockedReason}>{x.lockedAction}</LockedButton>
       <Steps label={x.stepsLabel} steps={x.steps} current={1} doneLabel={x.done} />
       <Chain label={x.chainLabel} nodes={x.chain} verified />
       <Accordion

@@ -1,9 +1,10 @@
 'use server';
 
+import { featureLock } from '@/server/features';
 import { assertJobOpen } from '@credalent/jobs';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
-import { WorkspaceError, type Invitation, type WorkspaceContext } from '@credalent/workspaces';
+import { invitationState, WorkspaceError, type Invitation, type WorkspaceContext } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
@@ -11,6 +12,7 @@ import { getJobs } from '@/server/jobs';
 import { getNotifications, outboundOn, senderFor } from '@/server/notifications';
 import { getOAuth } from '@/server/oauth';
 import { refusedToNoAccess } from '@/server/noAccess';
+import { clock } from '@/server/clock';
 import { getAudit } from '@/server/operator';
 import { getWorkspaces, inActiveWorkspace, workspaceAction } from '@/server/workspace';
 import { inviteQuery } from '../domain/accept.ts';
@@ -99,6 +101,17 @@ async function removeMember(ctx: WorkspaceContext, userId: string): Promise<void
   await getWorkspaces().removeMember(ctx, userId);
 }
 
+/**
+ * A new link restarts an expired invitation's expiry, so that one takes a seat again (AIV-P5-070); an open one holds its
+ * seat already. Each list authorises its caller before the limit is asked; an unknown invitation is the reissue's to refuse.
+ */
+async function reissueLock(ctx: WorkspaceContext, invitationId: string, jobId?: string) {
+  const workspaces = getWorkspaces();
+  const listed = jobId ? await workspaces.listJobInvitations(ctx, jobId) : await workspaces.listInvitations(ctx);
+  const invitation = listed.find((i) => i.id === invitationId);
+  return invitation && invitationState(invitation, clock()) !== 'open' ? featureLock(ctx, 'core.members') : null;
+}
+
 const logFailure = (area: string, error: unknown) =>
   // The name only: an error's detail can repeat the email typed (AGENTS.md 1.2).
   log.error({ area, 'error.type': error instanceof Error ? error.name : 'unknown' }, 'members change failed');
@@ -123,6 +136,10 @@ export async function inviteMember(_previous: InviteState, form: FormData): Prom
     const emailed = outboundOn();
     result = await inActiveWorkspace(async (ctx) => {
       await assertOwnJobs(ctx, input.jobIds);
+      // AIV-P5-070: `member.invite` first, then the members limit; at it nobody is invited and members keep access.
+      await getWorkspaces().authorize(ctx, 'member.invite');
+      const lock = await featureLock(ctx, 'core.members');
+      if (lock) return lock;
       const { invitation, token } = await getWorkspaces().inviteMember(
         ctx,
         { ...input, name: input.name || null, title: input.title || null },
@@ -139,6 +156,7 @@ export async function inviteMember(_previous: InviteState, form: FormData): Prom
     return { error: 'failed', invited: null, values };
   }
   if (!result) redirect(NO_ACCESS);
+  if ('feature' in result.value) return { ...result.value, invited: null, values };
   revalidatePath(MEMBERS);
   return { ...initialInviteState, invited: { email: input.email, ...result.value } };
 }
@@ -151,6 +169,8 @@ const inviteOwner = workspaceAction(
     if (!job) return { ok: false };
     // Nobody is invited to a closed job (AIV-P1-478).
     assertJobOpen(job);
+    const lock = await featureLock(ctx, 'core.members');
+    if (lock) return { ok: false, ...lock };
     const emailed = outboundOn();
     const { invitation, token } = await getWorkspaces().inviteToJob(
       ctx,
@@ -166,6 +186,8 @@ const inviteOwner = workspaceAction(
 const copyAgain = workspaceAction(
   'job.invite',
   async (ctx, { jobId, invitationId }): Promise<InviteOwnerResult> => {
+    const lock = await reissueLock(ctx, invitationId, jobId);
+    if (lock) return { ok: false, ...lock };
     const { invitation, token } = await getWorkspaces().reissueInvitationLink(ctx, invitationId, jobId);
     const expiresAt = invitation.expiresAt.toISOString();
     return { ok: true, link: { email: invitation.email, expiresAt, path: `/invite${inviteQuery(token)}` } };
@@ -226,6 +248,8 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
         await workspaces.changeJobAccess(ctx, input.userId, input);
       } else if (input.intent === 'remove') await removeMember(ctx, input.userId);
       else if (input.intent === 'reissue') {
+        const lock = await reissueLock(ctx, input.invitationId);
+        if (lock) return lock;
         const { invitation, token } = await workspaces.reissueInvitationLink(ctx, input.invitationId);
         const expiresAt = invitation.expiresAt.toISOString();
         link = { email: invitation.email, expiresAt, path: `/invite${inviteQuery(token)}` };
@@ -235,7 +259,7 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
     // changeRole opens its own transaction (it locks the members and re-checks the admin), so it runs after the
     // authorised context has closed, never holding a second connection inside it.
     // shortcut: a suspension landing between the two is not re-checked; give changeRole a ctx form when it next changes.
-    if (result?.value && input.intent === 'role')
+    if (result?.value && 'actorUserId' in result.value && input.intent === 'role')
       await workspaces.changeRole({ ...result.value, targetUserId: input.userId, role: input.role });
   } catch (error) {
     refusedToNoAccess(error);
@@ -246,6 +270,7 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
     return failed;
   }
   if (!result) redirect(NO_ACCESS);
+  if (result.value && 'feature' in result.value) return { ...result.value, done: previous.done, link: null };
   revalidatePath(MEMBERS);
   return { error: null, done: previous.done + 1, link };
 }

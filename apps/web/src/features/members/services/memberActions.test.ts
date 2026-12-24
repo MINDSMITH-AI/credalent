@@ -20,6 +20,9 @@ const jobs = {
   }),
   getJob: vi.fn(async (_ctx: unknown, jobId: string) => (jobId === QA ? { id: QA } : null)),
 };
+// The invitation a new link is asked for: open unless a test expires it.
+let listed: { id: string; acceptedAt: null; revokedAt: null; expiresAt: Date }[] = [];
+const invitationUntil = (expiresAt: Date) => [{ id: HEAD, acceptedAt: null, revokedAt: null, expiresAt }];
 const workspaces = {
   authorize: vi.fn(async (_ctx: unknown, action: string) => {
     calls.push(`authorize ${action}`);
@@ -39,6 +42,8 @@ const workspaces = {
     if (alongside) await (alongside as (sent: unknown, token: string) => Promise<void>)({}, TOKEN);
     return { invitation: { email: 'huda@example.com', expiresAt: EXPIRES }, token: TOKEN };
   }),
+  listInvitations: vi.fn(async () => listed),
+  listJobInvitations: vi.fn(async () => listed),
   reissueInvitationLink: vi.fn(async (_ctx: unknown, invitationId: string, jobId?: string) => {
     calls.push(`reissue ${invitationId}${jobId ? ` for ${jobId}` : ''}`);
     return { invitation: { email: 'hassan@example.com', expiresAt: EXPIRES }, token: TOKEN };
@@ -50,6 +55,13 @@ const TOKEN = '0190d4a2-0000-7000-8000-000000000001.secret+token';
 let outbound = false;
 let refused = false;
 
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+const featureLock = vi.fn(async (..._args: unknown[]): Promise<object | null> => null);
+vi.mock('@/server/features', () => ({
+  featureLock: (...args: unknown[]) => featureLock(...args),
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
+}));
 vi.mock('@/server/jobs', () => ({ getJobs: () => jobs }));
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => workspaces,
@@ -96,6 +108,8 @@ const remove = (userId: string) => {
 beforeEach(() => {
   vi.clearAllMocks();
   calls.length = 0;
+  listed = invitationUntil(new Date(Date.now() + 86_400_000));
+  featureLock.mockClear();
   logged.length = 0;
   refused = false;
 });
@@ -151,7 +165,7 @@ describe('Scenario: Creating an invitation shows a single-use link once', () => 
     outbound = false;
     jobs.listJobs.mockResolvedValueOnce([job]);
     const state = await invite();
-    expect(calls).toEqual(['invite link only']);
+    expect(calls).toEqual(['authorize member.invite', 'invite link only']);
     expect(state.invited).toEqual({
       email: 'hassan@example.com',
       expiresAt: EXPIRES.toISOString(),
@@ -174,7 +188,7 @@ describe('Scenario: Creating an invitation shows a single-use link once', () => 
     outbound = true;
     jobs.listJobs.mockResolvedValueOnce([job]);
     const state = await invite();
-    expect(calls).toEqual(['invite with email']);
+    expect(calls).toEqual(['authorize member.invite', 'invite with email']);
     expect(state.invited?.path).toBeNull();
   });
 
@@ -184,6 +198,8 @@ describe('Scenario: Creating an invitation shows a single-use link once', () => 
     form.set('invitationId', HEAD);
     const state = await manageMember(initialManageState, form);
     expect(calls).toEqual([`reissue ${HEAD}`]);
+    // An open invitation holds its seat already, so the limit is not asked.
+    expect(featureLock).not.toHaveBeenCalled();
     expect(state).toMatchObject({ error: null, done: 1, link: { email: 'hassan@example.com' } });
     expect(state.link?.path.startsWith('/invite?token=')).toBe(true);
   });
@@ -304,5 +320,28 @@ describe('Scenario: Changing a role', () => {
     refused = true;
     await expect(role()).rejects.toMatchObject({ digest: expect.stringContaining('NEXT_REDIRECT;replace;/no-access') });
     expect(workspaces.changeRole).not.toHaveBeenCalled();
+  });
+});
+
+describe('a new link for an expired invitation takes a seat again (AIV-P5-070)', () => {
+  const atLimit = { error: 'quota_reached', feature: 'core.members' };
+  beforeEach(() => {
+    listed = invitationUntil(new Date(Date.now() - 1000));
+    featureLock.mockResolvedValueOnce(atLimit);
+  });
+
+  // SAFETY: mutation check: removed reissueLock from manageMember and copyAgain -> both tests here failed
+  it('"Make a new link" is refused at the limit and reissues nothing', async () => {
+    const form = new FormData();
+    form.set('intent', 'reissue');
+    form.set('invitationId', HEAD);
+    expect(await manageMember({ error: null, done: 0, link: null }, form)).toEqual({ ...atLimit, done: 0, link: null });
+    expect(calls).toEqual([]);
+    expect(featureLock).toHaveBeenCalledWith(ctx, 'core.members');
+  });
+
+  it("'Copy the link again' is refused at the limit and reissues nothing", async () => {
+    expect(await copyInviteLinkAgain({ jobId: QA, invitationId: HEAD })).toEqual({ ok: false, ...atLimit });
+    expect(calls).toEqual(['authorize job.invite']);
   });
 });

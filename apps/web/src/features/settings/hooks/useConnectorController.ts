@@ -28,7 +28,9 @@ export function useConnectorController(saved: boolean, services = actions): Conn
         return false;
       }
       // Rejecting shows the card's "nothing was changed" message and keeps the dialog open.
-      setEnabled(await services.setConnector({ enabled: !enabled, reason }));
+      const result = await services.setConnector({ enabled: !enabled, reason });
+      if (typeof result !== 'boolean') throw new Error(result.error);
+      setEnabled(result);
       setOpen(false);
       setReason('');
       return true;

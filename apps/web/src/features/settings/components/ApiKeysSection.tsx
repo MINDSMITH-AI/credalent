@@ -3,7 +3,7 @@
 // Deviation: R-Settings.dc.html and Settings.dc.html draw no key row; its copy and states are the ticket's.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Dialog, DialogFooter, Field, Input, PreviewConfirmCard } from '@credalent/ui';
+import { Button, Dialog, DialogFooter, Field, Input, LockedButton, PreviewConfirmCard } from '@credalent/ui';
 import { useRef } from 'react';
 import { API_KEY_NAME_MAX, type ApiKeyRow, type ApiKeysView } from '../domain/apiKeys.ts';
 
@@ -11,7 +11,18 @@ const note = 'text-meta text-text-2';
 // One function for every render, so React calls it on mount only and "Copy" keeps focus when "Copied." redraws.
 const focusOnMount = (input: HTMLInputElement | null) => input?.focus();
 
-export function ApiKeysSection({ view, rows, canEdit }: { view: ApiKeysView; rows: ApiKeyRow[]; canEdit: boolean }) {
+export function ApiKeysSection({
+  view,
+  rows,
+  canEdit,
+  locked = null,
+}: {
+  view: ApiKeysView;
+  rows: ApiKeyRow[];
+  canEdit: boolean;
+  /** Why creating a key is locked by the plan (AIV-P5-070); revoking always works. */
+  locked?: string | null;
+}) {
   const t = useTranslations('integrations.apiKeys');
   const createRef = useRef<HTMLButtonElement>(null);
   // Set by a confirmed revoke: its row and button are gone, so focus goes to "Create key" instead.
@@ -24,11 +35,16 @@ export function ApiKeysSection({ view, rows, canEdit }: { view: ApiKeysView; row
           <p className={note}>{t('description')}</p>
           {!canEdit && <p className={note}>{t('readOnly')}</p>}
         </div>
-        {canEdit && (
-          <Button ref={createRef} size="compact" onClick={() => view.onCreateOpenChange(true)}>
-            {t('create')}
-          </Button>
-        )}
+        {canEdit &&
+          (locked ? (
+            <LockedButton compact reason={locked}>
+              {t('create')}
+            </LockedButton>
+          ) : (
+            <Button ref={createRef} size="compact" onClick={() => view.onCreateOpenChange(true)}>
+              {t('create')}
+            </Button>
+          ))}
       </div>
       {rows.length === 0 ? (
         <p className={note}>{t('empty')}</p>

@@ -53,6 +53,13 @@ const jobs = vi.hoisted(() => ({
 const draftCompetencies = vi.hoisted(() => vi.fn());
 const after = vi.hoisted(() => vi.fn());
 const audit = vi.hoisted(() => ({ record: vi.fn(async () => undefined) }));
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('@/server/features', () => ({
+  featureLock: async () => null,
+  featureState: async () => featureState(),
+  linkedWorkspaceHas: async () => true,
+}));
+const featureState = vi.hoisted(() => vi.fn((): { lock: object | null } => ({ lock: null })));
 vi.mock('@/server/operator', () => ({ getAudit: () => audit }));
 vi.mock('@/server/workspace', () => ({ getWorkspaces: () => workspaces }));
 vi.mock('@/server/jobs', () => ({
@@ -116,6 +123,18 @@ beforeEach(() => {
   jobs.createJob.mockImplementation(async () => ({ id: JOB, ...input, jobType: input.jobTypeId }));
   jobs.listRubricVersions.mockResolvedValue([]);
   jobs.getJob.mockResolvedValue({ id: JOB });
+});
+
+describe('at the live jobs limit (AIV-P5-070)', () => {
+  // SAFETY: mutation check: removed the limit check from shownJob -> this test failed
+  it('the preview refuses too, so nothing is offered that the confirm would refuse', async () => {
+    featureState.mockReturnValueOnce({ lock: { error: 'quota_reached', feature: 'core.jobs' } });
+    const result = await call(input);
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('live jobs limit is reached');
+    expect(workspaces.prepareConfirmation).not.toHaveBeenCalled();
+    expect(jobs.createJob).not.toHaveBeenCalled();
+  });
 });
 
 describe('Scenario: The first call previews and changes nothing', () => {

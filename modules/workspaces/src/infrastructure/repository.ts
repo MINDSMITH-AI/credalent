@@ -149,6 +149,9 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
     async updateStatus(workspaceId, status) {
       await tx.update(workspace).set({ status }).where(eq(workspace.id, workspaceId));
     },
+    async updateTrial(workspaceId, trialEndsOn, trialExtendedDays) {
+      await tx.update(workspace).set({ trialEndsOn, trialExtendedDays }).where(eq(workspace.id, workspaceId));
+    },
     async deleteWorkspace(workspaceId) {
       // Children first: grants reference members and clients, and every table references the workspace.
       await tx.delete(aiTokenUsage).where(eq(aiTokenUsage.workspaceId, workspaceId));
@@ -452,7 +455,7 @@ export async function listDirectory(tx: Tx): Promise<string[]> {
 }
 
 /** The workspace's platform facts, over its own scoped transaction; the filter and RLS both apply. */
-export async function readSummary(tx: Tx, workspaceId: string): Promise<WorkspaceSummary | null> {
+export async function readSummary(tx: Tx, workspaceId: string): Promise<Omit<WorkspaceSummary, 'trialEnded'> | null> {
   const [found] = await tx
     .select({
       id: workspace.id,
@@ -461,6 +464,8 @@ export async function readSummary(tx: Tx, workspaceId: string): Promise<Workspac
       createdAt: workspace.createdAt,
       synthetic: workspace.synthetic,
       status: workspace.status,
+      trialEndsOn: workspace.trialEndsOn,
+      trialExtendedDays: workspace.trialExtendedDays,
     })
     .from(workspace)
     .where(eq(workspace.id, workspaceId));
@@ -479,9 +484,17 @@ export async function readSettings(tx: Tx, workspaceId: string): Promise<Record<
 }
 
 /** The workspace's status and created date only (AIV-P2-051), over its own scoped transaction; the filter and RLS apply. */
-export async function readStatus(tx: Tx, workspaceId: string): Promise<WorkspaceStatusFact | null> {
+export async function readStatus(
+  tx: Tx,
+  workspaceId: string,
+): Promise<(Omit<WorkspaceStatusFact, 'trialEnded'> & { trialEndsOn: string | null }) | null> {
   const [found] = await tx
-    .select({ id: workspace.id, status: workspace.status, createdAt: workspace.createdAt })
+    .select({
+      id: workspace.id,
+      status: workspace.status,
+      createdAt: workspace.createdAt,
+      trialEndsOn: workspace.trialEndsOn,
+    })
     .from(workspace)
     .where(eq(workspace.id, workspaceId));
   return found ?? null;
@@ -578,3 +591,11 @@ export function aiTokenUsageStore(tx: Tx) {
     },
   };
 }
+
+/**
+ * A subscription ends the workspace's trial (AIV-P5-057), in that subscription's transaction.
+ * The row filter and RLS both apply.
+ */
+export const endTrialAsSystem = async (tx: Tx, workspaceId: string): Promise<void> => {
+  await tx.update(workspace).set({ trialEndsOn: null }).where(eq(workspace.id, workspaceId));
+};

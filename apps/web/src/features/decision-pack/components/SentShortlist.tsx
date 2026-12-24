@@ -19,6 +19,7 @@ import { ReasonField } from './ReasonField.tsx';
 export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent; view: SendView }) {
   const t = useTranslations('decisionPack.send');
   const tShare = useTranslations('decisionPack.share');
+  const tLock = useTranslations('featureLock');
   const linkId = useId();
   const zone = zoneLabel(useTimeZone());
   const steps = [
@@ -85,7 +86,7 @@ export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent
                 confirmLabel={t('reissue')}
                 pendingLabel={t('reissuing')}
                 cancelLabel={tShare('cancel')}
-                errorMessage={t('reissueFailed')}
+                errorMessage={view.reissueLocked ? tLock('reason') : t('reissueFailed')}
                 confirmDisabled={!view.reissueReason.trim()}
                 onConfirm={() => view.onReissue(l.shareId, l.client)}
                 onCancel={() => {}}

@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import ts from 'typescript';
 
 export type Violation = { rule: string; file: string; detail: string };
 
@@ -17,6 +18,33 @@ export const FORBIDDEN_MODULE_IMPORTS: Record<string, string[]> = {
   // The assistant reads rankings and proposes stage moves (AIV-P2-028): what a candidate pays for never reaches it.
   assistant: ['billing', 'portfolio', 'ops'],
 };
+
+// AIV-P5-042 (ADR-023 point 7): the modules that score, rank or feed them (the keys above; add a module split out later
+// there) never name the billing schema or its tables, so a direct query cannot get round the import rule, and never name
+// a paid value, so no scoring or ranking function can take one as an argument.
+const BILLING_TABLE =
+  /\bbilling"?\."?[a-z_]+|pgSchema\(\s*['"]billing['"]|\b(?:plan_feature|workspace_subscription|subscription_addon|subscription_override|planFeature|workspaceSubscription|subscriptionAddon|subscriptionOverride|usage_meter|usage_item|usageMeter|usageItem)\b/;
+// shortcut: a text check, both ways. A value renamed before it is passed in (`max` for a quota) slips past, which review
+// catches; and it reads words, not meaning, so a module's own "entitlement" or "quota" (leave entitlement, say) is
+// flagged: rename it, or narrow this pattern. Words these modules use for other things are not banned: "quotable",
+// Azure's `insufficient_quota` error, an interview plan's `planId`, a `liveJobs` list.
+const PAID_VALUE =
+  /[Ee]ntitlement|(?<![Ii]nsufficient_?)[Qq]uota(?!tion|ble)|\b(?:FeatureKey|PlanFeatures|PlanFields|SubscriptionExtras|membersIncluded)\b/;
+// The words left out of PAID_VALUE (a module's own `planId` or `liveJobs` list is fine) may still never be a numeric
+// parameter: that is a plan or limit value handed to a function (ADR-023 point 7). `limit` alone is paging.
+// shortcut: a parameter, or a property of its inline type, annotated with `number`; `planId` (an id, as an interview
+// plan's is), a named type or an inferred type slips past.
+const PAID_PARAMETER = /^(?:planLimit|membersIncluded|memberLimit|seatLimit|liveJobs|jobLimit)$/;
+const takesPaidNumber = (file: string, text: string) => {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const visit = (node: ts.Node, inParameter: boolean): boolean =>
+    ((ts.isParameter(node) || (inParameter && ts.isPropertySignature(node))) &&
+      PAID_PARAMETER.test(node.name.getText(source)) &&
+      /\bnumber\b(?!\[)/.test(node.type?.getText(source) ?? '')) ||
+    !!ts.forEachChild(node, (child) => visit(child, inParameter || ts.isParameter(node)) || undefined);
+  return visit(source, false);
+};
+const RANKING_SOURCE = /\.(?:ts|tsx|mts|js|mjs|sql)$/;
 
 /** Recruiter-side modules never import candidate-accounts, so none can tell a recruiter is also a candidate (ADR-009). */
 export const RECRUITER_SIDE_MODULES = new Set([
@@ -94,7 +122,7 @@ const SOURCE = /\.(?:ts|tsx|mts|js|mjs)$/;
 // workspace, a platform setting, the feature master, a plan or the catalogue draft for an operator take no member context and check no role, so only
 // server/operator.ts, behind platformOperator(), may call them.
 const OPERATOR_ONLY_CALL =
-  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|saveDraftSkill|addSkillAlias|rejectProposal|retireDraftEntry|requestEval|decideListing|addFeature|editFeature|createPlan|editDraftPlan|putOnSale|createWorkspaceSubscription|grantComplimentaryPlus)\(/;
+  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|saveDraftSkill|addSkillAlias|rejectProposal|retireDraftEntry|requestEval|decideListing|addFeature|editFeature|createPlan|editDraftPlan|putOnSale|setDefaultPlan|createWorkspaceSubscription|changePlan|extendTrial|grantComplimentaryPlus)\(/;
 const OPERATOR_SERVER = /[/\\]src[/\\]server[/\\]operator\.ts$/;
 // AIV-P3-008: the candidate site's workspace context runs as a fixed recruiter-role actor with no member, so only the
 // candidate site (its server wiring, features and pages) may get or build it.
@@ -264,6 +292,27 @@ export function findViolations(root: string): Violation[] {
           detail: 'components/ holds .tsx only; move logic to domain/ (ADR-003)',
         });
       }
+      if (
+        kind === 'modules' &&
+        name in FORBIDDEN_MODULE_IMPORTS &&
+        RANKING_SOURCE.test(file) &&
+        !/\.test\.tsx?$/.test(file)
+      ) {
+        const text = readFileSync(file, 'utf8');
+        if (BILLING_TABLE.test(text))
+          violations.push({
+            rule: 'paying-never-changes-ranking',
+            file: rel,
+            detail: `${name} may not name the billing schema or its tables (AGENTS.md 1.8, ADR-023 point 7)`,
+          });
+        // SQL holds seeded catalogue prose ("deployments, quotas"), never a function's argument.
+        if (!file.endsWith('.sql') && (PAID_VALUE.test(text) || takesPaidNumber(file, text)))
+          violations.push({
+            rule: 'paying-never-changes-ranking',
+            file: rel,
+            detail: `${name} may not take an entitlement, plan or quota value (AGENTS.md 1.8, ADR-023 point 7)`,
+          });
+      }
       if (!SOURCE.test(file)) continue;
 
       if (kind === 'apps' && OPS_AREA.test(file) && !/\.test\.tsx?$/.test(file)) {
@@ -318,7 +367,7 @@ export function findViolations(root: string): Violation[] {
           rule: 'operator-only-writes',
           file: rel,
           detail:
-            'changeStatus, pausePublicListings, setApprovalRequired, the catalogue draft writes, requestEval, publishDraft, discardDraft and decideListing are called only from server/operator.ts (ADR-012, ADR-013)',
+            'changeStatus, pausePublicListings, setApprovalRequired, the catalogue draft writes, requestEval, publishDraft, discardDraft, decideListing, the subscription writes (changePlan among them) and extendTrial are called only from server/operator.ts (ADR-012, ADR-013)',
         });
 
       if (

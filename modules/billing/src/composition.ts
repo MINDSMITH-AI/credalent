@@ -1,9 +1,13 @@
 // Builds the billing module for an app (ADR-002: only apps import this).
 import type { AuditContract } from '@credalent/audit';
-import type { Db } from '@credalent/db/client';
+import type { Db, Tx } from '@credalent/db/client';
+import { sql } from 'drizzle-orm';
+import type { Handler } from '@credalent/db/consumer';
+import type { EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
 import { billingUseCases } from './application/entitlements.ts';
+import { entitlementUseCases, type EntitlementPorts } from './application/workspaceEntitlements.ts';
 import { featureUseCases } from './application/features.ts';
 import type {
   BillingContract,
@@ -11,20 +15,26 @@ import type {
   PlanContract,
   SubscriptionConsole,
   SubscriptionReader,
+  UsageContract,
   VatMasterContract,
+  FeatureKey,
+  WorkspaceEntitlementsContract,
 } from './contracts/index.ts';
 import { planUseCases } from './application/plans.ts';
 import { subscriptionReadUseCases, subscriptionUseCases, type Ports } from './application/subscriptions.ts';
+import { usageUseCases, type UsagePorts } from './application/usage.ts';
 import { vatUseCases } from './application/vat.ts';
-import { featureStore } from './infrastructure/featureStore.ts';
-import { planStore } from './infrastructure/planStore.ts';
+import { featureStore, listFeatures } from './infrastructure/featureStore.ts';
+import { findDefaultPlan, findPlan, planStore } from './infrastructure/planStore.ts';
 import { subscriptionStore } from './infrastructure/repository.ts';
+import { inbox } from './infrastructure/schema.ts';
 import {
   complimentaryStore,
   countWorkspacesByPlan,
   findSubscriptionExtras,
   workspaceSubscriptionStore,
 } from './infrastructure/subscriptionStore.ts';
+import { usageStore } from './infrastructure/usageStore.ts';
 import { vatStore } from './infrastructure/vatStore.ts';
 
 /** `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. */
@@ -65,7 +75,7 @@ export function createVatMaster(
 export function createSubscriptions(
   db: Db,
   audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
-  exists: Pick<Ports, 'workspaceExists' | 'accountExists'>,
+  app: Pick<Ports, 'workspaceExists' | 'accountExists' | 'seatsInUse' | 'onSubscribed'>,
   now: () => Date = () => new Date(),
 ): SubscriptionConsole {
   return subscriptionUseCases({
@@ -73,17 +83,118 @@ export function createSubscriptions(
       withWorkspace(db, workspaceId, (tx) => work(workspaceSubscriptionStore(tx, audit, workspaceId))),
     inAccount: (accountId, work) => withCandidateAccount(db, accountId, (tx) => work(complimentaryStore(tx, audit))),
     countByPlan: (today) => db.transaction((tx) => countWorkspacesByPlan(tx, today)),
-    ...exists,
+    ...app,
     newId: () => uuidv7(),
     now,
   });
 }
 
-// For the entitlement check (#1356); no app builds it yet.
 /** A workspace's add-ons and live overrides, keyed on the request context's workspace id (ADR-012 point 6, #1356). */
 export function createSubscriptionReader(db: Db, now: () => Date = () => new Date()): SubscriptionReader {
   return subscriptionReadUseCases({
-    find: (workspaceId) => db.transaction((tx) => findSubscriptionExtras(tx, workspaceId)),
+    find: (workspaceId, today) => db.transaction((tx) => findSubscriptionExtras(tx, workspaceId, today)),
     now,
   });
+}
+
+/**
+ * Holds one workspace's counted limit (members, live jobs) to the end of `tx`, so two calls adding one at once cannot
+ * both count below it (AIV-P5-070). A transaction-scoped advisory lock.
+ */
+export async function claimLimit(tx: Tx, workspaceId: string, key: FeatureKey): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`billing.limit:${workspaceId}:${key}`}, 0))`);
+}
+
+/**
+ * The entitlement check (AIV-P5-042, ADR-023). `pilot` is the composition root's `PILOT_MODE` (the module cannot read
+ * an app's environment); on, nothing is read and every key is granted. `memo` wraps the read so one request works it
+ * out once: the web app passes React's `cache`. Without it every call reads. Plans and subscriptions are platform data
+ * (ADR-012 point 6), so there is no workspace scope: the subscription read filters on the id.
+ */
+export function createEntitlements(
+  db: Db,
+  {
+    pilot,
+    now = () => new Date(),
+    memo,
+  }: { pilot: boolean; now?: () => Date; memo?: NonNullable<EntitlementPorts['memo']> },
+): WorkspaceEntitlementsContract {
+  return entitlementUseCases({
+    pilot,
+    now,
+    ...(memo && { memo }),
+    inTransaction: (work) => db.transaction((tx) => work(entitlementStore(tx, now))),
+  });
+}
+
+const entitlementStore = (tx: Tx, now: () => Date) => ({
+  // The plan and members in force on the clock's UTC day, so a plan change applies from its day (AIV-P5-057).
+  subscription: (workspaceId: string) => findSubscriptionExtras(tx, workspaceId, now().toISOString().slice(0, 10)),
+  plan: (id: string) => findPlan(tx, id),
+  defaultPlan: () => findDefaultPlan(tx),
+  master: () => listFeatures(tx),
+});
+
+/**
+ * `timeZoneOf` is the workspaces module's setting, read by the composition root (this module cannot import it);
+ * `pilot` is its `PILOT_MODE`: counting goes on, and no unit is overage.
+ */
+export type MeterConfig = { pilot: boolean; timeZoneOf: UsagePorts['timeZoneOf']; now?: () => Date };
+
+const usage = ({ pilot, timeZoneOf, now = () => new Date() }: MeterConfig) =>
+  usageUseCases({
+    storeFor: usageStore,
+    timeZoneOf,
+    entitlementOf: async (tx, workspaceId, key) => {
+      const read = entitlementUseCases({ pilot, now, inTransaction: (work) => work(entitlementStore(tx, now)) });
+      return (await read.entitlementsFor(workspaceId))[key];
+    },
+    now,
+  });
+
+/** What the meters have counted, for a caller of `check` (AIV-P5-045). Reads in the workspace's scope. */
+export function createUsage(db: Db, config: MeterConfig): UsageContract {
+  const meters = usage(config);
+  return {
+    usedThisMonth: (workspaceId, key) =>
+      withWorkspace(db, workspaceId, async (tx) => (await meters.usageNow(tx, workspaceId, key)).used),
+    counted: (workspaceId, key, itemId) =>
+      withWorkspace(db, workspaceId, (tx) => meters.counted(tx, workspaceId, key, itemId)),
+    usageIn: (workspaceId, key, month) =>
+      withWorkspace(db, workspaceId, (tx) => meters.usageIn(tx, workspaceId, key, month)),
+  };
+}
+
+/** What the meter reads of a finished check: the application checked, and whether it was its first. */
+type MeteredRun = { applicationId?: string | undefined; firstCheck?: boolean | undefined };
+
+/**
+ * The worker's meter of evidence checks: one per application (one applicant on one job), counted once ever, the first
+ * time its evidence is checked (owner, 23 Dec 2026; README, "Meters"). A later run on the same application counts
+ * nothing (`firstCheck` false, or counted already), one checked before the meter existed included; an event without
+ * `firstCheck` (an older worker's) counts as a first. An event with no application (a match run's candidate) is not counted. `event` is the evidence module's
+ * `EvidenceMapped.v1`, passed by the composition root. It is a handler of its own, so its failure is retried and rolls
+ * back no other handler's work.
+ * shortcut: it shares that event's queue, so a meter that keeps failing holds a consumer slot for each back-off; give
+ * meters their own queue (a second send by the relay) if that ever slows assessment.
+ */
+export function createEvidenceCheckMeterHandler({
+  event,
+  ...config
+}: MeterConfig & { event: EventDefinition<MeteredRun> }): Handler<MeteredRun> {
+  const meters = usage(config);
+  return {
+    event,
+    inbox,
+    consumer: 'billing.meter.evidence-checks',
+    handle: async (tx, { applicationId, firstCheck }, { workspaceId, occurredAt }) => {
+      if (!applicationId || firstCheck === false) return;
+      await meters.record(tx, {
+        workspaceId,
+        featureKey: 'evidence.checks',
+        itemId: applicationId,
+        at: new Date(occurredAt),
+      });
+    },
+  };
 }

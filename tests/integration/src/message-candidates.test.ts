@@ -39,7 +39,7 @@ vi.mock('../../../apps/web/src/server/env.ts', () => ({
     NOTIFICATIONS_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
   }),
 }));
-vi.mock('../../../apps/web/src/server/db.ts', () => ({ getDb: () => web.db() }));
+vi.mock('../../../apps/web/src/server/db.ts', () => ({ getDb: () => web.db(), getSideDb: () => web.db() }));
 // The page refresh after recording, which needs a Next.js request.
 vi.mock('../../../apps/web/node_modules/next/cache.js', () => ({ revalidatePath: () => undefined }));
 vi.mock('../../../apps/web/src/server/auth.ts', () => ({

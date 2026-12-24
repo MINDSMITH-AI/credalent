@@ -1,6 +1,6 @@
 # ADR-023: How plan features gate the app (entitlements)
 
-- **Status:** Accepted, 11 Dec 2026. The owner accepted points 1, 5 and 6 as proposed (on #1367); points 2, 3, 4, 7 and 8 are the developer's; extended 23 Dec 2026 (points 9 to 15).
+- **Status:** Accepted, 11 Dec 2026. The owner accepted points 1, 5 and 6 as proposed (on #1367); points 2, 3, 4, 7 and 8 are the developer's; extended 23 Dec 2026 (points 9 to 15) and again that day (points 16 to 20).
 - **Ticket:** AIV-P5-038 (#1367), epic AIV-P2-E08 (#291). Gates AIV-P5-039 to AIV-P5-045 (#1353 to #1359).
 - **Extends:** AGENTS.md 1.8 (paying never changes ranking) and its architecture test. Changes no other rule.
 
@@ -40,13 +40,26 @@ Gating the app on a paid plan touches the safety rules: paying never changes ran
     _Owner, 23 Dec 2026._
 15. **Candidate Plus stays a separate model:** one plan and one price in code, not driven by the feature master, until a second candidate plan exists.
     _Owner, 23 Dec 2026._
+16. **One evidence check is one applicant on one job**, counted the first time their evidence is checked, in the workspace's month. Re-runs (a scoring guide re-approval, a new source, a resolved contradiction, a platform re-read) and talent-match runs on non-applicants never count, and a re-run is never held.
+    _Owner, 23 Dec 2026._
+17. **A trial that ends without a subscription has no pause:** the workspace reads the default plan (point 9), and nothing is refused, hidden, reordered or deleted because a trial ended. The workspace's admins are told; the operator console shows it.
+    _Owner, 23 Dec 2026._
+18. **A plan on sale stays frozen.** A price change is AIV-P5-072 (#1388); any other change is a new plan and moving workspaces to it (AIV-P5-057).
+    _Owner, 23 Dec 2026._
+19. **When an agreed override ends, nothing runs:** the plan's value applies again when read, and the end date is in the audit entry written when it was agreed.
+    _Owner, 23 Dec 2026._
+20. **The connector's key is `api.connector`.** Plans saved before it existed hold no value for it and read it Off (point 10); the way back is a new plan with the default mark moved, or an agreed override.
+    _Owner, 23 Dec 2026._
 
 Feature keys never change once a plan uses them; renaming a feature changes its label only (artboard 5.1).
 
 ## Consequences
 
+- **Overage is recorded at a constant price** until a plan can store whether it sells overage, and nothing bills it.
+- **A plan change applied "now" has no proration** (owner to decide before real billing).
 - **Build tickets follow this ADR.** AIV-P5-039 (#1353) to AIV-P5-045 (#1359) are amended where they differ, and AIV-P4-001 (#164) states which part of the billing contract it builds: the typed key list and the one check. Until the owner accepts, they build nothing that depends on points 1, 5 or 6.
 - **Intake, evidence and interviews cannot import `billing`.** A quota that holds new CVs, an evidence check over quota or a locked live interview (point 5) is therefore applied by the composition root, which calls the check and tells the module only what to do, never why. AIV-P5-043 (#1357) settles the mechanism and keeps these modules free of any plan value.
 - **The worker gets the same guard as the web app,** built with AIV-P5-043 (#1357), since worker job intake is an edge (point 5).
 - **One more thing to read on every request.** The per-request memo keeps it to one read. If it shows up in a measurement, point 4's cache is the next step.
 - **Owner decisions record the product rules; the code never decides them.** A pilot customer sees no plan, price or lock, whatever is stored.
+- **The usage meters are the one exception to point 8's platform data** (AIV-P5-045, #1359): `billing.usage_item`, `billing.usage_meter` and `billing.inbox` are workspace-owned with forced row-level security, and invoicing reads them one workspace at a time, in that workspace's scope.

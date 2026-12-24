@@ -1,3 +1,4 @@
+import { linkedWorkspaceHas } from './features';
 import 'server-only';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
@@ -12,7 +13,7 @@ import {
   type TeamInbox,
 } from '@credalent/notifications/composition';
 import { log } from '@credalent/observability';
-import type { WorkspaceContext } from '@credalent/workspaces';
+import { DEFAULT_ACCENT, type WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from './auth';
 import { getDb } from './db';
 import { env } from './env';
@@ -31,6 +32,8 @@ export {
   statusesByCause,
   type CandidateEmail,
 } from '@credalent/notifications/composition';
+
+const DEFAULT_LOOK = { accent: DEFAULT_ACCENT, brandColor: null, logoFileId: null };
 
 let notifications: (NotificationsContract & TeamInbox) | undefined;
 let audit: AuditContract | undefined;
@@ -53,7 +56,11 @@ type Scope = Pick<WorkspaceContext, 'tx' | 'workspaceId'>;
  * type with the branding or rasterise SVG to PNG (ADR-016 point 2) when branded email is sent in volume.
  */
 async function readEmailBranding(ctx: Scope) {
-  const { name, accent, brandColor, logoFileId } = await getWorkspaces().getBranding(ctx);
+  const saved = await getWorkspaces().getBranding(ctx);
+  // AIV-P5-070: without `brand.workspace` the email goes in Credalent's default look, never held back; the saved
+  // branding is kept.
+  const own = await linkedWorkspaceHas(ctx.workspaceId, 'brand.workspace');
+  const { name, accent, brandColor, logoFileId } = own ? saved : { ...saved, ...DEFAULT_LOOK };
   const read = getCleanFileReader();
   const file =
     logoFileId && read

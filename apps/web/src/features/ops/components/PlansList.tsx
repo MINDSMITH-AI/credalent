@@ -12,7 +12,7 @@ import {
   SuccessBanner,
   type DataTableColumn,
 } from '@credalent/ui';
-import { Lock } from 'lucide-react';
+import { Lock, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { displayStatus, type Feature, type Plan, type PlanAudience, type PlanText } from '../domain/plans.ts';
 import { PlanMatrix } from './PlanMatrix.tsx';
@@ -66,7 +66,21 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
     basis: { kind: 'not-available', label: t('notAvailable') },
     cell: () => <NotAvailable label={t('notAvailable')} />,
   },
-  { id: 'status', header: t('columns.status'), nowrap: true, cell: (row) => status(t, row) },
+  {
+    id: 'status',
+    header: t('columns.status'),
+    nowrap: true,
+    cell: (row) => (
+      <span className="flex flex-col items-start gap-1">
+        {status(t, row)}
+        {row.isDefault && (
+          <Chip tone="neutral" icon={<Star aria-hidden="true" className="size-3.5" />}>
+            {t('defaultPlan.badge')}
+          </Chip>
+        )}
+      </span>
+    ),
+  },
   {
     id: 'actions',
     header: t('columns.actions'),
@@ -94,6 +108,8 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
  * - The breadcrumb's "Billing" is text, not a link: the Billing page and the console sidebar group are AIV-P5-053
  *   (#1380). No Credalent assistant panel (AIV-P5-064).
  * - The intake features' rows of the comparison table (AIV-P2-176) are on no artboard; they are drawn like the others.
+ * - The default plan's chip and "Make default" / "Remove default" on a workspace plan on sale (AIV-P5-042) are on no
+ *   artboard: ADR-023 point 9 needs an operator to mark the plan.
  * A private plan reads "Private" whether or not it is on sale, as the artboard lists Enterprise.
  */
 export function PlansList({

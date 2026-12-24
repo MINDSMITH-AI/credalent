@@ -47,13 +47,13 @@ function setup() {
     master: async () => master,
     insert: async (p) => {
       log.push('insert');
-      plans.push({ ...p, updatedAt: V1 });
+      plans.push({ ...p, isDefault: false, updatedAt: V1 });
     },
     updateDraft: async (p, expected) => {
       const at = plans.findIndex((plan) => plan.id === p.id && plan.status === 'draft' && plan.updatedAt === expected);
       if (at < 0) return false;
       log.push('update');
-      plans[at] = { ...p, updatedAt: V2 };
+      plans[at] = { ...p, isDefault: false, updatedAt: V2 };
       return true;
     },
     find: async (id) => {
@@ -64,6 +64,15 @@ function setup() {
       log.push('markOnSale');
       const plan = plans.find((p) => p.id === id);
       if (plan) plan.status = 'on_sale';
+    },
+    defaultPlan: async () => plans.find((p) => p.isDefault) ?? null,
+    lockDefault: async () => {
+      log.push('lockDefault');
+    },
+    markDefault: async (id, isDefault) => {
+      log.push(`markDefault ${id} ${isDefault}`);
+      const plan = plans.find((p) => p.id === id);
+      if (plan) plan.isDefault = isDefault;
     },
     recordPlatform: async (entry) => {
       log.push('audit');
@@ -252,6 +261,68 @@ describe('a description with a contact detail (AIV-P5-077)', () => {
     expect(run.audit[1]).toMatchObject({
       before: { planDescription: null },
       after: { planDescription: fields.description },
+    });
+  });
+});
+
+const onSale = (id: string, name: string, isDefault = false): Plan => ({
+  ...fields,
+  audience: 'workspace',
+  name,
+  id,
+  status: 'on_sale',
+  isDefault,
+  updatedAt: V1,
+});
+describe('setDefaultPlan (AIV-P5-042)', () => {
+  const reason = 'Starter replaces Team';
+
+  it('moves the mark, clearing the old one first, and audits last with the reason', async () => {
+    const { uc, plans, log, audit } = setup();
+    plans.push(onSale('a', 'Starter', true), onSale('b', 'Team'));
+    await uc.setDefaultPlan({ operatorId: 'op', planId: 'b', isDefault: true, reason });
+    expect(plans.map((p) => p.isDefault)).toEqual([false, true]);
+    expect(log).toEqual(['lockDefault', 'markDefault a false', 'markDefault b true', 'audit']);
+    expect(audit).toEqual([
+      {
+        actorId: 'op',
+        action: 'plan.default_set',
+        subject: { type: 'plan', id: 'b' },
+        note: reason,
+        before: { defaultPlanName: 'Starter' },
+        after: { defaultPlanName: 'Team' },
+      },
+    ]);
+  });
+
+  it('removes the mark', async () => {
+    const { uc, plans, audit } = setup();
+    plans.push(onSale('a', 'Starter', true));
+    await uc.setDefaultPlan({ operatorId: 'op', planId: 'a', isDefault: false, reason });
+    expect(plans[0]?.isDefault).toBe(false);
+    expect(audit[0]).toMatchObject({ action: 'plan.default_cleared', after: { defaultPlanName: null } });
+  });
+
+  it.each([
+    ['a draft', { status: 'draft' as const }, true, reason, 'default_not_allowed'],
+    ['a candidate plan', { audience: 'candidate' as const }, true, reason, 'default_not_allowed'],
+    ['the plan already marked', { isDefault: true }, true, reason, 'unchanged'],
+    ['a plan that is not marked', {}, false, reason, 'unchanged'],
+    ['no reason', {}, true, '  ', 'reason_required'],
+  ])('refuses %s and changes nothing', async (_name, change, isDefault, why, code) => {
+    const { uc, plans, audit, log } = setup();
+    plans.push({ ...onSale('a', 'Starter'), ...change });
+    await expect(uc.setDefaultPlan({ operatorId: 'op', planId: 'a', isDefault, reason: why })).rejects.toMatchObject({
+      code,
+    });
+    expect(audit).toEqual([]);
+    expect(log.filter((line) => line.startsWith('markDefault'))).toEqual([]);
+  });
+
+  it('refuses a plan that does not exist', async () => {
+    const { uc } = setup();
+    await expect(uc.setDefaultPlan({ operatorId: 'op', planId: 'x', isDefault: true, reason })).rejects.toMatchObject({
+      code: 'not_found',
     });
   });
 });

@@ -14,6 +14,7 @@ import { sql } from 'drizzle-orm';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
+import { onSmallPlan } from './plans.ts';
 import { expect, test } from './csp.ts';
 import { expand, expandAll, expectAccessible } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
@@ -566,4 +567,16 @@ test("Scenario: A shared decision pack shows the same branding as the recruiter'
   await expect(owners.getByText(/^Powered by Credalent\. People decide/)).toBeVisible();
   await expect(owners.getByRole('banner')).toContainText(workspaceName);
   await context.close();
+});
+
+// AIV-P5-043: last, as it takes the feature from this spec's own workspace.
+test('once the plan has no client page, the link holds no candidate summary, name or score', async ({ page }) => {
+  const token = await linkMadeAt(new Date());
+  await onSmallPlan(workspaceId);
+  await page.goto(`/share/${token}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'This page is not available' })).toBeVisible();
+  await expect(page.getByText('Ask your recruiter.')).toBeVisible();
+  for (const name of NAMES) await expect(page.getByText(name)).toHaveCount(0);
+  await expect(page.getByText(/of 100/)).toHaveCount(0);
+  await expectAccessible(page);
 });

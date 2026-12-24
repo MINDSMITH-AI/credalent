@@ -101,6 +101,8 @@ export function useBrandingController(
       setStatus('saving');
       try {
         const result = await save({ name, accent, logoFileId: fileId, brandColor });
+        // A plan that changed while the page was open: nothing was saved.
+        if ('feature' in result) return setStatus('failed');
         if (result.ok) return setStatus('saved');
         setLogoError(result.error);
         setStatus('idle');

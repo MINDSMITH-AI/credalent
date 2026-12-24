@@ -61,6 +61,7 @@ const team: Plan = {
     'packs.client': { kind: 'off' },
   },
   status: 'on_sale',
+  isDefault: false,
   updatedAt: '2026-11-01T00:00:00.000Z',
 };
 
@@ -222,5 +223,27 @@ describe('What they get (AIV-P5-041)', () => {
     expect(
       screen.getByText('Team AED 1,050 = AED 1,050 a month including VAT, plus any evidence checks above the quota'),
     ).toBeTruthy();
+  });
+});
+
+describe('Complimentary Plus needs an end date and a reason (AIV-P5-028)', () => {
+  // SAFETY: mutation check: stopped checkCandidateForm at the first problem -> this test failed
+  it('with neither, both errors show and nothing goes further', async () => {
+    const user = userEvent.setup();
+    render(
+      <IntlProvider {...intl}>
+        <SubscriptionFormClient plans={[team]} today="2026-11-29" features={master} />
+      </IntlProvider>,
+    );
+    await user.click(screen.getByRole('radio', { name: 'A candidate' }));
+    await user.type(screen.getByLabelText('Candidate account id'), '0190d4a2-0000-7000-8000-000000004471');
+    await user.click(preview());
+    for (const label of ['Ends on', 'Reason (required, kept in the audit log)'])
+      expect(screen.getByLabelText(label).getAttribute('aria-invalid')).toBe('true');
+    // The end date's message is its hint's sentence too, so it shows twice once it is an error.
+    expect(screen.getAllByText('Complimentary plans always have an end date.')).toHaveLength(2);
+    expect(screen.getByText('Reason (required, kept in the audit log). At least 10 characters.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Create subscription' })).toBeNull();
+    expect(createSubscription).not.toHaveBeenCalled();
   });
 });

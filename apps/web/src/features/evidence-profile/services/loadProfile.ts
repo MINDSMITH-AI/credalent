@@ -1,4 +1,5 @@
 import 'server-only';
+import { evidenceQuotaReached } from '@/server/features';
 import { bandPositions, listedCount, onJobRanking, tiedRank } from '@/features/ranking/domain/ranking.ts';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { parseRepositoryUrl, type EvidenceItemView, type WorkLinkRead } from '@credalent/evidence';
@@ -20,7 +21,7 @@ import { clientName, inActiveWorkspace, workspaceSteps } from '@/server/workspac
 import { cvFacts } from '../domain/cvFacts.ts';
 import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { cvDownloads } from '../domain/cvDownloads.ts';
-import { cvView, inProgressCv, type CvView } from '../domain/cvStatus.ts';
+import { cvView, waitingAtQuota, inProgressCv, type CvView } from '../domain/cvStatus.ts';
 import { duplicateNotes, type DuplicateNote } from '../domain/duplicates.ts';
 import { citation, evidenceCards, sourceNotes, type SourceNoteView } from '../domain/evidenceCards.ts';
 import { filesReadOf } from '../domain/filesRead.ts';
@@ -207,13 +208,19 @@ export async function loadProfile(
       cvLinksNotRead: status?.cv?.linksNotRead ?? 0,
     };
     const none = { resultId: null, explanation: null, competencies: [], needs: [], notes: [], cvFacts: null };
-    const cv = (rubricApproved: boolean) => {
-      if (!status) return null;
-      const view = cvView(
+    const viewOf = (rubricApproved: boolean) =>
+      status &&
+      cvView(
         { ...status, cvReceived: applicant.cvReceived, held: applicant.held },
         { jobId: job, rubricApproved },
         seesFiles,
       );
+    // Asked only when the page would say the CV is being assessed.
+    const waits = viewOf(true)?.state === 'assessing' && (await evidenceQuotaReached(ctx));
+    const cv = (rubricApproved: boolean) => {
+      const read = viewOf(rubricApproved);
+      if (!read) return null;
+      const view = waits ? waitingAtQuota(read) : read;
       // "Ask for another CV" (AIV-P1-468): the message to this applicant, for those who may write to candidates.
       return view.state === 'unreadable' && seesFiles
         ? { ...view, anotherCv: messageHref(job, { selected: [applicant.applicationId] }) }

@@ -22,7 +22,7 @@ import { erasureParticipants } from '../../../apps/backend/worker/src/erasure.ts
 // cast only (docs/00-product/personas.md).
 
 const web = vi.hoisted(() => ({ db: (): unknown => null }));
-vi.mock('../../../apps/web/src/server/db.ts', () => ({ getDb: () => web.db() }));
+vi.mock('../../../apps/web/src/server/db.ts', () => ({ getDb: () => web.db(), getSideDb: () => web.db() }));
 vi.mock('../../../apps/web/src/server/auth.ts', () => ({ getIdentity: () => null }));
 type Web = {
   deleteMine(userId: string, verifiedEmail: string): Promise<void>;

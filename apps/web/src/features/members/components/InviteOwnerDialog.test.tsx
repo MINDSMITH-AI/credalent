@@ -28,6 +28,7 @@ const view = (changes: Partial<InviteOwnerView> = {}): InviteOwnerView => ({
   reason: 'Signs off the hire for this job',
   onReasonChange: vi.fn(),
   canConfirm: true,
+  atLimit: false,
   link: null,
   emailed: null,
   copyFailed: false,

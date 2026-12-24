@@ -7,6 +7,8 @@ export type Member = {
   initials: string;
   capabilities: readonly Capability[];
   workspace: { id: string; name: string; synthetic: boolean; status: WorkspaceStatus };
+  /** The server sets it for a workspace admin only (AIV-P5-057): a notice, never a lock. */
+  trialEnded?: boolean;
 };
 
 /** One workspace in the top bar's switcher (AIV-P1-055); `current` marks the one open. */
@@ -30,6 +32,7 @@ export function shellMember({
   workspaceName,
   synthetic,
   status,
+  trialEnded,
 }: {
   name: string;
   role: Role;
@@ -37,6 +40,7 @@ export function shellMember({
   workspaceName: string;
   synthetic: boolean;
   status: WorkspaceStatus;
+  trialEnded?: boolean;
 }): Member {
   const capabilities: Capability[] = role === 'admin' || role === 'recruiter' ? ['member', 'recruiter'] : ['member'];
   return {
@@ -44,6 +48,7 @@ export function shellMember({
     initials: personInitials(name),
     capabilities,
     workspace: { id: workspaceId, name: workspaceName, synthetic, status },
+    ...(trialEnded && { trialEnded }),
   };
 }
 

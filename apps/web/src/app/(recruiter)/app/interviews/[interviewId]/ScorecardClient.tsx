@@ -29,6 +29,7 @@ export function ScorecardClient({
   summary = null,
   history = null,
   liveTasks = null,
+  liveAllowed = true,
   trail,
   from,
 }: {
@@ -37,6 +38,8 @@ export function ScorecardClient({
   history?: HistoryView | null;
   /** The revealed live tasks, for who holds the scorecard; null for anyone else, who gets no panel. */
   liveTasks?: LiveTaskView[] | null;
+  /** False when the plan has no live assistant (AIV-P5-043): no way to the live page from here. */
+  liveAllowed?: boolean;
   /** Where the page was opened from, resolved on the server (AIV-P1-710), and its token for the live page. */
   trail?: Trail;
   from?: string;
@@ -79,7 +82,7 @@ export function ScorecardClient({
       leaveBlocked={summaryBusy}
       findings={findingsOf(history)}
       {...(trail && { trail })}
-      {...(data.video && { liveHref: withOrigin(`/app/interviews/${data.interviewId}/live`, from) })}
+      {...(data.video && liveAllowed && { liveHref: withOrigin(`/app/interviews/${data.interviewId}/live`, from) })}
       effect={data.canEdit && first && <ScoreEffect state={effect} first={first.name} />}
       confirmBody={
         effect.status === 'ready' ? (

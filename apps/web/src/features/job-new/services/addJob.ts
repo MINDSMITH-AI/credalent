@@ -1,5 +1,6 @@
 'use server';
 
+import { featureLock } from '@/server/features';
 import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
 import { forbidden, unstable_rethrow } from 'next/navigation';
@@ -66,6 +67,10 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
       const options = await newJobOptions(ctx);
       // Only an active hiring owner the page offered; the jobs module checks the client is the workspace's.
       if (!offered(options.hiringOwners, input.hiringOwnerUserId)) return null;
+      // AIV-P5-070: `newJobOptions` has authorised `job.create`; then the live jobs limit.
+      const lock = await featureLock(ctx, 'core.jobs');
+      // A double submit of the job that filled the limit is saved already: the save below returns it, writing nothing.
+      if (lock && !(await getJobs().savedForRequest(ctx, requestId.data))) return lock;
       // Only after `job.create` is checked above: the kind comes from the file's own first bytes, never the name or type the
       // browser sent, and a file that is neither PDF nor Word is refused unsaved.
       // shortcut: the save trusts the browser's read, so a forged post of a corrupt PDF or any zip is stored as one; run readDocument here if that matters.
@@ -100,6 +105,7 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
   }
   if (!result) forbidden();
   if (result.value === 'refused' || !result.value) return failed;
+  if ('feature' in result.value) return { ...failed, ...result.value };
   revalidatePath('/app/jobs');
   return {
     errors: {},

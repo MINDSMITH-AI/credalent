@@ -11,20 +11,27 @@ import {
   type PlanFields,
 } from '../domain/plan.ts';
 
+/** What is written: the database sets the change time, and the default mark has its own operator action. */
+export type NewPlan = Omit<Plan, 'updatedAt' | 'isDefault'>;
+
 /** The plans over one transaction, with the platform audit write in it. */
 export type PlanStore = {
   list(): Promise<Plan[]>;
   /** The feature master, read in this transaction: a plan's features are checked against it. */
   master(): Promise<Feature[]>;
-  insert(plan: Omit<Plan, 'updatedAt'>): Promise<void>;
+  insert(plan: NewPlan): Promise<void>;
   /**
    * Rewrites a draft and its features if it is still the draft version `expectedUpdatedAt`; false, changing nothing,
    * when it is not.
    */
-  updateDraft(plan: Omit<Plan, 'updatedAt'>, expectedUpdatedAt: string): Promise<boolean>;
+  updateDraft(plan: NewPlan, expectedUpdatedAt: string): Promise<boolean>;
   /** The plan, locked for the change; null when there is none. */
   find(id: string, options?: { lock: boolean }): Promise<Plan | null>;
   markOnSale(id: string): Promise<void>;
+  defaultPlan(): Promise<Plan | null>;
+  /** One change of the default at a time, so two operators never both clear the old mark and add their own. */
+  lockDefault(): Promise<void>;
+  markDefault(id: string, isDefault: boolean): Promise<void>;
   /** The platform audit log, in this transaction (last statement before commit, AGENTS.md 3.6). */
   recordPlatform(entry: NewPlatformEntry): Promise<void>;
 };
@@ -34,6 +41,8 @@ export type Ports = { inTransaction<T>(work: (store: PlanStore) => Promise<T>): 
 /** An operator's change: the operator's id comes from the session, never the form. */
 export type CreatePlanInput = { operatorId: string; fields: PlanFields };
 export type PutOnSaleInput = { operatorId: string; planId: string; reason: string };
+/** `isDefault` false removes the mark from that plan. */
+export type SetDefaultPlanInput = { operatorId: string; planId: string; isDefault: boolean; reason: string };
 /** `expectedUpdatedAt` is the `updatedAt` of the plan the operator's form was opened on. */
 export type EditDraftPlanInput = {
   operatorId: string;
@@ -53,7 +62,7 @@ const featuresText = (p: PlanFields) =>
   ].join(', ');
 
 // Platform audit values are strings, numbers and booleans only. Every amount is the exact one in minor units.
-const valuesOf = (p: Omit<Plan, 'id' | 'updatedAt'>) => ({
+const valuesOf = (p: Omit<NewPlan, 'id'>) => ({
   planName: p.name,
   planAudience: p.audience,
   planPricing: p.pricing,
@@ -66,7 +75,7 @@ const valuesOf = (p: Omit<Plan, 'id' | 'updatedAt'>) => ({
 });
 
 // The rest of a plan's fields: only an edit records them, and only the ones it changed.
-const detailOf = (p: Omit<Plan, 'id' | 'updatedAt'>) => ({
+const detailOf = (p: Omit<NewPlan, 'id'>) => ({
   ...valuesOf(p),
   planDescription: auditableDescription(p.description),
   planYearlyPriceMinor: p.yearlyPrice?.amountMinor ?? null,
@@ -152,6 +161,33 @@ export function planUseCases({ inTransaction, newId }: Ports) {
           note: reason,
           before: valuesOf(before),
           after: valuesOf({ ...before, status: 'on_sale' }),
+        });
+      });
+    },
+
+    /**
+     * Marks a workspace plan on sale as the default, moving the mark from any other, or removes it (AIV-P5-042,
+     * ADR-023 point 9).
+     */
+    async setDefaultPlan({ operatorId, planId, isDefault, reason: raw }: SetDefaultPlanInput): Promise<void> {
+      const reason = reasonOf(raw);
+      await inTransaction(async (store) => {
+        await store.lockDefault();
+        const plan = await store.find(planId, { lock: true });
+        if (!plan) throw new PlanError('not_found');
+        if (isDefault && (plan.audience !== 'workspace' || plan.status !== 'on_sale'))
+          throw new PlanError('default_not_allowed');
+        if (plan.isDefault === isDefault) throw new PlanError('unchanged');
+        const previous = isDefault ? await store.defaultPlan() : plan;
+        if (previous) await store.markDefault(previous.id, false);
+        if (isDefault) await store.markDefault(planId, true);
+        await store.recordPlatform({
+          actorId: operatorId,
+          action: isDefault ? 'plan.default_set' : 'plan.default_cleared',
+          subject: { type: 'plan', id: planId },
+          note: reason,
+          before: { defaultPlanName: previous?.name ?? null },
+          after: { defaultPlanName: isDefault ? plan.name : null },
         });
       });
     },

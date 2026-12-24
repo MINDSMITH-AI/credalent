@@ -27,6 +27,8 @@ vi.mock('@credalent/db/with-workspace', () => ({
 vi.mock('@credalent/workspaces/composition', () => ({ channelContextAsSystem: fake.context }));
 vi.mock('@/server/apiKeys', () => ({ getApiKeys: () => ({ resolve: fake.resolve }) }));
 vi.mock('@/server/db', () => ({ getDb: () => ({}) }));
+// The plan has `api.access` here; the refusal is tests/integration/src/feature-guards.test.ts.
+vi.mock('@/server/features', () => ({ linkedWorkspaceHas: async () => true }));
 vi.mock('@/server/operator', () => ({ getAudit: () => ({}) }));
 vi.mock('@/server/files', () => ({ getFiles: () => ({ files: {} }) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ receiveChannelArrival: fake.receive }) }));

@@ -1,3 +1,4 @@
+import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { NOTE_MAX, RECIPIENTS_MAX } from '../domain/pack.ts';
@@ -43,6 +44,7 @@ export function useSendShortlistController(
   const [emailPreview, setEmailPreview] = useState<SendView['email']>({ status: 'off' });
   const [reason, setReason] = useState('');
   const [reissueReason, setReissueReason] = useState('');
+  const [reissueLocked, setReissueLocked] = useState(false);
   const [reissuing, setReissuing] = useState<string | null>(null);
   const undoUntil = page.sent?.undoUntil?.getTime() ?? 0;
   // Re-rendered when the window ends; a refused late undo closes it at once.
@@ -128,6 +130,7 @@ export function useSendShortlistController(
     reason,
     onReasonChange: setReason,
     reissueReason,
+    reissueLocked,
     onReissueReason: setReissueReason,
     async onSend() {
       if (ticked.size === 0 || noteTooLong || !recipientsComplete) return;
@@ -150,8 +153,10 @@ export function useSendShortlistController(
         reason,
       };
       try {
-        const result: SendResult = await services.sendShortlist(input);
+        const result: SendResult | FeatureLock = await services.sendShortlist(input);
         setConfirming(false);
+        // The page shows the locked state; this is a plan that changed while it was open.
+        if ('feature' in result) return setError('failed');
         if (result.status === 'error') return setError(result.error);
         setReason('');
         // Each link once, to copy (AIV-P1-477), emailed or not.
@@ -180,13 +185,17 @@ export function useSendShortlistController(
     onReissuing: (shareId) => {
       setReissuing(shareId);
       setReissueReason('');
+      setReissueLocked(false);
     },
     async onReissue(shareId, client) {
       const packId = page.sent?.packId;
       if (!packId) return;
       const url = await services.reissueClientLink({ jobId: page.jobId, packId, shareId, reason: reissueReason });
       // The card says it did not go through; the old link still works.
-      if (!url) throw new Error('reissue refused');
+      if (typeof url !== 'string') {
+        setReissueLocked(url !== null);
+        throw new Error('reissue refused');
+      }
       setReissuing(null);
       setReissueReason('');
       setLinked([{ client, url }]);

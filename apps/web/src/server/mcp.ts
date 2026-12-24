@@ -18,7 +18,9 @@ import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/
 import { z as zod, type z } from 'zod';
 import { firstRun, firstRunText, type FirstRun } from '@/features/mcp/domain/firstRun';
 import { clientOf, type McpClient } from '@/features/mcp/domain/tools';
+import type { FeatureLock } from '@/features/shell/domain/featureLock';
 import { env } from './env';
+import { featureLock } from './features';
 import { getOAuth, oauthServer } from './oauth';
 import { getAudit } from './operator';
 import { windowLimiter } from './rateLimit';
@@ -127,6 +129,15 @@ class ConnectorOff extends Error {
   }
 }
 
+/** The workspace's plan has no connector (AIV-P5-070). */
+class FeatureLocked extends Error {
+  readonly lock: FeatureLock;
+  constructor(lock: FeatureLock) {
+    super('feature locked');
+    this.lock = lock;
+  }
+}
+
 /** A write tool's confirm call whose preview is not this member's, for this tool and input, unused and unexpired. */
 class Unconfirmed extends Error {}
 
@@ -198,6 +209,11 @@ function toolCall<I extends z.ZodObject>(
         if (error instanceof ConnectorOff) {
           outcome = 'connector_off';
           return await refusal('mcp.connectorOff', { workspace: error.workspace });
+        }
+        if (error instanceof FeatureLocked) {
+          outcome = 'forbidden';
+          // MCP answers in the protocol, not by HTTP status: the refusal's body, the key only.
+          return await refusal('mcp.featureLocked', { feature: error.lock.feature });
         }
         if (error instanceof ForbiddenError) {
           outcome = 'forbidden';
@@ -274,6 +290,10 @@ export function mcpTool<I extends z.ZodObject, O extends z.ZodObject>(
         if (!(await getWorkspaces().getSettings(ctx)).connectorEnabled)
           throw new ConnectorOff((await getWorkspaces().getWorkspace(ctx))?.name ?? '');
         await getWorkspaces().authorize(ctx, action, await resource?.(ctx, parsed));
+        // AIV-P5-070 (ADR-023 point 13): the connector's own key, never `api.access`; added to the authorisation above,
+        // never in its place. The session tools open no workspace, so a member can still switch away.
+        const lock = await featureLock(ctx, 'api.connector');
+        if (lock) throw new FeatureLocked(lock);
         const result = output.parse(await handler(ctx, parsed, client));
         if (audit) {
           const { subject, after } = audit(parsed, result);

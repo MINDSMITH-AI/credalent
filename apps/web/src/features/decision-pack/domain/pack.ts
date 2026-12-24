@@ -1,3 +1,4 @@
+import type { FeatureLock } from '../../shell/domain/featureLock.ts';
 import type { HistoryStep } from '@credalent/assessment';
 import type { Recommendation } from '@credalent/interviews';
 import {
@@ -630,6 +631,8 @@ export type ShareResult =
 
 /** The pack's client links and what "Share with client" needs; null for a reader who may not share. */
 export type ClientLinks = {
+  /** The plan has no client page (AIV-P5-043): no new link; the ones already made can still be revoked. */
+  locked?: boolean;
   links: ShareSummary[];
   /** The results emails sent from the pack, newest first (AIV-P1-306). */
   results: SentResult[];
@@ -696,7 +699,9 @@ export const clientDecisionsSchema = z.strictObject({
 export type ClientDecisionsResult =
   | { status: 'sent'; respondedAt: Date }
   | { status: 'incomplete'; missing: string[] }
-  | { status: 'already_sent' | 'decided' | 'gone' | 'limited' | 'failed' };
+  /** `gone` with the lock: the plan no longer has the client page (AIV-P5-043). */
+  | ({ status: 'gone' } & Partial<FeatureLock>)
+  | { status: 'already_sent' | 'decided' | 'limited' | 'failed' };
 
 /** The client's choices as the shortlist draws them; read-only once sent. */
 export type ClientChoicesView = {

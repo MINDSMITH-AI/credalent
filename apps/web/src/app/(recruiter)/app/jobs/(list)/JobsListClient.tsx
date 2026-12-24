@@ -6,7 +6,7 @@ import { useJobsListController } from '@/features/jobs-list/hooks/useJobsListCon
 import { JobsHeader } from './JobsHeader.tsx';
 
 type Props = {
-  header: { title: string; intro: string; add: string | null };
+  header: { title: string; intro: string; add: string | null; addLocked?: string | null };
   rows: JobRow[];
   canImport: boolean;
 };

@@ -1,0 +1,3 @@
+ALTER TABLE "billing"."plan" ADD COLUMN "is_default" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "plan_default_key" ON "billing"."plan" USING btree ("is_default") WHERE "billing"."plan"."is_default";--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD CONSTRAINT "plan_default_check" CHECK (not "billing"."plan"."is_default" or ("billing"."plan"."audience" = 'workspace' and "billing"."plan"."status" = 'on_sale'));

@@ -237,6 +237,9 @@ export const ACTIONS = [
   // AIV-P2-168, AIV-P2-170: a person took an item off the Needs review list, or added the waiting CVs.
   'intake.arrival_dismissed',
   'intake.waiting_added',
+  // AIV-P5-057: an operator changed the workspace's plan or seats, or extended its trial; the reason is the note.
+  'workspace.plan_changed',
+  'workspace.trial_extended',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -290,6 +293,9 @@ export const PLATFORM_ACTIONS = [
   'workspace.reactivated',
   'workspace.approved',
   'workspace.rejected',
+  // AIV-P5-057: a change of plan or seats, or a trial extension, by the workspace's id.
+  'workspace.plan_changed',
+  'workspace.trial_extended',
   'ops.approval_mode_changed',
   // The catalogue editor (ADR-013 point 14), by the version id.
   'catalogue.draft_opened',
@@ -310,6 +316,9 @@ export const PLATFORM_ACTIONS = [
   'plan.put_on_sale',
   // AIV-P5-077: an operator changed a draft plan, with the reason as note.
   'plan.edited',
+  // AIV-P5-042: an operator marked, or unmarked, the default plan, by the plan's id.
+  'plan.default_set',
+  'plan.default_cleared',
   // AIV-P5-074: countries and VAT master data, by the published version's id.
   'vat.country_added',
   'vat.rate_added',
@@ -389,6 +398,8 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'planOnSaleFrom',
   // AIV-P5-040: every feature's value on a plan, as one string (`core.members=3, evidence.checks=200, interviews.live=addon 30000 AED`).
   'planFeatures',
+  // AIV-P5-042: the default plan's name before and after.
+  'defaultPlanName',
   // AIV-P5-074: a country's VAT rule (treatment, basis points, currency, start date) and the version that published it.
   'countryKey',
   'countryLabel',
@@ -412,6 +423,9 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   // AIV-P5-041: the add-ons (feature keys) and overrides (key, value, last day), each as one string.
   'subscriptionAddons',
   'subscriptionOverrides',
+  // AIV-P5-057: the day a change of plan or seats starts, and a trial's end day.
+  'subscriptionEffectiveOn',
+  'trialEndsOn',
 ];
 
 /** Actions where a person changes an outcome, so the reason must be written down. */
@@ -557,6 +571,8 @@ const looksPersonal = (value: Values[string]) =>
  */
 const DAY_VALUES: Partial<Record<Action, readonly string[]>> = {
   'job.application_dates_changed': ['applicationsOpenOn', 'applicationsCloseOn'],
+  'workspace.plan_changed': ['subscriptionEffectiveOn'],
+  'workspace.trial_extended': ['trialEndsOn'],
 };
 const day = z.iso.date().nullable();
 /**
@@ -568,6 +584,8 @@ const PLATFORM_DAY_KEYS: readonly string[] = [
   'subscriptionStartsOn',
   'subscriptionEndsOn',
   'planOnSaleFrom',
+  'subscriptionEffectiveOn',
+  'trialEndsOn',
 ];
 
 /** The longest reason a person gives for an audited action (AIV-P1-517). */

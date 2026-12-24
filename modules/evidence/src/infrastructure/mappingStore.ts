@@ -1,10 +1,34 @@
 import { anyOf } from '@credalent/db/any-of';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { MappingStore } from '../application/mapping.ts';
 import { pairKey, type Resolution } from '../domain/corroboration.ts';
 import { comparison, competencyLink, evidenceGap, item, mapping, mappingFailure } from './schema.ts';
+
+/** Whether a run for this person and job was stored from `since` on (and before `before`, when given). */
+export async function hasMappingRun(
+  tx: Tx,
+  workspaceId: string,
+  candidateId: string,
+  jobId: string,
+  { since, before }: { since: Date; before?: Date },
+): Promise<boolean> {
+  const rows = await tx
+    .select({ id: mapping.id })
+    .from(mapping)
+    .where(
+      and(
+        eq(mapping.workspaceId, workspaceId),
+        eq(mapping.candidateId, candidateId),
+        eq(mapping.jobId, jobId),
+        gte(mapping.createdAt, since),
+        before && lt(mapping.createdAt, before),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
 
 /** Mapping runs over a workspace-scoped transaction: the workspace filter here, row-level security below it. */
 export function mappingStore(tx: Tx): MappingStore {

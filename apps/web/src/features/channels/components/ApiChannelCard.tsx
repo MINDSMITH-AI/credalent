@@ -1,7 +1,7 @@
 'use client';
 // AIV-P2-172: the job's API switch with its standing right-to-process confirmation (AIV-P2-167), under the Add CVs
 // cards. Deviation: no artboard draws it (R-Intake.dc.html shows upload and export only); it follows their card, and its
-// copy and states are the tickets'.
+// copy and states are the tickets'. No artboard draws the plan lock either (ADR-023 point 5).
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
@@ -12,6 +12,7 @@ import {
   Dialog,
   DialogFooter,
   Link as TextLink,
+  LockedButton,
   PreviewConfirmCard,
 } from '@credalent/ui';
 import { Check, Minus } from 'lucide-react';
@@ -20,6 +21,7 @@ import type { ChannelsController } from '../domain/channels.ts';
 export function ApiChannelCard({ view, jobTitle }: { view: ChannelsController; jobTitle: string }) {
   const t = useTranslations('channels');
   const tc = useTranslations('channels.api');
+  const tl = useTranslations('featureLock');
   return (
     <Card as="section" aria-labelledby="channel-api" contentClassName="flex flex-col items-start gap-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -43,9 +45,13 @@ export function ApiChannelCard({ view, jobTitle }: { view: ChannelsController; j
           <output>{view.copied === null ? '' : view.copied ? tc('copied') : tc('copyFailed')}</output>
         </p>
       )}
+      {/* On already, from before the plan lost it: the calls are refused, and it can still be turned off. */}
+      {view.apiOn && view.apiLocked && <p className="text-meta text-text-2">{tl('reason')}</p>}
       <div className="flex flex-wrap items-center gap-4">
         {view.apiOn ? (
           <Button onClick={() => view.onTurnOffOpenChange(true)}>{tc('turnOff')}</Button>
+        ) : view.apiLocked ? (
+          <LockedButton reason={tl('reason')}>{tc('turnOn')}</LockedButton>
         ) : (
           <Button onClick={() => view.onTurnOnOpenChange(true)}>{tc('turnOn')}</Button>
         )}

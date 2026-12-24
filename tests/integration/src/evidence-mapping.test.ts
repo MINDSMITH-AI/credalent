@@ -13,14 +13,17 @@ import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates, readPersonAsSystem } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db, type Tx } from '@credalent/db';
 import { newEnvelope, type Envelope } from '@credalent/db/outbox';
+import { uuidv7 } from '@credalent/db/uuidv7';
 import { handleIn, handleWith, PermanentFailure, plainSteps, type Handler } from '@credalent/db/consumer';
 import {
   CLAIM_LIMIT,
   CV_SKILL_LIMIT,
+  EvidenceMappedV1,
   EvidenceMappingRequestedV1,
   EvidenceRecordedV1,
   type EvidenceContract,
 } from '@credalent/evidence';
+import { createEvidenceCheckMeterHandler, createUsage } from '@credalent/billing/composition';
 import { createEvidence, createEvidenceMappingHandlers } from '@credalent/evidence/composition';
 import { RubricApprovedV1 } from '@credalent/jobs';
 import { log } from '@credalent/observability';
@@ -110,6 +113,8 @@ const urlFor = (role: string) =>
 const as = <T>(userId: string, workspaceId: string, fn: (ctx: WorkspaceContext) => Promise<T>) =>
   workspaces.withWorkspace({ userId }, workspaceId, fn);
 
+/** The application `EvidenceMapped.v1` names; none unless a test gives one. */
+let applicationOf: (...args: unknown[]) => Promise<{ id: string; receivedAt: Date } | null> = async () => null;
 let handlers: Handler<unknown>[];
 const handlerFor = (type: string) => {
   const found = handlers.find((h) => h.event.type === type);
@@ -162,6 +167,7 @@ beforeAll(async () => {
     );
   const fake = fakeProvider();
   handlers = createEvidenceMappingHandlers({
+    applicationOf: (...args) => applicationOf(...args),
     ai: createAiClient({
       // Read per call, so each test's answer and failures apply.
       provider: {
@@ -349,7 +355,16 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
         citations: cite('S1', 'authored 412 of 460 commits'),
       },
     ]);
+    // AIV-P5-045: the event names the application the candidate has to the job.
+    const applicationId = '0190d4a2-0000-7000-8000-000000000a99';
+    const asked: unknown[][] = [];
+    applicationOf = async (_tx, ...ids) => {
+      asked.push(ids);
+      return { id: applicationId, receivedAt: new Date(NOW.getTime() - 3_600_000) };
+    };
     await mapNow(w1, sara, JOB);
+    applicationOf = async () => null;
+    expect(asked).toEqual([[w1, sara, JOB]]);
 
     const listed = await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, sara, JOB));
     const competencyOf = (i: (typeof listed)[number]) => i.competencies[0]?.competencyId ?? '';
@@ -411,7 +426,16 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
     ]);
     // EvidenceMapped.v1 is in the outbox for the assessment (AIV-P1-031).
     expect(await rows(w1, sql`select payload from evidence.outbox where type = 'EvidenceMapped.v1'`)).toEqual([
-      { payload: { candidateId: sara, jobId: JOB, rubricVersionId: V1, mappingId: mapping?.id } },
+      {
+        payload: {
+          candidateId: sara,
+          jobId: JOB,
+          rubricVersionId: V1,
+          mappingId: mapping?.id,
+          applicationId,
+          firstCheck: true,
+        },
+      },
     ]);
   });
 
@@ -623,21 +647,22 @@ const newCandidate = (displayName: string, email: string) =>
   });
 
 // A handler of its own: its in-process guard is not the one under test, as another replica's would not be.
-const replica = (rescheduled: Envelope[]) => {
+const replica = (rescheduled: Envelope[], now = () => NOW, rubric = () => V2) => {
   const handler = createEvidenceMappingHandlers({
+    applicationOf: (...args) => applicationOf(...args),
     ai: createAiClient({
       provider: fakeProvider({ completion: answerAt(3) }),
       budget: { spentToday: async () => ({ spent: 0, limit: 10_000_000 }), add: async () => {} },
       sleep: async () => {},
     }),
-    approvedRubric: async () => ({ id: V2, competencies }),
+    approvedRubric: async () => ({ id: rubric(), competencies }),
     applications: { jobsForCandidate: async () => [], candidatesForJob: async () => [] },
     readPerson: readPersonAsSystem,
     scheduler: {
       schedule: async (_queue, envelope) => (rescheduled.push(envelope), '1'),
       cancel: async () => undefined,
     },
-    now: () => NOW,
+    now,
   }).find((h) => h.event.type === EvidenceMappingRequestedV1.type);
   if (!handler) throw new Error('no mapping handler');
   return handler;
@@ -692,6 +717,7 @@ describe('Feature: Evidence mapping runs in order and stays bounded (AIV-P2-062)
     const rescheduled: Envelope[] = [];
     const delays: number[] = [];
     const ordered = createEvidenceMappingHandlers({
+      applicationOf: (...args) => applicationOf(...args),
       ai: createAiClient({
         provider: gated,
         budget: { spentToday: async () => ({ spent: 0, limit: 10_000_000 }), add: async () => {} },
@@ -1554,6 +1580,7 @@ describe("Feature: A candidate's score arrives sooner after her CV (AIV-P1-184)"
     let tick = NOW.getTime();
     const rescheduled: Envelope[] = [];
     const handler = createEvidenceMappingHandlers({
+      applicationOf: (...args) => applicationOf(...args),
       ai: createAiClient({
         provider: gated,
         budget: { spentToday: async () => ({ spent: 0, limit: 10_000_000 }), add: async () => {} },
@@ -2140,5 +2167,87 @@ describe('Feature: Anchors reach the mapping prompt (AIV-P1-557)', () => {
     expect(prompt).toContain('Cost and reliability. Evidence expected: Measured cost cuts.');
     // SAFETY: the level the model gives is not trusted: a claim counts nothing in the backed score whatever it says.
     expect(await scoreOf(hana)).toMatchObject({ backedScore: 0 });
+  });
+});
+
+/** The `EvidenceMapped.v1` payloads written for a candidate, oldest run first. */
+const mappedFor = async (candidateId: string) =>
+  (
+    await rows(
+      w1,
+      sql`select payload from evidence.outbox where type = 'EvidenceMapped.v1'
+        and payload->>'candidateId' = ${candidateId} order by occurred_at`,
+    )
+  ).map((row) => EvidenceMappedV1.payload.parse(row['payload']));
+const countedChecks = () =>
+  createUsage(app, { pilot: false, timeZoneOf: async () => 'Asia/Dubai' }).usageIn(w1, 'evidence.checks', '2026-11');
+const appliedAt = (id: string, receivedAt: number) => {
+  applicationOf = async () => ({ id, receivedAt: new Date(receivedAt) });
+};
+
+describe('Feature: Only an applicant’s first check is a first (AIV-P5-045)', () => {
+  const HOUR = 3_600_000;
+  let at = NOW.getTime();
+  let rubric = V2;
+  const run = async (candidateId: string) => {
+    const handler = replica(
+      [],
+      () => new Date((at += HOUR)),
+      () => rubric,
+    );
+    // Asked for after the newest run, so it is not served by it (AIV-P1-184).
+    const request = newEnvelope(EvidenceMappingRequestedV1, {
+      workspaceId: w1,
+      payload: { candidateId, jobId: JOB },
+      occurredAt: new Date((at += HOUR)),
+    });
+    await handleWith(handler, plainSteps(app, w1), request.payload, request);
+  };
+  const meterRead = async (payload: ReturnType<typeof EvidenceMappedV1.payload.parse>) => {
+    const meter = createEvidenceCheckMeterHandler({
+      event: EvidenceMappedV1,
+      pilot: false,
+      timeZoneOf: async () => 'Asia/Dubai',
+      now: () => NOW,
+    });
+    const envelope = newEnvelope(EvidenceMappedV1, { workspaceId: w1, payload, occurredAt: NOW });
+    await handleWith(meter, plainSteps(app, w1), envelope.payload, envelope);
+  };
+  // SAFETY: mutation check: made the mapping-run read find nothing -> this test failed (every run read as a first)
+  it('a re-run of an application checked before the meter existed counts nothing and adds no overage', async () => {
+    const rana = await newCandidate('Rana Khalil', 'rana.khalil.first@example.com');
+    await recordCv(rana, claim);
+    completion = answerAt(3);
+    appliedAt(uuidv7(), at);
+    rubric = V2;
+    await run(rana);
+    // The same evidence again (its stored run is published again), then a re-approved guide (a new run).
+    await run(rana);
+    rubric = V1;
+    await run(rana);
+    const [before, unchanged, reapproved] = await mappedFor(rana);
+    expect([before?.firstCheck, unchanged?.firstCheck, reapproved?.firstCheck]).toEqual([true, false, false]);
+    // The meter did not exist for the first run: it receives only the later two.
+    if (!unchanged || !reapproved) throw new Error('not published');
+    await meterRead(unchanged);
+    await meterRead(reapproved);
+    expect(await countedChecks()).toMatchObject({ used: 0, overageUnits: 0 });
+  });
+
+  it('a talent-match run before the person applied is not their check: their first as an applicant counts', async () => {
+    const omar = await newCandidate('Omar Haddad', 'omar.haddad.first@example.com');
+    await recordCv(omar, claim);
+    completion = answerAt(3);
+    applicationOf = async () => null;
+    rubric = V2;
+    await run(omar);
+    appliedAt(uuidv7(), at + 1);
+    await run(omar);
+    const [match, first] = await mappedFor(omar);
+    expect(match?.applicationId).toBeUndefined();
+    expect(first?.firstCheck).toBe(true);
+    if (!first) throw new Error('not published');
+    await meterRead(first);
+    expect((await countedChecks()).used).toBe(1);
   });
 });

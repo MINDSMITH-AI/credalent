@@ -15,6 +15,7 @@ vi.mock('@/server/operator', () => ({
   getWorkspaceFacts: (id: string) => getWorkspaceFacts(id),
   getAudit: () => ({ recordPlatform }),
   listOperatorActions: async () => [],
+  getWorkspaceSubscription: async () => null,
 }));
 vi.mock('next/navigation', () => ({
   notFound: () => {

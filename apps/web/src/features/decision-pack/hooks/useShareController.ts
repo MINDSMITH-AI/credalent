@@ -39,6 +39,7 @@ export function useShareController(
       const recipients = valid();
       if (!recipients) return false;
       const result = await services.shareWithClient({ jobId: pack.jobId, packId: pack.packId, recipients, reason });
+      if ('feature' in result) throw new Error(result.error);
       if (result.status === 'error') {
         setRawData(result.error === 'rawData');
         // Rejecting shows the card's "nothing was sent" message and keeps the dialog open.

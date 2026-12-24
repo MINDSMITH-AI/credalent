@@ -5,9 +5,17 @@ import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { WorkspaceTags } from '@/features/ops/components/WorkspaceBadges.tsx';
 import { WorkspaceDetail } from '@/features/ops/components/WorkspaceDetail.tsx';
+import { sellablePlans } from '@/features/ops/domain/subscriptions.ts';
 import { nextChange } from '@/features/ops/domain/workspaces.ts';
 import { Breadcrumb, PageHeader } from '@credalent/ui';
-import { getAudit, getWorkspaceFacts, listOperatorActions, platformOperator } from '@/server/operator';
+import {
+  getAudit,
+  getWorkspaceFacts,
+  getWorkspaceSubscription,
+  listOperatorActions,
+  platformOperator,
+} from '@/server/operator';
+import { AccountActionsClient } from './AccountActionsClient.tsx';
 import { AiBudgetClient } from './AiBudgetClient.tsx';
 import { StatusChangeClient } from '../../StatusChangeClient.tsx';
 
@@ -32,9 +40,10 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
     subject: { type: 'workspace', id: workspace.id },
   });
   const change = nextChange(workspace.status);
-  const [t, history] = await Promise.all([
+  const [t, history, account] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),
     listOperatorActions(workspace.id),
+    getWorkspaceSubscription(workspace.id),
   ]);
   return (
     <>
@@ -56,7 +65,30 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
           change && <StatusChangeClient workspace={{ id: workspace.id, name: workspace.name }} change={change} />
         }
       />
-      <WorkspaceDetail workspace={workspace} history={history}>
+      <WorkspaceDetail
+        workspace={workspace}
+        history={history}
+        accountActions={
+          account && (
+            <AccountActionsClient
+              workspaceId={workspace.id}
+              subscription={account.subscription}
+              plans={sellablePlans(account.plans).map((plan) => ({ id: plan.id, name: plan.name }))}
+              trial={
+                workspace.trialEndsOn
+                  ? {
+                      workspaceId: workspace.id,
+                      name: workspace.name,
+                      endsOn: workspace.trialEndsOn,
+                      extendedDays: workspace.trialExtendedDays,
+                      today: account.today,
+                    }
+                  : null
+              }
+            />
+          )
+        }
+      >
         <AiBudgetClient workspaceId={workspace.id} ai={workspace.ai} />
       </WorkspaceDetail>
     </>

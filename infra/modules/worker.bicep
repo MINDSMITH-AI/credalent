@@ -25,6 +25,8 @@ param emailSender string
 param blobUrl string
 @description('Whether Defender scans uploads; off in dev only (owner, 20 Nov 2026).')
 param malwareScanning bool
+@description('PILOT_MODE (AIV-P2-094, ADR-023 point 1): the same value as the web app, for the worker entitlement check.')
+param pilotMode bool = true
 @description('The AI Foundry resource evidence mapping calls with the app identity (modules/ai.bicep, AIV-P1-027).')
 param aiResourceName string
 @description('The GitHub App that reads public repositories (AIV-P1-074, #406). Empty until the owner creates it and writes github-app-private-key to the vault: repository reads stay queued.')
@@ -111,6 +113,7 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
             }
             // The catalogue draft eval (AIV-P2-048): on with the `jobs` queue this same apply creates (modules/messaging.bicep).
             { name: 'CATALOGUE_EVAL', value: 'on' }
+            { name: 'PILOT_MODE', value: pilotMode ? 'on' : 'off' }
           ], githubEnv)
           resources: { cpu: json('0.25'), memory: '0.5Gi' }
           probes: [

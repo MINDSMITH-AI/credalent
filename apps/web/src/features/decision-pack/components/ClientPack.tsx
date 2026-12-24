@@ -50,3 +50,13 @@ export function ClientLinkLimited() {
     </PageContainer>
   );
 }
+
+/** The workspace's plan no longer has this page (AIV-P5-043): no candidate summary, name or score. */
+export function ClientLinkLocked() {
+  const t = useTranslations('clientPack');
+  return (
+    <PageContainer as="main" id="content" tabIndex={-1}>
+      <PageHeader title={t('lockedTitle')} description={t('lockedBody')} />
+    </PageContainer>
+  );
+}

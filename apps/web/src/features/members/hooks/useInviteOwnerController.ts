@@ -26,6 +26,7 @@ export function useInviteOwnerController(
   const [link, setLink] = useState<InviteLink | null>(null);
   const [emailed, setEmailed] = useState<string | null>(null);
   const [copyFailed, setCopyFailed] = useState(false);
+  const [atLimit, setAtLimit] = useState(false);
   const input = { jobId, role, name, email: email.trim(), reason };
 
   return {
@@ -33,6 +34,7 @@ export function useInviteOwnerController(
     onOpenChange: (next: boolean) => {
       setOpen(next);
       if (!next) return;
+      setAtLimit(false);
       setLink(null);
       setEmailed(null);
     },
@@ -46,9 +48,11 @@ export function useInviteOwnerController(
     link: link && copyLink(link),
     emailed,
     copyFailed,
+    atLimit,
     async onConfirm() {
       const result = await services.inviteToJob(input);
       // Rejecting shows the card's "nothing was changed" message and keeps the dialog open.
+      setAtLimit(!result.ok && !!result.feature);
       if (!result.ok) throw new Error('invite failed');
       setOpen(false);
       setName('');
@@ -61,6 +65,7 @@ export function useInviteOwnerController(
     async onCopyAgain(invitationId: string) {
       const result = await services.copyInviteLinkAgain({ jobId, invitationId });
       setCopyFailed(!result.ok);
+      setAtLimit(!result.ok && !!result.feature);
       if (!result.ok) return;
       setEmailed(null);
       setLink(result.link);

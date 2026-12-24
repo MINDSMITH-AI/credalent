@@ -5,7 +5,13 @@ import { sendClientDecisions } from './clientDecisions.ts';
 // against PostgreSQL in tests/integration/src/client-share.test.ts. Synthetic ids only.
 const respond = vi.hoisted(() => vi.fn());
 const queueEmail = vi.hoisted(() => vi.fn());
-vi.mock('@/server/decisions', () => ({ getClientShares: () => ({ respond }) }));
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('@/server/features', () => ({
+  featureLock: async () => null,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
+}));
+vi.mock('@/server/decisions', () => ({ getClientShares: () => ({ respond, peekShare: async () => null }) }));
 vi.mock('@/server/notifications', () => ({
   getNotifications: () => ({ notifications: { queueEmail }, origin: 'https://credalent.example' }),
 }));

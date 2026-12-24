@@ -176,6 +176,13 @@
       "when": 1797335182524,
       "tag": "0024_lively_carlie_cooper",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798039109680,
+      "tag": "0025_gorgeous_ikaris",
+      "breakpoints": true
     }
   ]
 }

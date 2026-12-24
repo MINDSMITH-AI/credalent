@@ -1,3 +1,4 @@
+import { featureState, linkedWorkspaceHas } from '@/server/features';
 import { personLabel } from '@credalent/identity';
 import 'server-only';
 import { withWorkspace } from '@credalent/db/with-workspace';
@@ -73,6 +74,7 @@ export async function loadClientLinks(jobId: string, packId: string): Promise<Cl
       const owner = ownerId ? await getIdentity().getUser(ownerId) : null;
       return {
         links,
+        locked: (await featureState(ctx, 'packs.client')).lock !== null,
         results: await sentResults(ctx, packId),
         days,
         expiresAt: new Date(Date.now() + days * 86_400_000),
@@ -105,7 +107,8 @@ export type ClientShareLoad =
       /** The agency's brand colour now (AIV-P1-551), read live in the link's own workspace; nulls keep the accent. */
       brand: ClientBrand;
     }
-  | { status: 'expired' | 'revoked' | 'unknown' | 'limited' };
+  /** `locked`: the workspace's plan no longer has the client page (AIV-P5-043): no pack data at all. */
+  | { status: 'expired' | 'revoked' | 'unknown' | 'limited' | 'locked' };
 
 /**
  * The client shortlist page for a link (AIV-P2-013). No session: the token is the only credential, and it opens only its
@@ -117,18 +120,19 @@ export const loadClientShare = publicEntry(
     // Behind Azure Container Apps' ingress the last X-Forwarded-For entry is the address the ingress saw.
     const forwarded = (await headers()).get('x-forwarded-for');
     if (!allow(forwarded?.split(',').at(-1)?.trim() || 'unknown', Date.now())) return { status: 'limited' };
+    // peekShare names the link's workspace and records nothing, so the feature is asked before openShare marks and
+    // audits the open: a locked page was never seen (AIV-P5-043). The workspace is the link's own, never the request's.
+    const live = await getClientShares().peekShare(token);
+    if (live && !(await linkedWorkspaceHas(live.workspaceId, 'packs.client'))) return { status: 'locked' };
     const opened = await getClientShares().openShare(token);
     if (opened.status !== 'open') return { status: opened.status };
+    // Never a view whose workspace was not checked.
+    if (!live) return { status: 'unknown' };
     // AIV-P1-551: the colour is read live, as the logo route reads its file: under row-level security in the link's own
-    // workspace only (peekShare names it; nothing is recorded). A colour is not candidate data.
-    const live = await getClientShares().peekShare(token);
-    const brandColor = live
-      ? (
-          await withWorkspace(getDb(), live.workspaceId, (tx) =>
-            getWorkspaces().getBranding({ tx, workspaceId: live.workspaceId }),
-          )
-        ).brandColor
-      : null;
+    // workspace only. A colour is not candidate data.
+    const { brandColor } = await withWorkspace(getDb(), live.workspaceId, (tx) =>
+      getWorkspaces().getBranding({ tx, workspaceId: live.workspaceId }),
+    );
     return {
       status: 'open',
       view: clientViewFrom(opened.view),

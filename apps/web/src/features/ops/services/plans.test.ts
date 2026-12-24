@@ -1,7 +1,7 @@
 import { PlanError } from '@credalent/billing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreatePlanRequest } from '../domain/plans.ts';
-import { createPlan, editPlan, putOnSale } from './plans.ts';
+import { createPlan, editPlan, putOnSale, setDefaultPlan } from './plans.ts';
 
 // AIV-P5-027: the plans' server actions, called directly. Synthetic opaque ids.
 const THEO = '0190d4a2-0000-7000-8000-00000000a002';
@@ -10,6 +10,7 @@ const operator = vi.fn<() => Promise<{ userId: string }>>();
 const createDraftPlan = vi.fn(async (..._args: unknown[]) => PLAN);
 const putPlanOnSale = vi.fn(async (..._args: unknown[]) => {});
 const changeDraftPlan = vi.fn(async (..._args: unknown[]) => {});
+const changeDefaultPlan = vi.fn(async (..._args: unknown[]) => {});
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/server/operator', () => ({
@@ -17,6 +18,7 @@ vi.mock('@/server/operator', () => ({
   createDraftPlan: (...args: unknown[]) => createDraftPlan(...args),
   putPlanOnSale: (...args: unknown[]) => putPlanOnSale(...args),
   changeDraftPlan: (...args: unknown[]) => changeDraftPlan(...args),
+  changeDefaultPlan: (...args: unknown[]) => changeDefaultPlan(...args),
 }));
 
 const request: CreatePlanRequest = {
@@ -167,5 +169,26 @@ describe('editPlan (server action, AIV-P5-077)', () => {
     operator.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
     await expect(editPlan(edit)).rejects.toThrow('403');
     expect(changeDraftPlan).not.toHaveBeenCalled();
+  });
+});
+
+describe('setDefaultPlan (server action, AIV-P5-042)', () => {
+  const marking = { planId: PLAN, isDefault: true, reason: 'Starter replaces Team' };
+
+  it('marks the plan with the reason', async () => {
+    expect(await setDefaultPlan(marking)).toEqual({ ok: true });
+    expect(changeDefaultPlan).toHaveBeenCalledWith(PLAN, true, 'Starter replaces Team');
+  });
+
+  // SAFETY: mutation check: removed `await platformOperator()` from setDefaultPlan -> this test failed (resolved)
+  it('refuses a workspace admin who is not an operator, and changes nothing', async () => {
+    operator.mockRejectedValueOnce(new Error('403'));
+    await expect(setDefaultPlan(marking)).rejects.toThrow('403');
+    expect(changeDefaultPlan).not.toHaveBeenCalled();
+  });
+
+  it('answers a refusal as its code', async () => {
+    changeDefaultPlan.mockRejectedValueOnce(new PlanError('default_not_allowed'));
+    expect(await setDefaultPlan(marking)).toEqual({ ok: false, error: 'default_not_allowed' });
   });
 });

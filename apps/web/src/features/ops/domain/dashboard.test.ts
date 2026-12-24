@@ -6,7 +6,12 @@ import { dashboardView, statusHref } from './dashboard.ts';
 const NOW = new Date('2026-11-25T09:00:00Z');
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000);
 let n = 0;
-const ws = (status: WorkspaceStatus, createdAt = daysAgo(10)) => ({ id: `w${++n}`, status, createdAt });
+const ws = (status: WorkspaceStatus, createdAt = daysAgo(10), trialEnded = false) => ({
+  id: `w${++n}`,
+  status,
+  createdAt,
+  trialEnded,
+});
 const use = (tokens: number, dailyBudget = 1_000_000): AiTokenUse => ({
   dailyBudget,
   overridden: false,
@@ -24,12 +29,15 @@ describe('Scenario: The dashboard shows observed counts with links', () => {
           ws('pending_approval', daysAgo(1)),
           ws('pending_approval', daysAgo(3.5)),
           ws('suspended'),
+          ws('active', daysAgo(20), true),
         ],
       },
       NOW,
     );
     expect(view.statuses).toEqual([
       { status: 'active', count: 4 },
+      // AIV-P5-057: an ended trial is its own tile, not Active too, so the tiles add up.
+      { status: 'trial_ended', count: 1 },
       { status: 'pending_approval', count: 2 },
       { status: 'suspended', count: 1 },
       { status: 'rejected', count: 0 },
@@ -40,6 +48,7 @@ describe('Scenario: The dashboard shows observed counts with links', () => {
   it('waiting links to the approvals page, the other statuses to the filtered list', () => {
     expect(statusHref('pending_approval')).toBe('/ops/approvals');
     expect(statusHref('suspended')).toBe('/ops/workspaces?status=suspended');
+    expect(statusHref('trial_ended')).toBe('/ops/workspaces?status=trial_ended');
   });
 });
 
@@ -58,7 +67,7 @@ describe('Scenario: AI tokens today against budgets', () => {
 describe('Scenario: Nothing to show yet', () => {
   it('no workspace: every status is 0, none waits, and AI is "Not yet available", never 0', () => {
     const view = dashboardView(reads, NOW);
-    expect(view.statuses?.map((s) => s.count)).toEqual([0, 0, 0, 0]);
+    expect(view.statuses?.map((s) => s.count)).toEqual([0, 0, 0, 0, 0]);
     expect(view.oldestWaitingDays).toBeNull();
     expect(view.ai).toEqual({ tokens: null, nearBudget: 0, atBudget: 0 });
   });

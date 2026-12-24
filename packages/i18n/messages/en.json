@@ -781,7 +781,8 @@
       "retryFor": "Try again for {name}",
       "retryProblem": {
         "refused": "This CV is no longer waiting for a retry.",
-        "failed": "That did not work. Try again in a moment."
+        "failed": "That did not work. Try again in a moment.",
+        "quota_reached": "This month’s evidence checks are used up. This waits until more are available."
       },
       "nothingFound": "We read this CV but found nothing that speaks to this job’s competencies.",
       "reassess": "Re-assess",
@@ -789,7 +790,8 @@
       "anotherCv": "Ask for another CV",
       "anotherCvFor": "Ask for another CV from {name}",
       "notAssessed": "Not assessed yet. Only the CV has been read.",
-      "budgetUsed": "Not assessed: the daily AI budget was used up. Try again."
+      "budgetUsed": "Not assessed: the daily AI budget was used up. Try again.",
+      "notInspected": "Not inspected yet"
     },
     "linkStatus": {
       "pending": "Reading the link…",
@@ -912,6 +914,7 @@
     "signOut": "Sign out",
     "placeholder": "This page is not available yet.",
     "paused": "This workspace is paused by Credalent. You can read everything. New work is paused.",
+    "trialEnded": "Your trial has ended. Contact Credalent.",
     "workspaceSwitcher": {
       "open": "Switch workspace: {name}",
       "current": "{name} · {role}, current workspace",
@@ -1078,6 +1081,7 @@
       "auditReason": "Confirmed in {client}"
     },
     "jobDraft": {
+      "limit": "Your plan’s live jobs limit is reached. Nothing was created. Ask your workspace admin.",
       "preview": "Credalent will create this job: {job}",
       "guide": "Credalent will draft the scoring guide from this description. You approve it in Credalent, not here.",
       "created": "Created: {job}",
@@ -1205,7 +1209,8 @@
       "changed": "This interview has changed since the preview. Ask me to prepare it again.",
       "alreadySent": "The invitation for this time was already sent."
     },
-    "jobClosed": "This job is closed. Reopen it in Credalent to make changes."
+    "jobClosed": "This job is closed. Reopen it in Credalent to make changes.",
+    "featureLocked": "Your workspace’s plan does not include this ({feature}). Nothing was changed. Ask your workspace admin."
   },
   "access": {
     "forbiddenTitle": "You do not have access to this",
@@ -1381,6 +1386,18 @@
     "interviewRounds": "Interview steps (one per line)",
     "otherFacts": "Other stated facts (one per line, as Name: value)"
   },
+  "featureLock": {
+    "title": "Not in your plan",
+    "limitTitle": "You have reached your plan’s limit",
+    "ask": "Your workspace’s plan does not include this. Ask your workspace admin, or contact Credalent.",
+    "reason": "Not in your plan. Ask your workspace admin, or contact Credalent.",
+    "jobsCount": "{used} of {limit} live jobs",
+    "jobsReason": "{used} of {limit} live jobs. Ask your workspace admin, or contact Credalent.",
+    "membersReason": "{used} of {limit} members. Ask your workspace admin, or contact Credalent.",
+    "quotaLead": "Waiting",
+    "quotaBanner": "Evidence checks for this month are used up. New work waits and shows “Not inspected yet”. Nothing already assessed changes.",
+    "packsBack": "Your packs"
+  },
   "jobNew": {
     "title": "Add a job",
     "steps": "Steps",
@@ -1443,6 +1460,7 @@
     "savedNext": "Next: approve the scoring guide on this page. Candidates are assessed only after that.",
     "forbidden": "You do not have access to add jobs.",
     "errors": {
+      "limit": "Your plan’s live jobs limit is reached. Nothing was saved.",
       "title": "Add a job title.",
       "jobType": "Choose a job type.",
       "seniority": "Choose a level for this track, or set the track to Not set.",
@@ -1823,7 +1841,8 @@
       "retryFor": "Try again to read the CV of {name}",
       "retryProblem": {
         "refused": "This CV is no longer waiting for a retry.",
-        "failed": "That did not work. Try again in a moment."
+        "failed": "That did not work. Try again in a moment.",
+        "quota_reached": "This month’s evidence checks are used up. This waits until more are available."
       },
       "mentions": "{mentioned} of {total} must-haves mentioned in CV",
       "claimNote": "What the CV says, not yet checked. No score until assessed."
@@ -2011,6 +2030,7 @@
       "oldest": "{days, plural, =0 {oldest waiting since today} one {oldest # day} other {oldest # days}}",
       "view": {
         "active": "View active workspaces",
+        "trial_ended": "View workspaces whose trial ended",
         "pending_approval": "View approvals",
         "suspended": "View suspended workspaces",
         "rejected": "View workspaces not approved"
@@ -2060,7 +2080,8 @@
         "active": "Active",
         "suspended": "Suspended",
         "pending_approval": "Waiting for approval",
-        "rejected": "Not approved"
+        "rejected": "Not approved",
+        "trial_ended": "Trial ended"
       },
       "synthetic": "Synthetic",
       "identity": "ID {id}",
@@ -2088,7 +2109,9 @@
             "suspended": "Suspended",
             "reactivated": "Reactivated",
             "approved": "Approved",
-            "rejected": "Not approved"
+            "rejected": "Not approved",
+            "plan_changed": "Plan or seats changed",
+            "trial_extended": "Trial extended"
           },
           "ai_budget": {
             "changed": "Daily AI budget changed"
@@ -2167,6 +2190,57 @@
           "pending": "Saving…",
           "done": "Workspace not approved.",
           "hint": "At least 10 characters. Recorded in the audit logs. The creator sees it."
+        }
+      },
+      "account": {
+        "title": "Account actions",
+        "noSubscription": "No subscription.",
+        "current": "{plan}, {seats, plural, one {# seat} other {# seats}}. Renews on {date, date, fullDate}.",
+        "pending": "From {date, date, fullDate}: {plan}, {seats, plural, one {# seat} other {# seats}}.",
+        "trialEnds": "Trial ends on {date, date, fullDate}.",
+        "plan": {
+          "open": "Change plan or seats",
+          "title": "Change plan or seats",
+          "body": "Choose the plan, the seats and when the change starts, then preview it. No member is removed.",
+          "plan": "Plan",
+          "seats": "Seats",
+          "when": "Starts",
+          "atRenewal": "At the next renewal ({date, date, dayMonth})",
+          "now": "Now",
+          "preview": "Preview",
+          "previewing": "Previewing…",
+          "pending": "Saving…",
+          "done": "Plan or seats changed.",
+          "hint": "At least 10 characters. Recorded in the audit logs. No contact details.",
+          "change": "{from} to {to}, {fromSeats} to {toSeats, plural, one {# seat} other {# seats}}, from {date, date, fullDate}.",
+          "nextInvoice": "Next invoice {next} before VAT instead of {current}",
+          "endedAddOns": "These add-ons end with this change and are no longer charged: {addOns}.",
+          "replaces": "This replaces the change to {plan}, {seats, plural, one {# seat} other {# seats}}, on {date, date, dayMonth}.",
+          "cancels": "This cancels the change to {plan}, {seats, plural, one {# seat} other {# seats}}, on {date, date, dayMonth}.",
+          "refusals": {
+            "seats_in_use": "{count, plural, one {# seat is} other {# seats are}} used by members and open invitations. Choose at least {count}, or the workspace admin removes members or revokes invitations first.",
+            "unchanged": "This is already the plan and seats.",
+            "changed": "The subscription has changed. Preview again.",
+            "members_invalid": "This plan cannot take that number of seats.",
+            "period_invalid": "This plan is not sold for this billing period.",
+            "plan_not_on_sale": "This plan is not on sale.",
+            "vat_missing": "No VAT rule is in force on that day.",
+            "reason_required": "Give a reason of at least 10 characters.",
+            "reason_has_contact": "Leave contact details out of the reason.",
+            "other": "That did not go through."
+          }
+        },
+        "trial": {
+          "open": "Extend trial",
+          "title": "Extend trial",
+          "body": "Add days to this trial: 30 at most in total.",
+          "by": "Extend by",
+          "days": "{days} days",
+          "preview": "Extend the trial of {name} from {from, date, dayMonth} to {to, date, dayMonth}.",
+          "cap": "A trial can be extended by 30 days in total. Start a subscription instead.",
+          "hint": "At least 10 characters. Recorded in the audit logs. No contact details.",
+          "pending": "Saving…",
+          "done": "Trial extended."
         }
       }
     },
@@ -2918,8 +2992,11 @@
         "planEligibility": "Who can buy it",
         "planEndsAfterMonths": "Ends after, months",
         "planOnSaleFrom": "On sale from",
+        "defaultPlanName": "Default plan",
         "subscriptionAddons": "Add-ons",
-        "subscriptionOverrides": "Agreed changes"
+        "subscriptionOverrides": "Agreed changes",
+        "subscriptionEffectiveOn": "Change starts on",
+        "trialEndsOn": "Trial ends on"
       },
       "empty": "No operator actions yet.",
       "noMatch": "No entries match these filters.",
@@ -2939,7 +3016,9 @@
           "suspended": "Suspended",
           "reactivated": "Reactivated",
           "approved": "Approved",
-          "rejected": "Not approved"
+          "rejected": "Not approved",
+          "plan_changed": "Plan or seats changed",
+          "trial_extended": "Trial extended"
         },
         "catalogue": {
           "draft_opened": "Master data draft opened",
@@ -2961,7 +3040,9 @@
         "plan": {
           "created": "Plan saved as a draft",
           "put_on_sale": "Plan put on sale",
-          "edited": "Draft plan edited"
+          "edited": "Draft plan edited",
+          "default_set": "Default plan marked",
+          "default_cleared": "Default plan mark removed"
         },
         "vat": {
           "country_added": "Country added to VAT master data",
@@ -3264,6 +3345,23 @@
         "pending": "Putting on sale…",
         "hint": "Add a reason: at least 10 characters. Recorded in the audit log."
       },
+      "defaultPlan": {
+        "badge": "Default plan",
+        "open": "Make default",
+        "openLabel": "Make default: {name}",
+        "title": "Make {name} the default plan?",
+        "body": "Workspaces with no running subscription will read the features and limits of {name}.",
+        "replaces": "{current} stops being the default.",
+        "first": "No plan is marked today, so those workspaces have every feature with no limit.",
+        "clear": "Remove default",
+        "clearLabel": "Remove default: {name}",
+        "clearTitle": "Remove the default mark from {name}?",
+        "clearBody": "Workspaces with no running subscription will have every feature with no limit until another plan is marked.",
+        "pending": "Saving…",
+        "hint": "Add a reason: at least 10 characters. Recorded in the audit log.",
+        "done": "{name} is now the default plan.",
+        "cleared": "{name} is no longer the default plan."
+      },
       "new": {
         "title": "Create a plan",
         "loading": "Loading the plan form…",
@@ -3345,6 +3443,7 @@
           "feature_addon_price": "Enter the add-on price in AED, such as 300.",
           "reason_required": "Add a reason: at least 10 characters. Recorded in the audit log.",
           "not_found": "This plan no longer exists.",
+          "default_not_allowed": "Only a workspace plan on sale can be the default.",
           "not_a_draft": "This plan is already on sale.",
           "failed": "We could not save the plan. Nothing was saved. Try again.",
           "master_changed": "The feature master changed while you were editing. Reload the page and try again. Nothing was saved.",
@@ -3509,7 +3608,11 @@
         "override_value_invalid": "Enter a whole number this feature can take.",
         "override_ends_on_required": "An agreed change needs the day it ends.",
         "override_ends_on_invalid": "Choose a last day on or after the start day.",
-        "override_conflict": "That feature is already taken as an add-on or changed once."
+        "override_conflict": "That feature is already taken as an add-on or changed once.",
+        "no_subscription": "This workspace has no subscription.",
+        "seats_in_use": "Choose at least as many seats as are in use.",
+        "unchanged": "This is already the plan and seats.",
+        "changed": "The subscription has changed. Preview again."
       },
       "extras": {
         "title": "What they get",
@@ -4006,7 +4109,8 @@
       "defaultReason": "Reopened {job}",
       "required": "Say why the job is reopening.",
       "consequence": "The job returns to the stage it was closed from.",
-      "pending": "Reopening…"
+      "pending": "Reopening…",
+      "limit": "Your plan’s live jobs limit is reached. The job stays closed. Ask your workspace admin."
     },
     "applyLink": {
       "open": "Apply link and visibility",
@@ -4905,6 +5009,7 @@
     },
     "errors": {
       "lastAdmin": "A workspace needs at least one admin.",
+      "limit": "Your plan’s member limit is reached. No new link was made. Ask your workspace admin.",
       "failed": "That change did not go through. Try again."
     },
     "jobsDialog": {
@@ -4937,6 +5042,7 @@
       "errors": {
         "email": "Enter an email address.",
         "jobsRequired": "Choose the jobs this person works on.",
+        "limit": "Your plan’s member limit is reached. Nobody was invited.",
         "failed": "The invitation was not sent. Try again."
       }
     },
@@ -4980,7 +5086,8 @@
       "failed": "That did not go through.",
       "sent": "Invitation emailed to {email}.",
       "copyAgain": "Copy the link again",
-      "copyAgainFailed": "That did not go through."
+      "copyAgainFailed": "That did not go through.",
+      "limit": "Your plan’s member limit is reached. Nothing was changed. Ask your workspace admin."
     },
     "section": {
       "title": "Members and roles",
@@ -6169,6 +6276,7 @@
     "reassessQueued": "Assessing the evidence again… The score changes only if the evidence now shows something different.",
     "reassessProblem": {
       "refused": "This could not be re-assessed. Reload the page.",
+      "quota_reached": "This month’s evidence checks are used up. This waits until more are available.",
       "failed": "That did not work. Try again in a moment."
     },
     "notYetAvailable": "Not yet available",
@@ -8418,6 +8526,8 @@
     "failed": "Your request did not go through. Try again in a moment."
   },
   "clientPack": {
+    "lockedTitle": "This page is not available",
+    "lockedBody": "Ask your recruiter.",
     "pageTitle": "Shortlist",
     "limited": "Too many requests from here. Wait a minute and try again.",
     "sending": "Sending…",
@@ -9794,7 +9904,7 @@
       "body": "A success carries the request’s id and nothing else. A refusal carries a short error code and writes nothing.",
       "202": "202 Accepted: the CV is taken. It appears on the job once its security scan is clean.",
       "401": "401: no API key, or a revoked or unknown one.",
-      "403": "403: the workspace is suspended, not approved or closed.",
+      "403": "403: the workspace is suspended, not approved or closed, or its plan does not include the API (feature_not_in_plan).",
       "404": "404: no such job in the key’s workspace.",
       "405": "405: any method other than POST. Nothing can be read.",
       "409": "409: the API channel is off for the job, the job is closed, or this Idempotency-Key was used for a different file.",

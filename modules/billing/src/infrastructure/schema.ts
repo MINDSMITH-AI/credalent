@@ -1,9 +1,12 @@
-import { candidateAccountPolicy } from '@credalent/db/tenant-policy';
+import { inboxTable } from '@credalent/db/outbox';
+import { candidateAccountPolicy, tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   date,
+  index,
   integer,
   pgSchema,
   primaryKey,
@@ -11,6 +14,7 @@ import {
   timestamp,
   unique,
   uuid,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { FEATURE_GROUPS, FEATURE_TYPES, type FeatureGroup, type FeatureType } from '../domain/feature.ts';
 import { MAX_RATE_BP, VAT_TREATMENTS, type VatTreatmentKind } from '../domain/vat.ts';
@@ -39,6 +43,8 @@ import {
 } from '../domain/workspaceSubscription.ts';
 
 export const billing = pgSchema('billing');
+
+export const inbox = inboxTable(billing);
 
 // No workspace_id: a subscription belongs to the candidate's account, not to a workspace (ADR-009).
 export const subscription = billing
@@ -140,10 +146,16 @@ export const plan = billing.table(
     onSaleFrom: date('on_sale_from', { mode: 'string' }),
     visibility: text('visibility').$type<Plan['visibility']>().notNull(),
     status: text('status').$type<Plan['status']>().notNull(),
+    // AIV-P5-042: the one plan a workspace with no running subscription reads (ADR-023 point 9).
+    isDefault: boolean('is_default').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (t) => [
+    uniqueIndex('plan_default_key')
+      .on(t.isDefault)
+      .where(sql`${t.isDefault}`),
+    check('plan_default_check', sql`not ${t.isDefault} or (${t.audience} = 'workspace' and ${t.status} = 'on_sale')`),
     check('plan_audience_check', sql`${t.audience} ${oneOf(PLAN_AUDIENCES)}`),
     check('plan_currency_check', sql`${t.currency} = ${sql.raw(`'${CURRENCY}'`)}`),
     check('plan_period_check', sql`${t.period} ${oneOf(PLAN_PERIODS)}`),
@@ -328,6 +340,38 @@ export const workspaceSubscription = billing.table(
   ],
 );
 
+// A change of plan or seats (AIV-P5-057): one more row, never an update, so the subscription as it started stays on record.
+// The terms on a day are the newest row (by `seq`) whose `effective_on` has come, else the subscription's own (ADR-023
+// point 4). Platform data like the subscription: opaque ids, no personal data.
+export const subscriptionChange = billing.table(
+  'subscription_change',
+  {
+    id: uuid('id').primaryKey(),
+    /** The order changes were recorded in: the newest one that has started wins. */
+    seq: bigint('seq', { mode: 'number' }).generatedAlwaysAsIdentity().notNull(),
+    requestKey: uuid('request_key').notNull(),
+    subscriptionId: uuid('subscription_id')
+      .notNull()
+      .references(() => workspaceSubscription.id),
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => plan.id),
+    members: integer('members').notNull(),
+    effectiveOn: date('effective_on', { mode: 'string' }).notNull(),
+    vatVersionId: uuid('vat_version_id')
+      .notNull()
+      .references(() => vatVersion.id),
+    vatRateBp: integer('vat_rate_bp').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    unique('subscription_change_request_key_key').on(t.requestKey),
+    index('subscription_change_subscription_idx').on(t.subscriptionId, t.seq),
+    check('subscription_change_members_check', sql`${t.members} between 1 and ${sql.raw(String(MAX_MEMBERS))}`),
+    check('subscription_change_vat_check', sql`${t.vatRateBp} between 0 and ${sql.raw(String(MAX_RATE_BP))}`),
+  ],
+);
+
 // Add-ons a subscription takes and the values agreed for it (AIV-P5-041): platform data like the subscription (no tenant
 // policy, no personal data; the workspace is the subscription's). Never changed or removed yet (grants.sql): changing
 // them on an existing subscription is AIV-P5-057 (#1366).
@@ -368,3 +412,52 @@ export const subscriptionOverride = billing.table(
     ),
   ],
 );
+
+// Monthly usage meters (AIV-P5-045). Unlike the tables above these are workspace-owned, with row-level security. Ids,
+// counts and money only: no personal data. `usage_item` is what was counted, so nothing counts twice; its id is the
+// metered record's own (an application for `evidence.checks`), never a foreign key.
+export const usageItem = billing
+  .table(
+    'usage_item',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      featureKey: text('feature_key').notNull(),
+      itemId: uuid('item_id').notNull(),
+      // The calendar month, `YYYY-MM`, in the workspace's time zone.
+      month: text('month').notNull(),
+      countedAt: timestamp('counted_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.featureKey, t.itemId] }),
+      tenantPolicy('usage_item_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// One row per workspace, feature and month: the count, and the part above the quota for an invoice (AIV-P5-047).
+export const usageMeter = billing
+  .table(
+    'usage_meter',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      featureKey: text('feature_key').notNull(),
+      month: text('month').notNull(),
+      used: integer('used').notNull(),
+      overageUnits: integer('overage_units').notNull(),
+      // Integer minor units and the one currency (AGENTS.md 3.8).
+      overageAmountMinor: integer('overage_amount_minor').notNull(),
+      overageCurrency: text('overage_currency').$type<typeof CURRENCY>().notNull().default(CURRENCY),
+      updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.featureKey, t.month] }),
+      check('usage_meter_month_check', sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+      check(
+        'usage_meter_counts_check',
+        sql`${t.used} >= 0 and ${t.overageUnits} between 0 and ${t.used} and ${t.overageAmountMinor} >= 0`,
+      ),
+      check('usage_meter_currency_check', sql`${t.overageCurrency} = ${sql.raw(`'${CURRENCY}'`)}`),
+      tenantPolicy('usage_meter_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();

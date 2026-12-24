@@ -25,6 +25,12 @@ const fake = vi.hoisted(() => ({
   outbound: true,
   preview: vi.fn(),
 }));
+// The plan has every feature here; the guards have their own tests (server/features.test.ts).
+vi.mock('@/server/features', () => ({
+  featureLock: async () => null,
+  featureState: async () => ({ lock: null }),
+  linkedWorkspaceHas: async () => true,
+}));
 vi.mock('@/server/decisions', () => ({
   getDecisions: () => ({ sharePack: fake.sharePack, revokeShare: fake.revokeShare }),
 }));

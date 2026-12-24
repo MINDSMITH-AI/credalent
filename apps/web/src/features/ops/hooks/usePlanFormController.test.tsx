@@ -291,6 +291,7 @@ const starter: Plan = {
     'packs.client': { kind: 'off' },
   },
   status: 'draft',
+  isDefault: false,
   updatedAt: '2026-12-01T10:00:00.000Z',
 };
 const editStarter = () => renderHook(() => usePlanFormController(master, starter), { wrapper });

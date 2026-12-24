@@ -1,4 +1,5 @@
 import type { CvStatusView } from '@credalent/evidence';
+import type { FeatureLock } from '../../shell/domain/featureLock.ts';
 import { z } from 'zod';
 
 /**
@@ -20,7 +21,9 @@ export type CvState =
   | 'nothingFound'
   /** Held (AIV-P2-160): only the CV has been read; a person picks who is assessed. */
   | 'notAssessed'
-  | 'budgetUsed';
+  | 'budgetUsed'
+  /** The plan's monthly evidence checks are used up: the check has not run (ADR-023 point 5). */
+  | 'notInspected';
 
 /**
  * What "Try again" re-runs: the CV's read (AIV-P1-134) or the candidate's failed assessment for the job; or what a
@@ -34,13 +37,15 @@ export const retrySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('reread'), candidateId: z.uuid(), jobId: z.uuid() }),
 ]);
 export type RetryTarget = z.infer<typeof retrySchema>;
-export type RetryResult = { ok: true } | { ok: false; error: 'invalid' | 'refused' | 'failed' };
+/** A lock (`quota_reached`, the key): the month's evidence checks are used up (AIV-P5-043); nothing was queued. */
+export type RetryResult =
+  { ok: true } | { ok: false; error: 'invalid' | 'refused' | 'failed' } | ({ ok: false } & FeatureLock);
 
 /** What a CV's "Try again" shows: whether a retry is running, and a refusal or failure to say beside it. */
 export type CvRetryView = {
   pending: boolean;
   /** The last retry's refusal or failure, for that CV only. */
-  problemFor(target: RetryTarget): 'refused' | 'failed' | null;
+  problemFor(target: RetryTarget): 'refused' | 'failed' | 'quota_reached' | null;
   /** A scored row's "Re-assess" went through: the row says so while the page refreshes for the new score. */
   queuedFor(target: RetryTarget): boolean;
   onRetry(target: RetryTarget): void;
@@ -70,6 +75,12 @@ export function readTally(people: readonly { read: boolean; cv: CvState | null |
   const unread = people.filter((p) => !p.read && p.cv && UNREAD.includes(p.cv)).length;
   return { count, total: people.length, unread, all: count === people.length && count > 0 ? 'yes' : 'no' } as const;
 }
+
+/** A CV "being assessed" while the month's checks are used up is waiting, not running (AIV-P5-043). */
+// shortcut: a re-run already counted (a new guide) still runs, yet reads "Not inspected yet" with no live refresh until
+// reload; ask per person (`usesEvidenceCheck`) if recruiters find it misleading.
+export const waitingAtQuota = (view: CvView): CvView =>
+  view.state === 'assessing' ? { ...view, state: 'notInspected' } : view;
 
 /** States that end without anyone acting: the page refreshes itself while any CV is in one. */
 export const IN_PROGRESS: readonly CvState[] = ['reading', 'assessing', 'received'];

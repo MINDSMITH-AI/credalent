@@ -93,6 +93,12 @@ export type CreatePlanRequest = z.input<typeof createPlanSchema>;
 export const putOnSaleSchema = z.object({ planId: z.uuid(), reason: z.string().trim().max(500) }).strict();
 export type PutOnSaleRequest = z.input<typeof putOnSaleSchema>;
 
+/** The request of "Make default" and "Remove default" (AIV-P5-042): the reason's length is the use case's rule. */
+export const defaultPlanSchema = z
+  .object({ planId: z.uuid(), isDefault: z.boolean(), reason: z.string().trim().max(500) })
+  .strict();
+export type DefaultPlanRequest = z.input<typeof defaultPlanSchema>;
+
 /** The request of "Save changes" on a draft: the plan, the version the form was opened on, the fields and the reason. */
 export const editPlanSchema = z
   .object({
@@ -108,6 +114,7 @@ export type EditPlanRequest = z.input<typeof editPlanSchema>;
 export type CreatePlanResult = { ok: true; id: string } | { ok: false; error: PlanErrorCode; featureKey?: string };
 export type EditPlanResult = { ok: true } | { ok: false; error: PlanErrorCode; featureKey?: string };
 export type PutOnSaleResult = { ok: true } | { ok: false; error: PlanErrorCode };
+export type DefaultPlanResult = PutOnSaleResult;
 
 export const reasonReady = (reason: string) => reason.trim().length >= MIN_REASON_LENGTH;
 
@@ -377,3 +384,6 @@ export type PutOnSaleView = {
   onConfirm: () => Promise<void>;
   failure: PlanErrorCode | null;
 };
+
+/** The default-mark card's view model: `current` is the plan marked today, null when none is. */
+export type DefaultPlanView = PutOnSaleView & { isDefault: boolean; current: string | null };

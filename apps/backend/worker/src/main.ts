@@ -46,6 +46,8 @@ const env = z
     // local and dev (packages/ai providerFromEnv). Without either, evidence is recorded but not mapped.
     AZURE_OPENAI_RESOURCE_NAME: z.string().min(1).optional(),
     AI_PROVIDER: z.enum(['fake']).optional(),
+    // The recruiter pilot (AIV-P2-094, ADR-023 point 1): on, the worker's feature guard holds nothing and no check is overage.
+    PILOT_MODE: z.enum(['on', 'off']).default('on'),
   })
   .refine(
     (e) =>
@@ -59,6 +61,10 @@ const env = z
 initTelemetry('worker', env.APPLICATIONINSIGHTS_CONNECTION_STRING);
 
 const { credentialFor } = await import('./credentials.ts');
+const { createEntitlements, createEvidenceCheckMeterHandler, createUsage } =
+  await import('@credalent/billing/composition');
+const { createFeatureGate, firstEvidenceCheck, holdEvidenceChecks, remindable } = await import('./featureGate.ts');
+type MappingRequest = import('./featureGate.ts').MappingRequest;
 const { ServiceBusClient } = await import('@azure/service-bus');
 const { PersonCreatedV1, PersonErasedV1, PersonErasureRequestedV1 } = await import('@credalent/candidates');
 const { createAiClient, providerFromEnv } = await import('@credalent/ai');
@@ -104,6 +110,8 @@ const {
   createProfileExpansionHandler,
   createRepositoryReadHandler,
   createRequestAnsweredHandler,
+  readCheckedSinceAsSystem,
+  recordMappingFailureAsSystem,
   createRepositoryRefreshHandler,
   EVIDENCE_QUEUE,
   readEvidenceChangesAsSystem,
@@ -181,7 +189,7 @@ const {
   readFileStateAsSystem,
   SCAN_RESULTS_QUEUE,
 } = await import('@credalent/files/composition');
-const { createDb, isReachable, POOLS } = await import('@credalent/db');
+const { createDb, isReachable, POOLS, withWorkspace } = await import('@credalent/db');
 const { createConsumer, decide, limiter } = await import('@credalent/db/consumer');
 const { createRelay } = await import('@credalent/db/relay');
 const { dbFields, log } = await import('@credalent/observability');
@@ -404,6 +412,16 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
     now,
   }),
 };
+// Evidence checks against the monthly quota (AIV-P5-045), one per application: a second handler of EvidenceMapped.v1,
+// after assessment's, in a transaction of its own, so it never delays or changes a score.
+(CONSUMERS[ASSESSMENT_QUEUE] ??= []).push(
+  createEvidenceCheckMeterHandler({
+    event: EvidenceMappedV1,
+    pilot: env.PILOT_MODE === 'on',
+    timeZoneOf: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).timeZone,
+    now,
+  }) as (typeof CONSUMERS)[string][number],
+);
 // The catalogue draft eval (AIV-P2-048, ADR-013 point 12): the golden sets live against this environment's deployment,
 // each run within liveTokenCap and the platform eval budget's tokens left today, never a workspace's budget.
 if (catalogueEval)
@@ -422,6 +440,28 @@ const evidenceHandlers: NonNullable<(typeof CONSUMERS)[string]> = [];
 // Rate-limited reads and AI work held back by the daily budget are scheduled with the relay's sender: the worker-only
 // identity holding Data Sender (infra/modules/messaging.bicep); the app identity, shared with the web app, stays receive-only.
 const scheduler = createScheduler(outboxBus.senderFor);
+// This month's evidence checks (AIV-P5-045), for the guard's quota.
+const usage = createUsage(sideDb, {
+  pilot: env.PILOT_MODE === 'on',
+  timeZoneOf: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).timeZone,
+  now,
+});
+// Whether this mapping is an application's first evidence check, the only kind the quota holds.
+const firstCheck = firstEvidenceCheck({
+  applicationOf: (workspaceId, candidateId, jobId) =>
+    withWorkspace(sideDb, workspaceId, (tx) => readApplicationStageAsSystem(tx, workspaceId, candidateId, jobId)),
+  checkedSince: (workspaceId, candidateId, jobId, since) =>
+    withWorkspace(sideDb, workspaceId, (tx) => readCheckedSinceAsSystem(tx, workspaceId, candidateId, jobId, since)),
+  counted: (workspaceId, applicationId) => usage.counted(workspaceId, 'evidence.checks', applicationId),
+});
+// The feature guard (AIV-P5-043): asked at job intake, on the side pool, with no memo, so a changed plan applies to the
+// next message.
+const gate = createFeatureGate({
+  entitlements: createEntitlements(sideDb, { pilot: env.PILOT_MODE === 'on', now }),
+  used: { 'evidence.checks': (workspaceId) => usage.usedThisMonth(workspaceId, 'evidence.checks') },
+  later: (envelope, at) => scheduler.schedule(EVIDENCE_QUEUE, envelope, at),
+  now,
+});
 // The meeting-summary analysis (AIV-P1-115, AIV-P2-097) proposes ratings a person may fill the scorecard draft with; it
 // applies nothing.
 // Names are read only to remove them from the summary before the model sees it.
@@ -531,25 +571,38 @@ if (env.AZURE_STORAGE_BLOB_URL) {
 }
 if (mapping)
   evidenceHandlers.push(
-    ...createEvidenceMappingHandlers({
-      ai: createAiClient({
-        provider: providerFromEnv(process.env, appCredential),
-        budget: createAiTokenBudget(sideDb),
+    ...holdEvidenceChecks(
+      gate,
+      createEvidenceMappingHandlers({
+        ai: createAiClient({
+          provider: providerFromEnv(process.env, appCredential),
+          budget: createAiTokenBudget(sideDb),
+        }),
+        ...createApprovedRubricReads(),
+        applications: createApplicationReads(),
+        applicationOf: readApplicationStageAsSystem,
+        readPerson: readPersonAsSystem,
+        // A run takes at most three quarters of the day's budget (AIV-P2-021).
+        matchBudgetSpent: async (workspaceId) => {
+          const { spent, limit } = await createAiTokenBudget(sideDb).spentToday(
+            workspaceId,
+            now().toISOString().slice(0, 10),
+          );
+          return spent >= limit * 0.75;
+        },
+        scheduler,
+        now,
+        // A new evidence check waits at the quota; nothing already assessed changes (ADR-023 point 5).
       }),
-      ...createApprovedRubricReads(),
-      applications: createApplicationReads(),
-      readPerson: readPersonAsSystem,
-      // A run takes at most three quarters of the day's budget (AIV-P2-021).
-      matchBudgetSpent: async (workspaceId) => {
-        const { spent, limit } = await createAiTokenBudget(sideDb).spentToday(
-          workspaceId,
-          now().toISOString().slice(0, 10),
-        );
-        return spent >= limit * 0.75;
+      {
+        uses: (workspaceId, payload) => firstCheck(workspaceId, payload as MappingRequest),
+        lost: (workspaceId, payload) =>
+          withWorkspace(sideDb, workspaceId, (tx) => {
+            const { candidateId, jobId } = payload as MappingRequest;
+            return recordMappingFailureAsSystem(tx, workspaceId, candidateId, jobId, now());
+          }),
       },
-      scheduler,
-      now,
-    }),
+    ),
   );
 else
   log.warn(
@@ -804,8 +857,8 @@ const remindShortlists = systemConsumer(
     db: appDb,
     audit: createAudit(appDb, now),
     reminders: createReminderQueue({ encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY, now }),
-    workspaceIds: async () =>
-      (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
+    // AIV-P5-043
+    workspaceIds: async () => remindable(gate, await createWorkspaceDirectory(appDb).listStatuses()),
     timeZone: defaultTimeZone,
     now,
   }),

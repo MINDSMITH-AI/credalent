@@ -1,3 +1,6 @@
+import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import type { Route } from 'next';
+import { requireFeature } from '@/server/requireFeature';
 import { notFound } from 'next/navigation';
 import { encodeOrigin, parseOrigin, resolveOrigin } from '@/features/interviews/domain/origin.ts';
 import { loadLiveTasks } from '@/features/live-task/services/loadLiveTasks.ts';
@@ -20,6 +23,13 @@ export default async function LiveInterviewPage({
   const scorecard = await loadScorecard(interviewId);
   if (!scorecard) return null;
   if (scorecard === 'notFound') notFound();
+  // AIV-P5-043: after `loadScorecard` authorised this interview. The scorecard itself stays usable.
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  const locked = await requireFeature('interviews.live', {
+    href: `/app/interviews/${scorecard.interviewId}` as Route,
+    label: t('scorecard.pageTitle'),
+  });
+  if (locked) return locked;
   const origin = parseOrigin((await searchParams).from);
   const trail = resolveOrigin(origin, scorecard);
   return (

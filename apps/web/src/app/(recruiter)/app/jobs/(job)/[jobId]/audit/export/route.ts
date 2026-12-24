@@ -1,3 +1,4 @@
+import { lockResponse } from '@/server/features';
 import { log } from '@credalent/observability';
 import { forbidden } from 'next/navigation';
 import { z } from 'zod';
@@ -25,6 +26,7 @@ export async function GET(
   const id = z.uuid().safeParse((await params).jobId);
   const exported = id.success ? (await exportFor(id.data)).value : null;
   if (!exported) return new Response(null, { status: 404 });
+  if ('feature' in exported) return lockResponse(exported);
   const { jobId, csv, rows, fileName } = exported;
   log.info({ area: 'audit', jobId, 'credalent.audit.exported': rows }, 'audit trail exported');
   return csvDownload(csv, fileName);

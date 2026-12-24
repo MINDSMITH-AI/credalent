@@ -62,6 +62,13 @@ test('the pilot turns off synthetic-only behaviour and turns on scanning and bac
   // AIV-P2-094: only recruiters and operators until the pilot gate; the web container reads it.
   assert.match(pilot, /^param pilotMode = true$/m);
   assert.match(read('modules/web.bicep'), /\{ name: 'PILOT_MODE', value: pilotMode \? 'on' : 'off' \}/);
+  // ADR-023 point 1: the worker too, or its entitlement check stays in pilot.
+  // SAFETY: mutation check: removed `pilotMode: pilotMode` from main.bicep's worker module -> this test failed
+  assert.match(read('modules/worker.bicep'), /\{ name: 'PILOT_MODE', value: pilotMode \? 'on' : 'off' \}/);
+  assert.match(
+    read('main.bicep'),
+    /module worker 'modules\/worker\.bicep' = \{[\s\S]*?\n {4}pilotMode: pilotMode\n[\s\S]*?\n\}/,
+  );
   // AIV-P1-212: outbound email on in dev and test, off in the pilot until the owner decides.
   // SAFETY: mutation check: set pilot.bicepparam's outbound to true -> this test failed
   assert.match(pilot, /^param outbound = false$/m);

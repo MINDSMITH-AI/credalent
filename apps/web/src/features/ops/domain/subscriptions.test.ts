@@ -40,6 +40,7 @@ const plan = (over: Partial<Plan> = {}): Plan => ({
   visibility: 'public',
   features: {},
   status: 'on_sale',
+  isDefault: false,
   updatedAt: '2026-12-01T00:00:00.000Z',
   ...over,
 });
@@ -177,6 +178,10 @@ describe('the candidate form', () => {
     });
     expect(checkCandidateForm(candidate({ reason: ' ' }), '2026-11-29')).toEqual({
       errors: { reason: 'reason_required' },
+    });
+    // Both missing: both are named at once.
+    expect(checkCandidateForm(candidate({ endsOn: '', reason: '' }), '2026-11-29')).toEqual({
+      errors: { endsOn: 'ends_on_required', reason: 'reason_required' },
     });
   });
 

@@ -14,8 +14,9 @@ import {
 } from '@credalent/assessment/composition';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
+import { createEvidenceCheckMeterHandler, createPlans, createUsage } from '@credalent/billing/composition';
 import { createDb, newEnvelope, uuidv7, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, type Delivery, limiter } from '@credalent/db/consumer';
+import { createConsumer, type Delivery, type Handler, limiter } from '@credalent/db/consumer';
 import {
   ContradictionResolvedV1,
   EvidenceMappedV1,
@@ -69,6 +70,7 @@ let jobs: JobsContract;
 let evidence: EvidenceContract;
 let assessment: AssessmentContract;
 let consumer: ReturnType<typeof createConsumer>;
+let handlers: Handler<unknown>[];
 let w1: string;
 let w2: string;
 let sae: string; // Senior AI Engineer, W1
@@ -163,7 +165,7 @@ const resolved = (workspaceId: string, candidateId: string, jobId: string, rubri
   });
 
 /** Delivers the envelope through the queue's consumer, as Service Bus would, and returns how it was settled. */
-const deliver = async (envelope: Envelope) => {
+const deliver = async (envelope: Envelope, to = consumer) => {
   const settled: string[] = [];
   const delivery: Delivery = {
     body: envelope,
@@ -172,7 +174,7 @@ const deliver = async (envelope: Envelope) => {
     abandon: async () => void settled.push('abandon'),
     deadLetter: async (reason) => void settled.push(`deadLetter: ${reason}`),
   };
-  await consumer.handle(delivery);
+  await to.handle(delivery);
   return settled;
 };
 
@@ -238,32 +240,27 @@ beforeAll(async () => {
   jobs = createJobs(workspaces, audit, () => NOW);
   evidence = createEvidence(workspaces, audit, () => NOW);
   assessment = createAssessment(workspaces, audit, jobs, () => NOW);
-  consumer = createConsumer({
-    slots: limiter(3),
-    db: app,
-    queue: 'assessment',
-    handlers: createAssessmentHandlers({
-      audit,
-      ...createApprovedRubricReads(),
-      evidenceForJob: readEvidenceForJobAsSystem,
-      applications: {
-        jobsForCandidate: async (_tx, _w, candidateId) => applications.get(candidateId) ?? [],
-        candidatesForJob: async (_tx, _w, jobId) =>
-          [...applications].filter(([, j]) => j.includes(jobId)).map(([c]) => c),
-        submittedToClient: async () => false,
-      },
-      // The first pass's line (AIV-P1-020): every applicant's repository excerpt is the `work` helper's.
-      ai: createAiClient({
-        provider: fakeProvider({ completion: JSON.stringify({ restsOn: RESTS_ON }) }),
-        budget: memoryTokenBudget(),
-      }),
-      // No identifiers for Daniel: the client refuses to send his sources, as when the AI client fails.
-      identifiersOf: async (_tx, _w, candidateId) =>
-        candidateId === DANIEL ? null : { names: ['Sara Al Qahtani'], emails: [], phones: [] },
-      now: () => NOW,
+  handlers = createAssessmentHandlers({
+    audit,
+    ...createApprovedRubricReads(),
+    evidenceForJob: readEvidenceForJobAsSystem,
+    applications: {
+      jobsForCandidate: async (_tx, _w, candidateId) => applications.get(candidateId) ?? [],
+      candidatesForJob: async (_tx, _w, jobId) =>
+        [...applications].filter(([, j]) => j.includes(jobId)).map(([c]) => c),
+      submittedToClient: async () => false,
+    },
+    // The first pass's line (AIV-P1-020): every applicant's repository excerpt is the `work` helper's.
+    ai: createAiClient({
+      provider: fakeProvider({ completion: JSON.stringify({ restsOn: RESTS_ON }) }),
+      budget: memoryTokenBudget(),
     }),
+    // No identifiers for Daniel: the client refuses to send his sources, as when the AI client fails.
+    identifiersOf: async (_tx, _w, candidateId) =>
+      candidateId === DANIEL ? null : { names: ['Sara Al Qahtani'], emails: [], phones: [] },
     now: () => NOW,
   });
+  consumer = createConsumer({ slots: limiter(3), db: app, queue: 'assessment', handlers, now: () => NOW });
 
   const newWorkspace = async (name: string) =>
     (await workspaces.createWorkspace({ name, company: name, hiringFocus: 'AI', synthetic: true, creatorUserId: ALEX }))
@@ -1076,4 +1073,122 @@ it('stores policy 3 and one canonical skill snapshot under result RLS, even on r
     },
   ]);
   expect([...(await rows(w2))]).toEqual([]);
+});
+
+const meterUsage = () => createUsage(app, { pilot: false, now: () => NOW, timeZoneOf: async () => 'Asia/Dubai' });
+/** An applicant's mapping: with the application the meter counts. */
+const applicantMapped = (workspaceId: string, candidateId: string, jobId: string, rubricVersionId: string) =>
+  newEnvelope(EvidenceMappedV1, {
+    workspaceId,
+    payload: { candidateId, jobId, rubricVersionId, mappingId: uuidv7(), applicationId: uuidv7() },
+    occurredAt: NOW,
+  });
+
+/** The queue's consumer with the meter registered as the worker does: a second handler of EvidenceMapped.v1. */
+const meteredBy = (timeZoneOf: () => Promise<string>) =>
+  createConsumer({
+    slots: limiter(3),
+    db: app,
+    queue: 'assessment',
+    handlers: [
+      ...handlers,
+      createEvidenceCheckMeterHandler({ event: EvidenceMappedV1, pilot: false, now: () => NOW, timeZoneOf }) as never,
+    ],
+    now: () => NOW,
+  });
+
+describe('AIV-P5-045: the evidence-check meter never delays or changes an assessment', () => {
+  it('a failing meter leaves the score stored and is retried; a used-up quota lowers and hides nothing', async () => {
+    // A default plan with no evidence checks at all, so the first one is already over the quota.
+    const plans = createPlans(app, audit);
+    const off = { kind: 'off' as const };
+    const planId = await plans.createPlan({
+      operatorId: ALEX,
+      fields: {
+        audience: 'workspace',
+        name: 'No checks',
+        description: 'For a hiring team.',
+        pricing: 'list',
+        price: { amountMinor: 100, currency: 'AED' },
+        yearlyPrice: null,
+        period: 'monthly',
+        vat: 'excluded',
+        trialDays: 0,
+        membersIncluded: 1,
+        liveJobs: 1,
+        extraMember: null,
+        eligibility: null,
+        endsAfterMonths: null,
+        onSaleFrom: null,
+        visibility: 'public',
+        features: {
+          'intake.email': off,
+          'intake.outlook': off,
+          'intake.cvs': { kind: 'number', value: 0 },
+          'evidence.checks': { kind: 'number', value: 0 },
+          'evidence.authorship': off,
+          'interviews.calendar': off,
+          'interviews.live': off,
+          'lang.arabic': off,
+          'brand.workspace': off,
+          'packs.client': off,
+          'brand.domain': off,
+          'auth.sso': off,
+          'export.audit': off,
+          'api.access': off,
+          'api.connector': off,
+        },
+      },
+    });
+    await plans.putOnSale({ operatorId: ALEX, planId, reason: 'Goes on sale for the test' });
+    await plans.setDefaultPlan({ operatorId: ALEX, planId, isDefault: true, reason: 'Default for the test' });
+
+    const job = await as(ALEX, w2, (ctx) =>
+      jobs.createJob(ctx, {
+        title: 'Metered role',
+        jobType: 'ai_llm_engineering',
+        description: 'Synthetic.',
+        synthetic: true,
+      }),
+    );
+    const rubric = await sent(w2, job.id, [100]);
+    await approve(w2, rubric);
+    const [competency] = await competencyIds(rubric.id);
+    const [first, second] = [uuidv7(), uuidv7()];
+    applications.set(first, [job.id]);
+    applications.set(second, [job.id]);
+    await work(w2, first, job.id, competency as string, 4);
+    await work(w2, second, job.id, competency as string, 4);
+    const month = async () => meterUsage().usageIn(w2, 'evidence.checks', '2026-11');
+
+    const failing = meteredBy(async () => {
+      throw new Error('meter down');
+    });
+    const message = applicantMapped(w2, first, job.id, rubric.id);
+    // SAFETY: mutation check: ran the meter inside the assessment handler's transaction -> this test failed (no result stored)
+    expect(await deliver(message, failing)).toEqual(['abandon']);
+    const scored = await results(job.id);
+    expect(scored).toMatchObject([{ candidate_id: first }]);
+    expect((await month()).used).toBe(0);
+
+    const working = meteredBy(async () => 'Asia/Dubai');
+    expect(await deliver(message, working)).toEqual(['complete']);
+    expect(await month()).toMatchObject({ used: 1, overageUnits: 1 });
+    // SAFETY: mutation check: the meter handler also inserted a newer assessment.result row with backed score 0 -> this
+    // assertion failed (a second, lower result for the first candidate)
+    expect(await results(job.id)).toEqual(scored);
+
+    // Over the quota: scored the same, stored and ranked like the first.
+    expect(await deliver(applicantMapped(w2, second, job.id, rubric.id), working)).toEqual(['complete']);
+    expect(await month()).toMatchObject({ used: 2, overageUnits: 2 });
+    const after = await results(job.id);
+    expect(after.map((r) => [r.candidate_id, r.backed_score])).toEqual([
+      [first, scored[0]?.backed_score],
+      [second, scored[0]?.backed_score],
+    ]);
+    const ranked = await ranking(ALEX, w2, job.id);
+    expect(ranked.status === 'ranked' && ranked.rows.map((r) => r.candidateId).toSorted()).toEqual(
+      [first, second].toSorted(),
+    );
+  });
 });

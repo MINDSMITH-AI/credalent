@@ -25,7 +25,7 @@ const cells: (Omit<DataTableColumn<WorkspaceRow>, 'header' | 'basis'> & { id: Co
   { id: 'members', numeric: true, nowrap: true, cell: (row) => <Count value={row.activeMembers} /> },
   { id: 'jobs', numeric: true, nowrap: true, cell: (row) => <Count value={row.jobs} /> },
   { id: 'aiToday', numeric: true, nowrap: true, observed: true, cell: (row) => <AiTodayCell row={row} /> },
-  { id: 'status', nowrap: true, cell: (row) => <WorkspaceStatus status={row.status} /> },
+  { id: 'status', nowrap: true, cell: (row) => <WorkspaceStatus workspace={row} /> },
 ];
 
 /**

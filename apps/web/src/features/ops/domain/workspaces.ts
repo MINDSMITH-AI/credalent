@@ -1,8 +1,8 @@
 // The operator console's workspaces list and detail (AIV-P2-036, ADR-012). Pure: no React, no I/O (ADR-003).
 import {
+  LISTED_STATUSES,
   MIN_REASON_LENGTH,
   STATUS_CHANGES,
-  WORKSPACE_STATUSES,
   type AiTokenUse,
   type StatusChange,
   type WorkspaceStatus,
@@ -20,7 +20,7 @@ const PAGE_SIZE = 50;
 export const workspaceSearchSchema = z.object({
   query: z.string().trim().max(100),
   page: z.int().min(1).max(10_000),
-  status: z.enum(WORKSPACE_STATUSES).optional(),
+  status: z.enum(LISTED_STATUSES).optional(),
   sort: z.literal('ai').optional(),
 });
 export type WorkspaceSearch = z.infer<typeof workspaceSearchSchema>;
@@ -130,7 +130,11 @@ export type ApprovalModeView = {
 
 /** An operator action on the workspace, from its own audit log: what, when, and the operator's reason. */
 export type OperatorActionRow = {
-  action: (typeof STATUS_CHANGES)[StatusChange]['action'] | 'ai_budget.changed';
+  action:
+    | (typeof STATUS_CHANGES)[StatusChange]['action']
+    | 'ai_budget.changed'
+    | 'workspace.plan_changed'
+    | 'workspace.trial_extended';
   occurredAt: Date;
   reason: string | null;
 };

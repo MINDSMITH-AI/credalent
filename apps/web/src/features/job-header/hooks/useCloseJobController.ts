@@ -21,17 +21,20 @@ export function useCloseJobController(
   const [typed, setTyped] = useState<string | null>(null);
   const reason = typed ?? defaultReason;
   const [reasonError, setReasonError] = useState(false);
+  const [atLimit, setAtLimit] = useState(false);
 
   return {
     open,
     onOpenChange(next) {
       setOpen(next);
       setReasonError(false);
+      setAtLimit(false);
       if (next && !typed?.trim()) setTyped(null);
     },
     reason,
     onReasonChange: setTyped,
     reasonError,
+    atLimit,
     async onConfirm() {
       if (!closeJobSchema.shape.reason.safeParse(reason).success) {
         setReasonError(true);
@@ -39,7 +42,10 @@ export function useCloseJobController(
       }
       const result = await services.closeJob({ jobId, reopen, reason });
       // Rejecting shows the card's "nothing was changed" message and keeps the dialog open.
-      if (!result.ok) throw new Error(result.error);
+      if (!result.ok) {
+        setAtLimit('feature' in result);
+        throw new Error(result.error);
+      }
       setOpen(false);
       setTyped(null);
       router.refresh();

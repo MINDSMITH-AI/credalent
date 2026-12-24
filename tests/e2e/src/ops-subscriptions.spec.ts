@@ -1,35 +1,13 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { signIn, signInOperator } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
-import { approvedWorkspace, PIA } from './workspaces.ts';
+import { approvedWorkspace, PIA, teamOnSale } from './workspaces.ts';
 import { choose } from './choose.ts';
 
 // AIV-P5-028: the operator console's Create a subscription at /ops/billing/new (artboard 2.5). Each run makes its own
 // stamped synthetic workspace and plan, so a reused local database works ; money,
 // idempotency, audit and the database's refusals are proven in tests/integration/src/subscriptions.test.ts. The pilot's
 // 404 is in pilot-mode.pilot.spec.ts. Synthetic names and ids only.
-
-/** A Team plan of the artboards, saved and put on sale through the console: AED 1,450 a month, 10 members. */
-async function teamOnSale(page: Page, name: string) {
-  await page.goto('/ops/billing/plans/new');
-  await page.getByLabel('Plan name').fill(name);
-  await page.getByLabel('One-line description').fill('For a hiring team.');
-  await page.getByLabel('Price in AED').fill('1450');
-  await page.getByLabel('Members included', { exact: true }).fill('10');
-  await page.getByLabel('Live jobs', { exact: true }).fill('5');
-  await page.getByLabel('Extra member').fill('120');
-  await page.getByLabel('CVs read').fill('200');
-  await page.getByLabel('Evidence checks').fill('500');
-  await page.getByRole('button', { name: 'Preview pricing card' }).click();
-  await page.getByRole('button', { name: 'Save as draft' }).click();
-  await expect(page.getByRole('status')).toContainText('Saved as a draft.');
-  await page.goto('/ops/billing/plans');
-  await page.getByRole('button', { name: `Put on sale: ${name}` }).click();
-  const dialog = page.getByRole('dialog', { name: `Put ${name} on sale?` });
-  await dialog.getByLabel('Reason').fill('Finance approved the pilot price');
-  await dialog.getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByRole('status').filter({ hasText: `${name} is on sale.` })).toBeVisible();
-}
 
 test('J0: the operator starts a Team subscription for a workspace after a preview, by keyboard', async ({ page }) => {
   const stamp = `${Date.now()}`;

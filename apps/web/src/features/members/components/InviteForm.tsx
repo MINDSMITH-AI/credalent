@@ -123,7 +123,7 @@ export function InviteForm(props: InviteFormProps) {
         )}
         {state.error && state.error !== 'email' && (
           <p id="invite-error" role="alert" className="text-body text-err-text">
-            {t(`invite.errors.${state.error}`)}
+            {t(`invite.errors.${state.feature ? 'limit' : state.error}`)}
           </p>
         )}
         <DialogFooter>

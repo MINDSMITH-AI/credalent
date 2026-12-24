@@ -1,3 +1,4 @@
+import { featureLock, featureState } from '@/server/features';
 import 'server-only';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { jobTypeChoices, jobTypeLabel, offeredJobTypes, rebalanceWeights, type Job } from '@credalent/jobs';
@@ -114,6 +115,8 @@ export const createJobDraft = mcpWriteTool(
       createJobDraftResult(await getTranslations(defaultLocale, defaultTimeZone), origin(), await shownJob(ctx, input)),
     apply: async (ctx, input, client) => {
       const shown = await shownJob(ctx, input);
+      // AIV-P5-070: after `job.create`; the chat gets a fixed sentence and nothing is written.
+      if (await featureLock(ctx, 'core.jobs')) throw new McpRefusal('mcp.jobDraft.limit');
       const workspace = await getWorkspaces().getWorkspace(ctx);
       if (!workspace) throw new ForbiddenError();
       const job = await getJobs().createJob(
@@ -148,6 +151,8 @@ export const createJobDraft = mcpWriteTool(
 
 /** The job as the preview shows it: a job type the catalogue offers, a client of the workspace's not archived. */
 async function shownJob(ctx: WorkspaceContext, input: z.output<typeof createJobDraftInput>) {
+  // AIV-P5-070: the preview offers nothing the confirm would refuse (the confirm then claims the place).
+  if ((await featureState(ctx, 'core.jobs')).lock) throw new McpRefusal('mcp.jobDraft.limit');
   const catalogue = await getCatalogue().getPublishedCatalogue();
   if (!offeredJobTypes(catalogue).some((type) => type.key === input.jobTypeId))
     throw new McpRefusal('mcp.jobDraft.jobType');

@@ -29,6 +29,7 @@ import {
   SegmentedControl,
   SuccessBanner,
 } from '@credalent/ui';
+import type { ReactNode } from 'react';
 import { initials } from '@/features/shell/domain/shell.ts';
 import {
   ACCENTS,
@@ -49,7 +50,16 @@ const SWATCH: Record<Accent, string> = {
   amber: 'bg-accent-amber',
 };
 
-export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; canEdit: boolean }) {
+export function BrandingSection({
+  view,
+  canEdit,
+  lockedNote,
+}: {
+  view: BrandingSectionView;
+  canEdit: boolean;
+  /** Why nothing can be changed, in place of the admin-only line (the plan lock, AIV-P5-070). */
+  lockedNote?: ReactNode;
+}) {
   const t = useTranslations('branding');
   const tFiles = useTranslations('files');
   const { upload } = view;
@@ -74,11 +84,12 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
           if (canEdit && !busy) void view.onSave();
         }}
       >
-        {!canEdit && (
-          <Card tone="inset" className="mb-4 bg-surface-subtle">
-            <p className="text-body">{t('readOnly')}</p>
-          </Card>
-        )}
+        {lockedNote ??
+          (!canEdit && (
+            <Card tone="inset" className="mb-4 bg-surface-subtle">
+              <p className="text-body">{t('readOnly')}</p>
+            </Card>
+          ))}
 
         <div className={row}>
           <div className={titleCol}>

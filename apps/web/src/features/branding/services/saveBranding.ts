@@ -1,5 +1,7 @@
 'use server';
 
+import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
+import { featureLock } from '@/server/features';
 import { brandingSchema, type Branding } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { getCleanFileReader } from '@/server/files';
@@ -15,7 +17,10 @@ export type SaveBrandingResult = { ok: true; branding: Branding } | { ok: false;
  */
 export const saveBranding = workspaceAction(
   'workspace.settings',
-  async (ctx, input): Promise<SaveBrandingResult> => {
+  async (ctx, input): Promise<SaveBrandingResult | FeatureLock> => {
+    // AIV-P5-070: authorised by the wrapper first. The saved branding is kept; only a new save is refused.
+    const lock = await featureLock(ctx, 'brand.workspace');
+    if (lock) return lock;
     const current = await getWorkspaces().getBranding(ctx);
     if (input.logoFileId && input.logoFileId !== current.logoFileId) {
       const file = await getCleanFileReader()?.(ctx.tx, ctx.workspaceId, input.logoFileId);

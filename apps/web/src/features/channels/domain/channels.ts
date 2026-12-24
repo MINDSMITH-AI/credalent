@@ -21,12 +21,19 @@ export type ReviewRow = {
 };
 
 /** What the job's page reads: the API switch, today's cap, and the list, or null when it could not be loaded. */
-export type ChannelsData = { apiOn: boolean; capReached: boolean; review: ReviewRow[] | null };
+export type ChannelsData = {
+  apiOn: boolean;
+  /** The plan has no `api.access` (AIV-P5-043): the calls answer 403, and the channel cannot be turned on. */
+  apiLocked?: boolean;
+  capReached: boolean;
+  review: ReviewRow[] | null;
+};
 
 /** What the channel cards show and do; the controller hook builds it and the components render it. */
 export type ChannelsController = {
   jobId: string;
   apiOn: boolean;
+  apiLocked: boolean;
   capReached: boolean;
   turnOnOpen: boolean;
   onTurnOnOpenChange: (open: boolean) => void;

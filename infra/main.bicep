@@ -303,6 +303,7 @@ module worker 'modules/worker.bicep' = {
     emailSender: communication.outputs.senderAddress
     blobUrl: blobUrl
     malwareScanning: malwareScanning
+    pilotMode: pilotMode
     aiResourceName: ai.outputs.resourceName
     githubAppId: githubAppId
     githubAppInstallationId: githubAppInstallationId
