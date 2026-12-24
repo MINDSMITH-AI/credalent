@@ -295,7 +295,14 @@ describe('Plans (AIV-P5-027)', () => {
   // SAFETY: mutation check: dropped plan_feature_overage_check from migration 0021 -> this test failed (each row was stored)
   it('the database refuses an overage price of 0 or below, without its currency, on a switch, or on another quota', async () => {
     const probe = await create({ ...enterprise, name: 'Overage probe', features: teamFeatures });
-    const overage = (key: string, kind: string, value: number | null, price: number | null, currency: string | null) =>
+    type Row = readonly [
+      key: string,
+      kind: string,
+      value: number | null,
+      price: number | null,
+      currency: string | null,
+    ];
+    const overage = ([key, kind, value, price, currency]: Row) =>
       app.execute(sql`insert into billing.plan_feature (plan_id, feature_key, kind, number_value, overage_amount_minor,
         overage_currency) values (${probe}, ${key}, ${kind}, ${value}, ${price}, ${currency})`);
     await app.execute(sql`delete from billing.plan_feature where plan_id = ${probe} and feature_key in
@@ -308,8 +315,8 @@ describe('Plans (AIV-P5-027)', () => {
       ['intake.cvs', 'number', 200, 500, 'AED'],
       ['packs.client', 'on', null, 500, 'AED'],
     ] as const)
-      await expect(overage(...row), row.join(' ')).rejects.toThrow(/plan_feature_overage_check/);
-    await overage('evidence.checks', 'number', 500, 500, 'AED');
+      await expect(overage(row), row.join(' ')).rejects.toThrow(/plan_feature_overage_check/);
+    await overage(['evidence.checks', 'number', 500, 500, 'AED']);
     // Frozen once on sale, like every other value: no insert, no delete, and the app role has no UPDATE at all.
     await plans.putOnSale({ operatorId: PIA, planId: probe, reason: 'Probe for the frozen overage price' });
     await expect(
