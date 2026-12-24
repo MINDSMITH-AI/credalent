@@ -14,6 +14,7 @@ import {
   RecordForm,
   useFieldError,
 } from './CatalogueFormParts.tsx';
+import { LinkedSkillsCard } from './LinkedSkillsCard.tsx';
 
 /*
  * An industry kit's competency, in the editors' frame (AIV-P1-683): its definition and levels on the left, where it
@@ -156,6 +157,12 @@ export function CompetencyRecordForm({
                 />
               ))}
             </FormSection>
+            <LinkedSkillsCard
+              draft={draft}
+              skills={values.skills}
+              onChange={(skills) => onChange({ skills })}
+              error={error('skills')}
+            />
           </div>
         </EditorColumns>
       </RecordForm>

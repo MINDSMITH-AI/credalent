@@ -293,7 +293,7 @@ export const checkPlatformCompetency = (
 export type CompetencyValues = Pick<
   DraftCompetencyInput,
   'name' | 'meaning' | 'evidence' | 'appliesTo' | 'core' | 'levels' | 'indicators' | 'negativeIndicators'
-> & { levelNeeded: 2 | 3; duplicateReason: string; reason: string };
+> & { levelNeeded: 2 | 3; skills: LinkedSkillValue[]; duplicateReason: string; reason: string };
 
 export const newCompetencyValues = (): CompetencyValues => ({
   name: '',
@@ -305,6 +305,7 @@ export const newCompetencyValues = (): CompetencyValues => ({
   appliesTo: [],
   core: [],
   levelNeeded: 3,
+  skills: [],
   duplicateReason: '',
   reason: '',
 });
@@ -319,6 +320,7 @@ export const competencyValuesFor = (row: CompetencyRow): CompetencyValues => ({
   appliesTo: [...row.appliesTo],
   core: [...row.core],
   levelNeeded: row.levelNeeded === 2 ? 2 : 3,
+  skills: row.skills.map(({ skill, importance, role }) => ({ skill, importance, role })),
   duplicateReason: '',
   reason: '',
 });

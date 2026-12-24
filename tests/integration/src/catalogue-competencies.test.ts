@@ -18,6 +18,7 @@ import {
 import { createCatalogueEditor, createCatalogueReads, createJobs } from '@credalent/jobs/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // AIV-P1-683 (#1688): platform competencies and job type defaults in the catalogue, on real PostgreSQL through the jobs
@@ -438,5 +439,108 @@ describe('Feature: Master data redesign with a competency catalogue', () => {
     ]);
     expect(await outcome(setState('observability', 'archived'))).toBe('ok');
     expect(await state()).toBe('archived');
+  });
+});
+
+// AIV-P1-686 (#1695): the industry kit competency editor saves its skill links with the kit's pack key.
+type Link = { skill: string; importance: number; role: 'fundamental' | 'supporting' };
+/** A published competency of a published kit, with its position in the live version. */
+const kitCompetency = async () => {
+  const { version } = await published();
+  const [row] = await admin.execute<{ pack_key: string; position: number }>(sql`
+    select c.pack_key, c.position from jobs.catalogue_pack_competency c
+      join jobs.catalogue_pack p on p.version = c.version and p.key = c.pack_key
+    where c.version = ${version} and c.state = 'published' and p.state = 'published'
+    order by c.pack_key, c.position limit 1`);
+  if (!row) throw new Error('the seed has a published kit with a published competency');
+  return { packKey: row.pack_key, position: row.position };
+};
+const nameAt = async (at: { packKey: string; position: number }, version: number) => {
+  const [row] = await admin.execute<{ name: string }>(sql`select name from jobs.catalogue_pack_competency
+    where version = ${version} and pack_key = ${at.packKey} and position = ${at.position}`);
+  if (!row) throw new Error('the kit competency is in every version after the seed');
+  return row.name;
+};
+/** The kit competency's links as stored in `version`. */
+const kitLinks = async (at: { packKey: string; position: number }, version: number): Promise<Link[]> => [
+  ...(await admin.execute<Link>(sql`select skill_key as skill, importance, role from jobs.catalogue_skill_link
+    where version = ${version} and pack_key = ${at.packKey}
+      and competency_key = ${nameKey(await nameAt(at, version))} order by skill_key`)),
+];
+/** A save of the kit competency as published, with `patch` on top: what the kit competency form posts. */
+const saveKitCompetency = async (
+  at: { packKey: string; position: number },
+  patch: { name?: string; skills?: Link[] },
+) => {
+  const catalogue = await published();
+  const name = await nameAt(at, catalogue.version);
+  const current = catalogue.packs.find((p) => p.key === at.packKey)?.competencies.find((c) => c.name === name);
+  if (!current) throw new Error('the published catalogue holds the kit competency');
+  return editor.live.saveDraftCompetency(PIA, {
+    version: catalogue.version,
+    revision: 0,
+    ...at,
+    name,
+    meaning: current.meaning,
+    evidence: current.evidence,
+    // A version published before the five levels has no 2 or 4; the form asks for them.
+    levels: { ...LEVELS, ...Object.fromEntries(Object.entries(current.levels).filter(([, text]) => text)) },
+    indicators: [...current.indicators],
+    negativeIndicators: [...current.negativeIndicators],
+    appliesTo: [...current.appliesTo],
+    core: [...current.core],
+    levelNeeded: current.levelNeeded === 2 ? 2 : 3,
+    reason: REASON,
+    ...patch,
+  });
+};
+const prometheus = { skill: 'prometheus', importance: 4, role: 'fundamental' as const };
+
+describe('AIV-P1-686: skill links on an industry kit competency', () => {
+  it('Scenario: Link a skill, rename, remove: each publish is a new version and the one before is unchanged', async () => {
+    const at = await kitCompetency();
+    const start = (await published()).version;
+    const existing = await kitLinks(at, start);
+    const linked = [...existing.filter((l) => l.skill !== 'prometheus'), prometheus].toSorted((a, b) =>
+      a.skill.localeCompare(b.skill),
+    );
+
+    // Link: saved with the kit's pack key, audited, a new version live.
+    await saveKitCompetency(at, { skills: linked });
+    expect((await published()).version).toBe(start + 1);
+    expect(await kitLinks(at, start + 1)).toEqual(linked);
+    const [publishedEntry, edited] = await entries();
+    expect(edited).toMatchObject({
+      action: 'catalogue.entry_edited',
+      actorId: PIA,
+      after: { catalogueVersion: start + 1, entry: 'competency', ...at },
+    });
+    expect(publishedEntry).toMatchObject({ action: 'catalogue.published', actorId: PIA, note: REASON });
+
+    // A save that names no links keeps them, and a rename carries them along.
+    await saveKitCompetency(at, { name: `${await nameAt(at, start)} for kits` });
+    expect(await kitLinks(at, start + 2)).toEqual(linked);
+
+    // Remove: the new version has no such link; the versions before are as they were.
+    await saveKitCompetency(at, { skills: linked.filter((l) => l.skill !== 'prometheus') });
+    expect((await published()).version).toBe(start + 3);
+    expect((await kitLinks(at, start + 3)).map((l) => l.skill)).not.toContain('prometheus');
+    expect(await kitLinks(at, start + 2)).toEqual(linked);
+    expect(await kitLinks(at, start)).toEqual(existing);
+  });
+
+  // SAFETY: mutation check: removed `assertLinkable(draft, input.skills ?? [])` from saveDraftCompetency -> this test failed
+  it('Scenario: An archived or unknown skill, a repeated link and an importance out of bounds are refused; nothing is published', async () => {
+    const at = await kitCompetency();
+    const before = await published();
+    const archived = before.skills.find((s) => s.state === 'archived');
+    if (!archived) throw new Error('an earlier test archived a skill');
+    const save = (skills: Link[]) => outcome(saveKitCompetency(at, { skills }));
+    expect(await save([{ skill: archived.key, importance: 3, role: 'supporting' }])).toBe('link_target');
+    expect(await save([{ skill: 'no_such_skill', importance: 3, role: 'supporting' }])).toBe('link_target');
+    expect(await save([prometheus, prometheus])).toBe('link_twice');
+    for (const importance of [0, 6])
+      await expect(saveKitCompetency(at, { skills: [{ ...prometheus, importance }] })).rejects.toThrow();
+    expect(await published()).toEqual(before);
   });
 });

@@ -50,6 +50,9 @@ export {
 };
 export type { EntryStatus } from '@credalent/jobs';
 
+/** A skill linked to a competency, as its editor's "Linked skills" card lists it. */
+export type LinkedSkillRow = { skill: string; name: string; importance: number; role: 'fundamental' | 'supporting' };
+
 export type CompetencyRow = Pick<
   EditorCompetency,
   | 'position'
@@ -62,7 +65,12 @@ export type CompetencyRow = Pick<
   | 'appliesTo'
   | 'core'
   | 'levelNeeded'
-> & { status: EntryStatus; removable: boolean };
+> & {
+  status: EntryStatus;
+  removable: boolean;
+  /** The skills linked to it, by its kit and name (AIV-P1-686). */
+  skills: LinkedSkillRow[];
+};
 export type PackRow = {
   key: string;
   label: string;
@@ -94,7 +102,7 @@ export type JobTypeRow = {
 export type PlatformCompetencyRow = Omit<PlatformCompetency, 'state'> & {
   status: EntryStatus;
   jobTypes: { key: string; label: string }[];
-  skills: { skill: string; name: string; importance: number; role: 'fundamental' | 'supporting' }[];
+  skills: LinkedSkillRow[];
 };
 
 /** A skill as the Skills list and its form show it (AIV-P1-558), with its aliases and its links to competencies. */
@@ -147,6 +155,13 @@ export function draftModel(
   usage: CatalogueUse | null = null,
 ): DraftModel | null {
   if (!draft) return null;
+  /** The skills linked to a competency: a platform one has no pack, a kit one is named within its pack. */
+  const linkedSkills = (packKey: string | null, name: string): LinkedSkillRow[] =>
+    draft.skills.flatMap((k) =>
+      k.links
+        .filter((l) => l.packKey === packKey && nameKey(l.competency) === nameKey(name))
+        .map((l) => ({ skill: k.key, name: k.name, importance: l.importance, role: l.role })),
+    );
   return {
     version: draft.version,
     revision: draft.revision,
@@ -180,6 +195,7 @@ export function draftModel(
         levelNeeded: c.levelNeeded,
         status: competencyStatus(published, pack.key, c),
         removable: isNewInDraft(published, pack.key, c.position),
+        skills: linkedSkills(pack.key, c.name),
       })),
     })),
     regionEntries: draft.regions.map((r) => ({
@@ -211,11 +227,7 @@ export function draftModel(
         jobTypes: draft.jobTypes
           .filter((t) => !isArchived(t) && t.defaults.some((d) => d.competency === c.key))
           .map((t) => ({ key: t.key, label: t.label.en })),
-        skills: draft.skills.flatMap((k) =>
-          k.links
-            .filter((l) => l.packKey === null && nameKey(l.competency) === nameKey(c.name))
-            .map((l) => ({ skill: k.key, name: k.name, importance: l.importance, role: l.role })),
-        ),
+        skills: linkedSkills(null, c.name),
       };
     }),
     familyOptions: draft.families.filter(isOffered).map((f) => ({ key: f.key, label: f.label.en })),
