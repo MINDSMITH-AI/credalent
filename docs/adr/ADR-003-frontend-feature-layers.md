@@ -19,7 +19,7 @@ src/features/<feature>/index.ts  the feature's public API for other features
 ```
 
 1. **Server-rendered pages**: a page in `app/` resolves the session and workspace, calls module contracts through the app's composition root (`src/server/composition.ts`), and renders a feature component with plain, serialisable props. No data access inside `components/`.
-2. **Interactive parts**: a client component in `app/` (or a small client wrapper) calls `useXxxController()` and spreads the view model into the presentational component. Controllers take the server-loaded data as arguments and keep only what the person is doing (drafts, selection, open dialogs) in state.
+2. **Interactive parts**: a client component in `app/` (or a small client wrapper) calls `useXxxController()` and spreads the view model into the presentational component. Controllers take the server-loaded data as arguments; their state holds what the person is doing (drafts, selection, open dialogs) and, where a screen needs it, what a server action returned, for as long as the screen is mounted.
 3. **Server actions** live in `services/` of the feature that owns them, validate input with the feature's zod schema, check authorisation, and call module contracts. They return plain data or a typed error.
 
 ### What each layer may import (oxlint, per glob, from the shared base config)
@@ -33,7 +33,7 @@ src/features/<feature>/index.ts  the feature's public API for other features
 | other features | `../<other>/index.ts` or `../<other>/domain/*`             | another feature's hooks, services or components                                   |
 | `app/`         | wiring, providers, composition root                        | business rules                                                                    |
 
-4. Server state stays on the server (amended 24 Dec 2026, AIV-P1-731: the first text named TanStack Query, which was never installed). A Server Component loads it; a server action changes it and calls `revalidatePath` for what it changed; the controller calls `router.refresh()` when the open page must read it again. There is no client cache of server data, so a workspace switch or sign-out leaves nothing stale in the browser and no candidate data is held there. A client cache (TanStack Query, SWR, a store) needs a new ADR that says how it is cleared on both. Forms: React Hook Form + Zod. No other state library without an ADR.
+4. Server state stays on the server (amended 24 Dec 2026, AIV-P1-731: the first text named TanStack Query, which was never installed). A Server Component loads it; a server action changes it; the open page reads it again through `revalidatePath` in the action or `router.refresh()` in the controller (one of them, not both). No cache of server data is shared across screens or kept in the browser: a controller may hold what a server action returned while its screen is mounted, and nothing outlives the screen, so a workspace switch or sign-out leaves nothing stale. A client cache (TanStack Query, SWR, a store) needs a new ADR that says how it is cleared on both. Forms: React Hook Form + Zod. No other state library without an ADR.
 5. All user-facing text comes from `@credalent/i18n`; `react/jsx-no-literals` is on across `apps/web` and `packages/ui` outside test files, for JSX text and for `aria-label`, `title` and `placeholder`.
 
 ## Consequences
