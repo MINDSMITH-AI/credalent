@@ -62,23 +62,29 @@ test('Feature: Platform audit log viewer: newest first, filters, link to the wor
   await apply(page);
   await expect(page).toHaveURL(`/ops/audit?target=${workspace.id}`);
   await expect(rows(page)).toHaveCount(2);
-  const link = `Workspace ${workspace.id}`;
+  // A row names the workspace by the start of its id; the whole id is behind the row's arrow (AIV-P1-728).
+  const link = `Workspace #${workspace.id.slice(0, 8).toUpperCase()}`;
+  // The operator cell starts with the avatar's initials; the last cell is the details arrow.
   await expect(rows(page).nth(0).getByRole('cell')).toHaveText([
-    /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{2}:\d{2} UTC$/,
-    'theo.platform',
+    /^\d{1,2} [A-Z][a-z]+ \d{4} \d{2}:\d{2} UTC$/,
+    /theo\.platform$/,
     'Workspace opened',
     link,
-    '— Not recorded',
-    '— Not recorded',
+    '— No change',
+    '',
   ]);
   await expect(rows(page).nth(1).getByRole('cell')).toHaveText([
     / UTC$/,
-    'pia.platform',
+    /pia\.platform$/,
     'Approved',
     link,
-    '— Not recorded',
     'Status: Waiting for approval → Active',
+    '',
   ]);
+  await rows(page).nth(1).getByRole('button', { name: 'Show details' }).click();
+  await expect(page.getByRole('table', { name: 'Platform audit log' })).toContainText(workspace.id);
+  await page.getByRole('button', { name: 'Hide details' }).click();
+  await expect(rows(page)).toHaveCount(2);
   await expectAccessible(page);
 
   // Scenario Outline: Filters narrow the list: operator, as her opaque id (Scenario: No personal data in URLs)
@@ -93,7 +99,10 @@ test('Feature: Platform audit log viewer: newest first, filters, link to the wor
   await choose(page.getByLabel('Operator'), { label: 'Any operator' });
   // The day fields read the full-date token ("8 December 2026"); the URL then carries the ISO day (AIV-P1-353).
   const typed = new Intl.DateTimeFormat('en-AE', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(today));
-  await expect(page.getByLabel('From (UTC)')).toHaveAttribute('placeholder', /^\d{1,2} [A-Z][a-z]+ \d{4}$/);
+  await expect(page.getByLabel('From (UTC)')).toHaveAttribute(
+    'placeholder',
+    /^From, e\.g\. \d{1,2} [A-Z][a-z]+ \d{4}$/,
+  );
   await page.getByLabel('From (UTC)').fill(typed);
   await page.getByLabel('To (UTC)').fill(typed);
   await apply(page);
@@ -117,9 +126,9 @@ test('Feature: Platform audit log viewer: newest first, filters, link to the wor
   expect(urls.filter((url) => /(pia|theo)\.platform|example\.com/i.test(url))).toEqual([]);
 });
 
-test('Scenario: Pagination: 60 entries show as 50 and "Next page" with the remaining 10', async ({ page }) => {
+test('Scenario: Pagination: 12 entries show as 10 and "Next page" with the remaining 2', async ({ page }) => {
   const workspace = await auditedWorkspace(page, `page-${Date.now()}`);
-  // Pia's approval and 59 more entries by her: 60 for this workspace. Written through the audit module, not 59 page
+  // Pia's approval and 11 more entries by her: 12 for this workspace. Written through the audit module, not 11 page
   // loads: those flooded the one dev server and timed out the other worker's tests. The feature test above proves a
   // page view records its entry.
   const db = createDb(databaseUrl, { max: 1 });
@@ -127,7 +136,7 @@ test('Scenario: Pagination: 60 entries show as 50 and "Next page" with the remai
     const audit = createAudit(db);
     const [approval] = (await audit.listPlatformEntries({ targetId: workspace.id })).entries;
     expect(approval?.action).toBe('workspace.approved');
-    for (let i = 0; i < 59; i++)
+    for (let i = 0; i < 11; i++)
       await audit.recordPlatform({
         actorId: approval?.actorId ?? '',
         action: 'ops.workspace_viewed',
@@ -137,12 +146,12 @@ test('Scenario: Pagination: 60 entries show as 50 and "Next page" with the remai
     await db.$client.end();
   }
   await page.goto(`/ops/audit?target=${workspace.id}`);
-  await expect(rows(page)).toHaveCount(50);
+  await expect(rows(page)).toHaveCount(10);
   const next = page.getByRole('link', { name: 'Next page' });
   await next.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`target=${workspace.id}&cursor=[0-9a-f-]{36}$`));
-  await expect(rows(page)).toHaveCount(10);
+  await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).last().getByRole('cell').nth(2)).toHaveText('Approved');
   await expect(page.getByRole('link', { name: 'Next page' })).toHaveCount(0);
 });

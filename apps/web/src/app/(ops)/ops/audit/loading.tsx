@@ -8,7 +8,7 @@ export default async function AuditLoading() {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
     <>
-      <PageHeader title={t('ops.audit.title')} />
+      <PageHeader title={t('ops.audit.title')} description={t('ops.audit.subtitle')} />
       <AuditLog table={{ status: 'loading' }} />
     </>
   );

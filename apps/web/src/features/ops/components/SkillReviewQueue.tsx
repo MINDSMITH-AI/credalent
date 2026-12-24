@@ -186,7 +186,7 @@ const queueColumns = (
 ];
 
 /**
- * The pending proposals as the console's table: one row each, three icon decisions, 50 a page (AIV-P1-727). Reject is
+ * The pending proposals as the console's table: one row each, three icon decisions, 10 a page (AIV-P1-727). Reject is
  * the cross, not a bin: a rejected proposal is kept, so its name stays quiet for 90 days.
  */
 export function SkillReviewQueue({ view }: { view: ReviewView }) {

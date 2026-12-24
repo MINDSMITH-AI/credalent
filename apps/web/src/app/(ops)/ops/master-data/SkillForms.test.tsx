@@ -269,19 +269,19 @@ describe('Scenario: AI proposals wait for an operator', () => {
     expect(screen.getByText('1–1 of 1')).toBeTruthy();
   });
 
-  it('shows 50 a page, and the next page holds the rest', async () => {
+  it('shows 10 a page, and the next page holds the rest', async () => {
     const many = proposalRows(
-      Array.from({ length: 51 }, (_, i) => ({ ...proposal, id: `p${i}`, name: `Proposed skill ${i + 1}` })),
+      Array.from({ length: 11 }, (_, i) => ({ ...proposal, id: `p${i}`, name: `Proposed skill ${i + 1}` })),
     );
     show(<Queue rows={many} />);
-    expect(screen.getByText('1–50 of 51')).toBeTruthy();
-    expect(screen.queryByRole('row', { name: /Proposed skill 51/ })).toBeNull();
+    expect(screen.getByText('1–10 of 11')).toBeTruthy();
+    expect(screen.queryByRole('row', { name: /Proposed skill 11/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(screen.getByText('51–51 of 51')).toBeTruthy();
+    expect(screen.getByText('11–11 of 11')).toBeTruthy();
     expect(screen.getAllByRole('row')).toHaveLength(2);
-    expect(screen.getByRole('row', { name: /Proposed skill 51/ })).toBeTruthy();
+    expect(screen.getByRole('row', { name: /Proposed skill 11/ })).toBeTruthy();
     // Rejecting the last page's only row shows the page before, never an empty page.
-    expect(queuePage(many.slice(0, 50), 1)).toMatchObject({ page: 0, from: 1, to: 50 });
+    expect(queuePage(many.slice(0, 10), 1)).toMatchObject({ page: 0, from: 1, to: 10 });
   });
 
   it('an empty queue says so', () => {

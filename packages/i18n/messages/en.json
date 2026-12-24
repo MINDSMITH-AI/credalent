@@ -2931,6 +2931,7 @@
     },
     "audit": {
       "title": "Audit log",
+      "subtitle": "Review operator activity and changes across workspaces.",
       "caption": "Platform audit log",
       "filters": "Filter the audit log",
       "action": "Action",
@@ -2941,6 +2942,8 @@
       "targetHint": "The id of a workspace or another record, copied from its page.",
       "from": "From ({zone})",
       "to": "To ({zone})",
+      "fromExample": "From, e.g. {day}",
+      "toExample": "To, e.g. {day}",
       "apply": "Apply filters",
       "clear": "Clear filters",
       "columns": {
@@ -2949,9 +2952,16 @@
         "action": "Action",
         "target": "Target",
         "reason": "Reason",
-        "change": "Before → after"
+        "change": "Changes",
+        "details": "Details"
       },
-      "time": "{at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
+      "day": "{at, date, fullDate}",
+      "clock": "{at, time, clock} {zone}",
+      "console": "Operations console",
+      "noChange": "— No change",
+      "fields": "{count, plural, one {# field} other {# fields}}",
+      "showDetails": "Show details",
+      "hideDetails": "Hide details",
       "noName": "Name not set",
       "none": "— Not recorded",
       "workspace": "Workspace {id}",

@@ -2,7 +2,7 @@
 // opened on a proposal; merging and rejecting are the two short dialogs below (two fields at most, so dialogs by the Forms rule).
 import { addSkillAliasSchema, rejectProposalSchema, type SkillCategory, type SkillProposal } from '@credalent/jobs';
 import type { DraftModel, Refusal } from './catalogueEditor.ts';
-import { PAGE_SIZE } from './masterData.ts';
+import { SHORT_PAGE_SIZE as PAGE_SIZE } from './masterData.ts';
 
 export type ProposalRow = {
   id: string;
@@ -29,7 +29,7 @@ export const mergeTargets = ({ skillEntries }: DraftModel) =>
     .filter((s) => s.status !== 'archived' && s.status !== 'draft')
     .map((s) => ({ key: s.key, name: s.name }));
 
-/** One page of the queue (50, the console's page); a page past the last, after a decision emptied it, shows the last. */
+/** One page of the queue (10); a page past the last, after a decision emptied it, shows the last. */
 export function queuePage(rows: readonly ProposalRow[], page: number) {
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(Math.max(0, page), pageCount - 1);
