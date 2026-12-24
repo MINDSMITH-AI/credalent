@@ -2200,6 +2200,7 @@
       "account": {
         "title": "Account actions",
         "noSubscription": "No subscription.",
+        "subscribe": "Start a subscription",
         "current": "{plan}, {seats, plural, one {# seat} other {# seats}}. Renews on {date, date, fullDate}.",
         "currentEnding": "{plan}, {seats, plural, one {# seat} other {# seats}}.",
         "pending": "From {date, date, fullDate}: {plan}, {seats, plural, one {# seat} other {# seats}}.",

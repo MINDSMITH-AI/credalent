@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card } from '@credalent/ui';
+import { buttonClassName, Card } from '@credalent/ui';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { SubscriptionOverview } from '../domain/account.ts';
 
@@ -11,7 +12,7 @@ const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
  * The "Account actions" card of artboard 2.2 (AWorkspace): what the workspace is on, then the actions. Deviations: the
  * card also states the plan, seats, renewal, pending change and trial end the actions change (the artboard lists plan and
  * members under "Account", which this page does not draw yet), and the day a subscription ends (AIV-P5-079, on no
- * artboard); "Export workspace data" is AIV-P5-058 (#1368), and
+ * artboard), and "Start a subscription" for a workspace without one (the form had no link to it); "Export workspace data" is AIV-P5-058 (#1368), and
  * Suspend stays in the page header (AIV-P2-037).
  */
 export function AccountActions({
@@ -40,7 +41,13 @@ export function AccountActions({
                 })}
           </p>
         ) : (
-          <p className="text-body text-text-2">{t('noSubscription')}</p>
+          <>
+            <p className="text-body text-text-2">{t('noSubscription')}</p>
+            {/* The only way to the form: it asks for the workspace again, as it takes none from its address. */}
+            <Link href="/ops/billing/new" className={buttonClassName('secondary')}>
+              {t('subscribe')}
+            </Link>
+          </>
         )}
         {pending && (
           <p className="text-body text-text">

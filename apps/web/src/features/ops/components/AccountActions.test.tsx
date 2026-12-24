@@ -229,6 +229,11 @@ describe('End subscription', () => {
     expect(screen.queryByRole('button', { name: 'End subscription' })).toBeNull();
   });
 
+  it('a workspace with no subscription is offered the way to start one', () => {
+    show(<AccountActions subscription={null} trialEndsOn={null} />);
+    expect(screen.getByRole('link', { name: 'Start a subscription' }).getAttribute('href')).toBe('/ops/billing/new');
+  });
+
   it('the account card says the day an ended subscription ends', () => {
     const subscription = {
       planId: 'team',
