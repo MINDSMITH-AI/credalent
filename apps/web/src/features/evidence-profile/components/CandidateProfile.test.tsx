@@ -1196,5 +1196,18 @@ it('Scenario: Strong skills, weak outcome evidence: the profile says why the ski
     confidence: 'Medium',
     rows: [{ ...skillRow, level: 4, status: 'met', claimed: null, evidenceCount: 1 }],
   });
-  region.getByText(/The skill score \(80\) is above the competency score \(68\)/);
+  region.getByText(
+    /The skill score \(80 of 100 backed by evidence\) is above the competency score \(68 of 100 backed by evidence\)/,
+  );
+});
+
+it('says nothing about which score is higher when they are equal', () => {
+  const region = skillRegion({
+    covered: 1,
+    backedScore: 68,
+    upperBound: 68,
+    confidence: 'Medium',
+    rows: [{ ...skillRow, level: 4, status: 'met', claimed: null, evidenceCount: 1 }],
+  });
+  expect(region.queryByText(/is above the competency score/)).toBeNull();
 });

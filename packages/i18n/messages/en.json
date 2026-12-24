@@ -6572,7 +6572,7 @@
     "none": "Not assessed, no skill requirements set",
     "pending": "Skill assessment not yet available",
     "explanation": "This score measures the skills the job asks for. The competency score also considers the work and outcomes shown above. Only the competency score sets the default ranking.",
-    "higher": "The skill score ({skill}) is above the competency score ({fit}): the skills are shown in work you can inspect, and the competency score also needs evidence of the work and outcomes each competency asks for. Each score cites its own evidence.",
+    "higher": "The skill score ({skill} of 100 backed by evidence) is above the competency score ({fit} of 100 backed by evidence). The competency score may also need evidence of the work and outcomes each competency asks for. Each score cites its own evidence.",
     "needs": "{type, select, mandatory {Mandatory} other {Desirable}} · Required {level}",
     "shown": "Demonstrated {level}",
     "claim": "Claimed only",
