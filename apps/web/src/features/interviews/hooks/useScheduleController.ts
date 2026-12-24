@@ -2,53 +2,32 @@ import { useTimeZone } from '@credalent/i18n/react';
 import { meetingUrlSchema } from '@credalent/interviews';
 import { useState } from 'react';
 import { usePending } from '@/features/pending';
-import { copyText } from '@/features/members';
 import type { CalendarView, PickedTime } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
-import type { InvitationDraft, InvitationError } from '../domain/invitation.ts';
 import {
+  openingTime,
   scheduleProblem,
-  zonedParts,
   zonedToUtc,
   type Clash,
   type InterviewerOption,
   type ScheduleError,
   type ScheduleView,
 } from '../domain/schedule.ts';
-import { sendInterviewInvitation } from '../services/interviewInvitation.ts';
-import { createInterviewLink } from '../services/interviewLink.ts';
 import { rescheduleInterview, scheduleInterview } from '../services/scheduleInterview.ts';
+import { invitationDraft, useInvitationStep, type InvitationServices } from './useInvitationStep.ts';
+import { useSlotPicker } from './useSlotPicker.ts';
 
-type Services = {
+type Services = InvitationServices & {
   scheduleInterview: typeof scheduleInterview;
   rescheduleInterview?: typeof rescheduleInterview;
-  sendInterviewInvitation?: typeof sendInterviewInvitation;
-  createInterviewLink?: typeof createInterviewLink;
-  copyText?: typeof copyText;
 };
-
-/** The candidate's invitation, as the preview shows it. */
-const draft = (of: InterviewRow, scheduledAt: string, interviewer: string): InvitationDraft => ({
-  interviewId: of.id,
-  candidate: of.candidate,
-  job: of.job,
-  round: of.round,
-  roundName: of.roundName,
-  interviewer,
-  scheduledAt,
-  competencies: of.competencies,
-  meetingTool: of.meetingTool,
-  moved: of.moved || (of.scheduledAt !== null && of.scheduledAt !== scheduledAt),
-});
 
 /**
  * The Schedule dialog on the Interviews page (AIV-P2-007): date and time in the viewer's time zone, the interviewer,
  * and Save, the only thing that writes. A refusal or clash keeps the dialog open with what was entered. Where email can
- * be sent (`canInvite`), a saved time turns the dialog into the candidate's invitation preview (AIV-P2-090): "Send
- * invitation" sends it, "Not now" closes with nothing sent. Where it cannot, the same preview offers "Create link"
- * (AIV-P1-307): the link and the invitation text are shown once, to copy and send by hand, and are kept in no storage and
- * dropped when the panel closes. Opened on an interview that has a time, it moves that time
- * (AIV-P1-310): the interviewers and the link stay, and have their own actions.
+ * be sent (`canInvite`) or a link copied, a saved time turns the dialog into the candidate's invitation preview
+ * (`useInvitationStep`). Opened on an interview that has a time, it moves that time (AIV-P1-310): the interviewers and
+ * the link stay, and have their own actions.
  */
 export function useScheduleController(
   interviewers: InterviewerOption[],
@@ -69,40 +48,31 @@ export function useScheduleController(
   const [clashes, setClashes] = useState<Clash[]>([]);
   const [pending, run] = usePending();
   const [done, setDone] = useState<ScheduleView['done']>(null);
-  const [invitation, setInvitation] = useState<InvitationDraft | null>(null);
-  const [invitationError, setInvitationError] = useState<InvitationError | null>(null);
-  const [created, setCreated] = useState<ScheduleView['created']>(null);
-  const [copied, setCopied] = useState<ScheduleView['copied']>(null);
+  const invite = useInvitationStep(services, canInvite);
   const [savedFor, setSavedFor] = useState(1);
   // The first interviewer is never also on the panel.
   const others = panel.filter((id) => id !== interviewerUserId);
   const guests = new Set(interviewers.filter((option) => option.pending).map((option) => option.value));
   const interviewerCount = !row ? savedFor : row.scheduledAt ? (row.panel?.of ?? 1) : 1 + others.length;
-  const [people, setPeople] = useState<InterviewRow[] | null>(null);
-  const [jobId, setJobId] = useState('');
-  const [picked, setPicked] = useState<PickedTime>();
+  const picker = useSlotPicker();
   const [inviting, setInviting] = useState(false);
   const shut = () => {
     setRow(null);
     setInviting(false);
-    setPeople(null);
+    picker.clear();
   };
   const close = (outcome: ScheduleView['done']) => {
     setSavedFor(interviewerCount);
     shut();
-    setInvitation(null);
-    setCreated(null);
-    setCopied(null);
+    invite.reset();
     setDone(outcome);
   };
   const saved = inviting ? null : row?.scheduledAt ? 'moved' : 'scheduled';
   const fill = (opened: InterviewRow, at?: PickedTime) => {
     setRow(opened);
-    // The hiring owner who said they will join (AIV-P1-282): on the panel, at the first time that suits them; the
-    // recruiter confirms by scheduling. A time picked on the calendar wins.
+    // A hiring owner who said they will join (AIV-P1-282) starts on the panel.
     const join = opened.ownerJoin;
-    const start = opened.scheduledAt ?? join?.times[0]?.start;
-    const first = at ?? (start ? zonedParts(start, timeZone) : null);
+    const first = openingTime(opened, at, timeZone);
     setDate(first?.date ?? '');
     setTime(first?.time ?? '');
     setInterviewer(opened.interviewerUserId);
@@ -111,10 +81,7 @@ export function useScheduleController(
     setError(null);
     setClashes([]);
     setDone(null);
-    setInvitation(null);
-    setInvitationError(null);
-    setCreated(null);
-    setCopied(null);
+    invite.reset();
   };
   const edited =
     <T>(set: (value: T) => void) =>
@@ -128,39 +95,36 @@ export function useScheduleController(
     interviewers,
     row,
     onOpen(opened, at) {
-      setPeople(null);
+      picker.clear();
       fill(opened, at);
     },
     onPick(choices, at) {
-      setPeople(choices);
-      // One job among them is the job: preselected, nothing to choose (AIV-P1-717); several, the recruiter chooses first.
-      setJobId(new Set(choices.map((choice) => choice.jobId)).size === 1 ? (choices[0]?.jobId ?? '') : '');
-      setPicked(at);
+      picker.pick(choices, at);
       setDone(null);
       setRow(null);
     },
     onInvite(booked) {
       if (!booked.scheduledAt) return;
-      setPeople(null);
+      picker.clear();
       fill(booked);
       setInviting(true);
       const name = interviewers.find((o) => o.value === booked.interviewerUserId)?.label ?? booked.interviewer ?? '';
-      setInvitation(draft(booked, booked.scheduledAt, name));
+      invite.show(invitationDraft(booked, booked.scheduledAt, name));
     },
     inviting,
-    people,
-    jobId,
+    people: picker.people,
+    jobId: picker.jobId,
     onJobChange(id) {
-      setJobId(id);
+      picker.onJobChange(id);
       setRow(null);
     },
     onPersonChange(id) {
-      const chosen = people?.find((each) => each.id === id);
-      if (chosen) fill(chosen, picked);
+      const chosen = picker.people?.find((each) => each.id === id);
+      if (chosen) fill(chosen, picker.picked);
       else setRow(null);
     },
     // Closing the preview is "Not now": the interview stays scheduled and nothing is sent or created.
-    onClose: () => (invitation ? close(created ? 'linked' : saved) : shut()),
+    onClose: () => (invite.invitation ? close(invite.created ? 'linked' : saved) : shut()),
     date,
     onDateChange: edited(setDate),
     time,
@@ -182,17 +146,12 @@ export function useScheduleController(
     async onSave(keepClash = false) {
       if (!row) return;
       const at = zonedToUtc(date, time, timeZone);
-      const problem = scheduleProblem(at, interviewerUserId, new Date());
-      if (problem || !at) {
-        setError(problem ?? 'pastTime');
-        return;
-      }
       const link = meetingUrl.trim();
-      // The server's own rule, so a refused link never leaves the browser.
-      if (link && !meetingUrlSchema.safeParse(link).success) {
-        setError('linkRefused');
-        return;
-      }
+      // The link is checked by the server's own rule, so a refused one never leaves the browser.
+      const problem =
+        scheduleProblem(at, interviewerUserId, new Date()) ??
+        (link && !meetingUrlSchema.safeParse(link).success ? 'linkRefused' : null);
+      if (problem || !at) return setError(problem ?? 'pastTime');
       await run(async () => {
         try {
           const slot = { interviewId: row.id, scheduledAt: at.toISOString(), keepClash };
@@ -211,10 +170,10 @@ export function useScheduleController(
             // The action's revalidatePath brings the new time; no second refresh here.
             // Where email is off and no link can be copied either (no email key or public origin), nothing more is offered.
             if (!canInvite && !canCopy) close(saved);
-            else
-              setInvitation(
-                draft(row, at.toISOString(), interviewers.find((o) => o.value === interviewerUserId)?.label ?? ''),
-              );
+            else {
+              const name = interviewers.find((o) => o.value === interviewerUserId)?.label ?? '';
+              invite.show(invitationDraft(row, at.toISOString(), name));
+            }
           } else if (result.error === 'clash') setClashes(result.clashes);
           else {
             setError(result.error);
@@ -228,45 +187,15 @@ export function useScheduleController(
     done,
     canInvite,
     canCopy,
-    invitation,
-    invitationError,
-    created,
-    copied,
-    async onCopy(what) {
-      if (!created) return;
-      const value = what === 'link' ? created.url : created.text;
-      setCopied(
-        await (services.copyText ?? copyText)(value).then(
-          () => what,
-          () => 'failed' as const,
-        ),
-      );
-    },
+    invitation: invite.invitation,
+    invitationError: invite.error,
+    created: invite.created,
+    copied: invite.copied,
+    onCopy: invite.onCopy,
     async onSendInvitation() {
-      if (!invitation) return false;
-      setInvitationError(null);
-      if (!canInvite) {
-        // "Create link" (AIV-P1-307): shown once, in this state only, and cleared when the panel closes.
-        const made = await (services.createInterviewLink ?? createInterviewLink)({
-          interviewId: invitation.interviewId,
-          scheduledAt: invitation.scheduledAt,
-        });
-        if (!made.ok) {
-          setInvitationError(made.error);
-          return false;
-        }
-        setCreated({ url: made.url, text: made.text, name: invitation.candidate });
-        return true;
-      }
-      const send = services.sendInterviewInvitation ?? sendInterviewInvitation;
-      const result = await send({ interviewId: invitation.interviewId, scheduledAt: invitation.scheduledAt });
-      if (result.ok) {
-        close('sent');
-        return true;
-      }
-      // A refusal is shown in the card, which is ready again at once.
-      setInvitationError(result.error);
-      return false;
+      const outcome = await invite.send();
+      if (outcome === 'sent') close('sent');
+      return outcome !== false;
     },
     onNotNow: () => close(saved),
   };
