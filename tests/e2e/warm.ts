@@ -108,6 +108,8 @@ const openRealPages = (context: BrowserContext) =>
 /** Signs in through the mocked tenant (the proxy sends a request without a session to sign-in, uncompiled). */
 async function signedIn(context: BrowserContext, baseURL: string, from: string, email: string) {
   const page = await context.newPage();
+  // The first sign-in compiles the sign-in and callback routes: over 30 s on a cold runner (run 51559701314).
+  page.setDefaultTimeout(120_000);
   await signIn(page, { email, from });
   await page.waitForURL((url) => url.origin === new URL(baseURL).origin && !url.pathname.includes('sign-in'));
   await page.close();
