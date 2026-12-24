@@ -672,6 +672,9 @@ export async function setApprovalRequired(required: boolean, reason: string): Pr
  * The billing screens of the console (AIV-P5-039): not found while the pilot runs, which shows no plan, price or limit
  * anywhere. The /ops/billing layout calls it before any page streams, so the status is a real 404. Checks the policy too.
  */
+/** Whether the billing screens exist here, for the console's own navigation: they are not found while the pilot runs. */
+export const billingScreens = (): boolean => !pilotMode();
+
 export async function billingConsole(): Promise<{ userId: string }> {
   const operator = await platformOperator();
   if (pilotMode()) notFound();
