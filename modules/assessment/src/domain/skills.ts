@@ -33,6 +33,8 @@ export function scoreSkills(
   skills: readonly ApprovedSkill[],
   findings: readonly SkillFinding[],
   fingerprint: string,
+  // Skills a source named only by a term that could mean another skill too: no credit, shown as unresolved (AIV-P1-562).
+  unresolved: ReadonlySet<string> = new Set(),
 ) {
   if (!skills.length) return null;
   const total = skills.reduce((sum, s) => sum + weight(s), 0);
@@ -95,6 +97,7 @@ export function scoreSkills(
       status,
       evidenceCount: unique.filter((f) => f.competencyId === c.competencyId).length,
       claimed: c.claimedLevel || null,
+      unresolved: unresolved.has(c.competencyId),
       citations: own.map(({ itemId, start, end, commit, confidence, level: shown, strength, provenance }) => ({
         itemId,
         start,
