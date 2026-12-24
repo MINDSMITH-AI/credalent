@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import {
   checkForm,
   planChanges,
@@ -40,7 +41,7 @@ export function usePlanFormController(master: Feature[], draft?: Plan): PlanForm
   const [errors, setErrors] = useState<FormErrors>({});
   const [step, setStep] = useState<PlanFormView['step']>('edit');
   const [preview, setPreview] = useState<PlanFields | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [saving, run] = usePending();
   const [failure, setFailure] = useState<PlanFormView['failure']>(null);
   const text = usePlanText();
   // The preview is of what was typed: changing anything closes it, so a stale card is never the one saved.
@@ -111,39 +112,38 @@ export function usePlanFormController(master: Feature[], draft?: Plan): PlanForm
     onSave: async () => {
       // What is saved is the plan the operator was shown, as checked, never a fresh read of the fields.
       if (!preview) return;
-      setSaving(true);
-      setFailure(null);
-      try {
-        const result = opened
-          ? await editPlan({
-              planId: opened.id,
-              expectedUpdatedAt: opened.updatedAt,
-              fields: preview,
-              reason: values.reason,
-            })
-          : await createPlan(preview);
-        if (result.ok) {
-          setStep('saved');
-          return;
-        }
-        const field = fieldOf(result.error);
-        if (result.featureKey) {
-          const key = result.featureKey;
-          // A value of the wrong kind for a listed feature means its type changed under the form, as a missing one does.
-          if (!TYPE_CHANGED.has(result.error) && planFeaturesOf(master).some((feature) => feature.key === key)) {
-            setErrors({ features: { [key]: result.error } });
+      await run(async () => {
+        setFailure(null);
+        try {
+          const result = opened
+            ? await editPlan({
+                planId: opened.id,
+                expectedUpdatedAt: opened.updatedAt,
+                fields: preview,
+                reason: values.reason,
+              })
+            : await createPlan(preview);
+          if (result.ok) {
+            setStep('saved');
+            return;
+          }
+          const field = fieldOf(result.error);
+          if (result.featureKey) {
+            const key = result.featureKey;
+            // A value of the wrong kind for a listed feature means its type changed under the form, as a missing one does.
+            if (!TYPE_CHANGED.has(result.error) && planFeaturesOf(master).some((feature) => feature.key === key)) {
+              setErrors({ features: { [key]: result.error } });
+              setStep('edit');
+            } else setFailure('master_changed'); // not a feature of this form: the master changed while it was open
+          } else if (field) {
+            setErrors({ [field]: result.error });
             setStep('edit');
-          } else setFailure('master_changed'); // not a feature of this form: the master changed while it was open
-        } else if (field) {
-          setErrors({ [field]: result.error });
-          setStep('edit');
-        } else setFailure(result.error);
-      } catch {
-        // A 403, a network failure or anything unexpected: nothing was saved, and the card says so (never the message).
-        setFailure('failed');
-      } finally {
-        setSaving(false);
-      }
+          } else setFailure(result.error);
+        } catch {
+          // A 403, a network failure or anything unexpected: nothing was saved, and the card says so (never the message).
+          setFailure('failed');
+        }
+      });
     },
     saving,
     failure,

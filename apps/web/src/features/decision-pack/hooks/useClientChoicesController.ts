@@ -1,6 +1,7 @@
 import type { ClientChoice, ClientResponse } from '@credalent/decisions';
 import { useTimeZone } from '@credalent/i18n/react';
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import { decidedCount, emptyJoin, joinIncomplete, joinRanges, needsText, type JoinDraft } from '../domain/client.ts';
 import type { ClientChoicesView } from '../domain/pack.ts';
 import * as actions from '../services/clientDecisions.ts';
@@ -30,7 +31,7 @@ export function useClientChoicesController(
   const [missing, setMissing] = useState<string[]>([]);
   const [asked, setAsked] = useState(false);
   const [sentAt, setSentAt] = useState(sent.respondedAt);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [error, setError] = useState<ClientChoicesView['error']>(null);
   const [confirming, setConfirming] = useState(false);
   const joinsToFix = () =>
@@ -84,7 +85,6 @@ export function useClientChoicesController(
         setConfirming(false);
         return Promise.resolve();
       }
-      setPending(true);
       const responses = candidateIds.map((candidateId) => ({
         candidateId,
         choice: choices[candidateId] as ClientChoice,
@@ -92,9 +92,8 @@ export function useClientChoicesController(
         ...(feedback[candidateId]?.trim() && { feedback: feedback[candidateId]?.trim() }),
         ...(choices[candidateId] === 'interview' && joining(candidateId)),
       }));
-      return services
-        .sendClientDecisions({ token, responses })
-        .then(
+      return run(() =>
+        services.sendClientDecisions({ token, responses }).then(
           (result) => {
             if (result.status === 'sent') {
               setSentAt(result.respondedAt);
@@ -113,8 +112,8 @@ export function useClientChoicesController(
             setConfirming(false);
             setError('failed');
           },
-        )
-        .finally(() => setPending(false));
+        ),
+      );
     },
   };
 }

@@ -1,5 +1,6 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { usePending } from '@/features/pending';
 import { useCopyLink } from '@/features/application-links';
 import { saveFailure } from '@/features/shell/domain/saveFailure.ts';
 import type { ApplyLinkView } from '../domain/applyLink.ts';
@@ -28,12 +29,11 @@ export function useApplyLinkController(
     applicationsOpenOn: saved.applicationsOpenOn,
     applicationsCloseOn: saved.applicationsCloseOn,
   });
-  const [savingDays, setSavingDays] = useState(false);
+  const [savingDays, runDays] = usePending();
   const [daysFailed, setDaysFailed] = useState<ApplyLinkView['daysFailed']>(null);
   const [hidden, setHidden] = useState<boolean | null>(null);
   const [hiddenFailed, setHiddenFailed] = useState<ApplyLinkView['hiddenFailed']>(null);
   // A ref, not state: two clicks in one tick both see the state from before.
-  const busyDays = useRef(false);
   const busyHide = useRef(false);
 
   return {
@@ -42,20 +42,16 @@ export function useApplyLinkController(
     savingDays,
     daysFailed,
     async onSaveDays() {
-      if (busyDays.current) return;
-      busyDays.current = true;
-      setSavingDays(true);
-      setDaysFailed(null);
-      try {
-        const result = await services.editJobDetails({ jobId, ...saved, ...days });
-        if (!result.ok) return setDaysFailed(result.error === 'daysOrder' ? 'daysOrder' : 'failed');
-        router.refresh();
-      } catch (error) {
-        setDaysFailed(saveFailure(error) === 'saveForbidden' ? 'saveForbidden' : 'failed');
-      } finally {
-        busyDays.current = false;
-        setSavingDays(false);
-      }
+      await runDays(async () => {
+        setDaysFailed(null);
+        try {
+          const result = await services.editJobDetails({ jobId, ...saved, ...days });
+          if (!result.ok) return setDaysFailed(result.error === 'daysOrder' ? 'daysOrder' : 'failed');
+          router.refresh();
+        } catch (error) {
+          setDaysFailed(saveFailure(error) === 'saveForbidden' ? 'saveForbidden' : 'failed');
+        }
+      });
     },
     // The stored state shows again once the page refreshes with it; until then the person's choice does.
     hidden: hidden ?? hiddenNow,

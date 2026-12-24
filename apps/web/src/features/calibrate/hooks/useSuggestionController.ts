@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { usePending } from '@/features/pending';
 import type { SuggestionController, SuggestionView } from '../domain/suggestion.ts';
 import * as actions from '../services/suggestion.ts';
 
@@ -16,7 +17,7 @@ export function useSuggestionController(
   const key = `${jobId}:${reasons}`;
   const [asked, setAsked] = useState<{ key: string; view: SuggestionView } | null>(null);
   const [chosen, setChosen] = useState<SuggestionView | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [error, setError] = useState<SuggestionController['error']>(null);
 
   useEffect(() => {
@@ -33,19 +34,13 @@ export function useSuggestionController(
   const view: SuggestionView = chosen ?? (asked?.key === key ? asked.view : { status: 'loading' });
 
   /** Sends one choice; a view replaces the suggestion, a word says why nothing was recorded. */
-  async function run(send: () => Promise<SuggestionView | 'stale' | 'failed'>) {
-    setPending(true);
-    setError(null);
-    try {
-      const outcome = await send();
+  const choose = (send: () => Promise<SuggestionView | 'stale' | 'failed'>) =>
+    run(async () => {
+      setError(null);
+      const outcome = await send().catch(() => 'failed' as const);
       if (typeof outcome === 'string') setError(outcome);
       else setChosen(outcome);
-    } catch {
-      setError('failed');
-    } finally {
-      setPending(false);
-    }
-  }
+    });
 
   return {
     view,
@@ -54,7 +49,7 @@ export function useSuggestionController(
     onPropose() {
       if (view.status !== 'suggested' || pending) return;
       const { rubricVersionId, weights, views, version } = view;
-      void run(async () => {
+      void choose(async () => {
         const sent = await services.proposeRubricChange({ jobId, rubricVersionId, weights, views });
         return sent.ok
           ? { status: 'proposed', version: sent.version, inForce: version, owner: sent.owner }
@@ -64,7 +59,7 @@ export function useSuggestionController(
     onKeep() {
       if (view.status !== 'suggested' || pending) return;
       const { rubricVersionId, version } = view;
-      void run(async () => {
+      void choose(async () => {
         const kept = await services.keepRubricVersion({ jobId, rubricVersionId });
         return kept.ok ? { status: 'kept', version } : kept.error;
       });

@@ -1,5 +1,6 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import { reasonComplete, type RemovalReason, type RemovalTarget, type RemoveFromJobView } from '../domain/removal.ts';
 import * as actions from '../services/removeFromJob.ts';
 
@@ -18,20 +19,16 @@ export function useRemoveFromJobController(
   const [note, setNote] = useState('');
   const [done, setDone] = useState<RemoveFromJobView['done']>(null);
   const [restoreFailed, setRestoreFailed] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
 
-  async function restore(targets: RemovalTarget[]) {
-    setPending(true);
-    setRestoreFailed(false);
-    try {
+  const restore = (targets: RemovalTarget[]) =>
+    run(async () => {
+      setRestoreFailed(false);
       const result = await services.restoreToJob({ applicationIds: targets.map((t) => t.applicationId) });
       if (!result.ok) return setRestoreFailed(true);
       setDone({ kind: 'restored', restored: targets.filter((t) => result.restored.includes(t.applicationId)) });
       router.refresh();
-    } finally {
-      setPending(false);
-    }
-  }
+    });
 
   return {
     preview,

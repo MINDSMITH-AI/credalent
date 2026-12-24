@@ -1,5 +1,6 @@
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import { baselineErrors, type BaselineForm, type BaselineView } from '../domain/value.ts';
 import * as actions from '../services/saveBaseline.ts';
 
@@ -18,10 +19,8 @@ export function useBaselineController(services: Pick<typeof actions, 'saveBaseli
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState(EMPTY);
   const [errors, setErrors] = useState<BaselineView['errors']>({});
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [failed, setFailed] = useState(false);
-  // A ref, not state: two submits in one tick both see the state from before.
-  const busy = useRef(false);
 
   return {
     open,
@@ -37,24 +36,20 @@ export function useBaselineController(services: Pick<typeof actions, 'saveBaseli
     pending,
     failed,
     async onSave() {
-      if (busy.current) return;
       const found = baselineErrors(values);
       setErrors(found);
       setFailed(false);
       if (Object.keys(found).length > 0) return;
-      busy.current = true;
-      setPending(true);
-      try {
-        const result = await services.saveBaseline(values);
-        if (!result.ok) return setFailed(true);
-      } catch {
-        return setFailed(true);
-      } finally {
-        busy.current = false;
-        setPending(false);
-      }
-      setOpen(false);
-      router.refresh();
+      await run(async () => {
+        try {
+          const result = await services.saveBaseline(values);
+          if (!result.ok) return setFailed(true);
+        } catch {
+          return setFailed(true);
+        }
+        setOpen(false);
+        router.refresh();
+      });
     },
   };
 }

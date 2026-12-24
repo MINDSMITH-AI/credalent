@@ -1,6 +1,7 @@
 import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { usePending } from '@/features/pending';
 import { NOTE_MAX, RECIPIENTS_MAX } from '../domain/pack.ts';
 import { defaultTicks, recipientErrors, type SendPage, type SendResult, type SendView } from '../domain/send.ts';
 import * as revoke from '../services/clientShare.ts';
@@ -35,7 +36,7 @@ export function useSendShortlistController(
   const [remind, setRemind] = useState(page.outbound);
   const [note, setNote] = useState('');
   const [previewing, setPreviewing] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [error, setError] = useState<SendView['error']>(null);
   const [linked, setLinked] = useState<SendView['linked']>(null);
   const [emailed, setEmailed] = useState(false);
@@ -134,25 +135,24 @@ export function useSendShortlistController(
     onReissueReason: setReissueReason,
     async onSend() {
       if (ticked.size === 0 || noteTooLong || !recipientsComplete) return;
-      setPending(true);
-      setError(null);
-      setLinked(null);
-      setCopied(null);
-      const input = {
-        jobId: page.jobId,
-        // In rank order, as the page lists them.
-        candidateIds: page.rows.filter((r) => ticked.has(r.candidateId)).map((r) => r.candidateId),
-        // From the same rows, so a person who left the ranking is neither sent nor recommended.
-        recommended: page.rows
-          .filter((r) => ticked.has(r.candidateId) && recommended.has(r.candidateId))
-          .map((r) => r.candidateId),
-        recipients: recipients.map(({ name, email }) => ({ name, email })),
-        answerBy,
-        remind,
-        note,
-        reason,
-      };
-      try {
+      await run(async () => {
+        setError(null);
+        setLinked(null);
+        setCopied(null);
+        const input = {
+          jobId: page.jobId,
+          // In rank order, as the page lists them.
+          candidateIds: page.rows.filter((r) => ticked.has(r.candidateId)).map((r) => r.candidateId),
+          // From the same rows, so a person who left the ranking is neither sent nor recommended.
+          recommended: page.rows
+            .filter((r) => ticked.has(r.candidateId) && recommended.has(r.candidateId))
+            .map((r) => r.candidateId),
+          recipients: recipients.map(({ name, email }) => ({ name, email })),
+          answerBy,
+          remind,
+          note,
+          reason,
+        };
         const result: SendResult | FeatureLock = await services.sendShortlist(input);
         setConfirming(false);
         // The page shows the locked state; this is a plan that changed while it was open.
@@ -167,9 +167,7 @@ export function useSendShortlistController(
         setUndo(null);
         setUndoClosed(false);
         router.refresh();
-      } finally {
-        setPending(false);
-      }
+      });
     },
     linked,
     emailed,
