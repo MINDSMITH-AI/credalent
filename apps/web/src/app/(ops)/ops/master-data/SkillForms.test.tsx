@@ -6,13 +6,14 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { chooseOption, nativeSelect } from '@credalent/ui/testing';
 import type { ReactNode } from 'react';
+import axe from 'axe-core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
 import { SkillReviewQueue } from '@/features/ops/components/SkillReviewQueue.tsx';
 import { SkillsList } from '@/features/ops/components/MasterDataLists.tsx';
 import type { CatalogueSaveResult, DraftModel, SkillRow } from '@/features/ops/domain/catalogueEditor.ts';
 import { tablesModel } from '@/features/ops/domain/masterData.ts';
-import { proposalRows } from '@/features/ops/domain/skillReview.ts';
+import { proposalRows, queuePage } from '@/features/ops/domain/skillReview.ts';
 import { useCatalogueEditorController } from '@/features/ops/hooks/useCatalogueEditorController.ts';
 import { useMasterListController } from '@/features/ops/hooks/useMasterListController.ts';
 import { useSkillReviewController } from '@/features/ops/hooks/useSkillReviewController.ts';
@@ -246,14 +247,56 @@ describe('Scenario: AI proposals wait for an operator', () => {
   };
   const rows = proposalRows([proposal]);
 
-  it('lists each proposal with its excerpt and nearest skills, and Approve opens the Add skill form on it', () => {
+  it('lists each proposal as a table row: excerpt, similar skills, guess and date, with three icon decisions', () => {
     show(<Queue rows={rows} />);
-    expect(screen.getByRole('heading', { name: 'Reranker fine-tuning' })).toBeTruthy();
-    expect(screen.getByText('You will fine-tune rerankers for our search.')).toBeTruthy();
-    expect(screen.getByText('Retrieval and reranking')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Approve Reranker fine-tuning' }).getAttribute('href')).toBe(
+    const row = screen.getByRole('row', { name: /Reranker fine-tuning/ });
+    expect(
+      within(row)
+        .getAllByRole('cell')
+        .slice(0, 5)
+        .map((c) => c.textContent),
+    ).toEqual([
+      'Reranker fine-tuning',
+      'You will fine-tune rerankers for our search.',
+      'Retrieval and reranking',
+      'Method',
+      '17 December 2026',
+    ]);
+    expect(within(row).getByRole('link', { name: 'Approve Reranker fine-tuning' }).getAttribute('href')).toBe(
       `/ops/master-data/skills/new?proposal=${proposal.id}`,
     );
+    expect(within(row).getByRole('button', { name: 'Merge Reranker fine-tuning' })).toBeTruthy();
+    expect(within(row).getByRole('button', { name: 'Reject Reranker fine-tuning' })).toBeTruthy();
+    expect(screen.getByText('1–1 of 1')).toBeTruthy();
+  });
+
+  it('shows 10 a page, and the next page holds the rest', async () => {
+    const many = proposalRows(
+      Array.from({ length: 11 }, (_, i) => ({ ...proposal, id: `p${i}`, name: `Proposed skill ${i + 1}` })),
+    );
+    show(<Queue rows={many} />);
+    expect(screen.getByText('1–10 of 11')).toBeTruthy();
+    // An end step is disabled, never hidden.
+    expect(screen.getByRole('button', { name: 'Previous page' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByRole('row', { name: /Proposed skill 11/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('11–11 of 11')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next page' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getAllByRole('row')).toHaveLength(2);
+    expect(screen.getByRole('row', { name: /Proposed skill 11/ })).toBeTruthy();
+    // Rejecting the last page's only row shows the page before, never an empty page.
+    expect(queuePage(many.slice(0, 10), 1)).toMatchObject({ page: 0, from: 1, to: 10 });
+  });
+
+  it('says what a proposal lacks, with no axe violation', async () => {
+    const bare = proposalRows([{ ...proposal, categoryGuess: null, excerpt: null, nearest: [] }]);
+    const { container } = show(<Queue rows={bare} />);
+    const cells = within(screen.getByRole('row', { name: /Reranker fine-tuning/ }))
+      .getAllByRole('cell')
+      .map((c) => c.textContent);
+    expect(cells.slice(1, 4)).toEqual(['Not kept', 'None is near', 'No guess']);
+    const found = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } });
+    expect(found.violations.map((v) => v.id)).toEqual([]);
   });
 
   it('an empty queue says so', () => {

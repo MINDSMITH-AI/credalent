@@ -31,7 +31,7 @@ export default async function AuditPage({ searchParams }: PageProps<'/ops/audit'
   ]);
   return (
     <>
-      <PageHeader title={t('ops.audit.title')} />
+      <PageHeader title={t('ops.audit.title')} description={t('ops.audit.subtitle')} />
       {/* The log is bucketed by UTC day, so its times and day filters read in UTC, stated beside them (AIV-P1-353). */}
       <RootIntl {...utc}>
         <AuditLog
@@ -40,7 +40,7 @@ export default async function AuditPage({ searchParams }: PageProps<'/ops/audit'
             status: 'ready',
             rows,
             filtered: Object.values(params).some(Boolean),
-            // shortcut: a log of exactly 50, 100… entries offers "Next page" to an empty last page (keyset paging has no
+            // shortcut: a log of exactly 10, 20… entries offers "Next page" to an empty last page (keyset paging has no
             // count); add a look-ahead row to the read when operators find it confusing.
             nextHref: nextCursor && auditHref({ ...params, cursor: nextCursor }),
           }}

@@ -70,6 +70,8 @@ export type HubCounts = ReturnType<typeof hubCounts>;
 
 /** Rows a list page shows at once: 50, the console's page (DESIGN.md, AIV-P1-694). */
 export const PAGE_SIZE = 50;
+/** Rows the audit log and the skills review queue show at once: 10, so neither is a long scroll (owner, 24 Dec 2026). */
+export const SHORT_PAGE_SIZE = 10;
 /** A list page's search, status filter, list-specific filter (Skills: category; '' is all) and page. */
 export type ListState = { query: string; status: StatusFilter | ''; extra: string; page: number };
 export const LIST_START: ListState = { query: '', status: '', extra: '', page: 1 };
