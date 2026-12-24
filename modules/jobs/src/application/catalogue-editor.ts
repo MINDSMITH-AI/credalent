@@ -8,6 +8,7 @@ import {
   type EntryState,
 } from '../domain/catalogue.ts';
 import {
+  MAX_SKILL_LINKS,
   assertCompetencyFits,
   assertFairCompetency,
   assertFairHint,
@@ -63,7 +64,11 @@ export type DraftStore = {
   /** Inserts the pack at the end, or updates `previousKey`'s label and key, moving its entries with it. */
   putPack(version: number, previousKey: string | null, pack: { key: string; label: string }): Promise<void>;
   /** Inserts the competency at the pack's end (`position` null) or updates it; returns its position. */
-  putCompetency(version: number, input: Omit<DraftCompetencyInput, 'revision' | 'version'>): Promise<number>;
+  /** Inserts or updates the pack competency; a rename carries its skill links, and `skills`, when given, replace them. */
+  putCompetency(
+    version: number,
+    input: Omit<DraftCompetencyInput, 'revision' | 'version'> & { previousName: string | null },
+  ): Promise<number>;
   /** Inserts the hint at the end of its pack's region (`position` null) or updates it; returns its position. */
   putHint(version: number, input: Omit<DraftHintInput, 'revision' | 'version'>): Promise<number>;
   /** Inserts the region at the end, or updates `previousKey`'s label and key, moving its hints with it. */
@@ -145,6 +150,24 @@ export const begin = async (
   const view = await store.read();
   if (!view.draft) throw new CatalogueError('no_draft');
   return { ...view, draft: view.draft, version: draft.version, next: draft.revision + 1 };
+};
+/**
+ * A competency links a skill once, and only one of the draft's skills that is not archived. A link the skill does not
+ * hold yet is refused when the skill is at its limit, since the skill's own form could then never be saved.
+ */
+const assertLinkable = (
+  draft: { skills: readonly Pick<CatalogueSkill, 'key' | 'state' | 'links'>[] },
+  links: readonly { skill: string }[],
+  at: { packKey: string | null; name: string },
+) => {
+  if (new Set(links.map((l) => l.skill)).size !== links.length)
+    throw new CatalogueError('link_twice', { field: 'skills' });
+  for (const { skill } of links) {
+    const found = draft.skills.find((k) => k.key === skill);
+    if (!found || isArchived(found)) throw new CatalogueError('link_target', { field: 'skills' });
+    const elsewhere = found.links.filter((l) => l.packKey !== at.packKey || nameKey(l.competency) !== nameKey(at.name));
+    if (elsewhere.length >= MAX_SKILL_LINKS) throw new CatalogueError('link_limit', { field: 'skills' });
+  }
 };
 /** Refuses a new or renamed entry that reads like another unless the operator gave a reason to go on. */
 const assertNotDuplicate = (
@@ -288,6 +311,7 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         if (isArchived(pack)) throw new CatalogueError('pack_retired');
         if (isArchived(before)) throw new CatalogueError('entry_retired');
         assertCompetencyFits(draft, pack, parsed, before?.appliesTo ?? []);
+        assertLinkable(draft, input.skills ?? [], { packKey: pack.key, name: before?.name ?? input.name });
         assertNotDuplicate(
           draft.packs.flatMap((p) => p.competencies.map((c) => ({ id: `${p.key}:${c.position}`, name: c.name }))),
           input.name,
@@ -296,8 +320,15 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
           duplicateReason,
           'name',
         );
+        // Skill links name a kit competency by its kit and name, so two in one kit never take the same name,
+        // whatever the reason given to the duplicate warning above (AIV-P1-686).
+        if (
+          before?.name !== input.name &&
+          pack.competencies.some((c) => c.position !== input.position && nameKey(c.name) === nameKey(input.name))
+        )
+          throw new CatalogueError('name_taken', { field: 'name' });
         await store.touch(version, operatorId, now());
-        const position = await store.putCompetency(version, input);
+        const position = await store.putCompetency(version, { ...input, previousName: before?.name ?? null });
         const state = savedState(input.position === null, before, asDraft);
         if (state) await store.setState(version, { entry: 'competency', packKey: pack.key, position }, state);
         await store.recordPlatform(
@@ -508,10 +539,7 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         if (isArchived(before)) throw new CatalogueError('entry_retired');
         if (draft.competencies.some((c) => c.key !== input.key && nameKey(c.name) === nameKey(input.name)))
           throw new CatalogueError('name_taken', { field: 'name' });
-        if (new Set(input.skills.map((l) => l.skill)).size !== input.skills.length)
-          throw new CatalogueError('link_twice', { field: 'skills' });
-        if (input.skills.some((l) => !draft.skills.some((k) => k.key === l.skill && !isArchived(k))))
-          throw new CatalogueError('link_target', { field: 'skills' });
+        assertLinkable(draft, input.skills, { packKey: null, name: before?.name ?? input.name });
         // A pack competency or a skill of that name is a near duplicate worth a reason; another platform one is not allowed.
         assertNotDuplicate(
           draft.packs.flatMap((p) => p.competencies.map((c) => ({ id: `${p.key}:${c.position}`, name: c.name }))),
