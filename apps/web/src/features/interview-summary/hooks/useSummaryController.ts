@@ -1,5 +1,6 @@
 import { summaryTextSchema, type ScorecardDraft } from '@credalent/interviews';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { usePolling } from '@/features/polling';
 import { errorKey, includedByDefault, type SummaryErrorKey, type SummaryPanel } from '../domain/summary.ts';
 import { speakersOf, toTranscriptLines, type Cue } from '../domain/transcript.ts';
 import { readTranscript } from '../services/readTranscript.ts';
@@ -55,17 +56,15 @@ export function useSummaryController(
   const status = panel.summary?.status;
   const { interviewId } = panel;
 
-  useEffect(() => {
-    if (status !== 'analysing') return;
-    const timer = setInterval(() => {
-      // A failed poll is tried again on the next tick; the summary is stored either way.
-      void refreshSummary(interviewId).then(
-        (outcome) => outcome && 'panel' in outcome && setPanel(outcome.panel),
-        () => undefined,
-      );
-    }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [status, interviewId]);
+  // A failed poll is tried again on the next tick; the summary is stored either way.
+  usePolling(
+    status === 'analysing',
+    async () => {
+      const outcome = await refreshSummary(interviewId);
+      if (outcome && 'panel' in outcome) setPanel(outcome.panel);
+    },
+    POLL_MS,
+  );
 
   const act = async <T extends { panel: SummaryPanel }>(
     action: () => Promise<T | { error: SummaryErrorKey } | null>,
