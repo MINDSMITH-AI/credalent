@@ -1,0 +1,307 @@
+import { z } from 'zod';
+import { isOffered, nameKey, type EntryState } from '../domain/catalogue.ts';
+import { catalogueDiff, type CatalogueChange } from '../domain/catalogue-diff.ts';
+import {
+  CatalogueError,
+  type CatalogueErrorCode,
+  type DraftCompetencyInput,
+  type DraftHintInput,
+  type EntryStateInput,
+} from '../domain/catalogue-draft.ts';
+import { catalogueFile, fileProblem, type CatalogueFile, type FileGroup } from '../domain/catalogue-file.ts';
+import type { catalogueEditor } from './catalogue-editor.ts';
+
+// Import a catalogue file (AIV-P1-567): each definition in the file goes through the editor's own save, in the open
+// draft that `catalogueLive` then publishes as one version. So an import obeys every rule a hand edit does (fairness,
+// references, limits, one name per kit), and a refused entry rolls the whole import back. A definition the file does
+// not hold is left as it is; one the file marks archived is archived.
+//
+// shortcut: every save re-reads the catalogue, so an import costs one full read per changed entry; fine for a sync of
+// tens of definitions, slow for thousands. Give the saves a shared in-memory draft before bulk loads are routine.
+
+type Editor = ReturnType<typeof catalogueEditor>;
+
+/** An entry of the file that a save refused: which one, and the rule's code (or `invalid` with the field's path). */
+export class CatalogueImportError extends Error {
+  readonly group: FileGroup;
+  /** The entry's key, or a kit competency's kit and name: the file's own identifiers. */
+  readonly entry: string;
+  readonly code: CatalogueErrorCode | 'invalid';
+  readonly detail: string | null;
+  constructor(group: FileGroup, entry: string, code: CatalogueErrorCode | 'invalid', detail: string | null) {
+    super(`Catalogue import: ${group} ${code}`);
+    this.name = 'CatalogueImportError';
+    this.group = group;
+    this.entry = entry;
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+/** Ends a preview: carries what the import would change, and rolls its transaction back so nothing is saved. */
+export class CatalogueImportPreview extends Error {
+  readonly changes: readonly CatalogueChange[];
+  constructor(changes: readonly CatalogueChange[]) {
+    super('Catalogue import preview');
+    this.name = 'CatalogueImportPreview';
+    this.changes = changes;
+  }
+}
+
+export type CatalogueImportInput = {
+  version: number;
+  revision: number;
+  /** The operator's reason: the version's publish reason, each archive's reason and the answer to a duplicate warning. */
+  reason: string;
+  file: CatalogueFile;
+  /** Apply, read the changes, then throw `CatalogueImportPreview` so the transaction rolls back. */
+  preview?: boolean;
+};
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const withoutState = <T extends { state: EntryState }>({ state: _state, ...rest }: T) => rest;
+
+/** Applies the file to the open draft through the editor's saves and returns what changed against the published version. */
+export async function applyCatalogueFile(
+  editor: Editor,
+  operatorId: string,
+  { version, reason, file, preview, ...input }: CatalogueImportInput,
+): Promise<readonly CatalogueChange[]> {
+  let revision = input.revision;
+  const current = async () => {
+    const { draft } = await editor.getEditor();
+    if (!draft) throw new CatalogueError('no_draft');
+    return { draft, now: catalogueFile(draft, 'all') };
+  };
+  /** One save, at the draft's next revision; a refusal names the file's entry. */
+  const save = async (
+    group: FileGroup,
+    entry: string,
+    work: (at: { version: number; revision: number }) => Promise<void>,
+  ) => {
+    try {
+      await work({ version, revision });
+      revision += 1;
+    } catch (error) {
+      if (error instanceof CatalogueError)
+        throw new CatalogueImportError(group, entry, error.code, error.field ?? null);
+      if (error instanceof z.ZodError) throw new CatalogueImportError(group, entry, 'invalid', fileProblem(error));
+      throw error;
+    }
+  };
+  // A name that reads like another asks for a reason in the editor; the import's reason is that answer for every entry.
+  const extras = (state: EntryState, adding: boolean) => ({
+    duplicateReason: reason,
+    ...(adding && state === 'draft' && { draft: true }),
+  });
+
+  let { draft, now } = await current();
+  for (const e of file.families ?? []) {
+    const was = now.families?.find((f) => f.key === e.key);
+    if (was ? was.state === 'archived' || was.label === e.label : false) continue;
+    await save('families', e.key, (at) =>
+      editor.saveDraftFamily(operatorId, { ...at, adding: !was, key: e.key, label: e.label, ...extras(e.state, !was) }),
+    );
+  }
+
+  ({ draft, now } = await current());
+  for (const e of file.competencies ?? []) {
+    const was = now.competencies?.find((c) => c.key === e.key);
+    if (was && (was.state === 'archived' || same(withoutState(was), withoutState(e)))) continue;
+    // A platform competency save replaces its skill links, so an edit sends back the ones it has; the skills in the
+    // file then write their own.
+    const skills = was
+      ? draft.skills.flatMap((k) =>
+          k.state === 'archived'
+            ? []
+            : k.links
+                .filter((l) => l.packKey === null && nameKey(l.competency) === nameKey(was.name))
+                .map((l) => ({ skill: k.key, importance: l.importance, role: l.role })),
+        )
+      : [];
+    await save('competencies', e.key, (at) =>
+      editor.saveDraftPlatformCompetency(operatorId, {
+        ...at,
+        ...withoutState(e),
+        adding: !was,
+        skills,
+        ...extras(e.state, !was),
+      }),
+    );
+  }
+
+  ({ draft, now } = await current());
+  for (const e of file.jobTypes ?? []) {
+    const was = now.jobTypes?.find((t) => t.key === e.key);
+    if (was && (was.state === 'archived' || same(withoutState(was), withoutState(e)))) continue;
+    // An existing job type keeps its place among the offered ones; a new one goes last.
+    const offered = draft.jobTypes.filter(isOffered).map((t) => t.key);
+    const position = offered.includes(e.key) ? offered.indexOf(e.key) : offered.length;
+    await save('jobTypes', e.key, (at) =>
+      editor.saveDraftJobType(operatorId, {
+        ...at,
+        adding: !was,
+        key: e.key,
+        label: e.label,
+        evidence: e.evidence,
+        competencies: e.defaults,
+        ...(e.family !== null && { family: e.family }),
+        position,
+        ...extras(e.state, !was),
+      }),
+    );
+  }
+
+  for (const e of file.regions ?? []) {
+    const was = now.regions?.find((r) => r.key === e.key);
+    if (was ? was.state === 'archived' || was.label === e.label : false) continue;
+    await save('regions', e.key, (at) =>
+      editor.saveDraftRegion(operatorId, {
+        ...at,
+        previousKey: was ? e.key : null,
+        key: e.key,
+        label: e.label,
+        ...extras(e.state, !was),
+      }),
+    );
+  }
+
+  for (const e of file.packs ?? []) {
+    const was = now.packs?.find((p) => p.key === e.key);
+    if (was ? was.state === 'archived' || was.label === e.label : false) continue;
+    await save('packs', e.key, (at) =>
+      editor.saveDraftPack(operatorId, {
+        ...at,
+        previousKey: was ? e.key : null,
+        key: e.key,
+        label: e.label,
+        ...extras(e.state, !was),
+      }),
+    );
+  }
+
+  // A kit's competencies and hints are named by position in the draft; the file names them by name (and region).
+  ({ draft, now } = await current());
+  for (const pack of file.packs ?? []) {
+    const stored = draft.packs.find((p) => p.key === pack.key);
+    if (!stored || stored.state === 'archived') continue;
+    const shown = now.packs?.find((p) => p.key === pack.key);
+    for (const e of pack.competencies) {
+      const index = stored.competencies.findIndex((c) => nameKey(c.name) === nameKey(e.name));
+      const was = shown?.competencies[index];
+      if (was && (was.state === 'archived' || same(withoutState(was), withoutState(e)))) continue;
+      await save('packs', `${pack.key}: ${e.name}`, (at) =>
+        editor.saveDraftCompetency(operatorId, {
+          ...at,
+          ...withoutState(e),
+          // The save asks for all five levels and a needed level of 2 or 3, and says so when the file has less.
+          levels: e.levels as DraftCompetencyInput['levels'],
+          levelNeeded: e.levelNeeded as DraftCompetencyInput['levelNeeded'],
+          packKey: pack.key,
+          position: stored.competencies[index]?.position ?? null,
+          ...extras(e.state, !was),
+        }),
+      );
+    }
+    for (const e of pack.hints) {
+      const index = stored.hints.findIndex((h) => h.region === e.region && nameKey(h.name) === nameKey(e.name));
+      const was = shown?.hints[index];
+      if (was && (was.state === 'archived' || same(withoutState(was), withoutState(e)))) continue;
+      await save('packs', `${pack.key}: ${e.region}: ${e.name}`, (at) =>
+        editor.saveDraftHint(operatorId, {
+          ...at,
+          ...withoutState(e),
+          levels: e.levels as DraftHintInput['levels'],
+          levelNeeded: e.levelNeeded as DraftHintInput['levelNeeded'],
+          packKey: pack.key,
+          position: stored.hints[index]?.position ?? null,
+          ...extras(e.state, !was),
+        }),
+      );
+    }
+  }
+
+  // Skills last: their links name competencies that now exist.
+  ({ draft, now } = await current());
+  for (const e of file.skills ?? []) {
+    const was = now.skills?.find((k) => k.key === e.key);
+    if (was && (was.state === 'archived' || same(withoutState(was), withoutState(e)))) continue;
+    await save('skills', e.key, (at) =>
+      editor.saveDraftSkill(operatorId, { ...at, ...withoutState(e), adding: !was, ...extras(e.state, !was) }),
+    );
+  }
+
+  // States, what depends on others first: a competency is archived after the job types that use it.
+  ({ draft, now } = await current());
+  type Address = EntryStateInput extends infer I
+    ? I extends unknown
+      ? Omit<I, 'version' | 'revision' | 'to' | 'reason'>
+      : never
+    : never;
+  const move = async (
+    group: FileGroup,
+    entry: string,
+    from: EntryState | undefined,
+    to: EntryState,
+    address: Address,
+  ) => {
+    if (from === undefined || from === to) return;
+    await save(group, entry, (at) =>
+      editor.setEntryState(operatorId, { ...at, ...address, to, reason } as EntryStateInput),
+    );
+  };
+  for (const e of file.skills ?? [])
+    await move('skills', e.key, now.skills?.find((k) => k.key === e.key)?.state, e.state, {
+      entry: 'skill',
+      skill: e.key,
+    });
+  for (const pack of file.packs ?? []) {
+    const stored = draft.packs.find((p) => p.key === pack.key);
+    if (!stored) continue;
+    for (const e of pack.hints) {
+      const was = stored.hints.find((h) => h.region === e.region && nameKey(h.name) === nameKey(e.name));
+      if (was)
+        await move('packs', `${pack.key}: ${e.region}: ${e.name}`, was.state, e.state, {
+          entry: 'regionalHint',
+          packKey: pack.key,
+          region: e.region,
+          position: was.position,
+        });
+    }
+    for (const e of pack.competencies) {
+      const was = stored.competencies.find((c) => nameKey(c.name) === nameKey(e.name));
+      if (was)
+        await move('packs', `${pack.key}: ${e.name}`, was.state, e.state, {
+          entry: 'competency',
+          packKey: pack.key,
+          position: was.position,
+        });
+    }
+    await move('packs', pack.key, stored.state, pack.state, { entry: 'pack', packKey: pack.key });
+  }
+  for (const e of file.regions ?? [])
+    await move('regions', e.key, now.regions?.find((r) => r.key === e.key)?.state, e.state, {
+      entry: 'region',
+      region: e.key,
+    });
+  for (const e of file.jobTypes ?? [])
+    await move('jobTypes', e.key, now.jobTypes?.find((t) => t.key === e.key)?.state, e.state, {
+      entry: 'jobType',
+      jobTypeKey: e.key,
+    });
+  for (const e of file.competencies ?? [])
+    await move('competencies', e.key, now.competencies?.find((c) => c.key === e.key)?.state, e.state, {
+      entry: 'platformCompetency',
+      competency: e.key,
+    });
+  for (const e of file.families ?? [])
+    await move('families', e.key, now.families?.find((f) => f.key === e.key)?.state, e.state, {
+      entry: 'family',
+      family: e.key,
+    });
+
+  const view = await editor.getEditor();
+  const changes = view.draft ? catalogueDiff(view.published, view.draft) : [];
+  if (preview) throw new CatalogueImportPreview(changes);
+  return changes;
+}
