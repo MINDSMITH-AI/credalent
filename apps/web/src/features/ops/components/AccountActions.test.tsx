@@ -202,6 +202,13 @@ describe('End subscription', () => {
     expect(found.violations.map((v) => v.id)).toEqual([]);
   });
 
+  it('says when a number is no lower but what is above it will wait instead of being sold', () => {
+    const lock = { key: 'evidence.checks', label: 'Evidence checks', to: 1000, waits: true as const };
+    const preview = { planName: 'Team', endsOn: '2027-01-01', defaultPlanName: 'Starter', locks: [lock] };
+    show(<EndSubscription {...ending({ preview })} />);
+    expect(screen.getByText('Evidence checks: 1,000, and above it new ones wait instead of being sold')).toBeTruthy();
+  });
+
   it('says when no default plan is marked, and that nothing locks', () => {
     const preview = { planName: 'Team', endsOn: '2027-01-01', defaultPlanName: null, locks: [] };
     show(<EndSubscription {...ending({ preview })} />);

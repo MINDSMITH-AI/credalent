@@ -27,11 +27,12 @@ export const opsNavIcons: Record<OpsSection | BillingSection | 'home', ReactNode
   'master-data': <path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z" />,
   audit: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
   quality: <path d="M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0zM19 7l-3 7a4 4 0 0 0 6 0z" />,
-  // Not copied from an artboard: a price tag for the plans, a list of switches for the feature master.
+  // Plans is the artboard's. Feature master's is not: the artboard repeats the Overview icon for it, and two items with
+  // one icon cannot be told apart in the collapsed rail.
   plans: (
     <>
-      <path d="M3 12V4h8l10 10-8 8z" />
-      <path d="M7.5 8.5h.01" />
+      <path d="M12 3 21 8l-9 5-9-5z" />
+      <path d="m3 13 9 5 9-5" />
     </>
   ),
   features: <path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4" />,

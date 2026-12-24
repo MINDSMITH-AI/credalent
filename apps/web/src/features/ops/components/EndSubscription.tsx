@@ -98,7 +98,10 @@ export function EndSubscription(view: EndSubscriptionView) {
                       <li key={lock.key}>
                         {lock.to === 'off'
                           ? t('lockOff', { feature: lock.label })
-                          : t('lockNumber', { feature: lock.label, value: format.number(lock.to) })}
+                          : t(lock.waits ? 'lockWaits' : 'lockNumber', {
+                              feature: lock.label,
+                              value: format.number(lock.to),
+                            })}
                       </li>
                     ))}
                   </ul>

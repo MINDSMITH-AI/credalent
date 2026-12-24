@@ -1212,6 +1212,40 @@ describe('End a workspace subscription (AIV-P5-079)', () => {
     await end('2027-01-05', { workspaceId });
     expect(effectiveOn > '2027-01-05').toBe(true);
     expect(await subscriptions.subscriptionOf(workspaceId)).toMatchObject({ endsOn: '2027-01-05', pending: null });
+    // Nor is it the plan once its day has passed: it never applied.
+    now = new Date(`${effectiveOn}T09:00:00.000Z`);
+    expect(await subscriptions.subscriptionOf(workspaceId)).toMatchObject({ members: 10, pending: null });
+    now = new Date('2026-12-20T09:00:00.000Z');
+  });
+
+  // SAFETY: mutation check: read the terms of the end day itself in endOf -> this test failed (the booked seats were previewed)
+  it('ending on the day of a booked change previews and audits the terms that last counted, not the change', async () => {
+    const workspaceId = '0190d4a2-0000-7000-8000-00000000a0c1';
+    await subscriptions.createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-00000000a0c2',
+      fields: fields({ workspaceId, startsOn: '2026-12-20' }),
+    });
+    const withClientPage = (await createPlans(app, audit).list()).find((p) => p.name === 'Team with client page');
+    const change = { workspaceId, planId: withClientPage?.id ?? '', members: 10, when: 'renewal' as const };
+    const { basedOn, effectiveOn } = await subscriptions.previewPlanChange(change);
+    await subscriptions.changePlan({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-00000000a0c3',
+      basedOn,
+      effectiveOn,
+      reason,
+      fields: change,
+    });
+    // Team has no client page, so ending on the change's own day takes none away.
+    const preview = await subscriptions.previewEndSubscription({ workspaceId, endsOn: effectiveOn });
+    expect(preview.planName).toBe('Team');
+    expect(preview.locks.map((lock) => lock.key)).not.toContain('packs.client');
+    await end(effectiveOn, { workspaceId });
+    const [entry] = await admin.execute<{ after: Record<string, unknown> }>(
+      sql`select after from audit.entry where workspace_id = ${workspaceId} and action = 'subscription.ended'`,
+    );
+    expect(entry?.after).toMatchObject({ subscriptionPlanId: teamId, subscriptionEndsOn: effectiveOn });
   });
 
   it('an end is recorded once: a second end and a change of plan are refused, and nothing is written', async () => {

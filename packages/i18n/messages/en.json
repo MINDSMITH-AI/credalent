@@ -2057,7 +2057,7 @@
       "master-data": "Master data",
       "audit": "Audit log",
       "quality": "Scoring quality",
-      "plans": "Plans and pricing",
+      "plans": "Plans",
       "features": "Feature master"
     },
     "workspaces": {
@@ -2221,6 +2221,7 @@
           "locks": "From that day, for new actions only:",
           "lockOff": "{feature}: off",
           "lockNumber": "{feature}: {value}",
+          "lockWaits": "{feature}: {value}, and above it new ones wait instead of being sold",
           "locksNothing": "Nothing locks on that day.",
           "keeps": "Members, jobs, candidates, scores and ranking stay as they are. Nothing is deleted.",
           "refusals": {

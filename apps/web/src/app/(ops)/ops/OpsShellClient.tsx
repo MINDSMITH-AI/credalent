@@ -34,6 +34,12 @@ export function OpsShellClient({
   const t = useTranslations('ops');
   const controller = useShellController(theme);
   const activeId = activeOpsSection(usePathname());
+  const sections = OPS_SECTIONS.map((id) => ({
+    id,
+    href: OPS_SECTION_PAGES[id],
+    label: t(`nav.${id}`),
+    icon: opsNavIcons[id],
+  }));
   return (
     <AppShell
       {...controller}
@@ -50,18 +56,15 @@ export function OpsShellClient({
         activeId,
         items: [
           { id: 'home', href: '/ops', label: t('nav.overview'), icon: opsNavIcons.home },
-          ...OPS_SECTIONS.map((id) => ({
-            id,
-            href: OPS_SECTION_PAGES[id],
-            label: t(`nav.${id}`),
-            icon: opsNavIcons[id],
-          })),
+          // The artboard's order: the billing screens follow Workspaces.
+          ...sections.slice(0, 1),
           ...(billing ? BILLING_SECTIONS : []).map((id) => ({
             id,
             href: BILLING_SECTION_PAGES[id],
             label: t(`nav.${id}`),
             icon: opsNavIcons[id],
           })),
+          ...sections.slice(1),
         ],
         // Who is acting, on every page: the operator's own name and email (AIV-P2-052).
         who: { ...operator, initials: initials(operator.name) || '·' },

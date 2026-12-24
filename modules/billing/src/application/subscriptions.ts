@@ -141,7 +141,12 @@ export type EndSubscriptionPreview = {
   /** The plan read from that day; null while no plan is marked default, and then nothing locks (point 9). */
   defaultPlanName: string | null;
   /** By feature, what the workspace will have from that day where it is less than today: off, or the lower number. */
-  locks: { key: string; label: string; to: 'off' | number }[];
+  locks: {
+    key: string;
+    label: string;
+    to: 'off' | number;
+    /** Use above the number was sold and will now wait. */ waits?: true;
+  }[];
 };
 /** A workspace's subscription as the console shows it today. */
 export type SubscriptionOverview = {
@@ -314,20 +319,25 @@ export function subscriptionUseCases({
     if (!endsOn) throw new SubscriptionError('ends_on_required');
     // SAFETY: never in the past: an end takes effect by being read, so a past day would lock what already ran.
     if (!isIsoDay(endsOn) || endsOn < day(now())) throw new SubscriptionError('ends_on_invalid');
-    // The terms the workspace would have had on that day, against the default plan it will read instead.
-    const held = await store.extras(workspaceId, endsOn);
+    // The terms on the last day the subscription counts (a change booked for the end day itself never applies), against
+    // the default plan it reads from the end day.
+    const lastDay = new Date(Date.parse(`${endsOn}T00:00:00Z`) - 86_400_000);
+    const held = await store.extras(workspaceId, day(lastDay));
     if (!held) throw new SubscriptionError('no_subscription');
     const plan = await store.plan(held.planId);
     if (!plan) throw new SubscriptionError('plan_not_found');
     const fallback = await store.defaultPlan();
     const master = await store.master();
     const at = new Date(`${endsOn}T00:00:00Z`);
-    const before = workspaceEntitlements({ master, plan, subscription: held, now: at });
+    const before = workspaceEntitlements({ master, plan, subscription: held, now: lastDay });
     const after = workspaceEntitlements({ master, plan: fallback, subscription: null, now: at });
     const locks = master.flatMap(({ key, label }) => {
       const [was, will] = [before[key as FeatureKey], after[key as FeatureKey]];
       if (!givesLess(was, will)) return [];
-      return [{ key, label, to: 'value' in will && will.value !== 'unlimited' ? will.value : ('off' as const) }];
+      const to = 'value' in will && will.value !== 'unlimited' ? will.value : ('off' as const);
+      // The number may be no lower: what is lost is that use above it was sold, so it never waited (AIV-P5-081).
+      const waits = 'overage' in was && !!was.overage && to !== 'off';
+      return [{ key, label, to, ...(waits && { waits }) }];
     });
     const preview: EndSubscriptionPreview = {
       planName: plan.name,
@@ -378,11 +388,12 @@ export function subscriptionUseCases({
         if (!(await store.byWorkspace(workspaceId))) return null;
         const { subscription, changes, planOf } = await loadTerms(store, workspaceId);
         const today = day(now());
-        const terms = termsOn(subscription, changes, today);
         const endsOn = subscription.endsOn ?? null;
-        const recorded = pendingChange(subscription, changes, today);
-        // A change for the end day or later never applies: the subscription no longer counts then.
-        const pending = recorded && endsOn && recorded.effectiveOn >= endsOn ? null : recorded;
+        // A change for the end day or later never applies: the subscription no longer counts then, so it is neither
+        // shown as coming nor, once its day has passed, as the plan.
+        const applying = endsOn ? changes.filter((change) => change.effectiveOn < endsOn) : changes;
+        const terms = termsOn(subscription, applying, today);
+        const pending = pendingChange(subscription, applying, today);
         return {
           planId: terms.planId,
           planName: (await planOf(terms.planId)).name,

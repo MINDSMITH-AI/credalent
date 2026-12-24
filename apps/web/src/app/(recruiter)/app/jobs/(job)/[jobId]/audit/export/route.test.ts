@@ -177,6 +177,7 @@ describe('GET /app/jobs/[jobId]/audit/export', () => {
   });
 
   // AIV-P5-082: `getJob` is also null for a job of this workspace a job-scoped role is not granted.
+  // SAFETY: mutation check: removed the readJobAsSystem fallback from exportAuditTrail -> this test failed (404, no refusal)
   it("the workspace's own job that the member's job scope does not reach is refused, not told 404", async () => {
     getJob.mockResolvedValue(null);
     readJobAsSystem.mockResolvedValue({ clientId: 'client-1' });

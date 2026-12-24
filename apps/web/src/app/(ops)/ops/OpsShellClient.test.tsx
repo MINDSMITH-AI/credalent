@@ -69,9 +69,12 @@ describe('The console shell', () => {
   it('with the pilot off, links the plans and the feature master, and marks the one in view', () => {
     show('/ops/billing/features', true);
     const links = within(nav()).getAllByRole('link');
-    expect(links.slice(-2).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-      ['Plans and pricing', '/ops/billing/plans'],
+    // After Workspaces, as the artboard orders them.
+    expect(links.slice(2, 6).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Workspaces', '/ops/workspaces'],
+      ['Plans', '/ops/billing/plans'],
       ['Feature master', '/ops/billing/features'],
+      ['Approvals', '/ops/approvals'],
     ]);
     expect(within(nav()).getByRole('link', { name: 'Feature master' }).getAttribute('aria-current')).toBe('page');
   });
