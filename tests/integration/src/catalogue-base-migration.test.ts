@@ -98,9 +98,11 @@ describe('Migration 0049 (AIV-P1-720)', () => {
         starter_competencies)
       values (5, 'backend_engineering', 90, '{"en":"Our backend"}'::jsonb, '{"en":"Ours"}'::jsonb, array['Observability']),
         (5, 'ux_researcher', 91, '{"en":"UX research"}'::jsonb, '{"en":"Ours"}'::jsonb, array['Observability'])`);
+    // Job types are hashed without `retired`: 0050 drops that column after this version was stored (AIV-P1-684).
     const hash = () =>
       one(sql`select (select md5(string_agg(t::text, ',' order by t::text)) from jobs.catalogue_skill_link t where version = 5) as links,
-        (select md5(string_agg(t::text, ',' order by t::text)) from jobs.catalogue_job_type t where version = 5) as "jobTypes",
+        (select md5(string_agg(j::text, ',' order by j::text)) from (select to_jsonb(t) - 'retired' as j
+          from jobs.catalogue_job_type t where version = 5) x) as "jobTypes",
         (select md5(string_agg(t::text, ',' order by t::text)) from jobs.catalogue_competency t where version = 5) as competencies`);
     const versionFive = await hash();
     // As a long-lived database is: with statistics that know nothing of the version about to be written, so the planner
