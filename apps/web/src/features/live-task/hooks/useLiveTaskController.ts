@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { usePolling } from '@/features/polling';
 import {
   POLL_MS,
   parseOptions,
@@ -50,17 +51,15 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
   const [drafting, setDrafting] = useState(false);
   const open = tasks.some((task) => OPEN.includes(task.status));
 
-  useEffect(() => {
-    if (!open) return;
-    const timer = setInterval(() => {
-      // A failed poll is tried again on the next tick.
-      void refreshTasks(interviewId).then(
-        (outcome) => 'tasks' in outcome && setTasks(outcome.tasks),
-        () => undefined,
-      );
-    }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [open, interviewId]);
+  // A failed poll is tried again on the next tick.
+  usePolling(
+    open,
+    async () => {
+      const outcome = await refreshTasks(interviewId);
+      if ('tasks' in outcome) setTasks(outcome.tasks);
+    },
+    POLL_MS,
+  );
 
   /** Runs an action; its refusal's words are shown, and a throw reads as "That did not work". */
   async function act<T extends object>(action: () => Promise<T | { error: PanelError }>): Promise<T | null> {

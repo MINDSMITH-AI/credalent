@@ -1,5 +1,6 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
+import { usePolling } from '@/features/polling';
 import {
   LIVE_REFRESH_LIMIT_MS,
   LIVE_REFRESH_MS,
@@ -66,13 +67,12 @@ export function useCvRetryController(scoredAt?: (target: RetryTarget) => number 
  */
 export function useLiveRefresh(active: boolean) {
   const router = useRouter();
-  useEffect(() => {
-    if (!active) return;
-    let ticks = 0;
-    const timer = setInterval(() => {
+  usePolling(
+    active,
+    (run) => {
       router.refresh();
-      if (++ticks * LIVE_REFRESH_MS >= LIVE_REFRESH_LIMIT_MS) clearInterval(timer);
-    }, LIVE_REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [active, router]);
+      return run * LIVE_REFRESH_MS < LIVE_REFRESH_LIMIT_MS;
+    },
+    LIVE_REFRESH_MS,
+  );
 }

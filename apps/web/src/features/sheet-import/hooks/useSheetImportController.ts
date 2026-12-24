@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useDirectUpload } from '@/features/files';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
+import { usePolling } from '@/features/polling';
 import {
   addedOf,
   completeMapping,
@@ -56,11 +57,7 @@ export function useSheetImportController(
   }
 
   const status = view?.status;
-  useEffect(() => {
-    if (!isWaiting(status)) return;
-    const timer = setInterval(() => router.refresh(), POLL_MS);
-    return () => clearInterval(timer);
-  }, [status, router]);
+  usePolling(isWaiting(status), () => router.refresh(), POLL_MS);
 
   // Once per clean upload: start the import and keep its id in the URL, so a reload finds it.
   useEffect(() => {
