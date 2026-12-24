@@ -916,6 +916,26 @@ const onPlan = async (name: string, on: boolean, checks: number, requestKey: str
   return workspaceId;
 };
 
+/** Ends the workspace's subscription from today; with no default plan marked it then reads everything as granted. */
+const ends = (workspaceId: string) =>
+  createSubscriptions(app, audit, {
+    workspaceExists: async () => true,
+    accountExists: async () => true,
+    seatsInUse: async () => 0,
+    onSubscribed: async () => {},
+  }).endSubscription({
+    operatorId: ALEX,
+    reason: 'Agreed with the workspace admin',
+    fields: { workspaceId, endsOn: new Date().toISOString().slice(0, 10) },
+  });
+
+/** A job's ranking as rows of candidate, backed score and upper bound. */
+const ranked = async (workspaceId: string, jobId: string) => {
+  const ranking = await as(ALEX, workspaceId, (ctx) => assessment.listRanking(ctx, jobId));
+  if (ranking.status !== 'ranked') throw new Error('Not ranked');
+  return ranking.rows.map((r) => [r.candidateId, r.backedScore, r.upperBound]);
+};
+
 describe('A plan never changes a score or the ranking (AIV-P5-082, AGENTS.md 1.8)', () => {
   // SAFETY: mutation check: made assessCandidate take a point off the backed score on a plan with a small quota -> the plan ranking test failed
   it('the same evidence gives the same scores and order on the smallest plan and on the fullest', async () => {
@@ -937,9 +957,7 @@ describe('A plan never changes a score or the ranking (AIV-P5-082, AGENTS.md 1.8
         await as(ALEX, workspaceId, (ctx) => evidence.recordEvidence(ctx, input));
         await assessOn(workspaceId, jobId, rubric, input.candidateId);
       }
-      const ranking = await as(ALEX, workspaceId, (ctx) => assessment.listRanking(ctx, jobId));
-      if (ranking.status !== 'ranked') throw new Error('Not ranked');
-      return ranking.rows.map((r) => [r.candidateId, r.backedScore, r.upperBound]);
+      return { jobId, rows: await ranked(workspaceId, jobId) };
     };
     const small = await onPlan('Small (example)', false, 1, '0190d4a2-0000-7000-8000-0000000000f1');
     const full = await onPlan('Everything (example)', true, 100_000, '0190d4a2-0000-7000-8000-0000000000f2');
@@ -948,8 +966,16 @@ describe('A plan never changes a score or the ranking (AIV-P5-082, AGENTS.md 1.8
     expect(await entitlements.check(small, 'evidence.authorship')).toBe('allowed');
     expect(await entitlements.check(small, 'packs.client')).toBe('feature_not_in_plan');
     expect(await entitlements.check(full, 'packs.client')).toBe('allowed');
-    const onSmall = await standing(small);
+    const onSmall = (await standing(small)).rows;
     expect(onSmall.map(([candidateId]) => candidateId)).toEqual([strong, partial, claimed]);
-    expect(await standing(full)).toEqual(onSmall);
+    const onFull = await standing(full);
+    expect(onFull.rows).toEqual(onSmall);
+
+    // AIV-P5-079: the fullest plan's subscription ends today, so the workspace no longer reads it; the same three keep
+    // their scores and order.
+    expect((await entitlements.entitlementsFor(full))['packs.client']).toMatchObject({ source: 'plan' });
+    await ends(full);
+    expect((await entitlements.entitlementsFor(full))['packs.client']).toMatchObject({ source: 'no-default' });
+    expect(await ranked(full, onFull.jobId)).toEqual(onSmall);
   });
 });

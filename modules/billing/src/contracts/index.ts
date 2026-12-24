@@ -4,6 +4,9 @@ import type { AddFeatureInput, EditFeatureInput } from '../application/features.
 import type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput, SetDefaultPlanInput } from '../application/plans.ts';
 import type {
   ChangePlanInput,
+  EndSubscriptionFields,
+  EndSubscriptionInput,
+  EndSubscriptionPreview,
   PlanChangeFields,
   PlanChangePreview,
   SubscriptionOverview,
@@ -47,6 +50,9 @@ export { CHANGE_WHEN, renewalAfter } from '../domain/subscriptionChange.ts';
 export type { ChangeWhen } from '../domain/subscriptionChange.ts';
 export type {
   ChangePlanInput,
+  EndSubscriptionFields,
+  EndSubscriptionInput,
+  EndSubscriptionPreview,
   PlanChangeFields,
   PlanChangePreview,
   SubscriptionOverview,
@@ -246,6 +252,14 @@ export interface SubscriptionConsole {
    * transaction. Nothing runs later: the change takes effect by being read against the clock. No member is removed.
    */
   changePlan(input: ChangePlanInput): Promise<void>;
+  /** What ending the subscription on a day would do (AIV-P5-079): the plan read from then and what locks. Writes nothing. */
+  previewEndSubscription(fields: EndSubscriptionFields): Promise<EndSubscriptionPreview>;
+  /**
+   * Ends the subscription from a day that is not in the past, audited last (`subscription.ended`, both logs) in the same
+   * transaction. From that day the workspace reads the default plan and only new actions lock; nothing is removed, and
+   * nothing but this call ever ends one (an unpaid invoice never does, ADR-023 point 6).
+   */
+  endSubscription(input: EndSubscriptionInput): Promise<void>;
   /** Free Plus for a candidate account through its last day, with the reason as the audit note (`subscription.complimentary_granted`). */
   grantComplimentaryPlus(input: GrantComplimentaryPlusInput): Promise<void>;
 }

@@ -134,7 +134,8 @@ export type OperatorActionRow = {
     | (typeof STATUS_CHANGES)[StatusChange]['action']
     | 'ai_budget.changed'
     | 'workspace.plan_changed'
-    | 'workspace.trial_extended';
+    | 'workspace.trial_extended'
+    | 'subscription.ended';
   occurredAt: Date;
   reason: string | null;
 };

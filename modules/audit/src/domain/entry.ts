@@ -240,6 +240,8 @@ export const ACTIONS = [
   // AIV-P5-057: an operator changed the workspace's plan or seats, or extended its trial; the reason is the note.
   'workspace.plan_changed',
   'workspace.trial_extended',
+  // AIV-P5-079: an operator ended the workspace's subscription from a day; the reason is the note.
+  'subscription.ended',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -296,6 +298,8 @@ export const PLATFORM_ACTIONS = [
   // AIV-P5-057: a change of plan or seats, or a trial extension, by the workspace's id.
   'workspace.plan_changed',
   'workspace.trial_extended',
+  // AIV-P5-079: the end of a workspace's subscription, by the workspace's id.
+  'subscription.ended',
   'ops.approval_mode_changed',
   // The catalogue editor (ADR-013 point 14), by the version id.
   'catalogue.draft_opened',
@@ -573,6 +577,7 @@ const DAY_VALUES: Partial<Record<Action, readonly string[]>> = {
   'job.application_dates_changed': ['applicationsOpenOn', 'applicationsCloseOn'],
   'workspace.plan_changed': ['subscriptionEffectiveOn'],
   'workspace.trial_extended': ['trialEndsOn'],
+  'subscription.ended': ['subscriptionEndsOn'],
 };
 const day = z.iso.date().nullable();
 /**

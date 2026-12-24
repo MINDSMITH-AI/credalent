@@ -10,7 +10,8 @@ const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
 /**
  * The "Account actions" card of artboard 2.2 (AWorkspace): what the workspace is on, then the actions. Deviations: the
  * card also states the plan, seats, renewal, pending change and trial end the actions change (the artboard lists plan and
- * members under "Account", which this page does not draw yet); "Export workspace data" is AIV-P5-058 (#1368), and
+ * members under "Account", which this page does not draw yet), and the day a subscription ends (AIV-P5-079, on no
+ * artboard); "Export workspace data" is AIV-P5-058 (#1368), and
  * Suspend stays in the page header (AIV-P2-037).
  */
 export function AccountActions({
@@ -42,6 +43,9 @@ export function AccountActions({
           <p className="text-body text-text">
             {t('pending', { plan: pending.planName, seats: pending.members, date: dayOf(pending.effectiveOn) })}
           </p>
+        )}
+        {subscription?.endsOn && (
+          <p className="text-body text-text">{t('ends', { date: dayOf(subscription.endsOn) })}</p>
         )}
         {trialEndsOn && <p className="text-body text-text">{t('trialEnds', { date: dayOf(trialEndsOn) })}</p>}
         {children}

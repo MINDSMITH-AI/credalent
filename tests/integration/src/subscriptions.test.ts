@@ -17,6 +17,7 @@ import {
 } from '@credalent/billing';
 import {
   createBilling,
+  createEntitlements,
   createFeatureMaster,
   createPlans,
   createSubscriptionReader,
@@ -1012,6 +1013,237 @@ describe('Change plan from the console is for operators only (AIV-P5-057)', () =
       }),
     ).rejects.toThrow('NEXT_403');
     expect(await written()).toEqual(before);
+    vi.unstubAllEnvs();
+  });
+});
+
+// AIV-P5-079: an operator ends a workspace's subscription on a day. Team here has the client shortlist page; "Starter",
+// the default plan, does not. Synthetic ids only.
+const ENDING = '0190d4a2-0000-7000-8000-0000000000ba';
+const NEVER_SUBSCRIBED = '0190d4a2-0000-7000-8000-0000000000bb';
+const stored = async (workspaceId = ENDING) =>
+  (
+    await admin.execute<{ status: string; ends_on: string | null }>(
+      sql`select status, ends_on::text from billing.workspace_subscription where workspace_id = ${workspaceId}`,
+    )
+  )[0];
+const endLogs = async () => [
+  ...(await admin.execute<{ actor_id: string; note: string; after: Record<string, unknown> }>(
+    sql`select actor_id, note, after from audit.platform_entry where action = 'subscription.ended'`,
+  )),
+  ...(await admin.execute<{ actor_id: string; note: string; after: Record<string, unknown> }>(
+    sql`select actor_id, note, after from audit.entry where action = 'subscription.ended'`,
+  )),
+];
+
+const reads = () => createEntitlements(app, { pilot: false, now: () => now });
+
+describe('End a workspace subscription (AIV-P5-079)', () => {
+  const reason = 'Agreed with the workspace admin on a call';
+  const end = (endsOn: string, over: { workspaceId?: string; reason?: string } = {}, console_ = subscriptions) =>
+    console_.endSubscription({
+      operatorId: PIA,
+      reason: over.reason ?? reason,
+      fields: { workspaceId: over.workspaceId ?? ENDING, endsOn },
+    });
+
+  beforeAll(async () => {
+    now = new Date('2026-12-20T09:00:00.000Z');
+    const plans = createPlans(app, audit);
+    // Earlier tests add features to the master; a plan needs a value for every one.
+    const master = await createFeatureMaster(app, audit).list();
+    const added = Object.fromEntries(
+      master
+        .filter((f) => !(f.key in teamFeatures) && !['core.members', 'core.jobs'].includes(f.key))
+        .map((f) => [
+          f.key,
+          f.type === 'limit' || f.type === 'monthly_quota'
+            ? { kind: 'number' as const, value: 1 }
+            : { kind: 'off' as const },
+        ]),
+    );
+    const plan = async (name: string, features: PlanFeatures) => {
+      const id = await plans.createPlan({
+        operatorId: PIA,
+        fields: { ...team, name, features: { ...added, ...features } },
+      });
+      await plans.putOnSale({ operatorId: PIA, planId: id, reason: 'Goes on sale for the test' });
+      return id;
+    };
+    const withClientPage = await plan('Team with client page', { ...teamFeatures, 'packs.client': { kind: 'on' } });
+    const starter = await plan('Starter', { ...teamFeatures, 'evidence.checks': { kind: 'number', value: 50 } });
+    await plans.setDefaultPlan({ operatorId: PIA, planId: starter, isDefault: true, reason: 'Default for the test' });
+    await subscriptions.createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-0000000000bc',
+      fields: fields({ workspaceId: ENDING, planId: withClientPage, startsOn: '2026-12-20' }),
+    });
+  });
+
+  afterAll(() => {
+    now = new Date('2026-11-29T09:00:00.000Z');
+  });
+
+  it('Scenario: A past date or a missing reason is refused, and nothing changes', async () => {
+    const before = [await stored(), await written()];
+    expect(await code(end('2026-12-19'))).toBe('ends_on_invalid');
+    expect(await code(end('2026-02-30'))).toBe('ends_on_invalid');
+    expect(await code(end(''))).toBe('ends_on_required');
+    expect(await code(end('2027-01-01', { reason: 'too short' }))).toBe('reason_required');
+    expect(await code(end('2027-01-01', { reason: 'Write to sara.alqahtani@example.com' }))).toBe('reason_has_contact');
+    expect(await code(end('2027-01-01', { workspaceId: NEVER_SUBSCRIBED }))).toBe('no_subscription');
+    expect([await stored(), await written()]).toEqual(before);
+    expect(before[0]).toEqual({ status: 'active', ends_on: null });
+  });
+
+  it('the preview names the plan read from that day and what locks, and writes nothing', async () => {
+    const before = [await stored(), await written()];
+    expect(await subscriptions.previewEndSubscription({ workspaceId: ENDING, endsOn: '2027-01-01' })).toEqual({
+      planName: 'Team with client page',
+      endsOn: '2027-01-01',
+      defaultPlanName: 'Starter',
+      locks: [
+        { key: 'evidence.checks', label: expect.any(String), to: 50 },
+        { key: 'packs.client', label: expect.any(String), to: 'off' },
+      ],
+    });
+    expect([await stored(), await written()]).toEqual(before);
+  });
+
+  // SAFETY: mutation check: recorded the audit entries before the update in endSubscription -> this test failed (still active when audited)
+  it('a failed audit write of the workspace takes the end and the platform entry with it; the audit is written last', async () => {
+    const before = [await stored(), await written()];
+    const failing = createSubscriptions(
+      app,
+      {
+        recordPlatform: (...args) => audit.recordPlatform(...args),
+        record: () => Promise.reject(new Error('audit down')),
+      },
+      exists,
+      () => now,
+    );
+    await expect(end('2027-01-01', {}, failing)).rejects.toThrow('audit down');
+    expect([await stored(), await written()]).toEqual(before);
+    // What the platform entry's own transaction sees when it is written: the end is already stored.
+    let seen: unknown;
+    const watching = createSubscriptions(
+      app,
+      {
+        recordPlatform: async (entry, tx) => {
+          [seen] = await (tx ?? app).execute(
+            sql`select status from billing.workspace_subscription where workspace_id = ${ENDING}`,
+          );
+          throw new Error('stop here');
+        },
+        record: (...args) => audit.record(...args),
+      },
+      exists,
+      () => now,
+    );
+    await expect(end('2027-01-01', {}, watching)).rejects.toThrow('stop here');
+    expect(seen).toEqual({ status: 'ended' });
+    expect([await stored(), await written()]).toEqual(before);
+  });
+
+  // SAFETY: mutation check: read no end day in findSubscriptionExtras (endsOn: null) -> this test failed (still the plan on 1 January)
+  // SAFETY: mutation check: made subscriptionRuns stop at once when an end is recorded -> this test failed (the default plan on 31 December)
+  it('Scenario: End on a date: the plan is read through 31 December and the default plan from 1 January', async () => {
+    await end('2027-01-01');
+    expect(await stored()).toEqual({ status: 'ended', ends_on: '2027-01-01' });
+    const logs = await endLogs();
+    expect(logs).toHaveLength(2);
+    for (const entry of logs)
+      expect(entry).toMatchObject({ actor_id: PIA, note: reason, after: { subscriptionEndsOn: '2027-01-01' } });
+
+    now = new Date('2026-12-31T23:59:59.000Z');
+    expect((await reads().entitlementsFor(ENDING))['packs.client']).toEqual({ kind: 'on', source: 'plan' });
+    expect(await reads().check(ENDING, 'packs.client')).toBe('allowed');
+    const onPlan = await subscriptions.workspacesPerPlan();
+
+    for (const at of ['2027-01-01T00:00:00.000Z', '2027-01-02T09:00:00.000Z']) {
+      now = new Date(at);
+      const from = await reads().entitlementsFor(ENDING);
+      expect(from['packs.client']).toEqual({ kind: 'off', source: 'default-plan' });
+      expect(from['evidence.checks']).toEqual({ kind: 'quota', value: 50, source: 'default-plan' });
+      expect(await reads().check(ENDING, 'packs.client')).toBe('feature_not_in_plan');
+    }
+    // It is on no plan any more, and the subscription itself is still on record.
+    const after = await subscriptions.workspacesPerPlan();
+    expect(Object.values(after).reduce((a, b) => a + b, 0)).toBe(Object.values(onPlan).reduce((a, b) => a + b, 0) - 1);
+    expect(await subscriptions.subscriptionOf(ENDING)).toMatchObject({ endsOn: '2027-01-01' });
+    now = new Date('2026-12-20T09:00:00.000Z');
+  });
+
+  it('an end is recorded once: a second end and a change of plan are refused, and nothing is written', async () => {
+    const before = [await stored(), await written()];
+    expect(await code(end('2027-02-01'))).toBe('already_ended');
+    expect(
+      await code(subscriptions.previewPlanChange({ workspaceId: ENDING, planId: teamId, members: 12, when: 'now' })),
+    ).toBe('already_ended');
+    expect([await stored(), await written()]).toEqual(before);
+  });
+
+  // SAFETY: mutation check: granted UPDATE on every column of billing.workspace_subscription -> this test failed (members changed)
+  it('the app role can set the end and nothing else, never without its day, and cannot remove the row', async () => {
+    const set = (assignment: ReturnType<typeof sql>) =>
+      app.execute(sql`update billing.workspace_subscription set ${assignment} where workspace_id = ${ENDING}`);
+    await expect(set(sql`members = 99`)).rejects.toMatchObject({ code: '42501' });
+    await expect(set(sql`plan_id = ${teamId}`)).rejects.toMatchObject({ code: '42501' });
+    await expect(set(sql`starts_on = '2020-01-01'`)).rejects.toMatchObject({ code: '42501' });
+    // An end keeps its day, and the status is one of the two (check violations).
+    await expect(set(sql`ends_on = null`)).rejects.toMatchObject({ code: '23514' });
+    await expect(set(sql`status = 'paused'`)).rejects.toMatchObject({ code: '23514' });
+    await expect(app.execute(sql`delete from billing.workspace_subscription`)).rejects.toMatchObject({ code: '42501' });
+    // Every subscription started before this release is active with no end day.
+    expect(await stored(SAMPLE_LOGISTICS)).toEqual({ status: 'active', ends_on: null });
+  });
+
+  // SAFETY: mutation check: removed the operator check (forbidden() in platformOperator) -> the 403 case failed (the end was stored)
+  // SAFETY: mutation check: called platformOperator instead of billingConsole in endWorkspaceSubscription -> the pilot case failed (the end was stored)
+  it('Scenario: Only operators end a subscription, and the pilot ends nothing', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const { id } = await createWorkspaces(app, audit).createWorkspace({
+      name: 'Gulf Talent Partners',
+      company: 'Gulf Talent Partners',
+      hiringFocus: 'several',
+      synthetic: true,
+      creatorUserId: SARA,
+    });
+    await createSubscriptions(app, audit, exists, () => new Date()).createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-0000000000bd',
+      fields: fields({ workspaceId: id, startsOn: today }),
+    });
+    vi.stubEnv('APP_ENV', 'local');
+    vi.stubEnv('DATABASE_URL', urlFor('aivera_app'));
+    vi.stubEnv('PILOT_MODE', 'off');
+    // The web app reads its environment once, so each setting loads the action afresh.
+    const action = join(import.meta.dirname, '../../../apps/web/src/features/ops/services/account.ts');
+    const withEnv = async (operators: string, pilot: 'on' | 'off') => {
+      vi.stubEnv('PLATFORM_OPERATOR_EMAILS', operators);
+      vi.stubEnv('PILOT_MODE', pilot);
+      vi.resetModules();
+      return import(/* @vite-ignore */ action);
+    };
+    const request = { workspaceId: id, endsOn: today };
+    const before = [await stored(id), await written()];
+    session.userId = SARA;
+    // A request an operator could confirm as it stands.
+    const refused = await withEnv('pia.operator@example.com', 'off');
+    await expect(refused.confirmSubscriptionEnd({ ...request, reason })).rejects.toThrow('NEXT_403');
+    await expect(refused.previewSubscriptionEnd(request)).rejects.toThrow('NEXT_403');
+    // The same person as an operator while the pilot runs: not found, and still nothing written.
+    const pilot = await withEnv('sara.alqahtani@example.com', 'on');
+    await expect(pilot.confirmSubscriptionEnd({ ...request, reason })).rejects.toThrow('NEXT_404');
+    await expect(pilot.previewSubscriptionEnd(request)).rejects.toThrow('NEXT_404');
+    expect([await stored(id), await written()]).toEqual(before);
+    expect(before[0]).toEqual({ status: 'active', ends_on: null });
+    // With the pilot on nothing is locked, whatever is stored.
+    expect(await createEntitlements(app, { pilot: true }).check(ENDING, 'packs.client')).toBe('allowed');
+    // Control: the operator, pilot off, ends it.
+    const allowed = await withEnv('sara.alqahtani@example.com', 'off');
+    expect(await allowed.confirmSubscriptionEnd({ ...request, reason })).toEqual({ ok: true, value: undefined });
+    expect(await stored(id)).toEqual({ status: 'ended', ends_on: today });
     vi.unstubAllEnvs();
   });
 });

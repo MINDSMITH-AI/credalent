@@ -24,9 +24,10 @@ GRANT DELETE ON billing.plan_feature TO aivera_app;
 -- triggers of the vat_frozen_seed migration refuse it for every role; this keeps the app role from even trying.
 REVOKE UPDATE, DELETE, TRUNCATE ON billing.vat_version, billing.vat_rule FROM aivera_app;
 
--- A workspace subscription (AIV-P5-028) is started and read, never changed or removed: add-ons and overrides are their own
--- records (below), and ending one is AIV-P5-017 (#298).
+-- A workspace subscription (AIV-P5-028) is started and read, never removed: add-ons and overrides are their own records
+-- (below) and a plan change is one too. The one change is its end (AIV-P5-079): the app may set these two columns only.
 REVOKE UPDATE, DELETE, TRUNCATE ON billing.workspace_subscription FROM aivera_app;
+GRANT UPDATE (status, ends_on) ON billing.workspace_subscription TO aivera_app;
 
 -- Its add-ons and overrides (AIV-P5-041) are saved with it: insert and read only until AIV-P5-057 (#1366) changes them.
 GRANT SELECT, INSERT ON billing.subscription_addon, billing.subscription_override TO aivera_app;

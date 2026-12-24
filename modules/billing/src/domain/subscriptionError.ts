@@ -25,6 +25,7 @@ export type SubscriptionErrorCode =
   | 'override_ends_on_invalid'
   | 'override_conflict'
   | 'no_subscription'
+  | 'already_ended'
   | 'seats_in_use'
   | 'unchanged'
   | 'changed';

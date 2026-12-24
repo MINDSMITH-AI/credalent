@@ -60,7 +60,7 @@ export type EntitlementSubscription = {
   members: number;
   /** A UTC day, `YYYY-MM-DD`: nothing is read from the subscription before it. */
   startsOn: string;
-  /** The first UTC day it no longer counts; absent or null while it has no end. Stored by AIV-P5-079 (#1839). */
+  /** The first UTC day it no longer counts; absent or null while it has no end. An operator records it (AIV-P5-079). */
   endsOn?: string | null;
   addOns: readonly string[];
   overrides: readonly Override[];
@@ -140,6 +140,17 @@ export function workspaceEntitlements({
     return planValue(feature, plan, subscription);
   };
   return Object.fromEntries(master.map((feature) => [feature.key, of(feature)])) as Record<FeatureKey, Entitlement>;
+}
+
+/**
+ * Whether `after` gives less than `before`: a switch that turns off, or a lower limit or quota (AIV-P5-079: what locks
+ * when a subscription ends). Only new actions lock; nothing a workspace already has is taken away (ADR-023 point 6).
+ */
+export function givesLess(before: Entitlement, after: Entitlement): boolean {
+  if (before.kind === 'off') return false;
+  if (after.kind === 'off') return true;
+  if (!('value' in after) || after.value === 'unlimited') return false;
+  return !('value' in before) || before.value === 'unlimited' || after.value < before.value;
 }
 
 /**

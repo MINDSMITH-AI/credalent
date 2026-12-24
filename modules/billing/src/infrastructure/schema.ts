@@ -316,8 +316,8 @@ export const vatRule = billing.table(
 
 // Workspace subscriptions (AIV-P5-028): what a workspace buys, started by an operator. Platform data like `plan`: the
 // workspace is an opaque id with no foreign key (another module owns it), and the row holds no personal data and nothing
-// a tenant wrote, so it has no tenant policy (tenancy.test.ts GLOBAL_TABLES, ADR-012 point 6). It never changes or goes
-// (column grants in grants.sql): add-ons and overrides are #1355 (AIV-P5-041), cancelling is #298 (AIV-P5-017).
+// a tenant wrote, so it has no tenant policy (tenancy.test.ts GLOBAL_TABLES, ADR-012 point 6). It never goes, and
+// only its end changes (column grants in grants.sql, AIV-P5-079): add-ons and overrides are #1355 (AIV-P5-041).
 // One subscription per workspace until a plan change exists; the request key makes confirming twice create once.
 export const workspaceSubscription = billing.table(
   'workspace_subscription',
@@ -337,10 +337,16 @@ export const workspaceSubscription = billing.table(
       .notNull()
       .references(() => vatVersion.id),
     vatRateBp: integer('vat_rate_bp').notNull(),
+    // An operator ends it on a day (AIV-P5-079): from `ends_on` (UTC) the workspace reads the default plan. It ends by
+    // being read after that day, never by a job (ADR-023 point 4), and never from the state of an invoice (point 6).
+    status: text('status').$type<'active' | 'ended'>().notNull().default('active'),
+    endsOn: date('ends_on', { mode: 'string' }),
     // From the injected clock (AGENTS.md 3.9).
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
   (t) => [
+    check('workspace_subscription_status_check', sql`${t.status} in ('active', 'ended')`),
+    check('workspace_subscription_ends_on_check', sql`(${t.status} = 'ended') = (${t.endsOn} is not null)`),
     unique('workspace_subscription_request_key_key').on(t.requestKey),
     unique('workspace_subscription_workspace_key').on(t.workspaceId),
     check('workspace_subscription_members_check', sql`${t.members} between 1 and ${sql.raw(String(MAX_MEMBERS))}`),

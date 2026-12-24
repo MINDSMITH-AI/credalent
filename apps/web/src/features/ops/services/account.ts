@@ -3,13 +3,25 @@
 // A workspace's account actions (AIV-P5-057). Operators only: server/operator.ts refuses anyone else with a 403, and
 // answers not found while the pilot runs. The browser sends the choice, never an amount.
 import { revalidatePath } from 'next/cache';
-import { changeWorkspacePlan, extendWorkspaceTrial, platformOperator, previewPlanChange } from '@/server/operator';
 import {
+  changeWorkspacePlan,
+  endWorkspaceSubscription,
+  extendWorkspaceTrial,
+  platformOperator,
+  previewPlanChange,
+  previewSubscriptionEnd as previewEnd,
+} from '@/server/operator';
+import {
+  confirmEndSubscriptionSchema,
   confirmPlanChangeSchema,
+  endSubscriptionSchema,
   extendTrialSchema,
   planChangeSchema,
   SubscriptionError,
+  type ConfirmEndSubscriptionRequest,
   type ConfirmPlanChangeRequest,
+  type EndSubscriptionPreview,
+  type EndSubscriptionRequest,
   type ExtendTrialRequest,
   type PlanChangePreview,
   type PlanChangeRequest,
@@ -37,6 +49,23 @@ export async function confirmWorkspacePlanChange(input: ConfirmPlanChangeRequest
   await platformOperator();
   const { requestKey, basedOn, effectiveOn, reason, ...fields } = confirmPlanChangeSchema.parse(input);
   const result = await answered(() => changeWorkspacePlan({ requestKey, basedOn, effectiveOn, reason, fields }));
+  if (result.ok) revalidatePath(workspaceHref(fields.workspaceId));
+  return result;
+}
+
+/** What ending the subscription on that day would do (AIV-P5-079). Writes nothing. */
+export async function previewSubscriptionEnd(
+  input: EndSubscriptionRequest,
+): Promise<PlanResult<EndSubscriptionPreview>> {
+  await platformOperator();
+  const fields = endSubscriptionSchema.parse(input);
+  return answered(() => previewEnd(fields));
+}
+
+export async function confirmSubscriptionEnd(input: ConfirmEndSubscriptionRequest): Promise<PlanResult<void>> {
+  await platformOperator();
+  const { reason, ...fields } = confirmEndSubscriptionSchema.parse(input);
+  const result = await answered(() => endWorkspaceSubscription({ reason, fields }));
   if (result.ok) revalidatePath(workspaceHref(fields.workspaceId));
   return result;
 }

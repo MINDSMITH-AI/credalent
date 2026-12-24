@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   answerFor,
   FEATURE_KEYS,
+  givesLess,
   pilotEntitlements,
   subscriptionRuns,
   workspaceEntitlements,
@@ -222,6 +223,27 @@ describe('Which plan a workspace reads', () => {
     ['with no end', { startsOn: '2026-12-01', endsOn: null }, '2030-01-01T00:00:00Z', true],
   ])('a subscription on %s', (_name, days, at, runs) => {
     expect(subscriptionRuns(days, new Date(at))).toBe(runs);
+  });
+});
+
+const quotaAt = (value: number | 'unlimited') => ({ kind: 'quota', value, source: 'plan' }) as const;
+
+describe('what locks when less is given (AIV-P5-079)', () => {
+  const on = { kind: 'on', source: 'plan' } as const;
+  const off = { kind: 'off', source: 'default-plan' } as const;
+  it.each([
+    ['a switch that turns off', on, off, true],
+    ['a switch that stays on', on, on, false],
+    ['one that was already off', off, off, false],
+    ['one that turns on', off, on, false],
+    ['a lower quota', quotaAt(500), quotaAt(50), true],
+    ['the same quota', quotaAt(500), quotaAt(500), false],
+    ['a higher quota', quotaAt(50), quotaAt(500), false],
+    ['a number where there was no limit', quotaAt('unlimited'), quotaAt(50), true],
+    ['a number where everything was granted', on, quotaAt(50), true],
+    ['no limit where there was a number', quotaAt(50), quotaAt('unlimited'), false],
+  ] as const)('%s', (_name, before, after, less) => {
+    expect(givesLess(before, after)).toBe(less);
   });
 });
 

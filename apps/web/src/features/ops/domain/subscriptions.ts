@@ -105,6 +105,7 @@ const FIELD_OF: Record<SubscriptionErrorCode, FormField | null> = {
   override_conflict: 'extras',
   // A change of plan or seats (AIV-P5-057) is made on the workspace's page, never on this form.
   no_subscription: null,
+  already_ended: null,
   seats_in_use: null,
   unchanged: null,
   changed: null,

@@ -4,8 +4,16 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { planChangeSchema, type ChangePlanView, type ExtendTrialView } from '../domain/account.ts';
+import axe from 'axe-core';
+import {
+  planChangeSchema,
+  type ChangePlanView,
+  type EndSubscriptionView,
+  type ExtendTrialView,
+} from '../domain/account.ts';
+import { AccountActions } from './AccountActions.tsx';
 import { ChangePlan } from './ChangePlan.tsx';
+import { EndSubscription } from './EndSubscription.tsx';
 import { ExtendTrial } from './ExtendTrial.tsx';
 
 // AIV-P5-057: the two account dialogs, rendered with the console's translations.
@@ -128,6 +136,106 @@ describe('Change plan or seats', () => {
       when: 'renewal',
     };
     expect(planChangeSchema.parse({ ...fields, nextInvoiceAmountMinor: 100 })).toEqual(fields);
+  });
+});
+
+// AIV-P5-079
+const ending = (over: Partial<EndSubscriptionView> = {}): EndSubscriptionView => ({
+  today: '2026-12-20',
+  open: true,
+  onOpenChange: vi.fn(),
+  endsOn: '',
+  onEndsOnChange: vi.fn(),
+  onPreview: vi.fn(),
+  previewing: false,
+  preview: null,
+  refusal: null,
+  reason: '',
+  onReasonChange: vi.fn(),
+  canConfirm: false,
+  onConfirm: vi.fn(async () => true),
+  done: false,
+  ...over,
+});
+
+describe('End subscription', () => {
+  it('before a preview there is no reason field and Confirm is disabled; the keyboard reaches the day and Preview', async () => {
+    const view = ending();
+    show(<EndSubscription {...view} />);
+    expect(screen.queryByRole('textbox', { name: 'Reason' })).toBeNull();
+    expect((screen.getByRole('button', { name: 'Confirm' }) as HTMLButtonElement).disabled).toBe(true);
+    const day = screen.getByLabelText('Ends on');
+    expect(day.getAttribute('min')).toBe('2026-12-20');
+    day.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Preview' }));
+    await userEvent.keyboard('{Enter}');
+    expect(view.onPreview).toHaveBeenCalled();
+  });
+
+  it('names the plan read from that day and what locks, says nothing is removed, and asks for a reason', async () => {
+    const { baseElement } = show(
+      <EndSubscription
+        {...ending({
+          endsOn: '2027-01-01',
+          preview: {
+            planName: 'Team',
+            endsOn: '2027-01-01',
+            defaultPlanName: 'Starter',
+            locks: [
+              { key: 'packs.client', label: 'Client shortlist page', to: 'off' },
+              { key: 'evidence.checks', label: 'Evidence checks', to: 50 },
+            ],
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText('Team ends on 1 January 2027. From that day the workspace reads Starter.')).toBeTruthy();
+    expect(screen.getByText('Client shortlist page: off')).toBeTruthy();
+    expect(screen.getByText('Evidence checks: 50')).toBeTruthy();
+    expect(
+      screen.getByText('Members, jobs, candidates, scores and ranking stay as they are. Nothing is deleted.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Reason' })).toBeTruthy();
+    const found = await axe.run(baseElement, { rules: { 'color-contrast': { enabled: false } } });
+    expect(found.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  it('says when no default plan is marked, and that nothing locks', () => {
+    const preview = { planName: 'Team', endsOn: '2027-01-01', defaultPlanName: null, locks: [] };
+    show(<EndSubscription {...ending({ preview })} />);
+    expect(
+      screen.getByText(
+        'Team ends on 1 January 2027. No default plan is marked, so every feature stays on with no limit.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Nothing locks on that day.')).toBeTruthy();
+  });
+
+  it('shows a refused day beside the day, named for assistive technology', () => {
+    show(<EndSubscription {...ending({ endsOn: '2026-12-19', refusal: { error: 'ends_on_invalid' } })} />);
+    const day = screen.getByLabelText('Ends on');
+    expect(day.getAttribute('aria-invalid')).toBe('true');
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe('Choose today or a later day.');
+    expect(day.getAttribute('aria-describedby')?.split(' ')).toContain(alert.querySelector('p')?.id);
+  });
+
+  it('the account card says the day an ended subscription ends', () => {
+    const subscription = {
+      planId: 'team',
+      planName: 'Team',
+      members: 10,
+      period: 'monthly' as const,
+      renewsOn: '2027-01-01',
+      endsOn: '2027-01-01',
+      pending: null,
+      basedOn: 0,
+    };
+    show(<AccountActions subscription={subscription} trialEndsOn={null} />);
+    expect(
+      screen.getByText('The subscription ends on 1 January 2027. From that day the workspace reads the default plan.'),
+    ).toBeTruthy();
   });
 });
 

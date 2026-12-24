@@ -1,6 +1,6 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, count, desc, eq, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type {
   ComplimentaryStore,
   SubscriptionExtras,
@@ -90,6 +90,14 @@ export function workspaceSubscriptionStore(
     recordPlatform: (entry) => audit.recordPlatform(entry, tx),
     recordWorkspace: (operatorId, entry) =>
       audit.record({ tx, workspaceId: scopedTo, actor: { type: 'operator', id: operatorId } }, entry),
+    defaultPlan: () => planStore(tx, audit).defaultPlan(),
+    extras: (workspaceId, today) => findSubscriptionExtras(tx, workspaceId, today),
+    async end(subscriptionId, endsOn) {
+      await tx
+        .update(workspaceSubscription)
+        .set({ status: 'ended', endsOn })
+        .where(eq(workspaceSubscription.id, subscriptionId));
+    },
   };
 }
 
@@ -134,7 +142,13 @@ export async function countWorkspacesByPlan(tx: Tx, today: string): Promise<Reco
     .select({ planId, workspaces: count() })
     .from(workspaceSubscription)
     .leftJoin(latest, eq(latest.subscriptionId, workspaceSubscription.id))
-    .where(lte(workspaceSubscription.startsOn, today))
+    // One that has reached its end day reads the default plan, so it is on no plan (AIV-P5-079).
+    .where(
+      and(
+        lte(workspaceSubscription.startsOn, today),
+        or(isNull(workspaceSubscription.endsOn), gt(workspaceSubscription.endsOn, today)),
+      ),
+    )
     .groupBy(planId);
   return Object.fromEntries(rows.map((row) => [row.planId, row.workspaces]));
 }
@@ -171,6 +185,7 @@ export async function findSubscriptionExtras(
     planId,
     members,
     startsOn: row.startsOn,
+    endsOn: row.endsOn,
     addOns,
     overrides: overrides.map((o): Override => ({ featureKey: o.featureKey, value: toValue(o), endsOn: o.endsOn })),
   };

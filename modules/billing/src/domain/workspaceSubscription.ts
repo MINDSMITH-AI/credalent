@@ -64,6 +64,8 @@ export type WorkspaceSubscription = Omit<WorkspaceSubscriptionFields, 'addOns' |
   /** The version of the VAT master the rate came from, so a later change never alters this subscription. */
   vatVersionId: string;
   vatRateBp: number;
+  /** The first UTC day it no longer counts, once an operator has ended it (AIV-P5-079); absent or null before. */
+  endsOn?: string | null;
 };
 
 const isCount = (n: number, max: number) => Number.isInteger(n) && n >= 1 && n <= max;

@@ -5,6 +5,9 @@ import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalen
 import { createAudit } from '@credalent/audit/composition';
 import type {
   ChangePlanInput,
+  EndSubscriptionFields,
+  EndSubscriptionInput,
+  EndSubscriptionPreview,
   ComplimentaryFields,
   EditDraftPlanInput,
   Feature,
@@ -218,12 +221,14 @@ type OperatorActionName =
   | (typeof STATUS_CHANGES)[StatusChange]['action']
   | 'ai_budget.changed'
   | 'workspace.plan_changed'
-  | 'workspace.trial_extended';
+  | 'workspace.trial_extended'
+  | 'subscription.ended';
 const OPERATOR_ACTIONS: readonly string[] = [
   ...Object.values(STATUS_CHANGES).map((c) => c.action),
   'ai_budget.changed',
   'workspace.plan_changed',
   'workspace.trial_extended',
+  'subscription.ended',
 ];
 const isOperatorAction = (action: string): action is OperatorActionName => OPERATOR_ACTIONS.includes(action);
 
@@ -779,6 +784,18 @@ export async function getWorkspaceSubscription(
 export async function previewPlanChange(fields: PlanChangeFields): Promise<PlanChangePreview> {
   await billingConsole();
   return subscriptionConsole().previewPlanChange(fields);
+}
+
+/** What ending a workspace's subscription on a day would do (AIV-P5-079). Writes nothing. Not found in the pilot. */
+export async function previewSubscriptionEnd(fields: EndSubscriptionFields): Promise<EndSubscriptionPreview> {
+  await billingConsole();
+  return subscriptionConsole().previewEndSubscription(fields);
+}
+
+/** Ends a workspace's subscription from a day as the signed-in operator, audited in both logs. Not found in the pilot. */
+export async function endWorkspaceSubscription(input: Omit<EndSubscriptionInput, 'operatorId'>): Promise<void> {
+  const { userId } = await billingConsole();
+  await subscriptionConsole().endSubscription({ ...input, operatorId: userId });
 }
 
 /** Changes a workspace's plan or seats as the signed-in operator, once per `requestKey`, audited in both logs. */
