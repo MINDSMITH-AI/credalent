@@ -61,6 +61,17 @@ describe('Policy 3 skill assessment', () => {
       expected,
     );
   });
+  it('a skill named only by a shared term reads unresolved, with no credit', () => {
+    const scored = scoreSkills('v', [python, docker], [], 'same', new Set(['platform:docker']));
+    expect(scored?.rows.map((r) => [r.unresolved, r.level, r.claimed])).toEqual([
+      [undefined, null, null],
+      [true, null, null],
+    ]);
+    // A real claim on the same skill is shown as the claim it is, not hidden behind "unresolved".
+    const claimed = scoreSkills('v', [python, docker], [claim], 'same', new Set(['platform:docker']));
+    expect(claimed?.rows[1]).toMatchObject({ claimed: 4 });
+    expect(claimed?.rows[1]).not.toHaveProperty('unresolved');
+  });
   it('no requirements or no evidence has no invented score', () => {
     expect(scoreSkills('v', [], [], 'same')).toBeNull();
     expect(score()).toMatchObject({ backedScore: null, upperBound: null, covered: 0, confidence: null });
