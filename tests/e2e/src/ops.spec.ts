@@ -20,8 +20,8 @@ async function expectConsole(page: Page) {
 }
 
 // AIV-P2-058: where an operator lands. Pia is listed and belongs to no workspace (seed.ts).
-// SAFETY: mutation check: removed the isPlatformOperator redirect from the /app layout -> both "lands on the console"
-// tests, "opens /app goes to the console" and "Being an operator grants nothing" failed (create-workspace page)
+// SAFETY: mutation check: removed the isPlatformOperator redirect from the /app layout -> this test failed
+// (create-workspace page)
 test('Scenario: An operator signs in and lands on the console', async ({ page, context }) => {
   const urls: string[] = [];
   page.on('request', (request) => urls.push(request.url()));

@@ -511,6 +511,7 @@ describe('Scenario: Job without an approved scoring guide', () => {
 });
 
 describe('Scenario: When every evidence score is 0, one plain banner says so (AIV-P1-165 §9)', () => {
+  // SAFETY: mutation check: filtered rows with a backed score of 0 out of useRankingController's rows -> this test failed
   it('shows the banner and the claims order, and lists every candidate, none hidden', () => {
     showRanking([
       scoredRow(1, 'Daniel Novak', 0, 78, []),

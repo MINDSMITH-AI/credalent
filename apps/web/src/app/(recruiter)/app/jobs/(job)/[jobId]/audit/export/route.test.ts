@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from './route.ts';
 
 // AIV-P2-133: the route and its service over replaced modules: what is asked for, in which order, and what is answered.
-// The entries on PostgreSQL are tests/integration/src/audit.test.ts and audit-trail-pilot.test.ts; the real session,
-// refusals and download are tests/e2e/src/j4-desk-insight.spec.ts.
+// The entries on PostgreSQL are tests/integration/src/audit.test.ts and audit-trail-pilot.test.ts; the refusals are
+// below and in audit-trail-pilot.test.ts.
 const JOB = '0190d4a2-0000-7000-8000-0000000000ab';
 const ctx = { userId: 'ayesha', workspaceId: 'w1', tx: {} };
 // What the service did, in order.

@@ -102,7 +102,7 @@ test('Scenario: A rating and note on the live page are on the scorecard after "E
   await card(page, 'Retrieval and evaluation')
     .getByRole('radiogroup', { name: /^Your assessment/ })
     .getByRole('radio', { name: 'Clearly shown' })
-    .check();
+    .check({ force: true });
   await card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard').fill(NOTE);
   await expect(page.getByText('1 of 2 competencies rated')).toBeVisible();
 

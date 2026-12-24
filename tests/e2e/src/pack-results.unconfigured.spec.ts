@@ -17,8 +17,8 @@ import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-306 Scenario: Email is off in the pilot. The "unconfigured" app has OUTBOUND unset, so off: a decided pack's
-// results are previewed and copied, never sent. The send itself is j3-interviews-decisions.spec.ts. A workspace of its
-// own, its pack decided through the modules' contracts. Synthetic people only.
+// results are previewed and copied, never sent. The send itself is EmailResults.test.tsx, results.test.ts and
+// tests/integration pack-results.test.ts. A workspace of its own, its pack decided through the modules' contracts. Synthetic people only.
 
 test('the results preview offers "Copy report" and no send button, and the copy is audited', async ({
   page,

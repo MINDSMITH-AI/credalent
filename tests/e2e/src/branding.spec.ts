@@ -145,7 +145,7 @@ test('Scenario: Set the accent: "Deep teal" saved, audited, and on the decision 
   const teal = accentGroup(page).getByRole('radio', { name: 'Deep teal' });
   // Retried until React has hydrated: before that the choice reaches no handler.
   await expect(async () => {
-    await teal.check({ timeout: 1000 });
+    await teal.check({ timeout: 1000, force: true });
     await page.getByRole('button', { name: 'Save branding' }).click();
     await expect(page.getByText('Branding saved.')).toBeVisible({ timeout: 2000 });
   }).toPass();

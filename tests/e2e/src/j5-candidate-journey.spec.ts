@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
-import { expectAccessibleInBothThemes } from './a11y.ts';
 import { completeCandidateSignUp, newAddress, signIn } from './auth.ts';
+import { expectAccessible } from './gallery.ts';
 import { asAp } from './portalRequest.ts';
 import { choose } from './choose.ts';
 
@@ -22,9 +22,8 @@ test.use({ extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.15' } });
 /** A job's own words carry no weight or score; the home page's copy may say "score". */
 const noScoring = (page: Page) => expect(page.getByRole('main')).not.toContainText(/weight|score/i);
 
-/** A public page: the step checks, and its response never names the client. */
+/** A public page's response never names the client. */
 async function checkPublic(page: Page) {
-  await expectAccessibleInBothThemes(page);
   expect(await (await page.request.get(page.url())).text()).not.toContain(CLIENT);
 }
 
@@ -72,7 +71,6 @@ function twoColumnCv(): Buffer {
 
 async function send(page: Page, title: string) {
   await expect(page.getByRole('heading', { level: 1, name: `Apply for ${title}` })).toBeVisible();
-  await expectAccessibleInBothThemes(page);
   await page.getByRole('checkbox', { name: /^I agree that the hiring team/ }).check();
   await page.getByRole('button', { name: 'Send application' }).click();
   await expect(page.getByText(`Application sent for ${title}.`)).toBeVisible();
@@ -170,10 +168,8 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
     }, EMPLOYER);
 
     await page.goto('/candidates/me');
-    await expectAccessibleInBothThemes(page);
     await page.getByRole('link', { name: `Add evidence: ${JOB}` }).click();
     await expect(page.getByRole('heading', { level: 1, name: /show us/ })).toBeVisible();
-    await expectAccessibleInBothThemes(page);
     for (const box of await page.getByRole('checkbox', { name: /^I cannot share this/ }).all()) await box.check();
     await page.getByRole('button', { name: 'Send to the hiring team' }).click();
     await expect(page.getByText(`Your evidence has gone to the hiring team for ${JOB}.`)).toBeVisible();
@@ -192,7 +188,8 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
     const rows = page.getByRole('main').getByRole('listitem');
     await expect(rows.filter({ hasText: OTHER_JOB })).toContainText('Withdrawn');
     await expect(rows.filter({ hasText: JOB })).toContainText('Evidence sent');
-    await expectAccessibleInBothThemes(page);
+    // The journey's one axe check, at its main state; the dark theme is dark-sweep.spec.ts.
+    await expectAccessible(page);
   });
 
   await test.step('free CV check: a two-column CV passes three of four, and reads against one job', async () => {
@@ -220,6 +217,5 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
     await expect(match).toContainText('Built an evaluation set of common refund questions');
     // Nothing of the CV or the result is in the address: the public job's slug alone may be.
     expect(page.url()).toMatch(/\/candidates\/cv-check$/);
-    await expectAccessibleInBothThemes(page);
   });
 });

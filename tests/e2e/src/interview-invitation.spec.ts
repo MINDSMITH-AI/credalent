@@ -18,7 +18,7 @@ import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-090, a step of J3: the candidate's signed "Ask us to delete your data" link, and a reschedule. A workspace of
 // its own: a Senior AI Engineer job with an approved scoring guide and Round 1 interviews for Sara Al Qahtani and Arjun
-// Menon. Sending the invitation is j4-desk-insight.spec.ts; a tampered or expired link is the delete route's and
+// Menon. A tampered or expired link is the delete route's and
 // deleteLink.test.ts. Synthetic cast (personas.md).
 
 // Sara's link as her email carries it (AIV-P1-408): version 1 | expiresAt | the ids | HMAC, signed with the e2e server's
@@ -207,4 +207,25 @@ test('Scenario: Reschedule: the new time, audited with the old one, and no email
   expect(entry?.action).toBe('interview.rescheduled');
   expect(entry?.before.scheduledAt).toContain('T05:00:00.000Z');
   expect(entry?.after.scheduledAt).toContain('T11:00:00.000Z');
+});
+
+test('Scenario: Schedule Round 1: the invitation is a preview, and "Send invitation" queues one email', async ({
+  page,
+}) => {
+  await signIn(page, { email: creator });
+  await page.goto('/app/interviews?show=list');
+  const before = await queued();
+  const schedule = page.getByRole('button', { name: 'Schedule Sara Al Qahtani' });
+  await expect(() => schedule.click({ timeout: 1000 })).toPass();
+  const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
+  await dialog.getByLabel('Date').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
+  await dialog.getByLabel('Time (Gulf time)').fill('11:00');
+  await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
+  const invitation = dialog.getByRole('region', { name: 'Preview: invitation to Sara Al Qahtani' });
+  await expect(invitation).toContainText('Not sent yet');
+  // SAFETY: mutation check: clicked "Send invitation" before this count -> the "nothing queued yet" check failed (1)
+  expect(await queued()).toBe(before);
+  await invitation.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByText('Sent.', { exact: true })).toBeVisible();
+  expect(await queued()).toBe(before + 1);
 });

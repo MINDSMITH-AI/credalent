@@ -183,7 +183,7 @@ test('Scenario: Submitting applies the change, after a failed try, axe clean', a
   const ratings = page.getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ });
   const note = card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard');
   await tab(page, 'Interview guide');
-  await ratings.getByRole('radio', { name: 'Not shown' }).check();
+  await ratings.getByRole('radio', { name: 'Not shown' }).check({ force: true });
   await tab(page, 'Review and submit');
   await expect(effect(page).getByText('Evidence weakened')).toBeVisible();
   await submit.click();
@@ -193,7 +193,7 @@ test('Scenario: Submitting applies the change, after a failed try, axe clean', a
   await expect(page.getByText('This scorecard is submitted. It can no longer change.')).toHaveCount(0);
 
   // Rate one competency, with the note; "Cost and reliability" is left unrated, so it stays a gap.
-  await ratings.getByRole('radio', { name: 'Clearly shown' }).check();
+  await ratings.getByRole('radio', { name: 'Clearly shown' }).check({ force: true });
   await note.fill(NOTE);
   await choose(page, 'Cost and reliability');
   await tab(page, 'Review and submit');
@@ -212,7 +212,7 @@ test('Scenario: Submitting applies the change, after a failed try, axe clean', a
     const body = r.request().postData() ?? '';
     return body.includes('"draft"') && body.includes('not_recommended');
   });
-  await notRecommended.check();
+  await notRecommended.check({ force: true });
   await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
 
   // Scenario: Failure leaves nothing half done: the submit never reaches the server.

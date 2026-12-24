@@ -19,6 +19,7 @@ beforeEach(() => {
 });
 
 describe('proxy matcher', () => {
+  // SAFETY: mutation check: matcher set to ['/nowhere'] (no page reaches the proxy) -> this test failed
   it('skips the probes, Next assets and brand files, and only those exact paths', () => {
     for (const path of [
       '/api/health',

@@ -126,6 +126,14 @@ test('Scenario: Every route is covered: each route in screens.md is in the sweep
   expect(routes.map((r) => r.pattern).length).toBe(swept.size);
 });
 
+// Guards the helper every spec's axe check rests on (AIV-P0-032).
+// SAFETY: mutation check: emptied the body of expectAccessible -> this test failed
+test('Scenario: Every visited page is checked by axe', async ({ page }) => {
+  // A deliberately failing page: an image with no text alternative is a critical violation (axe rule image-alt).
+  await page.setContent('<html lang="en"><title>Fixture</title><main><img id="no-alt" src="data:,"></main></html>');
+  await expect(expectAccessible(page)).rejects.toThrow(/"image-alt"[\s\S]*"critical"[\s\S]*"#no-alt"/);
+});
+
 const hrefs = (page: Page, prefix: string) =>
   page.locator(`a[href^="${prefix}"]`).evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''));
 const uuidIn = (list: (string | null)[]) =>

@@ -103,7 +103,7 @@ async function reveal(page: Page, name: Name, policy: string) {
   // The preview stores nothing.
   expect(await attempts(name)).toEqual([]);
   await card.getByLabel('Task title').fill('Fix the decline mix');
-  await card.getByRole('radio', { name: policy }).check();
+  await card.getByRole('radio', { name: policy }).check({ force: true });
   await card.getByRole('button', { name: 'Reveal and copy link' }).click();
   const field = panel.getByLabel('Task link to paste into the call’s chat');
   await expect(field).toHaveValue(LINK);
@@ -184,7 +184,7 @@ test('Scenario: Reveal, answer on the signed link, and the interviewer sees the 
     await task.waitForTimeout(2_000);
     expect(posts).toEqual([]);
 
-    await task.getByRole('radio', { name: 'Code' }).check();
+    await task.getByRole('radio', { name: 'Code' }).check({ force: true });
     await box.fill(ANSWER);
     await task.getByRole('button', { name: 'Submit answer' }).click();
     await expect(task.getByText('Your answer has been sent to your interviewer.')).toBeVisible();

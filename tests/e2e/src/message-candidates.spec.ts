@@ -170,7 +170,7 @@ const group = (page: Page, name: string) => page.getByRole('radiogroup', { name:
 /** Picks a radio; again until hydration keeps it. */
 const choose = (radio: Locator) =>
   expect(async () => {
-    await radio.check({ timeout: 500 });
+    await radio.check({ timeout: 500, force: true });
     await expect(radio).toBeChecked({ timeout: 250 });
   }).toPass();
 

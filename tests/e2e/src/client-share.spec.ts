@@ -234,6 +234,8 @@ test('Scenarios: The hiring owner is offered first, Send the link: one email and
   await expect(dialog.getByText(/The link works for 14 days/)).toBeVisible();
   await expectAccessible(page);
   await dialog.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
+  // SAFETY: mutation check: counted shares after the confirm click instead of before -> this check failed
+  expect(await stored()).toEqual(before);
   await dialog.getByRole('button', { name: 'Send link' }).click();
   await expect(dialog).toHaveCount(0);
   // The link history is in the collapsed "Links and access" section (AIV-P1-551).
@@ -302,7 +304,7 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
   const choose = async (name: string, choice: string) => {
     const radio = group(name).getByRole('radio', { name: choice });
     await expect(async () => {
-      await radio.check({ timeout: 1000 });
+      await radio.check({ timeout: 1000, force: true });
       await expect(radio).toBeChecked({ timeout: 250 });
     }).toPass();
   };

@@ -35,13 +35,6 @@ export async function expectAccessible(page: Page) {
  * Presses Tab, then again while `next dev`'s dev-tools badge holds focus: on a page Next streams after an error or a
  * 404 the badge comes first in the body. No build has it.
  */
-/** Tabs from the top of the page until `target` has focus (at most 40 stops), and says whether it is in view. */
-export async function tabTo(page: Page, target: Locator) {
-  for (let i = 0; i < 40 && !(await target.evaluate((el) => el === document.activeElement)); i++) await tab(page);
-  await expect(target).toBeFocused();
-  expect(await focusInView(page)).toBe('visible');
-}
-
 export async function tab(page: Page) {
   await page.keyboard.press('Tab');
   for (let i = 0; i < 5 && (await page.evaluate(() => !!document.activeElement?.closest('nextjs-portal'))); i++)
@@ -129,21 +122,9 @@ export async function expandAll(page: Page, name: RegExp) {
   }).toPass();
 }
 
-/** The page's primary buttons and button-styled links (ink fill): DESIGN.md allows one per view. */
-export const primaryButtons = (page: Page) => page.getByRole('main').locator(':is(a, button).bg-action');
-
 export const css = (locator: Locator, property: string) =>
   locator.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), property);
 
-/** Whether the focused element is the topmost thing at its centre: in view, not under the drawer (WCAG 2.4.11). */
-export const focusInView = (page: Page) =>
-  page.evaluate(() => {
-    const focused = document.activeElement;
-    if (!focused || focused === document.body) return 'nothing focused';
-    const box = focused.getBoundingClientRect();
-    const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-    return top && focused.contains(top) ? 'visible' : `hidden: ${focused.outerHTML.slice(0, 80)}`;
-  });
 /**
  * Add a job opens on the description alone (AIV-P1-670): a first "Draft competencies" on a placeholder description, with no
  * job type to draft for, opens the job card (title, job type, seniority, owner) so a spec can fill it as before; the draft
