@@ -11,8 +11,6 @@ import { useRequestOpening } from './useRequestOpening.ts';
 import { useRequestPeople } from './useRequestPeople.ts';
 import { useRequestSend } from './useRequestSend.ts';
 
-export type { Candidate };
-
 type View = RequestPreviewView & {
   /** `job`: the job of this opening, where a page lists several jobs (the Inbox, AIV-P1-466); else the hook's. */
   onOpen: (candidates: Candidate[], job?: { jobId: string; jobTitle: string }) => Promise<void>;
