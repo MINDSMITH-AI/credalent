@@ -40,6 +40,8 @@ const ALLOWED = [
   'area',
   'code',
   'outbox.failures',
+  // How long a relay failure streak lasted, logged once when it ends (AIV-P1-261): a duration, never a value.
+  'outbox.failing_ms',
   'err.type',
   'err.stack',
   // The sign-in token's authentication method names (pwd, otp, mfa) and policy value, logged when no second factor shows (AIV-P1-396).

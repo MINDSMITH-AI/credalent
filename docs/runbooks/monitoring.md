@@ -71,6 +71,14 @@ At 100% the workspace stops ingesting until its daily reset hour (`az monitor lo
 2. Which app: `AppTraces | where TimeGenerated > ago(1d) | summarize n = sum(ItemCount) by AppRoleName`
 3. Is sampling set: `az containerapp show -g $RG -n ca-credalent-web-$ENV --query "properties.template.containers[0].env[?name=='TELEMETRY_SAMPLING_RATIO'].value" -o tsv`
 
+### `alert-credalent-ingestion-stopped-<group>`: the workspace reached its daily cap
+
+Ingestion has stopped until the reset hour, so the log alerts are quiet and a fault since then left no trace. The alert reads `_LogOperation`, the workspace's own operation record, which the cap does not stop (AIV-P1-261); it is checked every 15 minutes.
+
+1. When ingestion comes back: `az monitor log-analytics workspace show -g $RG -n log-credalent-<group> --query workspaceCapping`
+2. What filled it: the three steps of the 80% alert above, over the day before the stop. A worker that logged `outbox relay pass failed` once a second during a deploy was the cause on 4 Dec 2026; since AIV-P1-261 a failing relay logs one line when the streak starts and one when it ends (`apps/backend/worker/src/relayLoop.ts`).
+3. Raising the cap is the owner's decision (ADR-017 point 7); until the reset, use the metric alerts and `az containerapp logs show`.
+
 ### Budget `budget-credalent-<group>`: 80% or 100% spent, or a forecast over 100%
 
 1. What costs most: Cost Management, Cost analysis, grouped by resource, for the resource group (read-only).

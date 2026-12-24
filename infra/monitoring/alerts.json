@@ -46,5 +46,17 @@
     "measure": "percent",
     "operator": "GreaterThan",
     "threshold": 80
+  },
+  {
+    "key": "ingestion-stopped",
+    "scope": "workspace",
+    "description": "Log Analytics reached its daily cap and stopped ingesting until the reset hour",
+    "severity": 1,
+    "frequency": "PT15M",
+    "window": "PT30M",
+    "query": "_LogOperation | where Category =~ 'Ingestion' and Detail has 'OverQuota' | summarize stops = count()",
+    "measure": "stops",
+    "operator": "GreaterThan",
+    "threshold": 0
   }
 ]
