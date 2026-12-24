@@ -1130,6 +1130,7 @@ it('separates skill level, coverage and citation confidence from fit', async () 
                 provenance: 'submitted',
                 strength: 'medium',
                 backed: true,
+                commit: 'abc1234',
               },
             ],
           },
@@ -1149,4 +1150,64 @@ it('separates skill level, coverage and citation confidence from fit', async () 
   region.getByText(/Mapping certainty 90%/);
   region.getByText('One inspected file.');
   region.getByText('return ranked');
+  region.getByText('abc1234');
+  // 50 is below the competency score of 68: nothing claims the skill score is the higher one.
+  expect(region.queryByText(/is above the competency score/)).toBeNull();
+});
+
+const skillRow = {
+  id: 'python',
+  name: 'Python',
+  weightPercent: 100,
+  required: 4,
+  level: null,
+  requiredText: null,
+  levelText: null,
+  status: 'unverified' as const,
+  claimed: 3 as const,
+  mandatory: true,
+  evidenceCount: 0,
+  citations: [],
+};
+const skillRegion = (skillScore: NonNullable<ProfileData['skillScore']> | null) => {
+  show(ready(scored, null, { skillScore }));
+  return within(screen.getByRole('region', { name: 'Skill score' }));
+};
+
+it('Scenario: A claim counts zero, and a mandatory skill with only a claim reads Unverified', () => {
+  const region = skillRegion({ covered: 0, backedScore: 0, upperBound: 60, confidence: null, rows: [skillRow] });
+  region.getByText(/Claimed only · Unverified/);
+  region.getByRole('img', { name: '0 of 100 backed by evidence · up to 60 if claims hold' });
+  expect(region.queryByText(/Below the required level/)).toBeNull();
+});
+
+it('Scenario: No skill requirements: the words, and no number', () => {
+  const region = skillRegion(null);
+  region.getByText('Not assessed, no skill requirements set');
+  expect(region.queryByRole('img')).toBeNull();
+  expect(region.queryByText(/\d/)).toBeNull();
+});
+
+it('Scenario: Strong skills, weak outcome evidence: the profile says why the skill score is the higher one', () => {
+  const region = skillRegion({
+    covered: 1,
+    backedScore: 80,
+    upperBound: 80,
+    confidence: 'Medium',
+    rows: [{ ...skillRow, level: 4, status: 'met', claimed: null, evidenceCount: 1 }],
+  });
+  region.getByText(
+    /The skill score \(80 of 100 backed by evidence\) is above the competency score \(68 of 100 backed by evidence\)/,
+  );
+});
+
+it('says nothing about which score is higher when they are equal', () => {
+  const region = skillRegion({
+    covered: 1,
+    backedScore: 68,
+    upperBound: 68,
+    confidence: 'Medium',
+    rows: [{ ...skillRow, level: 4, status: 'met', claimed: null, evidenceCount: 1 }],
+  });
+  expect(region.queryByText(/is above the competency score/)).toBeNull();
 });
