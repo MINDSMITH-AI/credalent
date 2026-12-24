@@ -5,8 +5,8 @@ name: e2e
 #               changed. Every pull request push runs this (pr.yml "e2e-smoke").
 #   mode full:  every spec, in one job and one `pnpm e2e` (AIV-P1-729). Runs twice a week, on a pull request labelled
 #               "full-e2e" and before every promotion to test (e2e-full.yml, release.yml), not on every push.
-# One database for the run. Two Playwright workers (vars.E2E_WORKERS, 2 when unset; set 1 if the runner runs short of
-# memory): the specs that touch seeded data run one at a time in the "shared" project, beside the specs that make their
+# One database for the run. Playwright workers come from vars.E2E_WORKERS (1 when unset: two were killed for memory on
+# the 10 GB runner VM; set 2 on a runner with 16 GB or more, where the same run takes about a third less time): the specs that touch seeded data run one at a time in the "shared" project, beside the specs that make their
 # own workspace; the email-off, pilot-mode and publishing projects follow in a chain (playwright.config.ts). A job's
 # fixed cost is about four minutes (containers, install, seed, route warm-up, the dev servers), paid once: the same
 # suite was six jobs before.
@@ -81,7 +81,7 @@ jobs:
         env:
           MODE: ${{ inputs.mode }}
           SPECS: ${{ inputs.specs }}
-          E2E_WORKERS: ${{ vars.E2E_WORKERS || '2' }}
+          E2E_WORKERS: ${{ vars.E2E_WORKERS || '1' }}
         run: |
           # A spec name is a path; never let the shell expand it.
           set -f

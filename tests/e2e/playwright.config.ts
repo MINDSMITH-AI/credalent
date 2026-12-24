@@ -123,10 +123,11 @@ export default defineConfig({
   // A loaded CI runner can take over 5 s to answer a redirect (AIV-P1-573); a test must hold such a wait.
   timeout: ci ? 60_000 : 30_000,
   expect: { timeout: ci ? 30_000 : 5_000 },
-  // Two workers in CI (AIV-P1-729): the "shared" project's specs race on the seeded rows (AIV-P5-030), so they keep one
-  // worker and run in order, beside the specs that make their own workspace. E2E_WORKERS=1 puts everything back in line
-  // when a runner is short of memory. Locally Playwright's default (half the cores) applies, with the same lanes.
-  ...(ci && { workers: Number(process.env['E2E_WORKERS'] ?? 2) }),
+  // The "shared" project's specs race on the seeded rows (AIV-P5-030), so they keep one worker and run in order, beside
+  // the specs that make their own workspace: that is what lets a run use two workers or more (AIV-P1-729). Locally
+  // Playwright's default (half the cores) applies. CI runs one worker unless E2E_WORKERS says more: two workers were
+  // killed for memory on the 10 GB runner VM (run 51548860406), and passed twice on a 32 GB Mac in 17.9 minutes.
+  ...(ci && { workers: Number(process.env['E2E_WORKERS'] ?? 1) }),
   reporter: ci
     ? [['github'], ['html', { open: 'never' }], ['json', { outputFile: 'timings/report.json' }]]
     : [['list']],
