@@ -346,6 +346,85 @@ describe('Feature: Import and export the platform catalogue', () => {
     expect(await published()).toEqual(before);
   });
 
+  it('a kit with an archived competency and a live one of the same name still takes its own export; a draft job type keeps its place', async () => {
+    // The kit's history: a competency archived, then added again under the same name with a reason.
+    const start = await editor.getEditor();
+    const kit = start.published.packs.find(
+      (p) => p.state === 'published' && p.competencies.some((c) => c.state === 'published'),
+    );
+    const old = kit?.competencies.find((c) => c.state === 'published');
+    const [first] = start.published.jobTypes.filter((t) => t.state === 'published');
+    if (!kit || !old || !first) throw new Error('the catalogue has a published kit, competency and job type');
+    await editor.live.setEntryState(PIA, {
+      version: start.published.version,
+      revision: 0,
+      entry: 'competency',
+      packKey: kit.key,
+      position: old.position,
+      to: 'archived',
+      reason: 'Replaced by a clearer definition',
+    });
+    await editor.live.saveDraftCompetency(PIA, {
+      version: start.published.version + 1,
+      revision: 0,
+      packKey: kit.key,
+      position: null,
+      name: old.name,
+      meaning: 'The same competency, defined again after a review.',
+      evidence: 'Synthetic evidence for the second definition',
+      levels: LEVELS,
+      indicators: [],
+      negativeIndicators: [],
+      appliesTo: [...old.appliesTo],
+      core: [],
+      levelNeeded: 3,
+      duplicateReason: 'The archived one is kept for history',
+    });
+    // A draft job type placed first, not last.
+    await editor.live.saveDraftJobType(PIA, {
+      version: start.published.version + 2,
+      revision: 0,
+      adding: true,
+      key: 'night_operations',
+      label: 'Night operations',
+      evidence: 'Shift handovers and incident records',
+      competencies: first.defaults.map((d) => ({ ...d })),
+      position: 0,
+      draft: true,
+    });
+
+    const before = await published();
+    const file = await exported();
+    expect(await editor.live.previewCatalogueImport(PIA, { version: before.version, file })).toEqual([]);
+    const changes = await editor.live.previewCatalogueImport(PIA, {
+      version: before.version,
+      file: {
+        ...file,
+        jobTypes: file.jobTypes.map((t) =>
+          t.key === 'night_operations' ? { ...t, evidence: `${t.evidence}, by shift` } : t,
+        ),
+        packs: file.packs.map((p) =>
+          p.key === kit.key
+            ? {
+                ...p,
+                competencies: p.competencies.map((c) =>
+                  c.name === old.name && c.state !== 'archived' ? { ...c, evidence: `${c.evidence}, reviewed` } : c,
+                ),
+              }
+            : p,
+        ),
+      },
+    });
+    // The live competency is the one edited, the archived one is left alone, and the job type does not move.
+    expect(changes.map((c) => [c.group, c.kind, c.fields.map((f) => f.field)])).toEqual(
+      expect.arrayContaining([
+        ['jobTypes', 'edited', ['evidence']],
+        ['competencies', 'edited', ['evidence']],
+      ]),
+    );
+    expect(changes).toHaveLength(2);
+  });
+
   it('a file from a catalogue that has moved on is refused as stale', async () => {
     const { version } = await published();
     await expect(

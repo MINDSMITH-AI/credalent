@@ -51,7 +51,7 @@ export class CatalogueImportPreview extends Error {
 export type CatalogueImportInput = {
   version: number;
   revision: number;
-  /** The operator's reason: the version's publish reason, each archive's reason and the answer to a duplicate warning. */
+  /** The operator's reason: the version's publish reason and the reason of each state move. */
   reason: string;
   file: CatalogueFile;
   /** Apply, read the changes, then throw `CatalogueImportPreview` so the transaction rolls back. */
@@ -67,6 +67,17 @@ const extras = (state: EntryState, adding: boolean) => ({ ...(adding && state ==
 const repeated = <T>(entries: readonly T[], id: (entry: T) => string) =>
   entries.find((e, i) => entries.findIndex((o) => id(o) === id(e)) !== i);
 const hintId = (h: { region: string; name: string }) => `${h.region}: ${nameKey(h.name)}`;
+const competencyId = (c: { name: string }) => nameKey(c.name);
+const live = <T extends { state: EntryState }>(entries: readonly T[]) => entries.filter((e) => e.state !== 'archived');
+/**
+ * A kit's entries of the file, one per name: the live one, or with none live the first archived one, which asks to
+ * archive the stored entry. An archived entry beside a live one of its name is the kit's history and is left alone.
+ */
+const named = <T extends { state: EntryState }>(entries: readonly T[], id: (entry: T) => string) =>
+  [
+    ...live(entries),
+    ...entries.filter((e) => e.state === 'archived' && !live(entries).some((o) => id(o) === id(e))),
+  ].filter((e, i, all) => all.findIndex((o) => id(o) === id(e)) === i);
 
 /** Applies the file to the open draft through the editor's saves and returns what changed against the published version. */
 export async function applyCatalogueFile(
@@ -141,15 +152,18 @@ export async function applyCatalogueFile(
   }
 
   ({ draft, now } = await current());
-  // The offered job types in order, with each one this import adds: the next new one goes after it.
-  const offered = draft.jobTypes.filter(isOffered).map((t) => t.key);
+  // The job types in order, with each one this import adds: the next new one goes after it.
+  const order = draft.jobTypes.map((t) => ({ key: t.key, offered: isOffered(t) }));
   for (const e of file.jobTypes ?? []) {
     const was = now.jobTypes?.find((t) => t.key === e.key);
     if (was && (was.state === 'archived' || same(withoutState(was), withoutState(e)))) continue;
-    // An existing job type keeps its place among the offered ones; a new one goes last.
+    // An existing job type keeps its place: the save places it by how many offered ones come before it. A new one
+    // goes last.
     // shortcut: the last offered job type, when edited, goes after any archived one behind it (placeJobType puts a job
     // type before an offered one or last); give the save a "keep its place" option if that order line bothers operators.
-    const position = offered.includes(e.key) ? offered.indexOf(e.key) : offered.push(e.key) - 1;
+    const index = order.findIndex((t) => t.key === e.key);
+    const position = order.slice(0, index === -1 ? order.length : index).filter((t) => t.offered).length;
+    if (index === -1) order.push({ key: e.key, offered: e.state !== 'draft' });
     await save('jobTypes', e.key, (at) =>
       editor.saveDraftJobType(operatorId, {
         ...at,
@@ -198,17 +212,18 @@ export async function applyCatalogueFile(
   for (const pack of file.packs ?? []) {
     const stored = draft.packs.find((p) => p.key === pack.key);
     const twice =
-      repeated(pack.competencies, (c) => nameKey(c.name)) ??
-      repeated(stored?.competencies ?? [], (c) => nameKey(c.name)) ??
-      repeated(pack.hints, hintId) ??
-      repeated(stored?.hints ?? [], hintId);
+      repeated(live(pack.competencies), competencyId) ??
+      repeated(live(stored?.competencies ?? []), competencyId) ??
+      repeated(live(pack.hints), hintId) ??
+      repeated(live(stored?.hints ?? []), hintId);
     if (twice) throw new CatalogueImportError('packs', `${pack.key}: ${twice.name}`, 'name_taken', null);
     if (!stored || stored.state === 'archived') continue;
     const shown = now.packs?.find((p) => p.key === pack.key);
-    for (const e of pack.competencies) {
-      const index = stored.competencies.findIndex((c) => nameKey(c.name) === nameKey(e.name));
+    for (const e of named(pack.competencies, competencyId)) {
+      const index = stored.competencies.findIndex((c) => c.state !== 'archived' && competencyId(c) === competencyId(e));
       const was = shown?.competencies[index];
-      if (was && (was.state === 'archived' || same(withoutState(was), withoutState(e)))) continue;
+      // Same as it is, or archived in the file with nothing live to archive: nothing to save.
+      if (was ? same(withoutState(was), withoutState(e)) : e.state === 'archived') continue;
       await save('packs', `${pack.key}: ${e.name}`, (at) =>
         editor.saveDraftCompetency(operatorId, {
           ...at,
@@ -222,10 +237,10 @@ export async function applyCatalogueFile(
         }),
       );
     }
-    for (const e of pack.hints) {
-      const index = stored.hints.findIndex((h) => h.region === e.region && nameKey(h.name) === nameKey(e.name));
+    for (const e of named(pack.hints, hintId)) {
+      const index = stored.hints.findIndex((h) => h.state !== 'archived' && hintId(h) === hintId(e));
       const was = shown?.hints[index];
-      if (was && (was.state === 'archived' || same(withoutState(was), withoutState(e)))) continue;
+      if (was ? same(withoutState(was), withoutState(e)) : e.state === 'archived') continue;
       await save('packs', `${pack.key}: ${e.region}: ${e.name}`, (at) =>
         editor.saveDraftHint(operatorId, {
           ...at,
@@ -278,8 +293,8 @@ export async function applyCatalogueFile(
   for (const pack of file.packs ?? []) {
     const stored = draft.packs.find((p) => p.key === pack.key);
     if (!stored) continue;
-    for (const e of pack.hints) {
-      const was = stored.hints.find((h) => h.region === e.region && nameKey(h.name) === nameKey(e.name));
+    for (const e of named(pack.hints, hintId)) {
+      const was = stored.hints.find((h) => h.state !== 'archived' && hintId(h) === hintId(e));
       if (was)
         await move('packs', `${pack.key}: ${e.region}: ${e.name}`, was.state, e.state, {
           entry: 'regionalHint',
@@ -288,8 +303,8 @@ export async function applyCatalogueFile(
           position: was.position,
         });
     }
-    for (const e of pack.competencies) {
-      const was = stored.competencies.find((c) => nameKey(c.name) === nameKey(e.name));
+    for (const e of named(pack.competencies, competencyId)) {
+      const was = stored.competencies.find((c) => c.state !== 'archived' && competencyId(c) === competencyId(e));
       if (was)
         await move('packs', `${pack.key}: ${e.name}`, was.state, e.state, {
           entry: 'competency',
