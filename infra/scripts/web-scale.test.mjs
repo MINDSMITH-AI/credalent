@@ -26,3 +26,16 @@ test('the AI service still scales to zero and the worker keeps its one replica',
   const worker = scale('worker.bicep');
   assert.deepEqual([worker.min, worker.max], [1, 1], worker.path);
 });
+
+// AIV-P1-450: a database outage must leave the running replica in rotation to serve the branded 503, and a new
+// revision must still wait for its database. A source check.
+// SAFETY: mutation check: pointed web.bicep's Readiness probe back at /api/ready -> this test failed
+test("the web app's readiness does not ask the database, and its startup does", () => {
+  const web = readFileSync(new URL('../modules/web.bicep', import.meta.url), 'utf8');
+  const path = (type) =>
+    web.match(new RegExp(`type: '${type}', httpGet: union\\(probe, \\{ path: '([^']+)' \\}\\)`))?.[1];
+  assert.equal(path('Readiness'), '/api/health');
+  assert.equal(path('Startup'), '/api/ready');
+  // Azure Container Apps documents at most 10 failures for a probe.
+  assert.match(web, /type: 'Startup'.*failureThreshold: 10\b/);
+});

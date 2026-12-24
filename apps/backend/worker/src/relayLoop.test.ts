@@ -55,6 +55,18 @@ describe('Scenario: A failing relay logs once per failure streak, not once a sec
     expect(error).toHaveBeenCalledTimes(2);
   });
 
+  it('a streak whose cause changes logs the new cause once, and keeps backing off', async () => {
+    const error = vi.spyOn(log, 'error').mockImplementation(() => {});
+    vi.spyOn(log, 'info').mockImplementation(() => {});
+    const denied = Object.assign(new Error(secret), { name: 'PostgresError', code: '42501' });
+
+    expect(await loop([refused, refused, denied, denied])()).toEqual([1000, 2000, 4000, 8000]);
+    expect(error.mock.calls).toEqual([
+      [{ 'error.type': 'PostgresError', 'db.code': '53300', 'outbox.failures': 1 }, 'outbox relay pass failed'],
+      [{ 'error.type': 'PostgresError', 'db.code': '42501', 'outbox.failures': 3 }, 'outbox relay pass failed'],
+    ]);
+  });
+
   it('a relay that never fails logs nothing', async () => {
     const error = vi.spyOn(log, 'error').mockImplementation(() => {});
     const info = vi.spyOn(log, 'info').mockImplementation(() => {});
@@ -72,6 +84,7 @@ describe('Scenario: No candidate data reaches the log through the relay error', 
     const info = vi.spyOn(log, 'info').mockImplementation(() => {});
 
     await loop([refused, new Error(secret), undefined])();
+    expect(error).toHaveBeenCalledTimes(2);
 
     // pino would serialise a logged Error with its message; JSON alone drops it.
     const logged = JSON.stringify([...error.mock.calls, ...info.mock.calls], (_, value: unknown) =>

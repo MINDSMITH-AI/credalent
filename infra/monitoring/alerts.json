@@ -14,7 +14,7 @@
   {
     "key": "web-readiness",
     "scope": "appInsights",
-    "description": "Web readiness probe failing (/api/ready answered 5xx)",
+    "description": "/api/ready answered 5xx (a starting revision's probe, the availability test or the deploy smoke test)",
     "severity": 1,
     "frequency": "PT15M",
     "window": "PT15M",

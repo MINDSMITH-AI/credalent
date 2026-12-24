@@ -35,7 +35,7 @@ Repository reads and profile expansions wait, retried every 15 minutes, and the 
 
 ### `alert-credalent-web-readiness-<env>` and `alert-credalent-availability-<env>`: `/api/ready` failing
 
-The readiness alert counts 5xx answers to `GET /api/ready`: the platform asks it while a new revision starts (its startup probe, so a revision whose database does not answer never takes traffic), and after that its readiness probe is `/api/health`, so a database outage leaves the replicas in rotation to serve the branded 503 (AIV-P1-450; `MAINTENANCE` in `infra/main.bicep` shows the same page on purpose, with `STATUS_URL` as its link). The availability test calls `GET /api/ready` from outside (one location every 15 minutes in non-prod; three every 5 minutes in the pilot, alerting when two fail). The answer names a failing dependency (`postgres`) and nothing else.
+The readiness alert counts 5xx answers to `GET /api/ready`: the platform asks it while a new revision starts (its startup probe, so a revision whose database does not answer never takes traffic), and after that its readiness probe is `/api/health`, so a database outage leaves the replicas in rotation to serve the branded 503 (AIV-P1-450; `MAINTENANCE` in `infra/main.bicep` shows the same page on purpose, with `STATUS_URL` as its link). The availability test calls `GET /api/ready` from outside (one location every 15 minutes in non-prod; three every 5 minutes in the pilot, alerting when two fail). The answer is a status and names nothing (AIV-P1-401). Two limits of the probe split: a replica that restarts while the database is down waits on its startup probe, so the ingress serves its own page until the database is back; and `MAINTENANCE` makes a new revision, which must pass `/api/ready`, so switch it on before the database goes down, not after.
 
 1. What the test saw: `availabilityResults | where timestamp > ago(1h) | summarize failed = sumif(itemCount, success == 0), runs = sum(itemCount) by location`
 2. Is the app running: `az containerapp replica list -g $RG -n ca-credalent-web-$ENV --query '[].{name:name, state:properties.runningState}' -o table`
@@ -73,10 +73,10 @@ At 100% the workspace stops ingesting until its daily reset hour (`az monitor lo
 
 ### `alert-credalent-ingestion-stopped-<group>`: the workspace reached its daily cap
 
-Ingestion has stopped until the reset hour, so the log alerts are quiet and a fault since then left no trace. The alert reads `_LogOperation`, the workspace's own operation record, which the cap does not stop (AIV-P1-261); it is checked every 15 minutes.
+Ingestion has stopped until the reset hour, so the log alerts are quiet and a fault since then left no trace. The alert reads `_LogOperation`, the workspace's own operation record, which the cap does not stop (AIV-P1-261); it is checked every 15 minutes. The alert resolves by itself about 30 minutes after the stop: a resolved mail does not mean ingestion is back, only the reset hour does.
 
 1. When ingestion comes back: `az monitor log-analytics workspace show -g $RG -n log-credalent-<group> --query workspaceCapping`
-2. What filled it: the three steps of the 80% alert above, over the day before the stop. A worker that logged `outbox relay pass failed` once a second during a deploy was the cause on 4 Dec 2026; since AIV-P1-261 a failing relay logs one line when the streak starts and one when it ends (`apps/backend/worker/src/relayLoop.ts`).
+2. What filled it: the three steps of the 80% alert above, over the day before the stop. On 25 Dec 2026 the cap had been reached every day for the 26 days the workspace keeps, and about three quarters of a day's volume was the web apps' own probes (`GET /api/ready`, `GET /api/health` and their internal spans in `AppRequests` and `AppDependencies`), not application logs; the figures and the owner's options are on issue #951. A failing outbox relay is no longer a source: since AIV-P1-261 it logs one line per cause and one when it recovers (`apps/backend/worker/src/relayLoop.ts`).
 3. Raising the cap is the owner's decision (ADR-017 point 7); until the reset, use the metric alerts and `az containerapp logs show`.
 
 ### Budget `budget-credalent-<group>`: 80% or 100% spent, or a forecast over 100%

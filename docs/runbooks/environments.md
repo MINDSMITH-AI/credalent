@@ -49,7 +49,7 @@ Each environment's deploy identity (`id-credalent-cicd-<env>`) signs in from its
 
   Who holds a sign-in to the subscription is not recorded in the repository; ask the owner.
 
-- **Is it up, and which commit runs:** `GET /api/health` names the commit and does not ask the database; `GET /api/ready` answers 200 only when the database answers. The deploy's smoke test (`infra/scripts/smoke.mjs`) checks both.
+- **Is it up, and which commit runs:** `GET /api/health?commit=<sha>` answers 200 when that commit runs and 409 when another does (it prints no commit), and does not ask the database; `GET /api/ready` answers 200 only when the database answers. The deploy's smoke test (`infra/scripts/smoke.mjs`) checks both.
 - **Signing in:** recruiters and candidates sign in through the environment's tenant ([recruiter sign-in](recruiter-sign-in.md), [candidate sign-in](candidate-sign-in.md)); the candidate site answers 404 where pilot mode is on. Operators use `/ops` ([operator console](operator-console.md)). On test, the release's own account (`E2E_RECRUITER_EMAIL`, a secret of the GitHub environment `test`) and the team's addresses in `SEED_ADMIN_EMAILS` are admins of the demo workspace after every promotion ([pilot gate run](pilot-gate-run.md)).
 - **The worker and the AI service** have no public address. The worker's probes answer on its internal port; the AI service takes calls from the web app only, inside the Container Apps environment.
 - **The database** has no public access and no password sign-in. Nothing reaches it from a laptop: migrations and seeds run as Container Apps jobs inside the VNet (`job-credalent-migrate-<env>`, `job-credalent-seed-test`). Restoring a copy: [restore drill](restore-drill.md).

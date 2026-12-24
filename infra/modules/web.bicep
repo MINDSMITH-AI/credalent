@@ -43,9 +43,9 @@ param outbound bool
 @description('TELEMETRY_SAMPLING_RATIO: the share of traces exported (AIV-P1-124, main.bicep).')
 param samplingRatio string
 @description('MAINTENANCE (AIV-P1-347, AIV-P1-450): on takes every page down behind the branded 503; the probes keep answering.')
-param maintenance bool = false
+param maintenance bool
 @description('STATUS_URL: the https status page the branded 503 links to; empty shows no link.')
-param statusUrl string = ''
+param statusUrl string
 
 resource environment 'Microsoft.App/managedEnvironments@2024-03-01' existing = {
   name: containerAppsEnvName
@@ -204,10 +204,12 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           probes: [
             { type: 'Liveness', httpGet: union(probe, { path: '/api/health' }), periodSeconds: 30 }
             // AIV-P1-450: a new revision takes traffic only once its database answers (Startup, up to 2 minutes). After
-            // that a database outage must not take every replica out of rotation: the ingress would serve its own page,
+            // that a database outage must not take the replica out of rotation: the ingress would serve its own page,
             // where a replica left in rotation serves the branded 503 (apps/web/src/proxy.ts). So readiness does not
             // check the database; the availability test and the deploy smoke test still call /api/ready from outside.
-            { type: 'Startup', httpGet: union(probe, { path: '/api/ready' }), periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 24 }
+            // This holds for a replica that is already running: one that restarts during the outage waits on Startup, and
+            // MAINTENANCE makes a new revision, so it is switched on before the database goes down (monitoring.md).
+            { type: 'Startup', httpGet: union(probe, { path: '/api/ready' }), periodSeconds: 12, timeoutSeconds: 3, failureThreshold: 10 }
             { type: 'Readiness', httpGet: union(probe, { path: '/api/health' }), periodSeconds: 10, timeoutSeconds: 3 }
           ]
         }

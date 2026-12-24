@@ -304,14 +304,23 @@ const TOKEN = 'synthetic_share_token_for_tests_only_000000'; // 43 base64url cha
 
 describe('Scenario: The log scrubber scrubs every log body, not only strings (AIV-P1-164)', () => {
   // Emitted straight to the logs API, bypassing pino's own redaction.
-  // SAFETY: mutation check: removed the non-string body branch from redactingLogRecordProcessor -> all five tests failed
+  // SAFETY: mutation check: removed the non-string body branch from redactingLogRecordProcessor -> all eight tests failed
   it.each<[string, SdkLogRecord['body']]>([
     ['an object', { candidateName: 'Sara Al Qahtani', email: 'sara@example.com' }],
     ['an array', ['Arjun Menon', 'arjun@example.com']],
     ['a nested object', { candidate: { contact: { name: 'Arjun Menon', email: 'arjun@example.com' } } }],
     ['an array of rows', { rows: [{ name: 'Arjun Menon', email: 'arjun@example.com' }] }],
+    // Not plain objects: walking their keys finds nothing to redact, and the exporter would still serialise them.
+    ['an Error', new Error('Arjun Menon arjun@example.com') as unknown as SdkLogRecord['body']],
+    ['a URL', new URL('https://app.credalent.example/r?email=arjun@example.com') as unknown as SdkLogRecord['body']],
   ])('%s body exports no personal data', (_, body) => {
-    expect(JSON.stringify(exportLog({}, body)?.body)).not.toMatch(/Sara|Arjun|example\.com/);
+    expect(exportLog({}, body)?.body).toBe(REDACTED);
+  });
+
+  it("the emitter's own object is left as it was", () => {
+    const body = Object.freeze({ status: 'ok' });
+    expect(exportLog({}, body)?.body).toBe(REDACTED);
+    expect(body).toEqual({ status: 'ok' });
   });
 
   it('a number or boolean body does not pass through as a value', () => {
