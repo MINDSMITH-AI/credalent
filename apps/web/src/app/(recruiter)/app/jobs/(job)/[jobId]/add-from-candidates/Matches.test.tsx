@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -154,6 +154,23 @@ describe('Add from your candidates', () => {
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByRole('link', { name: 'Youssef Aziz' }).getAttribute('href')).toBe('/app/candidates/h1');
     expect(within(dialog).getByRole('heading', { name: 'No related skills' })).toBeTruthy();
+  });
+
+  // AIV-P1-732. SAFETY: mutation check: removed the usePolling call -> this test failed
+  it('reads the page again every 5 seconds while the check runs, not when it has stopped', () => {
+    vi.useFakeTimers();
+    try {
+      refresh.mockClear();
+      const running = show(data({ run: { active: true, stopped: null } }));
+      act(() => void vi.advanceTimersByTime(10_000));
+      expect(refresh).toHaveBeenCalledTimes(2);
+      running.unmount();
+      show();
+      act(() => void vi.advanceTimersByTime(10_000));
+      expect(refresh).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('starts the check once when people are waiting, and shows how far it got', async () => {
