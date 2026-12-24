@@ -58,6 +58,7 @@
   "ops": ["ops"],
   "people": ["people", "archive", "add-from-candidates"],
   "pick-time": ["pick-time"],
+  "polling": [],
   "public-jobs": ["candidate-jobs"],
   "ranking": ["ranking-", "choose-for-interview"],
   "remove-from-job": ["remove-from-job"],
