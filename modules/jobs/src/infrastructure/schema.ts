@@ -474,7 +474,7 @@ const version = () =>
     .notNull()
     .references(() => catalogueVersion.version);
 
-/** A job family (AIV-P1-556): the job types are its roles. New in 0036, so it has `state` and no `retired` flag. */
+/** A job family (AIV-P1-556): the job types are its roles. */
 export const catalogueFamily = jobs.table(
   'catalogue_family',
   {
@@ -492,7 +492,6 @@ export const catalogueFamily = jobs.table(
   ],
 );
 
-// shortcut: the catalogue tables still hold an unused `retired` column; drop it with a `--custom` migration once this release is everywhere (#1617).
 export const catalogueJobType = jobs.table(
   'catalogue_job_type',
   {
@@ -636,7 +635,7 @@ export const catalogueRegionalHint = jobs.table(
 
 /**
  * A skill (AIV-P1-558, ADR-013 amendment): versioned like a pack, so a published version's skills never change. New in
- * 0039, so it has `state` and no `retired` flag. Five level descriptions on the proficiency framework (AIV-P1-557).
+ * 0039. Five level descriptions on the proficiency framework (AIV-P1-557).
  */
 export const catalogueSkill = jobs.table(
   'catalogue_skill',
