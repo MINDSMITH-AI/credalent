@@ -25,7 +25,7 @@ Agents never write Key Vault or apply infrastructure (CLAUDE.md 7). Sign in with
 1. **Create the secret before the Bicep apply.** `infra/modules/web.bicep` references `platform-operator-emails` in Key Vault. If the secret is missing, the new revision fails to start. Set it once, with the operators' emails comma-separated (you need Key Vault Secrets Officer on the vault):
 
    ```sh
-   az keyvault secret set --vault-name kv-aivera-dev-3afs7i --name platform-operator-emails --value '<email 1>,<email 2>'
+   az keyvault secret set --vault-name kv-credalent-dev-<6 chars> --name platform-operator-emails --value '<email 1>,<email 2>'
    ```
 
    To keep the console closed for now, set any value that is not an email list, for example `none`. The app then logs `platform operator config invalid` at start-up and lets nobody in.
@@ -34,8 +34,8 @@ Agents never write Key Vault or apply infrastructure (CLAUDE.md 7). Sign in with
 3. **Changing the list later:** set a new secret value with the command in step 1. Then restart the active revision, because the app reads its settings when it starts:
 
    ```sh
-   az containerapp revision restart -g rg-medvya-dev-in -n ca-aivera-web-dev \
-     --revision "$(az containerapp show -g rg-medvya-dev-in -n ca-aivera-web-dev --query properties.latestRevisionName -o tsv)"
+   az containerapp revision restart -g rg-credalent-nonprod -n ca-credalent-web-dev \
+     --revision "$(az containerapp show -g rg-credalent-nonprod -n ca-credalent-web-dev --query properties.latestRevisionName -o tsv)"
    ```
 
    Once the revision restarts, a removed operator gets 403 on their next request.

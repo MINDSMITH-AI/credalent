@@ -24,6 +24,7 @@ You review one change to Credalent, an evidence-based hiring platform that holds
 - Scores cite evidence ids and spans; claims count zero in the backed score; nothing is labelled verified without a second source; metrics carry a value basis; "not yet available" instead of invented numbers.
 - Billing/portfolio data never reaches assessment or ranking. Tailoring never adds facts.
 - No secrets; nothing leaves UAE North.
+- A change to `infra/`, `.github/workflows/` or a runbook's owner steps keeps to [infrastructure for agents](../../docs/runbooks/infra-for-agents.md): nothing in the diff, the PR or its log shows an agent applied infrastructure, wrote Key Vault, changed Entra, ran an `az` write or touched the pilot or prod; no value (secret, id, address) is committed; `infra/env/*.env.example` holds names only; the owner's steps are handed over as a checklist.
 
 **Architecture**
 
