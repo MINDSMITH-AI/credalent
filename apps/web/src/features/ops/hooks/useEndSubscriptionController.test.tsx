@@ -20,7 +20,7 @@ const shown: EndSubscriptionPreview = {
   locks: [{ key: 'packs.client', label: 'Client shortlist page', to: 'off' }],
 };
 const open = () => {
-  const hook = renderHook(() => useEndSubscriptionController({ workspaceId: 'w', today: '2026-12-20' }));
+  const hook = renderHook(() => useEndSubscriptionController({ workspaceId: 'w', today: '2026-12-20', ended: false }));
   act(() => hook.result.current.onOpenChange(true));
   return hook;
 };

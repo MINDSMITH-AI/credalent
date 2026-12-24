@@ -379,14 +379,17 @@ export function subscriptionUseCases({
         const { subscription, changes, planOf } = await loadTerms(store, workspaceId);
         const today = day(now());
         const terms = termsOn(subscription, changes, today);
-        const pending = pendingChange(subscription, changes, today);
+        const endsOn = subscription.endsOn ?? null;
+        const recorded = pendingChange(subscription, changes, today);
+        // A change for the end day or later never applies: the subscription no longer counts then.
+        const pending = recorded && endsOn && recorded.effectiveOn >= endsOn ? null : recorded;
         return {
           planId: terms.planId,
           planName: (await planOf(terms.planId)).name,
           members: terms.members,
           period: subscription.period,
           renewsOn: renewalAfter(subscription.startsOn, subscription.period, today),
-          endsOn: subscription.endsOn ?? null,
+          endsOn,
           pending: pending && {
             planName: (await planOf(pending.planId)).name,
             members: pending.members,

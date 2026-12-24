@@ -30,11 +30,14 @@ export function AccountActions({
       <div className="flex flex-col items-start gap-3">
         {subscription ? (
           <p className="text-body text-text tabular-nums">
-            {t('current', {
-              plan: subscription.planName,
-              seats: subscription.members,
-              date: dayOf(subscription.renewsOn),
-            })}
+            {/* An ended subscription has no renewal to name. */}
+            {subscription.endsOn
+              ? t('currentEnding', { plan: subscription.planName, seats: subscription.members })
+              : t('current', {
+                  plan: subscription.planName,
+                  seats: subscription.members,
+                  date: dayOf(subscription.renewsOn),
+                })}
           </p>
         ) : (
           <p className="text-body text-text-2">{t('noSubscription')}</p>

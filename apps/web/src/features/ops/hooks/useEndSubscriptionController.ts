@@ -5,13 +5,13 @@ import { reasonReady } from '../domain/workspaces.ts';
 import { confirmSubscriptionEnd, previewSubscriptionEnd } from '../services/account.ts';
 
 /** `today` is the server's UTC day, so the form and the server refuse the same past days. */
-export type EndingSubscription = { workspaceId: string; today: string };
+export type EndingSubscription = { workspaceId: string; today: string; ended: boolean };
 
 /**
  * "End subscription" (AIV-P5-079): the day, the server's preview of it, then the confirm with a reason. Changing the day
  * drops the preview, so what is confirmed is what was shown; nothing is written before Confirm.
  */
-export function useEndSubscriptionController({ workspaceId, today }: EndingSubscription): EndSubscriptionView {
+export function useEndSubscriptionController({ workspaceId, today, ended }: EndingSubscription): EndSubscriptionView {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [endsOn, setEndsOn] = useState('');
@@ -24,6 +24,7 @@ export function useEndSubscriptionController({ workspaceId, today }: EndingSubsc
   const asked = useRef(0);
   const fields = { workspaceId, endsOn };
   return {
+    ended,
     today,
     open,
     onOpenChange: (next) => {

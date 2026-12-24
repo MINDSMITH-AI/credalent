@@ -141,6 +141,7 @@ describe('Change plan or seats', () => {
 
 // AIV-P5-079
 const ending = (over: Partial<EndSubscriptionView> = {}): EndSubscriptionView => ({
+  ended: false,
   today: '2026-12-20',
   open: true,
   onOpenChange: vi.fn(),
@@ -221,6 +222,13 @@ describe('End subscription', () => {
     expect(day.getAttribute('aria-describedby')?.split(' ')).toContain(alert.querySelector('p')?.id);
   });
 
+  // The page refreshes once ended and the action goes: the confirmation must still be there to read.
+  it('once ended, only the confirmation stays: no way to open the dialog again', () => {
+    show(<EndSubscription {...ending({ ended: true, open: false, done: true })} />);
+    expect(screen.getByRole('status').textContent).toContain('The subscription will end on the day you chose.');
+    expect(screen.queryByRole('button', { name: 'End subscription' })).toBeNull();
+  });
+
   it('the account card says the day an ended subscription ends', () => {
     const subscription = {
       planId: 'team',
@@ -236,6 +244,9 @@ describe('End subscription', () => {
     expect(
       screen.getByText('The subscription ends on 1 January 2027. From that day the workspace reads the default plan.'),
     ).toBeTruthy();
+    // No renewal is named for a subscription that ends.
+    expect(screen.getByText('Team, 10 seats.')).toBeTruthy();
+    expect(screen.queryByText(/Renews on/)).toBeNull();
   });
 });
 

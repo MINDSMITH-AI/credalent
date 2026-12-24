@@ -55,7 +55,7 @@ Feature keys never change once a plan uses them; renaming a feature changes its 
 
 ## Consequences
 
-- **Overage is recorded at a constant price** until a plan can store whether it sells overage, and nothing bills it.
+- **Overage is recorded only for a plan that sells it, at that plan's price** (AIV-P5-081, #1845: a plan stores whether it sells evidence checks above its quota and the price of one). Nothing bills it until AIV-P5-047 (#1374).
 - **A plan change applied "now" has no proration** (owner to decide before real billing).
 - **Build tickets follow this ADR.** AIV-P5-039 (#1353) to AIV-P5-045 (#1359) are amended where they differ, and AIV-P4-001 (#164) states which part of the billing contract it builds: the typed key list and the one check. Until the owner accepts, they build nothing that depends on points 1, 5 or 6.
 - **Intake, evidence and interviews cannot import `billing`.** A quota that holds new CVs, an evidence check over quota or a locked live interview (point 5) is therefore applied by the composition root, which calls the check and tells the module only what to do, never why. AIV-P5-043 (#1357) settles the mechanism and keeps these modules free of any plan value.

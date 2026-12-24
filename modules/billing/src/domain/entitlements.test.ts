@@ -227,6 +227,7 @@ describe('Which plan a workspace reads', () => {
   });
 });
 
+const aed400 = { amountMinor: 400, currency: 'AED' } as const;
 const quotaAt = (value: number | 'unlimited') => ({ kind: 'quota', value, source: 'plan' }) as const;
 
 describe('what locks when less is given (AIV-P5-079)', () => {
@@ -243,6 +244,10 @@ describe('what locks when less is given (AIV-P5-079)', () => {
     ['a number where there was no limit', quotaAt('unlimited'), quotaAt(50), true],
     ['a number where everything was granted', on, quotaAt(50), true],
     ['no limit where there was a number', quotaAt(50), quotaAt('unlimited'), false],
+    // AIV-P5-081: a quota that sells overage never stops a check, whatever its number.
+    ['the same quota, no longer selling overage', { ...quotaAt(500), overage: aed400 }, quotaAt(500), true],
+    ['a higher quota, no longer selling overage', { ...quotaAt(500), overage: aed400 }, quotaAt(1000), true],
+    ['a lower quota that sells overage', quotaAt(500), { ...quotaAt(50), overage: aed400 }, false],
   ] as const)('%s', (_name, before, after, less) => {
     expect(givesLess(before, after)).toBe(less);
   });
@@ -254,6 +259,7 @@ describe('whether a workspace has a feature (AIV-P5-044)', () => {
     expect(gives(quotaAt(1))).toBe(true);
     expect(gives(quotaAt('unlimited'))).toBe(true);
     expect(gives(quotaAt(0))).toBe(false);
+    expect(gives({ ...quotaAt(0), overage: aed400 })).toBe(true);
     expect(gives({ kind: 'off', source: 'override' })).toBe(false);
   });
 });

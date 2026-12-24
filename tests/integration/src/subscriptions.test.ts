@@ -1191,6 +1191,29 @@ describe('End a workspace subscription (AIV-P5-079)', () => {
     now = new Date('2026-12-20T09:00:00.000Z');
   });
 
+  it('a change still to come on the end day or later is no longer shown: it will never apply', async () => {
+    const workspaceId = '0190d4a2-0000-7000-8000-0000000000be';
+    await subscriptions.createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-0000000000bf',
+      fields: fields({ workspaceId, startsOn: '2026-12-20' }),
+    });
+    const change = { workspaceId, planId: teamId, members: 12, when: 'renewal' as const };
+    const { basedOn, effectiveOn } = await subscriptions.previewPlanChange(change);
+    await subscriptions.changePlan({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-0000000000c0',
+      basedOn,
+      effectiveOn,
+      reason,
+      fields: change,
+    });
+    expect((await subscriptions.subscriptionOf(workspaceId))?.pending).toMatchObject({ members: 12, effectiveOn });
+    await end('2027-01-05', { workspaceId });
+    expect(effectiveOn > '2027-01-05').toBe(true);
+    expect(await subscriptions.subscriptionOf(workspaceId)).toMatchObject({ endsOn: '2027-01-05', pending: null });
+  });
+
   it('an end is recorded once: a second end and a change of plan are refused, and nothing is written', async () => {
     const before = [await stored(), await written()];
     expect(await code(end('2027-02-01'))).toBe('already_ended');

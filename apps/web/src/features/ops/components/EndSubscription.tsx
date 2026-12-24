@@ -1,7 +1,7 @@
 'use client';
 
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { Button, Input } from '@credalent/ui';
+import { Button, Input, SuccessBanner } from '@credalent/ui';
 import { useId } from 'react';
 import type { EndSubscriptionView } from '../domain/account.ts';
 import { FieldRow } from './FieldRow.tsx';
@@ -34,6 +34,8 @@ export function EndSubscription(view: EndSubscriptionView) {
   // A refusal of the day shows beside the day; any other under the Preview button.
   const ofDay = refusal?.error === 'ends_on_required' || refusal?.error === 'ends_on_invalid';
   const message = refusal && t(`refusals.${refusalKey(refusal.error)}`);
+  // Once ended the action is gone, but the page it refreshed must still say that it was done.
+  if (view.ended) return <SuccessBanner>{view.done && t('done')}</SuccessBanner>;
   return (
     <ReasonedChange
       labels={{

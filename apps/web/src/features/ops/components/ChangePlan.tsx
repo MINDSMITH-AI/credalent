@@ -126,6 +126,7 @@ const REFUSALS = [
   'members_invalid',
   'period_invalid',
   'plan_not_on_sale',
+  'already_ended',
   'vat_missing',
   'reason_required',
   'reason_has_contact',

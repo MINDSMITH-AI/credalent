@@ -149,14 +149,17 @@ export function workspaceEntitlements({
 export function givesLess(before: Entitlement, after: Entitlement): boolean {
   if (before.kind === 'off') return false;
   if (after.kind === 'off') return true;
-  if (!('value' in after) || after.value === 'unlimited') return false;
-  return !('value' in before) || before.value === 'unlimited' || after.value < before.value;
+  // No limit, or a quota that sells what is above it, never stops a new action (AIV-P5-081).
+  if (!('value' in after) || after.value === 'unlimited' || after.overage) return false;
+  // A quota that sold overage never stopped one either: any number without it is less.
+  return !('value' in before) || before.value === 'unlimited' || !!before.overage || after.value < before.value;
 }
 
 /** Whether the workspace has the feature at all: switched on, or a limit or quota above 0 (or none). */
 export const gives = (entitlement: Entitlement): boolean =>
   entitlement.kind !== 'off' &&
-  (!('value' in entitlement) || entitlement.value === 'unlimited' || entitlement.value > 0);
+  // A quota of 0 that sells what is above it still lets the work run, billed.
+  (!('value' in entitlement) || entitlement.value === 'unlimited' || entitlement.value > 0 || !!entitlement.overage);
 
 /**
  * The answer for one entitlement; `undefined` (a key the master does not know) is refused. `used` is how much the caller

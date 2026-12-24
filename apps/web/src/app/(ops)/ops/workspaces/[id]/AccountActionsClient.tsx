@@ -44,7 +44,8 @@ export function AccountActionsClient({
   return (
     <AccountActions subscription={subscription} trialEndsOn={trial?.endsOn ?? null}>
       {running && <ChangePlanFlow current={{ ...running, workspaceId }} plans={plans} />}
-      {running && <EndSubscriptionFlow ending={{ workspaceId, today }} />}
+      {/* Stays mounted once ended, so its confirmation outlives the refresh that removes the action. */}
+      {subscription && <EndSubscriptionFlow ending={{ workspaceId, today, ended: !running }} />}
       {trial && <ExtendTrialFlow trial={trial} />}
     </AccountActions>
   );
