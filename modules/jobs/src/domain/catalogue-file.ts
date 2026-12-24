@@ -20,6 +20,9 @@ export const CATALOGUE_FILE_KIND = 'credalent.catalogue';
 // Loose on purpose: each save checks its own limits, wording and references, and names the rule it refused. This only
 // makes sure the file is a catalogue file. Unknown fields are dropped, so nothing else rides along.
 const text = z.string();
+// Far above any real catalogue (hundreds of definitions): a file past it is not one, and each changed definition costs
+// a save, so the import of a padded file would hold the catalogue's lock for a long time.
+const MAX_ENTRIES = 2000;
 const state = z.enum(ENTRY_STATES);
 const levels = z.object({ 1: text, 2: text.optional(), 3: text, 4: text.optional(), 5: text });
 const fiveLevels = z.object({ 1: text, 2: text, 3: text, 4: text, 5: text });
@@ -37,58 +40,66 @@ const competency = {
 };
 
 const groups = {
-  families: z.array(z.object(keyed)),
-  competencies: z.array(
-    z.object({
-      key: text,
-      name: text,
-      meaning: text,
-      evidence: text,
-      levels: fiveLevels,
-      indicators: z.array(text),
-      negativeIndicators: z.array(text),
-      state,
-    }),
-  ),
-  jobTypes: z.array(
-    z.object({
-      key: text,
-      label: text,
-      evidence: text,
-      family: text.nullable(),
-      defaults: z.array(
-        z.object({
-          competency: text,
-          weightPercent: z.number(),
-          levelNeeded: z.number(),
-          type: z.enum(['mandatory', 'desirable']),
-        }),
-      ),
-      state,
-    }),
-  ),
-  skills: z.array(
-    z.object({
-      key: text,
-      name: text,
-      category: z.enum(SKILL_CATEGORIES),
-      description: text,
-      levels: fiveLevels,
-      aliases: z.array(z.object({ alias: text, context: text.nullable() })),
-      links: z.array(
-        z.object({ packKey: text.nullable(), competency: text, importance: z.number(), role: z.enum(LINK_ROLES) }),
-      ),
-      state,
-    }),
-  ),
-  regions: z.array(z.object(keyed)),
-  packs: z.array(
-    z.object({
-      ...keyed,
-      competencies: z.array(z.object({ ...competency, core: z.array(text) })),
-      hints: z.array(z.object({ ...competency, region: text })),
-    }),
-  ),
+  families: z.array(z.object(keyed)).max(MAX_ENTRIES),
+  competencies: z
+    .array(
+      z.object({
+        key: text,
+        name: text,
+        meaning: text,
+        evidence: text,
+        levels: fiveLevels,
+        indicators: z.array(text),
+        negativeIndicators: z.array(text),
+        state,
+      }),
+    )
+    .max(MAX_ENTRIES),
+  jobTypes: z
+    .array(
+      z.object({
+        key: text,
+        label: text,
+        evidence: text,
+        family: text.nullable(),
+        defaults: z.array(
+          z.object({
+            competency: text,
+            weightPercent: z.number(),
+            levelNeeded: z.number(),
+            type: z.enum(['mandatory', 'desirable']),
+          }),
+        ),
+        state,
+      }),
+    )
+    .max(MAX_ENTRIES),
+  skills: z
+    .array(
+      z.object({
+        key: text,
+        name: text,
+        category: z.enum(SKILL_CATEGORIES),
+        description: text,
+        levels: fiveLevels,
+        aliases: z.array(z.object({ alias: text, context: text.nullable() })),
+        links: z.array(
+          z.object({ packKey: text.nullable(), competency: text, importance: z.number(), role: z.enum(LINK_ROLES) }),
+        ),
+        state,
+      }),
+    )
+    .max(MAX_ENTRIES),
+  regions: z.array(z.object(keyed)).max(MAX_ENTRIES),
+  packs: z
+    .array(
+      z.object({
+        ...keyed,
+        competencies: z.array(z.object({ ...competency, core: z.array(text) })).max(MAX_ENTRIES),
+        hints: z.array(z.object({ ...competency, region: text })).max(MAX_ENTRIES),
+      }),
+    )
+    .max(MAX_ENTRIES),
 };
 
 export const catalogueFileSchema = z.object({

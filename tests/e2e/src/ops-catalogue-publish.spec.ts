@@ -268,7 +268,7 @@ test('Scenario: An operator creates a competency and a job type that takes it', 
 });
 
 // AIV-P1-567: export, then import the same file with one definition added. Needs the browser (a download and a file
-// upload), the server and the database together; the rules of an import (all or nothing, nothing saved by a preview,
+// upload), the server and the database together (axe on the preview is ImportClient.test.tsx: this spec has its one); the rules of an import (all or nothing, nothing saved by a preview,
 // operators only) are tests/integration catalogue-import.test.ts and the action tests. A key of its own per attempt.
 test('Scenario: An operator exports the catalogue, imports the file with one change and confirms', async ({ page }) => {
   const id = Date.now().toString(36);
@@ -295,7 +295,6 @@ test('Scenario: An operator exports the catalogue, imports the file with one cha
   });
   await expect(page.getByText(`Against version ${file.version}: 1 added, 0 changed, 0 archived.`)).toBeVisible();
   await expect(page.getByText(label)).toBeVisible();
-  await expectAccessible(page);
 
   await page.getByLabel('Reason for this version').fill('Sync from test');
   await page.getByRole('button', { name: 'Import' }).click();

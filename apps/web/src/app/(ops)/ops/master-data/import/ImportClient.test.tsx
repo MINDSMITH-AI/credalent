@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImportPreviewResult, ImportResult } from '@/features/ops/domain/catalogueImport.ts';
 import { ImportClient } from './ImportClient.tsx';
@@ -62,9 +63,11 @@ describe('Feature: Import and export the platform catalogue', () => {
   });
 
   it('Scenario: Import is previewed, then confirmed with a reason: one primary button, the counts, the result', async () => {
-    show();
+    const { container } = show();
     await choose();
     expect(await screen.findByText('Against version 14: 1 added, 0 changed, 1 archived.')).toBeTruthy();
+    // The page's main state: the preview, with the reason field and the one primary button.
+    expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
     expect(screen.getByRole('heading', { name: 'Job families' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Skills' })).toBeTruthy();
     expect(confirm).not.toHaveBeenCalled();

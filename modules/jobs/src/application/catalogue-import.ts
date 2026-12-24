@@ -61,6 +61,13 @@ export type CatalogueImportInput = {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const withoutState = <T extends { state: EntryState }>({ state: _state, ...rest }: T) => rest;
 
+// No answer is given to a duplicate warning: a new or renamed definition that reads like another is refused
+// (`duplicate`), named, and the operator adds that one by hand with their reason.
+const extras = (state: EntryState, adding: boolean) => ({ ...(adding && state === 'draft' && { draft: true }) });
+const repeated = <T>(entries: readonly T[], id: (entry: T) => string) =>
+  entries.find((e, i) => entries.findIndex((o) => id(o) === id(e)) !== i);
+const hintId = (h: { region: string; name: string }) => `${h.region}: ${nameKey(h.name)}`;
+
 /** Applies the file to the open draft through the editor's saves and returns what changed against the published version. */
 export async function applyCatalogueFile(
   editor: Editor,
@@ -89,11 +96,14 @@ export async function applyCatalogueFile(
       throw error;
     }
   };
-  // A name that reads like another asks for a reason in the editor; the import's reason is that answer for every entry.
-  const extras = (state: EntryState, adding: boolean) => ({
-    duplicateReason: reason,
-    ...(adding && state === 'draft' && { draft: true }),
-  });
+
+  // A file names a definition once, and a kit competency or hint by its name: a repeat, in the file or already in
+  // the kit, cannot be matched to one entry, so it is refused before anything is saved.
+  for (const group of ['families', 'competencies', 'jobTypes', 'skills', 'regions', 'packs'] as const) {
+    const entries: readonly { key: string }[] = file[group] ?? [];
+    const twice = repeated(entries, (e) => e.key);
+    if (twice) throw new CatalogueImportError(group, twice.key, 'key_taken', null);
+  }
 
   let { draft, now } = await current();
   for (const e of file.families ?? []) {
@@ -131,12 +141,15 @@ export async function applyCatalogueFile(
   }
 
   ({ draft, now } = await current());
+  // The offered job types in order, with each one this import adds: the next new one goes after it.
+  const offered = draft.jobTypes.filter(isOffered).map((t) => t.key);
   for (const e of file.jobTypes ?? []) {
     const was = now.jobTypes?.find((t) => t.key === e.key);
     if (was && (was.state === 'archived' || same(withoutState(was), withoutState(e)))) continue;
     // An existing job type keeps its place among the offered ones; a new one goes last.
-    const offered = draft.jobTypes.filter(isOffered).map((t) => t.key);
-    const position = offered.includes(e.key) ? offered.indexOf(e.key) : offered.length;
+    // shortcut: the last offered job type, when edited, goes after any archived one behind it (placeJobType puts a job
+    // type before an offered one or last); give the save a "keep its place" option if that order line bothers operators.
+    const position = offered.includes(e.key) ? offered.indexOf(e.key) : offered.push(e.key) - 1;
     await save('jobTypes', e.key, (at) =>
       editor.saveDraftJobType(operatorId, {
         ...at,
@@ -184,6 +197,12 @@ export async function applyCatalogueFile(
   ({ draft, now } = await current());
   for (const pack of file.packs ?? []) {
     const stored = draft.packs.find((p) => p.key === pack.key);
+    const twice =
+      repeated(pack.competencies, (c) => nameKey(c.name)) ??
+      repeated(stored?.competencies ?? [], (c) => nameKey(c.name)) ??
+      repeated(pack.hints, hintId) ??
+      repeated(stored?.hints ?? [], hintId);
+    if (twice) throw new CatalogueImportError('packs', `${pack.key}: ${twice.name}`, 'name_taken', null);
     if (!stored || stored.state === 'archived') continue;
     const shown = now.packs?.find((p) => p.key === pack.key);
     for (const e of pack.competencies) {
@@ -245,7 +264,8 @@ export async function applyCatalogueFile(
     to: EntryState,
     address: Address,
   ) => {
-    if (from === undefined || from === to) return;
+    // Archived is final: a file from before the archive leaves the entry archived, as it leaves its content.
+    if (from === undefined || from === to || from === 'archived') return;
     await save(group, entry, (at) =>
       editor.setEntryState(operatorId, { ...at, ...address, to, reason } as EntryStateInput),
     );

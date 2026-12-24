@@ -222,6 +222,130 @@ describe('Feature: Import and export the platform catalogue', () => {
     expect(await entries()).toEqual(log);
   });
 
+  it('every family of definitions: job types keep their order, a kit arrives with its competency and hint, links survive an edit', async () => {
+    const before = await published();
+    const file = await exported();
+    const jobType = file.jobTypes.find((t) => t.state === 'published');
+    const competency = file.competencies.find(
+      (c) =>
+        c.state === 'published' &&
+        file.skills.some((k) => k.links.some((l) => l.packKey === null && l.competency === c.name)),
+    );
+    const kit = file.packs.find((p) => p.state === 'published' && p.competencies.some((c) => c.state === 'published'));
+    const kitCompetency = kit?.competencies.find((c) => c.state === 'published');
+    const deprecated = file.skills.find((k) => k.state === 'published');
+    if (!jobType || !competency || !kit || !kitCompetency || !deprecated)
+      throw new Error('the seed has these definitions');
+    const linksTo = (catalogue: {
+      skills: readonly { links: readonly { packKey: string | null; competency: string }[] }[];
+    }) =>
+      catalogue.skills.flatMap((k) => k.links.filter((l) => l.packKey === null && l.competency === competency.name))
+        .length;
+    const newJobType = (key: string, label: string) => ({ ...jobType, key, label, family: null });
+    const kitEntry = {
+      name: 'Parcel routing rules',
+      meaning: 'Designs the rules that route parcels between depots.',
+      evidence: 'Routing rule sets and their test cases',
+      levels: LEVELS,
+      indicators: [],
+      negativeIndicators: [],
+      appliesTo: [jobType.key],
+      levelNeeded: 3,
+      state: 'published' as const,
+    };
+    const changes = await editor.live.importCatalogue(PIA, {
+      version: before.version,
+      revision: 0,
+      reason: REASON,
+      file: {
+        ...file,
+        jobTypes: [
+          ...file.jobTypes.map((t) =>
+            t.key === jobType.key ? { ...t, evidence: `${t.evidence}, checked in the sync` } : t,
+          ),
+          newJobType('parcel_operations', 'Parcel operations'),
+          newJobType('depot_planning', 'Depot planning'),
+        ],
+        competencies: file.competencies.map((c) =>
+          c.key === competency.key ? { ...c, meaning: `${c.meaning} Checked in the sync.` } : c,
+        ),
+        regions: [...file.regions, { key: 'oman', label: 'Oman', state: 'published' as const }],
+        packs: [
+          ...file.packs.map((p) =>
+            p.key === kit.key
+              ? {
+                  ...p,
+                  competencies: p.competencies.map((c) =>
+                    c.name === kitCompetency.name ? { ...c, levels: LEVELS, meaning: `${c.meaning} Checked.` } : c,
+                  ),
+                }
+              : p,
+          ),
+          {
+            key: 'parcel_logistics',
+            label: 'Parcel logistics',
+            state: 'published' as const,
+            competencies: [{ ...kitEntry, core: [] }],
+            hints: [{ ...kitEntry, name: 'Oman customs paperwork', region: 'oman' }],
+          },
+        ],
+        skills: file.skills.map((k) => (k.key === deprecated.key ? { ...k, state: 'deprecated' as const } : k)),
+      },
+    });
+    const after = await published();
+    expect(after.version).toBe(before.version + 1);
+    // The edited job type keeps its place; the two new ones follow in the file's order.
+    const order = (catalogue: typeof after) =>
+      catalogue.jobTypes.filter((t) => t.state !== 'archived').map((t) => t.key);
+    expect(order(after)).toEqual([...order(before), 'parcel_operations', 'depot_planning']);
+    expect(changes.some((c) => c.group === 'jobTypes' && c.id === 'order')).toBe(false);
+    expect(after.jobTypes.find((t) => t.key === jobType.key)?.evidence.en).toMatch(/checked in the sync$/);
+    // A platform competency edit keeps the skills linked to it.
+    expect(after.competencies.find((c) => c.key === competency.key)?.meaning).toMatch(/Checked in the sync\.$/);
+    expect(linksTo(after)).toBe(linksTo(before));
+    expect(linksTo(before)).toBeGreaterThan(0);
+    // A kit competency is found by its name, a new kit arrives whole, and a state move that is not an archive is applied.
+    const kitAfter = after.packs.find((p) => p.key === kit.key);
+    expect(kitAfter?.competencies).toHaveLength(kit.competencies.length);
+    expect(kitAfter?.competencies.find((c) => c.name === kitCompetency.name)?.meaning).toMatch(/Checked\.$/);
+    expect(after.packs.find((p) => p.key === 'parcel_logistics')).toMatchObject({
+      state: 'published',
+      competencies: [{ name: 'Parcel routing rules' }],
+      hints: [{ name: 'Oman customs paperwork', region: 'oman' }],
+    });
+    expect(after.regions.find((r) => r.key === 'oman')?.state).toBe('published');
+    expect(after.skills.find((k) => k.key === deprecated.key)?.state).toBe('deprecated');
+    expect(catalogueFile(after, 'all').packs).toEqual(catalogueFile(after, 'packs').packs);
+  });
+
+  it('a repeated key, or a name a kit holds twice, is refused before anything is saved', async () => {
+    const before = await published();
+    const file = await exported();
+    const [family] = file.families;
+    const kit = file.packs.find((p) => p.competencies.length > 0);
+    const [first] = kit?.competencies ?? [];
+    if (!family || !kit || !first) throw new Error('the catalogue has a family and a kit with a competency');
+    const attempt = (patch: Partial<typeof file>) =>
+      editor.live
+        .importCatalogue(PIA, { version: before.version, revision: 0, reason: REASON, file: { ...file, ...patch } })
+        .catch((error: unknown) => error);
+    expect(await attempt({ families: [...file.families, { ...family, label: 'Said twice' }] })).toMatchObject({
+      group: 'families',
+      entry: family.key,
+      code: 'key_taken',
+    });
+    expect(
+      await attempt({
+        packs: file.packs.map((p) =>
+          p.key === kit.key
+            ? { ...p, competencies: [...p.competencies, { ...first, name: ` ${first.name.toUpperCase()}` }] }
+            : p,
+        ),
+      }),
+    ).toMatchObject({ group: 'packs', code: 'name_taken' });
+    expect(await published()).toEqual(before);
+  });
+
   it('a file from a catalogue that has moved on is refused as stale', async () => {
     const { version } = await published();
     await expect(
