@@ -20,6 +20,7 @@ import { FEATURE_GROUPS, FEATURE_TYPES, type FeatureGroup, type FeatureType } fr
 import { MAX_RATE_BP, VAT_TREATMENTS, type VatTreatmentKind } from '../domain/vat.ts';
 import {
   CURRENCY,
+  OVERAGE_FEATURES,
   PLAN_AUDIENCES,
   PLAN_ELIGIBILITY,
   PLAN_PERIODS,
@@ -233,6 +234,9 @@ export const planFeature = billing.table(
     // An add-on's price a month in integer minor units and the one currency (AGENTS.md 3.8); null unless kind is addon.
     addonPriceAmountMinor: integer('addon_price_amount_minor'),
     addonCurrency: text('addon_currency'),
+    // What one unit above a monthly quota costs where the plan sells overage (AIV-P5-081); null: work waits at the quota.
+    overageAmountMinor: integer('overage_amount_minor'),
+    overageCurrency: text('overage_currency'),
   },
   (t) => [
     primaryKey({ columns: [t.planId, t.featureKey] }),
@@ -248,6 +252,12 @@ export const planFeature = billing.table(
     ),
     // Members and Live jobs are the plan row's own fields: one stored value, so no row here (AIV-P5-040).
     check('plan_feature_key_check', sql`${t.featureKey} not ${oneOf(PLAN_ROW_FEATURES)}`),
+    // Overage is a price above 0 on a number, and only for the quotas that sell it (that the plan is a draft is the
+    // plan_feature_draft_only trigger's rule, as for every other value).
+    check(
+      'plan_feature_overage_check',
+      sql`(${t.overageAmountMinor} is null) = (${t.overageCurrency} is null) and coalesce(${t.overageAmountMinor}, 1) > 0 and coalesce(${t.overageCurrency}, ${sql.raw(`'${CURRENCY}'`)}) = ${sql.raw(`'${CURRENCY}'`)} and (${t.overageAmountMinor} is null or (${t.kind} = 'number' and ${t.featureKey} ${oneOf(OVERAGE_FEATURES)}))`,
+    ),
   ],
 );
 

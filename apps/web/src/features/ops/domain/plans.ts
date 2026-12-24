@@ -3,6 +3,7 @@ import {
   checkPlan,
   CURRENCY,
   MIN_REASON_LENGTH,
+  OVERAGE_FEATURES,
   PLAN_ROW_FEATURES,
   PLAN_AUDIENCES,
   PLAN_ELIGIBILITY,
@@ -59,7 +60,7 @@ const day = z.iso.date();
 const planLimit = z.union([z.number().int(), z.literal('unlimited')]).nullable();
 // Strict, and a number is any number: whether it fits the feature's type is the shared rule's to say, with the feature's key.
 const featureValue = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('number'), value: z.number() }).strict(),
+  z.object({ kind: z.literal('number'), value: z.number(), overage: money.optional() }).strict(),
   z.object({ kind: z.literal('off') }).strict(),
   z.object({ kind: z.literal('on') }).strict(),
   z.object({ kind: z.literal('addon'), price: money }).strict(),
@@ -150,7 +151,13 @@ export type PlanFormValues = {
   features: Record<string, string>;
   /** An add-on's price in AED, by feature key, as typed. */
   addonPrices: Record<string, string>;
+  /** The price in AED of one unit above a monthly quota, as typed, by feature key; no entry: overage is not sold. */
+  overagePrices: Record<string, string>;
 };
+
+/** Whether a plan may sell this feature's use above its monthly quota (AIV-P5-081): evidence checks only. */
+export const sellsOverage = (feature: Pick<Feature, 'key' | 'type'>) =>
+  feature.type === 'monthly_quota' && (OVERAGE_FEATURES as readonly string[]).includes(feature.key);
 
 /** The features a plan sets one by one: the master's, but Members and Live jobs, which are the plan's own fields. */
 export const planFeaturesOf = (master: readonly Feature[]) =>
@@ -177,6 +184,7 @@ export const emptyForm = (audience: PlanAudience, master: readonly Feature[]): P
   reason: '',
   features: Object.fromEntries(planFeaturesOf(master).map((feature) => [feature.key, isNumeric(feature) ? '' : 'off'])),
   addonPrices: {},
+  overagePrices: {},
 });
 
 // Whole fils to the text a person types ("750", "29.5"); `parseAed` reads it back exactly.
@@ -210,10 +218,13 @@ export function formValuesOf(plan: Plan, master: readonly Feature[]): PlanFormVa
     addonPrices: Object.fromEntries(
       values.flatMap(([key, v]) => (v.kind === 'addon' ? [[key, aedText(v.price)]] : [])),
     ),
+    overagePrices: Object.fromEntries(
+      values.flatMap(([key, v]) => (v.kind === 'number' && v.overage ? [[key, aedText(v.overage)]] : [])),
+    ),
   };
 }
 
-export type FormField = Exclude<keyof PlanFormValues, 'features' | 'addonPrices'>;
+export type FormField = Exclude<keyof PlanFormValues, 'features' | 'addonPrices' | 'overagePrices'>;
 /** A refusal beside its field, or beside a feature (by key) of the feature list. */
 export type FormErrors = Partial<Record<FormField, PlanErrorCode>> & { features?: Record<string, PlanErrorCode> };
 
@@ -233,7 +244,10 @@ const limit = (text: string) => (/^-?\d{1,9}$/.test(text.trim()) ? Number(text) 
 
 function featureValueOf(feature: Feature, v: PlanFormValues): FeatureValue {
   const text = v.features[feature.key] ?? '';
-  if (isNumeric(feature)) return { kind: 'number', value: limit(text) };
+  if (isNumeric(feature)) {
+    const price = v.overagePrices[feature.key];
+    return { kind: 'number', value: limit(text), ...(price !== undefined && { overage: aed(price) }) };
+  }
   if (text === 'addon') return { kind: 'addon', price: aed(v.addonPrices[feature.key] ?? '') };
   return { kind: text === 'on' ? 'on' : 'off' };
 }
@@ -321,7 +335,9 @@ export type PlanText = {
 
 /** What a plan says about one feature, for the comparison table. */
 export type FeatureCell =
-  { kind: 'number'; value: number } | { kind: 'any' | 'unlimited' | 'included' | 'not_included' | 'addon' | 'not_set' };
+  /** `overage`: the price of one above the quota; null: new ones wait there; absent: the feature never sells any. */
+  | { kind: 'number'; value: number; overage?: Money | null }
+  | { kind: 'any' | 'unlimited' | 'included' | 'not_included' | 'addon' | 'not_set' };
 
 const [MEMBERS, LIVE_JOBS] = PLAN_ROW_FEATURES;
 
@@ -333,7 +349,8 @@ export function featureCell(plan: Plan, feature: Feature): FeatureCell {
   if (own !== undefined) return own === null ? { kind: 'not_set' } : { kind: 'number', value: own };
   const value = plan.features[feature.key];
   if (!value) return { kind: 'not_set' };
-  if (value.kind === 'number') return { kind: 'number', value: value.value };
+  if (value.kind === 'number')
+    return { kind: 'number', value: value.value, ...(sellsOverage(feature) && { overage: value.overage ?? null }) };
   return { kind: value.kind === 'on' ? 'included' : value.kind === 'off' ? 'not_included' : 'addon' };
 }
 
@@ -354,6 +371,8 @@ export type PlanFormView = {
   features: Feature[];
   onFeatureChange: (key: string, value: string) => void;
   onAddonPriceChange: (key: string, value: string) => void;
+  /** `null` turns overage off for the feature; a text is its price as typed. */
+  onOverageChange: (key: string, price: string | null) => void;
   /** How many features the master holds: the form's note says all of them come from it. */
   masterCount: number;
   onAudienceChange: (audience: PlanAudience) => void;

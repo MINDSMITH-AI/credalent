@@ -103,6 +103,29 @@ describe('Plan, add-ons and overrides combine', () => {
     expect(got['core.members']).toEqual({ kind: 'limit', value: 25, source: 'override' });
   });
 
+  // AIV-P5-081. SAFETY: mutation check: left `overage` off the override's entitlement -> the agreed-number line failed
+  it('a plan that sells overage says so with its price, and an agreed number keeps it', () => {
+    const overage = { amountMinor: 400, currency: 'AED' } as const;
+    const plan: Plan = {
+      ...team,
+      features: { ...team.features, 'evidence.checks': { kind: 'number', value: 500, overage } },
+    };
+    expect(work({}, { plan })['evidence.checks']).toEqual({ kind: 'quota', value: 500, source: 'plan', overage });
+    const agreedNumber = {
+      featureKey: 'evidence.checks',
+      value: { kind: 'number' as const, value: 900 },
+      endsOn: '2027-03-31',
+    };
+    expect(work({ overrides: [agreedNumber] }, { plan })['evidence.checks']).toEqual({
+      kind: 'quota',
+      value: 900,
+      source: 'override',
+      overage,
+    });
+    // An override on a plan that sells none sells none.
+    expect(work({ overrides: [agreedNumber] })['evidence.checks']).not.toHaveProperty('overage');
+  });
+
   it('an override wins over an add-on for the same key', () => {
     const off = { featureKey: 'interviews.live', value: { kind: 'off' as const }, endsOn: '2027-03-31' };
     expect(work({ addOns: ['interviews.live'], overrides: [off] })['interviews.live']).toEqual({
@@ -215,6 +238,16 @@ describe('the answer', () => {
 
   it('refuses an unknown key', () => {
     expect(answerFor(undefined)).toBe('feature_not_in_plan');
+  });
+
+  // AIV-P5-081. SAFETY: mutation check: ignored `overage` in answerFor -> this test failed (quota_reached)
+  it('a quota whose plan sells overage is never reached; one that sells none is', () => {
+    const quota = { kind: 'quota', value: 500, source: 'plan' } as const;
+    const sold = { ...quota, overage: { amountMinor: 500, currency: 'AED' } } as const;
+    expect(answerFor(sold, 500)).toBe('allowed');
+    expect(answerFor(sold, 9_999)).toBe('allowed');
+    expect(answerFor(quota, 499)).toBe('allowed');
+    expect(answerFor(quota, 500)).toBe('quota_reached');
   });
 
   // SAFETY: mutation check: dropped the pilot branch from entitlementsFor -> workspaceEntitlements.test.ts failed

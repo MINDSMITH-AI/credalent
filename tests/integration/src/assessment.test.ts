@@ -8,6 +8,8 @@ import type { AssessmentContract, RubricInput } from '@credalent/assessment';
 import { createAssessment } from '@credalent/assessment/composition';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
+import type { PlanFeatures } from '@credalent/billing';
+import { createEntitlements, createPlans, createSubscriptions } from '@credalent/billing/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import type { EvidenceContract, RecordEvidenceInput } from '@credalent/evidence';
 import { createEvidence } from '@credalent/evidence/composition';
@@ -842,5 +844,112 @@ describe('Scenario: Questions are kept for the snapshot they were made from (AIV
     }
     // Each settles once the model answers (this fixed answer cites the earlier evidence, so it is refused: no set).
     expect((await asks).map((r) => r.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled', 'fulfilled']);
+  });
+});
+
+/** A new workspace on a plan with every feature `on` or off, and the quota given. */
+const onPlan = async (name: string, on: boolean, checks: number, requestKey: string) => {
+  const workspaceId = await newWorkspace(name);
+  const value = { kind: on ? ('on' as const) : ('off' as const) };
+  const features: PlanFeatures = {
+    'intake.email': value,
+    'intake.outlook': value,
+    'intake.cvs': { kind: 'number', value: checks },
+    'evidence.checks': { kind: 'number', value: checks },
+    'evidence.authorship': value,
+    'interviews.calendar': value,
+    'interviews.live': value,
+    'lang.arabic': value,
+    'brand.workspace': value,
+    'packs.client': value,
+    'brand.domain': value,
+    'auth.sso': value,
+    'export.audit': value,
+    'api.access': value,
+    'api.connector': value,
+  };
+  const price = { amountMinor: 100, currency: 'AED' as const };
+  const plans = createPlans(app, audit);
+  const planId = await plans.createPlan({
+    operatorId: ALEX,
+    fields: {
+      audience: 'workspace',
+      name,
+      description: 'Synthetic.',
+      pricing: 'list',
+      price,
+      yearlyPrice: null,
+      period: 'monthly',
+      vat: 'excluded',
+      trialDays: 0,
+      membersIncluded: on ? 50 : 1,
+      liveJobs: on ? 20 : 1,
+      extraMember: price,
+      eligibility: null,
+      endsAfterMonths: null,
+      onSaleFrom: null,
+      visibility: 'public',
+      features,
+    },
+  });
+  await plans.putOnSale({ operatorId: ALEX, planId, reason: 'Goes on sale for the test' });
+  await createSubscriptions(app, audit, {
+    workspaceExists: async () => true,
+    accountExists: async () => true,
+    seatsInUse: async () => 0,
+    onSubscribed: async () => {},
+  }).createWorkspaceSubscription({
+    operatorId: ALEX,
+    requestKey,
+    fields: {
+      workspaceId,
+      planId,
+      members: on ? 50 : 1,
+      period: 'monthly',
+      startsOn: new Date().toISOString().slice(0, 10),
+      payment: 'invoice',
+      addOns: [],
+      overrides: [],
+      reason: 'Pilot agreement',
+    },
+  });
+  return workspaceId;
+};
+
+describe('A plan never changes a score or the ranking (AIV-P5-082, AGENTS.md 1.8)', () => {
+  // SAFETY: mutation check: made assessCandidate take a point off the backed score on a plan with a small quota -> the plan ranking test failed
+  it('the same evidence gives the same scores and order on the smallest plan and on the fullest', async () => {
+    const [strong, partial, claimed] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    const standing = async (workspaceId: string) => {
+      const { jobId, rubric } = await approvedJob(workspaceId);
+      const [first, second] = rubric.competencies.map((c) => c.id) as [string, string];
+      const claimedCv = claim(first, 5);
+      const evidenceOf = [
+        realWork(strong, jobId, first),
+        realWork(partial, jobId, second),
+        {
+          ...claimedCv,
+          candidateId: claimed,
+          items: claimedCv.items.map((i) => ({ ...i, competencies: [{ jobId, competencyId: first, level: 5 }] })),
+        },
+      ];
+      for (const input of evidenceOf) {
+        await as(ALEX, workspaceId, (ctx) => evidence.recordEvidence(ctx, input));
+        await assessOn(workspaceId, jobId, rubric, input.candidateId);
+      }
+      const ranking = await as(ALEX, workspaceId, (ctx) => assessment.listRanking(ctx, jobId));
+      if (ranking.status !== 'ranked') throw new Error('Not ranked');
+      return ranking.rows.map((r) => [r.candidateId, r.backedScore, r.upperBound]);
+    };
+    const small = await onPlan('Small (example)', false, 1, '0190d4a2-0000-7000-8000-0000000000f1');
+    const full = await onPlan('Everything (example)', true, 100_000, '0190d4a2-0000-7000-8000-0000000000f2');
+    // The two plans really are read differently.
+    const entitlements = createEntitlements(app, { pilot: false });
+    expect(await entitlements.check(small, 'evidence.authorship')).toBe('allowed');
+    expect(await entitlements.check(small, 'packs.client')).toBe('feature_not_in_plan');
+    expect(await entitlements.check(full, 'packs.client')).toBe('allowed');
+    const onSmall = await standing(small);
+    expect(onSmall.map(([candidateId]) => candidateId)).toEqual([strong, partial, claimed]);
+    expect(await standing(full)).toEqual(onSmall);
   });
 });

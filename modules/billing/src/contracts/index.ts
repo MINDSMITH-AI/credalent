@@ -74,7 +74,7 @@ export {
   withinLimit,
   WORKSPACE_PERIODS,
 } from '../domain/plan.ts';
-export { PLAN_ROW_FEATURES } from '../domain/plan.ts';
+export { OVERAGE_FEATURES, PLAN_ROW_FEATURES } from '../domain/plan.ts';
 export { answerFor, FEATURE_KEYS } from '../domain/entitlements.ts';
 export type {
   Entitlement,
@@ -172,8 +172,8 @@ export interface WorkspaceEntitlementsContract {
    * `feature_not_in_plan` (403 for an API call) when the feature is off, or the master does not know the key (logged,
    * the key only). `quota_reached` (429) only when `used`, the count the caller already has of this limit or this
    * month's quota, does not fit one more; without `used` it is never answered, not even for a held limit of 0, so never
-   * read `allowed` as "some is left". It knows nothing of overage: no plan stores whether it sells any yet (README,
-   * "Meters"). Removing things is never checked: a lock is for new actions only (ADR-023 point 6).
+   * read `allowed` as "some is left". A quota whose plan sells overage is never reached: the work runs and the meter bills
+   * what is above it (AIV-P5-081; README, "Meters"). Removing things is never checked: a lock is for new actions only (ADR-023 point 6).
    * `evidence.authorship` is always `allowed` (point 14).
    */
   check(workspaceId: string, key: FeatureKey, used?: number): Promise<EntitlementAnswer>;

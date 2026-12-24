@@ -15,6 +15,7 @@ import {
   type SubscriptionPeriod,
 } from '@credalent/billing';
 import { z } from 'zod';
+import { sellsOverage } from './plans.ts';
 
 export { INVOICE_DUE_DAYS };
 export type { ComplimentaryFields, Feature, FirstInvoice, Plan, SubscriptionErrorCode, SubscriptionPeriod };
@@ -139,7 +140,8 @@ export type OverrideDraft = { value: string; endsOn: string };
  * the plan row says no limit, in the Plans list's words.
  */
 export type PlanGives =
-  | { kind: 'limit' | 'quota'; value: number }
+  /** `overage`, for evidence checks only: the plan's price of one above the quota, or null when new ones wait. */
+  | { kind: 'limit' | 'quota'; value: number; overage?: { amountMinor: number; currency: 'AED' } | null }
   | { kind: 'addon'; price: { amountMinor: number; currency: 'AED' } }
   | { kind: 'on' }
   | { kind: 'none' }
@@ -170,7 +172,11 @@ export function featureRows(master: readonly Feature[], plan: Plan | undefined):
         ? { kind: 'unset' }
         : amount === 'unlimited'
           ? { kind: key === membersKey ? 'any' : 'unlimited' }
-          : { kind: type === 'monthly_quota' && !planRow ? 'quota' : 'limit', value: amount }
+          : {
+              kind: type === 'monthly_quota' && !planRow ? 'quota' : 'limit',
+              value: amount,
+              ...(sellsOverage({ key, type }) && { overage: (value?.kind === 'number' && value.overage) || null }),
+            }
       : value?.kind === 'addon'
         ? { kind: 'addon', price: value.price }
         : { kind: value?.kind === 'on' ? 'on' : 'none' };

@@ -409,11 +409,28 @@ describe('Scenario: The connector follows its own key (AIV-P5-070)', () => {
     const result = await callTool(jobTool, 't-sana', 'whoami', { applicationId: 'app-1' });
     expect(result.isError).toBe(true);
     expect(result.content[0]?.text).toBe(
-      'Your workspace’s plan does not include this (api.connector). Nothing was changed. Ask your workspace admin.',
+      'Your workspace’s plan does not include this (feature_not_in_plan: api.connector). Nothing was changed. Ask your workspace admin.',
     );
     expect(h.workspaces.authorize).toHaveBeenCalled();
     expect(readJob).not.toHaveBeenCalled();
     expect(h.record).not.toHaveBeenCalled();
+  });
+
+  // AIV-P5-082: the session tools open no workspace, so a member on a plan without the connector can still move away.
+  it('the session tools keep answering without it', async () => {
+    h.featureLock.mockImplementation(async (_ctx, key) => ({ error: 'feature_not_in_plan', feature: key }));
+    try {
+      for (const [name, args] of [
+        ['whoami', {}],
+        ['list_workspaces', {}],
+        ['switch_workspace', { workspaceId: DEMO }],
+      ] as const)
+        expect((await callTool(POST, 't-ayesha', name, args)).isError, name).toBeUndefined();
+      // The same member's job tool is refused, so the lock was real for the calls above.
+      expect((await callTool(POST, 't-ayesha', 'list_jobs')).isError).toBe(true);
+    } finally {
+      h.featureLock.mockImplementation(async () => null);
+    }
   });
 });
 

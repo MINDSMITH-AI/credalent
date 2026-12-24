@@ -173,6 +173,33 @@ describe('plan rules', () => {
     expect(featureCodeOf('evidence.checks', { kind: 'number', value: 0 })).toBeNull();
   });
 
+  // AIV-P5-081. SAFETY: mutation check: dropped the overage rules from checkFeatures -> every refusal below failed
+  it('takes an overage price above 0 for evidence checks only, and lists its change', () => {
+    const sold = { kind: 'number', value: 500, overage: aed(500) } as const;
+    expect(featureCodeOf('evidence.checks', sold)).toBeNull();
+    for (const amountMinor of [0, -500, 4.5, Number.NaN])
+      expect(featureCodeOf('evidence.checks', { ...sold, overage: aed(amountMinor) })).toEqual({
+        code: 'feature_overage_price',
+        featureKey: 'evidence.checks',
+      });
+    // A monthly quota that sells none (AIV-P2-177).
+    const cvs: Feature = {
+      key: 'intake.cvs',
+      label: 'CVs read',
+      group: 'intake',
+      type: 'monthly_quota',
+      routes: ['/x'],
+    };
+    const withCvs = { ...workspace, features: { ...features, 'intake.cvs': { ...sold, value: 200 } } };
+    expect(() => checkPlan(withCvs, [...master, cvs])).toThrow(
+      expect.objectContaining({ code: 'feature_overage_not_sold', featureKey: 'intake.cvs' }),
+    );
+    const plan = checkPlan(workspace, master);
+    expect(planChanges(plan, { ...plan, features: { ...plan.features, 'evidence.checks': sold } })).toEqual([
+      { field: 'features', key: 'evidence.checks', before: { kind: 'number', value: 500 }, after: sold },
+    ]);
+  });
+
   it('reads a private plan as Private, whether or not it is on sale', () => {
     expect(displayStatus({ status: 'draft', visibility: 'private' })).toBe('private');
     expect(displayStatus({ status: 'draft', visibility: 'public' })).toBe('draft');

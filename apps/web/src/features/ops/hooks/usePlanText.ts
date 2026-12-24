@@ -15,7 +15,10 @@ export function usePlanText(): PlanText {
     if (change.field === 'features') {
       const v = change[side];
       if (!v) return t('matrix.not_set');
-      if (v.kind === 'number') return t('matrix.number', { value: v.value });
+      if (v.kind === 'number')
+        return v.overage
+          ? `${t('matrix.number', { value: v.value })} · ${t('matrix.overage', { price: money(v.overage) })}`
+          : t('matrix.number', { value: v.value });
       const choice = t(`form.features.choices.${v.kind}`);
       return v.kind === 'addon' ? `${choice} ${money(v.price)}` : choice;
     }
@@ -57,6 +60,13 @@ export function usePlanText(): PlanText {
     onSaleFrom: 'form.onSaleFrom',
     visibility: 'form.visibility',
   } as const;
+  // The buyer card says the quota and what happens above it (AIV-P5-081): its price, or that new checks wait.
+  const checksOf = (plan: PlanFields) => {
+    const checks = plan.features['evidence.checks'];
+    if (checks?.kind !== 'number') return [];
+    const above = checks.overage ? t('matrix.overage', { price: money(checks.overage) }) : t('matrix.waits');
+    return [`${t('includes.checks', { count: checks.value })} ${above}`];
+  };
   return {
     price: (plan: PlanFields) => {
       if (plan.pricing === 'free_trial') {
@@ -91,6 +101,7 @@ export function usePlanText(): PlanText {
               ? t('includes.unlimitedJobs')
               : t('includes.liveJobs', { count: plan.liveJobs ?? 0 }),
             ...(includedFeatureCount(plan) > 0 ? [t('includes.features', { count: includedFeatureCount(plan) })] : []),
+            ...checksOf(plan),
             // A free plan is itself the trial: its price says so.
             ...(plan.pricing === 'list' && plan.trialDays ? [t('includes.trial', { days: plan.trialDays })] : []),
           ].join(' · ')

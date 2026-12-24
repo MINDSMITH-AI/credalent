@@ -3,6 +3,7 @@ import { createAudit } from '@credalent/audit/composition';
 import { displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { defaultLocale, getTranslations } from '@credalent/i18n';
 import { applicationPeople } from '@credalent/intake/composition';
+import { readJobAsSystem } from '@credalent/jobs/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
@@ -19,7 +20,11 @@ import { auditCsv, auditFileName } from '../domain/auditCsv.ts';
  */
 export async function exportAuditTrail(ctx: WorkspaceContext, id: string, at: Date) {
   const job = await getJobs().getJob(ctx, id);
-  await getWorkspaces().authorize(ctx, 'audit.export', job ? { jobId: job.id, clientId: job.clientId } : undefined);
+  // Another workspace's job is not found whatever the role (AIV-P5-082). Read as the system, because `getJob` is also
+  // null for a job of this workspace that a job-scoped role is not granted, and that member is refused, not told 404.
+  const own = job ?? (await readJobAsSystem(ctx.tx, ctx.workspaceId, id));
+  if (!own) return null;
+  await getWorkspaces().authorize(ctx, 'audit.export', { jobId: job?.id ?? id, clientId: own.clientId });
   if (!job) return null;
   // AIV-P5-070: after `audit.export` on the job. Only the download is gated: the trail is still written and kept.
   const lock = await featureLock(ctx, 'export.audit');

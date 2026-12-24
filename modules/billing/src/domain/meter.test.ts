@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { monthIn, quotaOf } from './meter.ts';
+import { monthIn, overageOf } from './meter.ts';
 
 describe('monthIn', () => {
   it('puts 31 Dec 21:30 UTC in January for a workspace in Asia/Dubai, and in December in UTC', () => {
@@ -14,14 +14,18 @@ describe('monthIn', () => {
   });
 });
 
-describe('quotaOf', () => {
-  it('is the number only for a held monthly quota', () => {
-    expect(quotaOf({ kind: 'quota', value: 500, source: 'plan' })).toBe(500);
-    expect(quotaOf({ kind: 'quota', value: 0, source: 'override' })).toBe(0);
-    expect(quotaOf({ kind: 'quota', value: 'unlimited', source: 'plan' })).toBeNull();
+describe('overageOf', () => {
+  const price = { amountMinor: 400, currency: 'AED' } as const;
+  // SAFETY: mutation check: returned a price for a quota with no `overage` -> the "sells none" lines failed
+  it('is the quota and the plan’s own price only where the plan in force sells overage', () => {
+    expect(overageOf({ kind: 'quota', value: 500, source: 'plan', overage: price })).toEqual({ quota: 500, price });
+    expect(overageOf({ kind: 'quota', value: 0, source: 'override', overage: price })).toEqual({ quota: 0, price });
+    // A plan that sells none: the work waits at the quota, and what runs anyway owes nothing.
+    expect(overageOf({ kind: 'quota', value: 500, source: 'plan' })).toBeNull();
+    expect(overageOf({ kind: 'quota', value: 'unlimited', source: 'plan' })).toBeNull();
     // No plan holds one, or the pilot: nothing is ever overage.
-    expect(quotaOf({ kind: 'on', source: 'pilot' })).toBeNull();
-    expect(quotaOf({ kind: 'on', source: 'no-default' })).toBeNull();
-    expect(quotaOf(undefined)).toBeNull();
+    expect(overageOf({ kind: 'on', source: 'pilot' })).toBeNull();
+    expect(overageOf({ kind: 'on', source: 'no-default' })).toBeNull();
+    expect(overageOf(undefined)).toBeNull();
   });
 });

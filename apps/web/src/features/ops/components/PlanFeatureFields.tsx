@@ -1,15 +1,18 @@
 'use client';
 
+import { defaultLocale, formatMoney } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
 import { FieldError, Input, SegmentedControl } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
-import type { Feature, FormErrors, PlanFormValues } from '../domain/plans.ts';
+import { parseAed, sellsOverage, type Feature, type FormErrors, type PlanFormValues } from '../domain/plans.ts';
 import { FieldRow } from './FieldRow.tsx';
 
 /**
  * A workspace plan's features, one row per feature of the master (AIV-P5-040): a number for a limit or a monthly quota,
  * Off or On for a switch, and Add-on with its price where the feature can be sold apart. Members and Live jobs are the
- * plan's own fields above, so they are not repeated here.
+ * plan's own fields above, so they are not repeated here. Evidence checks also say what happens above the quota
+ * (AIV-P5-081): new checks wait, or are sold at a price in AED; "Above it, AED 5 each." is the artboard's line (APlanNew),
+ * built from the price typed. The choice itself is on no artboard: the form's own two-way control (deviation).
  */
 export function PlanFeatureFields({
   features,
@@ -18,14 +21,16 @@ export function PlanFeatureFields({
   masterCount,
   onFeatureChange,
   onAddonPriceChange,
+  onOverageChange,
   masterLink,
 }: {
   features: Feature[];
-  values: Pick<PlanFormValues, 'features' | 'addonPrices'>;
+  values: Pick<PlanFormValues, 'features' | 'addonPrices' | 'overagePrices'>;
   errors: NonNullable<FormErrors['features']> | undefined;
   masterCount: number;
   onFeatureChange: (key: string, value: string) => void;
   onAddonPriceChange: (key: string, value: string) => void;
+  onOverageChange: (key: string, price: string | null) => void;
   masterLink: (chunks: ReactNode) => ReactNode;
 }) {
   const t = useTranslations('ops.plans');
@@ -46,26 +51,73 @@ export function PlanFeatureFields({
               {monthly && ` · ${t('form.features.monthly')}`}
             </>
           );
-          if (feature.type === 'limit' || monthly)
+          if (feature.type === 'limit' || monthly) {
+            const overage = values.overagePrices[feature.key];
+            const priced = overage === undefined ? null : parseAed(overage);
+            // A refusal of the price shows beside the price, not the quota.
+            const ofPrice = code === 'feature_overage_price' || code === 'feature_overage_not_sold';
             return (
-              <FieldRow key={feature.key} id={id} label={feature.label} error={message || undefined}>
-                {(describedBy) => (
-                  <>
-                    <Input
-                      id={id}
-                      inputMode="numeric"
-                      value={values.features[feature.key] ?? ''}
-                      onChange={(e) => onFeatureChange(feature.key, e.target.value)}
-                      aria-invalid={message ? true : undefined}
-                      aria-describedby={[`${id}-key`, describedBy].filter(Boolean).join(' ')}
-                    />
-                    <p id={`${id}-key`} className="text-meta text-text-2">
-                      {keyLine}
-                    </p>
-                  </>
+              <div key={feature.key} className="flex flex-col gap-3">
+                <FieldRow id={id} label={feature.label} error={(!ofPrice && message) || undefined}>
+                  {(describedBy) => (
+                    <>
+                      <Input
+                        id={id}
+                        inputMode="numeric"
+                        value={values.features[feature.key] ?? ''}
+                        onChange={(e) => onFeatureChange(feature.key, e.target.value)}
+                        aria-invalid={message && !ofPrice ? true : undefined}
+                        aria-describedby={[`${id}-key`, describedBy].filter(Boolean).join(' ')}
+                      />
+                      <p id={`${id}-key`} className="text-meta text-text-2">
+                        {keyLine}
+                      </p>
+                    </>
+                  )}
+                </FieldRow>
+                {sellsOverage(feature) && (
+                  <SegmentedControl
+                    legend={t('form.features.overage.legend')}
+                    value={overage === undefined ? 'off' : 'on'}
+                    onValueChange={(value) => onOverageChange(feature.key, value === 'on' ? '' : null)}
+                    options={[
+                      { value: 'off', label: t('form.features.overage.off') },
+                      { value: 'on', label: t('form.features.overage.on') },
+                    ]}
+                  />
                 )}
-              </FieldRow>
+                {overage !== undefined && (
+                  <FieldRow
+                    id={`${id}-overage`}
+                    label={t('form.features.overage.price')}
+                    error={(ofPrice && message) || undefined}
+                  >
+                    {(describedBy) => (
+                      <>
+                        <Input
+                          id={`${id}-overage`}
+                          inputMode="decimal"
+                          value={overage}
+                          onChange={(e) => onOverageChange(feature.key, e.target.value)}
+                          aria-invalid={ofPrice && message ? true : undefined}
+                          aria-describedby={
+                            [priced ? `${id}-above` : '', describedBy].filter(Boolean).join(' ') || undefined
+                          }
+                        />
+                        {priced ? (
+                          <p id={`${id}-above`} className="text-meta text-text-2">
+                            {t('matrix.overage', {
+                              price: formatMoney({ amountMinor: priced, currency: 'AED' }, defaultLocale),
+                            })}
+                          </p>
+                        ) : null}
+                      </>
+                    )}
+                  </FieldRow>
+                )}
+              </div>
             );
+          }
           const choice = values.features[feature.key] ?? 'off';
           const options = [
             { value: 'off', label: t('form.features.choices.off') },

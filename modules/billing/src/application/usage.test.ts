@@ -24,13 +24,26 @@ function meters(entitlement: Entitlement, at: Date) {
 }
 
 describe('record', () => {
-  it('counts in the month the check ran, in the workspace time zone, at AED 5 a unit above the quota', async () => {
+  const unit = { workspaceId: GULF, featureKey: 'evidence.checks' as const, itemId: 'run-1' };
+
+  // SAFETY: mutation check: recorded at a constant AED 5 instead of the plan's price -> this test failed
+  it('counts once in the month the check ran, in the workspace time zone, at the price of the plan in force', async () => {
+    const price = { amountMinor: 400, currency: 'AED' } as const;
     // Delivered a week later: the month is still the check's.
-    const { use, added } = meters({ kind: 'quota', value: 500, source: 'plan' }, new Date('2027-01-07T00:00:00Z'));
-    const unit = { workspaceId: GULF, featureKey: 'evidence.checks' as const, itemId: 'run-1' };
+    const { use, added } = meters(
+      { kind: 'quota', value: 500, source: 'plan', overage: price },
+      new Date('2027-01-07T00:00:00Z'),
+    );
     await use.record(tx, { ...unit, at: new Date('2026-12-31T21:30:00Z') });
     await use.record(tx, { ...unit, at: new Date('2026-12-31T21:30:00Z') });
-    expect(added).toMatchObject([{ month: '2027-01', quota: 500, price: { amountMinor: 500, currency: 'AED' } }]);
+    expect(added).toMatchObject([{ month: '2027-01', overage: { quota: 500, price } }]);
+  });
+
+  // SAFETY: mutation check: passed the quota as overage whatever the plan sells -> this test failed
+  it('counts a check for a plan that sells no overage, and records none', async () => {
+    const { use, added } = meters({ kind: 'quota', value: 500, source: 'plan' }, new Date('2026-12-15T00:00:00Z'));
+    await use.record(tx, { ...unit, at: new Date('2026-12-15T00:00:00Z') });
+    expect(added).toMatchObject([{ month: '2026-12', overage: null }]);
   });
 
   it('gives an empty month as zeros', async () => {

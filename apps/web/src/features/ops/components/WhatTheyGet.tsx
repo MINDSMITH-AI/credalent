@@ -49,7 +49,13 @@ export function WhatTheyGet({ rows, values, onToggleAddOn, onOverride, name, pla
 
   const sub = ({ gives }: FeatureRow) =>
     gives.kind === 'limit' || gives.kind === 'quota'
-      ? t(`sub.${gives.kind}`, { count: gives.value })
+      ? [
+          t(`sub.${gives.kind}`, { count: gives.value }),
+          // Evidence checks: what happens above the quota (AIV-P5-081).
+          ...(gives.overage === undefined
+            ? []
+            : [gives.overage ? t('sub.overage', { price: money(gives.overage) }) : t('sub.waits')]),
+        ].join(' · ')
       : gives.kind === 'addon'
         ? t('sub.addon', { price: money(gives.price) })
         : t(`sub.${gives.kind}`, { plan: planName });

@@ -13,17 +13,20 @@ export function usageStore(tx: Tx): UsageStore {
         .returning({ itemId: usageItem.itemId });
       return inserted.length === 1;
     },
-    async add({ quota, price, at, ...key }) {
-      const first = quota !== null && quota < 1 ? 1 : 0;
+    async add({ overage, at, ...key }) {
+      const first = overage && overage.quota < 1 ? 1 : 0;
+      const price = overage?.price.amountMinor ?? 0;
       // The row lock of the upsert makes two checks at once each see the other's count.
-      const above = sql`(case when ${usageMeter.used} + 1 > ${quota}::int then 1 else 0 end)`;
+      const above = overage
+        ? sql`(case when ${usageMeter.used} + 1 > ${overage.quota}::int then 1 else 0 end)`
+        : sql`0`;
       await tx
         .insert(usageMeter)
         .values({
           ...key,
           used: 1,
           overageUnits: first,
-          overageAmountMinor: first * price.amountMinor,
+          overageAmountMinor: first * price,
           updatedAt: at,
         })
         .onConflictDoUpdate({
@@ -31,7 +34,7 @@ export function usageStore(tx: Tx): UsageStore {
           set: {
             used: sql`${usageMeter.used} + 1`,
             overageUnits: sql`${usageMeter.overageUnits} + ${above}`,
-            overageAmountMinor: sql`${usageMeter.overageAmountMinor} + ${above} * ${price.amountMinor}::int`,
+            overageAmountMinor: sql`${usageMeter.overageAmountMinor} + ${above} * ${price}::int`,
             updatedAt: at,
           },
         });

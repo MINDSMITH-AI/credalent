@@ -1,7 +1,7 @@
 // What a workspace may use (AIV-P5-042, ADR-023): the plan it reads, then its add-ons, then its live overrides. Pure.
 // Paying never changes ranking: nothing that scores or ranks imports this (AGENTS.md 1.8).
 import type { Feature } from './feature.ts';
-import { withinLimit, type Limit, type Plan } from './plan.ts';
+import { withinLimit, type Limit, type Money, type Plan } from './plan.ts';
 import { liveOverrides, type Override } from './subscriptionExtras.ts';
 
 /**
@@ -41,11 +41,12 @@ export type EntitlementSource =
 /**
  * One feature for one workspace. A limit or quota nothing holds is `value: 'unlimited'`, as is a held "no limit", so a
  * caller never needs the feature's type to tell it from a switch. Only the pilot, `no-default` and `always` answer a
- * limit's key with `on`. A held 0 is still `limit` or `quota`.
+ * limit's key with `on`. A held 0 is still `limit` or `quota`. `overage` is the price of one unit above a quota where the
+ * plan read sells it (AIV-P5-081): then the quota never stops work, and the meter bills what runs above it.
  */
 export type Entitlement =
   | { kind: 'on' | 'off'; source: EntitlementSource }
-  | { kind: 'limit' | 'quota'; value: Limit; source: EntitlementSource };
+  | { kind: 'limit' | 'quota'; value: Limit; source: EntitlementSource; overage?: Money };
 
 /** By feature key, for every key of the master. */
 export type WorkspaceEntitlements = Readonly<Record<FeatureKey, Entitlement>>;
@@ -100,7 +101,8 @@ function planValue(feature: Feature, plan: Plan, subscription: EntitlementSubscr
     const numeric = feature.type === 'limit' || feature.type === 'monthly_quota';
     return numeric ? unheld : { kind: 'off', source: 'not-held' };
   }
-  if (held.kind === 'number') return { kind: numberKind(feature), value: held.value, source };
+  if (held.kind === 'number')
+    return { kind: numberKind(feature), value: held.value, source, ...(held.overage && { overage: held.overage }) };
   // An add-on on offer is not bought: Off until the subscription takes it.
   return { kind: held.kind === 'on' ? 'on' : 'off', source };
 }
@@ -127,7 +129,12 @@ export function workspaceEntitlements({
     // ADR-023 point 9: until an operator marks a default plan, everything is granted.
     if (!plan) return { kind: 'on', source: 'no-default' };
     const agreed = overrides.get(feature.key);
-    if (agreed?.kind === 'number') return { kind: numberKind(feature), value: agreed.value, source: 'override' };
+    if (agreed?.kind === 'number') {
+      // An agreed number changes the quota, not whether the plan sells overage or at what price.
+      const sold = plan.features[feature.key];
+      const overage = sold?.kind === 'number' ? sold.overage : undefined;
+      return { kind: numberKind(feature), value: agreed.value, source: 'override', ...(overage && { overage }) };
+    }
     if (agreed) return { kind: agreed.kind, source: 'override' };
     if (subscription?.addOns.includes(feature.key)) return { kind: 'on', source: 'add-on' };
     return planValue(feature, plan, subscription);
@@ -137,10 +144,11 @@ export function workspaceEntitlements({
 
 /**
  * The answer for one entitlement; `undefined` (a key the master does not know) is refused. `used` is how much the caller
- * counts as used so far: without it nothing is ever reached. The meters count the monthly quotas (AIV-P5-045).
+ * counts as used so far: without it nothing is ever reached. The meters count the monthly quotas (AIV-P5-045). A quota
+ * whose plan sells overage is never reached: the work runs and is billed (AIV-P5-081).
  */
 export function answerFor(entitlement: Entitlement | undefined, used?: number): EntitlementAnswer {
   if (!entitlement || entitlement.kind === 'off') return 'feature_not_in_plan';
-  if (!('value' in entitlement) || used === undefined) return 'allowed';
+  if (!('value' in entitlement) || used === undefined || entitlement.overage) return 'allowed';
   return withinLimit(entitlement.value, used) ? 'allowed' : 'quota_reached';
 }

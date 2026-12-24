@@ -25,7 +25,7 @@ import {
 import { createWorkspaces, endTrialAsSystem } from '@credalent/workspaces/composition';
 import { createDb, withCandidateAccount, type Db } from '@credalent/db';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // AIV-P5-028: workspace subscriptions and a complimentary Plus against real PostgreSQL as the non-owner aivera_app role.
 // Synthetic cast only: Sample Logistics LLC is a workspace id here, Sara a candidate account id.
@@ -127,6 +127,28 @@ const log = (action: string) =>
   }>(
     sql`select actor_id, note, subject_type, subject_id, after from audit.platform_entry where action = ${action} order by occurred_at`,
   );
+
+// The console's web action below runs for real; only the session, the user read and Next's request are replaced.
+const session = vi.hoisted(() => ({ userId: '' }));
+vi.mock('../../../apps/web/src/server/auth', () => ({
+  getSessionUserId: async () => session.userId,
+  sessionProof: async () => ({ operator: true, mfaAt: Math.floor(Date.now() / 1000) }),
+  getIdentity: () => ({
+    getUser: async (id: string) => ({ id, email: 'sara.alqahtani@example.com', displayName: 'Sara Al Qahtani' }),
+  }),
+}));
+vi.mock('../../../apps/web/node_modules/next/cache.js', () => ({ revalidatePath: vi.fn() }));
+vi.mock('../../../apps/web/node_modules/next/navigation.js', () => ({
+  forbidden: () => {
+    throw new Error('NEXT_403');
+  },
+  notFound: () => {
+    throw new Error('NEXT_404');
+  },
+  redirect: () => {
+    throw new Error('NEXT_REDIRECT');
+  },
+}));
 
 // A hand-written insert as the app role, so the database's own checks are what refuse it.
 const insert = (over: { members?: number; period?: string; payment?: string; rate?: number }) =>
@@ -943,5 +965,53 @@ describe('Change plan or seats (AIV-P5-057)', () => {
     expect(await endsOn()).toBe('2027-03-10');
     await subscribe(real);
     expect(await endsOn()).toBeNull();
+  });
+});
+
+const written = async () => [
+  await count('billing.subscription_change'),
+  await count('audit.platform_entry'),
+  await count('audit.entry'),
+];
+
+describe('Change plan from the console is for operators only (AIV-P5-057)', () => {
+  // SAFETY: mutation check: removed the operator check (forbidden() in platformOperator) -> the 403 test failed (the change was made)
+  it('a signed-in non-operator gets 403, and no change and no audit entry is written', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const { id } = await createWorkspaces(app, audit).createWorkspace({
+      name: 'Meridian Talent',
+      company: 'Meridian Talent',
+      hiringFocus: 'several',
+      synthetic: true,
+      creatorUserId: SARA,
+    });
+    await createSubscriptions(app, audit, exists, () => new Date()).createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-0000000000ec',
+      fields: fields({ workspaceId: id, startsOn: today }),
+    });
+    vi.stubEnv('APP_ENV', 'local');
+    vi.stubEnv('DATABASE_URL', urlFor('aivera_app'));
+    vi.stubEnv('PILOT_MODE', 'off');
+    vi.stubEnv('PLATFORM_OPERATOR_EMAILS', 'pia.operator@example.com');
+    const action = join(import.meta.dirname, '../../../apps/web/src/features/ops/services/account.ts');
+    const { confirmWorkspacePlanChange } = await import(/* @vite-ignore */ action);
+    const before = await written();
+    session.userId = SARA;
+    // A request an operator could confirm as it stands: a seat change from today.
+    await expect(
+      confirmWorkspacePlanChange({
+        workspaceId: id,
+        planId: teamId,
+        members: 12,
+        when: 'now',
+        requestKey: '0190d4a2-0000-7000-8000-0000000000ed',
+        basedOn: 0,
+        effectiveOn: today,
+        reason: 'Agreed on a call with the workspace admin',
+      }),
+    ).rejects.toThrow('NEXT_403');
+    expect(await written()).toEqual(before);
+    vi.unstubAllEnvs();
   });
 });

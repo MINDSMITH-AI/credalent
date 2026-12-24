@@ -1210,7 +1210,7 @@
       "alreadySent": "The invitation for this time was already sent."
     },
     "jobClosed": "This job is closed. Reopen it in Credalent to make changes.",
-    "featureLocked": "Your workspace’s plan does not include this ({feature}). Nothing was changed. Ask your workspace admin."
+    "featureLocked": "Your workspace’s plan does not include this ({code}: {feature}). Nothing was changed. Ask your workspace admin."
   },
   "access": {
     "forbiddenTitle": "You do not have access to this",
@@ -3325,6 +3325,7 @@
         "liveJobs": "{count, plural, one {# live job} other {# live jobs}}",
         "trial": "{days}-day free trial",
         "features": "{count, plural, one {# feature} other {# features}}",
+        "checks": "{count, plural, one {# evidence check} other {# evidence checks}} a month.",
         "anyMembers": "Any number of members",
         "unlimitedJobs": "unlimited jobs"
       },
@@ -3441,6 +3442,8 @@
           "feature_choice": "Choose Off or On.",
           "feature_choice_addon": "Choose Off, On or Add-on.",
           "feature_addon_price": "Enter the add-on price in AED, such as 300.",
+          "feature_overage_price": "Enter the price of one check above the quota in AED, such as 5.",
+          "feature_overage_not_sold": "Only evidence checks with a monthly quota can be sold above it.",
           "reason_required": "Add a reason: at least 10 characters. Recorded in the audit log.",
           "not_found": "This plan no longer exists.",
           "default_not_allowed": "Only a workspace plan on sale can be the default.",
@@ -3457,6 +3460,12 @@
           "note": "Members and live jobs are set above. All {count} features come from <link>Feature master</link>.",
           "monthly": "a month",
           "addonPrice": "Add-on price in AED a month",
+          "overage": {
+            "legend": "Above the quota",
+            "off": "New checks wait",
+            "on": "Sold above it",
+            "price": "Price of one check above it, in AED"
+          },
           "choices": {
             "off": "Off",
             "on": "On",
@@ -3484,6 +3493,8 @@
         "note": "Read from the feature master and what each plan stored. “Not set” means the plan never set that feature.",
         "feature": "Feature",
         "number": "{value, number}",
+        "overage": "Above it, {price} each.",
+        "waits": "Above it, new checks wait.",
         "included": "Included",
         "not_included": "Not included",
         "addon": "Add-on",
@@ -3625,6 +3636,8 @@
         "sub": {
           "limit": "Plan limit {count, number}",
           "quota": "Plan quota {count, number}",
+          "overage": "above it, {price} each",
+          "waits": "above it, new checks wait",
           "addon": "Add-on, {price} a month",
           "on": "In {plan}",
           "none": "Not in {plan}",
@@ -3662,8 +3675,8 @@
         "part": "{label} {amount}",
         "extra": "{count, plural, one {# extra member} other {# extra members}} {amount}",
         "total": {
-          "monthly": "= {amount} a month {vat, select, included {including VAT} other {before VAT}}, plus any evidence checks above the quota",
-          "yearly": "= {amount} a year {vat, select, included {including VAT} other {before VAT}}, plus any evidence checks above the quota"
+          "monthly": "= {amount} a month {vat, select, included {including VAT} other {before VAT}}{overage, select, true {, plus any evidence checks above the quota} other {}}",
+          "yearly": "= {amount} a year {vat, select, included {including VAT} other {before VAT}}{overage, select, true {, plus any evidence checks above the quota} other {}}"
         },
         "agreed": "Agreed changes",
         "override": "{label}: {value, select, on {on} off {off} other {{value}}} until {date, date, fullDate}"
