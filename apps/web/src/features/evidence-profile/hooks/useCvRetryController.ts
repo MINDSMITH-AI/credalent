@@ -32,9 +32,13 @@ export function useCvRetryController(scoredAt?: (target: RetryTarget) => number 
   useLiveRefresh(waiting);
   useEffect(() => {
     if (!queued) return;
-    const timer = setTimeout(() => setQueued(null), REASSESS_WAIT_MS);
+    const timer = setTimeout(() => {
+      setQueued(null);
+      // A hidden tab was not refreshed meanwhile (usePolling): read once more, so a new score is not left unseen.
+      router.refresh();
+    }, REASSESS_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [queued]);
+  }, [queued, router]);
   return {
     pending,
     problemFor: (target) => (problem?.key === retryKey(target) ? problem.error : null),
@@ -62,7 +66,7 @@ export function useCvRetryController(scoredAt?: (target: RetryTarget) => number 
 /**
  * Refreshes the page's server data every few seconds while `active` (a CV is being read or assessed), so the ranking
  * and an open profile update on their own (AIV-P1-165 §7; the pattern of useCatalogueEvalController). It stops after
- * `LIVE_REFRESH_LIMIT_MS`, so a CV stuck where the page cannot see it does not reload the ranking forever.
+ * `LIVE_REFRESH_LIMIT_MS` of refreshing in a visible tab, so a CV stuck where the page cannot see it does not reload the ranking forever.
  * shortcut: a fixed limit, then nothing until a reload; back off instead if recruiters leave pages open that long.
  */
 export function useLiveRefresh(active: boolean) {

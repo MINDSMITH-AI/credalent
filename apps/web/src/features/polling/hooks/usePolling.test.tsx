@@ -31,6 +31,20 @@ describe('usePolling (AIV-P1-732)', () => {
     expect(work).toHaveBeenCalledTimes(3);
   });
 
+  // SAFETY: mutation check: back() no longer restarted the interval -> this test failed (two runs 1 ms apart)
+  it('Scenario: returning part-way through an interval runs once, then a full interval later', () => {
+    const work = vi.fn();
+    renderHook(() => usePolling(true, work, MS));
+    show(true);
+    vi.advanceTimersByTime(MS * 2 - 1);
+    show(false);
+    expect(work).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(MS - 1);
+    expect(work).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(work).toHaveBeenCalledTimes(2);
+  });
+
   // SAFETY: mutation check: removed `running ||` from run() -> this test failed
   it('Scenario: runs never overlap', async () => {
     const first = Promise.withResolvers<void>();
