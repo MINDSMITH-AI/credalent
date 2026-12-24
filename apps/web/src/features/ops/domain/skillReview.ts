@@ -2,6 +2,7 @@
 // opened on a proposal; merging and rejecting are the two short dialogs below (two fields at most, so dialogs by the Forms rule).
 import { addSkillAliasSchema, rejectProposalSchema, type SkillCategory, type SkillProposal } from '@credalent/jobs';
 import type { DraftModel, Refusal } from './catalogueEditor.ts';
+import { PAGE_SIZE } from './masterData.ts';
 
 export type ProposalRow = {
   id: string;
@@ -28,6 +29,21 @@ export const mergeTargets = ({ skillEntries }: DraftModel) =>
     .filter((s) => s.status !== 'archived' && s.status !== 'draft')
     .map((s) => ({ key: s.key, name: s.name }));
 
+/** One page of the queue (50, the console's page); a page past the last, after a decision emptied it, shows the last. */
+export function queuePage(rows: readonly ProposalRow[], page: number) {
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const current = Math.min(Math.max(0, page), pageCount - 1);
+  const shown = rows.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
+  return {
+    rows: shown,
+    total: rows.length,
+    page: current,
+    pageCount,
+    from: current * PAGE_SIZE + 1,
+    to: current * PAGE_SIZE + shown.length,
+  };
+}
+
 /** The open dialog: which decision, on which proposal, and what the operator has typed. */
 export type ReviewDialog = {
   kind: 'merge' | 'reject';
@@ -39,8 +55,9 @@ export type ReviewDialog = {
 };
 
 /** What the queue shows and does; the controller hook builds it and the component renders it. */
-export type ReviewView = {
-  rows: ProposalRow[];
+export type ReviewView = ReturnType<typeof queuePage> & {
+  /** Zero-based, as the shared Pager counts. */
+  onPage: (page: number) => void;
   targets: { key: string; name: string }[];
   dialog: ReviewDialog | null;
   error: Refusal | null;

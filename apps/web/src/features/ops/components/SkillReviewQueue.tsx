@@ -1,28 +1,30 @@
 'use client';
 
-import { useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Button,
-  buttonClassName,
-  Card,
   Chip,
+  DataTable,
   Dialog,
   DialogFooter,
-  Empty,
   Field,
+  Pager,
+  RowActions,
   Select,
   Textarea,
+  type DataTableColumn,
 } from '@credalent/ui';
+import { Check, Merge, X } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { FormEvent } from 'react';
 import { skillApproveHref } from '../domain/masterData.ts';
-import type { ReviewView } from '../domain/skillReview.ts';
+import type { ProposalRow, ReviewView } from '../domain/skillReview.ts';
 import { RefusalText } from './CatalogueFormParts.tsx';
 
 /*
- * The skills review queue (AIV-P1-558): every proposal the assistant made from a job description, with the excerpt it
- * rests on and the nearest existing skills. Nothing here is a skill until an operator approves it. Approve opens the Add
+ * The skills review queue (AIV-P1-558): every proposal made from a job description, with the excerpt it rests on and
+ * the nearest existing skills. Nothing here is a skill until an operator approves it. Approve opens the Add
  * skill form on the proposal (a skill needs five level descriptions, so a page, not a dialog); Merge and Reject are two
  * short fields each, so dialogs by the Forms rule. No artboard draws this page yet.
  */
@@ -101,51 +103,130 @@ function DecisionDialog({ view }: { view: ReviewView }) {
   );
 }
 
-/** The pending proposals, each a card with its three decisions. */
+const none = (text: string) => <span className="text-text-2">{text}</span>;
+
+const queueColumns = (
+  t: ReturnType<typeof useTranslations<'ops.catalogue.review'>>,
+  tc: ReturnType<typeof useTranslations<'ops.catalogue.skills.form.categories'>>,
+  zone: string,
+  onOpen: ReviewView['onOpen'],
+): DataTableColumn<ProposalRow>[] => [
+  { id: 'name', header: t('columns.name'), cell: (row) => <span className="font-bold text-text">{row.name}</span> },
+  {
+    id: 'excerpt',
+    header: t('columns.excerpt'),
+    // One line, so every row is one height; the whole excerpt is on hover and on the Approve form.
+    cell: (row) =>
+      row.excerpt ? (
+        <span className="block max-w-xs truncate text-text-2" title={row.excerpt}>
+          {row.excerpt}
+        </span>
+      ) : (
+        none(t('noExcerpt'))
+      ),
+  },
+  {
+    id: 'nearest',
+    header: t('columns.nearest'),
+    cell: (row) =>
+      row.nearest.length ? (
+        <span className="flex flex-wrap gap-1">
+          {row.nearest.map((n) => (
+            <Chip key={n.key}>{n.name}</Chip>
+          ))}
+        </span>
+      ) : (
+        none(t('noNearest'))
+      ),
+  },
+  {
+    id: 'category',
+    header: t('columns.category'),
+    nowrap: true,
+    cell: (row) => (row.categoryGuess ? tc(row.categoryGuess) : none(t('noGuess'))),
+  },
+  {
+    id: 'proposed',
+    header: t('columns.proposed', { timeZone: zone }),
+    nowrap: true,
+    cell: (row) => t('proposedAt', { at: row.proposedAt }),
+  },
+  {
+    id: 'actions',
+    header: t('columns.actions'),
+    actions: true,
+    cell: (row) => (
+      <RowActions
+        actions={[
+          {
+            id: 'approve',
+            label: t('approve.label'),
+            name: t('approve.action', { name: row.name }),
+            icon: <Check aria-hidden="true" className="size-4" />,
+            link: <Link href={skillApproveHref(row.id) as Route} />,
+          },
+          {
+            id: 'merge',
+            label: t('merge.label'),
+            name: t('merge.action', { name: row.name }),
+            icon: <Merge aria-hidden="true" className="size-4" />,
+            onClick: () => onOpen('merge', row),
+          },
+          {
+            id: 'reject',
+            label: t('reject.label'),
+            name: t('reject.action', { name: row.name }),
+            icon: <X aria-hidden="true" className="size-4" />,
+            onClick: () => onOpen('reject', row),
+          },
+        ]}
+      />
+    ),
+  },
+];
+
+/**
+ * The pending proposals as the console's table: one row each, three icon decisions, 50 a page (AIV-P1-727). Reject is
+ * the cross, not a bin: a rejected proposal is kept, so its name stays quiet for 90 days.
+ */
 export function SkillReviewQueue({ view }: { view: ReviewView }) {
   const t = useTranslations('ops.catalogue.review');
   const tc = useTranslations('ops.catalogue.skills.form.categories');
+  const tt = useTranslations('tableCards');
+  const tp = useTranslations('pager');
+  const zone = zoneLabel(useTimeZone());
+  const columns = queueColumns(t, tc, zone, view.onOpen);
   return (
-    <div className="flex flex-col gap-4">
-      {view.rows.length === 0 && (
-        <Card flush>
-          <Empty level={2} title={t('empty')} />
-        </Card>
-      )}
-      {/* shortcut: every pending proposal is listed; page it (shared Pager, 50) when the queue outgrows a screen. */}
-      <ul className="flex flex-col gap-4">
-        {view.rows.map((row) => (
-          <li key={row.id}>
-            <Card as="article" level={2} title={row.name} contentClassName="flex flex-col gap-4">
-              {row.excerpt && (
-                <div className="flex flex-col gap-1">
-                  <p className="text-label text-text">{t('excerpt')}</p>
-                  <blockquote className="text-body text-text-2">{row.excerpt}</blockquote>
-                </div>
-              )}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-label text-text">{t('nearest')}</span>
-                {row.nearest.length ? (
-                  row.nearest.map((n) => <Chip key={n.key}>{n.name}</Chip>)
-                ) : (
-                  <span className="text-body text-text-2">{t('noNearest')}</span>
-                )}
-                {row.categoryGuess && <Chip>{t('guess', { category: tc(row.categoryGuess) })}</Chip>}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Link href={skillApproveHref(row.id) as Route} className={buttonClassName('secondary')}>
-                  {t('approve.action', { name: row.name })}
-                </Link>
-                <Button onClick={() => view.onOpen('merge', row)}>{t('merge.action', { name: row.name })}</Button>
-                <Button variant="destructive" onClick={() => view.onOpen('reject', row)}>
-                  {t('reject.action', { name: row.name })}
-                </Button>
-              </div>
-            </Card>
-          </li>
-        ))}
-      </ul>
+    <>
+      <DataTable
+        caption={t('caption')}
+        columns={columns}
+        rows={view.rows}
+        getRowId={(row) => row.id}
+        emptyMessage={t('empty')}
+        stackBelow={{
+          title: 'name',
+          action: 'actions',
+          sortLabel: tt('sortLabel'),
+          ascendingLabel: tt('ascending'),
+          descendingLabel: tt('descending'),
+        }}
+        footer={
+          view.total > 0 && (
+            <Pager
+              page={view.page}
+              pages={view.pageCount}
+              onPage={view.onPage}
+              summary={tp('summary', { from: view.from, to: view.to, total: view.total })}
+              label={tp('label')}
+              previousLabel={tp('previous')}
+              nextLabel={tp('next')}
+              status={tp('status', { page: view.page + 1, pages: view.pageCount })}
+            />
+          )
+        }
+      />
       <DecisionDialog view={view} />
-    </div>
+    </>
   );
 }
