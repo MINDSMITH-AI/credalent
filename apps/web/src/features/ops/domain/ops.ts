@@ -17,9 +17,23 @@ export const OPS_SECTION_PAGES: Record<
   quality: '/ops/quality',
 };
 
+/**
+ * The billing screens (AIV-P5-039 onward), from the artboards' "Billing and plans" group. Linked only while the pilot
+ * is off: with it on they are not found (ADR-023 point 1), so the sidebar offers no way to them.
+ */
+export const BILLING_SECTIONS = ['plans', 'features'] as const;
+export type BillingSection = (typeof BILLING_SECTIONS)[number];
+export const BILLING_SECTION_PAGES: Record<BillingSection, '/ops/billing/plans' | '/ops/billing/features'> = {
+  plans: '/ops/billing/plans',
+  features: '/ops/billing/features',
+};
+
 /** The section a console path belongs to, for the sidebar's current item: `home` for /ops itself. */
-export function activeOpsSection(pathname: string): OpsSection | 'home' | undefined {
+export function activeOpsSection(pathname: string): OpsSection | BillingSection | 'home' | undefined {
   if (pathname === '/ops') return 'home';
+  // Creating a subscription is reached from the plans, so every other billing page marks Plans.
+  if (pathname.startsWith('/ops/billing/'))
+    return pathname.startsWith(BILLING_SECTION_PAGES.features) ? 'features' : 'plans';
   return OPS_SECTIONS.find((id) => pathname === `/ops/${id}` || pathname.startsWith(`/ops/${id}/`));
 }
 

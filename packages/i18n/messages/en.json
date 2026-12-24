@@ -2056,7 +2056,9 @@
       "moderation": "Moderation",
       "master-data": "Master data",
       "audit": "Audit log",
-      "quality": "Scoring quality"
+      "quality": "Scoring quality",
+      "plans": "Plans and pricing",
+      "features": "Feature master"
     },
     "workspaces": {
       "title": "Workspaces",

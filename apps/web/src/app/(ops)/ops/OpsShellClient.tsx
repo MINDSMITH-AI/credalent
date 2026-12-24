@@ -4,7 +4,13 @@ import { useTranslations } from '@credalent/i18n/react';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { opsNavIcons } from '@/features/ops/components/opsNavIcons.tsx';
-import { activeOpsSection, OPS_SECTION_PAGES, OPS_SECTIONS } from '@/features/ops/domain/ops.ts';
+import {
+  activeOpsSection,
+  BILLING_SECTION_PAGES,
+  BILLING_SECTIONS,
+  OPS_SECTION_PAGES,
+  OPS_SECTIONS,
+} from '@/features/ops/domain/ops.ts';
 import { AppShell } from '@/features/shell/components/AppShell.tsx';
 import { initials } from '@credalent/ui/initials';
 import type { ThemeChoice } from '@/features/shell/domain/shell.ts';
@@ -15,10 +21,13 @@ import { signOut } from '@/features/sign-in/services/signOut.ts';
 // from the path and the theme switch shares the recruiter app's cookie.
 export function OpsShellClient({
   operator,
+  billing,
   theme,
   children,
 }: {
   operator: { name: string; email: string };
+  /** Whether the billing screens exist here: false while the pilot runs, and then they are not linked. */
+  billing: boolean;
   theme: ThemeChoice;
   children: ReactNode;
 }) {
@@ -44,6 +53,12 @@ export function OpsShellClient({
           ...OPS_SECTIONS.map((id) => ({
             id,
             href: OPS_SECTION_PAGES[id],
+            label: t(`nav.${id}`),
+            icon: opsNavIcons[id],
+          })),
+          ...(billing ? BILLING_SECTIONS : []).map((id) => ({
+            id,
+            href: BILLING_SECTION_PAGES[id],
             label: t(`nav.${id}`),
             icon: opsNavIcons[id],
           })),

@@ -2,6 +2,7 @@ import { defaultLocale, defaultTimeZone, getTranslations, intlConfig } from '@cr
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { readTheme } from '@/features/shell/services/request.ts';
+import { pilotMode } from '@/server/flags';
 import { platformOperator } from '@/server/operator';
 import { ConsoleOpened } from './ConsoleOpened.tsx';
 import { RootIntl } from '@/features/shell/components/RootIntl.tsx';
@@ -36,6 +37,7 @@ export default async function OpsLayout({ children }: { children: ReactNode }) {
       <OpsShellClient
         // Who is acting, on every page: the operator's own name and email (AIV-P2-052).
         operator={{ name: operator.name, email: operator.email }}
+        billing={!pilotMode()}
         theme={theme}
       >
         <ConsoleOpened />

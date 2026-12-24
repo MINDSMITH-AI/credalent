@@ -28,11 +28,15 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-const show = (path = '/ops') => {
+const show = (path = '/ops', billing = false) => {
   pathname = path;
   return render(
     <IntlProvider {...intl}>
-      <OpsShellClient operator={{ name: 'Pia Platform', email: 'pia.platform@example.com' }} theme="light">
+      <OpsShellClient
+        operator={{ name: 'Pia Platform', email: 'pia.platform@example.com' }}
+        billing={billing}
+        theme="light"
+      >
         <p>Page</p>
       </OpsShellClient>
     </IntlProvider>,
@@ -58,7 +62,18 @@ describe('The console shell', () => {
       'Audit log',
       'Scoring quality',
     ]);
-    expect(nav().textContent).not.toMatch(/Coming later|Billing|Credalent operations/);
+    expect(nav().textContent).not.toMatch(/Coming later|Billing|Plans|Feature master|Credalent operations/);
+  });
+
+  // Owner, 24 Dec 2026: the billing screens were built but nothing in the console led to them.
+  it('with the pilot off, links the plans and the feature master, and marks the one in view', () => {
+    show('/ops/billing/features', true);
+    const links = within(nav()).getAllByRole('link');
+    expect(links.slice(-2).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Plans and pricing', '/ops/billing/plans'],
+      ['Feature master', '/ops/billing/features'],
+    ]);
+    expect(within(nav()).getByRole('link', { name: 'Feature master' }).getAttribute('aria-current')).toBe('page');
   });
 
   it('marks the current section, also for a nested page', () => {
