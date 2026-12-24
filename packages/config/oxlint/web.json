@@ -122,6 +122,10 @@
             "patterns": [
               { "group": ["**/components/**"], "message": "hooks/ may not import components (ADR-003)." },
               {
+                "group": ["@tanstack/*"],
+                "message": "Server state stays on the server; a client cache needs a new ADR (ADR-003 point 4)."
+              },
+              {
                 "group": [
                   "@/features/*/hooks/**",
                   "@/features/*/services/**",
