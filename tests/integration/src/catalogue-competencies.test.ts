@@ -566,4 +566,26 @@ describe('AIV-P1-686: skill links on an industry kit competency', () => {
       await expect(saveKitCompetency(at, { skills: [{ ...prometheus, importance }] })).rejects.toThrow();
     expect(await published()).toEqual(before);
   });
+
+  it('a skill at its limit of 30 links gains no more from a competency editor, and says so', async () => {
+    const at = await kitCompetency();
+    const catalogue = await published();
+    const skill = catalogue.skills.find((k) => k.key === 'prometheus');
+    if (!skill) throw new Error('the seed has the skill prometheus');
+    const free = catalogue.competencies.filter(
+      (c) =>
+        c.state === 'published' &&
+        !skill.links.some((l) => l.packKey === null && nameKey(l.competency) === nameKey(c.name)),
+    );
+    const added = free
+      .slice(0, 30 - skill.links.length)
+      .map((c) => ({ packKey: null, competency: c.name, importance: 2, role: 'supporting' as const }));
+    expect(skill.links.length + added.length).toBe(30);
+    await resaveSkill(skill.key, `${skill.description} Linked widely for the test.`, added);
+    const before = await published();
+    const links = await kitLinks(at, before.version);
+    expect(links.map((l) => l.skill)).not.toContain('prometheus');
+    expect(await outcome(saveKitCompetency(at, { skills: [...links, prometheus] }))).toBe('link_limit');
+    expect(await published()).toEqual(before);
+  });
 });

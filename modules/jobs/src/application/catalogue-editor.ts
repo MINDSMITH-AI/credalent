@@ -166,7 +166,7 @@ const assertLinkable = (
     const found = draft.skills.find((k) => k.key === skill);
     if (!found || isArchived(found)) throw new CatalogueError('link_target', { field: 'skills' });
     const elsewhere = found.links.filter((l) => l.packKey !== at.packKey || nameKey(l.competency) !== nameKey(at.name));
-    if (elsewhere.length >= MAX_SKILL_LINKS) throw new CatalogueError('link_target', { field: 'skills' });
+    if (elsewhere.length >= MAX_SKILL_LINKS) throw new CatalogueError('link_limit', { field: 'skills' });
   }
 };
 /** Refuses a new or renamed entry that reads like another unless the operator gave a reason to go on. */

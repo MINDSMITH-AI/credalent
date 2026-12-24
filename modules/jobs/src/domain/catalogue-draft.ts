@@ -412,6 +412,7 @@ export const CATALOGUE_ERROR_CODES = [
   'alias_taken',
   'link_twice',
   'link_target',
+  'link_limit',
   'core_not_applied',
   'core_limit',
   'evidence_required',
