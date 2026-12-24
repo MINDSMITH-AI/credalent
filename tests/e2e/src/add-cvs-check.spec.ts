@@ -16,7 +16,7 @@ import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-214, a step of J2: upload, check and confirm CVs in the Add CVs dialog, end to end. The browser PUTs each CV to
 // Azurite with the signed URL, the upload settles clean at once (MALWARE_SCANNING off, as on dev), and the check and
-// the add read the stored files on the server. Each test has its own approved workspace (as import.spec.ts does), so
+// the add read the stored files on the server. Each test has its own approved workspace, so
 // no seeded job, count or screenshot changes, and a rerun never meets "Already on this job". Synthetic files only.
 const CONFIRMATION = 'I am responsible for having the right to process these CVs for Senior AI Engineer.';
 const pdf = (name: string) => ({

@@ -392,7 +392,7 @@ async function journey(client: Client, page: Page, workspaceId: string, adminId:
     title: 'Platform Engineer',
     jobTypeId: 'ai_llm_engineering',
     description:
-      // The words the fake model's rubric draft cites (ai-fixtures.json), as pilot-journey.spec.ts writes them.
+      // The words the fake model's rubric draft cites (ai-fixtures.json), as recruiter-journey.spec.ts writes them.
       'You will ship and run LLM assistants and retrieval systems that real merchants use every day. You will build ' +
       'the eval sets and retrieval metrics that decide what we ship. You will write production Python services, with ' +
       'tests, and deploy them yourself. You keep latency, cost per request and incidents in check. ' +

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-const name = process.argv[2] ?? 'aivera_e2e';
+const name = process.argv[2] ?? 'credalent_e2e';
 if (!/^[a-z0-9_]+$/.test(name) || name === 'aivera') throw new Error('usage: node fresh-db.mjs [name], not "aivera"');
 const port = process.env.PGPORT ?? '5432';
 const url = (user, database) => `postgres://${user}:local_dev_only@localhost:${port}/${database}`;

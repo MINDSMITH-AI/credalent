@@ -109,7 +109,6 @@ async function indexRecordedEvidence(workspaceId: string) {
 }
 
 export default async function seed() {
-  process.env['E2E_SEEDED_AT'] = seededAt.toISOString();
   const db = createDb(DATABASE_URL, { max: 1 });
   // Seed sign-ins say email_verified: true, so which issuer is trusted does not matter here.
   const identity = createIdentity(db, { trustedIssuer: 'e2e-seed' });

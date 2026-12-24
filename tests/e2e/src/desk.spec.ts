@@ -236,7 +236,7 @@ async function saveDraft(page: Page, title: string) {
 }
 
 test('Scenario: A solo recruiter approves a draft from My desk', async ({ page }) => {
-  // A solo workspace of its own: Nadia's must stay empty for jobs-list.spec.ts "Empty workspace".
+  // A solo workspace of its own: Nadia's must stay empty (seed.ts).
   const solo = `solo.desk.${Date.now()}@example.com`;
   await approvedWorkspace(solo, `Solo ${Date.now()}`);
   await signIn(page, { email: solo });

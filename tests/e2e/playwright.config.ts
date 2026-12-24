@@ -74,7 +74,7 @@ export default defineConfig({
   reportSlowTests: { max: 5, threshold: 30_000 },
   // The HTML report carries both, and CI uploads it when a test fails (AIV-P0-032).
   use: { baseURL: mainOrigin, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
-  // CI shards by project (AIV-P0-929, e2e.yml): "gallery" in four (AIV-P1-299), then "publish" and
+  // CI shards by project (AIV-P0-929, e2e.yml): "gallery" in two (AIV-P1-299, AIV-P1-729), then "publish" and
   // "unconfigured" with --no-deps against their own database, since plain --shard keeps "publish" and "gallery" in one
   // shard.
   projects: [
@@ -175,7 +175,7 @@ export default defineConfig({
         // AIV-P1-224: the stand-in MCP client for oauth.spec.ts (server/oauth.ts TEST_CLIENT).
         OAUTH_TEST_CLIENT: 'on',
         // AIV-P1-165: sending on, for the specs of the send features (invitations, rubric emails, publishing); the
-        // unconfigured app below keeps the pilot's default, off (pilot-no-send.unconfigured.spec.ts).
+        // unconfigured app below keeps the pilot's default, off (the *.unconfigured specs).
         OUTBOUND: 'on',
         // AIV-P5-014: the website's "Tell us the role you need" writes here; the other apps have none, so no button.
         TEAM_INBOX: 'team@credalent.example',
@@ -199,7 +199,7 @@ export default defineConfig({
               DATABASE_URL: databaseUrl,
               NEXT_DIST_DIR: '.next-e2e-unconfigured',
               ...recruiterAuth,
-              // candidate-sign-in.unconfigured.spec.ts checks the candidate site without candidate sign-in settings.
+              // The candidate site without candidate sign-in settings (apps/web/src/proxy.test.ts proves the redirect).
               PILOT_MODE: 'off',
               // AIV-P1-307: the key and public origin the pilot has, with OUTBOUND unset (off): the interview invitation's text
               // is made for the recruiter to copy, and queues nothing.

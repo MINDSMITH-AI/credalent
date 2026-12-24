@@ -190,6 +190,23 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
     await expect(rows.filter({ hasText: JOB })).toContainText('Evidence sent');
     // The journey's one axe check, at its main state; the dark theme is dark-sweep.spec.ts.
     await expectAccessible(page);
+    // Stored: the request is answered, and the second application is kept as withdrawn.
+    const left = await asAp(
+      async (ctx) => ({
+        requests: (
+          await ctx.tx.execute<{ status: string }>(sql`select r.status from evidence.request r
+            join candidates.person p on p.id = r.candidate_id where p.display_name = ${name}`)
+        ).map((row) => row.status),
+        stages: (
+          await ctx.tx.execute<{ title: string; stage: string }>(sql`select j.title, a.stage
+            from intake.application a join jobs.job j on j.id = a.job_id
+            join candidates.person p on p.id = a.person_id where p.display_name = ${name}`)
+        ).map((row) => `${row.title}: ${row.stage}`),
+      }),
+      EMPLOYER,
+    );
+    expect(left.requests).toEqual(['answered']);
+    expect(left.stages).toContain(`${OTHER_JOB}: withdrawn`);
   });
 
   await test.step('free CV check: a two-column CV passes three of four, and reads against one job', async () => {

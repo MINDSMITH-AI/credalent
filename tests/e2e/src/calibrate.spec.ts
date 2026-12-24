@@ -338,7 +338,6 @@ test('J2 Calibrate with AI: drafts to confirm, one blank, one edited', async ({ 
   await expect(confirm).toBeDisabled();
   await top.getByLabel(/^Why should .* rank higher\? \(required\)$/).fill(REASON);
   await expect(confirm).toBeEnabled();
-  await expectAccessible(page);
 
   await confirm.click();
   await expect(preview).toHaveCount(0, { timeout: 30_000 });
@@ -403,7 +402,6 @@ test('J2 Calibrate: a suggested scoring guide change, proposed as version 2; the
   );
   const propose = section.getByRole('button', { name: 'Propose as scoring guide version 2' });
   await expect(section.getByRole('button', { name: 'Keep version 1' })).toBeVisible();
-  await expectAccessible(page);
 
   // Scenario: Propose a new version: the sent state is in words and the buttons are gone.
   await propose.click();

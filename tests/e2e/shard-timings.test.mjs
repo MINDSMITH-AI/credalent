@@ -6,7 +6,7 @@ import { test } from 'node:test';
 // is seen in review, and the whole suite's test time has a ceiling.
 // shortcut: 25 minutes, the rebuilt suite's measured 23 plus room for a few features, not the 15 the rulebook aims at:
 // `next dev` renders each page about twice as slowly as a build (measured, AIV-P1-729). Lower it to 15 when the suite
-// runs on a production build.
+// runs on a production build (AIV-P1-730).
 const timings = JSON.parse(readFileSync(new URL('shard-timings.json', import.meta.url), 'utf8'));
 const specs = readdirSync(new URL('src', import.meta.url)).filter((file) => file.endsWith('.spec.ts'));
 

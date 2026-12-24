@@ -32,8 +32,7 @@ import { approvedWorkspace } from './workspaces.ts';
 // the contracts as workspaces.ts makes one; ops-approvals.spec.ts proves those screens) with no hiring owner, so she
 // approves the rubric and records the decision herself, as the pilot runs it. The rubric comes from the fake model
 // (ai-fixtures.json, senior-ai-engineer). Reads and assessments are written as the worker leaves them (cv-status.spec.ts).
-// shortcut: CVs arrive through intake's contract because the harness has no Blob storage (add-applicants.spec.ts);
-// drive the Add CVs dialog when e2e gets Azurite.
+// CVs arrive through intake's contract: the upload itself, through the Add CVs dialog, is add-cvs-check.spec.ts.
 
 const DESCRIPTION =
   'You will ship and run LLM assistants and retrieval systems that real merchants use every day. You will build ' +

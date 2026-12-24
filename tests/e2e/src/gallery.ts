@@ -2,8 +2,6 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { choose, nativeOf } from './choose.ts';
 
-export const themes = ['light', 'dark'] as const;
-
 /**
  * Zero axe violations on the whole page, of any impact (stricter than serious and critical only, AIV-P0-032); a failure
  * names each rule, its impact and the selectors. The Next.js dev-tools badge is not ours.

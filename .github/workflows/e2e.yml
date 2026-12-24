@@ -87,9 +87,8 @@ jobs:
           # A spec name is a path; never let the shell expand it.
           set -f
           if [ "$MODE" = smoke ]; then
-            # --no-deps: "publish" would otherwise run the whole gallery first. shortcut: a pull request that changes only
-            # product code runs the smoke list, not the specs of the feature it touched; the full run (twice a week, the
-            # "full-e2e" label, before a promotion to test) covers it. Upgrade with a path-to-spec map if a break slips through.
+            # --no-deps: "publish" would otherwise run the whole gallery first. SPECS are the specs the pull request
+            # changed and those of the front-end features it changed (pr.yml "changes", tests/e2e/changed-specs.mjs).
             files=$(grep -v '^#' tests/e2e/smoke.txt)
             # shellcheck disable=SC2086
             pnpm e2e --no-deps $files $SPECS

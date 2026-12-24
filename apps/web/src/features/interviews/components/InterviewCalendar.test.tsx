@@ -90,7 +90,8 @@ describe('InterviewCalendar', () => {
   });
 
   // SAFETY: mutation check: dropped revert() from eventDrop (the calendar keeps the dragged time) -> this test failed
-  // The calendar is handed no save action, only onMove (CalendarSection passes the dialog's onOpen): a drop cannot save.
+  // The browser test this replaced recorded "eventDrop saved the new time itself": that cannot be written here, the
+  // calendar is handed no save action, only onMove (CalendarSection passes the dialog's onOpen).
   it('a dragged interview goes back, and only the dialog is asked for, at the time in the workspace time zone', () => {
     const schedule = actions();
     show(schedule);

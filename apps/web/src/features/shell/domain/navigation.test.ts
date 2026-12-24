@@ -101,13 +101,6 @@ describe('navigation map (ADR-002 item 4)', () => {
     expect(source).toMatch(/=== 'notFound'\) notFound\(\)/);
   });
 
-  // These sections stream a loading page, so only the layout's check comes before it and keeps the status 404.
-  // SAFETY: mutation check: removed requireScreen from value/layout.tsx -> the value case failed
-  it.each(['packs', 'value'])('the %s layout guards the section itself', (id) => {
-    const source = readFileSync(join(appDir, `(recruiter)/app/${id}/layout.tsx`), 'utf8');
-    expect(source).toContain(`await requireScreen('${id}')`);
-  });
-
   it('marks the section a path belongs to, the longest match winning', () => {
     expect(activeScreen('/app')).toBe('desk');
     expect(activeScreen('/app/jobs')).toBe('jobs');

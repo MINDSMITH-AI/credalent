@@ -36,9 +36,10 @@ export async function signIn(page: Page, options: SignInOptions = {}) {
   const { email = 'alex@example.com', verified = true, from = '/sign-in' } = options;
   const button = options.button ?? 'Continue with email';
   loadHydrated(page);
-  // Only the plain sign-in is saved: any other option changes what the provider says, which is what its test checks.
-  const plain = Object.keys(options).every((key) => key === 'email' || key === 'name');
-  const key = plain ? `${email} ${options.name ?? ''}` : undefined;
+  // Only the plain sign-in is saved, the recruiter's or the candidate's (`from` with no `next`): any other option
+  // changes what the provider says, which is what its test checks.
+  const plain = Object.keys(options).every((key) => ['email', 'name', 'from'].includes(key)) && !from.includes('?');
+  const key = plain ? `${from} ${email} ${options.name ?? ''}` : undefined;
   // A sign-in page a redirect already opened keeps its `next`, so that one goes through the screens too.
   const session = key === undefined || onSignIn(page) ? undefined : saved.get(key);
   if (session) {
@@ -46,8 +47,10 @@ export async function signIn(page: Page, options: SignInOptions = {}) {
     await page.goto(session.landed);
     // A session the app no longer takes (signed out everywhere, idle) signs in through the screens again.
     if (!onSignIn(page)) return;
-    await page.context().clearCookies();
+    for (const { name } of session.cookies) await page.context().clearCookies({ name });
   }
+  // Only what this sign-in sets is saved, never another person's session already in the context.
+  const before = new Set((await page.context().cookies()).map((cookie) => `${cookie.domain} ${cookie.name}`));
   // Stays on a sign-in page a redirect already opened, so its `next` is kept.
   if (options.from || !page.url().includes('/sign-in')) await page.goto(from);
   const tenant = page.getByRole('heading', { name: 'Mock tenant sign-in' });
@@ -80,7 +83,9 @@ export async function signIn(page: Page, options: SignInOptions = {}) {
       () => true,
       () => false,
     );
-  if (landed) saved.set(key, { cookies: await page.context().cookies(), landed: new URL(page.url()).pathname });
+  if (!landed) return;
+  const cookies = (await page.context().cookies()).filter((cookie) => !before.has(`${cookie.domain} ${cookie.name}`));
+  saved.set(key, { cookies, landed: new URL(page.url()).pathname });
 }
 
 const SESSION = '__Host-credalent-session';
@@ -148,14 +153,5 @@ const signedIn =
     await use(page);
   };
 
-/**
- * The synthetic cast's roles (seed.ts, personas.md) as pages signed in through the mocked tenant: AP runs workspace
- * "Demo", Hana Owner is a hiring owner there, Sara Al Qahtani has a candidate account.
- * Each signs in the test's own `page`, so a test takes one of them.
- */
-export const test = base.extend<Record<'recruiter' | 'hiringOwner' | 'candidate' | 'anonymous', Page>>({
-  recruiter: signedIn({ email: 'ap@example.com' }),
-  hiringOwner: signedIn({ email: 'hana.owner@example.com' }),
-  candidate: signedIn({ email: 'sara@example.com', from: '/candidates/sign-in' }),
-  anonymous: ({ page }, use) => use(page),
-});
+/** AP, who runs the seeded workspace "Demo" (seed.ts, personas.md), signed in on the test's own `page`. */
+export const test = base.extend<{ recruiter: Page }>({ recruiter: signedIn({ email: 'ap@example.com' }) });
