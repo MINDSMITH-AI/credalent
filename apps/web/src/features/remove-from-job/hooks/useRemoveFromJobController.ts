@@ -1,4 +1,3 @@
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { usePending } from '@/features/pending';
 import { reasonComplete, type RemovalReason, type RemovalTarget, type RemoveFromJobView } from '../domain/removal.ts';
@@ -12,7 +11,6 @@ import * as actions from '../services/removeFromJob.ts';
 export function useRemoveFromJobController(
   services: Pick<typeof actions, 'removeFromJob' | 'restoreToJob' | 'countOpenRequests'> = actions,
 ): RemoveFromJobView {
-  const router = useRouter();
   const [preview, setPreview] = useState<RemoveFromJobView['preview']>(null);
   const [opened, setOpened] = useState(0);
   const [reason, setReason] = useState<RemovalReason | null>(null);
@@ -30,7 +28,8 @@ export function useRemoveFromJobController(
         .catch(() => ({ ok: false }) as const);
       if (!result.ok) return setRestoreFailed(true);
       setDone({ kind: 'restored', restored: targets.filter((t) => result.restored.includes(t.applicationId)) });
-      router.refresh();
+      // No router.refresh(): the action's revalidatePath returns the new page, and a refresh beside it would read it twice
+      // (AIV-P1-171, AIV-P1-734).
     });
 
   return {
@@ -74,7 +73,8 @@ export function useRemoveFromJobController(
         total: preview.targets.length,
       });
       setPreview(null);
-      router.refresh();
+      // No router.refresh(): the action's revalidatePath returns the new page, and a refresh beside it would read it twice
+      // (AIV-P1-171, AIV-P1-734).
     },
     onCancel: () => setPreview(null),
     done,
