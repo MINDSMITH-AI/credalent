@@ -3,7 +3,7 @@
 id: english-required
 input:
   jobType: software_engineering
-  evidence: 'Services you built and ran, incident write-ups, code reviews, design notes'
+  evidence: 'Repositories, shipped products, code reviews'
   title: 'Backend Engineer, Payments'
 sources:
   - id: S1
@@ -21,7 +21,7 @@ expected:
 # started by the owner); the prompt hash below makes a prompt change refuse it.
 recorded:
   promptVersion: jobs.draftCompetencies@16
-  promptHash: e7f832791bdb
+  promptHash: 54a650d9cd32
   output:
     competencies:
       - name: Building and running the payments API
