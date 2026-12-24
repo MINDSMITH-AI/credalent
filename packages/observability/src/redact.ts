@@ -413,6 +413,9 @@ export const redactingLogRecordProcessor: LogRecordProcessor = {
     const type = record.attributes['error.type'];
     if (type !== undefined && record.attributes['err.type'] === undefined) record.setAttribute('err.type', type);
     if (typeof record.body === 'string') record.body = stripQuery(record.body);
+    // The last line of defence must not rely on the emitter: a structured, numeric or boolean body is judged under the
+    // personal-data word `body`, so none of its values is exported (AIV-P1-164).
+    else if (record.body !== undefined) record.body = scrub('body', record.body) as SdkLogRecord['body'];
   },
   forceFlush: done,
   shutdown: done,

@@ -32,7 +32,7 @@ function exportSpan(
   return exporter.getFinishedSpans()[0];
 }
 
-function exportLog(attributes: Record<string, string>, body = 'template') {
+function exportLog(attributes: Record<string, string>, body: SdkLogRecord['body'] = 'template') {
   const exporter = new InMemoryLogRecordExporter();
   const provider = new LoggerProvider({
     processors: [redactingLogRecordProcessor, new SimpleLogRecordProcessor({ exporter })],
@@ -301,6 +301,24 @@ describe('Scenario: URLs lose their query strings', () => {
 });
 
 const TOKEN = 'synthetic_share_token_for_tests_only_000000'; // 43 base64url characters, synthetic
+
+describe('Scenario: The log scrubber scrubs every log body, not only strings (AIV-P1-164)', () => {
+  // Emitted straight to the logs API, bypassing pino's own redaction.
+  // SAFETY: mutation check: removed the non-string body branch from redactingLogRecordProcessor -> all five tests failed
+  it.each<[string, SdkLogRecord['body']]>([
+    ['an object', { candidateName: 'Sara Al Qahtani', email: 'sara@example.com' }],
+    ['an array', ['Arjun Menon', 'arjun@example.com']],
+    ['a nested object', { candidate: { contact: { name: 'Arjun Menon', email: 'arjun@example.com' } } }],
+    ['an array of rows', { rows: [{ name: 'Arjun Menon', email: 'arjun@example.com' }] }],
+  ])('%s body exports no personal data', (_, body) => {
+    expect(JSON.stringify(exportLog({}, body)?.body)).not.toMatch(/Sara|Arjun|example\.com/);
+  });
+
+  it('a number or boolean body does not pass through as a value', () => {
+    expect(exportLog({}, 42)?.body).toBe(REDACTED);
+    expect(exportLog({}, true)?.body).toBe(REDACTED);
+  });
+});
 
 describe('Scenario: Tokens never reach telemetry (AIV-P1-403)', () => {
   // Token-bearing routes as they appear in the address, one row each; the route-table test below keeps it complete.
