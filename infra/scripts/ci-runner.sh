@@ -15,15 +15,14 @@ profile="ci-$n"
 
 # --mount none: no folder of this Mac is visible in the VM, so a job cannot read or change the owner's files.
 # --activate=false: this Mac's Docker context stays on the owner's own Colima, which local tests use.
-# The size is for a new VM only; one that exists starts as it was last sized. The flags used to go on every start, which
-# put a VM the owner had raised to 16 GB back to 10, and the browser job (three dev servers) was killed for memory (AIV-P1-738).
-if ! colima status -p "$profile" > /dev/null 2>&1; then
-  if [ -e "$HOME/.colima/$profile/colima.yaml" ]; then
-    colima start -p "$profile" --activate=false
-  else
-    colima start -p "$profile" --cpus 4 --memory 16 --disk 100 --mount none --activate=false
-  fi
-fi
+# The browser job (three dev servers) needs 16 GB: at 10 it was killed for memory (AIV-P1-738). A new VM gets that size.
+# One that exists keeps its own, raised to 16 GB if it is smaller: the size flags used to go on every start, which put a
+# VM the owner had raised back to 10. --mount none goes on every start, so a saved mount never reaches a runner.
+config="$HOME/.colima/$profile/colima.yaml"
+size='--cpus 4 --memory 16 --disk 100'
+[ -e "$config" ] && size=$(awk '/^memory:/ && $2 < 16 { print "--memory 16" }' "$config")
+# shellcheck disable=SC2086 # $size is a list of flags, or empty
+colima status -p "$profile" > /dev/null 2>&1 || colima start -p "$profile" $size --mount none --activate=false
 
 vm() { colima ssh -p "$profile" -- sudo "$@"; }
 
