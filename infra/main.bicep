@@ -41,6 +41,10 @@ param malwareScanning bool = false
 param adminSecondFactor bool = false
 @description('The recruiter pilot (AIV-P2-094): the candidate site answers 404 and no price or plan shows. On in dev and the pilot; the owner turns it off without a rebuild (docs/runbooks/pilot-environment.md).')
 param pilotMode bool = true
+@description('MAINTENANCE (AIV-P1-347): true takes the web app down behind the branded 503 without a rebuild; the probes keep answering.')
+param maintenance bool = false
+@description('STATUS_URL: the https status page the branded 503 links to; empty shows no link.')
+param statusUrl string = ''
 @description('Email, invitations and public job listings leave the app (AIV-P1-165). On in dev and test, off in the pilot until the owner decides (owner, 1 Dec 2026; AIV-P1-212).')
 param outbound bool = false
 
@@ -232,6 +236,8 @@ module web 'modules/web.bicep' = {
     aiServiceUrl: empty(aiServiceAudience) ? '' : aiService!.outputs.url
     aiServiceAudience: aiServiceAudience
     samplingRatio: samplingRatio
+    maintenance: maintenance
+    statusUrl: statusUrl
   }
 }
 

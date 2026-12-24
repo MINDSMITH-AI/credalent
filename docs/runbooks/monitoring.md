@@ -35,7 +35,7 @@ Repository reads and profile expansions wait, retried every 15 minutes, and the 
 
 ### `alert-credalent-web-readiness-<env>` and `alert-credalent-availability-<env>`: `/api/ready` failing
 
-The readiness alert counts 5xx answers to the platform's probe; the availability test calls `GET /api/ready` from outside (one location every 15 minutes in non-prod; three every 5 minutes in the pilot, alerting when two fail). The answer names a failing dependency (`postgres`) and nothing else.
+The readiness alert counts 5xx answers to `GET /api/ready`: the platform asks it while a new revision starts (its startup probe, so a revision whose database does not answer never takes traffic), and after that its readiness probe is `/api/health`, so a database outage leaves the replicas in rotation to serve the branded 503 (AIV-P1-450; `MAINTENANCE` in `infra/main.bicep` shows the same page on purpose, with `STATUS_URL` as its link). The availability test calls `GET /api/ready` from outside (one location every 15 minutes in non-prod; three every 5 minutes in the pilot, alerting when two fail). The answer names a failing dependency (`postgres`) and nothing else.
 
 1. What the test saw: `availabilityResults | where timestamp > ago(1h) | summarize failed = sumif(itemCount, success == 0), runs = sum(itemCount) by location`
 2. Is the app running: `az containerapp replica list -g $RG -n ca-credalent-web-$ENV --query '[].{name:name, state:properties.runningState}' -o table`
