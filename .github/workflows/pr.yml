@@ -130,7 +130,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test --filter='!@credalent/tests-integration'
-      - run: node --test 'infra/scripts/*.test.mjs' tests/e2e/shard.test.mjs tests/e2e/changed-specs.test.mjs tests/e2e/shard-timings.test.mjs tests/e2e/gulfDay.test.mjs tests/e2e/deployed-config.test.mjs
+      - run: node --test 'infra/scripts/*.test.mjs' tests/e2e/changed-specs.test.mjs tests/e2e/shard-timings.test.mjs tests/e2e/gulfDay.test.mjs tests/e2e/deployed-config.test.mjs
       - run: pnpm check:guard
       - run: pnpm build
       - run: pnpm check:links
@@ -188,7 +188,7 @@ jobs:
 
   # Playwright (e2e.yml): on a pull request, the smoke list (tests/e2e/smoke.txt) plus the spec files the pull request
   # changed, in one job. The full suite runs twice a week, on the label "full-e2e" and before test gets a release (e2e-full.yml,
-  # release.yml), so a push no longer pays for sixteen shards (Actions minutes, owner 18 Dec 2026). Waits for the cheap
+  # release.yml), so a push no longer pays for the whole suite (Actions minutes, owner 18 Dec 2026). Waits for the cheap
   # checks: a run that fails lint, typecheck or unit, or is cancelled by a newer push first, spends no e2e minutes.
   # A skipped job still fails the required "e2e" check below, except for a docs-only pull request or a push to main.
   e2e-smoke:

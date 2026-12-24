@@ -153,5 +153,10 @@ const signedIn =
     await use(page);
   };
 
-/** AP, who runs the seeded workspace "Demo" (seed.ts, personas.md), signed in on the test's own `page`. */
-export const test = base.extend<{ recruiter: Page }>({ recruiter: signedIn({ email: 'ap@example.com' }) });
+/**
+ * AP, who runs the seeded workspace "Demo" (seed.ts, personas.md), signed in on the test's own `page`, through the
+ * screens: the consent page it is for asks for a recent sign-in, which a saved session is not.
+ */
+export const test = base.extend<{ recruiter: Page }>({
+  recruiter: signedIn({ email: 'ap@example.com', fresh: true }),
+});

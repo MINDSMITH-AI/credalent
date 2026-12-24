@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-// AGENTS.md 2.8 (AIV-P1-729): every spec file has its measured seconds, so the shards stay balanced and the suite's size
-// is seen in review, and the whole suite's test time has a ceiling.
+// AGENTS.md 2.8 (AIV-P1-729): every spec file has its measured seconds, so the suite's size is seen in review, and
+// the whole suite's test time has a ceiling.
 // shortcut: 25 minutes, the rebuilt suite's measured 23 plus room for a few features, not the 15 the rulebook aims at:
 // `next dev` renders each page about twice as slowly as a build (measured, AIV-P1-729). Lower it to 15 when the suite
 // runs on a production build (AIV-P1-730).

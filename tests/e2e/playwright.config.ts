@@ -53,6 +53,67 @@ const recruiterAuth = {
   AUTH_ENTRA_CLIENT_SECRET: 'e2e-only',
 };
 
+/**
+ * The specs that read or write what the seed made (the seeded workspaces and people of seed.ts) or a platform-wide
+ * list (the public jobs, the operator console, plans and features): they run one at a time, in the "shared" project.
+ * Every other spec works only in a workspace it makes itself (`approvedWorkspace`), so it runs beside them
+ * (AGENTS.md 2.8, AIV-P1-729). A new spec that signs in as a seeded person goes here.
+ */
+const shared = [
+  'access',
+  'ai-feedback',
+  'apply',
+  'assistant',
+  'candidate-jobs',
+  'candidate-profile',
+  'candidate-sign-in',
+  'candidate-signup',
+  'clients',
+  'compare',
+  'dark-sweep',
+  'evidence-portal',
+  'evidence-portal-questions',
+  'evidence-request-facts',
+  'evidence-request-questions',
+  'evidence-request-send',
+  'inbox',
+  'interviews',
+  'invite-members',
+  'j5-candidate-journey',
+  'job-description-upload',
+  'job-draft',
+  'job-header',
+  'job-industry',
+  'job-save',
+  'legal-pages',
+  'my-applications',
+  'oauth',
+  'ops',
+  'ops-account-actions',
+  'ops-ai-budget',
+  'ops-approvals',
+  'ops-audit',
+  'ops-features',
+  'ops-plans',
+  'ops-subscriptions',
+  'ops-suspend',
+  'people',
+  'plan-locks',
+  'ranking-export',
+  'ranking-filters-url',
+  'rubric-approval',
+  'scorecard',
+  'search',
+  'second-factor',
+  'seo',
+  'sessions',
+  'sign-in',
+  'sign-out',
+  'suggested-questions',
+  'value-dashboard',
+  'workspace-switcher',
+].map((name) => `**/${name}.spec.ts`);
+
 export default defineConfig({
   testDir: 'src',
   // The synthetic cast's workspaces (AIV-P0-010).
@@ -62,25 +123,24 @@ export default defineConfig({
   // A loaded CI runner can take over 5 s to answer a redirect (AIV-P1-573); a test must hold such a wait.
   timeout: ci ? 60_000 : 30_000,
   expect: { timeout: ci ? 30_000 : 5_000 },
-  // One worker in CI (AIV-P5-030): a shard's spec files share one seeded database, and the default (half the runner's
-  // CPUs) gave one or two workers by runner, so specs ran side by side only on some runs and raced on shared rows.
-  // The shards in e2e.yml carry the parallelism.
-  ...(ci && { workers: 1 }),
+  // Two workers in CI (AIV-P1-729): the "shared" project's specs race on the seeded rows (AIV-P5-030), so they keep one
+  // worker and run in order, beside the specs that make their own workspace. E2E_WORKERS=1 puts everything back in line
+  // when a runner is short of memory. Locally Playwright's default (half the cores) applies, with the same lanes.
+  ...(ci && { workers: Number(process.env['E2E_WORKERS'] ?? 2) }),
   reporter: ci
     ? [['github'], ['html', { open: 'never' }], ['json', { outputFile: 'timings/report.json' }]]
     : [['list']],
-  // Each shard's five slowest spec files over 30 s, as "Slow Test" warnings with their duration: the measured runs a
+  // The run's five slowest spec files over 30 s, as "Slow Test" warnings with their duration: the measured runs a
   // budget such as recruiter-journey.spec.ts's test.setTimeout is set from (AIV-P1-171).
   reportSlowTests: { max: 5, threshold: 30_000 },
   // The HTML report carries both, and CI uploads it when a test fails (AIV-P0-032).
   use: { baseURL: mainOrigin, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
-  // CI shards by project (AIV-P0-929, e2e.yml): "gallery" in two (AIV-P1-299, AIV-P1-729), then "publish" and
-  // "unconfigured" with --no-deps against their own database, since plain --shard keeps "publish" and "gallery" in one
-  // shard.
+  // One run, one database (AIV-P1-729): "gallery" and "shared" side by side, then the four small projects in a chain.
   projects: [
     {
       name: 'gallery',
       testIgnore: [
+        ...shared,
         /\.unconfigured\.spec\.ts$/,
         /\.pilot\.spec\.ts$/,
         /apply-link\.spec\.ts$/,
@@ -89,33 +149,40 @@ export default defineConfig({
       ],
       use: { ...devices['Desktop Chrome'] },
     },
-    // AIV-P1-015: publishing adds a listing to the candidate site, whose specs count its jobs, so locally it runs after
-    // them and is skipped, not passed, when any gallery test fails. CI runs it with --no-deps on its own database.
-    {
-      name: 'publish',
-      testMatch: [/apply-link\.spec\.ts$/, /ops-moderation\.spec\.ts$/],
-      dependencies: ['gallery'],
-      use: { ...devices['Desktop Chrome'] },
-    },
-    // AIV-P2-049: publishing a catalogue version is permanent and gallery specs read the catalogue (job-industry checks
-    // the whole pack list), so it runs after them locally, and in CI with --no-deps in the other-apps job,
-    // whose database it shares with "publish" and "unconfigured": a spec added there must not depend on the pack list.
-    {
-      name: 'catalogue-publish',
-      testMatch: /ops-catalogue-publish\.spec\.ts$/,
-      dependencies: ['gallery'],
-      use: { ...devices['Desktop Chrome'] },
-    },
+    { name: 'shared', testMatch: shared, workers: 1, use: { ...devices['Desktop Chrome'] } },
+    // After the two lanes, one project at a time on the same database, each waiting for the one before
+    // (AIV-P1-729): the email-off app writes to the seeded workspace, the pilot-mode app reads it, publishing adds a
+    // listing to the candidate site whose specs count its jobs (AIV-P1-015), and publishing a catalogue version is
+    // permanent and every job reads the catalogue (AIV-P2-049). A failed project skips those after it: the run is
+    // red either way, and `--project=<name> --no-deps` runs one alone.
     {
       name: 'unconfigured',
       testMatch: /\.unconfigured\.spec\.ts$/,
+      dependencies: ['gallery', 'shared'],
+      workers: 1,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${unconfiguredPort}` },
     },
-    // AIV-P2-094: the closed candidate site. CI runs it in the other-apps job (e2e.yml).
+    // AIV-P2-094: the closed candidate site.
     {
       name: 'pilot-mode',
       testMatch: /\.pilot\.spec\.ts$/,
+      dependencies: ['unconfigured'],
+      workers: 1,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${pilotPort}` },
+    },
+    {
+      name: 'publish',
+      testMatch: [/apply-link\.spec\.ts$/, /ops-moderation\.spec\.ts$/],
+      dependencies: ['pilot-mode'],
+      workers: 1,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'catalogue-publish',
+      testMatch: /ops-catalogue-publish\.spec\.ts$/,
+      dependencies: ['publish'],
+      workers: 1,
+      use: { ...devices['Desktop Chrome'] },
     },
   ],
   webServer: [

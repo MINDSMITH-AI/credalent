@@ -15,7 +15,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 import { choose } from './choose.ts';
 
@@ -208,7 +208,10 @@ test('Scenario: She signs in, the proof is recorded and the recruiter sees it (k
   expect(new URL(page.url()).pathname).toBe(`/r/${token}`);
   // What she had answered was saved before she left for GitHub.
   for (const box of await page.getByRole('checkbox', { name: INTERVIEW }).all()) await expect(box).toBeChecked();
-  await page.getByRole('button', { name: 'Send to the hiring team' }).press('Enter');
+  // Back from GitHub the page loads again: a key pressed before it hydrates is lost.
+  const sendButton = page.getByRole('button', { name: 'Send to the hiring team' });
+  await hydrated(sendButton);
+  await sendButton.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'Thank you, Maria.' })).toBeVisible();
   // Her CV profile's read is hers by its owner; signing in writes nothing on a read until a re-read matches commits.
   expect(await stored()).toMatchObject({ status: 'answered', login: 'maria-credalent-example', readLogin: null });
