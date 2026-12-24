@@ -8,10 +8,13 @@ export function SkillAssessment({
   score,
   sources,
   cards,
+  fitBacked,
 }: {
   score: ProfileData['skillScore'];
   sources?: ProfileData['skillSources'];
   cards: ProfileData['competencies'];
+  /** The competency score's backed part, to say why the skill score is above it (AIV-P1-563); the two are never combined. */
+  fitBacked?: number;
 }) {
   const t = useTranslations();
   const line = (backed: number, upTo?: number) =>
@@ -28,6 +31,9 @@ export function SkillAssessment({
         ) : (
           <>
             <p>{t('skillAssessment.explanation')}</p>
+            {score.backedScore !== null && fitBacked !== undefined && score.backedScore > fitBacked && (
+              <p>{t('skillAssessment.higher', { skill: score.backedScore, fit: fitBacked })}</p>
+            )}
             {score.backedScore !== null && score.upperBound !== null && (
               <ScoreWithUncertainty
                 backed={score.backedScore}
