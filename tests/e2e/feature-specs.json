@@ -56,6 +56,7 @@
   "message-candidates": ["message-candidates"],
   "oauth-consent": ["oauth"],
   "ops": ["ops"],
+  "pending": [],
   "people": ["people", "archive", "add-from-candidates"],
   "pick-time": ["pick-time"],
   "polling": [],
