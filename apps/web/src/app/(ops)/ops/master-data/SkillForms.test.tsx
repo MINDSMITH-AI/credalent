@@ -6,6 +6,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { chooseOption, nativeSelect } from '@credalent/ui/testing';
 import type { ReactNode } from 'react';
+import axe from 'axe-core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
 import { SkillReviewQueue } from '@/features/ops/components/SkillReviewQueue.tsx';
@@ -275,13 +276,27 @@ describe('Scenario: AI proposals wait for an operator', () => {
     );
     show(<Queue rows={many} />);
     expect(screen.getByText('1–10 of 11')).toBeTruthy();
+    // An end step is disabled, never hidden.
+    expect(screen.getByRole('button', { name: 'Previous page' }).hasAttribute('disabled')).toBe(true);
     expect(screen.queryByRole('row', { name: /Proposed skill 11/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByText('11–11 of 11')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next page' }).hasAttribute('disabled')).toBe(true);
     expect(screen.getAllByRole('row')).toHaveLength(2);
     expect(screen.getByRole('row', { name: /Proposed skill 11/ })).toBeTruthy();
     // Rejecting the last page's only row shows the page before, never an empty page.
     expect(queuePage(many.slice(0, 10), 1)).toMatchObject({ page: 0, from: 1, to: 10 });
+  });
+
+  it('says what a proposal lacks, with no axe violation', async () => {
+    const bare = proposalRows([{ ...proposal, categoryGuess: null, excerpt: null, nearest: [] }]);
+    const { container } = show(<Queue rows={bare} />);
+    const cells = within(screen.getByRole('row', { name: /Reranker fine-tuning/ }))
+      .getAllByRole('cell')
+      .map((c) => c.textContent);
+    expect(cells.slice(1, 4)).toEqual(['Not kept', 'None is near', 'No guess']);
+    const found = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } });
+    expect(found.violations.map((v) => v.id)).toEqual([]);
   });
 
   it('an empty queue says so', () => {

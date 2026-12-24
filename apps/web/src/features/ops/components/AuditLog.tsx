@@ -11,6 +11,7 @@ import {
   DataTable,
   IconButton,
   Input,
+  Label,
   Pager,
   Toolbar,
   ToolbarSearch,
@@ -63,6 +64,8 @@ const cells: (Omit<DataTableColumn<AuditRow>, 'header'> & { id: ColumnId })[] = 
 const detailsColumn = (
   header: string,
   label: (open: boolean) => string,
+  /** The accessible name: the label, then which entry (ten rows would else read the same). */
+  name: (open: boolean, row: AuditRow) => string,
   openId: string | null,
   onToggle: (id: string) => void,
 ): DataTableColumn<AuditRow> => ({
@@ -76,6 +79,7 @@ const detailsColumn = (
       <IconButton
         variant="ghost"
         label={label(open)}
+        aria-label={name(open, row)}
         aria-expanded={open}
         icon={<Icon aria-hidden="true" className="size-4 rtl:-scale-x-100" />}
         onClick={() => onToggle(row.id)}
@@ -100,7 +104,7 @@ const ACTION_LOOKS: [RegExp, ChipTone, LucideIcon][] = [
  * Filters are a GET form, so the URL holds only an action key, opaque ids and UTC days (AGENTS.md 1.2). Operators show by
  * display name; never an email and never candidate data.
  * Deviations from the console spec: the log pages by the last entry (keyset) and has no page count, so the shared Pager
- * says "Page 1 of 2" on the first page and Previous returns to the first page.
+ * shows no page count and Previous returns to the first page.
  * Layout from the owner's mockup of 24 Dec 2026 (AIV-P1-728): one-height rows of 10 a page, the action as a chip, the
  * changes as a count, and the reason and every value behind the row's arrow. Not ported, each for a reason:
  * - Export CSV and a total count ("1–8 of 46"): AIV-P5-065 (#1384), which adds the export and the count.
@@ -121,6 +125,13 @@ export function AuditLog({ filters, table }: AuditLogView) {
     detailsColumn(
       t('columns.details'),
       (open) => t(open ? 'hideDetails' : 'showDetails'),
+      (open, row) =>
+        t('detailsOf', {
+          label: t(open ? 'hideDetails' : 'showDetails'),
+          action: t(`actionNames.${row.action}`),
+          at: row.occurredAt,
+          zone,
+        }),
       openId,
       (id) => setOpenId((was) => (was === id ? null : id)),
     ),
@@ -132,10 +143,9 @@ export function AuditLog({ filters, table }: AuditLogView) {
       name,
       type: 'text',
       autoComplete: 'off',
-      'aria-label': t(name, { zone }),
-      title: t(name, { zone }),
+      id: `ops-audit-${name}`,
       className: 'w-44 max-md:w-full',
-      placeholder: t(`${name}Example`, { day: format.dateTime(new Date('2026-12-08T00:00:00Z'), 'fullDate') }),
+      placeholder: format.dateTime(new Date('2026-12-08T00:00:00Z'), 'fullDate'),
       defaultValue: iso ? format.dateTime(new Date(`${iso}T00:00:00Z`), 'fullDate') : '',
     } as const;
   };
@@ -187,8 +197,14 @@ export function AuditLog({ filters, table }: AuditLogView) {
                       ...filters.operators.map(({ id, name }) => ({ value: id, label: name })),
                     ]}
                   />
-                  <Input {...dayField('from')} />
-                  <Input {...dayField('to')} />
+                  {(['from', 'to'] as const).map((name) => (
+                    <span key={name} className="flex items-center gap-2 max-md:w-full">
+                      <Label htmlFor={`ops-audit-${name}`} className="whitespace-nowrap">
+                        {t(name, { zone })}
+                      </Label>
+                      <Input {...dayField(name)} />
+                    </span>
+                  ))}
                   <Button type="submit" variant="secondary">
                     {t('apply')}
                   </Button>
@@ -334,7 +350,10 @@ function useChanges(row: AuditRow) {
   const t = useTranslations('ops.audit');
   const ts = useTranslations('ops.workspaces.status');
   const format = useFormatter();
-  const keys = [...new Set([...Object.keys(row.before ?? {}), ...Object.keys(row.after ?? {})])];
+  // Writers also record values that stayed the same (a plan's name and currency on every edit): those are not changes.
+  const keys = [...new Set([...Object.keys(row.before ?? {}), ...Object.keys(row.after ?? {})])].filter(
+    (key) => !(row.before && row.after && row.before[key] === row.after[key]),
+  );
   const show = (key: string, value: Value) => {
     if (value === null || value === undefined) return t('none');
     if (typeof value === 'boolean') return t(value ? 'values.on' : 'values.off');
@@ -363,7 +382,15 @@ function ChangeSummary({ row }: { row: AuditRow }) {
   const changes = useChanges(row);
   if (row.withheld) return <span className="text-text-2">{t('withheld')}</span>;
   if (changes.length === 0) return <span className="text-text-2">{t('noChange')}</span>;
-  return changes.length === 1 ? changes[0]?.text : t('fields', { count: changes.length });
+  const [only] = changes;
+  // One line in the row; the whole change is the tooltip and in the details.
+  return changes.length === 1 && only ? (
+    <span className="block max-w-xs truncate" title={only.text}>
+      {only.text}
+    </span>
+  ) : (
+    t('fields', { count: changes.length })
+  );
 }
 
 /** Behind the row's arrow: the reason, the whole record id (never a candidate account's) and every changed value. */

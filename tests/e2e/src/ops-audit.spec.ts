@@ -99,10 +99,7 @@ test('Feature: Platform audit log viewer: newest first, filters, link to the wor
   await choose(page.getByLabel('Operator'), { label: 'Any operator' });
   // The day fields read the full-date token ("8 December 2026"); the URL then carries the ISO day (AIV-P1-353).
   const typed = new Intl.DateTimeFormat('en-AE', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(today));
-  await expect(page.getByLabel('From (UTC)')).toHaveAttribute(
-    'placeholder',
-    /^From, e\.g\. \d{1,2} [A-Z][a-z]+ \d{4}$/,
-  );
+  await expect(page.getByLabel('From (UTC)')).toHaveAttribute('placeholder', /^\d{1,2} [A-Z][a-z]+ \d{4}$/);
   await page.getByLabel('From (UTC)').fill(typed);
   await page.getByLabel('To (UTC)').fill(typed);
   await apply(page);

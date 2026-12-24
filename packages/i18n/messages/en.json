@@ -2942,8 +2942,6 @@
       "targetHint": "The id of a workspace or another record, copied from its page.",
       "from": "From ({zone})",
       "to": "To ({zone})",
-      "fromExample": "From, e.g. {day}",
-      "toExample": "To, e.g. {day}",
       "apply": "Apply filters",
       "clear": "Clear filters",
       "columns": {
@@ -2962,6 +2960,7 @@
       "fields": "{count, plural, one {# field} other {# fields}}",
       "showDetails": "Show details",
       "hideDetails": "Hide details",
+      "detailsOf": "{label}: {action}, {at, date, fullDate} {at, time, clock} {zone}",
       "noName": "Name not set",
       "none": "— Not recorded",
       "workspace": "Workspace {id}",

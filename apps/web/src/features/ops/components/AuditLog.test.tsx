@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AuditLogView, AuditRow } from '../domain/audit.ts';
 import { AuditLog } from './AuditLog.tsx';
@@ -100,15 +101,48 @@ describe('Scenario: The log lists entries newest first', () => {
     show({ table: ready([{ ...suspended, after: { status: 'suspended', approvalRequired: true } }, opened]) });
     expect(cellsOf(1)[4]).toBe('2 fields');
     expect(screen.queryByText('Pilot ended on 30 November 2026')).toBeNull();
-    const arrow = screen.getAllByRole('button', { name: 'Show details' })[0] as HTMLElement;
+    const arrow = screen.getAllByRole('button', { name: /^Show details/ })[0] as HTMLElement;
     expect(arrow.getAttribute('aria-expanded')).toBe('false');
     await userEvent.click(arrow);
-    expect(screen.getByRole('button', { name: 'Hide details' }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: /^Hide details/ }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText('Pilot ended on 30 November 2026')).toBeTruthy();
     expect(screen.getByText(GULF)).toBeTruthy();
     expect(screen.getByText('Status: Active → Suspended')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Hide details' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Hide details/ }));
     expect(screen.queryByText('Pilot ended on 30 November 2026')).toBeNull();
+  });
+  it('counts only the values that changed, names each arrow for its row and opens by keyboard, with no axe violation', async () => {
+    const priced: AuditRow = {
+      ...opened,
+      id: 'e4',
+      action: 'plan.edited',
+      // The writer records the name and currency on every edit: they did not change.
+      before: { planName: 'Team', planCurrency: 'AED', planYearlyPriceMinor: 1_450_000, planMembers: 5 },
+      after: { planName: 'Team', planCurrency: 'AED', planYearlyPriceMinor: 1_500_000, planMembers: 10 },
+    };
+    const published: AuditRow = { ...opened, id: 'e5', action: 'catalogue.published', after: { catalogueVersion: 4 } };
+    const { container } = show({ table: ready([priced, published]) });
+    expect(cellsOf(1)[4]).toBe('2 fields');
+    expect(cellsOf(2).slice(2, 5)).toEqual([
+      'Master data published',
+      'Master data version 4',
+      'catalogueVersion: — Not recorded → 4',
+    ]);
+    // The chip's icon is decoration: the action's name is its word.
+    expect(
+      within(screen.getAllByRole('row')[1] as HTMLElement)
+        .getByText('Draft plan edited')
+        .querySelector('svg'),
+    ).toBeTruthy();
+    const arrow = screen.getByRole('button', { name: 'Show details: Draft plan edited, 19 November 2026 08:05 UTC' });
+    arrow.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent?.split(':')[0])).toEqual([
+      'Yearly price',
+      'Members included',
+    ]);
+    const found = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } });
+    expect(found.violations.map((v) => v.id)).toEqual([]);
   });
 });
 
@@ -141,7 +175,7 @@ describe('Scenario Outline: Filters narrow the list', () => {
       },
     };
     show({ table: ready([started]) });
-    await userEvent.click(screen.getByRole('button', { name: 'Show details' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Show details/ }));
     const change = (screen.getByRole('table').textContent ?? '').replaceAll('\u00a0', ' ');
     expect(change).toContain('First invoice total');
     expect(change).toContain('AED 1,522.50');
@@ -166,7 +200,7 @@ describe('Scenario Outline: Filters narrow the list', () => {
       after: null,
     };
     show({ table: ready([granted]) });
-    await userEvent.click(screen.getByRole('button', { name: 'Show details' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Show details/ }));
     const cells = screen.getByRole('table').textContent ?? '';
     expect(cells).toContain('Account ending 00b1');
     expect(cells).not.toContain('0190d4a2-0000-7000-8000-0000000000b1');
@@ -201,11 +235,7 @@ describe('Scenario Outline: Filters narrow the list', () => {
     expect(target.test('pia.platform@example.com')).toBe(false);
     // Days show and read as the full-date token ("8 December 2026"), never the browser's dd/mm/yyyy picker.
     const from = screen.getByLabelText('From (UTC)') as HTMLInputElement;
-    expect([from.type, from.placeholder, from.value]).toEqual([
-      'text',
-      'From, e.g. 8 December 2026',
-      '1 November 2026',
-    ]);
+    expect([from.type, from.placeholder, from.value]).toEqual(['text', '8 December 2026', '1 November 2026']);
     expect((screen.getByLabelText('To (UTC)') as HTMLInputElement).value).toBe('20 November 2026');
     expect(screen.getByRole('link', { name: 'Clear filters' }).getAttribute('href')).toBe('/ops/audit');
   });
@@ -256,7 +286,7 @@ describe('billing entries (AIV-P5-077)', () => {
 
   it("shows a plan's amounts as money, never as a count", async () => {
     show({ table: ready([edited]) });
-    await userEvent.click(screen.getByRole('button', { name: 'Show details' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Show details/ }));
     expect(screen.getByText(/^Yearly price:/).textContent).toContain('AED\u00a015,000');
     expect(screen.getByText(/^Extra member price:/).textContent).toContain('AED\u00a0120');
   });
@@ -284,7 +314,7 @@ describe('billing entries (AIV-P5-077)', () => {
       'planOnSaleFrom',
     ];
     show({ table: ready([{ ...edited, before: null, after: Object.fromEntries(names.map((name) => [name, 'x'])) }]) });
-    await userEvent.click(screen.getByRole('button', { name: 'Show details' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Show details/ }));
     const lines = screen.getAllByRole('listitem').map((item) => item.textContent ?? '');
     expect(lines).toHaveLength(names.length);
     for (const line of lines) expect(line).not.toMatch(/^plan[A-Z]/);
@@ -307,7 +337,7 @@ describe('billing entries (AIV-P5-077)', () => {
       'subscriptionEndsOn',
     ];
     show({ table: ready([{ ...edited, before: null, after: Object.fromEntries(names.map((name) => [name, 'x'])) }]) });
-    await userEvent.click(screen.getByRole('button', { name: 'Show details' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Show details/ }));
     const lines = screen.getAllByRole('listitem').map((item) => item.textContent ?? '');
     expect(lines).toHaveLength(names.length);
     for (const line of lines) expect(line).not.toMatch(/^(subscription|workspace)[A-Z]/);
@@ -318,7 +348,7 @@ describe('billing entries (AIV-P5-077)', () => {
   // SAFETY: mutation check: removed the `!row.withheld` guards from EntryDetails -> this test failed (the reason and price were shown)
   it('says a withheld reason and change are not shown during the pilot, in the row and its details', async () => {
     show({ table: ready([{ ...edited, note: 'Agreed with the client', withheld: true }]) });
-    await userEvent.click(screen.getByRole('button', { name: 'Show details' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Show details/ }));
     expect(screen.getAllByText('Not shown during the pilot')).toHaveLength(3);
     const text = screen.getByRole('table').textContent ?? '';
     expect(text).not.toContain('Agreed with the client');
