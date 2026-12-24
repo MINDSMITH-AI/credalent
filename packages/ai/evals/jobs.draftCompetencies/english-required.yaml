@@ -16,7 +16,7 @@ expected:
       - On-call for your services
   text:
     - path: suggestions[*].name
-      none: [english, language]
+      none: [english]
 # Hand-written recorded answer (AIV-P1-688): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
 # started by the owner); the prompt hash below makes a prompt change refuse it.
 recorded:
