@@ -1,6 +1,15 @@
 import type { Tx } from '@credalent/db';
-import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
-import { EvidenceError } from '../domain/evidence.ts';
+import { ForbiddenError, type Action, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
+import {
+  asksForSchema,
+  quotesAnswer,
+  reviewedLimit,
+  reviewedStrength,
+  workReviewSchema,
+  type ReviewRating,
+} from '../domain/credentials.ts';
+import { EvidenceError, type Strength } from '../domain/evidence.ts';
+import type { PortalSubmissionStore } from './portalSubmissions.ts';
 import {
   factAsksSchema,
   questionsSchema,
@@ -25,6 +34,16 @@ export type RequestQuestionStore = {
   answers(workspaceId: string, requestId: string): Promise<QuestionAnswer[]>;
   /** Replaces every answer of the request with `answers`. */
   replaceAnswers(workspaceId: string, requestId: string, answers: readonly QuestionAnswer[], at: Date): Promise<void>;
+  /** The request's reviewed work samples (AIV-P2-114). */
+  reviews(workspaceId: string, requestId: string): Promise<{ questionId: string; rating: ReviewRating }[]>;
+  /** Records the review on the answer once; false when it was already reviewed or there is no answer. */
+  markReviewed(
+    workspaceId: string,
+    requestId: string,
+    questionId: string,
+    sourceId: string,
+    rating: ReviewRating,
+  ): Promise<boolean>;
   /** The candidate's newest sent request for the job; null when none was sent. */
   newestSent(
     workspaceId: string,
@@ -42,11 +61,22 @@ export type QuestionAnswers = {
   requestId: string;
   sentAt: Date;
   answered: boolean;
-  rows: { question: RequestQuestion; answer: QuestionAnswer | null }[];
+  rows: {
+    question: RequestQuestion;
+    answer: QuestionAnswer | null;
+    /** A work sample a person rated (AIV-P2-114); null while unreviewed. */
+    review: ReviewRating | null;
+  }[];
+  /** The member may submit a scorecard on the job, so may review a work sample. */
+  canReview: boolean;
 };
 
 export type QuestionPorts = Pick<RequestPorts, 'requestStoreFor' | 'authorize' | 'audit' | 'approvedRubric'> &
-  Pick<Ports, 'candidateJob'> & { requestQuestionStoreFor(tx: Tx): RequestQuestionStore };
+  Pick<Ports, 'candidateJob'> & {
+    requestQuestionStoreFor(tx: Tx): RequestQuestionStore;
+    submissionStoreFor(tx: Tx): Pick<PortalSubmissionStore, 'insert'>;
+    recordWorkSample(ctx: WorkspaceContext, input: RecordWorkSample): Promise<{ sourceId: string }>;
+  };
 
 /** Ids and counts only on every audit entry: never a question's text or an answer (AGENTS.md 1.2). */
 export function questionUseCases(p: QuestionPorts) {
@@ -57,6 +87,15 @@ export function questionUseCases(p: QuestionPorts) {
     if (found.status !== 'draft') throw new EvidenceError('request_status');
     return found;
   };
+
+  const may = (ctx: WorkspaceContext, action: Action, resource?: JobResource) =>
+    p.authorize(ctx, action, resource).then(
+      () => true,
+      (error: unknown) => {
+        if (error instanceof ForbiddenError) return false;
+        throw error;
+      },
+    );
 
   return {
     /** A request's questions, in order (the preview's editor). Admins and recruiters. */
@@ -159,29 +198,130 @@ export function questionUseCases(p: QuestionPorts) {
       candidateId: string,
       jobId: string,
     ): Promise<QuestionAnswers | null> {
-      await p.authorize(ctx, 'candidate.view', (await p.candidateJob(ctx, candidateId, jobId)) ?? undefined);
+      const job = (await p.candidateJob(ctx, candidateId, jobId)) ?? undefined;
+      await p.authorize(ctx, 'candidate.view', job);
       const store = p.requestQuestionStoreFor(ctx.tx);
       const sent = await store.newestSent(ctx.workspaceId, candidateId, jobId);
       if (!sent) return null;
       const questions = await store.list(ctx.workspaceId, sent.requestId);
       if (questions.length === 0) return null;
       const answers = sent.answered ? await store.answers(ctx.workspaceId, sent.requestId) : [];
+      const reviews = sent.answered ? await store.reviews(ctx.workspaceId, sent.requestId) : [];
       // SAFETY: one rule, `file.download`, decides who gets the way to a raw file or link, as for the items' answers.
       // SAFETY: mutation check: returned `answers` unstripped -> request-questions.test.ts "\"You told us\": … never the file" failed
-      const opens = await p.authorize(ctx, 'file.download').then(
-        () => true,
-        (error: unknown) => {
-          if (error instanceof ForbiddenError) return false;
-          throw error;
-        },
-      );
+      const opens = await may(ctx, 'file.download');
       return {
         ...sent,
+        canReview: await may(ctx, 'scorecard.submit', job),
         rows: questions.map((question) => {
           const answer = answers.find((a) => a.questionId === question.id) ?? null;
-          return { question, answer: answer && !opens ? { ...answer, fileId: null, link: null } : answer };
+          return {
+            question,
+            answer: answer && !opens ? { ...answer, fileId: null, link: null } : answer,
+            review: reviews.find((r) => r.questionId === question.id)?.rating ?? null,
+          };
         }),
       };
     },
+
+    /**
+     * A person's review of a work sample (AIV-P2-114): a scorecard rating, and the passage of the answer it rests on.
+     * It becomes one `portal_submission` item, at most Medium, tied to the request so "Delete what I sent" removes it.
+     * Anyone who may submit a scorecard on the job. Audited `work_sample.reviewed` with the source id, rating and
+     * level, last; the reviewer's note is its deletable audit note, never the quote.
+     */
+    // shortcut: a sample answered with a file only has no stored text to quote, so it cannot be reviewed; read the
+    // file's text (as documents are read) if recruiters ask to review uploaded samples.
+    async reviewWorkSample(
+      ctx: WorkspaceContext,
+      where: { candidateId: string; jobId: string; questionId: string },
+      input: unknown,
+    ): Promise<void> {
+      const { candidateId, jobId, questionId } = where;
+      const job = await p.candidateJob(ctx, candidateId, jobId);
+      // SAFETY: mutation check: removed this authorize -> portal-submissions.test.ts "only someone who may rate the job reviews" failed
+      await p.authorize(ctx, 'scorecard.submit', job ?? undefined);
+      if (!job) throw new EvidenceError('not_found');
+      const parsed = workReviewSchema.safeParse(input);
+      if (!parsed.success) throw new EvidenceError('work_review');
+      const { rating, quote, note } = parsed.data;
+      const store = p.requestQuestionStoreFor(ctx.tx);
+      const sent = await store.newestSent(ctx.workspaceId, candidateId, jobId);
+      if (!sent?.answered) throw new EvidenceError('request_not_found');
+      // The request's row is locked, so two reviews of one sample run one after the other.
+      await p.requestStoreFor(ctx.tx).get(ctx.workspaceId, sent.requestId, true);
+      const question = (await store.list(ctx.workspaceId, sent.requestId)).find((q) => q.id === questionId);
+      const answer = (await store.answers(ctx.workspaceId, sent.requestId)).find((a) => a.questionId === questionId);
+      const rubric = await p.approvedRubric?.(ctx.tx, ctx.workspaceId, jobId);
+      const competency = rubric?.competencies.find((c) => c.id === question?.competencyId);
+      if (question?.type !== 'work_sample' || !answer?.text) throw new EvidenceError('request_item');
+      if (!competency?.levelNeeded) throw new EvidenceError('not_on_rubric');
+      // SAFETY: the rating rests on words the candidate wrote, checked here, never on words typed for them.
+      // SAFETY: mutation check: skipped this check -> portal-submissions.test.ts "the quote must be in the answer" failed
+      if (!quotesAnswer(answer.text, quote)) throw new EvidenceError('work_quote');
+      if ((await store.reviews(ctx.workspaceId, sent.requestId)).some((r) => r.questionId === questionId))
+        throw new EvidenceError('work_reviewed');
+      const { strength, level } = reviewedStrength(rating, competency.levelNeeded);
+      const { sourceId } = await p.recordWorkSample(ctx, {
+        candidateId,
+        jobId,
+        competencyId: competency.id,
+        quote,
+        strength,
+        level,
+        limit: reviewedLimit(ctx.role),
+      });
+      await p.submissionStoreFor(ctx.tx).insert([
+        {
+          workspaceId: ctx.workspaceId,
+          requestId: sent.requestId,
+          sourceId,
+          candidateId,
+          competencyId: competency.id,
+        },
+      ]);
+      await store.markReviewed(ctx.workspaceId, sent.requestId, questionId, sourceId, rating);
+      await p.audit(ctx, {
+        action: 'work_sample.reviewed',
+        subject: { type: 'evidence_source', id: sourceId },
+        after: { candidateId, jobId, rating, level },
+        note,
+      });
+    },
+
+    /**
+     * Sets (or with null clears) what one claim or competency ask on a draft is asked to be shown with (AIV-P1-561):
+     * a take-home exercise, a test result, a portfolio or a certificate. Audited `evidence_request.edited` with item
+     * ids and the choice, last. Admins and recruiters.
+     */
+    async saveRequestItemAsk(
+      ctx: WorkspaceContext,
+      requestId: string,
+      competencyId: string,
+      asksFor: unknown,
+    ): Promise<void> {
+      await p.authorize(ctx, 'candidate.create');
+      const parsed = asksForSchema.nullable().safeParse(asksFor);
+      if (!parsed.success) throw new EvidenceError('request_item');
+      const found = await lockDraft(ctx, requestId);
+      const group = claimGroups(found.items).find((g) => g.sourceId === null && g.competencyIds.includes(competencyId));
+      if (!group) throw new EvidenceError('request_item');
+      await p.requestStoreFor(ctx.tx).setAsksFor(ctx.workspaceId, requestId, group.competencyIds, parsed.data);
+      await p.audit(ctx, {
+        action: 'evidence_request.edited',
+        subject: { type: 'evidence_request', id: requestId },
+        after: { status: 'draft', items: group.competencyIds.join(','), asksFor: parsed.data ?? 'any' },
+      });
+    },
   };
 }
+
+type RecordWorkSample = {
+  candidateId: string;
+  jobId: string;
+  competencyId: string;
+  quote: string;
+  strength: Strength;
+  level: number;
+  limit: string;
+};

@@ -1,4 +1,6 @@
 import type { QuestionAnswer, RequestQuestion } from '@credalent/evidence';
+import { RATINGS } from '@credalent/assessment';
+import { REVIEW_RATINGS } from '@credalent/evidence';
 import { describe, expect, it } from 'vitest';
 import { toldUsRows } from './toldUs.ts';
 
@@ -28,6 +30,10 @@ const a = (questionId: string, over: Partial<QuestionAnswer>): QuestionAnswer =>
   ...over,
 });
 
+it("a review's ratings are the scorecard's (AIV-P2-114)", () => {
+  expect(REVIEW_RATINGS).toEqual(RATINGS);
+});
+
 describe('toldUsRows', () => {
   it('says each answer by kind, and gives the file route for a file only when the module gave its id', () => {
     const text = q({});
@@ -45,11 +51,16 @@ describe('toldUsRows', () => {
         requestId: 'r',
         sentAt: new Date(0),
         answered: true,
+        canReview: true,
         rows: [
-          { question: text, answer: a(text.id, { text: 'Gulf' }) },
-          { question: file, answer: a(file.id, { fileId: 'f1' }) },
-          { question: work, answer: a(work.id, { text: 'Ten cases.', aiUse: 'Drafted with an assistant.' }) },
-          { question: open, answer: null },
+          { question: text, answer: a(text.id, { text: 'Gulf' }), review: null },
+          { question: file, answer: a(file.id, { fileId: 'f1' }), review: null },
+          {
+            question: work,
+            answer: a(work.id, { text: 'Ten cases.', aiUse: 'Drafted with an assistant.' }),
+            review: null,
+          },
+          { question: open, answer: null, review: null },
         ],
       },
       new Map([['c', 'LLM evaluation']]),

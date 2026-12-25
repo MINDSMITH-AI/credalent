@@ -10,6 +10,10 @@ export const SOURCE_KINDS = [
   'reference_call',
   'portal_submission',
   'interview_note',
+  // Asked for by name on an evidence request (AIV-P1-561, domain/credentials.ts).
+  'assessment',
+  'portfolio',
+  'certification',
 ] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
@@ -199,6 +203,11 @@ const MESSAGES = {
   comparison_not_found: 'No such contradiction',
   level_reason: 'Give the reason for this level',
   standing: 'Choose one of the two sources, or both',
+  credential: 'Check the issuer, name, date and verification link',
+  credential_confirmed: 'The issuer already confirmed this certificate',
+  work_review: 'Choose a rating and quote the passage you rely on',
+  work_quote: "Quote words from the candidate's answer.",
+  work_reviewed: 'This work sample was reviewed already',
   cv_not_found: 'No such CV',
   not_retryable: 'Only a CV that could not be read or assessed can be tried again',
 } as const;

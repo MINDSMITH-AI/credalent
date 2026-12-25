@@ -26,6 +26,7 @@ export default async function PortalLayout({ children }: { children: ReactNode }
     access,
     applicationFacts,
     candidate,
+    evidenceRequests,
   } = messages;
   return (
     <RootIntl
@@ -47,6 +48,8 @@ export default async function PortalLayout({ children }: { children: ReactNode }
         // The request form's "Practical facts" block (AIV-P2-163): its field labels and why each is asked.
         applicationFacts,
         candidate: { details: candidate.details },
+        // What an item is asked to be shown with (AIV-P1-561).
+        evidenceRequests: { asksFor: evidenceRequests.asksFor },
       }}
     >
       {children}

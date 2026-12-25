@@ -42,7 +42,7 @@ export async function asAp<T>(work: (ctx: WorkspaceContext, evidence: EvidenceCo
 }
 
 /** A fresh request to Youssef for Senior AI Engineer, sent: its id and the link's token. Any earlier one is closed. */
-export const sendToYoussef = () =>
+export const sendToYoussef = (takeHomeFor?: string) =>
   asAp(async (ctx, evidence) => {
     const [ids] = await ctx.tx.execute<{ candidateId: string; jobId: string }>(sql`
       select (select id from candidates.person where display_name = 'Youssef Aziz') as "candidateId",
@@ -51,6 +51,9 @@ export const sendToYoussef = () =>
     const open = await evidence.getOpenRequest(ctx, candidateId, jobId);
     if (open) await evidence.closeRequest(ctx, open.id);
     const draft = await evidence.createDraftRequest(ctx, { candidateId, jobId });
+    // AIV-P1-561: the item quoting `takeHomeFor` is asked to be shown with a take-home exercise.
+    const item = draft.items.find((i) => i.claim === takeHomeFor);
+    if (item) await evidence.saveRequestItemAsk(ctx, draft.id, item.competencyId, 'take_home');
     const { portalToken } = await evidence.sendRequest(
       ctx,
       draft.id,

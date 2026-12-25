@@ -3,13 +3,16 @@
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Card, StatusBadge } from '@credalent/ui';
 import type { ToldUsRow, ToldUsView } from '../domain/toldUs.ts';
+import { ReviewForm, type ReviewAction } from './ReviewForm.tsx';
 
 // "You told us" (AIV-P2-163), under "Answers to your request" on Candidate at a glance. Deviation: SimpleCandidate.dc.html
 // draws no such block (the ticket asks the owner to add it); it follows "Answers to your request": the card, its section
 // heading and rows, the shared StatusBadge for a work sample waiting for review (icon, word and colour together). The
-// lead line says these answers are not checked and never scored, so nothing here reads as evidence (AGENTS.md 1.6).
+// lead line says these answers are not checked, and only a work sample a person reviewed counts (AIV-P2-114), so nothing
+// else here reads as evidence (AGENTS.md 1.6).
 
-function Answer({ row }: { row: ToldUsRow }) {
+function Answer({ row, review }: { row: ToldUsRow; review?: ReviewAction | undefined }) {
+  const ratings = useTranslations('scorecard.ratings');
   const t = useTranslations('candidateProfile.toldUs');
   const format = useFormatter();
   const { answer } = row;
@@ -40,7 +43,11 @@ function Answer({ row }: { row: ToldUsRow }) {
       {what !== null && <span className="text-body whitespace-pre-line text-text">{what}</span>}
       {answer.kind === 'workSample' && (
         <>
-          <StatusBadge status="needsValidation" label={t('workSample')} />
+          {row.review ? (
+            <StatusBadge status="informational" label={t('workSampleReviewed', { rating: ratings(row.review) })} />
+          ) : (
+            <StatusBadge status="needsValidation" label={t('workSample')} />
+          )}
           {row.workText && (
             <details>
               <summary className="inline-flex min-h-11 cursor-pointer items-center text-meta underline underline-offset-2">
@@ -52,6 +59,7 @@ function Answer({ row }: { row: ToldUsRow }) {
         </>
       )}
       {row.aiUse && <span className="text-meta text-text-2">{t('aiUse', { text: row.aiUse })}</span>}
+      {row.toReview && review && <ReviewForm action={review} {...row.toReview} />}
       {/* SAFETY: only a viewer who may open raw candidate files gets the way to one (AGENTS.md 1.9). */}
       {row.href && (
         <a
@@ -68,7 +76,16 @@ function Answer({ row }: { row: ToldUsRow }) {
 }
 
 /** The block, or its failure line with a way to try again. */
-export function ToldUs({ view, retryHref }: { view: ToldUsView | 'failed'; retryHref: string }) {
+export function ToldUs({
+  view,
+  retryHref,
+  review = {},
+}: {
+  view: ToldUsView | 'failed';
+  retryHref: string;
+  /** The review action of each work sample this member may review, by question id. */
+  review?: Record<string, ReviewAction>;
+}) {
   const t = useTranslations('candidateProfile.toldUs');
   return (
     <Card>
@@ -76,7 +93,9 @@ export function ToldUs({ view, retryHref }: { view: ToldUsView | 'failed'; retry
         <h2 id="told-us" className="font-display text-section text-text">
           {t('title')}
         </h2>
-        <p className="text-meta text-text-2">{t('lead')}</p>
+        <p className="text-meta text-text-2">
+          {t(view !== 'failed' && view.rows.some((r) => r.type === 'work_sample') ? 'leadWork' : 'lead')}
+        </p>
         {view === 'failed' ? (
           <p className="text-body text-text-2">
             {t('failed')}{' '}
@@ -87,7 +106,7 @@ export function ToldUs({ view, retryHref }: { view: ToldUsView | 'failed'; retry
         ) : view.answered ? (
           <ul className="flex flex-col">
             {view.rows.map((row) => (
-              <Answer key={row.id} row={row} />
+              <Answer key={row.id} row={row} review={review[row.id]} />
             ))}
           </ul>
         ) : (

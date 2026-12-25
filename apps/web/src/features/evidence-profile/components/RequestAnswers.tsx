@@ -4,6 +4,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Card, Skeleton, StatusBadge, type StatusBadgeStatus } from '@credalent/ui';
 import type { AnswerRow, AnswersView } from '../domain/answers.ts';
 import { competencyAnchor } from '../domain/profile.ts';
+import { CredentialForm, type CredentialAction } from './ReviewForm.tsx';
 
 // "Answers to your request" (AIV-P1-276), under "The proof behind it" on Candidate at a glance (board S.4).
 // Deviation: SimpleCandidate.dc.html draws no such block; it follows the evidence card's section heading, rows and
@@ -19,8 +20,17 @@ const BADGE: Record<NonNullable<AnswerRow['status']>, StatusBadgeStatus> = {
   not_inspected: 'needsValidation',
 };
 
-function Answer({ row }: { row: AnswerRow }) {
+function Answer({
+  row,
+  claims,
+  record,
+}: {
+  row: AnswerRow;
+  claims: { id: string; text: string }[];
+  record?: CredentialAction | undefined;
+}) {
   const t = useTranslations('candidateProfile.answers');
+  const asks = useTranslations('evidenceRequests.asksFor');
   const name = row.linkItem ? t('linkItem') : row.name;
   const what =
     row.answer === 'file'
@@ -39,6 +49,19 @@ function Answer({ row }: { row: AnswerRow }) {
         <span className="text-meta text-text-2">
           {row.answeredAt && row.answer ? t('given', { what, at: row.answeredAt }) : what}
         </span>
+        {row.asked && (
+          <span className="text-meta text-text-2">
+            {t(`asked.${row.asked.state}`, { what: asks(row.asked.for), at: row.asked.at })}
+          </span>
+        )}
+        {row.asked?.credential && (
+          <span className="text-meta text-text-2">
+            {t(row.asked.credential.confirmed ? 'credentialConfirmed' : 'credential', {
+              issuer: row.asked.credential.issuer,
+              name: row.asked.credential.name,
+            })}
+          </span>
+        )}
       </span>
       {row.status && <StatusBadge status={BADGE[row.status]} label={t(`status.${row.status}`)} />}
       {row.status === 'used' && !row.linkItem && (
@@ -60,12 +83,24 @@ function Answer({ row }: { row: AnswerRow }) {
           {t('inspect')} <span className="sr-only">{t('inspectWhat', { competency: name })}</span>
         </a>
       )}
+      {record && row.asked && !row.asked.credential?.confirmed && (
+        <CredentialForm action={record} certificate={row.asked.for === 'certificate'} claims={claims} />
+      )}
     </li>
   );
 }
 
 /** The block, or what stands in for it: still loading, or not loaded with a way to try again. */
-export function RequestAnswers({ answers, retryHref }: { answers: AnswersView | 'failed'; retryHref: string }) {
+export function RequestAnswers({
+  answers,
+  retryHref,
+  record = {},
+}: {
+  answers: AnswersView | 'failed';
+  retryHref: string;
+  /** The "Record details" action of each received assessment or certificate, by source id. */
+  record?: Record<string, CredentialAction>;
+}) {
   const t = useTranslations('candidateProfile.answers');
   return (
     <Card>
@@ -80,14 +115,25 @@ export function RequestAnswers({ answers, retryHref }: { answers: AnswersView | 
               {t('retry')}
             </a>
           </p>
-        ) : answers.answered ? (
-          <ul className="flex flex-col">
-            {answers.rows.map((row) => (
-              <Answer key={row.competencyId} row={row} />
-            ))}
-          </ul>
         ) : (
-          <p className="text-body text-text-2">{t('waiting', { sent: answers.sentAt })}</p>
+          <>
+            {!answers.answered && <p className="text-body text-text-2">{t('waiting', { sent: answers.sentAt })}</p>}
+            {/* What was asked for by name is listed while waiting too (AIV-P1-561). */}
+            {(answers.answered || answers.rows.some((row) => row.asked)) && (
+              <ul className="flex flex-col">
+                {answers.rows
+                  .filter((row) => answers.answered || row.asked)
+                  .map((row) => (
+                    <Answer
+                      key={row.competencyId}
+                      row={row}
+                      claims={answers.claims ?? []}
+                      record={row.asked?.recordSourceId ? record[row.asked.recordSourceId] : undefined}
+                    />
+                  ))}
+              </ul>
+            )}
+          </>
         )}
       </section>
     </Card>
