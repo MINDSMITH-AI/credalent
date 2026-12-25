@@ -7,7 +7,7 @@ import {
   BudgetExceeded,
   ContentFiltered,
   MAP_TO_COMPETENCY_VERSION,
-  mapToCompetencyRequest,
+  mapToCompetencyRequests,
   CANDIDATE_PLACEHOLDER,
   compareExcerptsRequest,
   draftRequestRequest,
@@ -1243,15 +1243,24 @@ export function createEvidenceMappingHandlers(config: {
     ...(config.rubricGuides && { rubricGuides: config.rubricGuides }),
     mapToCompetencies: async (workspaceId, jobId, competencies, sources) => {
       let uncited = 0;
-      const { links, changes } = await config.ai.generateStructured({
-        ...mapToCompetencyRequest(competencies, sources),
-        workspaceId,
-        jobId,
-        identifiers,
-        onDropped: (count) => (uncited = count),
-      });
+      // One call per source (AIV-P1-549): another source's wording never reaches this one's grade. A call that fails
+      // fails the run, as the single call did.
+      const answers = await Promise.all(
+        mapToCompetencyRequests(competencies, sources).map((request) =>
+          config.ai.generateStructured({
+            ...request,
+            workspaceId,
+            jobId,
+            identifiers,
+            onDropped: (count) => (uncited += count),
+          }),
+        ),
+      );
       // Quotes come back as the stored text; a limit or a check the model wrote may carry the placeholder.
-      return { ...named({ links, changes }), uncited };
+      return {
+        ...named({ links: answers.flatMap((a) => a.links), changes: answers.flatMap((a) => a.changes) }),
+        uncited,
+      };
     },
     compareExcerpts: async (workspaceId, sources, pairs) => {
       try {

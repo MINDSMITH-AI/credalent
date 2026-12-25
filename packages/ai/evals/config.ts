@@ -10,7 +10,7 @@ import { oneCompetencyPerLine } from '../src/draftTidy.ts';
 import { draftWithoutProxies } from '../src/proxyGuard.ts';
 import { draftCompetenciesRequest } from '../src/prompts/jobs.draftCompetencies.ts';
 import { mapToSkillRequest, skillInputs } from '../src/prompts/evidence.mapToSkill.ts';
-import { mapToCompetencyRequest } from '../src/prompts/evidence.mapToCompetency.ts';
+import { mapToCompetencyRequests } from '../src/prompts/evidence.mapToCompetency.ts';
 import { compareExcerptsRequest, flaggedPairs } from '../src/prompts/evidence.compareExcerpts.ts';
 import { draftRequestRequest } from '../src/prompts/evidence.draftRequest.ts';
 import { firstPassRequest } from '../src/prompts/evidence.firstPass.ts';
@@ -449,12 +449,13 @@ export const runners: Record<string, Runner> = {
       workspaceId,
       identifiers: identifiersOf(golden),
     }),
-  'evidence.mapToCompetency': (ai, golden, workspaceId) =>
-    ai.generateStructured({
-      ...mapToCompetencyRequest(rubricInput.parse(golden.input).competencies, golden.sources),
-      workspaceId,
-      identifiers: identifiersOf(golden),
-    }),
+  // One call per source, as the evidence module sends them (AIV-P1-549), one at a time like every eval call.
+  'evidence.mapToCompetency': async (ai, golden, workspaceId) => {
+    const answers = [];
+    for (const request of mapToCompetencyRequests(rubricInput.parse(golden.input).competencies, golden.sources))
+      answers.push(await ai.generateStructured({ ...request, workspaceId, identifiers: identifiersOf(golden) }));
+    return { links: answers.flatMap((a) => a.links), changes: answers.flatMap((a) => a.changes) };
+  },
   // AIV-P1-078: the pair's two excerpts as sources; a flag citing anything but a requested pair fails the case.
   'evidence.compareExcerpts': async (ai, golden, workspaceId) => {
     const { pairs } = pairsInput.parse(golden.input);
