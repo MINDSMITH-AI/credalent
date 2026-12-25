@@ -171,7 +171,8 @@ describe('Scenario: Record decisions', () => {
         { candidateId: HUDA, decision: 'advance', reason: HUDA_WHY },
       ],
     });
-    expect(fake.refresh).toHaveBeenCalled();
+    // AIV-P1-734: the action's revalidatePath brings the new page; no second read.
+    expect(fake.refresh).not.toHaveBeenCalled();
     // Before the page is read again: the confirmation, the choices read-only as recorded, and no way to record twice.
     expect(screen.getByRole('status').textContent).toBe(
       'Decisions recorded by you on 18 November 2026 and added to the audit trail. 3 decision emails are ready. Review and send them Schedule Round 2 interviews',
@@ -338,7 +339,8 @@ describe('Scenario: Recording a hire makes the metric observed', () => {
       candidateId: SARA,
       reason: 'Offer accepted after Round 2.',
     });
-    expect(fake.refresh).toHaveBeenCalled();
+    // AIV-P1-734: the action's revalidatePath brings the new page; no second read.
+    expect(fake.refresh).not.toHaveBeenCalled();
   });
 
   it('a recorded hire reads who recorded it and when', () => {
@@ -378,7 +380,8 @@ describe('Scenario: A Hold becomes a final decision (AIV-P1-515)', () => {
     await userEvent.type(within(preview).getByRole('textbox', { name: 'Reason for Huda Al Mansoori' }), WHY);
     await userEvent.click(confirm);
     expect(fake.hold).toHaveBeenCalledWith({ packId: PACK, candidateId: HUDA, decision: 'advance', reason: WHY });
-    expect(fake.refresh).toHaveBeenCalled();
+    // AIV-P1-734: the action's revalidatePath brings the new page; no second read.
+    expect(fake.refresh).not.toHaveBeenCalled();
   });
 
   it('a reader who may not decide gets no control', () => {

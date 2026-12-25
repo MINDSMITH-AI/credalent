@@ -1,4 +1,3 @@
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { recordHireSchema, type HireView, type PackPage } from '../domain/pack.ts';
 import * as actions from '../services/recordHire.ts';
@@ -14,7 +13,6 @@ export function useRecordHireController(
   defaultReason = '',
   services: Pick<typeof actions, 'recordHire'> = actions,
 ): HireView {
-  const router = useRouter();
   const [choosing, setChoosing] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [edited, setEdited] = useState(false);
@@ -53,7 +51,8 @@ export function useRecordHireController(
         throw new Error(result.error);
       }
       setChoosing(null);
-      router.refresh();
+      // No router.refresh(): the action's revalidatePath returns the new page, and a refresh beside it would read it twice
+      // (AIV-P1-171, AIV-P1-734).
       return true;
     },
   };

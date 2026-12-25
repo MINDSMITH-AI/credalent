@@ -2,6 +2,7 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useLeaveGuard } from '@/features/forms';
+import { usePending } from '@/features/pending';
 import {
   check,
   isDirty,
@@ -34,7 +35,7 @@ export function useDefinitionFormController({ identity, initial, platform, backH
   const [values, setValues] = useState(initial);
   const [shown, setShown] = useState<Problems>({});
   const [refusal, setRefusal] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [saved, setSaved] = useState(false);
   const [focusTick, setFocusTick] = useState(0);
   const dirty = !saved && isDirty(initial, values);
@@ -69,20 +70,19 @@ export function useDefinitionFormController({ identity, initial, platform, backH
       setRefusal(null);
       setShown(problems);
       if (Object.keys(problems).length > 0) return setFocusTick((n) => n + 1);
-      setPending(true);
-      try {
-        const result = await saveDefinition(input);
-        if (result.ok) {
-          setSaved(true);
-          router.push(backHref as Route);
-          return;
+      await run(async () => {
+        try {
+          const result = await saveDefinition(input);
+          if (result.ok) {
+            setSaved(true);
+            router.push(backHref as Route);
+            return;
+          }
+          setRefusal(result.error);
+        } catch {
+          setRefusal('failed');
         }
-        setRefusal(result.error);
-      } catch {
-        setRefusal('failed');
-      } finally {
-        setPending(false);
-      }
+      });
     },
   };
 }

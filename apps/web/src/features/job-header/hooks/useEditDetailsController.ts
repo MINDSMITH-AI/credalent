@@ -1,5 +1,6 @@
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import { saveFailure } from '@/features/shell/domain/saveFailure.ts';
 import { editDetailsSchema, type DetailsValues, type EditDetailsView } from '../domain/editDetails.ts';
 import * as actions from '../services/editDetails.ts';
@@ -17,10 +18,8 @@ export function useEditDetailsController(
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState(saved);
   const [titleError, setTitleError] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [failed, setFailed] = useState<EditDetailsView['failed']>(null);
-  // A ref, not state: two submits in one tick both see the state from before.
-  const busy = useRef(false);
 
   return {
     open,
@@ -38,28 +37,24 @@ export function useEditDetailsController(
     pending,
     failed,
     async onSave() {
-      if (busy.current) return;
       if (!editDetailsSchema.shape.title.safeParse(values.title).success) {
         setTitleError(true);
         return;
       }
       setTitleError(false);
       setFailed(null);
-      busy.current = true;
-      setPending(true);
-      let result;
-      try {
-        result = await services.editJobDetails({ jobId, ...values });
-      } catch (error) {
-        // A refused save (the job is no longer theirs) says so; anything else is a plain failure. The edits stay.
-        return setFailed(saveFailure(error) === 'saveForbidden' ? 'saveForbidden' : 'failed');
-      } finally {
-        busy.current = false;
-        setPending(false);
-      }
-      if (!result.ok) return setFailed(result.error === 'invalid' ? 'failed' : result.error);
-      setOpen(false);
-      router.refresh();
+      await run(async () => {
+        let result;
+        try {
+          result = await services.editJobDetails({ jobId, ...values });
+        } catch (error) {
+          // A refused save (the job is no longer theirs) says so; anything else is a plain failure. The edits stay.
+          return setFailed(saveFailure(error) === 'saveForbidden' ? 'saveForbidden' : 'failed');
+        }
+        if (!result.ok) return setFailed(result.error === 'invalid' ? 'failed' : result.error);
+        setOpen(false);
+        router.refresh();
+      });
     },
   };
 }

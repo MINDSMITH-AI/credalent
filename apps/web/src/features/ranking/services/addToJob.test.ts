@@ -1,4 +1,5 @@
 import { IntakeError } from '@credalent/intake';
+import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addToJob } from './addToJob.ts';
 
@@ -25,6 +26,8 @@ describe('addToJob', () => {
   it('passes the wording key itself and counts who was not added', async () => {
     addExistingToJob.mockResolvedValue({ added: ['p'], refused: [{ personId: 'q', reason: 'not_eligible' }] });
     expect(await addToJob(input)).toEqual({ ok: true, added: 1, notAdded: 1 });
+    // The screen relies on this alone to show the change: its controller no longer refreshes (AIV-P1-734).
+    expect(revalidatePath).toHaveBeenCalledWith('/app', 'layout');
     expect(addExistingToJob).toHaveBeenCalledWith({}, { ...input, wordingKey: 'import.rightToProcess.v1' });
   });
 

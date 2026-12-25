@@ -2,6 +2,7 @@ import { EvidenceError } from '@credalent/evidence';
 import { JobClosedError } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
+import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { assessFully } from './assessFully.ts';
 
@@ -52,6 +53,8 @@ describe('the "Assess fully" action', () => {
     const info = vi.spyOn(log, 'info');
     try {
       expect(await assessFully({ targets })).toEqual({ ok: true });
+      // The screen relies on this alone to show the change: its controller no longer refreshes (AIV-P1-734).
+      expect(revalidatePath).toHaveBeenCalledWith('/app', 'layout');
       expect(intake.assessFully).not.toHaveBeenCalled();
       expect(evidence.runFirstPass).toHaveBeenCalledExactlyOnceWith(ctx, targets);
       expect(info.mock.calls).toEqual([

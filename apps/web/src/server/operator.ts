@@ -51,7 +51,7 @@ import type {
   ListingModeration,
   ModerationDecisionInput,
 } from '@credalent/jobs';
-import { mergeUse, SEED_ACTOR } from '@credalent/jobs';
+import { catalogueFile, mergeUse, SEED_ACTOR, type CatalogueFile, type FileScope } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import {
   createCatalogueEditor,
@@ -564,6 +564,28 @@ export async function rejectSkillProposal(input: RejectProposalInput): Promise<v
 export async function setCatalogueEntryState(input: EntryStateInput): Promise<void> {
   const { userId } = await platformOperator();
   await catalogueEditor().live.setEntryState(userId, input);
+}
+
+/** The published catalogue as a file of `scope` (AIV-P1-567): definitions only, with its version number. */
+export async function exportCatalogue(scope: FileScope): Promise<CatalogueFile> {
+  await platformOperator();
+  return catalogueFile((await catalogueEditor().getEditor()).published, scope);
+}
+
+/** What importing `file` would change against the published version, with nothing saved (AIV-P1-567). */
+export async function previewCatalogueImport(file: CatalogueFile) {
+  const { userId } = await platformOperator();
+  const { version } = (await catalogueEditor().getEditor()).published;
+  return { version, changes: await catalogueEditor().live.previewCatalogueImport(userId, { version, file }) };
+}
+
+/**
+ * Imports `file` as one new catalogue version with the operator's reason (AIV-P1-567): all of it or none. `version` is
+ * the published version the preview showed. Throws `CatalogueError` or `CatalogueImportError` from the contract.
+ */
+export async function importCatalogue(input: { version: number; reason: string; file: CatalogueFile }) {
+  const { userId } = await platformOperator();
+  return catalogueEditor().live.importCatalogue(userId, { ...input, revision: 0 });
 }
 
 let usage: CatalogueUsageReads | undefined;

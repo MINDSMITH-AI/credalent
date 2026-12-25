@@ -1,4 +1,3 @@
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import {
   copyToEmptyReasons,
@@ -26,7 +25,6 @@ export function useRecordDecisionsController(
   /** The pack's client links, newest first: Record decisions starts from the hiring owner's answers (AIV-P1-282). */
   links: readonly ShareSummaryLike[] = [],
 ): RecordView {
-  const router = useRouter();
   const [owner] = useState(() => ownerAnswers(links));
   const [choices, setChoices] = useState<Record<string, DecisionValue>>(owner.choices);
   const [checked, setChecked] = useState(false);
@@ -94,7 +92,8 @@ export function useRecordDecisionsController(
       }
       setPreviewing(false);
       setRecordedAt(result.decidedAt);
-      router.refresh();
+      // No router.refresh(): the action's revalidatePath returns the new page, and a refresh beside it would read it twice
+      // (AIV-P1-171, AIV-P1-734).
       return true;
     },
     onCancel: () => setPreviewing(false),

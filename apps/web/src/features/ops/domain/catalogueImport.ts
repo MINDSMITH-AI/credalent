@@ -1,0 +1,47 @@
+// Import and export of the platform catalogue as the operator's page shows it (AIV-P1-567). Pure (ADR-003).
+import {
+  FILE_SCOPES,
+  type CatalogueChange,
+  type CatalogueErrorCode,
+  type FileGroup,
+  type FileScope,
+} from '@credalent/jobs';
+import { z } from 'zod';
+
+export { FILE_SCOPES, type CatalogueChange, type FileScope };
+
+export const exportHref = (scope: FileScope) => `/ops/master-data/export?scope=${scope}` as const;
+export const IMPORT_HREF = '/ops/master-data/import';
+
+/** A catalogue file is text; the whole catalogue is a few hundred kilobytes. Server actions take 6 MB at most. */
+export const MAX_IMPORT_BYTES = 4 * 1024 * 1024;
+
+/** The reason a new version is published with: the audit log's note (ADR-013), 10 to 500 characters. */
+export const importReasonSchema = z.string().trim().min(10).max(500);
+
+/** Why a file was not previewed or imported. `entry` names the file's own definition, never a candidate's value. */
+export type ImportRefusal =
+  /** Not a catalogue file: `detail` says where it fails, e.g. "skills[3].levels.2: expected string". */
+  | { error: 'invalid'; detail: string }
+  | { error: 'tooLarge' | 'unreadable' | 'stale' | 'no_changes' | 'reason' | 'failed' }
+  /** A definition one of the catalogue's rules refused; `code` is the rule, as the editor names it. */
+  | { error: 'refused'; group: FileGroup; entry: string; code: CatalogueErrorCode | 'invalid'; detail: string | null };
+
+export type ImportPreviewResult =
+  { ok: true; version: number; changes: readonly CatalogueChange[] } | ({ ok: false } & ImportRefusal);
+export type ImportResult =
+  | { ok: true; version: number; counts: { added: number; edited: number; retired: number } }
+  | ({ ok: false } & ImportRefusal);
+
+/** "2 added, 3 changed, 1 archived": the preview's and the confirmation's counts. */
+export const importCounts = (changes: readonly Pick<CatalogueChange, 'kind'>[]) => ({
+  added: changes.filter((c) => c.kind === 'added').length,
+  edited: changes.filter((c) => c.kind === 'edited').length,
+  retired: changes.filter((c) => c.kind === 'retired').length,
+});
+
+/** Where the import is: no file yet, a preview of the chosen file (with the last refusal, if any), or imported. */
+export type ImportStep =
+  | { step: 'empty'; refusal?: ImportRefusal }
+  | { step: 'preview'; file: File; version: number; changes: readonly CatalogueChange[]; refusal?: ImportRefusal }
+  | { step: 'done'; result: Extract<ImportResult, { ok: true }> };

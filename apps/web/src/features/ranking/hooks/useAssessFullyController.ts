@@ -42,7 +42,8 @@ export function useAssessFullyController(services: Pick<typeof actions, 'assessF
       setQueued(new Set([...queued, ...targets.map((t) => t.candidateId)]));
       setDone(targets.length);
       setPreview(null);
-      router.refresh();
+      // No router.refresh(): the action's revalidatePath returns the new page, and a refresh beside it would read it twice
+      // (AIV-P1-171, AIV-P1-734).
     },
   };
 }

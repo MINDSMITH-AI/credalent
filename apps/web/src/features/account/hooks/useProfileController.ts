@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import { displayNameInput, type ProfileView } from '../domain/profile.ts';
 import * as actions from '../services/saveDisplayName.ts';
 
@@ -7,7 +8,7 @@ export function useProfileController(initial: string, services = actions): Profi
   const [saved, setSaved] = useState(initial);
   const [value, setValue] = useState(initial);
   const [invalid, setInvalid] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [failed, setFailed] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -31,18 +32,17 @@ export function useProfileController(initial: string, services = actions): Profi
         setInvalid(true);
         return;
       }
-      setPending(true);
-      setFailed(false);
-      try {
-        const name = await services.saveDisplayName({ displayName: value });
-        setSaved(name);
-        setValue(name);
-        setDone(true);
-      } catch {
-        setFailed(true);
-      } finally {
-        setPending(false);
-      }
+      await run(async () => {
+        setFailed(false);
+        try {
+          const name = await services.saveDisplayName({ displayName: value });
+          setSaved(name);
+          setValue(name);
+          setDone(true);
+        } catch {
+          setFailed(true);
+        }
+      });
     },
   };
 }

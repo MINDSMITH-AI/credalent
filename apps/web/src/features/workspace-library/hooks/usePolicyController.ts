@@ -1,6 +1,7 @@
 import type { EvidencePolicy } from '@credalent/jobs';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import { toggle } from '../domain/policy.ts';
 import type { Refusal } from '../domain/outcome.ts';
 import { savePolicy } from '../services/saveLibrary.ts';
@@ -11,7 +12,7 @@ export function usePolicyController(saved: EvidencePolicy) {
   const [open, setOpen] = useState(false);
   const [policy, setPolicy] = useState(saved);
   const [error, setError] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   return {
     open,
     policy,
@@ -26,18 +27,17 @@ export function usePolicyController(saved: EvidencePolicy) {
     onToggle: (side: 'askByDefault' | 'neverAsk', kind: string, on: boolean) =>
       setPolicy((p) => toggle(p, side, kind, on)),
     onSave: async () => {
-      setPending(true);
-      try {
-        const result = await savePolicy(policy);
-        if (result.ok) {
-          setOpen(false);
-          router.refresh();
-        } else setError(result.error);
-      } catch {
-        setError('failed');
-      } finally {
-        setPending(false);
-      }
+      await run(async () => {
+        try {
+          const result = await savePolicy(policy);
+          if (result.ok) {
+            setOpen(false);
+            router.refresh();
+          } else setError(result.error);
+        } catch {
+          setError('failed');
+        }
+      });
     },
   };
 }
