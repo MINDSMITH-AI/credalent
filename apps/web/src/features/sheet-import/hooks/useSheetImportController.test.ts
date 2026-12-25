@@ -9,7 +9,8 @@ import { useSheetImportController } from './useSheetImportController.ts';
 // and uploads are stubbed; synthetic cast and opaque ids only.
 const JOB = '0190d4a2-0000-7000-9000-000000001031';
 const ID = '0190d4a2-0000-7000-9000-000000002031';
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }) }));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, replace: vi.fn() }) }));
 vi.mock('../services/sheetImport.ts', () => ({}));
 vi.mock('@/features/files', () => ({
   useDirectUpload: () => ({ state: { phase: 'idle' }, accept: '.csv', onSelect: vi.fn(), reset: vi.fn() }),
@@ -46,6 +47,23 @@ describe('Scenario: Columns are proposed once the file is read', () => {
     act(() => result.current.onMappingChange('phone', null));
     rerender({ v: { ...READ } });
     expect(result.current.mapping?.phone).toBeNull();
+  });
+});
+
+// AIV-P1-732. SAFETY: mutation check: removed the usePolling call -> this test failed
+describe('Scenario: The page reads again while the file is read, and stops when it is', () => {
+  it('refreshes every 1.5 seconds while reading, not once the columns are proposed', () => {
+    vi.useFakeTimers();
+    refresh.mockClear();
+    const { rerender } = renderHook(({ v }) => useSheetImportController(JOB, v, {} as never), {
+      initialProps: { v: view({}) },
+    });
+    vi.advanceTimersByTime(3000);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    rerender({ v: READ });
+    vi.advanceTimersByTime(3000);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
   });
 });
 

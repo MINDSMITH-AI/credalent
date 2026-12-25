@@ -1,4 +1,3 @@
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import {
   applicationsToMove,
@@ -20,7 +19,6 @@ export function useInboxBulkController(
   rows: readonly InboxRow[],
   services: Pick<typeof actions, 'moveFromInbox'> = actions,
 ): InboxBulkView {
-  const router = useRouter();
   const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
   const [preview, setPreview] = useState<{ to: Move; personIds: readonly string[] } | null>(null);
   const [opened, setOpened] = useState(0);
@@ -53,7 +51,8 @@ export function useInboxBulkController(
       setPreview(null);
       // Or the next bulk action would start from the rows just confirmed (AGENTS.md 1.5).
       setSelectedIds([]);
-      router.refresh();
+      // No router.refresh(): the action's revalidatePath returns the new page, and a refresh beside it would read it twice
+      // (AIV-P1-171, AIV-P1-734).
     },
     onCancel: () => setPreview(null),
     done,

@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import type { AcceptModel, AcceptView } from '../domain/invitation.ts';
 import * as actions from '../services/answer.ts';
 
@@ -12,20 +13,14 @@ export function useAcceptController(
   const [consent, setConsent] = useState(false);
   const [missing, setMissing] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [pending, setPending] = useState(false);
-  // A ref, not state: two presses in one tick both see the state from before.
-  const busy = useRef(false);
-  async function send(action: typeof services.acceptInvite) {
-    if (busy.current) return;
-    busy.current = true;
-    setPending(true);
-    setFailed(false);
-    const next = await action({ token, consent }).catch(() => null);
-    if (next) setView(next);
-    else setFailed(true);
-    setPending(false);
-    busy.current = false;
-  }
+  const [pending, run] = usePending();
+  const send = (action: typeof services.acceptInvite) =>
+    run(async () => {
+      setFailed(false);
+      const next = await action({ token, consent }).catch(() => null);
+      if (next) setView(next);
+      else setFailed(true);
+    });
   return {
     view,
     consent,

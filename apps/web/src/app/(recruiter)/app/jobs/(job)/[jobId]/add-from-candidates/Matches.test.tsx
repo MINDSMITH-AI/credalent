@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -156,6 +156,23 @@ describe('Add from your candidates', () => {
     expect(within(dialog).getByRole('heading', { name: 'No related skills' })).toBeTruthy();
   });
 
+  // AIV-P1-732. SAFETY: mutation check: removed the usePolling call -> this test failed
+  it('reads the page again every 5 seconds while the check runs, not when it has stopped', () => {
+    vi.useFakeTimers();
+    try {
+      refresh.mockClear();
+      const running = show(data({ run: { active: true, stopped: null } }));
+      act(() => void vi.advanceTimersByTime(10_000));
+      expect(refresh).toHaveBeenCalledTimes(2);
+      running.unmount();
+      show();
+      act(() => void vi.advanceTimersByTime(10_000));
+      expect(refresh).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('starts the check once when people are waiting, and shows how far it got', async () => {
     const { deps } = show(data({ run: null, eligible: 143, checked: 50, waiting: 93 }));
     expect(screen.getByText('Checked 50 of 143. 93 not yet checked.')).toBeTruthy();
@@ -197,6 +214,20 @@ describe('Add from your candidates', () => {
       expect.objectContaining({ jobId: 'j1', personIds: ['p1', 'p2'], rightToProcessConfirmed: true }),
     );
     expect(await screen.findByText('2 people added to the job.')).toBeTruthy();
+    // AIV-P1-734: the save revalidated the page; no second read.
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: dropped the refresh after "already added" -> this test failed
+  it('reads the page again when the answer is "already added", which revalidates nothing', async () => {
+    const addToJob = vi.fn(async () => ({ ok: false as const, error: 'alreadyAdded' as const }));
+    show(data(), services({ addToJob }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to job: Hala Saleh' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(await within(dialog).findByRole('checkbox'));
+    refresh.mockClear();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add to job' }));
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   });
 
   it('Cancel adds nobody; a failed save says nothing changed and offers "Try again"', async () => {

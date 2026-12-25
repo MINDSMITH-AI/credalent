@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import type { ApiKeyRow, ApiKeysView } from '../domain/apiKeys.ts';
 import * as actions from '../services/apiKeys.ts';
 import * as clipboard from '../services/clipboard.ts';
@@ -11,7 +12,7 @@ export function useApiKeysController(services = { ...actions, ...clipboard }): A
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [failed, setFailed] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
@@ -37,16 +38,16 @@ export function useApiKeysController(services = { ...actions, ...clipboard }): A
       if (pending) return;
       setNameError(!name.trim());
       if (!name.trim()) return;
-      setPending(true);
-      setFailed(false);
-      try {
-        const key = await services.createApiKey({ name });
-        if (typeof key === 'string') setCreated(key);
-        else setFailed(true);
-      } catch {
-        setFailed(true);
-      }
-      setPending(false);
+      await run(async () => {
+        setFailed(false);
+        try {
+          const key = await services.createApiKey({ name });
+          if (typeof key === 'string') setCreated(key);
+          else setFailed(true);
+        } catch {
+          setFailed(true);
+        }
+      });
     },
     created,
     copied,

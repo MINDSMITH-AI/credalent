@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import type { ConnectedApp, ConnectedAppsView } from '../domain/connectedApps.ts';
 import * as actions from '../services/disconnect.ts';
 
@@ -6,7 +7,7 @@ import * as actions from '../services/disconnect.ts';
 export function useConnectedAppsController(saved: ConnectedApp[], services = actions): ConnectedAppsView {
   const [apps, setApps] = useState(saved);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [failed, setFailed] = useState(false);
   const [disconnected, setDisconnected] = useState<string | null>(null);
   const confirming = apps.find((app) => app.id === confirmingId) ?? null;
@@ -24,18 +25,17 @@ export function useConnectedAppsController(saved: ConnectedApp[], services = act
     onCancel: () => setConfirmingId(null),
     async onConfirm() {
       if (!confirming) return;
-      setPending(true);
-      setFailed(false);
-      try {
-        await services.disconnectApp({ grantId: confirming.id });
-        setApps((current) => current.filter((app) => app.id !== confirming.id));
-        setDisconnected(confirming.name);
-        setConfirmingId(null);
-      } catch {
-        setFailed(true);
-      } finally {
-        setPending(false);
-      }
+      await run(async () => {
+        setFailed(false);
+        try {
+          await services.disconnectApp({ grantId: confirming.id });
+          setApps((current) => current.filter((app) => app.id !== confirming.id));
+          setDisconnected(confirming.name);
+          setConfirmingId(null);
+        } catch {
+          setFailed(true);
+        }
+      });
     },
   };
 }

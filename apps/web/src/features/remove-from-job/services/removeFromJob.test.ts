@@ -1,4 +1,5 @@
 import { IntakeError } from '@credalent/intake';
+import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { countOpenRequests, removeFromJob, restoreToJob } from './removeFromJob.ts';
 
@@ -38,6 +39,8 @@ describe('removeFromJob', () => {
     fake.remove.mockResolvedValue({ removed: [A1], requestsClosed: 1, skipped: [] });
     const input = { applicationIds: [A1], reason: 'other', note: 'Uploaded to the wrong job by me' };
     expect(await removeFromJob(input)).toEqual({ ok: true, removed: [A1], skipped: [] });
+    // The screen relies on this alone to show the change: its controller no longer refreshes (AIV-P1-734).
+    expect(revalidatePath).toHaveBeenCalledWith('/app', 'layout');
     expect(fake.remove).toHaveBeenCalledWith({}, input);
     const logged = JSON.stringify(fake.info.mock.calls);
     expect(logged).toContain('"credalent.intake.removed":1');
@@ -61,6 +64,8 @@ describe('restoreToJob and countOpenRequests', () => {
   it('restores, and counts the open requests the preview names', async () => {
     fake.restore.mockResolvedValue({ restored: [A1], skipped: [] });
     expect(await restoreToJob({ applicationIds: [A1] })).toEqual({ ok: true, restored: [A1] });
+    // The screen relies on this alone to show the change: its controller no longer refreshes (AIV-P1-734).
+    expect(revalidatePath).toHaveBeenCalledWith('/app', 'layout');
     fake.openRequest.mockResolvedValueOnce({ id: 'r1' }).mockResolvedValueOnce(null);
     expect(
       await countOpenRequests([

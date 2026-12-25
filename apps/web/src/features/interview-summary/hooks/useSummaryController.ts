@@ -1,5 +1,7 @@
 import { summaryTextSchema, type ScorecardDraft } from '@credalent/interviews';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { usePending } from '@/features/pending';
+import { usePolling } from '@/features/polling';
 import { errorKey, includedByDefault, type SummaryErrorKey, type SummaryPanel } from '../domain/summary.ts';
 import { speakersOf, toTranscriptLines, type Cue } from '../domain/transcript.ts';
 import { readTranscript } from '../services/readTranscript.ts';
@@ -41,7 +43,7 @@ export function useSummaryController(
   const [panel, setPanel] = useState(initial);
   const [text, setText] = useState('');
   const [error, setError] = useState<SummaryErrorKey | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, run] = usePending();
   // A timed transcript waiting for its candidate's speaker (AIV-P2-099); the labels never leave the browser.
   const [cues, setCues] = useState<Cue[] | null>(null);
   const [candidate, setCandidate] = useState<string | null>(null);
@@ -55,25 +57,21 @@ export function useSummaryController(
   const status = panel.summary?.status;
   const { interviewId } = panel;
 
-  useEffect(() => {
-    if (status !== 'analysing') return;
-    const timer = setInterval(() => {
-      // A failed poll is tried again on the next tick; the summary is stored either way.
-      void refreshSummary(interviewId).then(
-        (outcome) => outcome && 'panel' in outcome && setPanel(outcome.panel),
-        () => undefined,
-      );
-    }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [status, interviewId]);
+  // A failed poll is tried again on the next tick; the summary is stored either way.
+  usePolling(
+    status === 'analysing',
+    async () => {
+      const outcome = await refreshSummary(interviewId);
+      if (outcome && 'panel' in outcome) setPanel(outcome.panel);
+    },
+    POLL_MS,
+  );
 
   const act = async <T extends { panel: SummaryPanel }>(
     action: () => Promise<T | { error: SummaryErrorKey } | null>,
   ): Promise<T | null> => {
-    setBusy(true);
     // A throw would reach the error boundary and take the typed text with it.
-    const outcome = await action().catch((): { error: SummaryErrorKey } => ({ error: 'failed' }));
-    setBusy(false);
+    const outcome = await run(() => action().catch((): { error: SummaryErrorKey } => ({ error: 'failed' })));
     if (!outcome) return null;
     if ('error' in outcome) {
       setError(outcome.error);

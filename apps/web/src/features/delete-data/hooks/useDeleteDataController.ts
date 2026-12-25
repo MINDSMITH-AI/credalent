@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import type { DeleteDataModel, DeleteOpenResult, DeleteRequestResult } from '../domain/deleteData.ts';
 import * as actions from '../services/deleteData.ts';
 
@@ -9,17 +10,9 @@ export function useDeleteDataController(
   services: Pick<typeof actions, 'requestDataDeletion'> = actions,
 ): DeleteDataModel {
   const [result, setResult] = useState<DeleteRequestResult | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [code, setCode] = useState('');
-  // A ref, not state: two presses in one tick both see the state from before.
-  const busy = useRef(false);
-  async function submit() {
-    if (busy.current) return;
-    busy.current = true;
-    setPending(true);
-    setResult(await services.requestDataDeletion(token, code).catch(() => 'failed' as const));
-    setPending(false);
-    busy.current = false;
-  }
+  const submit = () =>
+    run(async () => setResult(await services.requestDataDeletion(token, code).catch(() => 'failed' as const)));
   return { opened, result, pending, code, onCode: setCode, onSubmit: () => void submit() };
 }

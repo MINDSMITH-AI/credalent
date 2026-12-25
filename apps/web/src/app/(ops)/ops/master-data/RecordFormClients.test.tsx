@@ -78,7 +78,7 @@ describe('Scenario Outline: A record is a page form, not a dialog', () => {
     editCompetency();
     expect(screen.queryByRole('dialog')).toBeNull();
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Competency definition', 'Where it applies', 'Indicators']);
+    expect(headings).toEqual(['Competency definition', 'Where it applies', 'Indicators', 'Linked skills']);
     expect(screen.getByRole('table', { name: 'Scoring guide' })).toBeTruthy();
     // The label is a <label for>, so it is always visible; the help line is wired to the control.
     expect(screen.getByLabelText('Reason for this version').getAttribute('aria-describedby')).toBeTruthy();
@@ -552,5 +552,76 @@ describe('Scenario: A competency is defined once, with its levels and linked ski
     expect(screen.getByRole('link', { name: 'Sales' }).getAttribute('href')).toBe(
       '/ops/master-data/job-types/sales/edit',
     );
+  });
+});
+
+describe('AIV-P1-686: a kit competency links skills from its editor', () => {
+  const sql = { ...vectorSkill('sql', 'SQL'), status: 'live' as const };
+  const kit = { ...withCatalogue, skillEntries: [...withCatalogue.skillEntries, sql] };
+  const linked = { ...row, skills: [{ skill: 'python', name: 'Python', importance: 2, role: 'supporting' as const }] };
+
+  // The form posts its links on every save, so a page model that missed them would wipe them.
+  it('the page model gives a kit competency the skills linked to it by its kit and name, and no others', () => {
+    const link = { competency: `  ${legacy.name.toUpperCase()}`, importance: 4, role: 'fundamental' as const };
+    const skill = (key: string, packKey: string | null) => ({
+      ...vectorSkill(key, key),
+      state: 'published' as const,
+      links: [{ ...link, packKey }],
+    });
+    const model = tablesModel({
+      published: {
+        ...published,
+        skills: [skill('python', 'telecom'), skill('sql', null), skill('kafka', 'another_kit')],
+      } as CatalogueEditorView['published'],
+      draft: null,
+    });
+    expect(model.packs.find((p) => p.key === 'telecom')?.competencies[0]?.skills).toEqual([
+      { skill: 'python', name: 'python', importance: 4, role: 'fundamental' },
+    ]);
+  });
+
+  it('Scenario: Existing kit links are shown, with their role and importance', () => {
+    show(<CompetencyFormClient draft={kit} packKey="telecom" row={linked} />);
+    const table = within(screen.getByRole('table', { name: 'Linked skills' }));
+    expect(table.getByRole('cell', { name: 'Python' })).toBeTruthy();
+    expect(table.getByRole('combobox', { name: 'Core or supporting for Python' }).textContent).toContain('Supporting');
+    expect(table.getByRole('combobox', { name: 'Importance of Python' }).textContent).toContain('2');
+  });
+
+  it('Scenario: Link a skill and publish; an archived or already linked skill is not offered', async () => {
+    show(<CompetencyFormClient draft={kit} packKey="telecom" row={linked} />);
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search skills' }), 'p');
+    expect(screen.queryByRole('button', { name: 'Link Pandas' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Link Python' })).toBeNull();
+    await userEvent.clear(screen.getByRole('searchbox', { name: 'Search skills' }));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search skills' }), 'sql');
+    await userEvent.click(screen.getByRole('button', { name: 'Link SQL' }));
+    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Core or supporting for SQL' }), 'Core');
+    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Importance of SQL' }), '4');
+    await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
+    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await waitFor(() => expect(saveCompetency).toHaveBeenCalledOnce());
+    expect(saveCompetency.mock.calls[0]?.[0]).toMatchObject({
+      packKey: 'telecom',
+      position: row.position,
+      skills: [
+        { skill: 'python', importance: 2, role: 'supporting' },
+        { skill: 'sql', importance: 4, role: 'fundamental' },
+      ],
+    });
+  });
+
+  it('Scenario: Remove a link and publish; a failed save keeps the edit and says why', async () => {
+    saveCompetency.mockResolvedValue({ ok: false, error: 'link_target', field: 'skills' });
+    show(<CompetencyFormClient draft={kit} packKey="telecom" row={linked} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Python' }));
+    expect(screen.getByText('No skills linked yet.')).toBeTruthy();
+    await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
+    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await waitFor(() => expect(saveCompetency).toHaveBeenCalledOnce());
+    expect(saveCompetency.mock.calls[0]?.[0]).toMatchObject({ skills: [] });
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByText('No skills linked yet.')).toBeTruthy();
+    expect(document.getElementById('linked-skills-error')?.textContent).toBeTruthy();
   });
 });

@@ -45,6 +45,8 @@ describe('web layer lint rules', () => {
     ['alpha/components/MetricReadingBare.tsx', 'credalent(metric-value-with-basis)'],
     ['alpha/domain/ImportsReact.ts', 'eslint(no-restricted-imports)'],
     ['alpha/hooks/useAlphaController.ts', 'eslint(no-restricted-imports)'],
+    // SAFETY: mutation check: removed the @tanstack/* group from the hooks/ override -> this case failed
+    ['alpha/hooks/useQueryController.ts', 'eslint(no-restricted-imports)'],
     ['alpha/services/ImportsReact.ts', 'eslint(no-restricted-imports)'],
     // AIV-P0-026: hard-coded copy anywhere in a web app or packages/ui, as JSX text or in aria-label, title, placeholder.
     // AIV-P1-530: arbitrary sizes, radii and borders, off-scale weights and sizes, and other control heights.

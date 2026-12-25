@@ -1,5 +1,6 @@
 import { meetingUrlSchema } from '@credalent/interviews';
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import type { InterviewRow } from '../domain/interviews.ts';
 import type { MeetingLinkError, MeetingLinkView } from '../domain/meetingLink.ts';
 import * as actions from '../services/setMeetingLink.ts';
@@ -12,24 +13,23 @@ export function useMeetingLinkController(services: Pick<typeof actions, 'setMeet
   const [row, setRow] = useState<InterviewRow | null>(null);
   const [url, setUrl] = useState('');
   const [error, setError] = useState<MeetingLinkError | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [done, setDone] = useState<'saved' | 'removed' | null>(null);
 
   async function post(next: string | null) {
     if (!row) return;
     if (next !== null && !meetingUrlSchema.safeParse(next).success) return setError('refused');
-    setPending(true);
-    try {
-      const result = await services.setMeetingLink({ interviewId: row.id, url: next });
-      if (result.ok) {
-        setRow(null);
-        setDone(next === null ? 'removed' : 'saved');
-      } else setError(result.error);
-    } catch {
-      setError('failed');
-    } finally {
-      setPending(false);
-    }
+    await run(async () => {
+      try {
+        const result = await services.setMeetingLink({ interviewId: row.id, url: next });
+        if (result.ok) {
+          setRow(null);
+          setDone(next === null ? 'removed' : 'saved');
+        } else setError(result.error);
+      } catch {
+        setError('failed');
+      }
+    });
   }
 
   return {

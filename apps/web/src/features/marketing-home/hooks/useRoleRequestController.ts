@@ -1,4 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import { usePending } from '@/features/pending';
 import type { RoleRequestResult } from '../domain/roleRequest.ts';
 import * as actions from '../services/requestRoleFamily.ts';
 
@@ -10,20 +11,15 @@ import * as actions from '../services/requestRoleFamily.ts';
 export function useRoleRequestController(services: Pick<typeof actions, 'requestRoleFamily'> = actions) {
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<RoleRequestResult | null>(null);
-  const [pending, setPending] = useState(false);
-  // A ref, not state: two presses in one tick both see the state from before.
-  const busy = useRef(false);
+  const [pending, run] = usePending();
   async function send(form: HTMLFormElement) {
-    if (busy.current) return;
-    busy.current = true;
-    setPending(true);
-    setResult(
-      await services
-        .requestRoleFamily(Object.fromEntries(new FormData(form)))
-        .catch((): RoleRequestResult => ({ status: 'failed' })),
-    );
-    setPending(false);
-    busy.current = false;
+    await run(async () => {
+      setResult(
+        await services
+          .requestRoleFamily(Object.fromEntries(new FormData(form)))
+          .catch((): RoleRequestResult => ({ status: 'failed' })),
+      );
+    });
   }
   return {
     open,
