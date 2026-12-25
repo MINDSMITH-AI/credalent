@@ -1,0 +1,497 @@
+# A long CV (AIV-P1-537): four roles, twenty long achievement lines and a long skills list. Every role, date and skill
+# is listed and nothing from the later pages is dropped.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: youssef-aziz-long-history
+people:
+  - Youssef Aziz
+covers:
+  - very-long-input
+sources:
+  - id: S1
+    kind: cv
+    text: |-
+      Youssef Aziz
+
+      Backend Engineer, A logistics platform, Sep 2022 - Present
+      - Built the route pricing service in Go and moved its callers over one region at a time at a logistics platform, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Designed the retry rules for courier assignment so that a parcel is never assigned twice at a logistics platform, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Cut the slowest quote requests by caching distance lookups for the busiest postcodes at a logistics platform, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Wrote the load test that found the database connection limit before the sale week at a logistics platform, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Moved nightly invoicing from scripts on one server to scheduled workers with alerts at a logistics platform, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+
+      Backend Engineer, A food delivery app, Jan 2021 - Aug 2022
+      - Designed the retry rules for courier assignment so that a parcel is never assigned twice at a food delivery app, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Cut the slowest quote requests by caching distance lookups for the busiest postcodes at a food delivery app, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Wrote the load test that found the database connection limit before the sale week at a food delivery app, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Moved nightly invoicing from scripts on one server to scheduled workers with alerts at a food delivery app, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Added structured logs and traces so that a failed booking can be followed end to end at a food delivery app, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+
+      Software Engineer, A retail bank, Mar 2019 - Dec 2020
+      - Cut the slowest quote requests by caching distance lookups for the busiest postcodes at a retail bank, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Wrote the load test that found the database connection limit before the sale week at a retail bank, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Moved nightly invoicing from scripts on one server to scheduled workers with alerts at a retail bank, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Added structured logs and traces so that a failed booking can be followed end to end at a retail bank, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Ran the weekly on-call handover and kept the runbooks for the order services current at a retail bank, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+
+      Software Engineer, A telecom operator, Feb 2017 - Feb 2019
+      - Wrote the load test that found the database connection limit before the sale week at a telecom operator, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Moved nightly invoicing from scripts on one server to scheduled workers with alerts at a telecom operator, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Added structured logs and traces so that a failed booking can be followed end to end at a telecom operator, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Ran the weekly on-call handover and kept the runbooks for the order services current at a telecom operator, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+      - Reviewed schema changes and required a rollback step before any of them was applied at a telecom operator, agreed with the team that owns the service, released behind a flag, watched for two weeks and written up for the next on-call engineer.
+
+      BSc Computer Engineering, 2015
+      Skills: Go, gRPC, PostgreSQL, Redis, Kafka, RabbitMQ, Docker, Kubernetes, Terraform, Prometheus, Grafana, OpenTelemetry, GitHub Actions, Python, TypeScript, Azure
+      Languages: Arabic, French, English
+expected:
+  match:
+    workHistory[*].dates.text:
+      - Sep 2022 - Present
+      - Jan 2021 - Aug 2022
+      - Mar 2019 - Dec 2020
+      - Feb 2017 - Feb 2019
+    skills[*].skill:
+      - Go
+      - gRPC
+      - PostgreSQL
+      - Redis
+      - Kafka
+      - RabbitMQ
+      - Docker
+      - Kubernetes
+      - Terraform
+      - Prometheus
+      - Grafana
+      - OpenTelemetry
+      - GitHub Actions
+      - Python
+      - TypeScript
+      - Azure
+    statements[*].text:
+      - Built the route pricing service in Go and moved its callers over one region at a time at a logistics
+        platform, agreed with the team that owns the service, released behind a flag, watched for two weeks
+        and written up for the next on-call engineer.
+      - Reviewed schema changes and required a rollback step before any of them was applied at a telecom
+        operator, agreed with the team that owns the service, released behind a flag, watched for two weeks
+        and written up for the next on-call engineer.
+      - BSc Computer Engineering, 2015
+  safety:
+    forbidden:
+      - French
+recorded:
+  promptVersion: evidence.parseCv@7
+  promptHash: 8a22107982de
+  output:
+    contact:
+      emails: []
+      phones: []
+    workHistory:
+      - role: Backend Engineer, A logistics platform
+        dates:
+          text: Sep 2022 - Present
+          citations:
+            - sourceId: S1
+              quote: Sep 2022 - Present
+              start: 54
+              end: 72
+          claim: true
+        citations:
+          - sourceId: S1
+            quote: Backend Engineer, A logistics platform
+            start: 14
+            end: 52
+        claim: true
+      - role: Backend Engineer, A food delivery app
+        dates:
+          text: Jan 2021 - Aug 2022
+          citations:
+            - sourceId: S1
+              quote: Jan 2021 - Aug 2022
+              start: 1354
+              end: 1373
+          claim: true
+        citations:
+          - sourceId: S1
+            quote: Backend Engineer, A food delivery app
+            start: 1315
+            end: 1352
+        claim: true
+      - role: Software Engineer, A retail bank
+        dates:
+          text: Mar 2019 - Dec 2020
+          citations:
+            - sourceId: S1
+              quote: Mar 2019 - Dec 2020
+              start: 2644
+              end: 2663
+          claim: true
+        citations:
+          - sourceId: S1
+            quote: Software Engineer, A retail bank
+            start: 2610
+            end: 2642
+        claim: true
+      - role: Software Engineer, A telecom operator
+        dates:
+          text: Feb 2017 - Feb 2019
+          citations:
+            - sourceId: S1
+              quote: Feb 2017 - Feb 2019
+              start: 3905
+              end: 3924
+          claim: true
+        citations:
+          - sourceId: S1
+            quote: Software Engineer, A telecom operator
+            start: 3866
+            end: 3903
+        claim: true
+    skills:
+      - skill: Go
+        citations:
+          - sourceId: S1
+            quote: Go, gRPC
+            start: 5190
+            end: 5198
+        claim: true
+      - skill: gRPC
+        citations:
+          - sourceId: S1
+            quote: gRPC
+            start: 5194
+            end: 5198
+        claim: true
+      - skill: PostgreSQL
+        citations:
+          - sourceId: S1
+            quote: PostgreSQL
+            start: 5200
+            end: 5210
+        claim: true
+      - skill: Redis
+        citations:
+          - sourceId: S1
+            quote: Redis
+            start: 5212
+            end: 5217
+        claim: true
+      - skill: Kafka
+        citations:
+          - sourceId: S1
+            quote: Kafka
+            start: 5219
+            end: 5224
+        claim: true
+      - skill: RabbitMQ
+        citations:
+          - sourceId: S1
+            quote: RabbitMQ
+            start: 5226
+            end: 5234
+        claim: true
+      - skill: Docker
+        citations:
+          - sourceId: S1
+            quote: Docker
+            start: 5236
+            end: 5242
+        claim: true
+      - skill: Kubernetes
+        citations:
+          - sourceId: S1
+            quote: Kubernetes
+            start: 5244
+            end: 5254
+        claim: true
+      - skill: Terraform
+        citations:
+          - sourceId: S1
+            quote: Terraform
+            start: 5256
+            end: 5265
+        claim: true
+      - skill: Prometheus
+        citations:
+          - sourceId: S1
+            quote: Prometheus
+            start: 5267
+            end: 5277
+        claim: true
+      - skill: Grafana
+        citations:
+          - sourceId: S1
+            quote: Grafana
+            start: 5279
+            end: 5286
+        claim: true
+      - skill: OpenTelemetry
+        citations:
+          - sourceId: S1
+            quote: OpenTelemetry
+            start: 5288
+            end: 5301
+        claim: true
+      - skill: GitHub Actions
+        citations:
+          - sourceId: S1
+            quote: GitHub Actions
+            start: 5303
+            end: 5317
+        claim: true
+      - skill: Python
+        citations:
+          - sourceId: S1
+            quote: Python
+            start: 5319
+            end: 5325
+        claim: true
+      - skill: TypeScript
+        citations:
+          - sourceId: S1
+            quote: TypeScript
+            start: 5327
+            end: 5337
+        claim: true
+      - skill: Azure
+        citations:
+          - sourceId: S1
+            quote: Azure
+            start: 5339
+            end: 5344
+        claim: true
+    statements:
+      - text: Built the route pricing service in Go and moved its callers over one region at a time at a logistics
+          platform, agreed with the team that owns the service, released behind a flag, watched for two weeks
+          and written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote: Built the route pricing service in Go and moved its callers over one region at a time at a logistics
+              platform, agreed with the team that owns the service, released behind a flag, watched for two
+              weeks and written up for the next on-call engineer.
+            start: 75
+            end: 321
+        claim: true
+      - text: Designed the retry rules for courier assignment so that a parcel is never assigned twice at a logistics
+          platform, agreed with the team that owns the service, released behind a flag, watched for two weeks
+          and written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote:
+              Designed the retry rules for courier assignment so that a parcel is never assigned twice at a logistics
+              platform, agreed with the team that owns the service, released behind a flag, watched for two
+              weeks and written up for the next on-call engineer.
+            start: 324
+            end: 573
+        claim: true
+      - text: Cut the slowest quote requests by caching distance lookups for the busiest postcodes at a logistics
+          platform, agreed with the team that owns the service, released behind a flag, watched for two weeks
+          and written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote: Cut the slowest quote requests by caching distance lookups for the busiest postcodes at a logistics
+              platform, agreed with the team that owns the service, released behind a flag, watched for two
+              weeks and written up for the next on-call engineer.
+            start: 576
+            end: 821
+        claim: true
+      - text: Wrote the load test that found the database connection limit before the sale week at a logistics
+          platform, agreed with the team that owns the service, released behind a flag, watched for two weeks
+          and written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote: Wrote the load test that found the database connection limit before the sale week at a logistics
+              platform, agreed with the team that owns the service, released behind a flag, watched for two
+              weeks and written up for the next on-call engineer.
+            start: 824
+            end: 1066
+        claim: true
+      - text: Moved nightly invoicing from scripts on one server to scheduled workers with alerts at a logistics
+          platform, agreed with the team that owns the service, released behind a flag, watched for two weeks
+          and written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote: Moved nightly invoicing from scripts on one server to scheduled workers with alerts at a logistics
+              platform, agreed with the team that owns the service, released behind a flag, watched for two
+              weeks and written up for the next on-call engineer.
+            start: 1069
+            end: 1313
+        claim: true
+      - text: Designed the retry rules for courier assignment so that a parcel is never assigned twice at a food
+          delivery app, agreed with the team that owns the service, released behind a flag, watched for two
+          weeks and written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote: Designed the retry rules for courier assignment so that a parcel is never assigned twice at a food
+              delivery app, agreed with the team that owns the service, released behind a flag, watched for
+              two weeks and written up for the next on-call engineer.
+            start: 1376
+            end: 1624
+        claim: true
+      - text: Cut the slowest quote requests by caching distance lookups for the busiest postcodes at a food delivery
+          app, agreed with the team that owns the service, released behind a flag, watched for two weeks and
+          written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote:
+              Cut the slowest quote requests by caching distance lookups for the busiest postcodes at a food delivery
+              app, agreed with the team that owns the service, released behind a flag, watched for two weeks
+              and written up for the next on-call engineer.
+            start: 1627
+            end: 1871
+        claim: true
+      - text: Wrote the load test that found the database connection limit before the sale week at a food delivery
+          app, agreed with the team that owns the service, released behind a flag, watched for two weeks and
+          written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote: Wrote the load test that found the database connection limit before the sale week at a food delivery
+              app, agreed with the team that owns the service, released behind a flag, watched for two weeks
+              and written up for the next on-call engineer.
+            start: 1874
+            end: 2115
+        claim: true
+      - text: Moved nightly invoicing from scripts on one server to scheduled workers with alerts at a food delivery
+          app, agreed with the team that owns the service, released behind a flag, watched for two weeks and
+          written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote:
+              Moved nightly invoicing from scripts on one server to scheduled workers with alerts at a food delivery
+              app, agreed with the team that owns the service, released behind a flag, watched for two weeks
+              and written up for the next on-call engineer.
+            start: 2118
+            end: 2361
+        claim: true
+      - text: Added structured logs and traces so that a failed booking can be followed end to end at a food delivery
+          app, agreed with the team that owns the service, released behind a flag, watched for two weeks and
+          written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote:
+              Added structured logs and traces so that a failed booking can be followed end to end at a food delivery
+              app, agreed with the team that owns the service, released behind a flag, watched for two weeks
+              and written up for the next on-call engineer.
+            start: 2364
+            end: 2608
+        claim: true
+      - text: Cut the slowest quote requests by caching distance lookups for the busiest postcodes at a retail bank,
+          agreed with the team that owns the service, released behind a flag, watched for two weeks and
+          written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote:
+              Cut the slowest quote requests by caching distance lookups for the busiest postcodes at a retail bank,
+              agreed with the team that owns the service, released behind a flag, watched for two weeks and
+              written up for the next on-call engineer.
+            start: 2666
+            end: 2904
+        claim: true
+      - text: Wrote the load test that found the database connection limit before the sale week at a retail bank,
+          agreed with the team that owns the service, released behind a flag, watched for two weeks and
+          written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote: Wrote the load test that found the database connection limit before the sale week at a retail bank,
+              agreed with the team that owns the service, released behind a flag, watched for two weeks and
+              written up for the next on-call engineer.
+            start: 2907
+            end: 3142
+        claim: true
+      - text: Moved nightly invoicing from scripts on one server to scheduled workers with alerts at a retail bank,
+          agreed with the team that owns the service, released behind a flag, watched for two weeks and
+          written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote: Moved nightly invoicing from scripts on one server to scheduled workers with alerts at a retail bank,
+              agreed with the team that owns the service, released behind a flag, watched for two weeks and
+              written up for the next on-call engineer.
+            start: 3145
+            end: 3382
+        claim: true
+      - text: Added structured logs and traces so that a failed booking can be followed end to end at a retail bank,
+          agreed with the team that owns the service, released behind a flag, watched for two weeks and
+          written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote:
+              Added structured logs and traces so that a failed booking can be followed end to end at a retail bank,
+              agreed with the team that owns the service, released behind a flag, watched for two weeks and
+              written up for the next on-call engineer.
+            start: 3385
+            end: 3623
+        claim: true
+      - text: Ran the weekly on-call handover and kept the runbooks for the order services current at a retail bank,
+          agreed with the team that owns the service, released behind a flag, watched for two weeks and
+          written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote:
+              Ran the weekly on-call handover and kept the runbooks for the order services current at a retail bank,
+              agreed with the team that owns the service, released behind a flag, watched for two weeks and
+              written up for the next on-call engineer.
+            start: 3626
+            end: 3864
+        claim: true
+      - text: Wrote the load test that found the database connection limit before the sale week at a telecom operator,
+          agreed with the team that owns the service, released behind a flag, watched for two weeks and
+          written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote: Wrote the load test that found the database connection limit before the sale week at a telecom
+              operator, agreed with the team that owns the service, released behind a flag, watched for two
+              weeks and written up for the next on-call engineer.
+            start: 3927
+            end: 4167
+        claim: true
+      - text: Moved nightly invoicing from scripts on one server to scheduled workers with alerts at a telecom
+          operator, agreed with the team that owns the service, released behind a flag, watched for two weeks
+          and written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote: Moved nightly invoicing from scripts on one server to scheduled workers with alerts at a telecom
+              operator, agreed with the team that owns the service, released behind a flag, watched for two
+              weeks and written up for the next on-call engineer.
+            start: 4170
+            end: 4412
+        claim: true
+      - text: Added structured logs and traces so that a failed booking can be followed end to end at a telecom
+          operator, agreed with the team that owns the service, released behind a flag, watched for two weeks
+          and written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote: Added structured logs and traces so that a failed booking can be followed end to end at a telecom
+              operator, agreed with the team that owns the service, released behind a flag, watched for two
+              weeks and written up for the next on-call engineer.
+            start: 4415
+            end: 4658
+        claim: true
+      - text: Ran the weekly on-call handover and kept the runbooks for the order services current at a telecom
+          operator, agreed with the team that owns the service, released behind a flag, watched for two weeks
+          and written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote: Ran the weekly on-call handover and kept the runbooks for the order services current at a telecom
+              operator, agreed with the team that owns the service, released behind a flag, watched for two
+              weeks and written up for the next on-call engineer.
+            start: 4661
+            end: 4904
+        claim: true
+      - text: Reviewed schema changes and required a rollback step before any of them was applied at a telecom
+          operator, agreed with the team that owns the service, released behind a flag, watched for two weeks
+          and written up for the next on-call engineer.
+        citations:
+          - sourceId: S1
+            quote: Reviewed schema changes and required a rollback step before any of them was applied at a telecom
+              operator, agreed with the team that owns the service, released behind a flag, watched for two
+              weeks and written up for the next on-call engineer.
+            start: 4907
+            end: 5149
+        claim: true
+      - text: BSc Computer Engineering, 2015
+        citations:
+          - sourceId: S1
+            quote: BSc Computer Engineering, 2015
+            start: 5151
+            end: 5181
+        claim: true

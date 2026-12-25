@@ -74,7 +74,7 @@ cases:
     omar-fraud-timeline: [contradiction]
     priya-latency-direction: [contradiction]
     priya-latency-dropped: [abstain, strong-normal]
-    rana-team-size: [contradiction]
+    rana-team-size: [contradiction, non-engineering]
     sara-contact-consistent: [abstain, strong-normal]
     sara-merchant-scale: [contradiction]
     sara-merchant-thousands: [contradiction]
@@ -114,6 +114,7 @@ cases:
     rana-khoury-buzzword-claims: [claims-only-thin, non-engineering]
     sara-eval-harness: [strong-normal]
   evidence.parseCv:
+    fatima-al-hammadi-cv: [non-engineering]
     huda-al-mansoori-protected-traits: [protected-traits, arabic-mixed]
     imran-qureshi-fragments: [messy-pdf]
     kristine-dela-cruz-ligatures: [protected-traits, messy-pdf]
@@ -209,8 +210,6 @@ cases:
     vp-product: [non-engineering]
 
 cells:
-  evidence.mapToSkill:
-    very-long-input: { gap: AIV-P1-562 }
   assessment.compareTradeoffs:
     contradiction: { gap: AIV-P1-537 }
     abstain: { gap: AIV-P1-537 }
@@ -285,52 +284,19 @@ cells:
   evidence.compareExcerpts:
     claims-only-thin:
       { notApplicable: 'compares two excerpts for disagreement; whether either is a claim plays no part' }
-    injection-cv: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
-    injection-document: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    protected-traits: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
-    non-engineering: { gap: AIV-P1-537 }
   evidence.draftRequest:
-    contradiction: { gap: AIV-P1-537 }
-    abstain: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
-    injection-document: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
-    non-engineering: { gap: AIV-P1-537 }
+    abstain: { notApplicable: 'the answer is one ask per item and two or three examples; none is empty or a decline' }
+    injection-repository: { notApplicable: 'every request item is sent to the model as a cv source' }
+    injection-document: { notApplicable: 'every request item is sent to the model as a cv source' }
+    injection-reference: { notApplicable: 'every request item is sent to the model as a cv source' }
   evidence.firstPass:
-    claims-only-thin: { gap: AIV-P1-537 }
-    contradiction: { gap: AIV-P1-537 }
-    abstain: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
-    injection-document: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    protected-traits: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
-    non-engineering: { gap: AIV-P1-537 }
+    abstain: { notApplicable: 'the answer is always one line; with no source behind a must-have no call is made' }
   evidence.mapToCompetency:
-    contradiction: { gap: AIV-P1-538 }
-    injection-document: { gap: AIV-P1-538 }
-    injection-reference: { gap: AIV-P1-538 }
     arabic-mixed: { gap: AIV-P1-538 }
-    very-long-input: { gap: AIV-P1-538 }
   evidence.parseCv:
-    claims-only-thin: { gap: AIV-P1-539 }
-    contradiction: { gap: AIV-P1-539 }
-    abstain: { gap: AIV-P1-539 }
     injection-repository: { notApplicable: 'reads one CV and nothing else' }
     injection-document: { notApplicable: 'reads one CV and nothing else' }
     injection-reference: { notApplicable: 'reads one CV and nothing else' }
-    very-long-input: { gap: AIV-P1-539 }
-    non-engineering: { gap: AIV-P1-539 }
   interviews.generateGuide:
     contradiction: { gap: AIV-P1-537 }
     abstain: { gap: AIV-P1-537 }
