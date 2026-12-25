@@ -7,7 +7,7 @@ covers:
   - contradiction
 input:
   jobType: devops_sre
-  evidence: Repositories, shipped products, code reviews
+  evidence: 'Infrastructure code, incident reviews, runbooks'
   title: Platform Engineer
 sources:
   - id: S1
@@ -30,7 +30,7 @@ expected:
     Terraform. The on-call work is its own competency.'
 recorded:
   promptVersion: jobs.draftCompetencies@16
-  promptHash: 'c6f4bd29a260'
+  promptHash: '164b3f05c08c'
   output:
     competencies:
       - name: Terraform modules for environments
