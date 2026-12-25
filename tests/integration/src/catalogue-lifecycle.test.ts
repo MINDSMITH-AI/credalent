@@ -188,7 +188,9 @@ describe('Scenario: Duplicate warning', () => {
       duplicateIn: PACK,
     });
     expect((await published()).version).toBe(version);
-    await duplicate({ duplicateReason: 'A separate skill for hiring assistants' });
+    // Within one kit the same name is never taken twice: skill links name a kit competency by its kit and name (AIV-P1-686).
+    expect(await outcome(duplicate({ duplicateReason: 'A separate skill for hiring assistants' }))).toBe('name_taken');
+    await duplicate({ duplicateReason: 'A separate skill for hiring assistants', packKey: 'telecom' });
     expect((await published()).version).toBe(version + 1);
     expect((await entries())[1]).toMatchObject({
       action: 'catalogue.entry_added',
