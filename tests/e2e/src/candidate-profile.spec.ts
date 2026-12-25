@@ -104,7 +104,7 @@ test(`Scenario: The candidate gives a repository link in the listed-profile slot
 
 /**
  * A stored code reading of Sara's repository on her job's heaviest competency, as the worker would leave it (AIV-P1-194),
- * with its evidence item and no link, so no score moves. Returns the ids to remove it by.
+ * with its evidence item and its link; with no mapping asked for, no score moves. Returns the ids to remove it by.
  */
 const saraReading = () =>
   asAp(async (ctx) => {
@@ -138,6 +138,10 @@ const saraReading = () =>
         limit_statement, synthetic, created_at)
       values (${itemId}, ${ctx.workspaceId}, ${ids.sourceId}, ${ids.candidateId}, 'Level 3 of 5', 'AI reading of code',
         'submitted', 'medium', 'One file read.', true, now())`);
+    // Without a link the item is a withdrawn reading's, which no read returns.
+    await ctx.tx.execute(sql`
+      insert into evidence.competency_link (workspace_id, item_id, job_id, competency_id, level)
+      values (${ctx.workspaceId}, ${itemId}, ${ids.jobId}, ${ids.competencyId}, 3)`);
     await ctx.tx.execute(sql`
       insert into evidence.code_reading (workspace_id, candidate_id, job_id, competency_id, source_id, status, commit_sha,
         level, findings, "limit", files_read, files_eligible, item_id, updated_at)
@@ -150,6 +154,7 @@ const saraReading = () =>
 const removeReading = (itemId: string) =>
   asAp(async (ctx) => {
     await ctx.tx.execute(sql`delete from evidence.code_reading where item_id = ${itemId}`);
+    await ctx.tx.execute(sql`delete from evidence.competency_link where item_id = ${itemId}`);
     await ctx.tx.execute(sql`delete from evidence.item where id = ${itemId}`);
   });
 
