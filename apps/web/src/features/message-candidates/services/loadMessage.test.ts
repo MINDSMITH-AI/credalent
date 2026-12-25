@@ -46,13 +46,16 @@ describe('loadMessageAccess (AIV-P1-709)', () => {
     for (const read of [fake.packs, fake.pack, fake.contacts, fake.emails]) expect(read).not.toHaveBeenCalled();
   });
 
-  // SAFETY: mutation check: dropped the applicant check, then the pack's job check -> this test failed each time
-  it('is not found for a malformed address, an application or a pack of another job', async () => {
+  // SAFETY: mutation check: dropped the applicant check, then the pack's job check, then let a missing pack through
+  // (`named && named.jobId !== job.id`) -> this test failed each time
+  it('is not found for a malformed address, a missing pack, or an application or a pack of another job', async () => {
     expect(await loadMessageAccess(JOB, { selected: 'sara' })).toBe('notFound');
     expect(fake.job).not.toHaveBeenCalled();
     open();
     expect(await loadMessageAccess(JOB, { selected: `${APPLICATION},${ELSEWHERE}` })).toBe('notFound');
     fake.pack.mockResolvedValue({ jobId: 'another-job' });
+    expect(await loadMessageAccess(JOB, { pack: PACK })).toBe('notFound');
+    fake.pack.mockResolvedValue(null);
     expect(await loadMessageAccess(JOB, { pack: PACK })).toBe('notFound');
     fake.pack.mockResolvedValue({ jobId: JOB });
     expect(await loadMessageAccess(JOB, { pack: PACK })).toBe('ok');

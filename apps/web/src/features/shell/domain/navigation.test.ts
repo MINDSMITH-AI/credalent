@@ -95,7 +95,6 @@ describe('navigation map (ADR-002 item 4)', () => {
   ])("%s loads through the member's job scope and renders 403 and 404", (_, file, loader) => {
     const source = readFileSync(join(appDir, file), 'utf8');
     expect(source).toMatch(new RegExp(`await ${loader}\\(`));
-    expect(source).toMatch(new RegExp(`\\b${loader}\\b`));
     expect(source).toMatch(/=== 'forbidden'\) forbidden\(\)/);
     expect(source).toMatch(/=== 'notFound'\) notFound\(\)/);
   });
