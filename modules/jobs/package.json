@@ -22,7 +22,6 @@
   },
   "devDependencies": {
     "@credalent/config": "workspace:*",
-    "@credalent/i18n": "workspace:*",
     "@types/node": "26.6.11",
     "oxlint": "1.97.0",
     "typescript": "7.0.2",

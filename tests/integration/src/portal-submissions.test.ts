@@ -24,6 +24,7 @@ import {
   createEvidencePortal,
   createFileReadHandlers,
   createEvidenceSearchHandler,
+  createLinkReadHandler,
   createRequestAnsweredHandler,
   readEvidenceForJobAsSystem,
 } from '@credalent/evidence/composition';
@@ -137,6 +138,9 @@ const exportAnswer = JSON.stringify({
  * sends it, the model sees the note alone as S1 (AIV-P1-260): his CV is unchanged, so its links are kept.
  */
 const NOTE = 'I added a response cache in front of the model and cut the cost per request.';
+// AIV-P1-575: the one portal link this suite reads; every other link stays unreachable.
+const LINK = 'https://work.credalent.example/mark/cost';
+const LINK_LINE = 'A write-up of the response cache that cut the cost per request.';
 const noteAnswer = JSON.stringify({
   links: [
     {
@@ -439,6 +443,13 @@ beforeAll(async () => {
   const scheduler = { schedule: async () => '1', cancel: async () => undefined };
   const handlers: Handler<unknown>[] = [
     createRequestAnsweredHandler({ now: () => NOW, readPerson: readPersonAsSystem }) as Handler<unknown>,
+    createLinkReadHandler({
+      fetchPage: async (url) =>
+        url === LINK
+          ? { ok: true, html: `<article><p>${LINK_LINE}</p></article>` }
+          : { ok: false, reason: 'refused_address' },
+      now: () => NOW,
+    }) as Handler<unknown>,
     ...createFileReadHandlers({
       personHeld: async () => false,
       documentIntelligence: { endpoint: DI, token: async () => 'synthetic-entra-token', wait: async () => undefined },
@@ -460,6 +471,7 @@ beforeAll(async () => {
           fixtures: [
             { when: EXPORT_LINE, completion: exportAnswer },
             { when: NOTE, completion: noteAnswer },
+            { when: LINK_LINE, completion: alone(COST, LINK_LINE, 'submitted', 2) },
             { when: LUKAS_CV_LINE, completion: alone(COST, LUKAS_CV_LINE, 'claim', 3) },
             { when: LUKAS_DOC_LINE, completion: alone(COST, LUKAS_DOC_LINE, 'submitted', 2) },
             { when: LUKAS_REFERENCE, completion: alone(COST, LUKAS_REFERENCE, 'submitted', 2) },
@@ -1756,8 +1768,8 @@ const chunks = (itemIds: string[]) =>
     )})`,
   ).then((r) => Number(r[0]?.n));
 
-/** A candidate who answered one competency with a note: her answer's source, its items and its EvidenceRecorded.v1. */
-async function noteSubmission(displayName: string, email: string) {
+/** A candidate who answered one competency with a note, a file or a link: the answer's source, its items and its EvidenceRecorded.v1. */
+async function submission(displayName: string, email: string, kind: 'note' | 'file' | 'link' = 'note') {
   const person = await as(
     w1,
     async (ctx) =>
@@ -1776,7 +1788,13 @@ async function noteSubmission(displayName: string, email: string) {
     await portal.saveAnswers(
       request.token,
       [
-        { competencyId: COST, link: null, fileId: null, interview: false, note: NOTE },
+        {
+          competencyId: COST,
+          link: kind === 'link' ? LINK : null,
+          fileId: kind === 'file' ? await upload(request.token) : null,
+          interview: false,
+          ...(kind === 'note' ? { note: NOTE } : {}),
+        },
         { competencyId: ARABIC, link: null, fileId: null, interview: true },
       ],
       true,
@@ -1787,7 +1805,7 @@ async function noteSubmission(displayName: string, email: string) {
   const itemIds = (
     await rows<{ id: string }>(w1, sql`select id from evidence.item where source_id = ${source?.id ?? ''}`)
   ).map((r) => r.id);
-  // A note's own source publishes no EvidenceRecorded.v1 here, so the job's input is built as the write would.
+  // The job's input is built by hand, as the write would publish it.
   const event: Envelope = {
     id: crypto.randomUUID(),
     type: 'EvidenceRecorded.v1',
@@ -1801,25 +1819,32 @@ async function noteSubmission(displayName: string, email: string) {
 }
 
 describe('Scenario: Deleting what she sent while its search vectors are being made (AIV-P1-575)', () => {
-  // SAFETY: mutation check: removed the guard check from indexDocument's write transaction -> both tests in this describe failed (the first: her vectors stayed)
-  it('a note deleted while its text is being embedded: no vector is written, the job ends without error, the page says it is gone', async () => {
-    const { token, itemIds, event } = await noteSubmission('Ravi Menon', 'ravi.menon@example.com');
-    const started = deferred();
-    const gate = deferred();
-    hold = { started: started.resolve, release: gate.promise };
-    const job = deliver(event);
-    await started.promise;
-    expect(await portal.deleteSubmission(token)).toBe('deleted');
-    hold = null;
-    gate.resolve();
-    expect(await job).toBe('complete');
-    expect(await chunks(itemIds)).toBe(0);
-    expect((await portal.openPortal(token))?.answers).toEqual([]);
-  });
+  // SAFETY: mutation check: removed the guard check from indexDocument's write transaction -> every test in this describe failed (note, file and link: the vectors stayed)
+  it.each([
+    ['note', 'Ravi Menon', 'ravi.menon@example.com'],
+    ['file', 'Tarek Mansour', 'tarek.mansour@example.com'],
+    ['link', 'Mark Reyes', 'mark.reyes@example.com'],
+  ] as const)(
+    'a %s deleted while its text is being embedded: no vector is written, the job ends without error, the page says it is gone',
+    async (kind, name, email) => {
+      const { token, itemIds, event } = await submission(name, email, kind);
+      const started = deferred();
+      const gate = deferred();
+      hold = { started: started.resolve, release: gate.promise };
+      const job = deliver(event);
+      await started.promise;
+      expect(await portal.deleteSubmission(token)).toBe('deleted');
+      hold = null;
+      gate.resolve();
+      expect(await job).toBe('complete');
+      expect(await chunks(itemIds)).toBe(0);
+      expect((await portal.openPortal(token))?.answers).toEqual([]);
+    },
+  );
 
   // SAFETY: mutation check: removed the `for('update')` item lock (the SAFETY select) from deleteSources -> the write-first test failed (the delete-first test cannot: no write transaction exists yet)
   it('a note deleted while its vectors are being written: the deletion waits, then removes what was written', async () => {
-    const { token, itemIds } = await noteSubmission('Noor Haddad', 'noor.haddad@example.com');
+    const { token, itemIds } = await submission('Noor Haddad', 'noor.haddad@example.com');
     const held = deferred();
     const release = deferred();
     const [itemId = ''] = itemIds;

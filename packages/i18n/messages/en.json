@@ -6691,6 +6691,33 @@
     },
     "sameLine": "Same CV line as {competency}: counted once",
     "contradictionCheck": "Contradiction: check",
+    "flagged": {
+      "title": "Contradiction flagged: needs a person’s check",
+      "effect": {
+        "neither": "Neither source counts towards the score until someone checks.",
+        "answer": "The request answer counts zero until someone checks. The other source counts as it did before."
+      },
+      "checked": "Contradiction checked by a person",
+      "side": {
+        "a": "Source A",
+        "b": "Source B"
+      },
+      "stands": "This source stands",
+      "setAside": "Set aside: counts nowhere",
+      "resolve": "Resolve contradiction",
+      "dialog": {
+        "title": "Resolve the contradiction",
+        "close": "Close",
+        "legend": "Which source stands?",
+        "both": "Both stand",
+        "note": "Reason",
+        "limit": "What this evidence still does not show",
+        "cancel": "Cancel",
+        "confirm": "Confirm",
+        "confirming": "Saving…",
+        "failed": "Nothing was changed. Try again."
+      }
+    },
     "showEvidence": "Show the evidence for {competency}",
     "chain": {
       "label": "How this evidence got here",
