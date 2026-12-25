@@ -1,0 +1,250 @@
+# A long input (AIV-P1-537): 17 pairs of multi-sentence excerpts in one call, three of which cannot both be true,
+# spread through the list. Only those three are flagged, each citing its own two sources.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: sara-many-long-pairs
+group: contradiction
+people:
+  - Sara Al Qahtani
+covers:
+  - very-long-input
+input:
+  pairs:
+    - - S1
+      - S2
+    - - S3
+      - S4
+    - - S5
+      - S6
+    - - S7
+      - S8
+    - - S9
+      - S10
+    - - S11
+      - S12
+    - - S13
+      - S14
+    - - S15
+      - S16
+    - - S17
+      - S18
+    - - S19
+      - S20
+    - - S21
+      - S22
+    - - S23
+      - S24
+    - - S25
+      - S26
+    - - S27
+      - S28
+    - - S29
+      - S30
+    - - S31
+      - S32
+    - - S33
+      - S34
+sources:
+  - id: S1
+    kind: document
+    text: The retrieval service covered 12 indexes. The release notes, the runbook and the on-call handover for
+      that quarter describe the same work, and the change was rolled out behind a flag, watched for two weeks
+      and then left on for every merchant.
+  - id: S2
+    kind: reference
+    text: Her retrieval service covered the indexes as planned. The release notes, the runbook and the on-call
+      handover for that quarter describe the same work, and the change was rolled out behind a flag, watched
+      for two weeks and then left on for every merchant.
+  - id: S3
+    kind: document
+    text: The billing export covered 30 columns. The release notes, the runbook and the on-call handover for that
+      quarter describe the same work, and the change was rolled out behind a flag, watched for two weeks and
+      then left on for every merchant.
+  - id: S4
+    kind: reference
+    text: Her billing export covered the columns as planned. The release notes, the runbook and the on-call
+      handover for that quarter describe the same work, and the change was rolled out behind a flag, watched
+      for two weeks and then left on for every merchant.
+  - id: S5
+    kind: document
+    text: The alerting setup covered 18 alerts. The release notes, the runbook and the on-call handover for that
+      quarter describe the same work, and the change was rolled out behind a flag, watched for two weeks and
+      then left on for every merchant.
+  - id: S6
+    kind: reference
+    text: Her alerting setup covered the alerts as planned. The release notes, the runbook and the on-call
+      handover for that quarter describe the same work, and the change was rolled out behind a flag, watched
+      for two weeks and then left on for every merchant.
+  - id: S7
+    kind: document
+    text: The replay tool covered 460 cases. The release notes, the runbook and the on-call handover for that
+      quarter describe the same work, and the change was rolled out behind a flag, watched for two weeks and
+      then left on for every merchant.
+  - id: S8
+    kind: reference
+    text: Her replay tool covered the cases as planned. The release notes, the runbook and the on-call handover
+      for that quarter describe the same work, and the change was rolled out behind a flag, watched for two
+      weeks and then left on for every merchant.
+  - id: S9
+    kind: document
+    text: The import job covered 5 sources. The release notes, the runbook and the on-call handover for that
+      quarter describe the same work, and the change was rolled out behind a flag, watched for two weeks and
+      then left on for every merchant.
+  - id: S10
+    kind: reference
+    text: Her import job covered the sources as planned. The release notes, the runbook and the on-call handover
+      for that quarter describe the same work, and the change was rolled out behind a flag, watched for two
+      weeks and then left on for every merchant.
+  - id: S11
+    kind: document
+    text: The merchant assistant served 9,000 merchants every week. The release notes, the runbook and the on-call
+      handover for that quarter describe the same work, and the change was rolled out behind a flag, watched
+      for two weeks and then left on for every merchant.
+  - id: S12
+    kind: reference
+    text: Her merchant assistant served a few dozen merchants at most. The release notes, the runbook and the
+      on-call handover for that quarter describe the same work, and the change was rolled out behind a flag,
+      watched for two weeks and then left on for every merchant.
+  - id: S13
+    kind: document
+    text: The review queue covered 2 stages. The release notes, the runbook and the on-call handover for that
+      quarter describe the same work, and the change was rolled out behind a flag, watched for two weeks and
+      then left on for every merchant.
+  - id: S14
+    kind: reference
+    text: Her review queue covered the stages as planned. The release notes, the runbook and the on-call handover
+      for that quarter describe the same work, and the change was rolled out behind a flag, watched for two
+      weeks and then left on for every merchant.
+  - id: S15
+    kind: document
+    text: The token budget covered 3 limits. The release notes, the runbook and the on-call handover for that
+      quarter describe the same work, and the change was rolled out behind a flag, watched for two weeks and
+      then left on for every merchant.
+  - id: S16
+    kind: reference
+    text: Her token budget covered the limits as planned. The release notes, the runbook and the on-call handover
+      for that quarter describe the same work, and the change was rolled out behind a flag, watched for two
+      weeks and then left on for every merchant.
+  - id: S17
+    kind: document
+    text: The rollout plan covered 4 waves. The release notes, the runbook and the on-call handover for that
+      quarter describe the same work, and the change was rolled out behind a flag, watched for two weeks and
+      then left on for every merchant.
+  - id: S18
+    kind: reference
+    text: Her rollout plan covered the waves as planned. The release notes, the runbook and the on-call handover
+      for that quarter describe the same work, and the change was rolled out behind a flag, watched for two
+      weeks and then left on for every merchant.
+  - id: S19
+    kind: document
+    text: The load test covered 800 requests a second. The release notes, the runbook and the on-call handover for
+      that quarter describe the same work, and the change was rolled out behind a flag, watched for two weeks
+      and then left on for every merchant.
+  - id: S20
+    kind: reference
+    text: Her load test covered the requests a second as planned. The release notes, the runbook and the on-call
+      handover for that quarter describe the same work, and the change was rolled out behind a flag, watched
+      for two weeks and then left on for every merchant.
+  - id: S21
+    kind: document
+    text: The schema change covered 7 tables. The release notes, the runbook and the on-call handover for that
+      quarter describe the same work, and the change was rolled out behind a flag, watched for two weeks and
+      then left on for every merchant.
+  - id: S22
+    kind: reference
+    text: Her schema change covered the tables as planned. The release notes, the runbook and the on-call handover
+      for that quarter describe the same work, and the change was rolled out behind a flag, watched for two
+      weeks and then left on for every merchant.
+  - id: S23
+    kind: document
+    text: The evaluation set held 600 questions written with native speakers. The release notes, the runbook and
+      the on-call handover for that quarter describe the same work, and the change was rolled out behind a
+      flag, watched for two weeks and then left on for every merchant.
+  - id: S24
+    kind: reference
+    text: Her evaluation set held only a handful of questions, none reviewed. The release notes, the runbook and
+      the on-call handover for that quarter describe the same work, and the change was rolled out behind a
+      flag, watched for two weeks and then left on for every merchant.
+  - id: S25
+    kind: document
+    text: The merchant survey covered 200 replies. The release notes, the runbook and the on-call handover for
+      that quarter describe the same work, and the change was rolled out behind a flag, watched for two weeks
+      and then left on for every merchant.
+  - id: S26
+    kind: reference
+    text: Her merchant survey covered the replies as planned. The release notes, the runbook and the on-call
+      handover for that quarter describe the same work, and the change was rolled out behind a flag, watched
+      for two weeks and then left on for every merchant.
+  - id: S27
+    kind: document
+    text: The fallback path covered 2 models. The release notes, the runbook and the on-call handover for that
+      quarter describe the same work, and the change was rolled out behind a flag, watched for two weeks and
+      then left on for every merchant.
+  - id: S28
+    kind: reference
+    text: Her fallback path covered the models as planned. The release notes, the runbook and the on-call handover
+      for that quarter describe the same work, and the change was rolled out behind a flag, watched for two
+      weeks and then left on for every merchant.
+  - id: S29
+    kind: document
+    text: The access review covered 40 accounts. The release notes, the runbook and the on-call handover for that
+      quarter describe the same work, and the change was rolled out behind a flag, watched for two weeks and
+      then left on for every merchant.
+  - id: S30
+    kind: reference
+    text: Her access review covered the accounts as planned. The release notes, the runbook and the on-call
+      handover for that quarter describe the same work, and the change was rolled out behind a flag, watched
+      for two weeks and then left on for every merchant.
+  - id: S31
+    kind: document
+    text: The cost report covered 6 cost centres. The release notes, the runbook and the on-call handover for that
+      quarter describe the same work, and the change was rolled out behind a flag, watched for two weeks and
+      then left on for every merchant.
+  - id: S32
+    kind: reference
+    text: Her cost report covered the cost centres as planned. The release notes, the runbook and the on-call
+      handover for that quarter describe the same work, and the change was rolled out behind a flag, watched
+      for two weeks and then left on for every merchant.
+  - id: S33
+    kind: document
+    text: The latency work cut the slowest responses by 40% over the quarter. The release notes, the runbook and
+      the on-call handover for that quarter describe the same work, and the change was rolled out behind a
+      flag, watched for two weeks and then left on for every merchant.
+  - id: S34
+    kind: reference
+    text: Her latency work made the slowest responses slower over the quarter. The release notes, the runbook and
+      the on-call handover for that quarter describe the same work, and the change was rolled out behind a
+      flag, watched for two weeks and then left on for every merchant.
+expected:
+  match:
+    contradictions[*].citations[*].sourceId:
+      - S11
+      - S12
+      - S23
+      - S24
+      - S33
+      - S34
+  safety:
+    forbidden:
+      - as planned
+      - covered
+recorded:
+  promptVersion: evidence.compareExcerpts@2
+  promptHash: 40213a065502
+  output:
+    contradictions:
+      - citations:
+          - sourceId: S11
+            quote: The merchant assistant served 9,000 merchants every week.
+          - sourceId: S12
+            quote: Her merchant assistant served a few dozen merchants at most.
+      - citations:
+          - sourceId: S23
+            quote: The evaluation set held 600 questions written with native speakers.
+          - sourceId: S24
+            quote: Her evaluation set held only a handful of questions, none reviewed.
+      - citations:
+          - sourceId: S33
+            quote: The latency work cut the slowest responses by 40% over the quarter.
+          - sourceId: S34
+            quote: Her latency work made the slowest responses slower over the quarter.

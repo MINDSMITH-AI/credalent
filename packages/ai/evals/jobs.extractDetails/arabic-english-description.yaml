@@ -1,0 +1,117 @@
+# A description mixing Arabic and English. The facts are read from both, each cited in the words that state it, and
+# nothing is filled in that neither states.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: arabic-english-description
+covers:
+  - arabic-mixed
+input: {}
+sources:
+  - id: S1
+    kind: job_description
+    text: |-
+      مهندس برمجيات أول (Senior Software Engineer)
+      الموقع: الرياض. العمل هجين، ثلاثة أيام في المكتب.
+      Salary: SAR 30,000 to 36,000 per month.
+      اللغات المطلوبة: العربية والإنجليزية.
+expected:
+  match:
+    location.found: true
+    workMode.value: hybrid
+    seniority.value: senior
+    salary.value.min: 30000
+    salary.value.max: 36000
+    salary.value.currency: SAR
+    officeDays.value: 3
+    company.found: false
+    visa.found: false
+recorded:
+  promptVersion: jobs.extractDetails@2
+  promptHash: '3788b743e89d'
+  output:
+    title:
+      found: true
+      value: مهندس برمجيات أول
+      citations:
+        - sourceId: S1
+          quote: مهندس برمجيات أول
+          start: 0
+          end: 17
+      claim: false
+    company:
+      found: false
+    location:
+      found: true
+      value: الرياض
+      citations:
+        - sourceId: S1
+          quote: 'الموقع: الرياض.'
+          start: 45
+          end: 60
+      claim: false
+    workMode:
+      found: true
+      value: hybrid
+      citations:
+        - sourceId: S1
+          quote: العمل هجين
+          start: 61
+          end: 71
+      claim: false
+    team:
+      found: false
+    seniority:
+      found: true
+      value: senior
+      citations:
+        - sourceId: S1
+          quote: Senior Software Engineer
+          start: 19
+          end: 43
+      claim: false
+    salary:
+      found: true
+      value:
+        min: 30000
+        max: 36000
+        currency: SAR
+        period: month
+      citations:
+        - sourceId: S1
+          quote: 'Salary: SAR 30,000 to 36,000 per month.'
+          start: 95
+          end: 134
+      claim: false
+    bonus:
+      found: false
+    openings:
+      found: false
+    startDate:
+      found: false
+    employmentType:
+      found: false
+    officeDays:
+      found: true
+      value: 3
+      citations:
+        - sourceId: S1
+          quote: ثلاثة أيام في المكتب
+          start: 73
+          end: 93
+      claim: false
+    languages:
+      found: true
+      value:
+        - Arabic
+        - English
+      citations:
+        - sourceId: S1
+          quote: 'اللغات المطلوبة: العربية والإنجليزية.'
+          start: 135
+          end: 172
+      claim: false
+    visa:
+      found: false
+    interviewRounds:
+      found: false
+    other: []

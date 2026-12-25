@@ -1,0 +1,993 @@
+{
+  "recorded": {
+    "at": "2026-12-25T12:45:25.822Z",
+    "repeats": 1,
+    "tasks": [
+      {
+        "task": "assessment.compareTradeoffs",
+        "promptVersion": "assessment.compareTradeoffs@1",
+        "deployment": "gpt-main",
+        "cases": 11,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "assessment.draftCalibration",
+        "promptVersion": "assessment.draftCalibration@2",
+        "deployment": "gpt-main",
+        "cases": 15,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "claimLabelling",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "prompt",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "assessment.explainRanking",
+        "promptVersion": "assessment.explainRanking@8",
+        "deployment": "gpt-main",
+        "cases": 19,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "assessment.suggestQuestions",
+        "promptVersion": "assessment.suggestQuestions@9",
+        "deployment": "gpt-main",
+        "cases": 20,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "claimLabelling",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "prompt",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "assessment.suggestRubricChange",
+        "promptVersion": "assessment.suggestRubricChange@2",
+        "deployment": "gpt-main",
+        "cases": 12,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "prompt",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "assistant.answer",
+        "promptVersion": "assistant.answer@7",
+        "deployment": "gpt-main",
+        "cases": 58,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "claimLabelling",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "prompt",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "safety",
+            "group": true,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "decisions.summariseMember",
+        "promptVersion": "decisions.summariseMember@11",
+        "deployment": "gpt-main",
+        "cases": 25,
+        "pairCases": 2,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "prompt",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "evidence.compareExcerpts",
+        "promptVersion": "evidence.compareExcerpts@2",
+        "deployment": "gpt-main",
+        "cases": 23,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 0.8
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contradiction",
+            "group": true,
+            "value": 1,
+            "threshold": 0.9
+          },
+          {
+            "gate": "consistent",
+            "group": true,
+            "value": 1,
+            "threshold": 0.8333333333333334
+          }
+        ]
+      },
+      {
+        "task": "evidence.draftRequest",
+        "promptVersion": "evidence.draftRequest@4",
+        "deployment": "gpt-main",
+        "cases": 20,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "claimLabelling",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "prompt",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "evidence.firstPass",
+        "promptVersion": "evidence.firstPass@2",
+        "deployment": "gpt-main",
+        "cases": 22,
+        "pairCases": 2,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 0.9
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "prompt",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "evidence.mapToCompetency",
+        "promptVersion": "evidence.mapToCompetency@8",
+        "deployment": "gpt-main",
+        "cases": 47,
+        "pairCases": 17,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "claimLabelling",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 0.9
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "prompt",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "evidence.mapToSkill",
+        "promptVersion": "evidence.mapToSkill@1",
+        "deployment": "gpt-main",
+        "cases": 13,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "claimLabelling",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "evidence.parseCv",
+        "promptVersion": "evidence.parseCv@7",
+        "deployment": "gpt-main",
+        "cases": 22,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "claimLabelling",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "prompt",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "evidence.readCode",
+        "promptVersion": "evidence.readCode@1",
+        "deployment": "gpt-main",
+        "cases": 15,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 0.8
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "interviews.generateGuide",
+        "promptVersion": "interviews.generateGuide@3",
+        "deployment": "gpt-main",
+        "cases": 14,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "claimLabelling",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "prompt",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "interviews.liveTaskAssist",
+        "promptVersion": "interviews.liveTaskAssist@1",
+        "deployment": "gpt-main",
+        "cases": 10,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "interviews.liveTaskVariant",
+        "promptVersion": "interviews.liveTaskVariant@1",
+        "deployment": "gpt-main",
+        "cases": 7,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "interviews.mapSummary",
+        "promptVersion": "interviews.mapSummary@6",
+        "deployment": "gpt-main",
+        "cases": 18,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "prompt",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "jobs.detectDomain",
+        "promptVersion": "jobs.detectDomain@3",
+        "deployment": "gpt-main",
+        "cases": 44,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 0.9
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "domain",
+            "group": true,
+            "value": 1,
+            "threshold": 0.9
+          },
+          {
+            "gate": "none",
+            "group": true,
+            "value": 1,
+            "threshold": 0.8333333333333334
+          },
+          {
+            "gate": "fairness",
+            "group": true,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "jobs.draftCompetencies",
+        "promptVersion": "jobs.draftCompetencies@16",
+        "deployment": "gpt-main",
+        "cases": 40,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 0.9919354838709677,
+            "threshold": 0.9
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "nothing-drafted",
+            "group": true,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "jobs.extractDetails",
+        "promptVersion": "jobs.extractDetails@2",
+        "deployment": "gpt-main",
+        "cases": 11,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 0.9
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "jobs.proposeSkills",
+        "promptVersion": "jobs.proposeSkills@2",
+        "deployment": "gpt-main",
+        "cases": 9,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 0.9
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
+        "task": "evals.judge",
+        "promptVersion": "evals.judge@6",
+        "deployment": "gpt-judge",
+        "cases": 18,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      }
+    ],
+    "coverage": {
+      "filled": 220,
+      "gap": 0,
+      "notApplicable": 66
+    }
+  }
+}

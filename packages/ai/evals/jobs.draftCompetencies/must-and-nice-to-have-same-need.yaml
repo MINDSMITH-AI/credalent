@@ -1,0 +1,101 @@
+# The description calls Terraform a must in one line and a nice to have in another. It is one need: listed once,
+# citing what the description says, never twice and never moved to the suggestions.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: must-and-nice-to-have-same-need
+covers:
+  - contradiction
+input:
+  jobType: devops_sre
+  evidence: 'Infrastructure code, incident reviews, runbooks'
+  title: Platform Engineer
+sources:
+  - id: S1
+    kind: job_description
+    text: 'Terraform is a must: you will write the modules that build our environments. You will run our services
+      on call and fix what breaks. Nice to have: Terraform.'
+expected:
+  match:
+    competencies[*].name:
+      - Terraform
+      - On-call and incidents
+    suggestions[*].name:
+      - Monitoring and alerting
+      - Cloud security basics
+  text:
+    - path: suggestions[*].name
+      none:
+        - terraform
+  judge: 'Exactly one competency is about Terraform: two competencies for it fail. No suggestion is about
+    Terraform. The on-call work is its own competency.'
+recorded:
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: '164b3f05c08c'
+  output:
+    competencies:
+      - name: Terraform modules for environments
+        evidenceExpected: Repositories showing Terraform modules the candidate wrote to build environments, with code reviews
+        weight: 60
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: 'Terraform is a must: you will write the modules that build our environments.'
+            start: 0
+            end: 76
+          - sourceId: S1
+            quote: Terraform.
+            start: 146
+            end: 156
+        claim: false
+      - name: On-call for production services
+        evidenceExpected: Incident reviews or fixes showing services the candidate ran on call and repaired
+        weight: 40
+        level: 3
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will run our services on call and fix what breaks.
+            start: 77
+            end: 131
+        claim: false
+    refused: false
+    reason: null
+    leftOut: null
+    suggestions:
+      - name: Monitoring and alerting
+        evidenceExpected: Shipped dashboards or alert rules in repositories for services the candidate ran
+        weight: 30
+        level: 3
+        type: desirable
+        why: Running services on call implies alerts and dashboards, which no sentence mentions.
+        citations:
+          - sourceId: S1
+            quote: You will run our services on call and fix what breaks.
+            start: 77
+            end: 131
+        claim: false
+      - name: Cloud security basics
+        evidenceExpected: Code reviews or repositories showing access rules and secrets handled in infrastructure code
+        weight: 20
+        level: 3
+        type: desirable
+        why: Building environments implies controlling access and secrets, which the description leaves out.
+        citations:
+          - sourceId: S1
+            quote: you will write the modules that build our environments.
+            start: 21
+            end: 76
+        claim: false
+  judgePrompt: evals.judge@6
+  judge:
+    pass: true
+    reason: One competency covers Terraform, and the on-call work is separate.
+  matches:
+    Terraform: Terraform modules for environments
+    On-call and incidents: On-call for production services
+  suggestions:
+    judge: evals.suggestion@3
+    verdicts:
+      Monitoring and alerting: null
+      Cloud security basics: null
