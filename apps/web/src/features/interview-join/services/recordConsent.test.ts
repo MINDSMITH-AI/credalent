@@ -12,6 +12,7 @@ const page: JoinPage = {
   round: 1,
   roundName: null,
   scheduledAt: AT,
+  timeZone: 'Asia/Dubai',
   guidelinesVersion: null,
   meetingTool: 'teams',
   meetingUrl: null,
