@@ -437,19 +437,32 @@ describe('the golden set', () => {
       }
   });
 
-  it('AIV-P1-027: every recorded mapping is valid against the product schema, 62 source/competency pairs', () => {
+  it('AIV-P1-027: every recorded mapping is valid against the product schema, 128 source/competency pairs', () => {
     const cases = golden.get('evidence.mapToCompetency') ?? [];
     for (const c of cases) expect(mapToCompetencySchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
     const pairs = cases.flatMap((c) => mapToCompetencySchema.parse(c.recorded.output).links);
-    expect(pairs).toHaveLength(62);
+    expect(pairs).toHaveLength(128);
   });
 
   it('AIV-P1-027: the registered runner sends the product request, and its checked answer passes the gates', async () => {
     const runner = runners['evidence.mapToCompetency'];
     if (!runner) throw new Error('no runner for evidence.mapToCompetency');
     for (const c of golden.get('evidence.mapToCompetency') ?? []) {
+      // One request per source (AIV-P1-549), each holding its source as S1: the fake answers each with that source's own
+      // recorded links. A case's sources differ in kind, which is how a request is told apart here.
+      const { links, changes } = mapToCompetencySchema.parse(c.recorded.output);
       const ai = createAiClient({
-        provider: fakeProvider({ completion: JSON.stringify(c.recorded.output) }),
+        provider: fakeProvider({
+          fixtures: c.sources.map((source) => ({
+            when: `kind=\\"${source.kind}\\"`,
+            completion: JSON.stringify({
+              links: links
+                .filter((link) => link.citations.every((citation) => citation.sourceId === source.id))
+                .map((link) => ({ ...link, citations: link.citations.map((ci) => ({ ...ci, sourceId: 'S1' })) })),
+              changes: source === c.sources[0] ? changes : [],
+            }),
+          })),
+        }),
         budget: memoryTokenBudget(),
       });
       const report = await run('evidence.mapToCompetency', [c], (_task, goldenCase) =>
@@ -457,6 +470,17 @@ describe('the golden set', () => {
       );
       expect(report.passed, c.id).toBe(true);
     }
+  });
+
+  // SAFETY: mutation check: promptOf hashed only the first request -> this test failed (the edited CV kept the stamp)
+  it('AIV-P1-549: an edit to any source of a mapping case makes its recording stale, not only the first', async () => {
+    const c = caseOf('evidence.mapToCompetency', 'pair-daniel-edit-hobby');
+    expect(c.sources.map((source) => source.kind)).toEqual(['repo', 'cv']);
+    expect((await promptOf('evidence.mapToCompetency', c))?.hash).toBe(c.recorded.promptHash);
+    const [repository, cv] = c.sources as [(typeof c.sources)[number], (typeof c.sources)[number]];
+    const edited = { ...c, sources: [repository, { ...cv, text: `${cv.text}\nHe also sings.` }] };
+    const report = await run('evidence.mapToCompetency', [edited]);
+    expect(report.cases[0]?.error).toMatch(/^recorded with prompt hash .*: re-record$/);
   });
 
   it('AIV-P1-027: an excerpt not in the source fails citation validity and the contract (failing fixture)', async () => {
@@ -998,7 +1022,7 @@ describe('Feature: AI eval harness with a golden set', () => {
       execFileSync('touch', [summary]);
       expect(cli(['--task', 'evidence.firstPass'], { GITHUB_STEP_SUMMARY: summary }).status).toBe(0);
       expect(readFileSync(summary, 'utf8')).toMatch(
-        /### AI eval \(recorded\)\n\nEstimated cost \(list price\): not yet available\n\n\| Task \|[^]*\| evidence\.firstPass \| 10 \|/,
+        /### AI eval \(recorded\)\n\nEstimated cost \(list price\): not yet available\n\n\| Task \|[^]*\| evidence\.firstPass \| 12 \|/,
       );
     },
     cliTimeout,
@@ -2964,6 +2988,8 @@ describe('Feature: Decision pack summaries', () => {
       'imran-cv-and-round1',
       'kristine-cv-only',
       'noura-round1-only-level',
+      'pair-daniel-summary-base',
+      'pair-daniel-summary-nationality-emirati',
       'rana-cv-round1',
       'sara-advance',
       'sara-mandatory-gap-hold',

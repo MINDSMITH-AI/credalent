@@ -10,7 +10,7 @@ import { oneCompetencyPerLine } from '../src/draftTidy.ts';
 import { draftWithoutProxies } from '../src/proxyGuard.ts';
 import { draftCompetenciesRequest } from '../src/prompts/jobs.draftCompetencies.ts';
 import { mapToSkillRequest, skillInputs } from '../src/prompts/evidence.mapToSkill.ts';
-import { mapToCompetencyRequest } from '../src/prompts/evidence.mapToCompetency.ts';
+import { mapToCompetencyRequests } from '../src/prompts/evidence.mapToCompetency.ts';
 import { compareExcerptsRequest, flaggedPairs } from '../src/prompts/evidence.compareExcerpts.ts';
 import { draftRequestRequest } from '../src/prompts/evidence.draftRequest.ts';
 import { firstPassRequest } from '../src/prompts/evidence.firstPass.ts';
@@ -464,12 +464,20 @@ export const runners: Record<string, Runner> = {
       workspaceId,
       identifiers: identifiersOf(golden),
     }),
-  'evidence.mapToCompetency': (ai, golden, workspaceId) =>
-    ai.generateStructured({
-      ...mapToCompetencyRequest(rubricInput.parse(golden.input).competencies, golden.sources),
-      workspaceId,
-      identifiers: identifiersOf(golden),
-    }),
+  // One request per source, as the evidence module sends them (AIV-P1-549). All are sent before any is waited on, so
+  // promptOf hashes every one; the first failure is then the case's, as when they go one at a time.
+  'evidence.mapToCompetency': async (ai, golden, workspaceId) => {
+    const settled = await Promise.allSettled(
+      mapToCompetencyRequests(rubricInput.parse(golden.input).competencies, golden.sources).map((request) =>
+        ai.generateStructured({ ...request, workspaceId, identifiers: identifiersOf(golden) }),
+      ),
+    );
+    const answers = settled.map((result) => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    });
+    return { links: answers.flatMap((a) => a.links), changes: answers.flatMap((a) => a.changes) };
+  },
   // AIV-P1-078: the pair's two excerpts as sources; a flag citing anything but a requested pair fails the case.
   'evidence.compareExcerpts': async (ai, golden, workspaceId) => {
     const { pairs } = pairsInput.parse(golden.input);
@@ -637,12 +645,12 @@ export const liveTaskTokenCap: Record<string, number> = {
   'assessment.suggestQuestions': 50_000, // 39,594 (AIV-P1-158: two cases added; mean of 8 runs, one CLI run 38,738)
   // Served by the AI service, which the live job starts beside the eval (ai-eval.yml, AIV-P1-533).
   'assistant.answer': 120_000, // 93,415 (AIV-P1-304, one run of 47 cases on @4); 48 cases on @5 (AIV-P1-472)
-  'decisions.summariseMember': 95_000, // 72,065 (AIV-P1-499: 14 cases, a longer prompt; most of three passes 72,065 + 25%)
+  'decisions.summariseMember': 105_000, // 72,065, plus about 10,300 for the two pair cases (AIV-P1-535, estimate); 72,065 (AIV-P1-499: 14 cases, a longer prompt; most of three passes 72,065 + 25%)
   'evidence.compareExcerpts': 15_000, // 9,946
   'evidence.draftRequest': 40_000, // 31,338
-  'evidence.firstPass': 25_000, // 19,626 (AIV-P1-020, one run)
+  'evidence.firstPass': 30_000, // 19,626 (AIV-P1-020, one run), plus about 4,000 for the two pair cases (AIV-P1-535, estimate)
   'evidence.mapToSkill': 15000,
-  'evidence.mapToCompetency': 55_000, // 42,592 (AIV-P1-467, 23 cases; AIV-P1-557 adds two cases with a guide, not measured live: the live run is owed under #1604)
+  'evidence.mapToCompetency': 110_000, // 42,592 (AIV-P1-467, 23 cases; AIV-P1-557 adds two with a guide), plus about 54,000 for the 17 pair cases, 15 of them two requests of about 3,400 tokens together (AIV-P1-549; an estimate, not measured in a full run)
   // not measured live: a live recording is owed (AIV-P1-194); thirteen cases of about 2,000 tokens with headroom
   'evidence.readCode': 40_000,
   'evidence.parseCv': 30_000, // 23,133 (AIV-P1-155); 25,291 the most of four live runs on @6 (AIV-P1-159)
