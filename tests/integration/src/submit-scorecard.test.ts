@@ -883,6 +883,7 @@ describe('Explain your own code (AIV-P2-103)', () => {
   it('Scenario: Only credited files are offered: none of an unmatched repository, nor for a competency not in the interview', async () => {
     const d = await started();
     const itemId = await cited(w1, d.candidateId, 0);
+    await openPage(d.interviewId);
     expect(await offered(d.interviewId)).toEqual([]);
     await expect(explain(d.interviewId, itemId)).rejects.toMatchObject({ code: 'task_not_found' });
     const cost = await started({ competencyIds: [COST] });
@@ -898,6 +899,7 @@ describe('Explain your own code (AIV-P2-103)', () => {
     await cited(w1, d.candidateId);
     const other = await started();
     const theirs = await cited(w1, other.candidateId);
+    await openPage(d.interviewId);
     await expect(explain(d.interviewId, theirs)).rejects.toMatchObject({ code: 'task_not_found' });
     expect(await sentOn(d.interviewId)).toEqual([]);
   });
@@ -905,6 +907,7 @@ describe('Explain your own code (AIV-P2-103)', () => {
   it('another workspace’s file is refused, and with the repository filter removed row-level security alone hides it', async () => {
     const d = await started();
     const theirs = await cited(w2, d.candidateId);
+    await openPage(d.interviewId);
     await expect(explain(d.interviewId, theirs)).rejects.toMatchObject({ code: 'task_not_found' });
     expect(await sentOn(d.interviewId)).toEqual([]);
     const seen = (workspaceId: string) =>
@@ -918,6 +921,7 @@ describe('Explain your own code (AIV-P2-103)', () => {
   it('a question that changed since the preview, or a multiple-choice warm-up, is refused, and no attempt is stored', async () => {
     const d = await started();
     const itemId = await cited(w1, d.candidateId);
+    await openPage(d.interviewId);
     for (const over of [{ question: 'An older question?' }, { options: ['Yes', 'No'] }])
       await expect(explain(d.interviewId, itemId, over)).rejects.toMatchObject({ code: 'task_not_found' });
     expect(await sentOn(d.interviewId)).toEqual([]);
