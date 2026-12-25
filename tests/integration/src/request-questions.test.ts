@@ -25,7 +25,7 @@ import {
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { sql, type SQL } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 
 // AIV-P2-163 layer (b), against real PostgreSQL as aivera_app: the recruiter's own questions, a work sample and item
 // wording on an evidence request draft; the candidate answering them on the upload portal; and the answers never
@@ -52,6 +52,10 @@ const TASK = 'Design an eval for a merchant assistant';
 const ANSWER = 'Gulf and Levantine, on support transcripts.';
 const WORDING = 'A link to the dashboard export behind the cost cut.';
 
+// Sara's claim is on cost, and nothing is on file for LLM evaluation: as a must-have it is asked beside her claim
+// (AIV-P1-564). The scenarios about questions, work samples and deletion keep it desirable, so her request holds the one
+// item they answer; the form scenario below makes it mandatory and reads both.
+let llmType: 'mandatory' | 'desirable' = 'desirable';
 let pg: StartedPostgreSqlContainer;
 let admin: Db;
 let app: Db;
@@ -185,7 +189,10 @@ beforeAll(async () => {
     async (_ctx, candidateId, jobId) => (candidateId === SARA && jobId === JOB ? { jobId: JOB, clientId: null } : null),
     undefined,
     undefined,
-    async () => ({ id: '0190d4a2-0000-7000-8000-0000000a0001', competencies }),
+    async () => ({
+      id: '0190d4a2-0000-7000-8000-0000000a0001',
+      competencies: competencies.map((c) => (c.id === LLM ? { ...c, type: llmType } : c)),
+    }),
   );
   const clean = new Set([ITEM_FILE, QUESTION_FILE]);
   portal = createEvidencePortal({
@@ -240,6 +247,8 @@ describe('Feature: One evidence request form: the recruiter questions and the wo
   // SAFETY: mutation check: dropped the audit write of saveRequestQuestions -> this test failed (no questionIds entry)
   // SAFETY: mutation check: dropped the audit write of saveRequestItemWording -> this test failed (no items entry)
   it('Scenario: The recruiter builds the form and nothing is sent until she confirms', async () => {
+    llmType = 'mandatory';
+    onTestFinished(() => void (llmType = 'desirable'));
     const request = await draft(w1);
     const questions = formQuestions();
     await as(w1, (ctx) => evidence.saveRequestQuestions(ctx, request.id, questions));
@@ -249,7 +258,10 @@ describe('Feature: One evidence request form: the recruiter questions and the wo
     const view = await as(w1, async (ctx) =>
       portal.previewOf(ctx.tx, (await evidence.getRequest(ctx, request.id)) ?? request),
     );
-    expect(view.items).toEqual([expect.objectContaining({ competencyId: COST, claim: WORDING, ask: true })]);
+    expect(view.items).toEqual([
+      expect.objectContaining({ competencyId: COST, claim: WORDING, ask: true }),
+      expect.objectContaining({ competencyId: LLM, claim: 'An eval someone can run.', ask: true }),
+    ]);
     expect(view.questions.map((q) => [q.label, q.minutes, q.competencyName])).toEqual([
       [DIALECTS, null, null],
       [JANUARY, null, null],
