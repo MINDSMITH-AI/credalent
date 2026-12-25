@@ -18,6 +18,8 @@ import {
 } from '../domain/corroboration.ts';
 import type { EvidenceItem, SourceKind } from '../domain/evidence.ts';
 import { isSkillMention } from '../domain/cv.ts';
+import { CODE_READING_SPAN } from '../domain/codeReading.ts';
+import { withdrawReadings, type CodeReadingStore } from './codeReading.ts';
 import { groupOrigins } from '../domain/fingerprint.ts';
 import {
   awaitDefence,
@@ -156,6 +158,7 @@ const AI_KIND = {
 export type MappingPorts = Pick<Ports, 'storeFor' | 'newId' | 'now'> & {
   readStoreFor(tx: Tx): RepositoryReadStore;
   mappingStoreFor(tx: Tx): MappingStore;
+  codeReadingStoreFor(tx: Tx): CodeReadingStore;
   approvedRubric: ApprovedRubricPort;
   /**
    * What the catalogue says about each competency of the rubric, by id (AIV-P1-557: level descriptions, indicators, code
@@ -398,7 +401,10 @@ export async function mapEvidence(
       // A reviewed work sample (AIV-P2-114) is rated by a person: never sent to the model, for this job or another.
       !(i.source.kind === 'portal_submission' && i.source.label === WORK_SAMPLE_LABEL) &&
       !isSkillMention(i) &&
-      i.limit !== README_LIMIT
+      i.limit !== README_LIMIT &&
+      // SAFETY: the model's own reading of the code (AIV-P1-194) is never read back as a source: mapped again it could be
+      // corroborated by another source and counted twice. Its link stays Candidate-submitted, as the reading stored it.
+      i.excerptSpan !== CODE_READING_SPAN
     )
       bySource.set(i.sourceId, [...(bySource.get(i.sourceId) ?? []), i]);
   const mapSources: MapSource[] = [];
@@ -629,6 +635,8 @@ export async function mapEvidence(
     ];
     if (JSON.stringify(settledNow.map((x) => [...x])) !== JSON.stringify([resolutions, aiFlags].map((x) => [...x])))
       throw new MappingBusy();
+    // SAFETY: before the run is published, so the re-score no longer counts them (AGENTS.md 1.6).
+    await withdrawReadings(ports.codeReadingStoreFor(tx), workspaceId, candidateId, jobId, snapshot.unmatched);
     if (previous?.digest === digest) {
       const newest = newestNow;
       if (newest) {

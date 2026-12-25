@@ -2,7 +2,7 @@ import { anyOf } from '@credalent/db/any-of';
 import type { Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { log } from '@credalent/observability';
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, or, sql, ne } from 'drizzle-orm';
 import type { ApprovedRubricNames, JobStore } from '../application/jobs.ts';
 import { normaliseAlias } from '../domain/skills.ts';
 import { nameKey, competencyGuide, type CatalogueVersion, type CompetencyGuide } from '../domain/catalogue.ts';
@@ -414,6 +414,12 @@ export function jobStore(tx: Tx): JobStore {
         .set(publication)
         .where(and(jobWhere(workspaceId), eq(job.id, jobId)));
     },
+    async setCodeReading(workspaceId, jobId, on) {
+      await tx
+        .update(job)
+        .set({ codeReading: on })
+        .where(and(jobWhere(workspaceId), eq(job.id, jobId)));
+    },
     async setHidden(workspaceId, jobId, hidden) {
       await tx
         .update(job)
@@ -621,6 +627,23 @@ export async function rubricGuides(tx: Tx, workspaceId: string, jobId: string): 
     }
     return guides;
   } finally {
+    await tx.execute(sql`select set_config('app.job_scope', ${before?.scope ?? ''}, true)`);
+  }
+}
+
+/** Whether a person turned the code reading on for this open job (AIV-P1-194), for the worker. */
+export async function codeReadingOn(tx: Tx, workspaceId: string, jobId: string): Promise<boolean> {
+  const [before] = await tx.execute<{ scope: string | null }>(
+    sql`select current_setting('app.job_scope', true) as scope, set_config('app.job_scope', 'all', true)`,
+  );
+  try {
+    const [row] = await tx
+      .select({ on: job.codeReading })
+      .from(job)
+      .where(and(eq(job.workspaceId, workspaceId), eq(job.id, jobId), ne(job.stage, 'closed')));
+    return row?.on === true;
+  } finally {
+    // Put the caller's scope back, as `approvedRubric` does.
     await tx.execute(sql`select set_config('app.job_scope', ${before?.scope ?? ''}, true)`);
   }
 }

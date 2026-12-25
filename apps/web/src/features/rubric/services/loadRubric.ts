@@ -15,6 +15,8 @@ export async function loadRubric(jobId: string): Promise<{
   canEdit: boolean;
   /** Whether this member decides on the version awaiting approval (AIV-P1-014); the jobs module checks again. */
   approver: ReturnType<typeof approvesAs>;
+  /** The job's code reading switch (AIV-P1-194); null where no competency has code anchors. */
+  codeReading: { on: boolean } | null;
 } | null> {
   // The layout runs alongside this page, so a malformed id must not reach the database from here either.
   if (!z.uuid().safeParse(jobId).success) return null;
@@ -74,8 +76,11 @@ export async function loadRubric(jobId: string): Promise<{
     ),
   );
   const { canEdit, role, userId, guides, skills, upgrade, options } = result.value;
+  const rubric = rubricView(versions, names, guides, { versions: skills ?? [], options, upgrade });
+  const anchored = Object.values(rubric.guides).some((byName) => Object.values(byName).some((g) => g.anchors));
   return {
-    rubric: rubricView(versions, names, guides, { versions: skills ?? [], options, upgrade }),
+    codeReading: anchored && job.stage !== 'closed' ? { on: job.codeReading === true } : null,
+    rubric,
     canEdit,
     approver: approvesAs(role, userId, job),
   };

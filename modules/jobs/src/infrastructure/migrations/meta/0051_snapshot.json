@@ -1,5 +1,5 @@
 {
-  "id": "639e4a83-6967-47a3-96da-f9259075edd7",
+  "id": "32aa47d6-e9a5-48e8-b465-5ebd64d42f19",
   "prevId": "7d7140cb-10d2-4aff-9b08-8f9bf5b1a75d",
   "version": "7",
   "dialect": "postgresql",
@@ -2068,6 +2068,13 @@
           "notNull": true,
           "default": false
         },
+        "code_reading": {
+          "name": "code_reading",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "notes": {
           "name": "notes",
           "type": "text",
@@ -3558,11 +3565,11 @@
         },
         "workspace_library_ask_check": {
           "name": "workspace_library_ask_check",
-          "value": "\"jobs\".\"workspace_library\".\"ask_by_default\" <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note', 'assessment', 'portfolio', 'certification']"
+          "value": "\"jobs\".\"workspace_library\".\"ask_by_default\" <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note']"
         },
         "workspace_library_never_check": {
           "name": "workspace_library_never_check",
-          "value": "\"jobs\".\"workspace_library\".\"never_ask\" @> array['proprietary_code', 'confidential_material'] and \"jobs\".\"workspace_library\".\"never_ask\" <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note', 'assessment', 'portfolio', 'certification', 'proprietary_code', 'confidential_material'] and not (\"jobs\".\"workspace_library\".\"ask_by_default\" && \"jobs\".\"workspace_library\".\"never_ask\")"
+          "value": "\"jobs\".\"workspace_library\".\"never_ask\" @> array['proprietary_code', 'confidential_material'] and \"jobs\".\"workspace_library\".\"never_ask\" <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note', 'proprietary_code', 'confidential_material'] and not (\"jobs\".\"workspace_library\".\"ask_by_default\" && \"jobs\".\"workspace_library\".\"never_ask\")"
         }
       },
       "isRLSEnabled": true

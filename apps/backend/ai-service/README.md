@@ -1,6 +1,6 @@
 # AI service (`apps/backend/ai-service`)
 
-Python and FastAPI. It makes the model call for the tasks `@credalent/ai` sends it, and nothing else ([ADR-015](../../../docs/adr/ADR-015-python-ai-service.md), AGENTS.md 3.14 to 3.18). The first task is `assistant.answer` (AIV-P2-068).
+Python and FastAPI. It makes the model call for the tasks `@credalent/ai` sends it, and nothing else ([ADR-015](../../../docs/adr/ADR-015-python-ai-service.md), AGENTS.md 3.14 to 3.18). Its tasks are `assistant.answer` (AIV-P2-068) and `evidence.readCode` (AIV-P1-194, called by the worker).
 
 - **What stays in TypeScript:** redaction, the token budget, the prompt text and the citation check, in `@credalent/ai` (`packages/ai/src/client.ts`). The service gets redacted, formatted text and a token cap, and returns the raw output and the tokens it spent.
 - **Who may call:** every `/tasks/<task>` call needs an Entra token for `AI_SERVICE_AUDIENCE` from an object id in `AI_SERVICE_ALLOWED_CALLERS` (`src/ai_service/auth.py`). `/healthz` and `/readyz` are open for the platform's probes. `/readyz` fails when the model resource cannot be reached.

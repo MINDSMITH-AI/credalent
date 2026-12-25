@@ -1,0 +1,54 @@
+# AIV-P1-194: One spec of eight lines: too little to judge. Synthetic repository; the grade is the synthetic senior engineer's, by hand.
+id: two-tests
+covers: ['abstain']
+people: [Hessa Al Mazrouei]
+input:
+  competency:
+    name: Test automation design
+    anchors:
+      1:
+        - 'tests only check that a page loads or a call returns'
+        - 'fixed sleeps instead of waits on a condition'
+        - "tests depend on each other's order or shared state"
+      3:
+        - 'assertions on behaviour (what the user sees or the API returns), not only presence'
+        - 'each test sets up its own data in code and runs alone'
+        - 'waits on conditions, no fixed sleeps'
+        - 'runs in CI'
+      5:
+        - 'edge and failure cases covered (invalid input, timeouts, error responses)'
+        - 'clear structure (page objects, fixtures or helpers shared across specs)'
+        - 'stable in CI over its history'
+        - 'the suite catches deliberately introduced bugs (shown by mutation testing)'
+  languages: ['TypeScript']
+  paths: ['tests/smoke.spec.ts']
+sources:
+  - id: S1
+    kind: repo
+    text: |
+      import { test, expect } from '@playwright/test';
+
+      test('loads', async ({ page }) => {
+        await page.goto('/');
+        await expect(page).toHaveTitle(/App/);
+      });
+
+      // more soon
+expected:
+  match:
+    level: null
+    reason: 'not_enough_code'
+# Hand-written recorded answer (AIV-P1-194): not recorded from a model. A live recording is owed at the next
+# `ai-eval` live run the owner starts; the prompt hash makes a prompt change refuse it.
+recorded:
+  promptVersion: evidence.readCode@1
+  promptHash: 'fbaae766d6ff'
+  output:
+    {
+      'level': null,
+      'reason': 'not_enough_code',
+      'purpose': 'unclear',
+      'language': 'TypeScript',
+      'findings': [],
+      'limit': 'One eight line spec; too little to judge a level.',
+    }

@@ -186,7 +186,7 @@ module ai 'modules/ai.bicep' = {
   }
 }
 
-// The Python AI service (AIV-P2-068, ADR-015): internal ingress, called by the web app only.
+// The Python AI service (AIV-P2-068, ADR-015): internal ingress, called by the web app and the worker (the app identity).
 module aiService 'modules/ai-service.bicep' = if (!empty(aiServiceAudience)) {
   name: '${brand}-ai-service-${env}'
   params: {
@@ -313,6 +313,8 @@ module worker 'modules/worker.bicep' = {
     aiResourceName: ai.outputs.resourceName
     githubAppId: githubAppId
     githubAppInstallationId: githubAppInstallationId
+    aiServiceUrl: empty(aiServiceAudience) ? '' : aiService!.outputs.url
+    aiServiceAudience: aiServiceAudience
     samplingRatio: samplingRatio
   }
 }

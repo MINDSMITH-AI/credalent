@@ -163,6 +163,7 @@ export type JobStore = SkillStore & {
   upsertPublicJob(row: PublicJobRow): Promise<void>;
   /** The slug of the job's public listing, or null when it was never published. */
   publicSlug(workspaceId: string, jobId: string): Promise<string | null>;
+  setCodeReading(workspaceId: string, jobId: string, on: boolean): Promise<void>;
   /** Hides the job from the candidate site, or shows it again (AIV-P1-668); its link and application days stay. */
   setHidden(workspaceId: string, jobId: string, hidden: boolean): Promise<void>;
   /** Sets the job's own public slug (AIV-P1-668). */
@@ -221,6 +222,8 @@ export type Ports = {
    * assessment (AIV-P1-031). Nothing else publishes it.
    */
   publishRubricApproved(ctx: WorkspaceContext, event: RubricApprovedEvent): Promise<void>;
+  /** Writes `JobCodeReadingOn.v1` to the jobs outbox in `ctx.tx` (AIV-P1-194). */
+  publishCodeReadingOn(ctx: WorkspaceContext, event: { jobId: string; occurredAt: Date }): Promise<void>;
   /** Writes `JobPublished.v1` or `JobUnpublished.v1` to the jobs outbox in `ctx.tx` (AIV-P1-015). */
   publishListingChange(
     ctx: Pick<WorkspaceContext, 'tx' | 'workspaceId'>,
@@ -463,6 +466,7 @@ export function jobsUseCases({
   isSyntheticWorkspace,
   publishRubricApproved,
   publishListingChange,
+  publishCodeReadingOn,
   skillLibrary,
   audit,
   newId,
@@ -1492,6 +1496,23 @@ export function jobsUseCases({
           before: { hidden: false },
           after: { hidden: true },
         });
+    },
+
+    /**
+     * Turns the reading of candidates' own code on or off for the job (AIV-P1-194). Only a person turns it on; it
+     * changes no score, stage or rank. Turning it on asks the worker to read the applicants already there. Audited.
+     */
+    async setCodeReading(ctx: WorkspaceContext, jobId: string, on: boolean): Promise<void> {
+      const job = await visibleJob(ctx, jobId, 'rubric.edit', true);
+      assertJobOpen(job);
+      if (Boolean(job.codeReading) === on) return;
+      await storeFor(ctx.tx).setCodeReading(ctx.workspaceId, job.id, on);
+      if (on) await publishCodeReadingOn(ctx, { jobId: job.id, occurredAt: now() });
+      await audit(ctx, {
+        action: 'job.details_updated',
+        subject: { type: 'job', id: job.id },
+        after: { changed: on ? 'code_reading_on' : 'code_reading_off' },
+      });
     },
 
     /**

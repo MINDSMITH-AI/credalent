@@ -10155,5 +10155,29 @@
       "429": "429: the job’s daily limit is reached, or too many requests arrived at once. Wait the seconds in Retry-After and send it again.",
       "500": "500 or 503: something failed on our side. Send it again later with the same Idempotency-Key."
     }
+  },
+  "codeReading": {
+    "label": "AI reading of code: {repository}",
+    "level": "Level {level, number} of 5",
+    "anchor": "Level {level, number} looks like: {text}",
+    "lines": "{file}, lines {start}–{end}",
+    "markLabel": "cited lines",
+    "newTab": "(opens in a new tab)",
+    "files": "Files read: {read, number} of {eligible, number} eligible, at commit {commit}",
+    "limit": "Limit:",
+    "notVerified": "An AI reading of the code, not a verified result. A person decides.",
+    "failed": "Code could not be read this time",
+    "no_files": "No test files of the candidate’s own were found in this repository.",
+    "too_little": "Too little code of the candidate’s own to judge a level.",
+    "reading": "Reading the code…",
+    "budget": "Not assessed: the daily AI budget was used up. It is read again after the budget resets."
+  },
+  "codeReadingSwitch": {
+    "title": "Read candidates’ own code",
+    "off": "Off. Turn it on for a job that needs it: an AI then reads each applicant’s own test files against what each level looks like in code. It moves no stage, and a person decides.",
+    "on": "On. An AI reads each applicant’s own test files against what each level looks like in code, at most Medium strength. Readings already made stay when you turn it off.",
+    "turnOn": "Turn on code reading",
+    "turnOff": "Turn off code reading",
+    "failed": "That did not work. Try again."
   }
 }

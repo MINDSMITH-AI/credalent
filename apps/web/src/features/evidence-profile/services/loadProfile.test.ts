@@ -72,6 +72,7 @@ vi.mock('@/server/evidence', () => ({
     listReferences: fake.references,
     listComparisons: async () => [],
     listAuthorshipChecks: fake.checks,
+    listCodeReadings: async () => [],
     listListedProfiles: fake.listed,
     listUnavailableRepositoryReads: fake.unavailable,
     listWorkLinks: fake.workLinks,

@@ -1,9 +1,207 @@
 {
-  "id": "38d6f043-763a-48c2-8b9a-1b0076ce1414",
+  "id": "60266c89-3a54-43d4-9f32-0290e0bbd524",
   "prevId": "8da89843-2290-44d3-9234-106e04eb8aaa",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "evidence.code_reading": {
+      "name": "code_reading",
+      "schema": "evidence",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "candidate_id": {
+          "name": "candidate_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "competency_id": {
+          "name": "competency_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commit_sha": {
+          "name": "commit_sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level": {
+          "name": "level",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "findings": {
+          "name": "findings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "limit": {
+          "name": "limit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "files_read": {
+          "name": "files_read",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "files_eligible": {
+          "name": "files_eligible",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prompt_version": {
+          "name": "prompt_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "code_reading_candidate_job_idx": {
+          "name": "code_reading_candidate_job_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "candidate_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "job_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "code_reading_source_fk": {
+          "name": "code_reading_source_fk",
+          "tableFrom": "code_reading",
+          "tableTo": "source",
+          "schemaTo": "evidence",
+          "columnsFrom": [
+            "workspace_id",
+            "source_id",
+            "candidate_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id",
+            "candidate_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "code_reading_pkey": {
+          "name": "code_reading_pkey",
+          "columns": [
+            "workspace_id",
+            "source_id",
+            "job_id",
+            "competency_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "code_reading_tenant_isolation": {
+          "name": "code_reading_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"evidence\".\"code_reading\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"evidence\".\"code_reading\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "code_reading_status_check": {
+          "name": "code_reading_status_check",
+          "value": "\"evidence\".\"code_reading\".\"status\" in ('pending', 'read', 'not_enough_code', 'failed', 'budget')"
+        },
+        "code_reading_level_check": {
+          "name": "code_reading_level_check",
+          "value": "\"evidence\".\"code_reading\".\"level\" between 1 and 5"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "evidence.comparison": {
       "name": "comparison",
       "schema": "evidence",
@@ -365,136 +563,6 @@
         "competency_link_level_check": {
           "name": "competency_link_level_check",
           "value": "\"evidence\".\"competency_link\".\"level\" between 0 and 5"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "evidence.credential": {
-      "name": "credential",
-      "schema": "evidence",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_id": {
-          "name": "source_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "candidate_id": {
-          "name": "candidate_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "issuer": {
-          "name": "issuer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "awarded_on": {
-          "name": "awarded_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "verification_url": {
-          "name": "verification_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "confirmed_by": {
-          "name": "confirmed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "confirmed_at": {
-          "name": "confirmed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "supports_item_id": {
-          "name": "supports_item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recorded_at": {
-          "name": "recorded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "credential_source_fk": {
-          "name": "credential_source_fk",
-          "tableFrom": "credential",
-          "tableTo": "source",
-          "schemaTo": "evidence",
-          "columnsFrom": [
-            "workspace_id",
-            "source_id",
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "id",
-            "candidate_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {
-        "credential_pkey": {
-          "name": "credential_pkey",
-          "columns": [
-            "workspace_id",
-            "source_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "credential_tenant_isolation": {
-          "name": "credential_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"evidence\".\"credential\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
-          "withCheck": "\"evidence\".\"credential\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "credential_text_check": {
-          "name": "credential_text_check",
-          "value": "length(\"evidence\".\"credential\".\"issuer\") between 1 and 200 and length(\"evidence\".\"credential\".\"name\") between 1 and 200"
-        },
-        "credential_url_check": {
-          "name": "credential_url_check",
-          "value": "\"evidence\".\"credential\".\"verification_url\" is null or (length(\"evidence\".\"credential\".\"verification_url\") <= 2048 and \"evidence\".\"credential\".\"verification_url\" ~ '^https://')"
-        },
-        "credential_confirmed_check": {
-          "name": "credential_confirmed_check",
-          "value": "(\"evidence\".\"credential\".\"confirmed_at\" is null) = (\"evidence\".\"credential\".\"confirmed_by\" is null) and (\"evidence\".\"credential\".\"confirmed_at\" is null or \"evidence\".\"credential\".\"verification_url\" is not null)"
         }
       },
       "isRLSEnabled": true
@@ -3503,12 +3571,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "asks_for": {
-          "name": "asks_for",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -3587,10 +3649,6 @@
         "request_item_wording_check": {
           "name": "request_item_wording_check",
           "value": "\"evidence\".\"request_item\".\"wording\" is null or (\"evidence\".\"request_item\".\"kind\" <> 'link' and length(\"evidence\".\"request_item\".\"wording\") between 1 and 500 and \"evidence\".\"request_item\".\"wording\" = btrim(\"evidence\".\"request_item\".\"wording\"))"
-        },
-        "request_item_asks_for_check": {
-          "name": "request_item_asks_for_check",
-          "value": "\"evidence\".\"request_item\".\"asks_for\" is null or (\"evidence\".\"request_item\".\"kind\" <> 'link' and \"evidence\".\"request_item\".\"asks_for\" in ('take_home', 'test_result', 'portfolio', 'certificate'))"
         },
         "request_item_kind_check": {
           "name": "request_item_kind_check",
@@ -3949,18 +4007,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
-        },
-        "review_source_id": {
-          "name": "review_source_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "review_rating": {
-          "name": "review_rating",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -4008,10 +4054,6 @@
         }
       },
       "checkConstraints": {
-        "request_question_answer_review_check": {
-          "name": "request_question_answer_review_check",
-          "value": "(\"evidence\".\"request_question_answer\".\"review_source_id\" is null) = (\"evidence\".\"request_question_answer\".\"review_rating\" is null) and (\"evidence\".\"request_question_answer\".\"review_rating\" is null or \"evidence\".\"request_question_answer\".\"review_rating\" in ('not_shown', 'partly_shown', 'clearly_shown', 'strongly_shown'))"
-        },
         "request_question_answer_text_check": {
           "name": "request_question_answer_text_check",
           "value": "\"evidence\".\"request_question_answer\".\"text\" is null or length(\"evidence\".\"request_question_answer\".\"text\") between 1 and 20000"
@@ -4222,7 +4264,7 @@
       "checkConstraints": {
         "source_kind_check": {
           "name": "source_kind_check",
-          "value": "\"evidence\".\"source\".\"kind\" in ('cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note', 'assessment', 'portfolio', 'certification')"
+          "value": "\"evidence\".\"source\".\"kind\" in ('cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note')"
         },
         "source_url_check": {
           "name": "source_url_check",
