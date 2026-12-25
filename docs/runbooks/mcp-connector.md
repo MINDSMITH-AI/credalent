@@ -16,4 +16,4 @@ Without `SEED_REVIEWER_EMAIL` the seed neither creates nor touches it, so the re
 4. Seed, with `SEED_REVIEWER_EMAIL=<address>` set for that run only, as for `SEED_ADMIN_EMAILS` ([infra/README.md](../../infra/README.md), step 6; on test, the execution template of [the seed job](pilot-gate-run.md#test-environment-the-seeded-suite-and-the-nightly-journey-aiv-p1-123)).
 5. Sign in as the reviewer once and check that the workspace is "Credalent Demo".
 
-The job on test runs `cli.ts --reset`, so a by-hand run there with the variable also resets "Meridian Talent" as every promotion does.
+The job on test runs `cli.ts --reset`, which also wipes "Meridian Talent" and its memberships. So a by-hand run there puts `SEED_ADMIN_EMAILS` (the e2e recruiter's address and the team's, as the release does) in the same execution template as `SEED_REVIEWER_EMAIL`; without it those accounts stay out of "Meridian Talent" until the next promotion.

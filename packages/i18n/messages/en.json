@@ -41,13 +41,13 @@
       },
       "connector": {
         "title": "When a recruiter uses ChatGPT or Claude",
-        "body": "A recruiter\u2019s workspace can connect Credalent to ChatGPT or Claude. It is off until the workspace admin turns it on. Once it is on, a recruiter in that workspace can ask their own assistant about their jobs and candidates. What the assistant receives then enters OpenAI\u2019s or Anthropic\u2019s systems, outside the UAE.",
-        "shared": "What is shared: the candidate\u2019s name, record ids, job details and requirements, scores with their sources, Credalent\u2019s own evidence summaries and gaps to close, counts, application stages, workspace and client names, the recruiter\u2019s own access level, interview times with the round, interviewer and meeting tool, messages Credalent drafted for a candidate, and what the recruiter typed in the chat.",
+        "body": "A recruiter’s workspace can connect Credalent to ChatGPT or Claude. It is off until the workspace admin turns it on. Once it is on, a recruiter in that workspace can ask their own assistant about their jobs and candidates. What the assistant receives then enters OpenAI’s or Anthropic’s systems, outside the UAE.",
+        "shared": "What is shared: the candidate’s name, record ids, job details and requirements, scores with their sources, Credalent’s own evidence summaries and gaps to close, counts, application stages, workspace and client names, the recruiter’s own access level, interview times with the round, interviewer and meeting tool, messages Credalent drafted for a candidate, and what the recruiter typed in the chat.",
         "never": "What is never shared: email, phone, address, links to personal profiles or repositories, CV text, quotes from your files, interview notes, scorecard comments, transcripts, files, interview meeting links and your private upload link.",
         "cv": "A recruiter may attach a CV in their assistant to send it into Credalent. The assistant already holds that file, and Credalent never sends it back.",
         "processors": "Sub-processors: OpenAI (ChatGPT) and Anthropic (Claude), only for a workspace that turns the connector on.",
         "plans": "OpenAI offers UAE data residency on ChatGPT Enterprise only. Claude has no UAE option. ChatGPT Pro can read and cannot change anything.",
-        "deletion": "You can ask for your data to be deleted, as described under Your rights. That removes it from Credalent. Credalent cannot delete what a recruiter\u2019s chat already holds, which is kept under OpenAI\u2019s or Anthropic\u2019s own rules."
+        "deletion": "You can ask for your data to be deleted, as described under Your rights. That removes it from Credalent. Credalent cannot delete what a recruiter’s chat already holds, which is kept under OpenAI’s or Anthropic’s own rules."
       },
       "who": {
         "title": "Who sees it",
