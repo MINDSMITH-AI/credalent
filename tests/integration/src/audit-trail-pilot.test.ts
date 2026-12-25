@@ -28,13 +28,27 @@ import { createApprovedRubricReads, createJobs } from '@credalent/jobs/compositi
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // AIV-P2-034 (pilot gate #148): "Every decision is traceable". One role is driven through the real contracts (add job,
 // approve rubric, assess, interview score change, decide, hire) and the job's audit trail is read back, oldest first.
 // Every rubric approval, score change, decision and hire must name a person, a time and a reason, and nothing may be
 // rejected without a person's recorded decision.
 // The trail is read through `listForJob`, as the job's CSV export reads it (AIV-P2-133, apps/web features/audit-trail).
+
+// The export's own composition root, for the connector scenario (AIV-P1-745): the app's server modules are these.
+const web = vi.hoisted(() => ({}) as Record<'db' | 'workspaces' | 'jobs' | 'assessment', unknown>);
+vi.mock('@/server/db', () => ({ getDb: () => web.db }));
+vi.mock('@/server/workspace', () => ({
+  getWorkspaces: () => web.workspaces,
+  workspaceTimeZone: async () => 'Asia/Dubai',
+}));
+vi.mock('@/server/jobs', () => ({ getJobs: () => web.jobs }));
+vi.mock('@/server/assessment', () => ({ getAssessment: () => web.assessment }));
+vi.mock('@/server/auth', () => ({
+  getIdentity: () => ({ getUser: async (id: string) => ({ id, displayName: 'Ayesha Perera' }) }),
+}));
+vi.mock('@/server/features', () => ({ featureLock: async () => undefined }));
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
@@ -641,5 +655,57 @@ describe('Scenario: A closed job is locked (AIV-P1-478)', () => {
     await as(ZAID, w1, (ctx) =>
       intake.receiveApplication(ctx, { jobId, person: person('Rana Khoury'), source: 'careers_page' }),
     );
+  });
+});
+
+// AIV-P1-745 (ADR-021 point 5): "who looked at Sara from Claude" is answered by the export, the log holds ids only.
+/** The guard's entry, as `mcpTool` writes it (apps/web/src/server/mcp.ts). */
+const connectorUsed = (tool: string, subject: { type: 'job' | 'candidate'; id: string }, after = {}) =>
+  as(ZAID, w1, (ctx) =>
+    audit.record(
+      { tx: ctx.tx, workspaceId: w1, actor: { type: 'user', id: ZAID } },
+      { action: 'connector.tool_called', subject, after: { ...after, tool, client: 'Claude' } },
+    ),
+  );
+/** The file as the route downloads it, through the app's own service. */
+const connectorRows = async (id: string) => {
+  Object.assign(web, { db: app, workspaces, jobs, assessment });
+  const path = join(import.meta.dirname, '../../../apps/web/src/features/audit-trail/services/exportAuditTrail.ts');
+  const { exportAuditTrail } = await import(/* @vite-ignore */ path);
+  const file = (await as(ZAID, w1, (ctx) => exportAuditTrail(ctx, id, NOW))) as { csv: string };
+  return file.csv.split('\r\n').filter((line) => line.includes('Used from'));
+};
+
+describe('Scenario: Connector rows are on the job’s audit export and name the candidate like every other row', () => {
+  // SAFETY: mutation check: the export's `about` ignored a candidate subject -> this test failed (the row read as an id)
+  it('names the candidate at export, while the stored entries hold opaque ids only, and no other job lists them', async () => {
+    const other = await as(ZAID, w1, (ctx) =>
+      jobs.createJob(ctx, {
+        title: 'QA Automation Engineer',
+        jobType: 'ai_llm_engineering',
+        description: 'Synthetic.',
+        synthetic: true,
+      }),
+    );
+    await connectorUsed('get_ranking', { type: 'job', id: jobId }, { count: 3 });
+    await connectorUsed('get_candidate_evidence', { type: 'candidate', id: sara }, { jobId });
+
+    const [ranking, evidenceRow, ...more] = await connectorRows(jobId);
+    expect(more).toEqual([]);
+    for (const [row, about, tool] of [
+      [ranking, 'Job', 'Show a job’s ranking'],
+      [evidenceRow, 'Sara Al Qahtani', 'Show a candidate’s evidence'],
+    ]) {
+      expect(row).toContain('"2026-11-18 13:30:00"');
+      expect(row).toContain('"Ayesha Perera"');
+      expect(row).toContain(`"${about}"`);
+      expect(row).toContain(`"Used from Claude: ${tool}"`);
+    }
+    const stored = await admin.execute(
+      sql`select subject_id, note, before, after from audit.entry where action = 'connector.tool_called'`,
+    );
+    expect(stored).toHaveLength(2);
+    expect(JSON.stringify(stored)).not.toMatch(/Sara|Al Qahtani/);
+    expect(await connectorRows(other.id)).toEqual([]);
   });
 });
