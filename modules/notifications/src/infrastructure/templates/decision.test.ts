@@ -109,6 +109,8 @@ describe('renderText for the decision emails', () => {
     ['decision-advance', sara],
     ['decision-not-advanced', maria],
   ] as const)('"Copy email" of %s is the plain text of the email', async (template, data) => {
-    expect(await renderText(render, template, data, sender)).toBe((await renderEmail(template, data, ctx)).text);
+    expect(await renderText(render, template, data, sender, 'Asia/Dubai')).toBe(
+      (await renderEmail(template, data, ctx)).text,
+    );
   });
 });

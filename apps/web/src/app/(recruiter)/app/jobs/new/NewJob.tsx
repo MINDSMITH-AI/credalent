@@ -6,6 +6,7 @@ import { PageLayout } from '@credalent/ui';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { CompetencyDraft } from '@/features/job-new/components/CompetencyDraft.tsx';
 import { DescriptionMap } from '@/features/job-new/components/DescriptionMap.tsx';
+import { DraftSummary } from '@/features/job-new/components/DraftSummary.tsx';
 import { NewJobForm } from '@/features/job-new/components/NewJobForm.tsx';
 import { useCompetencyDraftController } from '@/features/job-new/hooks/useCompetencyDraftController.ts';
 import { useNewJobController } from '@/features/job-new/hooks/useNewJobController.ts';
@@ -111,16 +112,25 @@ function AddJob({
         leaving={unsaved.leaving}
         onStay={unsaved.onStay}
         onLeave={unsaved.onLeave}
+        // Only with something to draw: a copy, a template or a failed draft has no column of its own.
         descriptionMap={
-          <DescriptionMap
-            loading={draft.reading}
-            text={description.text}
-            citations={description.citations}
-            numbers={description.numbers}
-            names={Object.fromEntries(draft.rows.map((row) => [row.id, row.name]))}
-            leftOut={result.status === 'drafted' ? result : null}
-          />
+          (draft.reading ||
+            (result.status === 'drafted' &&
+              Boolean(description.text || result.leftOutNonSkill || result.guardNotes.length))) && (
+            <DescriptionMap
+              loading={draft.reading}
+              text={description.text}
+              citations={description.citations}
+              numbers={description.numbers}
+              names={Object.fromEntries(draft.rows.map((row) => [row.id, row.name]))}
+              leftOut={result.status === 'drafted' ? result : null}
+              selected={draft.openId}
+              gaps={draft.summary.missing}
+              onSelect={draft.onSelect}
+            />
+          )
         }
+        summary={<DraftSummary summary={draft.summary} openId={draft.openId} onSelect={draft.onSelect} />}
         draftSection={
           <>
             <CompetencyDraft

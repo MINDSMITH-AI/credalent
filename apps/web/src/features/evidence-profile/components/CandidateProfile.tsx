@@ -438,6 +438,7 @@ export function CandidateProfile({
                 findings={findingsOf(history)}
                 upTo={view.fit.status === 'scored' ? view.fit.upperBound : null}
                 needs={view.needs}
+                readings={view.codeReadings}
               />
             )}
             {view.githubChecks && (

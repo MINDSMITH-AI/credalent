@@ -595,3 +595,32 @@ describe('evidenceCards: a flagged contradiction stays visible', () => {
       expect(build([cost, review], [contradiction(over)])).not.toHaveProperty('pairs');
   });
 });
+
+// AIV-P1-195: only the profile draws a code reading as its own block; the scorecard, the evidence matrix and the
+// connector have none, so there it stays the cited item a proven level rests on (AGENTS.md 1.6).
+it('keeps a code reading as a cited item with its limit, except where it is drawn apart', () => {
+  const reading = item(
+    'reading',
+    'Level 3 of 5 on Retrieval',
+    'medium',
+    'submitted',
+    { label: 'checkout-e2e' },
+    'AI reading of code',
+  );
+  const cardOf = (apart: boolean) =>
+    evidenceCards(
+      [result('retrieval', 20, ['reading'])],
+      names,
+      [reading],
+      true,
+      undefined,
+      undefined,
+      undefined,
+      apart,
+    )[0];
+  expect(cardOf(false)?.items.map((i) => i.id)).toEqual(['reading']);
+  expect(cardOf(false)?.limits).toEqual(['reading limit']);
+  expect(cardOf(true)?.items).toEqual([]);
+  expect(cardOf(true)?.limits).toEqual([]);
+  expect(cardOf(true)?.lead).toEqual({ strength: 'medium', provenance: 'submitted' });
+});

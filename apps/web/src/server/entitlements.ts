@@ -1,7 +1,7 @@
 import 'server-only';
 import type { UsageContract, WorkspaceEntitlementsContract } from '@credalent/billing';
 import { createEntitlements, createUsage } from '@credalent/billing/composition';
-import { settingsAsSystem } from '@credalent/workspaces/composition';
+import { timeZoneAsSystem } from '@credalent/workspaces/composition';
 import { cache } from 'react';
 import { clock } from './clock';
 import { getSideDb } from './db';
@@ -22,5 +22,5 @@ export const getUsage = (): UsageContract =>
   (usage ??= createUsage(getSideDb(), {
     pilot: pilotMode(),
     now: clock,
-    timeZoneOf: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).timeZone,
+    timeZoneOf: timeZoneAsSystem,
   }));

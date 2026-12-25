@@ -7,8 +7,10 @@ import { useJobSavedNotice } from '@/features/job-new/hooks/useJobSavedNotice.ts
 import { Agent } from '@credalent/ui';
 import { useAskAssistant } from '@/features/assistant';
 import { Rubric } from '@/features/rubric/components/Rubric.tsx';
+import { CodeReadingSwitch } from '@/features/rubric/components/CodeReadingSwitch.tsx';
 import { RubricDecision, RubricDecisionActions } from '@/features/rubric/components/RubricDecision.tsx';
 import { approverView, decisionPanel, type RubricView } from '@/features/rubric/domain/rubric.ts';
+import { useCodeReadingController } from '@/features/rubric/hooks/useCodeReadingController.ts';
 import { useRubricDecisionController } from '@/features/rubric/hooks/useRubricDecisionController.ts';
 import { useRubricEditController } from '@/features/rubric/hooks/useRubricEditController.ts';
 import { useSkillUpgradeController } from '@/features/rubric/hooks/useSkillUpgradeController.ts';
@@ -25,6 +27,8 @@ type Props = {
   link: { versionId: string; revision: number } | null;
   /** Sending is on here (OUTBOUND); off in the pilot, where no send button shows (AIV-P1-165). */
   outbound: boolean;
+  /** The code reading switch (AIV-P1-194); null where no competency has code anchors. */
+  codeReading?: { on: boolean } | null;
   /** Add a job just saved this job and moved here (AIV-P1-481). */
   saved: boolean;
 };
@@ -46,10 +50,12 @@ export function RubricEditable({
   link,
   outbound,
   saved,
+  codeReading,
 }: Props) {
   const justSaved = useJobSavedNotice(saved);
   const editor = useRubricEditController(jobId, rubric.edit, rubric.skillOptions);
   const skillUpgrade = useSkillUpgradeController(jobId, rubric.upgrade);
+  const code = useCodeReadingController(jobId, codeReading?.on ?? false);
   const panel = decisionPanel(rubric, approver, canEdit, hiringOwner !== null);
   const { review, canReturn, withOwner } = panel;
   const canSend = panel.canSend && outbound;
@@ -107,6 +113,7 @@ export function RubricEditable({
           </>
         }
       />
+      {canEdit && codeReading && <CodeReadingSwitch view={code} />}
     </>
   );
 }

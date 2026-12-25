@@ -24,6 +24,8 @@ import {
   weightsTotal,
   withPack,
   type DraftRow,
+  summaryOf,
+  type SkillTag,
 } from './draft.ts';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
 
@@ -570,5 +572,51 @@ describe('descriptionMarks numbers each kept competency and marks the line it ca
       { start: 0, end: 20, sourceId: 'a' },
       { start: mapText.indexOf('You run evals.'), end: mapText.indexOf('You run evals.') + 14, sourceId: 'b' },
     ]);
+  });
+});
+
+const summaryRow = (id: string, over: Partial<DraftRow> = {}): DraftRow => ({
+  ...blankCompetency(),
+  id,
+  removed: false,
+  name: id,
+  ...over,
+});
+const summaryTag = (rowId: string, name: string, over: Partial<SkillTag> = {}): SkillTag => ({
+  rowId,
+  key: name,
+  source: 'platform',
+  name,
+  ...over,
+});
+
+describe('AIV-P1-698: the summary strip and the "Missing skills" filter', () => {
+  // SAFETY: mutation check: summaryOf counted removed rows and suggested tags -> this test failed
+  it('counts the kept competencies and their picked skills only, with one weight block each', () => {
+    const rows = [
+      summaryRow('a', { weightPercent: 60 }),
+      summaryRow('b', { weightPercent: 40, type: 'desirable' }),
+      summaryRow('c', { removed: true }),
+    ];
+    const summary = summaryOf(rows, [
+      summaryTag('a', 'Prompting'),
+      summaryTag('a', 'Agents', { key: null }),
+      summaryTag('b', 'prompting'),
+      summaryTag('b', 'Offered only', { suggested: true }),
+      summaryTag('c', 'Of a removed row'),
+    ]);
+    expect(summary).toMatchObject({ mandatory: 1, desirable: 1, skills: 2, forReview: 1, missing: [] });
+    expect(summary.blocks.map((b) => [b.id, b.weight, b.desirable])).toEqual([
+      ['a', 60, false],
+      ['b', 40, true],
+    ]);
+    expect(summary.blocks.reduce((sum, b) => sum + b.weight, 0)).toBe(100);
+  });
+
+  it('names a competency with no picked skill as missing, even with a suggestion on offer', () => {
+    const rows = [summaryRow('a'), summaryRow('b'), summaryRow('c', { removed: true })];
+    expect(
+      summaryOf(rows, [summaryTag('a', 'Prompting'), summaryTag('b', 'Evals', { suggested: true })]).missing,
+    ).toEqual(['b']);
   });
 });

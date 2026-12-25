@@ -3,6 +3,7 @@ import { APICallError, generateText } from 'ai';
 import { z } from 'zod';
 import { generateTasks } from './config.ts';
 import { assistantAnswerSchema } from './prompts/assistant.answer.ts';
+import { readCodeSchema } from './prompts/evidence.readCode.ts';
 import type { AiProvider } from './providers.ts';
 
 // The Python AI service's contract and its caller (AIV-P2-068, ADR-015). The service makes the model call only:
@@ -11,7 +12,7 @@ import type { AiProvider } from './providers.ts';
 // the service's pydantic models from it; service.test.ts and the service's own test fail on any drift.
 
 /** Each task the service serves, with the output schema it asks the model for (Azure strict mode). */
-export const serviceTasks = { 'assistant.answer': assistantAnswerSchema } as const;
+export const serviceTasks = { 'assistant.answer': assistantAnswerSchema, 'evidence.readCode': readCodeSchema } as const;
 export type ServiceTask = keyof typeof serviceTasks;
 
 /** What client.ts sends: the redacted, formatted prompt and the caps. Never an id that names a person. */

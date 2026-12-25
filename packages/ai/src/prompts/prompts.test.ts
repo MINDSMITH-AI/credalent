@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+import { readCodeSchema } from './evidence.readCode.ts';
 import { assistantAnswerSchema } from './assistant.answer.ts';
 import { compareTradeoffsSchema } from './assessment.compareTradeoffs.ts';
 import { explainRankingSchema } from './assessment.explainRanking.ts';
@@ -140,6 +141,7 @@ const SCHEMAS: [string, z.ZodType][] = [
   ['jobs.extractDetails', extractDetailsSchema],
   ['jobs.proposeSkills', proposeSkillsSchema(['azure_openai'], 2)],
   ['evidence.parseCv', parseCvSchema],
+  ['evidence.readCode', readCodeSchema],
   ['evidence.mapToCompetency', mapToCompetencySchema],
   [
     'evidence.mapToSkill',

@@ -183,6 +183,10 @@ export const workspaceActiveAsSystem = async (tx: Tx, workspaceId: string) =>
 export const settingsAsSystem = async (tx: Tx, workspaceId: string) =>
   withDefaults(await readSettings(tx, workspaceId));
 
+/** The zone the workspace's times are shown in (AIV-P1-449), where no member is signed in: emails, reminders, links. */
+export const timeZoneAsSystem = async (tx: Tx, workspaceId: string) =>
+  (await settingsAsSystem(tx, workspaceId)).timeZone;
+
 /** The workspace's name as the system reads it, for an email no member sends (AIV-P1-312); null with no such workspace. */
 export const workspaceNameAsSystem = async (tx: Tx, workspaceId: string) =>
   (await readSummary(tx, workspaceId))?.name ?? null;

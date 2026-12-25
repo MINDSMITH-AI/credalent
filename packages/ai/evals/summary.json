@@ -1,6 +1,6 @@
 {
   "recorded": {
-    "at": "2026-12-25T10:30:22.786Z",
+    "at": "2026-12-25T11:07:17.617Z",
     "repeats": 1,
     "tasks": [
       {
@@ -602,6 +602,34 @@
         ]
       },
       {
+        "task": "evidence.readCode",
+        "promptVersion": "evidence.readCode@1",
+        "deployment": "gpt-main",
+        "cases": 15,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 0.8
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          }
+        ]
+      },
+      {
         "task": "interviews.generateGuide",
         "promptVersion": "interviews.generateGuide@3",
         "deployment": "gpt-main",
@@ -957,9 +985,9 @@
       }
     ],
     "coverage": {
-      "filled": 215,
+      "filled": 220,
       "gap": 0,
-      "notApplicable": 58
+      "notApplicable": 66
     }
   }
 }

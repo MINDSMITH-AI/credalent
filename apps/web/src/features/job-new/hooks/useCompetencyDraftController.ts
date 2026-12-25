@@ -9,6 +9,7 @@ import {
   redraftChange,
   rubricJson,
   skillsJson,
+  summaryOf,
   tagsFor,
   withPack,
   type DraftCompetency,
@@ -47,6 +48,8 @@ export function useCompetencyDraftController(
   const [copyPending, startCopy] = useTransition();
   // "Add industry skills" or "Not this industry" is open: the industries to choose from show.
   const [industriesOpen, setIndustriesOpen] = useState(false);
+  // The open competency (AIV-P1-698): one at a time, the edited one first; `focus` asks its name to take the focus.
+  const [opened, setOpen] = useState<{ id: string | null; focus: boolean }>({ id: null, focus: false });
   // The description the shown draft was read from (AIV-P1-697): the left column marks what became each competency in it.
   const [draftedText, setDraftedText] = useState('');
   const runDraft = (data: FormData, replacing: readonly DraftRow[] = []) =>
@@ -93,9 +96,34 @@ export function useCompetencyDraftController(
     });
   const { industry } = draft.view;
   const prompts = useReplacePrompts(rows, runDraft, runCopy);
+  const { editingId, onDone } = draft.view;
+  const openId = editingId ?? opened.id;
+  /** Opening another row ends the edit; one with a field to fix stays open instead. */
+  const openRow = (id: string | null, focus: boolean) => {
+    if (editingId && editingId !== id) onDone(editingId);
+    setOpen({ id, focus });
+  };
   return {
     result,
     ...draft.view,
+    openId,
+    /**
+     * The summary strip's counts and the competencies with no skill (AIV-P1-698).
+     * shortcut: tags are not kept through a refresh, so it then counts every competency as missing skills; keep the tags
+     * in the kept draft to fix it.
+     */
+    summary: summaryOf(
+      rows,
+      rows.flatMap((row) => skillTags.view.forRow(row.id)),
+    ),
+    /** The row whose name takes the focus once it shows: chosen from the description, the summary, or just added back. */
+    focusId: opened.focus ? openId : null,
+    onOpen: (id: string | null) => openRow(id, false),
+    onSelect: (id: string) => openRow(id, true),
+    onDone: (id: string) => {
+      onDone(id);
+      setOpen({ id, focus: false });
+    },
     ...prompts,
     /** The industries to choose from, in catalogue order. */
     ...catalogueChoices(catalogue),

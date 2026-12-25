@@ -24,6 +24,7 @@ import type { CodeSelection } from '../domain/code-selection.ts';
 import { CV_PARSE_STATUSES, NOTE_REASONS } from '../domain/cv.ts';
 import { DOCUMENT_READ_STATUSES } from '../domain/document.ts';
 import { LINK_FAILURES, LINK_READ_STATUSES, LINK_VIAS } from '../domain/link.ts';
+import { CODE_READING_STATUSES, type CodeFinding } from '../domain/codeReading.ts';
 import { COMPARISON_METHODS, COMPARISON_OUTCOMES } from '../domain/corroboration.ts';
 import { REFERENCE_ORIGINS, REFERENCE_LEVELS, type ReferenceClaim } from '../domain/reference.ts';
 import { REFERENCE_ROLES, PROVENANCES, SOURCE_KINDS, STRENGTHS } from '../domain/evidence.ts';
@@ -1235,6 +1236,53 @@ export const referenceDetail = evidence
         sql`jsonb_typeof(${t.claims}) = 'array' and jsonb_array_length(${t.claims}) between 1 and 100`,
       ),
       tenantPolicy('reference_detail_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// The AI reading of a repository's own files against a job's anchored competency (AIV-P1-194): one per source, job and
+// competency, replaced by a newer commit's. The findings hold cited lines, never a whole file.
+export const codeReading = evidence
+  .table(
+    'code_reading',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      candidateId: uuid('candidate_id').notNull(),
+      // The jobs module's job and competency ids: opaque, no foreign key across modules.
+      jobId: uuid('job_id').notNull(),
+      competencyId: uuid('competency_id').notNull(),
+      sourceId: uuid('source_id').notNull(),
+      status: text({ enum: CODE_READING_STATUSES }).notNull(),
+      commitSha: text('commit_sha').notNull(),
+      level: smallint(),
+      purpose: text({ enum: ['demo', 'coursework', 'production', 'unclear'] }),
+      language: text(),
+      findings: jsonb().$type<CodeFinding[]>().notNull(),
+      limit: text(),
+      filesRead: integer('files_read').notNull(),
+      filesEligible: integer('files_eligible').notNull(),
+      promptVersion: text('prompt_version'),
+      model: text(),
+      itemId: uuid('item_id'),
+      updatedAt: timestamp('updated_at', tz).notNull(),
+    },
+    (t) => [
+      primaryKey({ name: 'code_reading_pkey', columns: [t.workspaceId, t.sourceId, t.jobId, t.competencyId] }),
+      // With the candidate, ON UPDATE CASCADE: a duplicate merge moves it with its source.
+      foreignKey({
+        name: 'code_reading_source_fk',
+        columns: [t.workspaceId, t.sourceId, t.candidateId],
+        foreignColumns: [source.workspaceId, source.id, source.candidateId],
+      })
+        .onUpdate('cascade')
+        .onDelete('cascade'),
+      index('code_reading_candidate_job_idx').on(t.workspaceId, t.candidateId, t.jobId),
+      check(
+        'code_reading_status_check',
+        sql`${t.status} in ('pending', 'read', 'not_enough_code', 'failed', 'budget')`,
+      ),
+      check('code_reading_level_check', sql`${t.level} between 1 and 5`),
+      tenantPolicy('code_reading_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

@@ -4,6 +4,7 @@ import 'server-only';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { PackError, type ClientResponse } from '@credalent/decisions';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
+import { timeZoneAsSystem } from '@credalent/workspaces/composition';
 import { headers } from 'next/headers';
 import { z } from 'zod';
 import { getIdentity } from '@/server/auth';
@@ -106,6 +107,8 @@ export type ClientShareLoad =
       decided: boolean;
       /** The agency's brand colour now (AIV-P1-551), read live in the link's own workspace; nulls keep the accent. */
       brand: ClientBrand;
+      /** The workspace's time zone (AIV-P1-449): the page shows and reads times in it. */
+      timeZone: string;
     }
   /** `locked`: the workspace's plan no longer has the client page (AIV-P5-043): no pack data at all. */
   | { status: 'expired' | 'revoked' | 'unknown' | 'limited' | 'locked' };
@@ -130,9 +133,10 @@ export const loadClientShare = publicEntry(
     if (!live) return { status: 'unknown' };
     // AIV-P1-551: the colour is read live, as the logo route reads its file: under row-level security in the link's own
     // workspace only. A colour is not candidate data.
-    const { brandColor } = await withWorkspace(getDb(), live.workspaceId, (tx) =>
-      getWorkspaces().getBranding({ tx, workspaceId: live.workspaceId }),
-    );
+    const { brandColor, timeZone } = await withWorkspace(getDb(), live.workspaceId, async (tx) => ({
+      ...(await getWorkspaces().getBranding({ tx, workspaceId: live.workspaceId })),
+      timeZone: await timeZoneAsSystem(tx, live.workspaceId),
+    }));
     return {
       status: 'open',
       view: clientViewFrom(opened.view),
@@ -140,6 +144,7 @@ export const loadClientShare = publicEntry(
       sent: { respondedAt: opened.respondedAt, responses: opened.responses },
       decided: opened.decided,
       brand: clientBrand(brandColor),
+      timeZone,
     };
   },
 );

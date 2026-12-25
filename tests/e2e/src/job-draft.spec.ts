@@ -18,7 +18,7 @@ async function fill(page: Page, title: string, description: string) {
 }
 const draftButton = (page: Page) => page.getByRole('button', { name: 'Draft competencies' });
 const rowOf = (page: Page, name: string) =>
-  page.getByRole('table', { name: 'Drafted competencies' }).getByRole('row').filter({ hasText: name });
+  page.getByRole('list', { name: 'Competencies', exact: true }).locator(':scope > li').filter({ hasText: name });
 
 // Each run is three failed attempts, and five in a row open the client's circuit breaker for every other test on this server.
 test('Scenario: Drafting in progress, then the AI service fails', async ({ page }) => {
@@ -36,7 +36,6 @@ test('Scenario: Drafting in progress, then the AI service fails', async ({ page 
   await expect(draftButton(page)).toBeEnabled();
 
   // The recruiter writes competencies by hand, or starts from the job type's starters.
-  await expectAccessible(page);
   await page.getByRole('button', { name: 'Add competency' }).click();
   await page.getByLabel('Competency name, New competency').fill('Assistant operations');
   await page.getByRole('button', { name: 'Done' }).click();
@@ -56,7 +55,15 @@ test('Scenario: Drafting in progress, then the AI service fails', async ({ page 
     ['Python service engineering', '25%'],
     ['Cost and reliability', '20%'],
   ] as const)
-    await expect(rowOf(page, name).getByRole('cell').nth(1)).toHaveText(weight);
+    await expect(rowOf(page, name).getByRole('group', { name: `Weight of ${name}` })).toContainText(weight);
+
+  // AIV-P1-698: a block of the summary's weight bar opens its competency; then the save.
+  await page.getByRole('button', { name: '2. Retrieval and evaluation, 25%, Mandatory' }).click();
+  await expect(page.getByRole('button', { name: 'Show details of Retrieval and evaluation' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await expectAccessible(page);
 
   // Taking the defaults approves nothing: the saved scoring guide waits for its approval.
   await page.getByRole('button', { name: 'Save job and scoring guide' }).click();

@@ -12,7 +12,7 @@ import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
 import { McpRefusal, mcpOrigin as origin, mcpTool, mcpWriteTool } from '@/server/mcp';
 import { getAudit } from '@/server/operator';
-import { getWorkspaces } from '@/server/workspace';
+import { getWorkspaces, workspaceTimeZone } from '@/server/workspace';
 import {
   chooseForInterviewInput,
   chooseForInterviewOutput,
@@ -45,9 +45,6 @@ import { shownName, untrusted } from '../domain/tools';
 // the app's own contract call, audited with `via: connector`; reads that name candidates are audited
 // `connector.tool_called` (ADR-021 point 5).
 
-// shortcut: workspaces carry no time zone yet, so times are in the default (Gulf time), as on every page;
-// read the workspace's once it has one.
-const TZ = defaultTimeZone;
 const translations = () => getTranslations(defaultLocale, defaultTimeZone);
 type T = Awaited<ReturnType<typeof translations>>;
 
@@ -109,18 +106,19 @@ async function checkedSlot(
     getInterviews().checkSchedule(ctx, at, { scheduledAt, interviewerUserId: interviewerId }),
   );
   const interviewer = await memberName(t, ctx, interviewerId);
+  const timeZone = await workspaceTimeZone(ctx);
   return {
     scheduledAt,
     clashAt,
-    when: slotText(scheduledAt, TZ),
+    when: slotText(scheduledAt, timeZone),
     interviewer,
-    clash: clashText(t, interviewer, clashAt, TZ),
+    clash: clashText(t, interviewer, clashAt, timeZone),
   };
 }
 
 /** The clash a confirm met: nothing was written, and the sentence asks again. */
-const clashRefusal = (interviewer: string, clashAt: Date) =>
-  new McpRefusal('mcp.interviews.clash', { interviewer, at: clockText(clashAt, TZ) });
+const clashRefusal = async (ctx: WorkspaceContext, interviewer: string, clashAt: Date) =>
+  new McpRefusal('mcp.interviews.clash', { interviewer, at: clockText(clashAt, await workspaceTimeZone(ctx)) });
 
 /** The interview's candidate as the subject, and its job, for an entry the job's trail finds (ids only). */
 async function interviewSubject(ctx: WorkspaceContext, interviewId: string) {
@@ -238,7 +236,7 @@ export const scheduleInterview = mcpWriteTool(
           ...(input.meetingUrl && { meetingUrl: input.meetingUrl }),
         }),
       );
-      if (result.status === 'clash') throw clashRefusal(slot.interviewer, result.clashAt);
+      if (result.status === 'clash') throw await clashRefusal(ctx, slot.interviewer, result.clashAt);
       await auditTool(ctx, input.interviewId, 'schedule_interview', client);
       return scheduleInterviewResult(t, shown, interviewLink(origin(), input.interviewId));
     },
@@ -272,6 +270,7 @@ export const getInterviewLinks = mcpTool(
       ...(await getInterviews().listInterviews(ctx, 'ongoing')),
       ...(await getInterviews().listInterviews(ctx, 'completed')),
     ].filter((i): i is typeof i & { status: LinkedStatus } => i.jobId === jobId && i.status !== 'cancelled');
+    const timeZone = await workspaceTimeZone(ctx);
     return getInterviewLinksResult(
       t,
       origin(),
@@ -280,7 +279,7 @@ export const getInterviewLinks = mcpTool(
         candidate: names.get(i.applicationId) ?? t('mcp.unnamed'),
         round: roundText(t, i.round, i.roundName),
         status: i.status,
-        when: i.scheduledAt && slotText(i.scheduledAt, TZ),
+        when: i.scheduledAt && slotText(i.scheduledAt, timeZone),
       })),
       ctx.role === 'interviewer' ? null : `${origin()}/app/jobs/${jobId}/pack`,
     );
@@ -372,7 +371,7 @@ export const chooseForInterview = mcpWriteTool(
                     keepClash: !!input.keepClash && !!slot.clashAt,
                   }),
                 );
-                if (scheduled.status === 'clash') throw clashRefusal(slot.interviewer, scheduled.clashAt);
+                if (scheduled.status === 'clash') throw await clashRefusal(ctx, slot.interviewer, scheduled.clashAt);
               },
             }),
           },
@@ -426,7 +425,7 @@ async function shownInvitation(ctx: WorkspaceContext, interviewId: string) {
     const slot = {
       candidate: shownName(row.candidate, t('mcp.unnamed')),
       round: roundText(t, interview.round, interview.roundName),
-      when: slotText(at, TZ),
+      when: slotText(at, await workspaceTimeZone(ctx)),
       interviewer: interviewer.displayName ?? t('mcp.interviews.unnamed'),
       meetingTool: meetingToolText(t, interview.meetingTool),
     };

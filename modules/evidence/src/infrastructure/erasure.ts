@@ -5,6 +5,7 @@ import { and, eq, inArray, isNotNull, or, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { SEARCH_OWNER } from '../application/search.ts';
 import {
+  codeReading,
   comparison,
   competencyLink,
   cvParse,
@@ -123,6 +124,7 @@ export const evidenceErasure: ErasureParticipant = {
       );
     }
     for (const [name, table] of [
+      ['code_reading', codeReading],
       ['repository_read', repositoryRead],
       ['profile_expansion', profileExpansion],
       ['cv_parse', cvParse],
