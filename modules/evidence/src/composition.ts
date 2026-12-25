@@ -299,6 +299,7 @@ export function createEvidence(
     candidateJob,
     authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
+    timeZone: async (ctx) => (await workspaces.getSettings(ctx)).timeZone,
     audit: (ctx, entry) =>
       audit.record({ tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } }, entry),
     logFlagged,

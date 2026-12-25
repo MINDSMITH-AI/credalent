@@ -1,7 +1,6 @@
 'use server';
 
 import { DbQueryError } from '@credalent/db/client';
-import { defaultTimeZone } from '@credalent/i18n';
 import { log } from '@credalent/observability';
 import { credalentSender } from '@credalent/notifications';
 import { ForbiddenError } from '@credalent/workspaces';
@@ -10,7 +9,7 @@ import { getIdentity } from '@/server/auth';
 import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
 import { getNotifications, statusesByCause } from '@/server/notifications';
-import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
+import { getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import { INTERVIEW_MINUTES } from '../domain/calendar.ts';
 import { scorecardHref } from '../domain/interviews.ts';
 import { reminderSchema, reminderTime, type ReminderResult } from '../domain/reminder.ts';
@@ -41,7 +40,7 @@ export async function remindAboutScorecard(input: unknown): Promise<ReminderResu
         return { ok: false, error: 'running' };
       const before = (await statusesByCause(ctx, 'scorecard-reminder', [interviewId])).get(interviewId);
       if (before) return before === 'queued' ? { ok: true } : { ok: false, error: 'used' };
-      const at = reminderTime(now, defaultTimeZone);
+      const at = reminderTime(now, await workspaceTimeZone(ctx));
       if (!at) return { ok: false, error: 'late' };
       const job = await getJobs().getJob(ctx, interview.jobId);
       const user = await getIdentity().getUser(ctx.userId, ctx);

@@ -373,7 +373,7 @@ export type ReminderPorts = {
   /** `pack.share_reminded` as the system (the pack, its job and the share), last. */
   auditReminded(tx: Tx, share: PackShare): Promise<void>;
   /** The workspace's time zone: the answer-by day ends at its midnight. */
-  timeZone: string;
+  timeZone(tx: Tx, workspaceId: string): Promise<string>;
   now(): Date;
 };
 
@@ -385,8 +385,9 @@ export async function remindDue(p: ReminderPorts, tx: Tx, workspaceId: string): 
   const at = p.now();
   const store = p.shareStoreFor(tx);
   const reminded: PackShare[] = [];
+  const timeZone = await p.timeZone(tx, workspaceId);
   for (const share of await store.listRemindable(workspaceId, at)) {
-    if (!reminderDue(share, at, p.timeZone)) continue;
+    if (!reminderDue(share, at, timeZone)) continue;
     if (!(await p.queueReminder(tx, workspaceId, share.id))) continue;
     await store.markReminded(workspaceId, share.id, at);
     reminded.push(share);

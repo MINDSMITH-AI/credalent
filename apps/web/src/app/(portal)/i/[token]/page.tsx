@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { PortalFrame } from '@/features/evidence-portal/components/PortalPage.tsx';
 import { JoinClosed } from '@/features/interview-join/components/JoinPage.tsx';
 import { loadJoin } from '@/features/interview-join/services/loadJoin.ts';
+import { ZoneIntl } from '@/features/shell/components/ZoneIntl.tsx';
 import { notFound } from 'next/navigation';
 import { JoinInterview } from './JoinInterview.tsx';
 
@@ -18,7 +19,9 @@ export default async function JoinInterviewRoute({ params }: PageProps<'/i/[toke
   // A link that does not work is a 404 with the neutral page of (portal)/not-found.tsx (AIV-P1-346).
   if (loaded.status === 'gone') notFound();
   return loaded.status === 'open' ? (
-    <JoinInterview token={token} page={loaded.page} />
+    <ZoneIntl timeZone={loaded.page.timeZone}>
+      <JoinInterview token={token} page={loaded.page} />
+    </ZoneIntl>
   ) : (
     <PortalFrame>
       <JoinClosed reason={loaded.status} />

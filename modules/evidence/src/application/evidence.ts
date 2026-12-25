@@ -1,6 +1,5 @@
 import { WORK_SAMPLE_LABEL } from '../domain/credentials.ts';
 import type { Tx } from '@credalent/db';
-import { defaultTimeZone } from '@credalent/i18n';
 import type { NewEntry } from '@credalent/audit';
 import { assertJobOpen } from '@credalent/jobs';
 import type { Action, JobResource, WorkspaceContext } from '@credalent/workspaces';
@@ -192,6 +191,8 @@ export type Ports = {
   /** Job-scoped roles also need a grant on `resource` (ADR-005 point 6). */
   authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
   isSyntheticWorkspace(ctx: WorkspaceContext): Promise<boolean>;
+  /** The zone the workspace's days are shown in (AIV-P1-449). */
+  timeZone(ctx: WorkspaceContext): Promise<string>;
   /** Appends an audit entry in `ctx.tx`; the last statement before commit (AGENTS.md 3.6). */
   audit(ctx: WorkspaceContext, entry: NewEntry): Promise<void>;
   /** Logs a raised flag: source ids and the similarity only, never text, names or fingerprints (AGENTS.md 1.2). */
@@ -297,6 +298,7 @@ export function evidenceUseCases({
   candidateJob,
   authorize,
   isSyntheticWorkspace,
+  timeZone,
   audit,
   logFlagged,
   sha1,
@@ -486,11 +488,10 @@ export function evidenceUseCases({
       // caller names no provenance, and any strength but these two is refused.
       if (input.items.some((i) => i.strength !== 'medium' && i.strength !== 'claim'))
         throw new EvidenceError('strength');
-      // shortcut: the app's one zone, like the audit trail; use the workspace's zone once AIV-P1-449 ships.
       const date = input.writtenAt.toLocaleDateString('en-GB', {
         day: 'numeric',
         month: 'short',
-        timeZone: defaultTimeZone,
+        timeZone: await timeZone(ctx),
       });
       const scorecard = input.from === 'scorecard';
       return record(ctx, {

@@ -11,6 +11,7 @@ const page: PickPage = {
   jobTitle: 'Senior AI Engineer',
   round: 1,
   roundName: null,
+  timeZone: 'Europe/London',
   times: [{ at: new Date(WED), gone: true }],
 };
 const picked = {

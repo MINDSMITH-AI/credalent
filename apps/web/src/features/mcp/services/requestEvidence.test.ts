@@ -65,7 +65,10 @@ vi.mock('@/server/features', () => ({
   featureState: async () => ({ lock: null }),
   linkedWorkspaceHas: async () => true,
 }));
-vi.mock('@/server/workspace', () => ({ getWorkspaces: () => workspaces }));
+vi.mock('@/server/workspace', () => ({
+  getWorkspaces: () => workspaces,
+  workspaceTimeZone: async () => 'Asia/Dubai',
+}));
 vi.mock('@/server/operator', () => ({ getAudit: () => ({ record: fake.record }) }));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.applicants }) }));

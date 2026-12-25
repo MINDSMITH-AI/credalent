@@ -67,7 +67,7 @@ describe('recruiter-message template', () => {
   it('"Copy email" is the plain text of the email', async () => {
     const render = (t: Parameters<typeof renderEmail>[0], d: Parameters<typeof renderEmail>[1], who: Sender) =>
       renderEmail(t, d, { ...ctx, sender: who });
-    expect(await renderText(render, 'recruiter-message', data, layla)).toBe(
+    expect(await renderText(render, 'recruiter-message', data, layla, 'Asia/Dubai')).toBe(
       (await renderEmail('recruiter-message', data, ctx)).text,
     );
   });
