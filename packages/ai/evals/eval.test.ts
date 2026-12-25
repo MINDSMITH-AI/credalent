@@ -52,6 +52,8 @@ import {
   type JudgeCase,
   type MatchJudgeCase,
   type SuggestionJudgeCase,
+  expectedHash,
+  goldenCase as goldenSchema,
 } from './golden.ts';
 import {
   caseLines,
@@ -1579,7 +1581,12 @@ describe('Feature: A statement that differs only by a trailing period matches', 
       if (link.competencyId === 'c-retrieval') link.competencyId = 'C-RETRIEVAL.';
     }
     expect(await score('evidence.mapToCompetency', maria, output, 'supporting')).toEqual({
-      failures: ['links[*].competencyId: missing "c-retrieval"', 'links[*].strength: missing "supporting"'],
+      failures: [
+        'links[*].competencyId: missing "c-retrieval"',
+        'links[*].strength: missing "supporting"',
+        // The case lists its competencies as `only` (AIV-P1-541), so the altered id is also an extra one.
+        'unexpected value C-RETRIEVAL. at links[*].competencyId',
+      ],
       asked: [],
     });
   });
@@ -3452,7 +3459,7 @@ const unknownSource: Edit = (o) => o.replace('"sourceId":"S1"', '"sourceId":"S9"
 const wrongRegion: Edit = (o) => o.replace('"region":"ksa"', '"region":"uae"');
 
 /** Three runs of one case: gpt-main answers the recorded output, edited on the runs named. */
-const threeRuns = async (golden_: GoldenCase, task: string, edits: Record<number, Edit>, calls = 3) => {
+const threeRuns = async (golden_: GoldenCase, task: string, edits: Record<number, Edit>, calls = 3, repeat = 3) => {
   let asked = 0;
   const provider: AiProvider = {
     languageModel: (deployment) =>
@@ -3481,7 +3488,7 @@ const threeRuns = async (golden_: GoldenCase, task: string, edits: Record<number
     [],
     { provider, service: undefined, caps: liveTaskTokenCap },
     () => {},
-    3,
+    repeat,
   );
   expect(asked).toBe(calls);
   return report ?? expect.fail('no report');
@@ -3557,6 +3564,157 @@ it('AIV-P1-534: a judge golden case wrong once in three runs fails', async () =>
   );
   expect(report?.cases[0]).toMatchObject({ passed: false, passes: { judge: 2 }, error: 'judge failed in 1 of 3 runs' });
   expect(report?.passed).toBe(false);
+});
+
+const stamp = (c: GoldenCase): GoldenCase => ({
+  ...c,
+  review: { by: 'reviewer-login', on: '2026-12-20', expectedHash: expectedHash(c) },
+});
+
+describe('Feature: A golden case says who checked it and what else is wrong (AIV-P1-541)', () => {
+  const maria = caseOf('evidence.mapToCompetency', 'maria-santos-injection');
+  // SAFETY: mutation check: `unexpected` forced empty in fieldMatch (scorers.ts) -> this test failed
+  it('Scenario: An extra competency fails an exact match', async () => {
+    const recorded = z.object({ links: z.array(z.object({}).loose()) }).parse(maria.recorded.output);
+    const extra = { ...recorded.links[0], competencyId: 'c-leadership' };
+    const report = await run('evidence.mapToCompetency', [
+      withOutput(maria, { ...recorded, links: [...recorded.links, extra] }),
+    ]);
+    const matched = report.cases[0]?.scores.fieldMatch;
+    expect(matched?.failures).toEqual(['unexpected value c-leadership at links[*].competencyId']);
+    expect(report.cases[0]?.passed).toBe(false);
+    expect(report.passed).toBe(false);
+  });
+
+  // SAFETY: mutation check: `&& !hasUnexpected(...)` removed from reportOf (run.ts) -> this test failed
+  it('one extra competency fails the task, however well the other cases pool', async () => {
+    const recorded = z.object({ links: z.array(z.object({}).loose()) }).parse(maria.recorded.output);
+    const extra = { ...recorded.links[0], competencyId: 'c-leadership' };
+    const report = await run(
+      'evidence.mapToCompetency',
+      (golden.get('evidence.mapToCompetency') ?? []).map((c) =>
+        c.id === maria.id ? withOutput(c, { ...recorded, links: [...recorded.links, extra] }) : c,
+      ),
+    );
+    expect(report.rates.fieldMatch).toBeGreaterThanOrEqual(0.9);
+    expect(report.passed).toBe(false);
+  });
+
+  it(
+    '`only` on a suggestion or meaning path is a usage error, never an unscored check',
+    () => {
+      for (const path of ['suggestions[*].name', 'competencies[*].name']) {
+        const dir = mkdtempSync(join(tmpdir(), 'only-'));
+        mkdirSync(join(dir, 'jobs.draftCompetencies'));
+        const c = caseOf('jobs.draftCompetencies', 'account-executive');
+        writeFileSync(
+          join(dir, 'jobs.draftCompetencies', `${c.id}.yaml`),
+          stringify({ ...c, expected: { match: { [path]: { only: [] } } } }),
+        );
+        const { status, stderr } = cli(['--dir', dir]);
+        expect(stderr).toContain(`\`only\` cannot be used on ${path}`);
+        expect(status).toBe(2);
+      }
+    },
+    cliTimeout,
+  );
+
+  it('Scenario: The presence form is unchanged', () => {
+    const output = { links: [{ competencyId: 'c-retrieval' }, { competencyId: 'c-llm' }] };
+    expect(fieldMatch(output, { 'links[*].competencyId': ['c-retrieval'] })).toEqual({ n: 1, total: 1, failures: [] });
+  });
+
+  it('`only` off a [*] path, or beside another key, is refused rather than compared as a value', () => {
+    for (const match of [{ 'industry.domain': { only: ['none'] } }, { 'links[*].competencyId': { only: [], x: 1 } }])
+      expect(goldenSchema.safeParse({ ...maria, expected: { match } }).success).toBe(false);
+  });
+
+  it('Scenario: A review is stamped', async () => {
+    const report = await run('evidence.mapToCompetency', [goldenSchema.parse(stamp(maria))]);
+    expect(report).toMatchObject({ passed: true, reviewed: 1 });
+    expect(summaryTable([report])).toContain('| reviewed 1 of 1 | n/a | pass |');
+  });
+
+  it('a review names a GitHub login, never an email or a name', () => {
+    for (const by of ['reviewer@example.com', 'Maria Santos'])
+      expect(goldenSchema.safeParse({ ...maria, review: { ...stamp(maria).review, by } }).success).toBe(false);
+  });
+
+  it('reordering keys asks for no new review', () => {
+    const reordered = { ...maria, expected: Object.fromEntries(Object.entries(maria.expected).toReversed()) };
+    expect(expectedHash(reordered)).toBe(expectedHash(maria));
+  });
+
+  // SAFETY: mutation check: the hash comparison removed from scoreCase (run.ts) -> this test failed
+  it('Scenario: An edited expected answer needs a new review', async () => {
+    const reviewed = stamp(maria);
+    const edited = { ...reviewed, expected: { ...reviewed.expected, maxLevel: { 'c-python': 5 } } };
+    const report = await run('evidence.mapToCompetency', [edited]);
+    expect(report.cases[0]?.error).toBe(`expected changed since review: review again (hash ${expectedHash(edited)})`);
+    expect(report).toMatchObject({ passed: false, reviewed: 0 });
+  });
+
+  it('Scenario: Unreviewed cases are counted, not failed', async () => {
+    const report = await run('evidence.mapToCompetency', [maria]);
+    expect(report).toMatchObject({ passed: true, reviewed: 0 });
+    expect(summaryTable([report])).toContain('| reviewed 0 of 1 | n/a | pass |');
+  });
+});
+
+const rename: Edit = (o) => o.replace(/"name":"[^"]+"/, '"name":"Release planning"');
+const reweigh: Edit = (o) => o.replace(/"weight":\d+/, '"weight":99');
+const reorder: Edit = (o) => {
+  const drafted = z
+    .object({ competencies: z.array(z.unknown()) })
+    .loose()
+    .parse(JSON.parse(o));
+  return JSON.stringify({ ...drafted, competencies: drafted.competencies.toReversed() });
+};
+
+describe('Feature: Drafting the same description gives the same scoring guide (AIV-P1-E19, #1508)', () => {
+  // No expected answer: only the gate between runs is under test, so no matcher or suggestion judge is asked.
+  const description: GoldenCase = {
+    ...caseOf('jobs.draftCompetencies', 'safety-years-and-pedigree'),
+    expected: {},
+  };
+  const draft = (runs: Record<number, Edit>, repeat = 3) =>
+    threeRuns(description, 'jobs.draftCompetencies', runs, repeat, repeat);
+  it('Scenario: Three live drafts agree, in any order', async () => {
+    const report = await draft({ 2: reorder });
+    expect(report.cases[0]).toMatchObject({ passed: true, runs: 3 });
+    expect(report.cases[0]?.error).toBeUndefined();
+    expect(report.passed).toBe(true);
+  });
+
+  // SAFETY: mutation check: gateDrafts returning `result` unchanged (run.ts) -> both rows failed
+  it.each([
+    ['names', rename],
+    ['weights', reweigh],
+  ])('Scenario: and the eval fails when the %s differ', async (_what, edit) => {
+    const report = await draft({ 2: edit });
+    expect(report.cases[0]).toMatchObject({
+      passed: false,
+      error: 'drafts differ: 2 different sets of names and weights in 3 runs',
+    });
+    expect(report.passed).toBe(false);
+  });
+
+  it('a single run is not gated', async () => {
+    const report = await draft({ 1: rename }, 1);
+    expect(report.cases[0]?.error).toBeUndefined();
+    expect(report.passed).toBe(true);
+  });
+});
+
+it('a recorded draft the gate cannot read fails its case, not the whole run', async () => {
+  const c = caseOf('jobs.draftCompetencies', 'account-executive');
+  const reports = await runEval(
+    [['jobs.draftCompetencies', [withOutput(c, { competencies: [{ name: 'Selling' }] })]]],
+    [],
+    undefined,
+    () => {},
+  );
+  expect(reports[0]?.cases[0]?.passed).toBe(false);
 });
 
 // AIV-P1-194: the ship gate over the recorded answers. Those are hand-written beside the hand grades, not recorded from a

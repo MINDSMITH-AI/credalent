@@ -2,7 +2,8 @@
 // [--out <results.json>] (AIV-P0-029).
 // --record writes each live answer and its stamps into the case's YAML and prints case ids only (AIV-P1-110).
 // --repeat runs each case n times live and reports each mapping case's spread (AIV-P1-160). A citation or safety check
-// must pass every run, any other two in three (AIV-P1-534); the manual ai-eval run uses 3.
+// must pass every run, any other two in three (AIV-P1-534); drafted competency names and weights must agree in every run (#1508).
+// The manual ai-eval run uses 3.
 // Scores the recorded answers by default: deterministic, free and offline. --live asks the dev AI deployment instead
 // (ADR-011: synthetic data only), each task within its own liveTaskTokenCap (AIV-P1-211). Exits 1 when a threshold
 // fails or a case meets a spent budget, 2 on a usage error.
@@ -13,7 +14,7 @@ import { deployments } from '../src/config.ts';
 import { providerFromEnv } from '../src/providers.ts';
 import { aiServiceFromEnv } from '../src/service.ts';
 import { liveTaskTokenCap, taskThresholds } from './config.ts';
-import { loadGolden, loadJudgeCases } from './golden.ts';
+import { loadGolden, loadJudgeCases, onlyForm } from './golden.ts';
 import { recorder } from './record.ts';
 import {
   evalCost,
@@ -69,6 +70,15 @@ for (const [task, cases] of golden)
   for (const c of cases)
     if (c.group !== undefined && !taskThresholds[task]?.groups?.[c.group])
       usage(`${task}/${c.id}: no group ${c.group} in evals/config.ts`);
+// AIV-P1-541: `only` compares exactly and the suggestion judge reads a list, so either path would go unscored or wrong.
+for (const [task, cases] of golden) {
+  const { meaning = [], suggestions } = taskThresholds[task] ?? {};
+  const inexact = new Set([...meaning, ...(suggestions ? [`${suggestions}.name`] : [])]);
+  for (const c of cases)
+    for (const [path, value] of Object.entries(c.expected.match ?? {}))
+      if (inexact.has(path) && onlyForm.safeParse(value).success)
+        usage(`${task}/${c.id}: \`only\` cannot be used on ${path}`);
+}
 if (values.task && !golden.has(values.task) && !(values.task === JUDGE && judgeCases.length))
   usage(`No golden cases for task ${values.task}`);
 // The real path, so another spelling of the folder (a link, or a different case on macOS) is refused too.

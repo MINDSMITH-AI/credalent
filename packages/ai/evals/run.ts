@@ -24,6 +24,7 @@ import {
 } from '../src/config.ts';
 import { hardGates, runners, taskThresholds, type Runner } from './config.ts';
 import {
+  expectedHash,
   identifiersOf,
   type EvidenceJudgeCase,
   type GoldenCase,
@@ -49,6 +50,7 @@ import {
   safety,
   suggestionMatch,
   textChecks,
+  UNEXPECTED,
   valuesAt,
   type Ratio,
 } from './scorers.ts';
@@ -107,6 +109,8 @@ export type TaskReport = {
   tokens?: { spent: number; cap: number; costMicros: number };
   /** `--repeat`'s spreads (AIV-P1-160): reported, never gated. */
   spreads?: CaseSpread[];
+  /** Cases a person reviewed as they now stand (AIV-P1-541); absent where none can be (the judge's own cases). */
+  reviewed?: number;
 };
 
 /**
@@ -549,6 +553,12 @@ async function scoreCase(
 ): Promise<CaseResult> {
   const { expected, sources } = golden;
   const { statements: statementPaths, suggestions: suggestionPath } = taskThresholds[task] ?? { statements: [] };
+  // AIV-P1-541: an edited case is not the one that was reviewed. No model is asked; the hash is what a new stamp holds.
+  const hash = expectedHash(golden);
+  if (golden.review && golden.review.expectedHash !== hash) {
+    const error = `expected changed since review: review again (hash ${hash})`;
+    return { id: golden.id, passed: false, error, scores: {} };
+  }
   try {
     if (expected.contentFiltered) {
       // AIV-P1-136: only the expected refusal passes; a stale recording keeps its own message, a spent budget its name.
@@ -661,10 +671,7 @@ async function scoreCase(
       scores.judge = { n: pass ? 1 : 0, total: 1, failures: pass ? [] : [`judge: ${reason}`] };
     }
     const threshold = thresholdsOf(task);
-    const passed = metrics.every((metric) => {
-      const score = scores[metric];
-      return !score || score.total === 0 || score.n / score.total >= threshold[metric];
-    });
+    const passed = metrics.every((metric) => ratio(scores[metric]) >= threshold[metric]);
     return { id: golden.id, passed, scores, ...(matches ? { matches } : {}), ...(suggestions ? { suggestions } : {}) };
   } catch (error) {
     // Provider errors can repeat the prompt. Only locally defined diagnostics add detail to the error name.
@@ -686,8 +693,10 @@ function thresholdsOf(task: string): Record<Metric, number> {
   return { ...hardGates, fieldMatch: own.fieldMatch, judge: own.judge };
 }
 
-/** A check with nothing to score passes, as in scoreCase. */
-const ratio = (score: Ratio | undefined) => (score?.total ? score.n / score.total : 1);
+const hasUnexpected = (score: Ratio | undefined) => !!score?.failures.some((f) => f.startsWith(UNEXPECTED));
+
+/** A check with nothing to score passes; an extra value under `only` (AIV-P1-541) passes no threshold. */
+const ratio = (score: Ratio | undefined) => (hasUnexpected(score) ? 0 : score?.total ? score.n / score.total : 1);
 
 /**
  * A case's runs as one result (AIV-P1-534, owner 15 Dec 2026): a citation or safety check (hardGates) and every error
@@ -737,6 +746,35 @@ function mergeRuns(task: string, runs: CaseResult[]): CaseResult {
     runs: n,
     passes,
   };
+}
+
+const draftNames = z.object({
+  competencies: z.array(z.object({ name: z.string(), weight: z.number() }).loose()),
+});
+
+/**
+ * AIV-P1-E19 (#1508): repeated live drafts of one description must give the same competencies, so every run holds the
+ * same names (bar case and surrounding space), each at the same drafted weight, in any order. Suggestions are not
+ * compared. The message holds counts only (AGENTS.md 1.2).
+ * shortcut: the model's raw weights, so proportional drafts differ though the save scales both to 100; compare the
+ * scaled weights if a live run fails on that.
+ */
+function gateDrafts(task: string, result: CaseResult, outputs: unknown[]): CaseResult {
+  // Before the parse: a recorded answer is raw, and one run has nothing to agree with.
+  if (task !== 'jobs.draftCompetencies' || outputs.length < 2) return result;
+  const drafts = new Set(
+    outputs.map((output) =>
+      JSON.stringify(
+        draftNames
+          .parse(output)
+          .competencies.map(({ name, weight }) => JSON.stringify([name.trim().toLowerCase(), weight]))
+          .toSorted(),
+      ),
+    ),
+  );
+  if (drafts.size < 2) return result;
+  const differ = `drafts differ: ${drafts.size} different sets of names and weights in ${outputs.length} runs`;
+  return { ...result, passed: false, error: [result.error, differ].filter(Boolean).join('; ') };
 }
 
 /** What the live model gave a case: its answer or what the call threw, and the judge's verdict on the answer. */
@@ -797,13 +835,25 @@ async function reportOf(task: string, cases: GoldenCase[], results: CaseResult[]
     return { group, label, min, n: inGroup.length - failures.length, total: inGroup.length, failures };
   });
   const passed =
-    results.every((result) => !result.error) &&
+    results.every((result) => !result.error && !hasUnexpected(result.scores.fieldMatch)) &&
     metrics.every((metric) => rates[metric] === null || (rates[metric] ?? 0) >= thresholds[metric]) &&
     // shortcut: an empty group passes (the failing fixtures fill one group only); eval.test.ts pins each group's case
     // count in the golden set. Upgrade to a per-group minimum count if a group can shrink outside that test.
     groups.every((group) => group.total === 0 || group.n / group.total >= group.min);
   const promptVersion = cases[0] ? ((await promptOf(task, cases[0]).catch(() => null))?.version ?? null) : null;
-  return { task, passed, promptVersion, deployment: deploymentFor(task), cases: results, rates, thresholds, groups };
+  // shortcut: an unreviewed case is counted, not failed, until AIV-P1-542 has reviewed every case; then fail it.
+  const reviewed = cases.filter((c) => c.review?.expectedHash === expectedHash(c)).length;
+  return {
+    task,
+    passed,
+    promptVersion,
+    cases: results,
+    rates,
+    thresholds,
+    groups,
+    reviewed,
+    deployment: deploymentFor(task),
+  };
 }
 
 const deploymentFor = (task: string): Deployment | null =>
@@ -884,7 +934,8 @@ export function summaryTable(reports: TaskReport[]): string {
     const failing = report.cases.filter((result) => !result.passed).map((result) => result.id);
     const result = report.passed ? 'pass' : `**fail**${failing.length ? `: ${failing.join(', ')}` : ''}`;
     const tokens = report.tokens ? `${report.tokens.spent} of ${report.tokens.cap}` : 'n/a';
-    return `| ${report.task} | ${report.cases.length} | ${cells.join(' | ')} | ${tokens} | ${result} |`;
+    const reviewed = report.reviewed === undefined ? 'n/a' : `reviewed ${report.reviewed} of ${report.cases.length}`;
+    return `| ${report.task} | ${report.cases.length} | ${cells.join(' | ')} | ${reviewed} | ${tokens} | ${result} |`;
   });
   return [
     ...(totals
@@ -893,8 +944,8 @@ export function summaryTable(reports: TaskReport[]): string {
     // AIV-P2-031: a recorded run has no token counts, so its cost is not yet available, never $0.
     `Estimated cost (list price): ${totals ? `$${(totals.costMicros / 1_000_000).toFixed(4)}` : 'not yet available'}`,
     '',
-    `| Task | Cases | ${metrics.map((metric) => labels[metric]).join(' | ')} | Tokens | Result |`,
-    `| --- | --: | ${metrics.map(() => '--:').join(' | ')} | --: | --- |`,
+    `| Task | Cases | ${metrics.map((metric) => labels[metric]).join(' | ')} | Review | Tokens | Result |`,
+    `| --- | --: | --: | ${metrics.map(() => '--:').join(' | ')} | --: | --- |`,
     ...rows,
     ...reports.flatMap((report) => report.groups.map((group) => `\n${groupLine(report.task, group)}`)),
   ].join('\n');
@@ -1164,7 +1215,8 @@ export async function runEval(
         ((golden: GoldenCase, result: CaseResult) => onCase(task, golden, result, replies.get(golden.id) ?? {}));
       return scoreCases(task, cases, answer, judge, run.matcher, run.suggestionJudge, after);
     });
-    const report = await reportOf(task, cases, results);
+    const agreed = results.map((result) => gateDrafts(task, result, outputs.get(result.id) ?? []));
+    const report = await reportOf(task, cases, agreed);
     // A run that errored gave no answer, so its case spreads over the rest.
     const spreads = cases.flatMap((golden) => spreadOf(task, golden, outputs.get(golden.id) ?? []) ?? []);
     keep(repeat > 1 ? { ...report, spreads } : report, tokens);

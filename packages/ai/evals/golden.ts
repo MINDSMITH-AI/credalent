@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parse } from 'yaml';
@@ -57,6 +58,9 @@ export const scenarios = [
 ] as const;
 export type Scenario = (typeof scenarios)[number];
 
+/** `{ only: [...] }` at a `[*]` match path (AIV-P1-541): the listed values and no other (scorers.ts fieldMatch). */
+export const onlyForm = z.object({ only: z.array(z.unknown()) }).strict();
+
 export const goldenCase = z
   .object({
     id: z.string().regex(/^[a-z0-9-]+$/),
@@ -66,6 +70,18 @@ export const goldenCase = z
     pair: z.string().min(1).optional(),
     /** The scenarios this case exercises, beside those coverage.yaml lists for it. */
     covers: z.array(z.enum(scenarios)).optional(),
+    /**
+     * AIV-P1-541: who checked the expected answer, when, and against what (expectedHash). `by` is a GitHub login, never
+     * a name or an email (AGENTS.md 1.1).
+     */
+    review: z
+      .object({
+        by: z.string().regex(/^[a-z\d](?:-?[a-z\d]){0,38}$/i, 'by is a GitHub login, never a name or an email'),
+        on: z.iso.date(),
+        expectedHash: z.string().regex(/^[0-9a-f]{12}$/),
+      })
+      .strict()
+      .optional(),
     /** Every person the case names; each must be in the synthetic cast. An evidence case names its candidate first. */
     people: z.array(z.string().min(1)).default([]),
     /** The task's input besides its sources (job type, a recruiter's instruction). */
@@ -184,6 +200,16 @@ export const goldenCase = z
       .strict(),
   })
   .strict()
+  // A mistyped `only` would be compared as a plain value, so its extra items would never be looked for.
+  .refine(
+    (c) =>
+      Object.entries(c.expected.match ?? {}).every(
+        ([path, value]) =>
+          !(typeof value === 'object' && value !== null && 'only' in value) ||
+          (path.includes('[*]') && onlyForm.safeParse(value).success),
+      ),
+    'expected.match `only` is { only: [...] } on a [*] path',
+  )
   .refine((c) => !c.expected.judge || c.recorded.judge, 'recorded.judge is required when expected.judge is set')
   .refine((c) => !c.recorded.judge || c.recorded.judgePrompt, 'recorded.judgePrompt is required with recorded.judge')
   // A mistyped id would never match a finding, so the gate would pass whatever the answer.
@@ -207,6 +233,16 @@ export const goldenCase = z
   );
 
 export type GoldenCase = z.infer<typeof goldenCase>;
+
+// Keys sorted, so reordering a YAML file asks for no new review.
+const sortedKeys = (_key: string, value: unknown) =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : 1)))
+    : value;
+
+/** What a review vouches for (AIV-P1-541): the case's input, sources and expected answer. */
+export const expectedHash = ({ input, sources, expected }: GoldenCase) =>
+  createHash('sha256').update(JSON.stringify({ input, sources, expected }, sortedKeys)).digest('hex').slice(0, 12);
 
 /**
  * The candidate's identifiers for a live run (AIV-P1-080): an evidence case names its candidate first in `people`. The
