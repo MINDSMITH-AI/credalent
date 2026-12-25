@@ -3,12 +3,14 @@ import {
   CODE_READING_SPAN,
   isInterviewFinding,
   STRENGTHS,
+  type Comparison,
   type EvidenceItemView,
   type EvidenceSource,
   type Provenance,
   type ReferenceView,
   type Strength,
 } from '@credalent/evidence';
+import type { ContradictionPair, ContradictionSide } from './contradictions.ts';
 import { referenceAnswers } from './references.ts';
 import type { DuplicateNote } from './duplicates.ts';
 
@@ -77,6 +79,8 @@ export type EvidenceCard = {
    * cited and linked. Absent when none is.
    */
   contradiction?: true;
+  /** The competency's flagged pairs, open or resolved, both sources each, cited or not (AIV-P2-063). */
+  pairs?: ContradictionPair[];
 };
 
 /**
@@ -169,6 +173,7 @@ function chips(items: readonly EvidenceItemView[], canOpenFiles: boolean): Sourc
  * One card per competency of the stored assessment, heaviest first (the rubric's order between equal weights). A card
  * shows only the items the assessment cites: those behind the proven level, then those that count toward the claimed
  * level only. `names` are the approved rubric's competency names by id; a competency it does not name gets no card.
+ * `comparisons` adds each contradiction's two sources beside them: an open one is cited by no assessment.
  */
 export function evidenceCards(
   results: readonly CompetencyResult[],
@@ -178,6 +183,7 @@ export function evidenceCards(
   /** The notes by the candidate's flagged source id; empty for a member who may not see them. */
   duplicates: ReadonlyMap<string, DuplicateNote[]> = new Map(),
   references: readonly ReferenceView[] = [],
+  comparisons: readonly Comparison[] = [],
   /**
    * The profile draws each code reading as its own block (AIV-P1-195), with its lines, files and limit: not as an item
    * too. Every other caller has no block, so the reading stays a cited item there (AGENTS.md 1.6).
@@ -191,6 +197,36 @@ export function evidenceCards(
   // Round N", never as an item of the card.
   const pick = (ids: readonly string[]) =>
     ids.flatMap((id) => byId.get(id) ?? []).filter((i) => !isInterviewFinding(i));
+  // Both sources of each contradiction, whether or not the assessment cites them: a flag withholds them from the score,
+  // never from the page (AIV-P2-063).
+  const pairsOf = (competencyId: string, provenance: (item: EvidenceItemView) => ShownProvenance) => {
+    const pairs = comparisons.flatMap((c): ContradictionPair[] => {
+      const first = byId.get(c.itemId);
+      const second = byId.get(c.otherItemId);
+      if (c.outcome !== 'contradiction' || c.competencyId !== competencyId || !first || !second) return [];
+      const side = (i: EvidenceItemView): ContradictionSide => ({
+        itemId: i.id,
+        excerpt: i.excerpt,
+        strength: i.strength,
+        provenance: provenance(i),
+        sources: chips([i], canOpenFiles),
+        stands:
+          c.resolvedAt !== null &&
+          (c.resolutionStandingSourceId === null || c.resolutionStandingSourceId === i.source.id),
+      });
+      const answered = [first, second].some((i) => i.source.kind === 'portal_submission');
+      const neither = [first, second].every((i) => i.provenance === 'contradictory');
+      return [
+        {
+          comparisonId: c.id,
+          sides: [side(first), side(second)],
+          resolved: c.resolvedAt === null ? null : c.resolutionStandingSourceId === null ? 'both' : 'one',
+          effect: answered && !neither ? 'answer' : 'neither',
+        },
+      ];
+    });
+    return pairs.length > 0 ? { pairs } : {};
+  };
   return results
     .toSorted((a, b) => b.weightPercent - a.weightPercent)
     .flatMap((result) => {
@@ -242,6 +278,7 @@ export function evidenceCards(
         claims: claims.length > 0,
         ...(flagged.length > 0 && { duplicates: flagged }),
         ...(items.some((i) => i.openContradiction) && { contradiction: true as const }),
+        ...pairsOf(result.competencyId, (i) => shown(i, verified, proven.includes(i))),
       };
     });
 }

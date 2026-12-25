@@ -113,6 +113,8 @@ export type ProfileData = {
   fileName: string | null;
   /** Whether this member may correct the candidate's name (admins and recruiters, AIV-P1-165 §8); the server decides. */
   canRename: boolean;
+  /** Admins and recruiters resolve a flagged contradiction (AIV-P2-063). */
+  canResolveContradictions?: true;
   /** Whether this member may request evidence (admins and recruiters, AIV-P1-038); the server decides. */
   canRequestEvidence: boolean;
   /** Lines of the CV the newest mapping could not cite, so did not map (AIV-P1-156): a count, never the lines. */

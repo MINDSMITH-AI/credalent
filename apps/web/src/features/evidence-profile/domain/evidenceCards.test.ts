@@ -1,5 +1,12 @@
 import type { CompetencyResult } from '@credalent/assessment';
-import { STRENGTHS, type EvidenceItemView, type Provenance, type SourceKind, type Strength } from '@credalent/evidence';
+import {
+  STRENGTHS,
+  type Comparison,
+  type EvidenceItemView,
+  type Provenance,
+  type SourceKind,
+  type Strength,
+} from '@credalent/evidence';
 
 type RepositoryVia = NonNullable<EvidenceItemView['source']['via']>;
 import { describe, expect, it } from 'vitest';
@@ -520,6 +527,75 @@ describe('AIV-P1-323: the verified figure and the "Confirmed by a second source"
   );
 });
 
+// AIV-P2-063: the module's own shape for a flag nobody resolved: both items "Contradictory", cited by neither list.
+const disputed = (i: EvidenceItemView) => ({ ...i, provenance: 'contradictory' as const, openContradiction: true });
+const contradiction = (over: Partial<Comparison> = {}) =>
+  ({
+    id: 'cmp',
+    competencyId: 'cost',
+    itemId: 'cost',
+    otherItemId: 'review',
+    outcome: 'contradiction',
+    resolvedAt: null,
+    resolutionStandingSourceId: null,
+    ...over,
+  }) as Comparison;
+const uncited: CompetencyResult = {
+  competencyId: 'cost',
+  weightPercent: 100,
+  levelNeeded: 3,
+  mandatory: false,
+  proven: { level: 0, itemIds: [] },
+  claimedLevel: 0,
+  claimItemIds: [],
+};
+const build = (stored: EvidenceItemView[], comparisons: Comparison[]) =>
+  evidenceCards([uncited], new Map([['cost', 'API design']]), stored, true, undefined, undefined, comparisons)[0];
+
+describe('evidenceCards: a flagged contradiction stays visible', () => {
+  // SAFETY: mutation check: pairsOf kept only sides in `proven` or `claimItemIds` -> this test failed
+  it('lists both sources of an open flag, though the assessment cites neither', () => {
+    const card = build([disputed(cost), disputed(review)], [contradiction()]);
+    expect(card?.items).toEqual([]);
+    expect(card?.pairs).toMatchObject([
+      {
+        comparisonId: 'cmp',
+        resolved: null,
+        effect: 'neither',
+        sides: [
+          { itemId: 'cost', provenance: 'contradictory', sources: [{ text: 'CV, page 2' }], stands: false },
+          { itemId: 'review', provenance: 'contradictory', sources: [{ kind: 'file', fileId: FILE }] },
+        ],
+      },
+    ]);
+  });
+
+  it('keeps both sources after a person resolves it, saying which stands', () => {
+    const resolvedAt = CHECKED;
+    const one = build([cost, review], [contradiction({ resolvedAt, resolutionStandingSourceId: 's-CV' })]);
+    expect(one?.pairs?.[0]).toMatchObject({ resolved: 'one', sides: [{ stands: true }, { stands: false }] });
+    const both = build([cost, review], [contradiction({ resolvedAt })]);
+    expect(both?.pairs?.[0]).toMatchObject({ resolved: 'both', sides: [{ stands: true }, { stands: true }] });
+  });
+
+  it("says only the answer counts zero when one side is the candidate's answer (AIV-P1-275)", () => {
+    const answer = item('answer', 'built by a team of 9', 'supporting', 'claim', {
+      kind: 'portal_submission',
+      label: 'Your answer',
+    });
+    expect(build([cost, answer], [contradiction({ otherItemId: 'answer' })])?.pairs?.[0]?.effect).toBe('answer');
+  });
+
+  it('draws no pair for another competency, an agreement or an item it cannot read', () => {
+    for (const over of [
+      { competencyId: 'other' },
+      { outcome: 'agreement' as Comparison['outcome'] },
+      { otherItemId: 'gone' },
+    ])
+      expect(build([cost, review], [contradiction(over)])).not.toHaveProperty('pairs');
+  });
+});
+
 // AIV-P1-195: only the profile draws a code reading as its own block; the scorecard, the evidence matrix and the
 // connector have none, so there it stays the cited item a proven level rests on (AGENTS.md 1.6).
 it('keeps a code reading as a cited item with its limit, except where it is drawn apart', () => {
@@ -532,7 +608,16 @@ it('keeps a code reading as a cited item with its limit, except where it is draw
     'AI reading of code',
   );
   const cardOf = (apart: boolean) =>
-    evidenceCards([result('retrieval', 20, ['reading'])], names, [reading], true, undefined, undefined, apart)[0];
+    evidenceCards(
+      [result('retrieval', 20, ['reading'])],
+      names,
+      [reading],
+      true,
+      undefined,
+      undefined,
+      undefined,
+      apart,
+    )[0];
   expect(cardOf(false)?.items.map((i) => i.id)).toEqual(['reading']);
   expect(cardOf(false)?.limits).toEqual(['reading limit']);
   expect(cardOf(true)?.items).toEqual([]);

@@ -273,6 +273,7 @@ export async function loadProfile(
       readings.length && ranking.rubricVersionId
         ? await getJobs().competencyGuidesFor(ctx, ranking.rubricVersionId)
         : [];
+    const comparisons = await getEvidence().listComparisons(ctx, candidateId, job);
     return {
       ...base,
       ...(readings.length && {
@@ -320,8 +321,11 @@ export async function loadProfile(
         seesFiles && getFiles() !== null,
         duplicates,
         references,
+        comparisons,
         true,
       ),
+      // As `candidate.create` allows: admins and recruiters; evidence checks it again (AIV-P2-063).
+      ...(seesFiles && { canResolveContradictions: true as const }),
       ...(seesFiles && evidence.some((i) => isReferable(i, job)) && { referenceHref: referenceHref(candidateId, job) }),
       needs: needRows(results, names, evidence),
       notes: seesFiles ? await notesOf(ctx, evidence) : [],

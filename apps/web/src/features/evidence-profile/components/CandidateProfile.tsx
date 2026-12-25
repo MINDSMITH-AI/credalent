@@ -66,6 +66,7 @@ import { rankOf, type CandidateRow } from '@/features/ranking/domain/ranking.ts'
 import { ARCHIVE_SHOWN } from '@/features/people/domain/archive.ts';
 import type { ProfileActions } from '../domain/actions.ts';
 import type { CvRetryView, CvView } from '../domain/cvStatus.ts';
+import type { ContradictionView } from '../domain/contradictions.ts';
 import type { DuplicateView } from '../domain/duplicates.ts';
 import type { NameView } from '../domain/name.ts';
 import { evidenceAnchor, SECTIONS, type Fit, type ProfileData } from '../domain/profile.ts';
@@ -168,6 +169,7 @@ export function CandidateProfile({
   actions,
   rename,
   resolve,
+  contradictions,
   target,
   onTargetClosed,
   banner,
@@ -205,6 +207,8 @@ export function CandidateProfile({
   ask?: ((question: string) => void) | null | undefined;
   /** "Resolve" on an "Also submitted by another applicant" note (AIV-P1-133); the server shows notes only to those who may. */
   resolve?: DuplicateView | undefined;
+  /** "Resolve" on a flagged contradiction (AIV-P2-063), for those who may. */
+  contradictions?: ContradictionView | undefined;
   /** The element id the address's #fragment names: the competency that holds it is opened (AIV-P1-257). */
   target?: string | undefined;
   /** The competency holding `target` was closed by hand (AIV-P1-257): the page drops the fragment. */
@@ -428,6 +432,7 @@ export function CandidateProfile({
                 cards={view.competencies}
                 notes={view.notes}
                 resolve={resolve}
+                contradictions={contradictions}
                 target={target}
                 onTargetClosed={onTargetClosed}
                 findings={findingsOf(history)}
