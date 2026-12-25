@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { fromHost, initialThemeOf, parseHostMessage, pinnedOrigin, themeOf, toolResultOf } from './hostMessage';
+import {
+  failureOf,
+  fromHost,
+  initialThemeOf,
+  parseHostMessage,
+  pinnedOrigin,
+  themeOf,
+  toolResultOf,
+} from './hostMessage';
 
 describe('what the host may say to a widget', () => {
   it('accepts a JSON-RPC 2.0 message and drops anything else', () => {
@@ -44,5 +52,17 @@ describe('the host is the origin that answered ui/initialize', () => {
     expect(pinnedOrigin('https://host.example')).toBe('https://host.example');
     expect(pinnedOrigin('null')).toBeNull();
     expect(pinnedOrigin('')).toBeNull();
+  });
+});
+
+const said = (text: string, isError = true) => ({ isError, content: [{ type: 'text', text }] });
+describe('failureOf: a refusal of access or any other error (AIV-P1-547)', () => {
+  const refusal = 'You do not have access to this. Ask your workspace admin.';
+  it('is refused only for the exact refusal on an error result', () => {
+    expect(failureOf(said(refusal), refusal)).toBe('refused');
+    expect(failureOf(said(refusal, false), refusal)).toBe('error');
+    expect(failureOf(said('This job is closed.'), refusal)).toBe('error');
+    expect(failureOf({ isError: true }, refusal)).toBe('error');
+    expect(failureOf({ isError: true, content: 'not a list' }, refusal)).toBe('error');
   });
 });

@@ -42,7 +42,7 @@ export function RankingWidget({
   onOpen,
 }: RankingWidgetProps) {
   const t = useTranslations();
-  if (!view) return <HostState status={status === 'error' ? 'error' : 'loading'} />;
+  if (!view) return <HostState status={status === 'ready' ? 'loading' : status} />;
   const basisLabel = view.basis === 'observed' ? t('ranking.observed') : t('ranking.notYetAvailable');
   // The ranking will still change while CVs are being assessed (AIV-P1-246): the counts, with their basis.
   const progress = view.progress && (
