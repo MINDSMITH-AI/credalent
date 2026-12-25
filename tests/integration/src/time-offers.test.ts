@@ -605,7 +605,7 @@ describe('Scenario: One time, one booking', () => {
           .poll(async () => (await admin.execute(sql`select 1 from pg_locks where not granted`)).length)
           .toBeGreaterThan(0);
       });
-      expect(await late).toEqual({ status: 'clash', clashAt: WED });
+      expect(await late).toEqual({ status: 'clash', clashes: [{ interviewerUserId: LINA, clashAt: WED }] });
     } finally {
       await other.$client.end();
     }

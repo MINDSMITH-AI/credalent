@@ -2,7 +2,13 @@ import 'server-only';
 import { DbQueryError } from '@credalent/db/client';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { chosenOrDecided, IntakeError } from '@credalent/intake';
-import { InterviewError, meetingToolOf, meetingUrlSchema, type InterviewErrorCode } from '@credalent/interviews';
+import {
+  InterviewError,
+  meetingToolOf,
+  meetingUrlSchema,
+  type Clash,
+  type InterviewErrorCode,
+} from '@credalent/interviews';
 import { ForbiddenError, grantsCover, JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
 import type { z } from 'zod';
 import { InvitationRefused, invitationFor, sendInvitation } from '@/features/interviews';
@@ -102,23 +108,23 @@ async function checkedSlot(
   interviewerId: string,
 ) {
   const scheduledAt = new Date(startsAt);
-  const { clashAt } = await refusing(() =>
+  const { clashes } = await refusing(() =>
     getInterviews().checkSchedule(ctx, at, { scheduledAt, interviewerUserId: interviewerId }),
   );
   const interviewer = await memberName(t, ctx, interviewerId);
   const timeZone = await workspaceTimeZone(ctx);
   return {
     scheduledAt,
-    clashAt,
+    clashes,
     when: slotText(scheduledAt, timeZone),
     interviewer,
-    clash: clashText(t, interviewer, clashAt, timeZone),
+    clash: clashText(t, interviewer, clashes, timeZone),
   };
 }
 
 /** The clash a confirm met: nothing was written, and the sentence asks again. */
-const clashRefusal = async (ctx: WorkspaceContext, interviewer: string, clashAt: Date) =>
-  new McpRefusal('mcp.interviews.clash', { interviewer, at: clockText(clashAt, await workspaceTimeZone(ctx)) });
+const clashRefusal = async (ctx: WorkspaceContext, interviewer: string, clashes: Clash[]) =>
+  new McpRefusal('mcp.interviews.clash', { interviewer, at: clockText(clashes, await workspaceTimeZone(ctx)) });
 
 /** The interview's candidate as the subject, and its job, for an entry the job's trail finds (ids only). */
 async function interviewSubject(ctx: WorkspaceContext, interviewId: string) {
@@ -232,11 +238,11 @@ export const scheduleInterview = mcpWriteTool(
           interviewId: input.interviewId,
           scheduledAt: slot.scheduledAt,
           interviewerUserId: input.interviewerId,
-          keepClash: !!input.keepClash && !!slot.clashAt,
+          keepClashes: input.keepClash ? slot.clashes : [],
           ...(input.meetingUrl && { meetingUrl: input.meetingUrl }),
         }),
       );
-      if (result.status === 'clash') throw await clashRefusal(ctx, slot.interviewer, result.clashAt);
+      if (result.status === 'clash') throw await clashRefusal(ctx, slot.interviewer, result.clashes);
       await auditTool(ctx, input.interviewId, 'schedule_interview', client);
       return scheduleInterviewResult(t, shown, interviewLink(origin(), input.interviewId));
     },
@@ -251,7 +257,7 @@ export const scheduleInterview = mcpWriteTool(
     previewAudit: (ctx, { interviewId }) => interviewSubject(ctx, interviewId),
     confirms: async (input, ctx) => ({
       ...input,
-      clashAt: (await shownSchedule(ctx, input)).slot.clashAt?.toISOString() ?? null,
+      clashes: (await shownSchedule(ctx, input)).slot.clashes,
     }),
   },
 );
@@ -368,10 +374,10 @@ export const chooseForInterview = mcpWriteTool(
                     interviewId: chosen.interviewId,
                     scheduledAt: slot.scheduledAt,
                     interviewerUserId,
-                    keepClash: !!input.keepClash && !!slot.clashAt,
+                    keepClashes: input.keepClash ? slot.clashes : [],
                   }),
                 );
-                if (scheduled.status === 'clash') throw await clashRefusal(ctx, slot.interviewer, scheduled.clashAt);
+                if (scheduled.status === 'clash') throw await clashRefusal(ctx, slot.interviewer, scheduled.clashes);
               },
             }),
           },
@@ -403,9 +409,7 @@ export const chooseForInterview = mcpWriteTool(
       after: { jobId },
     }),
     confirms: async (input, ctx) =>
-      input.startsAt
-        ? { ...input, clashAt: (await shownChoice(ctx, input)).slot?.clashAt?.toISOString() ?? null }
-        : input,
+      input.startsAt ? { ...input, clashes: (await shownChoice(ctx, input)).slot?.clashes } : input,
   },
 );
 
