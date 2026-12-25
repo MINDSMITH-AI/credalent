@@ -55,6 +55,7 @@ export {
   MAP_TO_COMPETENCY_GUIDE_RULES,
   MAP_TO_COMPETENCY_VERSION,
   mapToCompetencyRequest,
+  mapToCompetencyRequests,
 } from './prompts/evidence.mapToCompetency.ts';
 export { mapToSkillRequest, MAP_TO_SKILL_VERSION } from './prompts/evidence.mapToSkill.ts';
 export type { CompetencyGuideInput } from './prompts/evidence.mapToCompetency.ts';
