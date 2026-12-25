@@ -260,6 +260,15 @@ export function testFileExcerpt(text: string, notes: readonly UnusualContent[]):
   return kept.length ? kept.slice(0, TEST_FILE_EXCERPT_CHARS).join('').trimEnd() : null;
 }
 
+/**
+ * A code reading's cited lines as stored (AIV-P1-191): as `testFileExcerpt`, but never trimmed, because a question cites
+ * these lines by number and a blank or cut first line must stay a line. Empty when nothing is left.
+ */
+export function citedLinesExcerpt(text: string, notes: readonly UnusualContent[]): string {
+  const kept = [...maskNotes(text, notes).replaceAll('\0', '')].slice(0, TEST_FILE_EXCERPT_CHARS).join('');
+  return kept.trim() ? kept : '';
+}
+
 /** Presence of tests and CI from the repository's file list; file contents are never read. */
 export function detectTestsAndCi(paths: readonly string[]): { hasTests: boolean; hasCi: boolean } {
   return {

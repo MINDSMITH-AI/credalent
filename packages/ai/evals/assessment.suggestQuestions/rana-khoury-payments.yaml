@@ -67,7 +67,7 @@ expected:
     lines are claims the questions exist to test: judge what the questions ask, never whether a claim is proven.
 recorded:
   promptVersion: assessment.suggestQuestions@9
-  promptHash: 'd8ee06948773'
+  promptHash: '7644f1fb2f4b'
   output:
     gaps:
       - competencyId: C1

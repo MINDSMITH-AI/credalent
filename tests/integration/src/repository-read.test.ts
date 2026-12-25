@@ -2205,7 +2205,6 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
     expect((await readings(hessa.id))[0]?.status).toBe('read');
   });
 
-  // SAFETY: mutation check: the withdrawReadings call removed from mapEvidence -> this test failed
   // The call is capped at what is left; a use over it is the budget's fault, not the code's.
   it('Scenario: a nearly spent budget caps the call, stores no level and asks again after the reset', async () => {
     const hessa = await candidate('Sara Al Qahtani', 'reading-nearly-spent');
@@ -2217,6 +2216,7 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
     expect(await links(hessa.id)).toEqual([]);
   });
 
+  // SAFETY: mutation check: the withdrawReadings call removed from mapEvidence -> this test failed
   it('a budget stop on a newer commit keeps the earlier reading and its link', async () => {
     const who = await candidate('Arjun Menon', 'reading-newer');
     await run(who.id, () => reading(3));

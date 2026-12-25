@@ -75,6 +75,8 @@ export function CodeReadings({ readings }: { readings: readonly ReadingView[] })
               <p className="text-meta text-text-2">
                 <strong className="font-bold text-text">{t('limit')}</strong> {r.limit}
               </p>
+              {/* shortcut: a Supporting reading (counted 2 at most) reads as a claim and says no number; say the counted
+                  level for every strength if recruiters read its level as the score's. */}
               {/* SAFETY: one AI reading is at most Medium, which counts level 4 at most (AGENTS.md 1.6). */}
               {r.level === 5 && r.standing?.strength === 'medium' && (
                 <p className="text-meta text-text-2">{t('capped')}</p>

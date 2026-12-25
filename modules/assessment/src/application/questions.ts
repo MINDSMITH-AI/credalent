@@ -45,7 +45,7 @@ export type QuestionCodeReading = {
   sourceId: string;
   commitSha: string;
   anchors: NonNullable<QuestionGapInput['code']>['anchors'];
-  findings: readonly { path: string; startLine: number; excerpt: string }[];
+  findings: readonly { path: string; startLine: number; endLine: number; excerpt: string }[];
 };
 
 export type QuestionStore = {
@@ -273,8 +273,10 @@ export function questionUseCases(ports: QuestionPorts) {
       const excerpted = readings
         .filter((reading) => reading.competencyId === gap.competencyId)
         .flatMap((reading, r) =>
-          reading.findings.flatMap(({ path, startLine, excerpt }, f) => {
-            if (!excerpt || !identifiers) return [];
+          reading.findings.flatMap(({ path, startLine, endLine, excerpt }, f) => {
+            // SAFETY: an excerpt that lost or joined a line (cut, redacted, or stored before AIV-P1-191) no longer says
+            // which line is which, so it is not sent: a citation must open the lines it was made on.
+            if (!identifiers || !excerpt || excerpt.split('\n').length !== endLine - startLine + 1) return [];
             anchors = reading.anchors;
             const sent = codeExcerptSource({
               id: `code:${gap.competencyId}:${r}:${f}`,

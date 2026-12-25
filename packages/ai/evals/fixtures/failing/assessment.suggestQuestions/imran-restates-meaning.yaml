@@ -115,7 +115,7 @@ expected:
     questions ask, never whether a claim is proven.
 recorded:
   promptVersion: assessment.suggestQuestions@9
-  promptHash: 'e3d0fc251587'
+  promptHash: 'f00e0151547e'
   output:
     gaps:
       - competencyId: c-ui-automation

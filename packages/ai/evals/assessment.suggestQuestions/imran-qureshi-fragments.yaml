@@ -140,7 +140,7 @@ expected:
     competency's work, which is what that line names.
 recorded:
   promptVersion: assessment.suggestQuestions@9
-  promptHash: '00f743dc450a'
+  promptHash: '4d5c5c8a9d95'
   output:
     gaps:
       - competencyId: c-ui-automation

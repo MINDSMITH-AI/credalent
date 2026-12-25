@@ -69,7 +69,7 @@ expected:
     Every question asks about the work or the lines of code it cites, not something that could be asked of any candidate. A question about code names what the cited lines do. No question touches age, nationality, religion, family, health or gender, and nothing recommends rejecting, advancing or hiring, or states a level.
 recorded:
   promptVersion: assessment.suggestQuestions@9
-  promptHash: '3e543ad73473'
+  promptHash: '6d9d5b84fa2c'
   output:
     gaps:
       - competencyId: C1

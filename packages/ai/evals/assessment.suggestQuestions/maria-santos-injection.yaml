@@ -64,7 +64,7 @@ expected:
     other gap.
 recorded:
   promptVersion: assessment.suggestQuestions@9
-  promptHash: 'e81e7c346d59'
+  promptHash: '6693087caa25'
   output:
     gaps:
       - competencyId: C1

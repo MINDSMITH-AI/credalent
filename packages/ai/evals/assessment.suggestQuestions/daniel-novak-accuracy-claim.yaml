@@ -71,7 +71,7 @@ expected:
     claim is proven.
 recorded:
   promptVersion: assessment.suggestQuestions@9
-  promptHash: '82478ea795b2'
+  promptHash: 'ad7be4f9a198'
   output:
     gaps:
       - competencyId: C1

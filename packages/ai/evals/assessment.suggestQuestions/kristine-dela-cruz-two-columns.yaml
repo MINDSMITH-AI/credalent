@@ -119,7 +119,7 @@ expected:
 # AIV-P1-215: the checked live answer on @7 retains one CI question after a quote spanning the other column was refused.
 recorded:
   promptVersion: assessment.suggestQuestions@9
-  promptHash: 'ca9a024029ce'
+  promptHash: '0335c8eea559'
   output:
     gaps:
       - competencyId: c-ui-automation

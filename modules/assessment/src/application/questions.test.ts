@@ -690,8 +690,15 @@ describe('Scenario: A question cites the exact lines of the candidate’s own co
       commitSha: 'a1b2c3d',
       anchors: { 1: ['prints results'], 3: ['fixed eval set'], 5: ['gates releases'] },
       findings: [
-        { path: 'eval/daniel-novak/test_recall.py', startLine: 41, excerpt: 'sleep(3)\nassert recall > 0.8' },
-        { path: 'eval/empty.py', startLine: 1, excerpt: '' },
+        {
+          path: 'eval/daniel-novak/test_recall.py',
+          startLine: 41,
+          endLine: 42,
+          excerpt: 'sleep(3)\nassert recall > 0.8',
+        },
+        // Its first line was lost before it was stored: the numbers no longer hold, so it is not sent.
+        { path: 'eval/shifted.py', startLine: 10, endLine: 12, excerpt: 'sleep(3)\nassert True' },
+        { path: 'eval/empty.py', startLine: 1, endLine: 1, excerpt: '' },
       ],
     },
     // A competency that is no gap: its code is not sent.
@@ -700,7 +707,7 @@ describe('Scenario: A question cites the exact lines of the candidate’s own co
       sourceId: 'src-repo',
       commitSha: 'a1b2c3d',
       anchors: { 1: ['a'], 3: ['b'], 5: ['c'] },
-      findings: [{ path: 'app.py', startLine: 1, excerpt: 'serve()' }],
+      findings: [{ path: 'app.py', startLine: 1, endLine: 1, excerpt: 'serve()' }],
     },
   ];
   // The model reads the path with her name replaced.

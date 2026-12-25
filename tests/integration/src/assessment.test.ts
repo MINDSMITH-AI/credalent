@@ -869,7 +869,9 @@ describe('Scenario: Questions are kept for the snapshot they were made from (AIV
         sourceId: 'repo-source',
         commitSha: 'a1b2c3d',
         anchors: { 1: ['prints results'], 3: ['fixed eval set'], 5: ['gates releases'] },
-        findings: [{ path: 'tests/test_recall.py', startLine: 41, excerpt: 'sleep(3)\nassert recall > 0.8' }],
+        findings: [
+          { path: 'tests/test_recall.py', startLine: 41, endLine: 42, excerpt: 'sleep(3)\nassert recall > 0.8' },
+        ],
       },
     ];
     const set = await suggest();

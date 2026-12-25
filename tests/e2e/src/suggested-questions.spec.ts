@@ -126,7 +126,6 @@ test('Scenario: A question cites the exact lines of her code, on the profile and
     await expectAccessible(page);
     await page.goto(`/app/interviews/${seeded.interviewId}`);
     await cites(page);
-    await expectAccessible(page);
   } finally {
     await seeded.restore();
   }

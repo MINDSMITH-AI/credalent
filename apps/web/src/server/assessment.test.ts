@@ -19,7 +19,9 @@ const reading = (competencyId: string, status: string) => ({
   sourceId: 's1',
   commitSha: 'a1b2c3d',
   status,
-  findings: [{ path: 'tests/checkout.spec.ts', startLine: 41, excerpt: 'await page.waitForTimeout(3000);' }],
+  findings: [
+    { path: 'tests/checkout.spec.ts', startLine: 41, endLine: 41, excerpt: 'await page.waitForTimeout(3000);' },
+  ],
 });
 
 describe('codeRead', () => {
@@ -29,6 +31,7 @@ describe('codeRead', () => {
       .mockResolvedValue([reading('c1', 'read'), reading('c1', 'failed'), reading('c2', 'read')]);
   });
 
+  // SAFETY: mutation check: the codeReading switch check removed from codeRead -> this test failed
   it('gives nothing, and reads nothing, for a job whose code reading is off', async () => {
     job.codeReading = false;
     expect(await codeRead(ctx, 'hessa', 'qa')).toEqual([]);
