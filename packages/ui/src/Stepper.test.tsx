@@ -7,13 +7,13 @@ import { Stepper } from './Stepper.tsx';
 
 afterEach(cleanup);
 
-function Weight({ from, onChange }: { from: number; onChange: (value: number) => void }) {
+function Weight({ from, max = 100, onChange }: { from: number; max?: number; onChange: (value: number) => void }) {
   const [value, setValue] = useState(from);
   return (
     <Stepper
       value={value}
       min={1}
-      max={100}
+      max={max}
       step={5}
       valueText={`${value}%`}
       label="Weight of Ledger correctness"
@@ -56,6 +56,13 @@ describe('Stepper', () => {
     await userEvent.click(button);
     expect(onChange.mock.calls).toEqual([[bound]]);
     expect(document.activeElement).toBe(button);
+  });
+
+  it('minus brings a value typed past the maximum down to it, not past it', async () => {
+    const onChange = vi.fn();
+    render(<Weight from={100} max={91} onChange={onChange} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Lower weight' }));
+    expect(onChange.mock.calls).toEqual([[91]]);
   });
 
   it('plus never lowers a value typed past the maximum', async () => {

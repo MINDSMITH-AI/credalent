@@ -118,7 +118,9 @@ function AddJob({
         onLeave={unsaved.onLeave}
         // Only with something to draw: a copy, a template or a failed draft has no column of its own.
         descriptionMap={
-          (draft.reading || result.status === 'drafted') && (
+          (draft.reading ||
+            (result.status === 'drafted' &&
+              Boolean(description.text || result.leftOutNonSkill || result.guardNotes.length))) && (
             <DescriptionMap
               loading={draft.reading}
               text={description.text}

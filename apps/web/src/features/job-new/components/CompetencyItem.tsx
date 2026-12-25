@@ -175,7 +175,7 @@ export function CompetencyItem(props: Props) {
         action={
           editing ? undefined : (
             // Stacked, so the name and its skill chips keep the row's width; in a line on a phone, where it has its own.
-            <div data-dense className="flex flex-col items-end gap-2 self-start max-sm:flex-row max-sm:items-center">
+            <div className="flex flex-col items-end gap-2 self-start max-sm:flex-row max-sm:items-center">
               <Stepper
                 value={row.weightPercent}
                 min={props.minWeight}

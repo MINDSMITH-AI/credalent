@@ -41,7 +41,7 @@ export function Stepper({ value, min, max, step, onValueChange, ...names }: Step
         size="iconOnly"
         {...focus}
         aria-label={names.decreaseLabel}
-        onClick={() => !atMin && onValueChange(Math.max(min, value - step))}
+        onClick={() => !atMin && onValueChange(Math.min(max, Math.max(min, value - step)))}
       >
         {sign(false)}
       </Button>

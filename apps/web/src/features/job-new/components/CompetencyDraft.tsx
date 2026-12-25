@@ -8,8 +8,7 @@
 //   row, and "Balance the others" proposes the rest (AIV-P1-289, AIV-P1-482).
 // - The open row's details are stacked, not three columns, on the shared Accordion's grey body (not brand-tinted); the
 //   "Missing skills" count is the shared FilterTabs' neutral one, not the warning colour.
-// - The stepper and Mandatory/Desirable are 36 px with a fine pointer (44 px on touch), not the artboard's 30; level pips
-//   sit in 44 px targets.
+// - The stepper, Mandatory/Desirable and the level pips are 44 px targets (the house minimum), not the artboard's 30.
 // - Why a skill was missed, or that none is intended, is not drawn: there is no data for it. A competency with none says "No
 //   skills yet", with its suggested skills and "Add all".
 // - Edit opens fields in the row (name, evidence, typed weight, level, type) with Done.
@@ -155,6 +154,8 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
   const ta = useTranslations('access');
   const { result, rows, industry } = props;
   const [tab, setTab] = useState<'all' | 'missing'>('all');
+  // A row removed under "Missing skills" stays there with Restore, until the tab changes or it is restored.
+  const [removedUnderTab, setRemovedUnderTab] = useState<string | null>(null);
   const packLabel = (key: string | undefined) => props.packs.find((p) => p.key === key)?.label ?? null;
   // A removed suggestion waits in the folded card. One of a kit no longer chosen has no place there, so it stays listed.
   const waitsInFold = (row: DraftRow) => isSuggestion(row) && (!row.pack || row.pack.key === industry);
@@ -167,9 +168,13 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
       // A suggestion leaves the list for the folded card below: that card's line takes the focus its button had.
       const row = rows.find((r) => r.id === id);
       if (row && waitsInFold(row)) document.querySelector<HTMLElement>('#job-draft-suggestions button')?.focus();
+      if (tab === 'missing') setRemovedUnderTab(id);
       props.onRemove(id);
     },
-    onRestore: props.onRestore,
+    onRestore: (id) => {
+      setRemovedUnderTab(null);
+      props.onRestore(id);
+    },
     onStep: props.onStep,
     onOpen: props.onOpen,
     onSelect: props.onSelect,
@@ -196,7 +201,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
     onPick: keepShown(props.skills.onPick),
   };
   const inTab = (row: DraftRow) =>
-    tab === 'all' || [...missing, props.openId, props.editingId, props.removedId].includes(row.id);
+    tab === 'all' || [...missing, props.openId, props.editingId, removedUnderTab].includes(row.id);
   const industryLabel = industry && packLabel(industry);
   const detected = result.status === 'drafted' && result.industry?.key === industry ? result.industry : null;
   const drafted = result.status === 'drafted';
@@ -353,6 +358,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
                   value={tab}
                   onValueChange={(value) => {
                     setTab(value === 'missing' ? 'missing' : 'all');
+                    setRemovedUnderTab(null);
                     // "Missing skills" shows only those; the row being edited stays.
                     if (value === 'missing' && !props.editingId) props.onOpen(null);
                   }}
@@ -438,7 +444,8 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
           {rows.length > 0 && <p className="text-meta text-text-2">{t('notSaved')}</p>}
         </div>
       </Card>
-      {(drafted || unticked.length > 0) && (
+      {/* Also with only kept suggestions (a copied job's), so a removed one has this line to take the focus. */}
+      {(drafted || rows.some(isSuggestion)) && (
         <Card as="section" aria-labelledby="job-draft-suggestions-title">
           <div id="job-draft-suggestions">
             <Accordion

@@ -272,6 +272,17 @@ describe('Scenario: Skills and filter keep their place (AIV-P1-698)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add a skill to Cost' }));
     await userEvent.type(screen.getByRole('combobox', { name: 'Skill to add to Cost' }), 'Budgets{Enter}');
     expect(openRows()).toEqual(['Cost']);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a skill to Cost' }));
+  });
+
+  it('shows only competencies with no skills after a remove and restore', async () => {
+    show();
+    await userEvent.click(header('Assistants'));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Assistants' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Restore Assistants' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Missing skills 2' }));
+    expect(screen.getAllByRole('button', { name: /^Show details of / })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^Restore / })).toBeNull();
   });
 });
 

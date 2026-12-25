@@ -10,6 +10,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Button, Chip, IconButton, Input } from '@credalent/ui';
 import { Plus, TriangleAlert, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { SkillTag } from '../domain/draft.ts';
 
 const focusOnMount = (el: HTMLElement | null) => el?.focus();
@@ -35,6 +36,11 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove, onPick }
   const empty = kept.length === 0;
   const picks = useId();
   const add = useRef<HTMLButtonElement>(null);
+  // The box leaves with its focus: "Add a skill", drawn again, takes it.
+  const close = () => {
+    flushSync(() => setAdding(false));
+    add.current?.focus();
+  };
   // The picked button leaves: the list stays open and the next suggestion, else "Add a skill", takes its focus.
   const pick = (name: string, button: HTMLElement) => {
     const item = button.closest('li');
@@ -126,7 +132,7 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove, onPick }
             const field = e.currentTarget.elements.namedItem('skill') as HTMLInputElement;
             onAdd(field.value);
             field.value = '';
-            setAdding(false);
+            close();
           }}
         >
           <Input
@@ -146,7 +152,7 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove, onPick }
           <Button type="submit" size="compact">
             {t('add')}
           </Button>
-          <Button size="compact" onClick={() => setAdding(false)}>
+          <Button size="compact" onClick={close}>
             {t('cancel')}
           </Button>
         </form>
