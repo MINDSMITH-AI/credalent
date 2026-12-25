@@ -81,6 +81,8 @@ if (
   usage('--record never writes the failing fixtures');
 const chosen = values.task === JUDGE ? judgeCases : (golden.get(values.task ?? '') ?? []);
 for (const id of values.case ?? []) if (!chosen.some((c) => c.id === id)) usage(`No golden case ${values.task}/${id}`);
+// Their verdicts live in evals/judge, which a recording never writes: running them would only spend tokens.
+if (values.record && values.task === JUDGE) usage('--record never writes the judge golden cases');
 const wanted = (c: { id: string }) => !values.case || values.case.includes(c.id);
 const tasks = [...golden].flatMap(([task, cases]): [string, typeof cases][] =>
   !values.task || task === values.task ? [[task, cases.filter(wanted)]] : [],
@@ -97,7 +99,7 @@ const live = values.live
 
 const reports = await runEval(
   tasks,
-  !values.task || values.task === JUDGE ? judgeCases.filter(wanted) : [],
+  !values.record && (!values.task || values.task === JUDGE) ? judgeCases.filter(wanted) : [],
   live,
   console.log,
   repeat,

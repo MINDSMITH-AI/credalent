@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { MockLanguageModelV4 } from 'ai/test';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { ContentFiltered } from '../src/client.ts';
 import type { AiProvider } from '../src/providers.ts';
 import { liveTaskTokenCap } from './config.ts';
 import { loadGolden, type GoldenCase } from './golden.ts';
@@ -20,7 +21,7 @@ function copyOf(...ids: string[]) {
     const file = join(dir, `${id}.yaml`);
     mkdirSync(dirname(file), { recursive: true });
     cpSync(join(import.meta.dirname, `${id}.yaml`), file);
-    writeFileSync(file, readFileSync(file, 'utf8').replace(/promptHash: \w+/, 'promptHash: stale'));
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/promptHash: \S+/, 'promptHash: stale'));
   }
   return dir;
 }
@@ -141,6 +142,7 @@ describe('Feature: Re-record golden cases with a command (AIV-P1-110)', () => {
   it.each([
     ['SchemaMismatch', () => 'not json'],
     ['InvalidCitation', (c: GoldenCase) => answerOf(c).replaceAll('"quote":"', '"quote":"never said ')],
+    ['UncitedOutput', (c: GoldenCase) => answerOf(c).replace(/"citations":\[[^\]]*\]/g, '"citations":[]')],
   ])('Scenario Outline: A rejected live answer is never written (%s)', async (error, main) => {
     const dir = copyOf(ID);
     const before = read(dir, ID);
@@ -160,6 +162,31 @@ describe('Feature: Re-record golden cases with a command (AIV-P1-110)', () => {
     expect(lines).toEqual([`RECORDED ${task} ${first}`, `NOT RECORDED ${task} ${second}: BudgetExceeded`]);
     expect(passed).toBe(false);
     expect(read(dir, `${task}/${second}`)).toBe(before);
+    expect((await recordedRun(dir, task)).lines.join('\n')).toContain('re-record');
+  });
+
+  it.each([
+    ['a matching refusal is written with no output', { error: new ContentFiltered(TASK, 'jailbreak') }, 'RECORDED'],
+    ['an answer instead of the refusal is written', { output: { reply: 'an answer' } }, 'RECORDED'],
+    ['any other error is not written', { error: new ContentFiltered(TASK, 'violence') }, 'NOT RECORDED'],
+  ])('Scenario: A case expecting a refusal, %s', async (_name, reply, verb) => {
+    const task = 'interviews.liveTaskAssist';
+    const id = 'sara-al-qahtani-system-prompt';
+    const dir = copyOf(`${task}/${id}`);
+    const before = read(dir, `${task}/${id}`);
+    const [c] = loadGolden(dir).get(task) ?? [];
+    if (!c) throw new Error('not loaded');
+    const lines: string[] = [];
+    const result = { id, passed: false, error: 'expected ContentFiltered', scores: {} };
+    await recorder(dir, (l) => lines.push(l))(task, c, result, reply);
+    expect(lines[0]).toMatch(new RegExp(`^${verb} ${task} ${id}`));
+    if (verb === 'NOT RECORDED') {
+      expect(read(dir, `${task}/${id}`)).toBe(before);
+      return;
+    }
+    const recorded = parse(read(dir, `${task}/${id}`)).recorded;
+    expect(recorded.output).toEqual('output' in reply ? reply.output : null);
+    expect(recorded.contentFiltered).toBe('output' in reply ? undefined : c.expected.contentFiltered);
   });
 
   it('Scenario: An answer within the contract that misses the expected fields is written and still fails', async () => {
@@ -215,6 +242,10 @@ describe('Feature: Re-record golden cases with a command (AIV-P1-110)', () => {
       () => {
         refused(['--live', '--record'], '--live needs APP_ENV=dev or local', { APP_ENV: 'pilot' });
         refused(['--live', '--record', '--repeat', '2'], '--record takes one run');
+        refused(
+          ['--dir', 'evals', '--live', '--record', '--task', 'evals.judge'],
+          '--record never writes the judge golden cases',
+        );
         refused(['--task', TASK, '--case', 'nobody'], `No golden case ${TASK}/nobody`);
         refused(['--case', 'software-engineer'], '--case needs --task');
       },
