@@ -1243,19 +1243,21 @@ export function createEvidenceMappingHandlers(config: {
     ...(config.rubricGuides && { rubricGuides: config.rubricGuides }),
     mapToCompetencies: async (workspaceId, jobId, competencies, sources) => {
       let uncited = 0;
-      // One call per source (AIV-P1-549): another source's wording never reaches this one's grade. A call that fails
-      // fails the run, as the single call did.
-      const answers = await Promise.all(
-        mapToCompetencyRequests(competencies, sources).map((request) =>
-          config.ai.generateStructured({
+      // One call per source (AIV-P1-549): another source's wording never reaches this one's grade. One at a time, so a
+      // failure stops the run there as the single call did: nothing more is spent, and an outage costs the breaker one
+      // source's attempts, not every source's.
+      // shortcut: a first check takes one call's time per source, send them together if that wait hurts recruiters.
+      const answers = [];
+      for (const request of mapToCompetencyRequests(competencies, sources))
+        answers.push(
+          await config.ai.generateStructured({
             ...request,
             workspaceId,
             jobId,
             identifiers,
             onDropped: (count) => (uncited += count),
           }),
-        ),
-      );
+        );
       // Quotes come back as the stored text; a limit or a check the model wrote may carry the placeholder.
       return {
         ...named({ links: answers.flatMap((a) => a.links), changes: answers.flatMap((a) => a.changes) }),
