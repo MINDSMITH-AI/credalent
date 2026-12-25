@@ -100,6 +100,16 @@ describe('Policy 3 skill assessment', () => {
     ]);
     expect([...open.contradicted]).toEqual(['platform:docker']);
   });
+  // SAFETY: mutation check: matched contradicted lines on every term, shared ones too -> this test failed
+  it('a term two skills share contradicts neither, and neither reads unmentioned (AIV-P1-564)', () => {
+    const shared = [python, docker].map((s) => ({ ...s, aliases: ['Spring'], ambiguous: ['Spring'] }));
+    const marked = disputedSkills(
+      [{ sourceId: 'cv', excerpt: 'Spring', openContradiction: true }],
+      new Set(['cv']),
+      shared,
+    );
+    expect([[...marked.contradicted], [...marked.setAside]]).toEqual([[], ['platform:python', 'platform:docker']]);
+  });
   it('no requirements or no evidence has no invented score', () => {
     expect(scoreSkills('v', [], [], 'same')).toBeNull();
     expect(score()).toMatchObject({ backedScore: null, upperBound: null, covered: 0, confidence: null });

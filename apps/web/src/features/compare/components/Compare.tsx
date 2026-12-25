@@ -201,6 +201,7 @@ export function Compare({
                   {candidates.map((c) => (
                     <th key={c.id} scope="col" className="min-w-64 px-4 py-3 text-center align-top last:pe-4">
                       <Head
+                        hasSkills={view.skills.length > 0}
                         row={c}
                         name={nameOf(c)}
                         jobId={view.jobId}
@@ -366,28 +367,52 @@ function Ask({ onAsk }: { onAsk: (question: string) => void }) {
 }
 
 /** A column's header: the Ring (backed score, claims dotted), the name linking to the profile, and its one mark. */
-function Head({ row, name, jobId, topPick }: { row: CandidateRow; name: string; jobId: string; topPick: boolean }) {
+function Head({
+  row,
+  name,
+  jobId,
+  topPick,
+  hasSkills,
+}: {
+  row: CandidateRow;
+  name: string;
+  jobId: string;
+  topPick: boolean;
+  /** The guide requires skills: the skill score stands beside the competency score (AIV-P1-564), never added to it. */
+  hasSkills: boolean;
+}) {
   const t = useTranslations();
   const { score } = row;
   const figures = scoreOf(score);
   return (
     <div className="flex flex-col items-center gap-2.5">
-      {figures ? (
-        <Ring
-          size="summary"
-          value={figures.backed}
-          upTo={figures.upTo}
-          label={formatScore(t, figures).caption}
-          unit={t('compare.simple.backedUnit')}
-          unavailableLabel={t('score.unavailable')}
-        />
-      ) : (
-        <span className="flex flex-wrap items-center justify-center gap-2 text-body text-text">
-          {t('ranking.notScored')}
-          <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
-        </span>
-      )}
-      {score?.skillFit && <SkillFit score={score.skillFit} />}
+      <div className="flex flex-wrap items-start justify-center gap-4">
+        <div className="flex flex-col items-center gap-1">
+          {hasSkills && <span className="text-meta text-text-2">{t('skillAssessment.competencyScore')}</span>}
+          {figures ? (
+            <Ring
+              size="summary"
+              value={figures.backed}
+              upTo={figures.upTo}
+              label={formatScore(t, figures).caption}
+              unit={t('compare.simple.backedUnit')}
+              unavailableLabel={t('score.unavailable')}
+            />
+          ) : (
+            <span className="flex flex-wrap items-center justify-center gap-2 text-body text-text">
+              {t('ranking.notScored')}
+              <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
+            </span>
+          )}
+          {hasSkills && figures && <ValueBasis basis="observed" label={t('ranking.observed')} />}
+        </div>
+        {(hasSkills || score?.skillFit) && (
+          <div className="flex flex-col items-center gap-1">
+            <SkillFit score={score?.skillFit} />
+            {score?.skillFit && <ValueBasis basis="observed" label={t('ranking.observed')} />}
+          </div>
+        )}
+      </div>
       {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
       <Link
         href={profileHref(row.personId, jobId) as Route}

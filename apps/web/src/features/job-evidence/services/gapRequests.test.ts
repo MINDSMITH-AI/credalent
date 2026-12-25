@@ -45,7 +45,7 @@ beforeEach(() => {
 });
 
 describe('Feature: Draft evidence requests for every unmet mandatory competency on a job', () => {
-  // SAFETY: mutation check: called createDraftRequests from the preview (gapRequests.ts) -> this test failed
+  // The same on PostgreSQL: tests/integration/src/gap-preview.test.ts.
   it('Scenario: A request is a preview: opening it drafts nothing', async () => {
     expect(await loadGapPreview({ jobId: JOB })).toMatchObject({
       status: 'ready',

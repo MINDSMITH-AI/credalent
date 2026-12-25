@@ -8586,6 +8586,7 @@
     "claimSource": "Your own words, not yet checked",
     "toldUs": "You told us:",
     "inspectable": "Evidence we can inspect",
+    "toldGroup": "You told us",
     "skillsAsked": "Please show",
     "skillsOpen": "{count, plural, =0 {Every skill asked for has something from you} =1 {1 skill still open} other {# skills still open}}",
     "listedProfile": {

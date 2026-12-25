@@ -16,7 +16,7 @@ export const SKILL_STATE_TONE: Record<
 };
 
 /** One skill's state on a candidate, and what was already asked about it (never asked twice). */
-export type SkillGapView = { state: SkillGapState; asked: { state: AskedState; at: Date } | null };
+export type SkillGapView = { state: SkillGapState; gap: boolean; asked: { state: AskedState; at: Date } | null };
 
 /** The id a skill's row has on the profile, which Compare and the interview questions link to. */
 export const skillAnchor = (skillId: string) => `skill-${skillId.replace(/[^\w-]/g, '-')}`;

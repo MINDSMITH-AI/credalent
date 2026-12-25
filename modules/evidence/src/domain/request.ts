@@ -229,6 +229,9 @@ export const competencyAsk = (c: AskableCompetency): OpenClaim => ({
  * the mandatory ones are asked (AIV-P1-564): an open claim never hides an uncovered must-have. Empty when everything has
  * something on file.
  */
+// shortcut: "unmet" here is nothing on file; a must-have backed below the needed level is asked only by the job-wide
+// preview (`createDraftRequests`), which reads the assessment. Pass the assessment's unmet ids into this draft when
+// recruiters miss them from one candidate's "Request evidence".
 export function competencyAsks(
   jobId: string,
   competencies: readonly AskableCompetency[],

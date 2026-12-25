@@ -300,6 +300,41 @@ describe('Feature: Draft evidence requests for every unmet mandatory competency 
     );
   });
 
+  it.each([
+    ['submitted', 'Huda Al Mansoori', false],
+    ['declined', 'Daniel Novak', true],
+  ] as const)('Scenario: an answered ask reads %s, from what was stored', async (state, name, interview) => {
+    const { personId } = await as((ctx) =>
+      intake.receiveApplication(ctx, {
+        jobId: job,
+        person: {
+          displayName: name,
+          identifiers: [{ type: 'email', value: `${state}@example.com` }],
+          synthetic: true,
+        },
+        source: 'linkedin',
+      }),
+    );
+    const draft = await as((ctx) =>
+      evidence.createDraftRequest(ctx, { candidateId: personId, jobId: job, skillId: RAG }),
+    );
+    await send(draft.id);
+    const answered = new Date('2026-12-22T09:00:00.000Z').toISOString();
+    await withWorkspace(app, w1, async (tx) => {
+      await tx.execute(sql`insert into evidence.request_answer
+        (workspace_id, request_id, competency_id, note, interview, updated_at)
+        values (${w1}, ${draft.id}, ${RETRIEVAL}, ${interview ? null : 'I built it.'}, ${interview}, ${answered})`);
+      // Saved, not sent yet: still only requested.
+    });
+    expect(await as((ctx) => evidence.listSkillAsks(ctx, job, [personId]))).toMatchObject([{ state: 'requested' }]);
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`update evidence.request set status = 'answered' where id = ${draft.id}`),
+    );
+    expect(await as((ctx) => evidence.listSkillAsks(ctx, job, [personId]))).toEqual([
+      { candidateId: personId, skillId: RAG, state, at: new Date(answered), assessed: false },
+    ]);
+  });
+
   it('Scenario: Another workspace sees none of it, even with the repository filter removed', async () => {
     expect(await count('request_item')).toBeGreaterThan(0);
     expect(await count('request_item', w2)).toBe(0);

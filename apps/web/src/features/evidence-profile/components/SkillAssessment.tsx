@@ -104,7 +104,7 @@ export function SkillAssessment({
                       })}
                     </p>
                   )}
-                  {onAsk && gap && !gap.asked && (r.contradicted || r.level === null || r.level < r.required) && (
+                  {onAsk && gap?.gap && !gap.asked && (
                     <div>
                       <Button onClick={() => onAsk(r.id)}>{t('skillAssessment.ask', { name: r.name })}</Button>
                     </div>

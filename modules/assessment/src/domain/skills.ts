@@ -20,6 +20,8 @@ export function resolveSkill(text: string, skills: readonly ApprovedSkill[]) {
   return hit && hits.length === 1 && !hit.ambiguous.some((n) => normaliseAlias(n) === key) ? skillId(hit) : null;
 }
 
+const terms = (s: ApprovedSkill) => [s.name, ...s.aliases];
+
 /**
  * What a disputed source does to the skills its lines name (AIV-P1-564). `contradicted`: named by a line that is itself
  * in an open contradiction. `setAside`: named by another line of a source left out of the score (`disputed`), so it is
@@ -31,18 +33,28 @@ export function disputedSkills(
   disputed: ReadonlySet<string>,
   skills: readonly ApprovedSkill[],
 ) {
-  const named = (lines: typeof items) => {
+  const named = (lines: typeof items, termsOf: (s: ApprovedSkill) => readonly string[]) => {
     const texts = lines.map((i) => ` ${normaliseAlias(i.excerpt)} `);
     return new Set(
       skills
-        .filter((s) => [s.name, ...s.aliases].some((n) => texts.some((t) => t.includes(` ${normaliseAlias(n)} `))))
+        .filter((s) => termsOf(s).some((n) => texts.some((t) => t.includes(` ${normaliseAlias(n)} `))))
         .map(skillId),
     );
   };
-  return {
-    contradicted: named(items.filter((i) => i.openContradiction)),
-    setAside: named(items.filter((i) => !i.openContradiction && disputed.has(i.sourceId))),
+  // A term two skills share names neither (`resolveSkill`), so it never contradicts one; its rows are still set aside.
+  const own = (s: ApprovedSkill) => {
+    const shared = new Set(s.ambiguous.map(normaliseAlias));
+    return terms(s).filter((n) => !shared.has(normaliseAlias(n)));
   };
+  const contradicted = named(
+    items.filter((i) => i.openContradiction),
+    own,
+  );
+  const leftOut = named(
+    items.filter((i) => disputed.has(i.sourceId)),
+    terms,
+  );
+  return { contradicted, setAside: new Set([...leftOut].filter((id) => !contradicted.has(id))) };
 }
 
 // Fundamental links carry full importance, supporting links half. One skill keeps its strongest link.

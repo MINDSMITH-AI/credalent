@@ -1,5 +1,5 @@
 import 'server-only';
-import { skillGapState, type SkillRow } from '@credalent/assessment';
+import { isSkillGap, skillGapState, type SkillRow } from '@credalent/assessment';
 import { evidenceQuotaReached } from '@/server/features';
 import { bandPositions, listedCount, onJobRanking, tiedRank } from '@/features/ranking/domain/ranking.ts';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
@@ -351,7 +351,11 @@ async function skillGapsOf(ctx: WorkspaceContext, jobId: string, candidateId: st
       const before = asked.find((a) => a.skillId === row.id);
       return [
         row.id,
-        { state: skillGapState(row, before), asked: before ? { state: before.state, at: before.at } : null },
+        {
+          state: skillGapState(row, before),
+          gap: isSkillGap(row),
+          asked: before ? { state: before.state, at: before.at } : null,
+        },
       ];
     }),
   );

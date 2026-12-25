@@ -1216,7 +1216,9 @@ it('says nothing about which score is higher when they are equal', () => {
 it('Scenario: Ambiguous names are not guessed: an unresolved skill says so, never a level or a claim', () => {
   show(
     ready(scored, null, {
-      skillGaps: { spring: { state: 'insufficient', asked: { state: 'requested', at: new Date('2026-12-21') } } },
+      skillGaps: {
+        spring: { state: 'insufficient', gap: true, asked: { state: 'requested', at: new Date('2026-12-21') } },
+      },
       skillScore: {
         covered: 0,
         backedScore: null,

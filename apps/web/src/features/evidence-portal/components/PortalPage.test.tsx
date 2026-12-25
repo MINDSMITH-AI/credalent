@@ -435,11 +435,24 @@ describe('the portal page: skills asked for', () => {
     expect(screen.queryByText(/Asked for:/)).toBeNull();
   });
 
-  it('a note alone leaves the skill open; a link closes it', () => {
+  it('counts open skills as the send does: a note, a link or the interview choice answers the item', () => {
+    show(model({ items: { [C1]: item({ note: 'I did it' }), c2: item() } }), asked);
+    screen.getByText('1 skill still open');
+    cleanup();
     show(
       model({ items: { [C1]: item({ note: 'I did it' }), c2: item({ link: 'https://x.credalent.example' }) } }),
       asked,
     );
-    screen.getByText('1 skill still open');
+    screen.getByText('Every skill asked for has something from you');
+  });
+
+  // SAFETY: mutation check: moved the note's group inside the "Evidence we can inspect" group -> this test failed
+  it('keeps what they type about themselves out of "Evidence we can inspect" (AGENTS.md 1.6)', () => {
+    show(model());
+    const note = 'A short note on how you did it (optional)';
+    const inspectable = within(screen.getByRole('group', { name: 'Evidence we can inspect' }));
+    inspectable.getByLabelText('Link to the work');
+    expect(inspectable.queryByLabelText(note)).toBeNull();
+    within(screen.getByRole('group', { name: 'You told us' })).getByLabelText(note);
   });
 });
