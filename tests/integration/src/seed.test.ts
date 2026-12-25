@@ -1543,7 +1543,12 @@ describe('Scenario: The demo workspace holds synthetic data only', () => {
     expect(await snapshot()).toEqual(before);
     const id = (await reviewDemoId()) ?? '';
     const rows = await rowsOf(id);
-    await seedDemo(app, { appEnv: 'test', now: NOW, reset: true });
+    // The reset refusals above left real rows in "Meridian Talent", which a purge refuses: the recruiter gets a clean one.
+    const ap = await userIdOf('ap@example.com');
+    await admin.execute(sql`update workspaces.member set status = 'removed' where user_id = ${ap}`);
+    await admin.execute(sql`delete from workspaces.active_workspace where user_id = ${ap}`);
+    const fresh = await seedDemo(app, { appEnv: 'test', now: NOW });
+    expect(await seedDemo(app, { appEnv: 'test', now: NOW, reset: true })).not.toBe(fresh);
     expect(await rowsOf(id)).toEqual(rows);
   });
 });

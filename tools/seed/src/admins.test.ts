@@ -59,6 +59,7 @@ describe('parseReviewerEmail (AIV-P1-241)', () => {
     ]);
   });
 
+  // SAFETY: mutation check: removed the @example.com check in parseReviewerEmail -> the credalent.example row failed
   it.each(['not-an-email', 'someone@credalent.example', 'a@example.com,b@example.com'])(
     'refuses %s without echoing it',
     (raw) => {
