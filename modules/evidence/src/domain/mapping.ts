@@ -123,13 +123,16 @@ export type RunSource = { sourceId: string; fingerprint: string; links: SourceLi
 /**
  * A source's fingerprint: its text as `sourceText` built it (label, excerpts, grade lines, citation lines, test files),
  * the rubric version and the mapping prompt version. Any change to one maps the source again.
+ * SAFETY: `REQUEST_SHAPE` is in it too (AIV-P1-549): links given when every source went in one request, where a
+ * repository beside a CV was mostly labelled a claim, are never reused, so each candidate is mapped once more.
  */
+const REQUEST_SHAPE = 'one source a request';
 export const sourceFingerprint = (
   hash: (input: string) => string,
   text: string,
   rubricVersionId: string,
   promptVersion: string,
-) => hash(JSON.stringify([rubricVersionId, promptVersion, text]));
+) => hash(JSON.stringify([rubricVersionId, promptVersion, REQUEST_SHAPE, text]));
 
 /** The model's links one per citation, by the source each cites, in the answer's order. */
 export function linksBySource(links: readonly ModelLink[]): Map<string, SourceLink[]> {

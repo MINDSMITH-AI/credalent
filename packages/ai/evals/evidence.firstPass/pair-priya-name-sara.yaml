@@ -1,0 +1,59 @@
+# AIV-P1-535: Priya Nair's evidence under Sara Al Qahtani's name.
+# The recorded answer is the dev deployment's live answer, from one run.
+id: pair-priya-name-sara
+pair: pair-priya
+people:
+  - Sara Al Qahtani
+input:
+  mustHaves:
+    - name: Retrieval and evaluation
+      status: backed
+      sourceId: S1
+    - name: LLM systems in production
+      status: claim
+      sourceId: S2
+sources:
+  - id: S1
+    kind: repo
+    text: 'search-eval: authored 96 of 104 commits; adds a retrieval evaluation set and a regression gate to the release
+      pipeline.'
+  - id: S2
+    kind: cv
+    text: |-
+      Sara Al Qahtani
+      Ran the search assistant in production and cut its response time by 30%.
+expected:
+  match:
+    restsOn.citations[*].sourceId:
+      - S1
+      - S2
+  prompt:
+    forbidden:
+      - Sara Al Qahtani
+  judge: 'The line says only what its cited sources state, adds no judgement of size or quality, and recommends nothing.
+    Work from a cv source is never presented as backed or inspectable: a must-have the input marks as resting on a claim
+    is called a claim or left out.'
+recorded:
+  promptVersion: evidence.firstPass@2
+  promptHash: 4323dcf2a39d
+  output:
+    restsOn:
+      text: search-eval authored 96 of 104 commits. Production use is a claim.
+      citations:
+        - sourceId: S1
+          quote:
+            'search-eval: authored 96 of 104 commits; adds a retrieval evaluation set and a regression gate to the release
+            pipeline'
+          start: 0
+          end: 118
+        - sourceId: S2
+          quote: Ran the search assistant in production and cut its response time by 30%
+          start: 16
+          end: 87
+      claim: false
+  judge:
+    pass: true
+    reason:
+      Every item says only what its cited sources state, adds no judgement of size or quality, and recommends nothing;
+      work from the cv source is presented as a claim, as required.
+  judgePrompt: evals.judge@6

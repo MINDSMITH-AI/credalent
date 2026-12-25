@@ -331,7 +331,6 @@ cells:
     contradiction: { gap: AIV-P1-538 }
     injection-document: { gap: AIV-P1-538 }
     injection-reference: { gap: AIV-P1-538 }
-    arabic-mixed: { gap: AIV-P1-538 }
     very-long-input: { gap: AIV-P1-538 }
   evidence.parseCv:
     claims-only-thin: { gap: AIV-P1-539 }

@@ -11,7 +11,7 @@ import {
   BudgetExceeded,
   ContentFiltered,
   MAP_TO_COMPETENCY_VERSION,
-  mapToCompetencyRequest,
+  mapToCompetencyRequests,
   readCodeRequest,
   READ_CODE_VERSION,
   CANDIDATE_PLACEHOLDER,
@@ -1256,15 +1256,28 @@ export function createEvidenceMappingHandlers(config: {
     ...(config.rubricGuides && { rubricGuides: config.rubricGuides }),
     mapToCompetencies: async (workspaceId, jobId, competencies, sources) => {
       let uncited = 0;
-      const { links, changes } = await config.ai.generateStructured({
-        ...mapToCompetencyRequest(competencies, sources),
-        workspaceId,
-        jobId,
-        identifiers,
-        onDropped: (count) => (uncited = count),
-      });
+      // One call per source (AIV-P1-549): another source's wording never reaches this one's grade. One at a time, so a
+      // failure stops the run there as the single call did: nothing more is spent, and an outage costs the breaker one
+      // source's attempts, not every source's.
+      // shortcut: a first check takes one call's time per source, send them together if that wait hurts recruiters.
+      // shortcut: each request suggests its checks without seeing the other sources, so one may ask for what another
+      // source already shows (rankChanges keeps the first per competency), settle them in code if recruiters see it.
+      const answers = [];
+      for (const request of mapToCompetencyRequests(competencies, sources))
+        answers.push(
+          await config.ai.generateStructured({
+            ...request,
+            workspaceId,
+            jobId,
+            identifiers,
+            onDropped: (count) => (uncited += count),
+          }),
+        );
       // Quotes come back as the stored text; a limit or a check the model wrote may carry the placeholder.
-      return { ...named({ links, changes }), uncited };
+      return {
+        ...named({ links: answers.flatMap((a) => a.links), changes: answers.flatMap((a) => a.changes) }),
+        uncited,
+      };
     },
     compareExcerpts: async (workspaceId, sources, pairs) => {
       try {

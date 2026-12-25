@@ -283,14 +283,15 @@ export async function comparePairs(
 }
 
 /**
- * The sources one mapping call sends, in order, and the ids of those it leaves out (AIV-P2-062): a source over
- * MAX_SOURCE_CHARS, or one that would take the call past MAX_CALL_SOURCE_CHARS. Never truncated, so no citation can
- * point past what the model saw.
+ * The sources one mapping run sends, in order, and the ids of those it leaves out (AIV-P2-062): a source over
+ * MAX_SOURCE_CHARS, or one that would take the run past MAX_CALL_SOURCE_CHARS. Never truncated, so no citation can
+ * point past what the model saw. Each source goes in its own request (AIV-P1-549), so the total now bounds what one
+ * run spends, not what one request holds.
  */
-// shortcut: a source left out only because the call's total was full is marked "too long" like an oversized one, and
+// shortcut: a source left out only because the run's total was full is marked "too long" like an oversized one, and
 // stays out while the candidate's earlier sources fill the total (reused ones too, AIV-P1-260, so a run marks the same
-// sources too long as a run that sends every source); split sources over several calls and record the two reasons apart
-// if pilot candidates hit the total.
+// sources too long as a run that sends every source); raise the total and record the two reasons apart if pilot
+// candidates hit it.
 export function fitSources<S extends { id: string; text: string }>(sources: readonly S[]) {
   const sent: S[] = [];
   const tooLong: string[] = [];

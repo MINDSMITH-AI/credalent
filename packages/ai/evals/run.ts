@@ -26,6 +26,7 @@ import {
   type SuggestionJudgeCase,
   type Verdict,
 } from './golden.ts';
+import { checkPairs } from './pairs.ts';
 import {
   citationValidity,
   claimLabelling,
@@ -200,6 +201,8 @@ class StaleRecording extends Error {
   override name = 'StaleRecording';
 }
 
+const digest = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 12);
+
 /**
  * The prompt a case's answer comes from (AIV-P1-085): the version in code, and a hash of the request the client hands
  * the model for this case (deployment, messages with the shared rules and the sources as the model reads them, output
@@ -214,9 +217,9 @@ export async function promptOf(
 ): Promise<{ version: string; hash: string } | null> {
   if (!runner) return null;
   let version: string | undefined;
-  let hash: string | undefined;
+  const hashes: string[] = [];
   const capture = (sent: unknown): never => {
-    hash = createHash('sha256').update(JSON.stringify(sent)).digest('hex').slice(0, 12);
+    hashes.push(digest(JSON.stringify(sent)));
     throw new Error('captured');
   };
   const ai = createAiClient({
@@ -244,12 +247,14 @@ export async function promptOf(
     },
   };
   // The stopped call surfaces as AiUnavailable; anything else, or anything before a request was captured, is a real
-  // error. A runner sends one request per case: a second one would not be reached, so not hashed.
+  // error. A runner sends one request per case, or all of them before it waits on any (the mapping's one per source,
+  // AIV-P1-549): every request is hashed, so a change to any source of a case makes its recording stale.
   await runner(recording, golden, evalWorkspaceId).catch((error: unknown) => {
-    if (!hash || !(error instanceof AiUnavailable)) throw error;
+    if (!hashes.length || !(error instanceof AiUnavailable)) throw error;
   });
+  const [hash] = hashes;
   if (!version || !hash) throw new Error(`the ${task} runner sent no request`);
-  return { version, hash };
+  return { version, hash: hashes.length === 1 ? hash : digest(hashes.toSorted().join()) };
 }
 
 /**
@@ -752,11 +757,18 @@ async function scoreCases(
 ): Promise<CaseResult[]> {
   thresholdsOf(task); // a task with no thresholds fails before any call
   const results: CaseResult[] = [];
+  const outputs = new Map<string, unknown>();
+  const kept: Answer = async (name, golden) => {
+    const output = await answer(name, golden);
+    outputs.set(golden.id, output);
+    return output;
+  };
   for (const golden of cases) {
-    const result = await scoreCase(task, golden, answer, judge, matcher, suggestionJudge); // one call at a time
+    const result = await scoreCase(task, golden, kept, judge, matcher, suggestionJudge); // one call at a time
     await after?.(golden, result);
     results.push(result);
   }
+  checkPairs(task, cases, outputs, results);
   return results;
 }
 
