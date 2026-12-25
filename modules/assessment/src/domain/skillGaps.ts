@@ -23,7 +23,7 @@ export type SkillGapState = (typeof SKILL_GAP_STATES)[number];
  * never "supported". `assessed`: the answer to the last ask has been read, so "Submitted, not yet assessed" is over.
  */
 export function skillGapState(
-  row: Pick<SkillRow, 'level' | 'claimed' | 'evidenceCount' | 'citations' | 'unresolved' | 'contradicted'>,
+  row: Pick<SkillRow, 'level' | 'claimed' | 'evidenceCount' | 'citations' | 'unresolved' | 'contradicted' | 'setAside'>,
   asked?: { state: AskedState; assessed: boolean },
 ): SkillGapState {
   if (row.contradicted) return 'contradicted';
@@ -36,7 +36,7 @@ export function skillGapState(
   if (asked?.state === 'submitted' && !asked.assessed) return 'submitted';
   if (asked?.state === 'requested') return 'requested';
   if (row.claimed) return 'claimed';
-  return row.evidenceCount > 0 || row.unresolved || asked ? 'insufficient' : 'not_mentioned';
+  return row.evidenceCount > 0 || row.unresolved || row.setAside || asked ? 'insufficient' : 'not_mentioned';
 }
 
 /** A skill still to ask or probe: nothing proven at the needed level, or evidence that disagrees. */

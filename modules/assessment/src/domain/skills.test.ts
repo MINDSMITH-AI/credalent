@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { ApprovedSkill } from '@credalent/jobs';
-import { contradictedSkills, resolveSkill, weight, scoreSkills, type SkillFinding } from './skills.ts';
+import { disputedSkills, resolveSkill, weight, scoreSkills, type SkillFinding } from './skills.ts';
 
 const python: ApprovedSkill = {
   skillKey: 'python',
@@ -73,23 +73,32 @@ describe('Policy 3 skill assessment', () => {
     expect(claimed?.rows[1]).not.toHaveProperty('unresolved');
   });
   it('a skill a disputed source names says it is contradicted, and scores nothing from it (AIV-P1-564)', () => {
-    const scored = scoreSkills('v', [python, docker], [], 'same', new Set(), new Set(['platform:docker']));
+    const scored = scoreSkills('v', [python, docker], [], 'same', new Set(), {
+      contradicted: new Set(['platform:docker']),
+    });
     expect(scored?.rows.map((r) => [r.contradicted, r.level])).toEqual([
       [undefined, null],
       [true, null],
     ]);
   });
   // SAFETY: mutation check: read every item, not only those with openContradiction -> this test failed
-  it('marks only the skills an openly contradicted line names, not its neighbours or a resolved one (AIV-P1-564)', () => {
+  it('contradicts only what an open line names; the rest of its source is set aside, never unmentioned (AIV-P1-564)', () => {
     const lines = [
-      { excerpt: 'Led a team of 12 engineers', openContradiction: true },
-      { excerpt: 'Python', openContradiction: false },
-      { excerpt: 'Docker, resolved by a person', provenance: 'contradictory' },
+      { sourceId: 'cv', excerpt: 'Led a team of 12 engineers', openContradiction: true },
+      { sourceId: 'cv', excerpt: 'Python', openContradiction: false },
+      { sourceId: 'other', excerpt: 'Docker' },
     ];
-    expect([...contradictedSkills(lines, [python, docker])]).toEqual([]);
-    expect([...contradictedSkills([{ excerpt: 'Ran Docker', openContradiction: true }], [python, docker])]).toEqual([
-      'platform:docker',
+    const marked = disputedSkills(lines, new Set(['cv']), [python, docker]);
+    expect([[...marked.contradicted], [...marked.setAside]]).toEqual([[], ['platform:python']]);
+    expect(scoreSkills('v', [python, docker], [], 'same', new Set(), marked)?.rows.map((r) => r.setAside)).toEqual([
+      true,
+      undefined,
     ]);
+    const open = disputedSkills([{ sourceId: 'cv', excerpt: 'Ran Docker', openContradiction: true }], new Set(['cv']), [
+      python,
+      docker,
+    ]);
+    expect([...open.contradicted]).toEqual(['platform:docker']);
   });
   it('no requirements or no evidence has no invented score', () => {
     expect(scoreSkills('v', [], [], 'same')).toBeNull();

@@ -25,6 +25,7 @@ describe('Feature: Skill-level decision intelligence', () => {
     ['supported', row({ level: 3, citations: [citation()] }), { state: 'submitted', assessed: true }],
     ['verified', row({ level: 3, citations: [citation({ provenance: 'corroborated' })] }), undefined],
     ['insufficient', row({ unresolved: true }), undefined],
+    ['insufficient', row({ setAside: true }), undefined],
     ['insufficient', row(), { state: 'declined', assessed: true }],
     // Read and found nothing: the claim is what is left.
     ['claimed', claimed, { state: 'submitted', assessed: true }],

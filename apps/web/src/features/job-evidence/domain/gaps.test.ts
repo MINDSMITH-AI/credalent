@@ -1,3 +1,4 @@
+import { isSkillGap } from '@credalent/assessment';
 import { describe, expect, it } from 'vitest';
 import { gapPeople, picksOf, pickKey, type GapPerson } from './gaps.ts';
 
@@ -41,6 +42,7 @@ const people = (over: Partial<Parameters<typeof gapPeople>[0]> = {}) =>
     open: new Set(),
     names,
     competencies,
+    isGap: isSkillGap,
     ...over,
   });
 

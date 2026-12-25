@@ -86,7 +86,7 @@ describe('Feature: Ask a candidate with nothing on file for evidence', () => {
       'We would like to see work for Lead and grow product organization: Teams the candidate built or led.',
       'We would like to see work for Own product outcomes: Metrics the candidate owned.',
     ]);
-    expect(document.body.textContent).toContain('Asks for work on the 2 competencies with nothing on file.');
+    expect(document.body.textContent).toContain('Asks to see work for 2 things the job needs.');
     expect(document.body.textContent).not.toContain('public repository');
   });
 });

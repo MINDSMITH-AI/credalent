@@ -35,6 +35,8 @@ export function gapPeople(input: {
   /** The applicants who may be asked (not removed or archived), with their names. */
   names: ReadonlyMap<string, string | null>;
   competencies: ReadonlyMap<string, string>;
+  /** The assessment's `isSkillGap`, passed in so the button and the preview share one rule. */
+  isGap: (row: SkillRow) => boolean;
 }): GapPerson[] {
   const rows = new Map(input.skills.map((s) => [s.candidateId, s.rows]));
   return input.ranking.flatMap(({ candidateId, missingCritical }) => {
@@ -58,12 +60,7 @@ export function gapPeople(input: {
     const skills = open
       ? []
       : own
-          .filter(
-            (r) =>
-              r.mandatory &&
-              (r.contradicted || r.level === null || r.level < r.required) &&
-              !before.some((a) => a.skillId === r.id),
-          )
+          .filter((r) => r.mandatory && input.isGap(r) && !before.some((a) => a.skillId === r.id))
           .map((r) => ({ id: r.id, name: r.name }));
     const missing = missingCritical.length > 0 || asked.length > 0 || skills.length > 0;
     return missing ? [{ candidateId, name, competencies, skills, asked, open }] : [];

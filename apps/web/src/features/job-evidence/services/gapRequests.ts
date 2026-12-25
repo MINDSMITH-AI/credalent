@@ -1,5 +1,6 @@
 'use server';
 
+import { isSkillGap } from '@credalent/assessment';
 import { log } from '@credalent/observability';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
@@ -40,6 +41,7 @@ const preview = workspaceAction(
       people: gapPeople({
         ranking: ranking.rows,
         skills,
+        isGap: isSkillGap,
         asked,
         // An unsent draft counts: it is opened from the candidate's own row, not drafted twice.
         open: new Set(open.map((r) => r.candidateId)),

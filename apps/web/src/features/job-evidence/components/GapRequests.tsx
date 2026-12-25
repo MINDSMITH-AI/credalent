@@ -24,8 +24,9 @@ export function GapRequests({ view, reach }: { view: GapRequestsView; reach: 'as
         </p>
       )}
       <output className="block text-meta text-text-2 empty:hidden">
-        {view.skipped.map((s) => (
-          <span key={`${s.name} ${s.reason}`} className="block">
+        {view.skipped.map((s, i) => (
+          // Two unnamed people may share a reason; the list is replaced whole, never reordered.
+          <span key={`${i} ${s.reason}`} className="block">
             {t(`skipped.${s.reason}`, { name: s.name ?? t('unnamed') })}
           </span>
         ))}

@@ -10,7 +10,7 @@ import {
 } from '@credalent/ai';
 import { README_LIMIT, groupOrigins, LEVEL_CAP, type EvidenceItemView } from '@credalent/evidence';
 import type { Tx } from '@credalent/db';
-import { contradictedSkills, resolveSkill, scoreSkills, skillId, type SkillFinding } from '../domain/skills.ts';
+import { disputedSkills, resolveSkill, scoreSkills, skillId, type SkillFinding } from '../domain/skills.ts';
 import type { FirstPassRubric } from './firstPass.ts';
 import type { WorkerPorts } from './worker.ts';
 
@@ -28,7 +28,7 @@ export async function assessSkills(
   const disputed = new Set(
     evidence.filter((i) => i.openContradiction || i.provenance === 'contradictory').map((i) => i.sourceId),
   );
-  const contradicted = contradictedSkills(evidence, skills);
+  const marked = disputedSkills(evidence, disputed, skills);
   const items = evidence.filter(
     (i) =>
       i.workspaceId === workspaceId &&
@@ -49,8 +49,10 @@ export async function assessSkills(
         Boolean(ports.ai),
         rubric.id,
         items.map((i) => [i.id, i.strength, i.provenance, i.skillCode, i.competencies]),
-        // Only when there is one, so no stored fingerprint changes without a contradiction.
-        ...(contradicted.size ? [[...contradicted].toSorted()] : []),
+        // Only when there is one, so no stored fingerprint changes without a disputed source.
+        ...(marked.contradicted.size || marked.setAside.size
+          ? [[...marked.contradicted].toSorted(), [...marked.setAside].toSorted()]
+          : []),
       ]),
     )
     .digest('hex');
@@ -161,5 +163,5 @@ export async function assessSkills(
         }
     }
   }
-  return scoreSkills(rubric.id, skills, findings, fingerprint, unresolved, contradicted);
+  return scoreSkills(rubric.id, skills, findings, fingerprint, unresolved, marked);
 }

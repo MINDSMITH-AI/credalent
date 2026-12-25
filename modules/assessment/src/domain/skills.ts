@@ -21,21 +21,28 @@ export function resolveSkill(text: string, skills: readonly ApprovedSkill[]) {
 }
 
 /**
- * The skills named by a line that is itself in an open contradiction (AIV-P1-564). Not the rest of its source, and not
- * a line a person has already resolved.
+ * What a disputed source does to the skills its lines name (AIV-P1-564). `contradicted`: named by a line that is itself
+ * in an open contradiction. `setAside`: named by another line of a source left out of the score (`disputed`), so it is
+ * never "Not mentioned". A line a person resolved is set aside, never contradicted.
  */
 // shortcut: a disputed line that shows a skill without naming it is not marked; carry its mapping if reviewers miss one.
-export function contradictedSkills(
-  items: readonly { excerpt: string; openContradiction?: unknown }[],
+export function disputedSkills(
+  items: readonly { sourceId: string; excerpt: string; openContradiction?: unknown }[],
+  disputed: ReadonlySet<string>,
   skills: readonly ApprovedSkill[],
 ) {
-  const found = new Set<string>();
-  for (const item of items.filter((i) => i.openContradiction)) {
-    const text = ` ${normaliseAlias(item.excerpt)} `;
-    for (const s of skills)
-      if ([s.name, ...s.aliases].some((n) => text.includes(` ${normaliseAlias(n)} `))) found.add(skillId(s));
-  }
-  return found;
+  const named = (lines: typeof items) => {
+    const texts = lines.map((i) => ` ${normaliseAlias(i.excerpt)} `);
+    return new Set(
+      skills
+        .filter((s) => [s.name, ...s.aliases].some((n) => texts.some((t) => t.includes(` ${normaliseAlias(n)} `))))
+        .map(skillId),
+    );
+  };
+  return {
+    contradicted: named(items.filter((i) => i.openContradiction)),
+    setAside: named(items.filter((i) => !i.openContradiction && disputed.has(i.sourceId))),
+  };
 }
 
 // Fundamental links carry full importance, supporting links half. One skill keeps its strongest link.
@@ -54,8 +61,8 @@ export function scoreSkills(
   // Skills some source named by a term that could mean another skill too. A row reads unresolved only when nothing
   // else names that skill: a real claim or work on it is shown as that (AIV-P1-562).
   unresolved: ReadonlySet<string> = new Set(),
-  // Skills a disputed source speaks to (AIV-P1-564): its evidence is left out of the score, so the row says so.
-  contradicted: ReadonlySet<string> = new Set(),
+  // `disputedSkills` (AIV-P1-564): what the sources left out of the score named, so their rows say so.
+  { contradicted, setAside }: { contradicted?: ReadonlySet<string>; setAside?: ReadonlySet<string> } = {},
 ) {
   if (!skills.length) return null;
   const total = skills.reduce((sum, s) => sum + weight(s), 0);
@@ -119,7 +126,8 @@ export function scoreSkills(
       evidenceCount: unique.filter((f) => f.competencyId === c.competencyId).length,
       claimed: c.claimedLevel || null,
       ...(unresolved.has(c.competencyId) && !own.length && { unresolved: true as const }),
-      ...(contradicted.has(c.competencyId) && { contradicted: true as const }),
+      ...(contradicted?.has(c.competencyId) && { contradicted: true as const }),
+      ...(setAside?.has(c.competencyId) && !own.length && { setAside: true as const }),
       citations: own.map(({ itemId, start, end, commit, confidence, level: shown, strength, provenance }) => ({
         itemId,
         start,

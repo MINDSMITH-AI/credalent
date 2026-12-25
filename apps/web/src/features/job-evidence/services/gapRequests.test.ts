@@ -63,4 +63,11 @@ describe('Feature: Draft evidence requests for every unmet mandatory competency 
     });
     expect(fake.draft).toHaveBeenCalledExactlyOnceWith(expect.anything(), JOB, picks);
   });
+
+  it('names who was not drafted for, and why', async () => {
+    fake.draft.mockResolvedValue({ drafted: [], skipped: [{ candidateId: MARIA, reason: 'open_request' }] });
+    expect(
+      await draftGapRequests({ jobId: JOB, picks: [{ candidateId: MARIA, competencyIds: [LLM], skillIds: [] }] }),
+    ).toEqual({ status: 'drafted', candidates: [], skipped: [{ name: 'Maria Santos', reason: 'open_request' }] });
+  });
 });

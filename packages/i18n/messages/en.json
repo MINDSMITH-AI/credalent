@@ -6649,7 +6649,7 @@
     "failed": "We could not load the skill questions. Try again.",
     "purpose": "Purpose: {purpose}",
     "gap": "Gap: {type, select, mandatory {mandatory} other {desirable}}, required {level}",
-    "nothingCited": "Nothing on file names this skill.",
+    "nothingCited": "No evidence is cited for this skill.",
     "why": {
       "ownWork": "Check whether the claimed work was the candidate’s own",
       "conflict": "Settle what the evidence disagrees on",
@@ -7960,7 +7960,7 @@
     "requestCap": "{max, number} at a time: the first {max, number} ticked are in this request. Ask the rest next.",
     "gaps": {
       "open": "Draft requests for the gaps that matter most",
-      "allMet": "Every candidate meets the mandatory competencies.",
+      "allMet": "Every assessed candidate meets the mandatory competencies and skills.",
       "unassessed": "No candidate is assessed yet.",
       "later": "Not in this preview: ask them in the next one.",
       "skipped": {
@@ -8268,7 +8268,7 @@
     "messageTo": "Message to {name}",
     "skipped": "Not included: {people}.",
     "skippedPerson": "{name} ({outcome, select, nothing {nothing rests on a claim} alreadySent {asked already} notAssessed {not assessed yet} linkSent {asked already, by a copied link} other {the request could not be drafted}})",
-    "consequenceOne": "Sends by email, with replies to you. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks for work on the competency with nothing on file. } other {Asks for work on the # competencies with nothing on file. }}{links, plural, =0 {} one {Asks for the work behind a link in the CV that could not be opened. } other {Asks for the work behind # links in the CV that could not be opened. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}{questionsOnly, select, yes {Asks only your own questions and practical facts: nothing in it is scored. } other {}}The candidate sees only this message.",
+    "consequenceOne": "Sends by email, with replies to you. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks to see work for one thing the job needs. } other {Asks to see work for # things the job needs. }}{links, plural, =0 {} one {Asks for the work behind a link in the CV that could not be opened. } other {Asks for the work behind # links in the CV that could not be opened. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}{questionsOnly, select, yes {Asks only your own questions and practical facts: nothing in it is scored. } other {}}The candidate sees only this message.",
     "consequenceMany": "{names} each get a message naming only their own gaps, with a two-minute upload page. {followUp, select, on {Reminders after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}} Replies go to you.",
     "followUp": "Follow up automatically after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}",
     "send": "{count, plural, one {Send request} other {Send # requests}}",
@@ -8276,7 +8276,7 @@
     "sending": "Sending…",
     "cancel": "Cancel",
     "consequenceOff": "Sending is not switched on yet: nothing leaves Credalent.",
-    "consequenceLink": "Credalent does not email it: you send the link to the upload page yourself, where the candidate reads this message. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks for work on the competency with nothing on file. } other {Asks for work on the # competencies with nothing on file. }}{links, plural, =0 {} one {Asks for the work behind a link in the CV that could not be opened. } other {Asks for the work behind # links in the CV that could not be opened. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}{questionsOnly, select, yes {Asks only your own questions and practical facts: nothing in it is scored. } other {}}The candidate sees only this message.",
+    "consequenceLink": "Credalent does not email it: you send the link to the upload page yourself, where the candidate reads this message. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks to see work for one thing the job needs. } other {Asks to see work for # things the job needs. }}{links, plural, =0 {} one {Asks for the work behind a link in the CV that could not be opened. } other {Asks for the work behind # links in the CV that could not be opened. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}{questionsOnly, select, yes {Asks only your own questions and practical facts: nothing in it is scored. } other {}}The candidate sees only this message.",
     "items": {
       "title": "What it asks for",
       "listedProfile": "A public repository of your own work",
