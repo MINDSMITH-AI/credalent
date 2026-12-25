@@ -1,6 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { findViolations } from './rules.ts';
+import { findViolations, FORBIDDEN_MODULE_IMPORTS, NOT_RANKING_MODULES } from './rules.ts';
 
 const fixture = (name: string) => join(import.meta.dirname, '..', 'fixtures', name);
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
@@ -9,6 +10,21 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: AIV-P5-042: added a `@credalent/billing` import to modules/assessment/src -> this test failed
   it('the repository has no violations', () => {
     expect(findViolations(repoRoot)).toEqual([]);
+  });
+
+  // AIV-P2-069. SAFETY: mutation check: removed `decisions` from FORBIDDEN_MODULE_IMPORTS -> this test failed
+  it('every module is either bound by the Plus rule or listed as not ranking, so a new one cannot slip past', () => {
+    const listed = [...Object.keys(FORBIDDEN_MODULE_IMPORTS), ...NOT_RANKING_MODULES].toSorted();
+    expect(listed).toEqual(readdirSync(join(repoRoot, 'modules')).toSorted());
+  });
+
+  // AIV-P2-069: the README's structure table names every feature folder.
+  it('the README lists every folder of apps/web/src/features', () => {
+    const readme = readFileSync(join(repoRoot, 'README.md'), 'utf8');
+    const missing = readdirSync(join(repoRoot, 'apps/web/src/features')).filter(
+      (f) => !readme.includes(`features/${f}/`),
+    );
+    expect(missing).toEqual([]);
   });
 
   it('a clean layout passes: contracts imports, composition from an app, a package using tokens', () => {

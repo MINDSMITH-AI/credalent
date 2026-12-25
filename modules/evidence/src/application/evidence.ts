@@ -1,6 +1,7 @@
 import type { Tx } from '@credalent/db';
 import { defaultTimeZone } from '@credalent/i18n';
 import type { NewEntry } from '@credalent/audit';
+import { assertJobOpen } from '@credalent/jobs';
 import type { Action, JobResource, WorkspaceContext } from '@credalent/workspaces';
 import {
   checkItem,
@@ -495,6 +496,8 @@ export function evidenceUseCases({
         input.standingItemId,
       );
       if (!before) throw new EvidenceError('comparison_not_found');
+      // A closed job's scores are final, as its evidence requests are (AIV-P1-478): the throw undoes the write above.
+      assertJobOpen(await candidateJob(ctx, before.candidateId, before.jobId));
       await publishContradictionResolved(
         ctx.tx,
         {

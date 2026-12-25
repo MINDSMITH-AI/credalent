@@ -63,7 +63,13 @@ export function withEnglishFallback(locale: string, messages: Catalogue): Messag
  */
 export async function intlConfig(locale: Locale, timeZone: string) {
   const catalogue = (await import(`../messages/${locale}.json`, { with: { type: 'json' } })) as { default: Catalogue };
-  return { locale: intlLocale(locale), timeZone, formats, messages: withEnglishFallback(locale, catalogue.default) };
+  const all = withEnglishFallback(locale, catalogue.default);
+  // Dev and test may run the model outside the UAE and keep sign-in directory data in Europe (ADR-011, ADR-017), so
+  // their footer makes no residency claim (AIV-P1-454). Here, because every server t() and client provider reads this.
+  const messages = ['dev', 'test'].includes(process.env['APP_ENV'] ?? '')
+    ? { ...all, publicShell: { ...all.publicShell, footer: { ...all.publicShell.footer, residency: '' } } }
+    : all;
+  return { locale: intlLocale(locale), timeZone, formats, messages };
 }
 
 /** Server-side t() for pages, route handlers and email templates. */

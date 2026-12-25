@@ -28,6 +28,7 @@ import {
   createEvidenceMappingHandlers,
   createRepositoryReadHandler,
 } from '@credalent/evidence/composition';
+import { JobClosedError } from '@credalent/jobs';
 import { createJobs } from '@credalent/jobs/composition';
 import { log } from '@credalent/observability';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
@@ -82,6 +83,8 @@ let app: Db;
 let workspaces: WorkspacesContract;
 let candidates: CandidatesContract;
 let evidence: EvidenceContract;
+/** The job the fake resolver below reports as closed, while a test sets it. */
+let closedJob: string | null = null;
 let audit: AuditContract;
 let assessment: AssessmentContract;
 let handlers: Handler<unknown>[];
@@ -267,7 +270,7 @@ beforeAll(async () => {
       workspaces,
       audit,
       () => NOW,
-      async (_ctx, _candidateId, jobId) => ({ jobId }),
+      async (_ctx, _candidateId, jobId) => ({ jobId, ...(jobId === closedJob ? { stage: 'closed' } : {}) }),
     );
   assessment = createAssessment(
     workspaces,
@@ -896,6 +899,24 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
       ]);
       expect((await linked(sara, LLM)).map((i) => i.provenance)).toEqual(['contradictory', 'contradictory']);
       contradictionId = (await as(ALEX, w1, (ctx) => evidence.listComparisons(ctx, sara, JOB)))[0]?.id ?? '';
+    });
+
+    // AIV-P2-063. SAFETY: mutation check: removed assertJobOpen from resolveContradiction -> this test failed (resolved, and audited)
+    it('a contradiction on a closed job is not resolved: its scores are final, and nothing is written or audited', async () => {
+      closedJob = JOB;
+      const resolving = as(ALEX, w1, (ctx) =>
+        evidence.resolveContradiction(ctx, contradictionId, {
+          note: 'Checked',
+          limit: 'A limit.',
+          standingItemId: null,
+        }),
+      );
+      await expect(resolving).rejects.toBeInstanceOf(JobClosedError);
+      closedJob = null;
+      expect(await as(ALEX, w1, (ctx) => evidence.listComparisons(ctx, sara, JOB))).toMatchObject([
+        { resolvedAt: null },
+      ]);
+      expect(await audit.listFor(w1, { type: 'comparison', id: contradictionId })).toEqual([]);
     });
 
     it('Scenario: An AI contradiction is resolved like any other', async () => {
