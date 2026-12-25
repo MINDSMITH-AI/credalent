@@ -395,7 +395,7 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
         const prepared = await getWorkspaces().prepareConfirmation(ctx, options.name, await confirms(parsed, ctx));
         // A preview returns the candidate's name to the chat, so it is audited too (ADR-021 point 5): the tool, the
         // client and what it is about, as the last statement before commit. A failed entry fails the call.
-        // SAFETY: see "A preview is audited, last" in uploads.test.ts.
+        // SAFETY: see "a preview whose entry cannot be written fails" in features/mcp/services/uploads.test.ts.
         if (typeof previewAudit === 'function') {
           const about = await previewAudit(ctx, parsed);
           await getAudit().record(

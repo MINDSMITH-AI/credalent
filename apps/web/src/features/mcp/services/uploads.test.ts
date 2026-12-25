@@ -327,8 +327,13 @@ describe('ADR-021 point 5: the confirmed write is audited', () => {
   });
 
   // SAFETY: mutation check: removed the `connector.tool_called` record from apply -> this test failed
+  // SAFETY: mutation check: the confirm's note was the fixed "Confirmed in {client}" again -> this test failed
   it('the preview and the confirm are each audited, with the client and the tool, the confirm with its count and reason', async () => {
+    // The preview's entry is its last statement: the confirmation is prepared before it.
+    let preparedFirst = 0;
+    h.record.mockImplementationOnce(async () => void (preparedFirst = h.confirmations.size));
     const confirmationId = await previewId();
+    expect(preparedFirst).toBe(1);
     // The preview returns the files' names to the chat, so it has its entry (AIV-P1-532).
     expect(h.record).toHaveBeenCalledTimes(1);
     expect(h.record).toHaveBeenLastCalledWith(
