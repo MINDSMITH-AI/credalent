@@ -346,5 +346,10 @@ describe('Scenario: Weights must total 100', () => {
     expect(screen.getByText('Weights total 95%. They must total 100%.')).toBeTruthy();
     for (const name of ['Save draft', 'Send changes for approval'])
       expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
+    // Four actions on one row (AIV-P1-724): "Add" is short for its name; the primary keeps its words.
+    expect(screen.getByRole('button', { name: 'Add competency' }).textContent).toBe('Add');
+    expect(screen.getByRole('button', { name: 'Send changes for approval' }).textContent).toBe(
+      'Send changes for approval',
+    );
   });
 });

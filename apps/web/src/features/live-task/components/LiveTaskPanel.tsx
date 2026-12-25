@@ -25,6 +25,7 @@
 //   helper's trail as it is sent: each prompt and reply under its time from opening, in ink, with no status colour.
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Input, Label, PreviewBanner, SegmentedControl, Textarea } from '@credalent/ui';
+import { BookmarkPlus, RefreshCw, Shuffle, Undo2 } from 'lucide-react';
 import { useId } from 'react';
 import { AI_POLICIES, MINUTES_MAX, MINUTES_MIN, TITLE_MAX } from '@credalent/interviews';
 import {
@@ -130,33 +131,44 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
             }
             onConfirm={model.onConfirm}
             onCancel={model.onCancel}
+            // Icon and short word, the whole action as the name: the card is a narrow column (AIV-P1-724).
             secondaryAction={
               model.variant ? (
                 <>
                   <Button
                     disabled={model.busy}
                     aria-busy={model.drafting || undefined}
+                    aria-label={model.drafting ? undefined : t('makeAnother')}
                     onClick={() => void model.onVariant()}
                   >
-                    {model.drafting ? t('variantDrafting') : t('makeAnother')}
+                    <RefreshCw aria-hidden="true" className="size-4" />
+                    {model.drafting ? t('variantDrafting') : t('short.makeAnother')}
                   </Button>
-                  <Button disabled={model.busy} onClick={model.onOriginal}>
-                    {t('useOriginal')}
+                  <Button disabled={model.busy} aria-label={t('useOriginal')} onClick={model.onOriginal}>
+                    <Undo2 aria-hidden="true" className="size-4" />
+                    {t('short.useOriginal')}
                   </Button>
                 </>
               ) : (
                 <>
                   {preview.source.kind === 'guide' && (
-                    <Button disabled={model.saved || model.busy} onClick={() => void model.onSaveToLibrary()}>
-                      {t('saveToLibrary')}
+                    <Button
+                      disabled={model.saved || model.busy}
+                      aria-label={t('saveToLibrary')}
+                      onClick={() => void model.onSaveToLibrary()}
+                    >
+                      <BookmarkPlus aria-hidden="true" className="size-4" />
+                      {t('short.saveToLibrary')}
                     </Button>
                   )}
                   <Button
                     disabled={model.busy}
                     aria-busy={model.drafting || undefined}
+                    aria-label={model.drafting ? undefined : t('makeVariant')}
                     onClick={() => void model.onVariant()}
                   >
-                    {model.drafting ? t('variantDrafting') : t('makeVariant')}
+                    <Shuffle aria-hidden="true" className="size-4" />
+                    {model.drafting ? t('variantDrafting') : t('short.makeVariant')}
                   </Button>
                 </>
               )

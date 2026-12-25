@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { LiveTaskModel, TaskPage as TaskPageData, TaskPageModel } from '../domain/liveTask.ts';
@@ -125,6 +125,37 @@ describe('Scenario: The model is unavailable', () => {
     wrap(<LiveTaskPanel model={panel(error)} />);
     expect(screen.getByRole('alert').textContent).toBe(words);
     expect(screen.getByRole('button', { name: 'Reveal and copy link' })).toBeTruthy();
+  });
+});
+
+const shown = () =>
+  within(screen.getByRole('region', { name: 'What the candidate will see' }))
+    .getAllByRole('button')
+    .map((button) => [button.getAttribute('aria-label') ?? button.textContent, button.textContent]);
+
+describe('Scenario: The task preview’s four actions stay compact (AIV-P1-724)', () => {
+  it('the primary keeps its words; the others show a short word their full name contains', () => {
+    wrap(<LiveTaskPanel model={panel(null)} />);
+    expect(shown()).toEqual([
+      ['Reveal and copy link', 'Reveal and copy link'],
+      ['Save to library', 'Save'],
+      ['Make a variant for this candidate', 'Variant'],
+      ['Cancel', 'Cancel'],
+    ]);
+    cleanup();
+    const variant = { title: 'Fix it', scenario: 'Declines rose.', quote: 'Declines rose', evidence: [] };
+    wrap(<LiveTaskPanel model={panel(null, { variant })} />);
+    expect(shown()).toEqual([
+      ['Use this variant', 'Use this variant'],
+      ['Make another', 'Another'],
+      ['Use the original', 'Original'],
+      ['Cancel', 'Cancel'],
+    ]);
+  });
+
+  it('while a variant is drafted the button says so, in its name too', () => {
+    wrap(<LiveTaskPanel model={panel(null, { busy: true, drafting: true })} />);
+    expect(shown()[2]).toEqual(['Making a variant…', 'Making a variant…']);
   });
 });
 

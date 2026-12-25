@@ -4770,6 +4770,7 @@
       "start": "Edit scoring guide",
       "cancel": "Cancel",
       "add": "Add competency",
+      "addShort": "Add",
       "remove": "Remove {name}",
       "removeShort": "Remove",
       "unnamed": "the new competency",
@@ -6607,6 +6608,19 @@
       "selectRow": "Select {name}",
       "selectMatching": "Select all {count} matching",
       "clear": "Clear selection",
+      "short": {
+        "choose": "Interview",
+        "pack": "Pack",
+        "request": "Evidence",
+        "requestTooMany": "Evidence from up to {max}",
+        "messageTooMany": "Message up to {max}",
+        "selectMatching": "All {count}",
+        "compare": {
+          "ready": "Compare",
+          "tooFew": "Choose {min} or more",
+          "tooMany": "Compare up to {max}"
+        }
+      },
       "compare": {
         "ready": "Compare",
         "tooFew": "Choose {min} or more to compare",
@@ -9394,6 +9408,12 @@
     "useVariant": "Use this variant",
     "makeAnother": "Make another",
     "useOriginal": "Use the original",
+    "short": {
+      "saveToLibrary": "Save",
+      "makeVariant": "Variant",
+      "makeAnother": "Another",
+      "useOriginal": "Original"
+    },
     "variantNote": "Same competency, AI-use policy and suggested time.",
     "aiAllowedNote": "AI use allowed for this task. Using it is not a mark against the candidate.",
     "trailTitle": "AI helper · {count, plural, =0 {no prompts yet} one {# prompt} other {# prompts}}",

@@ -25,6 +25,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, CardHead, DataTable, Label, Note, StatusBadge, StrengthMeter, Textarea } from '@credalent/ui';
+import { Plus, Save } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import {
   STRENGTHS,
@@ -178,7 +179,11 @@ export function Rubric({
               />
               {editing && (
                 <div className="flex flex-wrap gap-2">
-                  <Button onClick={editing.onAdd}>{t('edit.add')}</Button>
+                  {/* Icon and short word, so the four fit one row beside the approval column (AIV-P1-724). */}
+                  <Button aria-label={t('edit.add')} onClick={editing.onAdd}>
+                    <Plus aria-hidden="true" className="size-4" />
+                    {t('edit.addShort')}
+                  </Button>
                   <Button variant="ghost" onClick={editing.onCancel}>
                     {t('edit.cancel')}
                   </Button>
@@ -187,6 +192,7 @@ export function Rubric({
                     disabled={!editing.canSave}
                     onClick={editing.onSave}
                   >
+                    <Save aria-hidden="true" className="size-4" />
                     {t('edit.save')}
                   </Button>
                   {editing.onSend && (
