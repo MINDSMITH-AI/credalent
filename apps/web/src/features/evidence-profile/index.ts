@@ -4,6 +4,6 @@ export { CvStatusLine } from './components/CvStatusLine.tsx';
 // How cited evidence states its strength and its limit, for the scorecard (AIV-P1-165 §11).
 export { FindingLines, LimitLine, Standing } from './components/Standing.tsx';
 // A card's sources, for the Evidence page's opened row.
-export { SourceChipLink } from './components/EvidenceCards.tsx';
+export { SourceChipLink } from './components/SourceChipLink.tsx';
 export type { Finding } from './domain/history.ts';
 export { useCvRetryController, useLiveRefresh } from './hooks/useCvRetryController.ts';

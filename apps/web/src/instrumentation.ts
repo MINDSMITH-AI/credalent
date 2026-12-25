@@ -20,15 +20,16 @@ const FRAME = /^\s+at [\w$.<>\s[\]]+ \(?[^\s)]*:\d+:\d+\)?$/;
 
 /**
  * AIV-P1-401 (Z-15): one structured line for an uncaught request error, with its type, digest, route template and top
- * stack frames. `err.message` is never read: a server action's error can carry prompt or candidate text (AGENTS 1.2).
+ * stack frames. `err.message` is never logged: a server action's error can carry prompt or candidate text (AGENTS 1.2);
+ * it is read only to cut it out of the stack, where one of its lines can look like a frame (AIV-P1-454).
  * shortcut: Next still prints the error itself through console.error in production; silencing that needs console
  * interception, add it when the worker and web share one logger setup.
  */
 export async function onRequestError(err: unknown, _request: unknown, context: RequestErrorContext): Promise<void> {
   if (process.env['NEXT_RUNTIME'] !== 'nodejs') return;
-  const error = err as { name?: unknown; digest?: unknown; stack?: unknown };
-  const { dbFields, log } = await import('@credalent/observability');
-  const frames = (typeof error.stack === 'string' ? error.stack.split('\n') : [])
+  const error = err as { name?: unknown; digest?: unknown; stack?: unknown; message?: unknown };
+  const { dbFields, log, stackFrames } = await import('@credalent/observability');
+  const frames = (typeof error.stack === 'string' ? stackFrames(error.stack, error.message).split('\n') : [])
     .filter((l) => FRAME.test(l))
     .slice(0, 5);
   log.error(

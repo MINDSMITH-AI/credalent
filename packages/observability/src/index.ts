@@ -12,7 +12,7 @@ import { redact } from './redact.ts';
 // message's log lines share a trace id with no other message's and the action that caused it is one link away.
 // The outbox half is built in packages/db (outbox.ts, relay.ts); the worker handler half in packages/db/src/consumer.ts.
 
-export { LISTED, registerPersonalDataKeys, type ListedValue } from './redact.ts';
+export { LISTED, registerPersonalDataKeys, stackFrames, type ListedValue } from './redact.ts';
 
 /**
  * What a failure log may say of a database error (AIV-P1-552): its SQLSTATE (`53300`, `42501`) and the names of the
@@ -45,6 +45,9 @@ export function dbFields(error: unknown): Record<string, string> {
 export const log = pino(
   {
     timestamp: pino.stdTimeFunctions.isoTime,
+    // A cause stays its own object: pino's default joins the messages and stacks of a chain, and a joined message can no
+    // longer be cut out of the stack (AIV-P1-454).
+    serializers: { err: pino.stdSerializers.errWithCause },
     hooks: {
       // `msg` must stay a fixed template: `log.error(err)` would copy the error's message into it, and printf-style
       // arguments (`log.info('for %s', email)`) would be formatted into it. An error goes under `err`, extras are dropped.

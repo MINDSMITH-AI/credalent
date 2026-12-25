@@ -25,6 +25,7 @@ import { RequestStatusLine } from '@/features/evidence-requests/components/Reque
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
 import type { ProfileRequestStatus } from '@/features/evidence-requests/services/loadRequestStatus.ts';
 import type { ProfileData } from '@/features/evidence-profile/domain/profile.ts';
+import { useContradictionController } from '@/features/evidence-profile/hooks/useContradictionController.ts';
 import { useDuplicateController } from '@/features/evidence-profile/hooks/useDuplicateController.ts';
 import { clearHashTarget, useHashTarget } from '@/features/evidence-profile/hooks/useHashTarget.ts';
 import { useNameController } from '@/features/evidence-profile/hooks/useNameController.ts';
@@ -125,6 +126,7 @@ export function ProfileLive({
   const feedback = useFeedbackController();
   const rename = useNameController({ candidateId, jobId }, profile.name ?? '');
   const resolve = useDuplicateController();
+  const contradictions = useContradictionController();
   const request = useEvidenceRequestController({
     jobId,
     jobTitle: profile.jobTitle,
@@ -183,6 +185,7 @@ export function ProfileLive({
         }
       }
       resolve={resolve}
+      contradictions={profile.canResolveContradictions ? contradictions : undefined}
       target={target}
       onTargetClosed={clearHashTarget}
       actions={{
