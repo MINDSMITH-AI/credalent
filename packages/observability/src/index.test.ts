@@ -117,6 +117,14 @@ const KEPT = {
 
 describe('Scenario Outline: Only allowlisted database fields reach logs and telemetry', () => {
   // SAFETY: mutation check: added 'db.detail': e['detail'] to dbFields, unchecked, and 'db.detail' to the allowlist -> both tests failed
+  // AIV-P1-454. SAFETY: mutation check: removed the errWithCause serializer -> this test failed (Acme Corp was in err.stack)
+  it("a cause's message line that looks like a stack frame is not logged with the error", () => {
+    const cause = new Error('Worked\n  at Acme Corp (Dubai:2019:2021)');
+    const out = capture(() => log.warn({ err: new Error('insert failed', { cause }) }, 'message handler failed'));
+    expect(out).not.toMatch(/Acme|Dubai/);
+    expect((JSON.parse(out) as { err: { stack: string } }).err.stack).toMatch(/^\s+at /);
+  });
+
   it('a failed query keeps its code, constraint, table, schema and routine, and nothing else', () => {
     const error = Object.assign(new Error('refused for Sara Al Qahtani'), chunkRefused);
     expect(dbFields(error)).toEqual(KEPT);

@@ -5,16 +5,19 @@ import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAiClient, fakeProvider, type AiProvider } from '@credalent/ai';
 import { createSearchIndex, ownerIdsInTx } from '@credalent/ai/search';
+import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
-import { UNNAMED_APPLICANT } from '@credalent/candidates';
+import { PersonErasureRequestedV1, UNNAMED_APPLICANT } from '@credalent/candidates';
 import {
+  approveErasure,
   createCandidates,
   displayNamesInWorkspace,
   readPersonAsSystem,
+  recordDeletionRequest,
   workspaceNamesAsSystem,
 } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
-import { createConsumer, type Delivery } from '@credalent/db/consumer';
+import { createConsumer, type Delivery, type Handler } from '@credalent/db/consumer';
 import type { Envelope } from '@credalent/db/outbox';
 import type { EvidenceContract, EvidenceSearchInput, RecordEvidenceInput } from '@credalent/evidence';
 import {
@@ -32,6 +35,7 @@ import { createWorkspaceDirectory, createWorkspaces } from '@credalent/workspace
 import { MockEmbeddingModelV4 } from 'ai/test';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createPersonErasureHandlers } from '../../../apps/backend/worker/src/erasure.ts';
 import { receiveConfirmed } from './confirmedBatch.ts';
 import { deferred, untilLockWait } from './lockWait.ts';
 
@@ -54,6 +58,7 @@ const NOW = new Date('2026-11-20T09:00:00.000Z');
 let container: StartedPostgreSqlContainer;
 let admin: Db;
 let app: Db;
+let audit: AuditContract;
 let workspaces: WorkspacesContract;
 let jobs: JobsContract;
 let intake: IntakeContract;
@@ -152,7 +157,7 @@ const consumer = () =>
   });
 
 /** Delivers the event as Service Bus would, and says how the consumer settled it. */
-async function deliver(envelope: Envelope, deliveryCount = 1) {
+async function deliver(envelope: Envelope, deliveryCount = 1, to = consumer()) {
   let settled = '';
   const delivery: Delivery = {
     body: envelope,
@@ -161,7 +166,7 @@ async function deliver(envelope: Envelope, deliveryCount = 1) {
     abandon: async () => void (settled = 'abandon'),
     deadLetter: async (reason) => void (settled = `deadLetter: ${reason}`),
   };
-  await consumer().handle(delivery);
+  await to.handle(delivery);
   return settled;
 }
 
@@ -222,7 +227,7 @@ beforeAll(async () => {
   });
   // Three: a delivery's transaction, the index's own writes and the search's read run on their own connections.
   app = createDb(urlFor('aivera_app'), { max: 3 });
-  const audit = createAudit(app, () => NOW);
+  audit = createAudit(app, () => NOW);
   workspaces = createWorkspaces(app, audit);
   jobs = createJobs(workspaces, audit, () => NOW);
   intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit, () => NOW);
@@ -687,6 +692,84 @@ describe('Scenario: Deleted evidence leaves no search data behind', () => {
     gate.resolve();
     expect(await job).toBe('complete');
     expect(await chunksOf(meridian, id)).toBe(0);
+  });
+
+  // SAFETY: mutation check: removed the guard check from indexDocument's write transaction -> this test failed (a chunk stayed)
+  it('an approved deletion request erased by the worker while her text is being embedded leaves no vector and no item', async () => {
+    const anna = await as(
+      AYESHA,
+      meridian,
+      async (ctx) =>
+        (
+          await createCandidates(workspaces).findOrCreatePerson(ctx, {
+            displayName: 'Anna Schmidt',
+            identifiers: [{ type: 'email', value: 'anna.schmidt@example.com' }],
+            synthetic: true,
+          })
+        ).personId,
+    );
+    const { id, event } = await recordOnly(anna, 'Approved erasure race');
+    const hessaBefore = await chunksOf(meridian, hessaItem);
+    const started = deferred();
+    const gate = deferred();
+    embedGate = { started: started.resolve, release: gate.promise };
+    const job = deliver(event);
+    await started.promise;
+    // The whole flow: her request, a person's approval, then the worker's participants on PersonErasureRequested.v1.
+    await withWorkspace(app, meridian, async (tx) => {
+      expect(await recordDeletionRequest(tx, meridian, anna, audit, NOW)).toBe('recorded');
+      expect(await approveErasure(tx, meridian, anna, { type: 'user', id: AYESHA }, audit, NOW)).toBe('approved');
+    });
+    const [row] = await admin.execute<{ id: string; payload: unknown; occurred_at: Date }>(
+      sql`select id, payload, occurred_at from candidates.outbox
+        where type = ${PersonErasureRequestedV1.type} and workspace_id = ${meridian}`,
+    );
+    const erased = await deliver(
+      {
+        id: row?.id ?? '',
+        type: PersonErasureRequestedV1.type,
+        workspaceId: meridian,
+        payload: row?.payload,
+        occurredAt: new Date(row?.occurred_at ?? NOW).toISOString(),
+        correlationId: null,
+      },
+      1,
+      createConsumer({
+        db: app,
+        queue: 'worker',
+        handlers: createPersonErasureHandlers({
+          blobs: { delete: async () => {} },
+          audit,
+          now: () => NOW,
+        }) as Handler<unknown>[],
+        now: () => NOW,
+        signal: AbortSignal.abort(),
+      }),
+    );
+    expect(erased).toBe('complete');
+    embedGate = null;
+    gate.resolve();
+    expect(await job).toBe('complete');
+    expect(await chunksOf(meridian, id)).toBe(0);
+    expect(await admin.execute(sql`select 1 from evidence.item where candidate_id = ${anna}`)).toHaveLength(0);
+    expect(await chunksOf(meridian, hessaItem)).toBe(hessaBefore);
+    expect(await admin.execute(sql`select 1 from evidence.item where id = ${hessaItem}`)).toHaveLength(1);
+  });
+
+  // Behaviour only, not a mutation-checked safety test: with the item read's and the hold's workspace filters and the
+  // evidence tables' row-level security all removed together it still passed, so more than those layers stop it.
+  it("an index job in Meridian that names an item of Gulf Talent Partners writes nothing and leaves Gulf's vector", async () => {
+    const forged: Envelope = {
+      id: crypto.randomUUID(),
+      type: 'EvidenceRecorded.v1',
+      workspaceId: meridian,
+      occurredAt: NOW.toISOString(),
+      payload: { candidateId: sara, sourceId: crypto.randomUUID(), itemIds: [gulfItem] },
+      correlationId: null,
+    };
+    expect(await deliver(forged)).toBe('complete');
+    expect(await chunksOf(meridian, gulfItem)).toBe(0);
+    expect(await admin.execute(sql`select 1 from search.chunk where owner_id = ${gulfItem}`)).toHaveLength(1);
   });
 
   it('removes vectors whose item is gone in every workspace, suspended or not, keeps live ones, and removes nothing the second time', async () => {

@@ -212,6 +212,15 @@ describe('Scenario Outline: Personal data is redacted', () => {
     expect(JSON.stringify(event)).not.toMatch(PERSONAL);
   });
 
+  // AIV-P1-454. SAFETY: mutation check: stackFrames filtered every "at" line again, with no cut by the message -> this test failed (Acme Corp was exported)
+  it('a message line that looks like a stack frame is not kept as one', () => {
+    const error = new Error('Worked\n  at Acme Corp (Dubai:2019:2021)');
+    const [event] = exportSpan({}, error)?.events ?? [];
+    const stack = String(event?.attributes?.['exception.stacktrace']);
+    expect(stack).toMatch(/^\s+at /);
+    expect(JSON.stringify(event)).not.toMatch(/Acme|Dubai/);
+  });
+
   // An id-shaped key passes the allowlist; a module registers it when its value is personal data.
   it('a module can register its own personal-data field names', () => {
     const key = 'candidate.national_id';
