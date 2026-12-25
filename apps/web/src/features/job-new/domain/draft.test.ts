@@ -26,7 +26,11 @@ import {
   type DraftRow,
   summaryOf,
   type SkillTag,
+  keptDraftSchema,
+  type KeptDraft,
 } from './draft.ts';
+import { factsToValues } from './jobFacts.ts';
+import { DESCRIPTION_MAX } from './jobNew.ts';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
 
 const description =
@@ -618,5 +622,76 @@ describe('AIV-P1-698: the summary strip and the "Missing skills" filter', () => 
     expect(
       summaryOf(rows, [summaryTag('a', 'Prompting'), summaryTag('b', 'Evals', { suggested: true })]).missing,
     ).toEqual(['b']);
+  });
+});
+
+const readBack = (kept: unknown) => keptDraftSchema.parse(JSON.parse(JSON.stringify(kept)));
+
+describe('AIV-P1-743: the kept draft holds the skill tags', () => {
+  const draft: KeptDraft = {
+    values: {
+      ...(Object.fromEntries(
+        ['jobType', 'title', 'description', 'team', 'clientId', 'location', 'hiringOwnerUserId'].map((k) => [k, '']),
+      ) as Record<
+        'jobType' | 'title' | 'description' | 'team' | 'clientId' | 'location' | 'hiringOwnerUserId',
+        string
+      >),
+      workMode: '',
+      notes: '',
+      seniorityTrack: '',
+      seniorityLevel: '',
+      ...factsToValues(null),
+    },
+    rows: [],
+    typed: [],
+    skills: [
+      { rowId: 'b', key: null, source: 'platform', name: 'Typed by hand' },
+      { rowId: 'a', key: 'prompting', source: 'workspace', name: 'Prompting', quote: 'Write prompts.' },
+      { rowId: 'a', key: 'evals', source: 'platform', name: 'Evals', suggested: true },
+    ],
+    industry: null,
+    drafted: {
+      jobType: 'product_management',
+      industry: null,
+      leftOutNonSkill: false,
+      leftOutLine: null,
+      guardNotes: [],
+      skillsForReview: 1,
+      skillsUnavailable: true,
+    },
+    copiedFrom: null,
+  };
+  it('reads back the tags in order, and what the skill notices need', () => {
+    expect(readBack(draft)).toEqual(draft);
+  });
+
+  it('keeps a pack competency flagged deprecated', () => {
+    const flagged: DraftRow = {
+      ...blankCompetency(),
+      id: 'a',
+      removed: false,
+      origin: 'domain_pack',
+      pack: { key: 'banking', version: 1 },
+      deprecated: true,
+    };
+    expect(readBack({ ...draft, rows: [flagged] }).rows).toEqual([flagged]);
+  });
+
+  // SAFETY: mutation check: the `.default([])` of `skills` removed -> this test failed (the old draft did not parse)
+  it('still reads a draft kept before it, with no skill made up', () => {
+    const { skills: _skills, ...old } = draft;
+    expect(readBack(old)).toEqual({ ...draft, skills: [] });
+  });
+
+  it('refuses no name, quote or number of tags the page can produce', () => {
+    const tag = {
+      rowId: 'a',
+      key: null,
+      source: 'platform' as const,
+      name: 'n'.repeat(120),
+      quote: 'q'.repeat(DESCRIPTION_MAX),
+    };
+    const many = { ...draft, skills: Array.from({ length: 500 }, () => tag) };
+    expect(readBack(many).skills).toEqual(many.skills);
   });
 });

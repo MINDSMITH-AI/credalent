@@ -36,7 +36,14 @@ const values = {
   workMode: '',
   notes: '',
 };
-const kept: Omit<KeptDraft, 'values'> = { rows: [], typed: [], industry: null, drafted: null, copiedFrom: null };
+const kept: Omit<KeptDraft, 'values'> = {
+  rows: [],
+  typed: [],
+  skills: [],
+  industry: null,
+  drafted: null,
+  copiedFrom: null,
+};
 const parts = (unsaved: boolean) => ({
   scope: 'w1:u1',
   unsaved,

@@ -24,7 +24,11 @@ const cleanup = systemConsumer(
 try {
   // Counts only, never a candidate, an item or a vector (AGENTS.md 1.2).
   const { workspaces, vectors } = await cleanup();
-  log.info({ workspaces, vectors }, 'orphaned search vectors removed');
+  // Named fields: the log allowlist redacts a bare `workspaces` or `vectors`, as it did on the first runs.
+  log.info(
+    { 'credalent.search.orphan_workspaces': workspaces, 'credalent.search.orphan_vectors': vectors },
+    'orphaned search vectors removed',
+  );
 } catch (error) {
   log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'search orphan clean-up failed');
   process.exitCode = 1;

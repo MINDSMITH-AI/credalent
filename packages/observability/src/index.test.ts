@@ -125,6 +125,21 @@ describe('Scenario Outline: Only allowlisted database fields reach logs and tele
     expect((JSON.parse(out) as { err: { stack: string } }).err.stack).toMatch(/^\s+at /);
   });
 
+  // AIV-P1-575: the first runs on dev and test logged "[redacted]" for both counts.
+  it("the search orphan clean-up's counts are logged as numbers, and a bare `vectors` is still redacted", () => {
+    const out = capture(() =>
+      log.info(
+        { 'credalent.search.orphan_workspaces': 4, 'credalent.search.orphan_vectors': 0, vectors: 7 },
+        'removed',
+      ),
+    );
+    expect(JSON.parse(out)).toMatchObject({
+      'credalent.search.orphan_workspaces': 4,
+      'credalent.search.orphan_vectors': 0,
+      vectors: '[redacted]',
+    });
+  });
+
   it('a failed query keeps its code, constraint, table, schema and routine, and nothing else', () => {
     const error = Object.assign(new Error('refused for Sara Al Qahtani'), chunkRefused);
     expect(dbFields(error)).toEqual(KEPT);

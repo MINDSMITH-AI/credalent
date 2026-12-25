@@ -54,6 +54,7 @@ const kept: KeptDraft = {
   values: { description: text } as KeptDraft['values'],
   rows,
   typed: [],
+  skills: [],
   industry: null,
   drafted: {
     jobType: 'ai_llm_engineering',
@@ -74,17 +75,12 @@ function Review({ tags = [skill('r1', 'Prompting'), skill('r2', 'Evals'), skill(
     skills,
     rubric,
     ...draft
-  } = useCompetencyDraftController(
-    CATALOGUE_V1,
-    tags.map((tag) => ({ key: tag.key ?? tag.name, name: tag.name, names: [tag.name] })),
-  );
+  } = useCompetencyDraftController(CATALOGUE_V1);
   const once = useRef(false);
   useEffect(() => {
     if (once.current) return;
     once.current = true;
-    restore(kept);
-    // A restored draft has no tags: they are added as the recruiter would.
-    for (const tag of tags) skills.onAdd(tag.rowId, tag.name);
+    restore({ ...kept, skills: tags });
   });
   return (
     <>

@@ -321,6 +321,7 @@ describe('Feature: Your description survives a refresh', () => {
         values: { description: ` ${description} ` } as never,
         rows: [row],
         typed: [],
+        skills: [],
         industry: null,
         drafted: {
           jobType: 'product_management',
