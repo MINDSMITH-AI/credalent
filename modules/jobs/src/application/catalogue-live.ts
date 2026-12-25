@@ -1,6 +1,8 @@
 import { CatalogueError } from '../domain/catalogue-draft.ts';
 import { catalogueDiff, diffCounts } from '../domain/catalogue-diff.ts';
 import { catalogueEditor, type DraftStore } from './catalogue-editor.ts';
+import { applyCatalogueFile, CatalogueImportPreview, type CatalogueImportInput } from './catalogue-import.ts';
+import type { CatalogueChange } from '../domain/catalogue-diff.ts';
 import type { PublishStore } from './catalogue-publish.ts';
 
 // Save is live (AIV-P2-136, ADR-013 amendment): each master data save copies the published version, applies the one
@@ -8,6 +10,8 @@ import type { PublishStore } from './catalogue-publish.ts';
 // leaves by a state change (archived), so jobs and rubrics that use it keep it.
 
 export const LIVE_REASON = 'Saved in master data';
+/** Stands in for the operator's reason while a preview runs; the preview's transaction is rolled back, so it is never stored. */
+const PREVIEW_REASON = 'Catalogue import preview';
 
 export type LiveStore = DraftStore &
   Pick<PublishStore, 'publish' | 'discard'> & {
@@ -29,7 +33,18 @@ export type LiveEditor = Pick<
   | 'saveDraftPlatformCompetency'
   | 'addSkillAlias'
   | 'setEntryState'
->;
+> & {
+  /** Applies a catalogue file as one new version with the operator's reason (AIV-P1-567): all of it or none. */
+  importCatalogue(
+    operatorId: string,
+    input: Omit<CatalogueImportInput, 'preview'>,
+  ): Promise<readonly CatalogueChange[]>;
+  /** What `importCatalogue` would change, with nothing saved: the same saves, rolled back. */
+  previewCatalogueImport(
+    operatorId: string,
+    input: Pick<CatalogueImportInput, 'version' | 'file'>,
+  ): Promise<readonly CatalogueChange[]>;
+};
 
 /** The editor's saves, each live at once. `input.version` is the published version the page showed. */
 export function catalogueLive({
@@ -87,7 +102,15 @@ export function catalogueLive({
         });
         return result;
       });
+  const importCatalogue = live(
+    (editor) => (operatorId: string, input: CatalogueImportInput) => applyCatalogueFile(editor, operatorId, input),
+  );
   return {
+    importCatalogue: (operatorId, input) => importCatalogue(operatorId, input),
+    previewCatalogueImport: (operatorId, { version, file }) =>
+      importCatalogue(operatorId, { version, revision: 0, file, reason: PREVIEW_REASON, preview: true }).catch(
+        (error: unknown) => (error instanceof CatalogueImportPreview ? error.changes : Promise.reject(error)),
+      ),
     saveDraftPack: live((e) => e.saveDraftPack),
     saveDraftCompetency: live((e) => e.saveDraftCompetency),
     saveDraftHint: live((e) => e.saveDraftHint),
