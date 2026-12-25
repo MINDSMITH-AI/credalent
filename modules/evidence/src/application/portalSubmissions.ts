@@ -1,7 +1,7 @@
 import { ASKS_FOR, ASKS_FOR_PRIORITY, type AsksFor } from '../domain/credentials.ts';
 import type { Tx } from '@credalent/db';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
-import { notesOf, submissionsOf } from '../domain/request.ts';
+import { NOTE_LIMIT, notesOf, submissionsOf } from '../domain/request.ts';
 import { queueDocumentRead, type DocumentPorts } from './documentRead.ts';
 import type { Ports } from './evidence.ts';
 import { queueLinkRead, type LinkPorts } from './linkRead.ts';
@@ -10,9 +10,6 @@ import type { RequestStore } from './requests.ts';
 
 /** How a citation names what the candidate sent: never their words or the file's name, which could name them. */
 export const PORTAL_SOURCE_LABEL = 'Sent for the evidence request';
-
-/** What a note the candidate wrote on the portal cannot show (AIV-P1-286). */
-export const NOTE_LIMIT = 'The candidate’s own account: there is nothing to inspect behind it yet.';
 
 /** A request whose answers have been turned into evidence and read, for My desk (AIV-P1-042). */
 export type AnsweredRequest = { requestId: string; candidateId: string; jobId: string; ingestedAt: Date };
