@@ -195,6 +195,7 @@ cases:
     account-executive: [non-engineering]
     buzzwords-only: [abstain]
     experience-rename: [non-engineering]
+    hotel-night-manager: [non-engineering]
     not-a-job-description: [abstain]
     product-designer: [non-engineering]
     product-manager: [non-engineering]

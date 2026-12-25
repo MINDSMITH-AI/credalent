@@ -1,4 +1,5 @@
 import {
+  FALLBACK_JOB_TYPE,
   offeredJobTypes,
   senioritySchema,
   WORK_PATTERNS,
@@ -279,6 +280,10 @@ export const guessJobType = (title: string, catalogue: CatalogueContent): string
     TITLE_KEYWORDS.find(([key, pattern]) => pattern.test(words) && offered.some((t) => t.key === key))?.[0] ?? null
   );
 };
+
+/** What "Draft competencies" drafts against when neither the recruiter, the title nor the focus names a job type. */
+export const fallbackJobType = (catalogue: CatalogueContent): string =>
+  offeredJobTypes(catalogue).some((t) => t.key === FALLBACK_JOB_TYPE) ? FALLBACK_JOB_TYPE : '';
 
 /** What a description's details fill in on the job card: only a field the recruiter has not typed is filled. */
 export type DetailsValues = Partial<

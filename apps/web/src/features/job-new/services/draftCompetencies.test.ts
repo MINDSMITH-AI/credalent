@@ -17,6 +17,7 @@ const getLibrary = vi.fn();
 const createJob = vi.fn();
 const extract = vi.fn();
 let hiringFocus = '';
+let fallbackOffered = false;
 
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => ({ authorize }),
@@ -43,7 +44,12 @@ vi.mock('@/server/jobs', () => ({
   getLibrary: () => ({ getLibrary }),
   getJobs: () => ({ createJob }),
   getCatalogue: () => ({
-    getPublishedCatalogue: async () => (await import('@/test/catalogue-v1.ts')).CATALOGUE_V1,
+    getPublishedCatalogue: async () => {
+      const { CATALOGUE_V1 } = await import('@/test/catalogue-v1.ts');
+      if (!fallbackOffered) return CATALOGUE_V1;
+      const [first] = CATALOGUE_V1.jobTypes;
+      return { ...CATALOGUE_V1, jobTypes: [...CATALOGUE_V1.jobTypes, { ...first, key: 'other_role' }] };
+    },
   }),
 }));
 vi.mock('next/navigation', () => ({
@@ -68,6 +74,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   role = 'recruiter';
   hiringFocus = '';
+  fallbackOffered = false;
   detect.mockResolvedValue({ domain: 'none', citations: [], regions: [] });
   proposeSkills.mockResolvedValue({ skills: [], proposed: 0 });
   getLibrary.mockResolvedValue({
@@ -321,7 +328,26 @@ describe('draftCompetencies (server action)', () => {
     expect(draft).toHaveBeenCalled();
   });
 
-  it('with no job type to draft for, asks for one and drafts nothing', async () => {
+  // AIV-P1-691 Scenario: The recruiter is never left at a dead end.
+  it('drafts a job nothing matches against the fallback job type', async () => {
+    fallbackOffered = true;
+    extract.mockResolvedValue({ title: { value: 'Hotel Night Manager', quote: 'Hotel Night Manager' } });
+    await expect(submit({ description, extract: '1' })).resolves.toMatchObject({
+      status: 'drafted',
+      jobType: 'other_role',
+    });
+    expect(draft).toHaveBeenCalledWith('w1', expect.objectContaining({ jobType: 'other_role' }), expect.anything());
+  });
+
+  // A failed or empty details read is not "nothing matches": the fallback would pin a type the title never ruled out.
+  it('asks for the job type when no title is known, even with the fallback offered', async () => {
+    fallbackOffered = true;
+    extract.mockRejectedValue(new AiUnavailable('jobs.extractDetails', 'http 500'));
+    await expect(submit({ description, extract: '1' })).resolves.toMatchObject({ status: 'needsJobType' });
+    expect(draft).not.toHaveBeenCalled();
+  });
+
+  it('with no job type to draft for and no fallback offered, asks for one and drafts nothing', async () => {
     extract.mockResolvedValue({ title: null, company: null, location: null, workMode: null });
     await expect(submit({ description, extract: '1' })).resolves.toEqual({
       status: 'needsJobType',
