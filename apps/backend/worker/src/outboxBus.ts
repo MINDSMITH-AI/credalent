@@ -52,6 +52,7 @@ export function createOutboxBus(open: () => Bus, unhealthyAfter: number) {
         const old = current;
         current = undefined;
         // Not awaited: the SDK's close waits without a limit on a broken link's lock, which stopped the relay loop for good.
+        // shortcut: a close that never settles keeps its connection until the worker restarts; bound it if they add up.
         if (old) void closeAll(old);
         throw error;
       }
