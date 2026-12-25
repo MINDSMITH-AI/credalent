@@ -36,7 +36,7 @@ export function ImportClient({
   const copyLink = useCopyLink();
   const router = useRouter();
   const channel = useChannelsController(jobId, channels, () => router.refresh());
-  const { upload, onFiles, onFolder } = useAddCvsController(jobId, view.stage);
+  const { upload, onFiles, onFolder } = useAddCvsController(jobId, view.stage === 'reading');
   // The paths carry the job's opaque id only; typed routes cannot check a built path.
   const hrefs = {
     results: jobPageHref(jobId, 'candidates') as Route,
