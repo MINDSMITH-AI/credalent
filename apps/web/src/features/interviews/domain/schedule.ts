@@ -84,6 +84,15 @@ export function zonedParts(iso: string, timeZone: string): { date: string; time:
   return { date: `${part('year')}-${part('month')}-${part('day')}`, time: `${part('hour')}:${part('minute')}` };
 }
 
+/**
+ * The time the Schedule dialog opens on: one picked on the calendar wins, then the interview's own, then the first
+ * that suits a hiring owner who said they will join (AIV-P1-282); the recruiter confirms by scheduling.
+ */
+export const openingTime = (opened: InterviewRow, at: PickedTime | undefined, timeZone: string): PickedTime | null => {
+  const start = opened.scheduledAt ?? opened.ownerJoin?.times[0]?.start;
+  return at ?? (start ? zonedParts(start, timeZone) : null);
+};
+
 /** What the dialog says before posting: an interviewer and a future time are required ("Validation" scenario). */
 export function scheduleProblem(at: Date | null, interviewerUserId: string, now: Date): ScheduleError | null {
   if (!interviewerUserId) return 'noInterviewer';
