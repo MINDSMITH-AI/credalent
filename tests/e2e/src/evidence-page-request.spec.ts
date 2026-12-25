@@ -350,8 +350,10 @@ test.describe('Gaps by skill', () => {
     await expect(async () => {
       if ((await card.count()) === 0)
         await skills.getByRole('button', { name: 'Ask for: show work with Vector search' }).click({ timeout: 1000 });
-      await expect(card.getByRole('button', { name: 'Copy link' })).toBeEnabled({ timeout: 3000 });
+      await expect(card.getByRole('textbox', { name: 'Message' })).toHaveValue(/Vector search/, { timeout: 3000 });
     }).toPass();
+    // The template quotes her claim, so it is rewritten before anything can be sent.
+    await card.getByRole('textbox', { name: 'Message' }).fill('Hi Priya, could you show your vector search work?');
     await card.getByRole('button', { name: 'Copy link' }).click();
     const step = page.getByRole('dialog', { name: 'Send the link to Priya Nair yourself' });
     const link = await step.getByRole('textbox', { name: 'Link to the upload page' }).inputValue();

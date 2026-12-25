@@ -8337,7 +8337,7 @@
       "askListedProfile": "Your CV lists a GitHub profile we could not open. To complete your assessment for {jobTitle}, could you share a link to a public repository of your own work?",
       "askLink": "{after, select, yes {Also, {count, plural, one {there is a link in your CV we could not open} other {there are # links in your CV we could not open}}.} other {To complete your assessment for {jobTitle}, we need help with {count, plural, one {a link in your CV we could not open} other {# links in your CV we could not open}}.}} Could you send the work behind {count, plural, one {it} other {them}}, or {count, plural, one {a link} other {links}} we can open?",
       "askLogin": "On the upload page, please sign in with GitHub to prove your account and help us match your commits to you.",
-      "askCompetencies": "{after, select, yes {We would also like to see work that shows {count, plural, one {this competency} other {these competencies}}:} other {To complete your assessment for {jobTitle}, could you share work that shows {count, plural, one {this competency} other {these competencies}}?}}",
+      "askCompetencies": "{after, select, yes {We would also like to see work that shows {count, plural, one {this} other {the following}}:} other {To complete your assessment for {jobTitle}, could you share work that shows {count, plural, one {this} other {the following}}?}}",
       "askCompetency": "{named, select, yes {{name}: {expected}} other {{expected}}}",
       "askQuestions": "Thank you for applying for {jobTitle}. Could you answer a few questions for us? It takes a few minutes."
     },
