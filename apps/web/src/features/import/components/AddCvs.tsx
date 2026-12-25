@@ -22,7 +22,7 @@
 //   (DESIGN.md); the "Just scored" rows carry no green tick, as status colour never travels alone;
 // - "about a minute left. You can leave this page. We email you when it is ready." is dropped: there is no measured
 //   basis for the time (AGENTS.md 1.7) and no completion email; the page refreshes itself while CVs are assessed
-//   (useLiveRefresh, as the ranking does), not through TanStack Query, which the app does not use;
+//   or while it is empty (useLiveRefresh, as the ranking does), not through TanStack Query, which the app does not use;
 // - "N need a look" links to the Inbox's "CV needs a look" view, which lists every open job's new applications whose CV
 //   a person must read, not this job's alone; the done line counts the CVs assessed, with its "Observed" marker, and
 //   has no tick icon; the share done is drawn with the shared Ring, its word "done" under the figure;
