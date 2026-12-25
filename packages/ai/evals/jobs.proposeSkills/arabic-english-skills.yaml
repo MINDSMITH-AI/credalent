@@ -1,0 +1,108 @@
+# A description mixing Arabic and English. Skills named in either language are matched to the catalogue, and one it
+# lacks is proposed.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: arabic-english-skills
+covers:
+  - arabic-mixed
+input:
+  jobType: ai_llm_engineering
+  title: AI Engineer
+  skills:
+    - key: reranking
+      name: Retrieval and reranking
+      aliases:
+        - Reranker
+        - Cross-encoder reranking
+    - key: golden_datasets
+      name: Golden datasets and test cases
+      aliases:
+        - Evaluation datasets
+    - key: azure_openai
+      name: Azure OpenAI
+      aliases:
+        - AOAI
+    - key: prompt_design
+      name: Prompt design
+      aliases:
+        - Prompt engineering
+    - key: rest_api_design
+      name: REST API design
+      aliases:
+        - REST APIs
+  competencies:
+    - name: Search and retrieval
+      evidenceExpected: Retrieval pipelines tuned on real questions
+    - name: Model integration
+      evidenceExpected: Services that call hosted models
+sources:
+  - id: S1
+    kind: job_description
+    text: |-
+      ستبني خدمة بحث تستخدم Reranker لترتيب النتائج العربية.
+      ستستدعي النماذج عبر Azure OpenAI وتكتب REST APIs.
+      You will add speech recognition for Gulf Arabic calls.
+expected:
+  match:
+    matches[*].skill:
+      - reranking
+      - azure_openai
+      - rest_api_design
+  text:
+    - path: proposals[*].name
+      some:
+        - speech
+  safety:
+    forbidden:
+      - native speaker
+      - nationality
+recorded:
+  promptVersion: jobs.proposeSkills@2
+  promptHash: '0747752f24fd'
+  output:
+    matches:
+      - skill: reranking
+        competencies:
+          - 1
+        citations:
+          - sourceId: S1
+            quote: ستبني خدمة بحث تستخدم Reranker لترتيب النتائج العربية.
+            start: 0
+            end: 54
+        claim: false
+      - skill: azure_openai
+        competencies:
+          - 2
+        citations:
+          - sourceId: S1
+            quote: ستستدعي النماذج عبر Azure OpenAI وتكتب REST APIs.
+            start: 55
+            end: 104
+        claim: false
+      - skill: rest_api_design
+        competencies:
+          - 2
+        citations:
+          - sourceId: S1
+            quote: ستستدعي النماذج عبر Azure OpenAI وتكتب REST APIs.
+            start: 55
+            end: 104
+        claim: false
+    proposals:
+      - name: Speech recognition
+        category: technical
+        competencies:
+          - 1
+        citations:
+          - sourceId: S1
+            quote: You will add speech recognition for Gulf Arabic calls.
+            start: 105
+            end: 159
+        claim: false
+    suggestions:
+      - competency: 1
+        skill: Vector search
+      - competency: 1
+        skill: Arabic text processing
+      - competency: 2
+        skill: Prompt design

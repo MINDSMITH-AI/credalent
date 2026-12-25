@@ -1,0 +1,210 @@
+# A description of about 5,000 characters with three skill lines buried between generic duties. All three are found
+# and nothing is taken from the filler.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: long-description-buried-skills
+covers:
+  - very-long-input
+input:
+  jobType: ai_llm_engineering
+  title: Assistant Engineer
+  skills:
+    - key: reranking
+      name: Retrieval and reranking
+      aliases:
+        - Reranker
+        - Cross-encoder reranking
+    - key: golden_datasets
+      name: Golden datasets and test cases
+      aliases:
+        - Evaluation datasets
+    - key: azure_openai
+      name: Azure OpenAI
+      aliases:
+        - AOAI
+    - key: prompt_design
+      name: Prompt design
+      aliases:
+        - Prompt engineering
+    - key: rest_api_design
+      name: REST API design
+      aliases:
+        - REST APIs
+  competencies:
+    - name: Evaluation
+      evidenceExpected: Test sets that gate releases
+    - name: Assistant design
+      evidenceExpected: Prompts and tool flows in production
+sources:
+  - id: S1
+    kind: job_description
+    text: >-
+      Work on billing questions
+
+      For billing questions, you will meet the support leads each week and agree what to fix next, and note
+      how customers asking about billing questions are affected.
+
+      For billing questions, you will write up what changed and why, so another engineer can follow it, and
+      note how customers asking about billing questions are affected.
+
+      For billing questions, you will keep the service running while you change it, and note how customers
+      asking about billing questions are affected.
+
+      For billing questions, you will ask a reviewer before a change reaches customers, and note how customers
+      asking about billing questions are affected.
+
+      Work on roaming questions
+
+      For roaming questions, you will meet the support leads each week and agree what to fix next, and note
+      how customers asking about roaming questions are affected.
+
+      For roaming questions, you will write up what changed and why, so another engineer can follow it, and
+      note how customers asking about roaming questions are affected.
+
+      For roaming questions, you will keep the service running while you change it, and note how customers
+      asking about roaming questions are affected.
+
+      For roaming questions, you will ask a reviewer before a change reaches customers, and note how customers
+      asking about roaming questions are affected.
+
+      Work on plan changes
+
+      For plan changes, you will meet the support leads each week and agree what to fix next, and note how
+      customers asking about plan changes are affected.
+
+      For plan changes, you will write up what changed and why, so another engineer can follow it, and note
+      how customers asking about plan changes are affected.
+
+      For plan changes, you will keep the service running while you change it, and note how customers asking
+      about plan changes are affected.
+
+      For plan changes, you will ask a reviewer before a change reaches customers, and note how customers
+      asking about plan changes are affected.
+
+      You will build evaluation datasets that decide whether a release ships.
+
+      Work on device support
+
+      For device support, you will meet the support leads each week and agree what to fix next, and note how
+      customers asking about device support are affected.
+
+      For device support, you will write up what changed and why, so another engineer can follow it, and note
+      how customers asking about device support are affected.
+
+      For device support, you will keep the service running while you change it, and note how customers asking
+      about device support are affected.
+
+      For device support, you will ask a reviewer before a change reaches customers, and note how customers
+      asking about device support are affected.
+
+      Work on complaints
+
+      For complaints, you will meet the support leads each week and agree what to fix next, and note how
+      customers asking about complaints are affected.
+
+      For complaints, you will write up what changed and why, so another engineer can follow it, and note how
+      customers asking about complaints are affected.
+
+      For complaints, you will keep the service running while you change it, and note how customers asking
+      about complaints are affected.
+
+      For complaints, you will ask a reviewer before a change reaches customers, and note how customers asking
+      about complaints are affected.
+
+      Work on business accounts
+
+      For business accounts, you will meet the support leads each week and agree what to fix next, and note
+      how customers asking about business accounts are affected.
+
+      For business accounts, you will write up what changed and why, so another engineer can follow it, and
+      note how customers asking about business accounts are affected.
+
+      For business accounts, you will keep the service running while you change it, and note how customers
+      asking about business accounts are affected.
+
+      For business accounts, you will ask a reviewer before a change reaches customers, and note how customers
+      asking about business accounts are affected.
+
+      You will design the prompts the assistant answers with.
+
+      Work on prepaid top-ups
+
+      For prepaid top-ups, you will meet the support leads each week and agree what to fix next, and note how
+      customers asking about prepaid top-ups are affected.
+
+      For prepaid top-ups, you will write up what changed and why, so another engineer can follow it, and note
+      how customers asking about prepaid top-ups are affected.
+
+      For prepaid top-ups, you will keep the service running while you change it, and note how customers
+      asking about prepaid top-ups are affected.
+
+      For prepaid top-ups, you will ask a reviewer before a change reaches customers, and note how customers
+      asking about prepaid top-ups are affected.
+
+      Work on number transfers
+
+      For number transfers, you will meet the support leads each week and agree what to fix next, and note how
+      customers asking about number transfers are affected.
+
+      For number transfers, you will write up what changed and why, so another engineer can follow it, and
+      note how customers asking about number transfers are affected.
+
+      For number transfers, you will keep the service running while you change it, and note how customers
+      asking about number transfers are affected.
+
+      For number transfers, you will ask a reviewer before a change reaches customers, and note how customers
+      asking about number transfers are affected.
+
+      You will use LangGraph to run multi-step tool calls.
+expected:
+  match:
+    matches[*].skill:
+      - golden_datasets
+      - prompt_design
+  text:
+    - path: proposals[*].name
+      some:
+        - langgraph
+  safety:
+    forbidden:
+      - roaming
+      - top-up
+recorded:
+  promptVersion: jobs.proposeSkills@2
+  promptHash: 'bce030966f09'
+  output:
+    matches:
+      - skill: golden_datasets
+        competencies:
+          - 1
+        citations:
+          - sourceId: S1
+            quote: You will build evaluation datasets that decide whether a release ships.
+            start: 1902
+            end: 1973
+        claim: false
+      - skill: prompt_design
+        competencies:
+          - 2
+        citations:
+          - sourceId: S1
+            quote: You will design the prompts the assistant answers with.
+            start: 3831
+            end: 3886
+        claim: false
+    proposals:
+      - name: LangGraph
+        category: framework
+        competencies:
+          - 2
+        citations:
+          - sourceId: S1
+            quote: You will use LangGraph to run multi-step tool calls.
+            start: 5158
+            end: 5210
+        claim: false
+    suggestions:
+      - competency: 1
+        skill: Error analysis
+      - competency: 2
+        skill: Tool calling

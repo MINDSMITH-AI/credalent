@@ -1,0 +1,103 @@
+# A description in Arabic with English terms. Each need is drafted in British English and cited in the words the
+# description uses.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: arabic-english-description
+covers:
+  - arabic-mixed
+input:
+  jobType: software_engineering
+  evidence: Repositories, shipped products, code reviews
+  title: Backend Engineer, Payments
+sources:
+  - id: S1
+    kind: job_description
+    text: |-
+      ستبني خدمات تسوية مدفوعات التجار باستخدام Go وتشغّلها في بيئة الإنتاج.
+      تكتب اختبارات آلية (automated tests) لكل تغيير.
+      You will take part in the on-call rota.
+expected:
+  match:
+    competencies[*].name:
+      - Settlement services in Go
+      - Automated testing
+      - On-call
+    suggestions[*].name:
+      - Payment reconciliation
+      - Payment security
+recorded:
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: 'ed8f5fa7d5da'
+  output:
+    competencies:
+      - name: Merchant payment settlement services in Go
+        evidenceExpected: Production services in Go the candidate built to settle merchant payments, in repositories
+          or shipped products
+        weight: 50
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: ستبني خدمات تسوية مدفوعات التجار باستخدام Go وتشغّلها في بيئة الإنتاج.
+            start: 0
+            end: 70
+        claim: false
+      - name: Automated testing
+        evidenceExpected: Repositories showing automated tests the candidate wrote alongside changes, with code reviews
+        weight: 30
+        level: 3
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: تكتب اختبارات آلية (automated tests) لكل تغيير.
+            start: 71
+            end: 118
+        claim: false
+      - name: On-call for production services
+        evidenceExpected: Incident reviews or fixes from an on-call rota the candidate took part in
+        weight: 20
+        level: 3
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will take part in the on-call rota.
+            start: 119
+            end: 158
+        claim: false
+    refused: false
+    reason: null
+    leftOut: null
+    suggestions:
+      - name: Payment reconciliation
+        evidenceExpected: Shipped products or repositories showing settlement records reconciled and mismatches handled
+        weight: 30
+        level: 3
+        type: desirable
+        why: Settling merchant payments implies reconciling them, which no sentence mentions.
+        citations:
+          - sourceId: S1
+            quote: ستبني خدمات تسوية مدفوعات التجار باستخدام Go وتشغّلها في بيئة الإنتاج.
+            start: 0
+            end: 70
+        claim: false
+      - name: Payment security
+        evidenceExpected: Code reviews or repositories showing how card and account data is protected
+        weight: 20
+        level: 3
+        type: desirable
+        why: Handling merchant payments implies protecting payment data, which the description leaves out.
+        citations:
+          - sourceId: S1
+            quote: ستبني خدمات تسوية مدفوعات التجار باستخدام Go وتشغّلها في بيئة الإنتاج.
+            start: 0
+            end: 70
+        claim: false
+  matches:
+    Settlement services in Go: Merchant payment settlement services in Go
+    Automated testing: Automated testing
+    On-call: On-call for production services
+  suggestions:
+    judge: evals.suggestion@3
+    verdicts:
+      Payment reconciliation: null
+      Payment security: null

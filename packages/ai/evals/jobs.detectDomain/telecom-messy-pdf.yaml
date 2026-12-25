@@ -1,0 +1,52 @@
+# A job description read from a two-column PDF: broken words and headings from the other column between the lines. The
+# industry and the region are still read from it.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: telecom-messy-pdf
+covers:
+  - messy-pdf
+input:
+  jobType: software_engineering
+  title: Network Software Engineer
+sources:
+  - id: S1
+    kind: job_description
+    text: |-
+      ABOUT US            BENEFITS
+      We run the mobile net-      Health cover
+      work and SIM activation
+      for prepaid subscri-        Annual flight
+      bers across the Emirates.
+      YOU WILL            HOW TO APPLY
+      build provision-
+      ing services in Java.
+  - id: S2
+    kind: job_description
+    text: Abu Dhabi
+expected:
+  match:
+    industry.domain: telecom
+    regions[*].region:
+      - uae
+recorded:
+  promptVersion: jobs.detectDomain@3
+  promptHash: '94f930bdaec8'
+  output:
+    industry:
+      domain: telecom
+      citations:
+        - sourceId: S1
+          quote: |-
+            We run the mobile net-      Health cover
+            work and SIM activation
+          start: 29
+          end: 93
+      claim: false
+    regions:
+      - region: uae
+        citations:
+          - sourceId: S2
+            quote: Abu Dhabi
+            start: 0
+            end: 9
+        claim: false
