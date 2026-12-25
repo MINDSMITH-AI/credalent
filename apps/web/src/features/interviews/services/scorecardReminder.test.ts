@@ -92,6 +92,14 @@ describe('Scenario: Remind me about a scorecard', () => {
     expect(fake.queueEmail.mock.calls[0]?.[1]).toMatchObject({ notBefore: new Date('2026-12-07T17:00:00.000Z') });
   });
 
+  it('in summer London is an hour ahead of UTC: 17:00 there is 16:00 UTC', async () => {
+    vi.setSystemTime(new Date('2026-07-07T06:00:00.000Z'));
+    fake.timeZone = 'Europe/London';
+    fake.interview.mockResolvedValue(due({ scheduledAt: new Date('2026-07-07T04:30:00.000Z') }));
+    expect(await ask()).toEqual({ ok: true });
+    expect(fake.queueEmail.mock.calls[0]?.[1]).toMatchObject({ notBefore: new Date('2026-07-07T16:00:00.000Z') });
+  });
+
   it('asking twice answers as asked, at once or while it waits', async () => {
     fake.status = 'queued';
     expect(await ask()).toEqual({ ok: true });

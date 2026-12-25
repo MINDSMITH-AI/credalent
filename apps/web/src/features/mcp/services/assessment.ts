@@ -70,9 +70,10 @@ export const getRanking = mcpTool(
   'evidence.matrix',
   async (ctx, { jobId, limit, cursor }) => {
     const t = await getTranslations(defaultLocale, defaultTimeZone);
+    const timeZone = await workspaceTimeZone(ctx);
     const ranking = await getAssessment().listRanking(ctx, jobId);
     if (ranking.status === 'awaiting_rubric')
-      return getRankingResult(t, await workspaceTimeZone(ctx), origin(), jobId, {
+      return getRankingResult(t, timeZone, origin(), jobId, {
         rows: [],
         total: 0,
         start: 0,
@@ -96,7 +97,7 @@ export const getRanking = mcpTool(
     const progress = await readProgress(ctx, jobId, applicants, { evidenceReads: false });
     return getRankingResult(
       t,
-      await workspaceTimeZone(ctx),
+      timeZone,
       origin(),
       jobId,
       { rows, total: scored.length, start, awaitingRubric: false },

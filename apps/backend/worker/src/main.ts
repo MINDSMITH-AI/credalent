@@ -419,7 +419,7 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
   createEvidenceCheckMeterHandler({
     event: EvidenceMappedV1,
     pilot: env.PILOT_MODE === 'on',
-    timeZoneOf: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).timeZone,
+    timeZoneOf: timeZoneAsSystem,
     now,
   }) as (typeof CONSUMERS)[string][number],
 );
@@ -444,7 +444,7 @@ const scheduler = createScheduler(outboxBus.senderFor);
 // This month's evidence checks (AIV-P5-045), for the guard's quota.
 const usage = createUsage(sideDb, {
   pilot: env.PILOT_MODE === 'on',
-  timeZoneOf: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).timeZone,
+  timeZoneOf: timeZoneAsSystem,
   now,
 });
 // Whether this mapping is an application's first evidence check, the only kind the quota holds.

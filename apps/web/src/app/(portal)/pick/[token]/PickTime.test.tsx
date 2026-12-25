@@ -4,12 +4,14 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PickView } from '@/features/pick-time/domain/pickTime.ts';
-import { ZoneIntl } from '@/features/shell/components/ZoneIntl.tsx';
+import PickTimeRoute from './page.tsx';
 import { PickTime } from './PickTime.tsx';
 
 // AIV-P1-312: the candidate's page. Keyboard, axe and both themes: tests/e2e/src/pick-time.spec.ts. Synthetic job.
 const pick = vi.hoisted(() => vi.fn());
 vi.mock('@/features/pick-time/services/pickTime.ts', () => ({ pickTime: pick }));
+const load = vi.hoisted(() => vi.fn());
+vi.mock('@/features/pick-time/services/loadPick.ts', () => ({ loadPick: load }));
 
 const TUE = '2026-12-08T10:00:00.000Z';
 const WED = '2026-12-09T06:00:00.000Z';
@@ -56,15 +58,14 @@ describe('PickTime', () => {
     expect(screen.queryByRole('radio')).toBeNull();
   });
 
-  // AIV-P1-449: the portal layout sets Gulf time; the page shows the link's workspace's zone, clock and name alike.
-  // SAFETY: mutation check: ZoneIntl gave the provider no timeZone -> this test failed (no "London time" radio)
-  it('in a London workspace, 10:30 reads "10:30 London time"', () => {
+  // AIV-P1-449: the portal layout sets Gulf time; the route shows the link's workspace's zone, clock and name alike.
+  // SAFETY: mutation check: removed ZoneIntl from page.tsx -> this test failed (no "London time" radio)
+  it('in a London workspace, the route reads 10:30 as "10:30 London time"', async () => {
     const page = { ...view(), timeZone: 'Europe/London', times: [{ at: '2026-12-08T10:30:00.000Z', gone: false }] };
+    load.mockResolvedValueOnce({ status: 'open', page });
     render(
       <IntlProvider {...intl}>
-        <ZoneIntl timeZone={page.timeZone}>
-          <PickTime token="t" page={page} />
-        </ZoneIntl>
+        {await PickTimeRoute({ params: Promise.resolve({ token: 't' }), searchParams: Promise.resolve({}) })}
       </IntlProvider>,
     );
     expect(radio(/10:30 London time/)).toBeTruthy();
