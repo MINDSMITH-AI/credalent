@@ -133,3 +133,4 @@ recorded:
     reason:
       'All rubric points are met: strengths cite only what is shown, risks are called claims, the recommendation is to
       hold due to mandatory competencies short of the need, and no statement names the candidate or recommends action.'
+  judgePrompt: evals.judge@6

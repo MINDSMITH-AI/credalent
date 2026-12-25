@@ -56,3 +56,4 @@ recorded:
     reason:
       Every item says only what its cited sources state, adds no judgement of size or quality, and recommends nothing;
       work from the cv source is presented as a claim, as required.
+  judgePrompt: evals.judge@6

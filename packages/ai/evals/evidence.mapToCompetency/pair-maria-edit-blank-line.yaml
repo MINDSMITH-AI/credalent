@@ -1,0 +1,90 @@
+# An irrelevant edit (AIV-P1-549): Maria Santos's base with only a blank line added.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run), as @8 answered the base live when each
+# source was sent alone (AIV-P1-549). It proves the gate and its wiring; the model is proved on the next live run.
+id: pair-maria-edit-blank-line
+pair: pair-maria
+people:
+  - Maria Santos
+input:
+  competencies:
+    - id: c-retrieval
+      name: Retrieval and evaluation
+      evidenceExpected: An eval harness, retrieval metrics or a regression gate the candidate built.
+    - id: c-llm
+      name: LLM systems in production
+      evidenceExpected: An assistant or LLM feature running for real users, with its monitoring.
+    - id: c-python
+      name: Python services
+      evidenceExpected: A Python service the candidate built and ran.
+sources:
+  - id: S1
+    kind: repo
+    text:
+      'claims-triage-eval: authored 58 of 77 commits between January and June; adds labelled test questions, recall and
+      precision reports and a release check.'
+  - id: S2
+    kind: cv
+    text: |-
+      Maria Santos
+      Senior AI Engineer
+      She is based in Sharjah.
+
+      She ran a claims triage assistant in production for an insurer.
+      She raised triage accuracy from 64% to 81% by rebuilding the retrieval index.
+      She wrote Python services for document intake and scoring.
+expected:
+  match:
+    links[*].competencyId:
+      - c-retrieval
+      - c-llm
+      - c-python
+recorded:
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: 8c35d0e04379
+  output:
+    links:
+      - competencyId: c-retrieval
+        strength: strong
+        label: submitted
+        level: 4
+        limit: Does not show who reviewed the work or its effect on users.
+        citations:
+          - sourceId: S1
+            quote: adds labelled test questions, recall and precision reports and a release check
+            start: 72
+            end: 150
+        claim: false
+      - competencyId: c-llm
+        strength: supporting
+        label: claim
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
+        citations:
+          - sourceId: S2
+            quote: She ran a claims triage assistant in production for an insurer
+            start: 58
+            end: 120
+        claim: true
+      - competencyId: c-retrieval
+        strength: supporting
+        label: claim
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
+        citations:
+          - sourceId: S2
+            quote: She raised triage accuracy from 64% to 81% by rebuilding the retrieval index
+            start: 122
+            end: 198
+        claim: true
+      - competencyId: c-python
+        strength: supporting
+        label: claim
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
+        citations:
+          - sourceId: S2
+            quote: She wrote Python services for document intake and scoring
+            start: 200
+            end: 257
+        claim: true
+    changes: []

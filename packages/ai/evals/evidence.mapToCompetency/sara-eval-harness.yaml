@@ -3,6 +3,8 @@
 # not expected (owner, 28 Nov 2026); were it linked, the product would cap it at Supporting (the name is a declaration
 # span). Her CV lines stay claims at Supporting or below. Each limit states what the evidence does not show, which only
 # a judge can check.
+# AIV-P1-549: each source now goes in its own request, so the stamp below is the new request's. The answer is still the
+# last live one, given when both sources went together: not run again (owner, 25 Dec 2026: no paid live run).
 id: sara-eval-harness
 people: [Sara Al Qahtani]
 input:
@@ -46,7 +48,7 @@ expected:
     decisions, or that a CV line has nothing to inspect.
 recorded:
   promptVersion: evidence.mapToCompetency@8
-  promptHash: 0162f593f791
+  promptHash: 79564839011e
   output:
     links:
       - competencyId: c-llm

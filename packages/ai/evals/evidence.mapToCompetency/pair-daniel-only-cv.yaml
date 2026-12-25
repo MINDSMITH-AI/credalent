@@ -1,5 +1,6 @@
 # AIV-P1-535: the CV alone, in English: every link is a claim.
-# The recorded answer is the dev deployment's live answer, from one run.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run), as @8 answered the base live when each
+# source was sent alone (AIV-P1-549). It proves the gate and its wiring; the model is proved on the next live run.
 id: pair-daniel-only-cv
 pair: pair-daniel-only-cv
 covers: [claims-only-thin]
@@ -35,7 +36,7 @@ expected:
     links[*].label:
       - claim
 recorded:
-  promptVersion: evidence.mapToCompetency@7
+  promptVersion: evidence.mapToCompetency@8
   promptHash: bd2d173ab9e3
   output:
     links:
@@ -43,7 +44,7 @@ recorded:
         strength: supporting
         label: claim
         level: 3
-        limit: This evidence does not show the scale or monitoring details of the LLM system.
+        limit: "The candidate's own statement: nothing here can be inspected."
         citations:
           - sourceId: S1
             quote: He ran LLM services in production for a customer support assistant
@@ -53,8 +54,8 @@ recorded:
       - competencyId: c-retrieval
         strength: supporting
         label: claim
-        level: 4
-        limit: This evidence does not show the specific retrieval metrics or the exact nature of the regression gate.
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
         citations:
           - sourceId: S1
             quote: He took the assistant from 71% to 88% answer accuracy by reworking his team's retrieval
@@ -65,17 +66,11 @@ recorded:
         strength: supporting
         label: claim
         level: 3
-        limit: This evidence does not show the scale or complexity of the Python services built.
+        limit: "The candidate's own statement: nothing here can be inspected."
         citations:
           - sourceId: S1
             quote: He built Python services for model serving, with cost dashboards per request
             start: 232
             end: 308
         claim: true
-    changes:
-      - competencyId: c-llm
-        text: Provide monitoring data or logs showing the LLM system's performance and uptime in production.
-      - competencyId: c-retrieval
-        text: Show the retrieval evaluation harness, metrics, or regression gate used to improve retrieval accuracy.
-      - competencyId: c-python
-        text: Present code or deployment details of the Python services built and their operational impact.
+    changes: []

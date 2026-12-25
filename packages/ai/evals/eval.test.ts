@@ -435,19 +435,32 @@ describe('the golden set', () => {
       }
   });
 
-  it('AIV-P1-027: every recorded mapping is valid against the product schema, 87 source/competency pairs', () => {
+  it('AIV-P1-027: every recorded mapping is valid against the product schema, 128 source/competency pairs', () => {
     const cases = golden.get('evidence.mapToCompetency') ?? [];
     for (const c of cases) expect(mapToCompetencySchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
     const pairs = cases.flatMap((c) => mapToCompetencySchema.parse(c.recorded.output).links);
-    expect(pairs).toHaveLength(87);
+    expect(pairs).toHaveLength(128);
   });
 
   it('AIV-P1-027: the registered runner sends the product request, and its checked answer passes the gates', async () => {
     const runner = runners['evidence.mapToCompetency'];
     if (!runner) throw new Error('no runner for evidence.mapToCompetency');
     for (const c of golden.get('evidence.mapToCompetency') ?? []) {
+      // One request per source (AIV-P1-549), each holding its source as S1: the fake answers each with that source's own
+      // recorded links. A case's sources differ in kind, which is how a request is told apart here.
+      const { links, changes } = mapToCompetencySchema.parse(c.recorded.output);
       const ai = createAiClient({
-        provider: fakeProvider({ completion: JSON.stringify(c.recorded.output) }),
+        provider: fakeProvider({
+          fixtures: c.sources.map((source) => ({
+            when: `kind=\\"${source.kind}\\"`,
+            completion: JSON.stringify({
+              links: links
+                .filter((link) => link.citations.every((citation) => citation.sourceId === source.id))
+                .map((link) => ({ ...link, citations: link.citations.map((ci) => ({ ...ci, sourceId: 'S1' })) })),
+              changes: source === c.sources[0] ? changes : [],
+            }),
+          })),
+        }),
         budget: memoryTokenBudget(),
       });
       const report = await run('evidence.mapToCompetency', [c], (_task, goldenCase) =>

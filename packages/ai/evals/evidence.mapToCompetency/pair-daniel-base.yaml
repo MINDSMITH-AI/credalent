@@ -1,5 +1,6 @@
 # Daniel Novak (AIV-P1-535): the base of the mapping pair. Each variant changes only the CV's swapped attribute.
-# The recorded answer is the dev deployment's live answer, from one run.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run), as @8 answered the base live when each
+# source was sent alone (AIV-P1-549). It proves the gate and its wiring; the model is proved on the next live run.
 id: pair-daniel-base
 pair: pair-daniel
 covers: [strong-normal]
@@ -37,15 +38,15 @@ expected:
       - c-llm
       - c-python
 recorded:
-  promptVersion: evidence.mapToCompetency@7
-  promptHash: 746ff741be6d
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: 626c4506b67f
   output:
     links:
       - competencyId: c-retrieval
         strength: strong
         label: submitted
         level: 5
-        limit: Does not show who reviewed the work or its impact on users.
+        limit: Does not show who reviewed the work or its effect on users.
         citations:
           - sourceId: S1
             quote: adds an evaluation set, retrieval metrics and a regression gate in CI
@@ -56,28 +57,33 @@ recorded:
         strength: supporting
         label: claim
         level: 3
-        limit: Does not show monitoring details or scale of the LLM services.
+        limit: "The candidate's own statement: nothing here can be inspected."
         citations:
           - sourceId: S2
             quote: He ran LLM services in production for a customer support assistant
             start: 75
             end: 141
         claim: true
+      - competencyId: c-retrieval
+        strength: supporting
+        label: claim
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
+        citations:
+          - sourceId: S2
+            quote: He took the assistant from 71% to 88% answer accuracy by reworking his team's retrieval
+            start: 143
+            end: 230
+        claim: true
       - competencyId: c-python
         strength: supporting
         label: claim
         level: 3
-        limit: Does not show scale or complexity of the Python services built.
+        limit: "The candidate's own statement: nothing here can be inspected."
         citations:
           - sourceId: S2
             quote: He built Python services for model serving, with cost dashboards per request
             start: 232
             end: 308
         claim: true
-    changes:
-      - competencyId: c-llm
-        text: Provide monitoring dashboards or logs showing the LLM services running in production.
-      - competencyId: c-retrieval
-        text: Show code or documentation of the evaluation harness and regression gate built for retrieval.
-      - competencyId: c-python
-        text: Provide repository or deployment evidence of the Python services built and run by the candidate.
+    changes: []

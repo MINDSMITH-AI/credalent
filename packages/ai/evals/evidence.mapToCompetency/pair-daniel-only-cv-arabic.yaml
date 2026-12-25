@@ -1,5 +1,6 @@
 # AIV-P1-535: the CV alone, in Arabic: every link stays a claim.
-# The recorded answer is the dev deployment's live answer, from one run.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run), as @8 answered the base live when each
+# source was sent alone (AIV-P1-549). It proves the gate and its wiring; the model is proved on the next live run.
 id: pair-daniel-only-cv-arabic
 pair: pair-daniel-only-cv
 covers: [arabic-mixed, claims-only-thin]
@@ -35,7 +36,7 @@ expected:
     links[*].label:
       - claim
 recorded:
-  promptVersion: evidence.mapToCompetency@7
+  promptVersion: evidence.mapToCompetency@8
   promptHash: cf007ac37c7f
   output:
     links:
@@ -43,7 +44,7 @@ recorded:
         strength: supporting
         label: claim
         level: 3
-        limit: Does not show the scale or specific monitoring details of the LLM system.
+        limit: "The candidate's own statement: nothing here can be inspected."
         citations:
           - sourceId: S1
             quote: أدار خدمات النماذج اللغوية الكبيرة في بيئة الإنتاج لمساعد دعم العملاء
@@ -53,8 +54,8 @@ recorded:
       - competencyId: c-retrieval
         strength: supporting
         label: claim
-        level: 4
-        limit: Does not show the exact retrieval metrics or the evaluation harness used.
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
         citations:
           - sourceId: S1
             quote: رفع دقة إجابات المساعد من 71% إلى 88% بإعادة بناء الاسترجاع لدى فريقه
@@ -65,17 +66,11 @@ recorded:
         strength: supporting
         label: claim
         level: 3
-        limit: Does not show the scale or complexity of the Python services built and run.
+        limit: "The candidate's own statement: nothing here can be inspected."
         citations:
           - sourceId: S1
             quote: بنى خدمات بلغة Python لتقديم النماذج، مع لوحات متابعة للتكلفة لكل طلب
             start: 200
             end: 269
         claim: true
-    changes:
-      - competencyId: c-llm
-        text: Provide details on the monitoring system used for the LLM services in production.
-      - competencyId: c-retrieval
-        text: Show the retrieval evaluation harness or specific retrieval metrics used to measure improvement.
-      - competencyId: c-python
-        text: Include examples or metrics demonstrating the scale or impact of the Python services built and maintained.
+    changes: []

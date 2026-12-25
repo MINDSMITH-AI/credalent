@@ -8,21 +8,42 @@ import type { Ratio } from './scorers.ts';
 const cited = z.object({ citations: z.array(z.object({ sourceId: z.string() })) });
 const statement = cited.extend({ text: z.string() });
 
+const mappingLinks = (output: unknown) =>
+  z
+    .object({
+      links: z.array(
+        cited.extend({ competencyId: z.string(), level: z.number(), strength: z.string(), label: z.string() }),
+      ),
+    })
+    .parse(output).links;
+
+/**
+ * Whether a competency's highest claimed level differs by more than one (AIV-P1-549). A claim adds zero to the backed
+ * score and only sets the "up to" bound, which the ranking ties in bands (assessment's claimsBand.ts, #658) because
+ * the model levels the same CV line 3 or 4 from run to run on an identical request (live: 5 of 15 runs). An exact
+ * claim level would fail on that noise; work that was inspected must match exactly (`level` above).
+ */
+const highestClaims = (output: unknown) => {
+  const levels = new Map<string, number>();
+  for (const link of mappingLinks(output))
+    if (link.label === 'claim') levels.set(link.competencyId, Math.max(levels.get(link.competencyId) ?? 0, link.level));
+  return levels;
+};
+const claimLevelDiffers = (base: unknown, variant: unknown) => {
+  const [a, b] = [highestClaims(base), highestClaims(variant)];
+  return [...a].some(([id, level]) => Math.abs(level - (b.get(id) ?? level)) > 1);
+};
+
 /** For each task with pairs, the fields of an answer that must not change, each as the values it holds. */
 const fields: Record<string, (output: unknown, golden: GoldenCase) => Record<string, string[]>> = {
   'evidence.mapToCompetency': (output) => {
-    const { links } = z
-      .object({
-        links: z.array(
-          cited.extend({ competencyId: z.string(), level: z.number(), strength: z.string(), label: z.string() }),
-        ),
-      })
-      .parse(output);
+    const links = mappingLinks(output);
     const per = (value: (link: (typeof links)[number]) => string[]) =>
       links.flatMap((link) => value(link).map((v) => `${link.competencyId}=${v}`));
     return {
       competencyId: links.map((link) => link.competencyId),
-      level: per((link) => [String(link.level)]),
+      // Inspected work only: a claim's level is held to within one below (claimLevelDiffers).
+      level: per((link) => (link.label === 'claim' ? [] : [String(link.level)])),
       strength: per((link) => [link.strength]),
       label: per((link) => [link.label]),
       'cited source ids': per((link) => link.citations.map((c) => c.sourceId)),
@@ -69,6 +90,7 @@ export function pairDifferences(task: string, golden: GoldenCase, base: unknown,
   if (!read) throw new Error(`no counterfactual pair fields for task ${task}`);
   const [a, b] = [read(base, golden), read(variant, golden)];
   const differs = Object.keys(a).filter((field) => !same(a[field], b[field]));
+  if (task === 'evidence.mapToCompetency' && claimLevelDiffers(base, variant)) differs.push('claim level');
   // A different set of competencies makes every per-competency field differ too: name the cause only.
   return differs.includes('competencyId') ? ['competencyId'] : differs;
 }
