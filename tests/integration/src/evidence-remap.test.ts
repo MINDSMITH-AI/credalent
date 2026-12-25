@@ -381,7 +381,7 @@ beforeEach(async () => {
 });
 
 describe('Feature: every candidate is graded by the current mapping method (AIV-P1-744)', () => {
-  // SAFETY: mutation check: the request's `occurredAt` set to the sweep's time (only `notBefore` delayed) -> this test failed (the old worker's run coalesced the request: no model request); REMAP_DELAY_MS set to 0 -> this test failed (the request was delivered at once)
+  // SAFETY: mutation check: REMAP_DELAY_MS set to 0 -> this test failed (the request was delivered at once)
   it('Scenario: a candidate mapped under an old method is mapped again with no one pressing anything, and only after the previous worker is gone', async () => {
     const w = await newWorkspace('Meridian Talent');
     const job = await approvedJob(w);
@@ -453,26 +453,53 @@ describe('Feature: every candidate is graded by the current mapping method (AIV-
     expect(await untouched()).toEqual(stateBefore);
   });
 
-  // SAFETY: mutation check: dropped the sweep's "already requested" read -> this test failed (the later restart queued a third request); gave the key's method part a random value -> this test failed (six requests)
-  it('Scenario: restarts and two worker instances request the re-map once; the next method requests it again', async () => {
+  // SAFETY: mutation check: `requested` counted attempts (not rows written) -> this test failed; gave the key's method part a random value -> this test failed (six requests)
+  it('Scenario: restarts and two worker instances request the re-map once per pair; the next method requests it again', async () => {
     const w = await newWorkspace('Meridian Talent');
     const job = await approvedJob(w);
     const daniel = await applicant(w, job, 'Daniel Novak');
     const priya = await applicant(w, job, 'Priya Nair');
     swept = [w];
-    await Promise.all([sweep(), sweep()]);
+    const both = await Promise.all([sweep(), sweep()]);
+    expect(both[0].requested + both[1].requested).toBe(2);
     expect(await requests(w)).toEqual([daniel, priya].toSorted());
-    // Someone who applies afterwards is mapped as they arrive: a restart queues nothing for them.
-    await applicant(w, job, 'Omar Al Suwaidi');
+
+    // Someone who applies afterwards is mapped as they arrive; the next start asks once, and that run is a no-op.
+    const omar = await applicant(w, job, 'Omar Al Suwaidi');
+    await assessed(w, omar, job);
+    const before = { runs: await runs(omar), scores: await scoreEntries(w, omar) };
     minutes += 60;
+    expect(await sweep()).toEqual({ workspaces: 1, requested: 1, failed: 0 });
+    minutes += DELAY_MS / 60_000;
+    sent = [];
+    await drain();
+    expect(sent).toEqual([]);
+    expect({ runs: await runs(omar), scores: await scoreEntries(w, omar) }).toEqual(before);
     expect(await sweep()).toEqual({ workspaces: 1, requested: 0, failed: 0 });
-    expect(await requests(w)).toHaveLength(2);
+    expect(await requests(w)).toHaveLength(3);
 
     // What an earlier method's sweep left (as before a MAP_TO_COMPETENCY_VERSION bump) does not stop this one.
     await admin.execute(sql`update evidence.outbox set dedupe_key = replace(dedupe_key, ${MAP_TO_COMPETENCY_VERSION},
       'evidence.mapToCompetency@0') where workspace_id = ${w}`);
     expect(await sweep()).toEqual({ workspaces: 1, requested: 3, failed: 0 });
-    expect(await requests(w)).toHaveLength(5);
+    expect(await requests(w)).toHaveLength(6);
+  });
+
+  // SAFETY: mutation check: put back the workspace-wide "this method is already in the outbox" early return -> this test failed (the reopened job's candidate was never requested)
+  it('Scenario: a job closed during the first sweep has its candidates requested at the next one after it reopens', async () => {
+    const w = await newWorkspace('Meridian Talent');
+    const open = await approvedJob(w);
+    const daniel = await applicant(w, open, 'Daniel Novak');
+    const closed = await approvedJob(w);
+    const priya = await applicant(w, closed, 'Priya Nair');
+    await admin.execute(sql`update jobs.job set stage = 'closed' where id = ${closed}`);
+    swept = [w];
+    expect(await sweep()).toEqual({ workspaces: 1, requested: 1, failed: 0 });
+    expect(await requests(w)).toEqual([daniel]);
+
+    await as(w, (ctx) => jobs.reopenJob(ctx, closed, 'Synthetic: reopened.'));
+    expect(await sweep()).toEqual({ workspaces: 1, requested: 1, failed: 0 });
+    expect(await requests(w)).toEqual([daniel, priya].toSorted());
   });
 
   // SAFETY: mutation check: ran the sweep on the superuser connection (row-level security bypassed) -> this test failed (each workspace's read returned both)
@@ -503,10 +530,21 @@ describe('Feature: every candidate is graded by the current mapping method (AIV-
   });
 
   // SAFETY: mutation check: dropped, in turn, the held filter, the ended-stage filter and the closed-job check -> this test failed each time
+  // SAFETY: mutation check: narrowed `readApplicationsInPlayAsSystem` to the stage 'new' only -> this test failed
   it('Scenario: only applications in play on open jobs with an approved rubric are mapped', async () => {
     const w = await newWorkspace('Meridian Talent');
     const job = await approvedJob(w);
     const daniel = await applicant(w, job, 'Daniel Novak');
+    const inPlay = [daniel];
+    for (const [name, stage] of [
+      ['Priya Nair', 'in_pool'],
+      ['Huda Al Mansoori', 'round2_shortlist'],
+      ['Imran Qureshi', 'interview'],
+    ] as const) {
+      const { applicationId, personId } = await apply(w, job, name);
+      await admin.execute(sql`update intake.application set stage = ${stage} where id = ${applicationId}`);
+      inPlay.push(personId);
+    }
     const held = await apply(w, job, 'Omar Al Suwaidi');
     await admin.execute(sql`update intake.application set held = true where id = ${held.applicationId}`);
     for (const [name, stage] of [
@@ -527,8 +565,8 @@ describe('Feature: every candidate is graded by the current mapping method (AIV-
     await as(w, (ctx) => candidates.findOrCreatePerson(ctx, person('Sara Al Qahtani')));
 
     swept = [w];
-    expect(await sweep()).toEqual({ workspaces: 1, requested: 1, failed: 0 });
-    expect(await requests(w)).toEqual([daniel]);
+    expect(await sweep()).toEqual({ workspaces: 1, requested: 4, failed: 0 });
+    expect(await requests(w)).toEqual(inPlay.toSorted());
   });
 
   it('one workspace failing to sweep does not stop the others, and is reported so the worker sweeps again', async () => {

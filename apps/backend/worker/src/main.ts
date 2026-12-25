@@ -916,7 +916,7 @@ const remindScorecards = systemConsumer(
 );
 
 // After a release changes the mapping method (AIV-P1-744): on start, and again on the 10-minute pass only while a
-// workspace's sweep failed. Once a method is requested a sweep queues nothing.
+// workspace's sweep failed. A sweep queues only the pairs never requested under this method.
 const remap =
   mapping &&
   systemConsumer(
