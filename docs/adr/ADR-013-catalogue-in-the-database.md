@@ -3,6 +3,7 @@
 - **Status:** Accepted, 20 Nov 2026. The owner confirmed the eval gate, labels per locale, the fairness list, no rollback and no stages, and decided that regions are open worldwide (point 16).
 - **Ticket:** AIV-P2-042, for epic AIV-P2-E08 (build: AIV-P2-043 to 050)
 - **Amended:** 7 Dec 2026 (AIV-P2-136, owner decision): a save is live at once; see the amendment at the end. It replaces the draft and publish workflow of points 3, 6 (removal), 12 (the gate) and 13.
+- **See also:** [ADR-027](ADR-027-skills-and-evidence-intelligence.md) (AIV-P1-565): how skills, the workspace library and the two scores fit together.
 - **Amends:** [ADR-012](ADR-012-operator-console.md): operators may now change the catalogue, only as described here. Who is an operator is unchanged. [ADR-006](ADR-006-ai-on-azure-foundry.md) point 8: a worker job may run the live eval for a catalogue draft (point 12), besides the `ai-eval-live` CI job.
 
 ## Context

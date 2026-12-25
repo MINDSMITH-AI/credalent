@@ -7,7 +7,7 @@ Every user-facing string in `packages/i18n/messages/en.json` follows this table.
 | Say                                | Never say                                | Notes                                                                                                                                                                                                                                                                                          |
 | ---------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | scoring guide                      | rubric                                   | The `/rubric` route and `rubric` keys are code names and stay.                                                                                                                                                                                                                                 |
-| competency                         | skill (for the job's needs)              | Decided as a pilot recruiter: the scoring guide, the ranking columns and the scorecard already say competency, so one word on every screen. "Skill" stays only for the skills a candidate lists on their own CV.                                                                               |
+| competency                         | skill (for a competency)                 | An area of work the job needs, scored from evidence. A skill is its own thing since epic #1601 (below): never call a competency a skill.                                                                                                                                                       |
 | evidence                           | proof                                    | Evidence is the noun; the action is "Request evidence" (Desk: "Request evidence from 3"). Two trust words only: "Inspected" (we looked at the source) and "Verified" (a second, independent source confirmed it); a score is "backed", never "proven" (AIV-P1-323, enforced by the copy lint). |
 | Add CVs                            | Import candidates, Add candidates        | One action: bring candidates in.                                                                                                                                                                                                                                                               |
 | Request evidence                   | Ask for proof                            | Asking a candidate for more evidence. A reminder about a request already sent is "Send a reminder".                                                                                                                                                                                            |
@@ -21,6 +21,51 @@ Every user-facing string in `packages/i18n/messages/en.json` follows this table.
 | Round 1, Round 2                   | structured screen, round type            | A round shows its number, then its plan name when it has one ("Round 2, Technical"); AIV-P1-165 §12.                                                                                                                                                                                           |
 | Start video interview              | Start live view                          | The scorecard's link to the live page, for a video round only (owner, AIV-P2-095).                                                                                                                                                                                                             |
 | industry kit                       | industry pack, domain pack               | The operator console's job-family templates (AIV-P1-328, D-31). "Pack" is only the decision pack.                                                                                                                                                                                              |
+
+## Skills and evidence (epic #1601)
+
+| Term                                 | Meaning                                                                                                                       |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| competency                           | An area of work a job needs, with a weight and a level needed.                                                                |
+| platform competency                  | A reusable competency in master data that job types take as defaults.                                                         |
+| indicator                            | A short line on what a reviewer sees in work at the level needed; never changes a score.                                      |
+| negative indicator                   | What a reviewer does not see, or what suggests the level is overstated; a workspace can add one, never remove the platform's. |
+| code anchor                          | "What each level looks like in code": the statements for levels 1, 3 and 5 a code reading is read against.                    |
+| skill                                | A named ability in master data or the workspace library, required under one or more competencies.                             |
+| alias                                | Another name for a skill; one shared by two skills is ambiguous and reads "Unresolved".                                       |
+| skill link                           | A skill placed under a competency, with an importance and a role (fundamental or supporting).                                 |
+| skill requirement                    | A skill the scoring guide asks for, with a level needed, mandatory or desirable.                                              |
+| evidence mapping                     | Tying cited evidence to a competency or skill at a level.                                                                     |
+| job family                           | A group of job types.                                                                                                         |
+| job type                             | The kind of job (a role in a job family) that seeds default competencies.                                                     |
+| Other job                            | The fallback job type: a job no other type fits is drafted from its description alone.                                        |
+| master data                          | The platform's catalogue of job types, competencies, skills and industry kits, changed by operators.                          |
+| base catalogue                       | The job types, competencies and skills published with the product.                                                            |
+| seniority track                      | "Individual contributor" or "Management", each with its own levels; never ranks anyone.                                       |
+| proficiency level                    | 1 to 5: Foundation, Developing, Proficient, Advanced, Expert, shown as "Advanced (4 of 5)".                                   |
+| level needed                         | The proficiency level the job asks of a competency or skill.                                                                  |
+| lifecycle state                      | Draft, Published, Deprecated or Archived.                                                                                     |
+| skill review queue                   | Proposed skill names waiting for an operator to approve, merge or reject.                                                     |
+| workspace library                    | The workspace's own and adjusted definitions, private to it.                                                                  |
+| job template                         | A saved set of competencies and skills to start a job from.                                                                   |
+| claim                                | Something said with nothing to inspect; counts zero in a backed score.                                                        |
+| backed                               | Resting on cited work, not on a claim.                                                                                        |
+| scoring policy                       | The version of the scoring rules a stored result was made with (3 has the skill score).                                       |
+| skill score                          | A second score over the job's required skills, never added to the competency score.                                           |
+| skill gap                            | A required skill with nothing proven at the level needed, or contradicted evidence.                                           |
+| Not mentioned                        | Gap state: nothing on file names the skill and nothing was asked.                                                             |
+| Claimed only, nothing to inspect     | Gap state: a claim alone.                                                                                                     |
+| Requested                            | Gap state: asked for, nothing sent in yet.                                                                                    |
+| Submitted, not yet assessed          | Gap state: sent in, not yet read.                                                                                             |
+| Supported by evidence                | Gap state: cited work shows a level.                                                                                          |
+| Verified by a second source          | Gap state: an independent source confirms the level shown.                                                                    |
+| Not assessed / insufficient evidence | Gap state: something is on file or was asked and shows no level, including a disputed line or a term two skills share.        |
+| Contradicted                         | Gap state: a line that names the skill is in an open contradiction.                                                           |
+| code reading                         | "AI reading of code": levels read from the candidate's own files, at most Medium, not a verified result.                      |
+| Take-home exercise, Test result      | What a request can ask for, stored as source kind `assessment`.                                                               |
+| Portfolio                            | Source kind `portfolio`: the candidate's own work, authorship not confirmed.                                                  |
+| Certificate                          | Source kind `certification`: a claim until the issuer confirms it.                                                            |
+| work-sample review                   | A person's rating of a work sample, resting on a quoted passage of the answer; at most Medium.                                |
 
 ## Punctuation
 
