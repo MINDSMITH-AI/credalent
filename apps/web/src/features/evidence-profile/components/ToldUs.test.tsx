@@ -136,6 +136,29 @@ describe('"Review work sample" (AIV-P2-114)', () => {
     expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
   });
 
+  it('a note with contact details is refused on the note field, not the quote', async () => {
+    const work = row({
+      id: 'q1',
+      answer: { kind: 'workSample' },
+      workText: 'x',
+      toReview: { levelNeeded: null, anchor: null, disclosureAllowed: false },
+    });
+    render(
+      <IntlProvider {...intl}>
+        <ToldUs
+          view={{ sentAt: SENT, answered: true, rows: [work] }}
+          retryHref="/x"
+          review={{ q1: async () => ({ status: 'note' as const }) }}
+        />
+      </IntlProvider>,
+    );
+    fireEvent.click(screen.getByText('Review work sample'));
+    fireEvent.change(screen.getByLabelText('Passage you rely on'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save review' }));
+    expect(await screen.findByText('Leave out email addresses and phone numbers.')).toBeTruthy();
+    expect(screen.queryByText('Quote words from the candidate’s answer.')).toBeNull();
+  });
+
   it('a reviewed sample says its rating and offers no form', () => {
     show({ sentAt: SENT, answered: true, rows: [row({ answer: { kind: 'workSample' }, review: 'clearly_shown' })] });
     expect(screen.getByText('Work sample · Reviewed: Clearly shown')).toBeTruthy();

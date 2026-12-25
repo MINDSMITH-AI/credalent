@@ -51,7 +51,9 @@ export function ReviewForm({
         <Field label={t('quote')} help={t('quoteHint')} error={state.status === 'quote' ? t('quoteError') : undefined}>
           {(control) => <Textarea {...control} name="quote" rows={2} maxLength={QUOTE_MAX} required />}
         </Field>
-        <Field label={t('note')}>{(control) => <Textarea {...control} name="note" rows={2} maxLength={1000} />}</Field>
+        <Field label={t('note')} error={state.status === 'note' ? t('noteError') : undefined}>
+          {(control) => <Textarea {...control} name="note" rows={2} maxLength={1000} />}
+        </Field>
         <Button type="submit" className="self-start" aria-busy={pending || undefined}>
           {t('save')}
         </Button>

@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { CredentialStore } from '../application/credentials.ts';
 import { ISSUER_CONFIRMED, ISSUER_CONFIRMED_LIMIT } from '../domain/credentials.ts';
 import { credential, item, source } from './schema.ts';
@@ -8,7 +8,14 @@ import { credential, item, source } from './schema.ts';
 export function credentialStore(tx: Tx): CredentialStore {
   return {
     async confirmed(workspaceId, sourceId) {
-      // The source first: it exists before the first record does, so two first saves run one after the other.
+      // Its items first, by id, then the source: the order "Delete what I sent" locks them in, so the two never deadlock.
+      // The source exists before the first record does, so two first saves run one after the other.
+      await tx
+        .select({ id: item.id })
+        .from(item)
+        .where(and(eq(item.workspaceId, workspaceId), eq(item.sourceId, sourceId)))
+        .orderBy(asc(item.id))
+        .for('update');
       await tx
         .select({ id: source.id })
         .from(source)

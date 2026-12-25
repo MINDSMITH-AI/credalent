@@ -6920,7 +6920,8 @@
         "rating": "Choose a rating.",
         "reviewed": "This work sample was reviewed already.",
         "failed": "That did not go through. Nothing was saved."
-      }
+      },
+      "noteError": "Leave out email addresses and phone numbers."
     },
     "credential": {
       "open": "Record details",

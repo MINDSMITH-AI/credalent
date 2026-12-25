@@ -1,5 +1,6 @@
 'use server';
 
+import { auditReasonSchema } from '@credalent/audit';
 import { EvidenceError } from '@credalent/evidence';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
@@ -28,6 +29,8 @@ export async function reviewWorkSample(target: unknown, _: ReviewState, form: Fo
   if (!where.success) notFound();
   const input = { rating: text(form, 'rating'), quote: text(form, 'quote'), note: text(form, 'note') };
   if (!input.rating) return { status: 'rating' };
+  // Said on its own field: the note is the audit note, which holds no email address or phone number.
+  if (input.note && !auditReasonSchema.safeParse(input.note).success) return { status: 'note' };
   try {
     if (!(await inActiveWorkspace((ctx) => getEvidence().reviewWorkSample(ctx, where.data, input)))) forbidden();
   } catch (error) {
