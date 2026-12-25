@@ -3024,7 +3024,11 @@
           "live": "Live run",
           "liveDated": "Live run, {at, date, fullDate}, commit {commit}",
           "tokens": "Live tokens",
-          "cost": "Live cost"
+          "cost": "Live cost",
+          "details": "Details",
+          "prompt": "Prompt",
+          "cases": "Cases",
+          "result": "Result"
         },
         "passed": "Passed",
         "failed": "Failed",
@@ -3058,7 +3062,22 @@
           "ranking": "Ranking benchmark",
           "dated": "{at, date, fullDate}, commit {commit}",
           "date": "{at, date, fullDate}"
-        }
+        },
+        "short": {
+          "citationValidity": "Citations",
+          "contract": "Contract",
+          "claimLabelling": "Claims",
+          "fieldMatch": "Fields",
+          "safety": "Safety",
+          "judge": "Judge",
+          "prompt": "Prompts"
+        },
+        "percent": "{value}%",
+        "gateBelow": "{value}% of {min}% min",
+        "notApplicable": "Not applicable",
+        "showDetails": "Show details",
+        "hideDetails": "Hide details",
+        "detailsOf": "{label} of {task}"
       },
       "versions": {
         "title": "By prompt version",

@@ -14,6 +14,8 @@ export type { DataTableStack };
 export type DataTableColumn<Row> = {
   id: string;
   header: string;
+  /** The full name behind a short header ("Claims"): its tooltip and expansion (`<abbr title>`). */
+  headerTitle?: string;
   cell: (row: Row) => ReactNode;
   sortable?: boolean;
   /** Tabular figures, aligned to the start like every column (Credalent Blue DataTable); sorts descending first (highest score on top). */
@@ -383,7 +385,13 @@ export function DataTable<Row>({
                         </button>
                       ) : (
                         <span className={column.actions ? 'sr-only' : 'inline-flex items-center gap-1.5'}>
-                          {column.header}
+                          {column.headerTitle ? (
+                            <abbr title={column.headerTitle} className="no-underline">
+                              {column.header}
+                            </abbr>
+                          ) : (
+                            column.header
+                          )}
                           {column.basis && <ValueBasis basis={column.basis.kind} label={column.basis.label} />}
                         </span>
                       )}
