@@ -67,7 +67,7 @@ const { createFeatureGate, firstEvidenceCheck, holdEvidenceChecks, remindable } 
 type MappingRequest = import('./featureGate.ts').MappingRequest;
 const { ServiceBusClient } = await import('@azure/service-bus');
 const { PersonCreatedV1, PersonErasedV1, PersonErasureRequestedV1 } = await import('@credalent/candidates');
-const { createAiClient, providerFromEnv } = await import('@credalent/ai');
+const { aiServiceFromEnv, createAiClient, fakeService, providerFromEnv } = await import('@credalent/ai');
 const { ASSESSMENT_QUEUE, createAssessmentHandlers, createGuideDrafter, createMatchReads, readAssessmentAsSystem } =
   await import('@credalent/assessment/composition');
 const { createAudit } = await import('@credalent/audit/composition');
@@ -85,6 +85,7 @@ const {
   ContradictionResolvedV1,
   EvidenceMappedV1,
   EvidenceMappingFailedV1,
+  EvidenceCodeReadingRequestedV1,
   EvidenceMappingRequestedV1,
   EvidenceRecordedV1,
   EvidenceRequestAnsweredV1,
@@ -100,6 +101,7 @@ const {
   createApplicationReceivedHandler,
   createReleasedReadsHandler,
   createMatchEvidence,
+  createCodeReadingHandlers,
   createEvidenceMappingHandlers,
   createEvidenceSearchHandler,
   createFileReadHandlers,
@@ -163,12 +165,13 @@ const {
   createWorkspaces,
   settingsAsSystem,
 } = await import('@credalent/workspaces/composition');
-const { CatalogueEvalRequestedV1, JobPublishedV1, JobUnpublishedV1, RubricApprovedV1 } =
+const { CatalogueEvalRequestedV1, JobCodeReadingOnV1, JobPublishedV1, JobUnpublishedV1, RubricApprovedV1 } =
   await import('@credalent/jobs');
 const {
   CATALOGUE_EVAL_QUEUE,
   createApprovedRubricReads,
   createCatalogueEvalHandler,
+  readCodeReadingOnAsSystem,
   createJobs,
   readJobAsSystem,
   readJobDomainAsSystem,
@@ -231,6 +234,10 @@ const OUTBOXES = [
 const model = env.AZURE_OPENAI_RESOURCE_NAME !== undefined || env.AI_PROVIDER === 'fake';
 const mapping = mapsEvidence({ model, githubApp: !!githubApp, fileReading });
 const catalogueEval = model && env.CATALOGUE_EVAL === 'on';
+// The code reading (AIV-P1-194) needs the reader app, mapping (to re-score) and the Python AI service, which the fake
+// provider stands in for locally and in tests.
+const aiService = aiServiceFromEnv(process.env);
+const codeReading = mapping && !!githubApp && (!!aiService || env.AI_PROVIDER === 'fake');
 const QUEUES: Record<string, string> = {
   // Nothing handles a new person yet: completed on arrival by `acknowledgeUnhandled`, its row kept in candidates.outbox.
   [PersonCreatedV1.type]: UNHANDLED_QUEUE,
@@ -288,6 +295,11 @@ const QUEUES: Record<string, string> = {
   // The catalogue draft eval (AIV-P2-048) runs only with a model and CATALOGUE_EVAL=on; otherwise its requests wait in
   // jobs.outbox, and the page says the run could not run once it times out.
   ...(catalogueEval && { [CatalogueEvalRequestedV1.type]: CATALOGUE_EVAL_QUEUE }),
+  // The code reading turned on for a job, and each reading asked for (AIV-P1-194): otherwise they wait in their outboxes.
+  ...(codeReading && {
+    [JobCodeReadingOnV1.type]: EVIDENCE_QUEUE,
+    [EvidenceCodeReadingRequestedV1.type]: EVIDENCE_QUEUE,
+  }),
   ...(githubApp && {
     [RepositoryReadRequestedV1.type]: EVIDENCE_QUEUE,
     [RepositoryRefreshRequestedV1.type]: EVIDENCE_QUEUE,
@@ -652,6 +664,25 @@ if (env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY && env.GITHUB_APP_INSTALLATI
     createProfileExpansionHandler({ github, scheduler, now, ...testingReads }),
     createRepositoryRefreshHandler({ github, scheduler, now, ...testingReads }),
   );
+  if (codeReading) {
+    const provider = providerFromEnv(process.env, appCredential);
+    evidenceHandlers.push(
+      ...createCodeReadingHandlers({
+        ai: createAiClient({
+          provider,
+          service: aiService ?? fakeService(provider),
+          budget: createAiTokenBudget(sideDb),
+        }),
+        github,
+        readingOn: readCodeReadingOnAsSystem,
+        ...createApprovedRubricReads(),
+        applications: createApplicationReads(),
+        readPerson: readPersonAsSystem,
+        scheduler,
+        now,
+      }),
+    );
+  }
 }
 // shortcut: without the GitHub App, repository reads (and, without CV parsing too, arrivals) wait unsent in their
 // outboxes until the owner provisions the app and its Key Vault secrets (AIV-P1-074).

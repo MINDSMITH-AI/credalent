@@ -1,0 +1,81 @@
+# AIV-P1-194: Tests share state and order: level 1. Synthetic repository; the grade is the synthetic senior engineer's, by hand.
+id: order-dependent
+people: [Hessa Al Mazrouei]
+input:
+  competency:
+    name: Test automation design
+    anchors:
+      1:
+        - 'tests only check that a page loads or a call returns'
+        - 'fixed sleeps instead of waits on a condition'
+        - "tests depend on each other's order or shared state"
+      3:
+        - 'assertions on behaviour (what the user sees or the API returns), not only presence'
+        - 'each test sets up its own data in code and runs alone'
+        - 'waits on conditions, no fixed sleeps'
+        - 'runs in CI'
+      5:
+        - 'edge and failure cases covered (invalid input, timeouts, error responses)'
+        - 'clear structure (page objects, fixtures or helpers shared across specs)'
+        - 'stable in CI over its history'
+        - 'the suite catches deliberately introduced bugs (shown by mutation testing)'
+  languages: ['TypeScript']
+  paths: ['tests/account.spec.ts']
+sources:
+  - id: S1
+    kind: repo
+    text: |
+      import { test, expect } from '@playwright/test';
+
+      let userId: string;
+
+      test.describe.serial('account', () => {
+        test('1 create', async ({ request }) => {
+          const res = await request.post('/users', { data: { name: 'demo' } });
+          userId = (await res.json()).id;
+          expect(res.status()).toBe(201);
+        });
+
+        test('2 rename uses the user from test 1', async ({ request }) => {
+          const res = await request.patch(`/users/${userId}`, { data: { name: 'demo2' } });
+          expect(res.ok()).toBe(true);
+        });
+
+        test('3 delete', async ({ request }) => {
+          await request.delete(`/users/${userId}`);
+        });
+      });
+expected:
+  match:
+    level: 1
+    reason: null
+# Hand-written recorded answer (AIV-P1-194): not recorded from a model. A live recording is owed at the next
+# `ai-eval` live run the owner starts; the prompt hash makes a prompt change refuse it.
+recorded:
+  promptVersion: evidence.readCode@1
+  promptHash: '4ba98bb3eddf'
+  output:
+    {
+      'level': 1,
+      'reason': null,
+      'purpose': 'unclear',
+      'language': 'TypeScript',
+      'findings':
+        [
+          {
+            'anchorLevel': 1,
+            'observation': 'A module variable carries the user id from one test into the next.',
+            'sourceId': 'S2',
+            'startLine': 3,
+            'endLine': 8,
+          },
+          {
+            'anchorLevel': 1,
+            'observation': 'The serial block makes later tests depend on the first one passing.',
+            'sourceId': 'S2',
+            'startLine': 5,
+            'endLine': 13,
+          },
+        ],
+      'limit': 'One spec read; does not show whether other files isolate their data.',
+    }

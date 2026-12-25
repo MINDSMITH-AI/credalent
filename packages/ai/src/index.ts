@@ -131,6 +131,16 @@ export {
   assistantAnswerRequest,
   assistantAnswerSchema,
 } from './prompts/assistant.answer.ts';
+export {
+  CODE_PURPOSES,
+  codeLines,
+  readCodeRequest,
+  readCodeSources,
+  READ_CODE_VERSION,
+  type CodePurpose,
+  type CodeReadingAnswer,
+  type ReadCodeInput,
+} from './prompts/evidence.readCode.ts';
 export { aiServiceFromEnv, fakeService, warmAiService, type AiService } from './service.ts';
 export { draftWithoutProxies, isProxyLine, type GuardNote } from './proxyGuard.ts';
 export { britishSpelling, oneCompetencyPerLine } from './draftTidy.ts';

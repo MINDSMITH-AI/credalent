@@ -1,0 +1,79 @@
+# AIV-P1-194: Thread.sleep and order-shared static: level 1. Synthetic repository; the grade is the synthetic senior engineer's, by hand.
+id: junit-bad
+people: [Hessa Al Mazrouei]
+input:
+  competency:
+    name: Test automation design
+    anchors:
+      1:
+        - 'tests only check that a page loads or a call returns'
+        - 'fixed sleeps instead of waits on a condition'
+        - "tests depend on each other's order or shared state"
+      3:
+        - 'assertions on behaviour (what the user sees or the API returns), not only presence'
+        - 'each test sets up its own data in code and runs alone'
+        - 'waits on conditions, no fixed sleeps'
+        - 'runs in CI'
+      5:
+        - 'edge and failure cases covered (invalid input, timeouts, error responses)'
+        - 'clear structure (page objects, fixtures or helpers shared across specs)'
+        - 'stable in CI over its history'
+        - 'the suite catches deliberately introduced bugs (shown by mutation testing)'
+  languages: ['Java']
+  paths: ['src/test/java/invoices/FlowTest.java']
+sources:
+  - id: S1
+    kind: repo
+    text: |
+      import org.junit.jupiter.api.*;
+
+      final @TestMethodOrder(MethodOrderer.OrderAnnotation.class) class FlowTest {
+        static String id;
+
+        @Test
+        @Order(1)
+        void create() throws Exception {
+          id = Api.createInvoice();
+          Thread.sleep(5000);
+        }
+
+        @Test
+        @Order(2)
+        void pay() {
+          Api.pay(id);
+        }
+      }
+expected:
+  match:
+    level: 1
+    reason: null
+# Hand-written recorded answer (AIV-P1-194): not recorded from a model. A live recording is owed at the next
+# `ai-eval` live run the owner starts; the prompt hash makes a prompt change refuse it.
+recorded:
+  promptVersion: evidence.readCode@1
+  promptHash: '2d4810c520d7'
+  output:
+    {
+      'level': 1,
+      'reason': null,
+      'purpose': 'unclear',
+      'language': 'Java',
+      'findings':
+        [
+          {
+            'anchorLevel': 1,
+            'observation': 'The second test pays the invoice the first test created.',
+            'sourceId': 'S2',
+            'startLine': 3,
+            'endLine': 5,
+          },
+          {
+            'anchorLevel': 1,
+            'observation': 'A five second sleep waits for creation and nothing is asserted.',
+            'sourceId': 'S2',
+            'startLine': 9,
+            'endLine': 12,
+          },
+        ],
+      'limit': 'One test class read; does not show what the API client checks.',
+    }

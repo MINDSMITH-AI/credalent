@@ -17,6 +17,7 @@ import {
 } from '../domain/corroboration.ts';
 import type { EvidenceItem, SourceKind } from '../domain/evidence.ts';
 import { isSkillMention } from '../domain/cv.ts';
+import { CODE_READING_SPAN } from '../domain/codeReading.ts';
 import { groupOrigins } from '../domain/fingerprint.ts';
 import {
   awaitDefence,
@@ -392,7 +393,10 @@ export async function mapEvidence(
     if (
       (i.source.kind !== 'interview_note' || i.competencies.length === 0) &&
       !isSkillMention(i) &&
-      i.limit !== README_LIMIT
+      i.limit !== README_LIMIT &&
+      // SAFETY: the model's own reading of the code (AIV-P1-194) is never read back as a source: mapped again it could be
+      // corroborated by another source and counted twice. Its link stays Candidate-submitted, as the reading stored it.
+      i.excerptSpan !== CODE_READING_SPAN
     )
       bySource.set(i.sourceId, [...(bySource.get(i.sourceId) ?? []), i]);
   const mapSources: MapSource[] = [];

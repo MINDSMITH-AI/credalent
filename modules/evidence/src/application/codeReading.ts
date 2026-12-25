@@ -1,0 +1,291 @@
+import {
+  AiUnavailable,
+  BudgetExceeded,
+  codeLines,
+  ContentFiltered,
+  detectUnusualContent,
+  InvalidCitation,
+  MAX_SOURCE_CHARS,
+  readCodeSources,
+  SchemaMismatch,
+  SourceTooLong,
+  UncitedOutput,
+  type CodeReadingAnswer,
+  type ReadCodeInput,
+} from '@credalent/ai';
+import type { Tx } from '@credalent/db';
+import type { Steps } from '@credalent/db/consumer';
+import type { WorkspaceContext } from '@credalent/workspaces';
+import {
+  CODE_READING_LIMIT,
+  CODE_READING_SPAN,
+  isSettled,
+  linkLevel,
+  readingExcerpt,
+  readingStrength,
+  readmeFirstSection,
+  type CodeFinding,
+  type CodeReading,
+} from '../domain/codeReading.ts';
+import type { EvidenceItem } from '../domain/evidence.ts';
+import type { Ports } from './evidence.ts';
+import { classifyAuthorship, parseRepositoryUrl, provenLogin, testFileExcerpt } from '../domain/repository.ts';
+import { fitSources } from './mapping.ts';
+import { authorshipOf, type GitHubPort, type RepositoryReadStore } from './repositoryRead.ts';
+
+export type CodeReadingStore = {
+  /** `lock` holds the rows until commit, so two runs for one candidate and job replace each other's link in turn. */
+  list(workspaceId: string, candidateId: string, jobId: string, lock?: boolean): Promise<CodeReading[]>;
+  save(reading: CodeReading): Promise<void>;
+  /** The reading's evidence item with its one link. */
+  insertItem(item: EvidenceItem, link: { jobId: string; competencyId: string; level: number }): Promise<void>;
+  /** Takes a replaced reading's link away, so it counts nowhere; its item stays as history. */
+  unlink(workspaceId: string, itemId: string): Promise<void>;
+};
+
+export type CodeReadingPorts = {
+  storeFor(tx: Tx): CodeReadingStore;
+  readStoreFor(tx: Tx): RepositoryReadStore;
+  github: Pick<GitHubPort, 'fileText'>;
+  /** The job's competencies with code anchors; none when a person has not turned the reading on (AIV-P1-194). */
+  asks(
+    tx: Tx,
+    workspaceId: string,
+    jobId: string,
+  ): Promise<{ id: string; name: string; anchors: ReadCodeInput['competency']['anchors'] }[]>;
+  /** The `evidence.readCode` call through `@credalent/ai`, which redacts, charges and checks every citation. */
+  read(workspaceId: string, jobId: string, input: ReadCodeInput): Promise<CodeReadingAnswer>;
+  /** Re-scores the candidate for the job once the links changed. */
+  requestMapping(tx: Tx, workspaceId: string, candidateId: string, jobId: string): Promise<void>;
+  promptVersion: string;
+  model: string;
+  newId(): string;
+  now(): Date;
+};
+
+/** An answer no retry can fix, or a text the model refuses: "Code could not be read this time". */
+const unreadable = (error: unknown) =>
+  error instanceof SchemaMismatch ||
+  error instanceof InvalidCitation ||
+  error instanceof UncitedOutput ||
+  error instanceof ContentFiltered ||
+  error instanceof SourceTooLong ||
+  (error instanceof AiUnavailable && !error.transient);
+
+/**
+ * The worker job `evidence.code-reading` (AIV-P1-194): reads the candidate's own files, chosen when the repository was
+ * read (AIV-P1-193), against each anchored competency of a job that asks for it. Read first, call outside, write last
+ * (AIV-P1-422). Returns true when the workspace's daily AI budget stopped it, so it is asked again after the reset.
+ * `last`: the delivery that dead-letters on a throw, so what is still being read says it could not be.
+ */
+export async function readCandidateCode(
+  ports: CodeReadingPorts,
+  steps: Steps,
+  workspaceId: string,
+  candidateId: string,
+  jobId: string,
+  last = false,
+): Promise<{ budgetSpent: boolean }> {
+  const todo = await steps.read(async (tx) => {
+    const competencies = await ports.asks(tx, workspaceId, jobId);
+    if (!competencies.length) return [];
+    const reads = ports.readStoreFor(tx);
+    const store = ports.storeFor(tx);
+    const proofs = await reads.proofs(workspaceId, [candidateId]);
+    const earlier = await store.list(workspaceId, candidateId, jobId);
+    const out = [];
+    for (const { read, source } of await reads.listForCandidates(workspaceId, [candidateId])) {
+      const authorship = read.status === 'read' ? authorshipOf(read) : null;
+      const cls = authorship && classifyAuthorship(authorship);
+      // Nothing of a repository with no commit matched to the candidate is theirs to judge (AIV-P1-459).
+      if (!cls || cls === 'unmatched' || !read.codeSelection) continue;
+      const { commitSha, competencies: chosen } = read.codeSelection;
+      for (const competency of competencies) {
+        const files = chosen.find((c) => c.competencyId === competency.id);
+        if (!files) continue;
+        const before = earlier.find((r) => r.sourceId === read.sourceId && r.competencyId === competency.id);
+        if (before && before.commitSha === commitSha && isSettled(before.status)) continue;
+        const pending: CodeReading = {
+          workspaceId,
+          candidateId,
+          jobId,
+          competencyId: competency.id,
+          sourceId: read.sourceId,
+          status: 'pending',
+          commitSha,
+          level: null,
+          purpose: null,
+          language: null,
+          findings: [],
+          limit: null,
+          filesRead: 0,
+          filesEligible: files.read.length + files.skipped,
+          promptVersion: ports.promptVersion,
+          model: ports.model,
+          itemId: before?.itemId ?? null,
+          updatedAt: ports.now(),
+        };
+        // Saved now, so the profile says "Reading the code…" while the model is asked. An earlier commit's reading
+        // stays shown, with the link it counts, until this one has an answer.
+        if (files.read.length && !before?.itemId) await store.save(pending);
+        out.push({
+          pending,
+          competency,
+          paths: files.read,
+          url: read.url,
+          languages: Object.keys(read.languages ?? {}),
+          synthetic: source.synthetic,
+          strength: readingStrength(cls, !!provenLogin(read, proofs)),
+        });
+      }
+    }
+    return out;
+  });
+  if (!todo.length) return { budgetSpent: false };
+
+  const results: { reading: CodeReading; synthetic: boolean; strength: EvidenceItem['strength']; name: string }[] = [];
+  let budgetSpent = false;
+  for (const { pending, competency, paths, url, languages, synthetic, strength } of todo) {
+    const done = (change: Partial<CodeReading>) =>
+      results.push({
+        reading: { ...pending, ...change, updatedAt: ports.now() },
+        synthetic,
+        strength,
+        name: competency.name,
+      });
+    // No eligible file of the candidate's own: a gap, no model call (AIV-P1-193).
+    if (!paths.length) {
+      done({ status: 'not_enough_code' });
+      continue;
+    }
+    if (budgetSpent) {
+      done({ status: 'budget' });
+      continue;
+    }
+    try {
+      const repo = parseRepositoryUrl(url);
+      const fetched: { id: string; path: string; text: string }[] = [];
+      let readme: string | undefined;
+      if (repo) {
+        for (const path of paths) {
+          const text = await ports.github.fileText(repo.owner, repo.name, path, pending.commitSha);
+          if (text !== null) fetched.push({ id: path, path, text });
+        }
+        const about = await ports.github.fileText(repo.owner, repo.name, 'README.md', pending.commitSha);
+        if (about) readme = readmeFirstSection(about);
+      }
+      // Never truncated: a file over the source cap is left out, so no citation points past what the model saw.
+      // shortcut: the line numbers add to a file's length, so a file just under the 64 KB selection cap can be left out.
+      const files = fitSources(fetched.map((f) => ({ ...f, text: f.text }))).sent.filter(
+        (f) => f.text.length + codeLines(f.text).length * 8 <= MAX_SOURCE_CHARS,
+      );
+      if (!files.length) {
+        done({ status: 'failed' });
+        continue;
+      }
+      const input = { competency, files, languages, readme };
+      const answer = await ports.read(workspaceId, jobId, input);
+      if (answer.level === null) {
+        done({ status: 'not_enough_code', filesRead: files.length, purpose: answer.purpose });
+        continue;
+      }
+      const { fileOf } = readCodeSources(input);
+      const findings = answer.findings.flatMap(({ anchorLevel, observation, sourceId, startLine, endLine }) => {
+        const file = fileOf(sourceId);
+        if (!file) return [];
+        const cited = codeLines(file.text)
+          .slice(startLine - 1, endLine)
+          .join('\n');
+        const excerpt = testFileExcerpt(cited, detectUnusualContent(cited)) ?? '';
+        return [{ anchorLevel, observation, path: file.path, startLine, endLine, excerpt } satisfies CodeFinding];
+      });
+      done({
+        status: 'read',
+        level: answer.level,
+        purpose: answer.purpose,
+        language: answer.language,
+        limit: answer.limit,
+        findings,
+        filesRead: files.length,
+      });
+    } catch (error) {
+      if (error instanceof BudgetExceeded) {
+        budgetSpent = true;
+        done({ status: 'budget' });
+      } else if (unreadable(error) || last) done({ status: 'failed' });
+      else throw error;
+    }
+  }
+
+  await steps.write(async (tx) => {
+    const store = ports.storeFor(tx);
+    const earlier = await store.list(workspaceId, candidateId, jobId, true);
+    let changed = false;
+    for (const { reading, synthetic, strength, name } of results) {
+      const before = earlier.find(
+        (r) => r.sourceId === reading.sourceId && r.competencyId === reading.competencyId,
+      )?.itemId;
+      // A budget stop keeps the earlier reading and its link: nothing was read to replace it with.
+      if (before && reading.status === 'budget') continue;
+      let itemId: string | null = null;
+      if (before) {
+        await store.unlink(workspaceId, before);
+        changed = true;
+      }
+      if (reading.status === 'read' && reading.level !== null) {
+        itemId = ports.newId();
+        await store.insertItem(
+          {
+            id: itemId,
+            workspaceId,
+            sourceId: reading.sourceId,
+            candidateId,
+            excerpt: readingExcerpt(name, reading.level, reading.findings),
+            excerptSpan: CODE_READING_SPAN,
+            provenance: 'submitted',
+            strength,
+            limit: `${reading.limit} ${CODE_READING_LIMIT}`,
+            synthetic,
+            createdAt: reading.updatedAt,
+          },
+          { jobId, competencyId: reading.competencyId, level: linkLevel(reading.level, strength) },
+        );
+        changed = true;
+      }
+      await store.save({ ...reading, itemId });
+    }
+    if (changed) await ports.requestMapping(tx, workspaceId, candidateId, jobId);
+  });
+  return { budgetSpent };
+}
+
+/** A reading as the profile shows it: the repository's name and address beside it. */
+export type CodeReadingView = Omit<CodeReading, 'workspaceId' | 'candidateId' | 'jobId' | 'updatedAt'> & {
+  repository: string;
+  /** `https://github.com/<owner>/<repo>`; a cited line opens at `<url>/blob/<commitSha>/<path>`. */
+  url: string;
+};
+
+export function codeReadingUseCases(
+  ports: Pick<Ports, 'authorize' | 'candidateJob'> & Pick<CodeReadingPorts, 'storeFor' | 'readStoreFor'>,
+) {
+  return {
+    /** The candidate's readings for the job: summaries and cited lines only, never a whole file (AGENTS.md 1.9). */
+    async listCodeReadings(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<CodeReadingView[]> {
+      // SAFETY: authorised against the candidate's application to this job: an ungranted member is refused (ADR-005).
+      await ports.authorize(ctx, 'candidate.view', (await ports.candidateJob(ctx, candidateId, jobId)) ?? undefined);
+      const readings = await ports.storeFor(ctx.tx).list(ctx.workspaceId, candidateId, jobId);
+      if (!readings.length) return [];
+      const sources = new Map(
+        (await ports.readStoreFor(ctx.tx).listForCandidates(ctx.workspaceId, [candidateId])).map((r) => [
+          r.read.sourceId,
+          { repository: r.source.label, url: r.read.url },
+        ]),
+      );
+      return readings.flatMap(({ workspaceId: _w, candidateId: _c, jobId: _j, updatedAt: _u, ...reading }) => {
+        const source = sources.get(reading.sourceId);
+        return source ? [{ ...reading, ...source }] : [];
+      });
+    },
+  };
+}

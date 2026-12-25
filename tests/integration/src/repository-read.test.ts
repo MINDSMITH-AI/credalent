@@ -14,6 +14,8 @@ import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createConsumer, type Delivery, type Handler, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
 import {
+  EvidenceCodeReadingRequestedV1,
+  EvidenceMappingRequestedV1,
   RepositoryReadRequestedV1,
   RepositoryRefreshRequestedV1,
   SKILL_SIGNALS_VERSION,
@@ -21,6 +23,8 @@ import {
   type SkillGradeView,
 } from '@credalent/evidence';
 import {
+  createCodeReadingHandlers,
+  createEvidenceMappingHandlers,
   createEvidence,
   createRepositoryReadHandler,
   createRepositoryRefreshHandler,
@@ -29,7 +33,9 @@ import {
 } from '@credalent/evidence/composition';
 import { log } from '@credalent/observability';
 import type { JobsContract } from '@credalent/jobs';
-import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
+import { createApprovedRubricReads, createJobs, readCodeReadingOnAsSystem } from '@credalent/jobs/composition';
+import { createAiClient, fakeProvider, memoryTokenBudget, type AiClient, type TokenBudgetStore } from '@credalent/ai';
+import { readPersonAsSystem } from '@credalent/candidates/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -1993,5 +1999,216 @@ describe('Feature: Deterministic choice of the candidate files to read (AIV-P1-1
         { competencyId: cypressJob.design, read: bySeed(cypress), skipped: 2 },
       ],
     });
+  });
+});
+
+// --- AIV-P1-194: the AI reading of the candidate's own code -------------------------------------------------------
+
+/** A model answer for the code reading: two findings on the one file sent (S2; S1 is the README). */
+const reading = (level: number, over: { startLine?: number } = {}) => ({
+  level,
+  reason: null,
+  purpose: 'production',
+  language: 'TypeScript',
+  findings: [1, 2].map((line) => ({
+    anchorLevel: 3,
+    observation: 'Waits a fixed time for the page.',
+    sourceId: 'S2',
+    startLine: over.startLine ?? line,
+    endLine: over.startLine ?? line,
+  })),
+  limit: 'One file read.',
+});
+
+describe('Feature: AI reading of the candidate code against the anchored levels (AIV-P1-194)', () => {
+  const HEAD = 'c0de194'.padEnd(40, '0');
+  const SPEC = [
+    "import { test } from '@playwright/test';",
+    "test('pays by card', async ({ page }) => {",
+    '  await page.waitForTimeout(3000); // synthetic-code-marker',
+    '});',
+  ].join('\n');
+  let qa: { id: string; design: string };
+  let asked = 0;
+
+  const run = async (candidateId: string, output: () => unknown, budget: TokenBudgetStore = memoryTokenBudget()) => {
+    const ai = createAiClient({
+      provider: fakeProvider(),
+      budget,
+      service: async () => {
+        asked++;
+        return { output: JSON.stringify(output()), usage: { inputTokens: 100, outputTokens: 10 } };
+      },
+    });
+    const handlers = createCodeReadingHandlers({
+      ai,
+      github: githubConfig(),
+      readingOn: readCodeReadingOnAsSystem,
+      ...createApprovedRubricReads(),
+      applications: { jobsForCandidate: async () => [qa.id], candidatesForJob: async () => [candidateId] },
+      readPerson: readPersonAsSystem,
+      scheduler,
+      now: () => NOW,
+    });
+    return consume(
+      [
+        newEnvelope(EvidenceCodeReadingRequestedV1, {
+          workspaceId: w1,
+          payload: { candidateId, jobId: qa.id },
+          occurredAt: NOW,
+        }),
+      ],
+      handlers,
+    );
+  };
+  const readings = (candidateId: string) => as(ALEX, w1, (ctx) => evidence.listCodeReadings(ctx, candidateId, qa.id));
+  const links = async (candidateId: string) =>
+    (await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, candidateId, qa.id))).flatMap((i) =>
+      i.competencies.length
+        ? [{ strength: i.strength, provenance: i.provenance, level: i.competencies[0]?.level }]
+        : [],
+    );
+
+  /** A new candidate whose repository was read, with one spec of her own chosen. */
+  const candidate = async (name: string, repo: string) => {
+    appliedTo = [qa.id];
+    repos.set(`${HESSA}/${repo}`, {
+      paths: ['README.md', 'playwright.config.ts', 'tests/e2e/checkout.spec.ts'],
+      files: { 'README.md': '# Checkout', 'tests/e2e/checkout.spec.ts': SPEC },
+      commits: commits(3, { sha: HEAD, login: HESSA, files: ['tests/e2e/checkout.spec.ts'] }),
+    });
+    const hessa = await person(name);
+    await read(hessa, HESSA, HESSA, repo);
+    return hessa;
+  };
+
+  beforeAll(async () => {
+    qa = await anchoredJob('Suites in Playwright that are easy to change.');
+  });
+
+  it('Scenario: nothing is read until a person turns it on for the job, and an interviewer cannot', async () => {
+    const hessa = await candidate('Tarek Mansour', 'reading-off');
+    const before = asked;
+    expect(await run(hessa.id, () => reading(3))).toEqual(['complete']);
+    expect(asked).toBe(before);
+    expect(await readings(hessa.id)).toEqual([]);
+    await expect(as(LINA, w1, (ctx) => jobs.setCodeReading(ctx, qa.id, true))).rejects.toThrow();
+    await as(ALEX, w1, (ctx) => jobs.setCodeReading(ctx, qa.id, true));
+    const [audited] = await rows(
+      w1,
+      sql`select after from audit.entry where subject_id = ${qa.id} and action = 'job.details_updated' order by occurred_at desc limit 1`,
+    );
+    expect(audited?.['after']).toEqual({ changed: 'code_reading_on' });
+  });
+
+  // SAFETY: mutation check: readingStrength returning 'strong' -> this test failed
+  // SAFETY: mutation check: the authorize call removed from listCodeReadings -> this test failed
+  it('Scenario: a level 5 reading is stored capped at Medium, submitted, with its cited lines, and nothing in the logs', async () => {
+    const hessa = await candidate('Hessa Al Mazrouei', 'reading-solid');
+    const logged = [vi.spyOn(log, 'info'), vi.spyOn(log, 'warn'), vi.spyOn(log, 'error')];
+    try {
+      expect(await run(hessa.id, () => reading(5))).toEqual(['complete']);
+      const lines = JSON.stringify(logged.flatMap((spy) => spy.mock.calls));
+      for (const leaked of ['synthetic-code-marker', 'checkout.spec', 'Waits a fixed time', HESSA])
+        expect(lines).not.toContain(leaked);
+    } finally {
+      for (const spy of logged) spy.mockRestore();
+    }
+    expect(await links(hessa.id)).toEqual([{ strength: 'medium', provenance: 'submitted', level: 4 }]);
+    const [saved] = await readings(hessa.id);
+    expect(saved).toMatchObject({ status: 'read', level: 5, filesRead: 1, filesEligible: 1, commitSha: HEAD });
+    expect(saved?.findings[0]).toMatchObject({
+      path: 'tests/e2e/checkout.spec.ts',
+      startLine: 1,
+      endLine: 1,
+      excerpt: "import { test } from '@playwright/test';",
+    });
+
+    // The same commit is not read twice.
+    const before = asked;
+    await run(hessa.id, () => reading(1));
+    expect(asked).toBe(before);
+
+    // RLS with the repository filter removed: another workspace sees no reading.
+    expect(await rows(w2, sql`select source_id from evidence.code_reading`)).toEqual([]);
+    expect((await rows(w1, sql`select source_id from evidence.code_reading`)).length).toBeGreaterThan(0);
+    // SAFETY: an interviewer not granted the job is refused, and nothing is sent.
+    await expect(as(LINA, w1, (ctx) => evidence.listCodeReadings(ctx, hessa.id, qa.id))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+  });
+
+  // SAFETY: mutation check: the CODE_READING_SPAN filter removed from mapEvidence -> this test failed
+  it('Scenario: the reading is never sent back to the mapping model, so nothing can corroborate it', async () => {
+    const hessa = await candidate('Paolo Garcia', 'reading-mapped');
+    await run(hessa.id, () => reading(3));
+    const sent: string[] = [];
+    const mappers = createEvidenceMappingHandlers({
+      ai: {
+        generateStructured: async (input: { sources: readonly { text: string }[] }) => {
+          sent.push(...input.sources.map((source) => source.text));
+          return { links: [], changes: [] };
+        },
+      } as unknown as AiClient,
+      ...createApprovedRubricReads(),
+      applications: { jobsForCandidate: async () => [qa.id], candidatesForJob: async () => [hessa.id] },
+      applicationOf: async () => null,
+      readPerson: readPersonAsSystem,
+      scheduler,
+      now: () => NOW,
+    });
+    await consume(
+      [
+        newEnvelope(EvidenceMappingRequestedV1, {
+          workspaceId: w1,
+          payload: { candidateId: hessa.id, jobId: qa.id },
+          occurredAt: NOW,
+        }),
+      ],
+      mappers,
+    );
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.join()).not.toContain('Level 3 of 5 on');
+    // The reading keeps its own link beside the run: submitted, never "Independently corroborated".
+    expect((await links(hessa.id)).map((l) => l.provenance)).toEqual(['submitted']);
+  });
+
+  it('Scenario: a citation of lines the file does not hold is asked once more, then nothing is scored', async () => {
+    const hessa = await candidate('Maria Santos', 'reading-bad');
+    const before = asked;
+    expect(await run(hessa.id, () => reading(3, { startLine: 400 }))).toEqual(['complete']);
+    expect(asked - before).toBe(2);
+    expect((await readings(hessa.id))[0]).toMatchObject({ status: 'failed', level: null, findings: [] });
+    expect(await links(hessa.id)).toEqual([]);
+  });
+
+  it('Scenario: a spent budget reads nothing, says so and asks again after the reset', async () => {
+    const hessa = await candidate('Noura Al Ketbi', 'reading-budget');
+    const before = [asked, scheduled.length] as const;
+    expect(await run(hessa.id, () => reading(3), memoryTokenBudget(0))).toEqual(['complete']);
+    expect(asked).toBe(before[0]);
+    expect((await readings(hessa.id))[0]?.status).toBe('budget');
+    expect(scheduled.length).toBe(before[1] + 1);
+    expect(await links(hessa.id)).toEqual([]);
+    // Asked again, it is read: a budget stop is not an answer.
+    await run(hessa.id, () => reading(3));
+    expect((await readings(hessa.id))[0]?.status).toBe('read');
+  });
+
+  it('a budget stop on a newer commit keeps the earlier reading and its link', async () => {
+    const who = await candidate('Arjun Menon', 'reading-newer');
+    await run(who.id, () => reading(3));
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(
+        sql`update evidence.repository_read set code_selection = jsonb_set(code_selection, '{commitSha}', '"f00d194"')
+            where candidate_id = ${who.id}`,
+      ),
+    );
+    await run(who.id, () => reading(1), memoryTokenBudget(0));
+    expect((await readings(who.id))[0]).toMatchObject({ status: 'read', level: 3, commitSha: HEAD });
+    expect((await links(who.id)).map((l) => l.level)).toEqual([3]);
+    // Read once the budget allows, the newer commit's answer replaces the link.
+    await run(who.id, () => reading(1));
+    expect((await links(who.id)).map((l) => l.level)).toEqual([1]);
   });
 });

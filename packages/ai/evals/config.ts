@@ -15,6 +15,7 @@ import { compareExcerptsRequest, flaggedPairs } from '../src/prompts/evidence.co
 import { draftRequestRequest } from '../src/prompts/evidence.draftRequest.ts';
 import { firstPassRequest } from '../src/prompts/evidence.firstPass.ts';
 import { assistantAnswerRequest } from '../src/prompts/assistant.answer.ts';
+import { readCodeRequest } from '../src/prompts/evidence.readCode.ts';
 import { explainRankingRequest } from '../src/prompts/assessment.explainRanking.ts';
 import {
   compareTradeoffsRequest,
@@ -52,6 +53,18 @@ const firstPassInput = z.object({
     )
     .min(1),
 });
+// A code reading case (AIV-P1-194): the competency with its anchors, and each source's repository path, in order.
+const anchorList = z.array(z.string().min(1));
+const readCodeInput = z.object({
+  competency: z.object({ name: z.string().min(1), anchors: z.object({ 1: anchorList, 3: anchorList, 5: anchorList }) }),
+  languages: z.array(z.string()),
+  paths: z.array(z.string().min(1)),
+  readme: z.string().optional(),
+});
+export const readCodeOf = (golden: Pick<GoldenCase, 'input' | 'sources'>) => {
+  const { paths, ...input } = readCodeInput.parse(golden.input);
+  return { ...input, files: golden.sources.map((s, i) => ({ path: paths[i] ?? '', text: s.text })) };
+};
 const pairsInput = z.object({ pairs: z.array(z.tuple([z.string(), z.string()])).min(1) });
 // A competency may carry the guide the jobs module reads from the catalogue (AIV-P1-557): its five level descriptions,
 // indicators and code anchors, as the mapping prompt sends them.
@@ -240,6 +253,8 @@ export const taskThresholds: Record<
     suggestions?: string;
   }
 > = {
+  // AIV-P1-194: the ship gate (the same level on at least 80%; within one level on every case is eval.test.ts's).
+  'evidence.readCode': { statements: [], fieldMatch: 0.8, judge: 1 },
   // AIV-P2-083: a competency name is free text a live model never words like the golden case, so its names match by
   // meaning (the LLM matcher, its verdicts recorded per case); enums, ids, emails and phones stay exact everywhere.
   // AIV-P2-085: a suggestion is scored by what it is, not by whether it is the golden pair, which is one good answer of
@@ -480,6 +495,13 @@ export const runners: Record<string, Runner> = {
   // AIV-P1-025: the CV text Document Intelligence extracted is the one source, as the evidence module sends it.
   'evidence.parseCv': (ai, golden, workspaceId) =>
     ai.generateStructured({ ...parseCvRequest(golden.sources), workspaceId, identifiers: identifiersOf(golden) }),
+  // AIV-P1-194: the candidate's files as sources behind the README, through the AI service.
+  'evidence.readCode': (ai, golden, workspaceId) =>
+    ai.generateStructured({
+      ...readCodeRequest(readCodeOf(golden)),
+      workspaceId,
+      identifiers: identifiersOf(golden),
+    }),
   // AIV-P2-068: the recruiter's question in the prompt, the page's sources as sources, through the AI service.
   'assistant.answer': (ai, golden, workspaceId) =>
     ai.generateStructured({
@@ -621,6 +643,8 @@ export const liveTaskTokenCap: Record<string, number> = {
   'evidence.firstPass': 25_000, // 19,626 (AIV-P1-020, one run)
   'evidence.mapToSkill': 15000,
   'evidence.mapToCompetency': 55_000, // 42,592 (AIV-P1-467, 23 cases; AIV-P1-557 adds two cases with a guide, not measured live: the live run is owed under #1604)
+  // not measured live: a live recording is owed (AIV-P1-194); thirteen cases of about 2,000 tokens with headroom
+  'evidence.readCode': 40_000,
   'evidence.parseCv': 30_000, // 23,133 (AIV-P1-155); 25,291 the most of four live runs on @6 (AIV-P1-159)
   // 71,373 and 90,703 on two live runs of all 15 cases, the 4 stored-transcript ones with Priya's hour-long call (AIV-P2-101)
   'interviews.mapSummary': 130_000,

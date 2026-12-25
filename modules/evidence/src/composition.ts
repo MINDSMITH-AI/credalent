@@ -1,5 +1,7 @@
 // Builds the evidence module for an app (ADR-002: only apps import this).
 import { authorshipOf } from './application/repositoryRead.ts';
+import { codeReadingUseCases, readCandidateCode, type CodeReadingPorts } from './application/codeReading.ts';
+import { codeReadingStore } from './infrastructure/codeReadingStore.ts';
 import { isIndependent } from './domain/corroboration.ts';
 import { classifyAuthorship, parseRepositoryUrl, provenLogin, strengthCapOf } from './domain/repository.ts';
 import { createHash, randomBytes } from 'node:crypto';
@@ -8,6 +10,8 @@ import {
   ContentFiltered,
   MAP_TO_COMPETENCY_VERSION,
   mapToCompetencyRequest,
+  readCodeRequest,
+  READ_CODE_VERSION,
   CANDIDATE_PLACEHOLDER,
   compareExcerptsRequest,
   draftRequestRequest,
@@ -30,7 +34,7 @@ import { readDocumentLinks } from '@credalent/documents';
 import { ApplicationReceivedV1, ApplicationReleasedV1 } from '@credalent/intake';
 import { readOrKeep, type HoldPorts } from './application/keptReads.ts';
 import { keptReadStore } from './infrastructure/keptReadStore.ts';
-import { RubricApprovedV1 } from '@credalent/jobs';
+import { JobCodeReadingOnV1, RubricApprovedV1 } from '@credalent/jobs';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { FileCleanV1, FileRejectedV1 } from '@credalent/files';
 import { annotateSpan, log, withSpan } from '@credalent/observability';
@@ -74,6 +78,7 @@ import {
   DocumentReadRequestedV1,
   EvidenceMappedV1,
   EvidenceMappingFailedV1,
+  EvidenceCodeReadingRequestedV1,
   EvidenceMappingRequestedV1,
   EvidenceRecordedV1,
   EvidenceRequestAnsweredV1,
@@ -319,6 +324,7 @@ export function createEvidence(
       publishRefreshRequested,
     }),
     ...mappingUseCases({ ...ports, mappingStoreFor: mappingStore }),
+    ...codeReadingUseCases({ ...ports, storeFor: codeReadingStore, readStoreFor: repositoryReadStore }),
     ...portalSubmissionUseCases({ ...ports, submissionStoreFor: portalSubmissionStore }),
     ...questionUseCases({
       ...ports,
@@ -1805,4 +1811,122 @@ export function createLinkReadHandler(config: {
         );
       }),
   };
+}
+
+/**
+ * The code reading jobs on the evidence queue (AIV-P1-194), only for jobs a person marked as needing it: a recorded
+ * repository read, or the reading being turned on, asks `evidence.code-reading` once per candidate and job.
+ */
+export function createCodeReadingHandlers(config: {
+  ai: Pick<AiClient, 'generateStructured'>;
+  github: GitHubConfig;
+  /** The jobs module's `readCodeReadingOnAsSystem`. */
+  readingOn: (tx: Tx, workspaceId: string, jobId: string) => Promise<boolean>;
+  rubricGuides: NonNullable<MappingPorts['rubricGuides']>;
+  approvedRubric: ApprovedRubricPort;
+  applications: ApplicationsPort;
+  readPerson: ReadPerson;
+  scheduler: Scheduler;
+  now?: () => Date;
+}): Handler<unknown>[] {
+  const now = config.now ?? (() => new Date());
+  const github = createGitHub({ now, ...config.github });
+  const request = (tx: Tx, envelope: Envelope, candidateId: string, jobId: string) =>
+    enqueue(tx, outbox, EvidenceCodeReadingRequestedV1, {
+      workspaceId: envelope.workspaceId,
+      payload: { candidateId, jobId },
+      dedupeKey: `code-reading:${envelope.id}:${candidateId}:${jobId}`,
+      occurredAt: now(),
+    });
+  const portsFor = (
+    envelope: Envelope,
+    { identifiers, named }: Awaited<ReturnType<typeof candidateOf>>,
+  ): CodeReadingPorts => ({
+    storeFor: codeReadingStore,
+    readStoreFor: repositoryReadStore,
+    github,
+    async asks(tx, workspaceId, jobId) {
+      if (!(await config.readingOn(tx, workspaceId, jobId))) return [];
+      const rubric = await config.approvedRubric(tx, workspaceId, jobId);
+      if (!rubric) return [];
+      const guides = await config.rubricGuides(tx, workspaceId, jobId);
+      return rubric.competencies.flatMap(({ id, name }) => {
+        const anchors = guides.get(id)?.anchors;
+        return anchors ? [{ id, name, anchors }] : [];
+      });
+    },
+    read: async (workspaceId, jobId, input) =>
+      named(await config.ai.generateStructured({ ...readCodeRequest(input), workspaceId, jobId, identifiers })),
+    requestMapping: (tx, workspaceId, candidateId, jobId) =>
+      enqueue(tx, outbox, EvidenceMappingRequestedV1, {
+        workspaceId,
+        payload: { candidateId, jobId },
+        dedupeKey: `mapping:code-reading:${envelope.id}:${candidateId}:${jobId}`,
+        occurredAt: now(),
+      }),
+    promptVersion: READ_CODE_VERSION,
+    model: modelOf('evidence.readCode'),
+    newId: uuidv7,
+    now,
+  });
+  return [
+    {
+      event: EvidenceRecordedV1,
+      inbox,
+      consumer: 'evidence.code-reading.recorded',
+      async handle(tx, { candidateId }, envelope) {
+        for (const jobId of await config.applications.jobsForCandidate(tx, envelope.workspaceId, candidateId))
+          if (await config.readingOn(tx, envelope.workspaceId, jobId)) await request(tx, envelope, candidateId, jobId);
+      },
+    } satisfies Handler<{ candidateId: string; sourceId: string; itemIds: string[] }>,
+    {
+      event: JobCodeReadingOnV1,
+      inbox,
+      consumer: 'evidence.code-reading.turned-on',
+      async handle(tx, { jobId }, envelope) {
+        for (const candidateId of await config.applications.candidatesForJob(tx, envelope.workspaceId, jobId))
+          await request(tx, envelope, candidateId, jobId);
+      },
+    } satisfies Handler<{ jobId: string }>,
+    {
+      event: EvidenceCodeReadingRequestedV1,
+      inbox,
+      consumer: 'evidence.code-reading',
+      async run(steps, payload, envelope, delivery) {
+        const { candidateId, jobId } = payload;
+        const person = await steps.read((tx) => candidateOf(config.readPerson, tx, envelope.workspaceId, candidateId));
+        let result: { budgetSpent: boolean };
+        try {
+          result = await readCandidateCode(
+            portsFor(envelope, person),
+            steps,
+            envelope.workspaceId,
+            candidateId,
+            jobId,
+            delivery?.last === true,
+          );
+        } catch (error) {
+          if (error instanceof GitHubAppUnavailable)
+            return rescheduleForReaderApp(
+              config.scheduler,
+              EvidenceCodeReadingRequestedV1,
+              envelope,
+              payload,
+              error,
+              now,
+            );
+          if (!(error instanceof GitHubRateLimited)) throw error;
+          return reschedule(config.scheduler, EvidenceCodeReadingRequestedV1, envelope, payload, error.resetAt, now);
+        }
+        if (result.budgetSpent)
+          await rescheduleForBudget(
+            config.scheduler,
+            EvidenceCodeReadingRequestedV1,
+            envelope.workspaceId,
+            payload,
+            now,
+          );
+      },
+    } satisfies Handler<{ candidateId: string; jobId: string }>,
+  ];
 }

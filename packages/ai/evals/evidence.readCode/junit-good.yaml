@@ -1,0 +1,86 @@
+# AIV-P1-194: JUnit with nested cases and a clock seam: level 4. Synthetic repository; the grade is the synthetic senior engineer's, by hand.
+id: junit-good
+people: [Hessa Al Mazrouei]
+input:
+  competency:
+    name: Test automation design
+    anchors:
+      1:
+        - 'tests only check that a page loads or a call returns'
+        - 'fixed sleeps instead of waits on a condition'
+        - "tests depend on each other's order or shared state"
+      3:
+        - 'assertions on behaviour (what the user sees or the API returns), not only presence'
+        - 'each test sets up its own data in code and runs alone'
+        - 'waits on conditions, no fixed sleeps'
+        - 'runs in CI'
+      5:
+        - 'edge and failure cases covered (invalid input, timeouts, error responses)'
+        - 'clear structure (page objects, fixtures or helpers shared across specs)'
+        - 'stable in CI over its history'
+        - 'the suite catches deliberately introduced bugs (shown by mutation testing)'
+  languages: ['Java']
+  paths: ['src/test/java/invoices/InvoiceServiceTest.java']
+sources:
+  - id: S1
+    kind: repo
+    text: |
+      import static org.junit.jupiter.api.Assertions.*;
+
+      import org.junit.jupiter.api.BeforeEach;
+      import org.junit.jupiter.api.Test;
+
+      class InvoiceServiceTest {
+        private InvoiceService service;
+
+        @BeforeEach
+        void setUp() {
+          service = new InvoiceService(new InMemoryInvoices(), FixedClock.at("2026-01-10"));
+        }
+
+        @Test
+        void marksAnUnpaidInvoiceOverdueAfterItsDueDate() {
+          var invoice = service.issue(4900, "2026-01-01");
+          assertEquals(Status.OVERDUE, service.statusOf(invoice));
+        }
+
+        @Test
+        void refusesANegativeAmount() {
+          var error = assertThrows(InvalidAmount.class, () -> service.issue(-1, "2026-01-01"));
+          assertEquals("amount", error.field());
+        }
+      }
+expected:
+  match:
+    level: 4
+    reason: null
+# Hand-written recorded answer (AIV-P1-194): not recorded from a model. A live recording is owed at the next
+# `ai-eval` live run the owner starts; the prompt hash makes a prompt change refuse it.
+recorded:
+  promptVersion: evidence.readCode@1
+  promptHash: '5864f236f144'
+  output:
+    {
+      'level': 4,
+      'reason': null,
+      'purpose': 'production',
+      'language': 'Java',
+      'findings':
+        [
+          {
+            'anchorLevel': 3,
+            'observation': 'Each test gets a new service over an in-memory store and a fixed clock.',
+            'sourceId': 'S2',
+            'startLine': 9,
+            'endLine': 12,
+          },
+          {
+            'anchorLevel': 5,
+            'observation': 'A negative amount must be refused, naming the field.',
+            'sourceId': 'S2',
+            'startLine': 20,
+            'endLine': 24,
+          },
+        ],
+      'limit': 'One test class read; does not show integration tests or CI runs.',
+    }
