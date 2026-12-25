@@ -2,7 +2,7 @@
 
 ## Policy 3 (AIV-P1-562 and AIV-P1-563)
 
-The worker maps evidence to approved skills through `evidence.mapToSkill@1`. It persists item ids, quote offsets, strength, provenance, levels and mapping confidence with the immutable assessment. The evidence item owns the excerpt and its limit. Older results keep their original figures. A new assessment is explicit and audited.
+The worker maps evidence to approved skills through `evidence.mapToSkill@1`. It persists item ids, quote offsets, strength, provenance, levels and mapping confidence with the immutable assessment. The evidence item owns the excerpt and its limit. Old rows are never rewritten: the next assessment, which a worker event can start on its own, adds a new audited row.
 
 Skill coverage counts requirements with backed work. Each skill contributes once, capped at its required level. Use explicit skill weights when set. Otherwise use the highest linked importance, halving supporting links before comparison, with equal weight for unlinked skills. Claims can only widen the upper bound. Neither score is added to the other. Ranking uses competency fit unless the reader sorts the skill column.
 
