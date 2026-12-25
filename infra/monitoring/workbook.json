@@ -11,10 +11,10 @@
     "kql": "requests | summarize requests = sum(itemCount), failed = sumif(itemCount, toint(resultCode) >= 500) by bin(timestamp, 1h)"
   },
   {
-    "title": "/api/ready answers per hour (availability test, starting revisions) · observed",
+    "title": "Availability test on /api/ready, passed and failed per hour · observed",
     "source": "appInsights",
     "visualization": "timechart",
-    "kql": "requests | where name == \"GET /api/ready\" | summarize ready = sumif(itemCount, toint(resultCode) < 500), failed = sumif(itemCount, toint(resultCode) >= 500) by bin(timestamp, 1h)"
+    "kql": "availabilityResults | summarize passed = sumif(itemCount, success == 1), failed = sumif(itemCount, success == 0) by bin(timestamp, 1h)"
   },
   {
     "title": "Availability test per location, last 24 hours · observed",
