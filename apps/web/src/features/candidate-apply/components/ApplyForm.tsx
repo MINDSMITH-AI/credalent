@@ -25,6 +25,8 @@ import { PracticalDetails } from './PracticalDetails.tsx';
 // - error and failure lines (words in ink, never colour alone) are not drawn by the artboard, nor the refusal of a form
 //   sent after the job's close day (AIV-P3-017: no artboard draws the dates);
 // - the consent line links the privacy notice, which the artboard does not draw (AIV-P1-492);
+// - above it, the AI disclosure (AIV-P1-241, ADR-021 point 6), which the artboard does not draw either; the consent
+//   line's privacy link is its link, and the consent wording is unchanged;
 // - the sent state keeps the breadcrumb and heading but drops the lead, which describes the form it replaces;
 // - the heading uses the product type token (text-title), not the artboard's 32 px;
 // - the sent copy names the job's own competency count in words (the artboard says "six"); the email is the
@@ -255,6 +257,7 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
           />
         </Card>
         <div className="flex flex-col gap-1.5">
+          <p className="text-text-2">{t('aiDisclosure')}</p>
           <Checkbox
             className="min-h-11! items-start py-2"
             checked={values.consent}

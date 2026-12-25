@@ -72,6 +72,7 @@ import { QuestionCard } from './PortalQuestions.tsx';
 //   "what a candidate sees" header (its 40 px tile, the name, "powered by Credalent" in small type), with the request's
 //   job line kept above "powered by". "powered by Credalent" is the page's one link, so it carries the accent and
 //   replaces the Credalent logo's link home. A dead link, and the pages that pass no branding, keep Credalent's header;
+// - the AI disclosure with its privacy link (AIV-P1-241, ADR-021 point 6) is added under the two notes;
 // - the recruiter's preview (AIV-P1-038) adds a preview note, disables the fields and has no Send or Save;
 // - a link already answered opens `PortalSent` (AIV-P1-042), which the artboard does not draw: the confidentiality
 //   note's "you can ask for it to be deleted" needs a place to ask, so it offers only "Delete what I sent";
@@ -312,6 +313,14 @@ export function PortalPage({
           )}
           <Note>{t('confidential')}</Note>
           <Note lead={t('noPenaltyLead')}>{t('noPenalty')}</Note>
+          <p className="text-meta text-text-2">
+            {t('aiDisclosure')} {/* The recruiter's preview has no links, as its header has none. */}
+            {!model.preview && (
+              <Link href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-3">
+                {t('privacyLink')}
+              </Link>
+            )}
+          </p>
           {model.linkConsent !== null && (
             <Checkbox
               className="min-h-11"

@@ -1476,3 +1476,74 @@ describe('Scenario: Listed emails become admins of the demo workspace', () => {
     expect(out).not.toContain(SECOND);
   });
 });
+
+const reviewDemoId = async () => {
+  const [ws] = await admin.execute<{ id: string }>(
+    sql`select id from workspaces.workspace where synthetic and name = 'Credalent Demo'`,
+  );
+  return ws?.id;
+};
+
+// AIV-P1-241 (#903): the directory reviewers' workspace. Last, so it adds to the database the blocks above leave.
+describe('Scenario: The demo workspace holds synthetic data only', () => {
+  const REVIEWER = 'riley.reviewer@example.com';
+  const seed = () => seedDemo(app, { appEnv: 'test', now: NOW, reviewerEmail: REVIEWER });
+
+  it('Scenario: Without SEED_REVIEWER_EMAIL there is no "Credalent Demo"; an address outside example.com writes nothing', async () => {
+    const before = await snapshot();
+    await expect(seedDemo(app, { appEnv: 'test', reviewerEmail: 'reviewer@credalent.example' })).rejects.toThrow(
+      'SEED_REVIEWER_EMAIL is not one @example.com address',
+    );
+    expect(await snapshot()).toEqual(before);
+    expect(await reviewDemoId()).toBeUndefined();
+  });
+
+  it('has the connector on, one approved job, assessed candidates, a booked interview and the reviewer as recruiter', async () => {
+    const meridian = await seed();
+    const id = (await reviewDemoId()) ?? '';
+    expect(id).not.toBe('');
+    expect(id).not.toBe(meridian);
+    const workspaces = createWorkspaces(app, createAudit(app));
+    const reviewer = await userIdOf(REVIEWER);
+    expect(await workspaces.activeWorkspace(reviewer)).toBe(id);
+    expect((await workspaces.getMembership(reviewer, id))?.role).toBe('recruiter');
+    await workspaces.withWorkspace({ userId: reviewer }, id, async (ctx) => {
+      expect((await workspaces.getSettings(ctx)).connectorEnabled).toBe(true);
+    });
+    expect(
+      await count(sql`select count(*) as n from jobs.job j join jobs.rubric_version v on v.job_id = j.id
+        where j.workspace_id = ${id} and v.status = 'approved'`),
+    ).toBe(1);
+    expect(await count(sql`select count(*) as n from jobs.job where workspace_id = ${id}`)).toBe(1);
+    expect(
+      await count(sql`select count(distinct candidate_id) as n from assessment.result where workspace_id = ${id}`),
+    ).toBe(4);
+    expect(
+      await count(sql`select count(*) as n from interviews.interview
+        where workspace_id = ${id} and scheduled_at > ${NOW.toISOString()}::timestamptz`),
+    ).toBe(1);
+  });
+
+  it('every person in it is synthetic with an example.com address', async () => {
+    const id = (await reviewDemoId()) ?? '';
+    const emails = await admin.execute<{ email: string }>(sql`
+      select u.email from workspaces.member m join identity.user u on u.id = m.user_id where m.workspace_id = ${id}
+      union all
+      select i.value from candidates.person_identifier i where i.workspace_id = ${id} and i.type = 'email'`);
+    expect(emails.length).toBeGreaterThan(4);
+    for (const { email } of emails) expect(email).toMatch(/@example\.com$/);
+    expect(
+      await count(sql`select count(*) as n from candidates.person where workspace_id = ${id} and not synthetic`),
+    ).toBe(0);
+  });
+
+  it('a second run adds and changes no row, and a plain --reset leaves it and its reviewer', async () => {
+    const before = await snapshot();
+    await seed();
+    expect(await snapshot()).toEqual(before);
+    const id = (await reviewDemoId()) ?? '';
+    const rows = await rowsOf(id);
+    await seedDemo(app, { appEnv: 'test', now: NOW, reset: true });
+    expect(await rowsOf(id)).toEqual(rows);
+  });
+});

@@ -23,6 +23,8 @@ const CLAIM = 'Shipped a merchant help assistant used by 300 merchants.';
 const GONE = 'Ask the person who sent it for a new link.';
 // AIV-P2-163: the one generic line copied and shared with the link; it names no one.
 const GENERIC = 'You have been asked for a few details about your job application. Open your private link: ';
+const DISCLOSURE =
+  '\n\nCredalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.';
 
 /** Runs `work` as AP in Demo, on its own connection. */
 async function asAp<T>(work: (ctx: WorkspaceContext, evidence: EvidenceContract) => Promise<T>) {
@@ -130,7 +132,9 @@ async function copyLink(page: Page, { candidateId, jobId }: { candidateId: strin
   const link = await step.getByRole('textbox', { name: 'Link to the upload page' }).inputValue();
   expect(new URL(link).pathname).toMatch(/^\/r\/[A-Za-z0-9_-]{43,}$/);
   // Scenario "The shared text carries no personal data": the generic line and the link, never her name or the message.
-  await expect(step.getByRole('textbox', { name: 'Text to send, with the link' })).toHaveValue(`${GENERIC}${link}`);
+  await expect(step.getByRole('textbox', { name: 'Text to send, with the link' })).toHaveValue(
+    `${GENERIC}${link}${DISCLOSURE}`,
+  );
   return { step, link };
 }
 
@@ -154,7 +158,7 @@ test('Scenario Outline: Copy link, then "I sent it": sent by link, nothing queue
   const { step, link } = await copyLink(page, maria);
   // "Copy link" copied the generic text and the link at once.
   await expect(step.getByText('Text and link copied.')).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${GENERIC}${link}`);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${GENERIC}${link}${DISCLOSURE}`);
   expect(await page.evaluate(() => navigator.clipboard.readText())).not.toContain('Maria');
   await expectAccessible(page);
   // Copying sends nothing: still a draft, and the link opens nothing until "I sent it".

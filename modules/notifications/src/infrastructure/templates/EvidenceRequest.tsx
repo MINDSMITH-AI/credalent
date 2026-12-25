@@ -16,6 +16,7 @@ import type { TemplateContext } from './render.ts';
 // Deviation (AIV-P1-039): the artboard's "What to send, by competency" list, with each ask highlighted, is the message
 // the recruiter confirmed in the preview, one paragraph per blank-line block: the preview promises the candidate sees
 // only that message. Its free text may quote the candidate's own claim, so nothing in it is highlighted (DESIGN.md).
+// Added (AIV-P1-241, ADR-021 point 6): the footer of both emails says AI is used (render.ts).
 
 const lines = (paragraph: string) =>
   paragraph.split('\n').flatMap((line, j) => (j === 0 ? [line] : [<br key={j} />, line]));

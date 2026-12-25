@@ -71,7 +71,7 @@ const linkServices = () => ({
   copyText: vi.fn(async (_text: string) => undefined),
 });
 const TEXT =
-  'You have been asked for a few details about your job application. Open your private link: https://credalent.example/r/tok_abc';
+  'You have been asked for a few details about your job application. Open your private link: https://credalent.example/r/tok_abc\n\nCredalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.';
 
 describe('useEvidenceRequestController', () => {
   it('opens the drafted message, saves only a changed field, and labels who wrote it', async () => {

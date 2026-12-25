@@ -143,3 +143,20 @@ describe('evidence-request data schema', () => {
     expect(evidenceRequestData.safeParse({ ...data, message: '  ' }).success).toBe(false);
   });
 });
+
+// AIV-P1-241 (ADR-021 point 6): both evidence request emails say AI is used, above the footer's privacy link.
+describe('evidence request emails: the AI disclosure', () => {
+  const DISCLOSURE =
+    'Credalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.';
+
+  // SAFETY: mutation check: notice -> null in render.ts -> both rows failed
+  it.each([
+    ['evidence-request', data],
+    ['evidence-request-reminder', { ...data, sentAt: new Date('2026-11-18T08:00:00Z'), last: false }],
+  ] as const)('%s: the footer says it, then links the privacy policy', async (template, input) => {
+    const { html, text } = await renderEmail(template, input, ctx(false));
+    expect(text).toContain(`${DISCLOSURE}\nPrivacy: https://credalent.example/privacy`);
+    expect(html.replaceAll('<!-- -->', '')).toContain(DISCLOSURE);
+    expect(html.indexOf(DISCLOSURE)).toBeLessThan(html.indexOf('href="https://credalent.example/privacy"'));
+  });
+});

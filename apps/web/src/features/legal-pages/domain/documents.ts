@@ -1,15 +1,18 @@
 // The public notices (AIV-P1-492): which sections each one has, in order; the words live in messages `legal.<doc>.<section>`.
 // shortcut: the pilot text is drafted for the owner's approval and is not legal advice; launch-grade notices arrive with
-// AIV-P5-011 (#195). AIV-P1-241 (#903) adds the connector section to the privacy notice.
+// AIV-P5-011 (#195). The connector section (AIV-P1-241, ADR-021 points 1 and 7) is the owner's to approve too.
 export const legalDocs = {
-  privacy: ['collect', 'why', 'where', 'ai', 'who', 'keep', 'rights', 'processors'],
+  privacy: ['collect', 'why', 'where', 'ai', 'connector', 'who', 'keep', 'rights', 'processors'],
   terms: ['pilot', 'accounts', 'content', 'decisions', 'availability', 'changes'],
   contact: ['general', 'data'],
 } as const;
+
+/** The connector section's list (ADR-021), under its body. */
+export const connectorItems = ['shared', 'never', 'cv', 'processors', 'plans', 'deletion'] as const;
 
 export type LegalDoc = keyof typeof legalDocs;
 
 export const isLegalDoc = (value: string): value is LegalDoc => Object.hasOwn(legalDocs, value);
 
 /** When the notices last changed; shown on every page as "Last updated". */
-export const legalUpdated = '2026-12-17';
+export const legalUpdated = '2026-12-26';

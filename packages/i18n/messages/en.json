@@ -33,11 +33,21 @@
       },
       "where": {
         "title": "Where it is stored",
-        "body": "Credalent’s database and files are in Microsoft Azure UAE North, in the UAE. Recruiters’ sign-in details are held by Microsoft’s directory service, which may be outside the UAE. If a recruiter’s workspace turns on the ChatGPT or Claude connector, what that recruiter asks their assistant for goes to OpenAI or Anthropic outside the UAE. The connector’s settings list exactly what. Your contact details stay private from a client or hiring owner until you accept an introduction."
+        "body": "Credalent’s database and files are in Microsoft Azure UAE North, in the UAE. Recruiters’ sign-in details are held by Microsoft’s directory service, which may be outside the UAE. If a recruiter’s workspace turns on the ChatGPT or Claude connector, what that recruiter asks their assistant for goes to OpenAI or Anthropic outside the UAE, as described below. Your contact details stay private from a client or hiring owner until you accept an introduction."
       },
       "ai": {
         "title": "How we use AI",
         "body": "Credalent uses AI to summarise evidence for the recruiter. A person makes every decision. Nothing is rejected, advanced or shared with anyone automatically, and every score shows the evidence it rests on."
+      },
+      "connector": {
+        "title": "When a recruiter uses ChatGPT or Claude",
+        "body": "A recruiter\u2019s workspace can connect Credalent to ChatGPT or Claude. It is off until the workspace admin turns it on. Once it is on, a recruiter in that workspace can ask their own assistant about their jobs and candidates. What the assistant receives then enters OpenAI\u2019s or Anthropic\u2019s systems, outside the UAE.",
+        "shared": "What is shared: the candidate\u2019s name, record ids, job details and requirements, scores with their sources, Credalent\u2019s own evidence summaries and gaps to close, counts, application stages, workspace and client names, the recruiter\u2019s own access level, interview times with the round, interviewer and meeting tool, messages Credalent drafted for a candidate, and what the recruiter typed in the chat.",
+        "never": "What is never shared: email, phone, address, links to personal profiles or repositories, CV text, quotes from your files, interview notes, scorecard comments, transcripts, files, interview meeting links and your private upload link.",
+        "cv": "A recruiter may attach a CV in their assistant to send it into Credalent. The assistant already holds that file, and Credalent never sends it back.",
+        "processors": "Sub-processors: OpenAI (ChatGPT) and Anthropic (Claude), only for a workspace that turns the connector on.",
+        "plans": "OpenAI offers UAE data residency on ChatGPT Enterprise only. Claude has no UAE option. ChatGPT Pro can read and cannot change anything.",
+        "deletion": "You can ask for your data to be deleted, as described under Your rights. That removes it from Credalent. Credalent cannot delete what a recruiter\u2019s chat already holds, which is kept under OpenAI\u2019s or Anthropic\u2019s own rules."
       },
       "who": {
         "title": "Who sees it",
@@ -464,6 +474,7 @@
       "detailsIntro": "These help the hiring team plan. They never change how your work is scored, and leaving them empty never hides your application.",
       "linkPlaceholder": "https://",
       "linkHintFallback": "A link to work you did on {name}: something you built, ran or delivered.",
+      "aiDisclosure": "Credalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.",
       "consent": "I agree that the hiring team for this job may review what I share. I can ask for it to be deleted.",
       "privacyLink": "Read the privacy notice (opens in a new tab)",
       "send": "Send application",
@@ -4868,6 +4879,7 @@
       "repliesNotRead": "Replies to this email are not read.",
       "reasonApplied": "You are receiving this because this email address was used to apply for a job on Credalent.",
       "reasonLinkCode": "You are receiving this because an evidence request was sent to this email address.",
+      "aiDisclosure": "Credalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.",
       "reasonDeletion": "You are receiving this because the link to delete your data, from an email this workspace sent you, was opened.",
       "reasonTeam": "You are receiving this because a visitor wrote to the Credalent team from the website.",
       "reasonListing": "You are receiving this because you created this job on Credalent."
@@ -8559,7 +8571,7 @@
       "whatsAppShort": "WhatsApp",
       "preview": "Preview",
       "making": "Making the link…",
-      "text": "You have been asked for a few details about your job application. Open your private link: {link}",
+      "text": "You have been asked for a few details about your job application. Open your private link: {link}\n\nCredalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.",
       "title": "Send the link to {name} yourself",
       "consequence": "The link opens for them only once you confirm. Confirm after you have sent it: the request then reads Sent by link.",
       "textLabel": "Text to send, with the link",
@@ -8589,6 +8601,8 @@
     }
   },
   "portal": {
+    "aiDisclosure": "Credalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.",
+    "privacyLink": "Read the privacy notice (opens in a new tab)",
     "pageTitle": "Evidence request",
     "header": "Evidence request · {jobTitle}",
     "heading": "{named, select, yes {{firstName}, show us} other {Show us}} {told, select, yes {the work behind {count, plural, =1 {one thing} =2 {two things} =3 {three things} =4 {four things} =5 {five things} other {# things}} you told us} other {work for {count, plural, =1 {one thing} =2 {two things} =3 {three things} =4 {four things} =5 {five things} other {# things}} the job needs}}",

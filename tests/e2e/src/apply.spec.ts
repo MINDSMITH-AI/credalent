@@ -57,6 +57,9 @@ test('Scenario: Apply, create an account, come back to the same job and send; it
   const email = newAddress('priya.nair');
   const name = `Priya Nair ${email.replace(/\D/g, '')}`;
   await openApply(page, 'Senior AI Engineer', name, email);
+  await expect(
+    page.getByRole('main').getByText(/^Credalent uses AI to summarise evidence for the recruiter\./),
+  ).toBeVisible();
   await expect(page.getByLabel('Full name')).toHaveValue(name);
   await expect(page.getByLabel('Email')).toHaveValue(email);
   // The verified email is read-only: the account links to the record that email finds, so it cannot be another's.
