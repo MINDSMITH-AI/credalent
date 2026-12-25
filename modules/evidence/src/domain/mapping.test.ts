@@ -1218,3 +1218,40 @@ it('a skill requiring implementation cannot be backed by author counts or a path
     ['submitted', 2],
   ]);
 });
+
+// AIV-P1-561: each new kind's ceiling and limit.
+const asked = (kind: MapSource['kind'], limit: string, over: Partial<MapSource> = {}): MapSource => ({
+  ...cv,
+  id: 'asked',
+  kind,
+  limit,
+  ...over,
+});
+describe('assessments, portfolios and certificates', () => {
+  const strong = link({ sourceId: 'asked', quote: 'Scored 92 of 100', level: 5 });
+  const guarded = (source: MapSource) =>
+    guardLinks({ competencyIds: COMPETENCIES, sources: [source], grades: [], links: [strong] }).links;
+
+  it.each([
+    ['assessment', 'medium', 4],
+    ['portfolio', 'medium', 4],
+    ['certification', 'supporting', 2],
+  ] as const)('alone, a %s is a claim; corroborated it is at most %s', (kind, ceiling, level) => {
+    const source = asked(kind, 'The kept limit.');
+    const links = guarded(source);
+    expect(settleProvenance(links, [source], new Set())).toMatchObject([
+      { provenance: 'claim', strength: 'supporting', limit: 'The kept limit.' },
+    ]);
+    // SAFETY: mutation check: lifted the assessment cap in KINDS to 'strong' -> this test failed
+    expect(settleProvenance(links, [source], new Set(links))).toMatchObject([
+      { provenance: 'corroborated', strength: ceiling, level, limit: 'The kept limit.' },
+    ]);
+  });
+
+  it('a certificate the issuer confirmed is one source, at most Low and not corroborated', () => {
+    const source = asked('certification', 'Confirmed by the issuer.', { issuerConfirmed: true });
+    expect(settleProvenance(guarded(source), [source], new Set())).toMatchObject([
+      { provenance: 'submitted', strength: 'supporting', level: 2, limit: 'Confirmed by the issuer.' },
+    ]);
+  });
+});

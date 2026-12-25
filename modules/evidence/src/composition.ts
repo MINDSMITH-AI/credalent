@@ -1,4 +1,6 @@
 // Builds the evidence module for an app (ADR-002: only apps import this).
+import { credentialStore } from './infrastructure/credentialStore.ts';
+import { credentialUseCases } from './application/credentials.ts';
 import { authorshipOf } from './application/repositoryRead.ts';
 import { codeReadingUseCases, readCandidateCode, type CodeReadingPorts } from './application/codeReading.ts';
 import { codeReadingStore } from './infrastructure/codeReadingStore.ts';
@@ -331,8 +333,11 @@ export function createEvidence(
       ...ports,
       requestStoreFor: requestStore,
       requestQuestionStoreFor: requestQuestionStore,
+      submissionStoreFor: portalSubmissionStore,
+      recordWorkSample: evidenceUseCases(ports).recordWorkSample,
       ...(approvedRubric && { approvedRubric }),
     }),
+    ...credentialUseCases({ ...ports, credentialStoreFor: credentialStore }),
     ...listedProfileUseCases({
       ...ports,
       profileStoreFor: profileExpansionStore,

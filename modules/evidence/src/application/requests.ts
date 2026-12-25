@@ -1,3 +1,4 @@
+import type { AsksFor } from '../domain/credentials.ts';
 import { recordFallback } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { Action, InWorkspace, JobResource, WorkspaceContext } from '@credalent/workspaces';
@@ -211,6 +212,13 @@ export type RequestStore = {
     requestId: string,
     competencyIds: readonly string[],
     wording: string,
+  ): Promise<number>;
+  /** Sets or clears what the items are asked to be shown with (AIV-P1-561), never on a link item; how many changed. */
+  setAsksFor(
+    workspaceId: string,
+    requestId: string,
+    competencyIds: readonly string[],
+    asksFor: AsksFor | null,
   ): Promise<number>;
   /** Sets which parts of the "Practical facts" block a request asks (AIV-P2-163). The caller holds the draft's row. */
   setFactsAsked(workspaceId: string, requestId: string, asks: readonly FactAsk[]): Promise<void>;

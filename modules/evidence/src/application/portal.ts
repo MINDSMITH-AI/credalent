@@ -1,3 +1,4 @@
+import type { AsksFor } from '../domain/credentials.ts';
 import type { NewEntry } from '@credalent/audit';
 import type { Tx } from '@credalent/db';
 import { EvidenceError } from '../domain/evidence.ts';
@@ -48,6 +49,8 @@ export type PortalView = {
     ask: boolean;
     /** A CV link Credalent could not open (AIV-P1-500): keyed `itemId` by its source id, its `claim` the address. */
     link: boolean;
+    /** What the ask wants to see (AIV-P1-561); absent: any work. */
+    asksFor?: AsksFor;
   }[];
   /** What the candidate saved so far. */
   answers: PortalAnswer[];
@@ -215,7 +218,7 @@ export function portalUseCases(p: PortalPorts) {
     const { jobTitle, candidateName, competencyNames, competencies } = await p.describe(tx, request);
     // The asks in the order the recruiter's preview showed them (AIV-P1-466).
     const items = claimGroups(inAskOrder(request.items, competencies)).map(
-      ({ competencyIds, itemId, claim, sourceId, wording }) => ({
+      ({ competencyIds, itemId, claim, sourceId, wording, asksFor }) => ({
         competencyId: competencyIds[0] as string,
         itemId: itemId ?? (competencyIds[0] as string),
         names: competencyIds.flatMap((id) => competencyNames.get(id) ?? []),
@@ -223,6 +226,7 @@ export function portalUseCases(p: PortalPorts) {
         listedProfile: false,
         ask: (itemId === null && sourceId === null) || wording !== null,
         link: sourceId !== null,
+        ...(asksFor && { asksFor }),
       }),
     );
     const questions = (await p.requestQuestionStoreFor(tx).list(request.workspaceId, request.id)).map((q) => ({

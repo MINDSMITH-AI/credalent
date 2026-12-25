@@ -75,6 +75,9 @@ export const KIND: Record<EvidenceItemView['source']['kind'], Source['kind']> = 
   reference_call: 'reference',
   portal_submission: 'document',
   interview_note: 'interview',
+  assessment: 'document',
+  portfolio: 'document',
+  certification: 'document',
 };
 
 // The model could not give a usable answer: the template is shown instead. Anything else (a bug, a database error)
