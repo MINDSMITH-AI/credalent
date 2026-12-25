@@ -165,3 +165,20 @@ describe('Scenario: No user-visible text carries the old product name', () => {
     expect(text).toContain('Credalent');
   });
 });
+
+describe('the footer residency line (AIV-P1-454)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ['dev', ''],
+    ['test', ''],
+    ['pilot', 'Data stays in the UAE'],
+    ['prod', 'Data stays in the UAE'],
+    ['local', 'Data stays in the UAE'],
+  ])('on %s reads "%s": dev and test may run the model outside the UAE', async (appEnv, line) => {
+    vi.stubEnv('APP_ENV', appEnv);
+    const t = await getTranslations('en', defaultTimeZone);
+    expect(t('publicShell.footer.residency')).toBe(line);
+    expect(t('publicShell.footer.privacy')).toBe('Privacy');
+  });
+});

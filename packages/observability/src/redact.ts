@@ -336,14 +336,21 @@ export const stripQuery = (value: string): string =>
     .replace(TOKEN_ROUTES, '/$1/:token')
     .replace(/(?<=\/)[A-Za-z0-9_-]{32,}(?=\/|\s|$)/g, (segment) => (UUID.test(segment) ? segment : ':token'));
 
-// A stack trace starts with the error message; only the "    at ..." frames are kept.
-const frames = (stack: string) =>
-  stack
-    .split('\n')
-    .filter((line) => /^\s+at /.test(line))
-    .join('\n');
+const FRAME = /^\s+at /;
+/**
+ * The "    at ..." frames of a stack trace, without the error message it starts with. The message is cut out by its
+ * own text, because one of its lines can look like a frame ("  at Acme Corp (Dubai:2019:2021)", AIV-P1-454).
+ * shortcut: with no message to cut by (not given, or not the one in the stack), only the frames after the last line
+ * that is not one are kept, so a frame-shaped last line of the message stays; pass the message wherever it exists.
+ */
+export function stackFrames(stack: string, message?: unknown): string {
+  const at = typeof message === 'string' && message ? stack.indexOf(message) : -1;
+  const lines = (at < 0 ? stack : stack.slice(at + (message as string).length)).split('\n');
+  return lines.slice(lines.findLastIndex((line) => !FRAME.test(line)) + 1).join('\n');
+}
+const isStack = (word: string) => word === 'stack' || word === 'stacktrace';
 
-function scrub(path: string, value: unknown): unknown {
+function scrub(path: string, value: unknown, message?: unknown): unknown {
   if (Array.isArray(value)) return value.map((item) => scrub(path, item));
   if (value !== null && typeof value === 'object') {
     redact(value as Record<string, unknown>, path);
@@ -356,15 +363,19 @@ function scrub(path: string, value: unknown): unknown {
   if (listed) return typeof value === 'string' && listed.includes(value) ? value : REDACTED;
   if (!isAllowed(path)) return REDACTED;
   if (typeof value !== 'string') return value;
-  return words(path).some((word) => word === 'stack' || word === 'stacktrace') ? frames(value) : stripQuery(value);
+  return words(path).some(isStack) ? stackFrames(value, message) : stripQuery(value);
 }
 
 /** Redacts a record in place, judging each value by its full dotted path (`err.cause.detail`). */
 export function redact(record: Record<string, unknown>, parent = ''): void {
-  for (const [key, value] of Object.entries(record)) {
+  // The entries hold each value as it was: a stack is cut by its sibling message (`err.stack` by `err.message`,
+  // `exception.stacktrace` by `exception.message`) even when that message was redacted first.
+  const entries = Object.entries(record);
+  for (const [key, value] of entries) {
     const path = parent ? `${parent}.${key}` : key;
+    const sibling = key.replace(/stack(trace)?$/i, 'message');
     if (DROPPED.has(path)) delete record[key];
-    else record[key] = scrub(path, value);
+    else record[key] = scrub(path, value, sibling === key ? undefined : entries.find(([k]) => k === sibling)?.[1]);
   }
 }
 
