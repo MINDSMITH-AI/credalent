@@ -1,7 +1,7 @@
 import { REASON_MAX } from '@credalent/audit';
 import { formatClock, formatDateTime, type getTranslations } from '@credalent/i18n';
 import { CHOICE_REASON_MAX } from '@credalent/intake';
-import { MEETING_URL_MAX, type InterviewStatus, type MeetingTool } from '@credalent/interviews';
+import { MEETING_URL_MAX, type Clash, type InterviewStatus, type MeetingTool } from '@credalent/interviews';
 import { z } from 'zod';
 
 // The interview tools (AIV-P1-236, AIV-P1-237, AIV-P1-247, AIV-P1-248): schemas and result text. No result carries an
@@ -14,8 +14,9 @@ const summary = z.string();
 /** "Tue 8 Dec, 10:00 Gulf time": an interview's time in the workspace's time zone, always named. */
 export const slotText = (at: Date, timeZone: string) => formatDateTime(at, 'en', timeZone);
 
-/** "10:30": the clock time of a clash, in the same time zone as the slot it clashes with. */
-export const clockText = (at: Date, timeZone: string) => formatClock(at, 'en', timeZone);
+/** "10:30" (or "10:30, 11:15"): the clock times of an interviewer's clashes, in the time zone of the slot. */
+export const clockText = (clashes: Clash[], timeZone: string) =>
+  clashes.map(({ clashAt }) => formatClock(clashAt, 'en', timeZone)).join(', ');
 
 /** A round as the Interviews page names it: the plan's name, else "Round 1". */
 export const roundText = (t: T, round: number, roundName: string | null) =>
@@ -25,7 +26,7 @@ export const meetingToolText = (t: T, tool: MeetingTool | null) => (tool ? t(`mc
 
 export const interviewLink = (origin: string, interviewId: string) => `${origin}/app/interviews/${interviewId}`;
 
-/** A time, an interviewer and the clash the preview found: the input a write is checked and confirmed against. */
+/** A time, an interviewer and the clashes the preview found: the input a write is checked and confirmed against. */
 const slotInput = {
   startsAt: z.iso.datetime({ offset: true }),
   interviewerId: z.uuid(),
@@ -95,8 +96,8 @@ export const scheduleInterviewOutput = z.object({
 });
 
 /** The clash sentence, or null: "Rami Panel has another interview at 10:30. Schedule anyway?" */
-export const clashText = (t: T, interviewer: string, clashAt: Date | null, timeZone: string) =>
-  clashAt && t('mcp.interviews.clash', { interviewer, at: clockText(clashAt, timeZone) });
+export const clashText = (t: T, interviewer: string, clashes: Clash[], timeZone: string) =>
+  clashes.length ? t('mcp.interviews.clash', { interviewer, at: clockText(clashes, timeZone) }) : null;
 
 const slotLine = (t: T, slot: ShownSlot) =>
   slot.meetingTool

@@ -29,6 +29,7 @@ const ORIGIN = 'https://app.credalent.example';
 const NOTHING_CHANGES = 'Nothing changes until you confirm.';
 const UNCONFIRMED = 'This preview has expired or changed. Ask me to prepare it again.';
 const REFUSED = 'You do not have access to this. Ask your workspace admin.';
+const RAMIS = [{ interviewerUserId: RAMI, clashAt: new Date('2026-12-08T06:30:00Z') }];
 const CLASH = 'Rami Panel has another interview at 10:30. Schedule anyway?';
 
 const ctx = { userId: AYESHA, workspaceId: MERIDIAN, role: 'recruiter' as string, tx: {} };
@@ -231,7 +232,7 @@ beforeEach(() => {
     },
   );
   interviews.getInterview.mockResolvedValue(toSchedule());
-  interviews.checkSchedule.mockResolvedValue({ clashAt: null });
+  interviews.checkSchedule.mockResolvedValue({ clashes: [] });
   interviews.scheduleInterview.mockImplementation(async () => {
     writes.push('scheduled');
     return { status: 'scheduled' };
@@ -275,7 +276,7 @@ describe('Feature: Schedule an interview from the assistant after a preview with
       interviewId: INTERVIEW,
       scheduledAt: new Date(AT),
       interviewerUserId: RAMI,
-      keepClash: false,
+      keepClashes: [],
       meetingUrl: TEAMS,
     });
     expect(text(done)).toContain(`Send the invitation in Credalent: ${ORIGIN}/app/interviews/${INTERVIEW}`);
@@ -312,9 +313,9 @@ describe('Feature: Schedule an interview from the assistant after a preview with
   });
 
   it('Scenario: A clash is shown and needs an explicit choice', async () => {
-    interviews.checkSchedule.mockResolvedValue({ clashAt: new Date('2026-12-08T06:30:00Z') });
-    interviews.scheduleInterview.mockImplementation(async (_c: object, args: { keepClash: boolean }) =>
-      args.keepClash ? { status: 'scheduled' } : { status: 'clash', clashAt: new Date('2026-12-08T06:30:00Z') },
+    interviews.checkSchedule.mockResolvedValue({ clashes: RAMIS });
+    interviews.scheduleInterview.mockImplementation(async (_c: object, args: { keepClashes: unknown[] }) =>
+      args.keepClashes.length ? { status: 'scheduled' } : { status: 'clash', clashes: RAMIS },
     );
     const preview = await schedule(input);
     expect(text(preview)).toContain(CLASH);
@@ -326,7 +327,7 @@ describe('Feature: Schedule an interview from the assistant after a preview with
     await schedule({ ...input, keepClash: true, confirmationId: confirmationOf(kept) });
     expect(interviews.scheduleInterview).toHaveBeenLastCalledWith(
       expect.anything(),
-      expect.objectContaining({ keepClash: true }),
+      expect.objectContaining({ keepClashes: RAMIS }),
     );
   });
 
@@ -336,14 +337,14 @@ describe('Feature: Schedule an interview from the assistant after a preview with
     await schedule({ ...input, keepClash: true, confirmationId: confirmationOf(preview) });
     expect(interviews.scheduleInterview).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ keepClash: false }),
+      expect.objectContaining({ keepClashes: [] }),
     );
   });
 
   // SAFETY: mutation check: `confirms` returned the input alone -> this test failed
   it('a clash that appears after the preview makes the confirm stale, and nothing is scheduled', async () => {
     const preview = await schedule(input);
-    interviews.checkSchedule.mockResolvedValue({ clashAt: new Date('2026-12-08T06:30:00Z') });
+    interviews.checkSchedule.mockResolvedValue({ clashes: RAMIS });
     expect(text(await schedule({ ...input, confirmationId: confirmationOf(preview) }))).toBe(UNCONFIRMED);
     expect(interviews.scheduleInterview).not.toHaveBeenCalled();
   });
@@ -478,9 +479,9 @@ describe('Feature: Choose a candidate for interview from the assistant, after a 
   });
 
   it('Scenario: With a time, the clash check comes first, and a clash rolls the choice back', async () => {
-    interviews.checkSchedule.mockResolvedValue({ clashAt: new Date('2026-12-08T06:30:00Z') });
-    interviews.scheduleInterview.mockImplementation(async (_c: object, args: { keepClash: boolean }) => {
-      if (!args.keepClash) return { status: 'clash', clashAt: new Date('2026-12-08T06:30:00Z') };
+    interviews.checkSchedule.mockResolvedValue({ clashes: RAMIS });
+    interviews.scheduleInterview.mockImplementation(async (_c: object, args: { keepClashes: unknown[] }) => {
+      if (!args.keepClashes.length) return { status: 'clash', clashes: RAMIS };
       writes.push('scheduled');
       return { status: 'scheduled' };
     });
@@ -504,7 +505,7 @@ describe('Feature: Choose a candidate for interview from the assistant, after a 
       interviewId: INTERVIEW,
       scheduledAt: new Date(AT),
       interviewerUserId: RAMI,
-      keepClash: true,
+      keepClashes: RAMIS,
     });
     expect(writes.slice(-2)).toEqual(['scheduled', 'stage_changed']);
   });

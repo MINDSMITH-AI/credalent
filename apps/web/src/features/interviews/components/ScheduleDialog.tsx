@@ -237,7 +237,7 @@ export function ScheduleDialog({
               <div role="alert" className="flex w-full flex-col gap-2">
                 {view.clashes.map(({ interviewerUserId, at }) => (
                   <Note
-                    key={interviewerUserId}
+                    key={`${interviewerUserId} ${at}`}
                     tone="warn"
                     lead={t('schedule.clash', {
                       interviewer: nameOf(interviewerUserId),
