@@ -10,7 +10,8 @@ import { ApplicationDaysFields } from './ApplicationDaysFields.tsx';
 
 /**
  * "Close job" (or "Reopen job" on a closed job) in the job header's actions (AIV-P1-206): the shared preview-confirm card
- * with a required reason, recorded as the audit note; reopening also asks for the day applications close (AIV-P1-725). Closing contacts and moves no candidate.
+ * with a required reason, recorded as the audit note; reopening also asks for the day applications close (AIV-P1-725).
+ * Closing contacts and moves no candidate.
  * Deviations: the Rubric and Roles artboards draw no job menu, close action or Closed filter (this ticket adds them).
  */
 export function CloseJob({ view, reopen }: { view: CloseJobView; reopen: boolean }) {

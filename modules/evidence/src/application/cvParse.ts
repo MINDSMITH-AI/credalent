@@ -265,10 +265,10 @@ export function cvParseUseCases(
     for (const { candidateId, jobId } of targets) {
       const job = await candidateJob(ctx, candidateId, jobId);
       // SAFETY: a job the candidate never applied to is refused: the mapping checks no application, so it would score
-      // them for it (AGENTS.md 1.3). retryMapping needs no such check: a failure is only recorded for an application.
+      // them for it (AGENTS.md 1.3).
       if (!job) throw new EvidenceError('not_found');
       await authorize(ctx, 'candidate.create', job);
-      // SAFETY: a closed job's scores are final until it is reopened (AIV-P1-725): no first pass, no re-assess.
+      // SAFETY: no person can ask for a run on a closed job until it is reopened (AIV-P1-725).
       assertJobOpen(job);
     }
     const queued: { candidateId: string; jobId: string; failed: boolean }[] = [];
@@ -383,7 +383,10 @@ export function cvParseUseCases(
      */
     async retryMapping(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<void> {
       const job = await candidateJob(ctx, candidateId, jobId);
-      await authorize(ctx, 'candidate.create', job ?? undefined);
+      // SAFETY: with no job read, nothing says whether it is closed: an application a duplicate merge emptied, for one,
+      // keeps its recorded failure (AIV-P1-725).
+      if (!job) throw new EvidenceError('not_found');
+      await authorize(ctx, 'candidate.create', job);
       assertJobOpen(job);
       if (!(await mappingStoreFor(ctx.tx).clearFailure(ctx.workspaceId, candidateId, jobId, RETRYABLE)))
         throw new EvidenceError('not_retryable');

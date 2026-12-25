@@ -6,7 +6,8 @@ type Field = 'applicationsOpenOn' | 'applicationsCloseOn';
 
 /**
  * "Applications open" and "Applications close" (AIV-P3-017): two optional days, in "Edit job details" and the publish
- * preview; without `openOn`, "Applications close" alone, in "Reopen job" (AIV-P1-725). '' is no limit. Deviation: no artboard draws them; they follow the dialog's own "Next deadline" date fields.
+ * preview; without `openOn`, "Applications close" alone, in "Reopen job" (AIV-P1-725). '' is no limit. Deviation: no
+ * artboard draws them; they follow the dialog's own "Next deadline" date fields.
  */
 export function ApplicationDaysFields({
   openOn,

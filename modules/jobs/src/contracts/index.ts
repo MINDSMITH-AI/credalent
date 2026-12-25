@@ -403,9 +403,9 @@ export interface JobsContract {
   ): Promise<void>;
   /**
    * The new member accepting a one-job hiring-owner invitation (AIV-P1-297), in the acceptance's transaction: makes them
-   * the job's hiring owner when it has none and is not closed (true), otherwise changes nothing (false). `job.accept_owner` (a hiring owner
-   * granted the job; anyone else `ForbiddenError`). Audited `job.hiring_owner_changed` with the inviter as actor and the
-   * invitation id. Only the accept flow calls it.
+   * the job's hiring owner when it has none and is not closed (true), otherwise changes nothing (false).
+   * `job.accept_owner` (a hiring owner granted the job; anyone else `ForbiddenError`). Audited
+   * `job.hiring_owner_changed` with the inviter as actor and the invitation id. Only the accept flow calls it.
    */
   assignInvitedOwner(
     ctx: WorkspaceContext,
@@ -518,8 +518,8 @@ export interface JobsContract {
    * the approved version stays in force. One open version per job: editing resumes it. With no change note given, it is
    * written from the changes to the approved version (AIV-P1-013). `base` is the copy the editor opened; a save from an
    * older copy throws `JobError('stale')` and changes nothing. Throws `JobError` (`weights_total` "Weights must total
-   * 100%.", `level`, …). A closed job is refused (`JobClosedError`, AIV-P1-725), here and when a version is sent, approved
-   * or returned.
+   * 100%.", `level`, …). A closed job is refused (`JobClosedError`, AIV-P1-725), here and when a version is
+   * sent, approved or returned.
    */
   saveRubric(ctx: WorkspaceContext, jobId: string, input: SaveRubricInput): Promise<RubricVersion>;
   /**
@@ -561,7 +561,8 @@ export interface JobsContract {
   ): Promise<void>;
   /**
    * The recruiter's desk (AIV-P1-014): per visible job, the version awaiting approval and any approved in the past
-   * week, oldest job first; none awaiting on a closed job (AIV-P1-725). Every role; job-scoped roles get their granted jobs only.
+   * week, oldest job first; none awaiting on a closed job (AIV-P1-725). Every role;
+   * job-scoped roles get their granted jobs only.
    */
   listRubricApprovals(ctx: WorkspaceContext): Promise<RubricApproval[]>;
   /**

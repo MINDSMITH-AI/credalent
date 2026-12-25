@@ -792,8 +792,8 @@ export function jobsUseCases({
     /**
      * The invitee of a one-job hiring-owner invitation becomes that job's hiring owner as they accept it (AIV-P1-297),
      * in the acceptance's transaction, as that new member (`job.accept_owner`: a hiring owner granted the job). A job
-     * that has an owner keeps it, and a closed one gets none (false). Audited `job.hiring_owner_changed` with the inviter as actor: inviting was
-     * their assignment. Only the accept flow calls it.
+     * that has an owner keeps it, and a closed one gets none (false). Audited `job.hiring_owner_changed` with the inviter
+     * as actor: inviting was their assignment. Only the accept flow calls it.
      */
     async assignInvitedOwner(
       ctx: WorkspaceContext,

@@ -604,8 +604,8 @@ export interface EvidenceContract {
   /**
    * Assesses a candidate's evidence for the job again after its mapping failed for good (AIV-P1-165): queues
    * `EvidenceMappingRequested.v1` for that candidate and job only. Admins and recruiters. Audited (`evidence.retried`).
-   * Throws `EvidenceError('not_retryable')` when no failure is recorded (so a second retry writes nothing), and
-   * `JobClosedError` for a closed job (AIV-P1-725).
+   * Throws `EvidenceError('not_retryable')` when no failure is recorded (so a second retry writes nothing), `not_found`
+   * for a job they have no application on, and `JobClosedError` for a closed job (AIV-P1-725).
    */
   retryMapping(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<void>;
   /**

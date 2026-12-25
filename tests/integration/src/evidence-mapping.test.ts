@@ -813,8 +813,8 @@ describe('Feature: Evidence mapping runs in order and stays bounded (AIV-P2-062)
   // SAFETY: mutation check: ran the mapping handler in one transaction (handleIn over withWorkspace, as before AIV-P1-422) -> this test failed (idle in transaction during the model call)
   it('Scenario: The model is called with no transaction open', async () => {
     approved = { [JOB]: V2 };
-    const salma = await newCandidate('Salma Rahim', 'salma.rahim@example.com');
-    await recordCv(salma, claim);
+    const rana = await newCandidate('Salma Rahim', 'rana.rahim@example.com');
+    await recordCv(rana, claim);
     completion = answerAt(2);
     modelDelayMs = 1500;
     let oldest = 0;
@@ -827,13 +827,13 @@ describe('Feature: Evidence mapping runs in order and stays bounded (AIV-P2-062)
         .then(([row]) => void (oldest = Math.max(oldest, row?.age ?? 0)));
     }, 100);
     try {
-      await mapNow(w1, salma, JOB);
+      await mapNow(w1, rana, JOB);
     } finally {
       clearInterval(sampler);
       modelDelayMs = 0;
     }
     expect(oldest).toBeLessThan(0.5);
-    expect(await runsFor(w1, salma, JOB)).toBe(1);
+    expect(await runsFor(w1, rana, JOB)).toBe(1);
   });
 
   // SAFETY: mutation check: removed the newest-run check from mapEvidence's write step -> this test failed (two runs stored)
@@ -1245,6 +1245,25 @@ describe('Feature: A mapping that fails permanently shows "could not assess" wit
     completion = JSON.stringify({ links: [linkTo(RETRIEVAL, 'Wrote the Playwright suite')], changes: [] });
     await mapNow(w1, omar, JOB);
     expect((await failedFor(w1, omar))[0]?.mappingFailed).toBeNull();
+  });
+
+  // SAFETY: mutation check: removed the `if (!job)` refusal from retryMapping -> this test failed (it cleared the failure)
+  it('Scenario: a retry on a job that cannot be read is refused, keeping the failure and queueing nothing (AIV-P1-725)', async () => {
+    const rana = await newCandidate('Rana Khoury', 'rana.khoury.retry@example.com');
+    await admin.execute(sql`insert into evidence.mapping_failure (workspace_id, candidate_id, job_id, failed_at)
+      values (${w1}, ${rana}, ${JOB}, ${NOW.toISOString()})`);
+    // As intake's resolver answers for an application a duplicate merge emptied.
+    const unresolved = createEvidence(
+      workspaces,
+      createAudit(app),
+      () => NOW,
+      async () => null,
+    );
+    await expect(as(ALEX, w1, (ctx) => unresolved.retryMapping(ctx, rana, JOB))).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    expect((await failedFor(w1, rana))[0]?.mappingFailed).toBe('failed');
+    expect(await mappingRequests(rana)).toHaveLength(0);
   });
 
   // SAFETY: mutation check: authorized retryMapping with 'candidate.view' -> this test failed (the interviewer retried)
