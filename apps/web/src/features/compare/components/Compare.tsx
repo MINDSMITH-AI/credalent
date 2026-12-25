@@ -58,6 +58,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
+import { SKILL_STATE_TONE, skillAnchor } from '@/features/evidence-profile/domain/skillGaps.ts';
 import { AddToPack, SuggestionBadge } from '@/features/ranking';
 import { packHref, type PackView } from '@/features/ranking/domain/pack.ts';
 import { rowName, type CandidateRow } from '@/features/ranking/domain/ranking.ts';
@@ -74,6 +75,7 @@ import {
   type CompareData,
   type CompareRow,
   type Recommendations,
+  type SkillCompareRow,
 } from '../domain/compare.ts';
 
 export type CompareView = { status: 'error'; onRetry: () => void } | CompareData;
@@ -199,6 +201,7 @@ export function Compare({
                   {candidates.map((c) => (
                     <th key={c.id} scope="col" className="min-w-64 px-4 py-3 text-center align-top last:pe-4">
                       <Head
+                        hasSkills={view.skills.length > 0}
                         row={c}
                         name={nameOf(c)}
                         jobId={view.jobId}
@@ -238,10 +241,112 @@ export function Compare({
             {t('ranking.basis')}
           </p>
         </Card>
+        <Skills skills={view.skills} candidates={candidates} jobId={view.jobId} nameOf={nameOf} />
         <Cards candidates={candidates} rows={rows} lines={lines} nameOf={nameOf} />
         {children}
       </div>
     </>
+  );
+}
+
+/**
+ * The skills beside the competencies (AIV-P1-564): each one's state and level per candidate, with its evidence on their
+ * profile. No combined figure.
+ */
+function Skills({
+  skills,
+  candidates,
+  jobId,
+  nameOf,
+}: {
+  skills: readonly SkillCompareRow[];
+  candidates: readonly CandidateRow[];
+  jobId: string;
+  nameOf: (row: CandidateRow) => string;
+}) {
+  const t = useTranslations();
+  if (skills.length === 0) return null;
+  return (
+    <Card as="section" aria-labelledby="compare-skills" className="min-w-0">
+      <h2 id="compare-skills" className="font-display text-section text-text">
+        {t('compare.skills.title')}
+      </h2>
+      <p className="mb-3 flex flex-wrap items-center gap-2 text-meta text-text-2">
+        <ValueBasis basis="observed" label={t('ranking.observed')} />
+        {t('compare.skills.basis')}
+      </p>
+      <div className="-mx-6 overflow-x-auto print:overflow-visible">
+        <table aria-labelledby="compare-skills" className="w-full border-collapse text-start text-body">
+          <thead>
+            <tr className="bg-surface-subtle text-label text-text-2">
+              <th scope="col" className="min-w-45 px-4 py-3 text-start">
+                {t('compare.skills.skill')}
+              </th>
+              {candidates.map((c) => (
+                <th key={c.id} scope="col" className="min-w-64 px-4 py-3 text-start">
+                  {nameOf(c)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {skills.map((skill) => (
+              <tr key={skill.id}>
+                <th scope="row" className="border-t border-border px-4 py-3 text-start font-bold text-text">
+                  {skill.name}
+                  <span className="block text-meta font-normal text-text-2">
+                    {t('compare.skills.needed', { level: t('proficiency.level', { level: skill.required }) })}
+                  </span>
+                </th>
+                {candidates.map((c) => {
+                  const cell = skill.cells[c.personId];
+                  return (
+                    <td key={c.id} className="border-t border-border px-4 py-3 align-top">
+                      {!cell ? (
+                        <span className="text-text-2">{t('skillAssessment.pending')}</span>
+                      ) : (
+                        <span className="flex flex-col items-start gap-1">
+                          <StatusBadge
+                            status={SKILL_STATE_TONE[cell.state]}
+                            label={t(`skillAssessment.state.${cell.state}`)}
+                          />
+                          {cell.level !== null && (
+                            <span>
+                              {t('skillAssessment.shown', {
+                                level: t('proficiency.level', { level: cell.level }),
+                              })}
+                              {' · '}
+                              {t('skillAssessment.status', {
+                                status:
+                                  cell.level > skill.required
+                                    ? 'exceeds'
+                                    : cell.level === skill.required
+                                      ? 'met'
+                                      : 'below',
+                              })}
+                            </span>
+                          )}
+                          {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
+                          <Link
+                            href={`${profileHref(c.personId, jobId)}#${skillAnchor(skill.id)}` as Route}
+                            className="inline-flex min-h-11 items-center text-action underline underline-offset-3 print:hidden"
+                          >
+                            {t('compare.skills.evidence')}
+                            <span className="sr-only">
+                              {t('compare.skills.evidenceFor', { skill: skill.name, name: nameOf(c) })}
+                            </span>
+                          </Link>
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   );
 }
 
@@ -262,28 +367,52 @@ function Ask({ onAsk }: { onAsk: (question: string) => void }) {
 }
 
 /** A column's header: the Ring (backed score, claims dotted), the name linking to the profile, and its one mark. */
-function Head({ row, name, jobId, topPick }: { row: CandidateRow; name: string; jobId: string; topPick: boolean }) {
+function Head({
+  row,
+  name,
+  jobId,
+  topPick,
+  hasSkills,
+}: {
+  row: CandidateRow;
+  name: string;
+  jobId: string;
+  topPick: boolean;
+  /** The guide requires skills: the skill score stands beside the competency score (AIV-P1-564), never added to it. */
+  hasSkills: boolean;
+}) {
   const t = useTranslations();
   const { score } = row;
   const figures = scoreOf(score);
   return (
     <div className="flex flex-col items-center gap-2.5">
-      {figures ? (
-        <Ring
-          size="summary"
-          value={figures.backed}
-          upTo={figures.upTo}
-          label={formatScore(t, figures).caption}
-          unit={t('compare.simple.backedUnit')}
-          unavailableLabel={t('score.unavailable')}
-        />
-      ) : (
-        <span className="flex flex-wrap items-center justify-center gap-2 text-body text-text">
-          {t('ranking.notScored')}
-          <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
-        </span>
-      )}
-      {score?.skillFit && <SkillFit score={score.skillFit} />}
+      <div className="flex flex-wrap items-start justify-center gap-4">
+        <div className="flex flex-col items-center gap-1">
+          {hasSkills && <span className="text-meta text-text-2">{t('skillAssessment.competencyScore')}</span>}
+          {figures ? (
+            <Ring
+              size="summary"
+              value={figures.backed}
+              upTo={figures.upTo}
+              label={formatScore(t, figures).caption}
+              unit={t('compare.simple.backedUnit')}
+              unavailableLabel={t('score.unavailable')}
+            />
+          ) : (
+            <span className="flex flex-wrap items-center justify-center gap-2 text-body text-text">
+              {t('ranking.notScored')}
+              <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
+            </span>
+          )}
+          {hasSkills && figures && <ValueBasis basis="observed" label={t('ranking.observed')} />}
+        </div>
+        {(hasSkills || score?.skillFit) && (
+          <div className="flex flex-col items-center gap-1">
+            <SkillFit score={score?.skillFit} />
+            {score?.skillFit && <ValueBasis basis="observed" label={t('ranking.observed')} />}
+          </div>
+        )}
+      </div>
       {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
       <Link
         href={profileHref(row.personId, jobId) as Route}

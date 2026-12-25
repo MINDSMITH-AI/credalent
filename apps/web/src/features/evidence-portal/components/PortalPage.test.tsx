@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { FactAsk } from '@credalent/evidence';
+import type { PortalView } from '@credalent/evidence';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -18,7 +18,7 @@ beforeAll(async () => {
 });
 
 const C1 = '0190d4a2-0000-7000-8000-0000000c0e01';
-const page = {
+const page: PortalView = {
   jobTitle: 'Senior AI Engineer',
   candidateName: 'Youssef Aziz',
   items: [
@@ -38,7 +38,7 @@ const page = {
   login: null,
   questions: [],
   questionAnswers: [],
-  facts: [] as FactAsk[],
+  facts: [],
 };
 const item = (over: Partial<ItemState> = {}): ItemState => ({
   link: '',
@@ -155,14 +155,14 @@ describe('Scenario: The candidate gives a repository link in its own slot', () =
   };
   const items = Object.fromEntries(withProfile.items.map((i) => [i.competencyId, item()]));
 
-  it('the heading counts it, and item 3 has its title, "What you told us:", the note, a link field and the interview choice', () => {
+  it('the heading counts it, and item 3 has its title, "You told us:", the note, a link field and the interview choice', () => {
     const m = model({ items });
     show(m, withProfile);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Maria, show us the work behind three things you told us',
     );
     const slot = screen.getByRole('region', { name: '3. A public repository of your own work' });
-    expect(slot.textContent).toContain('What you told us:');
+    expect(slot.textContent).toContain('You told us:');
     expect(slot.textContent).toContain('GitHub profile github.com/maria-santos-credalent-example');
     expect(slot.textContent).toContain('Your CV lists a GitHub profile we could not open.');
     // A repository link, not a file.
@@ -377,7 +377,7 @@ describe('the portal page: a competency ask', () => {
     expect(slot.textContent).toContain(
       'What would show it: Eval sets and retrieval metrics, and how they changed decisions',
     );
-    expect(slot.textContent).not.toContain('What you told us:');
+    expect(slot.textContent).not.toContain('You told us:');
     expect(slot.querySelector('mark')).toBeNull();
   });
 });
@@ -400,5 +400,59 @@ describe('the portal page: practical facts', () => {
   it('a fact breaking its rule is said under the buttons too, and nothing was sent', () => {
     show(model({ phase: 'factsInvalid' }), { ...page, facts: ['notice'] });
     expect(screen.getByText('Check the practical details: a field breaks its rule. Nothing was sent.')).toBeTruthy();
+  });
+});
+
+// AIV-P1-564 "Candidate portal separates claims from evidence".
+describe('the portal page: skills asked for', () => {
+  const asked: typeof page = {
+    ...page,
+    items: [
+      {
+        ...(page.items[0] as PortalView['items'][number]),
+        skills: [{ name: 'Retrieval and reranking', ask: 'Builds a retrieval pipeline' }],
+      },
+      {
+        competencyId: 'c2',
+        itemId: 'c2',
+        names: ['Data'],
+        claim: '',
+        listedProfile: false,
+        ask: true,
+        link: false,
+        skills: [{ name: 'SQL', ask: 'Writes analytical queries' }],
+      },
+    ],
+  };
+
+  it('says how many are open with the ask for each, "You told us" apart from "Evidence we can inspect"', () => {
+    show(model({ items: { [C1]: item(), c2: item() } }), asked);
+    screen.getByText('2 skills still open');
+    screen.getByText(/Builds a retrieval pipeline/);
+    screen.getByText(/Writes analytical queries/);
+    expect(screen.getAllByText('You told us:')).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { name: 'Evidence we can inspect' })).toHaveLength(2);
+    expect(screen.queryByText(/Asked for:/)).toBeNull();
+  });
+
+  it('counts open skills as the send does: a note, a link or the interview choice answers the item', () => {
+    show(model({ items: { [C1]: item({ note: 'I did it' }), c2: item() } }), asked);
+    screen.getByText('1 skill still open');
+    cleanup();
+    show(
+      model({ items: { [C1]: item({ note: 'I did it' }), c2: item({ link: 'https://x.credalent.example' }) } }),
+      asked,
+    );
+    screen.getByText('Every skill asked for has something from you');
+  });
+
+  // SAFETY: mutation check: moved the note's group inside the "Evidence we can inspect" group -> this test failed
+  it('keeps what they type about themselves out of "Evidence we can inspect" (AGENTS.md 1.6)', () => {
+    show(model());
+    const note = 'A short note on how you did it (optional)';
+    const inspectable = within(screen.getByRole('group', { name: 'Evidence we can inspect' }));
+    inspectable.getByLabelText('Link to the work');
+    expect(inspectable.queryByLabelText(note)).toBeNull();
+    within(screen.getByRole('group', { name: 'You told us' })).getByLabelText(note);
   });
 });

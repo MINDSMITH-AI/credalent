@@ -103,7 +103,15 @@ export type OpenClaim = {
   wording?: string | null;
   /** What a person asked it to be shown with (AIV-P1-561); absent or null: any work. */
   asksFor?: AsksFor | null;
+  /**
+   * The skills this item asks to be shown (AIV-P1-564), in the workspace's own words. An item asking only for skills
+   * has an empty `claim`; absent or null: none.
+   */
+  skills?: SkillAsk[] | null;
 };
+
+/** One skill an item asks about: its id (`platform:key`), name and expected work, as the approved rubric words them. */
+export type SkillAsk = { id: string; name: string; ask: string };
 
 /**
  * A link item (AIV-P1-500): the work behind a CV link Credalent could not open. `sourceId` is that source, and also the
@@ -120,6 +128,94 @@ export const linkItem = (sourceId: string, url = ''): OpenClaim => ({
 /** A competency of the job's approved rubric as a request asks about it. */
 export type AskableCompetency = { id: string; evidenceExpected: string; type?: 'mandatory' | 'desirable' };
 
+/** A required skill of the approved rubric as a request asks about it (the jobs module's `ApprovedSkill`). */
+export type AskableSkill = {
+  source: string;
+  skillKey: string;
+  name: string;
+  competencies: readonly string[];
+  levelNeeded: number;
+  levels: readonly (string | null)[];
+};
+
+/**
+ * The items with each of these skills asked (AIV-P1-564): on the item of the first competency of `rubric`'s order it
+ * sits under, or on a new item with no claim of its own. A skill under no competency of the rubric is left out. The ask
+ * is the required level's description, else the competency's "Evidence expected".
+ */
+export function withSkillAsks(
+  items: readonly OpenClaim[],
+  skills: readonly AskableSkill[],
+  rubric: readonly (AskableCompetency & { name: string })[],
+): OpenClaim[] {
+  const next = [...items];
+  for (const skill of skills) {
+    const under = new Set(skill.competencies.map((n) => n.trim().toLowerCase()));
+    const competency = rubric.find((c) => under.has(c.name.trim().toLowerCase()));
+    if (!competency) continue;
+    const asked: SkillAsk = {
+      id: `${skill.source}:${skill.skillKey}`,
+      name: skill.name,
+      ask: skill.levels[skill.levelNeeded - 1] || competency.evidenceExpected,
+    };
+    const at = next.findIndex((i) => i.competencyId === competency.id && !i.sourceId);
+    const found = next[at];
+    if (!found) next.push({ competencyId: competency.id, itemId: null, claim: '', skills: [asked] });
+    else if (!found.skills?.some((s) => s.id === asked.id))
+      next[at] = { ...found, skills: [...(found.skills ?? []), asked] };
+  }
+  return next;
+}
+
+/** What one stored request item asked about skills, and what came of it. */
+export type SkillAskRecord = {
+  candidateId: string;
+  status: RequestStatus;
+  sentAt: Date | null;
+  ingestedAt: Date | null;
+  skills: SkillAsk[];
+  /** The candidate's answer on that item; null with none. */
+  answer: { given: boolean; interview: boolean; at: Date } | null;
+};
+
+/** One skill already asked of one candidate (AIV-P1-564): it is never asked again. `at`: when it got that way. */
+export type AskedSkill = {
+  candidateId: string;
+  skillId: string;
+  state: 'requested' | 'submitted' | 'declined';
+  at: Date;
+  /** Their answer has been turned into evidence. */
+  assessed: boolean;
+};
+
+/**
+ * Each skill sent in a request, once per candidate: `declined` they chose the interview and gave nothing, `submitted`
+ * they gave something and sent it, else `requested`. A draft never sent asked nothing. The latest send wins.
+ */
+export function askedSkills(records: readonly SkillAskRecord[]): AskedSkill[] {
+  const found = new Map<string, AskedSkill>();
+  for (const r of records.toSorted((a, b) => (a.sentAt?.getTime() ?? 0) - (b.sentAt?.getTime() ?? 0))) {
+    if (!r.sentAt) continue;
+    const answered = (r.status === 'answered' || r.ingestedAt !== null) && r.answer;
+    const state = !answered
+      ? 'requested'
+      : answered.given
+        ? 'submitted'
+        : answered.interview
+          ? 'declined'
+          : 'requested';
+    for (const { id } of r.skills)
+      found.set(`${r.candidateId} ${id}`, {
+        candidateId: r.candidateId,
+        skillId: id,
+        state,
+        at: answered && state !== 'requested' ? answered.at : r.sentAt,
+        assessed: r.ingestedAt !== null,
+      });
+  }
+  return [...found.values()];
+}
+
 /** A competency ask: the rubric's "Evidence expected" line, never text from the client. */
 export const competencyAsk = (c: AskableCompetency): OpenClaim => ({
   competencyId: c.id,
@@ -128,24 +224,26 @@ export const competencyAsk = (c: AskableCompetency): OpenClaim => ({
 });
 
 /**
- * What a draft with no open claim asks for (AIV-P1-466): one competency ask per competency of the approved rubric that
- * nothing on file for the job speaks to (no item linked to it at all), mandatory first, otherwise in the rubric's order.
- * A candidate with an open claim is asked about the claims, as before. Empty when everything has something on file: then
- * there is nothing to request.
+ * The competency asks of a draft (AIV-P1-466): one per competency of the approved rubric that nothing on file for the
+ * job speaks to (no item linked to it at all), mandatory first, otherwise in the rubric's order. Beside open claims only
+ * the mandatory ones are asked (AIV-P1-564): an open claim never hides an uncovered must-have. Empty when everything has
+ * something on file.
  */
+// shortcut: "unmet" here is nothing on file; a must-have backed below the needed level is asked only by the job-wide
+// preview (`createDraftRequests`), which reads the assessment. Pass the assessment's unmet ids into this draft when
+// recruiters miss them from one candidate's "Request evidence".
 export function competencyAsks(
   jobId: string,
   competencies: readonly AskableCompetency[],
   items: readonly { competencies: readonly { jobId: string; competencyId: string }[] }[],
   claims: readonly OpenClaim[],
 ): OpenClaim[] {
-  if (claims.length > 0) return [];
   const onFile = new Set(
     items.flatMap((i) => i.competencies.filter((l) => l.jobId === jobId).map((l) => l.competencyId)),
   );
   const rank = (c: AskableCompetency) => (c.type === 'desirable' ? 1 : 0);
   return competencies
-    .filter((c) => !onFile.has(c.id))
+    .filter((c) => !onFile.has(c.id) && (claims.length === 0 || c.type !== 'desirable'))
     .toSorted((a, b) => rank(a) - rank(b))
     .map(competencyAsk);
 }
@@ -267,6 +365,7 @@ export type ClaimGroup = {
   /** A person's wording of the ask (AIV-P2-163), the same on every item of the group; null for none. */
   wording: string | null;
   asksFor?: AsksFor;
+  skills?: SkillAsk[];
 };
 
 /**
@@ -276,12 +375,22 @@ export type ClaimGroup = {
  */
 export function claimGroups(items: readonly OpenClaim[]): ClaimGroup[] {
   const groups = new Map<string, ClaimGroup>();
-  for (const { competencyId, itemId, claim, sourceId = null, wording = null, asksFor } of items) {
+  for (const { competencyId, itemId, claim, sourceId = null, wording = null, asksFor, skills } of items) {
     const key = itemId === null ? `ask:${competencyId}` : `claim:${claim}`;
     const group = groups.get(key);
-    if (group) group.competencyIds.push(competencyId);
-    else
-      groups.set(key, { itemId, claim, competencyIds: [competencyId], sourceId, wording, ...(asksFor && { asksFor }) });
+    if (group) {
+      group.competencyIds.push(competencyId);
+      if (skills?.length) group.skills = [...(group.skills ?? []), ...skills];
+    } else
+      groups.set(key, {
+        itemId,
+        claim,
+        competencyIds: [competencyId],
+        sourceId,
+        wording,
+        ...(asksFor && { asksFor }),
+        ...(skills?.length && { skills: [...skills] }),
+      });
   }
   return [...groups.values()];
 }

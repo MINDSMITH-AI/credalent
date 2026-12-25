@@ -79,7 +79,7 @@ test(`Scenario: The candidate gives a repository link in the listed-profile slot
     'Maria, show us the work behind two things you told us',
   );
   const slot = page.getByRole('region', { name: '1. A public repository of your own work' });
-  await expect(slot).toContainText('What you told us:');
+  await expect(slot).toContainText('You told us:');
   await expect(slot).toContainText('GitHub profile github.com/maria-santos-credalent-example');
   await expect(slot).toContainText('Your CV lists a GitHub profile we could not open.');
   await expectAccessible(page);

@@ -1,0 +1,2 @@
+ALTER TABLE "evidence"."request_item" ADD COLUMN "skills" jsonb;--> statement-breakpoint
+ALTER TABLE "evidence"."request_item" ADD CONSTRAINT "request_item_skills_check" CHECK ("evidence"."request_item"."skills" is null or ("evidence"."request_item"."kind" <> 'link' and jsonb_typeof("evidence"."request_item"."skills") = 'array' and jsonb_array_length("evidence"."request_item"."skills") between 1 and 50));

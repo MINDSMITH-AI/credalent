@@ -491,7 +491,11 @@ export function CandidateProfile({
             sources={view.skillSources}
             score={view.skillScore}
             cards={view.competencies}
-            {...(view.fit.status === 'scored' && { fitBacked: view.fit.backedScore })}
+            gaps={view.skillGaps}
+            onAsk={actions?.requestSkill}
+            {...(view.fit.status === 'scored' && {
+              fit: { backed: view.fit.backedScore, upTo: view.fit.upperBound },
+            })}
           />
           {view.uncitedLinkCount > 0 && (
             <p className="flex max-w-[72ch] items-start gap-2 text-body text-text">

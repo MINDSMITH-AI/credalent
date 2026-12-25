@@ -43,7 +43,7 @@ import { MockEmbeddingModelV4 } from 'ai/test';
 import { sql } from 'drizzle-orm';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { deferred, untilLockWait } from './lockWait.ts';
 import { failUnmocked } from './unmocked.ts';
 
@@ -270,9 +270,20 @@ const blobs: BlobStore = {
   delete: async (path) => void stored.delete(path),
 };
 
+// Uncovered must-haves are asked beside open claims (AIV-P1-564), and no claim here is on LLM, which these scenarios
+// keep outside the ask: so it is desirable, save in the scenarios about asking for it.
+const desirable = new Set<string>([LLM]);
+afterEach(() => {
+  desirable.clear();
+  desirable.add(LLM);
+});
 const approvedRubric = async () => ({
   id: RUBRIC,
-  competencies: competencies.map((competency) => ({ ...competency, packKey: null })),
+  competencies: competencies.map((competency) => ({
+    ...competency,
+    packKey: null,
+    ...(desirable.has(competency.id) && { type: 'desirable' as const }),
+  })),
 });
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
@@ -1379,6 +1390,7 @@ describe('Feature: Stored CV claims reach the page, and an unread CV says so (AI
 describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466, AIV-P1-455)', () => {
   let anjali: string;
   let draftId: string;
+  beforeEach(() => void desirable.delete(LLM));
   beforeAll(async () => {
     anjali = await applicant('Anjali Iyer', [NOTHING_LINE]);
     await pump();
@@ -1442,6 +1454,7 @@ describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466
   });
 
   it('Scenario: The ask joins the open draft; asking twice adds nothing; a sent request is not changed', async () => {
+    desirable.add(LLM).add(ARABIC);
     const karim = await applicant('Karim Nasser', [COST_CLAIM]);
     await pump();
     const first = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId: karim, jobId: JOB }));

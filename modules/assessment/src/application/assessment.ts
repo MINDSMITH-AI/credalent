@@ -598,6 +598,19 @@ export function assessmentUseCases(ports: Ports) {
       };
     },
 
+    /**
+     * Each ranked candidate's skill rows (AIV-P1-564), for the gaps by skill: the same results and authorisation as
+     * `listRanking`; none until a rubric version is approved.
+     */
+    async listSkillScores(ctx: WorkspaceContext, jobId: string) {
+      const ranked = await rankedResults(ctx, jobId, 'candidate.view');
+      return (ranked?.results ?? []).flatMap((r) =>
+        r.rubricVersionId === ranked?.versionId && r.skillScore
+          ? [{ candidateId: r.candidateId, rows: r.skillScore.rows }]
+          : [],
+      );
+    },
+
     listRankings: (ctx: WorkspaceContext, jobIds: readonly string[]) => rankings(ctx, jobIds, false),
 
     listApplicantRankings: (ctx: WorkspaceContext, jobIds: readonly string[]) => rankings(ctx, jobIds, true),

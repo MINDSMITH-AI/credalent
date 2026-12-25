@@ -16,10 +16,15 @@ export const openInput = z
     competencyId: z.uuid().optional(),
     /** A CV link that could not be read (AIV-P1-500): an id only, never the address, which the server reads. */
     linkSourceId: z.uuid().optional(),
+    /** Asks to be shown one required skill (AIV-P1-564): its id only, whose words the server reads. */
+    skillId: z
+      .string()
+      .regex(/^(platform|workspace):[\w.-]{1,120}$/)
+      .optional(),
     /** A draft for the recruiter's own questions and the practical facts only (AIV-P2-163), also for someone held. */
     questionsOnly: z.literal(true).optional(),
   })
-  .refine((v) => v.competencyId === undefined || v.linkSourceId === undefined);
+  .refine((v) => [v.competencyId, v.linkSourceId, v.skillId].filter((id) => id !== undefined).length <= 1);
 
 /**
  * A competency ask (AIV-P1-455, AIV-P1-466): a competency nothing on file speaks to, named with the approved rubric's
@@ -37,11 +42,14 @@ export function requestItems(items: readonly OpenClaim[], rubric: readonly { id:
     // Each claim sentence once, in the request's order, as the evidence module's `claimGroups` asks it (AIV-P1-172): a
     // type-only import keeps the module out of the browser bundle.
     claims: [...new Set(items.filter((i) => i.itemId !== null).map((i) => i.claim))],
-    asks: items.flatMap((i) =>
-      i.itemId === null && !i.sourceId
+    // A competency ask, then each skill an item asks about (AIV-P1-564), named by the skill; an item asking only for
+    // skills has no line of its own.
+    asks: items.flatMap((i) => [
+      ...(i.itemId === null && !i.sourceId && i.claim
         ? [{ name: rubric.find((c) => c.id === i.competencyId)?.name ?? null, expected: i.claim }]
-        : [],
-    ),
+        : []),
+      ...(i.skills ?? []).map((s) => ({ name: s.name, expected: s.ask })),
+    ]),
     // The CV links Credalent could not open (AIV-P1-500): the address is the recruiter's to see in the preview, and
     // never reaches the message (the template names the item, not the address).
     links: items.flatMap((i) => (i.sourceId ? [i.claim] : [])),
@@ -63,6 +71,8 @@ export type RequestItemView = {
   worded: boolean;
   /** What the upload page asks this item to be shown with (AIV-P1-561). */
   asksFor?: AsksFor;
+  /** The skills it asks to be shown (AIV-P1-564), by name; the upload page lists them under the item. */
+  skills?: string[];
 };
 
 /** One candidate's draft as the server hands it to the browser. */

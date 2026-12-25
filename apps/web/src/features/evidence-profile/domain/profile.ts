@@ -57,6 +57,8 @@ export type Fit =
 export type ProfileData = {
   skillSources?: Record<string, { name: string; limit: string; quote?: string }>;
   skillScore?: Omit<import('@credalent/assessment').SkillScore, 'fingerprint'> | null;
+  /** Each required skill's gap state (AIV-P1-564), by skill id. */
+  skillGaps?: Record<string, import('./skillGaps.ts').SkillGapView>;
   jobId: string;
   jobTitle: string;
   /** The agency client the job is for (AIV-P1-264's header), for admins and recruiters; null otherwise. */

@@ -97,6 +97,8 @@ export interface QualitySignals {
  * the workspace id never comes from client input (ADR-005). Refusals throw `ForbiddenError`.
  */
 export type { SkillScore } from '../domain/skills.ts';
+export { isSkillGap, skillGapState } from '../domain/skillGaps.ts';
+export type { AskedState, SkillGapState, SkillRow } from '../domain/skillGaps.ts';
 export interface AssessmentContract {
   /**
    * Scores the candidate for the job from the approved rubric version and their evidence: the backed score (claims
@@ -135,6 +137,14 @@ export interface AssessmentContract {
    * only; a job the context cannot see throws `ForbiddenError`.
    */
   listRanking(ctx: WorkspaceContext, jobId: string): Promise<JobRanking>;
+  /**
+   * Each ranked candidate's skill rows (AIV-P1-564): `listRanking`'s results and access; a result with no skill score
+   * is left out.
+   */
+  listSkillScores(
+    ctx: WorkspaceContext,
+    jobId: string,
+  ): Promise<{ candidateId: string; rows: import('../domain/skills.ts').SkillScore['rows'] }[]>;
   /**
    * `listRanking` for each of `jobIds` the context may see, keyed by job id, from one read of their results (My desk,
    * AIV-P1-266). A job outside the context's job scope, or not in the workspace, is left out: nothing of it is read or

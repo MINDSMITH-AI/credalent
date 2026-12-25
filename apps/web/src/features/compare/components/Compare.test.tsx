@@ -74,11 +74,54 @@ const ready = (
   status: 'ready',
   preparedAt: new Date('2026-11-27T21:30:00Z'),
   rows: ROWS,
+  skills: [],
   candidates,
   client: null,
   packs: null,
   ...more,
 });
+// AIV-P1-564: the skill rows sit beside the competencies, with no figure of their own.
+it('Scenario: Compare by skill: each state in words with a way to its evidence, and no combined number', () => {
+  show({
+    ...ready([priya, daniel]),
+    status: 'ready',
+    skills: [
+      {
+        id: 'platform:python',
+        name: 'Python',
+        required: 4,
+        cells: { [priya.personId]: { state: 'claimed', level: null } },
+      },
+    ],
+  } as CompareData);
+  const table = within(screen.getByRole('table', { name: 'Skills' }));
+  table.getByText('Claimed only, nothing to inspect');
+  table.getByText('Skill assessment not yet available');
+  expect(table.getByRole('link', { name: /See the evidence.*Python/ }).getAttribute('href')).toContain(
+    '#skill-platform-python',
+  );
+});
+
+// AIV-P1-564 "Compare by skill": two scores, each named and with its basis, and no third figure made of them.
+it('Scenario: Compare by skill: the competency score and the skill score side by side, each with its basis', () => {
+  const skillFit = { backed: 40, upTo: 90, covered: 1, total: 2 };
+  show({
+    ...ready([{ ...priya, score: priya.score && { ...priya.score, skillFit } }, daniel]),
+    status: 'ready',
+    skills: [{ id: 'platform:python', name: 'Python', required: 4, cells: {} }],
+  } as CompareData);
+  const scores = within(screen.getByRole('table', { name: 'Candidates compared competency by competency' }));
+  const head = within(scores.getByRole('columnheader', { name: /Priya Nair/ }));
+  head.getByText('Competency score');
+  head.getByText(/Skill score/);
+  head.getByRole('img', { name: /^82 of 100/ });
+  head.getByRole('img', { name: /40 of 100/ });
+  expect(head.getAllByText('Observed')).toHaveLength(2);
+  expect(head.queryByRole('img', { name: /^(61|122) of 100/ })).toBeNull();
+  // No skill score yet: said, never a number.
+  within(scores.getByRole('columnheader', { name: /Daniel Novak/ })).getByText('Skill assessment not yet available');
+});
+
 const show = (view: CompareView, pack?: PackView) =>
   render(
     <IntlProvider {...intl}>

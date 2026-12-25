@@ -189,6 +189,7 @@ const MESSAGES = {
   open_request: 'This candidate already has an open request for this job',
   not_on_rubric: "That competency is not on the job's approved rubric",
   link_not_requestable: 'Only a CV link that could not be read can be asked about',
+  skill_asked: 'This skill was already asked of this candidate',
   questions: 'Check the questions: a request holds at most 15, each within its limits',
   fact_asks: 'Choose from salary, notice period, right to work, location and shifts',
   request_item: 'No such item on this request',

@@ -1,4 +1,4 @@
-import type { ExplanationStatement } from '@credalent/assessment';
+import type { ExplanationStatement, SkillGapState } from '@credalent/assessment';
 import { z } from 'zod';
 import type { CandidateRow, PackChoice } from '@/features/ranking/domain/ranking.ts';
 import {
@@ -52,6 +52,17 @@ export type CompareColumn = {
 
 export type CompareRow = { competencyId: string; name: string; weightPercent: number; needed: number };
 
+/**
+ * One required skill across the compared candidates (AIV-P1-564), by person id: its gap state and proven level. Shown
+ * beside the competency score, never combined with it. A candidate with no cell has no skill score yet.
+ */
+export type SkillCompareRow = {
+  id: string;
+  name: string;
+  required: number;
+  cells: Record<string, { state: SkillGapState; level: number | null }>;
+};
+
 type Base = {
   jobId: string;
   jobTitle: string;
@@ -67,6 +78,8 @@ export type CompareData =
       preparedAt: Date;
       /** The approved rubric's skills, heaviest first; none until a rubric version is approved. */
       rows: CompareRow[];
+      /** The required skills, mandatory first; none when the guide requires none. */
+      skills: SkillCompareRow[];
       /** The compared candidates as the ranking's rows, in rank order (those not yet scored last). */
       candidates: CandidateRow[];
       /** The job's client, for "Send shortlist to Falcon Pay"; null without one or for a member who may not see it. */

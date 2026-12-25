@@ -86,6 +86,8 @@ export type ProfileActions = {
   requestState?: RequestState | null;
   /** Per competency nothing backs (AIV-P1-455): its request preview, asking for that competency; absent when not offered. */
   requestCompetency?: ((competencyId: string) => void) | null;
+  /** Per required skill with a gap, not asked yet (AIV-P1-564): its request preview. */
+  requestSkill?: ((skillId: string) => void) | null;
   /** Beside a CV link that could not be read (AIV-P1-500): its request preview, asking for the work behind that link. */
   requestLink?: ((sourceId: string) => void) | null;
   previous: string | null;

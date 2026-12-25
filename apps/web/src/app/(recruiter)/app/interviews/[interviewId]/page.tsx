@@ -3,12 +3,14 @@ import { inActiveWorkspace } from '@/server/workspace';
 import { notFound } from 'next/navigation';
 import { encodeOrigin, parseOrigin, resolveOrigin } from '@/features/interviews/domain/origin.ts';
 import { loadInterviewHistory } from '@/features/evidence-profile/services/loadHistory.ts';
+import { loadSkillQuestions } from '@/features/evidence-profile/services/loadSkillQuestions.ts';
 import { loadSummary } from '@/features/interview-summary/services/loadSummary.ts';
 import { loadLiveTasks } from '@/features/live-task/services/loadLiveTasks.ts';
 import { loadScorecard } from '@/features/scorecard/services/loadScorecard.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { interviewMetadata } from './metadata.ts';
 import { ScorecardClient } from './ScorecardClient.tsx';
+import { SkillQuestionsClient } from './SkillQuestionsClient.tsx';
 
 export const generateMetadata = interviewMetadata('scorecard.pageTitle');
 
@@ -35,16 +37,21 @@ export default async function ScorecardPage({ params, searchParams }: PageProps<
   const liveTasks = await loadLiveTasks(interviewId);
   // AIV-P5-043: without the live assistant there is no way in from here (the page itself is locked too).
   const liveAllowed = !(await inActiveWorkspace((ctx) => featureState(ctx, 'interviews.live')))?.value.lock;
+  // AIV-P1-564: a question per skill gap, read after the scorecard's own checks.
+  const skillQuestions = await loadSkillQuestions(interviewId);
   return (
-    <ScorecardClient
-      key={interviewId}
-      data={scorecard}
-      summary={summary}
-      history={history}
-      liveTasks={liveTasks}
-      liveAllowed={liveAllowed}
-      trail={trail}
-      {...(origin && !trail.fallback && { from: encodeOrigin(origin) })}
-    />
+    <>
+      <ScorecardClient
+        key={interviewId}
+        data={scorecard}
+        summary={summary}
+        history={history}
+        liveTasks={liveTasks}
+        liveAllowed={liveAllowed}
+        trail={trail}
+        {...(origin && !trail.fallback && { from: encodeOrigin(origin) })}
+      />
+      <SkillQuestionsClient questions={skillQuestions} />
+    </>
   );
 }

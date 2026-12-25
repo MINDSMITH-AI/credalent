@@ -1,4 +1,5 @@
 import 'server-only';
+import { isSkillGap } from '@credalent/assessment';
 import { log } from '@credalent/observability';
 import { ForbiddenError, JOB_SCOPED_ROLES } from '@credalent/workspaces';
 import { z } from 'zod';
@@ -58,6 +59,18 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
         (s) => [s.candidateId, s] as const,
       ),
     );
+    const askable = new Set(onJob.filter((a) => !a.archivedAt).map((a) => a.personId));
+    const assessed = [...figures.values()].filter((f) => askable.has(f.candidateId));
+    const gaps =
+      assessed.length === 0
+        ? 'unassessed'
+        : assessed.some((f) => f.missingCritical.length > 0) ||
+            (requests &&
+              (await getAssessment().listSkillScores(ctx, jobId)).some(
+                (s) => askable.has(s.candidateId) && s.rows.some((r) => r.mandatory && isSkillGap(r)),
+              ))
+          ? 'ask'
+          : 'met';
     const read = readTally(
       onJob.map((a) => {
         const status = statuses.get(a.personId);
@@ -73,6 +86,7 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
       jobTitle: job?.title ?? null,
       columns,
       requests,
+      gaps,
       read,
       rows: matrix.rows
         .filter((row) => !removed.has(row.candidateId))

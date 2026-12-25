@@ -6692,8 +6692,42 @@
       }
     }
   },
+  "skillQuestions": {
+    "title": "Questions by skill",
+    "failed": "We could not load the skill questions. Try again.",
+    "purpose": "Purpose: {purpose}",
+    "gap": "Gap: {type, select, mandatory {mandatory} other {desirable}}, required {level}",
+    "nothingCited": "No evidence is cited for this skill.",
+    "why": {
+      "ownWork": "Check whether the claimed work was the candidate’s own",
+      "conflict": "Settle what the evidence disagrees on",
+      "anyWork": "Find out whether there is work to show",
+      "sentWork": "Check the work behind what was asked for",
+      "level": "Check whether they can work at the required level"
+    },
+    "question": {
+      "ownWork": "Walk me through one piece of work where you used {skill}. What did you decide and build yourself?",
+      "conflict": "Our sources disagree about your {skill} work. Can you take me through what you did, and when?",
+      "anyWork": "Have you used {skill} on real work? Describe the hardest part and your share of it.",
+      "sentWork": "Take me through the {skill} work you were asked to show. What would you change now?",
+      "level": "Describe the most demanding {skill} problem you have solved. What did you weigh up?"
+    }
+  },
   "skillAssessment": {
     "title": "Skill score",
+    "competencyScore": "Competency score",
+    "state": {
+      "not_mentioned": "Not mentioned",
+      "claimed": "Claimed only, nothing to inspect",
+      "requested": "Requested",
+      "submitted": "Submitted, not yet assessed",
+      "supported": "Supported by evidence",
+      "verified": "Verified by a second source",
+      "insufficient": "Not assessed / insufficient evidence",
+      "contradicted": "Contradicted"
+    },
+    "ask": "Ask for: show work with {name}",
+    "asked": "{state, select, requested {Requested} submitted {Submitted} other {Declined}} {day} {date}",
     "coverage": "{covered} of {total} required skills backed",
     "none": "Not assessed, no skill requirements set",
     "pending": "Skill assessment not yet available",
@@ -6701,10 +6735,8 @@
     "higher": "The skill score ({skill} of 100 backed by evidence) is above the competency score ({fit} of 100 backed by evidence). The competency score may also need evidence of the work and outcomes each competency asks for. Each score cites its own evidence.",
     "needs": "{type, select, mandatory {Mandatory} other {Desirable}} · Required {level}",
     "shown": "Demonstrated {level}",
-    "claim": "Claimed only",
-    "missing": "Insufficient evidence",
     "unresolved": "Unresolved: a source names this with a term that could mean another skill, so it is not counted",
-    "status": "{status, select, met {Meets the required level} below {Below the required level} other {Unverified}}",
+    "status": "{status, select, exceeds {Exceeds the required level} met {Meets the required level} below {Below the required level} other {Unverified}}",
     "mapping": "Mapping certainty {certainty}% · {source}",
     "confidence": "Evidence reliability {value, select, High {high} Medium {medium} other {low}}",
     "citation": "Source {number}",
@@ -7975,6 +8007,34 @@
       "none": "Not mentioned"
     },
     "requestCap": "{max, number} at a time: the first {max, number} ticked are in this request. Ask the rest next.",
+    "gaps": {
+      "open": "Draft requests for the gaps that matter most",
+      "allMet": "Every assessed candidate meets the mandatory competencies and skills.",
+      "unassessed": "No candidate is assessed yet.",
+      "later": "Not in this preview: ask them in the next one.",
+      "skipped": {
+        "open_request": "Not drafted: {name} already has an open request for this job.",
+        "not_assessed": "Not drafted: {name} is not fully assessed yet.",
+        "nothing_to_request": "Not drafted: there is nothing left to ask {name}."
+      },
+      "title": "Preview: evidence requests to {count, plural, one {# person} other {# people}}",
+      "confirm": "{count, plural, one {Draft # request} other {Draft # requests}}",
+      "pending": "Drafting…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "failed": "That did not work. Nothing was drafted or sent.",
+      "consequence": "This saves drafts only. You read each message before anything is sent. At most 10 people at a time.",
+      "notSent": "Not sent yet",
+      "loading": "Reading who is missing what…",
+      "loadFailed": "We could not read the gaps. Close this and try again.",
+      "nobody": "There is nobody new to ask.",
+      "unnamed": "Unnamed applicant",
+      "openRequest": "{name} already has an open request for this job.",
+      "missing": "Missing: {names}",
+      "skill": "Skill: {name}",
+      "for": "for {name}",
+      "asked": "{skill}: {state, select, requested {Requested} submitted {Submitted} other {Declined}} {day} {date}"
+    },
     "summary": {
       "title": "Evidence requests",
       "cardsLabel": "Show candidates by request status",
@@ -8186,6 +8246,14 @@
     "retry": "Try again"
   },
   "compare": {
+    "skills": {
+      "title": "Skills",
+      "basis": "Backed by cited work, and a claim counts zero. Skills and competencies are two scores, never added together.",
+      "skill": "Skill",
+      "needed": "Required {level}",
+      "evidence": "See the evidence",
+      "evidenceFor": "for {skill}, {name}"
+    },
     "title": "Compare candidates",
     "subtitle": "{job} · Same scoring guide, side by side.",
     "awaitingRubric": "{job}. Jobs without an approved scoring guide are not assessed, so there is nothing to compare yet.",
@@ -8249,7 +8317,7 @@
     "messageTo": "Message to {name}",
     "skipped": "Not included: {people}.",
     "skippedPerson": "{name} ({outcome, select, nothing {nothing rests on a claim} alreadySent {asked already} notAssessed {not assessed yet} linkSent {asked already, by a copied link} other {the request could not be drafted}})",
-    "consequenceOne": "Sends by email, with replies to you. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks for work on the competency with nothing on file. } other {Asks for work on the # competencies with nothing on file. }}{links, plural, =0 {} one {Asks for the work behind a link in the CV that could not be opened. } other {Asks for the work behind # links in the CV that could not be opened. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}{questionsOnly, select, yes {Asks only your own questions and practical facts: nothing in it is scored. } other {}}The candidate sees only this message.",
+    "consequenceOne": "Sends by email, with replies to you. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks to see work for one thing the job needs. } other {Asks to see work for # things the job needs. }}{links, plural, =0 {} one {Asks for the work behind a link in the CV that could not be opened. } other {Asks for the work behind # links in the CV that could not be opened. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}{questionsOnly, select, yes {Asks only your own questions and practical facts: nothing in it is scored. } other {}}The candidate sees only this message.",
     "consequenceMany": "{names} each get a message naming only their own gaps, with a two-minute upload page. {followUp, select, on {Reminders after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}} Replies go to you.",
     "followUp": "Follow up automatically after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}",
     "send": "{count, plural, one {Send request} other {Send # requests}}",
@@ -8257,14 +8325,14 @@
     "sending": "Sending…",
     "cancel": "Cancel",
     "consequenceOff": "Sending is not switched on yet: nothing leaves Credalent.",
-    "consequenceLink": "Credalent does not email it: you send the link to the upload page yourself, where the candidate reads this message. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks for work on the competency with nothing on file. } other {Asks for work on the # competencies with nothing on file. }}{links, plural, =0 {} one {Asks for the work behind a link in the CV that could not be opened. } other {Asks for the work behind # links in the CV that could not be opened. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}{questionsOnly, select, yes {Asks only your own questions and practical facts: nothing in it is scored. } other {}}The candidate sees only this message.",
+    "consequenceLink": "Credalent does not email it: you send the link to the upload page yourself, where the candidate reads this message. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks to see work for one thing the job needs. } other {Asks to see work for # things the job needs. }}{links, plural, =0 {} one {Asks for the work behind a link in the CV that could not be opened. } other {Asks for the work behind # links in the CV that could not be opened. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}{questionsOnly, select, yes {Asks only your own questions and practical facts: nothing in it is scored. } other {}}The candidate sees only this message.",
     "items": {
       "title": "What it asks for",
       "listedProfile": "A public repository of your own work",
       "leaveOut": "Untick the repository to leave it out. The claims are sent either way.",
       "confirmLogin": "Prove your GitHub account",
       "link": "Send the work behind this link, or a link we can open",
-      "nothingOnFile": "Nothing is on file for {competency} yet: {expected}",
+      "nothingOnFile": "We would like to see work for {competency}: {expected}",
       "thisCompetency": "this competency",
       "none": "Nothing about their work: only your own questions and the practical facts below."
     },
@@ -8318,7 +8386,7 @@
       "askListedProfile": "Your CV lists a GitHub profile we could not open. To complete your assessment for {jobTitle}, could you share a link to a public repository of your own work?",
       "askLink": "{after, select, yes {Also, {count, plural, one {there is a link in your CV we could not open} other {there are # links in your CV we could not open}}.} other {To complete your assessment for {jobTitle}, we need help with {count, plural, one {a link in your CV we could not open} other {# links in your CV we could not open}}.}} Could you send the work behind {count, plural, one {it} other {them}}, or {count, plural, one {a link} other {links}} we can open?",
       "askLogin": "On the upload page, please sign in with GitHub to prove your account and help us match your commits to you.",
-      "askCompetencies": "{after, select, yes {We would also like to see work that shows {count, plural, one {this competency} other {these competencies}}:} other {To complete your assessment for {jobTitle}, could you share work that shows {count, plural, one {this competency} other {these competencies}}?}}",
+      "askCompetencies": "{after, select, yes {We would also like to see work that shows {count, plural, one {this} other {the following}}:} other {To complete your assessment for {jobTitle}, could you share work that shows {count, plural, one {this} other {the following}}?}}",
       "askCompetency": "{named, select, yes {{name}: {expected}} other {{expected}}}",
       "askQuestions": "Thank you for applying for {jobTitle}. Could you answer a few questions for us? It takes a few minutes."
     },
@@ -8360,7 +8428,8 @@
     "form": {
       "items": {
         "quoted": "“{text}”",
-        "askOf": "Nothing is on file for {name} yet: {text}",
+        "skills": "Asks to see: {names}",
+        "askOf": "We would like to see work for {name}: {text}",
         "worded": "Reworded by you",
         "edit": "Edit wording",
         "editOf": "Edit the wording of item {n}",
@@ -8516,7 +8585,11 @@
     "item": "{n}. {name}",
     "itemUnnamed": "Item {n}",
     "claimSource": "Your own words, not yet checked",
-    "toldUs": "What you told us:",
+    "toldUs": "You told us:",
+    "inspectable": "Evidence we can inspect",
+    "toldGroup": "You told us",
+    "skillsAsked": "Please show",
+    "skillsOpen": "{count, plural, =0 {Every skill asked for has something from you} =1 {1 skill still open} other {# skills still open}}",
     "listedProfile": {
       "title": "{n}. A public repository of your own work",
       "claim": "GitHub profile github.com/{login}",
@@ -8590,7 +8663,7 @@
       "failed": "That did not go through. Try again in a moment."
     },
     "askedFor": "What would show it:",
-    "askGuidance": "Nothing you sent us shows this yet. A link to work that does, a sample of it, or a short note on how you did it.",
+    "askGuidance": "A link to work that shows this, a sample of it, or a short note on how you did it.",
     "drop": "Or drop a file",
     "noPenaltyLead": "Choosing not to share costs you nothing.",
     "noPenalty": "How your work is read stays as it is. The interviewer may ask about it instead.",

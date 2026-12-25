@@ -41,6 +41,7 @@ const ready = (
   more: Partial<
     Pick<
       ProfileData,
+      | 'skillGaps'
       | 'skillScore'
       | 'skillSources'
       | 'competencies'
@@ -1176,7 +1177,7 @@ const skillRegion = (skillScore: NonNullable<ProfileData['skillScore']> | null) 
 
 it('Scenario: A claim counts zero, and a mandatory skill with only a claim reads Unverified', () => {
   const region = skillRegion({ covered: 0, backedScore: 0, upperBound: 60, confidence: null, rows: [skillRow] });
-  region.getByText(/Claimed only · Unverified/);
+  region.getByText('Unverified');
   region.getByRole('img', { name: '0 of 100 backed by evidence · up to 60 if claims hold' });
   expect(region.queryByText(/Below the required level/)).toBeNull();
 });
@@ -1215,6 +1216,9 @@ it('says nothing about which score is higher when they are equal', () => {
 it('Scenario: Ambiguous names are not guessed: an unresolved skill says so, never a level or a claim', () => {
   show(
     ready(scored, null, {
+      skillGaps: {
+        spring: { state: 'insufficient', gap: true, asked: { state: 'requested', at: new Date('2026-12-21') } },
+      },
       skillScore: {
         covered: 0,
         backedScore: null,
@@ -1243,4 +1247,5 @@ it('Scenario: Ambiguous names are not guessed: an unresolved skill says so, neve
   const region = within(screen.getByRole('region', { name: 'Skill score' }));
   region.getByText(/Unresolved: a source names this with a term that could mean another skill/);
   expect(region.queryByText(/Claimed only|Demonstrated/)).toBeNull();
+  expect(region.queryByRole('button', { name: /Ask for/ })).toBeNull();
 });

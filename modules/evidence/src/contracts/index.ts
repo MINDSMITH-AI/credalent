@@ -51,7 +51,7 @@ import type { portalUseCases } from '../application/portal.ts';
 import type { AnsweredRequest, RequestAnswers } from '../application/portalSubmissions.ts';
 import type { QuestionAnswers } from '../application/questions.ts';
 import type { RequestQuestion } from '../domain/questions.ts';
-import type { RequestState } from '../domain/request.ts';
+import type { AskedSkill, RequestState } from '../domain/request.ts';
 import type {
   AuthorshipCheckView,
   RepositoryReadView,
@@ -154,6 +154,8 @@ export type {
   DeliveryFailure,
   ListedProfileItem,
   OpenClaim,
+  SkillAsk,
+  AskedSkill,
   PortalAnswer,
   RequestChannel,
   RequestState,
@@ -675,6 +677,21 @@ export interface EvidenceContract {
    */
   getLinkRead(ctx: WorkspaceContext, sourceId: string): Promise<LinkReadView | null>;
   /**
+   * The drafts of one confirmed preview (AIV-P2-119, AIV-P1-564): a request per candidate naming exactly these
+   * competencies and required skills, audited last; a skill already asked is never asked again. Skipped: held, an open
+   * request, nothing left to ask. Sends nothing. Admins and recruiters.
+   */
+  createDraftRequests(
+    ctx: WorkspaceContext,
+    jobId: string,
+    targets: readonly { candidateId: string; competencyIds: readonly string[]; skillIds: readonly string[] }[],
+  ): Promise<{
+    drafted: string[];
+    skipped: { candidateId: string; reason: 'not_assessed' | 'open_request' | 'nothing_to_request' }[];
+  }>;
+  /** The skills already asked of these candidates for the job (AIV-P1-564). `candidate.view` on the job. */
+  listSkillAsks(ctx: WorkspaceContext, jobId: string, candidateIds: readonly string[]): Promise<AskedSkill[]>;
+  /**
    * A draft evidence request naming the candidate's open claims for the job (items resting on "Claim awaiting
    * validation" or "To check in interview") or, with none, a competency ask for each competency of the approved rubric
    * nothing on file speaks to (AIV-P1-466); and, when the CV lists a GitHub profile Credalent could not read, one
@@ -688,7 +705,15 @@ export interface EvidenceContract {
    */
   createDraftRequest(
     ctx: WorkspaceContext,
-    input: { candidateId: string; jobId: string; competencyId?: string; linkSourceId?: string; questionsOnly?: true },
+    input: {
+      candidateId: string;
+      jobId: string;
+      competencyId?: string;
+      linkSourceId?: string;
+      /** `platform:key` or `workspace:key`, a required skill of the approved rubric (AIV-P1-564). */
+      skillId?: string;
+      questionsOnly?: true;
+    },
   ): Promise<EvidenceRequestView>;
   /**
    * A person sends a draft with the message they confirmed (stored as sent) and their follow-up choice (`true`: the

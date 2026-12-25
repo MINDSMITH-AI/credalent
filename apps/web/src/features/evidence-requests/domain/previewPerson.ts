@@ -18,6 +18,7 @@ export type Candidate = {
   name: Addressee['name'];
   competencyId?: string;
   linkSourceId?: string;
+  skillId?: string;
   /** Only the recruiter's own questions and the practical facts (AIV-P2-163). */
   questionsOnly?: true;
 };

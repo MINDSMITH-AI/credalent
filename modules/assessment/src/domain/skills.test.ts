@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { ApprovedSkill } from '@credalent/jobs';
-import { resolveSkill, weight, scoreSkills, type SkillFinding } from './skills.ts';
+import { disputedSkills, resolveSkill, weight, scoreSkills, type SkillFinding } from './skills.ts';
 
 const python: ApprovedSkill = {
   skillKey: 'python',
@@ -71,6 +71,44 @@ describe('Policy 3 skill assessment', () => {
     const claimed = scoreSkills('v', [python, docker], [claim], 'same', new Set(['platform:docker']));
     expect(claimed?.rows[1]).toMatchObject({ claimed: 4 });
     expect(claimed?.rows[1]).not.toHaveProperty('unresolved');
+  });
+  it('a skill a disputed source names says it is contradicted, and scores nothing from it (AIV-P1-564)', () => {
+    const scored = scoreSkills('v', [python, docker], [], 'same', new Set(), {
+      contradicted: new Set(['platform:docker']),
+    });
+    expect(scored?.rows.map((r) => [r.contradicted, r.level])).toEqual([
+      [undefined, null],
+      [true, null],
+    ]);
+  });
+  // SAFETY: mutation check: read every item, not only those with openContradiction -> this test failed
+  it('contradicts only what an open line names; the rest of its source is set aside, never unmentioned (AIV-P1-564)', () => {
+    const lines = [
+      { sourceId: 'cv', excerpt: 'Led a team of 12 engineers', openContradiction: true },
+      { sourceId: 'cv', excerpt: 'Python', openContradiction: false },
+      { sourceId: 'other', excerpt: 'Docker' },
+    ];
+    const marked = disputedSkills(lines, new Set(['cv']), [python, docker]);
+    expect([[...marked.contradicted], [...marked.setAside]]).toEqual([[], ['platform:python']]);
+    expect(scoreSkills('v', [python, docker], [], 'same', new Set(), marked)?.rows.map((r) => r.setAside)).toEqual([
+      true,
+      undefined,
+    ]);
+    const open = disputedSkills([{ sourceId: 'cv', excerpt: 'Ran Docker', openContradiction: true }], new Set(['cv']), [
+      python,
+      docker,
+    ]);
+    expect([...open.contradicted]).toEqual(['platform:docker']);
+  });
+  // SAFETY: mutation check: matched contradicted lines on every term, shared ones too -> this test failed
+  it('a term two skills share contradicts neither, and neither reads unmentioned (AIV-P1-564)', () => {
+    const shared = [python, docker].map((s) => ({ ...s, aliases: ['Spring'], ambiguous: ['Spring'] }));
+    const marked = disputedSkills(
+      [{ sourceId: 'cv', excerpt: 'Spring', openContradiction: true }],
+      new Set(['cv']),
+      shared,
+    );
+    expect([[...marked.contradicted], [...marked.setAside]]).toEqual([[], ['platform:python', 'platform:docker']]);
   });
   it('no requirements or no evidence has no invented score', () => {
     expect(scoreSkills('v', [], [], 'same')).toBeNull();

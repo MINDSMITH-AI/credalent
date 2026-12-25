@@ -51,6 +51,9 @@ export const sendToYoussef = (takeHomeFor?: string) =>
     const open = await evidence.getOpenRequest(ctx, candidateId, jobId);
     if (open) await evidence.closeRequest(ctx, open.id);
     const draft = await evidence.createDraftRequest(ctx, { candidateId, jobId });
+    // These specs answer his two claims. The uncovered must-haves a draft also asks about (AIV-P1-564) are taken out
+    // here; the rule is proven on PostgreSQL (tests/integration evidence-gap-requests) and in the unit tests.
+    await ctx.tx.execute(sql`delete from evidence.request_item where request_id = ${draft.id} and kind = 'ask'`);
     // AIV-P1-561: the item quoting `takeHomeFor` is asked to be shown with a take-home exercise.
     const item = draft.items.find((i) => i.claim === takeHomeFor);
     if (item) await evidence.saveRequestItemAsk(ctx, draft.id, item.competencyId, 'take_home');

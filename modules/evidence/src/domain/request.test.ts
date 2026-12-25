@@ -3,6 +3,7 @@ import {
   asksAboutWork,
   answeredAll,
   answersFor,
+  askedSkills,
   canMove,
   claimGroups,
   competencyAsks,
@@ -20,7 +21,9 @@ import {
   splitProfileAnswer,
   spreadAnswers,
   submissionsOf,
+  withSkillAsks,
   type PortalAnswer,
+  type SkillAskRecord,
 } from './request.ts';
 
 const JOB = 'job-sae';
@@ -202,6 +205,25 @@ describe('Scenario: A claim that maps to two competencies is asked once (AIV-P1-
   });
 });
 
+const skill = (skillKey: string, competencies: string[]) => ({
+  source: 'platform',
+  skillKey,
+  name: skillKey,
+  competencies,
+  levelNeeded: 4,
+  levels: [null, null, null, `Shows ${skillKey} at level 4`, null],
+});
+
+const record = (over: Partial<SkillAskRecord>): SkillAskRecord => ({
+  candidateId: 'priya',
+  status: 'sent',
+  sentAt: new Date('2026-12-21T09:00:00Z'),
+  ingestedAt: null,
+  skills: [{ id: 'platform:retrieval', name: 'Retrieval', ask: 'x' }],
+  answer: null,
+  ...over,
+});
+
 describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466, AIV-P1-455)', () => {
   const rubric = [
     { id: 'c-board', evidenceExpected: 'Board updates the candidate presented.', type: 'desirable' as const },
@@ -220,9 +242,59 @@ describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466
     expect(competencyAsks(JOB, rubric, [item('x', 'claim', 'c-lead', 'other-job')], [])).toHaveLength(3);
   });
 
-  it('Scenario: a candidate with an open claim is asked about the claim, not given asks', () => {
-    const claims = openClaims(JOB, [item('k1', 'claim', 'c-lead')]);
-    expect(competencyAsks(JOB, rubric, [item('k1', 'claim', 'c-lead')], claims)).toEqual([]);
+  it('Scenario: beside an open claim a desirable competency is not asked about', () => {
+    const stored = [item('k1', 'claim', 'c-lead'), item('k2', 'claim', 'c-outcomes')];
+    expect(competencyAsks(JOB, rubric, stored, openClaims(JOB, stored))).toEqual([]);
+  });
+
+  describe('AIV-P1-564: asking by skill, once', () => {
+    const named = rubric.map((c) => ({ ...c, name: c.id }));
+
+    it('asks on the first rubric competency the skill sits under, joining an item already there', () => {
+      const items = withSkillAsks(
+        [{ competencyId: 'c-lead', itemId: 'k1', claim: 'Led a team' }],
+        [skill('retrieval', ['c-outcomes', 'c-lead']), skill('rerank', ['c-outcomes']), skill('off', ['gone'])],
+        named,
+      );
+      expect(items).toEqual([
+        {
+          competencyId: 'c-lead',
+          itemId: 'k1',
+          claim: 'Led a team',
+          skills: [{ id: 'platform:retrieval', name: 'retrieval', ask: 'Shows retrieval at level 4' }],
+        },
+        {
+          competencyId: 'c-outcomes',
+          itemId: null,
+          claim: '',
+          skills: [{ id: 'platform:rerank', name: 'rerank', ask: 'Shows rerank at level 4' }],
+        },
+      ]);
+    });
+
+    it('reads requested, submitted and declined, and nothing from a draft never sent', () => {
+      expect(askedSkills([record({ status: 'draft', sentAt: null })])).toEqual([]);
+      expect(askedSkills([record({})])).toMatchObject([{ state: 'requested', assessed: false }]);
+      // Closed with nothing back was still asked: never offered again.
+      expect(askedSkills([record({ status: 'closed' })])).toMatchObject([{ state: 'requested' }]);
+      // Answers saved for later are not sent.
+      const answer = { given: true, interview: false, at: new Date('2026-12-22T09:00:00Z') };
+      expect(askedSkills([record({ status: 'opened', answer })])).toMatchObject([{ state: 'requested' }]);
+      expect(askedSkills([record({ status: 'answered', answer })])).toMatchObject([
+        { state: 'submitted', at: answer.at },
+      ]);
+      expect(
+        askedSkills([record({ status: 'answered', answer: { ...answer, given: false, interview: true } })]),
+      ).toMatchObject([{ state: 'declined' }]);
+    });
+  });
+
+  // AIV-P1-564: the audit found a request skipped every uncovered must-have whenever any claim was open.
+  it('Scenario: every unmet must-have is asked in the same request, claim or no claim', () => {
+    const stored = [item('k1', 'claim', 'c-lead')];
+    expect(competencyAsks(JOB, rubric, stored, openClaims(JOB, stored)).map((a) => a.competencyId)).toEqual([
+      'c-outcomes',
+    ]);
   });
 
   it('Scenario: nothing to request when every competency has something on file', () => {

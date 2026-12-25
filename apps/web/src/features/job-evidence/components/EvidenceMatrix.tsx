@@ -33,6 +33,8 @@ type EvidenceMatrixProps = {
   view: { status: 'loading' } | { status: 'error'; onRetry: () => void } | EvidenceMatrixView;
   /** A candidate's "Request evidence" or "View draft": that candidate's draft in the preview, admins and recruiters only. */
   onRequestRow?: ((row: ScoredRow) => void) | undefined;
+  /** "Draft requests for the gaps that matter most" and its preview (AIV-P2-119), for admins and recruiters. */
+  gaps?: ReactNode;
   /** "Request evidence (n)" for the ticked rows and its preview, for admins and recruiters only; the send checks it again. */
   request?: { count: number; onPreview: () => void; preview: ReactNode } | undefined;
   /** The next step's "Request evidence" for those with nothing backed: a preview that sends nothing (AIV-P1-278). */
@@ -41,7 +43,14 @@ type EvidenceMatrixProps = {
   authorship?: { sourceChecks: number; open: boolean; onToggle: () => void } | undefined;
 };
 
-export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestRow, authorship }: EvidenceMatrixProps) {
+export function EvidenceMatrix({
+  view,
+  request,
+  gaps,
+  onRequestUnbacked,
+  onRequestRow,
+  authorship,
+}: EvidenceMatrixProps) {
   const t = useTranslations('jobEvidence');
   const ready = view.status === 'ready' ? view : null;
   const detailOpen = ready?.detailOpen ?? false;
@@ -67,11 +76,14 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestRow,
           </h2>
           {ready && <Summary ready={ready} />}
         </div>
-        {request && request.count > 0 && (
-          <Button variant="primary" onClick={request.onPreview}>
-            {t('requestN', { count: request.count })}
-          </Button>
-        )}
+        <div className="flex flex-wrap items-start justify-end gap-2">
+          {gaps}
+          {request && request.count > 0 && (
+            <Button variant="primary" onClick={request.onPreview}>
+              {t('requestN', { count: request.count })}
+            </Button>
+          )}
+        </div>
       </div>
       {ready && ready.selectedRows.length > MAX_REQUEST && (
         <p className="text-meta text-text-2">{t('requestCap', { max: MAX_REQUEST })}</p>
