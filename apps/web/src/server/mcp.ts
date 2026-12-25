@@ -19,6 +19,7 @@ import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/
 import { z as zod, type z } from 'zod';
 import { firstRun, firstRunText, type FirstRun } from '@/features/mcp/domain/firstRun';
 import { clientOf, type McpClient } from '@/features/mcp/domain/tools';
+import { confirmPath } from '@/features/mcp-confirm/domain/confirmPath';
 import type { FeatureLock } from '@/features/shell/domain/featureLock';
 import { env } from './env';
 import { featureLock } from './features';
@@ -129,7 +130,7 @@ const refusal = async (
 export const mcpOrigin = () => oauthServer()?.issuer ?? '';
 
 /** The Credalent page where the member confirms a prepared change: an opaque id only, never who or what (AIV-P1-548). */
-const confirmLink = (id: string) => `${mcpOrigin()}/app/connector/confirm/${id}`;
+const confirmLink = (id: string) => `${mcpOrigin()}${confirmPath(id)}`;
 
 /**
  * Thrown before a workspace tool runs when the first run stops it (AIV-P1-245): no workspace, several and none chosen on

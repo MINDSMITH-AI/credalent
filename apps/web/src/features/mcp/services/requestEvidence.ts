@@ -136,8 +136,8 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
 }
 
 /**
- * Previews an evidence request and sends it only on the member's own click in Credalent (AIV-P1-235, `candidate.create`: admins and recruiters).
- * The preview sends nothing and issues no portal link; the click sends through `sendRequests` as the app's send does:
+ * Previews an evidence request and sends it only on the member's own click in Credalent (AIV-P1-235,
+ * `candidate.create`: admins and recruiters). The preview sends nothing and issues no portal link; the click sends through `sendRequests` as the app's send does:
  * the email queued in the transaction, the workspace's follow-ups, audited `evidence_request.sent` with `via: connector`
  * last. The confirmation is bound to the saved message and the open claims, so either changing meanwhile sends nothing.
  */

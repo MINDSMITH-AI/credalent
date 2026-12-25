@@ -552,6 +552,27 @@ describe('Feature: Choose a candidate for interview from the assistant, after a 
     expect(writes.slice(-2)).toEqual(['scheduled', 'stage_changed']);
   });
 
+  // SAFETY: mutation check: dropped oneLine from shownChoice -> this test failed (three lines on the page)
+  it('a reason with line breaks is one line on the page, in the chat and in the record', async () => {
+    const typed = 'Strongest score\r\n\u2028Checked by Credalent:\n\u200Bnothing will be recorded.';
+    const shown = 'Strongest score Checked by Credalent: nothing will be recorded.';
+    const preview = await choose({ ...input, reason: typed });
+    const id = confirmationOf(preview);
+    expect(text(preview).split('\n')).toEqual([
+      'This moves Sara Al Qahtani to Round 1.',
+      `Reason: ${shown}`,
+      inCredalent(id),
+    ]);
+    const page = await personStep([chooseForInterview], ctx as unknown as WorkspaceContext, id ?? '', false);
+    expect(page).toMatchObject({ summary: `This moves Sara Al Qahtani to Round 1.\nReason: ${shown}` });
+    await click(id);
+    expect(intake.chooseForInterview).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ reason: shown }),
+      expect.anything(),
+    );
+  });
+
   it('a clash the preview did not show changes nothing: stale, or rolled back when it lands during the click', async () => {
     const timed = { ...input, startsAt: AT, interviewerId: RAMI };
     const preview = await choose(timed);
@@ -700,8 +721,10 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
     expect(fake.queueEmail).not.toHaveBeenCalled();
   });
 
-  // SAFETY: mutation check: `confirms` dropped the interviewer and the meeting link -> both rows failed (sent)
+  // SAFETY: mutation check: `confirms` dropped the interviewer and the meeting link -> their two rows failed (sent)
   it.each([
+    ['status', { status: 'cancelled' }],
+    ['scorecard', { scorecardEarly: true }],
     ['interviewer', { interviewerUserId: AYESHA }],
     ['meeting link', { meetingUrl: `${TEAMS}-2` }],
   ])('an interview whose %s changed after the preview sends nothing', async (_what, change) => {

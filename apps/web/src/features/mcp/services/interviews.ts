@@ -43,7 +43,7 @@ import {
   slotText,
   type LinkedStatus,
 } from '../domain/interviews';
-import { confirmedInCredalent, shownName, untrusted } from '../domain/tools';
+import { confirmedInCredalent, oneLine, shownName, untrusted } from '../domain/tools';
 
 // The interview tools (AIV-P1-236, AIV-P1-237, AIV-P1-247, AIV-P1-248): every export here is one tool (entry-point
 // architecture test). The only tool that moves a candidate is choose_for_interview, one candidate per call behind its
@@ -317,7 +317,8 @@ async function shownChoice(ctx: WorkspaceContext, input: ChooseArgs) {
   );
   if (!applicant) throw new McpRefusal('mcp.notOnJob');
   const candidate = shownName(applicant.displayName, t('mcp.unnamed'));
-  const reason = typedReason(input.reason, 'mcp.choose.reasonRequired');
+  // SAFETY: the reason comes from the assistant's call: one line, so it cannot pose as Credalent's words above "Confirm".
+  const reason = typedReason(oneLine(input.reason), 'mcp.choose.reasonRequired');
   if (!(await getJobs().listRubricVersions(ctx, input.jobId))?.some((v) => v.status === 'approved'))
     throw new McpRefusal('mcp.choose.rubric', { link: `${origin()}/app/jobs/${input.jobId}/rubric` });
   if (applicant.stage === 'interview') throw new McpRefusal('mcp.choose.already', { candidate });
@@ -340,12 +341,12 @@ const INTAKE_REFUSALS: Record<string, McpRefusal['key']> = {
 };
 
 /**
- * Chooses one candidate for interview after a preview the member confirms in Credalent (AIV-P1-247, `interview.schedule`: admins and
- * recruiters on the job), through the ranking's own `chooseForInterview`: stage `interview` and the plan's first round,
- * "Not scheduled yet", audited `application.stage_changed` with the reason and `via: connector`, last. With a time, the
- * interview is also scheduled in the same transaction; a clash the preview did not show then rolls the whole choice
- * back. Nobody else changes,
- * nobody is contacted, and nobody is rejected (AGENTS.md 1.5).
+ * Chooses one candidate for interview after a preview the member confirms in Credalent (AIV-P1-247,
+ * `interview.schedule`: admins and recruiters on the job), through the ranking's own `chooseForInterview`: stage
+ * `interview` and the plan's first round, "Not scheduled yet", audited `application.stage_changed` with the reason and
+ * `via: connector`, last. With a time, the interview is also scheduled in the same transaction; a clash the preview did
+ * not show then rolls the whole choice back. Nobody else changes, nobody is contacted, and nobody is rejected
+ * (AGENTS.md 1.5).
  */
 export const chooseForInterview = mcpWriteTool(
   'interview.schedule',
@@ -488,13 +489,15 @@ export const sendInterviewInvitation = mcpWriteTool(
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     resource: (ctx, { interviewId }) => interviewJob(ctx, interviewId),
     previewAudit: (ctx, { interviewId }) => interviewSubject(ctx, interviewId),
-    // SAFETY: bound to the slot, its interviewer and its meeting link (hashed, never stored): an interview changed after
-    // the preview makes the confirm stale.
+    // SAFETY: bound to the slot, its state, its interviewer and its meeting link (hashed, never stored): an interview
+    // moved, changed, cancelled or scored after the preview makes the confirm stale.
     confirms: async (input, ctx) => {
       const interview = await getInterviews().getInterview(ctx, input.interviewId);
       return {
         ...input,
         scheduledAt: interview?.scheduledAt?.toISOString() ?? null,
+        status: interview?.status ?? null,
+        scored: interview?.scorecardEarly ?? false,
         interviewerId: interview?.interviewerUserId ?? null,
         meetingUrl: interview?.meetingUrl ?? null,
       };
