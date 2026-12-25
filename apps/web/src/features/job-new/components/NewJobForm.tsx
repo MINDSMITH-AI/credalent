@@ -28,6 +28,8 @@
 // - AIV-P1-556: the job type list groups each job type (a role) under its family, and "Seniority track" then
 //   "Seniority" follow it; no artboard draws them yet (ArchIntelligence board 8 names them only).
 // - AIV-P1-154: a line under "Job type" says which job types the pilot covers; the artboard has no such line.
+// - AIV-P1-698 (artboard 3.2c): once there is a draft the job card sits above the summary and the two columns ("Your
+//   description", sticky above 1100 px, and the competencies); the artboard draws no job card.
 import type { ReactNode } from 'react';
 import {
   Button,
@@ -186,8 +188,10 @@ type NewJobFormProps = {
   onTitleChange: (title: string) => void;
   /** Step 2, between the job fields and Save. */
   draftSection: ReactNode;
-  /** "Your description" (AIV-P1-697, artboard 3.2c): what the draft took out of it, under the job card; it draws nothing before a draft. */
+  /** "Your description" (AIV-P1-697, artboard 3.2c): what the draft took out of it, its own column; it draws nothing before a draft. */
   descriptionMap?: ReactNode;
+  /** The summary strip above the two columns, once there is a draft (AIV-P1-698). */
+  summary?: ReactNode;
   jobType: string;
   onJobTypeChange: (jobType: string) => void;
   /** The chosen seniority track, '' for "not set" (AIV-P1-556); its levels are the only ones offered. */
@@ -304,9 +308,14 @@ export function NewJobForm(props: NewJobFormProps) {
           </Button>
         </output>
       )}
-      {/* R-JobNew: "The job" beside the competencies, each a card; the job card is the wider one until there is a draft. */}
+      {/* Before a draft, "The job" beside the pickers (R-JobNew); after it, the job card above the summary and the two columns
+          of artboard 3.2c. One tree for both, so the form's fields keep what was typed. */}
       <div
-        className={`grid items-start gap-4 ${props.drafted ? 'lg:grid-cols-[minmax(300px,1fr)_minmax(380px,1.76fr)]' : 'lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]'}`}
+        className={
+          props.drafted
+            ? 'flex flex-col gap-4'
+            : 'grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]'
+        }
       >
         <Card as="section" aria-labelledby={id('the-job')} contentClassName="flex flex-col gap-3">
           <h2 id={id('the-job')} className="font-display text-section text-text">
@@ -329,7 +338,7 @@ export function NewJobForm(props: NewJobFormProps) {
             }}
             onInput={(e) => props.onInput(e.currentTarget)}
             noValidate
-            className="flex flex-col gap-3"
+            className={props.drafted ? 'flex max-w-3xl flex-col gap-3' : 'flex flex-col gap-3'}
           >
             <input type="hidden" name="rubric" value={props.rubric} />
             <input type="hidden" name="skills" value={props.skills} />
@@ -565,26 +574,44 @@ export function NewJobForm(props: NewJobFormProps) {
               </Button>
             </div>
           </form>
-          {props.descriptionMap}
         </Card>
-        <div className="flex flex-col gap-4">
-          {props.draftSection}
-          <div className="flex flex-wrap gap-2">
-            {/* Only once there is a draft to save (AIV-P1-165): until then "Draft competencies" is the one primary. */}
-            {props.drafted && (
-              <Button type="submit" id={id('save')} form={id('form')} variant="primary" disabled={pending}>
-                {pending ? labels.submitting : labels.save}
-              </Button>
-            )}
-            {(props.dirty || props.drafted) && (
-              <Button onClick={props.onSaveDraft} disabled={pending}>
-                {labels.saveDraft}
-              </Button>
-            )}
-            {(props.dirty || props.drafted) && <Button onClick={props.onCancel}>{labels.cancel}</Button>}
+        {props.drafted && props.summary}
+        <div
+          className={
+            props.drafted
+              ? 'grid items-start gap-6 min-[1101px]:grid-cols-[minmax(0,46fr)_minmax(0,54fr)]'
+              : 'flex flex-col gap-4'
+          }
+        >
+          {/* It stays in view while the list scrolls, and scrolls itself when it is taller than the window. */}
+          <div
+            className={
+              props.drafted
+                ? 'min-w-0 min-[1101px]:sticky min-[1101px]:top-[calc(var(--shell-top,0px)+1rem)] min-[1101px]:max-h-[calc(100dvh-var(--shell-top,0px)-2rem)] min-[1101px]:overflow-y-auto'
+                : 'contents'
+            }
+          >
+            {props.descriptionMap}
           </div>
-          <div aria-live="polite">
-            {props.draftSaved && <p className="text-meta text-text-2">{labels.draftSaved}</p>}
+          <div className="flex min-w-0 flex-col gap-4">
+            {props.draftSection}
+            <div className="flex flex-wrap gap-2">
+              {/* Only once there is a draft to save (AIV-P1-165): until then "Draft competencies" is the one primary. */}
+              {props.drafted && (
+                <Button type="submit" id={id('save')} form={id('form')} variant="primary" disabled={pending}>
+                  {pending ? labels.submitting : labels.save}
+                </Button>
+              )}
+              {(props.dirty || props.drafted) && (
+                <Button onClick={props.onSaveDraft} disabled={pending}>
+                  {labels.saveDraft}
+                </Button>
+              )}
+              {(props.dirty || props.drafted) && <Button onClick={props.onCancel}>{labels.cancel}</Button>}
+            </div>
+            <div aria-live="polite">
+              {props.draftSaved && <p className="text-meta text-text-2">{labels.draftSaved}</p>}
+            </div>
           </div>
         </div>
       </div>

@@ -89,6 +89,12 @@ describe('Scenario: Suggested skills wait for the recruiter to pick them', () =>
     expect(screen.getByRole('list', { name: `Skills for ${competency}` }).textContent).not.toContain(
       'Conversation design',
     );
+    // AIV-P1-698 Scenario: Suggestions fold to one line: the chip shows only once the line is opened.
+    expect(screen.queryByRole('button', { name: `Add Conversation design to ${competency}` })).toBeNull();
+    const line = screen.getByRole('button', { name: `1 suggested skill for ${competency}` });
+    expect(line.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(line);
+    expect(onPick).not.toHaveBeenCalled();
     const pick = screen.getByRole('button', { name: `Add Conversation design to ${competency}` });
     await userEvent.click(pick);
     expect(onPick).toHaveBeenCalledWith('Conversation design');
@@ -101,5 +107,20 @@ describe('Scenario: Suggested skills wait for the recruiter to pick them', () =>
     cleanup();
     show([]);
     expect(screen.getByText('No skills yet. Add one.')).toBeTruthy();
+  });
+});
+
+describe('Scenario: A competency with no skills shows its suggestions, with add all (AIV-P1-698)', () => {
+  it('lists them open and adds each on one click', async () => {
+    const offered = ['Conversation design', 'Workflow automation'].map((name) => ({
+      rowId: 'r1',
+      key: null,
+      source: 'platform' as const,
+      name,
+      suggested: true as const,
+    }));
+    const { onPick } = show(offered);
+    await userEvent.click(screen.getByRole('button', { name: `Add all 2 to ${competency}` }));
+    expect(onPick.mock.calls).toEqual([['Conversation design'], ['Workflow automation']]);
   });
 });

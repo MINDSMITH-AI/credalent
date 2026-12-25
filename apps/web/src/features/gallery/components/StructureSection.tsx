@@ -13,11 +13,13 @@ import {
   LockedButton,
   LockedState,
   Panel,
+  Stepper,
   Steps,
   TaskList,
   Rank,
   Tile,
 } from '@credalent/ui';
+import { useState } from 'react';
 import { sample } from '../domain/sample.ts';
 import { Section } from './Section.tsx';
 
@@ -25,6 +27,7 @@ const x = sample.structure;
 
 /** Credalent Blue structure (AIV-P1-504): tile, note, agent strip, task queue, empty state, steps, chain, expandable, panel, link. */
 export function StructureSection() {
+  const [weight, setWeight] = useState(20);
   return (
     <Section id="structure" title={sample.sections.structure}>
       <div className="flex flex-wrap items-center gap-2">
@@ -91,6 +94,17 @@ export function StructureSection() {
       <LockedState title={x.lockedTitle}>{x.lockedBody}</LockedState>
       <LockedButton reason={x.lockedReason}>{x.lockedAction}</LockedButton>
       <Steps label={x.stepsLabel} steps={x.steps} current={1} doneLabel={x.done} />
+      <Stepper
+        value={weight}
+        min={1}
+        max={100}
+        step={5}
+        onValueChange={setWeight}
+        valueText={`${weight}%`}
+        label={x.stepper.label}
+        decreaseLabel={x.stepper.lower}
+        increaseLabel={x.stepper.raise}
+      />
       <Chain label={x.chainLabel} nodes={x.chain} verified />
       <Accordion
         title={x.expandTitle}

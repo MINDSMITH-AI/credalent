@@ -102,8 +102,8 @@ test('Scenario: An agency can start from an earlier job or rubric', async ({ pag
   await page.getByLabel('Job title').pressSequentially(title);
   await expect(nativeOf(page.getByLabel('Job type'))).toHaveValue('backend_engineering');
   await choose(page.getByLabel('Team or client'), { label: 'Falcon Pay' });
-  const rows = page.getByRole('table', { name: 'Drafted competencies' }).getByRole('row');
-  await expect(rows).toHaveCount(RUBRIC.length + 1);
+  const rows = page.getByRole('list', { name: 'Competencies', exact: true }).locator(':scope > li');
+  await expect(rows).toHaveCount(RUBRIC.length);
   await expect(page.getByText('Weights total 100%')).toBeVisible();
   await expectAccessible(page);
 

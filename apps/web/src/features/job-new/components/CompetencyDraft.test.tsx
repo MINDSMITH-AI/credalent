@@ -35,6 +35,9 @@ const show = (result: DraftResult, over: Partial<ComponentProps<typeof Competenc
         rows={[]}
         description={{ numbers: {}, citations: [] }}
         editingId={null}
+        openId={null}
+        focusId={null}
+        reading={false}
         removedId={null}
         drafting={false}
         title="Product Owner"
@@ -76,6 +79,9 @@ const show = (result: DraftResult, over: Partial<ComponentProps<typeof Competenc
         rebalanced={false}
         onRemove={vi.fn()}
         onRestore={vi.fn()}
+        onStep={vi.fn()}
+        onOpen={vi.fn()}
+        onSelect={vi.fn()}
         {...over}
       />
     </IntlProvider>,
@@ -167,11 +173,15 @@ const row = (over: Partial<DraftRow>): DraftRow => ({
 
 // AIV-P1-009, AIV-P1-289: a suggestion starts unticked, and explains itself only when asked.
 describe('Feature: Suggested and removed rows', () => {
-  it('lists an unticked suggestion with Add, its reason and cited line behind "Why suggested?"', async () => {
+  it('folds an unticked suggestion to one line, with Add, its reason and cited line behind "Why suggested?"', async () => {
     const onRestore = vi.fn();
     show(drafted({}), { rows: [row({ removed: true })], onRestore });
-    const table = screen.getByRole('table', { name: 'Suggested competencies' });
-    expect(table.textContent).toContain('Suggested by Credalent');
+    expect(screen.queryByRole('list', { name: 'Suggested competencies' })).toBeNull();
+    const line = screen.getByRole('button', { name: /1 competency not in your description/ });
+    expect(line.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(line);
+    const list = screen.getByRole('list', { name: 'Suggested competencies' });
+    expect(list.textContent).toContain('Suggested by Credalent');
     const details = screen.getByText('Why suggested?').closest('details') as HTMLDetailsElement;
     expect(details.open).toBe(false);
     expect(details.textContent).toContain('The description lists no language requirement.');
@@ -185,14 +195,18 @@ describe('Feature: Suggested and removed rows', () => {
     const gone = row({ removed: true, origin: 'from_description', why: null, name: 'Python services' });
     show(drafted({}), { rows: [gone], removedId: 'r1', onRestore });
     expect(screen.getAllByText('Python services removed from this scoring guide.').length).toBeGreaterThan(0);
-    await userEvent.click(screen.getByRole('button', { name: 'Restore Python services' }));
+    const restore = screen.getByRole('button', { name: 'Restore Python services' });
+    // It takes the focus the Remove button had.
+    expect(document.activeElement).toBe(restore);
+    await userEvent.click(restore);
     expect(onRestore).toHaveBeenCalledWith('r1');
   });
 
-  it('a kept row offers Edit and Remove', async () => {
+  it('an open kept row offers Edit and Remove', async () => {
     const onEdit = vi.fn();
     const onRemove = vi.fn();
-    show(drafted({}), { rows: [row({ origin: 'from_description', why: null })], total: 100, onEdit, onRemove });
+    const kept = row({ origin: 'from_description', why: null });
+    show(drafted({}), { rows: [kept], openId: 'r1', total: 100, onEdit, onRemove });
     await userEvent.click(screen.getByRole('button', { name: 'Edit Arabic and bilingual NLP' }));
     await userEvent.click(screen.getByRole('button', { name: 'Remove Arabic and bilingual NLP' }));
     expect([onEdit.mock.calls[0]?.[0], onRemove.mock.calls[0]?.[0]]).toEqual(['r1', 'r1']);
@@ -237,5 +251,18 @@ describe('Feature: The recruiter chooses the industry (AIV-P1-064)', () => {
       industry: 'healthcare',
     });
     expect(screen.getByText('You chose Healthcare for this job.')).toBeTruthy();
+  });
+});
+
+describe('Scenario: Loading state while the draft runs (AIV-P1-698)', () => {
+  it('hides the list, without unmounting it, while a description is being read', () => {
+    const { container } = show(drafted({}), {
+      rows: [row({ origin: 'from_description', why: null })],
+      reading: true,
+      drafting: true,
+    });
+    expect(container.querySelector('section')?.getAttribute('aria-busy')).toBe('true');
+    expect(screen.queryByRole('button', { name: /^Show details of / })).toBeNull();
+    expect(container.querySelector('#competency-r1')).not.toBeNull();
   });
 });

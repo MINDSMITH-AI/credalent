@@ -19,6 +19,8 @@ export type EvidenceHighlightProps = {
    * overlapping a citation is drawn plain. Struck-through text is not announced, so say what it means beside it.
    */
   struck?: readonly { start: number; end: number }[];
+  /** The `sourceId` whose cited spans carry a brand ring: the one open beside the text (AIV-P1-698). The highlight stays. */
+  selected?: string | null;
 };
 
 const sourceClass = 'block font-mono text-meta font-normal text-text-2';
@@ -26,7 +28,15 @@ const sourceClass = 'block font-mono text-meta font-normal text-text-2';
 const splitsPair = (text: string, i: number) => /[\uDC00-\uDFFF]/.test(text[i] ?? '');
 
 /** The highlighter (--hl) marks cited evidence and nothing else, so this takes offsets, never styling. */
-export function EvidenceHighlight({ text, citations, markLabel, source, leads, struck = [] }: EvidenceHighlightProps) {
+export function EvidenceHighlight({
+  text,
+  citations,
+  markLabel,
+  source,
+  leads,
+  struck = [],
+  selected,
+}: EvidenceHighlightProps) {
   const strikes = struck.toSorted((a, b) => a.start - b.start);
   // The text between `from` and `to`, with the struck spans in it drawn struck through.
   const plain = (from: number, to: number): ReactNode[] => {
@@ -81,7 +91,8 @@ export function EvidenceHighlight({ text, citations, markLabel, source, leads, s
       <mark
         key={c.start}
         data-source-id={c.sourceId}
-        className="rounded-xs bg-hl px-0.75 py-px text-hl-text underline decoration-hl-text decoration-2 underline-offset-2"
+        data-selected={c.sourceId === selected || undefined}
+        className="rounded-xs bg-hl px-0.75 py-px text-hl-text underline decoration-hl-text decoration-2 underline-offset-2 data-selected:ring-2 data-selected:ring-brand"
       >
         <span className="sr-only">{markLabel} </span>
         {text.slice(c.start, c.end)}

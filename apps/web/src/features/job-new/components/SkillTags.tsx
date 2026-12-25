@@ -4,9 +4,11 @@
 // operator's review and shows as a tag marked "not in the catalogue", which the scoring guide does not hold until it is a skill.
 // AIV-P1-696: each competency's group also offers suggested skills, not in the description, as "+ name" buttons; nothing is
 // added until the recruiter picks one (AGENTS.md 1.5). A competency with no skill yet says so.
+// AIV-P1-698 (artboard 3.2c): the suggestions fold to one line with a count; a competency with no skill shows them open, with
+// "Add all". The description's words behind a tag are listed in the open row (CompetencyItem), not under each chip.
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Chip, IconButton, Input } from '@credalent/ui';
-import { Plus, X } from 'lucide-react';
+import { Plus, TriangleAlert, X } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { SkillTag } from '../domain/draft.ts';
 
@@ -29,15 +31,23 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove, onPick }
   const list = useId();
   const kept = tags.filter((tag) => !tag.suggested);
   const offered = tags.filter((tag) => tag.suggested);
+  const [unfolded, setUnfolded] = useState(false);
+  const empty = kept.length === 0;
+  const picks = useId();
   return (
     <div className="flex flex-col items-start gap-1.5">
-      {kept.length === 0 && <p className="text-meta text-text-2">{t(offered.length > 0 ? 'noneSuggested' : 'none')}</p>}
+      {empty && (
+        <p className="flex items-center gap-1.5 text-meta font-bold text-warn-text">
+          <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
+          {t(offered.length > 0 ? 'noneSuggested' : 'none')}
+        </p>
+      )}
       {kept.length > 0 && (
         <ul aria-label={t('listLabel', { competency })} className="flex flex-wrap gap-1.5">
           {kept.map((tag) => (
-            <li key={tag.name} className="flex flex-col items-start gap-0.5">
-              <Chip>
-                {tag.name}
+            <li key={tag.name}>
+              <Chip className="max-w-full">
+                <span className="min-w-0 whitespace-normal">{tag.name}</span>
                 {tag.key === null && <span className="text-text-2">{t('forReview')}</span>}
                 <IconButton
                   variant="ghost"
@@ -47,28 +57,47 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove, onPick }
                   onClick={() => onRemove(tag.name)}
                 />
               </Chip>
-              {tag.quote && <span className="text-meta text-text-2">{t('from', { quote: tag.quote })}</span>}
             </li>
           ))}
         </ul>
       )}
-      {offered.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-meta text-text-2">{t('suggested')}</span>
+      {offered.length > 0 && !empty && (
+        <Button
+          size="compact"
+          variant="ghost"
+          aria-expanded={unfolded}
+          aria-controls={picks}
+          aria-label={t('suggestedCountFor', { count: offered.length, competency })}
+          onClick={() => setUnfolded((now) => !now)}
+        >
+          {t('suggestedCount', { count: offered.length })}
+        </Button>
+      )}
+      {offered.length > 0 && (empty || unfolded) && (
+        <div id={picks} className="flex flex-wrap items-center gap-1.5">
           <ul aria-label={t('suggestedLabel', { competency })} className="flex flex-wrap gap-1.5">
             {offered.map((tag) => (
               <li key={tag.name}>
                 <Button
-                  size="compact"
+                  size="wrap"
                   aria-label={t('pick', { name: tag.name, competency })}
                   onClick={() => onPick(tag.name)}
                 >
-                  <Plus aria-hidden="true" className="size-3.5" />
+                  <Plus aria-hidden="true" className="size-3.5 shrink-0" />
                   {tag.name}
                 </Button>
               </li>
             ))}
           </ul>
+          {empty && offered.length > 1 && (
+            <Button
+              size="compact"
+              aria-label={t('addAllTo', { count: offered.length, competency })}
+              onClick={() => offered.forEach((tag) => onPick(tag.name))}
+            >
+              {t('addAll', { count: offered.length })}
+            </Button>
+          )}
         </div>
       )}
       {adding ? (

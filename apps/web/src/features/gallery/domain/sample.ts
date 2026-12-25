@@ -219,6 +219,7 @@ export const sample = {
     emptyTitle: 'No jobs yet',
     emptyBody: 'Jobs you add appear here with their rankings.',
     emptyAction: 'Add a job',
+    stepper: { label: 'Weight', lower: 'Lower the weight', raise: 'Raise the weight' },
     stepsLabel: 'Create a job',
     steps: ['Role', 'Rubric', 'Review', 'Open'],
     done: 'done',
