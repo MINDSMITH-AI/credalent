@@ -10,6 +10,7 @@ const fake = vi.hoisted(() => ({
   status: null as string | null,
   outbound: true,
   interview: vi.fn(),
+  timeZone: 'Asia/Dubai',
   queueEmail: vi.fn(),
 }));
 vi.mock('@/server/workspace', () => ({
@@ -17,6 +18,7 @@ vi.mock('@/server/workspace', () => ({
     value: await fn({ tx: {}, workspaceId: 'w1', userId: ME, role: 'interviewer' }),
   }),
   getWorkspaces: () => ({ getWorkspace: async () => ({ name: 'Meridian Talent' }) }),
+  workspaceTimeZone: async () => fake.timeZone,
 }));
 vi.mock('@/server/interviews', () => ({ getInterviews: () => ({ getInterview: fake.interview }) }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ getJob: async () => ({ title: 'Senior AI Engineer' }) }) }));
@@ -58,6 +60,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-12-07T06:00:00.000Z'), toFake: ['Date'] }); // 10:00 in Dubai
   fake.outbound = true;
   fake.status = null;
+  fake.timeZone = 'Asia/Dubai';
   fake.interview.mockResolvedValue(due());
 });
 afterEach(() => void vi.useRealTimers());
@@ -80,6 +83,21 @@ describe('Scenario: Remind me about a scorecard', () => {
         link: `https://credalent.example/app/interviews/${INTERVIEW}`,
       },
     });
+  });
+
+  // AIV-P1-449
+  it('held until 17:00 in the workspace’s own zone', async () => {
+    fake.timeZone = 'Europe/London';
+    expect(await ask()).toEqual({ ok: true });
+    expect(fake.queueEmail.mock.calls[0]?.[1]).toMatchObject({ notBefore: new Date('2026-12-07T17:00:00.000Z') });
+  });
+
+  it('in summer London is an hour ahead of UTC: 17:00 there is 16:00 UTC', async () => {
+    vi.setSystemTime(new Date('2026-07-07T06:00:00.000Z'));
+    fake.timeZone = 'Europe/London';
+    fake.interview.mockResolvedValue(due({ scheduledAt: new Date('2026-07-07T04:30:00.000Z') }));
+    expect(await ask()).toEqual({ ok: true });
+    expect(fake.queueEmail.mock.calls[0]?.[1]).toMatchObject({ notBefore: new Date('2026-07-07T16:00:00.000Z') });
   });
 
   it('asking twice answers as asked, at once or while it waits', async () => {

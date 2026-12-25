@@ -122,7 +122,6 @@ const {
 const { createIdentity } = await import('@credalent/identity/composition');
 const { DecisionChangedV1, DecisionsRecordedV1, HireCompletedV1, PackMembersAddedV1, PackReadyV1 } =
   await import('@credalent/decisions');
-const { defaultTimeZone } = await import('@credalent/i18n');
 const {
   createPackReminderSweep,
   createPackSummaryHandlers,
@@ -164,6 +163,7 @@ const {
   createWorkspaceDirectory,
   createWorkspaces,
   settingsAsSystem,
+  timeZoneAsSystem,
 } = await import('@credalent/workspaces/composition');
 const { CatalogueEvalRequestedV1, JobCodeReadingOnV1, JobPublishedV1, JobUnpublishedV1, RubricApprovedV1 } =
   await import('@credalent/jobs');
@@ -431,7 +431,7 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
   createEvidenceCheckMeterHandler({
     event: EvidenceMappedV1,
     pilot: env.PILOT_MODE === 'on',
-    timeZoneOf: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).timeZone,
+    timeZoneOf: timeZoneAsSystem,
     now,
   }) as (typeof CONSUMERS)[string][number],
 );
@@ -456,7 +456,7 @@ const scheduler = createScheduler(outboxBus.senderFor);
 // This month's evidence checks (AIV-P5-045), for the guard's quota.
 const usage = createUsage(sideDb, {
   pilot: env.PILOT_MODE === 'on',
-  timeZoneOf: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).timeZone,
+  timeZoneOf: timeZoneAsSystem,
   now,
 });
 // Whether this mapping is an application's first evidence check, the only kind the quota holds.
@@ -881,8 +881,6 @@ let purgedAt = 0;
 // The shortlist reminders after their answer-by day (AIV-P1-268), every 10 minutes on the worker's one replica. Only
 // links whose email was queued are reminded: where OUTBOUND is off none was, so nothing is (as the evidence follow-ups'
 // shortcut above says, the worker reads no OUTBOUND).
-// shortcut: every workspace's day ends at Asia/Dubai midnight (defaultTimeZone); read the workspace's time zone once
-// workspaces have one.
 const remindShortlists = systemConsumer(
   'remind shared shortlists past their answer-by day: every active workspace in its own transaction, under its RLS',
   createPackReminderSweep({
@@ -891,7 +889,7 @@ const remindShortlists = systemConsumer(
     reminders: createReminderQueue({ encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY, now }),
     // AIV-P5-043
     workspaceIds: async () => remindable(gate, await createWorkspaceDirectory(appDb).listStatuses()),
-    timeZone: defaultTimeZone,
+    timeZone: timeZoneAsSystem,
     now,
   }),
 );

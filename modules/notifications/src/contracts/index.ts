@@ -65,9 +65,15 @@ export interface NotificationsContract {
   /**
    * The plain text of the email `data` would make (AIV-P1-307): validated and rendered as `queueEmail` does, but queued,
    * sealed and sent never, so a person can copy it where Credalent sends no email. Throws `EmailError` `invalid_data`
-   * or `unknown_template` as `queueEmail` does. The text holds what the email's links hold: the caller never logs it.
+   * or `unknown_template` as `queueEmail` does. Times are in the zone of `ctx`'s workspace (AIV-P1-449). The text holds
+   * what the email's links hold: the caller never logs it.
    */
-  renderText<T extends TemplateName>(template: T, data: TemplateData[T], sender: Sender): Promise<string>;
+  renderText<T extends TemplateName>(
+    ctx: { tx: Tx; workspaceId: string },
+    template: T,
+    data: TemplateData[T],
+    sender: Sender,
+  ): Promise<string>;
   /**
    * The email `data` would make, as its recipient would get it (AIV-P1-551): subject, HTML and plain text, branded with
    * the caller's workspace read in its transaction, as `queueEmail` renders it, but queued, sealed and sent never: the

@@ -1428,6 +1428,23 @@ describe("Feature: A person's linked interview summary is never mapped again (AI
     expect(await rows(w1, sql`select label from evidence.source where label like 'Interviewer''s scorecard%'`)).toEqual(
       [{ label: "Interviewer's scorecard, 12 Dec" }],
     );
+    // AIV-P1-449: the same instant is 11 Dec in a London workspace.
+    const zone = (timeZone: 'Europe/London' | 'Asia/Dubai') =>
+      as(ALEX, w1, (ctx) => workspaces.setTimeZone(ctx, { timeZone, reason: 'The team moved' }));
+    await zone('Europe/London');
+    await as(ALEX, w1, (ctx) =>
+      evidence.recordInterviewSummary(ctx, {
+        candidateId: huda,
+        jobId: JOB,
+        writtenAt: new Date('2026-12-11T21:51:00.000Z'),
+        items: [{ competencyId: RETRIEVAL, excerpt: 'explained the loop again', strength: 'medium', level: 3 }],
+        synthetic: true,
+      }),
+    );
+    expect(
+      await rows(w1, sql`select label from evidence.source where label like 'Interviewer''s summary, 11%'`),
+    ).toEqual([{ label: "Interviewer's summary, 11 Dec" }]);
+    await zone('Asia/Dubai');
     // Only the unlinked notes are sent, as S1.
     completion = JSON.stringify({
       links: [

@@ -22,6 +22,7 @@ import {
   NOTIFICATIONS_QUEUE,
   ReportTooEarly,
 } from '@credalent/notifications/composition';
+import { createWorkspaces, timeZoneAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recheckReads } from './recheckReads.ts';
@@ -632,5 +633,64 @@ describe('Scenario: A send scheduled for tomorrow at 09:00', () => {
         after: { messageId, jobId: JOB, template: 'evidence-request' },
       },
     ]);
+  });
+});
+
+// AIV-P1-449: every time an email prints is in the sending workspace's zone, read in its own transaction.
+describe('A workspace shows its own time zone in its emails', () => {
+  // SAFETY: mutation check: composition's render given defaultTimeZone again -> this test failed ("14:30 Gulf time")
+  it('reads "London time" in a London workspace, queued or copied, and "Gulf time" where none is set', async () => {
+    const workspaces = createWorkspaces(app, createAudit(app));
+    const owner = uuidv7();
+    const make = async (name: string) =>
+      (
+        await workspaces.createWorkspace({
+          name,
+          company: name,
+          hiringFocus: 'AI',
+          synthetic: true,
+          creatorUserId: owner,
+        })
+      ).id;
+    const [london, gulf] = [await make('Harbour Talent'), await make('Demo Hiring Co')];
+    await workspaces.withWorkspace({ userId: owner }, london, (ctx) =>
+      workspaces.setTimeZone(ctx, { timeZone: 'Europe/London', reason: 'The team is in London' }),
+    );
+    const zoned = createNotifications({
+      encryptionKey: KEY,
+      origin: 'https://credalent.example',
+      synthetic: true,
+      now: () => NOW,
+      timeZone: (ctx) => timeZoneAsSystem(ctx.tx, ctx.workspaceId),
+    });
+    const sender = { name: 'Layla Haddad', shortName: 'Layla', email: LAYLA, workspace: 'Harbour Talent' };
+    const data = {
+      jobTitle: 'Senior AI Engineer',
+      firstName: 'Sara',
+      round: 1,
+      roundName: null,
+      interviewer: 'Hassan Barakat',
+      scheduledAt: new Date('2026-12-03T10:30:00Z'),
+      competencies: ['Retrieval and evaluation'],
+      interviewUrl: 'https://credalent.example/i/c3ludGhldGljLWxpbmstdG9rZW4',
+      meetingTool: null,
+      deleteUrl: 'https://credalent.example/l/delete/preview',
+    };
+    const copied = (workspaceId: string) =>
+      withWorkspace(app, workspaceId, (tx) =>
+        zoned.renderText({ tx, workspaceId }, 'interview-invitation', data, sender),
+      );
+    expect(await copied(london)).toContain('10:30 London time');
+    expect(await copied(gulf)).toContain('14:30 Gulf time');
+
+    await withWorkspace(app, london, (tx) =>
+      zoned.queueEmail(
+        { tx, workspaceId: london },
+        { template: 'interview-invitation', to: SARA, causedBy: uuidv7(), sender, data },
+      ),
+    );
+    await relayAndConsume();
+    const content = acsCalls.at(-1)?.body.content as { plainText: string };
+    expect(content.plainText).toContain('10:30 London time');
   });
 });

@@ -18,6 +18,7 @@ const fake = vi.hoisted(() => ({
   queueEmail: vi.fn(),
   previewEmail: vi.fn(),
   outbound: true,
+  timeZone: 'Asia/Dubai',
   logged: [] as unknown[],
 }));
 vi.mock('@/server/decisions', () => ({
@@ -28,6 +29,7 @@ vi.mock('@/server/decisions', () => ({
   }),
 }));
 vi.mock('@/server/workspace', () => ({
+  workspaceTimeZone: async () => fake.timeZone,
   inActiveWorkspace: async (fn: (ctx: object) => unknown) => ({ value: await fn({ tx: 'tx', workspaceId: 'w1' }) }),
 }));
 const sender = {
@@ -100,6 +102,7 @@ const send = async (over: object = {}) => {
 beforeEach(() => {
   vi.resetAllMocks();
   fake.outbound = true;
+  fake.timeZone = 'Asia/Dubai';
   fake.logged.length = 0;
   fake.pack.mockImplementation(async () => pack());
   fake.hasQueued.mockResolvedValue(false);
@@ -129,6 +132,19 @@ describe('previewResults', () => {
     expect(fake.queueEmail).not.toHaveBeenCalled();
     expect(fake.emailResults).not.toHaveBeenCalled();
     expect(fake.exportResults).not.toHaveBeenCalled();
+  });
+
+  // AIV-P1-449: 21:00 UTC on 10 December is already the 11th in Dubai, still the 10th in London.
+  // SAFETY: mutation check: reportIn given the default zone again -> this test failed ("11 December 2026")
+  it('dates the report by the workspace’s own day', async () => {
+    fake.timeZone = 'Europe/London';
+    fake.pack.mockImplementation(async () => ({
+      ...pack(),
+      decided: { by: 'Ayesha Perera', at: new Date('2026-12-10T21:00:00.000Z') },
+    }));
+    const report = JSON.stringify((await previewed()).report);
+    expect(report).toContain('10 December 2026');
+    expect(report).not.toContain('11 December');
   });
 
   it('checks the cited sources with the report, so a quote holding a phone number stops it', async () => {

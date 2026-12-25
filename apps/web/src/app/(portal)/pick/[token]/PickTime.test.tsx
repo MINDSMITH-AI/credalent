@@ -4,11 +4,14 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PickView } from '@/features/pick-time/domain/pickTime.ts';
+import PickTimeRoute from './page.tsx';
 import { PickTime } from './PickTime.tsx';
 
 // AIV-P1-312: the candidate's page. Keyboard, axe and both themes: tests/e2e/src/pick-time.spec.ts. Synthetic job.
 const pick = vi.hoisted(() => vi.fn());
 vi.mock('@/features/pick-time/services/pickTime.ts', () => ({ pickTime: pick }));
+const load = vi.hoisted(() => vi.fn());
+vi.mock('@/features/pick-time/services/loadPick.ts', () => ({ loadPick: load }));
 
 const TUE = '2026-12-08T10:00:00.000Z';
 const WED = '2026-12-09T06:00:00.000Z';
@@ -18,6 +21,7 @@ const view = (gone: string[] = []): PickView => ({
   round: 1,
   roundName: null,
   minutes: 45,
+  timeZone: 'Asia/Dubai',
   times: [TUE, WED, THU].map((at) => ({ at, gone: gone.includes(at) })),
 });
 let intl: Awaited<ReturnType<typeof intlConfig>>;
@@ -52,6 +56,20 @@ describe('PickTime', () => {
     answer.resolve({ status: 'booked', at: WED });
     expect(await screen.findByText('Booked: Wednesday 9 December, 10:00 Gulf time.')).toBeTruthy();
     expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  // AIV-P1-449: the portal layout sets Gulf time; the route shows the link's workspace's zone, clock and name alike.
+  // SAFETY: mutation check: removed ZoneIntl from page.tsx -> this test failed (no "London time" radio)
+  it('in a London workspace, the route reads 10:30 as "10:30 London time"', async () => {
+    const page = { ...view(), timeZone: 'Europe/London', times: [{ at: '2026-12-08T10:30:00.000Z', gone: false }] };
+    load.mockResolvedValueOnce({ status: 'open', page });
+    render(
+      <IntlProvider {...intl}>
+        {await PickTimeRoute({ params: Promise.resolve({ token: 't' }), searchParams: Promise.resolve({}) })}
+      </IntlProvider>,
+    );
+    expect(radio(/10:30 London time/)).toBeTruthy();
+    expect(screen.queryByText(/Gulf time/)).toBeNull();
   });
 
   it('with no time chosen it asks for one and posts nothing', () => {
