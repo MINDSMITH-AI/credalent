@@ -246,7 +246,8 @@ export const ACTIONS = [
   // AIV-P5-079: an operator ended the workspace's subscription from a day; the reason is the note.
   'subscription.ended',
   // AIV-P1-198: a member connected their own Microsoft Teams, or it ended: they disconnected it, Microsoft ended the
-  // access ("access ended") or they left the workspace ("membership_ended"), the note. Never a token or an account.
+  // access ("access ended"), they left the workspace ("membership_ended") or their new role schedules no interview
+  // ("role_changed"), the note. Never a token or an account.
   'teams.connected',
   'teams.disconnected',
 ] as const;

@@ -67,7 +67,7 @@ Tests stub Microsoft, so these can only be seen for real. Use a Microsoft 365 wo
 1. "Your account" → "Connect Microsoft Teams" → sign in and approve. It reads "Connected as a work account in …" and the address bar holds no code.
 2. Schedule a video-call round that has no time, with "Create a Teams meeting" ticked. The event is in your Outlook calendar with the round and the job in its title and nobody invited, and nobody got an email.
 3. Open the interview's live page: "Join the call in Teams" opens the meeting. If the dialog said "Teams could not create the meeting" although the event is in your calendar, the join link's host is one Credalent does not accept yet: note the host.
-4. **What a repeated `transactionId` answers.** In [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer), send the same `POST /me/events` body twice with one `transactionId`: note whether the second answer is the first event (what the code assumes) or an error, and that the calendar has one event.
+4. **What a repeated `transactionId` answers.** In [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer), send the same `POST /me/events` body twice with one `transactionId`: note whether the second answer is the first event or an error, and which (the code handles the first event, and 409), and that the calendar has one event.
 5. **Whether transcription is allowed by default.** In the meeting, More → Record and transcribe: "Start transcription" should be available. If it is off, note it: the code then has to allow it, with `OnlineMeetings.ReadWrite`.
 6. "Your account" → "Disconnect". The Schedule dialog no longer offers the meeting, and the interview keeps its link.
 

@@ -3,7 +3,7 @@
 import { log } from '@credalent/observability';
 import { z } from 'zod';
 import type { Microsoft } from '../application/teams.ts';
-import { needsAdmin } from '../domain/teams.ts';
+import { EVENT_MARK, needsAdmin } from '../domain/teams.ts';
 
 // Work and school accounts of any organisation; no personal Microsoft account.
 const AUTHORITY = 'https://login.microsoftonline.com/organizations/oauth2/v2.0';
@@ -28,7 +28,7 @@ async function call(url: string, init: RequestInit, what: string) {
     });
     const body: unknown = await response.json();
     if (!response.ok) log.warn({ area: 'teams', 'http.status_code': response.status }, `${what} refused`);
-    return { ok: response.ok, body };
+    return { status: response.status, body };
   } catch (error) {
     log.warn({ area: 'teams', 'error.type': error instanceof Error ? error.name : 'unknown' }, `${what} failed`);
     return null;
@@ -92,7 +92,9 @@ export function createMicrosoft(settings: MicrosoftSettings): Microsoft {
       const answer = await token({ grant_type: 'refresh_token', refresh_token: refreshToken });
       const granted = tokens.safeParse(answer?.body);
       if (granted.success) return { accessToken: granted.data.access_token, refreshToken: granted.data.refresh_token };
-      return refusal.safeParse(answer?.body).data?.error === 'invalid_grant' ? 'access_ended' : 'failed';
+      // `interaction_required`: the organisation now asks for something only a new sign-in gives, such as a second factor.
+      const refused = refusal.safeParse(answer?.body).data?.error ?? '';
+      return ['invalid_grant', 'interaction_required'].includes(refused) ? 'access_ended' : 'failed';
     },
 
     async organisation(accessToken) {
@@ -104,25 +106,29 @@ export function createMicrosoft(settings: MicrosoftSettings): Microsoft {
       return organisations.safeParse(answer?.body).data?.value[0]?.displayName ?? null;
     },
 
-    // shortcut: assumes a repeated `transactionId` answers with the first event and its join link; Microsoft does not say.
-    // An error in its place reads as "could not create the meeting" and the recruiter pastes the link; look the event up
-    // when the live check (docs/runbooks/microsoft-teams-app.md) shows it does.
-    // shortcut: assumes the organisation's Teams policy allows transcription in a meeting made this way; when the live
-    // check shows it off, set `allowTranscription` on the meeting with OnlineMeetings.ReadWrite.
+    // Microsoft does not say what a repeated `transactionId` answers: the first event, or a refusal as a duplicate (409).
+    // Both end with the first event's join link.
+    // shortcut: assumes no third answer, and that the organisation's Teams policy allows transcription in a meeting made this
+    // way; when the live check (docs/runbooks/microsoft-teams-app.md) shows it off, set `allowTranscription` on the meeting
+    // with OnlineMeetings.ReadWrite.
     async createEvent(accessToken, event) {
-      const answer = await call(
-        `${GRAPH}/me/events`,
-        {
-          method: 'POST',
-          headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
-          body: JSON.stringify(event),
-        },
-        'microsoft calendar event request',
-      );
-      return answer?.ok ? (created.safeParse(answer.body).data?.onlineMeeting.joinUrl ?? null) : null;
+      const headers = { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' };
+      const what = 'microsoft calendar event request';
+      const answer = await call(`${GRAPH}/me/events`, { method: 'POST', headers, body: JSON.stringify(event) }, what);
+      if (answer?.status !== 409) return joinLink(answer?.body);
+      const marked = `ep/id eq '${EVENT_MARK}' and ep/value eq '${event.transactionId}'`;
+      const query = new URLSearchParams({
+        $filter: `singleValueExtendedProperties/any(ep: ${marked})`,
+        $select: 'onlineMeeting',
+      });
+      const first = await call(`${GRAPH}/me/events?${query}`, { headers }, what);
+      return joinLink(z.object({ value: z.array(z.unknown()) }).safeParse(first?.body).data?.value[0]);
     },
   };
 }
+
+/** The event's join link; null for a refusal, which has none. */
+const joinLink = (event: unknown) => created.safeParse(event).data?.onlineMeeting.joinUrl ?? null;
 
 function readClaims(idToken: string) {
   try {

@@ -84,6 +84,8 @@ describe('sign-in at Microsoft', () => {
     });
     answer({ error: 'invalid_grant', error_description: 'AADSTS50173: x' }, 400);
     expect(await api.refresh('old')).toBe('access_ended');
+    answer({ error: 'interaction_required' }, 400);
+    expect(await api.refresh('old')).toBe('access_ended');
     answer({ error: 'temporarily_unavailable' }, 503);
     expect(await api.refresh('old')).toBe('failed');
     fetched.mockRejectedValueOnce(new Error('refresh-token-value in a message'));
@@ -109,8 +111,20 @@ describe('the calendar event', () => {
     expect(JSON.parse(String(init?.body))).toEqual(event);
   });
 
+  it("a repeat refused as a duplicate ends with the first event's join link, and reads no other event", async () => {
+    answer({ error: { code: 'ErrorDuplicateTransactionId' } }, 409);
+    answer({ value: [{ id: 'e1', onlineMeeting: { joinUrl: JOIN } }] });
+    expect(await api.createEvent('access-token-value', event)).toBe(JOIN);
+    const { searchParams } = new URL(String(fetched.mock.calls[1]?.[0]));
+    expect(searchParams.get('$filter')).toContain(`ep/value eq '${OBJECT}'`);
+    expect(searchParams.get('$select')).toBe('onlineMeeting');
+    answer({ error: { code: 'ErrorDuplicateTransactionId' } }, 409);
+    answer({ value: [] });
+    expect(await api.createEvent('access-token-value', event)).toBeNull();
+  });
+
   it.each([
-    ['Graph responds with an error', { error: { code: 'ErrorDuplicateTransactionId' } }, 409],
+    ['Graph responds with an error', { error: { code: 'ErrorAccessDenied' } }, 403],
     ['the event comes back with no join link', { id: 'e1', onlineMeeting: null }, 201],
   ])('%s: null', async (_what, body, status) => {
     answer(body, status);

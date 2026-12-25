@@ -3,7 +3,7 @@
 import type { Tx } from '@credalent/db';
 import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import { allKept } from '../domain/interview.ts';
-import { meetingToolOf } from '../domain/meetingLink.ts';
+import { meetingToolOf, meetingUrlSchema } from '../domain/meetingLink.ts';
 import { CONNECT_MINUTES, needsAdmin, teamsEvent, type TeamsConnection, type TeamsEvent } from '../domain/teams.ts';
 import type { interviewUseCases, Ports, ScheduleInterviewInput } from './interviews.ts';
 
@@ -153,8 +153,9 @@ export function teamsUseCases(ports: TeamsPorts) {
       await remove(ctx, ctx.userId);
     },
 
-    /** The member leaves the workspace: their connection goes in the caller's transaction, which has authorised it. */
-    endTeamsConnection: (ctx: WorkspaceContext, userId: string) => remove(ctx, userId, 'membership_ended'),
+    /** The member leaves the workspace, or no longer schedules interviews: in the caller's transaction, which authorised it. */
+    endTeamsConnection: (ctx: WorkspaceContext, userId: string, reason: 'membership_ended' | 'role_changed') =>
+      remove(ctx, userId, reason),
 
     async createTeamsMeeting(
       inWorkspace: InWorkspace,
@@ -198,7 +199,8 @@ export function teamsUseCases(ports: TeamsPorts) {
         access.accessToken,
         teamsEvent({ interviewId, subject, start: scheduledAt, minutes: ports.minutes }),
       );
-      return joinUrl && meetingToolOf(joinUrl) === 'teams' ? { joinUrl } : { problem: 'not_created' };
+      const usable = joinUrl && meetingUrlSchema.safeParse(joinUrl).success && meetingToolOf(joinUrl) === 'teams';
+      return usable ? { joinUrl } : { problem: 'not_created' };
     },
   };
 }

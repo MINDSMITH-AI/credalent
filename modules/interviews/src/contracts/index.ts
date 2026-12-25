@@ -686,8 +686,8 @@ export type TeamsConnections = {
   ): Promise<ConnectOutcome>;
   /** Deletes the member's connection, audited `teams.disconnected`; the meetings it created stay. */
   disconnectTeams(ctx: WorkspaceContext): Promise<void>;
-  /** The same for a member being removed from the workspace, by the caller who has authorised that. */
-  endTeamsConnection(ctx: WorkspaceContext, userId: string): Promise<void>;
+  /** The same for a member who leaves the workspace or whose new role schedules nothing, by the caller who authorised that. */
+  endTeamsConnection(ctx: WorkspaceContext, userId: string, reason: 'membership_ended' | 'role_changed'): Promise<void>;
   /**
    * The Teams meeting of a video round about to be scheduled, in the scheduling member's own calendar with nobody invited:
    * its `joinUrl`, or why there is none (`reconnect`: no connection, or Microsoft ended it, which deletes it). Neither

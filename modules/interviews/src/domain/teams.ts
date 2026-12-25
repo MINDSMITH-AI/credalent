@@ -22,6 +22,12 @@ export const needsAdmin = (error: string, description = '') =>
 // Graph takes a wall-clock time beside its zone, so the instant goes as UTC without its "Z".
 const utc = (at: Date) => ({ dateTime: at.toISOString().slice(0, 19), timeZone: 'UTC' });
 
+/**
+ * Credalent's own mark on the event, holding the interview's opaque id: a repeat Microsoft refuses as a duplicate finds
+ * the first event by it, and no other event is ever read.
+ */
+export const EVENT_MARK = 'String {5d0a3c52-8f0e-4b57-9f0b-3f6f3a0c1b98} Name CredalentInterview';
+
 /** The body of Graph's `POST /me/events`. */
 export type TeamsEvent = ReturnType<typeof teamsEvent>;
 
@@ -40,5 +46,6 @@ export function teamsEvent(event: { interviewId: string; subject: string; start:
     isOnlineMeeting: true,
     onlineMeetingProvider: 'teamsForBusiness',
     transactionId: event.interviewId,
+    singleValueExtendedProperties: [{ id: EVENT_MARK, value: event.interviewId }],
   };
 }

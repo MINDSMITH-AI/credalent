@@ -76,12 +76,14 @@ export async function scheduleInterview(input: unknown): Promise<ScheduleResult>
     scheduledAt: new Date(posted.scheduledAt),
     keepClashes: kept(posted.keepClashes),
   };
+  // Both in the workspace the first finds, should the member switch while Microsoft answers.
+  const step = workspaceSteps();
   let result;
   let meeting: MeetingAttempt = {};
   try {
     // The Teams meeting first, outside the transaction (AIV-P1-198); without one the interview is scheduled all the same.
-    if (createMeeting && !slot.meetingUrl) meeting = await getTeams().createTeamsMeeting(workspaceSteps(), slot);
-    result = await inActiveWorkspace(async (ctx) => {
+    if (createMeeting && !slot.meetingUrl) meeting = await getTeams().createTeamsMeeting(step, slot);
+    result = await step(async (ctx) => {
       // Each interviewer's email and calendar file, the panel's too (AIV-P1-281), in the same transaction before its
       // audit (AIV-P2-091); a clash never reaches it.
       return getInterviews().scheduleInterview(
@@ -100,8 +102,7 @@ export async function scheduleInterview(input: unknown): Promise<ScheduleResult>
     }
     return refused(error, 'schedule interview failed');
   }
-  if (!result) forbidden();
-  if (result.value.status === 'clash') return clashed(result.value.clashes);
+  if (result.status === 'clash') return clashed(result.clashes);
   log.info({ area: 'interviews', interviewId: parsed.data.interviewId }, 'interview scheduled');
   // The Interviews page, its sidebar count and the candidates' round labels read the new time.
   revalidatePath('/app', 'layout');

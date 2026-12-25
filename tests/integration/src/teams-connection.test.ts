@@ -311,10 +311,10 @@ describe('Scenario: Scheduling creates the Teams meeting', () => {
     await connect(AYESHA);
     const interviewId = await newRound();
     const slot = { interviewId, scheduledAt: AT_1400, interviewerUserId: AYESHA };
-    const both = [
-      await teams.createTeamsMeeting(steps(AYESHA), slot),
-      await teams.createTeamsMeeting(steps(AYESHA), slot),
-    ];
+    const both = await Promise.all([
+      teams.createTeamsMeeting(steps(AYESHA), slot),
+      teams.createTeamsMeeting(steps(AYESHA), slot),
+    ]);
     expect(both).toEqual([{ joinUrl: JOIN }, { joinUrl: JOIN }]);
     expect(events.map((e) => e['transactionId'])).toEqual([interviewId, interviewId]);
     await as(AYESHA, w1, (ctx) => interviews.scheduleInterview(ctx, { ...slot, meetingUrl: JOIN }));
@@ -382,7 +382,7 @@ describe('Scenario: Disconnect removes the tokens', () => {
 
   it('a member removed from the workspace leaves no tokens behind', async () => {
     await connect(ZAID);
-    await as(AYESHA, w1, (ctx) => teams.endTeamsConnection(ctx, ZAID));
+    await as(AYESHA, w1, (ctx) => teams.endTeamsConnection(ctx, ZAID, 'membership_ended'));
     expect(await rows()).toHaveLength(0);
     expect(await lastEntry()).toEqual({ action: 'teams.disconnected', actor_id: AYESHA, note: 'membership_ended' });
   });

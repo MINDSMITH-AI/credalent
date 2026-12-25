@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { needsAdmin, teamsEvent } from './teams.ts';
+import { EVENT_MARK, needsAdmin, teamsEvent } from './teams.ts';
 
 // AIV-P1-198: the calendar event sent to Microsoft Graph, and when Microsoft asks for the customer's admin.
 describe('Scenario: Scheduling creates the Teams meeting: what Graph is sent', () => {
@@ -23,6 +23,7 @@ describe('Scenario: Scheduling creates the Teams meeting: what Graph is sent', (
       isOnlineMeeting: true,
       onlineMeetingProvider: 'teamsForBusiness',
       transactionId: '0190d4a2-0000-7000-8000-00000000c1a0',
+      singleValueExtendedProperties: [{ id: EVENT_MARK, value: '0190d4a2-0000-7000-8000-00000000c1a0' }],
     });
   });
 });

@@ -23,7 +23,7 @@ const scheduled = async (
 vi.mock('@/server/interviews', () => ({ getInterviews: () => interviews }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (ctx: object) => unknown) => ({ value: await fn({}) }),
-  workspaceSteps: () => 'steps',
+  workspaceSteps: () => async (fn: (ctx: object) => unknown) => fn({}),
 }));
 const createTeamsMeeting = vi.hoisted(() => vi.fn());
 vi.mock('@/server/teams', () => ({ getTeams: () => ({ createTeamsMeeting }) }));
@@ -164,7 +164,7 @@ describe('Create a Teams meeting (AIV-P1-198)', () => {
     expect(await scheduleInterview(input({ createMeeting: true }))).toEqual({ ok: true });
     expect(order).toEqual(['meeting', 'schedule']);
     expect(createTeamsMeeting).toHaveBeenCalledWith(
-      'steps',
+      expect.any(Function),
       expect.objectContaining({ interviewId: INTERVIEW, interviewerUserId: LINA, keepClashes: [] }),
     );
     expect(stored()).toMatchObject({ meetingUrl: JOIN });
