@@ -373,6 +373,27 @@ describe('Reschedule', () => {
     );
   });
 
+  it('a clash that appears before the answer is warned of too, and the next "Keep this time" keeps both (AIV-P1-313)', async () => {
+    const linas = { interviewerUserId: LINA, at: '2099-11-23T07:00:00.000Z' };
+    const others = { interviewerUserId: '0190d4a2-0000-7000-8000-0000000022bb', at: '2099-11-23T07:30:00.000Z' };
+    const move = vi
+      .fn<(input: unknown) => Promise<ScheduleResult>>()
+      .mockResolvedValueOnce({ ok: false, error: 'clash', clashes: [linas] })
+      .mockResolvedValueOnce({ ok: false, error: 'clash', clashes: [linas, others] })
+      .mockResolvedValueOnce({ ok: true });
+    const dialog = await open(move);
+    await save(dialog);
+    const keep = () => userEvent.click(within(dialog).getByRole('button', { name: 'Keep this time' }));
+    await keep();
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/Lina Haddad .*An interviewer /);
+    await keep();
+    expect(move.mock.calls.map(([posted]) => (posted as { keepClashes: unknown }).keepClashes)).toEqual([
+      [],
+      [linas],
+      [linas, others],
+    ]);
+  });
+
   it('then offers the invitation, saying one already sent shows the old time; "Not now" sends nothing', async () => {
     const send = vi.fn<Send>();
     const dialog = await open(async () => ({ ok: true }), send);

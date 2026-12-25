@@ -436,7 +436,7 @@ export function interviewUseCases(ports: Ports) {
    * Puts `interviewerUserId` on the round of the scheduled `interview` (AIV-P1-281): an interview of their own at the
    * same time, with its own scorecard. The caller has authorised `interview.schedule` on `job`, and holds the round
    * (`lockRound`) or has just given `interview` its time, uncommitted: nobody can move it before this commits.
-   * shortcut: a panel member's other interviews are not checked for a clash; add it when panels are common.
+   * shortcut: an interviewer added to a booked round is not checked for a clash; add it when that is common.
    */
   async function addToRound(
     ctx: WorkspaceContext,
@@ -721,13 +721,15 @@ export function interviewUseCases(ports: Ports) {
       const store = storeFor(ctx.tx);
       const { interview: found } = await scheduledOn(ctx, input.interviewId);
       await store.lockRound(ctx.workspaceId, found.applicationId, found.round);
-      await store.lockInterviewers(ctx.workspaceId, [input.interviewerUserId]);
+      const panel = [...new Set(input.panel)].filter((userId) => userId !== input.interviewerUserId);
+      await store.lockInterviewers(ctx.workspaceId, [input.interviewerUserId, ...panel]);
       // SAFETY: the round first, as the pick does, or the two could wait on each other; read again under the locks, as the
       // candidate may have booked it meanwhile (AIV-P1-312).
       const { interview, job } = await scheduledOn(ctx, input.interviewId);
       const clashes = await slotClash(ctx, job, interview, input);
+      for (const interviewerUserId of panel)
+        clashes.push(...(await interviewerClash(ctx, { scheduledAt: input.scheduledAt, interviewerUserId }, [])));
       if (!allKept(clashes, input.keepClashes)) return { status: 'clash', clashes };
-      const panel = [...new Set(input.panel)].filter((userId) => userId !== input.interviewerUserId);
       if (
         !(await store.schedule(
           ctx.workspaceId,

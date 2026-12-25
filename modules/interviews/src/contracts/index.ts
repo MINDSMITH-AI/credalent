@@ -324,7 +324,7 @@ export interface InterviewsContract {
   planNextRound(ctx: WorkspaceContext, interviewId: string): Promise<{ interviewId: string }>;
   /**
    * Gives a `to_schedule` interview its time and interviewer, and writes `InterviewScheduled.v1` (AIV-P2-007). Contacts
-   * nobody. When the interviewer has another scheduled or running interview within the hour it returns `clash` with
+   * nobody. When the interviewer, or one of the `panel`, has another scheduled or running interview within the hour it returns `clash` with
    * them all and writes nothing, unless `keepClashes` has each of them (AIV-P1-313: the ones the person was shown). Admins and recruiters on the job (`interview.schedule`; `ForbiddenError`
    * otherwise). With `meetingUrl` it also stores the link, as `setMeetingLink` does, in the same transaction. Throws
    * `InterviewError` `interview_not_found`, `not_schedulable` (it has a time, or started or ended),

@@ -100,7 +100,7 @@ describe('Scenario: Interviewer clash (AIV-P2-007)', () => {
   // mutation check: counted exactly an hour apart as a clash (<= hold) -> this test failed
   it('flags another interview within the hour, either side, and nothing an hour or more away', () => {
     expect(clashingAt(at, [shifted(0)])).toEqual([at]);
-    expect(clashingAt(at, [shifted(90), shifted(-30), shifted(45)])).toEqual([
+    expect(clashingAt(at, [shifted(90), shifted(-30), shifted(45), shifted(-30)])).toEqual([
       shifted(-30).scheduledAt,
       shifted(45).scheduledAt,
     ]);

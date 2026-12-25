@@ -1045,7 +1045,7 @@ const entries = (interviewId: string) => createAudit(app).listFor(w1, { type: 'i
 
 // AIV-P1-281: several interviewers per round, each with an interview and scorecard of their own; a guest interviewer is
 // invited as a job-scoped interviewer who signs in (the owner's option (b), 6 Dec 2026), then added to the round.
-const PANEL_AT = new Date('2026-11-25T07:00:00.000Z'); // 25 Nov, 11:00 in Dubai: no other interview then
+const PANEL_AT = new Date('2026-11-25T12:00:00.000Z'); // 25 Nov, 16:00 in Dubai: no other interview then
 
 describe('AIV-P1-281: a round with several interviewers, including a guest', () => {
   const DANIEL = '0190d4a2-0000-7000-8000-00000000da11'; // guest interviewer, invited for this job
@@ -1777,7 +1777,7 @@ describe('AIV-P1-310: move a booked interview', () => {
     expect(await move(AYESHA, first, { keepClashes: [linas, ayeshas] })).toEqual({ status: 'scheduled' });
   });
 
-  it("Scenario: A clash that appears after the warning: scheduling names the interviewer's second one too", async () => {
+  it("Scenario: A clash that appears after the warning: scheduling names the interviewer's second one, and the panel's", async () => {
     const { interviewId } = await as(AYESHA, w1, (ctx) =>
       moves.createInterview(ctx, {
         applicationId: application,
@@ -1786,20 +1786,20 @@ describe('AIV-P1-310: move a booked interview', () => {
         competencyIds: [idOf('Retrieval and evaluation')],
       }),
     );
-    const save = (keepClashes: { interviewerUserId: string; clashAt: Date }[]) =>
-      as(AYESHA, w1, (ctx) =>
-        moves.scheduleInterview(ctx, { interviewId, scheduledAt: NEW_TIME, interviewerUserId: LINA, keepClashes }),
-      );
-    const [early, later] = [-1, 1].map((side) => ({
-      interviewerUserId: LINA,
-      clashAt: new Date(NEW_TIME.getTime() + (side * HOUR) / 2),
-    })) as [Parameters<typeof save>[0][0], Parameters<typeof save>[0][0]];
+    type Kept = NonNullable<Parameters<InterviewsContract['scheduleInterview']>[1]['keepClashes']>;
+    const slot = { interviewId, scheduledAt: NEW_TIME, interviewerUserId: LINA, panel: [AYESHA] };
+    const save = (keepClashes: Kept) => as(AYESHA, w1, (ctx) => moves.scheduleInterview(ctx, { ...slot, keepClashes }));
+    const early = { interviewerUserId: LINA, clashAt: new Date(NEW_TIME.getTime() - HOUR / 2) };
+    const later = { interviewerUserId: LINA, clashAt: new Date(NEW_TIME.getTime() + HOUR / 2) };
+    const ayeshas = { interviewerUserId: AYESHA, clashAt: NEW_TIME };
     await bookOther(2, LINA, early.clashAt);
     expect(await save([])).toEqual({ status: 'clash', clashes: [early] });
+    // Lina a second time, and Ayesha of the panel, are booked before the answer.
     await bookOther(3, LINA, later.clashAt);
-    expect(await save([early])).toEqual({ status: 'clash', clashes: [early, later] });
+    await bookOther(2, AYESHA, NEW_TIME);
+    expect(await save([early])).toEqual({ status: 'clash', clashes: [early, later, ayeshas] });
     expect((await storedRows([interviewId]))[0]?.[2]).toBe('to_schedule');
-    expect(await save([early, later])).toEqual({ status: 'scheduled' });
+    expect(await save([early, later, ayeshas])).toEqual({ status: 'scheduled' });
   });
 
   // SAFETY: mutation check: removed lockRound from withdrawInterviewer -> this test failed (both withdrew)
