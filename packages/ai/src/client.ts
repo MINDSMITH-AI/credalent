@@ -179,7 +179,7 @@ const CITATION_RULES = [
 
 // What a second attempt is reminded of, after the reason its first answer was rejected. Bump the version with any
 // change to it or to the note in generateStructured (it is on telemetry).
-// shortcut: the retry text is not in an eval case's promptHash (run.ts promptOf captures the first request only), so an
+// shortcut: the retry text is not in an eval case's promptHash (run.ts promptOf captures first attempts only), so an
 // edit here does not stale a recording made on a second attempt; hash it too when AIV-P1-110 adds the record command.
 const RETRY_RULES_VERSION = 'retry@2';
 const RETRY_RULES =

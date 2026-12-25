@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAiClient, fakeProvider } from '@credalent/ai';
+import type { MockLanguageModelV4 } from 'ai/test';
 import type { AssessmentContract } from '@credalent/assessment';
 import { createAssessment } from '@credalent/assessment/composition';
 import type { AuditContract } from '@credalent/audit';
@@ -95,8 +96,25 @@ const REFUSAL = JSON.stringify({
   error: { code: 'content_filter', innererror: { content_filter_result: { jailbreak: { filtered: true } } } },
 });
 /** Every model the fake provider handed out, so a test can read the requests it was sent (AIV-P1-080). */
-const models: { doGenerateCalls: { prompt: unknown }[] }[] = [];
-const requests = () => models.flatMap((m) => m.doGenerateCalls.map((call) => JSON.stringify(call.prompt)));
+/** Every model request made, as sent. */
+const asked: string[] = [];
+const requests = () => asked;
+/**
+ * A mapping request holds one source, labelled S1 (AIV-P1-549). A test's answer is written for all of a candidate's
+ * sources, so each request is answered with the links quoting the source it holds, cited as that request sees it.
+ */
+const ownLinks = (request: string) => {
+  const sources = request.slice(request.lastIndexOf('Sources:\\n'));
+  const { links = [], ...rest } = JSON.parse(completion) as {
+    links?: { citations: { sourceId: string; quote: string }[] }[];
+  };
+  return JSON.stringify({
+    ...rest,
+    links: links
+      .filter((l) => l.citations.every((c) => sources.includes(JSON.stringify(c.quote).slice(1, -1))))
+      .map((l) => ({ ...l, citations: l.citations.map((c) => ({ ...c, sourceId: 'S1' })) })),
+  });
+};
 
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
@@ -264,16 +282,22 @@ beforeAll(async () => {
       provider: {
         ...fake,
         languageModel: (d) => {
-          const model = fakeProvider({
-            completion,
-            fixtures: [
-              comparisonRefused
-                ? { when: 'Pairs to compare', status: 400, body: REFUSAL }
-                : { when: 'Pairs to compare', completion: comparison },
-            ],
-          }).languageModel(d);
-          models.push(model as unknown as { doGenerateCalls: { prompt: unknown }[] });
-          return model;
+          const model = fake.languageModel(d) as MockLanguageModelV4;
+          return Object.assign(model, {
+            doGenerate: async (options: Parameters<typeof model.doGenerate>[0]) => {
+              const request = JSON.stringify(options.prompt);
+              asked.push(request);
+              const scripted = fakeProvider({
+                completion: request.includes("You map a job candidate's evidence") ? ownLinks(request) : completion,
+                fixtures: [
+                  comparisonRefused
+                    ? { when: 'Pairs to compare', status: 400, body: REFUSAL }
+                    : { when: 'Pairs to compare', completion: comparison },
+                ],
+              }).languageModel(d) as MockLanguageModelV4;
+              return scripted.doGenerate(options);
+            },
+          });
         },
       },
       budget: { spentToday: async () => ({ spent: 0, limit: 10_000_000 }), add: async () => {} },
@@ -1078,17 +1102,19 @@ describe('Feature: Candidate names and contact details never reach the model (AI
       [2, 'A few hundred merchants used it', 4],
     ]).replaceAll('Shows the work described', '[CANDIDATE] shows the work described');
     comparison = '{"contradictions":[]}';
-    models.length = 0;
+    asked.length = 0;
     const logs = [vi.spyOn(log, 'info'), vi.spyOn(log, 'warn'), vi.spyOn(log, 'error')];
     await mapNow(sara);
     const logged = JSON.stringify(logs.flatMap((spy) => spy.mock.calls));
     for (const spy of logs) spy.mockRestore();
 
-    const [mapping, compare] = requests();
-    expect(mapping).toContain(
+    // One mapping request per source (AIV-P1-549), then the comparison.
+    const [document, call, compare] = requests();
+    expect(requests()).toHaveLength(3);
+    expect(document).toContain(
       '[CANDIDATE] merchant assistant serves about 9,000 merchants; [CANDIDATE] wrote the scorer. Call [PHONE_1].',
     );
-    expect(mapping).toContain('A few hundred merchants used it while I managed [CANDIDATE] (referee: [EMAIL_1]).');
+    expect(call).toContain('A few hundred merchants used it while I managed [CANDIDATE] (referee: [EMAIL_1]).');
     expect(compare).toContain('merchant assistant serves about 9,000 merchants');
     expect(requests().join(' ')).not.toMatch(/sara|qahtani|900123|omar@/i);
     expect(logged).not.toMatch(/sara|qahtani|900123|omar@|\[CANDIDATE\]/i);
