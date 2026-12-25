@@ -5,13 +5,15 @@
   "exports": {
     ".": "./src/index.ts",
     "./search": "./src/search.ts",
-    "./evals": "./evals/catalogue.ts"
+    "./evals": "./evals/catalogue.ts",
+    "./eval-summary": "./evals/summary.ts"
   },
   "scripts": {
     "lint": "oxlint --deny-warnings .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "eval": "tsx evals/cli.ts",
+    "eval:summary": "tsx evals/summarise.ts",
     "contract": "node scripts/contract.ts"
   },
   "dependencies": {

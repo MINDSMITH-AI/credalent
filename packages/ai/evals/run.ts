@@ -14,7 +14,14 @@ import { InvalidCitation } from '../src/citations.ts';
 import { LIVE_TASK_ASSIST_VERSION } from '../src/prompts/interviews.liveTaskAssist.ts';
 import { fakeProvider, type AiProvider } from '../src/providers.ts';
 import { serviceTasks, type AiService } from '../src/service.ts';
-import { costMicros as estimateCostMicros } from '../src/config.ts';
+import {
+  deploymentOf,
+  costMicros as estimateCostMicros,
+  generateTasks,
+  liveTaskAssist,
+  type Deployment,
+  type GenerateTask,
+} from '../src/config.ts';
 import { hardGates, runners, taskThresholds, type Runner } from './config.ts';
 import {
   identifiersOf,
@@ -85,6 +92,8 @@ export type TaskReport = {
   passed: boolean;
   /** The prompt version in code the cases were scored against (AIV-P2-031), on the results with the models; null with no runner. */
   promptVersion?: string | null;
+  /** The deployment the task runs on (AIV-P1-741), beside the prompt version; null for a task with none configured. */
+  deployment?: Deployment | null;
   cases: CaseResult[];
   /** Pooled across the task's cases; null when no case had anything to score. */
   rates: Record<Metric, number | null>;
@@ -794,8 +803,15 @@ async function reportOf(task: string, cases: GoldenCase[], results: CaseResult[]
     // count in the golden set. Upgrade to a per-group minimum count if a group can shrink outside that test.
     groups.every((group) => group.total === 0 || group.n / group.total >= group.min);
   const promptVersion = cases[0] ? ((await promptOf(task, cases[0]).catch(() => null))?.version ?? null) : null;
-  return { task, passed, promptVersion, cases: results, rates, thresholds, groups };
+  return { task, passed, promptVersion, deployment: deploymentFor(task), cases: results, rates, thresholds, groups };
 }
+
+const deploymentFor = (task: string): Deployment | null =>
+  task === liveTaskAssist.task
+    ? liveTaskAssist.deployment
+    : Object.hasOwn(generateTasks, task)
+      ? deploymentOf(task as GenerateTask)
+      : null;
 
 const labels: Record<Metric, string> = {
   citationValidity: 'Citation validity',
@@ -998,7 +1014,16 @@ function judgeReport(results: CaseResult[]): TaskReport {
   const rates = Object.fromEntries(metrics.map((metric) => [metric, null])) as Record<Metric, number | null>;
   if (scored.length) rates.judge = scored.filter((r) => r.passed).length / scored.length;
   const passed = results.every((r) => r.passed);
-  return { task: 'evals.judge', passed, cases: results, rates, thresholds: judgeThresholds, groups: [] };
+  return {
+    task: 'evals.judge',
+    passed,
+    promptVersion: judgePrompt.id,
+    deployment: deploymentFor('evals.judge'),
+    cases: results,
+    rates,
+    thresholds: judgeThresholds,
+    groups: [],
+  };
 }
 
 /** A live run (AIV-P1-211): the model, the AI service when it is reachable, and each task's cap (liveTaskTokenCap). */
@@ -1106,6 +1131,8 @@ export async function runEval(
       reports.push({
         task,
         passed: false,
+        promptVersion: (cases[0] && (await promptOf(task, cases[0]).catch(() => null))?.version) || null,
+        deployment: deploymentFor(task),
         cases: [],
         rates: none,
         thresholds: { ...hardGates, fieldMatch: 1, judge: 1 },
