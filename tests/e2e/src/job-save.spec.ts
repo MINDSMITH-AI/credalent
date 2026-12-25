@@ -28,7 +28,7 @@ async function draft(page: Page, title: string) {
   await page.getByLabel('Job title').fill(title);
   await page.getByLabel('Job description').fill(DESCRIPTION);
   await page.getByRole('button', { name: 'Draft competencies' }).click();
-  await expect(page.getByRole('heading', { name: 'Missing from your description · 2 suggestions' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Credalent suggests 2 competencies/ })).toBeVisible();
 }
 const save = (page: Page) => page.getByRole('button', { name: 'Save job and scoring guide' });
 const SAVED =
@@ -44,7 +44,8 @@ test('Scenario: Save with weights totalling 100, after editing a level and type'
 
   // Scenario: Edit a level and type.
   // Scenario: The draft uses role and seniority: each drafted competency has a proposed level in the preview.
-  await expect(page.getByText(/Level the job needs/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Show details of Cost and reliability' }).click();
+  await expect(page.getByRole('group', { name: 'Level the job needs, Cost and reliability' })).toBeVisible();
   await page.getByRole('button', { name: 'Edit Cost and reliability' }).click();
   await choose(page.getByLabel('Level the job needs, Cost and reliability'), { label: 'Proficient (3 of 5)' });
   await choose(page.getByLabel('Type, Cost and reliability'), { label: 'Mandatory' });

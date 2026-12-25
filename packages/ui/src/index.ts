@@ -165,6 +165,8 @@ export type { Task, TaskListProps, TaskRowProps } from './TaskRow.tsx';
 export type { AgentPreference, AgentProps, AgentSuggestion } from './Agent.tsx';
 export { Empty } from './Empty.tsx';
 export type { EmptyProps } from './Empty.tsx';
+export { Stepper } from './Stepper.tsx';
+export type { StepperProps } from './Stepper.tsx';
 export { Steps } from './Steps.tsx';
 export type { StepsProps } from './Steps.tsx';
 export { Chain } from './Chain.tsx';

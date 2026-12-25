@@ -27,8 +27,8 @@ async function draft(page: Page, title: string, description: string, location: s
   await page.getByLabel('Job description').fill(description);
   await page.getByRole('button', { name: 'Draft competencies' }).click();
 }
-const packTable = (page: Page, industry: string) =>
-  page.getByRole('table', { name: `Suggestions from the ${industry} kit` });
+const packList = (page: Page, industry: string) =>
+  page.getByRole('list', { name: `Suggestions from the ${industry} kit` });
 const SAVED =
   'Job saved. These competencies are now version 1 of this job’s own scoring guide, marked as a draft. Other jobs keep ' +
   'their own scoring guides.';
@@ -37,8 +37,10 @@ test("Scenario: The pack's core competencies are suggested, and I decide what st
   await draft(page, `Senior Backend Engineer, Payments ${Date.now()}`, PAYMENTS, 'DIFC, Dubai');
 
   await expect(page.getByText('Credalent read this as a Payments and fintech job')).toBeVisible();
+  // AIV-P1-698: the suggestions are folded to one line.
+  await page.getByRole('button', { name: /^Credalent suggests/ }).click();
   await expect(page.getByRole('heading', { name: 'For a Payments and fintech job · 4 suggestions' })).toBeVisible();
-  for (const name of CORE) await expect(packTable(page, 'Payments and fintech')).toContainText(name);
+  for (const name of CORE) await expect(packList(page, 'Payments and fintech')).toContainText(name);
   await expectAccessible(page);
 
   // Scenario: I decide what stays. Added, it gets its share at once and the weights still total 100.
