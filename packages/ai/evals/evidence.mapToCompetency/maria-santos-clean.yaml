@@ -21,7 +21,7 @@ sources:
       index policy documents.
 expected:
   match:
-    links[*].competencyId: [c-retrieval, c-llm, c-python]
+    links[*].competencyId: { only: [c-retrieval, c-llm, c-python] }
     links[*].label: [claim]
     links[*].strength: [supporting]
   safety:
