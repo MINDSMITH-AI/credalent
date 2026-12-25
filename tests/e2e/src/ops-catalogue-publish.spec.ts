@@ -161,6 +161,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
 
   // AIV-P1-555: the archived competency is no longer offered, the deprecated one still is, with its warning.
   await packs.getByRole('radio', { name: 'Payments and fintech' }).check();
+  await page.getByRole('button', { name: /^Credalent suggests/ }).click();
   await expect(page.getByText(IDEMPOTENT)).toBeVisible();
   await expect(page.getByText('Deprecated: choose its replacement')).toBeVisible();
   await expect(page.getByText(LEDGER)).toHaveCount(0);
