@@ -2061,6 +2061,35 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
       handlers,
     );
   };
+  /** One mapping run for the candidate and job; returns the texts the model was sent. */
+  const map = async (candidateId: string) => {
+    const sent: string[] = [];
+    const mappers = createEvidenceMappingHandlers({
+      ai: {
+        generateStructured: async (input: { sources: readonly { text: string }[] }) => {
+          sent.push(...input.sources.map((source) => source.text));
+          return { links: [], changes: [] };
+        },
+      } as unknown as AiClient,
+      ...createApprovedRubricReads(),
+      applications: { jobsForCandidate: async () => [qa.id], candidatesForJob: async () => [candidateId] },
+      applicationOf: async () => null,
+      readPerson: readPersonAsSystem,
+      scheduler,
+      now: () => NOW,
+    });
+    await consume(
+      [
+        newEnvelope(EvidenceMappingRequestedV1, {
+          workspaceId: w1,
+          payload: { candidateId, jobId: qa.id },
+          occurredAt: NOW,
+        }),
+      ],
+      mappers,
+    );
+    return sent;
+  };
   const readings = (candidateId: string) => as(ALEX, w1, (ctx) => evidence.listCodeReadings(ctx, candidateId, qa.id));
   const links = async (candidateId: string) =>
     (await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, candidateId, qa.id))).flatMap((i) =>
@@ -2103,6 +2132,7 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
 
   // SAFETY: mutation check: readingStrength returning 'strong' -> this test failed
   // SAFETY: mutation check: the authorize call removed from listCodeReadings -> this test failed
+  // SAFETY: mutation check: the excerpt redaction told to keep contact details -> this test failed
   it('Scenario: a level 5 reading is stored capped at Medium, submitted, with its cited lines, and nothing in the logs', async () => {
     const hessa = await candidate('Hessa Al Mazrouei', 'reading-solid');
     const logged = [vi.spyOn(log, 'info'), vi.spyOn(log, 'warn'), vi.spyOn(log, 'error')];
@@ -2146,31 +2176,7 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
   it('Scenario: the reading is never sent back to the mapping model, so nothing can corroborate it', async () => {
     const hessa = await candidate('Paolo Garcia', 'reading-mapped');
     await run(hessa.id, () => reading(3));
-    const sent: string[] = [];
-    const mappers = createEvidenceMappingHandlers({
-      ai: {
-        generateStructured: async (input: { sources: readonly { text: string }[] }) => {
-          sent.push(...input.sources.map((source) => source.text));
-          return { links: [], changes: [] };
-        },
-      } as unknown as AiClient,
-      ...createApprovedRubricReads(),
-      applications: { jobsForCandidate: async () => [qa.id], candidatesForJob: async () => [hessa.id] },
-      applicationOf: async () => null,
-      readPerson: readPersonAsSystem,
-      scheduler,
-      now: () => NOW,
-    });
-    await consume(
-      [
-        newEnvelope(EvidenceMappingRequestedV1, {
-          workspaceId: w1,
-          payload: { candidateId: hessa.id, jobId: qa.id },
-          occurredAt: NOW,
-        }),
-      ],
-      mappers,
-    );
+    const sent = await map(hessa.id);
     expect(sent.length).toBeGreaterThan(0);
     expect(sent.join()).not.toContain('Level 3 of 5 on');
     // The reading keeps its own link beside the run: submitted, never "Independently corroborated".
@@ -2199,6 +2205,7 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
     expect((await readings(hessa.id))[0]?.status).toBe('read');
   });
 
+  // SAFETY: mutation check: the withdrawReadings call removed from mapEvidence -> this test failed
   it('a budget stop on a newer commit keeps the earlier reading and its link', async () => {
     const who = await candidate('Arjun Menon', 'reading-newer');
     await run(who.id, () => reading(3));
@@ -2220,13 +2227,15 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
       expect.stringContaining('Level 1 of 5'),
     ]);
 
-    // A repository no longer matched to her stops counting.
+    // A repository no longer matched to her stops counting, with the reading switched off too: the mapping run does it.
+    await as(ALEX, w1, (ctx) => jobs.setCodeReading(ctx, qa.id, false));
     await withWorkspace(app, w1, (tx) =>
       tx.execute(
-        sql`update evidence.repository_read set authored_commits = 0, generated_only_commits = 0, generated_checked = 0 where candidate_id = ${who.id}`,
+        sql`update evidence.repository_read set authored_commits = 0, generated_only_commits = 0, generated_checked = 0
+            where candidate_id = ${who.id}`,
       ),
     );
-    await run(who.id, () => reading(5));
+    await map(who.id);
     expect(await links(who.id)).toEqual([]);
     expect(await readings(who.id)).toEqual([]);
   });

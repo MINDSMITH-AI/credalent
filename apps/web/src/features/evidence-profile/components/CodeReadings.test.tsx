@@ -62,6 +62,14 @@ it('Scenario: the reading shows its basis, sources and limit, and the cited line
   expect(document.activeElement).toBe(link);
 });
 
+it('a Supporting reading counts as a claim, so its lines are not highlighted', async () => {
+  const { container } = await show([
+    { ...read, standing: { strength: 'supporting', provenance: 'submitted' } } as ReadingView,
+  ]);
+  expect(container.textContent).toContain("toHaveText('AED 49.00')");
+  expect(container.querySelector('mark')).toBeNull();
+});
+
 it.each([
   ['failed', 'Code could not be read this time'],
   ['no_files', 'No test files of the candidate’s own were found in this repository.'],

@@ -80,7 +80,9 @@ const unreadable = (error: unknown) =>
   error instanceof InvalidCitation ||
   error instanceof UncitedOutput ||
   error instanceof ContentFiltered ||
-  error instanceof SourceTooLong;
+  error instanceof SourceTooLong ||
+  // Too large for the task's own cap: the same request is over it again tomorrow.
+  (error instanceof AiUnavailable && error.reason === 'over token cap');
 
 /**
  * The worker job `evidence.code-reading` (AIV-P1-194): reads the candidate's own files, chosen when the repository was
@@ -107,16 +109,9 @@ export async function readCandidateCode(
     for (const { read, source } of await reads.listForCandidates(workspaceId, [candidateId])) {
       const authorship = read.status === 'read' ? authorshipOf(read) : null;
       const cls = authorship && classifyAuthorship(authorship);
-      // SAFETY: nothing of a repository with no commit matched to the candidate is theirs to judge (AIV-P1-459), and a
-      // reading made before that was known stops counting.
-      if (cls === 'unmatched') {
-        for (const stale of earlier.filter((r) => r.sourceId === read.sourceId && r.itemId)) {
-          await store.unlink(workspaceId, stale.itemId ?? '');
-          await store.remove(stale);
-          await ports.requestMapping(tx, workspaceId, candidateId, jobId);
-        }
-        continue;
-      }
+      // Nothing of a repository with no commit matched to the candidate is theirs to judge (AIV-P1-459); a reading made
+      // before that was known is withdrawn by the mapping run (`withdrawReadings`), which runs whatever the switch says.
+      if (cls === 'unmatched') continue;
       if (!cls || !read.codeSelection) continue;
       const { commitSha, competencies: chosen } = read.codeSelection;
       for (const competency of competencies) {
@@ -243,12 +238,13 @@ export async function readCandidateCode(
         const cited = codeLines(file.text)
           .slice(startLine - 1, endLine)
           .join('\n');
-        const shown = testFileExcerpt(cited, detectUnusualContent(cited)) ?? '';
         // SAFETY: a hiring owner or interviewer reads this excerpt: no name, email or phone in it (AGENTS.md 1.9).
-        const excerpt = ports.identifiers
-          ? (redactSources([{ id: 'excerpt', kind: 'repo', text: shown }], ports.identifiers, false).sources[0]?.text ??
+        // Redacted before it is cut to length, so no address is left half in it.
+        const redacted = ports.identifiers
+          ? (redactSources([{ id: 'excerpt', kind: 'repo', text: cited }], ports.identifiers, false).sources[0]?.text ??
             '')
           : '';
+        const excerpt = testFileExcerpt(redacted, detectUnusualContent(redacted)) ?? '';
         return [{ anchorLevel, observation, path: file.path, startLine, endLine, excerpt } satisfies CodeFinding];
       });
       await done({
@@ -262,7 +258,10 @@ export async function readCandidateCode(
       });
     } catch (error) {
       // A budget nearly spent caps the call, and an answer over the cap is the budget's fault, not the code's.
-      if (error instanceof BudgetExceeded || (error instanceof AiUnavailable && error.reason === 'over token cap')) {
+      if (
+        error instanceof BudgetExceeded ||
+        (error instanceof AiUnavailable && error.reason === 'over token cap: budget left')
+      ) {
         budgetSpent = true;
         await done({ status: 'budget' });
       } else if (unreadable(error)) await done({ status: 'failed' });
@@ -305,4 +304,23 @@ export function codeReadingUseCases(
       });
     },
   };
+}
+
+/**
+ * Withdraws the job's readings of repositories with no commit matched to the candidate any more (AIV-P1-459): their
+ * links stop counting and their rows go. The mapping run calls it, so it happens whether the reading is on or off.
+ */
+export async function withdrawReadings(
+  store: CodeReadingStore,
+  workspaceId: string,
+  candidateId: string,
+  jobId: string,
+  sourceIds: ReadonlySet<string>,
+): Promise<void> {
+  if (!sourceIds.size) return;
+  for (const reading of await store.list(workspaceId, candidateId, jobId, true)) {
+    if (!sourceIds.has(reading.sourceId)) continue;
+    if (reading.itemId) await store.unlink(workspaceId, reading.itemId);
+    await store.remove(reading);
+  }
 }

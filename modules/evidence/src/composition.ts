@@ -1245,6 +1245,7 @@ export function createEvidenceMappingHandlers(config: {
     storeFor: evidenceStore,
     readStoreFor: repositoryReadStore,
     mappingStoreFor: mappingStore,
+    codeReadingStoreFor: codeReadingStore,
     approvedRubric: config.approvedRubric,
     ...(config.rubricGuides && { rubricGuides: config.rubricGuides }),
     mapToCompetencies: async (workspaceId, jobId, competencies, sources) => {
