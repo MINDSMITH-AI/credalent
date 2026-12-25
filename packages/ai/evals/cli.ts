@@ -1,16 +1,20 @@
-// pnpm ai:eval [--task <name>] [--live [--repeat <n>]] [--dir <golden dir>] [--out <results.json>] (AIV-P0-029).
+// pnpm ai:eval [--task <name> [--case <id>]...] [--live [--repeat <n>] [--record]] [--dir <golden dir>]
+// [--out <results.json>] (AIV-P0-029).
+// --record writes each live answer and its stamps into the case's YAML and prints case ids only (AIV-P1-110).
 // --repeat runs each case n times live and reports each mapping case's spread (AIV-P1-160). A citation or safety check
 // must pass every run, any other two in three (AIV-P1-534); the manual ai-eval run uses 3.
 // Scores the recorded answers by default: deterministic, free and offline. --live asks the dev AI deployment instead
 // (ADR-011: synthetic data only), each task within its own liveTaskTokenCap (AIV-P1-211). Exits 1 when a threshold
 // fails or a case meets a spent budget, 2 on a usage error.
-import { appendFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { deployments } from '../src/config.ts';
 import { providerFromEnv } from '../src/providers.ts';
 import { aiServiceFromEnv } from '../src/service.ts';
 import { liveTaskTokenCap, taskThresholds } from './config.ts';
 import { loadGolden, loadJudgeCases } from './golden.ts';
+import { recorder } from './record.ts';
 import {
   evalCost,
   judgePrompt,
@@ -24,7 +28,7 @@ import {
 
 const usage = (message: string): never => {
   console.error(
-    `${message}\nUsage: pnpm ai:eval [--task <name>] [--live [--repeat <n>]] [--dir <golden dir>] [--out <file.json>]`,
+    `${message}\nUsage: pnpm ai:eval [--task <name> [--case <id>]...] [--live [--repeat <n>] [--record]] [--dir <golden dir>] [--out <file.json>]`,
   );
   process.exit(2);
 };
@@ -36,13 +40,18 @@ const { values } = parseArgs({
     dir: { type: 'string', default: import.meta.dirname },
     out: { type: 'string' },
     repeat: { type: 'string' },
+    record: { type: 'boolean', default: false },
+    case: { type: 'string', multiple: true },
   },
 });
+if (values.record && !values.live) usage('--record needs --live');
+if (values.case && !values.task) usage('--case needs --task');
 // Recorded answers never change between runs, so a repeat without the model would report no spread at all.
 if (values.repeat !== undefined && !values.live) usage('--repeat needs --live');
 const repeat = Number(values.repeat ?? 1);
 // Each pass gets its own task caps, so a repeat spends up to `repeat` times liveTaskTokenCap: kept small.
 if (!Number.isInteger(repeat) || repeat < 1 || repeat > 10) usage('--repeat needs a whole number of runs, 1 to 10');
+if (values.record && repeat > 1) usage('--record takes one run, not --repeat');
 
 // AIV-P2-084: the judge's own golden cases run as the pseudo-task evals.judge.
 const JUDGE = 'evals.judge';
@@ -62,21 +71,37 @@ for (const [task, cases] of golden)
       usage(`${task}/${c.id}: no group ${c.group} in evals/config.ts`);
 if (values.task && !golden.has(values.task) && !(values.task === JUDGE && judgeCases.length))
   usage(`No golden cases for task ${values.task}`);
-const tasks = [...golden].filter(([task]) => !values.task || task === values.task);
+// The real path, so another spelling of the folder (a link, or a different case on macOS) is refused too.
+if (
+  values.record &&
+  `${realpathSync.native(values.dir)}${sep}`.startsWith(
+    `${realpathSync.native(join(import.meta.dirname, 'fixtures'))}${sep}`,
+  )
+)
+  usage('--record never writes the failing fixtures');
+const chosen = values.task === JUDGE ? judgeCases : (golden.get(values.task ?? '') ?? []);
+for (const id of values.case ?? []) if (!chosen.some((c) => c.id === id)) usage(`No golden case ${values.task}/${id}`);
+const wanted = (c: { id: string }) => !values.case || values.case.includes(c.id);
+const tasks = [...golden].flatMap(([task, cases]): [string, typeof cases][] =>
+  !values.task || task === values.task ? [[task, cases.filter(wanted)]] : [],
+);
 
 // Dev and local only: the golden set is synthetic, but a run must never spend a pilot workspace's model.
 if (values.live && process.env['APP_ENV'] !== 'dev' && process.env['APP_ENV'] !== 'local')
   usage('--live needs APP_ENV=dev or local');
+// A fake answer recorded as golden would defeat the gate.
+if (values.record && process.env['AI_PROVIDER'] === 'fake') usage('--record needs the real dev deployment');
 const live = values.live
   ? { provider: providerFromEnv(process.env), service: aiServiceFromEnv(process.env), caps: liveTaskTokenCap }
   : undefined;
 
 const reports = await runEval(
   tasks,
-  !values.task || values.task === JUDGE ? judgeCases : [],
+  !values.task || values.task === JUDGE ? judgeCases.filter(wanted) : [],
   live,
   console.log,
   repeat,
+  values.record ? recorder(values.dir, console.log) : undefined,
 );
 
 const spreads = reports.flatMap((report) => report.spreads ?? []).map(spreadLine);

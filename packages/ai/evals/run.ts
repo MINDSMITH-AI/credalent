@@ -66,7 +66,7 @@ export type SuggestionJudge = (golden: GoldenCase, output: unknown) => Promise<R
 const metrics = ['citationValidity', 'contract', 'claimLabelling', 'fieldMatch', 'safety', 'judge', 'prompt'] as const;
 type Metric = (typeof metrics)[number];
 
-type CaseResult = {
+export type CaseResult = {
   id: string;
   passed: boolean;
   error?: string;
@@ -725,6 +725,11 @@ function mergeRuns(task: string, runs: CaseResult[]): CaseResult {
   };
 }
 
+/** What the live model gave a case: its answer or what the call threw, and the judge's verdict on the answer. */
+export type Reply = { output?: unknown; error?: unknown; verdict?: Verdict };
+/** Called after each case of a task (never the judge's own cases), for `--record`. */
+export type OnCase = (task: string, golden: GoldenCase, result: CaseResult, reply: Reply) => Promise<void>;
+
 export async function evaluateTask(
   task: string,
   cases: GoldenCase[],
@@ -743,10 +748,15 @@ async function scoreCases(
   judge: Judge,
   matcher: Matcher,
   suggestionJudge: SuggestionJudge,
+  after?: (golden: GoldenCase, result: CaseResult) => Promise<void>,
 ): Promise<CaseResult[]> {
   thresholdsOf(task); // a task with no thresholds fails before any call
   const results: CaseResult[] = [];
-  for (const golden of cases) results.push(await scoreCase(task, golden, answer, judge, matcher, suggestionJudge)); // one call at a time
+  for (const golden of cases) {
+    const result = await scoreCase(task, golden, answer, judge, matcher, suggestionJudge); // one call at a time
+    await after?.(golden, result);
+    results.push(result);
+  }
   return results;
 }
 
@@ -1035,6 +1045,7 @@ export async function runEval(
   log: (line: string) => void,
   /** `--repeat` (AIV-P1-160): every case this many times, each pass on its own budget, judged as one by mergeRuns. */
   repeat = 1,
+  onCase?: OnCase,
 ): Promise<TaskReport[]> {
   const reports: TaskReport[] = [];
   /** One report for `repeat` passes of a task: each case's runs merged, their tokens and caps summed. */
@@ -1063,7 +1074,8 @@ export async function runEval(
   };
   const keep = (report: TaskReport, tokens: TaskReport['tokens']) => {
     const kept = tokens ? { ...report, tokens } : report;
-    for (const line of caseLines(kept)) log(line);
+    // A case line can quote the judge's reason: a recording run prints ids only (AIV-P1-110).
+    if (!onCase) for (const line of caseLines(kept)) log(line);
     reports.push(kept);
   };
   for (const [task, cases] of tasks) {
@@ -1091,12 +1103,27 @@ export async function runEval(
     }
     const outputs = new Map<string, unknown[]>();
     const { results, tokens } = await passes(task, (run) => {
+      const replies = new Map<string, Reply>();
       const answer: Answer = async (name, golden) => {
-        const output = await run.answer(name, golden);
-        outputs.set(golden.id, [...(outputs.get(golden.id) ?? []), output]);
-        return output;
+        try {
+          const output = await run.answer(name, golden);
+          replies.set(golden.id, { output });
+          outputs.set(golden.id, [...(outputs.get(golden.id) ?? []), output]);
+          return output;
+        } catch (error) {
+          replies.set(golden.id, { error });
+          throw error;
+        }
       };
-      return scoreCases(task, cases, answer, run.judge, run.matcher, run.suggestionJudge);
+      const judge: Judge = async (rubric, golden, output) => {
+        const verdict = await run.judge(rubric, golden, output);
+        replies.set(golden.id, { ...replies.get(golden.id), verdict });
+        return verdict;
+      };
+      const after =
+        onCase &&
+        ((golden: GoldenCase, result: CaseResult) => onCase(task, golden, result, replies.get(golden.id) ?? {}));
+      return scoreCases(task, cases, answer, judge, run.matcher, run.suggestionJudge, after);
     });
     const report = await reportOf(task, cases, results);
     // A run that errored gave no answer, so its case spreads over the rest.
