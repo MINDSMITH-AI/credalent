@@ -197,6 +197,7 @@ test('the card holds no secret, stores nothing and passes axe in light and dark'
 // AIV-P1-745. A real cross-origin page posts to the frame first. A browser cannot give the host's own window another
 // origin, so the origin pin alone is proven with a message event made inside the frame, the host window as its source.
 // SAFETY: mutation check: fromHost accepted any origin -> this test failed (the other origin's ranking rendered)
+// SAFETY: mutation check: the envelope accepted any `jsonrpc` -> this test failed
 test('The widget ignores a message from another origin or of the wrong shape, in a real browser', async ({ page }) => {
   const OTHER = 'https://other.credalent.example';
   const ranking = { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: page1 };

@@ -358,30 +358,35 @@ describe('Scenario: whoami answers in the member’s active workspace', () => {
     const response = await POST(rpc('tools/list', {}, { authorization: 'Bearer t-ayesha' }));
     const { tools } = (
       (await response.json()) as {
-        result: { tools: { name: string; annotations: object; inputSchema: { properties: object } }[] };
+        result: { tools: { name: string; annotations: object }[] };
       }
     ).result;
-    // Every tool that changes something, with its destructiveHint; every other tool is read-only.
-    const writes = new Map([
-      ['switch_workspace', false],
-      ['create_job_draft', false],
-      ['get_cv_upload_link', false],
-      ['add_cvs_from_chat', false],
-      ['schedule_interview', false],
-      ['request_evidence', true],
-      ['choose_for_interview', true],
-      ['send_interview_invitation', true],
-    ]);
-    const hints = (name: string) =>
-      writes.has(name) ? { readOnlyHint: false, destructiveHint: writes.get(name) } : { readOnlyHint: true };
+    const read = { readOnlyHint: true };
+    const write = { readOnlyHint: false, destructiveHint: false };
+    const destructive = { readOnlyHint: false, destructiveHint: true };
+    const hints = {
+      whoami: read,
+      list_workspaces: read,
+      switch_workspace: write,
+      list_jobs: read,
+      get_job: read,
+      list_job_types: read,
+      create_job_draft: write,
+      get_cv_upload_link: write,
+      add_cvs_from_chat: write,
+      get_job_progress: read,
+      get_ranking: read,
+      get_candidate_evidence: read,
+      request_evidence: destructive,
+      choose_for_interview: destructive,
+      list_interviews_to_schedule: read,
+      schedule_interview: write,
+      send_interview_invitation: destructive,
+      get_interview_links: read,
+    };
     expect(Object.fromEntries(tools.map((tool) => [tool.name, tool.annotations]))).toEqual(
-      Object.fromEntries(tools.map((tool) => [tool.name, expect.objectContaining(hints(tool.name))])),
+      Object.fromEntries(Object.entries(hints).map(([name, hint]) => [name, expect.objectContaining(hint)])),
     );
-    const names = tools.map((tool) => tool.name);
-    expect(names).toEqual(expect.arrayContaining([...writes.keys()]));
-    // No previewed write is missing from the table.
-    for (const tool of tools)
-      if ('confirmationId' in tool.inputSchema.properties) expect(writes.has(tool.name), tool.name).toBe(true);
   });
 
   it('the confirm page serves exactly the tools a person confirms', () => {
