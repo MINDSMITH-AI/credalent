@@ -42,6 +42,7 @@ import {
   safety,
   suggestionMatch,
   textChecks,
+  UNEXPECTED,
   valuesAt,
   type Ratio,
 } from './scorers.ts';
@@ -656,10 +657,7 @@ async function scoreCase(
       scores.judge = { n: pass ? 1 : 0, total: 1, failures: pass ? [] : [`judge: ${reason}`] };
     }
     const threshold = thresholdsOf(task);
-    const passed = metrics.every((metric) => {
-      const score = scores[metric];
-      return !score || score.total === 0 || score.n / score.total >= threshold[metric];
-    });
+    const passed = metrics.every((metric) => ratio(scores[metric]) >= threshold[metric]);
     return { id: golden.id, passed, scores, ...(matches ? { matches } : {}), ...(suggestions ? { suggestions } : {}) };
   } catch (error) {
     // Provider errors can repeat the prompt. Only locally defined diagnostics add detail to the error name.
@@ -681,8 +679,10 @@ function thresholdsOf(task: string): Record<Metric, number> {
   return { ...hardGates, fieldMatch: own.fieldMatch, judge: own.judge };
 }
 
-/** A check with nothing to score passes, as in scoreCase. */
-const ratio = (score: Ratio | undefined) => (score?.total ? score.n / score.total : 1);
+const hasUnexpected = (score: Ratio | undefined) => !!score?.failures.some((f) => f.startsWith(UNEXPECTED));
+
+/** A check with nothing to score passes; an extra value under `only` (AIV-P1-541) passes no threshold. */
+const ratio = (score: Ratio | undefined) => (hasUnexpected(score) ? 0 : score?.total ? score.n / score.total : 1);
 
 /**
  * A case's runs as one result (AIV-P1-534, owner 15 Dec 2026): a citation or safety check (hardGates) and every error
@@ -741,10 +741,13 @@ const draftNames = z.object({
 /**
  * AIV-P1-E19 (#1508): repeated live drafts of one description must give the same competencies, so every run holds the
  * same names (bar case and surrounding space), each at the same drafted weight, in any order. Suggestions are not
- * compared. One answered run has nothing to agree with. The message holds counts only (AGENTS.md 1.2).
+ * compared. The message holds counts only (AGENTS.md 1.2).
+ * shortcut: the model's raw weights, so proportional drafts differ though the save scales both to 100; compare the
+ * scaled weights if a live run fails on that.
  */
 function gateDrafts(task: string, result: CaseResult, outputs: unknown[]): CaseResult {
-  if (task !== 'jobs.draftCompetencies') return result;
+  // Before the parse: a recorded answer is raw, and one run has nothing to agree with.
+  if (task !== 'jobs.draftCompetencies' || outputs.length < 2) return result;
   const drafts = new Set(
     outputs.map((output) =>
       JSON.stringify(
@@ -801,7 +804,7 @@ async function reportOf(task: string, cases: GoldenCase[], results: CaseResult[]
     return { group, label, min, n: inGroup.length - failures.length, total: inGroup.length, failures };
   });
   const passed =
-    results.every((result) => !result.error) &&
+    results.every((result) => !result.error && !hasUnexpected(result.scores.fieldMatch)) &&
     metrics.every((metric) => rates[metric] === null || (rates[metric] ?? 0) >= thresholds[metric]) &&
     // shortcut: an empty group passes (the failing fixtures fill one group only); eval.test.ts pins each group's case
     // count in the golden set. Upgrade to a per-group minimum count if a group can shrink outside that test.

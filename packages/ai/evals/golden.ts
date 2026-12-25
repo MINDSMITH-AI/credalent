@@ -76,7 +76,7 @@ export const goldenCase = z
       .object({
         by: z.string().regex(/^[a-z\d](?:-?[a-z\d]){0,38}$/i, 'by is a GitHub login, never a name or an email'),
         on: z.iso.date(),
-        expectedHash: z.string().min(1),
+        expectedHash: z.string().regex(/^[0-9a-f]{12}$/),
       })
       .strict()
       .optional(),

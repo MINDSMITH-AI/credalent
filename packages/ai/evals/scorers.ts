@@ -115,6 +115,7 @@ function entriesAt(value: unknown, path: string): { at: string; value: unknown }
 export const valuesAt = (value: unknown, path: string): unknown[] => entriesAt(value, path).map((e) => e.value);
 
 type Point = { path: string; value: unknown };
+export const UNEXPECTED = 'unexpected value ';
 const onlyOf = (expected: unknown) => onlyForm.safeParse(expected).data?.only;
 const pointsOf = (match: Json): Point[] =>
   Object.entries(match).flatMap(([path, listed]) => {
@@ -130,8 +131,8 @@ export const missedPoints = (output: unknown, match: Json): Point[] =>
 
 /**
  * One point per expected value: a `[*]` path expects each listed value among the found ones, any other path equality.
- * `{ only: [...] }` also refuses any value not listed, and then the whole field match fails: one extra item never
- * hides under the threshold.
+ * `{ only: [...] }` also refuses any value not listed: an UNEXPECTED failure, which fails its case and task whatever
+ * the ratio (run.ts). A repeated live run judges it as field match, two runs in three (AIV-P1-534).
  * shortcut: `only` compares exactly; a path matched by meaning (config.ts `meaning`) must not use it until it does.
  * `sameMeaning` may pass a missed point whose value the output names in other words (AIV-P2-083); exact by default.
  */
@@ -145,10 +146,9 @@ export function fieldMatch(output: unknown, match: Json, sameMeaning: (point: Po
     if (!only) return [];
     const extra = valuesAt(output, path).filter((found) => !only.some((value) => isDeepStrictEqual(found, value)));
     const named = new Set(extra.map((value) => (typeof value === 'string' ? value : JSON.stringify(value))));
-    return [...named].map((value) => `unexpected value ${value} at ${path}`);
+    return [...named].map((value) => `${UNEXPECTED}${value} at ${path}`);
   });
-  const n = unexpected.length ? 0 : points - missed.length;
-  return { n, total: points + unexpected.length, failures: [...missed, ...unexpected] };
+  return { n: points - missed.length, total: points + unexpected.length, failures: [...missed, ...unexpected] };
 }
 
 /**

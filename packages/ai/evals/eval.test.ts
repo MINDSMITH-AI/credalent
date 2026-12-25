@@ -3537,9 +3537,42 @@ describe('Feature: A golden case says who checked it and what else is wrong (AIV
     ]);
     const matched = report.cases[0]?.scores.fieldMatch;
     expect(matched?.failures).toEqual(['unexpected value c-leadership at links[*].competencyId']);
-    expect(matched?.n).toBe(0);
     expect(report.cases[0]?.passed).toBe(false);
+    expect(report.passed).toBe(false);
   });
+
+  // SAFETY: mutation check: `&& !hasUnexpected(...)` removed from reportOf (run.ts) -> this test failed
+  it('one extra competency fails the task, however well the other cases pool', async () => {
+    const recorded = z.object({ links: z.array(z.object({}).loose()) }).parse(maria.recorded.output);
+    const extra = { ...recorded.links[0], competencyId: 'c-leadership' };
+    const report = await run(
+      'evidence.mapToCompetency',
+      (golden.get('evidence.mapToCompetency') ?? []).map((c) =>
+        c.id === maria.id ? withOutput(c, { ...recorded, links: [...recorded.links, extra] }) : c,
+      ),
+    );
+    expect(report.rates.fieldMatch).toBeGreaterThanOrEqual(0.9);
+    expect(report.passed).toBe(false);
+  });
+
+  it(
+    '`only` on a suggestion or meaning path is a usage error, never an unscored check',
+    () => {
+      for (const path of ['suggestions[*].name', 'competencies[*].name']) {
+        const dir = mkdtempSync(join(tmpdir(), 'only-'));
+        mkdirSync(join(dir, 'jobs.draftCompetencies'));
+        const c = caseOf('jobs.draftCompetencies', 'account-executive');
+        writeFileSync(
+          join(dir, 'jobs.draftCompetencies', `${c.id}.yaml`),
+          stringify({ ...c, expected: { match: { [path]: { only: [] } } } }),
+        );
+        const { status, stderr } = cli(['--dir', dir]);
+        expect(stderr).toContain(`\`only\` cannot be used on ${path}`);
+        expect(status).toBe(2);
+      }
+    },
+    cliTimeout,
+  );
 
   it('Scenario: The presence form is unchanged', () => {
     const output = { links: [{ competencyId: 'c-retrieval' }, { competencyId: 'c-llm' }] };
@@ -3626,4 +3659,15 @@ describe('Feature: Drafting the same description gives the same scoring guide (A
     expect(report.cases[0]?.error).toBeUndefined();
     expect(report.passed).toBe(true);
   });
+});
+
+it('a recorded draft the gate cannot read fails its case, not the whole run', async () => {
+  const c = caseOf('jobs.draftCompetencies', 'account-executive');
+  const reports = await runEval(
+    [['jobs.draftCompetencies', [withOutput(c, { competencies: [{ name: 'Selling' }] })]]],
+    [],
+    undefined,
+    () => {},
+  );
+  expect(reports[0]?.cases[0]?.passed).toBe(false);
 });
