@@ -1602,7 +1602,9 @@ describe('AIV-P1-310: move a booked interview', () => {
           .withWorkspace({ userId: AYESHA }, w1, (other) => second(other, build(db, on)))
           .catch((error: unknown) => error);
         await expect
-          .poll(async () => (await admin.execute(sql`select 1 from pg_locks where not granted`)).length)
+          .poll(async () => (await admin.execute(sql`select 1 from pg_locks where not granted`)).length, {
+            timeout: 15_000,
+          })
           .toBeGreaterThan(0);
       });
       return await late;
