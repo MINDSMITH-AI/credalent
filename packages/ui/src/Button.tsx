@@ -42,9 +42,12 @@ export type ButtonProps = ComponentProps<'button'> & {
   size?: ButtonSize;
 };
 
+const ariaDisabled =
+  'aria-disabled:cursor-not-allowed aria-disabled:border-border aria-disabled:bg-surface-subtle aria-disabled:text-text-3 aria-disabled:shadow-none';
+
 /**
  * A disabled button keeps a visible reason as its label, e.g. "Unavailable", never opacity alone.
- * `aria-disabled` follows `disabled` only. `className` is for layout (margin, width, grid placement), not for
+ * `aria-disabled` follows `disabled`, or is passed for a button that stays focusable while it can do nothing. `className` is for layout (margin, width, grid placement), not for
  * overriding size, padding or colour: classes are joined, not merged, so use `size` and `variant` instead.
  */
 export function Button({
@@ -59,9 +62,10 @@ export function Button({
     <button
       type={type}
       disabled={disabled}
-      className={cx(buttonClassName(variant, size), className)}
+      // Here, not in `buttonClassName`: links and buttons that borrow its look keep it.
+      className={cx(buttonClassName(variant, size), ariaDisabled, className)}
       {...props}
-      aria-disabled={disabled || undefined}
+      aria-disabled={disabled || props['aria-disabled'] || undefined}
     />
   );
 }
