@@ -70,7 +70,7 @@ const failed = (area: string, error: unknown) =>
 export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> {
   const parsed = openInput.safeParse(input);
   if (!parsed.success) notFound();
-  const { candidateId, jobId, competencyId, linkSourceId, questionsOnly } = parsed.data;
+  const { candidateId, jobId, competencyId, linkSourceId, skillId, questionsOnly } = parsed.data;
   try {
     const evidence = getEvidence();
     const opened = await inActiveWorkspace(async (ctx) => {
@@ -83,12 +83,13 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
       const request: EvidenceRequestView & Partial<RequestStateView> =
         open && open.status !== 'draft'
           ? open
-          : competencyId || linkSourceId || questionsOnly
+          : competencyId || linkSourceId || skillId || questionsOnly
             ? await evidence.createDraftRequest(ctx, {
                 candidateId,
                 jobId,
                 ...(competencyId && { competencyId }),
                 ...(linkSourceId && { linkSourceId }),
+                ...(skillId && { skillId }),
                 // Only questions and the practical facts (AIV-P2-163): the open request, or an empty draft.
                 ...(questionsOnly && { questionsOnly }),
               })
@@ -114,19 +115,21 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
     const ordered = inAskOrder(request.items, rubric);
     const { claims, asks, links } = requestItems(ordered, rubric);
     // Each claim or ask as the upload page shows it, keyed as the page keys it (its first competency).
-    const items = claimGroups(ordered).flatMap(({ competencyIds, itemId, claim, sourceId, wording, asksFor }) =>
-      sourceId === null
-        ? [
-            {
-              key: competencyIds[0] as string,
-              kind: itemId === null ? ('ask' as const) : ('claim' as const),
-              name: rubric.find((c) => c.id === competencyIds[0])?.name ?? null,
-              text: wording ?? claim,
-              worded: wording !== null,
-              ...(asksFor && { asksFor }),
-            },
-          ]
-        : [],
+    const items = claimGroups(ordered).flatMap(
+      ({ competencyIds, itemId, claim, sourceId, wording, asksFor, skills }) =>
+        sourceId === null
+          ? [
+              {
+                key: competencyIds[0] as string,
+                kind: itemId === null ? ('ask' as const) : ('claim' as const),
+                name: rubric.find((c) => c.id === competencyIds[0])?.name ?? null,
+                text: wording ?? claim,
+                ...(skills && { skills: skills.map((s) => s.name) }),
+                worded: wording !== null,
+                ...(asksFor && { asksFor }),
+              },
+            ]
+          : [],
     );
     const listedProfile = request.listedProfile !== null;
     const confirmLogin = !!request.loginSourceId;
@@ -153,6 +156,8 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof EvidenceError && error.code === 'nothing_to_request') return { status: 'nothing' };
     if (error instanceof EvidenceError && error.code === 'not_assessed') return { status: 'notAssessed' };
+    // Asked meanwhile (AIV-P1-564): never asked twice.
+    if (error instanceof EvidenceError && error.code === 'skill_asked') return { status: 'alreadySent' };
     // A candidate not on this job for the member (another workspace's id, or a job not granted): the 403 page.
     if (error instanceof EvidenceError && error.code === 'not_found') forbidden();
     // A competency not on the job's approved rubric: "That did not go through. Nothing was sent." (AIV-P1-455).

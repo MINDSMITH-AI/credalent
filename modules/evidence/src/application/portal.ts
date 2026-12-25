@@ -51,6 +51,8 @@ export type PortalView = {
     link: boolean;
     /** What the ask wants to see (AIV-P1-561); absent: any work. */
     asksFor?: AsksFor;
+    /** The skills it asks to be shown (AIV-P1-564), in the job's own words; an item may ask for these alone. */
+    skills?: { name: string; ask: string }[];
   }[];
   /** What the candidate saved so far. */
   answers: PortalAnswer[];
@@ -218,7 +220,7 @@ export function portalUseCases(p: PortalPorts) {
     const { jobTitle, candidateName, competencyNames, competencies } = await p.describe(tx, request);
     // The asks in the order the recruiter's preview showed them (AIV-P1-466).
     const items = claimGroups(inAskOrder(request.items, competencies)).map(
-      ({ competencyIds, itemId, claim, sourceId, wording, asksFor }) => ({
+      ({ competencyIds, itemId, claim, sourceId, wording, asksFor, skills }) => ({
         competencyId: competencyIds[0] as string,
         itemId: itemId ?? (competencyIds[0] as string),
         names: competencyIds.flatMap((id) => competencyNames.get(id) ?? []),
@@ -227,6 +229,7 @@ export function portalUseCases(p: PortalPorts) {
         ask: (itemId === null && sourceId === null) || wording !== null,
         link: sourceId !== null,
         ...(asksFor && { asksFor }),
+        ...(skills && { skills: skills.map(({ name, ask }) => ({ name, ask })) }),
       }),
     );
     const questions = (await p.requestQuestionStoreFor(tx).list(request.workspaceId, request.id)).map((q) => ({

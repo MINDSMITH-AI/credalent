@@ -29,6 +29,7 @@ import { initials } from '@/features/shell/domain/shell.ts';
 import { FILE_TYPES, type PortalView as Page } from '@credalent/evidence';
 import {
   NOTE_MAX,
+  missingOf,
   portalTitle,
   portalTitleInApp,
   type ItemState,
@@ -236,6 +237,14 @@ export function PortalPage({
   const sent = model.phase === 'sent' || model.phase === 'linkCode' || model.phase === 'linkRefused';
   // Only the recruiter's questions and practical facts (AIV-P2-163): nothing on the page is weighed as evidence.
   const questionsOnly = page.items.length === 0 && !page.confirmLogin;
+  // AIV-P1-564: the skills asked for, and those on items with nothing given yet (a note is the candidate's account).
+  const skills = page.items.reduce((sum, item) => sum + (item.skills?.length ?? 0), 0);
+  // Open as the send counts it (`missingOf`): a note answers an item, though it counts zero.
+  const waiting = new Set(missingOf(page, model.items, model.questions).items);
+  const open = page.items.reduce(
+    (sum, item) => sum + (waiting.has(item.competencyId) ? (item.skills?.length ?? 0) : 0),
+    0,
+  );
   return (
     <PortalFrame
       header={t('header', { jobTitle: page.jobTitle })}
@@ -252,8 +261,8 @@ export function PortalPage({
                 named,
                 firstName,
                 count: page.items.length + (page.confirmLogin ? 1 : 0),
-                // Only competency asks (AIV-P1-466): nothing here is something she told us.
-                told: page.items.every((item) => item.ask || item.link) ? 'no' : 'yes',
+                // Any competency or skill ask (AIV-P1-466, AIV-P1-564): not everything here is something she told us.
+                told: page.items.some((item) => item.ask) || page.items.every((item) => item.link) ? 'no' : 'yes',
               })}
         </Heading>
         <p className="max-w-[62ch] text-lead leading-6 text-text-2">
@@ -281,6 +290,7 @@ export function PortalPage({
           {(!questionsOnly || page.questions.some((q) => FILE_TYPES.includes(q.type))) && (
             <Note>{t('noProprietary')}</Note>
           )}
+          {skills > 0 && <p className="text-lead font-bold text-text">{t('skillsOpen', { count: open })}</p>}
           {page.items.map((item, i) => {
             const state = model.items[item.competencyId];
             return state ? <Item key={item.competencyId} n={i + 1} item={item} state={state} model={model} /> : null;
@@ -434,7 +444,7 @@ function Item({
           <span className="text-text-2">{t('portal.linkItem.claim')}</span>{' '}
           <span className="font-mono break-all">{item.claim}</span>
         </p>
-      ) : item.ask ? (
+      ) : item.ask && !item.claim ? null : item.ask ? (
         // A competency ask (AIV-P1-455) is the job's own words, never hers: stated plainly, with no "in your words" mark.
         <p>
           <span className="text-text-2">{t('portal.askedFor')}</span> {item.claim}
@@ -445,6 +455,17 @@ function Item({
           {/* A candidate's own claim is quoted plainly with an amber chip, never highlighted (design system, AGENTS.md 1.6). */}
           <q>{claim}</q> <ProvenanceTag provenance="claim" label={t('portal.claimSource')} />
         </p>
+      )}
+      {item.skills && (
+        <ul aria-label={t('portal.skillsAsked')} className="flex flex-col gap-1">
+          {item.skills.map((skill) => (
+            <li key={skill.name}>
+              <b className="font-bold">{skill.name}</b>
+              {': '}
+              {skill.ask}
+            </li>
+          ))}
+        </ul>
       )}
       {item.asksFor && (
         <p className="font-bold">{t('portal.asksFor', { what: t(`evidenceRequests.asksFor.${item.asksFor}`) })}</p>
@@ -460,30 +481,58 @@ function Item({
                 : 'portal.guidance',
         )}
       </p>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-link`}>{t('portal.link')}</Label>
-        <Input
-          id={`${id}-link`}
-          type="url"
-          inputMode="url"
-          autoComplete="url"
-          maxLength={2048}
-          placeholder={t('portal.linkPlaceholder')}
-          className="min-h-11"
-          disabled={disabled}
-          aria-invalid={missing || undefined}
-          aria-describedby={missing ? `${id}-missing` : undefined}
-          value={state.link}
-          onChange={(event) => model.onLink(item.competencyId, event.target.value)}
-        />
-        {missing && (
-          <FieldError id={`${id}-missing`}>
-            {t(item.listedProfile ? 'portal.listedProfile.missing' : 'portal.itemMissing')}
-          </FieldError>
+      {/* AGENTS.md 1.6: only work someone can inspect sits under its heading; what they say about it is a group apart. */}
+      <div
+        role={item.listedProfile ? undefined : 'group'}
+        aria-labelledby={item.listedProfile ? undefined : `${id}-inspect`}
+        className="flex flex-col gap-3.5"
+      >
+        {!item.listedProfile && (
+          <h3 id={`${id}-inspect`} className="text-card text-text">
+            {t('portal.inspectable')}
+          </h3>
+        )}
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${id}-link`}>{t('portal.link')}</Label>
+          <Input
+            id={`${id}-link`}
+            type="url"
+            inputMode="url"
+            autoComplete="url"
+            maxLength={2048}
+            placeholder={t('portal.linkPlaceholder')}
+            className="min-h-11"
+            disabled={disabled}
+            aria-invalid={missing || undefined}
+            aria-describedby={missing ? `${id}-missing` : undefined}
+            value={state.link}
+            onChange={(event) => model.onLink(item.competencyId, event.target.value)}
+          />
+          {missing && (
+            <FieldError id={`${id}-missing`}>
+              {t(item.listedProfile ? 'portal.listedProfile.missing' : 'portal.itemMissing')}
+            </FieldError>
+          )}
+        </div>
+        {!item.listedProfile && (
+          <FilePicker
+            label={t('files.upload')}
+            hint={t('files.limits.evidence')}
+            dropText={t('portal.drop')}
+            accept={model.accept}
+            disabled={disabled || upload.phase === 'uploading' || upload.phase === 'checking'}
+            progress={upload.phase === 'uploading' ? upload.percent : null}
+            status={status}
+            error={error}
+            onSelect={([file]) => file && model.onFile(item.competencyId, file)}
+          />
         )}
       </div>
       {!item.listedProfile && (
-        <div className="flex flex-col gap-1.5">
+        <fieldset aria-labelledby={`${id}-told`} className="flex min-w-0 flex-col gap-1.5">
+          <h3 id={`${id}-told`} className="text-card text-text">
+            {t('portal.toldGroup')}
+          </h3>
           <Label htmlFor={`${id}-note`}>{t('portal.note')}</Label>
           <Textarea
             id={`${id}-note`}
@@ -497,20 +546,7 @@ function Item({
           <p id={`${id}-note-hint`} className="text-meta text-text-2">
             {t('portal.noteHint')}
           </p>
-        </div>
-      )}
-      {!item.listedProfile && (
-        <FilePicker
-          label={t('files.upload')}
-          hint={t('files.limits.evidence')}
-          dropText={t('portal.drop')}
-          accept={model.accept}
-          disabled={disabled || upload.phase === 'uploading' || upload.phase === 'checking'}
-          progress={upload.phase === 'uploading' ? upload.percent : null}
-          status={status}
-          error={error}
-          onSelect={([file]) => file && model.onFile(item.competencyId, file)}
-        />
+        </fieldset>
       )}
       <Checkbox
         className="min-h-11 border-t border-border pt-2.5"

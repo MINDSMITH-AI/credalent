@@ -111,10 +111,12 @@ async function copyLink(page: Page, { candidateId, jobId }: { candidateId: strin
   // AIV-P1-187: her repositories are held at Medium for want of a login (seed.ts), so the login is asked last.
   // Each row by position, on the element that holds its ask: the claim's row also holds "What to ask for" (AIV-P1-561).
   const rows = items.getByRole('listitem');
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(6);
   await expect(rows.nth(0).getByText(`“${CLAIM}”`, { exact: true })).toBeVisible();
-  await expect(rows.nth(1)).toHaveText('A public repository of your own work');
-  await expect(rows.nth(2)).toHaveText('Prove your GitHub account');
+  // AIV-P1-564: an open claim no longer hides the three must-haves with nothing on file.
+  for (const n of [1, 2, 3]) await expect(rows.nth(n)).toContainText('We would like to see work for');
+  await expect(rows.nth(4)).toHaveText('A public repository of your own work');
+  await expect(rows.nth(5)).toHaveText('Prove your GitHub account');
   await expect(items.getByRole('checkbox', { name: 'A public repository of your own work' })).toBeChecked();
   await expect(card.getByRole('textbox', { name: 'Message' })).not.toHaveValue(/GitHub profile we could not open/);
   await card.getByRole('textbox', { name: 'Message' }).fill(MESSAGE);
@@ -178,8 +180,14 @@ test('Scenario Outline: Copy link, then "I sent it": sent by link, nothing queue
   try {
     await candidate.goto(link);
     await expect(candidate.getByRole('heading', { level: 1 })).toHaveText(
-      'Maria, show us the work behind three things you told us',
+      'Maria, show us work for 6 things the job needs',
     );
+    const asks = candidate.getByRole('region').filter({ hasText: 'What would show it:' });
+    await expect(asks).toHaveCount(3);
+    for (const ask of await asks.all())
+      await ask
+        .getByRole('checkbox', { name: 'I cannot share this. I would rather walk through it in the interview.' })
+        .check();
     await candidate
       .getByRole('region')
       .filter({ hasText: CLAIM })
@@ -187,7 +195,7 @@ test('Scenario Outline: Copy link, then "I sent it": sent by link, nothing queue
       .fill('https://work.credalent.example/maria/assistant');
     // AIV-P1-210: the listed-profile slot, answered with the interview choice.
     await candidate
-      .getByRole('region', { name: '2. A public repository of your own work' })
+      .getByRole('region', { name: '5. A public repository of your own work' })
       .getByRole('checkbox', { name: 'I cannot share this. I would rather walk through it in the interview.' })
       .check();
     // AIV-P2-111: the request asks her to prove her account, and it cannot be sent without that. This app has no GitHub

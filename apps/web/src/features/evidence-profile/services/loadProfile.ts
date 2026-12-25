@@ -1,4 +1,5 @@
 import 'server-only';
+import { isSkillGap, skillGapState, type SkillRow } from '@credalent/assessment';
 import { evidenceQuotaReached } from '@/server/features';
 import { bandPositions, listedCount, onJobRanking, tiedRank } from '@/features/ranking/domain/ranking.ts';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
@@ -300,6 +301,7 @@ export async function loadProfile(
               }),
             ),
           ),
+          ...(latest.skillScore && { skillGaps: await skillGapsOf(ctx, job, candidateId, latest.skillScore.rows) }),
           skillScore: latest.skillScore
             ? {
                 rows: latest.skillScore.rows,
@@ -339,6 +341,24 @@ export async function loadProfile(
   const profile = result.value;
   if (typeof profile === 'string' || profile.fit.status !== 'scored') return profile;
   return { ...profile, explanation: await explanationOf(workspaceId, candidateId, job) };
+}
+
+/** Each required skill's state and what was asked of it (AIV-P1-564), as the evidence module says who may read it. */
+async function skillGapsOf(ctx: WorkspaceContext, jobId: string, candidateId: string, rows: readonly SkillRow[]) {
+  const asked = await getEvidence().listSkillAsks(ctx, jobId, [candidateId]);
+  return Object.fromEntries(
+    rows.map((row) => {
+      const before = asked.find((a) => a.skillId === row.id);
+      return [
+        row.id,
+        {
+          state: skillGapState(row, before),
+          gap: isSkillGap(row),
+          asked: before ? { state: before.state, at: before.at } : null,
+        },
+      ];
+    }),
+  );
 }
 
 /**

@@ -77,6 +77,7 @@ const view = (over: Partial<EvidenceMatrixView> = {}): EvidenceMatrixView => ({
   rows: scored,
   total: scored.length,
   requests: true,
+  gaps: 'ask',
   read: { count: 4, total: 5, unread: 1, all: 'no' },
   stats: evidenceStats(scored),
   filter: 'all',
