@@ -1,4 +1,4 @@
-import type { QuestionAnswers, QuestionType } from '@credalent/evidence';
+import type { QuestionAnswers, QuestionType, ReviewRating } from '@credalent/evidence';
 
 // "You told us" (AIV-P2-163): the candidate's answers to the recruiter's own questions. Never evidence, never scored
 // (AGENTS.md 1.6). Pure: the service reads, this shapes.
@@ -27,13 +27,24 @@ export type ToldUsRow = {
   workText: string | null;
   aiUse: string | null;
   href: string | null;
+  /** A work sample's rating once a person reviewed it (AIV-P2-114). */
+  review: ReviewRating | null;
+  /** Set for a work sample this member may review now: what the form shows beside the rating. */
+  toReview: { levelNeeded: number | null; anchor: string | null; disclosureAllowed: boolean } | null;
 };
 
 export type ToldUsView = { sentAt: Date; answered: boolean; rows: ToldUsRow[] };
 
-/** `names`: the approved scoring guide's competency names by id, for a work sample's row. */
-export function toldUsRows(found: QuestionAnswers, names: ReadonlyMap<string, string>): ToldUsView {
-  const rows = found.rows.map(({ question, answer: a }): ToldUsRow => {
+/**
+ * `names`: the approved scoring guide's competency names by id, for a work sample's row; `levels`: the level each needs
+ * and its description.
+ */
+export function toldUsRows(
+  found: QuestionAnswers,
+  names: ReadonlyMap<string, string>,
+  levels: ReadonlyMap<string, { levelNeeded: number; anchor: string | null }> = new Map(),
+): ToldUsView {
+  const rows = found.rows.map(({ question, answer: a, review }): ToldUsRow => {
     const answer: ToldUsAnswer = !a
       ? { kind: 'none' }
       : a.declined
@@ -65,6 +76,16 @@ export function toldUsRows(found: QuestionAnswers, names: ReadonlyMap<string, st
       aiUse: a?.aiUse ?? null,
       // The file opens through the route that issues its 5-minute link and audits it; the id is opaque.
       href: a?.fileId ? `/api/files/${a.fileId}/link` : (a?.link ?? null),
+      review,
+      // Only a text answer can be quoted, so only one can be reviewed.
+      toReview:
+        found.canReview && !review && question.type === 'work_sample' && a?.text
+          ? {
+              levelNeeded: (question.competencyId && levels.get(question.competencyId)?.levelNeeded) || null,
+              anchor: (question.competencyId && levels.get(question.competencyId)?.anchor) || null,
+              disclosureAllowed: question.aiPolicy === 'allowed_with_disclosure',
+            }
+          : null,
     };
   });
   return { sentAt: found.sentAt, answered: found.answered, rows };

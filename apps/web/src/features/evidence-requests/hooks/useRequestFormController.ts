@@ -19,7 +19,10 @@ import * as actions from '../services/evidenceRequest.ts';
 
 export type FormServices = Pick<
   typeof actions,
-  'saveEvidenceRequestQuestions' | 'saveEvidenceRequestItemWording' | 'saveEvidenceRequestFacts'
+  | 'saveEvidenceRequestQuestions'
+  | 'saveEvidenceRequestItemWording'
+  | 'saveEvidenceRequestItemAsk'
+  | 'saveEvidenceRequestFacts'
 >;
 
 /**
@@ -140,6 +143,22 @@ export function useRequestFormController(services: FormServices = actions) {
     onCancel: () => {
       setWordingKey(null);
       setWordingStatus(null);
+    },
+    async onAskFor(key, asksFor) {
+      if (!requestId || busy.current) return;
+      busy.current = true;
+      setWordingStatus('saving');
+      const outcome = await services
+        .saveEvidenceRequestItemAsk({ requestId, competencyId: key, asksFor })
+        .catch(() => ({ ok: false as const, error: 'failed' as const }));
+      busy.current = false;
+      if (!outcome.ok) return setWordingStatus(outcome.error);
+      setItems((all) =>
+        all.map(({ asksFor: was, ...i }) =>
+          i.key === key ? { ...i, ...(asksFor && { asksFor }) } : { ...i, ...(was && { asksFor: was }) },
+        ),
+      );
+      setWordingStatus('saved');
     },
   };
 

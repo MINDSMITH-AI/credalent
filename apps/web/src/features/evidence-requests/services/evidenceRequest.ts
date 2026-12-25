@@ -48,6 +48,8 @@ import {
   questionError,
   saveQuestionsInput,
   saveWordingInput,
+  saveAskInput,
+  type SaveAskOutcome,
   type SaveQuestionsOutcome,
   type SaveWordingOutcome,
 } from '../domain/questions.ts';
@@ -112,7 +114,7 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
     const ordered = inAskOrder(request.items, rubric);
     const { claims, asks, links } = requestItems(ordered, rubric);
     // Each claim or ask as the upload page shows it, keyed as the page keys it (its first competency).
-    const items = claimGroups(ordered).flatMap(({ competencyIds, itemId, claim, sourceId, wording }) =>
+    const items = claimGroups(ordered).flatMap(({ competencyIds, itemId, claim, sourceId, wording, asksFor }) =>
       sourceId === null
         ? [
             {
@@ -121,6 +123,7 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
               name: rubric.find((c) => c.id === competencyIds[0])?.name ?? null,
               text: wording ?? claim,
               worded: wording !== null,
+              ...(asksFor && { asksFor }),
             },
           ]
         : [],
@@ -471,5 +474,25 @@ export async function resendEvidenceRequest(input: { requestId: string; email?: 
     if (error instanceof EvidenceError && error.code === 'request_status') return { status: 'alreadySent' };
     failed('evidence request resend failed', error);
     return { status: 'failed' };
+  }
+}
+
+/** "Ask to see" on a draft's claim or ask (AIV-P1-561), saved at once and audited; nothing is sent. */
+export async function saveEvidenceRequestItemAsk(input: unknown): Promise<SaveAskOutcome> {
+  const parsed = saveAskInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: 'failed' };
+  const { requestId, competencyId, asksFor } = parsed.data;
+  try {
+    const result = await inActiveWorkspace((ctx) =>
+      getEvidence().saveRequestItemAsk(ctx, requestId, competencyId, asksFor),
+    );
+    if (!result) forbidden();
+    return { ok: true };
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof ForbiddenError) forbidden();
+    if (error instanceof EvidenceError && error.code === 'request_status') return { ok: false, error: 'alreadySent' };
+    failed('evidence request ask failed', error);
+    return { ok: false, error: 'failed' };
   }
 }

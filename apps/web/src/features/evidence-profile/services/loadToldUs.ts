@@ -17,8 +17,17 @@ export async function loadToldUs(candidateId: string, jobId: string): Promise<To
       const found = await getEvidence().getQuestionAnswers(ctx, candidateId, jobId);
       if (!found) return null;
       // A work sample's competency by name: read only now the evidence module has authorised the job.
-      const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
-      return toldUsRows(found, new Map(rubric?.competencies.map((c) => [c.id, c.name] as const)));
+      const reads = getApprovedRubricReads();
+      const rubric = await reads.approvedRubric(ctx.tx, ctx.workspaceId, jobId);
+      const guides = found.canReview ? await reads.rubricGuides(ctx.tx, ctx.workspaceId, jobId) : new Map();
+      const levels = new Map(
+        rubric?.competencies.map((c) => {
+          const texts = guides.get(c.id)?.levels;
+          const anchor = texts?.[c.levelNeeded as keyof typeof texts] ?? null;
+          return [c.id, { levelNeeded: c.levelNeeded, anchor }] as const;
+        }),
+      );
+      return toldUsRows(found, new Map(rubric?.competencies.map((c) => [c.id, c.name] as const)), levels);
     });
     return result?.value ?? null;
   } catch (error) {

@@ -223,6 +223,9 @@ export const ACTIONS = [
   'application.invite_accepted',
   'application.invite_declined',
   'cv.reread',
+  // AIV-P1-561: a person recorded an assessment's or certificate's details, and AIV-P2-114 reviewed a work sample.
+  'credential.recorded',
+  'work_sample.reviewed',
   // AIV-P2-171: a workspace admin created or revoked a workspace API key; the subject is the key's opaque id.
   'api_key.created',
   'api_key.revoked',

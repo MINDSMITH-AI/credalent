@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import axe from 'axe-core';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { AnswerRow, AnswersView } from '../domain/answers.ts';
 import { RequestAnswers, RequestAnswersLoading } from './RequestAnswers.tsx';
@@ -91,4 +92,88 @@ describe('RequestAnswers', () => {
     draw(<RequestAnswersLoading />);
     expect(screen.getByRole('status', { name: 'Loading the answers to your request…' })).toBeTruthy();
   });
+});
+
+const asked = (state: 'waiting' | 'received' | 'declined', answer: AnswerRow['answer'], over = {}) =>
+  row({
+    competencyId: state,
+    name: state,
+    answer,
+    asked: { for: 'certificate', state, at: AT, credential: null, recordSourceId: null, ...over },
+  });
+describe('what was asked for by name (AIV-P1-561)', () => {
+  it('each requested source reads Waiting, Received or Declined with its date, even before she answers', () => {
+    draw(<RequestAnswers answers={{ sentAt: AT, answered: false, rows: [asked('waiting', null)] }} retryHref="/x" />);
+    expect(screen.getByText('Certificate: Waiting since 6 December 2026')).toBeTruthy();
+    cleanup();
+    draw(
+      <RequestAnswers
+        answers={{ ...answered, rows: [asked('received', 'file'), asked('declined', 'cannot_share')] }}
+        retryHref="/x"
+      />,
+    );
+    expect(screen.getByText('Certificate: Received 6 December 2026')).toBeTruthy();
+    expect(screen.getByText('Certificate: Declined 6 December 2026')).toBeTruthy();
+  });
+
+  it('records details only where the member has the action, and says when the issuer confirmed it', async () => {
+    const credential = {
+      sourceId: 's1',
+      issuer: 'Example Testing Institute',
+      name: 'Testing Foundation',
+      awardedOn: null,
+      confirmed: false,
+    };
+    const rows = [asked('received', 'file', { recordSourceId: 's1', credential })];
+    const { container } = draw(
+      <RequestAnswers
+        answers={{ ...answered, rows, claims: [{ id: 'i1', text: 'Testing Foundation certified' }] }}
+        retryHref="/x"
+        record={{ s1: async () => ({ status: 'saved' as const }) }}
+      />,
+    );
+    fireEvent.click(screen.getByText('Record details'));
+    expect(screen.getByLabelText('Issuer’s verification link')).toBeTruthy();
+    expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    cleanup();
+    draw(
+      <RequestAnswers
+        answers={{ ...answered, rows: [asked('received', 'file', { credential: { ...credential, confirmed: true } })] }}
+        retryHref="/x"
+      />,
+    );
+    expect(screen.getByText('Testing Foundation, Example Testing Institute · Confirmed by the issuer')).toBeTruthy();
+    expect(screen.queryByText('Record details')).toBeNull();
+  });
+});
+
+it('a refused certificate record keeps what was typed and chosen (AIV-P1-561)', async () => {
+  const rows = [asked('received', 'file', { recordSourceId: 's1' })];
+  draw(
+    <RequestAnswers
+      answers={{ ...answered, rows, claims: [{ id: 'i1', text: 'Testing Foundation certified' }] }}
+      retryHref="/x"
+      record={{ s1: async () => ({ status: 'link' as const }) }}
+    />,
+  );
+  fireEvent.click(screen.getByText('Record details'));
+  const issuer = screen.getByLabelText<HTMLInputElement>('Issuer');
+  const name = screen.getByLabelText<HTMLInputElement>('Certificate name');
+  const date = screen.getByLabelText<HTMLInputElement>('Date');
+  fireEvent.change(issuer, { target: { value: 'Example Testing Institute' } });
+  fireEvent.change(name, { target: { value: 'Testing Foundation' } });
+  fireEvent.change(date, { target: { value: '2026-05-01' } });
+  const confirmed = screen.getByRole<HTMLInputElement>('checkbox');
+  fireEvent.click(confirmed);
+  const supports = screen.getByLabelText('Claim it supports (optional)').parentElement?.querySelector('select');
+  fireEvent.change(supports as HTMLSelectElement, { target: { value: 'i1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
+  expect(await screen.findByText('Give the issuer’s https verification link.')).toBeTruthy();
+  expect([issuer.value, name.value, date.value, confirmed.checked, supports?.value]).toEqual([
+    'Example Testing Institute',
+    'Testing Foundation',
+    '2026-05-01',
+    true,
+    'i1',
+  ]);
 });

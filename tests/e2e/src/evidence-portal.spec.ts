@@ -51,6 +51,43 @@ test('Scenario: Opening the link: his two items, the request marked "opened", no
   await expectAccessible(page);
 });
 
+test('Scenario: A take-home is asked for, he uploads it, and the recruiter sees it received (AIV-P1-561)', async ({
+  page,
+}) => {
+  const { requestId, token } = await sendToYoussef(COST_CLAIM);
+  await page.goto(portalPath(token));
+  // Said before any file is chosen.
+  await expect(
+    page.getByText('Please do not send code or documents your employer owns or that are confidential'),
+  ).toBeVisible();
+  const cost = item(page, COST_CLAIM);
+  await expect(cost.getByText('We are asking for: Take-home exercise')).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await cost.getByRole('button', { name: 'Upload a file' }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: 'take-home.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.7 synthetic take-home'),
+  });
+  await expect(cost.getByText('Uploaded')).toBeVisible();
+  await item(page, ARABIC_CLAIM).getByRole('checkbox').check();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Send to the hiring team' }).click();
+  await expect(page.getByRole('status').filter({ hasText: DONE })).toBeVisible();
+
+  const [sent] = await asAp((ctx) =>
+    ctx.tx.execute<{ candidate: string; job: string }>(
+      sql`select candidate_id as candidate, job_id as job from evidence.request where id = ${requestId}`,
+    ),
+  );
+  await signIn(page, { email: AP });
+  await page.goto(`/app/candidates/${sent?.candidate}?job=${sent?.job}`);
+  const answers = page.getByRole('region', { name: 'Answers to your request' });
+  await expect(answers.getByText(/Take-home exercise: Received/)).toBeVisible();
+});
+
 test('Scenario: Choosing to discuss in the interview: that item needs no link, and the request counts as answered', async ({
   page,
 }) => {

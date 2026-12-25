@@ -1,4 +1,4 @@
-import type { FactAsk, FollowUpPolicy, OpenClaim, RequestQuestion, RequestState } from '@credalent/evidence';
+import type { AsksFor, FactAsk, FollowUpPolicy, OpenClaim, RequestQuestion, RequestState } from '@credalent/evidence';
 import type { FactsBlockView } from './facts.ts';
 import type { QuestionEditorView, WordingView } from './questions.ts';
 import { auditReasonSchema } from '@credalent/audit';
@@ -61,6 +61,8 @@ export type RequestItemView = {
   name: string | null;
   text: string;
   worded: boolean;
+  /** What the upload page asks this item to be shown with (AIV-P1-561). */
+  asksFor?: AsksFor;
 };
 
 /** One candidate's draft as the server hands it to the browser. */
