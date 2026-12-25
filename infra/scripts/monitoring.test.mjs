@@ -61,6 +61,12 @@ test('no query reads free text or a candidate value', () => {
   }
 });
 
+// AIV-P1-261: the web app records no telemetry for its probes, so a query over those rows would be silent for ever.
+// SAFETY: mutation check: restored the web-readiness alert -> this test failed
+test('no query reads the probe requests, which are not recorded', () => {
+  for (const { where, query } of queries) assert.doesNotMatch(query, /\/api\/(ready|health)\b/, where);
+});
+
 test('every log alert names its measure, threshold, severity and scope', () => {
   for (const alert of alerts) {
     assert.match(alert.query, new RegExp(`\\b${alert.measure} =`), alert.key);
