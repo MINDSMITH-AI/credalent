@@ -144,6 +144,7 @@ describe('Migrations', () => {
       [
         'comparison',
         'competency_link',
+        'credential',
         'cv_parse',
         'document_read',
         'duplicate_flag',

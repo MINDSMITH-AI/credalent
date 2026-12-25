@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import axe from 'axe-core';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ToldUsRow, ToldUsView } from '../domain/toldUs.ts';
 import { ToldUs } from './ToldUs.tsx';
 
@@ -108,5 +108,37 @@ describe('ToldUs', () => {
     cleanup();
     show('failed');
     expect(screen.getByRole('link', { name: 'Try again' })).toBeTruthy();
+  });
+});
+
+describe('"Review work sample" (AIV-P2-114)', () => {
+  it('offers the scorecard ratings, the level needed and the AI note, and posts to the review action', async () => {
+    const review = vi.fn(async () => ({ status: 'quote' as const }));
+    const work = row({
+      id: 'q1',
+      answer: { kind: 'workSample' },
+      workText: 'I ranked the refund request first.',
+      toReview: { levelNeeded: 4, anchor: null, disclosureAllowed: true },
+    });
+    const { container } = render(
+      <IntlProvider {...intl}>
+        <ToldUs view={{ sentAt: SENT, answered: true, rows: [work] }} retryHref="/x" review={{ q1: review }} />
+      </IntlProvider>,
+    );
+    fireEvent.click(screen.getByText('Review work sample'));
+    expect(screen.getByText('The job needs level 4 of 5.')).toBeTruthy();
+    expect(screen.getByText('Using AI as the task allowed never lowers a rating.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Clearly shown' }));
+    fireEvent.change(screen.getByLabelText('Passage you rely on'), { target: { value: 'refund request' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save review' }));
+    expect(await screen.findByText('Quote words from the candidate’s answer.')).toBeTruthy();
+    expect(review).toHaveBeenCalled();
+    expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it('a reviewed sample says its rating and offers no form', () => {
+    show({ sentAt: SENT, answered: true, rows: [row({ answer: { kind: 'workSample' }, review: 'clearly_shown' })] });
+    expect(screen.getByText('Work sample · Reviewed: Clearly shown')).toBeTruthy();
+    expect(screen.queryByText('Review work sample')).toBeNull();
   });
 });

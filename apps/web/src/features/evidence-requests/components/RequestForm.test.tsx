@@ -160,6 +160,17 @@ describe('ItemWording', () => {
     expect(w.onEdit).toHaveBeenCalledWith('c1', 'An eval someone can run.');
   });
 
+  it('"What to ask for" saves the choice at once; "Any work" clears it (AIV-P1-561)', () => {
+    const w = wording();
+    showItem(w);
+    // The shared Select: its real <select> stands beside the button that carries the label.
+    const ask = screen.getByLabelText('What to ask for, item 1').parentElement?.querySelector('select') as HTMLElement;
+    fireEvent.change(ask, { target: { value: 'take_home' } });
+    expect(w.onAskFor).toHaveBeenLastCalledWith('c1', 'take_home');
+    fireEvent.change(ask, { target: { value: '' } });
+    expect(w.onAskFor).toHaveBeenLastCalledWith('c1', null);
+  });
+
   it('while editing, saves or cancels; a reworded item says so in words', () => {
     const w = wording({ editing: 'c1', draft: 'A link to your eval set.' });
     showItem(w);
