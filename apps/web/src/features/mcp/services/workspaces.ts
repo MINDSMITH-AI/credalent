@@ -1,7 +1,7 @@
 import 'server-only';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { ForbiddenError } from '@credalent/workspaces';
-import { FirstRunStop, mcpOrigin, McpRefusal, mcpSessionTool, noAudit } from '@/server/mcp';
+import { FirstRunStop, McpRefusal, mcpOrigin, mcpSessionTool, noAudit } from '@/server/mcp';
 import { getOAuth } from '@/server/oauth';
 import { getWorkspaces } from '@/server/workspace';
 import {

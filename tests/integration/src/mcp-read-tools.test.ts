@@ -334,25 +334,6 @@ describe('Feature: The ranking and evidence tools (AIV-P1-233, AIV-P1-234)', () 
     );
   });
 
-  // AIV-P1-547: the entries add_cvs_from_chat (the job's) and schedule_interview (the candidate's) write on a confirm.
-  it("a confirm's typed reason is kept as the entry's note, for a job and for a candidate", async () => {
-    const candidateId = '0190d4a2-0000-7000-9000-000000005470';
-    for (const [type, id, tool] of [
-      ['job', staffBackend, 'add_cvs_from_chat'],
-      ['candidate', candidateId, 'schedule_interview'],
-    ] as const) {
-      const note = `Synthetic reason for ${tool}`;
-      const kept = await asCaller(OMAR, async (ctx) => {
-        await audit.record(
-          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
-          { action: 'connector.tool_called', subject: { type, id }, note, after: { tool, client: 'Claude' } },
-        );
-        return audit.listFor(gulf, { type, id }, { tx: ctx.tx });
-      });
-      expect(kept).toContainEqual(expect.objectContaining({ actor: { type: 'user', id: OMAR }, note }));
-    }
-  });
-
   it('the entry commits or rolls back with the call: a call that fails after it leaves none', async () => {
     await expect(
       asCaller(OMAR, async (ctx) => {

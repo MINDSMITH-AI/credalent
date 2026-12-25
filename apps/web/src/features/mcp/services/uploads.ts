@@ -9,7 +9,7 @@ import { linkCleanCvs } from '@/features/add-applicants/domain/linkCleanCvs';
 import { getCvLinkFetcher, getFiles } from '@/server/files';
 import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
-import { mcpOrigin as origin, McpRefusal, mcpTool, mcpWriteTool, typedReason } from '@/server/mcp';
+import { McpRefusal, mcpOrigin as origin, mcpTool, mcpWriteTool, typedReason } from '@/server/mcp';
 import { getAudit } from '@/server/operator';
 import { getWorkspaces } from '@/server/workspace';
 import {
@@ -102,6 +102,8 @@ export const addCvsFromChat = mcpWriteTool(
       // ADR-021 point 5: the confirmed write, with its client and tool, in the call's transaction. The batch itself is
       // audited `intake.batch_confirmed` (with the statement's wording key) when it is linked.
       // SAFETY: see "the confirm call is audited" in uploads.test.ts.
+      // shortcut: a job's entry has no person, so erasing someone named in this reason does not remove it (ADR-025);
+      // move it to audit.note with a person if recruiters name candidates here.
       await getAudit().record(
         { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
         {

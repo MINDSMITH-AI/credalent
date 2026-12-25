@@ -290,7 +290,7 @@ describe('Feature: Schedule an interview from the assistant after a preview with
       after: { tool: 'schedule_interview', client: 'Claude', jobId: JOB },
     });
     // The preview's entry is about the candidate it showed and the job, so the job's trail finds it; ids only, no name.
-    // SAFETY: mutation check: dropped previewAudit from schedule_interview (workspace subject, no job id) -> this failed
+    // SAFETY: mutation check: previewAudit answered a workspace subject with no job id -> this failed
     expect(fake.record).toHaveBeenNthCalledWith(1, expect.anything(), {
       action: 'connector.tool_called',
       subject: { type: 'candidate', id: SARA },

@@ -7,7 +7,7 @@ import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { after } from 'next/server';
 import { getAssessment } from '@/server/assessment';
 import { getCatalogue, getCompetencyDrafting, getJobs } from '@/server/jobs';
-import { mcpOrigin as origin, McpRefusal, mcpTool, mcpWriteTool, noAudit } from '@/server/mcp';
+import { McpRefusal, mcpOrigin as origin, mcpTool, mcpWriteTool, noAudit } from '@/server/mcp';
 import type { z } from 'zod';
 import { getWorkspaces } from '@/server/workspace';
 import {

@@ -70,11 +70,11 @@ class Tool {
     name: ToolName,
     config: Omit<ToolConfig, 'description'>,
     call: (caller: Caller, args: unknown) => Promise<CallToolResult>,
-    audit: object,
+    why: string | null,
   ) {
     this.name = name;
     this.config = config;
-    this.noAudit = 'noAudit' in audit ? (audit as NoAudit).noAudit : null;
+    this.noAudit = why;
     this.#call = call;
   }
   call(caller: Caller, args: unknown): Promise<CallToolResult> {
@@ -328,7 +328,7 @@ export function mcpTool<I extends z.ZodObject, O extends z.ZodObject>(
     name,
     { inputSchema: input, outputSchema: output, annotations, ...(meta && { _meta: meta }) },
     call,
-    audit,
+    typeof audit === 'function' ? null : audit.noAudit,
   );
 }
 
@@ -419,7 +419,8 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
     {
       ...rest,
       input,
-      audit: noAudit('The preview is audited above and the confirm by its own change.'),
+      // Replaced below by the preview's choice.
+      audit: noAudit('A write tool: see previewAudit.'),
       ...(resource && { resource: (ctx, args) => resource(ctx, args as z.output<I>) }),
     },
   );
@@ -428,7 +429,7 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
     write.name,
     write.config,
     (caller, args) => write.call(caller, args),
-    typeof previewAudit === 'function' ? {} : previewAudit,
+    typeof previewAudit === 'function' ? null : previewAudit.noAudit,
   );
 }
 
@@ -452,7 +453,7 @@ export function mcpSessionTool<I extends z.ZodObject, O extends z.ZodObject>(
 ): Tool {
   const { name, input, output, annotations, audit } = options;
   const call = toolCall(name, input, async (caller, parsed) => output.parse(await handler(caller, parsed)));
-  return new Tool(name, { inputSchema: input, outputSchema: output, annotations }, call, audit);
+  return new Tool(name, { inputSchema: input, outputSchema: output, annotations }, call, audit.noAudit);
 }
 
 /** The MCP Apps resource type (SEP-1865): an HTML document a host renders in a sandboxed frame. */
