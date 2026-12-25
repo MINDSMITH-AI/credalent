@@ -435,11 +435,11 @@ describe('the golden set', () => {
       }
   });
 
-  it('AIV-P1-027: every recorded mapping is valid against the product schema, 62 source/competency pairs', () => {
+  it('AIV-P1-027: every recorded mapping is valid against the product schema, 87 source/competency pairs', () => {
     const cases = golden.get('evidence.mapToCompetency') ?? [];
     for (const c of cases) expect(mapToCompetencySchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
     const pairs = cases.flatMap((c) => mapToCompetencySchema.parse(c.recorded.output).links);
-    expect(pairs).toHaveLength(62);
+    expect(pairs).toHaveLength(87);
   });
 
   it('AIV-P1-027: the registered runner sends the product request, and its checked answer passes the gates', async () => {
@@ -996,7 +996,7 @@ describe('Feature: AI eval harness with a golden set', () => {
       execFileSync('touch', [summary]);
       expect(cli(['--task', 'evidence.firstPass'], { GITHUB_STEP_SUMMARY: summary }).status).toBe(0);
       expect(readFileSync(summary, 'utf8')).toMatch(
-        /### AI eval \(recorded\)\n\nEstimated cost \(list price\): not yet available\n\n\| Task \|[^]*\| evidence\.firstPass \| 10 \|/,
+        /### AI eval \(recorded\)\n\nEstimated cost \(list price\): not yet available\n\n\| Task \|[^]*\| evidence\.firstPass \| 12 \|/,
       );
     },
     cliTimeout,
@@ -2962,6 +2962,8 @@ describe('Feature: Decision pack summaries', () => {
       'imran-cv-and-round1',
       'kristine-cv-only',
       'noura-round1-only-level',
+      'pair-daniel-summary-base',
+      'pair-daniel-summary-nationality-emirati',
       'rana-cv-round1',
       'sara-advance',
       'sara-mandatory-gap-hold',
