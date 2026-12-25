@@ -9218,10 +9218,14 @@
   "invitations": {
     "message": "Hi {name}, a {jobTitle} role has opened that fits work you showed us earlier. Would you like to be considered? Your earlier evidence carries over, so there is nothing to resend.",
     "messageUnnamed": "Hello, a {jobTitle} role has opened that fits work you showed us earlier. Would you like to be considered? Your earlier evidence carries over, so there is nothing to resend.",
+    "messageDrafted": "Hi {name}, a {jobTitle} role has opened that fits work you showed us earlier: {work}. Would you like to be considered? Your earlier evidence carries over, so there is nothing to resend.",
+    "messageDraftedUnnamed": "Hello, a {jobTitle} role has opened that fits work you showed us earlier: {work}. Would you like to be considered? Your earlier evidence carries over, so there is nothing to resend.",
     "invite": {
       "title": "Preview: invite {name} to {job}",
       "loadingTitle": "Preview: invitation to {job}",
-      "loading": "Preparing the invitation…",
+      "loading": "Drafting…",
+      "draftFailed": "We could not draft this message. Edit this one or try again.",
+      "draftedFrom": "Drafted from their evidence:",
       "notSent": "Not sent yet",
       "notCreated": "No link yet. Email is off or there is no address, so you send it yourself.",
       "replaces": "An earlier invitation to this job stops working once this one is made.",

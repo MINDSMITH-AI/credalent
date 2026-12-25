@@ -24,6 +24,10 @@ export type InvitePreview =
       /** An unanswered invitation to this job stops working once this one is sent. */
       replaces: boolean;
       invitationId: string;
+      /** The evidence the drafted message names (AIV-P2-157); empty when the fixed message stands. */
+      sources: { id: string; text: string; href: string | null }[];
+      /** The draft failed, so the fixed message is shown and says so; it can still be edited and sent. */
+      draftFailed: boolean;
     }
   | { ok: false; error: InviteError };
 /** `link` and `message` are returned once, to copy: only the token's hash is kept. */

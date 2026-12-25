@@ -41,6 +41,8 @@ const MEMBER_ROLE_KEYS = new Set([
   // Inviting someone to another job (AIV-P2-023): the message and the closed-link line the ticket words.
   'invitations.message',
   'invitations.messageUnnamed',
+  'invitations.messageDrafted',
+  'invitations.messageDraftedUnnamed',
   'jobInvite.closed',
 ]);
 

@@ -16,6 +16,7 @@ import {
   READ_CODE_VERSION,
   CANDIDATE_PLACEHOLDER,
   compareExcerptsRequest,
+  draftInvitationRequest,
   draftRequestRequest,
   flaggedPairs,
   InvalidCitation,
@@ -34,6 +35,7 @@ import { enqueue, enqueueOnce, newEnvelope, type Envelope, type EventDefinition 
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { readDocumentLinks } from '@credalent/documents';
 import { ApplicationReceivedV1, ApplicationReleasedV1 } from '@credalent/intake';
+import { invitationDraftUseCases } from './application/invitationDraft.ts';
 import { readOrKeep, type HoldPorts } from './application/keptReads.ts';
 import { keptReadStore } from './infrastructure/keptReadStore.ts';
 import { JobCodeReadingOnV1, RubricApprovedV1 } from '@credalent/jobs';
@@ -289,7 +291,7 @@ export function createEvidence(
   now: () => Date = () => new Date(),
   // Fails closed: with no resolver a hiring owner or interviewer reads nothing (the intake module's resolver, AIV-P1-091).
   candidateJob: Ports['candidateJob'] = async () => null,
-  /** Drafting an evidence request's message (AIV-P1-038); without it every draft is the template. */
+  /** Drafting an evidence request's message (AIV-P1-038) and an invitation (AIV-P2-157); without it every draft is the template. */
   drafting?: { ai: Pick<AiClient, 'generateStructured'>; readPerson: ReadPerson },
   /** Evidence by meaning (AIV-P1-162): search over `search.chunk` and the names to redact; without it, unavailable. */
   search?: EvidenceSearch,
@@ -361,6 +363,23 @@ export function createEvidence(
       cvStoreFor: cvParseStore,
       linkStoreFor: linkReadStore,
       publishLinkReadRequested,
+    }),
+    ...invitationDraftUseCases({
+      ...ports,
+      ...(drafting && {
+        draftWorks: async (ctx, candidateId) => {
+          const { identifiers } = await candidateOf(drafting.readPerson, ctx.tx, ctx.workspaceId, candidateId);
+          const { workspaceId } = ctx;
+          return async (sources) => {
+            const { works } = await drafting.ai.generateStructured({
+              ...draftInvitationRequest(sources.map(({ itemId, ...source }) => ({ id: itemId, ...source }))),
+              workspaceId,
+              identifiers,
+            });
+            return works.map((w) => ({ phrase: w.phrase, itemIds: w.citations.map((c) => c.sourceId) }));
+          };
+        },
+      }),
     }),
     ...requestUseCases({
       ...ports,

@@ -19,7 +19,7 @@ export const getEvidence = (): EvidenceContract =>
     createAudit(getDb()),
     undefined,
     createCandidateJobResolver(getJobs()),
-    // Drafting an evidence request's message (AIV-P1-038), lazy: an app with no AI shows the template.
+    // Drafting an evidence request's message (AIV-P1-038) and an invitation (AIV-P2-157), lazy: an app with no AI shows the template.
     { ai: aiOrUnavailable('evidence.draftRequest'), readPerson: readPersonAsSystem },
     // Evidence by meaning in the top-bar search (AIV-P1-162), lazy: with no AI its Evidence group says it is unavailable.
     {
