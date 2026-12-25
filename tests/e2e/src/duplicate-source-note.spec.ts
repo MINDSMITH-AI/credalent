@@ -123,6 +123,65 @@ test.beforeAll(async () => {
           evidence: await evidence.listEvidenceForCandidate(ctx, personId, job.id),
         });
       }
+
+      // AIV-P2-063: a third applicant whose two sources are flagged as contradicting. The flag is written as a mapping
+      // run stores it, so no model is called.
+      const { personId: sara } = await receiveConfirmed(intake, ctx, {
+        jobId: job.id,
+        person: {
+          displayName: 'Sara Al Qahtani',
+          identifiers: [{ type: 'cv_hash', value: `${stamp}2`.padStart(64, '0') }],
+          synthetic: true,
+        },
+        source: 'linkedin',
+        fileIds: [crypto.randomUUID()],
+      });
+      people['Sara Al Qahtani'] = sara;
+      const items: string[] = [];
+      for (const [label, excerpt] of [
+        ['Design note', 'Sara designed the retrieval API alone.'],
+        ['Review note', 'The retrieval API was designed by another team.'],
+      ] as const) {
+        const { itemIds } = await evidence.recordEvidence(ctx, {
+          candidateId: sara,
+          source: {
+            kind: 'document',
+            label,
+            url: null,
+            blobFileId: null,
+            capturedAt: new Date(Date.UTC(2026, 10, 18, 8)),
+            checkedAt: null,
+            checkMethod: null,
+          },
+          items: [
+            {
+              excerpt,
+              excerptSpan: null,
+              provenance: 'submitted',
+              strength: 'medium',
+              limit: 'Shows the note, not who did the work.',
+              competencies: [{ jobId: job.id, competencyId, level: 3 }],
+            },
+          ],
+          synthetic: true,
+        });
+        items.push(itemIds[0] ?? '');
+      }
+      const mappingId = crypto.randomUUID();
+      await ctx.tx.execute(sql`insert into evidence.mapping
+        (id, workspace_id, candidate_id, job_id, rubric_version_id, prompt_version, model, changes, created_at)
+        values (${mappingId}, ${made.workspaceId}, ${sara}, ${job.id}, ${rubric.id}, 'e2e', 'e2e', '[]', now())`);
+      await ctx.tx.execute(sql`insert into evidence.comparison
+        (id, workspace_id, candidate_id, job_id, mapping_id, competency_id, item_id, other_item_id, outcome, method,
+         created_at)
+        values (${crypto.randomUUID()}, ${made.workspaceId}, ${sara}, ${job.id}, ${mappingId}, ${competencyId},
+         ${items[0]}, ${items[1]}, 'contradiction', 'ai', now())`);
+      await assessment.assessCandidate(ctx, {
+        candidateId: sara,
+        jobId: job.id,
+        rubric: { versionId: rubric.id, competencies: rubric.competencies },
+        evidence: await evidence.listEvidenceForCandidate(ctx, sara, job.id),
+      });
     });
   } finally {
     await db.$client.end();
@@ -140,13 +199,13 @@ async function openProfile(page: Page, name: string) {
   await openCard(page, 'Retrieval and evaluation');
 }
 
-/** The audit entries of the workspace's resolved flags, as stored. */
-async function resolvedEntries() {
+/** The audit entries of one action in the workspace, as stored. */
+async function resolvedEntries(action = 'evidence.flag_resolved') {
   const db = createDb(databaseUrl, { max: 1 });
   try {
     // Under row-level security, as the app reads it: the workspace's entries only.
     const rows = await withWorkspace(db, workspaceId, (tx) =>
-      tx.execute<{ n: string }>(sql`select count(*) as n from audit.entry where action = 'evidence.flag_resolved'`),
+      tx.execute<{ n: string }>(sql`select count(*) as n from audit.entry where action = ${action}`),
     );
     return Number(rows[0]?.n);
   } finally {
@@ -180,4 +239,31 @@ test("Scenario: Resolving is a person's choice, recorded with a reason", async (
 
   await openProfile(page, 'Maria Santos');
   await expect(note(page)).toContainText(`Resolved: ${reason}`);
+});
+
+test('Scenario: A flagged contradiction stays visible, and resolving it is a recorded decision', async ({ page }) => {
+  await signIn(page, { email: creator });
+  await page.goto(`/app/candidates/${people['Sara Al Qahtani']}?job=${jobId}`);
+  const row = card(page);
+  await expect(row.getByText('Contradiction flagged: needs a person’s check')).toBeVisible({ timeout: 15_000 });
+  await expect(row.getByText('Sara designed the retrieval API alone.')).toBeVisible();
+  await expect(row.getByText('The retrieval API was designed by another team.')).toBeVisible();
+
+  const dialog = page.getByRole('dialog', { name: 'Resolve the contradiction' });
+  // Retried until React has hydrated.
+  await expect(async () => {
+    await row.getByRole('button', { name: 'Resolve contradiction' }).click();
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expectAccessible(page);
+  // "Both stand" queues no new mapping run, so the resolved pair is what the next read shows.
+  await dialog.getByRole('radio', { name: 'Both stand' }).check();
+  await dialog.getByRole('textbox', { name: 'Reason' }).fill('Synthetic: two parts of one piece of work.');
+  await dialog
+    .getByRole('textbox', { name: 'What this evidence still does not show' })
+    .fill('Who designed which part.');
+  await dialog.getByRole('button', { name: 'Confirm' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row.getByText('Contradiction checked by a person')).toBeVisible();
+  expect(await resolvedEntries('evidence.contradiction_resolved')).toBe(1);
 });
