@@ -10,6 +10,8 @@ import { noWorkspaceText } from './firstRun';
 // carries only what ADR-021 point 1 allows to leave UAE North. Input schemas are strict: an argument a tool does not
 // name, a `workspaceId` above all, is refused, never ignored (AIV-P1-245); the workspace is the member's active one.
 
+type T = Awaited<ReturnType<typeof getTranslations>>;
+
 /** The assistant that holds the grant, as telemetry and the audit name it. */
 export type McpClient = ListedValue<'credalent.mcp.client'>;
 
@@ -27,6 +29,14 @@ export function clientOf(clientId: string): McpClient {
   const host = URL.parse(clientId)?.hostname ?? '';
   return Object.entries(HOSTS).find(([name]) => host === name || host.endsWith(`.${name}`))?.[1] ?? 'other';
 }
+
+/** "Claude", or "your assistant" for one whose client Credalent cannot name. */
+export const clientLabel = (t: T, client: McpClient): string =>
+  client === 'other' ? t('mcp.confirm.otherClient') : client;
+
+/** The reason a change its person confirmed in Credalent is audited with (AIV-P1-548). */
+export const confirmedInCredalent = (t: T, client: McpClient): string =>
+  t('mcp.confirm.auditReason', { client: clientLabel(t, client) });
 
 /**
  * Text from a candidate's own files (a display name, a source label) as it may reach a chat: one line, no control
@@ -60,7 +70,6 @@ export const whoamiOutput = z.object({
 
 // The read tools (AIV-P1-229). `summary` is the text content, what a host that shows text only shows (`mcpTool`); the
 // whole object is the structured content.
-type T = Awaited<ReturnType<typeof getTranslations>>;
 const summary = z.string();
 const joined = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ');
 

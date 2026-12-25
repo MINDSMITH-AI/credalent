@@ -1,5 +1,5 @@
 import 'server-only';
-import { claimGroups, EvidenceError, followUpPolicy, inAskOrder } from '@credalent/evidence';
+import { claimGroups, EvidenceError, followUpPolicy, inAskOrder, openClaims } from '@credalent/evidence';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import type { z } from 'zod';
@@ -26,7 +26,7 @@ import {
   requestEvidenceOutput,
   requestEvidenceResult,
 } from '../domain/evidenceRequest';
-import { shownName, untrusted, type McpClient } from '../domain/tools';
+import { confirmedInCredalent, shownName, untrusted, type McpClient } from '../domain/tools';
 
 // request_evidence (AIV-P1-235): the app's "Request evidence" and its send (AIV-P1-038, AIV-P1-039) from ChatGPT or
 // Claude, through the evidence module's own path: the candidate's open draft or a new one (`createDraftRequest`, naming
@@ -136,10 +136,10 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
 }
 
 /**
- * Previews an evidence request and sends it only on a confirm (AIV-P1-235, `candidate.create`: admins and recruiters).
- * The preview sends nothing and issues no portal link; the confirm sends through `sendRequests` as the app's send does:
+ * Previews an evidence request and sends it only on the member's own click in Credalent (AIV-P1-235, `candidate.create`: admins and recruiters).
+ * The preview sends nothing and issues no portal link; the click sends through `sendRequests` as the app's send does:
  * the email queued in the transaction, the workspace's follow-ups, audited `evidence_request.sent` with `via: connector`
- * last. The confirmation is bound to the saved message, so a message edited in Credalent meanwhile sends nothing.
+ * last. The confirmation is bound to the saved message and the open claims, so either changing meanwhile sends nothing.
  */
 export const requestEvidence = mcpWriteTool(
   'candidate.create',
@@ -156,8 +156,8 @@ export const requestEvidence = mcpWriteTool(
             requestId: request.id,
             message: shown.message,
             followUp: true,
-            // The person confirmed the send in the chat, which gives no reason of its own (AIV-P1-517).
-            reason: t('mcp.evidenceRequest.auditReason', { client }),
+            // The click gives no reason of its own (AIV-P1-517): it says where it was made and prepared.
+            reason: confirmedInCredalent(t, client),
             channel: 'email',
             queueEmail: requestEmail(ctx, email, await senderFor(ctx), {
               address,
@@ -187,22 +187,27 @@ export const requestEvidence = mcpWriteTool(
     input: requestEvidenceInput,
     output: requestEvidenceOutput,
     // The preview saves a draft in Credalent (as the app's "Request evidence" does); what waits is the email.
-    confirmLine: 'mcp.confirm.nothingSent',
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    confirmedBy: 'person',
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     // The stored job, read in the member's scope: an ungranted job reads as none and is refused.
     resource: async (ctx, { jobId }) => {
       const job = await getJobs().getJob(ctx, jobId);
       if (!job) throw new ForbiddenError();
       return { jobId: job.id, clientId: job.clientId };
     },
-    // SAFETY: bound to the message the preview saved: an edit in Credalent after the preview makes the confirm stale.
     previewAudit: async (_ctx, { candidateId, jobId }) => ({
       subject: { type: 'candidate', id: candidateId },
       after: { jobId },
     }),
+    // SAFETY: bound to the message the preview saved and the claims then open: an edit in Credalent, or evidence that
+    // answers a claim, after the preview makes the confirm stale.
     confirms: async (input, ctx) => ({
       ...input,
       message: (await getEvidence().getOpenRequest(ctx, input.candidateId, input.jobId))?.message ?? null,
+      openClaims: openClaims(
+        input.jobId,
+        await getEvidence().listEvidenceForCandidate(ctx, input.candidateId, input.jobId),
+      ).map(({ competencyId, itemId }) => `${competencyId} ${itemId}`),
     }),
   },
 );

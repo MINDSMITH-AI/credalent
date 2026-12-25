@@ -37,7 +37,7 @@ import {
   slotText,
   type LinkedStatus,
 } from '../domain/interviews';
-import { shownName, untrusted } from '../domain/tools';
+import { confirmedInCredalent, shownName, untrusted } from '../domain/tools';
 
 // The interview tools (AIV-P1-236, AIV-P1-237, AIV-P1-247, AIV-P1-248): every export here is one tool (entry-point
 // architecture test). The only tool that moves a candidate is choose_for_interview, one candidate per call behind its
@@ -248,6 +248,7 @@ export const scheduleInterview = mcpWriteTool(
     name: 'schedule_interview',
     input: scheduleInterviewInput,
     output: scheduleInterviewOutput,
+    confirmedBy: 'model',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     resource: (ctx, { interviewId }) => interviewJob(ctx, interviewId),
     // SAFETY: bound to the clash the preview showed: one that appears or goes after it makes the confirm stale.
@@ -334,10 +335,11 @@ const INTAKE_REFUSALS: Record<string, McpRefusal['key']> = {
 };
 
 /**
- * Chooses one candidate for interview after a preview a person confirms (AIV-P1-247, `interview.schedule`: admins and
+ * Chooses one candidate for interview after a preview the member confirms in Credalent (AIV-P1-247, `interview.schedule`: admins and
  * recruiters on the job), through the ranking's own `chooseForInterview`: stage `interview` and the plan's first round,
  * "Not scheduled yet", audited `application.stage_changed` with the reason and `via: connector`, last. With a time, the
- * interview is also scheduled in the same transaction; a clash then rolls the whole choice back. Nobody else changes,
+ * interview is also scheduled in the same transaction; a clash the preview did not show then rolls the whole choice
+ * back. Nobody else changes,
  * nobody is contacted, and nobody is rejected (AGENTS.md 1.5).
  */
 export const chooseForInterview = mcpWriteTool(
@@ -362,7 +364,7 @@ export const chooseForInterview = mcpWriteTool(
           ctx,
           { jobId: input.jobId, applicationIds: [applicant.applicationId], reason },
           {
-            connector: { client, tool: 'choose_for_interview' },
+            connector: { client, tool: 'choose_for_interview', confirmed: confirmedInCredalent(t, client) },
             ...(slot && {
               alongside: async ([chosen]) => {
                 if (!chosen) return;
@@ -371,7 +373,8 @@ export const chooseForInterview = mcpWriteTool(
                     interviewId: chosen.interviewId,
                     scheduledAt: slot.scheduledAt,
                     interviewerUserId,
-                    keepClash: !!input.keepClash && !!slot.clashAt,
+                    // The page showed this clash with "Schedule anyway?" (`confirms` binds it): the click is the answer.
+                    keepClash: !!slot.clashAt,
                   }),
                 );
                 if (scheduled.status === 'clash') throw await clashRefusal(ctx, slot.interviewer, scheduled.clashAt);
@@ -398,7 +401,8 @@ export const chooseForInterview = mcpWriteTool(
     name: 'choose_for_interview',
     input: chooseForInterviewInput,
     output: chooseForInterviewOutput,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    confirmedBy: 'person',
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     resource: (ctx, { jobId }) => storedJob(ctx, jobId),
     // SAFETY: with a time, bound to the clash the preview showed, as schedule_interview is.
     previewAudit: async (_ctx, { candidateId, jobId }) => ({
@@ -442,7 +446,7 @@ async function shownInvitation(ctx: WorkspaceContext, interviewId: string) {
 }
 
 /**
- * Sends the candidate's invitation for a scheduled interview after a preview (AIV-P1-248, `interview.schedule` on its
+ * Sends the candidate's invitation for a scheduled interview on the member's click in Credalent (AIV-P1-248, `interview.schedule` on its
  * stored job), through the Schedule dialog's own send: one email per slot, from the member, with the delete-data link,
  * audited `interview.invitation_sent` with `via: connector`, last. The confirmation is bound to the slot's time, so an
  * interview moved after the preview sends nothing. With sending off there is no preview to confirm.
@@ -460,7 +464,7 @@ export const sendInterviewInvitation = mcpWriteTool(
         await sendInvitation(
           ctx,
           { interviewId, scheduledAt: at.toISOString() },
-          { client, tool: 'send_interview_invitation' },
+          { client, tool: 'send_interview_invitation', reason: confirmedInCredalent(t, client) },
         );
       } catch (error) {
         // This slot's invitation is already queued: the transaction rolls back whole, so nothing more is sent.
@@ -475,9 +479,9 @@ export const sendInterviewInvitation = mcpWriteTool(
     name: 'send_interview_invitation',
     input: sendInterviewInvitationInput,
     output: sendInterviewInvitationOutput,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    confirmedBy: 'person',
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     resource: (ctx, { interviewId }) => interviewJob(ctx, interviewId),
-    confirmLine: 'mcp.confirm.nothingSent',
     // SAFETY: bound to the slot's time: an interview moved after the preview makes the confirm stale.
     previewAudit: (ctx, { interviewId }) => interviewSubject(ctx, interviewId),
     confirms: async (input, ctx) => ({

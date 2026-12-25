@@ -23,6 +23,8 @@ const COMPARE = '(recruiter)/app/jobs/(job)/[jobId]/compare/page.tsx';
 const MESSAGE = '(recruiter)/app/jobs/(job)/[jobId]/message/page.tsx';
 /** The CV upload link's page (AIV-P1-231): guarded by the link, which opens only for the member it was issued to. */
 const UPLOAD = '(recruiter)/app/upload/[token]/page.tsx';
+/** The connector's confirm page (AIV-P1-548): guarded by the confirmation, which opens only for the member it was made for. */
+const CONFIRM = 'app/connector/confirm/[confirmationId]/page.tsx';
 const appPages = pages.filter(({ path }) => path === '/app' || path.startsWith('/app/'));
 
 describe('navigation map (ADR-002 item 4)', () => {
@@ -54,7 +56,8 @@ describe('navigation map (ADR-002 item 4)', () => {
         page.file !== PROFILE &&
         page.file !== COMPARE &&
         page.file !== MESSAGE &&
-        page.file !== UPLOAD,
+        page.file !== UPLOAD &&
+        page.file !== CONFIRM,
     )) {
       const id = activeScreen(path) ?? '?';
       const source = readFileSync(join(appDir, file), 'utf8');
@@ -69,6 +72,14 @@ describe('navigation map (ADR-002 item 4)', () => {
     const source = readFileSync(join(appDir, UPLOAD), 'utf8');
     expect(source).toMatch(/const jobId = await getIntake\(\)\.openUploadLink\(ctx, token\);/);
     expect(source).toMatch(/return jobId \? getJobs\(\)\.getJob\(ctx, jobId\) : null;/);
+  });
+
+  // SAFETY: mutation check: dropped `if (!loaded) notFound()` from the confirm page -> this test failed
+  // It has no section: `loadConfirm` opens only the signed-in member's own confirmation, in their active workspace, and
+  // `personStep` authorises the tool's action on the stored record's job (tests/integration/src/mcp-person-confirm.test.ts).
+  it('the connector confirm page opens only through the member’s own confirmation', () => {
+    const source = readFileSync(join(appDir, CONFIRM), 'utf8');
+    expect(source).toMatch(/const loaded = await loadConfirm\(confirmationId\);\n {2}if \(!loaded\) notFound\(\);/);
   });
 
   // SAFETY: mutation check: removed loadJob from the job layout -> this test failed

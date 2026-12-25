@@ -1,6 +1,7 @@
 import { EvidenceError } from '@credalent/evidence';
-import { ForbiddenError } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { McpRefusal, personStep } from '@/server/mcp';
 import { requestEvidence } from './requestEvidence.ts';
 
 // AIV-P1-235: request_evidence through the real `mcpWriteTool` guard. The modules are stand-ins (the confirmations a
@@ -29,7 +30,8 @@ const caller = {
 };
 
 const confirmations = vi.hoisted(
-  () => new Map<string, { userId: string; tool: string; input: string; used: boolean }>(),
+  () =>
+    new Map<string, { userId: string; tool: string; input: string; used: boolean; forPerson: object | undefined }>(),
 );
 const draft = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 const workspaces = vi.hoisted(() => ({
@@ -39,9 +41,10 @@ const workspaces = vi.hoisted(() => ({
   ],
   withWorkspace: vi.fn(),
   authorize: vi.fn(),
-  getSettings: async () => ({ connectorEnabled: true, evidenceFollowUpAfterDays: 2, evidenceFollowUpMax: 2 }),
+  getSettings: vi.fn(),
   getWorkspace: async () => ({ name: 'Meridian Talent' }),
   prepareConfirmation: vi.fn(),
+  readConfirmation: vi.fn(),
   useConfirmation: vi.fn(),
 }));
 const evidence = vi.hoisted(() => ({
@@ -104,6 +107,20 @@ const call = (args: object) => requestEvidence.call(caller, args);
 const text = (result: { content: unknown[] }) => (result.content[0] as { text: string }).text;
 const confirmationOf = (result: { structuredContent?: unknown }) =>
   (result.structuredContent as { confirmationId?: string } | undefined)?.confirmationId;
+// The member's click on the confirm page (AIV-P1-548): what it did, "stale", or the refusal's key.
+const click = async (id: string | undefined) => {
+  try {
+    const step = await personStep([requestEvidence], ctx as unknown as WorkspaceContext, id ?? '', true);
+    return step?.status === 'done' ? step.summary : step?.status;
+  } catch (error) {
+    if (error instanceof McpRefusal) return error.key;
+    throw error;
+  }
+};
+const LINK = `${ORIGIN}/app/connector/confirm/`;
+const inCredalent = (id: string | undefined) => `Nothing is sent until you confirm it in Credalent: ${LINK}${id}`;
+const onlyYou = (id: string | undefined) =>
+  `Only you can confirm this, in Credalent: ${LINK}${id}. Nothing was sent or changed.`;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -122,10 +139,18 @@ beforeEach(() => {
   workspaces.authorize.mockImplementation(async (c: { role: string }) => {
     if (c.role !== 'admin' && c.role !== 'recruiter') throw new ForbiddenError();
   });
-  workspaces.prepareConfirmation.mockImplementation(async (c: { userId: string }, tool: string, args: object) => {
-    const id = `0190d4a2-0000-7000-a000-00000000000${confirmations.size}`;
-    confirmations.set(id, { userId: c.userId, tool, input: JSON.stringify(args), used: false });
-    return id;
+  workspaces.prepareConfirmation.mockImplementation(
+    async (c: { userId: string }, tool: string, args: object, forPerson?: object) => {
+      const id = `0190d4a2-0000-7000-a000-00000000000${confirmations.size}`;
+      confirmations.set(id, { userId: c.userId, tool, input: JSON.stringify(args), used: false, forPerson });
+      return id;
+    },
+  );
+  workspaces.readConfirmation.mockImplementation(async (c: { userId: string }, id: string) => {
+    const found = confirmations.get(id);
+    if (!found?.forPerson || found.userId !== c.userId) return null;
+    const matches = (args: object) => JSON.stringify(args) === found.input;
+    return { ...found.forPerson, tool: found.tool, open: !found.used, matches };
   });
   workspaces.useConfirmation.mockImplementation(
     async (c: { userId: string }, id: string, tool: string, args: object) => {
@@ -136,11 +161,21 @@ beforeEach(() => {
       return true;
     },
   );
+  workspaces.getSettings.mockResolvedValue({
+    connectorEnabled: true,
+    evidenceFollowUpAfterDays: 2,
+    evidenceFollowUpMax: 2,
+  });
   evidence.listEvidenceForCandidate.mockResolvedValue([
     {
       id: 'i1',
       candidateId: SARA,
       source: { kind: 'cv', label: 'cv-1.pdf', capturedAt: new Date('2026-11-10T08:00:00Z') },
+      excerpt: 'Designed the evaluation harness for the retrieval system',
+      provenance: 'claim',
+      strength: 'supporting',
+      limit: 'A claim until a second source supports it.',
+      competencies: [{ jobId: JOB, competencyId: 'c1', level: 4 }],
     },
   ]);
   fake.applicants.mockResolvedValue([{ applicationId: 'a1', personId: SARA, displayName: 'Sara Al Qahtani' }]);
@@ -164,7 +199,7 @@ beforeEach(() => {
   });
 });
 
-describe('Feature: Request missing evidence from the assistant, sent only after a confirm', () => {
+describe('Feature: Request missing evidence from the assistant, sent only on the member’s click', () => {
   // SAFETY: mutation check: the preview called sendRequests -> this test failed
   // SAFETY: mutation check: request_evidence's previewAudit answered the job or workspace subject -> this test failed
   it('the preview is audited against the candidate and the job, ids only, no name or message', async () => {
@@ -197,7 +232,7 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
         'A link or file is fine. Please do not send code or documents your employer owns or that are confidential.',
         'Follow up automatically after 2 days, at most twice',
         'Sent to the candidate’s email on file.',
-        'Nothing is sent until you confirm.',
+        inCredalent(confirmationOf(result)),
       ].join('\n'),
     );
     // SAFETY: mutation check: `...shown.claims` put back into the items -> this test failed
@@ -216,10 +251,23 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
     expect(JSON.stringify(result)).not.toMatch(/@example\.com|synthetic-portal-token|\/r\//);
   });
 
-  it('Scenario: The confirm call sends and audits via the connector', async () => {
+  // SAFETY: mutation check: mcpWriteTool applied for the model whoever confirms -> this test failed (sent)
+  it('Scenario Outline: The assistant alone cannot confirm: Request evidence from a candidate', async () => {
+    const confirmationId = confirmationOf(await call(input));
+    const refused = await call({ ...input, confirmationId });
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toBe(onlyYou(confirmationId));
+    expect(evidence.sendRequests).not.toHaveBeenCalled();
+    expect(fake.queueEmail).not.toHaveBeenCalled();
+    // Still unused, so the member can still confirm it.
+    expect(workspaces.useConfirmation).not.toHaveBeenCalled();
+    expect(await click(confirmationId)).toContain('Sent to Sara Al Qahtani.');
+  });
+
+  it('Scenario: The member’s click sends and audits via the connector', async () => {
     const preview = await call(input);
-    const done = await call({ ...input, confirmationId: confirmationOf(preview) });
-    expect(text(done)).toContain('Sent to Sara Al Qahtani.');
+    const done = await click(confirmationOf(preview));
+    expect(done).toContain('Sent to Sara Al Qahtani.');
     expect(evidence.sendRequests).toHaveBeenCalledOnce();
     expect(evidence.sendRequests).toHaveBeenCalledWith(expect.anything(), [
       expect.objectContaining({
@@ -227,6 +275,7 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
         message: draft.value.message,
         followUp: true,
         channel: 'email',
+        reason: 'Confirmed in Credalent, prepared in Claude',
         connector: { client: 'Claude', tool: 'request_evidence' },
       }),
     ]);
@@ -234,29 +283,49 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
     expect(JSON.stringify(done)).not.toMatch(/synthetic-portal-token|@example\.com/);
   });
 
-  // SAFETY: mutation check: mcpWriteTool skipped useConfirmation -> this test failed (sent twice)
   it('Scenario: Confirming twice sends once', async () => {
-    const preview = await call(input);
-    await call({ ...input, confirmationId: confirmationOf(preview) });
-    expect(text(await call({ ...input, confirmationId: confirmationOf(preview) }))).toBe(UNCONFIRMED);
+    const confirmationId = confirmationOf(await call(input));
+    await click(confirmationId);
+    expect(await click(confirmationId)).toBe('stale');
+    expect(text(await call({ ...input, confirmationId }))).toBe(UNCONFIRMED);
     expect(evidence.sendRequests).toHaveBeenCalledOnce();
   });
 
   it('a message edited in Credalent after the preview makes the confirm stale, and nothing is sent', async () => {
     const preview = await call(input);
     draft.value = { ...draft.value, message: 'Edited in Credalent' };
+    expect(await click(confirmationOf(preview))).toBe('stale');
     expect(text(await call({ ...input, confirmationId: confirmationOf(preview) }))).toBe(UNCONFIRMED);
+    expect(evidence.sendRequests).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: dropped `openClaims` from request_evidence's `confirms` -> this test failed (sent)
+  it('Scenario Outline: A click after Sara’s open claims changed sends nothing', async () => {
+    const preview = await call(input);
+    evidence.listEvidenceForCandidate.mockResolvedValue([]);
+    expect(await click(confirmationOf(preview))).toBe('stale');
+    expect(evidence.sendRequests).not.toHaveBeenCalled();
+  });
+
+  it('Scenario Outline: A click once ChatGPT and Claude are off sends nothing', async () => {
+    const preview = await call(input);
+    workspaces.getSettings.mockResolvedValueOnce({
+      connectorEnabled: false,
+      evidenceFollowUpAfterDays: 2,
+      evidenceFollowUpMax: 2,
+    });
+    expect(await click(confirmationOf(preview))).toBe('stale');
     expect(evidence.sendRequests).not.toHaveBeenCalled();
   });
 
   // AIV-P2-163: an open draft made in Credalent may ask nothing, or ask about the work of someone held.
   it.each([
-    ['nothing_to_request', 'Nothing rests on a claim for Sara Al Qahtani on this job, so there is nothing to request.'],
-    ['not_assessed', 'Sara Al Qahtani is not assessed yet. Assess them fully in Credalent first.'],
+    ['nothing_to_request', 'mcp.evidenceRequest.nothing'],
+    ['not_assessed', 'mcp.evidenceRequest.notAssessed'],
   ] as const)('a send refused as %s says why', async (code, said) => {
     const preview = await call(input);
     evidence.sendRequests.mockRejectedValueOnce(new EvidenceError(code));
-    expect(text(await call({ ...input, confirmationId: confirmationOf(preview) }))).toContain(said);
+    expect(await click(confirmationOf(preview))).toBe(said);
   });
 
   // SAFETY: mutation check: the emailOff refusal removed from `prepared` -> the "outbound email is off" row failed
@@ -266,9 +335,10 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
   ])('Scenario Outline: When Credalent cannot email: %s', async (_condition, given) => {
     const preview = await call(input);
     given();
-    const result = await call({ ...input, confirmationId: confirmationOf(preview) });
-    expect(text(result)).toBe(`${EMAIL_OFF} ${PROFILE}`);
+    expect(await click(confirmationOf(preview))).toBe('mcp.evidenceRequest.emailOff');
     expect(evidence.sendRequests).not.toHaveBeenCalled();
+    const result = await call(input);
+    expect(text(result)).toBe(`${EMAIL_OFF} ${PROFILE}`);
     expect(JSON.stringify(result)).not.toContain('synthetic-portal-token');
   });
 
@@ -276,6 +346,8 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
     const preview = await call(input);
     ctx.role = role;
     expect(text(await call({ ...input, confirmationId: confirmationOf(preview) }))).toBe(REFUSED);
+    // SAFETY: mutation check: dropped authorize from mcpWriteTool's byPerson -> both rows failed (sent)
+    await expect(click(confirmationOf(preview))).rejects.toBeInstanceOf(ForbiddenError);
     expect(evidence.sendRequests).not.toHaveBeenCalled();
   });
 
@@ -315,18 +387,22 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
   it.each([
     ['preview', 'built a Gulf Arabic evaluation set'],
     ['preview, case and punctuation', 'BUILT a Gulf-Arabic evaluation set!'],
-    ['confirm', 'built a Gulf Arabic evaluation set'],
+    ['click', 'built a Gulf Arabic evaluation set'],
   ])('Scenario Outline: a message repeating the candidate’s words is refused: %s', async (kind, words) => {
     const claim = 'States they built a Gulf Arabic evaluation set. Nothing to inspect yet.';
     draft.value = { ...draft.value, message: 'Hi Sara, thanks', items: [{ itemId: 'i1', claim, competencyId: 'c1' }] };
     const saved = `Hi Sara, please share how you ${words} and what it showed.`;
     draft.value = { ...draft.value, message: saved };
-    // A confirmation from an earlier preview, bound to the message now saved (the confirm re-reads and re-checks it).
-    const confirmationId =
-      kind === 'confirm'
-        ? await workspaces.prepareConfirmation(ctx, 'request_evidence', { ...input, message: saved })
-        : null;
-    const result = await call(confirmationId ? { ...input, confirmationId } : input);
+    if (kind === 'click') {
+      // A confirmation from an earlier preview, bound to the message now saved (the click re-reads and re-checks it).
+      const bound = { ...input, message: saved, openClaims: ['c1 i1'] };
+      const id = await workspaces.prepareConfirmation(ctx, 'request_evidence', bound, {
+        client: 'Claude',
+        fields: input,
+      });
+      expect(await click(id)).toBe('mcp.evidenceRequest.quotes');
+    }
+    const result = await call(input);
     expect(text(result)).toBe(QUOTES);
     expect(confirmationOf(result)).toBeUndefined();
     expect(evidence.sendRequests).not.toHaveBeenCalled();

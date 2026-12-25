@@ -139,6 +139,7 @@ export {
   DEFAULT_FOLLOW_UP,
   followUpPolicy,
   NOTE_MAX,
+  openClaims,
   portalPath,
   REISSUABLE,
   REQUEST_STATUSES,

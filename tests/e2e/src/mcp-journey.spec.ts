@@ -24,11 +24,13 @@ import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
+import { expectAccessible, hydrated, tab } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-249: the connector's recruiter journey as ChatGPT and Claude drive it, with the MCP SDK's own client and OAuth
 // helpers against /api/mcp: the host-requirements check, OAuth, then every tool from a job draft to a sent interview
-// invitation, each write previewed and confirmed. The stand-in client (OAUTH_TEST_CLIENT, server/oauth.ts) is a CIMD
+// invitation, each write previewed and confirmed: by the client, or by the recruiter's click in Credalent where it contacts
+// or moves a candidate (AIV-P1-548). The stand-in client (OAUTH_TEST_CLIENT, server/oauth.ts) is a CIMD
 // client whose callback is intercepted, never reached; oauth.spec.ts covers another account, sign-up and a loopback client.
 // The workspace is approved with one admin, so the first run (AIV-P1-245) goes straight to "run"; its other answers are
 // apps/web/src/server/mcp.test.ts. The rubric is approved through the jobs contract (no tool approves one). The 5 CVs
@@ -354,6 +356,18 @@ async function previewThenConfirm(
   // Every preview is audited but create_job_draft's, which shows only what the person typed (AIV-P1-547).
   previewEntries = 1,
 ): Promise<{ preview: Preview; applied: Result }> {
+  const preview = await previewOnly(client, workspaceId, name, args, previewEntries);
+  return { preview, applied: await call(client, name, { ...args, confirmationId: preview.confirmationId }) };
+}
+
+/** A write tool's preview, which changes nothing but its own audit entry. */
+async function previewOnly(
+  client: Client,
+  workspaceId: string,
+  name: string,
+  args: Record<string, unknown>,
+  previewEntries: number,
+): Promise<Preview> {
   const before = await written(workspaceId);
   const preview = content<Preview>(await call(client, name, args));
   // Scenario Outline: A write without a valid confirmation changes nothing: a call with no confirmationId is the preview.
@@ -365,7 +379,45 @@ async function previewThenConfirm(
   expect(stateAfter).toEqual(stateBefore);
   expect(auditAfter).toBe((auditBefore ?? 0) + previewEntries);
   expect(preview.confirmationId).toMatch(UUID);
-  return { preview, applied: await call(client, name, { ...args, confirmationId: preview.confirmationId }) };
+  return preview;
+}
+
+/**
+ * A change that contacts or moves a candidate (AIV-P1-548): the client's own confirm is refused and changes nothing,
+ * then the recruiter opens the preview's link and confirms it there, by keyboard, once. `prepared` when already previewed.
+ */
+async function previewThenClick(
+  client: Client,
+  page: Page,
+  workspaceId: string,
+  name: string,
+  args: Record<string, unknown>,
+  done: string,
+  prepared?: Preview,
+) {
+  const preview = prepared ?? (await previewOnly(client, workspaceId, name, args, 1));
+  const link = `${new URL(page.url()).origin}/app/connector/confirm/${preview.confirmationId}`;
+  expect(preview.summary.endsWith(`Nothing is sent until you confirm it in Credalent: ${link}`)).toBe(true);
+  await expectUnconfirmed(
+    client,
+    workspaceId,
+    name,
+    { ...args, confirmationId: preview.confirmationId },
+    `Only you can confirm this, in Credalent: ${link}. Nothing was sent or changed.`,
+  );
+  await page.goto(link);
+  await expect(page.getByText('Prepared in your assistant. Nothing has been sent yet.')).toBeVisible();
+  const confirm = page.getByRole('button', { name: 'Confirm', exact: true });
+  await hydrated(confirm);
+  for (let i = 0; i < 5 && !(await confirm.evaluate((el) => el === document.activeElement)); i++) await tab(page);
+  await expect(confirm).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText(done);
+  await page.goto(link);
+  await expect(page.getByRole('status')).toHaveText(
+    'This preview has expired or changed. Ask your assistant to prepare it again.',
+  );
+  await expect(confirm).toHaveCount(0);
 }
 
 /** A confirm that must be refused: the tool says why (the preview expired, by default), and nothing it writes changed. */
@@ -470,19 +522,38 @@ async function journey(client: Client, page: Page, workspaceId: string, adminId:
   // request_evidence: another tool's confirmationId is refused, then its own sends.
   const ask = { candidateId: first, jobId };
   const asked = content<Preview>(await call(client, 'request_evidence', ask));
-  expect(asked.summary).toContain('Nothing is sent until you confirm.');
   await expectUnconfirmed(client, workspaceId, 'request_evidence', {
     ...ask,
     confirmationId: created.preview.confirmationId,
   });
-  content(await call(client, 'request_evidence', { ...ask, confirmationId: asked.confirmationId }));
+  // The confirm page, in light then dark: the same request, one button, no contact data.
+  for (const theme of ['light', 'dark']) {
+    await page.context().addCookies([{ name: 'theme', value: theme, url: new URL(page.url()).origin }]);
+    await page.goto(`/app/connector/confirm/${asked.confirmationId}`);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.getByText(`Request evidence from ${CANDIDATES[0]} for Platform Engineer.`)).toBeVisible();
+    await expectAccessible(page);
+  }
+  expectNoContactData(await page.getByRole('main').innerText());
+  await previewThenClick(
+    client,
+    page,
+    workspaceId,
+    'request_evidence',
+    ask,
+    'Sent. You can go back to your assistant.',
+    asked,
+  );
 
-  const chosen = await previewThenConfirm(client, workspaceId, 'choose_for_interview', {
-    jobId,
-    candidateId: first,
-    reason: 'Strongest backed evidence for LLM systems in production.',
-  });
-  expect(textOf(chosen.applied)).toContain('Nobody else changed, and nobody was contacted.');
+  const choice = { jobId, candidateId: first, reason: 'Strongest backed evidence for LLM systems in production.' };
+  await previewThenClick(
+    client,
+    page,
+    workspaceId,
+    'choose_for_interview',
+    choice,
+    'Done. You can go back to your assistant.',
+  );
 
   type ToSchedule = { interviews: { id: string; round: string }[]; interviewers: { id: string }[] };
   const toSchedule = content<ToSchedule>(await call(client, 'list_interviews_to_schedule', { jobId }));
@@ -513,9 +584,14 @@ async function journey(client: Client, page: Page, workspaceId: string, adminId:
     'This interview already has a time or has ended.',
   );
 
-  const invited = await previewThenConfirm(client, workspaceId, 'send_interview_invitation', { interviewId });
-  expect(invited.preview.summary).toContain('Nothing is sent until you confirm.');
-  content(invited.applied);
+  await previewThenClick(
+    client,
+    page,
+    workspaceId,
+    'send_interview_invitation',
+    { interviewId },
+    'Sent. You can go back to your assistant.',
+  );
   const links = content<{ interviews: { status: string }[] }>(await call(client, 'get_interview_links', { jobId }));
   expect(links.interviews.map((i) => i.status)).toEqual(['Scheduled']);
 

@@ -152,7 +152,7 @@ export function createIntake(
         {
           action: 'application.stage_changed',
           subject: { type: 'application', id: applicationId },
-          note: reason,
+          note: connector ? `${reason} · ${connector.confirmed}` : reason,
           before: { stage: from },
           after: {
             stage: to,

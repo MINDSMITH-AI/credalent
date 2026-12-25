@@ -238,6 +238,19 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
     async insertConfirmation(workspaceId, confirmation) {
       await tx.insert(connectorConfirmation).values({ ...confirmation, workspaceId });
     },
+    async findConfirmation(workspaceId, id, userId) {
+      const [found] = await tx
+        .select()
+        .from(connectorConfirmation)
+        .where(
+          and(
+            eq(connectorConfirmation.workspaceId, workspaceId),
+            eq(connectorConfirmation.id, id),
+            eq(connectorConfirmation.userId, userId),
+          ),
+        );
+      return found ?? null;
+    },
     async useConfirmation(workspaceId, { id, userId, tool, inputHash, at }) {
       // One statement: of two concurrent confirms, the second waits on the row lock, then finds it used.
       const used = await tx
