@@ -721,7 +721,8 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
     expect(fake.queueEmail).not.toHaveBeenCalled();
   });
 
-  // SAFETY: mutation check: `confirms` dropped the interviewer and the meeting link -> their two rows failed (sent)
+  // SAFETY: mutation check: `confirms` dropped the interviewer and the meeting link, then the status and the
+  // scorecard -> the rows of what was dropped failed
   it.each([
     ['status', { status: 'cancelled' }],
     ['scorecard', { scorecardEarly: true }],
