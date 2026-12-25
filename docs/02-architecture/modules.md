@@ -35,8 +35,8 @@ The back end is a modular monolith ([ADR-002](../adr/ADR-002-repository-layout.m
 | Skill score                                                                                                                | `assessment` (`scoreSkills`), stored in `assessment.result.skill_score` with `policy_version` 3, beside the competency score                         |
 | Code reading                                                                                                               | `evidence.code_reading`; the per-job switch is `jobs.job.code_reading`                                                                               |
 | Assessments, portfolios, certificates, work-sample review                                                                  | `evidence`: source kinds `assessment`, `portfolio`, `certification`; `evidence.credential`                                                           |
-| Skill gap words, requests by skill (PR #1894)                                                                              | `assessment` (`skillGapState`, `isSkillGap`, `listSkillScores`); `evidence` (`createDraftRequests`, `listSkillAsks`, `evidence.request_item.skills`) |
-| Questions by skill gap (PR #1894)                                                                                          | `apps/web`, fixed wording, no model                                                                                                                  |
+| Skill gap words, requests by skill                                                                                         | `assessment` (`skillGapState`, `isSkillGap`, `listSkillScores`); `evidence` (`createDraftRequests`, `listSkillAsks`, `evidence.request_item.skills`) |
+| Questions by skill gap                                                                                                     | `apps/web`, fixed wording, no model                                                                                                                  |
 
 **Events** (opaque ids only; the envelope carries the workspace id):
 

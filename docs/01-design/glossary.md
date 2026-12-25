@@ -52,15 +52,15 @@ Every user-facing string in `packages/i18n/messages/en.json` follows this table.
 | backed                               | Resting on cited work, not on a claim.                                                                                        |
 | scoring policy                       | The version of the scoring rules a stored result was made with (3 has the skill score).                                       |
 | skill score                          | A second score over the job's required skills, never added to the competency score.                                           |
-| skill gap                            | A required skill with nothing proven at the level needed, or evidence that disagrees (PR #1894).                              |
-| Not mentioned                        | Gap state (PR #1894): nothing on file names the skill.                                                                        |
-| Claimed only, nothing to inspect     | Gap state (PR #1894): a claim alone.                                                                                          |
-| Requested                            | Gap state (PR #1894): asked for, not yet sent in.                                                                             |
-| Submitted, not yet assessed          | Gap state (PR #1894): sent in, not yet read.                                                                                  |
-| Supported by evidence                | Gap state (PR #1894): cited work shows a level.                                                                               |
-| Verified by a second source          | Gap state (PR #1894): an independent source confirms the level shown.                                                         |
-| Not assessed / insufficient evidence | Gap state (PR #1894): something is on file or was asked, and it shows no level.                                               |
-| Contradicted                         | Gap state (PR #1894): sources disagree.                                                                                       |
+| skill gap                            | A required skill with nothing proven at the level needed, or contradicted evidence.                                           |
+| Not mentioned                        | Gap state: nothing on file names the skill and nothing was asked.                                                             |
+| Claimed only, nothing to inspect     | Gap state: a claim alone.                                                                                                     |
+| Requested                            | Gap state: asked for, nothing sent in yet.                                                                                    |
+| Submitted, not yet assessed          | Gap state: sent in, not yet read.                                                                                             |
+| Supported by evidence                | Gap state: cited work shows a level.                                                                                          |
+| Verified by a second source          | Gap state: an independent source confirms the level shown.                                                                    |
+| Not assessed / insufficient evidence | Gap state: something is on file or was asked and shows no level, including a disputed line or a term two skills share.        |
+| Contradicted                         | Gap state: a line that names the skill is in an open contradiction.                                                           |
 | code reading                         | "AI reading of code": levels read from the candidate's own files, at most Medium, not a verified result.                      |
 | Take-home exercise, Test result      | What a request can ask for, stored as source kind `assessment`.                                                               |
 | Portfolio                            | Source kind `portfolio`: the candidate's own work, authorship not confirmed.                                                  |

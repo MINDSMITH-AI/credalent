@@ -34,5 +34,7 @@ A job's competencies say what work it needs. They do not say which skills, at wh
 - Code anchors exist only for test automation, so only those competencies get a code reading.
 - Two scores can disagree; the profile says why when the skill score is the higher one.
 - A skill link follows its competency by name (ADR-013, a `shortcut:`), and proficiency and seniority levels are code, not master data.
+- A source in an open contradiction is left out of the skill score. A skill named by the disputed line reads "Contradicted"; a term two skills share contradicts neither.
+- One candidate's "Request evidence" asks about claims and about must-haves with nothing on file. A must-have backed below the needed level is picked up only by the job-wide preview (a `shortcut:`).
 - A supported claim recorded with a certificate widens nothing yet (epic #974).
 - Every new workspace table adds to the tenancy suite; erasure covers the code reading and credential rows.
