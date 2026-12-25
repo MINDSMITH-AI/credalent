@@ -813,8 +813,8 @@ describe('Feature: Evidence mapping runs in order and stays bounded (AIV-P2-062)
   // SAFETY: mutation check: ran the mapping handler in one transaction (handleIn over withWorkspace, as before AIV-P1-422) -> this test failed (idle in transaction during the model call)
   it('Scenario: The model is called with no transaction open', async () => {
     approved = { [JOB]: V2 };
-    const rana = await newCandidate('Salma Rahim', 'rana.rahim@example.com');
-    await recordCv(rana, claim);
+    const salma = await newCandidate('Salma Rahim', 'salma.rahim@example.com');
+    await recordCv(salma, claim);
     completion = answerAt(2);
     modelDelayMs = 1500;
     let oldest = 0;
@@ -827,13 +827,13 @@ describe('Feature: Evidence mapping runs in order and stays bounded (AIV-P2-062)
         .then(([row]) => void (oldest = Math.max(oldest, row?.age ?? 0)));
     }, 100);
     try {
-      await mapNow(w1, rana, JOB);
+      await mapNow(w1, salma, JOB);
     } finally {
       clearInterval(sampler);
       modelDelayMs = 0;
     }
     expect(oldest).toBeLessThan(0.5);
-    expect(await runsFor(w1, rana, JOB)).toBe(1);
+    expect(await runsFor(w1, salma, JOB)).toBe(1);
   });
 
   // SAFETY: mutation check: removed the newest-run check from mapEvidence's write step -> this test failed (two runs stored)
