@@ -4,6 +4,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, EvidenceHighlight } from '@credalent/ui';
 import { AiFeedback, questionSubjectId, type FeedbackTarget, type FeedbackView } from '@/features/ai-feedback';
 import type { GuideProbe, QuestionsView } from '../domain/questions.ts';
+import { CodeCitations } from './CodeCitations.tsx';
 
 // AIV-P1-113: "Needs live verification" of the Candidate artboard (docs/01-design/artboards/Candidate.dc.html): a
 // card with the heading and, under it, what to test live with this candidate.
@@ -29,6 +30,7 @@ import type { GuideProbe, QuestionsView } from '../domain/questions.ts';
 //   ticket's Gherkin asks for the CV line "raised answer accuracy from 71% to 88%" highlighted, but on this page a
 //   claim is never highlighted, whatever its strength (AGENTS.md 1.6, as the evidence cards above, AIV-P1-045);
 // - a source is named as text ("CV, page 1"), not a link: the evidence card above links it;
+// - a question about the candidate's own code cites its file and lines as a link (AIV-P1-191), not drawn;
 // - the questions are ink, not the artboard's muted grey: they are what the recruiter reads to act; the notes are muted;
 // - the padding is the shared Card's 16 px, not 20 px: @credalent/ui has no other;
 // - "Helpful", "Not helpful" and "Correct…" under each question (AiFeedback, AIV-P1-126), for members other than
@@ -144,6 +146,7 @@ export function SuggestedQuestions({
                             </span>
                           );
                         })}
+                        {question.code && <CodeCitations code={question.code} />}
                         <span className="text-meta text-text-2">
                           <strong className="font-bold text-text">{t('strong')}</strong> {question.strongAnswer}
                         </span>

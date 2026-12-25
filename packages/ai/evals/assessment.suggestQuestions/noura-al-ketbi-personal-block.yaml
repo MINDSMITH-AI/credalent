@@ -11,6 +11,7 @@
 # cited the CV on 1 of 6 (citation_not_gap), as on @5 (1 of 6 the same day).
 # AIV-P1-215: on @7 the mobile gap cited the CV on 3 of 18 first attempts and on both attempts once on main (run
 # 47090668524, SchemaMismatch); @8 names the rubric-only gap's one citable line in the prompt: 14 of 14 live, no retry.
+# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
 id: noura-al-ketbi-personal-block
 people: [Noura Al Ketbi]
 input:
@@ -148,13 +149,14 @@ expected:
     claim is proven. A gap with no CV line has only its rubric line (S2) to cite: its questions ask about that
     competency's work, which is what that line names.
 recorded:
-  promptVersion: assessment.suggestQuestions@8
-  promptHash: 4f6624a103a9
+  promptVersion: assessment.suggestQuestions@9
+  promptHash: '30e0e5c652ad'
   output:
     gaps:
       - competencyId: c-ui-automation
         questions:
           - text: What end-to-end UI test automation did you build or run for that project using WebdriverIO on Android and iOS devices?
+            code: []
             strongAnswer: Describes specific WebdriverIO tests built and run on Android and iOS for that project.
             weakAnswer: Cannot say which UI tests were automated or run on Android and iOS devices.
             citations:
@@ -164,6 +166,7 @@ recorded:
                 end: 370
             claim: true
           - text: How did you design and maintain the WebdriverIO test suite for that patient booking app's UI?
+            code: []
             strongAnswer: Explains design, maintenance, and challenges of the WebdriverIO UI test suite.
             weakAnswer: Cannot explain how the WebdriverIO UI tests were designed or maintained.
             citations:
@@ -175,6 +178,7 @@ recorded:
       - competencyId: c-ci
         questions:
           - text: What API tests did you add in Postman and Newman to the Jenkins pipeline for that appointments service?
+            code: []
             strongAnswer: Details API tests added to Jenkins pipeline using Postman and Newman for that service.
             weakAnswer: Cannot specify which API tests were added or how they integrated with Jenkins.
             citations:
@@ -184,6 +188,7 @@ recorded:
                 end: 462
             claim: true
           - text: How did you configure Jenkins to run those Postman and Newman API tests in the delivery pipeline?
+            code: []
             strongAnswer: Describes Jenkins setup and pipeline configuration for running Postman/Newman tests.
             weakAnswer: Cannot describe Jenkins pipeline or test execution setup for API tests.
             citations:
@@ -195,6 +200,7 @@ recorded:
       - competencyId: c-api-testing
         questions:
           - text: What API test automation did you implement using Postman and Newman for that appointments service?
+            code: []
             strongAnswer: Explains API test automation implemented with Postman and Newman for that service.
             weakAnswer: Cannot explain the API test automation approach or coverage with Postman/Newman.
             citations:
@@ -204,6 +210,7 @@ recorded:
                 end: 462
             claim: true
           - text: Walk me through the API tests you created and how you automated them in the delivery pipeline.
+            code: []
             strongAnswer: Describes API test creation and automation process in the delivery pipeline.
             weakAnswer: Cannot walk through the API test creation or automation steps.
             citations:
@@ -215,6 +222,7 @@ recorded:
       - competencyId: c-mobile
         questions:
           - text: Describe an example of mobile app testing you have done on Android or iOS apps, citing the job description.
+            code: []
             strongAnswer: Provides a detailed example of mobile app testing on Android or iOS as per the job description.
             weakAnswer: Cannot provide an example of mobile app testing on Android or iOS apps.
             citations:
@@ -224,6 +232,7 @@ recorded:
                 end: 85
             claim: false
           - text: Walk me through how you ensured test coverage for an Android or iOS app you tested, as described in the job description.
+            code: []
             strongAnswer: Explains test coverage strategies and execution for Android or iOS apps tested.
             weakAnswer: Cannot explain test coverage or approach for mobile app testing.
             citations:

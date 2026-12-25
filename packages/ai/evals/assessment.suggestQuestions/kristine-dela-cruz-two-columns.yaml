@@ -13,6 +13,7 @@
 # question on about a third of runs.
 # The API-testing gap is still refused whole when only its rubric line is its source (a question cites the CV's
 # Postman line, citation_not_gap: 4 of 6 passed on one @6 draft, 0 of 13 on two others), so it is not added yet (#656).
+# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
 id: kristine-dela-cruz-two-columns
 people: [Kristine Dela Cruz]
 input:
@@ -117,13 +118,14 @@ expected:
     claim is proven.
 # AIV-P1-215: the checked live answer on @7 retains one CI question after a quote spanning the other column was refused.
 recorded:
-  promptVersion: assessment.suggestQuestions@8
-  promptHash: 21076794f3c7
+  promptVersion: assessment.suggestQuestions@9
+  promptHash: 'ca9a024029ce'
   output:
     gaps:
       - competencyId: c-ui-automation
         questions:
           - text: What test strategy did you write for the card onboarding flow and how did it involve end-to-end UI test automation?
+            code: []
             strongAnswer: Describes the test strategy including UI automation scope, tools, and how it ensured end-to-end coverage for that flow.
             weakAnswer: Cannot explain how the test strategy included or applied end-to-end UI automation for that flow.
             citations:
@@ -133,6 +135,7 @@ recorded:
                 end: 330
             claim: true
           - text: How did you add the Playwright suite as a required check on every merge request and what UI tests did it cover?
+            code: []
             strongAnswer: Explains the Playwright UI tests added to the pipeline, their scope, and how they ensured end-to-end UI coverage.
             weakAnswer: Cannot specify which UI tests were added or how they covered end-to-end scenarios.
             citations:
@@ -144,6 +147,7 @@ recorded:
       - competencyId: c-ci
         questions:
           - text: What was involved in moving 300 Cypress tests to Playwright and how did this affect the delivery pipeline?
+            code: []
             strongAnswer: Describes migration steps, pipeline integration, and impact on test reliability and delivery speed.
             weakAnswer: Cannot explain the migration process or its effect on the delivery pipeline.
             citations:
@@ -155,6 +159,7 @@ recorded:
       - competencyId: c-strategy
         questions:
           - text: Walk me through the test strategy you wrote for the card onboarding flow and how you owned its release sign-off.
+            code: []
             strongAnswer: Explains the strategy development, coverage goals, stakeholder involvement, and responsibility for release quality.
             weakAnswer: Cannot describe the strategy details or their ownership of release sign-off.
             citations:
@@ -164,6 +169,7 @@ recorded:
                 end: 330
             claim: true
           - text: Describe how you decided which tests to include in the Playwright suite that became a required check on every merge request.
+            code: []
             strongAnswer: Details criteria for test selection, coverage priorities, and strategy alignment for the Playwright suite.
             weakAnswer: Cannot explain the rationale behind test inclusion or strategic considerations.
             citations:

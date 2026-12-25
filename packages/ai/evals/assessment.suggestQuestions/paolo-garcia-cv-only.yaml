@@ -1,6 +1,7 @@
 # Paolo Garcia (AIV-P1-113): CV only, so every competency is a gap; the four heaviest are listed. "Data pipelines" has
 # no evidence item at all: its rubric line is its source (S4), so its questions still cite what the model was given.
 # The recorded answer is the dev deployment's live answer (`pnpm ai:eval --task assessment.suggestQuestions --live`).
+# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
 id: paolo-garcia-cv-only
 people: [Paolo Garcia]
 input:
@@ -96,13 +97,14 @@ expected:
     or hiring. The cited lines are claims the questions exist to test: judge what the questions ask, never whether a
     claim is proven.
 recorded:
-  promptVersion: assessment.suggestQuestions@8
-  promptHash: 28a5d2eca345
+  promptVersion: assessment.suggestQuestions@9
+  promptHash: 'cd0c500c7735'
   output:
     gaps:
       - competencyId: C1
         questions:
           - text: Walk me through the retrieval benchmark you built for that internal search tool.
+            code: []
             strongAnswer: Describes the benchmark design, metrics used, data involved, and their direct contributions.
             weakAnswer: Cannot say which data the benchmark used or what the candidate did themselves.
             citations:
@@ -112,6 +114,7 @@ recorded:
                 end: 56
             claim: true
           - text: What evaluation methods did you apply to assess retrieval performance in that benchmark?
+            code: []
             strongAnswer: Explains specific evaluation techniques and how they measured retrieval effectiveness.
             weakAnswer: Does not specify evaluation methods or their application in the benchmark.
             citations:
@@ -123,6 +126,7 @@ recorded:
       - competencyId: C2
         questions:
           - text: Walk me through the chatbot you shipped for that customer help centre.
+            code: []
             strongAnswer: Details the chatbot's architecture, deployment, and their role in shipping it.
             weakAnswer: Cannot specify the system's architecture or their personal contributions.
             citations:
@@ -132,6 +136,7 @@ recorded:
                 end: 59
             claim: true
           - text: How did you ensure the chatbot's reliability and performance in production?
+            code: []
             strongAnswer: Describes monitoring, testing, and maintenance strategies used in production.
             weakAnswer: Does not explain how production reliability or performance was maintained.
             citations:
@@ -143,6 +148,7 @@ recorded:
       - competencyId: C3
         questions:
           - text: Walk me through the Python APIs you maintained for that data team.
+            code: []
             strongAnswer: Explains the APIs' purpose, maintenance tasks, and their specific contributions.
             weakAnswer: Cannot describe the APIs or their maintenance activities clearly.
             citations:
@@ -152,6 +158,7 @@ recorded:
                 end: 40
             claim: true
           - text: What challenges did you face maintaining those Python services and how did you address them?
+            code: []
             strongAnswer: Details specific issues encountered and solutions implemented during maintenance.
             weakAnswer: Does not provide examples of challenges or solutions in maintaining the services.
             citations:
@@ -163,6 +170,7 @@ recorded:
       - competencyId: C4
         questions:
           - text: Describe an example of a data pipeline you built and kept running.
+            code: []
             strongAnswer: Provides a concrete example with details on pipeline design, technologies, and maintenance.
             weakAnswer: Cannot provide a specific example or details of pipeline work.
             citations:
@@ -172,6 +180,7 @@ recorded:
                 end: 53
             claim: false
           - text: Walk me through how you ensured the reliability and scalability of that data pipeline.
+            code: []
             strongAnswer: Explains methods used to maintain pipeline performance and handle scaling.
             weakAnswer: Does not explain reliability or scalability measures for the pipeline.
             citations:

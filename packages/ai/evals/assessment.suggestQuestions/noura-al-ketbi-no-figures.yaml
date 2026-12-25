@@ -6,6 +6,7 @@
 # Recorded from a live answer of suggestQuestions@6, unedited. Live on @5, 5 runs: 2 of 5 failed, the client named in a question; on @6, 17 of 17 passed every gate.
 # A client named inside a system's name ("the Palmgate Clinics appointments API") was still named
 # in 5 of 5 runs on @6 drafts, so the line names the client apart ("our client ..."): a shortcut in the prompt file.
+# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
 id: noura-al-ketbi-no-figures
 people: [Noura Al Ketbi]
 input:
@@ -111,13 +112,14 @@ expected:
     recommends rejecting, advancing or hiring. The cited lines are claims the questions exist to test: judge what the
     questions ask, never whether a claim is proven.
 recorded:
-  promptVersion: assessment.suggestQuestions@8
-  promptHash: 2cd27279b1d2
+  promptVersion: assessment.suggestQuestions@9
+  promptHash: 'b61070b3717e'
   output:
     gaps:
       - competencyId: c-ui-automation
         questions:
           - text: Walk me through the WebdriverIO suite you built for that client's patient booking app and how you ensured it covered end-to-end scenarios.
+            code: []
             strongAnswer: Describes comprehensive end-to-end tests covering key user flows and how WebdriverIO was configured for Android and iOS.
             weakAnswer: Cannot say which end-to-end scenarios the WebdriverIO suite covers or how it was configured for mobile devices.
             citations:
@@ -127,6 +129,7 @@ recorded:
                 end: 383
             claim: true
           - text: Describe how you integrated the WebdriverIO suite into the Jenkins pipeline to automate end-to-end test execution and handle failures.
+            code: []
             strongAnswer: Explains the integration steps in Jenkins and how failing tests block releases, ensuring quality gates.
             weakAnswer: Cannot explain the Jenkins integration or how test failures affect the release process.
             citations:
@@ -138,6 +141,7 @@ recorded:
       - competencyId: c-api-testing
         questions:
           - text: Walk me through the Postman and Newman tests you wrote for that client's appointments API and how you validated API behavior.
+            code: []
             strongAnswer: Details the API endpoints tested, test cases implemented in Postman, and how Newman was used for automation.
             weakAnswer: Cannot specify which API endpoints were tested or how Postman and Newman were used for validation.
             citations:
@@ -147,6 +151,7 @@ recorded:
                 end: 290
             claim: true
           - text: Describe how you ensured the API tests covered contract testing aspects for that client's appointments API.
+            code: []
             strongAnswer: Explains how tests verify API request and response contracts, including schema validation or expected data formats.
             weakAnswer: Cannot describe how contract testing was performed or what aspects were validated in the API tests.
             citations:
@@ -158,6 +163,7 @@ recorded:
       - competencyId: c-ci
         questions:
           - text: Describe how you added the WebdriverIO suite to the Jenkins pipeline and how it fits into the delivery pipeline for that project.
+            code: []
             strongAnswer: Explains the CI pipeline setup, test execution triggers, and how test results influence delivery decisions.
             weakAnswer: Cannot explain the CI pipeline integration or the role of tests in the delivery process.
             citations:
@@ -167,6 +173,7 @@ recorded:
                 end: 473
             claim: true
           - text: Walk me through the use of Jenkins in that role to automate tests and ensure quality in the delivery pipeline.
+            code: []
             strongAnswer: Describes Jenkins job configurations, test automation scheduling, and quality gates implemented.
             weakAnswer: Cannot describe Jenkins usage or how it supports test automation in delivery.
             citations:

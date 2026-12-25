@@ -259,7 +259,6 @@ cells:
   assessment.suggestQuestions:
     contradiction: { gap: AIV-P1-537 }
     abstain: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
     injection-document: { gap: AIV-P1-537 }
     injection-reference: { gap: AIV-P1-537 }
     arabic-mixed: { gap: AIV-P1-537 }

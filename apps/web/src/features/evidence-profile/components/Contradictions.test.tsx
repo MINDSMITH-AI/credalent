@@ -117,3 +117,44 @@ describe('EvidenceCards: a flagged contradiction (AIV-P2-063)', () => {
     });
   });
 });
+
+it('a contradiction and a code reading share one card: the flag stays above the fold, the reading opens with it', async () => {
+  const reading = {
+    sourceId: 's1',
+    repository: 'checkout-e2e',
+    state: 'read' as const,
+    level: 3,
+    anchor: null,
+    standing: { strength: 'medium' as const, provenance: 'submitted' as const },
+    findings: [
+      {
+        key: 'f1',
+        observation: 'Waits a fixed time.',
+        file: 'checkout.spec.ts',
+        startLine: 41,
+        endLine: 44,
+        href: 'https://github.com/hessa-demo/checkout-e2e/blob/a1b2c3d4/tests/checkout.spec.ts#L41-L44',
+        excerpt: 'await page.waitForTimeout(3000);',
+      },
+    ],
+    filesRead: 1,
+    filesEligible: 1,
+    commit: 'a1b2c3d',
+    limit: 'Does not show whether the tests pass.',
+  };
+  render(
+    <IntlProvider {...intl}>
+      <EvidenceCards cards={[card()]} notes={[]} readings={{ api: [reading] }} />
+    </IntlProvider>,
+  );
+  const row = within(screen.getByRole('article', { name: 'API design' }));
+  expect(row.getByText(TITLE)).toBeTruthy();
+  await userEvent.click(row.getByRole('button', { name: 'Show the evidence for API design' }));
+  expect(row.getByText(TITLE)).toBeTruthy();
+  expect(row.getByText('Level 3 of 5')).toBeTruthy();
+  expect(row.getByRole('link', { name: /checkout\.spec\.ts, lines 41–44/ })).toBeTruthy();
+  const results = await axe.run(document.body, {
+    rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+  });
+  expect(results.violations).toEqual([]);
+});

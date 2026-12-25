@@ -75,6 +75,10 @@ export function CodeReadings({ readings }: { readings: readonly ReadingView[] })
               <p className="text-meta text-text-2">
                 <strong className="font-bold text-text">{t('limit')}</strong> {r.limit}
               </p>
+              {/* SAFETY: one AI reading is at most Medium, which counts level 4 at most (AGENTS.md 1.6). */}
+              {r.level === 5 && r.standing?.strength === 'medium' && (
+                <p className="text-meta text-text-2">{t('capped')}</p>
+              )}
               <p className="text-meta text-text-2">{t('notVerified')}</p>
             </>
           )}

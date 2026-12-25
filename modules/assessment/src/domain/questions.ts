@@ -42,11 +42,18 @@ export const competencySourceId = (competencyId: string) => `competency:${compet
 
 /** What a question rests on: an evidence item's exact words, or (`itemId` null) the competency's own rubric line. */
 export type QuestionCitation = { itemId: string | null; quote: string };
+/**
+ * Lines of the candidate's own file a question rests on (AIV-P1-191): the repository source, the path, the commit and the
+ * line range, never the file's text.
+ */
+export type CodeCitation = { sourceId: string; path: string; commitSha: string; startLine: number; endLine: number };
 export type SuggestedQuestion = {
   text: string;
   strongAnswer: string;
   weakAnswer: string;
   citations: QuestionCitation[];
+  /** Absent on a question that cites no code, and on sets stored before code could be cited. */
+  code?: CodeCitation[];
 };
 export type SuggestedGap = { competencyId: string; questions: SuggestedQuestion[] };
 
@@ -66,9 +73,15 @@ export function storedGaps(
       strongAnswer: string;
       weakAnswer: string;
       citations: readonly { sourceId: string; quote: string }[];
+      code?: readonly { sourceId: string; path: string; startLine: number; endLine: number }[];
     }[];
   }[],
   labels: ReadonlyMap<string, Gap>,
+  /** The code excerpts sent, by the label the model saw, each with its competency, repository source and commit. */
+  excerpts: ReadonlyMap<
+    string,
+    { competencyId: string; sourceId: string; path: string; commitSha: string }
+  > = new Map(),
 ): SuggestedGap[] {
   const seen = new Set<string>();
   return answer.flatMap(({ competencyId: label, questions }) => {
@@ -77,7 +90,7 @@ export function storedGaps(
     if (!gap || seen.has(label)) return [];
     seen.add(label);
     const own = competencySourceId(gap.competencyId);
-    const kept = questions.flatMap(({ text, strongAnswer, weakAnswer, citations }) => {
+    const kept = questions.flatMap(({ text, strongAnswer, weakAnswer, citations, code = [] }) => {
       const cites = citations.flatMap(({ sourceId, quote }): QuestionCitation[] =>
         sourceId === own
           ? [{ itemId: null, quote }]
@@ -85,7 +98,16 @@ export function storedGaps(
             ? [{ itemId: sourceId, quote }]
             : [],
       );
-      return cites.length > 0 ? [{ text, strongAnswer, weakAnswer, citations: cites }] : [];
+      // The stored path is the one that was read, never the model's copy of it.
+      const lines = code.flatMap(({ sourceId: shown, startLine, endLine }): CodeCitation[] => {
+        const excerpt = excerpts.get(shown);
+        if (excerpt?.competencyId !== gap.competencyId) return [];
+        const { sourceId, path, commitSha } = excerpt;
+        return [{ sourceId, path, commitSha, startLine, endLine }];
+      });
+      return cites.length + lines.length > 0
+        ? [{ text, strongAnswer, weakAnswer, citations: cites, ...(lines.length && { code: lines }) }]
+        : [];
     });
     return [{ competencyId: gap.competencyId, questions: kept }];
   });

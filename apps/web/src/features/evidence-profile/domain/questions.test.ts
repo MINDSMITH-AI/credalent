@@ -98,3 +98,34 @@ describe('questionsView', () => {
     });
   });
 });
+
+const codeOf = (v: ReturnType<typeof questionsView>) =>
+  v.status === 'suggested' ? v.gaps[0]?.questions[0]?.code : undefined;
+
+// AIV-P1-191: a citation of the candidate's own code links to the lines at the commit.
+describe('questionsView: code citations', () => {
+  const code = { sourceId: 's-repo', path: 'tests/checkout spec.ts', commitSha: 'a1b2c3d', startLine: 41, endLine: 44 };
+  const view = (url: string | null) =>
+    questionsView(
+      stored([{ competencyId: 'c-retrieval', questions: [{ ...question([]), code: [code] } as never] }]),
+      names,
+      url
+        ? [{ ...item('i-repo', 'repository', 'checkout-e2e', {}), sourceId: 's-repo', source: { url } } as never]
+        : [],
+    );
+  it('names the file and lines and links to them, each path segment encoded', () => {
+    expect(codeOf(view('https://github.com/hessa-demo/checkout-e2e.git'))).toEqual([
+      {
+        key: 'code:0',
+        file: 'checkout spec.ts',
+        startLine: 41,
+        endLine: 44,
+        href: 'https://github.com/hessa-demo/checkout-e2e/blob/a1b2c3d/tests/checkout%20spec.ts#L41-L44',
+      },
+    ]);
+  });
+
+  it('leaves out a citation of a repository the evidence no longer lists', () => {
+    expect(codeOf(view(null))).toEqual([]);
+  });
+});

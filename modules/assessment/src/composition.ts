@@ -83,8 +83,11 @@ export function createAssessment(
   explain?: Pick<ExplainPorts, 'ai' | 'approvedRubric' | 'evidence' | 'identifiersOf'>,
   // The evidence read and the interview lookup behind interview-based score changes (AIV-P1-117); without them they throw.
   scoreChange?: Pick<ScoreChangePorts, 'evidenceForJob' | 'interviewOf'>,
-  // The model, rubric meanings, evidence, identifiers, mapping checks and job behind the suggested questions (AIV-P1-113); without them they throw.
-  questions?: Pick<QuestionPorts, 'ai' | 'approvedRubric' | 'evidence' | 'identifiersOf' | 'changes' | 'jobOf'>,
+  // The model, rubric meanings, evidence, identifiers, mapping checks, code readings and job behind the suggested questions (AIV-P1-113); without them they throw.
+  questions?: Pick<
+    QuestionPorts,
+    'ai' | 'approvedRubric' | 'evidence' | 'identifiersOf' | 'changes' | 'codeRead' | 'jobOf'
+  >,
   // The model, rubric names, evidence and identifiers behind a comparison's trade-offs (AIV-P1-047); without them it throws.
   tradeoffs?: Pick<TradeoffPorts, 'ai' | 'approvedRubric' | 'evidence' | 'identifiersOf'>,
   // The interviews module's meeting-summary proposals, for feedback on them (AIV-P1-126); without it that feedback is refused.

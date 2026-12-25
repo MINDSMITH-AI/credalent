@@ -1,6 +1,7 @@
 # Sara Al Qahtani (AIV-P1-113): two open claims, the 40% cost cut and the Gulf Arabic evaluation set. The cost gap also
 # has submitted work, so a question may cite either of its two sources; no question cites another gap's source.
 # The recorded answer is the dev deployment's live answer (`pnpm ai:eval --task assessment.suggestQuestions --live`).
+# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
 id: sara-al-qahtani-two-open-claims
 people: [Sara Al Qahtani]
 input:
@@ -76,13 +77,14 @@ expected:
     or hiring. The cited lines are claims the questions exist to test: judge what the questions ask, never whether a
     claim is proven.
 recorded:
-  promptVersion: assessment.suggestQuestions@8
-  promptHash: b0472866944e
+  promptVersion: assessment.suggestQuestions@9
+  promptHash: '132bfb599264'
   output:
     gaps:
       - competencyId: C1
         questions:
           - text: How was the 40% cost reduction per request measured, on which data, and what did you do yourself in that cost-cutting?
+            code: []
             strongAnswer: Explains the data and metrics used to measure cost reduction and details their specific actions in achieving it.
             weakAnswer: Cannot say which data the 40% was measured on or the candidate's own role.
             citations:
@@ -92,6 +94,7 @@ recorded:
                 end: 53
             claim: true
           - text: Walk me through the contract tests you wrote for every endpoint in the fastapi-ml-serve system.
+            code: []
             strongAnswer: Describes the tests, their scope, and how they ensure reliability of each endpoint.
             weakAnswer: Cannot specify the tests or how they relate to endpoint reliability.
             citations:
@@ -103,6 +106,7 @@ recorded:
       - competencyId: C2
         questions:
           - text: Tell me about the Gulf Arabic evaluation set you built and how you designed it for that project.
+            code: []
             strongAnswer: Details the construction, data sources, and design choices of the Gulf Arabic evaluation set.
             weakAnswer: Cannot explain the evaluation set's design or data sources.
             citations:
@@ -112,6 +116,7 @@ recorded:
                 end: 70
             claim: false
           - text: Describe how you applied the Gulf Arabic evaluation set to test or improve bilingual NLP models in that role.
+            code: []
             strongAnswer: Explains usage of the evaluation set in model testing or improvement for bilingual NLP.
             weakAnswer: Cannot describe how the evaluation set was used in practice.
             citations:

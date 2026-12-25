@@ -109,6 +109,15 @@ export const questionsInput = z.object({
         sources: z
           .array(z.object({ id: z.string().min(1), evidence: z.string().min(1), notes: z.boolean().optional() }))
           .min(1),
+        // AIV-P1-191: the code excerpts by source id, each a `sources` entry written as `codeExcerptSource` builds it.
+        code: z
+          .object({
+            anchors: z.object({ 1: z.array(z.string()), 3: z.array(z.string()), 5: z.array(z.string()) }),
+            excerpts: z
+              .array(z.object({ id: z.string(), path: z.string(), startLine: z.int(), endLine: z.int() }))
+              .min(1),
+          })
+          .optional(),
       }),
     )
     .min(1),
@@ -634,7 +643,9 @@ export const liveTaskTokenCap: Record<string, number> = {
   'assessment.draftCalibration': 20_000, // 14,588 (AIV-P2-142, the most of six live runs on @2)
   'assessment.explainRanking': 30_000, // 23,861
   'assessment.suggestRubricChange': 15_000, // 8,712 (AIV-P2-072, the most of four live runs of seven cases on @2)
-  'assessment.suggestQuestions': 50_000, // 39,594 (AIV-P1-158: two cases added; mean of 8 runs, one CLI run 38,738)
+  // 39,594 (AIV-P1-158: two cases added; mean of 8 runs). AIV-P1-191 adds four code cases and a longer system prompt, not
+  // measured live: about 6,000 tokens more, with headroom.
+  'assessment.suggestQuestions': 70_000,
   // Served by the AI service, which the live job starts beside the eval (ai-eval.yml, AIV-P1-533).
   'assistant.answer': 120_000, // 93,415 (AIV-P1-304, one run of 47 cases on @4); 48 cases on @5 (AIV-P1-472)
   'decisions.summariseMember': 95_000, // 72,065 (AIV-P1-499: 14 cases, a longer prompt; most of three passes 72,065 + 25%)

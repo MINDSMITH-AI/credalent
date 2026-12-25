@@ -5,7 +5,7 @@ import { MARKS, NOTE_MAX, notAssessed, RATINGS, type Mark, type Rating } from '@
 import { Accordion, Button, Card, Label, SegmentedControl, Textarea } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { Standing, type Finding } from '@/features/evidence-profile';
+import { CodeCitations, Standing, type Finding } from '@/features/evidence-profile';
 import type { ScorecardCompetency } from '../domain/scorecard.ts';
 import { CompetencyChip, CompetencyEvidence } from './CompetencyEvidence.tsx';
 import { RatingHelp } from './RatingScale.tsx';
@@ -92,6 +92,7 @@ export function Competency({
                       </span>
                     )}
                     {question.text && <span className="text-card">{question.text}</span>}
+                    {suggested?.code && <CodeCitations code={suggested.code} />}
                     {suggested && (
                       <Accordion title={t('scorecard.answerGuide')}>
                         <span className="text-meta text-text-2">

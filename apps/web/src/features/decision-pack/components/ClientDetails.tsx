@@ -103,10 +103,17 @@ function Questions({ questions }: { questions: PackQuestions }) {
             <li key={`${i}:${q.text}`}>
               {q.text}
               <span className="block text-meta text-text-2">
-                {q.sources
-                  .map((label) =>
-                    tAll('decisionPack.summary.source', { label: label ?? tAll('suggestedQuestions.rubric') }),
-                  )
+                {[
+                  ...q.sources.map((label) => label ?? tAll('suggestedQuestions.rubric')),
+                  ...(q.code ?? []).map((c) =>
+                    tAll('codeReading.lines', {
+                      file: c.file,
+                      start: String(c.startLine),
+                      end: String(c.endLine),
+                    }),
+                  ),
+                ]
+                  .map((label) => tAll('decisionPack.summary.source', { label }))
                   .join(' · ')}
               </span>
             </li>

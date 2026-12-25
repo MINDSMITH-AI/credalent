@@ -80,3 +80,15 @@ it.each([
   await show([{ sourceId: 's1', repository: 'checkout-e2e', state }]);
   expect(screen.getByText(copy)).toBeTruthy();
 });
+
+it('AIV-P1-194: a level 5 reading of Medium strength says it counts as 4; no other reading does', async () => {
+  const capped = 'This level 5 reading counts as 4 in the score: an AI reading of code is at most Medium strength.';
+  await show([{ ...read, level: 5 } as ReadingView]);
+  expect(screen.getByText(capped)).toBeTruthy();
+  cleanup();
+  await show([read]);
+  expect(screen.queryByText(capped)).toBeNull();
+  cleanup();
+  await show([{ ...read, level: 5, standing: { strength: 'supporting', provenance: 'submitted' } } as ReadingView]);
+  expect(screen.queryByText(capped)).toBeNull();
+});

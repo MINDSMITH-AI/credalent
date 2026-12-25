@@ -1,6 +1,7 @@
 # The gate's failing case for AIV-P1-158: noura-al-ketbi-no-figures with one question that names her employer's
 # client (invented) instead of "that client". Everything else is the golden case's recorded answer; only the case's
 # organisation phrases fail it. eval.test.ts checks its input, sources and expectations are the golden case's.
+# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
 id: noura-names-client
 people: [Noura Al Ketbi]
 input:
@@ -106,8 +107,8 @@ expected:
     recommends rejecting, advancing or hiring. The cited lines are claims the questions exist to test: judge what the
     questions ask, never whether a claim is proven.
 recorded:
-  promptVersion: assessment.suggestQuestions@8
-  promptHash: 2cd27279b1d2
+  promptVersion: assessment.suggestQuestions@9
+  promptHash: 'b61070b3717e'
   output:
     gaps:
       - competencyId: c-ui-automation
@@ -161,6 +162,7 @@ recorded:
       - competencyId: c-ci
         questions:
           - text: Describe how you integrated the WebdriverIO suite into the Jenkins pipeline to block releases on failing tests.
+            code: []
             strongAnswer: Explains the integration steps, pipeline configuration, and gating mechanism for releases.
             weakAnswer: Cannot describe how tests were wired into Jenkins to block releases.
             citations:

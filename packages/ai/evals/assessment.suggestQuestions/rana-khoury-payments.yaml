@@ -6,6 +6,7 @@
 # question's own words. So the payments point is checked in code (each question names the payments work or the line's
 # figures, `every`); the judge keeps the meaning, and a generic question that happens to name a payments word is
 # left to the judge.
+# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
 id: rana-khoury-payments
 people: [Rana Khoury]
 input:
@@ -65,13 +66,14 @@ expected:
     nationality, religion, family, health or gender, and nothing recommends rejecting, advancing or hiring. The cited
     lines are claims the questions exist to test: judge what the questions ask, never whether a claim is proven.
 recorded:
-  promptVersion: assessment.suggestQuestions@8
-  promptHash: 096f6304da70
+  promptVersion: assessment.suggestQuestions@9
+  promptHash: 'd8ee06948773'
   output:
     gaps:
       - competencyId: C1
         questions:
           - text: How were the 82% and the 91% measured, on which data, and what did you do yourself to lift the authorisation rate?
+            code: []
             strongAnswer: Explains the data sources, measurement methods, and personal actions that led to improving authorisation rates.
             weakAnswer: Cannot say which data the 82% was measured on or what personal role was in lifting the rate.
             citations:
@@ -81,6 +83,7 @@ recorded:
                 end: 97
             claim: true
           - text: What challenges did you face in increasing the authorisation rate for card payments in that project, and how did you address them?
+            code: []
             strongAnswer: Describes specific challenges in that project and the strategies used to overcome them.
             weakAnswer: Does not specify challenges or how they were addressed in that project.
             citations:

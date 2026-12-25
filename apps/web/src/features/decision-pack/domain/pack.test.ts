@@ -132,6 +132,25 @@ describe('packQuestions', () => {
   });
 });
 
+// AIV-P1-191: a question about the candidate's own code names its file and lines on the card, never the code or a link.
+describe('packQuestions: code citations', () => {
+  it('keeps a question that cites only code', () => {
+    const code = [{ key: 'code:0', file: 'checkout.spec.ts', startLine: 41, endLine: 44, href: 'https://x' }];
+    const questions = [{ ...q('Why?', 'CV'), citations: [], code }];
+    expect(
+      packQuestions({
+        status: 'suggested',
+        resultId: 'r1',
+        stale: false,
+        gaps: [{ competencyId: 'c1', name: 'Design', questions }],
+      }),
+    ).toEqual({
+      status: 'suggested',
+      questions: [{ text: 'Why?', sources: [], code: [{ file: 'checkout.spec.ts', startLine: 41, endLine: 44 }] }],
+    });
+  });
+});
+
 // AIV-P1-272: each candidate's decision carries its own reason.
 describe('Give each candidate their own reason', () => {
   const [PACK, SARA, HUDA] = [

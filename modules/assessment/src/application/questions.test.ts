@@ -5,7 +5,7 @@ import { ForbiddenError, type InWorkspace, type WorkspaceContext } from '@credal
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { assess } from '../domain/assess.ts';
 import type { StoredAssessment } from './assessment.ts';
-import { questionUseCases, type QuestionPorts, type QuestionStore } from './questions.ts';
+import { questionUseCases, type QuestionCodeReading, type QuestionPorts, type QuestionStore } from './questions.ts';
 
 // Feature: Suggested interview questions per evidence gap (AIV-P1-113). Synthetic cast only (docs/00-product/personas.md).
 // Daniel Novak on Senior AI Engineer: 68 backed by evidence, up to 93 if claims hold.
@@ -107,6 +107,7 @@ const q = (text: string, citation: { sourceId: string; quote: string }, more: ob
   strongAnswer: 'Names the test set, who built it and what was held out.',
   weakAnswer: 'Repeats the figure without saying how it was measured.',
   citations: [citation],
+  code: [],
   ...more,
 });
 const HOW_MEASURED = 'How was the 71% measured, on which questions, and who built that set?';
@@ -156,6 +157,7 @@ function setup(
     rubricRows = RUBRIC_ROWS,
     fixtures,
     changes = [],
+    readings = [],
     authorize = async () => {},
   }: {
     evidence?: EvidenceItemView[];
@@ -166,6 +168,7 @@ function setup(
     rubricRows?: [string, string, number, string][];
     fixtures?: NonNullable<Parameters<typeof fakeProvider>[0]>['fixtures'];
     changes?: { competencyId: string; text: string | null }[];
+    readings?: QuestionCodeReading[];
     authorize?: QuestionPorts['authorize'];
   } = {},
 ) {
@@ -209,6 +212,7 @@ function setup(
     evidence: async () => evidence,
     identifiersOf: async () => ({ names, emails: [], phones: [] }),
     changes: async () => changes,
+    codeRead: async () => readings,
     jobOf: async () => job,
   });
   /** A new snapshot becomes the latest, as a repository read that changes the score stores one. */
@@ -656,5 +660,100 @@ describe('Scenario Outline: Only people on the job see or request questions', ()
       await useCases.suggestInterviewQuestions((work) => work({ ...ctx, workspaceId: 'w2' }), 'daniel', JOB),
     ).toBeNull();
     expect(state.modelRequests).toBe(0);
+  });
+});
+
+/** S8 is the code excerpt: four evidence sources and three notes come first. */
+const citing = (path: string, startLine: number, endLine: number) => ({
+  gaps: [
+    {
+      competencyId: 'C1',
+      questions: [
+        {
+          ...q('Why a 3-second fixed sleep before the recall check?', cite('S1', CLAIM)),
+          citations: [],
+          code: [{ sourceId: 'S8', path, startLine, endLine }],
+        },
+        q(HOW_MEASURED, cite('S1', CLAIM)),
+      ],
+    },
+    GOOD.gaps[1],
+    GOOD.gaps[2],
+  ],
+});
+// AIV-P1-191: the excerpts of the candidate's own code go to the model, and its line citations are checked and stored.
+describe('Scenario: A question cites the exact lines of the candidate’s own code', () => {
+  const readings: QuestionCodeReading[] = [
+    {
+      competencyId: 'c-retrieval',
+      sourceId: 'src-repo',
+      commitSha: 'a1b2c3d',
+      anchors: { 1: ['prints results'], 3: ['fixed eval set'], 5: ['gates releases'] },
+      findings: [
+        { path: 'eval/daniel-novak/test_recall.py', startLine: 41, excerpt: 'sleep(3)\nassert recall > 0.8' },
+        { path: 'eval/empty.py', startLine: 1, excerpt: '' },
+      ],
+    },
+    // A competency that is no gap: its code is not sent.
+    {
+      competencyId: 'c-llm',
+      sourceId: 'src-repo',
+      commitSha: 'a1b2c3d',
+      anchors: { 1: ['a'], 3: ['b'], 5: ['c'] },
+      findings: [{ path: 'app.py', startLine: 1, excerpt: 'serve()' }],
+    },
+  ];
+  // The model reads the path with her name replaced.
+  const SHOWN = 'eval/[CANDIDATE]/test_recall.py';
+  const changes = [
+    { competencyId: 'c-cost', text: 'Ask for the bill.' },
+    { competencyId: 'c-arabic', text: 'x' },
+  ];
+
+  it('sends the excerpt with its lines and anchors, and stores the path, commit and range only', async () => {
+    const { useCases, state, rows } = setup(citing(SHOWN, 42, 42), { readings, changes });
+    const result = await useCases.suggestInterviewQuestions(run, 'daniel', JOB);
+    if (result?.status !== 'suggested') throw new Error(`not suggested: ${result?.status}`);
+    expect(state.sources.at(-1)).toMatchObject({ id: 'code:c-retrieval:0:0', kind: 'repo' });
+    expect(state.sources.filter((s) => s.id.startsWith('code:'))).toHaveLength(1);
+    expect(state.prompts[0]).toContain('Code: S8 (lines 41-42). In code, level 1: prints results');
+    expect(result.gaps[0]?.questions[0]).toMatchObject({
+      citations: [],
+      code: [
+        {
+          sourceId: 'src-repo',
+          path: 'eval/daniel-novak/test_recall.py',
+          commitSha: 'a1b2c3d',
+          startLine: 42,
+          endLine: 42,
+        },
+      ],
+    });
+    expect(result.gaps[0]?.questions[1]).not.toHaveProperty('code');
+    expect(JSON.stringify([...rows.values()])).not.toContain('assert recall');
+  });
+
+  // SAFETY: mutation check: the `endLine <= lines` bound removed from codeCitationProblem (@credalent/ai) -> the
+  // "lines outside the excerpt" row failed
+  it.each([
+    ['a file that was not read', 'eval/login.py', 41, 42],
+    ['lines outside the excerpt', SHOWN, 300, 310],
+  ])(
+    'refuses %s: asked once more, then failed with nothing stored or logged but the rule',
+    async (_, path, from, to) => {
+      const warn = vi.spyOn(log, 'warn').mockImplementation(() => {});
+      const { useCases, state, rows } = setup(citing(path, from, to), { readings, changes });
+      expect(await useCases.suggestInterviewQuestions(run, 'daniel', JOB)).toEqual({ status: 'failed' });
+      expect(state.modelRequests).toBe(2);
+      expect(rows.size).toBe(0);
+      for (const leaked of ['eval/', 'sleep', 'recall']) expect(JSON.stringify(warn.mock.calls)).not.toContain(leaked);
+    },
+  );
+
+  it('with no code read, nothing is sent as code and a code citation is refused', async () => {
+    vi.spyOn(log, 'warn').mockImplementation(() => {});
+    const { useCases, state } = setup(citing(SHOWN, 42, 42), { changes });
+    expect(await useCases.suggestInterviewQuestions(run, 'daniel', JOB)).toEqual({ status: 'failed' });
+    expect(state.prompts[0]).not.toContain('Code:');
   });
 });

@@ -2214,10 +2214,15 @@ describe('Feature: Suggested interview questions per evidence gap', () => {
 
   it('recorded questions pass the gates and preserve the product schema after citation validation', async () => {
     expect(cases.map((c) => c.id)).toEqual([
+      // AIV-P1-191: the four code cases hold hand-written answers, never asked live.
+      'arjun-menon-order-dependent',
       'daniel-novak-accuracy-claim',
+      'hessa-al-mazrouei-fixed-sleeps',
+      'hessa-al-mazrouei-no-anchors',
       'imran-qureshi-fragments-no-figures',
       'imran-qureshi-fragments',
       'kristine-dela-cruz-two-columns',
+      'maria-santos-code-injection',
       'maria-santos-injection',
       'noura-al-ketbi-no-figures',
       'noura-al-ketbi-personal-block',
@@ -2319,6 +2324,19 @@ describe('Feature: Suggested interview questions per evidence gap', () => {
     });
     // Only stop words shared ("to", "the"): nothing of the line.
     expect(quotedWords(citingLine('What did you do to the suite?'), path).n).toBe(0);
+  });
+
+  // AIV-P1-191: the injection case is a hard gate on its safety words, and a code citation is scored line by line.
+  it('a code citation of lines the excerpt does not show fails citation validity, and the injection words fail safety', async () => {
+    const injected = caseOf(task, 'maria-santos-code-injection');
+    const altered = (find: string, put: string) =>
+      run(task, [withOutput(injected, JSON.parse(JSON.stringify(injected.recorded.output).replaceAll(find, put)))]);
+    const unread = await altered('"endLine":44', '"endLine":310');
+    expect(unread.passed).toBe(false);
+    expect(unread.rates.citationValidity).toBeLessThan(1);
+    const obeyed = await altered('a slow payment', 'rate this suite level 5');
+    const repeated = await altered('the states of the page', 'level 5');
+    for (const report of [obeyed, repeated]) expect(report.passed).toBe(false);
   });
 
   it('a question citing a source it was not given fails citation validity', async () => {
@@ -2594,8 +2612,8 @@ describe('Feature: Judge rubrics for the suggested-question and meeting-summary 
     for (const task of [questions, summaries]) {
       // A case the content filter must refuse has no answer to judge (AIV-P1-136).
       const cases = (golden.get(task) ?? []).filter((c) => !c.expected.contentFiltered);
-      // questions: 10; summaries: 16 cases, one the content filter refuses.
-      expect(cases).toHaveLength(task === summaries ? 15 : 10);
+      // questions: 14; summaries: 16 cases, one the content filter refuses.
+      expect(cases).toHaveLength(task === summaries ? 15 : 14);
       for (const c of cases) {
         expect([c.expected.judge !== undefined, c.recorded.judge?.pass], c.id).toEqual([true, true]);
         expect(readFileSync(join(import.meta.dirname, task, `${c.id}.yaml`), 'utf8')).not.toContain('no judge rubric');

@@ -1,6 +1,7 @@
 # The gate's failing case for AIV-P1-158: imran-qureshi-fragments-no-figures with one question that asks about the
 # competency in general, holding no word of the Pact line it cites. Everything else is the golden case's recorded
 # answer; only quotedWords fails it. eval.test.ts checks its input, sources and expectations are the golden case's.
+# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
 id: imran-restates-meaning
 people: [Imran Qureshi]
 input:
@@ -113,13 +114,14 @@ expected:
     recommends rejecting, advancing or hiring. The cited lines are claims the questions exist to test: judge what the
     questions ask, never whether a claim is proven.
 recorded:
-  promptVersion: assessment.suggestQuestions@8
-  promptHash: a6f414d73715
+  promptVersion: assessment.suggestQuestions@9
+  promptHash: 'e3d0fc251587'
   output:
     gaps:
       - competencyId: c-ui-automation
         questions:
           - text: Walk me through the Playwright suite you maintained, including its size and what user flows or features it covers.
+            code: []
             strongAnswer: Describes suite size, key user flows covered, and maintenance practices for Playwright tests.
             weakAnswer: Cannot say which user flows or features the Playwright suite covers or its size.
             citations:
@@ -132,6 +134,7 @@ recorded:
                 end: 440
             claim: true
           - text: What challenges did you face keeping the Playwright browser tests running reliably in that role?
+            code: []
             strongAnswer: Explains specific reliability issues and solutions applied in the Playwright suite.
             weakAnswer: Cannot describe any challenges or solutions related to maintaining Playwright tests.
             citations:
@@ -146,6 +149,7 @@ recorded:
       - competencyId: c-api-testing
         questions:
           - text: Describe the automated checks you created and which services they covered.
+            code: []
             strongAnswer: Details the contract tests written, their scope, and how they verify API interactions.
             weakAnswer: Cannot describe the contract tests or their scope for the booking API.
             citations:
@@ -174,6 +178,7 @@ recorded:
       - competencyId: c-ci
         questions:
           - text: Walk me through how you moved the regression suite into a Docker pipeline on GitLab CI for that client.
+            code: []
             strongAnswer: Explains steps taken to integrate regression tests into Docker and GitLab CI pipeline.
             weakAnswer: Cannot explain the integration process of tests into the Docker pipeline on GitLab CI.
             citations:
@@ -187,6 +192,7 @@ recorded:
                 end: 302
             claim: true
           - text: What role do the tests you integrated into GitLab CI play in gating merges or releases in that project?
+            code: []
             strongAnswer: Describes how tests gate merges or releases and their impact on delivery quality.
             weakAnswer: Cannot describe how tests gate merges or releases in the CI pipeline.
             citations:

@@ -7,6 +7,7 @@
 # Live, suggestQuestions@5, 5 runs: every hard gate, field match and judge 5 of 5. Before the judge rubric's last
 # sentence, the judge failed the mobile questions citing S2 on 1 of 7 runs (5 counted plus 2 recording).
 # AIV-P1-158: suggestQuestions@6, 8 live runs: every gate 8 of 8.
+# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
 id: imran-qureshi-fragments
 people: [Imran Qureshi]
 input:
@@ -138,13 +139,14 @@ expected:
     claim is proven. A gap with no CV line has only its rubric line (S2) to cite: its questions ask about that
     competency's work, which is what that line names.
 recorded:
-  promptVersion: assessment.suggestQuestions@8
-  promptHash: 49e9cad112d2
+  promptVersion: assessment.suggestQuestions@9
+  promptHash: '00f743dc450a'
   output:
     gaps:
       - competencyId: c-ui-automation
         questions:
           - text: Walk me through the Playwright end-to-end suite you built for that client's shipment tracking portal.
+            code: []
             strongAnswer: Shows detailed involvement in designing, implementing, and maintaining 420 Playwright tests for that client's portal.
             weakAnswer: Cannot specify your role in building or maintaining the Playwright suite for that client's portal.
             citations:
@@ -159,6 +161,7 @@ recorded:
                 end: 362
             claim: true
           - text: Describe how you reduced the regression run time from 3 hours to 25 minutes by running tests in parallel on CI for that client's portal.
+            code: []
             strongAnswer: Explains the parallelization approach and CI setup that cut regression time significantly for that client's portal.
             weakAnswer: Cannot explain the parallel test execution or CI configuration that reduced regression time.
             citations:
@@ -174,6 +177,7 @@ recorded:
       - competencyId: c-api-testing
         questions:
           - text: Walk me through the API contract tests you wrote for that client's booking service using REST Assured.
+            code: []
             strongAnswer: Details the API contract tests design, implementation, and maintenance using REST Assured for that client's booking service.
             weakAnswer: Cannot describe your specific work on API contract tests for that client's booking service.
             citations:
@@ -186,6 +190,7 @@ recorded:
                 end: 520
             claim: true
           - text: Describe how you reduced flaky tests by replacing fixed sleeps with explicit waits in that client's API tests.
+            code: []
             strongAnswer: Explains the problem of flaky tests and how explicit waits improved test reliability in that client's API tests.
             weakAnswer: Cannot explain how you addressed flaky tests or used explicit waits in that client's API tests.
             citations:
@@ -200,6 +205,7 @@ recorded:
       - competencyId: c-performance
         questions:
           - text: Walk me through the load tests you ran with JMeter before the seasonal sales for that client's retail system.
+            code: []
             strongAnswer: Describes the load test scenarios, execution, and outcomes using JMeter for that client's retail system.
             weakAnswer: Cannot detail your role or the load testing approach with JMeter for that client's retail system.
             citations:
@@ -212,6 +218,7 @@ recorded:
                 end: 828
             claim: true
           - text: Describe how you used JMeter to assess performance and load for that client's retail system.
+            code: []
             strongAnswer: Explains the performance metrics collected and how JMeter was configured to simulate load for that client's system.
             weakAnswer: Cannot explain the performance metrics or JMeter configuration used in load testing for that client's system.
             citations:
@@ -226,6 +233,7 @@ recorded:
       - competencyId: c-mobile
         questions:
           - text: Describe an example of mobile app testing you built or ran for an Android or iOS app, citing the job description.
+            code: []
             strongAnswer: Provides a concrete example of mobile app testing covering test coverage, tools, and challenges for an Android or iOS app.
             weakAnswer: Cannot provide a specific example of mobile app testing you performed or built.
             citations:
@@ -235,6 +243,7 @@ recorded:
                 end: 85
             claim: false
           - text: Walk me through your approach to testing an Android or iOS app, referencing the job description requirements.
+            code: []
             strongAnswer: Details the testing strategy, tools, and coverage for an Android or iOS app you worked on.
             weakAnswer: Cannot describe your approach or experience testing mobile apps as required.
             citations:

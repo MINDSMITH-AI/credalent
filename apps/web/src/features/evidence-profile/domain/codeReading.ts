@@ -35,7 +35,7 @@ export type ReadingView = { sourceId: string; repository: string } & (
 const anchorLevelOf = (level: number) => (level >= 5 ? 5 : level >= 3 ? 3 : 1);
 
 /** `url/blob/<sha>/<path>#L41-L44`, each path segment encoded. */
-const linesLink = (url: string, sha: string, path: string, start: number, end: number) =>
+export const linesLink = (url: string, sha: string, path: string, start: number, end: number) =>
   `${url}/blob/${sha}/${path.split('/').map(encodeURIComponent).join('/')}#L${start}-L${end}`;
 
 /** The readings by competency id, in the order the module lists them. */

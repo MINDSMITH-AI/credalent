@@ -27,6 +27,21 @@ const identifiersOf = async (ctx: WorkspaceContext, candidateId: string) => {
     : undefined;
 };
 
+/**
+ * The candidate's code readings the interview questions may cite (AIV-P1-191), with each competency's anchors: only for
+ * a job a person turned the reading on for (owner, 6 Dec 2026). `listCodeReadings` authorises the job again.
+ */
+export async function codeRead(ctx: WorkspaceContext, candidateId: string, jobId: string) {
+  if (!(await getJobs().getJob(ctx, jobId))?.codeReading) return [];
+  const readings = await getEvidence().listCodeReadings(ctx, candidateId, jobId);
+  if (!readings.length) return [];
+  const guides = await createApprovedRubricReads().rubricGuides(ctx.tx, ctx.workspaceId, jobId);
+  return readings.flatMap(({ competencyId, sourceId, commitSha, status, findings }) => {
+    const anchors = guides.get(competencyId)?.anchors;
+    return status === 'read' && anchors ? [{ competencyId, sourceId, commitSha, anchors, findings }] : [];
+  });
+}
+
 let assessment: AssessmentContract | undefined;
 /** The app's one assessment module instance (AIV-P1-034 reads the ranking); every call takes the request context. */
 export const getAssessment = (): AssessmentContract =>
@@ -58,6 +73,7 @@ export const getAssessment = (): AssessmentContract =>
       identifiersOf,
       changes: async (ctx, candidateId, jobId) =>
         (await getEvidence().getEvidenceMapping(ctx, candidateId, jobId))?.changes ?? [],
+      codeRead,
       jobOf: async (ctx, jobId) => {
         const job = await getJobs().getJob(ctx, jobId);
         if (!job) return null;

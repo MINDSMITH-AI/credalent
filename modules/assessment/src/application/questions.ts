@@ -1,9 +1,13 @@
 import {
   BudgetExceeded,
   CANDIDATE_PLACEHOLDER,
+  codeExcerptSource,
+  redactSources,
+  sourceLabel,
   SUGGEST_QUESTIONS_VERSION,
   SchemaMismatch,
   suggestQuestionsRequest,
+  type Identifiers,
   type QuestionGapInput,
   type Source,
 } from '@credalent/ai';
@@ -33,6 +37,16 @@ export type SuggestQuestionsResult =
   Exclude<SuggestedQuestions, { status: 'not_suggested' }> | { status: 'budget_exceeded' } | { status: 'failed' };
 
 type StoredQuestions = { resultId: string; gaps: SuggestedGap[]; createdAt: Date };
+
+/** A competency's code reading as the questions use it (AIV-P1-191): the cited excerpts only, never a whole file. */
+export type QuestionCodeReading = {
+  competencyId: string;
+  /** The repository source that was read. */
+  sourceId: string;
+  commitSha: string;
+  anchors: NonNullable<QuestionGapInput['code']>['anchors'];
+  findings: readonly { path: string; startLine: number; excerpt: string }[];
+};
 
 export type QuestionStore = {
   /** The newest stored set among the candidate's snapshots for the job on this rubric version, or null. */
@@ -64,6 +78,8 @@ export type QuestionPorts = Pick<
     candidateId: string,
     jobId: string,
   ): Promise<readonly { competencyId: string; text: string | null }[]>;
+  /** The candidate's code readings for the job; none when the job's code reading is off (AIV-P1-194). */
+  codeRead(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<readonly QuestionCodeReading[]>;
   /** The job's title and its rubric's domain pack by name ("Payments and fintech"; null: none), or null for no such job. */
   jobOf(ctx: WorkspaceContext, jobId: string): Promise<{ title: string; domainPack: string | null } | null>;
 };
@@ -74,6 +90,10 @@ const reasonOf = (error: Error) =>
 
 // A placeholder the model repeats in a question reads as words, as in a ranking explanation.
 const plain = (text: string) => text.replaceAll(CANDIDATE_PLACEHOLDER, 'the candidate');
+
+// A path is the candidate's own text too: the model is shown it with their name replaced, and code keeps the real one.
+const redactedPath = (path: string, identifiers: Identifiers) =>
+  redactSources([{ id: 'path', kind: 'repo', text: path }], identifiers, false).sources[0]?.text ?? path;
 
 const shown = (stored: StoredQuestions, stale: boolean) => ({
   status: 'suggested' as const,
@@ -139,7 +159,7 @@ export function questionUseCases(ports: QuestionPorts) {
     ): Promise<SuggestQuestionsResult | null> {
       const prepared = await inWorkspace((ctx) => prepare(ctx, candidateId, jobId));
       if ('done' in prepared) return prepared.done;
-      const { snapshot, request, identifiers, labels, workspaceId } = prepared;
+      const { snapshot, request, identifiers, labels, excerpts, workspaceId } = prepared;
       let gaps: SuggestedGap[];
       try {
         // SAFETY: no transaction is open here: a slow model holds no pooled connection (AIV-P1-169).
@@ -156,6 +176,7 @@ export function questionUseCases(ports: QuestionPorts) {
             })),
           })),
           labels,
+          excerpts,
         );
       } catch (error) {
         if (!unusable(error)) throw error;
@@ -200,6 +221,11 @@ export function questionUseCases(ports: QuestionPorts) {
     const items = new Map((await ports.evidence(ctx, candidateId, jobId)).map((item) => [item.id, item]));
     const changes = await ports.changes(ctx, candidateId, jobId);
     const competencies = new Map(rubric.competencies.map((c) => [c.id, c]));
+    const identifiers = await ports.identifiersOf(ctx, candidateId);
+    // No identifiers: no code is sent; the client refuses the call for the other sources anyway.
+    const readings = identifiers ? await ports.codeRead(ctx, candidateId, jobId) : [];
+    // Listed last, so an evidence item and a note keep their labels whether or not code was read.
+    const code: { source: Source; competencyId: string; sourceId: string; path: string; commitSha: string }[] = [];
     const sources: Source[] = [];
     // Listed after every evidence source, so an evidence item keeps its label whatever notes there are.
     const notes: Source[] = [];
@@ -243,6 +269,30 @@ export function questionUseCases(ports: QuestionPorts) {
         notes.push(source);
         listedSources.push({ id: source.id, evidence: 'notes on this evidence, never cited', notes: true });
       }
+      let anchors: QuestionCodeReading['anchors'] | undefined;
+      const excerpted = readings
+        .filter((reading) => reading.competencyId === gap.competencyId)
+        .flatMap((reading, r) =>
+          reading.findings.flatMap(({ path, startLine, excerpt }, f) => {
+            if (!excerpt || !identifiers) return [];
+            anchors = reading.anchors;
+            const sent = codeExcerptSource({
+              id: `code:${gap.competencyId}:${r}:${f}`,
+              path: redactedPath(path, identifiers),
+              commitSha: reading.commitSha,
+              startLine,
+              text: excerpt,
+            });
+            code.push({
+              source: sent.source,
+              competencyId: gap.competencyId,
+              sourceId: reading.sourceId,
+              path,
+              commitSha: reading.commitSha,
+            });
+            return [sent.range];
+          }),
+        );
       const label = `C${i + 1}`;
       labels.set(label, { ...gap, itemIds: cited.map((item) => item.id) });
       return [
@@ -253,15 +303,18 @@ export function questionUseCases(ports: QuestionPorts) {
           provenLevel: gap.provenLevel,
           claimedLevel: gap.claimedLevel,
           sources: listedSources,
+          ...(anchors && { code: { anchors, excerpts: excerpted } }),
         },
       ];
     });
+    const sent = [...sources, ...notes, ...code.map((c) => c.source)];
 
     return {
       snapshot,
-      request: suggestQuestionsRequest(job, listed, [...sources, ...notes]),
-      identifiers: await ports.identifiersOf(ctx, candidateId),
+      request: suggestQuestionsRequest(job, listed, sent),
+      identifiers,
       labels,
+      excerpts: new Map(code.map(({ source, ...excerpt }) => [sourceLabel(sent.indexOf(source)), excerpt] as const)),
       workspaceId: ctx.workspaceId,
     };
   }

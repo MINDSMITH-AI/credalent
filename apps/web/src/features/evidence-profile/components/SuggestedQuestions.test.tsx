@@ -189,3 +189,25 @@ describe('SuggestedQuestions: Ask in the interview', () => {
     expect(onSuggest).toHaveBeenCalledOnce();
   });
 });
+
+describe('SuggestedQuestions: a question about the candidate’s own code (AIV-P1-191)', () => {
+  it('cites "checkout.spec.ts, lines 41–44" as a link to those lines, reached by keyboard', async () => {
+    const view = suggested();
+    const first = view.status === 'suggested' ? view.gaps[0]?.questions[0] : undefined;
+    const href = 'https://github.com/hessa-demo/checkout-e2e/blob/a1b2c3d/tests/checkout.spec.ts#L41-L44';
+    if (first) {
+      first.citations = [];
+      first.code = [{ key: 'code:0', file: 'checkout.spec.ts', startLine: 41, endLine: 44, href }];
+    }
+    show(view);
+    const link = screen.getByRole('link', { name: /checkout\.spec\.ts, lines 41–44.*opens in a new tab/ });
+    expect([link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]).toEqual([
+      href,
+      '_blank',
+      'noopener noreferrer',
+    ]);
+    expect(screen.getByText('Sent by the candidate')).toBeDefined();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(link);
+  });
+});
