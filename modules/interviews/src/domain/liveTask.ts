@@ -110,7 +110,13 @@ export const revealInputSchema = z.strictObject({
       scenario: z.string().trim().min(1).max(SCENARIO_MAX),
     }),
     // The candidate's own lines (AIV-P2-103), named by the evidence item that cites them, never by path or text.
-    z.strictObject({ kind: z.literal('explain_own_code'), itemId: z.uuid(), finding: z.number().int().min(0) }),
+    // `question`: the one previewed, to refuse a send whose question has changed since; the server's text is what is sent.
+    z.strictObject({
+      kind: z.literal('explain_own_code'),
+      itemId: z.uuid(),
+      finding: z.number().int().min(0),
+      question: z.string().max(SCENARIO_MAX),
+    }),
   ]),
   title: z.string().trim().min(1).max(TITLE_MAX),
   aiPolicy: z.enum(AI_POLICIES),

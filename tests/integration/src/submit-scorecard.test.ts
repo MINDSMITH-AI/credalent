@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -14,7 +15,7 @@ import { createEvidence, readEvidenceForJobAsSystem } from '@credalent/evidence/
 import type { IntakeContract } from '@credalent/intake';
 import { createCandidateJobResolver, createIntake, findApplication } from '@credalent/intake/composition';
 import { InterviewError, type InterviewsContract, type ScorecardDraft } from '@credalent/interviews';
-import { createInterviews, createTaskLinks } from '@credalent/interviews/composition';
+import { createInterviews, createPageTasks } from '@credalent/interviews/composition';
 import type { Competency, JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
@@ -771,7 +772,7 @@ describe('Scenario: Only the interviewer, on a job they reach, submits', () => {
 // AIV-P2-103: the candidate explains lines of their own file that their evidence cites.
 const PATH = 'eval/grader.py';
 const CODE = Array.from({ length: 53 }, (_, i) => `synthetic_line_${40 + i} = True`).join('\n');
-/** A read repository and an AI reading of it citing `PATH` lines 40 to 92, as the worker stores them. */
+/** A read repository and an AI reading of it citing `PATH` lines 40 to 92 (the ticket's range; the worker keeps 20). */
 const cited = async (workspaceId: string, candidateId: string, authored = 36) => {
   const [sourceId, itemId] = [crypto.randomUUID(), crypto.randomUUID()];
   const url = `https://github.com/daniel-credalent-example/eval-harness-${next++}`;
@@ -800,10 +801,31 @@ const started = async (over?: Parameters<typeof daniel>[0]) => {
   await as(LINA, w1, (ctx) => interviews.startInterview(ctx, d.interviewId));
   return d;
 };
-const explain = (interviewId: string, itemId: string) =>
+/** The candidate's interview page: its link, their yes to live tasks, and its first ask, so a task may be sent to it. */
+const openPage = async (interviewId: string) => {
+  const token = `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll('-', '').slice(0, 43);
+  await admin.execute(sql`insert into interviews.candidate_links
+    (id, workspace_id, interview_id, application_id, round, token_hash, created_at, expires_at)
+    select gen_random_uuid(), workspace_id, id, application_id, round, ${createHash('sha256').update(token).digest('hex')},
+      ${NOW.toISOString()}::timestamptz, ${NOW.toISOString()}::timestamptz + interval '1 day'
+    from interviews.interview where id = ${interviewId}`);
+  await admin.execute(sql`insert into interviews.candidate_consents
+    (id, workspace_id, interview_id, transcription, challenges, extra_time, wording_version, answered_at)
+    values (gen_random_uuid(), ${w1}, ${interviewId}, false, true, false, 'interview-consent@1', now())`);
+  const pages = createPageTasks({
+    db: app,
+    readJob: readJobAsSystem,
+    workspaceActive: workspaceActiveAsSystem,
+    now: () => NOW,
+  });
+  expect(await pages.pollTask(token)).toEqual({ page: null });
+  return { token, pages };
+};
+const explain = (interviewId: string, itemId: string, over: { question?: string; options?: string[] } = {}) =>
   as(LINA, w1, (ctx) =>
-    interviews.revealLiveTask(ctx, interviewId, {
-      source: { kind: 'explain_own_code', itemId, finding: 0 },
+    interviews.sendLiveTask(ctx, interviewId, {
+      source: { kind: 'explain_own_code', itemId, finding: 0, question: over.question ?? QUESTION },
+      ...(over.options && { options: over.options }),
       title: 'Explain your own code',
       aiPolicy: 'not_allowed',
       minutes: 5,
@@ -832,22 +854,17 @@ describe('Explain your own code (AIV-P2-103)', () => {
         question: QUESTION,
       },
     ]);
-    const { attemptId, token } = await explain(d.interviewId, itemId);
-    const links = createTaskLinks({
-      db: app,
-      readJob: readJobAsSystem,
-      workspaceActive: workspaceActiveAsSystem,
-      now: () => NOW,
-    });
+    const { token, pages } = await openPage(d.interviewId);
+    const { attemptId } = await explain(d.interviewId, itemId);
     // SAFETY: mutation check: pageOf returned attempt.code as stored (before the time box, with its item id) -> this test failed
-    expect((await links.openTask(token))?.code).toBeNull();
-    const page = await links.startTask(token);
+    expect((await pages.pollTask(token))?.page?.code).toBeNull();
+    const page = await pages.startTask(token);
     expect(page).toMatchObject({ scenario: QUESTION, options: null });
     expect(page?.code).toEqual({ path: PATH, startLine: 40, endLine: 92, excerpt: CODE });
     expect(JSON.stringify(page)).not.toMatch(/github|eval-harness|credalent-example/i);
     expect(JSON.stringify(page)).not.toContain(itemId);
     // The answer box is optional: nothing written still counts as explained in the call.
-    expect(await links.saveAnswer(token, { answer: '', format: 'text', disclosure: '' }, true)).toBe('sent');
+    expect(await pages.saveAnswer(token, { answer: '', format: 'text', disclosure: '' }, true)).toBe('sent');
     expect(await sentOn(d.interviewId)).toMatchObject([{ id: attemptId, code: { itemId, excerpt: CODE } }]);
     const [view] = await as(LINA, w1, (ctx) => interviews.getLiveTasks(ctx, d.interviewId));
     expect(view?.code).toEqual({ path: PATH, startLine: 40, endLine: 92 });
@@ -896,6 +913,14 @@ describe('Explain your own code (AIV-P2-103)', () => {
       );
     expect(await seen(w1)).toHaveLength(0);
     expect(await seen(w2)).toHaveLength(1);
+  });
+
+  it('a question that changed since the preview, or a multiple-choice warm-up, is refused, and no attempt is stored', async () => {
+    const d = await started();
+    const itemId = await cited(w1, d.candidateId);
+    for (const over of [{ question: 'An older question?' }, { options: ['Yes', 'No'] }])
+      await expect(explain(d.interviewId, itemId, over)).rejects.toMatchObject({ code: 'task_not_found' });
+    expect(await sentOn(d.interviewId)).toEqual([]);
   });
 
   it('only who holds the scorecard reads the files', async () => {

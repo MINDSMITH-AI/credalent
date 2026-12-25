@@ -31,11 +31,18 @@ describe('The question suggested for the candidate’s own lines (AIV-P2-103)', 
 
   it.each([
     ['other lines', { startLine: 93, endLine: 99 }],
+    ['lines partly outside those shown', { startLine: 92, endLine: 99 }],
     ['another commit', { commitSha: 'ffffff0' }],
     ['another file', { path: 'eval/run.py' }],
     ['another repository', { sourceId: 'other' }],
   ])('is not one about %s', (_, code) => {
     expect(codeQuestion(file, asked(code))).toBeUndefined();
+  });
+
+  it('is not one that also cites lines the candidate would not see', () => {
+    const set = asked({});
+    if (set.status === 'suggested') set.gaps[0]?.questions[1]?.code?.push({ ...file, path: 'eval/run.py' });
+    expect(codeQuestion(file, set)).toBeUndefined();
   });
 
   it('is none for another competency, or before questions were suggested', () => {

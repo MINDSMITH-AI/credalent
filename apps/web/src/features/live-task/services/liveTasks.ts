@@ -57,7 +57,8 @@ const tasksOf = async (ctx: WorkspaceContext, interviewId: string) => ({
 
 /**
  * "Reveal and copy link": stores the task as the preview shows it and returns its link's path (`/t/<token>`), once, for
- * the interviewer to paste into the call's chat. The scenario is the stored guide's or library's, never the browser's.
+ * the interviewer to paste into the call's chat. The scenario is the server's (the guide's, the
+ * library's or the own-code list's), never the browser's.
  */
 export async function revealTask(
   input: unknown,

@@ -293,9 +293,12 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
     const input = revealInputSchema.parse(raw);
     const { interview, consent } = await revealable(ctx, interviewId);
     const { source } = input;
+    // Never a warm-up: the explanation is evidence, and a warm-up's answer is not.
     const own =
-      source.kind === 'explain_own_code'
-        ? (await ownCodeFiles(ctx, interview)).find((f) => f.itemId === source.itemId && f.finding === source.finding)
+      source.kind === 'explain_own_code' && !input.options
+        ? (await ownCodeFiles(ctx, interview)).find(
+            (f) => f.itemId === source.itemId && f.finding === source.finding && f.question === source.question,
+          )
         : undefined;
     const picked =
       source.kind === 'explain_own_code'
@@ -328,7 +331,8 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
       throw new InterviewError('warm_up_only');
     const { token, hash } = ports.newToken();
     const attemptId = ports.newId();
-    // SAFETY: the scenario is the stored guide's or library's, never the request's: the preview is what is sent. A
+    // SAFETY: the scenario is the stored guide's or library's, or the own-code list's question for lines of the
+    // candidate's stored evidence (AIV-P2-103), never the request's: the preview is what is sent. A
     // variant's text is the request's, checked above against the drafted variant's rules and every task revealed on
     // the job, on its original's competency (no draft is stored between "Make a variant" and "Use this variant").
     await store.insert({

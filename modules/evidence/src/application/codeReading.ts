@@ -291,6 +291,9 @@ export type CreditedCode = Pick<CodeReading, 'competencyId' | 'sourceId' | 'comm
     finding: number;
   };
 
+// shortcut: the AI code readings are the only lines of a candidate's file kept (at most 20 a finding, and only on a job
+// whose reading is on), so nothing else can be explained; store longer excerpts, which `citedLinesExcerpt` cuts at 4,000
+// characters, when interviewers ask for more of a file.
 export function creditedCode(readings: readonly CodeReading[], reads: readonly RepositoryRead[]): CreditedCode[] {
   // SAFETY: only a repository with commits matched to the candidate is theirs to explain (AIV-P1-459).
   const credited = new Set(

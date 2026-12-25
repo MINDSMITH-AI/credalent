@@ -35,7 +35,7 @@ const sourceOf = ({ source }: Candidate) =>
     ? source
     : source.kind === 'library'
       ? { kind: source.kind, taskId: source.taskId }
-      : { kind: source.kind, itemId: source.itemId, finding: source.finding };
+      : { kind: source.kind, itemId: source.itemId, finding: source.finding, question: source.question };
 
 /**
  * The interviewer's live task panel (AIV-P2-055): preview a guide or library task, reveal it and copy its link, then
@@ -145,7 +145,7 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
         aiPolicy: 'not_allowed',
         minutes: OWN_CODE_MINUTES,
         code,
-        source: { kind: 'explain_own_code', itemId, finding, competencyId },
+        source: { kind: 'explain_own_code', itemId, finding, question, competencyId },
       }),
     onChange: (patch: Partial<Preview>) => setPreview((current) => current && { ...current, ...patch }),
     onCancel: () => {

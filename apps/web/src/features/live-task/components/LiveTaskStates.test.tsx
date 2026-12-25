@@ -232,7 +232,7 @@ describe('Explain your own code', () => {
       minutes: 5,
       scenario: question,
       code,
-      source: { kind: 'explain_own_code' as const, itemId: 'item-1', finding: 0, competencyId: 'c1' },
+      source: { kind: 'explain_own_code' as const, itemId: 'item-1', finding: 0, question, competencyId: 'c1' },
     };
     wrap(<LiveTaskPanel model={panel(null, { mode: 'send', preview })} />);
     expect(screen.getByRole('region', { name: 'eval/grader.py · lines 40–42' })).toBeTruthy();

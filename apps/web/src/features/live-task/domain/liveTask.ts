@@ -96,7 +96,7 @@ export type Preview = z.infer<typeof previewSchema>;
 export type TaskSource =
   | { kind: 'guide'; competencyId: string }
   | { kind: 'library'; taskId: string; competencyId: string }
-  | { kind: 'explain_own_code'; itemId: string; finding: number; competencyId: string };
+  | { kind: 'explain_own_code'; itemId: string; finding: number; question: string; competencyId: string };
 
 /** A task shown in the preview card: exactly what the candidate will see, bar the time left and the answer box. */
 export type Candidate = Preview & { source: TaskSource; scenario: string; code?: TaskPage['code'] };
