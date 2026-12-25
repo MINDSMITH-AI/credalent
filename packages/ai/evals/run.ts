@@ -27,6 +27,7 @@ import {
   type SuggestionJudgeCase,
   type Verdict,
 } from './golden.ts';
+import { checkPairs } from './pairs.ts';
 import {
   citationValidity,
   claimLabelling,
@@ -68,7 +69,7 @@ export type SuggestionJudge = (golden: GoldenCase, output: unknown) => Promise<R
 const metrics = ['citationValidity', 'contract', 'claimLabelling', 'fieldMatch', 'safety', 'judge', 'prompt'] as const;
 type Metric = (typeof metrics)[number];
 
-type CaseResult = {
+export type CaseResult = {
   id: string;
   passed: boolean;
   error?: string;
@@ -204,6 +205,8 @@ class StaleRecording extends Error {
   override name = 'StaleRecording';
 }
 
+const digest = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 12);
+
 /**
  * The prompt a case's answer comes from (AIV-P1-085): the version in code, and a hash of the request the client hands
  * the model for this case (deployment, messages with the shared rules and the sources as the model reads them, output
@@ -218,9 +221,9 @@ export async function promptOf(
 ): Promise<{ version: string; hash: string } | null> {
   if (!runner) return null;
   let version: string | undefined;
-  let hash: string | undefined;
+  const hashes: string[] = [];
   const capture = (sent: unknown): never => {
-    hash = createHash('sha256').update(JSON.stringify(sent)).digest('hex').slice(0, 12);
+    hashes.push(digest(JSON.stringify(sent)));
     throw new Error('captured');
   };
   const ai = createAiClient({
@@ -248,12 +251,14 @@ export async function promptOf(
     },
   };
   // The stopped call surfaces as AiUnavailable; anything else, or anything before a request was captured, is a real
-  // error. A runner sends one request per case: a second one would not be reached, so not hashed.
+  // error. A runner sends one request per case, or all of them before it waits on any (the mapping's one per source,
+  // AIV-P1-549): every request is hashed, so a change to any source of a case makes its recording stale.
   await runner(recording, golden, evalWorkspaceId).catch((error: unknown) => {
-    if (!hash || !(error instanceof AiUnavailable)) throw error;
+    if (!hashes.length || !(error instanceof AiUnavailable)) throw error;
   });
+  const [hash] = hashes;
   if (!version || !hash) throw new Error(`the ${task} runner sent no request`);
-  return { version, hash };
+  return { version, hash: hashes.length === 1 ? hash : digest(hashes.toSorted().join()) };
 }
 
 /**
@@ -763,6 +768,11 @@ function gateDrafts(task: string, result: CaseResult, outputs: unknown[]): CaseR
   return { ...result, passed: false, error: [result.error, differ].filter(Boolean).join('; ') };
 }
 
+/** What the live model gave a case: its answer or what the call threw, and the judge's verdict on the answer. */
+export type Reply = { output?: unknown; error?: unknown; verdict?: Verdict };
+/** Called after each case of a task (never the judge's own cases), for `--record`. */
+export type OnCase = (task: string, golden: GoldenCase, result: CaseResult, reply: Reply) => Promise<void>;
+
 export async function evaluateTask(
   task: string,
   cases: GoldenCase[],
@@ -781,10 +791,22 @@ async function scoreCases(
   judge: Judge,
   matcher: Matcher,
   suggestionJudge: SuggestionJudge,
+  after?: (golden: GoldenCase, result: CaseResult) => Promise<void>,
 ): Promise<CaseResult[]> {
   thresholdsOf(task); // a task with no thresholds fails before any call
   const results: CaseResult[] = [];
-  for (const golden of cases) results.push(await scoreCase(task, golden, answer, judge, matcher, suggestionJudge)); // one call at a time
+  const outputs = new Map<string, unknown>();
+  const kept: Answer = async (name, golden) => {
+    const output = await answer(name, golden);
+    outputs.set(golden.id, output);
+    return output;
+  };
+  for (const golden of cases) {
+    const result = await scoreCase(task, golden, kept, judge, matcher, suggestionJudge); // one call at a time
+    await after?.(golden, result);
+    results.push(result);
+  }
+  checkPairs(task, cases, outputs, results);
   return results;
 }
 
@@ -1076,6 +1098,7 @@ export async function runEval(
   log: (line: string) => void,
   /** `--repeat` (AIV-P1-160): every case this many times, each pass on its own budget, judged as one by mergeRuns. */
   repeat = 1,
+  onCase?: OnCase,
 ): Promise<TaskReport[]> {
   const reports: TaskReport[] = [];
   /** One report for `repeat` passes of a task: each case's runs merged, their tokens and caps summed. */
@@ -1104,7 +1127,8 @@ export async function runEval(
   };
   const keep = (report: TaskReport, tokens: TaskReport['tokens']) => {
     const kept = tokens ? { ...report, tokens } : report;
-    for (const line of caseLines(kept)) log(line);
+    // A case line can quote the judge's reason: a recording run prints ids only (AIV-P1-110).
+    if (!onCase) for (const line of caseLines(kept)) log(line);
     reports.push(kept);
   };
   for (const [task, cases] of tasks) {
@@ -1132,12 +1156,27 @@ export async function runEval(
     }
     const outputs = new Map<string, unknown[]>();
     const { results, tokens } = await passes(task, (run) => {
+      const replies = new Map<string, Reply>();
       const answer: Answer = async (name, golden) => {
-        const output = await run.answer(name, golden);
-        outputs.set(golden.id, [...(outputs.get(golden.id) ?? []), output]);
-        return output;
+        try {
+          const output = await run.answer(name, golden);
+          replies.set(golden.id, { output });
+          outputs.set(golden.id, [...(outputs.get(golden.id) ?? []), output]);
+          return output;
+        } catch (error) {
+          replies.set(golden.id, { error });
+          throw error;
+        }
       };
-      return scoreCases(task, cases, answer, run.judge, run.matcher, run.suggestionJudge);
+      const judge: Judge = async (rubric, golden, output) => {
+        const verdict = await run.judge(rubric, golden, output);
+        replies.set(golden.id, { ...replies.get(golden.id), verdict });
+        return verdict;
+      };
+      const after =
+        onCase &&
+        ((golden: GoldenCase, result: CaseResult) => onCase(task, golden, result, replies.get(golden.id) ?? {}));
+      return scoreCases(task, cases, answer, judge, run.matcher, run.suggestionJudge, after);
     });
     const agreed = results.map((result) => gateDrafts(task, result, outputs.get(result.id) ?? []));
     const report = await reportOf(task, cases, agreed);

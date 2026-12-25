@@ -888,6 +888,13 @@ async function seed(
       (workspace_id, source_id, rubric_version_id, competency_id, skill, grade, reason, citations)
       values (${workspaceId}, ${repositorySourceId}, ${rubric.id}, ${crypto.randomUUID()}, 'Python', 'PARTIAL',
         'single_code_file', '[]'::jsonb)`);
+    // A code reading of the candidate's repository (evidence.code_reading, AIV-P1-194).
+    await ctx.tx.execute(sql`insert into evidence.code_reading
+      (workspace_id, candidate_id, job_id, competency_id, source_id, status, commit_sha, findings, files_read,
+       files_eligible, updated_at)
+      select ${workspaceId}, candidate_id, ${crypto.randomUUID()}, ${crypto.randomUUID()}, id, 'failed', 'a1b2c3d',
+             '[]'::jsonb, 0, 1, now()
+      from evidence.source where id = ${repositorySourceId}`);
     // A mapping run, a mapped item and an evidence gap (evidence.mapping, item.mapping_id, evidence_gap, AIV-P1-027).
     const mappingId = crypto.randomUUID();
     await ctx.tx.execute(sql`insert into evidence.mapping (id, workspace_id, candidate_id, job_id, rubric_version_id,

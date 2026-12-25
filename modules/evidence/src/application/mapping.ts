@@ -17,6 +17,8 @@ import {
 } from '../domain/corroboration.ts';
 import type { EvidenceItem, SourceKind } from '../domain/evidence.ts';
 import { isSkillMention } from '../domain/cv.ts';
+import { CODE_READING_SPAN } from '../domain/codeReading.ts';
+import { withdrawReadings, type CodeReadingStore } from './codeReading.ts';
 import { groupOrigins } from '../domain/fingerprint.ts';
 import {
   awaitDefence,
@@ -152,6 +154,7 @@ const AI_KIND = {
 export type MappingPorts = Pick<Ports, 'storeFor' | 'newId' | 'now'> & {
   readStoreFor(tx: Tx): RepositoryReadStore;
   mappingStoreFor(tx: Tx): MappingStore;
+  codeReadingStoreFor(tx: Tx): CodeReadingStore;
   approvedRubric: ApprovedRubricPort;
   /**
    * What the catalogue says about each competency of the rubric, by id (AIV-P1-557: level descriptions, indicators, code
@@ -276,14 +279,15 @@ export async function comparePairs(
 }
 
 /**
- * The sources one mapping call sends, in order, and the ids of those it leaves out (AIV-P2-062): a source over
- * MAX_SOURCE_CHARS, or one that would take the call past MAX_CALL_SOURCE_CHARS. Never truncated, so no citation can
- * point past what the model saw.
+ * The sources one mapping run sends, in order, and the ids of those it leaves out (AIV-P2-062): a source over
+ * MAX_SOURCE_CHARS, or one that would take the run past MAX_CALL_SOURCE_CHARS. Never truncated, so no citation can
+ * point past what the model saw. Each source goes in its own request (AIV-P1-549), so the total now bounds what one
+ * run spends, not what one request holds.
  */
-// shortcut: a source left out only because the call's total was full is marked "too long" like an oversized one, and
+// shortcut: a source left out only because the run's total was full is marked "too long" like an oversized one, and
 // stays out while the candidate's earlier sources fill the total (reused ones too, AIV-P1-260, so a run marks the same
-// sources too long as a run that sends every source); split sources over several calls and record the two reasons apart
-// if pilot candidates hit the total.
+// sources too long as a run that sends every source); raise the total and record the two reasons apart if pilot
+// candidates hit it.
 export function fitSources<S extends { id: string; text: string }>(sources: readonly S[]) {
   const sent: S[] = [];
   const tooLong: string[] = [];
@@ -392,7 +396,10 @@ export async function mapEvidence(
     if (
       (i.source.kind !== 'interview_note' || i.competencies.length === 0) &&
       !isSkillMention(i) &&
-      i.limit !== README_LIMIT
+      i.limit !== README_LIMIT &&
+      // SAFETY: the model's own reading of the code (AIV-P1-194) is never read back as a source: mapped again it could be
+      // corroborated by another source and counted twice. Its link stays Candidate-submitted, as the reading stored it.
+      i.excerptSpan !== CODE_READING_SPAN
     )
       bySource.set(i.sourceId, [...(bySource.get(i.sourceId) ?? []), i]);
   const mapSources: MapSource[] = [];
@@ -621,6 +628,8 @@ export async function mapEvidence(
     ];
     if (JSON.stringify(settledNow.map((x) => [...x])) !== JSON.stringify([resolutions, aiFlags].map((x) => [...x])))
       throw new MappingBusy();
+    // SAFETY: before the run is published, so the re-score no longer counts them (AGENTS.md 1.6).
+    await withdrawReadings(ports.codeReadingStoreFor(tx), workspaceId, candidateId, jobId, snapshot.unmatched);
     if (previous?.digest === digest) {
       const newest = newestNow;
       if (newest) {

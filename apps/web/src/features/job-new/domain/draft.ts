@@ -644,3 +644,29 @@ export function descriptionMarks(
     }
   return { numbers: Object.fromEntries(numbered.map((row, i) => [row.id, i + 1])), citations };
 }
+
+/**
+ * The summary strip and the "Missing skills" tab (AIV-P1-698), over the kept competencies in the order the page lists
+ * them: counts, the skills under them (each name once; `forReview` those the catalogue lacks) and one weight block each.
+ * A suggested skill that was not picked is not a skill of the competency.
+ */
+export function summaryOf(rows: readonly DraftRow[], tags: readonly SkillTag[]) {
+  const kept = rows.filter((row) => !row.removed);
+  const picked = tags.filter((tag) => !tag.suggested && kept.some((row) => row.id === tag.rowId));
+  const names = (list: readonly SkillTag[]) => new Set(list.map((tag) => nameKey(tag.name))).size;
+  const desirable = kept.filter((row) => row.type === 'desirable').length;
+  return {
+    mandatory: kept.length - desirable,
+    desirable,
+    skills: names(picked),
+    forReview: names(picked.filter((tag) => tag.key === null)),
+    /** The ids of the kept competencies with no skill. */
+    missing: kept.filter((row) => !picked.some((tag) => tag.rowId === row.id)).map((row) => row.id),
+    blocks: kept.map(({ id, name, weightPercent, type }) => ({
+      id,
+      name,
+      weight: weightPercent,
+      desirable: type === 'desirable',
+    })),
+  };
+}

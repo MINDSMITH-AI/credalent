@@ -1,0 +1,110 @@
+# AIV-P1-194: Page objects, failure cases and condition waits: level 5. Synthetic repository; the grade is the synthetic senior engineer's, by hand.
+id: solid-suite
+covers: ['strong-normal']
+people: [Hessa Al Mazrouei]
+input:
+  competency:
+    name: Test automation design
+    anchors:
+      1:
+        - 'tests only check that a page loads or a call returns'
+        - 'fixed sleeps instead of waits on a condition'
+        - "tests depend on each other's order or shared state"
+      3:
+        - 'assertions on behaviour (what the user sees or the API returns), not only presence'
+        - 'each test sets up its own data in code and runs alone'
+        - 'waits on conditions, no fixed sleeps'
+        - 'runs in CI'
+      5:
+        - 'edge and failure cases covered (invalid input, timeouts, error responses)'
+        - 'clear structure (page objects, fixtures or helpers shared across specs)'
+        - 'stable in CI over its history'
+        - 'the suite catches deliberately introduced bugs (shown by mutation testing)'
+  languages: ['TypeScript']
+  paths: ['tests/pages/checkout.page.ts', 'tests/checkout.spec.ts']
+sources:
+  - id: S1
+    kind: repo
+    text: |
+      import type { Page } from '@playwright/test';
+
+      export class CheckoutPage {
+        constructor(private readonly page: Page) {}
+        total = () => this.page.getByTestId('total');
+        error = () => this.page.getByRole('alert');
+        async open(cart: string) {
+          await this.page.goto(`/checkout?cart=${cart}`);
+        }
+        async pay(card: string) {
+          await this.page.getByLabel('Card number').fill(card);
+          await this.page.getByRole('button', { name: 'Pay' }).click();
+        }
+      }
+  - id: S2
+    kind: repo
+    text: |
+      import { test, expect } from './fixtures';
+      import { CheckoutPage } from './pages/checkout.page';
+
+      test('pays and shows the total', async ({ page, cart }) => {
+        const checkout = new CheckoutPage(page);
+        await checkout.open(cart.id);
+        await checkout.pay('4242424242424242');
+        await expect(checkout.total()).toHaveText('AED 49.00');
+      });
+
+      test('rejects a declined card', async ({ page, cart }) => {
+        const checkout = new CheckoutPage(page);
+        await checkout.open(cart.id);
+        await checkout.pay('4000000000000002');
+        await expect(checkout.error()).toContainText('declined');
+      });
+
+      test('shows an error when payment times out', async ({ page, cart }) => {
+        await page.route('**/pay', (route) => route.abort('timedout'));
+        const checkout = new CheckoutPage(page);
+        await checkout.open(cart.id);
+        await checkout.pay('4242424242424242');
+        await expect(checkout.error()).toContainText('try again');
+      });
+expected:
+  match:
+    level: 5
+    reason: null
+# Hand-written recorded answer (AIV-P1-194): not recorded from a model. A live recording is owed at the next
+# `ai-eval` live run the owner starts; the prompt hash makes a prompt change refuse it.
+recorded:
+  promptVersion: evidence.readCode@1
+  promptHash: '3ead4a6b0d7e'
+  output:
+    {
+      'level': 5,
+      'reason': null,
+      'purpose': 'unclear',
+      'language': 'TypeScript',
+      'findings':
+        [
+          {
+            'anchorLevel': 5,
+            'observation': 'A page object holds the checkout locators and actions, shared by the specs.',
+            'sourceId': 'S2',
+            'startLine': 3,
+            'endLine': 14,
+          },
+          {
+            'anchorLevel': 5,
+            'observation': 'A declined card is asserted through the message the user sees.',
+            'sourceId': 'S3',
+            'startLine': 11,
+            'endLine': 16,
+          },
+          {
+            'anchorLevel': 5,
+            'observation': 'A payment timeout is forced and its recovery message asserted.',
+            'sourceId': 'S3',
+            'startLine': 18,
+            'endLine': 24,
+          },
+        ],
+      'limit': 'Two files read; does not show stability in CI or mutation testing.',
+    }

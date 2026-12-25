@@ -1,0 +1,1 @@
+ALTER TABLE "jobs"."job" ADD COLUMN "code_reading" boolean DEFAULT false NOT NULL;

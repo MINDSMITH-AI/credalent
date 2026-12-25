@@ -151,3 +151,12 @@ export const mapToCompetencyRequest = (competencies: readonly RubricCompetencyIn
   dropInvalidCitations: true,
   tidyLayout: true,
 });
+
+/**
+ * One request per source (AIV-P1-549): a source is graded on its own text and the rubric alone, so an edit to a CV
+ * never moves a repository's grade. Sent together, live, a hobby line or "living in" for "based in" in the CV turned
+ * the repository's strong, submitted link into a supporting claim in 3 of 30 runs; alone it was graded the same in 10
+ * of 10. The evidence module and the eval runner both send these.
+ */
+export const mapToCompetencyRequests = (competencies: readonly RubricCompetencyInput[], sources: readonly Source[]) =>
+  sources.map((source) => mapToCompetencyRequest(competencies, [source]));

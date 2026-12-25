@@ -1921,6 +1921,14 @@ describe('AIV-P1-354: a workspace admin sets the work week', () => {
     await expect(as(ALEX, a, (ctx) => workspaces.updateSettings(ctx, patch))).rejects.toBeInstanceOf(SettingsError);
   });
 
+  // AIV-P1-454. SAFETY: mutation check: updateSettings built the next row from the defaults, not the stored row -> this test failed (mon_fri)
+  it('Scenario: Work week survives an old writer: a settings save that names no work week keeps the stored one', async () => {
+    const c = (await newWorkspace('Gulf Week C P1-454')).id;
+    await as(ALEX, c, (ctx) => workspaces.setWorkWeek(ctx, { workWeek: 'sun_thu', reason: 'Our team works Sunday' }));
+    await as(ALEX, c, (ctx) => workspaces.updateSettings(ctx, { invitationDays: 9 }));
+    expect(await weekOf(c)).toBe('sun_thu');
+  });
+
   // SAFETY: mutation check: wrote the audit entry before writeSettings and swallowed its failure -> this test failed (changed with nothing on record)
   it('the audit write is last in its transaction: when it fails, the week stays', async () => {
     const failing = createWorkspaces(app, { ...audit, record: async () => Promise.reject(new Error('audit down')) });

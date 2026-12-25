@@ -52,12 +52,12 @@ The canvas's "Recruiter journey" page redraws the recruiter screens in Credalent
 
 The canvas page "Recruiter pilot". P1 and P2 are built; P3 is ported only for its skill tags and the actions that add or remove one, and the rest of P3 (the requirements list, the title chips, the weights bar) is a follow-up. The pilot shell the artboards draw (Jobs and Candidates nav, top search, "Ask Credalent") is not built.
 
-| Artboard file                                            | Title                                                     | Route                         | Journey |
-| -------------------------------------------------------- | --------------------------------------------------------- | ----------------------------- | ------- |
-| [`Pilot-Jobs.dc.html`](artboards/Pilot-Jobs.dc.html)     | P1 Jobs: cards in Open, Drafts and Closed                 | `/app/jobs`                   | J1      |
-| [`Pilot-JobNew.dc.html`](artboards/Pilot-JobNew.dc.html) | P2 Add a job: paste or drop the description               | `/app/jobs/new`               | J1      |
-| [`Pilot-Review.dc.html`](artboards/Pilot-Review.dc.html) | P3 Review competencies and requirements (skill tags only) | `/app/jobs/new` (Review step) | J1      |
-| [`RoleNew3.dc.html`](artboards/RoleNew3.dc.html)         | 3.2c Add a job, review: description-first (AIV-P1-697)    | `/app/jobs/new` (Review step) | J1      |
+| Artboard file                                            | Title                                                       | Route                         | Journey |
+| -------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------- | ------- |
+| [`Pilot-Jobs.dc.html`](artboards/Pilot-Jobs.dc.html)     | P1 Jobs: cards in Open, Drafts and Closed                   | `/app/jobs`                   | J1      |
+| [`Pilot-JobNew.dc.html`](artboards/Pilot-JobNew.dc.html) | P2 Add a job: paste or drop the description                 | `/app/jobs/new`               | J1      |
+| [`Pilot-Review.dc.html`](artboards/Pilot-Review.dc.html) | P3 Review competencies and requirements (skill tags only)   | `/app/jobs/new` (Review step) | J1      |
+| [`RoleNew3.dc.html`](artboards/RoleNew3.dc.html)         | 3.2c Add a job, review: description-first (AIV-P1-697, 698) | `/app/jobs/new` (Review step) | J1      |
 
 ## Case file artboards
 

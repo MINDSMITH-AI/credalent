@@ -100,7 +100,11 @@ vi.mock('@/server/features', () => ({
   featureState: async () => ({ lock: null }),
   linkedWorkspaceHas: async () => true,
 }));
-vi.mock('@/server/workspace', () => ({ getWorkspaces: () => workspaces, workspaceTimeZone: async () => 'Asia/Dubai' }));
+const zone = vi.hoisted(() => ({ current: 'Asia/Dubai' }));
+vi.mock('@/server/workspace', () => ({
+  getWorkspaces: () => workspaces,
+  workspaceTimeZone: async () => zone.current,
+}));
 vi.mock('@/server/interviews', () => ({ getInterviews: () => interviews }));
 vi.mock('@/server/intake', () => ({ getIntake: () => intake }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => jobs }));
@@ -239,6 +243,14 @@ beforeEach(() => {
 
 describe('Feature: Schedule an interview from the assistant after a preview with its clash check (AIV-P1-236)', () => {
   const input = { interviewId: INTERVIEW, startsAt: AT, interviewerId: RAMI, meetingUrl: TEAMS };
+
+  it('AIV-P1-449: the slot reads in the workspace’s own zone', async () => {
+    zone.current = 'Europe/London';
+    // Another caller, so this call does not use up one of Ayesha's 60 a minute.
+    const result = await scheduleInterview.call({ ...caller, userId: NOOR }, input);
+    expect(text(result)).toContain('Tue 8 Dec, 06:00 London time, with Rami Panel');
+    zone.current = 'Asia/Dubai';
+  });
 
   // SAFETY: mutation check: shownSchedule called scheduleInterview instead of checkSchedule -> this test failed
   it('Scenario: Preview, then schedule', async () => {

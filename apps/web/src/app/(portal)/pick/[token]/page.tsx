@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { PortalFrame } from '@/features/evidence-portal/components/PortalPage.tsx';
 import { PickClosed } from '@/features/pick-time/components/PickTimePage.tsx';
 import { loadPick } from '@/features/pick-time/services/loadPick.ts';
+import { ZoneIntl } from '@/features/shell/components/ZoneIntl.tsx';
 import { PickTime } from './PickTime.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -15,7 +16,9 @@ export default async function PickTimeRoute({ params }: PageProps<'/pick/[token]
   const { token } = await params;
   const loaded = await loadPick(token);
   return loaded.status === 'open' ? (
-    <PickTime token={token} page={loaded.page} />
+    <ZoneIntl timeZone={loaded.page.timeZone}>
+      <PickTime token={token} page={loaded.page} />
+    </ZoneIntl>
   ) : (
     <PortalFrame>
       <PickClosed reason={loaded.status} />

@@ -35,6 +35,20 @@ def test_the_task_calls_the_model_with_the_request_and_its_output_schema(
     assert schema["additionalProperties"] is False
 
 
+def test_the_code_reading_is_served_with_a_strict_schema(
+    client: TestClient, model: FakeModel, example: Callable[[str], dict[str, Any]]
+) -> None:
+    body = {**example("request.json"), "promptVersion": "evidence.readCode@1"}
+    assert client.post("/tasks/evidence.readCode", json=body, headers=AUTH).status_code == 200
+    task, _request, schema = model.calls[0]
+    assert task == "evidence.readCode"
+    # Azure strict mode: every property required and no extras, down to each finding.
+    finding = schema["properties"]["findings"]["items"]
+    for node in (schema, finding):
+        assert list(node["properties"]) == node["required"]
+        assert node["additionalProperties"] is False
+
+
 def test_an_unknown_task_is_not_found(client: TestClient, example: Callable[[str], dict[str, Any]]) -> None:
     assert client.post("/tasks/jobs.draftCompetencies", json=example("request.json"), headers=AUTH).status_code == 404
 

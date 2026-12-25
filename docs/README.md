@@ -1,12 +1,12 @@
 # Credalent documentation
 
-| Folder                                 | What is in it                                               |
-| -------------------------------------- | ----------------------------------------------------------- |
-| [`00-product/`](00-product/)           | Synthetic personas and demo cast                            |
-| [`01-design/`](01-design/)             | User journeys J0–J7 and the screen map to the design canvas |
-| [`02-architecture/`](02-architecture/) | Modules, their schemas and how they talk                    |
-| [`adr/`](adr/)                         | Architecture decision records                               |
-| [`runbooks/`](runbooks/)               | Working practice and local setup                            |
+| Folder                                 | What is in it                                                                             |
+| -------------------------------------- | ----------------------------------------------------------------------------------------- |
+| [`00-product/`](00-product/)           | Synthetic personas and demo cast                                                          |
+| [`01-design/`](01-design/)             | User journeys J0–J7 and the screen map to the design canvas                               |
+| [`02-architecture/`](02-architecture/) | Modules, their schemas and how they talk                                                  |
+| [`adr/`](adr/)                         | Architecture decision records                                                             |
+| [`runbooks/`](runbooks/)               | Working practice and local setup; [GitHub security settings](runbooks/github-security.md) |
 
 Rules live in [`../AGENTS.md`](../AGENTS.md); product in [`../PRODUCT.md`](../PRODUCT.md); design system in [`../DESIGN.md`](../DESIGN.md).
 

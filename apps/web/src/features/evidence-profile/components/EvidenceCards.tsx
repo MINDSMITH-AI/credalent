@@ -3,12 +3,17 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Card, Chain, EvidenceHighlight, NeedLevelBar, StatusBadge } from '@credalent/ui';
 import { useRef, useState, type MouseEvent } from 'react';
+import type { ReadingView } from '../domain/codeReading.ts';
 import type { DuplicateView } from '../domain/duplicates.ts';
-import type { EvidenceCard, SourceChip, SourceNoteView } from '../domain/evidenceCards.ts';
+import type { ContradictionView } from '../domain/contradictions.ts';
+import type { EvidenceCard, SourceNoteView } from '../domain/evidenceCards.ts';
 import type { NeedRow } from '../domain/needs.ts';
 import { competencyAnchor, evidenceAnchor } from '../domain/profile.ts';
+import { CodeReadings } from './CodeReadings.tsx';
+import { Contradiction, ContradictionDialog } from './Contradictions.tsx';
 import { DuplicateNotes, ResolveDialog } from './DuplicateNotes.tsx';
 import { icon } from './icon.tsx';
+import { SourceChipLink } from './SourceChipLink.tsx';
 import type { Finding } from '../domain/history.ts';
 import { FindingLines, LimitLine, Standing } from './Standing.tsx';
 
@@ -28,6 +33,9 @@ import { FindingLines, LimitLine, Standing } from './Standing.tsx';
 //   strength or tag: the artboard draws no such row (AGENTS.md 1.6: a gap to close, never a reason to reject);
 // - AIV-P1-275: a competency citing an item in a contradiction nobody resolved carries the shared StatusBadge
 //   "Contradiction: check" on its row, both sides still cited below; the artboard draws no contradiction state;
+// - AIV-P2-063: a flagged pair (Contradictions.tsx) is on the card, open or closed: both sources, "Contradiction
+//   flagged: needs a person’s check", what it does to the score, and "Resolve"; once resolved, which source stands. It
+//   takes the row badge's place. Neither Candidate nor R-Candidate draws it;
 // - only an item behind the proven level is highlighted. The artboard highlights "cut cost per request by 40%" on a row
 //   that rests on a claim; here a claim is never highlighted, whatever its strength (AGENTS.md 1.6);
 // - an item whose strength or provenance differs from the row's (the strongest proven item's) carries its own
@@ -95,30 +103,6 @@ const noteIcon = icon(
   </>,
 );
 
-/** One source of a card: a link or file opening in a new tab, plain text, or how it was checked. */
-export function SourceChipLink({ chip }: { chip: SourceChip }) {
-  const t = useTranslations('candidateProfile');
-  const via = useTranslations('evidence.sourceVia');
-  if (chip.kind === 'check') return <>{t('checked', { method: chip.method, at: chip.at })}</>;
-  if (chip.kind === 'text') return <>{chip.text}</>;
-  // From the closed catalogue only: a `via` with no message shows no suffix, never its raw value.
-  const from = chip.kind === 'link' && chip.via && via.has(chip.via) ? via(chip.via) : null;
-  return (
-    <a
-      // A file opens through the route that issues its 5-minute link and audits the access; the id is opaque.
-      href={chip.kind === 'link' ? chip.url : `/api/files/${chip.fileId}/link`}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="hover:text-text"
-    >
-      <span className="underline underline-offset-2">{chip.text}</span>
-      {/* Provenance in plain ink, inside the link so it is part of its name; never the highlighter (AGENTS.md 4). */}
-      {from && <span className="font-sans">{` · ${from}`}</span>}
-      <span className="sr-only"> {t('newTab')}</span>
-    </a>
-  );
-}
-
 /** The shared Score bar at competency size: solid to what evidence backs, hatched to what claims reach (AGENTS.md 1.6). */
 function LevelBar({ row }: { row: NeedRow }) {
   const t = useTranslations();
@@ -173,11 +157,13 @@ export function EvidenceCards({
   cards,
   notes,
   resolve,
+  contradictions,
   target = '',
   onTargetClosed,
   findings = new Map(),
   upTo = null,
   needs = [],
+  readings = {},
 }: {
   cards: EvidenceCard[];
   /** Each competency's Not shown findings (`findingsOf` of the score history), AIV-P1-473. */
@@ -187,8 +173,12 @@ export function EvidenceCards({
   /** Each competency's levels (AgainstNeed's rows): the shared bar beside its name, solid to the proven level. */
   needs?: readonly NeedRow[] | undefined;
   notes: SourceNoteView[];
+  /** The AI readings of the candidate's code by competency id (AIV-P1-195). */
+  readings?: Readonly<Record<string, readonly ReadingView[]>> | undefined;
   /** "Resolve" on a duplicate note; absent, the notes offer no action. */
   resolve?: DuplicateView | undefined;
+  /** "Resolve" on a flagged contradiction; absent, the member may not resolve it. */
+  contradictions?: ContradictionView | undefined;
   /** The element id a link names (the address's #fragment): its competency is opened, so the citation is reachable. */
   target?: string | undefined;
   /** The competency holding `target` was closed by hand: the page drops the fragment, so the same link opens it again. */
@@ -224,6 +214,12 @@ export function EvidenceCards({
       opener.current = event.currentTarget;
       resolve.onOpenChange(flagId, true);
     });
+  const onContradiction =
+    contradictions &&
+    ((comparisonId: string, event: MouseEvent<HTMLElement>) => {
+      opener.current = event.currentTarget;
+      contradictions.onOpenChange(comparisonId, true);
+    });
   const returnFocus = (event: Event) => {
     if (!opener.current?.isConnected) return;
     event.preventDefault();
@@ -258,7 +254,11 @@ export function EvidenceCards({
         {cards.map((card) => {
           const shown = open.has(card.competencyId);
           const found = findings.get(card.competencyId) ?? [];
-          const empty = card.items.length === 0 && found.length === 0;
+          const read = readings[card.competencyId] ?? [];
+          // A reading that found a level opens with the card; any other state is said without opening anything.
+          const readLevels = read.filter((r) => r.state === 'read');
+          const empty = card.items.length === 0 && found.length === 0 && readLevels.length === 0;
+          const flagged = card.pairs?.some((pair) => !pair.resolved);
           const row = levels.get(card.competencyId);
           return (
             <article
@@ -297,13 +297,20 @@ export function EvidenceCards({
                 {/* SAFETY: solid to the proven level only; a claim is the hatched range and counts zero (AGENTS.md 1.6). */}
                 {row && <LevelBar row={row} />}
                 {/* Icon, words and colour together (DESIGN.md); both sides stay cited below until a person resolves it. */}
-                {card.contradiction && (
+                {card.contradiction && !flagged && (
                   <StatusBadge status="contradiction" label={t('candidateProfile.contradictionCheck')} />
                 )}
               </div>
-              {card.items.length === 0 && <p className="text-body text-text-2">{t('candidateProfile.noEvidence')}</p>}
+              {card.items.length === 0 && !card.pairs && read.length === 0 && (
+                <p className="text-body text-text-2">{t('candidateProfile.noEvidence')}</p>
+              )}
+              <CodeReadings readings={shown ? read : read.filter((r) => r.state !== 'read')} />
+              {/* SAFETY: outside the collapsed part: a flagged source is never out of sight (AIV-P2-063). */}
+              {card.pairs?.map((pair) => (
+                <Contradiction key={pair.comparisonId} pair={pair} onResolve={onContradiction} />
+              ))}
               {shown && found.length > 0 && <FindingLines findings={found} claims={card.claims} upTo={upTo} />}
-              {shown && card.items.length > 0 && (
+              {shown && (card.items.length > 0 || card.sources.length > 0) && (
                 <>
                   <ul className="flex max-w-[72ch] flex-col gap-1.5 text-body text-text">
                     {card.items.map((item) => {
@@ -386,6 +393,13 @@ export function EvidenceCards({
         )}
         {/* One dialog for the view: a flag on two cards opens it once (AIV-P1-133). */}
         {resolve && <ResolveDialog view={resolve} onCloseAutoFocus={returnFocus} />}
+        {contradictions && (
+          <ContradictionDialog
+            view={contradictions}
+            pairs={cards.flatMap((card) => card.pairs ?? [])}
+            onCloseAutoFocus={returnFocus}
+          />
+        )}
       </section>
     </Card>
   );

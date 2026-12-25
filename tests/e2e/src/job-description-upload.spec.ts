@@ -42,7 +42,8 @@ test('J1: drop a PDF job description, review what was read, draft, save, and fin
 
   // "Draft competencies" reads the details and drafts: the job card shows what was read, editable.
   await page.getByRole('button', { name: 'Draft competencies' }).click();
-  await expect(page.getByRole('heading', { name: 'From your job description · 4 competencies' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What Credalent took out' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Competencies', exact: true }).locator(':scope > li')).toHaveCount(4);
   await page.getByRole('button', { name: 'Edit job details' }).click();
   await expect(page.getByLabel('Job title')).toHaveValue('Senior AI Engineer');
   await expect(page.getByLabel('Location')).toHaveValue('Dubai');

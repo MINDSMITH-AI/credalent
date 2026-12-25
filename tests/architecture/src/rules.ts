@@ -19,6 +19,23 @@ export const FORBIDDEN_MODULE_IMPORTS: Record<string, string[]> = {
   assistant: ['billing', 'portfolio', 'ops'],
 };
 
+/**
+ * Modules that neither score nor rank, so the pairs above do not bind them (AIV-P2-069). A new module goes in one list or
+ * the other, or boundaries.test.ts fails. `portfolio` is reserved: the name of the candidate Plus module not built yet.
+ */
+export const NOT_RANKING_MODULES = [
+  'audit',
+  'billing',
+  'candidate-accounts',
+  'candidates',
+  'files',
+  'identity',
+  'insights',
+  'notifications',
+  'ops',
+  'workspaces',
+];
+
 // AIV-P5-042 (ADR-023 point 7): the modules that score, rank or feed them (the keys above; add a module split out later
 // there) never name the billing schema or its tables, so a direct query cannot get round the import rule, and never name
 // a paid value, so no scoring or ranking function can take one as an argument.

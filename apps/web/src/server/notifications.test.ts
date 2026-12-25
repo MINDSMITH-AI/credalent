@@ -10,9 +10,12 @@ import { getCopyableTexts, getNotifications } from './notifications';
 
 let outbound: 'on' | 'off' = 'off';
 // The config the module was built with, kept here: the module is built once and kept.
-const built = vi.hoisted(() => ({ config: undefined as { branding: (ctx: object) => Promise<unknown> } | undefined }));
+type Config = { branding: (ctx: object) => Promise<unknown>; timeZone: (ctx: object) => Promise<string> };
+const built = vi.hoisted(() => ({ config: undefined as Config | undefined }));
+const timeZoneAsSystem = vi.hoisted(() => vi.fn(async () => 'Europe/London'));
+vi.mock('@credalent/workspaces/composition', () => ({ timeZoneAsSystem }));
 const createNotifications = vi.hoisted(() =>
-  vi.fn((config: { branding: (ctx: object) => Promise<unknown> }) => {
+  vi.fn((config: Config) => {
     built.config = config;
     return { queueEmail: () => undefined, renderText: () => undefined, deleteUrl: () => undefined };
   }),
@@ -88,6 +91,15 @@ const branding = (tx: object = {}, workspaceId = 'w1') => {
   return built.config?.branding({ tx, workspaceId });
 };
 const GTP = { name: 'Gulf Talent Partners', accent: 'teal' };
+
+// AIV-P1-449
+it('wires the sending workspace’s own time zone into every email', async () => {
+  outbound = 'on';
+  getNotifications();
+  const tx = {};
+  expect(await built.config?.timeZone({ tx, workspaceId: 'w1' })).toBe('Europe/London');
+  expect(timeZoneAsSystem).toHaveBeenCalledWith(tx, 'w1');
+});
 
 describe('The email branding the app wires into the notifications module', () => {
   // SAFETY: mutation check: dropped the image/png check -> this test failed (the SVG logo’s id was passed)

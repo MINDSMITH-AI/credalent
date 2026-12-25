@@ -79,6 +79,7 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
       hiringOwner={loadedJob?.hiringOwner ?? null}
       invitedOwner={loadedJob?.invitedOwner?.name ?? null}
       canEdit={loaded.canEdit}
+      codeReading={loaded.codeReading}
       approver={loaded.approver}
       link={reviewLink(query)}
       // Add a job moved here after its save (AIV-P1-481): "Job saved", once.

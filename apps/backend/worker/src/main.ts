@@ -67,7 +67,7 @@ const { createFeatureGate, firstEvidenceCheck, holdEvidenceChecks, remindable } 
 type MappingRequest = import('./featureGate.ts').MappingRequest;
 const { ServiceBusClient } = await import('@azure/service-bus');
 const { PersonCreatedV1, PersonErasedV1, PersonErasureRequestedV1 } = await import('@credalent/candidates');
-const { createAiClient, providerFromEnv } = await import('@credalent/ai');
+const { aiServiceFromEnv, createAiClient, fakeService, providerFromEnv } = await import('@credalent/ai');
 const { ASSESSMENT_QUEUE, createAssessmentHandlers, createGuideDrafter, createMatchReads, readAssessmentAsSystem } =
   await import('@credalent/assessment/composition');
 const { createAudit } = await import('@credalent/audit/composition');
@@ -85,6 +85,7 @@ const {
   ContradictionResolvedV1,
   EvidenceMappedV1,
   EvidenceMappingFailedV1,
+  EvidenceCodeReadingRequestedV1,
   EvidenceMappingRequestedV1,
   EvidenceRecordedV1,
   EvidenceRequestAnsweredV1,
@@ -100,6 +101,7 @@ const {
   createApplicationReceivedHandler,
   createReleasedReadsHandler,
   createMatchEvidence,
+  createCodeReadingHandlers,
   createEvidenceMappingHandlers,
   createEvidenceSearchHandler,
   createFileReadHandlers,
@@ -120,7 +122,6 @@ const {
 const { createIdentity } = await import('@credalent/identity/composition');
 const { DecisionChangedV1, DecisionsRecordedV1, HireCompletedV1, PackMembersAddedV1, PackReadyV1 } =
   await import('@credalent/decisions');
-const { defaultTimeZone } = await import('@credalent/i18n');
 const {
   createPackReminderSweep,
   createPackSummaryHandlers,
@@ -162,13 +163,15 @@ const {
   createWorkspaceDirectory,
   createWorkspaces,
   settingsAsSystem,
+  timeZoneAsSystem,
 } = await import('@credalent/workspaces/composition');
-const { CatalogueEvalRequestedV1, JobPublishedV1, JobUnpublishedV1, RubricApprovedV1 } =
+const { CatalogueEvalRequestedV1, JobCodeReadingOnV1, JobPublishedV1, JobUnpublishedV1, RubricApprovedV1 } =
   await import('@credalent/jobs');
 const {
   CATALOGUE_EVAL_QUEUE,
   createApprovedRubricReads,
   createCatalogueEvalHandler,
+  readCodeReadingOnAsSystem,
   createJobs,
   readJobAsSystem,
   readJobDomainAsSystem,
@@ -231,6 +234,10 @@ const OUTBOXES = [
 const model = env.AZURE_OPENAI_RESOURCE_NAME !== undefined || env.AI_PROVIDER === 'fake';
 const mapping = mapsEvidence({ model, githubApp: !!githubApp, fileReading });
 const catalogueEval = model && env.CATALOGUE_EVAL === 'on';
+// The code reading (AIV-P1-194) needs the reader app, mapping (to re-score) and the Python AI service, which the fake
+// provider stands in for locally and in tests.
+const aiService = aiServiceFromEnv(process.env);
+const codeReading = mapping && !!githubApp && (!!aiService || env.AI_PROVIDER === 'fake');
 const QUEUES: Record<string, string> = {
   // Nothing handles a new person yet: completed on arrival by `acknowledgeUnhandled`, its row kept in candidates.outbox.
   [PersonCreatedV1.type]: UNHANDLED_QUEUE,
@@ -288,6 +295,11 @@ const QUEUES: Record<string, string> = {
   // The catalogue draft eval (AIV-P2-048) runs only with a model and CATALOGUE_EVAL=on; otherwise its requests wait in
   // jobs.outbox, and the page says the run could not run once it times out.
   ...(catalogueEval && { [CatalogueEvalRequestedV1.type]: CATALOGUE_EVAL_QUEUE }),
+  // The code reading turned on for a job, and each reading asked for (AIV-P1-194): otherwise they wait in their outboxes.
+  ...(codeReading && {
+    [JobCodeReadingOnV1.type]: EVIDENCE_QUEUE,
+    [EvidenceCodeReadingRequestedV1.type]: EVIDENCE_QUEUE,
+  }),
   ...(githubApp && {
     [RepositoryReadRequestedV1.type]: EVIDENCE_QUEUE,
     [RepositoryRefreshRequestedV1.type]: EVIDENCE_QUEUE,
@@ -419,7 +431,7 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
   createEvidenceCheckMeterHandler({
     event: EvidenceMappedV1,
     pilot: env.PILOT_MODE === 'on',
-    timeZoneOf: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).timeZone,
+    timeZoneOf: timeZoneAsSystem,
     now,
   }) as (typeof CONSUMERS)[string][number],
 );
@@ -444,7 +456,7 @@ const scheduler = createScheduler(outboxBus.senderFor);
 // This month's evidence checks (AIV-P5-045), for the guard's quota.
 const usage = createUsage(sideDb, {
   pilot: env.PILOT_MODE === 'on',
-  timeZoneOf: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).timeZone,
+  timeZoneOf: timeZoneAsSystem,
   now,
 });
 // Whether this mapping is an application's first evidence check, the only kind the quota holds.
@@ -652,6 +664,25 @@ if (env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY && env.GITHUB_APP_INSTALLATI
     createProfileExpansionHandler({ github, scheduler, now, ...testingReads }),
     createRepositoryRefreshHandler({ github, scheduler, now, ...testingReads }),
   );
+  if (codeReading) {
+    const provider = providerFromEnv(process.env, appCredential);
+    evidenceHandlers.push(
+      ...createCodeReadingHandlers({
+        ai: createAiClient({
+          provider,
+          service: aiService ?? fakeService(provider),
+          budget: createAiTokenBudget(sideDb),
+        }),
+        github,
+        readingOn: readCodeReadingOnAsSystem,
+        ...createApprovedRubricReads(),
+        applications: createApplicationReads(),
+        readPerson: readPersonAsSystem,
+        scheduler,
+        now,
+      }),
+    );
+  }
 }
 // shortcut: without the GitHub App, repository reads (and, without CV parsing too, arrivals) wait unsent in their
 // outboxes until the owner provisions the app and its Key Vault secrets (AIV-P1-074).
@@ -850,8 +881,6 @@ let purgedAt = 0;
 // The shortlist reminders after their answer-by day (AIV-P1-268), every 10 minutes on the worker's one replica. Only
 // links whose email was queued are reminded: where OUTBOUND is off none was, so nothing is (as the evidence follow-ups'
 // shortcut above says, the worker reads no OUTBOUND).
-// shortcut: every workspace's day ends at Asia/Dubai midnight (defaultTimeZone); read the workspace's time zone once
-// workspaces have one.
 const remindShortlists = systemConsumer(
   'remind shared shortlists past their answer-by day: every active workspace in its own transaction, under its RLS',
   createPackReminderSweep({
@@ -860,7 +889,7 @@ const remindShortlists = systemConsumer(
     reminders: createReminderQueue({ encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY, now }),
     // AIV-P5-043
     workspaceIds: async () => remindable(gate, await createWorkspaceDirectory(appDb).listStatuses()),
-    timeZone: defaultTimeZone,
+    timeZone: timeZoneAsSystem,
     now,
   }),
 );

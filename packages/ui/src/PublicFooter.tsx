@@ -6,7 +6,7 @@ export type PublicFooterProps = {
   /** "© 2026 Credalent". */
   copyright: string;
   wordmark?: string;
-  /** "Data stays in the UAE". */
+  /** "Data stays in the UAE"; empty on dev and test, which make no such claim (AIV-P1-454). */
   residency: string;
   navLabel: string;
   /** The page's own links, then Privacy, Terms and Contact; the audience switch (For candidates, For recruiters) is one of them. */
@@ -39,7 +39,7 @@ export function PublicFooter({
         {wordmark && <Logo wordmark={wordmark} />}
         <p className="flex flex-col text-meta">
           <span>{copyright}</span>
-          <span>{residency}</span>
+          {residency && <span>{residency}</span>}
         </p>
         <nav aria-label={navLabel}>
           <ul className="flex flex-wrap gap-x-5">

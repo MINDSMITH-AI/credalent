@@ -260,7 +260,7 @@ export function createPackReminderSweep(config: {
   };
   /** The active workspaces' opaque ids: a suspended workspace's links read as revoked, so nobody is chased. */
   workspaceIds(): Promise<string[]>;
-  timeZone: string;
+  timeZone: ReminderPorts['timeZone'];
   now?: () => Date;
 }): () => Promise<{ workspaces: number; reminded: number }> {
   const ports: ReminderPorts = {

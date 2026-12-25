@@ -55,9 +55,9 @@ export function useDraftRows(catalogue: CatalogueContent, jobType: string | null
     setAllRows((current) => balanced(next(current), held));
   };
   // The recruiter's own change to the list: says so when it moved a weight that was already there (AIV-P1-E23).
-  const changeRows = (next: (current: DraftRow[]) => DraftRow[]) => {
-    const after = balanced(next(allRows), typed);
-    setRows(next);
+  const changeRows = (next: (current: DraftRow[]) => DraftRow[], held: readonly string[] = typed) => {
+    const after = balanced(next(allRows), held);
+    setRows(next, held);
     setRebalanced(
       after.some(
         (row) =>
@@ -151,6 +151,12 @@ export function useDraftRows(catalogue: CatalogueContent, jobType: string | null
         if (change.weightPercent !== undefined) setTyped((held) => [...held.filter((t) => t !== id), id]);
         setIndustryUndo(null);
         setAllRows((current) => current.map((r) => (r.id === id ? next : r)));
+      },
+      /** The weight stepper (AIV-P1-698): the stepped weight holds, and the others share the rest at once. */
+      onStep: (id: string, weightPercent: number) => {
+        const held = [...typed.filter((t) => t !== id), id];
+        setTyped(held);
+        changeRows((current) => current.map((row) => (row.id === id ? { ...row, weightPercent } : row)), held);
       },
       /** "Not this industry" or "Add industry skills": the previous pack's suggestions give way to this one's, or none. */
       onIndustry: (key: string | null) => {

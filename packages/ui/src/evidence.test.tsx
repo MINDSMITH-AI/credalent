@@ -352,3 +352,30 @@ describe('Scenario: A span can be drawn struck through, never over cited words (
     expect(container.textContent).toBe(`cited ${body}Your job description`);
   });
 });
+
+const ringedHighlight = (selected: string | null) => (
+  <EvidenceHighlight
+    text="You ship assistants. You run evals."
+    citations={[
+      { start: 0, end: 20, sourceId: 'a' },
+      { start: 21, end: 35, sourceId: 'b' },
+    ]}
+    markLabel="cited"
+    source="Your job description"
+    selected={selected}
+  />
+);
+
+describe('Scenario: The open one of several highlights carries a ring, and stays identifiable (AIV-P1-698)', () => {
+  it('rings only the selected source, keeping its underline, and rings none without one', () => {
+    const { container, rerender } = render(ringedHighlight('b'));
+    const ringed = container.querySelectorAll('mark[data-selected]');
+    expect([...ringed].map((m) => m.getAttribute('data-source-id'))).toEqual(['b']);
+    expect(ringed[0]?.className).toContain('data-selected:outline-brand');
+    // A box-shadow ring vanishes under forced colours.
+    expect(ringed[0]?.className).not.toContain('ring-');
+    expect(ringed[0]?.className).toContain('underline');
+    rerender(ringedHighlight(null));
+    expect(container.querySelector('mark[data-selected]')).toBeNull();
+  });
+});

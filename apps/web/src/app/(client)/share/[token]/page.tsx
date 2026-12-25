@@ -1,5 +1,6 @@
 import { ClientLinkLimited, ClientLinkLocked } from '@/features/decision-pack/components/ClientPack.tsx';
 import { loadClientShare } from '@/features/decision-pack/services/loadClientShare.ts';
+import { ZoneIntl } from '@/features/shell/components/ZoneIntl.tsx';
 import { notFound } from 'next/navigation';
 import { ClientShare } from './ClientShare.tsx';
 
@@ -14,13 +15,15 @@ export default async function ClientSharePage({ params }: PageProps<'/share/[tok
   if (loaded.status === 'locked') return <ClientLinkLocked />;
   if (loaded.status !== 'open') notFound();
   return (
-    <ClientShare
-      token={token}
-      view={loaded.view}
-      share={loaded.share}
-      sent={loaded.sent}
-      decided={loaded.decided}
-      brand={loaded.brand}
-    />
+    <ZoneIntl timeZone={loaded.timeZone}>
+      <ClientShare
+        token={token}
+        view={loaded.view}
+        share={loaded.share}
+        sent={loaded.sent}
+        decided={loaded.decided}
+        brand={loaded.brand}
+      />
+    </ZoneIntl>
   );
 }

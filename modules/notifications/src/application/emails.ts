@@ -70,8 +70,11 @@ export type QueuePorts = {
     template: T,
     data: TemplateData[T],
     sender: Sender,
-    branding?: EmailBranding,
+    branding: EmailBranding | undefined,
+    timeZone: string,
   ): Promise<Rendered>;
+  /** The sending workspace's time zone (AIV-P1-449), read in `ctx.tx`: every time an email prints is in it. */
+  timeZone(ctx: { tx: Tx; workspaceId: string }): Promise<string>;
   /**
    * The sending workspace's branding, read in `ctx.tx`: the transaction scoped to `ctx.workspaceId` (AIV-P2-078).
    * Undefined where the app wires no branding: the sender's workspace name, the ink accent and the initials.
@@ -99,7 +102,8 @@ export async function renderOnly<T extends TemplateName>(
   template: T,
   rawData: TemplateData[T],
   rawSender: Sender,
-  branding?: EmailBranding,
+  branding: EmailBranding | undefined,
+  timeZone: string,
 ): Promise<Rendered> {
   const schema = TEMPLATES[template];
   if (!schema) throw new EmailError('unknown_template');
@@ -108,7 +112,7 @@ export async function renderOnly<T extends TemplateName>(
     throw new EmailError('invalid_data', [...new Set(data.error.issues.map((issue) => issue.path.join('.')))]);
   const sender = senderSchema.safeParse(rawSender);
   if (!sender.success) throw new EmailError('invalid_address');
-  return render(template, data.data as TemplateData[T], sender.data, branding);
+  return render(template, data.data as TemplateData[T], sender.data, branding, timeZone);
 }
 
 /** The plain text `renderOnly` gives: what a person copies (AIV-P1-307). */
@@ -117,7 +121,8 @@ export const renderText = async <T extends TemplateName>(
   template: T,
   rawData: TemplateData[T],
   rawSender: Sender,
-): Promise<string> => (await renderOnly(render, template, rawData, rawSender)).text;
+  timeZone: string,
+): Promise<string> => (await renderOnly(render, template, rawData, rawSender, undefined, timeZone)).text;
 
 /**
  * Validates, renders and seals the email, then writes the queued row and its outbox event in the caller's
@@ -144,7 +149,8 @@ export async function queueEmail<T extends TemplateName>(
   // In the caller's own workspace transaction: an email carries its sender's branding and no other workspace's.
   // Credalent's own emails show none, so none is read for them.
   const branding = CREDALENT_OWN.has(input.template) ? undefined : await ports.branding(ctx);
-  const rendered = await ports.render(input.template, data.data as TemplateData[T], sender.data, branding);
+  const zone = await ports.timeZone(ctx);
+  const rendered = await ports.render(input.template, data.data as TemplateData[T], sender.data, branding, zone);
   // Only calendar files, 64 KB at most (AIV-P2-091): refused before anything is written.
   if (rendered.attachments && !attachments.safeParse(rendered.attachments).success)
     throw new EmailError('invalid_data', ['attachments']);
@@ -154,11 +160,31 @@ export async function queueEmail<T extends TemplateName>(
   const sentAt = ports.now();
   const reminders: Rendered[] | undefined = request
     ? [
-        await ports.render('evidence-request-reminder', { ...request, sentAt, last: false }, sender.data, branding),
-        await ports.render('evidence-request-reminder', { ...request, sentAt, last: true }, sender.data, branding),
+        await ports.render(
+          'evidence-request-reminder',
+          { ...request, sentAt, last: false },
+          sender.data,
+          branding,
+          zone,
+        ),
+        await ports.render(
+          'evidence-request-reminder',
+          { ...request, sentAt, last: true },
+          sender.data,
+          branding,
+          zone,
+        ),
       ]
     : shortlist?.answerBy
-      ? [await ports.render('pack-reminder', { ...shortlist, answerBy: shortlist.answerBy }, sender.data, branding)]
+      ? [
+          await ports.render(
+            'pack-reminder',
+            { ...shortlist, answerBy: shortlist.answerBy },
+            sender.data,
+            branding,
+            zone,
+          ),
+        ]
       : booked
         ? [
             await ports.render(
@@ -166,6 +192,7 @@ export async function queueEmail<T extends TemplateName>(
               { jobTitle: booked.jobTitle, round: booked.round, scheduledAt: booked.scheduledAt, link: booked.link },
               sender.data,
               branding,
+              zone,
             ),
           ]
         : undefined;

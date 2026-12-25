@@ -70,7 +70,9 @@ vi.mock('@/server/evidence', () => ({
     listCandidateCvs: fake.storedCvs,
     getEvidenceMapping: fake.mapping,
     listReferences: fake.references,
+    listComparisons: async () => [],
     listAuthorshipChecks: fake.checks,
+    listCodeReadings: async () => [],
     listListedProfiles: fake.listed,
     listUnavailableRepositoryReads: fake.unavailable,
     listWorkLinks: fake.workLinks,
@@ -331,6 +333,16 @@ describe('loadProfile: the CV while it is read (AIV-P1-165 §7, §11)', () => {
     expect(fake.downloadStates).toHaveBeenCalledTimes(1);
   });
 
+  // SAFETY: mutation check: set canResolveContradictions for every role -> this test failed
+  it('only an admin or recruiter may resolve a flagged contradiction (AIV-P2-063)', async () => {
+    assessed();
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ canResolveContradictions: true });
+    for (const role of ['hiring_owner', 'interviewer']) {
+      ctx.role = role;
+      expect(await loadProfile(SARA, JOB)).not.toHaveProperty('canResolveContradictions');
+    }
+  });
+
   // SAFETY: mutation check: set canRateAi true for every role -> this test failed
   it('everyone on the job but an interviewer may give AI feedback (AIV-P1-126)', async () => {
     assessed();
@@ -446,6 +458,7 @@ describe('loadProfile', () => {
       archived: false,
       canArchive: true,
       canRename: true,
+      canResolveContradictions: true,
       canRequestEvidence: true,
       canRateAi: true,
       resultId: 'result-sara',

@@ -85,6 +85,7 @@ const queuePorts = (attachment: { name: string; contentType: string; content: st
   ({
     render: vi.fn(async () => ({ ...body('booked'), attachments: [attachment] })),
     branding: async () => ({ accent: 'ink', logoUrl: null }),
+    timeZone: async () => 'Asia/Dubai',
     seal: vi.fn(() => 'sealed'),
     hash: () => 'hash',
     insert: vi.fn(async () => {}),
@@ -116,6 +117,7 @@ describe('a shortlist reminder', () => {
     const p = {
       render,
       branding: vi.fn(async () => branding),
+      timeZone: vi.fn(async () => 'Europe/London'),
       seal: vi.fn((value: SealedEmail) => JSON.stringify(value)),
       hash: () => 'hash',
       insert: vi.fn(async () => undefined),
@@ -143,6 +145,9 @@ describe('a shortlist reminder', () => {
     // AIV-P2-078: the sending workspace's branding, read in its own transaction, on the email and its sealed reminder.
     expect(p.branding).toHaveBeenCalledWith(ctx);
     expect(render.mock.calls.map((call) => (call as unknown[])[3])).toEqual([branding, branding]);
+    // AIV-P1-449: the email and the reminders sealed with it are rendered in the workspace's own zone.
+    expect(p.timeZone).toHaveBeenCalledWith(ctx);
+    expect(render.mock.calls.map((call) => (call as unknown[])[4])).toEqual(['Europe/London', 'Europe/London']);
     expect(p.seal).toHaveBeenCalledWith(expect.objectContaining({ reminders: [body('pack-reminder')] }));
     expect(p.publishQueued).toHaveBeenCalledWith(ctx.tx, expect.objectContaining({ id: 'm4' }), notBefore);
   });
@@ -154,6 +159,7 @@ it("queueEmail reads no branding for Credalent's own email", async () => {
     ...queuePorts({ name: 'x.ics', contentType: 'text/calendar', content: '' }),
     render: vi.fn(async () => body('approved')),
     branding: vi.fn(async () => undefined),
+    timeZone: async () => 'Asia/Dubai',
   };
   await queueEmail(p, ctx, {
     template: 'workspace-approved',
@@ -163,7 +169,7 @@ it("queueEmail reads no branding for Credalent's own email", async () => {
     data: { link: 'https://credalent.example/app' },
   });
   expect(p.branding).not.toHaveBeenCalled();
-  expect(p.render).toHaveBeenCalledWith('workspace-approved', expect.anything(), replyTo, undefined);
+  expect(p.render).toHaveBeenCalledWith('workspace-approved', expect.anything(), replyTo, undefined, 'Asia/Dubai');
 });
 
 describe('queueEmail with an attachment', () => {
@@ -201,6 +207,7 @@ describe('queueEmail with an attachment', () => {
       { jobTitle: 'Senior AI Engineer', round: 2, scheduledAt: input.data.scheduledAt, link: input.data.link },
       replyTo,
       expect.anything(),
+      'Asia/Dubai',
     );
     expect(p.seal).toHaveBeenCalledWith(expect.objectContaining({ reminders: [expect.anything()] }));
     const r = ports({ ...original, template: 'interview-scheduled' }, { ...sealed, reminders: [body('overdue')] });
@@ -360,6 +367,7 @@ const scheduledQueuePorts = () =>
   ({
     render: vi.fn(async (template: string) => body(template)),
     branding: vi.fn(async () => undefined),
+    timeZone: async () => 'Asia/Dubai',
     seal: () => 'sealed',
     hash: () => 'hash',
     insert: vi.fn(async () => undefined),
@@ -577,13 +585,15 @@ describe('renderOnly', () => {
 
   it('renders the validated data with the branding it is given', async () => {
     const render = vi.fn(async () => body('preview'));
-    expect(await renderOnly(render, 'pack-shared', data, replyTo, branding)).toEqual(body('preview'));
-    expect(render).toHaveBeenCalledWith('pack-shared', data, replyTo, branding);
+    expect(await renderOnly(render, 'pack-shared', data, replyTo, branding, 'Europe/London')).toEqual(body('preview'));
+    expect(render).toHaveBeenCalledWith('pack-shared', data, replyTo, branding, 'Europe/London');
   });
 
   it('refuses data the email would refuse, before rendering', async () => {
     const render = vi.fn(async () => body('preview'));
-    await expect(renderOnly(render, 'pack-shared', { ...data, count: 0 }, replyTo)).rejects.toBeInstanceOf(EmailError);
+    await expect(
+      renderOnly(render, 'pack-shared', { ...data, count: 0 }, replyTo, undefined, 'Europe/London'),
+    ).rejects.toBeInstanceOf(EmailError);
     expect(render).not.toHaveBeenCalled();
   });
 });
