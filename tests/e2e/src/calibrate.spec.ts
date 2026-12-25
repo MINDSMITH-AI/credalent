@@ -12,7 +12,7 @@ import type { Locator, Page } from '@playwright/test';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
-import { expect, test } from './csp.ts';
+import { expect as baseExpect, test } from './csp.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
@@ -33,6 +33,13 @@ const PEOPLE = [
   'Maria Santos',
   'Rana Malik',
 ] as const;
+// Every wait here follows a server action or a page read, and the page sends those one at a time: beside other workers
+// on `next dev` one takes seconds, and several queue. The 30 s CI already gives every wait (playwright.config.ts).
+const expect = baseExpect.configure({ timeout: 30_000 });
+// Unique to the test and its worker (AIV-P1-739): two workers that start in one millisecond otherwise share a creator
+// address, so both tests sign in as one person and one of them opens the other's workspace.
+const newStamp = () => Date.now() * 100 + test.info().parallelIndex;
+
 const REASON = 'Product judgement the CV undersells.';
 const LOWER = 'Little backed evidence for the weight it carries.';
 
@@ -175,10 +182,23 @@ const view = (card: Locator, name: string) => card.getByRole('radio', { name, ex
 /** The icon button a person presses: the radio's label, as its input is visually hidden. */
 const press = (card: Locator, name: string) => view(card, name).locator('xpath=..').click();
 const ranking = (page: Page) => page.getByRole('table', { name: 'Ranked candidates' });
+/**
+ * Waits until the page has finished what it starts by itself after a load (AIV-P1-739): it asks the server for the
+ * suggested change when it opens, and the section is `aria-busy` until the answer is in. Proven: a reload fails with
+ * `net::ERR_ABORTED` when the page had already started a load of its own, which ours then replaces. Measured: the
+ * second reload came 90 to 220 ms after the first, with that opening request still in flight every time. Not captured:
+ * what starts the page's own load in a full run; likely `next dev` reloading a page whose scripts it rebuilt. So this
+ * narrows the window and does not close it: a rebuild between this wait and the reload could still abort it.
+ */
+async function settled(page: Page) {
+  const suggestion = page.getByRole('region', { name: 'Suggested scoring guide change' });
+  await expect(suggestion).toBeVisible();
+  await expect(suggestion).not.toHaveAttribute('aria-busy', 'true');
+}
 
 test('J2 Calibrate: six cards, a reason for a disagreement, nothing in the ranking changes', async ({ page }) => {
   test.setTimeout(300_000);
-  const stamp = Date.now();
+  const stamp = newStamp();
   const creator = `ap+calibrate-${stamp}@example.com`;
   const { workspaceId, creatorUserId } = await approvedWorkspace(creator, 'J2 workspace');
   const jobId = await jobWith(creatorUserId, workspaceId, 'Senior AI Engineer', PEOPLE, stamp);
@@ -188,13 +208,13 @@ test('J2 Calibrate: six cards, a reason for a disagreement, nothing in the ranki
 
   await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  await expect(ranking(page)).toBeVisible({ timeout: 30_000 });
+  await expect(ranking(page)).toBeVisible();
   // The table first draws as its loading shape (aria-busy), not the rows: snapshot the rows.
-  await expect(ranking(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 });
+  await expect(ranking(page)).not.toHaveAttribute('aria-busy', 'true');
   const rankingBefore = await ranking(page).innerText();
 
   await page.goto(`/app/jobs/${jobId}/calibrate`);
-  await expect(page).toHaveTitle('Calibrate · Senior AI Engineer · Credalent', { timeout: 30_000 });
+  await expect(page).toHaveTitle('Calibrate · Senior AI Engineer · Credalent');
   // Scenario: the page for Senior AI Engineer: six cards in rank order.
   const six = cards(page);
   await expect(six).toHaveCount(6);
@@ -243,6 +263,7 @@ test('J2 Calibrate: six cards, a reason for a disagreement, nothing in the ranki
   await expectAccessible(page);
 
   // The saved views come back after a reload, in the cards.
+  await settled(page);
   await page.reload();
   await expect(view(cards(page).first(), 'Should be higher')).toBeChecked();
   await expect(
@@ -254,6 +275,7 @@ test('J2 Calibrate: six cards, a reason for a disagreement, nothing in the ranki
   // Scenario: Calibrate shows agreement with its basis (AIV-P1-513). A second recruiter agrees with all six: the first
   // card (higher) and the last (lower) differ, the other four agree, so 4 of 6 double-scored agree.
   await secondScorerAgrees(workspaceId, creatorUserId, jobId, `hassan+calibrate-${stamp}@example.com`);
+  await settled(page);
   await page.reload();
   const kpi = (label: string) => page.getByText(label, { exact: true }).locator('xpath=..');
   await expect(kpi('Scorers agree')).toContainText('67%Observed');
@@ -292,7 +314,7 @@ test('J2 Calibrate: six cards, a reason for a disagreement, nothing in the ranki
 // views are not in its counts.
 test('J2 Calibrate with AI: drafts to confirm, one blank, one edited', async ({ page }) => {
   test.setTimeout(300_000);
-  const stamp = Date.now();
+  const stamp = newStamp();
   const creator = `ap+calibrate-ai-${stamp}@example.com`;
   const { workspaceId, creatorUserId } = await approvedWorkspace(creator, `Calibrate AI ${stamp}`);
   const jobId = await jobWith(creatorUserId, workspaceId, 'Senior AI Engineer', PEOPLE, stamp);
@@ -301,19 +323,19 @@ test('J2 Calibrate with AI: drafts to confirm, one blank, one edited', async ({ 
 
   await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  await expect(ranking(page)).toBeVisible({ timeout: 30_000 });
+  await expect(ranking(page)).toBeVisible();
   // The table first draws as its loading shape (aria-busy), not the rows: snapshot the rows.
-  await expect(ranking(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 });
+  await expect(ranking(page)).not.toHaveAttribute('aria-busy', 'true');
   const rankingBefore = await ranking(page).innerText();
   await page.goto(`/app/jobs/${jobId}/calibrate`);
-  await expect(page.getByText(/Check six candidates/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Check six candidates/)).toBeVisible();
   const ai = page.getByRole('button', { name: 'Calibrate with AI' });
   await hydrated(ai);
   const preview = page.getByRole('region', { name: 'Views drafted by AI' });
 
   // Scenario: Draft and confirm all: each card prefilled, its view in words and its cited sources; nothing stored yet.
   await ai.click();
-  await expect(preview).toBeVisible({ timeout: 30_000 });
+  await expect(preview).toBeVisible();
   const drafts = preview.locator('ol > li');
   await expect(drafts).toHaveCount(6);
   await expect(preview.getByText(/^Drafted by AI: /)).toHaveCount(5);
@@ -340,7 +362,7 @@ test('J2 Calibrate with AI: drafts to confirm, one blank, one edited', async ({ 
   await expect(confirm).toBeEnabled();
 
   await confirm.click();
-  await expect(preview).toHaveCount(0, { timeout: 30_000 });
+  await expect(preview).toHaveCount(0);
   // Five stored: four drafts unchanged (three agree, one higher) and the edited one; the blank card stores nothing.
   const summary = page.getByRole('region', { name: 'Agreement so far' });
   await expect(summary).toContainText('3 of 6');
@@ -369,7 +391,7 @@ test('J2 Calibrate: a suggested scoring guide change, proposed as version 2; the
   page,
 }) => {
   test.setTimeout(300_000);
-  const stamp = Date.now();
+  const stamp = newStamp();
   const creator = `ap+suggest-${stamp}@example.com`;
   const { workspaceId, creatorUserId } = await approvedWorkspace(creator, `Suggest ${stamp}`);
   // The creator, an admin, is the job's hiring owner, so the sent line names them.
@@ -377,15 +399,15 @@ test('J2 Calibrate: a suggested scoring guide change, proposed as version 2; the
 
   await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  await expect(ranking(page)).toBeVisible({ timeout: 30_000 });
+  await expect(ranking(page)).toBeVisible();
   // The table first draws as its loading shape (aria-busy), not the rows: snapshot the rows.
-  await expect(ranking(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 });
+  await expect(ranking(page)).not.toHaveAttribute('aria-busy', 'true');
   const rankingBefore = await ranking(page).innerText();
 
   // Nobody has disagreed yet: nothing to suggest, and no model is asked.
   await page.goto(`/app/jobs/${jobId}/calibrate`);
   const section = page.getByRole('region', { name: 'Suggested scoring guide change' });
-  await expect(section).toContainText('No scoring guide change suggested.', { timeout: 30_000 });
+  await expect(section).toContainText('No scoring guide change suggested.');
   const last = cards(page).last();
   await hydrated(view(last, 'Should be higher'));
   await press(last, 'Should be higher');
@@ -412,7 +434,6 @@ test('J2 Calibrate: a suggested scoring guide change, proposed as version 2; the
   await page.reload();
   await expect(page.getByRole('region', { name: 'Suggested scoring guide change' }).getByRole('status')).toHaveText(
     sent,
-    { timeout: 30_000 },
   );
 
   // Every backed score and rank still comes from version 1; the draft waits on the scoring guide page.
@@ -420,5 +441,5 @@ test('J2 Calibrate: a suggested scoring guide change, proposed as version 2; the
   await expect(ranking(page)).toBeVisible();
   await expect.poll(() => ranking(page).innerText()).toBe(rankingBefore);
   await page.goto(`/app/jobs/${jobId}/rubric`);
-  await expect(page.getByText('From calibration').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('From calibration').first()).toBeVisible();
 });

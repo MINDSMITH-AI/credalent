@@ -70,7 +70,7 @@ Recruiter sign-in needs the External ID settings ([recruiter-sign-in.md](recruit
 
 ### Known quirks
 
-- **Platform-only and flaky specs.** `clients.spec.ts` "add clients… archive one" has flaked once in CI (the archive dialog not found, then its retry fails on leftover state); rerun the failed shard before treating it as a fault.
+- **Platform-only and flaky specs.** `clients.spec.ts` "add clients… archive one" has flaked once in CI (the archive dialog not found). Each attempt makes an agency of its own (AIV-P1-573), so CI's retry no longer fails on what the first attempt left; a test that fails on its retry too is a fault.
 - **Running every suite at once** times out `tests/architecture`'s whole-repo scans and Testcontainers start-up. Rerun the suite alone before calling it a failure.
 
 ## MCP Apps widgets (ChatGPT and Claude)

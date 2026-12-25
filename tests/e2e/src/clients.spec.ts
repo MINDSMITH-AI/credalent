@@ -1,13 +1,52 @@
+import { createAudit } from '@credalent/audit/composition';
+import { withWorkspace } from '@credalent/db';
+import { createDb } from '@credalent/db/client';
+import { createWorkspaces } from '@credalent/workspaces/composition';
 import { expect, test, type Page } from '@playwright/test';
+import { sql } from 'drizzle-orm';
+import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { describeJob, expectAccessible, pickJobTypeAndTitle } from './gallery.ts';
 import { choose, nativeOf } from './choose.ts';
+import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
-// AIV-P1-056 J1 step 3, agency variant (the ticket's archive examples use Dune Logistics, which has the job). seed.ts: Zaid is a recruiter in the agency Oasis Talent (no clients yet), where
-// Faisal Client is a hiring owner with no grants; Alex's Demo Hiring Co is an in-house team. The fake model drafts from
-// tests/e2e/ai-fixtures.json (the senior-ai-engineer description).
+// AIV-P1-056 J1 step 3, agency variant (the ticket's archive examples use Dune Logistics, which has the job). An agency
+// of the test's own with no clients yet, a recruiter and a hiring owner with no grants; Alex's Demo Hiring Co (seed.ts)
+// is an in-house team. The fake model drafts from tests/e2e/ai-fixtures.json (the senior-ai-engineer description).
 
-const ZAID = 'zaid@example.com';
+/**
+ * An agency made for this attempt (AIV-P1-573): in the seeded "Oasis Talent" a failed attempt left its clients and its
+ * job behind, so the retry met "Dune Logistics" twice and failed too. Returns the recruiter's address (a recruiter, not
+ * an admin) and the hiring owner's name as the app shows it.
+ */
+async function agency() {
+  const stamp = Date.now();
+  const recruiter = `zaid+clients-${stamp}@example.com`;
+  const owner = `faisal+clients-${stamp}`;
+  const { workspaceId, creatorUserId } = await approvedWorkspace(
+    `leila+clients-${stamp}@example.com`,
+    `Clients Agency ${stamp}`,
+  );
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const workspaces = createWorkspaces(db, createAudit(db));
+    await workspaces.withWorkspace({ userId: creatorUserId }, workspaceId, (ctx) =>
+      workspaces.setWorkspaceType(ctx, 'agency'),
+    );
+    const zaid = await syntheticUser(db, recruiter);
+    const faisal = await syntheticUser(db, `${owner}@example.com`);
+    // As seed.ts adds its members: the invitation screens are invite-members.spec.ts.
+    await withWorkspace(db, workspaceId, (tx) =>
+      tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+        values (${workspaceId}, ${zaid}, 'recruiter', 'active'), (${workspaceId}, ${faisal}, 'hiring_owner', 'active')`),
+    );
+    await workspaces.switchWorkspace({ userId: zaid }, workspaceId);
+  } finally {
+    await db.$client.end();
+  }
+  return { recruiter, owner };
+}
+
 const DESCRIPTION =
   'You will ship and run LLM assistants and retrieval systems that real merchants use every day. You will build ' +
   'the eval sets and retrieval metrics that decide what we ship. You will write production Python services, with ' +
@@ -26,7 +65,8 @@ async function addClient(page: Page, name: string) {
 test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive one', async ({ page }) => {
   // Measured at 28 s of the default 30 s on main's CI (gallery-2, 13 Dec 2026): six scenarios in one journey, so a slower runner timed it out.
   test.setTimeout(60_000);
-  await signIn(page, { email: ZAID });
+  const { recruiter, owner } = await agency();
+  await signIn(page, { email: recruiter });
   // The area that holds Clients opens from its section's address.
   await page.goto('/app/settings#clients');
   await expect(page.getByRole('heading', { level: 2, name: 'Clients' })).toBeInViewport();
@@ -45,7 +85,7 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
   await pickJobTypeAndTitle(page, 'Staff Backend Engineer');
   await page.getByLabel('Job description').fill(DESCRIPTION);
   await choose(picker, { label: 'Dune Logistics' });
-  await choose(page.getByLabel('Hiring owner'), { label: 'Faisal Client' });
+  await choose(page.getByLabel('Hiring owner'), { label: owner });
   await page.getByRole('button', { name: 'Draft competencies' }).click();
   await expect(page.getByRole('heading', { name: 'Missing from your description · 2 suggestions' })).toBeVisible();
   await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
