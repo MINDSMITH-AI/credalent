@@ -236,6 +236,13 @@ export function PortalPage({
   const sent = model.phase === 'sent' || model.phase === 'linkCode' || model.phase === 'linkRefused';
   // Only the recruiter's questions and practical facts (AIV-P2-163): nothing on the page is weighed as evidence.
   const questionsOnly = page.items.length === 0 && !page.confirmLogin;
+  // AIV-P1-564: the skills asked for, and those on items with nothing given yet (a note is the candidate's account).
+  const skills = page.items.reduce((sum, item) => sum + (item.skills?.length ?? 0), 0);
+  const open = page.items.reduce((sum, item) => {
+    const state = model.items[item.competencyId];
+    const given = state && (state.link !== '' || state.fileId !== null || state.interview);
+    return sum + (given ? 0 : (item.skills?.length ?? 0));
+  }, 0);
   return (
     <PortalFrame
       header={t('header', { jobTitle: page.jobTitle })}
@@ -281,6 +288,7 @@ export function PortalPage({
           {(!questionsOnly || page.questions.some((q) => FILE_TYPES.includes(q.type))) && (
             <Note>{t('noProprietary')}</Note>
           )}
+          {skills > 0 && <p className="text-lead font-bold text-text">{t('skillsOpen', { count: open })}</p>}
           {page.items.map((item, i) => {
             const state = model.items[item.competencyId];
             return state ? <Item key={item.competencyId} n={i + 1} item={item} state={state} model={model} /> : null;
@@ -434,7 +442,7 @@ function Item({
           <span className="text-text-2">{t('portal.linkItem.claim')}</span>{' '}
           <span className="font-mono break-all">{item.claim}</span>
         </p>
-      ) : item.ask ? (
+      ) : item.ask && !item.claim ? null : item.ask ? (
         // A competency ask (AIV-P1-455) is the job's own words, never hers: stated plainly, with no "in your words" mark.
         <p>
           <span className="text-text-2">{t('portal.askedFor')}</span> {item.claim}
@@ -445,6 +453,17 @@ function Item({
           {/* A candidate's own claim is quoted plainly with an amber chip, never highlighted (design system, AGENTS.md 1.6). */}
           <q>{claim}</q> <ProvenanceTag provenance="claim" label={t('portal.claimSource')} />
         </p>
+      )}
+      {item.skills && (
+        <ul aria-label={t('portal.skillsAsked')} className="flex flex-col gap-1">
+          {item.skills.map((skill) => (
+            <li key={skill.name}>
+              <b className="font-bold">{skill.name}</b>
+              {': '}
+              {skill.ask}
+            </li>
+          ))}
+        </ul>
       )}
       {item.asksFor && (
         <p className="font-bold">{t('portal.asksFor', { what: t(`evidenceRequests.asksFor.${item.asksFor}`) })}</p>
@@ -460,6 +479,7 @@ function Item({
                 : 'portal.guidance',
         )}
       </p>
+      {!item.listedProfile && <h3 className="text-card text-text">{t('portal.inspectable')}</h3>}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`${id}-link`}>{t('portal.link')}</Label>
         <Input
@@ -483,6 +503,19 @@ function Item({
         )}
       </div>
       {!item.listedProfile && (
+        <FilePicker
+          label={t('files.upload')}
+          hint={t('files.limits.evidence')}
+          dropText={t('portal.drop')}
+          accept={model.accept}
+          disabled={disabled || upload.phase === 'uploading' || upload.phase === 'checking'}
+          progress={upload.phase === 'uploading' ? upload.percent : null}
+          status={status}
+          error={error}
+          onSelect={([file]) => file && model.onFile(item.competencyId, file)}
+        />
+      )}
+      {!item.listedProfile && (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-note`}>{t('portal.note')}</Label>
           <Textarea
@@ -498,19 +531,6 @@ function Item({
             {t('portal.noteHint')}
           </p>
         </div>
-      )}
-      {!item.listedProfile && (
-        <FilePicker
-          label={t('files.upload')}
-          hint={t('files.limits.evidence')}
-          dropText={t('portal.drop')}
-          accept={model.accept}
-          disabled={disabled || upload.phase === 'uploading' || upload.phase === 'checking'}
-          progress={upload.phase === 'uploading' ? upload.percent : null}
-          status={status}
-          error={error}
-          onSelect={([file]) => file && model.onFile(item.competencyId, file)}
-        />
       )}
       <Checkbox
         className="min-h-11 border-t border-border pt-2.5"

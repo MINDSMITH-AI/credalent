@@ -72,6 +72,13 @@ describe('Policy 3 skill assessment', () => {
     expect(claimed?.rows[1]).toMatchObject({ claimed: 4 });
     expect(claimed?.rows[1]).not.toHaveProperty('unresolved');
   });
+  it('a skill a disputed source names says it is contradicted, and scores nothing from it (AIV-P1-564)', () => {
+    const scored = scoreSkills('v', [python, docker], [], 'same', new Set(), new Set(['platform:docker']));
+    expect(scored?.rows.map((r) => [r.contradicted, r.level])).toEqual([
+      [undefined, null],
+      [true, null],
+    ]);
+  });
   it('no requirements or no evidence has no invented score', () => {
     expect(scoreSkills('v', [], [], 'same')).toBeNull();
     expect(score()).toMatchObject({ backedScore: null, upperBound: null, covered: 0, confidence: null });

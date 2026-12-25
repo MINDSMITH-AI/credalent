@@ -28,6 +28,14 @@ export async function assessSkills(
   const disputed = new Set(
     evidence.filter((i) => i.openContradiction || i.provenance === 'contradictory').map((i) => i.sourceId),
   );
+  // Skills a disputed source names (AIV-P1-564). shortcut: a disputed source that shows a skill without naming it is
+  // not marked; carry its mapping if pilot reviewers miss a conflict.
+  const contradicted = new Set<string>();
+  for (const i of evidence.filter((e) => disputed.has(e.sourceId))) {
+    const text = ` ${normaliseAlias(i.excerpt)} `;
+    for (const s of skills)
+      if ([s.name, ...s.aliases].some((n) => text.includes(` ${normaliseAlias(n)} `))) contradicted.add(skillId(s));
+  }
   const items = evidence.filter(
     (i) =>
       i.workspaceId === workspaceId &&
@@ -48,6 +56,8 @@ export async function assessSkills(
         Boolean(ports.ai),
         rubric.id,
         items.map((i) => [i.id, i.strength, i.provenance, i.skillCode, i.competencies]),
+        // Only when there is one, so no stored fingerprint changes without a contradiction.
+        ...(contradicted.size ? [[...contradicted].toSorted()] : []),
       ]),
     )
     .digest('hex');
@@ -158,5 +168,5 @@ export async function assessSkills(
         }
     }
   }
-  return scoreSkills(rubric.id, skills, findings, fingerprint, unresolved);
+  return scoreSkills(rubric.id, skills, findings, fingerprint, unresolved, contradicted);
 }

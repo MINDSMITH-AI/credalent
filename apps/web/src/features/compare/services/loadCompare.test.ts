@@ -20,6 +20,7 @@ const fake = vi.hoisted(() => ({
   packs: vi.fn(),
   client: vi.fn(),
 }));
+vi.mock('@/server/evidence', () => ({ getEvidence: () => ({ listSkillAsks: async () => [] }) }));
 vi.mock('@/server/flags', () => ({ enabledFlags: () => new Set() }));
 vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listPacks: fake.packs }) }));
 vi.mock('@/server/workspace', () => ({
@@ -32,7 +33,7 @@ vi.mock('@/server/jobs', () => ({
 }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.list }) }));
 vi.mock('@/server/assessment', () => ({
-  getAssessment: () => ({ listRanking: fake.ranking }),
+  getAssessment: () => ({ listRanking: fake.ranking, listSkillScores: async () => [] }),
 }));
 
 const applicant = (personId: string, applicationId: string, displayName: string) => ({
@@ -114,6 +115,7 @@ describe('loadCompare', () => {
       client: 'Falcon Pay',
       // No pack yet: a recruiter may add the compared candidates to one.
       packs: [],
+      skills: [],
       rows: [
         { competencyId: 'llm', name: 'LLM systems in production', weightPercent: 25, needed: 4 },
         { competencyId: 'arabic', name: 'Arabic and bilingual NLP', weightPercent: 10, needed: 2 },

@@ -32,6 +32,7 @@ export function requestStore(tx: Tx): RequestStore {
         sourceId: requestItem.sourceId,
         wording: requestItem.wording,
         asksFor: requestItem.asksFor,
+        skills: requestItem.skills,
         url: linkRead.url,
       })
       .from(requestItem)
@@ -42,9 +43,16 @@ export function requestStore(tx: Tx): RequestStore {
       )
       .where(and(eq(requestItem.workspaceId, row.workspaceId), eq(requestItem.requestId, row.id)))
       .orderBy(asc(requestItem.competencyId));
-    const items = rows.map(({ competencyId, itemId, claim, sourceId, wording, asksFor, url }): OpenClaim =>
+    const items = rows.map(({ competencyId, itemId, claim, sourceId, wording, asksFor, skills, url }): OpenClaim =>
       sourceId === null
-        ? { competencyId, itemId, claim, ...(wording !== null && { wording }), ...(asksFor !== null && { asksFor }) }
+        ? {
+            competencyId,
+            itemId,
+            claim,
+            ...(wording !== null && { wording }),
+            ...(asksFor !== null && { asksFor }),
+            ...(skills !== null && { skills }),
+          }
         : { competencyId, itemId, claim: url ?? '', sourceId },
     );
     const [listedProfile] = await tx
@@ -76,6 +84,7 @@ export function requestStore(tx: Tx): RequestStore {
               sourceId: i.sourceId ?? null,
               // The address is not stored on the item (request_item_shape_check).
               claim: i.sourceId ? '' : i.claim,
+              skills: i.skills?.length ? i.skills : null,
               kind: i.sourceId ? 'link' : i.itemId === null ? 'ask' : 'claim',
             }) as const,
         ),
@@ -100,6 +109,70 @@ export function requestStore(tx: Tx): RequestStore {
         await tx.insert(requestProfileItem).values({ workspaceId: row.workspaceId, requestId: row.id, expansionId });
     },
     addItems,
+    async setSkills(workspaceId, requestId, competencyId, skills) {
+      await tx
+        .update(requestItem)
+        .set({ skills })
+        .where(
+          and(
+            eq(requestItem.workspaceId, workspaceId),
+            eq(requestItem.requestId, requestId),
+            eq(requestItem.competencyId, competencyId),
+            ne(requestItem.kind, 'link'),
+          ),
+        );
+    },
+    async skillAsks(workspaceId, jobId, candidateIds) {
+      const rows = await tx
+        .select({
+          candidateId: request.candidateId,
+          status: request.status,
+          sentAt: request.sentAt,
+          ingestedAt: request.ingestedAt,
+          skills: requestItem.skills,
+          link: requestAnswer.link,
+          fileId: requestAnswer.fileId,
+          note: requestAnswer.note,
+          interview: requestAnswer.interview,
+          answeredAt: requestAnswer.updatedAt,
+        })
+        .from(request)
+        .innerJoin(
+          requestItem,
+          and(eq(requestItem.workspaceId, request.workspaceId), eq(requestItem.requestId, request.id)),
+        )
+        .leftJoin(
+          requestAnswer,
+          and(
+            eq(requestAnswer.workspaceId, requestItem.workspaceId),
+            eq(requestAnswer.requestId, requestItem.requestId),
+            eq(requestAnswer.competencyId, requestItem.competencyId),
+          ),
+        )
+        .where(
+          and(
+            eq(request.workspaceId, workspaceId),
+            eq(request.jobId, jobId),
+            anyOf(request.candidateId, candidateIds),
+            isNotNull(requestItem.skills),
+          ),
+        );
+      return rows.map((r) => ({
+        candidateId: r.candidateId,
+        status: r.status,
+        sentAt: r.sentAt,
+        ingestedAt: r.ingestedAt,
+        skills: r.skills ?? [],
+        answer:
+          r.answeredAt === null
+            ? null
+            : {
+                given: r.link !== null || r.fileId !== null || r.note !== null,
+                interview: r.interview === true,
+                at: r.answeredAt,
+              },
+      }));
+    },
     async removeListedProfile(workspaceId, requestId) {
       await tx
         .delete(requestProfileItem)

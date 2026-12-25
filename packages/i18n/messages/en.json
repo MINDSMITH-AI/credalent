@@ -6644,8 +6644,42 @@
       }
     }
   },
+  "skillQuestions": {
+    "title": "Questions by skill",
+    "failed": "We could not load the skill questions. Try again.",
+    "purpose": "Purpose: {purpose}",
+    "gap": "Gap: {type, select, mandatory {mandatory} other {desirable}}, required {level}",
+    "nothingCited": "Nothing on file names this skill.",
+    "why": {
+      "ownWork": "Check whether the claimed work was the candidate’s own",
+      "conflict": "Settle what the evidence disagrees on",
+      "anyWork": "Find out whether there is work to show",
+      "sentWork": "Check the work behind what was asked for",
+      "level": "Check whether they can work at the required level"
+    },
+    "question": {
+      "ownWork": "Walk me through one piece of work where you used {skill}. What did you decide and build yourself?",
+      "conflict": "Our sources disagree about your {skill} work. Can you take me through what you did, and when?",
+      "anyWork": "Have you used {skill} on real work? Describe the hardest part and your share of it.",
+      "sentWork": "Take me through the {skill} work you were asked to show. What would you change now?",
+      "level": "Describe the most demanding {skill} problem you have solved. What did you weigh up?"
+    }
+  },
   "skillAssessment": {
     "title": "Skill score",
+    "competencyScore": "Competency score",
+    "state": {
+      "not_mentioned": "Not mentioned",
+      "claimed": "Claimed only, nothing to inspect",
+      "requested": "Requested",
+      "submitted": "Submitted, not yet assessed",
+      "supported": "Supported by evidence",
+      "verified": "Verified by a second source",
+      "insufficient": "Not assessed / insufficient evidence",
+      "contradicted": "Contradicted"
+    },
+    "ask": "Ask for: show work with {name}",
+    "asked": "{state, select, requested {Requested} submitted {Submitted} other {Declined}} {day} {date}",
     "coverage": "{covered} of {total} required skills backed",
     "none": "Not assessed, no skill requirements set",
     "pending": "Skill assessment not yet available",
@@ -6653,10 +6687,8 @@
     "higher": "The skill score ({skill} of 100 backed by evidence) is above the competency score ({fit} of 100 backed by evidence). The competency score may also need evidence of the work and outcomes each competency asks for. Each score cites its own evidence.",
     "needs": "{type, select, mandatory {Mandatory} other {Desirable}} · Required {level}",
     "shown": "Demonstrated {level}",
-    "claim": "Claimed only",
-    "missing": "Insufficient evidence",
     "unresolved": "Unresolved: a source names this with a term that could mean another skill, so it is not counted",
-    "status": "{status, select, met {Meets the required level} below {Below the required level} other {Unverified}}",
+    "status": "{status, select, exceeds {Exceeds the required level} met {Meets the required level} below {Below the required level} other {Unverified}}",
     "mapping": "Mapping certainty {certainty}% · {source}",
     "confidence": "Evidence reliability {value, select, High {high} Medium {medium} other {low}}",
     "citation": "Source {number}",
@@ -7926,6 +7958,27 @@
       "none": "Not mentioned"
     },
     "requestCap": "{max, number} at a time: the first {max, number} ticked are in this request. Ask the rest next.",
+    "gaps": {
+      "open": "Draft requests for the gaps that matter most",
+      "allMet": "Every candidate meets the mandatory competencies.",
+      "title": "Preview: evidence requests to {count, plural, one {# person} other {# people}}",
+      "confirm": "{count, plural, one {Draft # request} other {Draft # requests}}",
+      "pending": "Drafting…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "failed": "That did not work. Nothing was drafted or sent.",
+      "consequence": "This saves drafts only. You read each message before anything is sent. At most 10 people at a time.",
+      "notSent": "Not sent yet",
+      "loading": "Reading who is missing what…",
+      "loadFailed": "We could not read the gaps. Close this and try again.",
+      "nobody": "There is nobody new to ask.",
+      "unnamed": "Unnamed applicant",
+      "openRequest": "{name} already has an open request for this job.",
+      "missing": "Missing: {names}",
+      "skill": "Skill: {name}",
+      "for": "for {name}",
+      "asked": "{skill}: {state, select, requested {Requested} submitted {Submitted} other {Declined}} {day} {date}"
+    },
     "summary": {
       "title": "Evidence requests",
       "cardsLabel": "Show candidates by request status",
@@ -8137,6 +8190,14 @@
     "retry": "Try again"
   },
   "compare": {
+    "skills": {
+      "title": "Skills",
+      "basis": "Backed by cited work, and a claim counts zero. Skills and competencies are two scores, never added together.",
+      "skill": "Skill",
+      "needed": "Required {level}",
+      "evidence": "See the evidence",
+      "evidenceFor": "for {skill}, {name}"
+    },
     "title": "Compare candidates",
     "subtitle": "{job} · Same scoring guide, side by side.",
     "awaitingRubric": "{job}. Jobs without an approved scoring guide are not assessed, so there is nothing to compare yet.",
@@ -8467,7 +8528,10 @@
     "item": "{n}. {name}",
     "itemUnnamed": "Item {n}",
     "claimSource": "Your own words, not yet checked",
-    "toldUs": "What you told us:",
+    "toldUs": "You told us:",
+    "inspectable": "Evidence we can inspect",
+    "skillsAsked": "Please show",
+    "skillsOpen": "{count, plural, =0 {Every skill asked for has something from you} =1 {1 skill still open} other {# skills still open}}",
     "listedProfile": {
       "title": "{n}. A public repository of your own work",
       "claim": "GitHub profile github.com/{login}",

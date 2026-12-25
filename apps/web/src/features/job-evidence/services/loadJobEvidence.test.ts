@@ -16,6 +16,7 @@ const fake = vi.hoisted(() => ({
   list: vi.fn(),
   requests: vi.fn(),
   cvs: vi.fn(),
+  skills: vi.fn(async () => [] as unknown[]),
 }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }),
@@ -25,7 +26,7 @@ vi.mock('@/server/jobs', () => ({
   getApprovedRubricReads: () => ({ approvedRubric: fake.rubric }),
 }));
 vi.mock('@/server/assessment', () => ({
-  getAssessment: () => ({ evidenceByCompetency: fake.matrix, listRanking: fake.ranking }),
+  getAssessment: () => ({ evidenceByCompetency: fake.matrix, listRanking: fake.ranking, listSkillScores: fake.skills }),
 }));
 vi.mock('@/server/evidence', () => ({
   getEvidence: () => ({
@@ -92,6 +93,7 @@ describe('loadJobEvidence', () => {
       jobId: JOB,
       jobTitle: 'Senior AI Engineer',
       requests: true,
+      gaps: true,
       read: { count: 1, total: 1, unread: 0, all: 'yes' },
       columns: [
         { competencyId: 'llm', name: 'LLM systems in production', needed: 4, weightPercent: 25 },
@@ -170,6 +172,18 @@ describe('loadJobEvidence', () => {
       nothingBacked: true,
       needsMet: false,
     });
+  });
+
+  it('finds someone to ask through a mandatory skill alone, and nobody when everything is met (AIV-P2-119)', async () => {
+    ready();
+    fake.ranking.mockResolvedValue({
+      status: 'ranked',
+      rubricVersionId: VERSION,
+      rows: [{ candidateId: 'sara', backedScore: 80, missingCritical: [] }],
+    });
+    expect(await loadJobEvidence(JOB)).toMatchObject({ gaps: false });
+    fake.skills.mockResolvedValueOnce([{ candidateId: 'sara', rows: [{ mandatory: true, level: null, required: 4 }] }]);
+    expect(await loadJobEvidence(JOB)).toMatchObject({ gaps: true });
   });
 
   it('does not swallow any other failure of the request read', async () => {

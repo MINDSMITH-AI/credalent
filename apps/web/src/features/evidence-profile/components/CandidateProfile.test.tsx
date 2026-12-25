@@ -1176,7 +1176,7 @@ const skillRegion = (skillScore: NonNullable<ProfileData['skillScore']> | null) 
 
 it('Scenario: A claim counts zero, and a mandatory skill with only a claim reads Unverified', () => {
   const region = skillRegion({ covered: 0, backedScore: 0, upperBound: 60, confidence: null, rows: [skillRow] });
-  region.getByText(/Claimed only · Unverified/);
+  region.getByText('Unverified');
   region.getByRole('img', { name: '0 of 100 backed by evidence · up to 60 if claims hold' });
   expect(region.queryByText(/Below the required level/)).toBeNull();
 });
@@ -1243,4 +1243,5 @@ it('Scenario: Ambiguous names are not guessed: an unresolved skill says so, neve
   const region = within(screen.getByRole('region', { name: 'Skill score' }));
   region.getByText(/Unresolved: a source names this with a term that could mean another skill/);
   expect(region.queryByText(/Claimed only|Demonstrated/)).toBeNull();
+  expect(region.queryByRole('button', { name: /Ask for/ })).toBeNull();
 });

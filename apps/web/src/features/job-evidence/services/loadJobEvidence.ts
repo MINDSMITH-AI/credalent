@@ -58,6 +58,11 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
         (s) => [s.candidateId, s] as const,
       ),
     );
+    const skillGap =
+      requests &&
+      (await getAssessment().listSkillScores(ctx, jobId)).some((s) =>
+        s.rows.some((r) => r.mandatory && (r.level === null || r.level < r.required)),
+      );
     const read = readTally(
       onJob.map((a) => {
         const status = statuses.get(a.personId);
@@ -73,6 +78,7 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
       jobTitle: job?.title ?? null,
       columns,
       requests,
+      gaps: skillGap || [...figures.values()].some((f) => f.missingCritical.length > 0),
       read,
       rows: matrix.rows
         .filter((row) => !removed.has(row.candidateId))

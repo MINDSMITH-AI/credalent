@@ -28,6 +28,7 @@ const data: Extract<JobEvidenceData, { status: 'ready' }> = {
   columns: [{ competencyId: 'llm', name: 'LLM systems in production', needed: 4, weightPercent: 100 }],
   rows,
   requests: true,
+  gaps: true,
   read: { count: 33, total: 33, unread: 0, all: 'yes' },
 };
 const setup = (load = vi.fn(async () => ({ status: 'ready' as const, cards: [] }))) =>

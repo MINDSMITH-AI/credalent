@@ -1,11 +1,11 @@
-import { createAssessment } from '@credalent/assessment/composition';
+import { createAssessment, createCvLineRescoreJob } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { withWorkspace } from '@credalent/db';
 import { createDb } from '@credalent/db/client';
 import type { RecordEvidenceInput } from '@credalent/evidence';
-import { createEvidence } from '@credalent/evidence/composition';
-import { createCandidateJobResolver, createIntake } from '@credalent/intake/composition';
+import { createEvidence, readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
+import { createApplicationReads, createCandidateJobResolver, createIntake } from '@credalent/intake/composition';
 import type { Competency } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import { createWorkspaces } from '@credalent/workspaces/composition';
@@ -198,4 +198,170 @@ test('Scenario: Preview, then send: "Send 3 requests"', async ({ page }) => {
     await expect(row.getByRole('checkbox')).toHaveCount(0);
   }
   await expectAccessible(page);
+});
+
+// AIV-P2-119 and AIV-P1-564, the gap journey: the recruiter previews who is missing what, drafts for both, sends one by
+// link from the profile's skill, and the candidate sees the skill asked for. Priya Nair's CV only names "Vector search";
+// Maria Santos has nothing at all. The drafting rules run on PostgreSQL in tests/integration evidence-gap-requests.
+test.describe('Gaps by skill', () => {
+  const COMPETENCY = 'Retrieval and evaluation';
+  let owner: string;
+  let space: string;
+  let gapJob: string;
+  let priya: string;
+
+  test.beforeAll(async () => {
+    const stamp = Date.now();
+    owner = `ap+skill-gaps-${stamp}@example.com`;
+    const made = await approvedWorkspace(owner, `Skill gaps ${stamp}`);
+    space = made.workspaceId;
+    const db = createDb(databaseUrl, { max: 1 });
+    try {
+      const audit = createAudit(db);
+      const workspaces = createWorkspaces(db, audit);
+      const jobs = createJobs(workspaces, audit);
+      const applied = createCandidateJobResolver(jobs);
+      const intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit);
+      const evidence = createEvidence(workspaces, audit, undefined, applied);
+      const assessment = createAssessment(workspaces, audit, jobs, undefined, applied);
+      await workspaces.withWorkspace({ userId: made.creatorUserId }, space, async (ctx) => {
+        const job = await jobs.createJob(ctx, {
+          title: 'Senior AI Engineer',
+          jobType: 'ai_llm_engineering',
+          description: 'Senior AI Engineer, synthetic e2e job for gaps by skill.',
+          synthetic: true,
+        });
+        gapJob = job.id;
+        const saved = await jobs.saveRubric(ctx, job.id, {
+          successStatement: 'Ships reliable AI features.',
+          competencies: [competency(COMPETENCY, 100)],
+          skills: [
+            {
+              skillKey: 'vector_search',
+              source: 'platform',
+              competencies: [COMPETENCY],
+              levelNeeded: 4,
+              type: 'mandatory',
+              weightPercent: null,
+            },
+          ],
+        });
+        const sent = await jobs.submitRubric(ctx, saved.id);
+        await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
+        const rubric = await createApprovedRubricReads().approvedRubric(ctx.tx, space, job.id);
+        if (!rubric) throw new Error('The rubric was not approved.');
+        for (const [i, name] of ['Priya Nair', 'Maria Santos'].entries()) {
+          const { personId } = await receiveConfirmed(intake, ctx, {
+            jobId: job.id,
+            person: {
+              displayName: name,
+              identifiers: [{ type: 'cv_hash', value: `${stamp}${i}9`.padStart(64, '0') }],
+              synthetic: true,
+            },
+            source: 'linkedin',
+            fileIds: [crypto.randomUUID()],
+          });
+          if (i === 0) {
+            priya = personId;
+            await evidence.recordEvidence(ctx, {
+              ...item(personId, rubric.competencies[0]?.id ?? '', 'claim', 'Vector search'),
+              candidateId: personId,
+            });
+          }
+          await assessment.assessCandidate(ctx, {
+            candidateId: personId,
+            jobId: job.id,
+            rubric: { versionId: rubric.id, competencies: rubric.competencies },
+            evidence: await evidence.listEvidenceForCandidate(ctx, personId, job.id),
+          });
+          await ctx.tx.execute(
+            sql`update candidates.person set emails = array[${`gap${i + 1}.${stamp}@example.com`}] where id = ${personId}`,
+          );
+        }
+      });
+      // The skill score is the worker's (AIV-P1-563): its re-score, with no model, reads the CV's skill name as a claim.
+      await createCvLineRescoreJob({
+        db,
+        workspaceIds: async () => [space],
+        audit,
+        approvedRubric: createApprovedRubricReads().approvedRubric,
+        evidenceForJob: readEvidenceForJobAsSystem,
+        applications: createApplicationReads(),
+        identifiersOf: async () => null,
+      })();
+    } finally {
+      await db.$client.end();
+    }
+  });
+
+  const statuses = async () => {
+    const db = createDb(databaseUrl, { max: 1 });
+    try {
+      const rows = await withWorkspace(db, space, (tx) =>
+        tx.execute<{ status: string }>(sql`select status from evidence.request where job_id = ${gapJob}`),
+      );
+      return rows.map((r) => r.status).toSorted();
+    } finally {
+      await db.$client.end();
+    }
+  };
+
+  test('Scenario: Preview the gaps, draft, send a skill request, and the candidate sees it', async ({ page }) => {
+    test.setTimeout(120_000);
+    await signIn(page, { email: owner });
+    await page.goto(`/app/jobs/${gapJob}/evidence`);
+    const gaps = page.getByRole('dialog', { name: /^Preview: evidence requests to \d+ (person|people)$/ });
+    const open = page.getByRole('button', { name: 'Draft requests for the gaps that matter most' });
+    const openGaps = () =>
+      expect(async () => {
+        if ((await gaps.count()) === 0) {
+          await open.focus();
+          await page.keyboard.press('Enter');
+        }
+        await expect(gaps.getByRole('button', { name: 'Draft 2 requests' })).toBeVisible({ timeout: 3000 });
+      }).toPass();
+
+    await openGaps();
+    await expect(gaps.getByText(`Missing: ${COMPETENCY}, Vector search`)).toHaveCount(2);
+    await expectAccessible(page);
+    await gaps.getByRole('button', { name: 'Cancel' }).click();
+    expect(await statuses()).toEqual([]);
+
+    await openGaps();
+    await gaps.getByRole('button', { name: 'Draft 2 requests' }).click();
+    // The drafts open in the send preview; nothing is sent until its own button (AGENTS.md 1.5).
+    const send = page.getByRole('dialog', { name: 'Preview: evidence requests to 2 people' });
+    await expect(send.getByRole('button', { name: 'Send 2 requests' })).toBeVisible({ timeout: 30_000 });
+    expect(await statuses()).toEqual(['draft', 'draft']);
+    await send.getByRole('button', { name: 'Cancel' }).click();
+
+    // From the profile: the claim reads as one, unverified, and its skill is asked for by link.
+    await page.goto(`/app/candidates/${priya}?job=${gapJob}`);
+    const skills = page.getByRole('region', { name: 'Skill score' });
+    await expect(skills.getByText('Claimed only, nothing to inspect')).toBeVisible();
+    await expect(skills.getByText('Unverified')).toBeVisible();
+    await expectAccessible(page);
+    const card = page.getByRole('dialog', { name: 'Preview: evidence request to Priya Nair' });
+    await expect(async () => {
+      if ((await card.count()) === 0)
+        await skills.getByRole('button', { name: 'Ask for: show work with Vector search' }).click({ timeout: 1000 });
+      await expect(card.getByRole('button', { name: 'Copy link' })).toBeEnabled({ timeout: 3000 });
+    }).toPass();
+    await card.getByRole('button', { name: 'Copy link' }).click();
+    const step = page.getByRole('dialog', { name: 'Send the link to Priya Nair yourself' });
+    const link = await step.getByRole('textbox', { name: 'Link to the upload page' }).inputValue();
+    await step.getByRole('button', { name: 'I sent it' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Evidence request sent' })).toBeVisible();
+    await page.reload();
+    await expect(skills.getByText(/^Requested \w+day \d/)).toBeVisible();
+    await expect(skills.getByRole('button', { name: /^Ask for/ })).toHaveCount(0);
+
+    // The candidate's page: the skill asked for, still open, apart from what they told us.
+    await page.goto(new URL(link).pathname);
+    await expect(page.getByText('1 skill still open')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Please show' })).toContainText('Vector search');
+    await expect(page.getByText('You told us:')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Evidence we can inspect' }).first()).toBeVisible();
+    await expectAccessible(page);
+  });
 });

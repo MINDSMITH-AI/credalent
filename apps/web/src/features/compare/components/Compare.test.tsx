@@ -74,11 +74,34 @@ const ready = (
   status: 'ready',
   preparedAt: new Date('2026-11-27T21:30:00Z'),
   rows: ROWS,
+  skills: [],
   candidates,
   client: null,
   packs: null,
   ...more,
 });
+// AIV-P1-564: the skill rows sit beside the competencies, with no figure of their own.
+it('Scenario: Compare by skill: each state in words with a way to its evidence, and no combined number', () => {
+  show({
+    ...ready([priya, daniel]),
+    status: 'ready',
+    skills: [
+      {
+        id: 'platform:python',
+        name: 'Python',
+        required: 4,
+        cells: { [priya.personId]: { state: 'claimed', level: null } },
+      },
+    ],
+  } as CompareData);
+  const table = within(screen.getByRole('table', { name: 'Skills' }));
+  table.getByText('Claimed only, nothing to inspect');
+  table.getByText('Skill assessment not yet available');
+  expect(table.getByRole('link', { name: /See the evidence.*Python/ }).getAttribute('href')).toContain(
+    '#skill-platform-python',
+  );
+});
+
 const show = (view: CompareView, pack?: PackView) =>
   render(
     <IntlProvider {...intl}>

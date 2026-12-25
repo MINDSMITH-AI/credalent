@@ -1,16 +1,25 @@
 import 'server-only';
+import { skillGapState } from '@credalent/assessment';
 import { JOB_SCOPED_ROLES } from '@credalent/workspaces';
 import { z } from 'zod';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { toCandidateRows } from '@/features/ranking/domain/ranking.ts';
 import { bulkActionsFor } from '@/features/ranking/domain/selection.ts';
 import { getDecisions } from '@/server/decisions';
+import { getEvidence } from '@/server/evidence';
 import { enabledFlags } from '@/server/flags';
 import { getAssessment } from '@/server/assessment';
 import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { clientName, inActiveWorkspace } from '@/server/workspace';
-import { MAX_COMPARE, MIN_COMPARE, parseIds, type CompareData, type CompareRow } from '../domain/compare.ts';
+import {
+  MAX_COMPARE,
+  MIN_COMPARE,
+  parseIds,
+  type CompareData,
+  type CompareRow,
+  type SkillCompareRow,
+} from '../domain/compare.ts';
 
 /**
  * The comparison of a job's candidates (AIV-P1-047, Simple mode AIV-P1-265): the approved rubric's skills, heaviest
@@ -57,9 +66,27 @@ export async function loadCompare(
     // Decided here from the member's role, not in the browser (AGENTS.md 1.3); the action re-checks on Confirm.
     const mayAdd = bulkActionsFor(ctx.role, enabledFlags()).includes('addToPack');
     const packs = mayAdd ? await getDecisions().listPacks(ctx, jobId) : null;
+    const scores = (await getAssessment().listSkillScores(ctx, jobId)).filter((s) => ids.includes(s.candidateId));
+    const asked = await getEvidence().listSkillAsks(ctx, jobId, ids);
+    const skills = new Map<string, SkillCompareRow>();
+    const mandatory = new Set<string>();
+    for (const { candidateId, rows: own } of scores)
+      for (const r of own) {
+        const skill = skills.get(r.id) ?? {
+          id: r.id,
+          name: r.name,
+          required: r.required,
+          cells: {},
+        };
+        const before = asked.find((a) => a.candidateId === candidateId && a.skillId === r.id);
+        skill.cells[candidateId] = { state: skillGapState(r, before), level: r.level };
+        skills.set(r.id, skill);
+        if (r.mandatory) mandatory.add(r.id);
+      }
     return {
       ...base,
       status: 'ready',
+      skills: [...skills.values()].toSorted((a, b) => Number(mandatory.has(b.id)) - Number(mandatory.has(a.id))),
       preparedAt: new Date(),
       rows,
       candidates: toCandidateRows(chosen, ranking.status === 'ranked' ? ranking.rows : [], (id) => names.get(id)),

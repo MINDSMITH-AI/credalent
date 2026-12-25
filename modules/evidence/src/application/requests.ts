@@ -14,6 +14,8 @@ import {
   inAskOrder,
   competencyAsk,
   competencyAsks,
+  askedSkills,
+  type AskedSkill,
   linkItem,
   openClaims,
   PORTAL_TOKEN_DAYS,
@@ -26,6 +28,9 @@ import {
   type RequestChannel,
   type RequestState,
   type RequestStatus,
+  type SkillAsk,
+  type SkillAskRecord,
+  withSkillAsks,
 } from '../domain/request.ts';
 import type { CandidateJob, EvidenceStore } from './evidence.ts';
 import type { LinkReadStore } from './linkRead.ts';
@@ -155,6 +160,10 @@ export type RequestStore = {
    * how many were added. The caller checks it is still a draft.
    */
   addItems(workspaceId: string, requestId: string, items: OpenClaim[]): Promise<number>;
+  /** Sets the skills one claim or ask item asks about (AIV-P1-564). The caller checks the request is a draft. */
+  setSkills(workspaceId: string, requestId: string, competencyId: string, skills: SkillAsk[]): Promise<void>;
+  /** What the candidates' requests for the job asked about skills, sent or not (`askedSkills` reads it). */
+  skillAsks(workspaceId: string, jobId: string, candidateIds: readonly string[]): Promise<SkillAskRecord[]>;
   /** Clears a draft's saved message, so its preview drafts one naming every item again; false when not a draft. */
   clearMessage(workspaceId: string, requestId: string): Promise<boolean>;
   /** Removes a draft's listed-profile item (AIV-P1-210). */
@@ -489,6 +498,8 @@ export function requestUseCases(ports: RequestPorts) {
      * for the job (audited `evidence_request.edited`; nothing changes, nor is audited, when it already asks about it); a
      * request already sent is returned unchanged. With `linkSourceId` (AIV-P1-500) it adds the link item for a CV link
      * that could not be read, the same way (one per source per request); `link_not_requestable` for any other source.
+     * With `skillId` (AIV-P1-564) it asks to be shown that required skill, as `competencyId` asks for a competency:
+     * `skill_asked` when it was already asked of them.
      * With `questionsOnly` (AIV-P2-163) it returns the open request, or makes an empty draft for the recruiter's own
      * questions and the "Practical facts" block, also for someone held. Throws `not_assessed` for someone held otherwise
      * (AIV-P2-160), `EvidenceError('not_on_rubric')` for a competency not on the
@@ -497,7 +508,15 @@ export function requestUseCases(ports: RequestPorts) {
      */
     async createDraftRequest(
       ctx: WorkspaceContext,
-      input: { candidateId: string; jobId: string; competencyId?: string; linkSourceId?: string; questionsOnly?: true },
+      input: {
+        candidateId: string;
+        jobId: string;
+        competencyId?: string;
+        linkSourceId?: string;
+        /** `platform:key` or `workspace:key`, a required skill of the approved rubric. */
+        skillId?: string;
+        questionsOnly?: true;
+      },
     ): Promise<EvidenceRequestView> {
       // The candidate's application for the job (the intake resolver): a job-scoped member is checked on it.
       const job = await candidateJob(ctx, input.candidateId, input.jobId);
@@ -513,6 +532,10 @@ export function requestUseCases(ports: RequestPorts) {
       const asked =
         input.competencyId === undefined ? null : rubric?.competencies.find((c) => c.id === input.competencyId);
       if (asked === undefined) throw new EvidenceError('not_on_rubric');
+      // SAFETY: the skill's words are the approved rubric's own, never anything the client sent.
+      const skill =
+        input.skillId === undefined ? null : rubric?.skills?.find((s) => `${s.source}:${s.skillKey}` === input.skillId);
+      if (skill === undefined) throw new EvidenceError('not_on_rubric');
       // SAFETY: a link item names a CV link of this candidate that could not be read, never any other source (AIV-P1-500).
       const linkSource =
         input.linkSourceId === undefined ? null : await linkStoreFor(ctx.tx).find(ctx.workspaceId, input.linkSourceId);
@@ -524,16 +547,42 @@ export function requestUseCases(ports: RequestPorts) {
       const links = linkSource ? [linkItem(linkSource.read.sourceId, linkSource.read.url)] : [];
       const stored = await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId: input.candidateId }, input.jobId);
       const claims = openClaims(input.jobId, stored);
-      const asks = linkSource
-        ? []
-        : asked
-          ? claims.some((c) => c.competencyId === asked.id)
-            ? []
-            : [competencyAsk(asked)]
-          : competencyAsks(input.jobId, rubric?.competencies ?? [], stored, claims);
-      if (asked || linkSource) {
+      const asks =
+        linkSource || skill
+          ? []
+          : asked
+            ? claims.some((c) => c.competencyId === asked.id)
+              ? []
+              : [competencyAsk(asked)]
+            : competencyAsks(input.jobId, rubric?.competencies ?? [], stored, claims);
+      if (asked || linkSource || skill) {
         if (!job) throw new EvidenceError('not_found');
+        if (skill) {
+          // SAFETY: a skill already asked of them is never asked again (AIV-P1-564).
+          const before = askedSkills(
+            await requestStoreFor(ctx.tx).skillAsks(ctx.workspaceId, input.jobId, [input.candidateId]),
+          );
+          if (before.some((a) => a.skillId === input.skillId)) throw new EvidenceError('skill_asked');
+        }
         const open = await requestStoreFor(ctx.tx).getOpen(ctx.workspaceId, input.candidateId, input.jobId);
+        if (open && skill) {
+          if (open.status !== 'draft') return open;
+          const next = withSkillAsks(open.items, [skill], rubric?.competencies ?? []);
+          const changed = next.filter((i) => !open.items.includes(i));
+          if (changed.length === 0) return open;
+          const store = requestStoreFor(ctx.tx);
+          for (const item of changed)
+            if (open.items.some((i) => i.competencyId === item.competencyId))
+              await store.setSkills(ctx.workspaceId, open.id, item.competencyId, item.skills ?? []);
+            else await store.addItems(ctx.workspaceId, open.id, [item]);
+          const cleared = open.message !== null && (await store.clearMessage(ctx.workspaceId, open.id));
+          await audit(ctx, {
+            action: 'evidence_request.edited',
+            subject: { type: 'evidence_request', id: open.id },
+            after: { status: 'draft', skills: 1, ...(cleared && { messageCleared: true }) },
+          });
+          return { ...open, ...(cleared && { message: null }), items: next };
+        }
         if (open) {
           // The same competency or link is never asked twice in one request.
           const added = [...asks, ...links].filter((a) => !open.items.some((i) => i.competencyId === a.competencyId));
@@ -558,8 +607,9 @@ export function requestUseCases(ports: RequestPorts) {
       }
       // SAFETY: asks name the job's rubric, so only for a candidate on that job: an id from another workspace, or of
       // someone never on the job, drafts nothing (AGENTS.md 1.3, 1.4). Claims need no such check: they are her items.
-      if ((asks.length > 0 || links.length > 0) && !job) throw new EvidenceError('not_found');
-      const items = [...claims, ...asks, ...links];
+      if ((asks.length > 0 || links.length > 0 || skill) && !job) throw new EvidenceError('not_found');
+      // A request for one skill asks that skill alone: nothing else she did not choose.
+      const items = skill ? withSkillAsks([], [skill], rubric?.competencies ?? []) : [...claims, ...asks, ...links];
       // At most one per request (the table's key): the first by login.
       const [listed] = listedProfileClaims(
         await profileStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, input.candidateId),
@@ -579,6 +629,7 @@ export function requestUseCases(ports: RequestPorts) {
           jobId: request.jobId,
           items: items.length,
           ...(asks.length > 0 && { asks: asks.length }),
+          ...(skill && { skills: 1 }),
           ...(links.length > 0 && { links: links.length }),
           ...(listedProfile && { listedProfile: true }),
           // That it asks, never the login (AGENTS.md 1.2).
@@ -586,6 +637,99 @@ export function requestUseCases(ports: RequestPorts) {
         },
       });
       return { ...request, items, listedProfile };
+    },
+
+    /**
+     * The drafts of one confirmed preview (AIV-P2-119, AIV-P1-564): one request per candidate, naming exactly the
+     * competencies and skills given, in one transaction, every audit entry last. A competency with an open claim is
+     * asked by that claim, else by the rubric's "Evidence expected" line. Skipped, with why: someone held
+     * (`not_assessed`), with an open request, or with nothing left to ask (every skill asked already). A candidate not
+     * on the job, a closed job or a competency or skill off the approved rubric refuses the whole call. Sends nothing.
+     * Admins and recruiters.
+     */
+    async createDraftRequests(
+      ctx: WorkspaceContext,
+      jobId: string,
+      targets: readonly { candidateId: string; competencyIds: readonly string[]; skillIds: readonly string[] }[],
+    ): Promise<{
+      drafted: string[];
+      skipped: { candidateId: string; reason: 'not_assessed' | 'open_request' | 'nothing_to_request' }[];
+    }> {
+      const [first] = targets;
+      const scope = first ? await candidateJob(ctx, first.candidateId, jobId) : null;
+      // SAFETY: mutation check: removed this authorize -> evidence-gap-requests.test.ts "Hiring owners cannot draft" failed
+      await authorize(ctx, 'candidate.create', scope ?? undefined);
+      const rubric = (await approvedRubric?.(ctx.tx, ctx.workspaceId, jobId)) ?? null;
+      const requests = requestStoreFor(ctx.tx);
+      const before = askedSkills(
+        await requests.skillAsks(
+          ctx.workspaceId,
+          jobId,
+          targets.map((t) => t.candidateId),
+        ),
+      );
+      const drafted: string[] = [];
+      const skipped: { candidateId: string; reason: 'not_assessed' | 'open_request' | 'nothing_to_request' }[] = [];
+      const entries: NewEntry[] = [];
+      for (const { candidateId, competencyIds, skillIds } of targets) {
+        const job = await candidateJob(ctx, candidateId, jobId);
+        // SAFETY: only for a candidate on this job (AGENTS.md 1.3, 1.4): another workspace's id drafts nothing.
+        if (!job) throw new EvidenceError('not_found');
+        assertJobOpen(job);
+        const named = (rubric?.competencies ?? []).filter((c) => competencyIds.includes(c.id));
+        const skills = (rubric?.skills ?? []).filter((s) => skillIds.includes(`${s.source}:${s.skillKey}`));
+        // SAFETY: the words are the approved rubric's own; an id it does not have is refused, never drafted.
+        if (named.length !== new Set(competencyIds).size || skills.length !== new Set(skillIds).size)
+          throw new EvidenceError('not_on_rubric');
+        const skip = (reason: (typeof skipped)[number]['reason']) => skipped.push({ candidateId, reason });
+        if (job.held) {
+          skip('not_assessed');
+          continue;
+        }
+        if (await requests.getOpen(ctx.workspaceId, candidateId, jobId)) {
+          skip('open_request');
+          continue;
+        }
+        const stored = await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId }, jobId);
+        const claims = openClaims(jobId, stored).filter((c) => competencyIds.includes(c.competencyId));
+        const asks = named.filter((c) => !claims.some((x) => x.competencyId === c.id)).map(competencyAsk);
+        // SAFETY: mutation check: dropped this filter -> evidence-gap-requests.test.ts "No repeat asks" failed
+        const fresh = skills.filter(
+          (s) => !before.some((a) => a.candidateId === candidateId && a.skillId === `${s.source}:${s.skillKey}`),
+        );
+        const items = withSkillAsks([...claims, ...asks], fresh, rubric?.competencies ?? []);
+        if (items.length === 0) {
+          skip('nothing_to_request');
+          continue;
+        }
+        const request = newRequest(ctx, candidateId, jobId, null);
+        await requests.insert(request, items, null);
+        drafted.push(candidateId);
+        entries.push({
+          action: 'evidence_request.created',
+          subject: { type: 'evidence_request', id: request.id },
+          after: {
+            candidateId,
+            jobId,
+            items: items.length,
+            ...(asks.length > 0 && { asks: asks.length }),
+            ...(fresh.length > 0 && { skills: fresh.length }),
+          },
+        });
+      }
+      for (const entry of entries) await audit(ctx, entry);
+      return { drafted, skipped };
+    },
+
+    /**
+     * The skills already asked of these candidates for the job (AIV-P1-564), with when: what is never asked again and
+     * what a gap's state reads "Requested" from. For whoever may see them on the job (`candidate.view`).
+     */
+    async listSkillAsks(ctx: WorkspaceContext, jobId: string, candidateIds: readonly string[]): Promise<AskedSkill[]> {
+      const [first] = candidateIds;
+      const scope = first ? await candidateJob(ctx, first, jobId) : null;
+      await authorize(ctx, 'candidate.view', scope ?? undefined);
+      return askedSkills(await requestStoreFor(ctx.tx).skillAsks(ctx.workspaceId, jobId, candidateIds));
     },
 
     /**

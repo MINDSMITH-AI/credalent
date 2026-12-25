@@ -40,6 +40,7 @@ import {
   REQUEST_CHANNELS,
   REQUEST_ITEM_KINDS,
   REQUEST_STATUSES,
+  type SkillAsk,
 } from '../domain/request.ts';
 import {
   type Citation,
@@ -547,6 +548,8 @@ export const requestItem = evidence
       wording: text(),
       // What a person asked this claim or ask to be shown with (AIV-P1-561): the answer's source kind follows it.
       asksFor: text('asks_for', { enum: ASKS_FOR_KEYS }),
+      // The skills this item asks to be shown (AIV-P1-564): ids, names and expected work as the rubric words them.
+      skills: jsonb().$type<SkillAsk[]>(),
     },
     (t) => [
       primaryKey({ name: 'request_item_pkey', columns: [t.workspaceId, t.requestId, t.competencyId] }),
@@ -559,6 +562,11 @@ export const requestItem = evidence
       check(
         'request_item_asks_for_check',
         sql`${t.asksFor} is null or (${t.kind} <> 'link' and ${t.asksFor} in ('take_home', 'test_result', 'portfolio', 'certificate'))`,
+      ),
+      // SKILL_REQUIREMENTS_MAX (jobs): never on a link item.
+      check(
+        'request_item_skills_check',
+        sql`${t.skills} is null or (${t.kind} <> 'link' and jsonb_typeof(${t.skills}) = 'array' and jsonb_array_length(${t.skills}) between 1 and 50)`,
       ),
       // Must list exactly REQUEST_ITEM_KINDS (domain/request.ts); changing it needs a new migration.
       check('request_item_kind_check', sql`${t.kind} in ('claim', 'ask', 'link')`),

@@ -1,3 +1,4 @@
+import type { AskableSkill } from '../domain/request.ts';
 import { readOrKeep, type HoldPorts } from './keptReads.ts';
 import { detectUnusualContent } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
@@ -595,6 +596,8 @@ export type ApprovedRubricPort = (
     /** Mandatory competencies are asked about first (AIV-P1-466). */
     type?: 'mandatory' | 'desirable';
   }[];
+  /** The skills the version requires, as approved (AIV-P1-564). */
+  skills?: readonly AskableSkill[];
 } | null>;
 
 type Found = { read: RepositoryRead; source: EvidenceSource };

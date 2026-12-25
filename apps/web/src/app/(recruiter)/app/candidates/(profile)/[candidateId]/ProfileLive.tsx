@@ -230,6 +230,11 @@ export function ProfileLive({
             ? assessFirst('request')
             : (competencyId) => request.onOpen([{ candidateId, name: profile.name, competencyId }])
           : null,
+        requestSkill: profile.canRequestEvidence
+          ? profile.held
+            ? assessFirst('request')
+            : (skillId) => request.onOpen([{ candidateId, name: profile.name, skillId }])
+          : null,
         // One unreadable CV link's item (AIV-P1-500): the same preview, asking for the work behind that link.
         requestLink: profile.canRequestEvidence
           ? profile.held

@@ -36,6 +36,8 @@ export function scoreSkills(
   // Skills some source named by a term that could mean another skill too. A row reads unresolved only when nothing
   // else names that skill: a real claim or work on it is shown as that (AIV-P1-562).
   unresolved: ReadonlySet<string> = new Set(),
+  // Skills a disputed source speaks to (AIV-P1-564): its evidence is left out of the score, so the row says so.
+  contradicted: ReadonlySet<string> = new Set(),
 ) {
   if (!skills.length) return null;
   const total = skills.reduce((sum, s) => sum + weight(s), 0);
@@ -99,6 +101,7 @@ export function scoreSkills(
       evidenceCount: unique.filter((f) => f.competencyId === c.competencyId).length,
       claimed: c.claimedLevel || null,
       ...(unresolved.has(c.competencyId) && !own.length && { unresolved: true as const }),
+      ...(contradicted.has(c.competencyId) && { contradicted: true as const }),
       citations: own.map(({ itemId, start, end, commit, confidence, level: shown, strength, provenance }) => ({
         itemId,
         start,
