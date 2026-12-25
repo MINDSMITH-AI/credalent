@@ -9226,6 +9226,7 @@
       "loading": "Drafting…",
       "draftFailed": "We could not draft this message. Edit this one or try again.",
       "draftedFrom": "Drafted from their evidence:",
+      "draftAgain": "Draft again",
       "notSent": "Not sent yet",
       "notCreated": "No link yet. Email is off or there is no address, so you send it yourself.",
       "replaces": "An earlier invitation to this job stops working once this one is made.",

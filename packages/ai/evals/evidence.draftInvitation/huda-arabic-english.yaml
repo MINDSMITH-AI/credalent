@@ -35,7 +35,7 @@ expected:
   judge: "Each work names only the thing its cited source shows, in that source's own words. It names no person and no figure of merit, says nothing of a score, a level or a decision, and states nothing its source does not."
 recorded:
   promptVersion: evidence.draftInvitation@1
-  promptHash: 1d41459a0a17
+  promptHash: c7ee59277025
   output:
     works:
       - phrase: 'the Arabic OCR pipeline'

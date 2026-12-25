@@ -22,7 +22,7 @@ export const DRAFT_INVITATION_SYSTEM = [
   `phrase, a noun phrase of at most ${MAX_PHRASE_WORDS} words that starts with "a", "an", "the" or "your" and names the work`,
   '("the Playwright test harness for checkout"), and citations, quoting the few words of the source the phrase names,',
   'copied exactly.',
-  "Build each phrase only from words its cited sources hold; the only other words allowed are 'a', 'an', 'the', 'of',",
+  "Build each phrase only from words one of its cited sources holds, never joining two sources; the only other words allowed are 'a', 'an', 'the', 'of',",
   "'for', 'and', 'in', 'on', 'to' and 'your'. Name the thing made, never how good it is, who made it or how much of it.",
   'If the sources name no piece of work, give an empty list.',
   "Never write a person's name, even one a source gives, or a placeholder such as [CANDIDATE] or [EMAIL_1]. Never",
@@ -36,8 +36,11 @@ const tokens = (text: string) =>
 const glue = new Set(GLUE.flatMap(tokens));
 
 /**
- * An answer naming anything its cited sources do not say (`not_in_source`) or a person (`names_person`) is rejected
- * whole, never trimmed (AGENTS.md 3.7), and the caller shows its template: a real quote cannot carry an invented phrase.
+ * An answer with a word that no single cited source holds (`not_in_source`) or a person joined to the work
+ * (`names_person`) is rejected whole, never trimmed (AGENTS.md 3.7), and the caller shows its template: a real quote
+ * cannot carry an invented phrase, nor two quotes one made of both.
+ * shortcut: words are checked, not sense, so work a source denies ("I did not build the fraud model") passes, and so does
+ * a name `namedWords` misses ("Omar reviewed it"); the recruiter reads it before sending. Widen both if a pilot draft shows one.
  */
 export const draftInvitationSchema = (sources: readonly Pick<Source, 'text'>[]) => {
   const names = namedWords(sources.map((s) => s.text));
@@ -53,7 +56,7 @@ export const draftInvitationSchema = (sources: readonly Pick<Source, 'text'>[]) 
           // No citation, or one of an unknown source, is refused by the citation check, which names it.
           const cites = citations.map((c) => held.get(c.sourceId));
           if (cites.length === 0 || cites.includes(undefined)) return;
-          if (!tokens(phrase).every((w) => glue.has(w) || cites.some((source) => source?.has(w))))
+          if (!cites.some((source) => tokens(phrase).every((w) => glue.has(w) || source?.has(w))))
             refuse('not_in_source');
         }),
       )

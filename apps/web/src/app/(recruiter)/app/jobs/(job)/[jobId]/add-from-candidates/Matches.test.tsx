@@ -316,10 +316,15 @@ describe('Add from your candidates', () => {
       'We could not draft this message. Edit this one or try again.',
     );
     expect(within(dialog).queryByText('Drafted from their evidence:')).toBeNull();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Draft again' }));
     expect(actions.previewInvite).toHaveBeenCalledTimes(2);
-    await userEvent.click(await within(dialog).findByRole('button', { name: 'Send invitation' }));
-    expect(actions.sendInvite).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: MESSAGE }));
+    // An edit is never dropped by drafting again: the offer is gone once there is one.
+    await userEvent.type(await within(dialog).findByRole('textbox', { name: 'Message' }), ' Ayesha');
+    expect(within(dialog).queryByRole('button', { name: 'Draft again' })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
+    expect(actions.sendInvite).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: `${MESSAGE} Ayesha` }),
+    );
   });
 
   // SAFETY: mutation check: left the confirm enabled while the preview is read -> this test failed

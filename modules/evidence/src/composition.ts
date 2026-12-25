@@ -367,13 +367,14 @@ export function createEvidence(
     ...invitationDraftUseCases({
       ...ports,
       ...(drafting && {
-        draftWorks: async (ctx, candidateId) => {
+        draftWorks: async (ctx, { candidateId, jobId }) => {
           const { identifiers } = await candidateOf(drafting.readPerson, ctx.tx, ctx.workspaceId, candidateId);
           const { workspaceId } = ctx;
           return async (sources) => {
             const { works } = await drafting.ai.generateStructured({
               ...draftInvitationRequest(sources.map(({ itemId, ...source }) => ({ id: itemId, ...source }))),
               workspaceId,
+              jobId,
               identifiers,
             });
             return works.map((w) => ({ phrase: w.phrase, itemIds: w.citations.map((c) => c.sourceId) }));

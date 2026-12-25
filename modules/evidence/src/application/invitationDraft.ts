@@ -5,7 +5,9 @@ import type { Action, InWorkspace, JobResource, WorkspaceContext } from '@credal
 import { CODE_READING_SPAN } from '../domain/codeReading.ts';
 import { WORK_SAMPLE_LABEL } from '../domain/credentials.ts';
 import { isCandidatesWord, type SourceKind } from '../domain/evidence.ts';
+import { legacyScanCredit } from '../domain/mapping.ts';
 import type { EvidenceItemView, EvidenceStore } from './evidence.ts';
+import { PULL_REQUEST_CHECK_METHOD } from './repositoryRead.ts';
 
 /** One piece of work as `evidence.draftInvitation` reads it. */
 export type InvitationSource = { itemId: string; kind: 'repo' | 'document'; text: string };
@@ -24,7 +26,7 @@ export type InvitationDraftPorts = {
   /** Reads the identifiers to redact in `ctx.tx`, then returns the model call, which uses no transaction (AIV-P1-169). */
   draftWorks?: (
     ctx: WorkspaceContext,
-    candidateId: string,
+    target: { candidateId: string; jobId: string },
   ) => Promise<(sources: InvitationSource[]) => Promise<InvitationWork[]>>;
 };
 
@@ -54,6 +56,10 @@ const workToName = (items: readonly EvidenceItemView[]) =>
         !i.openContradiction &&
         i.excerptSpan !== CODE_READING_SPAN &&
         i.source.label !== WORK_SAMPLE_LABEL &&
+        // An earlier skill scan's own grade ("Skill signal Python: STRONG") is a score of ours.
+        !legacyScanCredit(i.limit, i.excerpt) &&
+        // A merged pull request's source is named after someone else's repository, and names who merged it.
+        i.source.checkMethod !== PULL_REQUEST_CHECK_METHOD &&
         fit(i) > 0,
     )
     .toSorted((a, b) => fit(b) - fit(a))
@@ -80,7 +86,7 @@ export function invitationDraftUseCases({ storeFor, authorize, draftWorks }: Inv
         return {
           workspaceId: ctx.workspaceId,
           items: found,
-          ask: found.length > 0 && draftWorks ? await draftWorks(ctx, candidateId) : null,
+          ask: found.length > 0 && draftWorks ? await draftWorks(ctx, { candidateId, jobId }) : null,
         };
       });
       if (!ask) return { works: [], failed: items.length > 0 };

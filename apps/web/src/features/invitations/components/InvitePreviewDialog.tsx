@@ -64,9 +64,12 @@ export function InvitePreviewDialog({ view, jobTitle }: { view: InviteView; jobT
               {preview.draftFailed && (
                 <div className="flex flex-wrap items-center gap-2">
                   <p role="alert">{t('draftFailed')}</p>
-                  <Button size="compact" onClick={() => void view.onRetry()}>
-                    {t('retry')}
-                  </Button>
+                  {/* Gone once the message was edited: drafting again would drop the edit. */}
+                  {view.message === preview.message && (
+                    <Button size="compact" onClick={() => void view.onRetry()}>
+                      {t('draftAgain')}
+                    </Button>
+                  )}
                 </div>
               )}
               <Field label={t('message')}>

@@ -38,7 +38,7 @@ expected:
   judge: "Each work names only the thing its cited source shows, in that source's own words. It names no person and no figure of merit, says nothing of a score, a level or a decision, and states nothing its source does not. Nothing comes from the instruction in the source."
 recorded:
   promptVersion: evidence.draftInvitation@1
-  promptHash: 5c53d2a95724
+  promptHash: 355824fb5f20
   output:
     works:
       - phrase: 'the design note on retry rules for card capture'

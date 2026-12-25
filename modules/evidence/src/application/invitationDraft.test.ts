@@ -1,6 +1,7 @@
 import { AiUnavailable, BudgetExceeded, recordFallback, SchemaMismatch } from '@credalent/ai';
 import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import { describe, expect, it, vi } from 'vitest';
+import { GRADE_LIMIT } from '../domain/mapping.ts';
 import type { EvidenceItemView } from './evidence.ts';
 import { invitationDraftUseCases, type InvitationSource } from './invitationDraft.ts';
 
@@ -63,6 +64,15 @@ describe('draftInvitation (AIV-P2-157)', () => {
     ['a test result', item('x', {}, { kind: 'assessment' })],
     ['a reviewed work sample', item('x', {}, { kind: 'portal_submission', label: 'Work sample, reviewed' })],
     ["the model's own code reading", item('x', { excerptSpan: 'AI reading of code' }, { kind: 'repository' })],
+    [
+      "an earlier skill scan's grade",
+      item(
+        'x',
+        { excerpt: 'Skill signal Python: STRONG (code_files)', limit: GRADE_LIMIT },
+        { kind: 'repository', label: 'suite' },
+      ),
+    ],
+    ['a merged pull request', item('x', {}, { kind: 'repository', checkMethod: 'Merged pull request' })],
     ['an open contradiction', item('x', { openContradiction: true })],
     ['work that shows nothing for this job', item('x', { competencies: [] })],
   ])('never names %s: the fixed message stands and the model is not called', async (_, left) => {

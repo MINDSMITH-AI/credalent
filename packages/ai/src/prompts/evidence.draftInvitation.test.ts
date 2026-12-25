@@ -31,10 +31,22 @@ describe('evidence.draftInvitation (AIV-P2-157)', () => {
   });
 
   // SAFETY: mutation check: removed the not_in_source refusal -> the invented, other source and praise rows failed
+  // SAFETY: mutation check: let any cited source hold each word -> the two sources row failed
   // SAFETY: mutation check: removed the names_person refusal -> the named person row failed
   it.each([
     ['work its source does not hold, beside a real quote', work('the payments fraud model'), 'not_in_source'],
     ['work only another source holds', work('the release-checks repository'), 'not_in_source'],
+    [
+      'work put together from two real sources',
+      {
+        phrase: 'the checkout commits',
+        citations: [
+          { sourceId: 'S1', quote: 'Test harness for the checkout' },
+          { sourceId: 'S2', quote: 'authored 88 of 97 commits' },
+        ],
+      },
+      'not_in_source',
+    ],
     ['praise', work('the excellent test harness'), 'not_in_source'],
     ['a person a source names', work('the test harness with Omar'), 'names_person'],
     ['a placeholder', work('the test harness [CANDIDATE] wrote'), 'placeholder'],

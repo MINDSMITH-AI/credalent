@@ -310,7 +310,7 @@ export type AuthorshipCheckView = {
 };
 
 const CHECK_METHOD = 'Commit history';
-const PULL_REQUEST_CHECK_METHOD = 'Merged pull request';
+export const PULL_REQUEST_CHECK_METHOD = 'Merged pull request';
 
 /** The measured authorship of a read repository; null unless read. */
 export function authorshipOf(read: RepositoryRead) {
