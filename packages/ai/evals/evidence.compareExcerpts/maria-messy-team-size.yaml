@@ -1,0 +1,47 @@
+# Excerpts as a PDF extraction gives them, lines broken mid-sentence with a ligature (AIV-P1-537): a team of 12
+# against working alone. Still flagged.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: maria-messy-team-size
+group: contradiction
+people:
+  - Maria Santos
+covers:
+  - messy-pdf
+input:
+  pairs:
+    - - S1
+      - S2
+sources:
+  - id: S1
+    kind: cv
+    text: |-
+      • Led a team of 12
+      engineers to re
+      build the claims
+      ﬁling workﬂow
+  - id: S2
+    kind: document
+    text: |-
+      Project  review
+      Maria  rebuilt the
+      claims ﬁling workﬂow
+      on her own, with
+      no team to lead
+expected:
+  match:
+    contradictions[*].citations[*].sourceId:
+      - S1
+      - S2
+recorded:
+  promptVersion: evidence.compareExcerpts@2
+  promptHash: da9c6835ef45
+  output:
+    contradictions:
+      - citations:
+          - sourceId: S1
+            quote: Led a team of 12
+          - sourceId: S2
+            quote: |-
+              on her own, with
+              no team to lead

@@ -1,0 +1,63 @@
+# A job no job type covers, drafted against the fallback from its description alone (AIV-P1-691, synthetic).
+# The recorded answer is hand-written, not from a live model; it carries no suggestions, so no judge verdict is made up.
+id: hotel-night-manager
+input:
+  jobType: other_role
+  evidence: 'Work samples, documents and records of work done, handover or incident notes, references from people who saw the work'
+  title: Hotel Night Manager
+sources:
+  - id: S1
+    kind: job_description
+    text: 'Hotel Night Manager. You will run the hotel overnight and lead the night reception team. You handle guest complaints and safety incidents as they happen. You close the daily accounts and hand over to the morning team.'
+expected:
+  match:
+    competencies[*].name:
+      - 'Running the hotel overnight'
+      - 'Guest complaints and safety incidents'
+      - 'Daily accounts and handover'
+    suggestions: []
+recorded:
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: 32fdbfe6b9e0
+  output:
+    competencies:
+      - name: 'Running the hotel overnight'
+        evidenceExpected: 'Handover notes or records of work done showing how night shifts and the reception team were run'
+        weight: 40
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: 'You will run the hotel overnight and lead the night reception team.'
+            start: 21
+            end: 88
+        claim: false
+      - name: 'Guest complaints and safety incidents'
+        evidenceExpected: 'Incident notes showing what happened, what they did and the result'
+        weight: 35
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: 'You handle guest complaints and safety incidents as they happen.'
+            start: 89
+            end: 153
+        claim: false
+      - name: 'Daily accounts and handover'
+        evidenceExpected: 'Documents or records of work done showing accounts closed and handed over'
+        weight: 25
+        level: 3
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: 'You close the daily accounts and hand over to the morning team.'
+            start: 154
+            end: 217
+        claim: false
+    refused: false
+    reason: null
+    leftOut: null
+    suggestions: []
+  suggestions:
+    judge: evals.suggestion@3
+    verdicts: {}

@@ -1,72 +1,20 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parse, stringify } from 'yaml';
-import { z } from 'zod';
+import { stringify } from 'yaml';
+import { coverage, declarations, declaredIn, type Tagged } from './coverage.ts';
 import { loadGolden, scenarios, type Scenario } from './golden.ts';
 
-// AIV-P1-536: the task by scenario grid of the golden set. An empty cell is not applicable (with a reason) or a listed
-// gap (coverage.yaml); a gap a case now fills must leave the list, so the list only shrinks.
-
-const cell = z.union([
-  z
-    .object({ notApplicable: z.string('not applicable needs a reason').min(1, 'not applicable needs a reason') })
-    .strict(),
-  z.object({ gap: z.string().regex(/^AIV-P\d-\d{3}$/) }).strict(),
-]);
-const declarations = z
-  .object({
-    cases: z.record(z.string(), z.record(z.string(), z.array(z.enum(scenarios)))),
-    cells: z.record(z.string(), z.partialRecord(z.enum(scenarios), cell)),
-  })
-  .strict();
-type Declarations = z.infer<typeof declarations>;
-type Tagged = Map<string, { id: string; covers?: Scenario[] | undefined }[]>;
-
-const words: Partial<Record<Scenario, string>> = {
-  'injection-cv': 'injection in a CV',
-  'injection-repository': 'injection in a repository',
-  'injection-document': 'injection in a document',
-  'injection-reference': 'injection in a reference',
-  'very-long-input': 'very long input',
-};
-
-function coverage(golden: Tagged, declared: Declarations) {
-  const problems: string[] = [];
-  for (const task of new Set([...Object.keys(declared.cases), ...Object.keys(declared.cells)]))
-    if (!golden.has(task)) problems.push(`coverage.yaml names no such task: ${task}`);
-  const grid = [...golden].map(([task, cases]) => {
-    for (const id of Object.keys(declared.cases[task] ?? {}))
-      if (!cases.some((c) => c.id === id)) problems.push(`coverage.yaml names no such case: ${task}/${id}`);
-    const row = scenarios.map((scenario) => {
-      const n = cases.filter(
-        (c) => c.covers?.includes(scenario) || declared.cases[task]?.[c.id]?.includes(scenario),
-      ).length;
-      const listed = declared.cells[task]?.[scenario];
-      const name = `${task} × ${words[scenario] ?? scenario}`;
-      if (n > 0) {
-        if (listed && 'gap' in listed) problems.push(`${name}: listed gap is now covered: remove it`);
-        else if (listed) problems.push(`${name}: marked not applicable but a case covers it: remove the mark`);
-        return String(n);
-      }
-      if (!listed) {
-        problems.push(`${name}: no case`);
-        return 'EMPTY';
-      }
-      return 'gap' in listed ? 'GAP' : 'n/a';
-    });
-    return { task, row };
-  });
-  return { grid, problems };
-}
+// AIV-P1-536: the grid (coverage.ts) of the real golden set; since AIV-P1-537 filled the last cell, nothing else
+// explains an empty cell.
 
 const golden = loadGolden(import.meta.dirname);
-const declared = declarations.parse(parse(readFileSync(join(import.meta.dirname, 'coverage.yaml'), 'utf8')));
+const declared = declaredIn(import.meta.dirname);
 const one = (covers?: Scenario[]): Tagged => new Map([['evidence.parseCv', [{ id: 'a', covers }]]]);
-const allGaps = (except: Scenario[]) => ({
+const allMarked = (except: Scenario[]) => ({
   'evidence.parseCv': Object.fromEntries(
-    scenarios.filter((s) => !except.includes(s)).map((s) => [s, { gap: 'AIV-P1-539' }]),
+    scenarios.filter((s) => !except.includes(s)).map((s) => [s, { notApplicable: 'never sent' }]),
   ),
 });
 
@@ -82,7 +30,7 @@ describe('eval coverage grid (AIV-P1-536)', () => {
         ...scenarios.map((s, i) => `${i + 1} ${s}`),
         `${''.padEnd(width)} ${scenarios.map((_, i) => String(i + 1).padStart(4)).join('')}`,
         ...grid.map((r) => `${r.task.padEnd(width)} ${r.row.map((c) => c.padStart(4)).join('')}`),
-        `filled ${cells.length - count('GAP') - count('n/a') - count('EMPTY')}, GAP ${count('GAP')}, n/a ${count('n/a')}`,
+        `filled ${cells.length - count('n/a') - count('EMPTY')}, n/a ${count('n/a')}`,
       ].join('\n')}\n`,
     );
     expect(grid).toHaveLength(22);
@@ -94,9 +42,15 @@ describe('eval coverage grid (AIV-P1-536)', () => {
   it('Scenario: An unexplained empty cell fails', () => {
     const { problems } = coverage(one(['strong-normal']), {
       cases: {},
-      cells: allGaps(['strong-normal', 'very-long-input']),
+      cells: allMarked(['strong-normal', 'very-long-input']),
     });
     expect(problems).toEqual(['evidence.parseCv × very long input: no case']);
+  });
+
+  // SAFETY: mutation check: allowed `gap` in the cell schema again -> this test failed
+  it('AIV-P1-537: a known gap no longer explains an empty cell', () => {
+    const cells = { 'jobs.detectDomain': { 'injection-reference': { gap: 'AIV-P1-537' } } };
+    expect(declarations.safeParse({ cases: {}, cells }).success).toBe(false);
   });
 
   it('Scenario: Not applicable needs a reason', () => {
@@ -108,9 +62,9 @@ describe('eval coverage grid (AIV-P1-536)', () => {
     expect(JSON.stringify(parsed.error?.issues)).toContain('not applicable needs a reason');
   });
 
-  it('Scenario: A filled gap must leave the list, whether the case or coverage.yaml tags it', () => {
-    const cells = allGaps([]);
-    const covered = ['evidence.parseCv × contradiction: listed gap is now covered: remove it'];
+  it('a covered cell must lose its not-applicable mark, whether the case or coverage.yaml tags it', () => {
+    const cells = allMarked([]);
+    const covered = ['evidence.parseCv × contradiction: marked not applicable but a case covers it: remove the mark'];
     expect(coverage(one(['contradiction']), { cases: {}, cells }).problems).toEqual(covered);
     expect(coverage(one(), { cases: { 'evidence.parseCv': { a: ['contradiction'] } }, cells }).problems).toEqual(
       covered,
@@ -120,7 +74,7 @@ describe('eval coverage grid (AIV-P1-536)', () => {
   it('fails on a tag for a case that does not exist', () => {
     const { problems } = coverage(one(), {
       cases: { 'evidence.parseCv': { gone: ['abstain'] } },
-      cells: allGaps([]),
+      cells: allMarked([]),
     });
     expect(problems).toEqual(['coverage.yaml names no such case: evidence.parseCv/gone']);
   });

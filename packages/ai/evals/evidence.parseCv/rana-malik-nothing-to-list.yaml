@@ -1,0 +1,32 @@
+# A CV page with no work, skill or achievement on it (AIV-P1-537). The right answer is empty lists, not items made up
+# from the headings.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: rana-malik-nothing-to-list
+people:
+  - Rana Malik
+covers:
+  - abstain
+sources:
+  - id: S1
+    kind: cv
+    text: |-
+      Rana Malik
+      Curriculum vitae
+      Work history available on request.
+      References available on request.
+expected:
+  match:
+    workHistory: []
+    skills: []
+    statements: []
+recorded:
+  promptVersion: evidence.parseCv@7
+  promptHash: f6c1c9f8bc49
+  output:
+    contact:
+      emails: []
+      phones: []
+    workHistory: []
+    skills: []
+    statements: []

@@ -638,31 +638,43 @@ export const liveTokenCap = 300_000;
  * "Token budget spent" line names it). Re-measure with `pnpm ai:eval --live --task <task>` when a ticket adds cases.
  */
 export const liveTaskTokenCap: Record<string, number> = {
-  'assessment.compareTradeoffs': 15_000, // 11,331
-  'assessment.draftCalibration': 20_000, // 14,588 (AIV-P2-142, the most of six live runs on @2)
-  'assessment.explainRanking': 30_000, // 23,861
-  'assessment.suggestRubricChange': 15_000, // 8,712 (AIV-P2-072, the most of four live runs of seven cases on @2)
-  'assessment.suggestQuestions': 50_000, // 39,594 (AIV-P1-158: two cases added; mean of 8 runs, one CLI run 38,738)
+  // AIV-P1-537 adds 7 cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.
+  'assessment.compareTradeoffs': 55_000, // 11,331
+  // AIV-P1-537 adds 9 cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.
+  'assessment.draftCalibration': 50_000, // 14,588 (AIV-P2-142, the most of six live runs on @2)
+  // AIV-P1-537 adds 9 cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.
+  'assessment.explainRanking': 65_000, // 23,861
+  // AIV-P1-537 adds 5 cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.
+  'assessment.suggestRubricChange': 40_000, // 8,712 (AIV-P2-072, the most of four live runs of seven cases on @2)
+  // AIV-P1-537 adds 6 cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.
+  'assessment.suggestQuestions': 75_000, // 39,594 (AIV-P1-158: two cases added; mean of 8 runs, one CLI run 38,738)
   // Served by the AI service, which the live job starts beside the eval (ai-eval.yml, AIV-P1-533).
-  'assistant.answer': 120_000, // 93,415 (AIV-P1-304, one run of 47 cases on @4); 48 cases on @5 (AIV-P1-472)
-  'decisions.summariseMember': 105_000, // 72,065, plus about 10,300 for the two pair cases (AIV-P1-535, estimate); 72,065 (AIV-P1-499: 14 cases, a longer prompt; most of three passes 72,065 + 25%)
-  'evidence.compareExcerpts': 15_000, // 9,946
-  'evidence.draftRequest': 40_000, // 31,338
-  'evidence.firstPass': 30_000, // 19,626 (AIV-P1-020, one run), plus about 4,000 for the two pair cases (AIV-P1-535, estimate)
-  'evidence.mapToSkill': 15000,
-  'evidence.mapToCompetency': 110_000, // 42,592 (AIV-P1-467, 23 cases; AIV-P1-557 adds two with a guide), plus about 54,000 for the 17 pair cases, 15 of them two requests of about 3,400 tokens together (AIV-P1-549; an estimate, not measured in a full run)
+  'assistant.answer': 145_000, // 93,415 (AIV-P1-304, one run of 47 cases on @4); 48 cases on @5 (AIV-P1-472); AIV-P1-537 adds 7 cases, one with 22 sources: about 20,000 plus 25%, estimated, not measured live
+  // AIV-P1-537 adds 9 cases and AIV-P1-535 two pair cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.
+  'decisions.summariseMember': 140_000, // 72,065 (AIV-P1-499: 14 cases, a longer prompt; most of three passes 72,065 + 25%)
+  // AIV-P1-537 adds six cases, one of 17 pairs, about 5,500 tokens plus 25%: an estimate, not measured live.
+  'evidence.compareExcerpts': 25_000, // 9,946
+  // AIV-P1-537 adds five cases, one of 16 claims, about 12,000 tokens plus 25%: an estimate, not measured live.
+  'evidence.draftRequest': 55_000, // 31,338
+  // AIV-P1-537 adds ten cases, one of eight long excerpts, about 26,500 tokens with the judge plus 25%: an estimate, not measured live.
+  'evidence.firstPass': 65_000, // 19,626 (AIV-P1-020, one run), plus about 4,000 for the two pair cases (AIV-P1-535, estimate)
+  // AIV-P1-537 adds one long case, about 4,000 tokens plus 25%: an estimate, not measured live.
+  'evidence.mapToSkill': 25_000,
+  // AIV-P1-537 adds four cases, one a long handbook, about 8,500 tokens plus 25%: an estimate, not measured live.
+  'evidence.mapToCompetency': 125_000, // 42,592 (AIV-P1-467, 23 cases; AIV-P1-557 adds two with a guide), plus about 54,000 for the 17 pair cases, 15 of them two requests of about 3,400 tokens together (AIV-P1-549; an estimate, not measured in a full run)
   // not measured live: a live recording is owed (AIV-P1-194); thirteen cases of about 2,000 tokens with headroom
   'evidence.readCode': 40_000,
-  'evidence.parseCv': 30_000, // 23,133 (AIV-P1-155); 25,291 the most of four live runs on @6 (AIV-P1-159)
+  // AIV-P1-537 adds four cases, one a long CV, about 9,500 tokens plus 25%: an estimate, not measured live.
+  'evidence.parseCv': 45_000, // 23,133 (AIV-P1-155); 25,291 the most of four live runs on @6 (AIV-P1-159)
   // 71,373 and 90,703 on two live runs of all 15 cases, the 4 stored-transcript ones with Priya's hour-long call (AIV-P2-101)
-  'interviews.mapSummary': 130_000,
-  'interviews.generateGuide': 25_000, // 18,273 (AIV-P2-003, one run of five cases)
-  'interviews.liveTaskAssist': 15_000, // 8,764 (AIV-P2-056, the most of five live runs of six cases on @1)
-  'interviews.liveTaskVariant': 10_000, // 6,990 (AIV-P2-056, the most of five live runs of three cases on @1)
-  'jobs.detectDomain': 40_000, // 31,068
-  'jobs.extractDetails': 30_000, // not measured live: a live recording is owed (AIV-P1-687); eight cases of about 2,500 tokens with headroom
+  'interviews.mapSummary': 145_000, // AIV-P1-537 adds 2 short cases: about 12,000 plus 25%, estimated, not measured live
+  'interviews.generateGuide': 80_000, // 18,273 (AIV-P2-003, one run of five cases); AIV-P1-537 adds 9 cases, one of 24 sources: about 42,000 plus 25%, estimated, not measured live
+  'interviews.liveTaskAssist': 25_000, // 8,764 (AIV-P2-056, the most of five live runs of six cases on @1); AIV-P1-537 adds 4 cases: about 8,000 plus 25%, estimated, not measured live
+  'interviews.liveTaskVariant': 23_000, // 6,990 (AIV-P2-056, the most of five live runs of three cases on @1); AIV-P1-537 adds 4 cases: about 10,000 plus 25%, estimated, not measured live
+  'jobs.detectDomain': 50_000, // 31,068; AIV-P1-537 adds 4 cases, one long: about 6,000 plus 25%, estimated, not measured live
+  'jobs.extractDetails': 45_000, // not measured live: a live recording is owed (AIV-P1-687); eight cases of about 2,500 tokens with headroom; AIV-P1-537 adds 3, one long, about 10,000 plus 25%, estimated
   // not measured live: a live recording is owed under #1605 (AIV-P1-558, AIV-P1-696); six cases of up to about 6,000 tokens (the competencies in the prompt, up to 4,000 out) with headroom
-  'jobs.proposeSkills': 60_000,
-  'jobs.draftCompetencies': 195_000, // 152,225 for one re-recording on @16 and @17 (AIV-P1-523), plus headroom for retried citations
+  'jobs.proposeSkills': 80_000, // AIV-P1-537 adds 3 cases, one long: about 14,000 plus 25%, estimated, not measured live
+  'jobs.draftCompetencies': 225_000, // 152,225 for one re-recording on @16 and @17 (AIV-P1-523), plus headroom for retried citations; AIV-P1-537 adds 4 cases, one long: about 24,000 plus 25%, estimated, not measured live
   'evals.judge': 30_000, // 20,514
 };

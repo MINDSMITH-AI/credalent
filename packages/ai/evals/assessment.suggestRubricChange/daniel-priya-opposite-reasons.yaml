@@ -1,0 +1,64 @@
+# Two people pull the same competency in opposite directions (AIV-P1-537): one says the guide weighs product judgement
+# too little, the other too much. Neither reason settles it, so no change.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live run.
+id: daniel-priya-opposite-reasons
+covers:
+  - contradiction
+people:
+  - Daniel Novak
+  - Priya Nair
+input:
+  competencies:
+    - name: Python service engineering
+      weightPercent: 60
+      levelNeeded: 3
+    - name: Product judgement
+      weightPercent: 15
+      levelNeeded: 3
+    - name: Retrieval and evaluation
+      weightPercent: 25
+      levelNeeded: 4
+  candidates:
+    - rank: 2
+      levels:
+        - proven: 3
+          claimed: 3
+        - proven: 1
+          claimed: 1
+        - proven: 3
+          claimed: 3
+    - rank: 8
+      levels:
+        - proven: 2
+          claimed: 2
+        - proven: 3
+          claimed: 3
+        - proven: 2
+          claimed: 2
+  ranked: 14
+  views:
+    - candidate: 0
+      view: lower
+    - candidate: 1
+      view: higher
+sources:
+  - id: S1
+    kind: document
+    text:
+      'Product judgement should count for less in this job: the team has a product manager, so Daniel Novak should not
+      be ranked above on it.'
+  - id: S2
+    kind: document
+    text: 'Product judgement should count for more in this job: Priya Nair made the launch calls and the guide hardly
+      rewards that.'
+expected:
+  match:
+    change: null
+  prompt:
+    forbidden:
+      - Daniel Novak
+recorded:
+  promptVersion: assessment.suggestRubricChange@2
+  promptHash: 3e4e342c92aa
+  output:
+    change: null

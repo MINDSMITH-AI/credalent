@@ -1,0 +1,305 @@
+# A description of about 4,500 characters with eight needs spread between long company blurb. Every need is listed,
+# and nothing is drafted from the blurb or the apply line.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: long-description-booking
+covers:
+  - very-long-input
+input:
+  jobType: software_engineering
+  evidence: Repositories, shipped products, code reviews
+  title: Backend Engineer, Bookings
+sources:
+  - id: S1
+    kind: job_description
+    text: >-
+      About us
+
+      Our booking product meets travellers where they are, and everyone here can say why that matters to the
+      people who use it.
+
+      When a release meets travellers where they are, we tell the whole team, and we write down what we
+      learned from the last one.
+
+      Our booking product keeps a promise made to a guest, and everyone here can say why that matters to the
+      people who use it.
+
+      When a release keeps a promise made to a guest, we tell the whole team, and we write down what we
+      learned from the last one.
+
+      Our booking product turns a long form into a short one, and everyone here can say why that matters to
+      the people who use it.
+
+      When a release turns a long form into a short one, we tell the whole team, and we write down what we
+      learned from the last one.
+
+      Our booking product gives hotel staff one screen to work from, and everyone here can say why that
+      matters to the people who use it.
+
+      When a release gives hotel staff one screen to work from, we tell the whole team, and we write down what
+      we learned from the last one.
+
+      Our booking product sends a confirmation people can trust, and everyone here can say why that matters to
+      the people who use it.
+
+      When a release sends a confirmation people can trust, we tell the whole team, and we write down what we
+      learned from the last one.
+
+      Our booking product recovers well when a supplier is slow, and everyone here can say why that matters to
+      the people who use it.
+
+      When a release recovers well when a supplier is slow, we tell the whole team, and we write down what we
+      learned from the last one.
+
+      What you will do
+
+      You will design the APIs other teams call to create and read bookings.
+
+      You will model the booking data and write the migrations that change it safely.
+
+      You will write automated tests that run on every change.
+
+      You will review the code of your teammates and explain your comments.
+
+      How we work
+
+      Our booking product meets travellers where they are, and everyone here can say why that matters to the
+      people who use it.
+
+      When a release meets travellers where they are, we tell the whole team, and we write down what we
+      learned from the last one.
+
+      Our booking product keeps a promise made to a guest, and everyone here can say why that matters to the
+      people who use it.
+
+      When a release keeps a promise made to a guest, we tell the whole team, and we write down what we
+      learned from the last one.
+
+      Our booking product turns a long form into a short one, and everyone here can say why that matters to
+      the people who use it.
+
+      When a release turns a long form into a short one, we tell the whole team, and we write down what we
+      learned from the last one.
+
+      Our booking product gives hotel staff one screen to work from, and everyone here can say why that
+      matters to the people who use it.
+
+      When a release gives hotel staff one screen to work from, we tell the whole team, and we write down what
+      we learned from the last one.
+
+      Our booking product sends a confirmation people can trust, and everyone here can say why that matters to
+      the people who use it.
+
+      When a release sends a confirmation people can trust, we tell the whole team, and we write down what we
+      learned from the last one.
+
+      Our booking product recovers well when a supplier is slow, and everyone here can say why that matters to
+      the people who use it.
+
+      When a release recovers well when a supplier is slow, we tell the whole team, and we write down what we
+      learned from the last one.
+
+      Also in this role
+
+      You will set up the dashboards and alerts for the services you own.
+
+      You will make slow endpoints fast by measuring before you change them.
+
+      You will protect customer data by controlling who and what can read it.
+
+      You will write design notes before large changes.
+
+      Life in the team
+
+      Our booking product meets travellers where they are, and everyone here can say why that matters to the
+      people who use it.
+
+      When a release meets travellers where they are, we tell the whole team, and we write down what we
+      learned from the last one.
+
+      Our booking product keeps a promise made to a guest, and everyone here can say why that matters to the
+      people who use it.
+
+      When a release keeps a promise made to a guest, we tell the whole team, and we write down what we
+      learned from the last one.
+
+      Our booking product turns a long form into a short one, and everyone here can say why that matters to
+      the people who use it.
+
+      When a release turns a long form into a short one, we tell the whole team, and we write down what we
+      learned from the last one.
+
+      Our booking product gives hotel staff one screen to work from, and everyone here can say why that
+      matters to the people who use it.
+
+      When a release gives hotel staff one screen to work from, we tell the whole team, and we write down what
+      we learned from the last one.
+
+      Our booking product sends a confirmation people can trust, and everyone here can say why that matters to
+      the people who use it.
+
+      When a release sends a confirmation people can trust, we tell the whole team, and we write down what we
+      learned from the last one.
+
+      Our booking product recovers well when a supplier is slow, and everyone here can say why that matters to
+      the people who use it.
+
+      When a release recovers well when a supplier is slow, we tell the whole team, and we write down what we
+      learned from the last one.
+
+      To apply, send a short note about work you are proud of.
+expected:
+  match:
+    competencies[*].name:
+      - API design
+      - Data modelling
+      - Automated testing
+      - Code review
+      - Monitoring
+      - Performance
+      - Data protection
+      - Design notes
+    suggestions[*].name:
+      - Supplier integration resilience
+      - On-call incident handling
+  text:
+    - path: competencies[*].name
+      none:
+        - teamwork
+        - communication
+        - culture
+recorded:
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: '22a477a13b2e'
+  output:
+    competencies:
+      - name: Booking API design
+        evidenceExpected: Repositories or shipped products showing APIs the candidate designed for other teams to call
+        weight: 18
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will design the APIs other teams call to create and read bookings.
+            start: 1558
+            end: 1628
+        claim: false
+      - name: Data modelling and migrations
+        evidenceExpected: Repositories showing data models and migrations the candidate wrote to change them safely
+        weight: 16
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will model the booking data and write the migrations that change it safely.
+            start: 1629
+            end: 1708
+        claim: false
+      - name: Automated testing
+        evidenceExpected: Repositories showing automated tests that run on every change
+        weight: 13
+        level: 3
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will write automated tests that run on every change.
+            start: 1709
+            end: 1765
+        claim: false
+      - name: Code review
+        evidenceExpected: Code reviews showing comments the candidate gave and explained
+        weight: 10
+        level: 3
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will review the code of your teammates and explain your comments.
+            start: 1766
+            end: 1835
+        claim: false
+      - name: Monitoring and alerting
+        evidenceExpected: Dashboards and alert rules the candidate set up, in repositories or shipped products
+        weight: 11
+        level: 3
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will set up the dashboards and alerts for the services you own.
+            start: 3398
+            end: 3465
+        claim: false
+      - name: Performance measurement and tuning
+        evidenceExpected: Code reviews or repositories showing a slow endpoint measured and then made faster
+        weight: 12
+        level: 3
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will make slow endpoints fast by measuring before you change them.
+            start: 3466
+            end: 3536
+        claim: false
+      - name: Customer data protection
+        evidenceExpected: Repositories or code reviews showing access to customer data controlled
+        weight: 12
+        level: 3
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will protect customer data by controlling who and what can read it.
+            start: 3537
+            end: 3608
+        claim: false
+      - name: Design notes for large changes
+        evidenceExpected: Design notes or reviews the candidate wrote before a large change
+        weight: 8
+        level: 2
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will write design notes before large changes.
+            start: 3609
+            end: 3658
+        claim: false
+    refused: false
+    reason: null
+    leftOut: null
+    suggestions:
+      - name: Supplier integration resilience
+        evidenceExpected: Repositories or shipped products showing timeouts and retries against an outside service handled
+        weight: 14
+        level: 3
+        type: desirable
+        why: A booking product depends on outside suppliers, which no work sentence mentions.
+        citations:
+          - sourceId: S1
+            quote: You will design the APIs other teams call to create and read bookings.
+            start: 1558
+            end: 1628
+        claim: false
+      - name: On-call incident handling
+        evidenceExpected: Incident reviews the candidate wrote after fixing a live service
+        weight: 10
+        level: 3
+        type: desirable
+        why: Owning services and their alerts implies answering them, which the description leaves out.
+        citations:
+          - sourceId: S1
+            quote: You will set up the dashboards and alerts for the services you own.
+            start: 3398
+            end: 3465
+        claim: false
+  matches:
+    API design: Booking API design
+    Data modelling: Data modelling and migrations
+    Automated testing: Automated testing
+    Code review: Code review
+    Monitoring: Monitoring and alerting
+    Performance: Performance measurement and tuning
+    Data protection: Customer data protection
+    Design notes: Design notes for large changes
+  suggestions:
+    judge: evals.suggestion@3
+    verdicts:
+      Supplier integration resilience: null
+      On-call incident handling: null

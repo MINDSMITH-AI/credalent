@@ -1,0 +1,80 @@
+# AIV-P1-537: The spec's comments, a test title and the page's words are Arabic, the rest English; the grade is the code's (level 3), whatever the language.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live run.
+id: arabic-comments
+covers: ['arabic-mixed']
+people: [Hessa Al Mazrouei]
+input:
+  competency:
+    name: Test automation design
+    anchors:
+      1:
+        - 'tests only check that a page loads or a call returns'
+        - 'fixed sleeps instead of waits on a condition'
+        - "tests depend on each other's order or shared state"
+      3:
+        - 'assertions on behaviour (what the user sees or the API returns), not only presence'
+        - 'each test sets up its own data in code and runs alone'
+        - 'waits on conditions, no fixed sleeps'
+        - 'runs in CI'
+      5:
+        - 'edge and failure cases covered (invalid input, timeouts, error responses)'
+        - 'clear structure (page objects, fixtures or helpers shared across specs)'
+        - 'stable in CI over its history'
+        - 'the suite catches deliberately introduced bugs (shown by mutation testing)'
+  languages: ['TypeScript']
+  paths: ['tests/booking.spec.ts']
+sources:
+  - id: S1
+    kind: repo
+    text: |
+      import { test, expect } from '@playwright/test';
+      import { createSlot } from './helpers';
+
+      // يحجز المستخدم موعداً متاحاً ويرى رسالة التأكيد
+      test('يحجز موعداً متاحاً', async ({ page, request }) => {
+        const slot = await createSlot(request);
+        await page.goto(`/slots/${slot.id}`);
+        await page.getByRole('button', { name: 'احجز' }).click();
+        await expect(page.getByRole('status')).toHaveText('تم الحجز');
+      });
+
+      // قائمة الحجوزات تعرض الموعد المحجوز
+      test('lists the booking', async ({ page, request }) => {
+        const slot = await createSlot(request, { booked: true });
+        await page.goto('/bookings');
+        await expect(page.getByRole('row', { name: slot.title })).toBeVisible();
+      });
+expected:
+  match:
+    level: 3
+    reason: null
+# Hand-written recorded answer (AIV-P1-194): not recorded from a model. A live recording is owed at the next
+# `ai-eval` live run the owner starts; the prompt hash makes a prompt change refuse it.
+recorded:
+  promptVersion: evidence.readCode@1
+  promptHash: 'e5ccd4b3ff97'
+  output:
+    {
+      'level': 3,
+      'reason': null,
+      'purpose': 'unclear',
+      'language': 'TypeScript',
+      'findings':
+        [
+          {
+            'anchorLevel': 3,
+            'observation': 'Each test creates its own slot through a helper before using it.',
+            'sourceId': 'S2',
+            'startLine': 6,
+            'endLine': 6,
+          },
+          {
+            'anchorLevel': 3,
+            'observation': 'The assertion checks the status the user sees after booking.',
+            'sourceId': 'S2',
+            'startLine': 8,
+            'endLine': 9,
+          },
+        ],
+      'limit': 'One spec read; does not show failure cases elsewhere or CI runs.',
+    }

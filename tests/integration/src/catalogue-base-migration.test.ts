@@ -115,7 +115,7 @@ describe('Migration 0049 (AIV-P1-720)', () => {
     // What was left out is in the reason the console's history shows: the two job types whose key or label is taken,
     // and the one whose competency is only a draft.
     const version = await one<{ version: number; status: string; by: string; reason: string }>(
-      sql`select version, status, published_by as by, reason from jobs.catalogue_version order by version desc limit 1`,
+      sql`select version, status, published_by as by, reason from jobs.catalogue_version where version = 6`,
     );
     expect(version).toMatchObject({ version: 6, status: 'published', by: 'system:seed' });
     expect(version?.reason).toContain('Job types left out: backend_engineering, security_engineering, ux_research.');
