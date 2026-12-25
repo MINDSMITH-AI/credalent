@@ -164,7 +164,8 @@ export function useCompetencyDraftController(
         leftOutNonSkill: drafted.leftOutNonSkill,
         leftOutLine: drafted.leftOutLine,
         guardNotes: drafted.guardNotes,
-        skillsForReview: drafted.skillsForReview ?? 0,
+        // Absent at none, so a draft saved before AIV-P1-743 still reads as saved.
+        ...(drafted.skillsForReview && { skillsForReview: drafted.skillsForReview }),
         ...(drafted.skillsUnavailable && { skillsUnavailable: drafted.skillsUnavailable }),
       },
       copiedFrom: result.status === 'copied' ? result.from : null,

@@ -665,6 +665,18 @@ describe('AIV-P1-743: the kept draft holds the skill tags', () => {
     expect(readBack(draft)).toEqual(draft);
   });
 
+  it('keeps a pack competency flagged deprecated', () => {
+    const flagged: DraftRow = {
+      ...blankCompetency(),
+      id: 'a',
+      removed: false,
+      origin: 'domain_pack',
+      pack: { key: 'banking', version: 1 },
+      deprecated: true,
+    };
+    expect(readBack({ ...draft, rows: [flagged] }).rows).toEqual([flagged]);
+  });
+
   // SAFETY: mutation check: the `.default([])` of `skills` removed -> this test failed (the old draft did not parse)
   it('still reads a draft kept before it, with no skill made up', () => {
     const { skills: _skills, ...old } = draft;

@@ -2,10 +2,11 @@
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DraftCompetency, DraftResult } from '../domain/draft.ts';
+import type { DraftCompetency, DraftResult, KeptDraft } from '../domain/draft.ts';
+import { factsToValues } from '../domain/jobFacts.ts';
 import type { NewJobValues } from '../domain/jobNew.ts';
 import { draftCompetencies } from '../services/draftCompetencies.ts';
-import { clearDraft, readDraft, readSavedDraft } from '../services/draftStorage.ts';
+import { clearDraft, readDraft, readSavedDraft, writeDraft, writeSavedDraft } from '../services/draftStorage.ts';
 import { fileSkillForReview } from '../services/fileSkill.ts';
 import { useCompetencyDraftController } from './useCompetencyDraftController.ts';
 import { useUnsavedJobController } from './useUnsavedJobController.ts';
@@ -64,6 +65,11 @@ const values = {
   clientId: '',
   location: '',
   hiringOwnerUserId: '',
+  workMode: '',
+  notes: '',
+  seniorityTrack: '',
+  seniorityLevel: '',
+  ...factsToValues(null),
 } as NewJobValues;
 const noop = () => undefined;
 
@@ -186,6 +192,45 @@ describe('AIV-P1-743: skills survive a refresh', () => {
     first.unmount();
 
     expect(under(page().result, 'Evaluation')).toEqual(['Evals']);
+  });
+
+  // SAFETY: mutation check: every tag written, not only the rows' -> this test failed (the replaced rows' tags kept)
+  it('keeps no tag of the rows a copy replaced', async () => {
+    const { duplicateRubric } = await import('../services/duplicateRubric.ts');
+    vi.mocked(duplicateRubric).mockResolvedValue([competency('Copied')]);
+    const { result } = await draftedPage();
+    expect(readDraft('w1:u1')?.skills).not.toEqual([]);
+    act(() => result.current.draft.onDuplicate('j1', 'Earlier job', 'Earlier job'));
+    await act(async () => result.current.draft.onConfirmCopy());
+    expect(result.current.draft.rows.map((row) => row.name)).toEqual(['Copied']);
+    expect(readDraft('w1:u1')?.skills).toEqual([]);
+  });
+
+  it('keeps a deprecated competency flagged, and its saved draft still reads as saved', async () => {
+    const { duplicateRubric } = await import('../services/duplicateRubric.ts');
+    vi.mocked(duplicateRubric).mockResolvedValue([{ ...competency('Copied'), deprecated: true }]);
+    const first = page();
+    await act(async () => first.result.current.draft.onDuplicate('j1', 'Earlier job', 'Earlier job'));
+    act(() => first.result.current.unsaved.onSaveDraft());
+    first.unmount();
+
+    const { result } = page();
+    expect(result.current.draft.rows[0]?.deprecated).toBe(true);
+    expect(result.current.unsaved.draftSaved).toBe(true);
+  });
+
+  it('still reads a draft saved before this change as saved', () => {
+    const old = {
+      values,
+      rows: [],
+      typed: [],
+      industry: null,
+      drafted: { jobType: 'x', industry: null, leftOutNonSkill: false, leftOutLine: null, guardNotes: [] },
+      copiedFrom: null,
+    } as unknown as KeptDraft;
+    writeDraft('w1:u1', old);
+    writeSavedDraft('w1:u1', old);
+    expect(page().result.current.unsaved.draftSaved).toBe(true);
   });
 
   it('"Start again" leaves no skill in this tab', async () => {

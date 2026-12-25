@@ -585,6 +585,7 @@ const draftRow = z.object({
   why: z.string().nullable(),
   excerpts: z.array(excerpt),
   pack: z.object({ key: z.string(), version: z.number() }).nullable(),
+  deprecated: z.exactOptional(z.boolean()),
   removed: z.boolean(),
 });
 
