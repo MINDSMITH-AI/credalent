@@ -77,6 +77,7 @@ let backend: string;
 const ids: Record<string, string> = {};
 let modelCalls = 0;
 let budgetLeft = Infinity;
+const paid = new Set<string>();
 /** First passes asked of the model ("What it rests on"). */
 let firstPassCalls = 0;
 /** Whether runs have used their share of today's budget. */
@@ -257,8 +258,13 @@ beforeAll(async () => {
         }) => {
           if (request.identifiers?.names.some((n) => unreadable.has(n)))
             throw new SchemaMismatch('synthetic', ['no answer']);
-          if (budgetLeft <= 0) throw new BudgetExceeded('evidence.mapToCompetency', demo);
-          budgetLeft -= 1;
+          // The budget is counted in people checked: a person's sources are one call each (AIV-P1-549).
+          const name = request.identifiers?.names.join() ?? '';
+          if (!paid.has(name)) {
+            if (budgetLeft <= 0) throw new BudgetExceeded('evidence.mapToCompetency', demo);
+            budgetLeft -= 1;
+            paid.add(name);
+          }
           modelCalls += 1;
           const [source] = request.sources;
           const [competency] =
@@ -546,6 +552,7 @@ describe('Scenario: Every eligible person is checked in batches', { timeout: 300
 describe('Scenario: The budget runs out', { timeout: 300_000 }, () => {
   it('stops after 60, keeps them, and a new start checks only the rest', async () => {
     budgetLeft = 60;
+    paid.clear();
     const calls = modelCalls;
     await start(sdet);
     await drain();
@@ -572,7 +579,8 @@ describe('Scenario: The budget runs out', { timeout: 300_000 }, () => {
     expect(modelCalls).toBe(before);
     const done = await view(sdet);
     expect(done.checked + done.notChecked.could_not_read).toBe(143);
-    expect(modelCalls - calls).toBe(done.checked);
+    // One call for each source: Hala has 3 by now (her CV and the two added above), everyone else 1.
+    expect(modelCalls - calls).toBe(done.checked + 2);
     expect(done.run).toMatchObject({ active: false, stopped: null });
   });
 });

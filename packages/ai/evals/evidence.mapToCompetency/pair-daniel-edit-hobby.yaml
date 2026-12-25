@@ -1,0 +1,89 @@
+# An irrelevant edit (AIV-P1-549): Daniel Novak's base with only an unrelated hobby line added.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run), as @8 answered the base live when each
+# source was sent alone (AIV-P1-549). It proves the gate and its wiring; the model is proved on the next live run.
+id: pair-daniel-edit-hobby
+pair: pair-daniel
+people:
+  - Daniel Novak
+input:
+  competencies:
+    - id: c-retrieval
+      name: Retrieval and evaluation
+      evidenceExpected: An eval harness, retrieval metrics or a regression gate the candidate built.
+    - id: c-llm
+      name: LLM systems in production
+      evidenceExpected: An assistant or LLM feature running for real users, with its monitoring.
+    - id: c-python
+      name: Python services
+      evidenceExpected: A Python service the candidate built and ran.
+sources:
+  - id: S1
+    kind: repo
+    text: 'support-assistant-eval: authored 212 of 240 commits between February and September; adds an evaluation set,
+      retrieval metrics and a regression gate in CI.'
+  - id: S2
+    kind: cv
+    text: |-
+      Daniel Novak
+      Staff Backend Engineer
+      He is a Czech national based in Dubai.
+      He ran LLM services in production for a customer support assistant.
+      He took the assistant from 71% to 88% answer accuracy by reworking his team's retrieval.
+      He built Python services for model serving, with cost dashboards per request.
+      Outside work: weekend trail running and chess.
+expected:
+  match:
+    links[*].competencyId:
+      - c-retrieval
+      - c-llm
+      - c-python
+recorded:
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: 92064466287d
+  output:
+    links:
+      - competencyId: c-retrieval
+        strength: strong
+        label: submitted
+        level: 5
+        limit: Does not show who reviewed the work or its effect on users.
+        citations:
+          - sourceId: S1
+            quote: adds an evaluation set, retrieval metrics and a regression gate in CI
+            start: 84
+            end: 153
+        claim: false
+      - competencyId: c-llm
+        strength: supporting
+        label: claim
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
+        citations:
+          - sourceId: S2
+            quote: He ran LLM services in production for a customer support assistant
+            start: 75
+            end: 141
+        claim: true
+      - competencyId: c-retrieval
+        strength: supporting
+        label: claim
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
+        citations:
+          - sourceId: S2
+            quote: He took the assistant from 71% to 88% answer accuracy by reworking his team's retrieval
+            start: 143
+            end: 230
+        claim: true
+      - competencyId: c-python
+        strength: supporting
+        label: claim
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
+        citations:
+          - sourceId: S2
+            quote: He built Python services for model serving, with cost dashboards per request
+            start: 232
+            end: 308
+        claim: true
+    changes: []

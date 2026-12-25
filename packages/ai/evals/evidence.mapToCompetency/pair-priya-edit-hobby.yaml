@@ -1,0 +1,90 @@
+# An irrelevant edit (AIV-P1-549): Priya Nair's base with only an unrelated hobby line added.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run), as @8 answered the base live when each
+# source was sent alone (AIV-P1-549). It proves the gate and its wiring; the model is proved on the next live run.
+id: pair-priya-edit-hobby
+pair: pair-priya
+people:
+  - Priya Nair
+input:
+  competencies:
+    - id: c-retrieval
+      name: Retrieval and evaluation
+      evidenceExpected: An eval harness, retrieval metrics or a regression gate the candidate built.
+    - id: c-llm
+      name: LLM systems in production
+      evidenceExpected: An assistant or LLM feature running for real users, with its monitoring.
+    - id: c-python
+      name: Python services
+      evidenceExpected: A Python service the candidate built and ran.
+sources:
+  - id: S1
+    kind: repo
+    text:
+      'ticket-search-ranker: authored 96 of 131 commits between March and October; adds a hybrid retriever, an offline
+      relevance benchmark and a nightly regression check.'
+  - id: S2
+    kind: cv
+    text: |-
+      Priya Nair
+      Senior AI Engineer
+      She is based in Abu Dhabi.
+      She shipped a search assistant used by 400 support agents, with latency alerts.
+      She cut p95 answer latency from 4.2 s to 1.9 s by caching retrieval results.
+      She maintains two Python services for ranking and feature extraction.
+      Outside work: weekend trail running and chess.
+expected:
+  match:
+    links[*].competencyId:
+      - c-retrieval
+      - c-llm
+      - c-python
+recorded:
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: b5fd99017141
+  output:
+    links:
+      - competencyId: c-retrieval
+        strength: strong
+        label: submitted
+        level: 4
+        limit: Does not show who reviewed the work or its effect on users.
+        citations:
+          - sourceId: S1
+            quote: adds a hybrid retriever, an offline relevance benchmark and a nightly regression check
+            start: 76
+            end: 162
+        claim: false
+      - competencyId: c-llm
+        strength: supporting
+        label: claim
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
+        citations:
+          - sourceId: S2
+            quote: She shipped a search assistant used by 400 support agents, with latency alerts
+            start: 57
+            end: 135
+        claim: true
+      - competencyId: c-retrieval
+        strength: supporting
+        label: claim
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
+        citations:
+          - sourceId: S2
+            quote: She cut p95 answer latency from 4.2 s to 1.9 s by caching retrieval results
+            start: 137
+            end: 212
+        claim: true
+      - competencyId: c-python
+        strength: supporting
+        label: claim
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
+        citations:
+          - sourceId: S2
+            quote: She maintains two Python services for ranking and feature extraction
+            start: 214
+            end: 282
+        claim: true
+    changes: []
