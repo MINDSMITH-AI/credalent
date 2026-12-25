@@ -115,7 +115,8 @@ export function useMatchesController(data: MatchData, deps: MatchServices = serv
       setPreview(null);
       setSelected([]);
       setDone(result.ok ? { added: result.added, notAdded: result.notAdded } : null);
-      router.refresh();
+      // A save revalidates the page itself (AIV-P1-734); "already added" answers without one, so read it here.
+      if (!result.ok) router.refresh();
       return undefined;
     },
   };

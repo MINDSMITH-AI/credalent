@@ -1,5 +1,6 @@
 import { PackError } from '@credalent/decisions';
 import { ForbiddenError } from '@credalent/workspaces';
+import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordDecisions } from './recordDecisions.ts';
 
@@ -48,6 +49,8 @@ describe('recordDecisions', () => {
   // note read Sara's reason)
   it("Scenario: Each decision is audited with its own reason: each reason, trimmed, is its decision's note", async () => {
     expect(await recordDecisions(input(`  ${WHY} `))).toEqual({ ok: true, decidedAt: NOW });
+    // The screen relies on this alone to show the change: its controller no longer refreshes (AIV-P1-734).
+    expect(revalidatePath).toHaveBeenCalledWith('/app', 'layout');
     expect(decisions.recordDecisions).toHaveBeenCalledWith(
       {},
       {
