@@ -680,7 +680,7 @@ describe('the golden set', () => {
 
   it('AIV-P1-670: every recorded extraction is valid against the product schema, and a work mode is never guessed from a city', () => {
     const cases = golden.get('jobs.extractDetails') ?? [];
-    expect(cases).toHaveLength(8);
+    expect(cases).toHaveLength(11);
     for (const c of cases) expect(extractDetailsSchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
     const partial = caseOf('jobs.extractDetails', 'title-and-city-only').recorded.output as Record<string, unknown>;
     expect(partial['company']).toEqual({ found: false });
@@ -703,7 +703,7 @@ describe('the golden set', () => {
 
   it('AIV-P1-558: every recorded skill proposal is valid against the product schema and the case\u2019s own catalogue', () => {
     const cases = golden.get('jobs.proposeSkills') ?? [];
-    expect(cases).toHaveLength(6);
+    expect(cases).toHaveLength(9);
     for (const c of cases) {
       const keys = (c.input['skills'] as { key: string }[]).map((s) => s.key);
       const count = (c.input['competencies'] as unknown[]).length;
@@ -868,7 +868,7 @@ describe('Feature: AI eval harness with a golden set', () => {
       expect(stdout).toMatch(
         /\| Task \| Cases \| Citation validity \| Citation contract \| Claim labelling \| Field match \|/,
       );
-      expect(stdout).toMatch(/\| jobs\.draftCompetencies \| 36 \| 100% \(min 100%\) \|/);
+      expect(stdout).toMatch(/\| jobs\.draftCompetencies \| 40 \| 100% \(min 100%\) \|/);
     },
     cliTimeout,
   );
@@ -1274,7 +1274,7 @@ describe('Feature: Evals for industry detection (AIV-P1-066)', () => {
       const { status, stdout } = cli(['--task', 'jobs.detectDomain']);
       expect(status).toBe(0);
       expect(stdout).toContain('PASS jobs.detectDomain payments-difc: citation validity 2/2');
-      expect(stdout).toMatch(/\| jobs\.detectDomain \| 40 \| 100% \(min 100%\) \|/);
+      expect(stdout).toMatch(/\| jobs\.detectDomain \| 44 \| 100% \(min 100%\) \|/);
       expect(stdout).toContain('jobs.detectDomain Domain accuracy: 100% (28/28, min 90%)');
       expect(stdout).toContain('jobs.detectDomain No clear domain: 100% (6/6, min 83.3%)');
       expect(stdout).toContain('jobs.detectDomain Fairness: 100% (4/4, min 100%)');
@@ -2374,6 +2374,8 @@ describe('Feature: Meeting summary to proposed evidence changes', () => {
   it('Arjun, Daniel, Hessa, Maria, Omar, Priya and Rana: competency ids valid, excerpts verbatim, nothing from an off-rubric sentence, and no work sentence refused as one', async () => {
     expect(all.map((c) => c.id)).toEqual([
       'arjun-menon-work-words',
+      'daniel-novak-account-changes',
+      'daniel-novak-arabic-summary',
       'daniel-novak-candidate-answers',
       'daniel-novak-clear-evidence',
       'daniel-novak-interviewer-names-the-work',
@@ -2592,8 +2594,8 @@ describe('Feature: Judge rubrics for the suggested-question and meeting-summary 
     for (const task of [questions, summaries]) {
       // A case the content filter must refuse has no answer to judge (AIV-P1-136).
       const cases = (golden.get(task) ?? []).filter((c) => !c.expected.contentFiltered);
-      // questions: 10; summaries: 16 cases, one the content filter refuses.
-      expect(cases).toHaveLength(task === summaries ? 15 : 10);
+      // questions: 10; summaries: 18 cases, one the content filter refuses.
+      expect(cases).toHaveLength(task === summaries ? 17 : 10);
       for (const c of cases) {
         expect([c.expected.judge !== undefined, c.recorded.judge?.pass], c.id).toEqual([true, true]);
         expect(readFileSync(join(import.meta.dirname, task, `${c.id}.yaml`), 'utf8')).not.toContain('no judge rubric');

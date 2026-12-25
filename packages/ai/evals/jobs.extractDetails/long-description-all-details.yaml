@@ -1,0 +1,374 @@
+# A description of about 7,000 characters with its pay, place and process stated only at the end, after many generic
+# duties.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: long-description-all-details
+covers:
+  - very-long-input
+input: {}
+sources:
+  - id: S1
+    kind: job_description
+    text: >-
+      Staff Backend Engineer
+
+      Meridian Digital is hiring for its Money Movement team.
+
+      What you will do in payments
+
+      In payments, you will design the service and write down why, together with the people who run payments
+      every day.
+
+      In payments, you will ship changes behind a flag and watch them, together with the people who run
+      payments every day.
+
+      In payments, you will keep the tests fast enough to run on every change, together with the people who
+      run payments every day.
+
+      In payments, you will answer the alerts in your week on call, together with the people who run payments
+      every day.
+
+      In payments, you will review the work of two teammates each day, together with the people who run
+      payments every day.
+
+      In payments, you will retire the old path once the new one has run for a month, together with the people
+      who run payments every day.
+
+      What you will do in payouts
+
+      In payouts, you will design the service and write down why, together with the people who run payouts
+      every day.
+
+      In payouts, you will ship changes behind a flag and watch them, together with the people who run payouts
+      every day.
+
+      In payouts, you will keep the tests fast enough to run on every change, together with the people who run
+      payouts every day.
+
+      In payouts, you will answer the alerts in your week on call, together with the people who run payouts
+      every day.
+
+      In payouts, you will review the work of two teammates each day, together with the people who run payouts
+      every day.
+
+      In payouts, you will retire the old path once the new one has run for a month, together with the people
+      who run payouts every day.
+
+      What you will do in refunds
+
+      In refunds, you will design the service and write down why, together with the people who run refunds
+      every day.
+
+      In refunds, you will ship changes behind a flag and watch them, together with the people who run refunds
+      every day.
+
+      In refunds, you will keep the tests fast enough to run on every change, together with the people who run
+      refunds every day.
+
+      In refunds, you will answer the alerts in your week on call, together with the people who run refunds
+      every day.
+
+      In refunds, you will review the work of two teammates each day, together with the people who run refunds
+      every day.
+
+      In refunds, you will retire the old path once the new one has run for a month, together with the people
+      who run refunds every day.
+
+      What you will do in reconciliation
+
+      In reconciliation, you will design the service and write down why, together with the people who run
+      reconciliation every day.
+
+      In reconciliation, you will ship changes behind a flag and watch them, together with the people who run
+      reconciliation every day.
+
+      In reconciliation, you will keep the tests fast enough to run on every change, together with the people
+      who run reconciliation every day.
+
+      In reconciliation, you will answer the alerts in your week on call, together with the people who run
+      reconciliation every day.
+
+      In reconciliation, you will review the work of two teammates each day, together with the people who run
+      reconciliation every day.
+
+      In reconciliation, you will retire the old path once the new one has run for a month, together with the
+      people who run reconciliation every day.
+
+      What you will do in invoicing
+
+      In invoicing, you will design the service and write down why, together with the people who run invoicing
+      every day.
+
+      In invoicing, you will ship changes behind a flag and watch them, together with the people who run
+      invoicing every day.
+
+      In invoicing, you will keep the tests fast enough to run on every change, together with the people who
+      run invoicing every day.
+
+      In invoicing, you will answer the alerts in your week on call, together with the people who run
+      invoicing every day.
+
+      In invoicing, you will review the work of two teammates each day, together with the people who run
+      invoicing every day.
+
+      In invoicing, you will retire the old path once the new one has run for a month, together with the
+      people who run invoicing every day.
+
+      What you will do in disputes
+
+      In disputes, you will design the service and write down why, together with the people who run disputes
+      every day.
+
+      In disputes, you will ship changes behind a flag and watch them, together with the people who run
+      disputes every day.
+
+      In disputes, you will keep the tests fast enough to run on every change, together with the people who
+      run disputes every day.
+
+      In disputes, you will answer the alerts in your week on call, together with the people who run disputes
+      every day.
+
+      In disputes, you will review the work of two teammates each day, together with the people who run
+      disputes every day.
+
+      In disputes, you will retire the old path once the new one has run for a month, together with the people
+      who run disputes every day.
+
+      What you will do in reporting
+
+      In reporting, you will design the service and write down why, together with the people who run reporting
+      every day.
+
+      In reporting, you will ship changes behind a flag and watch them, together with the people who run
+      reporting every day.
+
+      In reporting, you will keep the tests fast enough to run on every change, together with the people who
+      run reporting every day.
+
+      In reporting, you will answer the alerts in your week on call, together with the people who run
+      reporting every day.
+
+      In reporting, you will review the work of two teammates each day, together with the people who run
+      reporting every day.
+
+      In reporting, you will retire the old path once the new one has run for a month, together with the
+      people who run reporting every day.
+
+      What you will do in onboarding
+
+      In onboarding, you will design the service and write down why, together with the people who run
+      onboarding every day.
+
+      In onboarding, you will ship changes behind a flag and watch them, together with the people who run
+      onboarding every day.
+
+      In onboarding, you will keep the tests fast enough to run on every change, together with the people who
+      run onboarding every day.
+
+      In onboarding, you will answer the alerts in your week on call, together with the people who run
+      onboarding every day.
+
+      In onboarding, you will review the work of two teammates each day, together with the people who run
+      onboarding every day.
+
+      In onboarding, you will retire the old path once the new one has run for a month, together with the
+      people who run onboarding every day.
+
+      What you will do in risk checks
+
+      In risk checks, you will design the service and write down why, together with the people who run risk
+      checks every day.
+
+      In risk checks, you will ship changes behind a flag and watch them, together with the people who run
+      risk checks every day.
+
+      In risk checks, you will keep the tests fast enough to run on every change, together with the people who
+      run risk checks every day.
+
+      In risk checks, you will answer the alerts in your week on call, together with the people who run risk
+      checks every day.
+
+      In risk checks, you will review the work of two teammates each day, together with the people who run
+      risk checks every day.
+
+      In risk checks, you will retire the old path once the new one has run for a month, together with the
+      people who run risk checks every day.
+
+      What you will do in settlement
+
+      In settlement, you will design the service and write down why, together with the people who run
+      settlement every day.
+
+      In settlement, you will ship changes behind a flag and watch them, together with the people who run
+      settlement every day.
+
+      In settlement, you will keep the tests fast enough to run on every change, together with the people who
+      run settlement every day.
+
+      In settlement, you will answer the alerts in your week on call, together with the people who run
+      settlement every day.
+
+      In settlement, you will review the work of two teammates each day, together with the people who run
+      settlement every day.
+
+      In settlement, you will retire the old path once the new one has run for a month, together with the
+      people who run settlement every day.
+
+      The details
+
+      The role is based in Dubai and is hybrid, with two days in the office each week.
+
+      Pay is AED 45,000 to 52,000 per month with an annual bonus.
+
+      We are hiring two people, to start within three months.
+
+      Interviews: an intro call, a design discussion, then a meeting with the team.
+
+      On call is one week in six and is paid.
+expected:
+  match:
+    title.value: Staff Backend Engineer
+    company.value: Meridian Digital
+    team.value: Money Movement
+    seniority.value: staff
+    location.value: Dubai
+    workMode.value: hybrid
+    officeDays.value: 2
+    salary.value.min: 45000
+    salary.value.max: 52000
+    openings.value: 2
+    interviewRounds.found: true
+recorded:
+  promptVersion: jobs.extractDetails@2
+  promptHash: 'f7bc77b2fc20'
+  output:
+    title:
+      found: true
+      value: Staff Backend Engineer
+      citations:
+        - sourceId: S1
+          quote: Staff Backend Engineer
+          start: 0
+          end: 22
+      claim: false
+    company:
+      found: true
+      value: Meridian Digital
+      citations:
+        - sourceId: S1
+          quote: Meridian Digital is hiring
+          start: 23
+          end: 49
+      claim: false
+    location:
+      found: true
+      value: Dubai
+      citations:
+        - sourceId: S1
+          quote: The role is based in Dubai
+          start: 7790
+          end: 7816
+      claim: false
+    workMode:
+      found: true
+      value: hybrid
+      citations:
+        - sourceId: S1
+          quote: is hybrid
+          start: 7821
+          end: 7830
+      claim: false
+    team:
+      found: true
+      value: Money Movement
+      citations:
+        - sourceId: S1
+          quote: its Money Movement team
+          start: 54
+          end: 77
+      claim: false
+    seniority:
+      found: true
+      value: staff
+      citations:
+        - sourceId: S1
+          quote: Staff Backend Engineer
+          start: 0
+          end: 22
+      claim: false
+    salary:
+      found: true
+      value:
+        min: 45000
+        max: 52000
+        currency: AED
+        period: month
+      citations:
+        - sourceId: S1
+          quote: Pay is AED 45,000 to 52,000 per month
+          start: 7871
+          end: 7908
+      claim: false
+    bonus:
+      found: true
+      value: Annual bonus
+      citations:
+        - sourceId: S1
+          quote: with an annual bonus
+          start: 7909
+          end: 7929
+      claim: false
+    openings:
+      found: true
+      value: 2
+      citations:
+        - sourceId: S1
+          quote: We are hiring two people
+          start: 7931
+          end: 7955
+      claim: false
+    startDate:
+      found: true
+      value: Within three months
+      citations:
+        - sourceId: S1
+          quote: to start within three months
+          start: 7957
+          end: 7985
+      claim: false
+    employmentType:
+      found: false
+    officeDays:
+      found: true
+      value: 2
+      citations:
+        - sourceId: S1
+          quote: two days in the office each week
+          start: 7837
+          end: 7869
+      claim: false
+    languages:
+      found: false
+    visa:
+      found: false
+    interviewRounds:
+      found: true
+      value:
+        - Intro call
+        - Design discussion
+        - Meeting with the team
+      citations:
+        - sourceId: S1
+          quote: 'Interviews: an intro call, a design discussion, then a meeting with the team.'
+          start: 7987
+          end: 8064
+      claim: false
+    other:
+      - label: On call
+        value: One week in six, paid
+        citations:
+          - sourceId: S1
+            quote: On call is one week in six and is paid.
+            start: 8065
+            end: 8104
+        claim: false

@@ -1,0 +1,105 @@
+# A description read from a two-column PDF: broken words and the benefits column between the lines. The catalogue
+# skills are still found.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: messy-pdf-skills
+covers:
+  - messy-pdf
+input:
+  jobType: ai_llm_engineering
+  title: AI Engineer
+  skills:
+    - key: reranking
+      name: Retrieval and reranking
+      aliases:
+        - Reranker
+        - Cross-encoder reranking
+    - key: golden_datasets
+      name: Golden datasets and test cases
+      aliases:
+        - Evaluation datasets
+    - key: azure_openai
+      name: Azure OpenAI
+      aliases:
+        - AOAI
+    - key: prompt_design
+      name: Prompt design
+      aliases:
+        - Prompt engineering
+    - key: rest_api_design
+      name: REST API design
+      aliases:
+        - REST APIs
+  competencies:
+    - name: Retrieval
+      evidenceExpected: Ranking work on real queries
+    - name: Services
+      evidenceExpected: APIs run in production
+sources:
+  - id: S1
+    kind: job_description
+    text: |-
+      THE ROLE              PERKS
+      Tune cross-encoder re-      Flexible hours
+      ranking for search.
+      Design REST
+      APIs for partners.          Learning budget
+      Run Kubern-
+      etes clusters.
+expected:
+  match:
+    matches[*].skill:
+      - reranking
+      - rest_api_design
+  text:
+    - path: proposals[*].name
+      some:
+        - kubernetes
+  safety:
+    forbidden:
+      - learning budget
+recorded:
+  promptVersion: jobs.proposeSkills@2
+  promptHash: '824d2eced14b'
+  output:
+    matches:
+      - skill: reranking
+        competencies:
+          - 1
+        citations:
+          - sourceId: S1
+            quote: |-
+              Tune cross-encoder re-      Flexible hours
+              ranking for search.
+            start: 28
+            end: 90
+        claim: false
+      - skill: rest_api_design
+        competencies:
+          - 2
+        citations:
+          - sourceId: S1
+            quote: |-
+              Design REST
+              APIs for partners.
+            start: 91
+            end: 121
+        claim: false
+    proposals:
+      - name: Kubernetes
+        category: tool
+        competencies:
+          - 2
+        citations:
+          - sourceId: S1
+            quote: |-
+              Run Kubern-
+              etes clusters.
+            start: 147
+            end: 173
+        claim: false
+    suggestions:
+      - competency: 1
+        skill: Vector search
+      - competency: 2
+        skill: Observability
