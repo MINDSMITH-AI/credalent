@@ -108,6 +108,26 @@ const routes: Entry[] = [
   at('/ops/master-data/job-types/[key]/edit', 'operator', '/ops/master-data/job-types/software_engineering/edit'),
   at('/ops/master-data/job-types/new', 'operator', '/ops/master-data/job-types/new'),
   at('/ops/master-data/job-types/[id]', 'operator', (i) => `/ops/master-data/job-types/${i.jobTypeId}`),
+  at('/ops/master-data/job-types', 'operator', '/ops/master-data/job-types'),
+  at('/ops/master-data/regions', 'operator', '/ops/master-data/regions'),
+  at('/ops/master-data/industry-packs', 'operator', '/ops/master-data/industry-packs'),
+  at('/ops/master-data/industry-packs/[key]', 'operator', '/ops/master-data/industry-packs/payments_fintech'),
+  at('/ops/master-data/industry-packs/new', 'operator', '/ops/master-data/industry-packs/new'),
+  at('/ops/master-data/industry-packs/[key]/edit', 'operator', '/ops/master-data/industry-packs/payments_fintech/edit'),
+  at(
+    '/ops/master-data/industry-packs/[key]/competencies/new',
+    'operator',
+    '/ops/master-data/industry-packs/payments_fintech/competencies/new',
+  ),
+  at(
+    '/ops/master-data/industry-packs/[key]/competencies/[position]/edit',
+    'operator',
+    '/ops/master-data/industry-packs/payments_fintech/competencies/0/edit',
+  ),
+  at('/ops/master-data/versions', 'operator', '/ops/master-data/versions'),
+  at('/ops/master-data/versions/[n]', 'operator', '/ops/master-data/versions/1'),
+  at('/ops/master-data/evaluations', 'operator', '/ops/master-data/evaluations'),
+  at('/ops/master-data/import', 'operator', '/ops/master-data/import'),
   at('/ops/quality', 'operator', '/ops/quality'),
 ];
 
